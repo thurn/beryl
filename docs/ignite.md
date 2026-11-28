@@ -5081,11 +5081,10 @@ ticket spent in builds, tests and its landing gate on the fastest machine over
 the seven days to 2026-11-28; the slowest machine took 5,923. Before speed was
 counted, product tickets whose landing gate ran on that machine waited a median
 of 109 minutes from the first gate to landing, against 16 to 19 minutes on the
-others. The cold-build estimate comes from
-measurements of 947 to 1,390 CPU-seconds per output, compared with about 6
-seconds after copying a donor. Peers need worker room after their pending
-reservations, compatible operating systems and check families, and an eligible
-provider.
+others. The cold-build estimate comes from measurements of 947 to 1,390
+CPU-seconds per output, compared with about 6 seconds after copying a donor.
+Peers need worker room after their pending reservations, compatible operating
+systems and check families, and an eligible provider.
 
 The requesting machine can take the ticket when no peer can take it, or when the
 best peer saves at most 30 seconds. For equal estimates, the machine with the
