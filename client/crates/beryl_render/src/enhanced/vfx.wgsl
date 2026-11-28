@@ -173,6 +173,9 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
         case VFX_SCRY_END: {
             return shade_scry_end(in.mesh_uv, time_s, seed, aspect, tint);
         }
+        case VFX_LIFE_UP: {
+            return shade_life_up(in.mesh_uv, time_s, seed, aspect, tint, in.style);
+        }
         default: {
             return vec4<f32>(0.0);
         }
@@ -267,6 +270,9 @@ fn vfx_bloom_gain(kind: u32, style: u32) -> f32 {
         }
         case VFX_SCRY_END: {
             return BLOOM_GAIN_SCRY_END;
+        }
+        case VFX_LIFE_UP: {
+            return BLOOM_GAIN_LIFE_UP;
         }
         default: {
             return 0.0;

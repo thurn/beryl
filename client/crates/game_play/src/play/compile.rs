@@ -490,7 +490,15 @@ impl<'a> Compiling<'a> {
                 }
             }
             let definitions = &table.data().effects;
-            effects_of(number, step, timing, &laid, definitions, &mut out.effects);
+            effects_of(
+                number,
+                step,
+                timing,
+                &laid,
+                table,
+                definitions,
+                &mut out.effects,
+            );
             if self.records {
                 out.steps.push(StepRecord {
                     view: 0,
@@ -605,6 +613,7 @@ fn effects_of(
     step: &Step,
     timing: &StepTiming,
     laid: &Laid,
+    table: &Table,
     definitions: &Effects,
     runs: &mut Vec<EffectRun>,
 ) {
@@ -641,7 +650,7 @@ fn effects_of(
             },
             colors: carried_colors(&step.act),
             tinted_by: effect.tint.map(game_table::effect::target),
-            amount: carried_amount(&step.act),
+            amount: carried_amount(&step.act, table),
             start,
             duration: end - start,
             curve: named_curve(effect.curve),
@@ -652,9 +661,14 @@ fn effects_of(
 
 /// The number `act` carries for its effects' layers with a `for_amount` range: the damage a
 /// creature's blow deals (Arena's `ALT_Combat` `VFXHit` picks its no, low and high damage hit
-/// from it), or the damage a streak of damage deals. Mana carries none.
-fn carried_amount(act: &Act) -> Option<u32> {
+/// from it), the damage a streak of damage deals, or the life a player's total gains (Arena's
+/// `ALT_LifeChange` `LifeGainVfx` sizes the effect by it; `table` still shows the total before
+/// the step). Mana carries none.
+fn carried_amount(act: &Act, table: &Table) -> Option<u32> {
     match act {
+        Act::Count {
+            tally: Tally::Life { player, life },
+        } => Some(u32::try_from(life.saturating_sub(table.player(*player).life)).unwrap_or(0)),
         Act::Strike { amount, .. }
         | Act::Streak {
             stream: Stream::Damage,

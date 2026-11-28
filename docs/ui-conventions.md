@@ -1267,8 +1267,13 @@ says what a player may do; an effect says what just happened, and is gone.
   sinks away from it and fades, for as long as its step. Drawn over its card.
   Beryl: linear.
 - **gain.** A life total flares green, and the number that says how much it
-  gained rises from it and fades, for as long as its step. Drawn over its card.
-  Beryl: linear.
+  gained rises from it and fades, for as long as its step. In the Enhanced tier
+  a green ring also rises from the avatar with a band of mist, upward wisps and
+  sparks (`vfx_life_up`, `ALT_LifeChange` `LifeGainVfx`), in three sizes by the
+  life gained: small for 1 to 4, medium for 5 to 9 and large for 10 or more. No
+  Arena recording of it was found by the survey (UrGalw_f35w 21:37-22:55 was a
+  lead), so the look follows the prefab's materials. Baseline keeps the single
+  ring and the number. Drawn over its card. Beryl: linear.
 - **counter-add.** A white-cyan vertical flare and hot core flash on the counter
   badge, followed by an expanding shockwave ring and wispy energy smoke across
   the card when a positive or standard counter is added (2VW6ZzmS8U4 20:29;

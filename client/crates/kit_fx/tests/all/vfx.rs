@@ -327,13 +327,18 @@ const IMPACT_EFFECT: &str = include_str!("../../../../../data/client/effects/imp
 /// The draws of `impact` on a card at 50 ms of its second, on `tier`, for a run carrying
 /// `amount`.
 fn impact_draws(tier: Tier, amount: Option<u32>) -> Vec<Draw> {
+    effect_draws("impact", IMPACT_EFFECT, tier, amount)
+}
+
+/// The draws of the effect `name`, defined by `json`, as `impact_draws` has them.
+fn effect_draws(name: &str, json: &str, tier: Tier, amount: Option<u32>) -> Vec<Draw> {
     let palette = EffectPalette::parse(PALETTE_JSON).expect("palette.json");
-    let effects = Effects::parse([("impact", IMPACT_EFFECT)])
-        .expect("impact.json parses")
+    let effects = Effects::parse([(name, json)])
+        .expect("the effect parses")
         .with_lift(1.0)
         .with_palette(palette);
     let run = EffectRun {
-        definition: Arc::clone(effects.get("impact").expect("impact")),
+        definition: Arc::clone(effects.get(name).expect("the effect")),
         on: EffectTarget::Key(ElementId(7)),
         on_point: false,
         particle_seed: Some(7),
@@ -364,6 +369,21 @@ fn impact_draws(tier: Tier, amount: Option<u32>) -> Vec<Draw> {
     );
     builder.finish();
     frame.draws.clone()
+}
+
+#[test]
+fn the_life_gained_picks_the_size_of_the_rising_ring() {
+    // Arena's `ALT_LifeChange` `LifeGainVfx`: a small, a medium and a large look by the gain.
+    let gain = include_str!("../../../../../data/client/effects/gain.json");
+    for (amount, style) in [(1, 0), (4, 0), (5, 1), (9, 1), (10, 2), (30, 2)] {
+        let draws = effect_draws("gain", gain, Tier::Enhanced, Some(amount));
+        let vfx: Vec<_> = draws.iter().filter(|draw| draw.is_vfx()).collect();
+        assert_eq!(vfx.len(), 1, "one life-up look for a gain of {amount}");
+        assert_eq!(vfx[0].uv[0], Vfx::LifeUp as u16);
+        assert_eq!(vfx[0].uv[3], style, "the size of a gain of {amount}");
+        let baseline = effect_draws("gain", gain, Tier::Baseline, Some(amount));
+        assert!(baseline.iter().all(|draw| !draw.is_vfx()));
+    }
 }
 
 #[test]

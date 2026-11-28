@@ -207,6 +207,9 @@ pub enum Vfx {
     Scry = 29,
     /// The burst a scry ends with, over the pile (`Bucket_Card.MultistepEffects_FX` End).
     ScryEnd = 30,
+    /// Life gained: a green ring, mist, wisps and sparks rise round the avatar, in three sizes
+    /// chosen by the layer's style (`vfx_life_up`).
+    LifeUp = 31,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

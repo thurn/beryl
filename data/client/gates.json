@@ -183,6 +183,10 @@
     "vfx_scry_end": {
       "samples": 0,
       "expressions": 900
+    },
+    "vfx_life_up": {
+      "samples": 0,
+      "expressions": 900
     }
   },
   "tests": {
