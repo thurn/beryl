@@ -456,14 +456,17 @@ fn motion(
     // table leaving"). A subgame's start or end takes every card of the game left behind at
     // once and puts the new game's there, and 16 cards breaking up in four zones at once
     // read as no move at all.
-    // A batch of cards flying in one beat staggers no longer than a batch of draws does: Day's
-    // Undoing late in a game shuffled 58 cards from hands and graveyards into libraries one
-    // every 0.33 s, about 19 s, before its seven-card draws began.
-    let own = if matches!(act, Act::Fly { .. }) {
-        let count = beside
-            .iter()
-            .filter(|other| matches!(other, Act::Fly { .. }))
-            .count();
+    // A batch of cards flying out of a graveyard or exile in one beat staggers no longer than a
+    // batch of draws does: Day's Undoing late in a game shuffled 49 cards from graveyards into
+    // libraries one every 0.33 s, about 16 s, before its seven-card draws began. Cards leaving
+    // a hand keep their stagger, since the hand regroups after each, and so do cards dealt from
+    // a library, which a phone's pile at the window's edge turns over as they leave.
+    let from_pile = |act: &Act| {
+        matches!(act, Act::Fly { from, .. }
+            if matches!(from, ZoneName::Graveyard | ZoneName::Exile))
+    };
+    let own = if from_pile(act) {
+        let count = beside.iter().filter(|other| from_pile(other)).count();
         StepTiming {
             stagger: batched(own.stagger, count),
             ..own
