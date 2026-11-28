@@ -21,6 +21,7 @@ import os
 import sys
 import tempfile
 import threading
+import traceback
 import zipfile
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -28,14 +29,20 @@ from pathlib import Path
 
 from . import bug_bundles, bugs, system
 
-ROUTE = "/bug-reports"
-LOGIN_HEADER = "Tailscale-User-Login"
+ROUTE: str = "/bug-reports"
+LOGIN_HEADER: str = "Tailscale-User-Login"
 # The largest upload accepted, before its body is read.
-MAX_BODY = 64 * 1024**2
+MAX_BODY: int = 64 * 1024**2
 # How long the worker waits after a pass that failed, doubling to the cap.
-BACKOFF = (30.0, 30 * 60.0)
+BACKOFF: tuple[float, float] = (30.0, 30 * 60.0)
 # What reading or checking a malformed ZIP can raise, besides `ValueError`.
-BAD_ZIP = (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError)
+BAD_ZIP: tuple[type[Exception], ...] = (
+    zipfile.BadZipFile,
+    zlib.error,
+    EOFError,
+    NotImplementedError,
+    RuntimeError,
+)
 
 
 class Rejected(ValueError):
@@ -71,16 +78,18 @@ class Receiver:
     def __init__(
         self, root: Path, allow_login: str, backoff: tuple[float, float] = BACKOFF
     ) -> None:
-        self.root = root
-        self.allow_login = allow_login
-        self.pending = root / ".receiver" / "pending"
-        self.backoff = backoff
-        self.wake = threading.Event()
-        self.stopping = threading.Event()
+        self.root: Path = root
+        self.allow_login: str = allow_login
+        self.pending: Path = root / ".receiver" / "pending"
+        self.backoff: tuple[float, float] = backoff
+        self.wake: threading.Event = threading.Event()
+        self.stopping: threading.Event = threading.Event()
         # Notified after each pass of the worker, with `settled` true when it left no marker.
-        self.passed = threading.Condition()
-        self.settled = False
-        self.worker = threading.Thread(target=self.work, name="bug-filer", daemon=True)
+        self.passed: threading.Condition = threading.Condition()
+        self.settled: bool = False
+        self.worker: threading.Thread = threading.Thread(
+            target=self.work, name="bug-filer", daemon=True
+        )
 
     def start(self) -> None:
         self.pending.mkdir(parents=True, exist_ok=True)
@@ -147,6 +156,14 @@ class Receiver:
                 except (OSError, bugs.TicketError) as error:
                     log(f"{marker.name}: filing failed, will retry: {error}")
                     failed = True
+                except Exception:
+                    # Anything else is a bug here or a report this code cannot read. It is
+                    # retried like any failure, so that the worker, and the reports after
+                    # this one, carry on.
+                    log(
+                        f"{marker.name}: filing failed, will retry:\n{traceback.format_exc()}"
+                    )
+                    failed = True
             with self.passed:
                 self.settled = not failed and not any(self.pending.iterdir())
                 self.passed.notify_all()
@@ -185,8 +202,13 @@ class Receiver:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server: Server
     protocol_version = "HTTP/1.1"
+
+    @property
+    def receiver(self) -> Receiver:
+        server = self.server
+        assert isinstance(server, Server)
+        return server.receiver
 
     def log_message(self, format: str, *args: object) -> None:
         log(f"{self.address_string()} {format % args}")
@@ -213,7 +235,7 @@ class Handler(BaseHTTPRequestHandler):
     def refused(self) -> bool:
         """Answers a request that is not a POST of a bundle from the allowed login, and
         returns whether it did."""
-        receiver = self.server.receiver
+        receiver = self.receiver
         if self.login() != receiver.allow_login:
             self.reply(403, "forbidden")
         elif self.path != ROUTE:
@@ -227,7 +249,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         self.refused()
 
-    do_HEAD = do_PUT = do_DELETE = do_PATCH = do_GET
+    def do_HEAD(self) -> None:
+        self.refused()
+
+    def do_PUT(self) -> None:
+        self.refused()
+
+    def do_DELETE(self) -> None:
+        self.refused()
+
+    def do_PATCH(self) -> None:
+        self.refused()
 
     def do_POST(self) -> None:
         if self.refused():
@@ -249,7 +281,7 @@ class Handler(BaseHTTPRequestHandler):
         if length > MAX_BODY:
             self.reply(413, f"the body is over {MAX_BODY} bytes")
             return
-        receiver = self.server.receiver
+        receiver = self.receiver
         try:
             receiver.root.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(
@@ -281,8 +313,10 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, receiver: Receiver, port: int, handler: type[Handler] = Handler):
-        self.receiver = receiver
+    def __init__(
+        self, receiver: Receiver, port: int, handler: type[Handler] = Handler
+    ) -> None:
+        self.receiver: Receiver = receiver
         super().__init__(("127.0.0.1", port), handler)
 
 

@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import math
 import os
 import re
 import shutil
@@ -232,16 +233,21 @@ def trim_frames(source: Path, target: Path) -> None:
             return None
         for key in ("input", "late"):
             record = line.get(key)
-            if isinstance(record, dict) and isinstance(
-                record.get("at_ms"), (int, float)
-            ):
-                return float(record["at_ms"])
+            at = record.get("at_ms") if isinstance(record, dict) else None
+            # A log from a phone is untrusted: an integer too large for a float, or an
+            # infinite one, is no time.
+            if isinstance(at, (int, float)):
+                try:
+                    value = float(at)
+                except OverflowError:
+                    return None
+                return value if math.isfinite(value) else None
         return None
 
     def parsed(raw: bytes) -> object:
         try:
             return json.loads(raw)
-        except ValueError:
+        except (ValueError, RecursionError):
             return None
 
     last = 0.0

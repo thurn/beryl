@@ -61,11 +61,19 @@ pub struct Bugs {
     replayed: Option<Replayed>,
     /// The host's inbox, which a report written on a thread of its own answers.
     inbox: Option<Inbox>,
-    /// Whether the host uploads saved reports (a phone's), and so is told the folder with
-    /// `Request::BugsSaved` at the start and after each save.
-    uploads: bool,
-    /// Whether that request is due.
-    announce: bool,
+    /// Whether the host uploads saved reports, and so is told the folder.
+    uploads: Uploads,
+}
+
+/// Whether the host uploads the reports it saves (a phone's does), and is told the folder with
+/// `Request::BugsSaved` at the start and after each save.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Uploads {
+    Off,
+    /// The host has been told of every report saved.
+    Told,
+    /// The request is due.
+    Due,
 }
 
 impl Bugs {
@@ -83,8 +91,7 @@ impl Bugs {
             views: VecDeque::new(),
             replayed: None,
             inbox: None,
-            uploads: false,
-            announce: false,
+            uploads: Uploads::Off,
         }
     }
 
@@ -93,15 +100,18 @@ impl Bugs {
     #[must_use]
     pub fn uploading(self) -> Self {
         Self {
-            uploads: true,
-            announce: true,
+            uploads: Uploads::Due,
             ..self
         }
     }
 
     /// The `Request::BugsSaved` that is due, once.
     pub fn announcement(&mut self) -> Option<Request> {
-        std::mem::take(&mut self.announce).then(|| Request::BugsSaved {
+        if self.uploads != Uploads::Due {
+            return None;
+        }
+        self.uploads = Uploads::Told;
+        Some(Request::BugsSaved {
             folder: self.folder.clone(),
         })
     }
@@ -122,8 +132,8 @@ impl Bugs {
     /// Keeps a view the client was given, for the report's `fixture.json`, and notes a report
     /// saved for upload.
     pub fn seen(&mut self, input: &Input) {
-        if matches!(input, Input::BugSaved(Ok(()))) && self.uploads {
-            self.announce = true;
+        if matches!(input, Input::BugSaved(Ok(()))) && self.uploads == Uploads::Told {
+            self.uploads = Uploads::Due;
         }
         if let Input::Update(update) = input {
             if self.views.len() == VIEWS {
@@ -457,4 +467,36 @@ fn downloads() -> PathBuf {
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
     home.map_or_else(|| Path::new(".").to_owned(), PathBuf::from)
         .join("Downloads")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn announced(bugs: &mut Bugs) -> Option<PathBuf> {
+        match bugs.announcement()? {
+            Request::BugsSaved { folder } => Some(folder),
+            other => panic!("not an announcement: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn an_uploading_host_is_told_the_folder_at_the_start_and_after_each_save() {
+        let folder = PathBuf::from("/data/bugs");
+        let mut bugs = Bugs::new(folder.clone()).uploading();
+        assert_eq!(announced(&mut bugs), Some(folder.clone()));
+        assert_eq!(announced(&mut bugs), None, "once");
+        bugs.seen(&Input::BugSaved(Err("Not saved".to_owned())));
+        assert_eq!(
+            announced(&mut bugs),
+            None,
+            "a failed save has nothing to upload"
+        );
+        bugs.seen(&Input::BugSaved(Ok(())));
+        assert_eq!(announced(&mut bugs), Some(folder));
+
+        let mut silent = Bugs::new(PathBuf::from("/data/other"));
+        silent.seen(&Input::BugSaved(Ok(())));
+        assert_eq!(announced(&mut silent), None);
+    }
 }

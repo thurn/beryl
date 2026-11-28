@@ -8,7 +8,7 @@ import stat
 import struct
 import threading
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -172,7 +172,10 @@ def symlink_bundle() -> bytes:
 
 
 def understated_bundle() -> bytes:
-    """A bundle whose frame log expands to 64 KiB while its headers declare 100 bytes."""
+    """A bundle whose frame log expands to 64 KiB while its headers declare 100 bytes.
+    Python's `zipfile` stops reading the entry at the declared size and then fails its CRC
+    check. `stage_bundle` also counts the bytes it copies against the limit, as a second
+    guard for a reader that would not stop."""
     body = phone_bundle(files={"frames.jsonl": b"0" * 65536})
     name = f"reports/{KEY}/frames.jsonl".encode()
     data = bytearray(body)
@@ -205,10 +208,9 @@ def understated_bundle() -> bytes:
     ],
 )
 def test_a_malformed_bundle_is_rejected_and_nothing_is_kept(
-    served: Served, monkeypatch: pytest.MonkeyPatch, body: object
+    served: Served, monkeypatch: pytest.MonkeyPatch, body: Callable[[], bytes]
 ) -> None:
     monkeypatch.setattr(bug_bundles, "UPLOAD", bug_bundles.Limits(1, 4096))
-    assert callable(body)
     status, reason = served.post(body())
     assert status == 400 and reason.strip()
     assert served.stored() == []
@@ -308,6 +310,14 @@ def test_a_restart_files_the_reports_left_pending(
     assert len(ignite.tickets) == 1
     assert ignite.attached[ignite.tickets[0]["id"]] == ["screenshot.png", "report.md"]
     assert not (pending / KEY).exists()
+
+
+def test_a_frame_log_with_an_unreadable_time_still_files(served: Served) -> None:
+    huge = b'{"input": {"at_ms": 1' + b"0" * 400 + b"}}\n"
+    assert served.post(phone_bundle(files={"frames.jsonl": huge}))[0] == 202
+    assert served.post(phone_bundle("20261108-150000-other"))[0] == 202
+    served.settle()
+    assert len(served.ignite.tickets) == 2
 
 
 def test_filing_that_fails_after_the_create_is_retried_on_the_same_ticket(

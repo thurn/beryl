@@ -108,7 +108,7 @@ class Ignite:
         verb, rest = argv[3], argv[4:]
         if verb in self.fail:
             self.fail.remove(verb)
-            return subprocess.CompletedProcess(argv, 1, "", "hub unreachable")
+            return subprocess.CompletedProcess[str](argv, 1, "", "hub unreachable")
         if verb == "list":
             assert rest[-2] == "--label"
             out: object = [

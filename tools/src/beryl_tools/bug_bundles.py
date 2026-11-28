@@ -20,7 +20,7 @@ from pathlib import Path
 
 from . import bugs, system
 
-FORMAT = "beryl-bug-reports"
+FORMAT: str = "beryl-bug-reports"
 # The files each version of the format allows in a report's folder.
 VERSION_FILES: dict[int, frozenset[str]] = {
     1: frozenset(
@@ -54,9 +54,9 @@ class Limits:
 
 
 # A bundle the person exported and imports by hand.
-IMPORT = Limits(reports=10_000, expanded=1024**3)
+IMPORT: Limits = Limits(reports=10_000, expanded=1024**3)
 # A bundle a phone uploads, which holds the one report it was made for.
-UPLOAD = Limits(reports=1, expanded=512 * 1024**2)
+UPLOAD: Limits = Limits(reports=1, expanded=512 * 1024**2)
 
 
 def regular_file(entry: zipfile.ZipInfo) -> bool:

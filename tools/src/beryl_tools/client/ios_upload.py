@@ -31,9 +31,9 @@ from .. import paths as repo_paths, system
 from . import phone
 from .ios_smoke import HOST_LOG, post_notification, read_if_present, simctl
 
-LOGIN = "smoke@example.com"
+LOGIN: str = "smoke@example.com"
 # How long one step may take before it counts as hung. A failed try waits 5 seconds first.
-STEP_LIMIT_S = 90
+STEP_LIMIT_S: int = 90
 
 
 class Tickets:
@@ -117,9 +117,9 @@ def run_ios_upload() -> int:
 
 
 def exercise(udid: str, container: Path, port: int) -> list[str]:
-    documents = container / "Documents"
-    support = container / "Library" / "Application Support"
-    receipts = support / "bug-uploads" / "receipts"
+    documents: Path = container / "Documents"
+    support: Path = container / "Library" / "Application Support"
+    receipts: Path = support / "bug-uploads" / "receipts"
     documents.mkdir(parents=True, exist_ok=True)
     for old in [
         *documents.glob("*.jsonl"),
@@ -130,7 +130,7 @@ def exercise(udid: str, container: Path, port: int) -> list[str]:
     for folder in (support / "bug-uploads", documents / "bugs"):
         shutil.rmtree(folder, ignore_errors=True)
     launched = simctl_launch(udid, port)
-    pid = int(launched.rsplit(":", 1)[1])
+    pid: int = int(launched.rsplit(":", 1)[1])
 
     def alive() -> bool:
         return mobile.alive(pid)
@@ -139,10 +139,15 @@ def exercise(udid: str, container: Path, port: int) -> list[str]:
         return read_if_present(documents / HOST_LOG).splitlines()
 
     def line(pattern: str, after: int = 0) -> Callable[[], str | None]:
-        compiled = re.compile(pattern)
-        return lambda: next(
-            (m.group(1) for x in host()[after:] if (m := compiled.fullmatch(x))), None
-        )
+        compiled: re.Pattern[str] = re.compile(pattern)
+
+        def found() -> str | None:
+            for text in host()[after:]:
+                if match := compiled.fullmatch(text):
+                    return match.group(1)
+            return None
+
+        return found
 
     def background() -> None:
         lost = host().count("surface-lost")
@@ -162,7 +167,8 @@ def exercise(udid: str, container: Path, port: int) -> list[str]:
 
     tickets = Tickets()
     original = bugs.ignite_ticket
-    bugs.ignite_ticket = tickets  # pyre-ignore[9]: a stand-in for the real command
+    # pyre-ignore[9]: a stand-in for the real command
+    bugs.ignite_ticket = tickets
     with tempfile.TemporaryDirectory(prefix="beryl-receiver-") as root:
         receiver = bug_receiver.Receiver(Path(root), LOGIN)
         receiver.start()
@@ -189,7 +195,7 @@ def exercise(udid: str, container: Path, port: int) -> list[str]:
             server.shutdown()
             server.server_close()
             receiver.stop()
-            bugs.ignite_ticket = original  # pyre-ignore[9]
+            bugs.ignite_ticket = original
     return faults_of(tickets, stored, key, receipts, host())
 
 

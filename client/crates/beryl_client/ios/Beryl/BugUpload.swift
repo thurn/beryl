@@ -157,14 +157,12 @@ final class BugUploader: NSObject, URLSessionTaskDelegate {
         task = nil
         switch status {
         case 202:
-            record(id, "uploaded", 202)
-            next(loop)
+            settle(loop, id, "uploaded", 202)
         // A redirect is refused (see below) and ends the task with its response. Like any
         // other 4xx, it is final: the report is not sent again.
         case .some(300..<500):
-            record(id, "rejected", status!)
             print("beryl: the bug receiver rejected \(id) with \(status!)")
-            next(loop)
+            settle(loop, id, "rejected", status!)
         default:
             retry(loop, id, error.map { "\($0.localizedDescription)" } ?? "status \(status ?? 0)")
         }
@@ -187,7 +185,18 @@ final class BugUploader: NSObject, URLSessionTaskDelegate {
         queue.asyncAfter(deadline: .now() + delay) { [weak self] in self?.next(loop) }
     }
 
-    private func record(_ id: String, _ outcome: String, _ status: Int) {
+    /// Records the final answer for `id` and goes on to the next report. Without its receipt
+    /// the report would be sent again at once, so a receipt that cannot be written counts as a
+    /// failed try.
+    private func settle(_ loop: Int, _ id: String, _ outcome: String, _ status: Int) {
+        if record(id, outcome, status) {
+            next(loop)
+        } else {
+            retry(loop, id, "could not write the receipt")
+        }
+    }
+
+    private func record(_ id: String, _ outcome: String, _ status: Int) -> Bool {
         let receipt: [String: Any] = [
             "status": outcome, "code": status,
             "time": ISO8601DateFormatter().string(from: Date()),
@@ -199,10 +208,12 @@ final class BugUploader: NSObject, URLSessionTaskDelegate {
             try data.write(to: self.receipt(id), options: .atomic)
         } catch {
             print("beryl: could not write the upload receipt of \(id): \(error)")
+            return false
         }
         #if DEBUG
             logHostEvent("bug-upload \(outcome): \(id)")
         #endif
+        return true
     }
 
     func urlSession(
