@@ -21,14 +21,12 @@ pub const SHADER: &str = concat!(
     include_str!("line_fx.wgsl"),
     include_str!("fx/probe.wgsl"),
     include_str!("fx/counter.wgsl"),
-    include_str!("fx/loyalty.wgsl"),
     include_str!("fx/settle.wgsl"),
     include_str!("fx/highlight.wgsl"),
     include_str!("fx/mythic_arrival.wgsl"),
     include_str!("fx/mythic_stack.wgsl"),
     include_str!("fx/mana.wgsl"),
     include_str!("fx/stack.wgsl"),
-    include_str!("fx/bounce.wgsl"),
 );
 
 /// Pipelines for `Material::Vfx` records, all built once at startup.

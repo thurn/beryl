@@ -143,15 +143,6 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
         case VFX_MYTHIC_STACK_OUTRO: {
             return shade_mythic_stack_outro(in.mesh_uv, time_s, seed, aspect, tint);
         }
-        case VFX_BOUNCE: {
-            return shade_bounce(in.mesh_uv, time_s, seed, aspect, tint);
-        }
-        case VFX_LOYALTY_UP: {
-            return shade_loyalty_up(in.mesh_uv, time_s, seed, aspect, tint);
-        }
-        case VFX_LOYALTY_DOWN: {
-            return shade_loyalty_down(in.mesh_uv, time_s, seed, aspect, tint);
-        }
         default: {
             return vec4<f32>(0.0);
         }
@@ -216,15 +207,6 @@ fn vfx_bloom_gain(kind: u32, style: u32) -> f32 {
         }
         case VFX_MYTHIC_STACK_OUTRO: {
             return BLOOM_GAIN_MYTHIC_STACK_OUTRO;
-        }
-        case VFX_BOUNCE: {
-            return BLOOM_GAIN_BOUNCE;
-        }
-        case VFX_LOYALTY_UP: {
-            return BLOOM_GAIN_LOYALTY_UP;
-        }
-        case VFX_LOYALTY_DOWN: {
-            return BLOOM_GAIN_LOYALTY_DOWN;
         }
         default: {
             return 0.0;

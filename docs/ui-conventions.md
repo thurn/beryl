@@ -918,9 +918,9 @@ plays that timing. `just client check` checks the motion in a recording, and
   39:50.0, WQiYBv23buw 29:15.67, pE4XSNi-nZc 22:01.3, IHPV6yRaFlk 39:46.9).
   Beryl: 395 ms, 260 ms after its cause, in place. Effects: dissolve as it
   begins, dissolve as it begins (countered), dim as it begins (resolved instant
-  or sorcery), blanch as it begins (exiled), glow as it begins (bounced), bounce
-  as it begins (bounced), stack-exit as it begins (countered), stack-exit as it
-  begins (resolved instant or sorcery).
+  or sorcery), blanch as it begins (exiled), glow as it begins (bounced),
+  stack-exit as it begins (countered), stack-exit as it begins (resolved instant
+  or sorcery).
 - **emerge.** An ability lifts out of its source and goes on the stack: a small
   copy appears in the middle of its source and travels all but straight to the
   stack, sagging a little toward the middle of the table, and grows as it goes.
@@ -1000,8 +1000,7 @@ plays that timing. `just client check` checks the motion in a recording, and
   remove), counter-add as it begins (counter add), counter-add-neg as it begins
   (counter add negative), counter-remove as it begins (counter remove),
   shield-add as it begins (shield counter add), shield-remove as it begins
-  (shield counter remove), loyalty-up as it begins (loyalty up), loyalty-down as
-  it begins (loyalty down), loss as it begins (life loss), gain as it begins
+  (shield counter remove), loss as it begins (life loss), gain as it begins
   (life gain).
 - **set.** The table changes and nothing moves: a step of the turn begins, a
   library is shuffled, a permanent's characteristics change. Nothing animates as
@@ -1174,15 +1173,6 @@ says what a player may do; an effect says what just happened, and is gone.
   leaving the stack puffs into smoke with wisps, a ghost outline and spores
   (vfx_stack_flare_exit) (TbrYIs2juCw 19:11.5, 0VsYGs88NXA 19:44.5). Beryl: 700
   ms, linear.
-- **bounce.** As a permanent is returned to its owner's hand, a wide horizontal
-  lens flare is up at once and gone by the half, with a few soft bokeh discs,
-  two rings of fire-colored waves with radial spokes spreading from the card,
-  wispy lines that rise as it lifts away, warm motes and a thin fog, all gone in
-  about 1.2 s. In Baseline, an orange burst and ring. Drawn over its card. A
-  permanent returned to its owner's hand pops with bokeh, a lens flare, motes
-  and a ring of fire-like waves as it lifts away for about 1 to 3 s
-  (vfx_bounce_card) (TbrYIs2juCw 20:19.5, 3sEoP_s4DQE 45:30.5). Beryl: 1200 ms,
-  linear.
 - **beam.** A cone of white and yellow light shoots from the side of a triggered
   ability that has come to rest on the stack, toward the middle of the table,
   from a little above its middle: it reaches nearly two cards' widths in a
@@ -1213,16 +1203,6 @@ says what a player may do; an effect says what just happened, and is gone.
   glowing shield emblem on the badge with a subtle teal card-rim pulse when a
   shield counter is added (VFX_SNC_Shield_Counter_Add). Drawn over its card.
   Beryl: 620 ms, linear.
-- **loyalty-up.** Five gold-white glow bits rise from the loyalty shield on a
-  planeswalker's bottom-right corner along a thin vertical beam, with the
-  shield's glow pulsing twice, when its loyalty goes up (0VsYGs88NXA 31:09.5;
-  VFX_Planeswalker_Loyalty_Increase). Drawn over its card. Beryl: 600 ms,
-  linear.
-- **loyalty-down.** Five violet glow bits fall from the loyalty shield along a
-  longer vertical beam, with the shield's glow pulsing twice, when a
-  planeswalker's loyalty goes down (0VsYGs88NXA 31:09.5;
-  VFX_Planeswalker_Loyalty_Decrease). Drawn over its card. Beryl: 600 ms,
-  linear.
 - **shield-remove.** Ice-white crackle across a deep steel-blue shield emblem on
   the badge that splits into three flying shards and bits when a shield counter
   is removed (VFX_SNC_Shield_Counter_Break). Drawn over its card. Beryl: 600 ms,

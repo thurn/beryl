@@ -1970,11 +1970,6 @@
           "case": "bounced"
         },
         {
-          "effect": "bounce",
-          "when": "start",
-          "case": "bounced"
-        },
-        {
           "effect": "stack-exit",
           "when": "start",
           "case": "countered"
@@ -2379,18 +2374,6 @@
           "delay": null,
           "stagger": null,
           "curve": "none"
-        },
-        "loyalty up": {
-          "duration": 400,
-          "delay": null,
-          "stagger": null,
-          "curve": "none"
-        },
-        "loyalty down": {
-          "duration": 400,
-          "delay": null,
-          "stagger": null,
-          "curve": "none"
         }
       },
       "effects": [
@@ -2431,16 +2414,6 @@
           "effect": "shield-remove",
           "when": "start",
           "case": "shield counter remove"
-        },
-        {
-          "effect": "loyalty-up",
-          "when": "start",
-          "case": "loyalty up"
-        },
-        {
-          "effect": "loyalty-down",
-          "when": "start",
-          "case": "loyalty down"
         },
         {
           "effect": "loss",
@@ -2974,29 +2947,6 @@
       }
     },
     {
-      "name": "bounce",
-      "shows": "As a permanent is returned to its owner's hand, a wide horizontal lens flare is up at once and gone by the half, with a few soft bokeh discs, two rings of fire-colored waves with radial spokes spreading from the card, wispy lines that rise as it lifts away, warm motes and a thin fog, all gone in about 1.2 s. In Baseline, an orange burst and ring.",
-      "layer": "over",
-      "arena": {
-        "does": "A permanent returned to its owner's hand pops with bokeh, a lens flare, motes and a ring of fire-like waves as it lifts away for about 1 to 3 s (vfx_bounce_card).",
-        "evidence": [
-          {
-            "recording": "TbrYIs2juCw",
-            "time": "20:19.5"
-          },
-          {
-            "recording": "3sEoP_s4DQE",
-            "time": "45:30.5"
-          }
-        ]
-      },
-      "values": {
-        "duration": 1200,
-        "delay": null,
-        "curve": "linear"
-      }
-    },
-    {
       "name": "beam",
       "shows": "A cone of white and yellow light shoots from the side of a triggered ability that has come to rest on the stack, toward the middle of the table, from a little above its middle: it reaches nearly two cards' widths in a quarter of its time, narrows to a streak and fades, with a bloom on the card's edge where it leaves and gold sparks hanging along the way behind it.",
       "layer": "over",
@@ -3072,26 +3022,6 @@
       "layer": "over",
       "values": {
         "duration": 620,
-        "delay": null,
-        "curve": "linear"
-      }
-    },
-    {
-      "name": "loyalty-up",
-      "shows": "Five gold-white glow bits rise from the loyalty shield on a planeswalker's bottom-right corner along a thin vertical beam, with the shield's glow pulsing twice, when its loyalty goes up (0VsYGs88NXA 31:09.5; VFX_Planeswalker_Loyalty_Increase).",
-      "layer": "over",
-      "values": {
-        "duration": 600,
-        "delay": null,
-        "curve": "linear"
-      }
-    },
-    {
-      "name": "loyalty-down",
-      "shows": "Five violet glow bits fall from the loyalty shield along a longer vertical beam, with the shield's glow pulsing twice, when a planeswalker's loyalty goes down (0VsYGs88NXA 31:09.5; VFX_Planeswalker_Loyalty_Decrease).",
-      "layer": "over",
-      "values": {
-        "duration": 600,
         "delay": null,
         "curve": "linear"
       }

@@ -66,95 +66,83 @@
     },
     "vfx_chevron": {
       "samples": 0,
-      "expressions": 513
+      "expressions": 507
     },
     "vfx_shield": {
       "samples": 0,
-      "expressions": 481
+      "expressions": 475
     },
     "vfx_line_ribbon": {
       "samples": 0,
-      "expressions": 442
+      "expressions": 436
     },
     "vfx_line_head": {
       "samples": 0,
-      "expressions": 433
+      "expressions": 427
     },
     "vfx_probe": {
       "samples": 0,
-      "expressions": 178
+      "expressions": 172
     },
     "vfx_counter_add": {
       "samples": 0,
-      "expressions": 405
+      "expressions": 399
     },
     "vfx_counter_add_neg": {
       "samples": 0,
-      "expressions": 418
+      "expressions": 412
     },
     "vfx_counter_remove": {
       "samples": 0,
-      "expressions": 544
+      "expressions": 538
     },
     "vfx_shield_add": {
       "samples": 0,
-      "expressions": 456
+      "expressions": 450
     },
     "vfx_shield_remove": {
       "samples": 0,
-      "expressions": 417
+      "expressions": 411
     },
     "vfx_settle": {
       "samples": 0,
-      "expressions": 599
+      "expressions": 593
     },
     "vfx_highlight_shimmer": {
       "samples": 0,
-      "expressions": 383
+      "expressions": 377
     },
     "vfx_highlight_pop": {
       "samples": 0,
-      "expressions": 323
+      "expressions": 317
     },
     "vfx_mythic_arrival": {
       "samples": 0,
-      "expressions": 493
+      "expressions": 487
     },
     "vfx_mana_hit": {
       "samples": 0,
-      "expressions": 450
+      "expressions": 444
     },
     "vfx_mana_birth": {
       "samples": 0,
-      "expressions": 497
+      "expressions": 491
     },
     "vfx_stack_enter": {
       "samples": 0,
-      "expressions": 561
+      "expressions": 555
     },
     "vfx_stack_exit": {
       "samples": 0,
-      "expressions": 512
+      "expressions": 506
     },
     "vfx_mythic_stack": {
       "samples": 0,
-      "expressions": 662
+      "expressions": 656
     },
     "vfx_mythic_stack_outro": {
       "samples": 0,
-      "expressions": 506
-    },
-    "vfx_bounce": {
-      "samples": 0,
-      "expressions": 900
-    },
-    "vfx_loyalty_down": {
-      "samples": 0,
-      "expressions": 361
-    },
-    "vfx_loyalty_up": {
-      "samples": 0,
-      "expressions": 361
+      "expressions": 500
     }
   },
   "tests": {

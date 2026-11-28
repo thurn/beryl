@@ -173,10 +173,6 @@ fn each_case_of_the_data_is_found_on_one_act() {
                 kind: Counter::Shield,
                 count: 1,
             },
-            crate::protocol::CounterView {
-                kind: Counter::Loyalty,
-                count: 4,
-            },
         ];
         table_with_counters.objects.insert(obj.slot, obj);
     }
@@ -439,18 +435,6 @@ fn each_case_of_the_data_is_found_on_one_act() {
             vec![],
         ),
         ("loyalty", counters(Counter::Loyalty), &table, vec![]),
-        (
-            "loyalty up",
-            counters_count(Counter::Loyalty, 3),
-            &table,
-            vec![],
-        ),
-        (
-            "loyalty down",
-            counters_count(Counter::Loyalty, 3),
-            &table_with_counters,
-            vec![],
-        ),
         (
             "step begins",
             set(Fact::Turn {

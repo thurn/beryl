@@ -30,21 +30,15 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
                 }
             }
             Tally::Counters { counter, object } => {
+                if *counter == Counter::Loyalty {
+                    return Some("loyalty");
+                }
                 let count_of = |view: Option<&crate::protocol::ObjectView>| -> i32 {
                     view.and_then(|v| v.counters.iter().find(|c| c.kind == *counter))
                         .map_or(0, |c| c.count)
                 };
                 let now = count_of(Some(object));
                 let was = count_of(found.objects.get(&object.slot));
-                if *counter == Counter::Loyalty {
-                    // Arena sends sparks and a beam up from a planeswalker's loyalty when it
-                    // rises and down when it falls; a change of nothing keeps the plain case.
-                    return Some(match now.cmp(&was) {
-                        std::cmp::Ordering::Greater => "loyalty up",
-                        std::cmp::Ordering::Less => "loyalty down",
-                        std::cmp::Ordering::Equal => "loyalty",
-                    });
-                }
                 Some(match now.cmp(&was) {
                     std::cmp::Ordering::Greater => {
                         if *counter == Counter::Shield {

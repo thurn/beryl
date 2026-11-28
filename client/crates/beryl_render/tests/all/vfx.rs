@@ -622,29 +622,3 @@ fn mythic_stack_aura_hugs_the_card_in_its_colors_and_its_burst_fades() {
         "the burst is nearly gone by its end: {end} against {flash}"
     );
 }
-
-#[test]
-fn bounce_burst_stays_inside_its_quad_runs_warm_and_is_gone_by_its_end() {
-    let mut renderer = enhanced();
-    // A quad 2.4 card widths across and square, as the effect file draws it.
-    let tf = Affine3A::from_scale_rotation_translation(
-        Vec3::new(180.0, 180.0, 1.0),
-        Quat::IDENTITY,
-        Vec3::new(0.0, 0.0, 1.0),
-    );
-    let fire = [255, 128, 48, 255];
-    let shade = |renderer: &mut beryl_render::Renderer, t| {
-        render_vfx(
-            renderer,
-            Draw::vfx(tf, fire, Vfx::Bounce, [t, 1.0, 1.0, 1.0]),
-        )
-    };
-    let pic = shade(&mut renderer, 0.15);
-    for (x, y) in [(0, 0), (199, 0), (0, 199), (199, 199)] {
-        assert_eq!(pic.at(x, y), [0, 0, 0], "corner ({x},{y}) stays dark");
-    }
-    let [r, g, b] = channel_sums(&pic);
-    assert!(r > g && g > b, "the burst runs warm: {:?}", [r, g, b]);
-    let late = channel_sums(&shade(&mut renderer, 0.98));
-    assert!(late.iter().sum::<u64>() * 10 < [r, g, b].iter().sum::<u64>());
-}

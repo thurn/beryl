@@ -311,19 +311,6 @@ fn a_blow_bursts_on_what_it_strikes() {
     );
 }
 
-/// A permanent returned to its owner's hand bursts as it lifts away, and keeps the glow a
-/// bounced card already had.
-#[test]
-fn a_bounced_permanent_bursts() {
-    let bounced = vanish(
-        object(1),
-        Why::Return,
-        Some(card(1, ZoneName::Hand, Side::You)),
-    );
-    let names: Vec<_> = effects(&bounced).into_iter().map(|e| e.0).collect();
-    assert_eq!(names, ["glow", "bounce"]);
-}
-
 /// A spell that lands on the stack flares as it arrives, and a card that leaves the stack
 /// puffs as it goes, whether it flies to the battlefield, is countered or is a resolved instant
 /// or sorcery. Each of those keeps the effect it already had (a landing's settle, a counter's
