@@ -344,7 +344,7 @@ impl CountFloats {
             if let Some(number) = effect.number {
                 let by = counts.map_or(0, |counts| counts.change);
                 let (align, drift) =
-                    change_placement(number, by, life_style, data.verbs.count.drift);
+                    change_placement(number, (by, side), life_style, data.verbs.count.drift);
                 layer.anchor_float(
                     floats::LIFE_CHANGE[at],
                     life.at(Vec2::ZERO, align, offset + drift),
@@ -379,12 +379,23 @@ const fn signed_width(by: i32) -> usize {
 }
 
 /// The sampled number's alignment and offset relative to the life total.
-fn change_placement(number: NumberLook, by: i32, style: Life, drift: f32) -> (Vec2, Vec2) {
+fn change_placement(
+    number: NumberLook,
+    (by, side): (i32, Side),
+    style: Life,
+    drift: f32,
+) -> (Vec2, Vec2) {
     let drift = drift * number.drift;
     let above = number.origin == NumberOrigin::Above;
     let (left, offset, anchor) = match style.change {
         LifeChange::AroundTotal if above => (0.0, -HALF_LIFE + drift, Vec2::new(0.5, 1.0)),
         LifeChange::AroundTotal => (0.0, HALF_LIFE + drift, Vec2::new(0.5, 0.0)),
+        LifeChange::AwayFromEdge if side == Side::You => {
+            (0.0, -HALF_LIFE - drift.abs(), Vec2::new(0.5, 1.0))
+        }
+        // The opponent's total stands at the window's top edge with the phase's name under it,
+        // so its change floats out to the right of it, clear of a total of three digits.
+        LifeChange::AwayFromEdge => (-2.0 * HALF_LIFE - drift.abs(), 0.0, Vec2::new(0.0, 0.5)),
         LifeChange::BesideOrb => {
             // Measure the gain from the top of the orb art and the loss from its bottom.
             let half = orb::ART[3] * style.orb_scale / 2.0;

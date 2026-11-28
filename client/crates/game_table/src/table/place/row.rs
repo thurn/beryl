@@ -21,6 +21,9 @@ pub(super) struct RowFit {
     area: RowArea,
     y: f32,
     row: Row,
+    /// The rightmost any row of the same side reaches, past which no card scrolled off this
+    /// row's right end rests.
+    limit: f32,
 }
 
 /// The six rows' geometry. The table rebuilds it when it fits its camera to a new window.
@@ -30,8 +33,12 @@ pub(crate) struct RowFits([[RowFit; 3]; 2]);
 impl RowFits {
     pub(crate) fn new(layout: &Layout, camera: &Camera) -> Self {
         Self([Side::You, Side::Opponent].map(|side| {
-            ROWS.map(|row| {
-                let (area, y) = row_area((layout, camera), side, row);
+            let areas = ROWS.map(|row| row_area((layout, camera), side, row));
+            let limit = areas
+                .iter()
+                .map(|(area, _)| area.right)
+                .fold(f32::NEG_INFINITY, f32::max);
+            areas.map(|(area, y)| {
                 // The reachable check can miss one grid cell at either edge of the strip.
                 let row = Row::new(
                     [area.left, area.right],
@@ -40,7 +47,12 @@ impl RowFits {
                     camera,
                     (camera.data.card.width, layout.strip + 2.0 * CELL),
                 );
-                RowFit { area, y, row }
+                RowFit {
+                    area,
+                    y,
+                    row,
+                    limit,
+                }
             })
         }))
     }
@@ -196,17 +208,10 @@ fn row_rules(
     zoom: f32,
 ) -> (Option<FittedRow>, f32, Row) {
     let RowFit {
-        area,
         row: container,
+        limit,
         ..
     } = fit;
-    // The rightmost any row of the layout reaches, past which no card scrolled off this row's
-    // right end rests.
-    let rights = match &layout.fitted {
-        Some(rows) => rows[side_index(side)].map(|row| row.area.right),
-        None => [layout.creatures, layout.lands, layout.others].map(|row| row.right),
-    };
-    let limit = rights.into_iter().fold(area.right, f32::max);
     let fitted = layout
         .fitted
         .map(|rows| rows[side_index(side)][row_index(row)]);

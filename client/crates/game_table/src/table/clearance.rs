@@ -27,7 +27,7 @@ pub fn row_area((layout, camera): (&Layout, &Camera), side: Side, row: RowName) 
         return (area, area.y);
     }
     let (area, y) = left_of_stack((layout, camera), side, row);
-    let area = inside_battlefield((layout, camera), (area, y));
+    let area = inside_battlefield((layout, camera), (side, row), (area, y));
     let area = clear_of_life((layout, camera), side, row, (area, y));
     (right_of_shared_piles((layout, camera), (area, y)), y)
 }
@@ -36,11 +36,19 @@ pub fn row_area((layout, camera): (&Layout, &Camera), side: Side, row: RowName) 
 /// (`Layout::camera_area`), a `layout.gap` inside each edge. The landscape layout runs from a
 /// short phone to an iPad, and its rows reach further across the table than an iPad shows, so
 /// that a wide phone, which shows more of the table's width, gives its rows that room. A
-/// layout fitted to the whole window keeps its rows' areas.
-fn inside_battlefield((layout, camera): (&Layout, &Camera), (area, y): (RowArea, f32)) -> RowArea {
-    let Some(field) = layout.camera_area else {
+/// layout fitted to the whole window keeps its rows' areas. The viewer's back rows also keep
+/// `Layout::dock_room` free at the right, where the prompt's buttons stack.
+fn inside_battlefield(
+    (layout, camera): (&Layout, &Camera),
+    (side, row): (Side, RowName),
+    (area, y): (RowArea, f32),
+) -> RowArea {
+    let Some(mut field) = layout.camera_area else {
         return area;
     };
+    if side == Side::You && row != RowName::Creatures {
+        field.width -= layout.dock_room;
+    }
     // Along a line of the table at one height, a point's place across the screen is linear in
     // its x. A card's edge runs the length of an untapped card, and of its two ends the one
     // further out on screen meets the battlefield's edge first.

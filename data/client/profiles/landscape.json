@@ -70,7 +70,7 @@
     },
     "bands": {
       "side": 8,
-      "opponent_strip": 46,
+      "opponent_strip": 52,
       "you_strip": 44,
       "hand_width": 120,
       "hand_share": 0.1,
@@ -86,7 +86,7 @@
         "opponent": {
           "width": 44,
           "x": [27, 72, 117],
-          "below_safe": 23
+          "below_safe": 31
         }
       },
       "shared_piles": {
@@ -100,7 +100,8 @@
         "count_room": 32,
         "depth": 400,
         "step_depth": 1.5,
-        "side_width": 124
+        "side_width": 124,
+        "side_right": 52
       },
       "hand": {
         "depth": 300,
@@ -113,7 +114,7 @@
         "width": 23,
         "step": 14,
         "rise": -2,
-        "right": 27,
+        "right": 64,
         "room": 4,
         "depth": 320,
         "step_depth": 1.5,
@@ -130,8 +131,10 @@
       "dock_gap": 6,
       "button_height": 44,
       "pool_offset": [-55, -8],
+      "opponent_life_below_safe": 34,
+      "dock_room": 118,
       "rows": {
-        "least_width": 26,
+        "least_width": 48,
         "land_least": 0.15,
         "land_least_height": 36,
         "land_width": 1000,
@@ -168,7 +171,7 @@
       "orb_scale": 0.5,
       "text": "title",
       "opening_hides_viewer": true,
-      "change": "around_total",
+      "change": "away_from_edge",
       "mark_minimum": 52
     }
   },
@@ -241,7 +244,7 @@
     },
     "opening": {
       "region": "safe_area",
-      "inset": [14, 0, 0, 0]
+      "inset": [36, 0, 0, 0]
     },
     "result": {
       "region": "safe_area"
@@ -263,7 +266,7 @@
     },
     "revealed.pile": {
       "region": "opponent_strip",
-      "inset": [0, 0, 0, 28],
+      "inset": [0, 0, 0, 145],
       "max_width": 52
     },
     "settings.sheet": {

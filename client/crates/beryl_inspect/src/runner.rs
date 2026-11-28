@@ -149,6 +149,14 @@ pub fn tests(filter: &str, windows: Windows) -> Result<Vec<Test>, String> {
                 && let Ok(profile) = crate::pages::inspection_profile(name)
             {
                 Windows::Profile(profile).windows()
+            } else if let Some(story) = &story
+                && let Ok(data) = crate::data::checkout_ref()
+                && let authored = data.profiles.for_size(story.header().window)
+                && authored.size_class == class
+            {
+                // A story plays in the windows of the profile its authored window selects, so
+                // one drawn for a phone held upright is not judged in the landscape windows.
+                authored.test_windows().collect()
             } else {
                 Windows::Class(class).windows()
             }

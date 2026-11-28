@@ -30,6 +30,15 @@ pub struct Banded {
     /// crowded row overlap and scroll.
     #[serde(default)]
     pub rows: Option<Rows>,
+    /// The least distance from the top of the safe area to the middle of the opponent's life
+    /// total, in logical points, so that what the HUD draws around it, a change of life or
+    /// combat damage, stays in the window where the opponent's strip is at its top edge.
+    #[serde(default, deserialize_with = "nonnegative")]
+    pub opponent_life_below_safe: f32,
+    /// The room the viewer's lands and other permanents keep free at the battlefield's right,
+    /// in logical points, where the prompt's buttons stack upward from the viewer's strip.
+    #[serde(default, deserialize_with = "nonnegative")]
+    pub dock_room: f32,
 }
 
 /// How a banded table's battlefield rows shrink to fit their cards.
@@ -112,6 +121,10 @@ pub struct Stack {
     /// Either way they are `width` wide unless that would leave a creature no strip to press.
     #[serde(default, deserialize_with = "nonnegative")]
     pub side_width: f32,
+    /// The room the column keeps free at its right, in logical points, where the HUD's phase
+    /// icon stands at the right end of the middle band.
+    #[serde(default, deserialize_with = "nonnegative")]
+    pub side_right: f32,
     #[serde(deserialize_with = "positive")]
     pub width: f32,
     #[serde(deserialize_with = "positive")]

@@ -265,8 +265,13 @@ impl LifeText {
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum LifeChange {
+    /// A gain above the total and a loss below it.
     AroundTotal,
     BesideOrb,
+    /// Above the viewer's total and to the right of the opponent's, whether a gain or a loss,
+    /// so that on a short window, whose opponent's total stands at its top edge, the change
+    /// stays in the window.
+    AwayFromEdge,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]

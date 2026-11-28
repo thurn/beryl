@@ -518,8 +518,9 @@ pub(super) fn layout(profile: &ProfileData, window: Window, data: Banded) -> Lay
     let (shared_piles, shared_pile_scale) = shared_piles(&camera, &bands, data);
     let target = profile.checks.target_points;
     let middle = bands.middle.middle();
+    let stack_right = bands.right - data.stack.side_right;
     let stack_left = if data.stack.side_width > 0.0 {
-        (bands.right - data.stack.side_width).max(bands.left)
+        (stack_right - data.stack.side_width).max(bands.left)
     } else {
         bands.left
     };
@@ -533,14 +534,18 @@ pub(super) fn layout(profile: &ProfileData, window: Window, data: Banded) -> Lay
         height: stack_height,
         step: data.stack.step,
         left: stack_left,
-        right: bands.right,
+        right: stack_right,
         count_room: data.stack.count_room,
         depth: data.stack.depth,
         step_depth: data.stack.step_depth,
         ends: data.stack.ends,
         shared_ends: data.stack.shared_ends,
     };
-    let anchor = |strip: Band| life_anchor(window, strip.middle(), data.pool_offset);
+    let anchor = |y: f32| life_anchor(window, y, data.pool_offset);
+    let opponent_life = bands
+        .opponent_strip
+        .middle()
+        .max(window.safe_area.top + data.opponent_life_below_safe);
     Layout {
         shape: crate::table::TableShape::PerPlayerPiles,
         camera: camera.data,
@@ -585,7 +590,7 @@ pub(super) fn layout(profile: &ProfileData, window: Window, data: Banded) -> Lay
             (data, sizes, table.camera.card),
         ),
         opponent_hand: opponent_hand(window, &bands, data, table.camera.card),
-        players: [anchor(bands.your_strip), anchor(bands.opponent_strip)],
+        players: [anchor(bands.your_strip.middle()), anchor(opponent_life)],
         life_dock: Some(LifeDock {
             gap: data.dock_gap,
             middle: bands.your_strip.middle(),
@@ -609,5 +614,6 @@ pub(super) fn layout(profile: &ProfileData, window: Window, data: Banded) -> Lay
         fitted: None,
         fitted_piles: None,
         tabletop_shade: None,
+        dock_room: data.dock_room,
     }
 }
