@@ -1111,13 +1111,19 @@ plays that timing. `just client check` checks the motion in a recording, and
   moves under it. An ability and the line to its source stay a moment after what
   the ability did, and go in one tick. Every arrow and line is over everything
   at rest and under what flies. A browser with no WebGL draws each as a path
-  instead. A cyan arc runs from a spell or ability to its target until it
-  resolves. A thin line joins an ability to its source from the frame it lifts.
-  A thin gold line runs from a blocker to its attacker until combat damage is
-  done. An attacker has no line to the player, only its chevron, with a lit glow
-  along the card's top edge (UrGalw_f35w 20:55.8, I3Te0m1bBFw 31:35.05,
-  bJQDi6NIrZA 55:08.5, IEXcjBn3BXk 20:39.3, IEXcjBn3BXk 22:21.5, sMpAJ0HKDdg
-  54:50, IEXcjBn3BXk 25:52.5). Beryl: 66 ms, 0 ms after its cause, in place.
+  instead. In the Enhanced tier a target arrow's body is layered as Arena's
+  intention-line material is: a noise layer and a finer one drifting slowly at
+  different speeds and directions along the line, over a static core, and its
+  spear head is crowned with a slowly turning sunburst of thin rays at the tip.
+  Attack, block and source lines have no sunburst. A cyan arc runs from a spell
+  or ability to its target until it resolves. A thin line joins an ability to
+  its source from the frame it lifts. A thin gold line runs from a blocker to
+  its attacker until combat damage is done. An attacker has no line to the
+  player, only its chevron, with a lit glow along the card's top edge
+  (UrGalw_f35w 20:55.8, I3Te0m1bBFw 31:35.05, bJQDi6NIrZA 55:08.5, IEXcjBn3BXk
+  20:39.3, IEXcjBn3BXk 22:21.5, sMpAJ0HKDdg 54:50, IEXcjBn3BXk 25:52.5,
+  UrGalw_f35w 19:13, UrGalw_f35w 19:16.5). Beryl: 66 ms, 0 ms after its cause,
+  in place.
 - **mark.** A mark from the list below on a card, an ability or a player, from
   the step that begins it to the step that ends it. The light of what may be
   picked comes up over a moment, on all of it at once. Every other mark is there

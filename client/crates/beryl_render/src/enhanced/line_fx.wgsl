@@ -140,16 +140,35 @@ fn shade_line_ribbon(
         env = enter * rise * tuck;
     }
 
-    // Dual-layer forward-scrolling procedural plasma wisps along continuous arc length.
+    // Scrolling layers, after the layer stack of Arena's targeting arrow material: a noise layer
+    // tiled twice across the line drifting at (-0.04, -0.04) texture lengths a second, a finer
+    // extra-noise layer tiled three times drifting at (0.02, -0.08), and a static core pattern
+    // that does not move. One noise cell stands for a quarter of a texture tile, so the drift
+    // speeds are multiplied by 4 to read the same on screen. Combat beams and source lines keep
+    // their own faster scroll.
     let along_tile = v * max(len_ratio * 0.28, 1.8);
-    let n1 = vfx_noise(vec2<f32>(
-        u * 2.4 - 0.22 * time_s,
-        along_tile * 1.45 - pal.speed * 0.72 * time_s,
-    ));
-    let n2 = vfx_noise(vec2<f32>(
-        u * 4.6 + 0.15 * time_s,
-        along_tile * 3.10 - pal.speed * 1.55 * time_s,
-    ));
+    var n1: f32;
+    var n2: f32;
+    if (is_beam || is_source) {
+        n1 = vfx_noise(vec2<f32>(
+            u * 2.4 - 0.22 * time_s,
+            along_tile * 1.45 - pal.speed * 0.72 * time_s,
+        ));
+        n2 = vfx_noise(vec2<f32>(
+            u * 4.6 + 0.15 * time_s,
+            along_tile * 3.10 - pal.speed * 1.55 * time_s,
+        ));
+    } else {
+        n1 = vfx_noise(vec2<f32>(
+            u * 2.0 + 0.32 * time_s,
+            along_tile * 2.0 + 0.32 * time_s,
+        ));
+        n2 = vfx_noise(vec2<f32>(
+            u * 3.0 - 0.24 * time_s,
+            along_tile * 3.0 + 0.96 * time_s,
+        ));
+    }
+    let core_static = 0.86 + 0.28 * vfx_noise(vec2<f32>(u * 1.5, along_tile * 2.2));
     let wisp = smoothstep(0.18, 0.84, n1 * 0.52 + n2 * 0.48);
 
     // Tight crisp centerline inside a saturated plasma body and controlled outer glow halo.
@@ -174,7 +193,7 @@ fn shade_line_ribbon(
     let add_rgb = (
         pal.outer * halo_x * (0.50 * energy)
         + pal.mid * body_x * (0.98 * energy)
-        + pal.core * core_x * (1.62 * (0.82 + 0.36 * wisp))
+        + pal.core * core_x * core_static * (1.62 * (0.82 + 0.36 * wisp))
     ) * strength;
 
     return vec4<f32>(body_rgb + add_rgb, body_alpha);
@@ -239,6 +258,19 @@ fn shade_line_head(
 
     let strength = pal.intensity * fade;
 
+    // Sunburst flourish at the head of a targeting arrow, after Arena's `Mat_SunBurst` quad: an
+    // additive star of thin rays centered on the tip, turning slowly, brightest at the tip and
+    // gone before the padded quad's edge. Combat beams and source lines have none.
+    var sunburst = 0.0;
+    if (style == LINE_STYLE_AIM || style == LINE_STYLE_FRIENDLY || style == LINE_STYLE_HOSTILE) {
+        let from_tip = vec2<f32>(p.x - half_l, hy * half_w);
+        let radius = length(from_tip);
+        let angle = atan2(from_tip.y, from_tip.x);
+        let rays = pow(abs(cos(angle * 5.0 + 0.45 * time_s)), 10.0)
+            * (0.6 + 0.4 * pow(abs(cos(angle * 3.0 - 0.3 * time_s)), 2.0));
+        sunburst = rays * exp(-radius / 0.55) * smoothstep(0.0, 0.10, radius) * q_edge * 0.5;
+    }
+
     // Solid premultiplied facet body keeps the spearhead razor-sharp over bright card art.
     let body_alpha = clamp(inside * 0.88 * strength, 0.0, 0.94);
     let facet_col = mix(pal.outer, pal.mid, clamp(0.50 + 0.32 * ridge + 0.18 * shimmer, 0.0, 1.0));
@@ -250,6 +282,7 @@ fn shade_line_head(
         + pal.mid * rim * (0.96 * pulse)
         + pal.core * ridge * (1.42 * pulse)
         + pal.core * tip_hot * (0.72 * pulse)
+        + pal.mid * sunburst * (1.0 - inside)
     ) * strength;
 
     return vec4<f32>(body_rgb + add_rgb, body_alpha);

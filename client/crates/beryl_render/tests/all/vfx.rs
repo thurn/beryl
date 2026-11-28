@@ -256,6 +256,46 @@ fn enhanced_line_ribbons_and_spearheads_render_distinct_arena_palettes_in_layer_
     }
 }
 
+#[test]
+fn target_arrow_head_has_a_sunburst_that_combat_beams_lack() {
+    let mut renderer = enhanced();
+    let head_tf = Affine3A::from_scale_rotation_translation(
+        Vec3::new(90.0, 50.0, 1.0),
+        Quat::IDENTITY,
+        Vec3::new(0.0, 0.0, 1.0),
+    );
+    let mut lit = |style: LineStyle, time_s: f32| {
+        let picture = render_layer_vfx(
+            &mut renderer,
+            Draw::vfx_line_head(
+                head_tf,
+                1.0,
+                style,
+                [time_s, 1.0, 0.2, vfx::LINE_HEAD_ASPECT],
+            ),
+        );
+        let count = picture
+            .pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|pixel| pixel[..3].iter().any(|&channel| channel > 6))
+            .count();
+        (count, picture)
+    };
+    let (aim_lit, aim_start) = lit(LineStyle::Aim, 0.0);
+    let (attack_lit, _) = lit(LineStyle::Attack, 0.0);
+    let (_, aim_later) = lit(LineStyle::Aim, 1.5);
+    assert!(
+        aim_lit > attack_lit,
+        "the sunburst lights more of the quad than a combat head: {aim_lit} vs {attack_lit}"
+    );
+    assert_ne!(
+        aim_start.pixels, aim_later.pixels,
+        "the sunburst's rays turn over time"
+    );
+}
+
 fn mean_radius(picture: &Picture) -> f64 {
     let width = picture.width;
     let height = u32::try_from(picture.pixels.len() / 4).expect("pixel count") / width;
