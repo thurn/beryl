@@ -9,8 +9,8 @@ use beryl_engine::{
     apply, next, observe,
 };
 use beryl_search::{
-    AGENTS, AgentDecision, CHAMPION, CardValues, DEEP_SEARCHER, DEEP_WORK, Family, GameAgent,
-    Knowledge, RETIRED, agent_at_work, champion_at, deep_family,
+    AGENTS, APP_OPPONENT, AgentDecision, CHAMPION, CardValues, DEEP_SEARCHER, DEEP_WORK, Family,
+    GameAgent, Knowledge, RETIRED, agent_at_work, champion_at, deep_family,
 };
 
 use crate::common::{SMALL_WORK, cheap};
@@ -156,7 +156,7 @@ fn the_champion_is_offered_alone_and_named_with_its_work() {
     );
     assert_eq!(champion_at(DEEP_WORK), CHAMPION);
     let name = champion_at(20_000_000);
-    assert_eq!(name, format!("{DEEP_SEARCHER}@20M"));
+    assert_eq!(name, format!("{APP_OPPONENT}@20M"));
     let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [VANILLA, VANILLA]).unwrap();
     assert!(agent_at_work(&name, &t, 1).is_some());
     assert!(agent_at_work(CHAMPION, &t, 1).is_none());

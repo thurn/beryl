@@ -223,8 +223,9 @@ pub struct AgentInfo {
     pub new: fn(t: &GameTable, seed: u64, budget: Budget) -> Box<dyn GameAgent + Send>,
 }
 
-/// Every agent a human is offered: the ladder's champion alone. The desktop and phone apps
-/// offer it at the work a decision the start screen's effort slider sets ([`champion_at`]).
+/// Every agent a human is offered: the app's opponent ([`APP_OPPONENT`]) alone. The desktop and
+/// phone apps offer it at the work a decision the start screen's effort slider sets
+/// ([`champion_at`]).
 pub static AGENTS: &[AgentInfo] = &[AgentInfo {
     name: CHAMPION,
     title: "Deep Searcher",
@@ -232,11 +233,11 @@ pub static AGENTS: &[AgentInfo] = &[AgentInfo {
     new: deep_searcher,
 }];
 
-/// The registry name of the ladder's champion at [`DEEP_WORK`], under which replays of games
+/// The registry name of the app's opponent at [`DEEP_WORK`], under which replays of games
 /// against it at that work are recorded.
 pub const CHAMPION: &str = "pimc72-hidden-30m-anchor";
 
-/// The name of the ladder's champion searching `work` engine steps a decision: [`CHAMPION`]
+/// The name of the app's opponent searching `work` engine steps a decision: [`CHAMPION`]
 /// at [`DEEP_WORK`], and otherwise its family and work in the ladder's form
 /// (`family@20M`), which [`agent_at_work`] builds and the CLI's tools read as an entrant.
 #[must_use]
@@ -245,9 +246,9 @@ pub fn champion_at(work: u64) -> String {
         return CHAMPION.to_owned();
     }
     if work.is_multiple_of(1_000_000) {
-        format!("{DEEP_SEARCHER}@{}M", work / 1_000_000)
+        format!("{APP_OPPONENT}@{}M", work / 1_000_000)
     } else {
-        format!("{DEEP_SEARCHER}@{work}")
+        format!("{APP_OPPONENT}@{work}")
     }
 }
 
@@ -406,11 +407,25 @@ pub const DEEP_SEER: Family = Family {
 /// every other decision it deals 72 worlds as PIMC does. It spends up to 30M engine steps a
 /// decision across all cores, regardless of the caller's `budget`.
 ///
-/// The ladder's champion: always the current best fair agent, so a
-/// promotion changes [`DEEP_SEARCHER`], and its comment names the match that made it.
+/// It plays [`APP_OPPONENT`], which is the ladder's champion or a rung being tried in the app
+/// ahead of its match.
 fn deep_searcher(t: &GameTable, seed: u64, _budget: Budget) -> Box<dyn GameAgent + Send> {
-    deep_family(t, seed, DEEP_SEARCHER, DEEP_WORK)
+    deep_family(t, seed, APP_OPPONENT, DEEP_WORK)
 }
+
+/// The family the desktop and phone apps play against. It is [`DEEP_SEARCHER`] with `cede`,
+/// which stops the search once greedy's default move can no longer be overturned, so the
+/// opponent stops pausing for seconds at decisions where every candidate scores alike. The
+/// ladder has not yet measured `cede` (`docs/ai-plan.md` §6.11): it is played here ahead of its
+/// match, and the ladder's tools keep playing [`DEEP_SEARCHER`] as the champion. When the
+/// match promotes `cede` or fails it, this becomes [`DEEP_SEARCHER`] again.
+pub const APP_OPPONENT: Family = Family {
+    options: Options {
+        cede: true,
+        ..DEEP_SEARCHER.options
+    },
+    ..DEEP_SEARCHER
+};
 
 /// The Deep Searcher's family, the ladder's champion, which `beryl_cli ladder` plays at the
 /// proxy budget unless told otherwise.
