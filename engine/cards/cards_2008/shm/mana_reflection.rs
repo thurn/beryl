@@ -56,7 +56,7 @@ pub mod scenarios {
         // rider apply to all of it: both {W} of {W}{W} pay for the Elemental Flickerwisp, which
         // then can't be countered.
         Scenario::new("Mana Reflection doubles Cavern of Souls' restricted mana")
-            .interaction(&[Card::CavernOfSouls, Card::Flickerwisp, Card::Counterspell])
+            .interaction(&[Card::CavernOfSouls, Card::Flickerwisp])
             .battlefield(P0, &[Card::ManaReflection, Card::Island])
             .hand(P0, &[Card::CavernOfSouls, Card::Flickerwisp])
             .battlefield(P1, &[Card::Island, Card::Island])
