@@ -289,3 +289,102 @@ fn a_key_types_its_text_unless_it_is_a_chord_or_a_control_character() {
         "Cmd+C copies, and types nothing"
     );
 }
+
+fn moved(x: f64, y: f64) -> WindowEvent {
+    WindowEvent::CursorMoved {
+        device_id: DEVICE,
+        position: PhysicalPosition::new(x, y),
+    }
+}
+
+fn left(state: ElementState) -> WindowEvent {
+    WindowEvent::MouseInput {
+        device_id: DEVICE,
+        state,
+        button: MouseButton::Left,
+    }
+}
+
+/// A bug report's frame log showed a drag's move events reaching the app up to 107 ms late and
+/// in bursts, so the dragged card trailed the cursor. While a button is held, the card follows
+/// the position the host reads from the system, and the late events, which say where the
+/// pointer was, move nothing.
+#[test]
+fn a_held_button_follows_the_system_pointer_not_late_moves() {
+    let mut translator = translator();
+    translator.sample_while_held();
+    let start = Vec2::new(400.0, 470.0);
+    assert_eq!(
+        translate(&mut translator, &moved(800.0, 940.0)),
+        Some(mouse(PointerPhase::Move, start, Button::None, Vec2::ZERO))
+    );
+    assert_eq!(
+        translator.sampled(PhysicalPosition::new(900.0, 900.0)),
+        None
+    );
+    assert_eq!(
+        translate(&mut translator, &left(ElementState::Pressed)),
+        Some(mouse(
+            PointerPhase::Down,
+            start,
+            Button::Primary,
+            Vec2::ZERO
+        ))
+    );
+    // The system's pointer has gone on ahead of the events that have arrived.
+    let now = Vec2::new(560.0, 250.0);
+    assert_eq!(
+        translator.sampled(PhysicalPosition::new(1120.0, 500.0)),
+        Some(mouse(PointerPhase::Move, now, Button::None, Vec2::ZERO))
+    );
+    assert_eq!(
+        translator.sampled(PhysicalPosition::new(1120.0, 500.0)),
+        None
+    );
+    for (x, y) in [(806.0, 920.0), (875.0, 801.0), (987.0, 650.0)] {
+        assert_eq!(translate(&mut translator, &moved(x, y)), None);
+    }
+    // The release happens where its own event says, after the last late move.
+    assert_eq!(
+        translate(&mut translator, &left(ElementState::Released)),
+        Some(mouse(
+            PointerPhase::Up,
+            Vec2::new(493.5, 325.0),
+            Button::Primary,
+            Vec2::ZERO
+        ))
+    );
+    assert_eq!(
+        translator.sampled(PhysicalPosition::new(1200.0, 400.0)),
+        None
+    );
+    assert_eq!(
+        translate(&mut translator, &moved(1200.0, 400.0)),
+        Some(mouse(
+            PointerPhase::Move,
+            Vec2::new(600.0, 200.0),
+            Button::None,
+            Vec2::ZERO
+        ))
+    );
+}
+
+/// A host that cannot read the system's pointer gets every move event, held or not.
+#[test]
+fn without_sampling_a_drag_moves_with_its_events() {
+    let mut translator = translator();
+    translate(&mut translator, &left(ElementState::Pressed));
+    assert_eq!(
+        translator.sampled(PhysicalPosition::new(100.0, 100.0)),
+        None
+    );
+    assert_eq!(
+        translate(&mut translator, &moved(300.0, 200.0)),
+        Some(mouse(
+            PointerPhase::Move,
+            Vec2::new(150.0, 100.0),
+            Button::None,
+            Vec2::ZERO
+        ))
+    );
+}

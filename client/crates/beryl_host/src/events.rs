@@ -18,13 +18,22 @@ use winit::keyboard::{KeyCode as WinitKey, ModifiersState, PhysicalKey};
 const MOUSE: u8 = 0;
 
 /// What the translator remembers between events: the window's size and scale, where the mouse
-/// is and which modifier keys are held.
+/// is, which mouse buttons and modifier keys are held, and whether the host reads the pointer's
+/// position from the system while a button is held.
 #[derive(Clone, Copy, Debug)]
 pub struct Translator {
     size: PhysicalSize<u32>,
     scale: f64,
-    /// The mouse's last position, in logical points.
+    /// The mouse's position in its last event, in logical points. A press, release or wheel
+    /// turn happens here.
     cursor: Vec2,
+    /// Where the client was last told the mouse is, in logical points.
+    told: Vec2,
+    /// The mouse buttons held, one bit for each of `Button::Primary`, `Secondary` and `Middle`.
+    held: u8,
+    /// Whether the host reads the pointer's position from the system (`sampled`) while a
+    /// button is held. Then a move event during a drag tells the client nothing itself.
+    sampling: bool,
     modifiers: Modifiers,
 }
 
@@ -35,8 +44,37 @@ impl Translator {
             size,
             scale,
             cursor: Vec2::ZERO,
+            told: Vec2::ZERO,
+            held: 0,
+            sampling: false,
             modifiers: Modifiers::default(),
         }
+    }
+
+    /// Has the client follow the pointer's position as the host reads it from the system
+    /// (`sampled`) while a mouse button is held, rather than as move events give it.
+    ///
+    /// On macOS the move events of a drag can reach the app up to a tenth of a second after the
+    /// system stamped them, and then all at once, while the cursor itself moves on time. A card
+    /// dragged by those events trails the cursor. The system's current position does not lag.
+    pub fn sample_while_held(&mut self) {
+        self.sampling = true;
+    }
+
+    /// Whether a mouse button is held.
+    pub fn held(&self) -> bool {
+        self.held != 0
+    }
+
+    /// The `Input` for the pointer the host read from the system at `position`: a move, when a
+    /// mouse button is held and the client was told some other position; otherwise none.
+    pub fn sampled(&mut self, position: PhysicalPosition<f64>) -> Option<Input> {
+        let position = self.logical(position);
+        if !self.sampling || !self.held() || position == self.told {
+            return None;
+        }
+        self.told = position;
+        Some(self.pointer(PointerPhase::Move, Button::None, Vec2::ZERO, position))
     }
 
     /// The `Input` for `event`, if it is one the client takes. Key events go through `key`,
@@ -52,6 +90,10 @@ impl Translator {
             }
             WindowEvent::CursorMoved { position, .. } => {
                 self.cursor = self.logical(*position);
+                if self.sampling && self.held() {
+                    // The host follows this event with the position it reads from the system.
+                    return None;
+                }
                 Some(self.mouse(PointerPhase::Move, Button::None, Vec2::ZERO))
             }
             WindowEvent::CursorLeft { .. } => {
@@ -64,6 +106,15 @@ impl Translator {
                     MouseButton::Middle => Button::Middle,
                     _ => return None,
                 };
+                let bit = match button {
+                    Button::Primary => 1,
+                    Button::Secondary => 2,
+                    _ => 4,
+                };
+                match state {
+                    ElementState::Pressed => self.held |= bit,
+                    ElementState::Released => self.held &= !bit,
+                }
                 Some(self.mouse(phase(*state), button, Vec2::ZERO))
             }
             WindowEvent::MouseWheel { delta, .. } => {
@@ -170,12 +221,18 @@ impl Translator {
         Vec2::new(position.x, position.y)
     }
 
-    fn mouse(&self, phase: PointerPhase, button: Button, wheel: Vec2) -> Input {
+    /// A mouse event at the position of the mouse's last event.
+    fn mouse(&mut self, phase: PointerPhase, button: Button, wheel: Vec2) -> Input {
+        self.told = self.cursor;
+        self.pointer(phase, button, wheel, self.cursor)
+    }
+
+    fn pointer(&self, phase: PointerPhase, button: Button, wheel: Vec2, position: Vec2) -> Input {
         Input::Device(DeviceInput::Pointer(Pointer {
             id: MOUSE,
             kind: PointerKind::Mouse,
             phase,
-            position: self.cursor,
+            position,
             button,
             wheel,
             modifiers: self.modifiers,

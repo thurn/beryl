@@ -1,6 +1,6 @@
 //! The macOS calls the desktop host makes that winit does not: a display link that paces frames
-//! at the display's highest rate, and the time macOS stamped each mouse and key event. Each
-//! `unsafe` block here is the one platform call that needs it.
+//! at the display's highest rate, the time macOS stamped each mouse and key event, and where
+//! the pointer is now. Each `unsafe` block here is the one platform call that needs it.
 
 use std::cell::Cell;
 use std::ptr::NonNull;
@@ -12,6 +12,7 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_se
 use objc2_app_kit::{NSApplication, NSEventType, NSView};
 use objc2_foundation::{NSObject, NSRunLoop, NSRunLoopCommonModes};
 use objc2_quartz_core::{CACurrentMediaTime, CADisplayLink, CAFrameRateRange};
+use winit::dpi::PhysicalPosition;
 use winit::event_loop::EventLoopProxy;
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::Window;
@@ -220,4 +221,33 @@ pub fn event_stamp() -> Option<Instant> {
     } else {
         Some(now)
     }
+}
+
+/// Where the pointer is now over `window`'s content view, in physical pixels from its top left,
+/// as the window server has it rather than as the mouse events waiting for the app say. `None`
+/// where the window has no `AppKit` view or this is not the main thread.
+///
+/// A frame log from real play showed the move events of a drag reaching the app up to 107 ms
+/// after macOS stamped them, in bursts, while the main thread was idle and hover moves arrived
+/// within 12 ms. The cursor on screen does not wait for those events, so a card that followed
+/// them trailed it. `NSWindow`'s `mouseLocationOutsideOfEventStream` is the position "regardless
+/// of the current event being handled or of any events pending".
+#[expect(
+    unsafe_code,
+    reason = "reading the content view from winit's raw AppKit handle"
+)]
+pub fn pointer_now(window: &Window) -> Option<PhysicalPosition<f64>> {
+    MainThreadMarker::new()?;
+    let RawWindowHandle::AppKit(handle) = window.window_handle().ok()?.as_raw() else {
+        return None;
+    };
+    let view: NonNull<NSView> = handle.ns_view.cast();
+    // SAFETY: winit's AppKit handle points at the window's live content view, which outlives
+    // this call, and it is used only on the main thread.
+    let view: &NSView = unsafe { view.as_ref() };
+    let in_window = view.window()?.mouseLocationOutsideOfEventStream();
+    // winit's view is flipped, so this is from its top left, as winit's own mouse events are.
+    let in_view = view.convertPoint_fromView(in_window, None);
+    let scale = window.scale_factor();
+    Some(PhysicalPosition::new(in_view.x * scale, in_view.y * scale))
 }

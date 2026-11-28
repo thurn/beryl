@@ -276,7 +276,15 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
             )
         });
         let (client, mut feed) = self.client.take().ok_or("the window opened twice")?;
-        let translator = Translator::new(size, window.scale_factor());
+        #[cfg_attr(
+            not(target_os = "macos"),
+            expect(unused_mut, reason = "only macOS samples")
+        )]
+        let mut translator = Translator::new(size, window.scale_factor());
+        #[cfg(target_os = "macos")]
+        if crate::macos::pointer_now(&window).is_some() {
+            translator.sample_while_held();
+        }
         crate::threads::interactive_thread();
         feed.opened(&Opened {
             display_hz,
@@ -365,6 +373,7 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
             return;
         };
         let tier = running.frames.client().tier();
+        sample_pointer(running);
         running.screen.begin(tick);
         let drawn = running.frames.tick_with_cadence(
             now,
@@ -540,6 +549,9 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
             }
             running.frames.handle_stamped(input, event_stamp(&event));
         }
+        if matches!(event, WindowEvent::CursorMoved { .. }) {
+            sample_pointer(running);
+        }
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
@@ -581,6 +593,22 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
         };
         event_loop.set_control_flow(flow);
     }
+}
+
+/// While a mouse button is held, tells the client where the pointer is now, as the system has
+/// it (`Translator::sample_while_held`): before each frame, so the frame draws a dragged card
+/// under the cursor, and on each move event, so a drag keeps frames coming. The move is stamped
+/// with the time it was read.
+fn sample_pointer(running: &mut Running) {
+    #[cfg(target_os = "macos")]
+    if running.translator.held()
+        && let Some(position) = crate::macos::pointer_now(&running.window)
+        && let Some(input) = running.translator.sampled(position)
+    {
+        running.frames.handle_stamped(input, Some(Instant::now()));
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = running;
 }
 
 /// When the operating system stamped the mouse or key event behind `event`, where the host can
