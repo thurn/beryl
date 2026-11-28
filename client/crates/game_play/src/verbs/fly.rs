@@ -29,7 +29,7 @@ use std::f32::consts::PI;
 use super::{StepIn, StepOut};
 use game_table::table::Camera;
 use kit_base::data::profiles::HeldDraw;
-use kit_base::data::verbs::{ApexNode, Bowing, Fly, RelativeNode, StraightSpline};
+use kit_base::data::verbs::{ApexNode, Bowing, Fly, RelativeNode, StraightSpline, Turn};
 use kit_base::pose::{
     Bow, HermiteCurve, MAX_SPLINE_INTERIOR, Pose, Segment, Shape, Spline, SplineNode,
 };
@@ -258,6 +258,17 @@ fn into_safe_area(corners: &[Vec2], camera: &Camera) -> Vec2 {
 /// Whether a card's face changes on its way from `from` to `to`.
 fn turns(from: Pose, to: Pose) -> bool {
     (from.turn - to.turn).abs() > 1e-4
+}
+
+/// When a card whose face changes between `from` and `to` turns over: a little before half way
+/// (the web's `turningOf`), so a fast cast does not turn face down while still in the hand. A
+/// spline with 3D flip orientations turns via those instead, so its flight drops this.
+fn turning_of(act: &Act, (from, to): (Pose, Pose), fly: &Fly) -> Option<Turn> {
+    turns(from, to).then_some(if draws(act) {
+        fly.turn.draw
+    } else {
+        fly.turn.cast
+    })
 }
 
 /// Moves `pose` in screen space at its current depth if any of its corners fall outside the
@@ -689,14 +700,7 @@ pub fn play(step: &StepIn<'_>, out: &mut StepOut<'_>) {
         Path::ExileTransfer => Some(straight(&paths.return_drift)),
         Path::Straight { .. } | Path::Bowed { .. } => None,
     };
-    // A card whose face changes turns over at moments of its own: a spline with 3D flip
-    // orientations turns via those, and any other flight a little before half way (the web's
-    // `turningOf`), so a fast cast does not turn face down while still in the hand.
-    let turning = turns(from, to).then_some(if draws(step.act) {
-        fly.turn.draw
-    } else {
-        fly.turn.cast
-    });
+    let turning = turning_of(step.act, (from, to), fly);
     if let Some(shape) = spline {
         let flips = matches!(&shape, Shape::Spline(spline) if spline.flips());
         let mut segment = Segment { shape, ..between };
