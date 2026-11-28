@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import audio, bugs, deps, paths as repo_paths, system
-from . import cargo, frame_trace, live, paths, pointer_gaps
+from . import cargo, frame_trace, key_delays, live, paths, pointer_gaps
 from .command import Command
 
 TARGET: Path = paths.WORKSPACE / "target"
@@ -582,6 +582,7 @@ def report(path: Path, *, latest: bool = False) -> str:
                 f" {dragging['missed_target']} finished after their display time"
             )
         out += pointer_gaps.describe(pointer_gaps.measure(inputs))
+        out += key_delays.describe(key_delays.measure(inputs))
         if run.get("pause_at_ms") is not None:
             out.append(
                 f"paused at {run['pause_at_ms']} ms:"

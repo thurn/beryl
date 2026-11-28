@@ -277,8 +277,6 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
         });
         let (client, mut feed) = self.client.take().ok_or("the window opened twice")?;
         let translator = Translator::new(size, window.scale_factor());
-        #[cfg(target_os = "macos")]
-        crate::macos::deliver_every_mouse_event();
         crate::threads::interactive_thread();
         feed.opened(&Opened {
             display_hz,
@@ -517,11 +515,12 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
                     }
                     return;
                 }
+                let stamp = event_stamp(&event);
                 if let Some(input) = running.translator.key(*physical_key, *state, *repeat) {
-                    running.frames.handle(input);
+                    running.frames.handle_stamped(input, stamp);
                 }
                 if let Some(input) = running.translator.typed(text.as_deref(), *state) {
-                    running.frames.handle(input);
+                    running.frames.handle_stamped(input, stamp);
                 }
                 return;
             }
@@ -539,7 +538,7 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
                     size.height,
                 );
             }
-            running.frames.handle_stamped(input, pointer_stamp(&event));
+            running.frames.handle_stamped(input, event_stamp(&event));
         }
     }
 
@@ -584,19 +583,21 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
     }
 }
 
-/// When the operating system stamped the mouse event behind `event`, where the host can learn
-/// it: on macOS, for a pointer move or button. The frame log keeps it beside the time the client
-/// took the event.
-fn pointer_stamp(event: &WindowEvent) -> Option<Instant> {
+/// When the operating system stamped the mouse or key event behind `event`, where the host can
+/// learn it: on macOS, for a pointer move or button and for a key going down or up. The frame log
+/// keeps it beside the time the client took the event.
+fn event_stamp(event: &WindowEvent) -> Option<Instant> {
     if !matches!(
         event,
-        WindowEvent::CursorMoved { .. } | WindowEvent::MouseInput { .. }
+        WindowEvent::CursorMoved { .. }
+            | WindowEvent::MouseInput { .. }
+            | WindowEvent::KeyboardInput { .. }
     ) {
         return None;
     }
     #[cfg(target_os = "macos")]
     {
-        crate::macos::pointer_stamp()
+        crate::macos::event_stamp()
     }
     #[cfg(not(target_os = "macos"))]
     {

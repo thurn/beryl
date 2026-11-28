@@ -1,6 +1,6 @@
 //! The macOS calls the desktop host makes that winit does not: a display link that paces frames
-//! at the display's highest rate, and the time macOS stamped each mouse event. Each `unsafe`
-//! block here is the one platform call that needs it.
+//! at the display's highest rate, and the time macOS stamped each mouse and key event. Each
+//! `unsafe` block here is the one platform call that needs it.
 
 use std::cell::Cell;
 use std::ptr::NonNull;
@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
-use objc2_app_kit::{NSApplication, NSEvent, NSEventType, NSView};
+use objc2_app_kit::{NSApplication, NSEventType, NSView};
 use objc2_foundation::{NSObject, NSRunLoop, NSRunLoopCommonModes};
 use objc2_quartz_core::{CACurrentMediaTime, CADisplayLink, CAFrameRateRange};
 use winit::event_loop::EventLoopProxy;
@@ -181,22 +181,20 @@ impl Drop for DisplayLink {
     }
 }
 
-/// Asks `AppKit` for every mouse event macOS makes. By default it merges the mouse moves and
-/// drags waiting in the app's queue into the latest one, which carries the latest one's time
-/// stamp. Then a run of events the app took late would look like one event the system sent
-/// late, and `pointer_stamp` could not tell the two apart.
-pub fn deliver_every_mouse_event() {
-    NSEvent::setMouseCoalescingEnabled(false);
-}
-
-/// When macOS stamped the mouse event `AppKit` is dispatching, as an `Instant`, or `None`
-/// outside a mouse event or off the main thread. winit turns the event into a window event while
+/// When macOS stamped the mouse or key event `AppKit` is dispatching, as an `Instant`, or `None`
+/// outside such an event or off the main thread. winit turns the event into a window event while
 /// `AppKit` dispatches it, so a host calls this from the window event to learn how long the event
 /// took to reach the app.
-pub fn pointer_stamp() -> Option<Instant> {
+///
+/// `AppKit` merges the mouse moves waiting in the app's queue into the latest one, which carries
+/// the latest one's stamp, and the host leaves that merging on. In the builds that turned it off
+/// (`NSEvent.mouseCoalescingEnabled = NO`), key presses reached the app in bursts about 100 ms
+/// apart while every frame was drawn on time, so typing into a text field lagged; in the build
+/// before, they arrived as they were typed.
+pub fn event_stamp() -> Option<Instant> {
     let mtm = MainThreadMarker::new()?;
     let event = NSApplication::sharedApplication(mtm).currentEvent()?;
-    let mouse = [
+    let stamped = [
         NSEventType::MouseMoved,
         NSEventType::LeftMouseDown,
         NSEventType::LeftMouseUp,
@@ -207,8 +205,10 @@ pub fn pointer_stamp() -> Option<Instant> {
         NSEventType::OtherMouseDown,
         NSEventType::OtherMouseUp,
         NSEventType::OtherMouseDragged,
+        NSEventType::KeyDown,
+        NSEventType::KeyUp,
     ];
-    if !mouse.contains(&event.r#type()) {
+    if !stamped.contains(&event.r#type()) {
         return None;
     }
     // An event's time stamp and `CACurrentMediaTime` are both seconds since the machine
