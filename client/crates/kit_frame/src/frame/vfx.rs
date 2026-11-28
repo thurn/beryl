@@ -30,7 +30,7 @@ pub enum LineStyle {
 
 /// `[side, bottom, top]` quad padding around a chevron (`Vfx::Chevron`, `Vfx::ChevronBlocked`).
 pub const CHEVRON_PAD: [f32; 3] = [0.20, 0.05, 0.24];
-/// `[side, bottom, top]` quad padding around a shield dome (`Vfx::ShieldDome`).
+/// `[side, bottom, top]` quad padding around a blocker's crescent shield (`Vfx::ShieldDome`).
 pub const SHIELD_PAD: [f32; 3] = [0.14, 0.06, 0.20];
 /// Length-to-width ratio of the faceted spearhead (`Vfx::LineHead`).
 pub const LINE_HEAD_ASPECT: f32 = 2.16;

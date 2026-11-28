@@ -1,5 +1,5 @@
 //! Procedural Enhanced-tier visual effects emitted by the toolkit: combat chevrons, blocking
-//! shield domes, and deterministic looping ember sparks.
+//! crescent shields, and deterministic looping ember sparks.
 
 use std::f32::consts::TAU;
 
@@ -240,7 +240,7 @@ pub fn unit_hash(slot: usize, index: u32) -> f32 {
 }
 
 /// Writes an Enhanced-tier procedural attacker chevron (unblocked crimson-ember or blocked
-/// solar-gold) with looping ember sparks, or a golden blocker shield dome.
+/// solar-gold) with looping ember sparks, or a blocker's golden crescent shield.
 ///
 /// `place(out, size)` returns the world transform of a quad `size` large positioned `out`
 /// millimetres past the facing card edge.

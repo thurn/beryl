@@ -21,8 +21,8 @@
 //!   becomes blocked (Arena, `IEXcjBn3BXk` at 22:23). In the Enhanced tier, this is drawn as a
 //!   procedural plasma chevron (crimson-orange unblocked, solar-gold when blocked) with looping
 //!   ember sparks.
-//! - A blocker: a gold crescent along the edge facing the attacker, opening toward the card. In
-//!   the Enhanced tier, this is drawn as a procedural golden energy shield dome.
+//! - A blocker: a gold crescent a little past the edge facing the attacker, opening toward the
+//!   card. In the Enhanced tier, this is drawn as a procedural golden crescent of light and smoke.
 //!
 //! The wedge and the crescent fade in over `fade_ms` from the frame the record first says the
 //! creature fights. The wedge starts a little large and settles over `pop_ms`, and the crescent
@@ -388,8 +388,8 @@ impl<'b, 'f> Marks<'b, 'f> {
     /// The wedge of an attacker or the crescent of a blocker on `edge`, `age` milliseconds
     /// after its record first said it fights. A block changes the attacker's color without
     /// replaying its entrance. Baseline draws the lightweight atlas sprites; Enhanced draws the
-    /// procedural plasma chevron or golden shield dome in `Band::Glows` (for bloom) plus looping
-    /// ember sparks in `Band::Particles`.
+    /// procedural plasma chevron or golden crescent shield in `Band::Glows` (for bloom) plus
+    /// looping ember sparks in `Band::Particles`.
     fn fight(&mut self, slot: usize, fighting: Fighting, edge: &Edge, age: f32, time_s: f32) {
         let fade = (age / self.own.fade_ms).clamp(0.0, 1.0);
         let turn = edge.axis.y.atan2(edge.axis.x) - PI / 2.0;
@@ -437,7 +437,7 @@ impl<'b, 'f> Marks<'b, 'f> {
     }
 
     /// Enhanced-tier procedural attacker chevron (unblocked crimson-ember / blocked solar-gold)
-    /// and blocker golden shield dome, plus deterministic ember sparks.
+    /// and blocker golden crescent shield, plus deterministic ember sparks.
     fn fight_enhanced(
         &mut self,
         slot: usize,

@@ -46,8 +46,8 @@
     "pop": [0.1, 0.15]
   },
   "crescent": {
-    "gap": 0.024,
-    "size": [0.83, 0.10],
+    "gap": 0.10,
+    "size": [1.12, 0.16],
     "open_ms": 120,
     "opens_from": 0.85
   },
@@ -71,9 +71,9 @@
       }
     },
     "blocker": {
-      "width_scale": 1.04,
-      "height_card": 0.195,
-      "height_edge_max": 0.22
+      "width_scale": 1.12,
+      "height_card": 0.29,
+      "height_edge_max": 0.32
     }
   }
 }

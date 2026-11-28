@@ -1,7 +1,7 @@
 // Procedural Enhanced-tier combat visuals: attacker chevron (unblocked crimson-ember / blocked
-// solar-gold) and blocker golden energy shield dome. Clean-room WGSL using analytic SDFs,
-// multi-octave value noise, premultiplied translucent plasma/curtain bodies, additive luminous
-// rims, and zero texture samples.
+// solar-gold) and the blocker's floating golden crescent shield. Clean-room WGSL using analytic
+// SDFs, multi-octave value noise, premultiplied translucent plasma and smoke bodies, additive
+// luminous rims, and zero texture samples.
 
 const VFX_CHEVRON: u32 = 0u;
 const VFX_CHEVRON_BLOCKED: u32 = 1u;
@@ -13,7 +13,7 @@ const CHEVRON_PAD_X: f32 = 0.20;
 const CHEVRON_PAD_BOT: f32 = 0.05;
 const CHEVRON_PAD_TOP: f32 = 0.24;
 
-// Quad padding around the blocker shield dome, in units of its span width.
+// Quad padding around the blocker shield crescent, in units of its span width.
 // Must match `kit_frame::frame::vfx::SHIELD_PAD`.
 const SHIELD_PAD_X: f32 = 0.14;
 const SHIELD_PAD_BOT: f32 = 0.06;
@@ -131,8 +131,12 @@ fn shade_attacker_chevron(
     return vec4<f32>(body_rgb + add_rgb, body_alpha);
 }
 
-// Blocker shield dome: compact arched golden forcefield barrier with a translucent polar-swirling
-// energy curtain beneath a slender warm-gold crest ridge.
+// Blocker shield: a flat golden crescent lens floating a short gap past the blocker's facing
+// edge, as Arena draws it (IEXcjBn3BXk 22:21.5). Its convex top edge is a thin bright crest;
+// beneath it the lens thickens toward the middle and tapers to points at both ends, and is filled
+// with translucent gold smoke whose curls drift slowly sideways and trail off below the lens.
+// The quad's x spans the crescent tip to tip, and `aspect` is the crest's height above the card
+// edge over that span.
 fn shade_blocker_shield(
     mesh_uv: vec2<f32>,
     fade: f32,
@@ -145,77 +149,67 @@ fn shade_blocker_shield(
     let px = (mesh_uv.x - 0.5) * quad_w;
     let py = (1.0 - mesh_uv.y) * quad_h - SHIELD_PAD_BOT;
 
-    let dome_h = max(aspect, 0.10);
-    // Gentle dome arch spanning x in [-0.5, 0.5]: highest at center, tapering near card corners.
-    let nx = px * 2.0;
-    let arch_y = dome_h * (1.0 - 0.82 * nx * nx);
-    let slope = -dome_h * 0.82 * 4.0 * px;
-    let inv_slope = inverseSqrt(1.0 + slope * slope);
-    let d_signed = (py - arch_y) * inv_slope;
-    let d_arch = abs(d_signed);
+    let high = max(aspect, 0.10);
+    // `n` runs from -1 at one tip to 1 at the other.
+    let n = px * 2.0;
+    let span = clamp(1.0 - n * n, 0.0, 1.0);
+    // The crest falls to about half its height at the tips; the lens is thickest in the middle,
+    // where its underside leaves a gap of about a quarter of the crest's height above the card.
+    let crest_y = high * (1.0 - 0.48 * n * n);
+    let thick = 0.70 * high * pow(span, 0.7);
+    let slope = -1.92 * high * n;
+    let d_crest = (py - crest_y) * inverseSqrt(1.0 + slope * slope);
+    // 0 at the crest, 1 at the lens's underside.
+    let depth = (crest_y - py) / max(thick, 0.004);
 
-    // Smooth feathering toward the left and right wings keeps adjacent blockers separated.
-    let span = clamp(1.0 - nx * nx, 0.0, 1.0);
-    let wings = pow(span, 0.75);
-    let center_boost = 0.58 + 0.42 * pow(span, 1.3);
-    let q_edge = (1.0 - smoothstep(0.82, 1.0, abs(mesh_uv.x * 2.0 - 1.0)))
-        * (1.0 - smoothstep(0.82, 1.0, abs(mesh_uv.y * 2.0 - 1.0)));
+    let q_edge = vfx_quad_edge(mesh_uv, 0.84);
 
-    // Polar-scrolling energy swirl centered beneath the card edge.
+    // Curling smoke: domain-warped noise stretched along the lens, drifting sideways.
     let t = time_s + seed * 13.9;
-    let origin = vec2<f32>(0.0, -0.78 * dome_h);
-    let rel = vec2<f32>(px, py) - origin;
-    let angle = atan2(rel.x, max(rel.y, 0.01));
-    let radius = length(rel);
-    let dist_sample = vfx_noise(vec2<f32>(angle * 3.8, radius * 4.2 - t * 0.55)) - 0.5;
-    let swirl = vfx_fbm(vec2<f32>(
-        angle * 8.0 + t * 0.22 + dist_sample * 0.6,
-        radius * 5.6 - t * 0.40,
-    ));
-    let shimmer = vfx_noise(vec2<f32>(angle * 15.0 - t * 0.45, radius * 9.5 - t * 0.7));
-    let plasma = smoothstep(0.22, 0.82, swirl * 0.74 + shimmer * 0.26);
+    let warp_uv = vec2<f32>(px * 3.2 + t * 0.16, depth * 1.4 - t * 0.05);
+    let warp = vec2<f32>(
+        vfx_noise(warp_uv) - 0.5,
+        vfx_noise(warp_uv + vec2<f32>(7.3, 2.9)) - 0.5,
+    );
+    let smoke = vfx_fbm(vec2<f32>(px * 7.5 - t * 0.30, depth * 2.4) + warp * 1.1);
+    let curls = smoothstep(0.28, 0.82, smoke);
 
-    // Translucent golden forcefield curtain filling the arch between card edge and crest.
-    let inside_dome = smoothstep(0.010, -0.014, d_signed) * smoothstep(0.0, 0.14 * dome_h, py);
-    let under_crest = exp(min(d_signed, 0.0) / (0.60 * dome_h));
-    let curtain_mask = inside_dome * (0.34 + 0.66 * under_crest) * wings * q_edge;
+    // Brightest just under the crest, fading into smoke toward the underside, where the curls
+    // reach past the edge as wisps.
+    let under_crest = smoothstep(0.012, -0.006, d_crest);
+    let lower = 1.0 - smoothstep(0.55, 1.05 + 0.45 * curls, depth);
+    let ends = pow(span, 0.45);
+    let lens = under_crest * lower * ends * q_edge;
+    let glow = exp(-max(depth, 0.0) * 1.4);
 
-    // Slender, luminous golden-cream crest ridge.
-    let rim_w = 0.0145 + 0.0055 * span;
-    let crest_field = exp(-(d_arch * d_arch) / (2.0 * rim_w * rim_w)) * wings * q_edge;
-    let core_w = 0.0062 + 0.002 * span;
-    let core_ridge =
-        exp(-(d_arch * d_arch) / (2.0 * core_w * core_w)) * wings * center_boost * q_edge;
+    // A thin hot line along the crest, widest and brightest in the middle, with a soft gold
+    // glow just past it.
+    let crest_span = pow(span, 0.6) * q_edge;
+    let core_w = 0.0045 + 0.0030 * span;
+    let band_w = 0.012 + 0.008 * span;
+    let core = exp(-(d_crest * d_crest) / (2.0 * core_w * core_w)) * crest_span;
+    let band = exp(-(d_crest * d_crest) / (2.0 * band_w * band_w)) * crest_span;
+    let halo = exp(-max(d_crest, 0.0) / 0.030) * smoothstep(-0.02, 0.004, d_crest) * crest_span;
 
-    let deep_gold = vec3<f32>(0.72, 0.48, 0.06);
-    let warm_gold = vec3<f32>(0.97, 0.78, 0.22);
-    let cream_gold = vec3<f32>(1.0, 0.96, 0.78);
+    let smoke_gold = vec3<f32>(0.80, 0.60, 0.14);
+    let gold = vec3<f32>(0.98, 0.80, 0.26);
+    let pale = vec3<f32>(1.0, 0.96, 0.66);
 
-    let lifted = pow(clamp(crest_field, 1e-4, 1.0), 0.48) * warm_gold;
-    let over = clamp(vfx_overlay(lifted, cream_gold), vec3<f32>(0.0), vec3<f32>(1.0));
-    let crest_col = mix(lifted, over, pow(clamp(crest_field, 1e-4, 1.0), 1.38));
+    // Premultiplied translucent smoke body keeps the gold saturated over light cloth.
+    let body_shape = lens * (0.42 + 0.48 * curls) * (0.60 + 0.40 * glow);
+    let body_alpha = clamp(body_shape, 0.0, 0.80) * fade;
+    let body_rgb = mix(smoke_gold, gold, clamp(glow * 0.55 + curls * 0.55, 0.0, 1.0))
+        * body_alpha
+        * (0.85 + 0.45 * curls);
 
-    // Soft outer golden aura just past the convex crest.
-    let outer_halo = exp(-max(d_signed, 0.0) / 0.052)
-        * smoothstep(-0.035, 0.008, d_signed)
-        * wings
-        * q_edge;
-
-    // Premultiplied translucent golden dome belly keeps amber-gold rich over light cloth.
-    let curtain_alpha = clamp(curtain_mask * (0.40 + 0.30 * plasma), 0.0, 0.66) * fade;
-    let curtain_rgb =
-        mix(deep_gold, warm_gold, clamp(under_crest * 0.60 + plasma * 0.48, 0.0, 1.0))
-            * curtain_alpha
-            * (0.88 + 0.58 * plasma);
-
-    // Additive radiant crest and gentle golden outer glow.
-    let pulse = 0.92 + 0.16 * plasma;
+    // Additive crest, its glow, and light in the smoke nearest the crest.
+    let flicker = 0.92 + 0.14 * curls;
     let add_rgb = (
-        warm_gold * outer_halo * (0.38 * pulse)
-        + crest_col * crest_field * (0.72 * pulse)
-        + cream_gold * core_ridge * (0.86 * pulse)
-        + warm_gold * curtain_mask * under_crest * (0.32 * (0.7 + 0.6 * plasma))
-    ) * fade;
+        pale * core * 1.05
+        + gold * band * 0.62
+        + gold * halo * 0.26
+        + mix(gold, pale, glow * glow) * lens * (0.10 + 0.30 * glow) * (0.40 + 0.80 * curls)
+    ) * (fade * flicker);
 
-    return vec4<f32>(curtain_rgb + add_rgb, curtain_alpha);
+    return vec4<f32>(body_rgb + add_rgb, body_alpha);
 }

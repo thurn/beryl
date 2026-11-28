@@ -314,17 +314,17 @@ pub struct CombatSparks {
     pub fade_in: f32,
 }
 
-/// Geometry for the Enhanced blocking shield dome.
+/// Geometry for the Enhanced blocker's floating crescent shield.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct BlockerFx {
-    /// Span width as a share of the edge facing the attacker.
+    /// Tip-to-tip width as a share of the edge facing the attacker.
     #[serde(deserialize_with = "positive")]
     pub width_scale: f32,
-    /// Target dome apex height in card widths.
+    /// Height of the crest's middle above the card edge, in card widths.
     #[serde(deserialize_with = "positive")]
     pub height_card: f32,
-    /// Upper clamp on dome apex height as a share of the edge width.
+    /// Upper clamp on the crest's height as a share of the edge width.
     #[serde(deserialize_with = "positive")]
     pub height_edge_max: f32,
 }

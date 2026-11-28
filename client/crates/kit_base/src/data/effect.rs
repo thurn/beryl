@@ -132,7 +132,8 @@ pub enum Vfx {
     Chevron = 0,
     /// Blocked attacking chevron: amber-to-gold plasma body with warm ivory V-rim.
     ChevronBlocked = 1,
-    /// Blocking shield dome: polar-swirling golden forcefield curtain and crest ridge.
+    /// Blocker shield: a flat golden crescent floating past the card, a bright crest over curling
+    /// gold smoke.
     ShieldDome = 2,
     /// One tapered, mitred segment of a luminous curved or straight line ribbon.
     LineRibbon = 3,

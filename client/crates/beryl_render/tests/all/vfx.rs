@@ -1,5 +1,5 @@
 //! Procedural Enhanced-tier combat VFX rendered offscreen: attacker chevrons (unblocked crimson
-//! and blocked gold), blocker golden shield dome, time-varying plasma, clean edge fade within
+//! and blocked gold), blocker golden crescent shield, time-varying plasma, clean edge fade within
 //! `kit_frame::frame::vfx` quad padding, and additive bloom spill.
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
