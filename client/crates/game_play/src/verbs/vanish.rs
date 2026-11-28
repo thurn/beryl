@@ -16,6 +16,7 @@ pub const BUILT: bool = true;
 pub const CLOSES: f64 = 0.4;
 
 pub fn play(step: &StepIn<'_>, out: &mut StepOut<'_>) {
+    super::showcase::put_away(step, out);
     let (Some(subject), Some(from), Some(to)) = (step.subject, step.from, step.to) else {
         return;
     };

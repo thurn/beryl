@@ -57,6 +57,7 @@ mod own;
 mod piles;
 mod pointer;
 mod prompts;
+mod revealed;
 mod screens;
 mod screens_compact;
 mod scroll;

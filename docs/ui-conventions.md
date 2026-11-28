@@ -489,13 +489,14 @@ recordings do not show them.
 - **A free mulligan.** In a shared-deck game, when a player's opening hand
   qualifies before a regular mulligan, the mode mulligan prompt shows "Free
   Mulligan" in place of "Mulligan" above the primary "Keep 7" button. Taking it
-  reveals the hand to the opponent in the Revealed Cards pile (showcase) before
-  the hand goes back into the shared library with the mulligan's motion and a
-  new seven-card hand is dealt. While the player who took it waits for the other
-  player to declare, the other player's opening shows "Your opponent has taken a
-  free mulligan" under the title, where Arena's opening says "Your opponent has
-  taken 1 mulligan and may take another", so the revealed hand reads as the
-  mulligan's reveal and not as hidden information shown by mistake.
+  reveals the hand to the opponent in the Revealed Cards pile (showcase), and
+  the faces leave the pile as the hand goes back into the shared library with
+  the mulligan's motion and a new seven-card hand is dealt, so the old hand is
+  not left face up beside the new one. While the player who took it waits for
+  the other player to declare, the other player's opening shows "Your opponent
+  has taken a free mulligan" under the title, where Arena's opening says "Your
+  opponent has taken 1 mulligan and may take another", so the revealed hand
+  reads as the mulligan's reveal and not as hidden information shown by mistake.
 - **A hand in two rows.** In the client, a hand with more cards than one fan
   across the window holds with a strip of each uncovered, such as 60 cards, is
   laid in two or more fans, one behind and above the other, in hand order from
@@ -741,11 +742,13 @@ recordings do not show them.
 - **The Revealed Cards between reveals.** The pile holds what one spell or
   ability revealed, and what another reveals takes its place; a card revealed
   and then put where its face shows (a graveyard, exile, the battlefield, the
-  stack) is not held up, since its flight shows it. The pile opens into the
-  viewer every pile opens into. The recordings show the pile with one effect's
-  cards at a time, dismissed before the next. One spell's four revealed cards
-  lie in the pile together; the next reveal seen comes after the pile was
-  dismissed (I3Te0m1bBFw 22:08.8, I3Te0m1bBFw 29:45.5).
+  stack) is not held up, since its flight shows it, and the face of a card put
+  into a library leaves the pile as the card goes, since a shuffle gives its
+  place another card. The pile opens into the viewer every pile opens into. The
+  recordings show the pile with one effect's cards at a time, dismissed before
+  the next. One spell's four revealed cards lie in the pile together; the next
+  reveal seen comes after the pile was dismissed (I3Te0m1bBFw 22:08.8,
+  I3Te0m1bBFw 29:45.5).
 - **Why a creature can't attack.** During Choose attackers, clicking or tapping
   a creature you control that cannot attack plays the refusal sound and opens
   the inspector with the reason under its face: "Tapped", "Summoning sickness",

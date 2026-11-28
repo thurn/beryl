@@ -632,6 +632,7 @@ fn relative_spline(
 }
 
 pub fn play(step: &StepIn<'_>, out: &mut StepOut<'_>) {
+    super::showcase::put_away(step, out);
     let fly = &step.verbs.fly;
     let (Some(subject), Some(from), Some(to)) = (step.subject, step.from, step.to) else {
         return;

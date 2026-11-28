@@ -193,12 +193,17 @@ impl Lit {
     }
 
     /// The open span equal to `span` begins to go, and is gone once `over` is done. A span that
-    /// is not open, or already going, is left as it is.
+    /// is not open, or already going, is left as it is. A revealed face is matched by its slot
+    /// whatever revealed it: the pile holds at most one face of a card (`open_span`).
     pub fn end(&mut self, span: &Span, over: Interval) {
+        let matches = |open: &Span| match (open, span) {
+            (Span::Revealed { slot, .. }, Span::Revealed { slot: ending, .. }) => slot == ending,
+            _ => open == span,
+        };
         if let Some(open) = self
             .open
             .iter_mut()
-            .find(|open| open.ends.is_none() && open.span == *span)
+            .find(|open| open.ends.is_none() && matches(&open.span))
         {
             open.ends = Some(over);
         }
