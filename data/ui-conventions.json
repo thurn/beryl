@@ -2513,9 +2513,19 @@
           "case": "shield counter remove"
         },
         {
+          "effect": "pulse",
+          "when": "start",
+          "case": "loyalty up"
+        },
+        {
           "effect": "loyalty-up",
           "when": "start",
           "case": "loyalty up"
+        },
+        {
+          "effect": "pulse",
+          "when": "start",
+          "case": "loyalty down"
         },
         {
           "effect": "loyalty-down",

@@ -1033,9 +1033,10 @@ plays that timing. `just client check` checks the motion in a recording, and
   remove, stats change), pt-plump as it begins (stats change), counter-add as it
   begins (counter add), counter-add-neg as it begins (counter add negative),
   counter-remove as it begins (counter remove), shield-add as it begins (shield
-  counter add), shield-remove as it begins (shield counter remove), loyalty-up
-  as it begins (loyalty up), loyalty-down as it begins (loyalty down), loss as
-  it begins (life loss), gain as it begins (life gain).
+  counter add), shield-remove as it begins (shield counter remove), pulse as it
+  begins (loyalty up), loyalty-up as it begins (loyalty up), pulse as it begins
+  (loyalty down), loyalty-down as it begins (loyalty down), loss as it begins
+  (life loss), gain as it begins (life gain).
 - **set.** The table changes and nothing moves: a step of the turn begins, a
   library is shuffled, a permanent's characteristics change. Nothing animates as
   a step begins, and nothing shows on a library when it is shuffled (IEXcjBn3BXk
