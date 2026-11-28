@@ -1212,8 +1212,8 @@ Rules for trees:
   wait behind such a build, the guess is asked to stop: the build already
   running is stopped and no further product is started, and the command's own
   build goes next. On 2026-11-28 a one-test change waited behind its lease's
-  builds of two products it never used, first in `ignite test` and again in
-  its landing.
+  builds of two products it never used, first in `ignite test` and again in its
+  landing.
 - While cores are idle, the daemon keeps one free ticket tree built at the tip,
   so the next lease starts with nothing to compile.
 - A machine's build slots are its configured tree space divided by its per-tree
@@ -1246,14 +1246,14 @@ Rules for trees:
   the last traced Cargo build, then incremental caches, and finally whole build
   directories. The daemon logs what it deleted and shows the latest cleanup in
   `ignite status`. It forgets recorded builds before deletion and holds off
-  cleanup while a command is using the tree. A process that only waits on
-  Ignite does not count as using it: an `ignite` client inside the tree, its
-  ancestors, the other processes of its command line (its process group), and
-  the same for the caller of the command that needs the cleanup. A process
-  running an executable from inside the tree always counts. On 2026-11-28 a
-  landing waited ten minutes to clean a tree because the agent waited on it
-  with `cd <tree> && ignite wait <handle> | tail`, and the cleanup went ahead
-  only when the agent's shell timed out.
+  cleanup while a command is using the tree. A process that only waits on Ignite
+  does not count as using it: an `ignite` client inside the tree, its ancestors,
+  the other processes of its command line (its process group), and the same for
+  the caller of the command that needs the cleanup. A process running an
+  executable from inside the tree always counts. On 2026-11-28 a landing waited
+  ten minutes to clean a tree because the agent waited on it with
+  `cd <tree> && ignite wait <handle> | tail`, and the cleanup went ahead only
+  when the agent's shell timed out.
 - Before starting a build, the daemon checks free space on the volume holding
   the configured tree root. A build waits while the volume has less than half a
   tree ceiling available, checking again every ten seconds until there is room
@@ -1539,15 +1539,16 @@ Rules for cores:
   counted.
 
 - Time spent waiting for cores is recorded apart from a command's own time.
+
 - When a verb such as `ignite land` or `ignite test` finishes, the daemon sends
-  the hub one record per cause of the time it spent waiting: verb `wait`,
-  family `<verb>:<cause>` (such as `land:tree-cleanup`), and the seconds as its
-  wall time, under the verb's ticket, session and tree. At each moment the time
-  goes to the innermost wait, so the causes add up to the time spent waiting.
-  The causes are `cores`, `tree-copy`, `tree-cleanup`, `lease-build`,
-  `build-slot`, `disk-space`, `build-queue`, `landing-tree`, `lock` and
-  `other` (`steps::waited::cause`). Before these records, a landing's waits
-  were visible only while they lasted, and its summary counted them as listing.
+  the hub one record per cause of the time it spent waiting: verb `wait`, family
+  `<verb>:<cause>` (such as `land:tree-cleanup`), and the seconds as its wall
+  time, under the verb's ticket, session and tree. At each moment the time goes
+  to the innermost wait, so the causes add up to the time spent waiting. The
+  causes are `cores`, `tree-copy`, `tree-cleanup`, `lease-build`, `build-slot`,
+  `disk-space`, `build-queue`, `landing-tree`, `lock` and `other`
+  (`steps::waited::cause`). Before these records, a landing's waits were visible
+  only while they lasted, and its summary counted them as listing.
 
 - A quick command starts at once on one core, without waiting for a grant: one
   whose last five or more runs each used under 2 CPU-seconds, that needs no
