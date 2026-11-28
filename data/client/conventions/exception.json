@@ -20,7 +20,7 @@
       "at": "end",
       "shows": "arrow \"hostile-target\""
     },
-    "Lands unstacked until seven": {
+    "Lands and desktop creatures unstacked until seven": {
       "recording": "table-crowded",
       "at": "end",
       "shows": "card \"Island\" battlefield.yours.lands interactive pile(3)"
