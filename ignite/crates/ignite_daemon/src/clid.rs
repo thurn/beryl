@@ -151,8 +151,7 @@ pub trait CliPool: Send + Sync {
     }
     /// Queues `text` for the session's next turn. An urgent message (`tell --now`, or an order
     /// from a justiciar) ends the running turn and resumes with it. Returns what it did.
-    fn message(&self, session: &SessionId, text: &str, urgent: bool)
-    -> Result<messages::Delivery>;
+    fn message(&self, session: &SessionId, text: &str, urgent: bool) -> Result<messages::Delivery>;
     /// Whether the session runs, waits on a verb, is otherwise idle, or has no slot.
     fn check(&self, session: &SessionId) -> SessionCheck;
     /// Current worker rows of `app`, ordered by number.
@@ -727,12 +726,7 @@ impl CliPool for CliDaemon {
     /// Queues the message (see `messages`). An urgent one ends the running turn, unless a
     /// `land` of the session is under way, so the loop finds the turn interrupted and resumes
     /// it with the message; any other ends the session's `ignite wait`.
-    fn message(
-        &self,
-        session: &SessionId,
-        text: &str,
-        urgent: bool,
-    ) -> Result<messages::Delivery> {
+    fn message(&self, session: &SessionId, text: &str, urgent: bool) -> Result<messages::Delivery> {
         self.queue_message(session, text, urgent)
     }
 

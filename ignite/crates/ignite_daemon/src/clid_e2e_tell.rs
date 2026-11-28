@@ -16,10 +16,7 @@ const ORDER: &str = "Urgent order about T.1, sent with `ignite tell --now`. Do t
 #[test]
 fn cli_e2e_tell_now_ends_a_turn_running_a_shell_command_and_the_next_prompt_opens_with_it() {
     let rig = Rig::new("tell");
-    rig.script(
-        1,
-        &[Init, Say("running the tests".to_owned()), Shell, Done],
-    );
+    rig.script(1, &[Init, Say("running the tests".to_owned()), Shell, Done]);
     let session = rig.begin();
     // The shell command has reached the gate, so the turn is inside it.
     rig.wait_started(1);

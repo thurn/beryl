@@ -82,7 +82,8 @@ impl CliDaemon {
         };
         self.database(|conn| store::queue_message(conn, &message))?;
         let slot = slot_of(&row);
-        let landing = urgent && slot.state == SlotState::Running && self.host.ending_ticket(session);
+        let landing =
+            urgent && slot.state == SlotState::Running && self.host.ending_ticket(session);
         if urgent && slot.state == SlotState::Running && !landing {
             return Ok(if self.turns.end(session, slot.turn)? {
                 Delivery::TurnEnded
