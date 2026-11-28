@@ -68,10 +68,14 @@ impl Layer {
         self.keyboard_root(open)?.input_node(self.focused?, open)
     }
 
-    /// Whether an element that currently takes input has the focus.
+    /// Whether the focused element is a control that Space and Return act on: a text field, or
+    /// an element with a press, enabled or not. A list (`widgets::list`) takes the focus when
+    /// one of its rows is pressed only so that the arrow and page keys move through it, and it
+    /// has no press, so it is not such a control.
     #[must_use]
-    pub fn has_focus(&self, open: bool) -> bool {
-        self.focused_node(open).is_some()
+    pub fn focused_control(&self, open: bool) -> bool {
+        self.focused_node(open)
+            .is_some_and(|node| node.element.field.is_some() || node.element.press.is_some())
     }
 
     /// Moves the focus to the next focusable element in tree order, or the one before if not

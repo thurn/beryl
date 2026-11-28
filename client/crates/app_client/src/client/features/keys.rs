@@ -82,8 +82,10 @@ pub(super) fn prompt_bar(client: &mut Client, pressed: Pressed) -> Option<KeyRes
     // choice's "Submit 1" is the same orange button as "Next" or "Resolve".
     let prompt = prompts.current()?;
     // Return already goes to the focused control. Space also presses the focused control
-    // while this shortcut is available, so it cannot pass priority behind that control.
-    if client.layer.has_focus(client.features.layer_open) {
+    // while this shortcut is available, so it cannot pass priority behind that control. A
+    // scrolling list that holds the focus after a press on one of its entries is not a
+    // control (it has no press), so Space still presses the orange button there.
+    if client.layer.focused_control(client.features.layer_open) {
         return client
             .layer
             .focused_press(client.features.layer_open)
