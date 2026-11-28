@@ -20,7 +20,7 @@ use beryl_session::protocol::Status;
 use kit_frame::frame::Wake;
 use kit_ui::input::{Lifecycle, Size};
 
-use crate::audio::{Audio, Output};
+use crate::audio::Audio;
 use crate::bugs::Bugs;
 use crate::fixture::Fixture;
 use crate::frame_log::{FrameLog, Run, Summary};
@@ -509,6 +509,7 @@ fn surface_app_feed(
     display_hz: f32,
     (finish, bugs): (Finish, Bugs),
 ) -> Box<dyn Feed> {
+    let (fixture_is_none, game_is_none) = (fixture.is_none(), game.is_none());
     Box::new(AppFeed {
         source: Some(source),
         log: Rc::new(RefCell::new(None)),
@@ -533,7 +534,10 @@ fn surface_app_feed(
         },
         searching: false,
         shown_first: false,
-        audio: None,
+        // A person's live game plays sound, at the default levels until the settings screen
+        // sends others. A replayed recording and an agent's stand-in game stay silent, so that
+        // smoke runs make no noise, as `Audio::start_with` does for a desktop run with no window.
+        audio: (fixture_is_none && game_is_none).then(|| Audio::start_with(false, None)),
         saver: None,
         bugs: bugs.uploading(),
         clock: 0,
@@ -568,7 +572,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
     #[cfg(feature = "tools")]
     let (data, reload) = crate::data::initial(data, options.watch);
     let (setup, tier) = crate::tier::setup(settings.as_ref(), options.probe, Arc::clone(&data));
-    let audio = start_audio(options.window, &settings.clone().unwrap_or_default());
+    let audio = Audio::start_with(options.window == Window::None, settings.as_ref());
     let log = Rc::new(RefCell::new(None));
     let mut feed = AppFeed {
         source: None,
@@ -741,18 +745,6 @@ fn source(options: &Options, inbox: Inbox) -> Result<Source, String> {
 /// What the frame log says of a run `options` describe, stopped at `pause_at`.
 fn run_of(options: &Options, pause_at: Option<u64>) -> Run {
     game::run_of(options, pause_at)
-}
-
-/// The audio thread, at the levels `settings` give. A run with no window plays no sound, so
-/// that agents' and checks' runs are silent.
-fn start_audio(window: Window, settings: &app_client::settings::Settings) -> Audio {
-    let audio = Audio::start(if window == Window::None {
-        Output::Silent
-    } else {
-        Output::Device
-    });
-    audio.levels(settings.music, settings.effects, settings.muted);
-    audio
 }
 
 /// The web app's folders for the profile `BERYL_PROFILE` names, so that the two apps share
