@@ -154,12 +154,15 @@ pub fn main(catalog: &'static Catalog, args: &[String]) -> Result<(), String> {
             pairs.split,
             pairs.lost
         );
-        if let Some(sprt) = sprt {
-            let [lo, hi] = sprt.bounds();
-            eprintln!("{line}; LLR {:.2} in [{lo:.2}, {hi:.2}]", sprt.llr(pairs));
-        } else {
-            eprintln!("{line}");
-        }
+        let line = match sprt {
+            Some(sprt) => {
+                let [lo, hi] = sprt.bounds();
+                format!("{line}; LLR {:.2} in [{lo:.2}, {hi:.2}]", sprt.llr(pairs))
+            }
+            None => line,
+        };
+        crate::progress::report(&line);
+        eprintln!("{line}");
     })?;
     print!("{}", report.text());
     Ok(())

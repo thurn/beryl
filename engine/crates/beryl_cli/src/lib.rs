@@ -22,6 +22,7 @@ pub mod ladder;
 pub mod match_log;
 mod panics;
 pub mod positions;
+pub mod progress;
 pub mod review;
 pub mod screen;
 pub mod script_check;

@@ -138,7 +138,9 @@ fn suite(
 ) -> Result<Report, String> {
     eprintln!("{role}: {family}");
     blunders::run(catalog, entries, family, budgets, seeds, 1, |line| {
-        eprintln!("{role}: {line}");
+        let line = format!("{role}: {line}");
+        crate::progress::report(&line);
+        eprintln!("{line}");
     })
 }
 

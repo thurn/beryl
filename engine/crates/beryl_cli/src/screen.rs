@@ -188,7 +188,13 @@ pub fn screen(
                     if done.is_err() {
                         stop.store(true, Ordering::Relaxed);
                     }
-                    found.lock().unwrap().push((i, done));
+                    let mut found = found.lock().unwrap();
+                    found.push((i, done));
+                    crate::progress::report(&format!(
+                        "screened {} of {} games",
+                        found.len(),
+                        all.len()
+                    ));
                 }
             });
         }
@@ -235,10 +241,12 @@ pub fn recheck(
                 d.challenger,
                 d.champion,
             );
-            eprintln!(
+            let line = format!(
                 "rechecked {} ({}): lead {:+.4} ± {:.4}",
                 i, d.game, check.lead, check.error
             );
+            crate::progress::report(&line);
+            eprintln!("{line}");
             (i, check.lead, check.error)
         })
         .collect()
