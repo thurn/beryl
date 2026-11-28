@@ -9,9 +9,9 @@ use crate::play;
 
 use beryl_cards::CARDS;
 use beryl_cards::names::{
-    AANGS_ICEBERG, CURRENCY_CONVERTER, ELITE_SPELLBINDER, ISLAND, JACE_VRYNS_PRODIGY, MANA_CRYPT,
-    PLAINS, SNAPCASTER_MAGE, STAFF_OF_THE_STORYTELLER, STOCK_UP, SWIFT_RECONFIGURATION,
-    THIEVING_SKYDIVER, TRINKET_MAGE,
+    AANGS_ICEBERG, CURRENCY_CONVERTER, DANDAN, ELITE_SPELLBINDER, ISLAND, JACE_VRYNS_PRODIGY,
+    MAGICAL_HACK, MANA_CRYPT, PLAINS, SNAPCASTER_MAGE, STAFF_OF_THE_STORYTELLER, STOCK_UP,
+    SVYELUNITE_TEMPLE, SWIFT_RECONFIGURATION, THIEVING_SKYDIVER, TRINKET_MAGE,
 };
 use beryl_cards::tokens::TREASURE_TOKEN;
 use beryl_engine::card::{Castings, Part, Purpose};
@@ -551,6 +551,98 @@ fn smart_stops_pay_with_the_plan_that_floats_least() {
     };
     assert_eq!(tapped(ISLAND), [true, true]);
     assert_eq!(tapped(MANA_CRYPT), [false]);
+}
+
+/// Dandân, {U}{U}, and Magical Hack, {U}, in hand, with Svyelunite Temple ("{T}: Add {U}."
+/// and "{T}, Sacrifice this land: Add {U}{U}.") and an Island. The engine offers two plans
+/// for Dandân: tapping both lands, or sacrificing the Temple, which leaves the Island to pay
+/// for Magical Hack.
+const TEMPLE_AND_ISLAND: Scenario = Scenario::new("temple and island")
+    .at(3, P0, TurnStep::PrecombatMain)
+    .hand(P0, &[DANDAN, MAGICAL_HACK])
+    .permanents(
+        P0,
+        &[Permanent::new(SVYELUNITE_TEMPLE), Permanent::new(ISLAND)],
+    )
+    .library(P0, &[ISLAND; 6])
+    .library(P1, &[ISLAND; 6]);
+
+/// Casts the Dandân of `scenario` under `stops`, and says whether the session answered its
+/// payment plan itself.
+fn cast_dandan(scenario: &Scenario, stops: StopsSetting) -> (Play, bool) {
+    let mut play = Play::with(scenario, None, stops);
+    let dandan = play.named(DANDAN, ZoneName::Hand, Side::You)[0];
+    let from = play.game.replay().log.len();
+    play.choose(|c| matches!(c, Candidate::Cast { slot, .. } if *slot == dandan));
+    let auto = play.game.replay().log[from..].iter().any(|entry| {
+        matches!(entry, Entry::Auto(c)
+            if c.what.as_ref().is_some_and(|w| w.kind == SavedKind::PaymentPlan))
+    });
+    (play, auto)
+}
+
+/// A bug report: with an Island and Svyelunite Temple, casting a {U}{U} spell asked how to
+/// pay, though tapping both lands costs nothing more, because one plan sacrificed the
+/// Temple. The smart stops now pay with the plan that only taps, and the Temple stays.
+#[test]
+fn smart_stops_pay_by_tapping_rather_than_sacrificing() {
+    let (play, auto) = cast_dandan(&TEMPLE_AND_ISLAND, StopsSetting::EXACT);
+    assert!(!auto, "exact stops ask");
+    assert!(play.decision().prompt.is(Purpose::Mana));
+    assert_eq!(
+        play.decision().candidates.len(),
+        2,
+        "the engine offers two plans"
+    );
+    let (play, auto) = cast_dandan(&TEMPLE_AND_ISLAND, StopsSetting::SMART);
+    assert!(auto, "the plan is the session's answer");
+    assert!(!play.decision().prompt.is(Purpose::Mana));
+    assert_eq!(
+        play.named(SVYELUNITE_TEMPLE, ZoneName::Battlefield, Side::You)
+            .len(),
+        1,
+        "the Temple is tapped, not sacrificed"
+    );
+}
+
+/// The bug report's own game, replayed to just before its cast of Dandân, with an Island
+/// and Svyelunite Temple on the battlefield and Magical Hack in hand. Casting Dandân there
+/// showed the "Pay {U}{U}." prompt. The session now pays by tapping both lands, and the
+/// Temple stays on the battlefield. The cast is played live rather than replayed, because a
+/// replay plays the payment the record holds instead of answering it for the player.
+#[test]
+fn the_reported_dandan_is_paid_without_asking() {
+    let relative = "engine/crates/beryl_session/tests/replays/temple_pays_without_sacrifice.json";
+    let _ = beryl_test_files::read_to_string(relative).expect("the replay fixture");
+    let path = beryl_test_files::root().expect("a checkout").join(relative);
+    let mut file = beryl_session::ReplayFile::load(&path, &CARDS).unwrap();
+    assert!(
+        matches!(file.log.pop(), Some(Entry::Choice(_))),
+        "the record ends with the cast"
+    );
+    // The record plays the opponent's choices; after the cast, the random agent answers
+    // quickly where the game's own agent would search.
+    file.opponent = "random".to_owned();
+    let (game, view) =
+        beryl_session::Game::from_replay(&CARDS, &file, beryl_session::SessionId(1)).unwrap();
+    let mut play = Play { game, view };
+    let dandan = play.named(DANDAN, ZoneName::Hand, Side::You)[0];
+    play.choose(|c| matches!(c, Candidate::Cast { slot, .. } if *slot == dandan));
+    assert!(
+        !play.decision().prompt.is(Purpose::Mana),
+        "no payment prompt: {}",
+        play.prompt()
+    );
+    assert!(play.game.replay().log.iter().any(|entry| {
+        matches!(entry, Entry::Auto(c)
+            if c.what.as_ref().is_some_and(|w| w.kind == SavedKind::PaymentPlan))
+    }));
+    assert_eq!(
+        play.named(SVYELUNITE_TEMPLE, ZoneName::Battlefield, Side::You)
+            .len(),
+        1,
+        "the Temple is tapped, not sacrificed"
+    );
 }
 
 /// Thieving Skydiver, {1}{U}, with an Island and two Plains.

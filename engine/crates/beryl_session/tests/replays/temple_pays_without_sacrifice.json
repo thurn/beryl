@@ -1,0 +1,513 @@
+{
+  "formatVersion": 15,
+  "seed": 12700091241334377116,
+  "sharedDeck": true,
+  "decks": [
+    [
+      [
+        10,
+        "Dandân"
+      ],
+      [
+        20,
+        "Island"
+      ],
+      [
+        8,
+        "Memory Lapse"
+      ],
+      [
+        4,
+        "Accumulated Knowledge"
+      ],
+      [
+        2,
+        "Magical Hack"
+      ],
+      [
+        2,
+        "Mystic Sanctuary"
+      ],
+      [
+        2,
+        "Brainstorm"
+      ],
+      [
+        2,
+        "Capture of Jingzhou"
+      ],
+      [
+        2,
+        "Chart a Course"
+      ],
+      [
+        2,
+        "Control Magic"
+      ],
+      [
+        2,
+        "Crystal Spray"
+      ],
+      [
+        2,
+        "Day's Undoing"
+      ],
+      [
+        2,
+        "Mental Note"
+      ],
+      [
+        2,
+        "Metamorphose"
+      ],
+      [
+        2,
+        "Predict"
+      ],
+      [
+        2,
+        "Telling Time"
+      ],
+      [
+        2,
+        "Unsubstantiate"
+      ],
+      [
+        2,
+        "Halimar Depths"
+      ],
+      [
+        2,
+        "Haunted Fengraf"
+      ],
+      [
+        2,
+        "Lonely Sandbar"
+      ],
+      [
+        2,
+        "Remote Isle"
+      ],
+      [
+        2,
+        "The Surgical Bay"
+      ],
+      [
+        2,
+        "Svyelunite Temple"
+      ]
+    ],
+    []
+  ],
+  "human": 0,
+  "opponent": "pimc72-hidden-30m-anchor",
+  "stops": {
+    "fullControl": false,
+    "yours": [
+      "precombatMain",
+      "declareAttackers",
+      "declareBlockers",
+      "postcombatMain"
+    ],
+    "theirs": [
+      "declareAttackers",
+      "declareBlockers",
+      "end"
+    ]
+  },
+  "chooser": 0,
+  "log": [
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 0,
+        "step": "untap",
+        "kind": "playOrDraw",
+        "act": {
+          "act": "play"
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Mystic Sanctuary"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Brainstorm"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Predict"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Accumulated Knowledge"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Island"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Magical Hack"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Memory Lapse"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Control Magic"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Svyelunite Temple"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Crystal Spray"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Magical Hack"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Memory Lapse"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Dandân"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Crystal Spray"
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 0,
+        "step": "untap",
+        "kind": "keepOrMulligan",
+        "act": {
+          "act": "keep"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 1,
+        "turn": 0,
+        "step": "untap",
+        "kind": "keepOrMulligan",
+        "act": {
+          "act": "freeMulligan"
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Dandân"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Magical Hack"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Memory Lapse"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Island"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Crystal Spray"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Accumulated Knowledge"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Svyelunite Temple"
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 0,
+        "step": "untap",
+        "kind": "keepOrMulligan",
+        "act": {
+          "act": "keep"
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 1,
+        "ordinal": 2,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Dandân",
+              "Island",
+              "Magical Hack",
+              "Memory Lapse",
+              "Mystic Sanctuary",
+              "Predict",
+              "Svyelunite Temple"
+            ],
+            "graveyard": [],
+            "library": 66
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Accumulated Knowledge",
+              "Crystal Spray",
+              "Dandân",
+              "Island",
+              "Magical Hack",
+              "Memory Lapse",
+              "Svyelunite Temple"
+            ],
+            "graveyard": [],
+            "library": 66
+          }
+        ],
+        "battlefield": []
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 1,
+        "step": "precombatMain",
+        "ordinal": 3,
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Svyelunite Temple",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 2,
+        "ordinal": 2,
+        "active": 1,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Dandân",
+              "Island",
+              "Magical Hack",
+              "Memory Lapse",
+              "Mystic Sanctuary",
+              "Predict"
+            ],
+            "graveyard": [],
+            "library": 66
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Accumulated Knowledge",
+              "Crystal Spray",
+              "Dandân",
+              "Island",
+              "Magical Hack",
+              "Memory Lapse",
+              "Svyelunite Temple"
+            ],
+            "graveyard": [],
+            "library": 66
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Svyelunite Temple",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Unsubstantiate"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 2,
+        "step": "precombatMain",
+        "ordinal": 4,
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Svyelunite Temple",
+            "zone": "hand",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 3,
+        "ordinal": 2,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Dandân",
+              "Island",
+              "Magical Hack",
+              "Memory Lapse",
+              "Mystic Sanctuary",
+              "Predict"
+            ],
+            "graveyard": [],
+            "library": 65
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Accumulated Knowledge",
+              "Crystal Spray",
+              "Dandân",
+              "Island",
+              "Magical Hack",
+              "Memory Lapse",
+              "Unsubstantiate"
+            ],
+            "graveyard": [],
+            "library": 65
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Svyelunite Temple",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Svyelunite Temple",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Haunted Fengraf"
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 0,
+        "turn": 3,
+        "step": "precombatMain",
+        "ordinal": 4,
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Island",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 3,
+        "step": "precombatMain",
+        "ordinal": 4,
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Dandân",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    }
+  ],
+  "commit": "c6b041f8568b35e90095d99b50a1ddc23a5d5c87"
+}

@@ -137,9 +137,9 @@ impl Game {
     /// their library whenever they may ([`Game::searches_unasked`]), takes unambiguous
     /// lethal combat assignments ([`beryl_engine::preferred_damage`]), aims at the
     /// opponent's spell where it is all there is to target ([`Game::lone_target`]), and pays
-    /// mana with the engine's first plan, the one that leaves the least floating, where no
-    /// plan sacrifices a source ([`keeps_every_source`]): Arena pays {1}{B} with two lands
-    /// and leaves a spare mana rock untapped without asking (`WCknTZNbraE 1:18:50`). Waterbend
+    /// mana with the engine's first plan that costs nothing but tapping, or with its first
+    /// plan where no plan sacrifices a source ([`plain_plan`]): Arena pays {1}{B} with two
+    /// lands and leaves a spare mana rock untapped without asking (`WCknTZNbraE 1:18:50`). Waterbend
     /// remains a human payment choice even when mana alone could pay it.
     /// Like halts, these are the session's alone: the engine's smart stops, which the agent's
     /// search shares, are unchanged, and exact stops ask every one. A function of the position,
@@ -168,8 +168,7 @@ impl Game {
             }),
             DecisionKind::Target if !replaying => self.lone_target(d),
             DecisionKind::PaymentPlan if !replaying && d.prompt.purpose == Purpose::Mana => {
-                on_board!(&self.board, b => keeps_every_source(&b.state, &self.table, &d.relayout()))
-                    .then_some(Choice(0))
+                on_board!(&self.board, b => plain_plan(&b.state, &self.table, &d.relayout()))
             }
             DecisionKind::YesNo if Self::searches_unasked(d) => (0..d.len() as u16)
                 .map(Choice)
@@ -386,16 +385,21 @@ pub(super) fn without_floating<L: Layout>(mut d: Decision<L>) -> Decision<L> {
     d
 }
 
-/// Whether `d`, a choice among payment plans open in `s`, is one the session may take for
-/// its player. Mana they floated themselves means they are already paying by hand, so it
-/// must be none. Every plan must also leave each permanent on the battlefield. The plans then
-/// differ only in which sources they tap and how much mana they leave floating, which
-/// empties at the end of the step ([CR 500.5]: "As a step or phase ends ... any unspent mana
-/// left in a player's mana pool empties."). A plan that sacrifices a source, such as a
-/// Treasure, is still the human's to choose.
+/// The plan the session takes for its player in `d`, a choice among payment plans open in
+/// `s`, if it takes one. Mana they floated themselves means they are already paying by hand,
+/// so it must be none. Otherwise it is the engine's first plan that leaves every permanent on
+/// the battlefield and the player's life unchanged: it costs only taps, and the plans it is
+/// chosen over can differ from it only in which sources they tap, in the mana they leave
+/// floating, which empties at the end of the step ([CR 500.5]: "As a step or phase ends ...
+/// any unspent mana left in a player's mana pool empties."), or in a cost on top. With an
+/// Island and a land that taps for {U} or is sacrificed for {U}{U}, {U}{U} is paid by
+/// tapping both rather than sacrificing the second land.
+/// Where no plan is that plain but none sacrifices anything, as when a painland's colored
+/// mana is needed, it is the first plan. Where every plan that keeps the permanents costs
+/// life and another sacrifices a source, such as a Treasure, the choice is the player's.
 ///
 /// [CR 500.5]: https://yawgatog.com/resources/magic-rules/#R5005
-fn keeps_every_source<L: Layout>(s: &State<L>, t: &GameTable, d: &Decision<L>) -> bool {
+fn plain_plan<L: Layout>(s: &State<L>, t: &GameTable, d: &Decision<L>) -> Option<Choice> {
     let player = s.player(d.player);
     if player
         .mana()
@@ -404,13 +408,20 @@ fn keeps_every_source<L: Layout>(s: &State<L>, t: &GameTable, d: &Decision<L>) -
         .any(|&n| !beryl_engine::Number::is_zero(n))
         || !player.remembered_mana().is_empty()
     {
-        return false;
+        return None;
     }
+    let life = player.life();
     let mut scratch = Scratch::new();
-    (0..d.len()).all(|i| {
+    let mut sacrifices = false;
+    for i in 0..d.len() {
+        let choice = Choice(u16::try_from(i).expect("at most 64 plans"));
         let mut copy = crate::prompt::forced(s);
-        let i = u16::try_from(i).expect("at most 64 plans");
-        apply(&mut copy, t, &mut scratch, &mut Replay, Choice(i));
-        (s.battlefield().iter()).all(|&slot| copy.is_current(s.object_ref(slot)))
-    })
+        apply(&mut copy, t, &mut scratch, &mut Replay, choice);
+        if !(s.battlefield().iter()).all(|&slot| copy.is_current(s.object_ref(slot))) {
+            sacrifices = true;
+        } else if copy.player(d.player).life() == life {
+            return Some(choice);
+        }
+    }
+    (!sacrifices).then_some(Choice(0))
 }
