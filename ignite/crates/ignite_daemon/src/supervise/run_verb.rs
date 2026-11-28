@@ -5,12 +5,21 @@
 //! client that asked for it disconnects before the command finishes, as when an agent's tool
 //! call is killed: nobody is left to read the result, and the command would otherwise run on
 //! with its cores.
+//!
+//! A worker's verb counts as stuck after 45 minutes (see `crate::dispatchd`), which a match or
+//! a test suite of several hours always passes. A run that passes `--hang-limit` declares how
+//! long it may take, and is judged by its progress instead: it counts as stuck only when it
+//! reports no new progress for 30 minutes. The command reports progress by writing a line to the
+//! file that `IGNITE_PROGRESS_FILE` names, and that line becomes the verb's step.
 
 use std::fmt::Write as _;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::thread;
+use std::time::Duration;
 
 use ignite_core::ids::TicketId;
 use ignite_core::protocol::Class;
@@ -19,6 +28,19 @@ use ignite_core::traits::{CommandSpec, RunResult};
 
 use crate::handles::Handles;
 use crate::server::{Context, Verb};
+use crate::steps::Activity;
+
+/// The environment variable that names the file a command writes its progress to.
+pub const PROGRESS_ENV: &str = "IGNITE_PROGRESS_FILE";
+
+/// How often the progress file is read.
+const PROGRESS_POLL: Duration = Duration::from_secs(30);
+
+/// The step of a run that declared its hang limit, until its command first reports progress.
+const NO_PROGRESS_YET: &str = "no progress reported yet";
+
+/// The longest progress line kept as a step, in characters.
+const PROGRESS_CHARS: usize = 120;
 
 /// Command tokens after `--` in an `ignite run` request, or `None` when none are given.
 fn run_command(args: &[String]) -> Option<&[String]> {
@@ -58,6 +80,31 @@ pub(crate) fn duplicate_run_reply(
 /// so that a command that hangs does not keep its cores for days.
 pub const DEFAULT_HANG_LIMIT_S: u64 = 3 * 3600;
 
+/// Seconds in a time given as a number of seconds, or with the suffix `s`, `m` or `h`.
+fn parse_span(text: &str) -> Option<u64> {
+    let (number, unit) = match text.char_indices().last()? {
+        (at, 's') => (&text[..at], 1),
+        (at, 'm') => (&text[..at], 60),
+        (at, 'h') => (&text[..at], 3600),
+        _ => (text, 1),
+    };
+    number
+        .parse::<u64>()
+        .ok()
+        .and_then(|n| n.checked_mul(unit))
+        .filter(|seconds| *seconds > 0)
+}
+
+/// The hang limit, in seconds, that a running `ignite run` request's arguments declare, or
+/// `None` when they give no `--hang-limit`. The stall watch uses it in place of its own age
+/// limit for that verb.
+pub fn declared_limit_s(args: &[String]) -> Option<u64> {
+    parse_run_args(args)
+        .ok()
+        .filter(|args| args.declared)
+        .map(|args| args.hang_limit_s)
+}
+
 /// `ignite run`: runs any heavy command with cores from the daemon, and records it.
 pub struct RunVerb;
 
@@ -65,7 +112,7 @@ pub struct RunVerb;
 const TAIL_LINES: usize = 30;
 
 /// `ignite run`'s arguments:
-/// `[--class C] [--ticket ID] [--cores N] [--grows] [--hang-limit S] -- <command>`.
+/// `[--class C] [--ticket ID] [--cores N] [--grows] [--hang-limit T] -- <command>`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct RunArgs {
     class: Class,
@@ -75,6 +122,8 @@ struct RunArgs {
     grows: bool,
     /// Seconds after which the command is ended as hung.
     hang_limit_s: u64,
+    /// Whether `--hang-limit` was given, which makes the run judged by its progress.
+    declared: bool,
     command: Vec<String>,
 }
 
@@ -85,6 +134,7 @@ fn parse_run_args(args: &[String]) -> Result<RunArgs, String> {
         cores: None,
         grows: false,
         hang_limit_s: DEFAULT_HANG_LIMIT_S,
+        declared: false,
         command: Vec::new(),
     };
     let mut rest = args.iter();
@@ -115,18 +165,16 @@ fn parse_run_args(args: &[String]) -> Result<RunArgs, String> {
             "--grows" => parsed.grows = true,
             "--hang-limit" => {
                 let n = value()?;
-                parsed.hang_limit_s = n
-                    .parse()
-                    .ok()
-                    .filter(|limit| *limit > 0)
-                    .ok_or_else(|| format!("not a number of seconds: {n}"))?;
+                parsed.hang_limit_s = parse_span(&n)
+                    .ok_or_else(|| format!("not a time such as 5400, 90m or 8h: {n}"))?;
+                parsed.declared = true;
             }
             other => return Err(format!("unexpected argument: {other}")),
         }
     }
     if parsed.command.is_empty() {
         return Err(
-            "usage: ignite run [--class C] [--ticket ID] [--cores N] [--grows] [--hang-limit S] -- \
+            "usage: ignite run [--class C] [--ticket ID] [--cores N] [--grows] [--hang-limit T] -- \
              <command>"
                 .into(),
         );
@@ -149,10 +197,11 @@ impl Verb for RunVerb {
         let cores = args.cores.unwrap_or_else(|| {
             thread::available_parallelism().map_or(1, |n| u32::try_from(n.get()).unwrap_or(1))
         });
+        let progress = progress_path();
         let spec = CommandSpec {
             args: args.command.clone(),
             cwd: req.cwd.clone(),
-            env: Vec::new(),
+            env: vec![(PROGRESS_ENV.to_owned(), progress.display().to_string())],
             class: args.class,
             cores,
             resources: Vec::new(),
@@ -162,17 +211,74 @@ impl Verb for RunVerb {
             hang_limit_s: Some(args.hang_limit_s),
             reserve: None,
         };
-        // The client's connection is probed until its request is handed to a handle.
-        let result = match crate::server::caller_probe() {
-            Some(gone) => ctx.launcher.run_until(&spec, &*gone),
-            None => ctx.launcher.run(&spec),
-        };
+        let activity = crate::steps::current();
+        if args.declared
+            && let Some(activity) = &activity
+        {
+            activity.set_step(NO_PROGRESS_YET);
+        }
+        let (finished, heard_finish) = channel::<()>();
+        let result = thread::scope(|scope| {
+            if let Some(activity) = &activity {
+                let progress = &progress;
+                scope.spawn(move || watch_progress(progress, activity, &heard_finish));
+            }
+            // The client's connection is probed until its request is handed to a handle.
+            let result = match crate::server::caller_probe() {
+                Some(gone) => ctx.launcher.run_until(&spec, &*gone),
+                None => ctx.launcher.run(&spec),
+            };
+            drop(finished);
+            result
+        });
+        let _ = std::fs::remove_file(&progress);
         let mut reply = render(&args.command, &result);
         if let Some(hint) = express_hint(ctx, &req.cwd) {
             let _ = writeln!(reply.text, "hint     {hint}");
         }
         reply
     }
+}
+
+/// A path for one run's progress file, unique among the runs of every process on the machine.
+/// The command creates the file when it first writes to it.
+fn progress_path() -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let count = NEXT.fetch_add(1, Ordering::Relaxed);
+    // The launcher makes the command's run directory itself and does not tell its caller where,
+    // so the file goes in the system's temporary directory.
+    #[allow(clippy::disallowed_methods)]
+    std::env::temp_dir().join(format!(
+        "ignite-progress-{}-{count}.txt",
+        std::process::id()
+    ))
+}
+
+/// Makes the last line of the progress file at `path` the step of `activity` whenever that line
+/// changes, reading the file at once and then every [`PROGRESS_POLL`] until `finished`
+/// hears the command end. The step's age is what the stall watch measures, so a command that
+/// keeps writing new lines is never stuck.
+fn watch_progress(path: &Path, activity: &Activity, finished: &Receiver<()>) {
+    let mut shown: Option<String> = None;
+    loop {
+        if let Some(line) = read_progress(path)
+            && shown.as_ref() != Some(&line)
+        {
+            activity.set_step(&format!("progress: {line}"));
+            shown = Some(line);
+        }
+        match finished.recv_timeout(PROGRESS_POLL) {
+            Err(RecvTimeoutError::Timeout) => {}
+            Ok(()) | Err(RecvTimeoutError::Disconnected) => return,
+        }
+    }
+}
+
+/// The last line of the progress file that is not blank, cut to [`PROGRESS_CHARS`].
+fn read_progress(path: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let line = text.lines().map(str::trim).rfind(|line| !line.is_empty())?;
+    Some(line.chars().take(PROGRESS_CHARS).collect())
 }
 
 /// A hint naming `ignite test` of the express families, for a command run in the express

@@ -491,11 +491,16 @@ impl Host for DaemonHost {
                     return None;
                 };
                 let (started, step) = activity.timing();
+                let handle = activity.handle();
+                let declared_s = (verb == "run")
+                    .then(|| declared_run_limit(&server, handle.as_ref()?, &activity.work()))
+                    .flatten();
                 Some(RunningVerb {
                     verb: verb.clone(),
-                    handle: activity.handle(),
+                    handle,
                     started,
                     step,
+                    declared_s,
                 })
             })
             .collect()
@@ -633,6 +638,17 @@ fn git(dir: &Path, args: &[&str]) -> Result<String> {
         )));
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// The hang limit, in seconds, that the running `ignite run` with `handle` declared with
+/// `--hang-limit`, read from its request's arguments.
+fn declared_run_limit(server: &Server, handle: &Handle, work: &crate::steps::Work) -> Option<u64> {
+    let (_, args) = server
+        .handles()
+        .running_args("run", work.tree.as_ref(), work.session.as_ref())
+        .into_iter()
+        .find(|(running, _)| running == handle)?;
+    crate::supervise::declared_limit_s(&args)
 }
 
 #[cfg(test)]

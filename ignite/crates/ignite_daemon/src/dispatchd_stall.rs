@@ -31,6 +31,10 @@ pub struct RunningVerb {
     pub started: Timestamp,
     /// The verb's current step and when it began, if it reported one.
     pub step: Option<(String, Timestamp)>,
+    /// Seconds the verb declared it may run, in place of [`STUCK_COMMAND_S`] when longer: an
+    /// `ignite run --hang-limit`. Such a verb is still stuck when its step lasts past
+    /// [`STUCK_STEP_S`], and its step is its last progress report.
+    pub declared_s: Option<u64>,
 }
 
 /// A command stuck past its time, as recorded on a stall.
@@ -63,7 +67,11 @@ fn stuck_message(what: &str) -> String {
 
 /// When `verb` crossed a limit and what it is doing, or `None` while it is within both.
 fn overdue(verb: &RunningVerb, now: Timestamp) -> Option<Stuck> {
-    let by_age = verb.started.plus_seconds(STUCK_COMMAND_S);
+    #[allow(clippy::cast_precision_loss)]
+    let limit = verb.declared_s.map_or(STUCK_COMMAND_S, |declared| {
+        (declared as f64).max(STUCK_COMMAND_S)
+    });
+    let by_age = verb.started.plus_seconds(limit);
     let at = match &verb.step {
         Some((_, began)) => by_age.min(began.plus_seconds(STUCK_STEP_S)),
         None => by_age,
@@ -81,6 +89,13 @@ fn overdue(verb: &RunningVerb, now: Timestamp) -> Option<Stuck> {
             what,
             ", its current step \"{step}\" for {}",
             span(now.seconds_since(*began))
+        );
+    }
+    if verb.verb == "run" && verb.declared_s.is_none() && now >= by_age {
+        what.push_str(
+            ". A command that needs longer runs as `ignite run --hang-limit <time such as 8h>` \
+             and writes a line of progress at least every 30 minutes to the file that \
+             `IGNITE_PROGRESS_FILE` names",
         );
     }
     Some(Stuck {

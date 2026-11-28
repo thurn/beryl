@@ -86,6 +86,7 @@ fn waiting_on_test(command: &str, step: Option<&str>) -> (super::tests::Rig, Arc
         handle: None,
         started: now,
         step: step.map(|s| (s.to_owned(), now)),
+        declared_s: None,
     };
     let mut verbs = vec![verb("test")];
     if command.starts_with("land") {
@@ -176,4 +177,113 @@ fn a_worker_that_is_landing_is_never_checked_for_a_stuck_command() {
     tick(&rig);
     assert!(fake.sent().is_empty());
     assert!(lock(&rig.host.releases).is_empty());
+}
+
+/// A rig whose one idle worker holds `T.1` and waits on an `ignite run` that started now,
+/// declaring `declared` seconds with `--hang-limit` and reporting `step`.
+fn waiting_on_run(
+    declared: Option<u64>,
+    step: Option<&str>,
+) -> (super::tests::Rig, Arc<FakeCliPool>) {
+    let rig = rig(&["cli-claude-00000001"]);
+    let fake = cli(&rig, 1);
+    rig.hold("cli-claude-00000001", "T.1");
+    let worker = session("cli-claude-00000001");
+    let now = rig.clock.now();
+    lock(&rig.host.commands).insert(
+        worker.clone(),
+        SessionCommand {
+            command: "wait R-1".to_owned(),
+            since: now,
+            running: true,
+        },
+    );
+    report_run(&rig, declared, step);
+    tick(&rig);
+    (rig, fake)
+}
+
+/// Replaces the worker's running `ignite run` with one that reports `step` from now on.
+fn report_run(rig: &super::tests::Rig, declared: Option<u64>, step: Option<&str>) {
+    let now = rig.clock.now();
+    let started = lock(&rig.host.verbs)
+        .get(&session("cli-claude-00000001"))
+        .and_then(|verbs| verbs.first().map(|verb| verb.started))
+        .unwrap_or(now);
+    lock(&rig.host.verbs).insert(
+        session("cli-claude-00000001"),
+        vec![RunningVerb {
+            verb: "run".to_owned(),
+            handle: None,
+            started,
+            step: step.map(|s| (s.to_owned(), now)),
+            declared_s: declared,
+        }],
+    );
+}
+
+#[test]
+fn a_run_with_a_hang_limit_that_keeps_reporting_progress_is_never_stuck() {
+    let (rig, fake) = waiting_on_run(Some(8 * 3600), Some("no progress reported yet"));
+    for game in 1..=12 {
+        rig.clock.advance(STUCK_STEP_S - 60.0);
+        report_run(
+            &rig,
+            Some(8 * 3600),
+            Some(&format!("progress: game {game} of 2000")),
+        );
+        fake.set_check(&session("cli-claude-00000001"), SessionCheck::Idle);
+        tick(&rig);
+    }
+    assert!(fake.sent().is_empty(), "messaged: {:?}", fake.sent());
+    assert!(lock(&rig.host.releases).is_empty());
+}
+
+#[test]
+fn a_run_with_a_hang_limit_is_stuck_after_30_minutes_without_new_progress() {
+    let (rig, fake) = waiting_on_run(Some(8 * 3600), Some("no progress reported yet"));
+    rig.clock.advance(3600.0);
+    report_run(&rig, Some(8 * 3600), Some("progress: game 9 of 2000"));
+    tick(&rig);
+    rig.clock.advance(STUCK_STEP_S - 60.0);
+    tick(&rig);
+    assert!(fake.sent().is_empty());
+    rig.clock.advance(60.0);
+    fake.set_check(&session("cli-claude-00000001"), SessionCheck::Idle);
+    tick(&rig);
+    let sent = fake.sent();
+    assert_eq!(sent.len(), 1);
+    assert!(
+        sent[0]
+            .text
+            .contains("\"progress: game 9 of 2000\" for 30 min"),
+        "{}",
+        sent[0].text
+    );
+    assert!(!sent[0].text.contains("--hang-limit"), "{}", sent[0].text);
+}
+
+#[test]
+fn a_run_without_a_hang_limit_is_stuck_at_45_minutes_and_told_how_to_declare_one() {
+    let (rig, fake) = waiting_on_run(None, Some("progress: game 1 of 2000"));
+    rig.clock.advance(STUCK_COMMAND_S - 120.0);
+    report_run(&rig, None, Some("progress: game 30 of 2000"));
+    tick(&rig);
+    assert!(fake.sent().is_empty());
+    rig.clock.advance(120.0);
+    fake.set_check(&session("cli-claude-00000001"), SessionCheck::Idle);
+    tick(&rig);
+    let sent = fake.sent();
+    assert_eq!(sent.len(), 1);
+    for part in [
+        "`ignite run` has run for 45 min",
+        "ignite run --hang-limit",
+        "IGNITE_PROGRESS_FILE",
+    ] {
+        assert!(
+            sent[0].text.contains(part),
+            "{part} missing from: {}",
+            sent[0].text
+        );
+    }
 }

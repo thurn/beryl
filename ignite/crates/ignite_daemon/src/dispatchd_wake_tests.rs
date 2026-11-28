@@ -38,6 +38,7 @@ fn runs_in_background(rig: &Rig, verb: &str) {
             handle: None,
             started: rig.clock.now(),
             step: None,
+            declared_s: None,
         }],
     );
     lock(&rig.host.commands).insert(

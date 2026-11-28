@@ -141,6 +141,7 @@ impl Host for E2eHost {
                 handle: Some(gate.handle.clone()),
                 started: gate.started,
                 step: None,
+                declared_s: None,
             })
             .collect()
     }

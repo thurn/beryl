@@ -95,6 +95,10 @@ pub enum Command {
         /// may grow as cores free up.
         #[arg(long)]
         grows: bool,
+        /// How long the command may run, such as 8h. It is ended at this limit, and judged
+        /// stuck only when it writes no new line to `IGNITE_PROGRESS_FILE` for 30 minutes.
+        #[arg(long)]
+        hang_limit: Option<String>,
         /// The command, after `--`.
         #[arg(last = true, required = true)]
         command: Vec<String>,

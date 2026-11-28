@@ -86,6 +86,74 @@ fn run_args_take_class_ticket_and_cores_before_the_command() {
 }
 
 #[test]
+fn a_hang_limit_is_a_time_and_declares_how_long_the_run_may_take() {
+    for (given, seconds) in [("5400", 5400), ("90m", 5400), ("8h", 28_800), ("30s", 30)] {
+        let args = parse_run_args(&strings(&["--hang-limit", given, "--", "just", "x"])).unwrap();
+        assert_eq!(
+            (args.hang_limit_s, args.declared),
+            (seconds, true),
+            "{given}"
+        );
+        assert_eq!(
+            declared_limit_s(&strings(&["--hang-limit", given, "--", "just", "x"])),
+            Some(seconds)
+        );
+    }
+    for bad in ["0", "0h", "8d", "h", "soon", "-5"] {
+        assert!(
+            parse_run_args(&strings(&["--hang-limit", bad, "--", "x"])).is_err(),
+            "{bad}"
+        );
+    }
+    let plain = parse_run_args(&strings(&["--", "just", "x"])).unwrap();
+    assert_eq!(
+        (plain.hang_limit_s, plain.declared),
+        (DEFAULT_HANG_LIMIT_S, false)
+    );
+    assert_eq!(declared_limit_s(&strings(&["--", "just", "x"])), None);
+}
+
+#[test]
+fn the_command_is_told_where_to_write_its_progress() {
+    let launcher = Arc::new(FakeLauncher::default());
+    let ctx = context(Arc::clone(&launcher));
+    RunVerb.run(&ctx, &request(&["--", "just", "x"]));
+    let env = &launcher.runs()[0].env;
+    assert!(
+        env.iter()
+            .any(|(name, path)| name == PROGRESS_ENV && !path.is_empty()),
+        "{env:?}"
+    );
+}
+
+#[test]
+fn the_last_line_of_the_progress_file_becomes_the_runs_step() {
+    let dir = ignite_core::test_files::temp_dir()
+        .join(format!("ignite-run-progress-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("progress.txt");
+    let steps = crate::steps::Steps::new(Arc::new(FakeClock::new(Timestamp::EPOCH)));
+    let activity = steps.begin(
+        crate::steps::Kind::Verb("run".to_owned()),
+        crate::steps::Work::default(),
+    );
+    let (finished, heard) = std::sync::mpsc::channel();
+    drop(finished);
+    // No file yet: the step stays as it was.
+    watch_progress(&path, &activity, &heard);
+    assert_eq!(activity.timing().1, None);
+    fs::write(
+        &path,
+        format!("game 1 of 20\ngame 2 of 20 {}\n\n", "x".repeat(200)),
+    )
+    .unwrap();
+    watch_progress(&path, &activity, &heard);
+    let (step, _) = activity.timing().1.unwrap();
+    assert!(step.starts_with("progress: game 2 of 20 xxx"), "{step}");
+    assert_eq!(step.chars().count(), "progress: ".len() + PROGRESS_CHARS);
+}
+
+#[test]
 fn run_args_without_a_command_or_with_a_bad_class_are_usage_errors() {
     assert!(parse_run_args(&strings(&["--class", "batch"])).is_err());
     assert!(parse_run_args(&strings(&["--class", "urgent", "--", "x"])).is_err());

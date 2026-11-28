@@ -417,6 +417,15 @@ The verbs an agent uses while working:
   daemon, and records it. A `cargo` on the tree's `PATH` does the same for plain
   `cargo` calls.
 
+  A worker's verb counts as stuck after 45 minutes, and the worker's ticket is
+  released 15 minutes after that. A run that needs longer, such as a match of
+  several hours, passes `--hang-limit <time>` (seconds, or with `s`, `m` or
+  `h`): the command is ended at that limit, and until then it counts as stuck
+  only when its progress has not changed for 30 minutes. The command reports
+  progress by writing lines to the file that `IGNITE_PROGRESS_FILE` names; the
+  last line becomes the run's step, which `ignite status` and the stuck message
+  show.
+
 - `ignite ticket <verb>` creates, shows, lists, links and comments on tickets.
   `ignite ticket children <epic> --open` lists an epic's unfinished tickets with
   their assignees, blockers and last comments, and `ignite ticket dep list <id>`
