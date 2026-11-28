@@ -2,11 +2,12 @@
 //! changes a verb's check asks for, recorded from both seats.
 
 use beryl_card_names::names::{
-    AANGS_ICEBERG, ADELINE_RESPLENDENT_CATHAR, BEZA_THE_BOUNDING_SPRING, COUNTERSPELL,
-    CURRENCY_CONVERTER, DAMN, ELITE_SPELLBINDER, ISLAND, JACE_THE_MIND_SCULPTOR,
-    JACE_WIELDER_OF_MYSTERIES, MANA_CRYPT, OUST, OVERLORD_OF_THE_MISTMOORS, PLAINS, PORTABLE_HOLE,
-    REPRIEVE, SNAPCASTER_MAGE, STOCK_UP, SUBTLETY, SWIFT_RECONFIGURATION, TEFERI_TIME_RAVELER,
-    THE_WANDERING_EMPEROR, THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY, TRINKET_MAGE,
+    AANGS_ICEBERG, ADELINE_RESPLENDENT_CATHAR, ASHEN_RIDER, BEZA_THE_BOUNDING_SPRING, COUNTERSPELL,
+    CURRENCY_CONVERTER, DAMN, ELITE_SPELLBINDER, GOLD_MYR, ISLAND, JACE_THE_MIND_SCULPTOR,
+    JACE_WIELDER_OF_MYSTERIES, MANA_CRYPT, OUST, OVERLORD_OF_THE_MISTMOORS, PANGLACIAL_WURM,
+    PLAINS, PORTABLE_HOLE, REPRIEVE, SNAPCASTER_MAGE, STOCK_UP, SUBTLETY, SWIFT_RECONFIGURATION,
+    TEFERI_TIME_RAVELER, THE_WANDERING_EMPEROR, THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY,
+    TRINKET_MAGE,
 };
 use beryl_engine::{DecisionKind, TurnStep};
 use beryl_scenario::{Action, P0, P1, Permanent, Pick, Scenario};
@@ -300,6 +301,28 @@ pub(super) const VERBS: &[Scenario] = &[
             choose(P1, DecisionKind::BlockTarget, TRINKET_MAGE),
             Action::cast(P1, OUST),
             choose(P1, DecisionKind::Target, SNAPCASTER_MAGE),
+        ]),
+    // A strike in each power band verbs-combat lacks: the first seat attacks an empty table
+    // with Gold Myr (power 1), Ashen Rider (power 5) and Panglacial Wurm (power 9), each of
+    // which lunges at the opponent as its band's attack spline does in Arena.
+    Scenario::new("verbs-strike-power")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .permanents(
+            P0,
+            &[
+                Permanent::new(GOLD_MYR),
+                Permanent::new(ASHEN_RIDER),
+                Permanent::new(PANGLACIAL_WURM),
+                ISLAND_,
+            ],
+        )
+        .library(P0, LANDS)
+        .permanents(P1, &[ISLAND_])
+        .library(P1, LANDS)
+        .actions(&[
+            choose(P0, DecisionKind::Attacker, GOLD_MYR),
+            choose(P0, DecisionKind::Attacker, ASHEN_RIDER),
+            choose(P0, DecisionKind::Attacker, PANGLACIAL_WURM),
         ]),
     // A coin lost and what it costs: the opponent's turn ends, the first seat's begins under
     // its banner, and Mana Crypt's upkeep trigger flips a coin. The seed is one that loses

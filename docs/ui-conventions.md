@@ -976,22 +976,32 @@ plays that timing. `just client check` checks the motion in a recording, and
   exception 2.
 - **strike.** A creature rears back, grows a little toward the eye and leans
   toward the side of what it deals combat damage to, hangs there a moment, then
-  dashes onto it in a few frames; what it strikes flashes and the whole table
-  shakes as the blow lands; it stays on it a moment and drifts back, leaning
-  less as it goes. A player's life total changes on that blow. Two creatures
-  that strike each other meet half way, at one time. A strike that would pass
-  over a creature of an earlier strike still on its way out or back waits until
-  that one is home. On something much smaller than itself it lands whole,
-  shrinking as it goes. Each attacker rears back about half a card and leans
-  about 15 degrees in about 0.1 s, hangs there about 0.3 s, dashes onto the
-  player's avatar or its blocker in about 0.07 s, the table shakes for about
-  0.17 s, and it stays a moment and drifts back, 1.2 to 1.4 s in all. A blocked
-  attacker strikes about 0.4 s before an unblocked one. First strike is a strike
-  of its own, seconds earlier (IEXcjBn3BXk 22:24.9, IEXcjBn3BXk 22:25.4,
+  dashes onto it; what it strikes flashes and the whole table shakes as the blow
+  lands; it stays on it a moment and drifts back, fast at first and slowing,
+  leaning less as it goes. How it lunges depends on its power: a creature of 1
+  or less barely rears and swoops on in a third of a second, one of 2 or 3 rears
+  a little and dashes in 0.4 s, one of 4 to 7 rears about half a card, hangs and
+  slams in half a second and drifts back over about 1.7 s, and one of 8 or more
+  winds up and drifts back slower still. A player's life total changes on that
+  blow. Two creatures that strike each other meet half way, at one time, in the
+  attacker's band. A strike that would pass over a creature of an earlier strike
+  still on its way out or back waits until that one is home. On something much
+  smaller than itself it lands whole, shrinking as it goes. Each attacker rears
+  back about half a card and leans about 15 degrees in about 0.1 s, hangs there
+  about 0.3 s, dashes onto the player's avatar or its blocker in about 0.07 s,
+  the table shakes for about 0.17 s, and it stays a moment and drifts back, 1.2
+  to 1.4 s in all. A blocked attacker strikes about 0.4 s before an unblocked
+  one. First strike is a strike of its own, seconds earlier. Arena picks the
+  attack spline and its return by the attacker's power, in bands of 1 or less, 2
+  to 3, 4 to 7 and 8 or more (ALT_Combat Spline and SplineReturn): the lunge
+  takes 0.33, 0.4, 0.5 and 0.67 s and the return 0.67, 0.8, 1.67 and 2 s, and a
+  creature of 4 or more rears back and rises about four times as far as one of 1
+  and hangs before it slams (IEXcjBn3BXk 22:24.9, IEXcjBn3BXk 22:25.4,
   IEXcjBn3BXk 25:55.6, IEXcjBn3BXk 35:35.5, sMpAJ0HKDdg 54:54.0, sMpAJ0HKDdg
-  54:57.5). Beryl: 1250 ms, 285 ms apart. Effects: impact as its blow lands (on
-  what it strikes), shake as its blow lands (on what it strikes), trail as it
-  dashes (on what it leaves).
+  54:57.5). Beryl: 285 ms apart, 1130 ms at power 1 or less, 1330 ms at power 2
+  to 3, 2297 ms at power 4 to 7, 2797 ms at power 8 or more. Effects: impact as
+  its blow lands (on what it strikes), shake as its blow lands (on what it
+  strikes), trail as it dashes (on what it leaves).
 - **streak.** A streak of light leaves one thing and lands on another, which
   flashes: mana from its source into the spell or ability it pays for, and
   damage from a spell or ability to what it hits. It rises out of its source's

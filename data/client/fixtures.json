@@ -739,6 +739,18 @@
       "until": "first priority decision for seat 1 from turn 6"
     },
     {
+      "name": "verbs-strike-power",
+      "board": "verbs-strike-power",
+      "until": "first priority decision for seat 0 from turn 3",
+      "where": ["step postcombatMain"]
+    },
+    {
+      "name": "verbs-strike-power-theirs",
+      "board": "verbs-strike-power",
+      "until": "first priority decision for seat 1 from turn 3",
+      "where": ["step postcombatMain"]
+    },
+    {
       "name": "verbs-burn",
       "board": "verbs-burn",
       "until": "first priority decision for seat 0 from turn 3",

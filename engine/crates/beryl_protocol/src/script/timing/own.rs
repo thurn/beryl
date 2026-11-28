@@ -113,7 +113,7 @@ pub fn own_timings() -> OwnTimings {
             };
             let mut timing = match act {
                 Some(act) => StepTiming {
-                    effects: effects_of(&act, &table),
+                    effects: effects_of(&act, &table, None),
                     ..timing_of(&act, &table, None, &[&act])
                 },
                 None => tray(step),

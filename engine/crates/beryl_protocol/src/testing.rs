@@ -223,6 +223,7 @@ pub fn timing(duration: f64) -> StepTiming {
         closes: None,
         room: Room::Step,
         phases: Vec::new(),
+        profile: 0,
         effects: Vec::new(),
     }
 }

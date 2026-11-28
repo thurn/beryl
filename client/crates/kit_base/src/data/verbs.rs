@@ -7,7 +7,7 @@ use super::tuning::{
     before_end, finite, fraction, interior, nonnegative, nonzero_count, positive,
     positive_fraction, quaternion, vector,
 };
-use crate::pose::{HermiteCurve, HermiteKey, MAX_HERMITE_KEYS};
+use crate::pose::{Curve, HermiteCurve, HermiteKey, MAX_HERMITE_KEYS};
 
 /// Tuning for each of the verbs in `verbs.json`.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
@@ -366,9 +366,35 @@ pub struct Held {
     pub bow: Bowing,
 }
 
+/// How a strike lunges. `bands` holds one profile per band of the striker's strength, in the
+/// order the step's timing names them (`StepTiming::profile`).
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Strike {
+    #[serde(deserialize_with = "finite")]
+    pub lean: f32,
+    #[serde(deserialize_with = "nonnegative")]
+    pub near: f32,
+    #[serde(deserialize_with = "nonnegative")]
+    pub least: f32,
+    pub bands: [StrikeBand; 4],
+}
+
+impl Strike {
+    /// The profile at `index` among `bands`, or the last for an index past them.
+    #[must_use]
+    pub fn band(&self, index: u8) -> &StrikeBand {
+        &self.bands[usize::from(index).min(self.bands.len() - 1)]
+    }
+}
+
+/// One band's lunge. `wind` and `stay` are shares of the step: when the rear back ends and
+/// when the return begins. `rear` is a share of the striker's width and `lift` how much larger
+/// it is drawn at its poise. Each `*_ease` is the start and end slope of a cubic Hermite easing
+/// of its part of the motion (rear, dash, return), as Arena's animation curves give them.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct StrikeBand {
     #[serde(deserialize_with = "fraction")]
     pub wind: f32,
     #[serde(deserialize_with = "fraction")]
@@ -377,12 +403,27 @@ pub struct Strike {
     pub rear: f32,
     #[serde(deserialize_with = "nonnegative")]
     pub lift: f32,
-    #[serde(deserialize_with = "finite")]
-    pub lean: f32,
-    #[serde(deserialize_with = "nonnegative")]
-    pub near: f32,
-    #[serde(deserialize_with = "nonnegative")]
-    pub least: f32,
+    #[serde(deserialize_with = "vector")]
+    pub wind_ease: Vec2,
+    #[serde(deserialize_with = "vector")]
+    pub dash_ease: Vec2,
+    #[serde(deserialize_with = "vector")]
+    pub back_ease: Vec2,
+}
+
+impl StrikeBand {
+    /// The cubic Bezier that is exactly the Hermite easing from 0 to 1 with these start and end
+    /// slopes: with its handles a third of the way along in time, a Bezier's slope at each end
+    /// is three times its handle's rise.
+    #[must_use]
+    pub fn curve(slopes: Vec2) -> Curve {
+        Curve {
+            x1: 1.0 / 3.0,
+            y1: slopes.x / 3.0,
+            x2: 2.0 / 3.0,
+            y2: 1.0 - slopes.y / 3.0,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]

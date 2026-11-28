@@ -26,7 +26,7 @@ struct VerbTimings {
     whole: StepTiming,
     cases: HashMap<String, StepTiming>,
     uses: Vec<Use>,
-    phases: Option<Phases>,
+    bands: Vec<Band>,
     closes: HashMap<String, f64>,
     stagger: HashMap<String, f64>,
     regroup: Option<f64>,
@@ -62,10 +62,16 @@ pub(crate) struct Use {
     pub delay: Option<f64>,
 }
 
-/// Where in a strike its creature dashes from its poise and where its blow lands, as shares
-/// of the strike's time.
+/// How a strike plays for a creature of some power (the `strike` verb's `bands`): how long it
+/// takes, where in it the creature dashes from its poise, and where its blow lands, as shares of
+/// that time. Arena picks its attack spline by the creature's power, in the bands 1 or less, 2
+/// to 3, 4 to 7 and 8 or more, and a stronger creature winds up longer and hangs before it
+/// slams.
 #[derive(Clone, Copy, Debug, Deserialize)]
-pub(crate) struct Phases {
+pub(crate) struct Band {
+    /// The most power a creature of the band has; none for the last band.
+    pub power: Option<i32>,
+    pub duration: f64,
     pub poise: f64,
     pub hit: f64,
 }
@@ -84,7 +90,8 @@ struct VerbData {
     cases: HashMap<String, Option<Values>>,
     #[serde(default)]
     effects: Vec<Use>,
-    phases: Option<Phases>,
+    #[serde(default)]
+    bands: Vec<Band>,
     #[serde(default)]
     closes: HashMap<String, f64>,
     #[serde(default)]
@@ -129,6 +136,7 @@ pub(crate) fn snap() -> StepTiming {
         closes: None,
         room: Room::Step,
         phases: Vec::new(),
+        profile: 0,
         effects: Vec::new(),
     }
 }
@@ -185,7 +193,7 @@ impl Conventions {
                     whole,
                     cases,
                     uses: verb.effects,
-                    phases: verb.phases,
+                    bands: verb.bands,
                     closes: verb.closes,
                     stagger: verb.stagger,
                     regroup: verb.regroup,
@@ -224,13 +232,35 @@ impl Conventions {
         self.effects.get(name)
     }
 
-    /// Where a strike's creature dashes and where its blow lands (the `strike` verb's
-    /// `phases`, `STRIKE` in `ui/src/stage/tracks.ts`).
-    pub(crate) fn strike(&self) -> Phases {
-        self.verbs
+    /// The strike verb's power bands, weakest first.
+    fn bands(&self) -> &[Band] {
+        let bands = self
+            .verbs
             .get(Verb::Strike.name())
-            .and_then(|t| t.phases)
-            .expect("the strike verb has phases in data/ui-conventions.json")
+            .map_or(&[][..], |t| &t.bands);
+        assert!(
+            !bands.is_empty(),
+            "the strike verb has bands in data/ui-conventions.json"
+        );
+        bands
+    }
+
+    /// The index among the strike verb's bands of the one for a creature of `power`: the
+    /// first whose most power is at least `power`, or the last.
+    pub(crate) fn strike_band(&self, power: i32) -> u8 {
+        let bands = self.bands();
+        let index = bands
+            .iter()
+            .position(|band| band.power.is_none_or(|most| power <= most))
+            .unwrap_or(bands.len() - 1);
+        u8::try_from(index).expect("the strike verb has a few bands")
+    }
+
+    /// How a strike of the band at `index` among the strike verb's bands plays, or the last
+    /// band's for an index past them.
+    pub(crate) fn strike(&self, index: u8) -> Band {
+        let bands = self.bands();
+        bands[usize::from(index).min(bands.len() - 1)]
     }
 
     /// How long the cards that stay in a hand take to go to their new places as a card joins

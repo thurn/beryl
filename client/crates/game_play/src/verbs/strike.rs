@@ -1,58 +1,39 @@
 //! `strike`: a creature lunges at what it deals combat damage to and comes back to its place,
-//! as the web stage's `lunge` and `struck` (`ui/src/stage/tracks.ts`) and Arena's attackers do.
-//! It rears back from what it strikes and rises toward the eye, slowing; hangs there until the
-//! `poise` of its step's phases; dashes to stop just short of what it strikes at their `hit`,
-//! coming down as it goes; stays on it until `verbs.strike.stay` of the step; and drifts back
-//! onto its place, slowing, by the step's end. It leans toward the side what it strikes is on
-//! from the start of its rear until it drifts back. What it strikes does not move.
+//! as Arena's attackers do. It rears back from what it strikes and rises toward the eye; hangs
+//! there until the `poise` of its step's phases; dashes to stop just short of what it strikes at
+//! their `hit`, coming down as it goes; stays on it until its band's `stay` of the step; and
+//! drifts back onto its place, fast at first and slowing, by the step's end. It leans toward
+//! the side what it strikes is on from the start of its rear until it drifts back. What it
+//! strikes does not move.
 //!
-//! The web's blow lands over what it strikes, overlapping it by `STRIKE.bite` of the striker's
-//! width, and on something much smaller it lands whole, shrinking (`STRIKE.small`). Here the
-//! striker comes down to the table's height as it lands, where a card over the one it strikes
-//! would pass through it, so it stops `near` outside that card's edge instead, and keeps its
-//! size.
+//! How it lunges depends on its power, as Arena picks one of its attack splines by power (1 or
+//! less, 2 to 3, 4 to 7, 8 or more): the step's timing names the band (`profile`) and the step
+//! lasts as long as that band's lunge and return. A weak creature barely rears and rises,
+//! swooping onto its target in a third of a second; one of 4 or more power rears back and rises
+//! about four times as far, hangs, then slams, and drifts home over about two seconds.
 //!
-//! The values are `verbs.strike` in `data/client/verbs.json`: `wind` and `stay` are shares of
-//! the step, `rear` and `least` shares of the creature's card width, `lift` how much larger it
-//! is drawn at its poise, `lean` an angle in degrees and `near` how far its middle stops outside
-//! the edge of what it strikes, in millimetres.
+//! The striker comes down to the table's height as it lands, where a card over the one it
+//! strikes would pass through it, so it stops `near` outside that card's edge instead, and keeps
+//! its size.
+//!
+//! The values are `verbs.strike` in `data/client/verbs.json`: `lean` an angle in degrees, `near`
+//! how far its middle stops outside the edge of what it strikes, in millimetres, and `least` a
+//! share of the creature's card width; and per band, `wind` and `stay` shares of the step, `rear`
+//! a share of the card width, `lift` how much larger it is drawn at its poise, and the easing
+//! slopes of each part of the motion, taken from Arena's curves.
 
 use beryl_protocol::script::{Act, Step, Subject};
 use glam::{Quat, Vec2, Vec3, Vec3Swizzles};
 
 use super::{Interval, StepIn, StepOut};
 use kit_base::data::Card;
-use kit_base::pose::{Curve, Pose, Segment};
+use kit_base::data::verbs::StrikeBand;
+use kit_base::pose::{Pose, Segment};
 
 pub const BUILT: bool = true;
 
-/// The web stage's `out`, `1 - (1 - x)²`, which this cubic Bezier is exactly.
-const OUT: Curve = Curve {
-    x1: 1.0 / 3.0,
-    y1: 2.0 / 3.0,
-    x2: 2.0 / 3.0,
-    y2: 1.0,
-};
-
-/// The web stage's `into`, `x²`, which this cubic Bezier is exactly.
-const INTO: Curve = Curve {
-    x1: 1.0 / 3.0,
-    y1: 0.0,
-    x2: 2.0 / 3.0,
-    y2: 1.0 / 3.0,
-};
-
-/// The dash of the web stage's `struck`, `(x + x²) / 2`: half way between linear and `INTO`,
-/// which this cubic Bezier is exactly.
-const DASH: Curve = Curve {
-    x1: 1.0 / 3.0,
-    y1: 1.0 / 6.0,
-    x2: 2.0 / 3.0,
-    y2: 0.5,
-};
-
 pub fn play(step: &StepIn<'_>, out: &mut StepOut<'_>) {
-    let strike = &step.verbs.strike;
+    let band = step.verbs.strike.band(step.timing.profile);
     let (Some(subject), Some(from), Some(to)) = (step.subject, step.from, step.to) else {
         return;
     };
@@ -83,9 +64,9 @@ pub fn play(step: &StepIn<'_>, out: &mut StepOut<'_>) {
     let camera = step.places.camera();
     // Drawn `lift` larger: brought toward the eye by that share of its new distance.
     let toward_eye = (camera.eye - from.position).normalize_or_zero();
-    let raised = camera.depth(from.position) * strike.lift / (1.0 + strike.lift);
+    let raised = camera.depth(from.position) * band.lift / (1.0 + band.lift);
     let poised = Pose {
-        position: from.position - blow.unit * strike.rear * width + toward_eye * raised,
+        position: from.position - blow.unit * band.rear * width + toward_eye * raised,
         rotation: lean * from.rotation,
         ..from
     };
@@ -94,15 +75,17 @@ pub fn play(step: &StepIn<'_>, out: &mut StepOut<'_>) {
         rotation: lean * from.rotation,
         ..from
     };
-    let stay = strike.stay.max(hit);
-    let home = f32::midpoint(stay, 1.0);
-    let half_way = between(landed, to, 0.5);
-    let wind = strike.wind.min(poise);
+    let stay = band.stay.max(hit);
+    let wind = band.wind.min(poise);
     let spans = [
-        (from, poised, (0.0, wind), OUT),
-        (poised, landed, (poise, hit), DASH),
-        (landed, half_way, (stay, home), INTO),
-        (half_way, to, (home, 1.0), OUT),
+        (from, poised, (0.0, wind), StrikeBand::curve(band.wind_ease)),
+        (
+            poised,
+            landed,
+            (poise, hit),
+            StrikeBand::curve(band.dash_ease),
+        ),
+        (landed, to, (stay, 1.0), StrikeBand::curve(band.back_ease)),
     ];
     // What the blow does shows as it lands, on the creature and on what it strikes.
     out.turn(subject, at(hit));
@@ -238,17 +221,4 @@ fn phases(step: &StepIn<'_>) -> (f32, f32) {
     };
     let poise = named("poise");
     (poise, named("hit").max(poise))
-}
-
-/// The pose `share` of the way from `a` to `b`.
-fn between(a: Pose, b: Pose, share: f32) -> Pose {
-    Pose {
-        position: a.position.lerp(b.position, share),
-        rotation: a.rotation.slerp(b.rotation, share),
-        scale: a.scale + (b.scale - a.scale) * share,
-        opacity: a.opacity + (b.opacity - a.opacity) * share,
-        turn: a.turn + (b.turn - a.turn) * share,
-        skew: a.skew + (b.skew - a.skew) * share,
-        shear: a.shear + (b.shear - a.shear) * share,
-    }
 }

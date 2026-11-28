@@ -1930,6 +1930,8 @@ verbs-reveal
 verbs-reveal-theirs
 verbs-scry
 verbs-scry-theirs
+verbs-strike-power
+verbs-strike-power-theirs
 verbs-tuck
 verbs-tuck-theirs
 verbs-zones

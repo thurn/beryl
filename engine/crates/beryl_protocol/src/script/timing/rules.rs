@@ -8,7 +8,7 @@
 use super::conventions::Conventions;
 use super::tests::{card, fly, mark, object, player, point, vanish};
 use super::{Edge, StepTiming, case_of, effects_of, time_script, timing_of};
-use crate::protocol::{ObjectId, ObjectView, Side, StackItem, Why, ZoneName};
+use crate::protocol::{ObjectId, ObjectView, PowerToughness, Side, StackItem, Why, ZoneName};
 use crate::script::{
     Act, Arrow, Entry, Fact, Mark, Notice, Script, Span, Step, Stream, Subject, Table, Tally, Verb,
 };
@@ -30,7 +30,7 @@ fn beat(beat: &[Act]) -> Vec<StepTiming> {
 
 /// Each effect `act` begins as (name, edge, what it is on, how far into the step).
 fn effects(act: &Act) -> Vec<(String, Edge, Option<Subject>, Option<f64>)> {
-    effects_of(act, &Table::empty(20))
+    effects_of(act, &Table::empty(20), None)
         .into_iter()
         .map(|effect| (effect.name, effect.when, effect.on, effect.into))
         .collect()
@@ -210,6 +210,51 @@ fn the_blow_dealt_back_goes_with_the_strike() {
     assert!(timings[1].with);
 }
 
+/// A strike plays in its creature's power band, as Arena picks its attack spline by power: a
+/// stronger creature takes longer and dashes later, and the blow a creature deals back plays
+/// in the band of the strike it answers, so the two meet at one time.
+#[test]
+fn a_strike_plays_in_its_creatures_power_band() {
+    let mut table = Table::empty(20);
+    for (slot, power) in [(1, 1), (2, 2), (3, 5), (4, 9)] {
+        let mut creature = card(slot, ZoneName::Battlefield, Side::You);
+        creature.pt = Some(PowerToughness {
+            power,
+            toughness: 3,
+        });
+        table.objects.insert(ObjectId(slot), creature);
+    }
+    let at = |source: u16, to: Subject, before: Option<&Act>| {
+        let act = strike(source, to);
+        let beside: Vec<&Act> = before.into_iter().chain([&act]).collect();
+        timing_of(&act, &table, before, &beside)
+    };
+    let them = player(Side::Opponent);
+    let bands: Vec<_> = [1, 2, 3, 4]
+        .map(|source| at(source, them, None))
+        .into_iter()
+        .map(|timing| (timing.profile, timing.duration, timing.phases[0].at))
+        .collect();
+    // The data's bands, weakest first.
+    assert_eq!(
+        bands,
+        [
+            (0, 1130.0, 0.132),
+            (1, 1330.0, 0.165),
+            (2, 2297.0, 0.158),
+            (3, 2797.0, 0.173)
+        ]
+    );
+    // The 1-power blocker deals its blow back in the band of the 9-power attacker.
+    let attack = strike(4, object(1));
+    let back = at(1, object(4), Some(&attack));
+    assert!(back.with);
+    assert_eq!((back.profile, back.duration), (3, 2797.0));
+    // Its effects land with that band's blow.
+    let blow = effects_of(&strike(1, object(4)), &table, Some(&attack));
+    assert_eq!(blow[0].into, Some(0.238));
+}
+
 /// The life a streak of damage or a strike takes from a player goes as it lands on them.
 #[test]
 fn a_life_total_changes_as_what_hits_it_lands() {
@@ -224,7 +269,8 @@ fn a_life_total_changes_as_what_hits_it_lands() {
 
     let blow = strike(1, player(Side::Opponent));
     let timings = beat(&[blow.clone(), opponent_life(18)]);
-    let hit = Conventions::get().strike().hit;
+    let data = Conventions::get();
+    let hit = data.strike(data.strike_band(2)).hit;
     assert!(timings[1].with);
     assert!((timings[1].delay - hit * alone(&blow).duration).abs() < 1e-9);
     // Another player's life does not wait for it.
@@ -296,7 +342,8 @@ fn cards_arriving_in_several_zones_at_once_arrive_zone_by_zone() {
 /// follows it as it dashes.
 #[test]
 fn a_blow_bursts_on_what_it_strikes() {
-    let phases = Conventions::get().strike();
+    let data = Conventions::get();
+    let phases = data.strike(data.strike_band(2));
     let opponent = Some(player(Side::Opponent));
     assert_eq!(
         effects(&strike(1, player(Side::Opponent))),

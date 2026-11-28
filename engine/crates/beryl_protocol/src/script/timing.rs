@@ -26,7 +26,7 @@ use std::ptr;
 use serde::{Deserialize, Serialize};
 
 use self::acts::{draws, draws_to_read, meets, next_zone};
-use self::conventions::{Conventions, curve, snap};
+use self::conventions::{Band, Conventions, curve, snap};
 use super::{Act, Arrow, Fact, Notice, Script, Span, Stream, Subject, Table, Tally, Verb, replay};
 use crate::protocol::{CardHandling, ObjectId, ObjectView, ZoneName};
 
@@ -79,8 +79,21 @@ pub struct StepTiming {
     /// begins, as a share of the step, in the order the motion reaches them.
     #[serde(default)]
     pub phases: Vec<Phase>,
+    /// Which of its verb's motion profiles it plays, by index in the data, for a verb with
+    /// several: a strike's power band (`bands` in `data/ui-conventions.json`). 0 for a verb
+    /// with one.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub profile: u8,
     /// The effects it begins.
     pub effects: Vec<StepEffect>,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's skip_serializing_if passes a reference"
+)]
+fn is_zero(profile: &u8) -> bool {
+    *profile == 0
 }
 
 /// How what a step makes room among goes to its new place.
@@ -161,12 +174,42 @@ pub enum Edge {
 /// [`effects_of`] gives them.
 pub fn timing_of(act: &Act, found: &Table, before: Option<&Act>, beside: &[&Act]) -> StepTiming {
     let case = case_of(act, found, beside);
-    StepTiming {
+    let timing = StepTiming {
         case: case.map(str::to_owned),
         room: room_of(act, found),
-        phases: phases_of(act),
         ..motion(act, found, case, before, beside)
+    };
+    // A strike lasts as long as its power band says, whatever its case.
+    match band_of(act, found, before) {
+        Some(profile) => {
+            let band = Conventions::get().strike(profile);
+            StepTiming {
+                duration: band.duration,
+                profile,
+                phases: phases_of(band),
+                ..timing
+            }
+        }
+        None => timing,
     }
+}
+
+/// The power band of the step `act`, if it is a strike, which finds the table `found`; `before`
+/// is the act of the step before it in its beat. The band is the striking creature's power's,
+/// as Arena picks its attack spline by `CardData_Power`, or the damage it deals where the table
+/// shows it with no power. The blow a creature deals back plays in the band of the strike it
+/// answers, so that the two meet half way at one time.
+fn band_of(act: &Act, found: &Table, before: Option<&Act>) -> Option<u8> {
+    let striking = if meets(act, before) { before? } else { act };
+    let Act::Strike { source, amount, .. } = striking else {
+        return None;
+    };
+    let power = found
+        .objects
+        .get(source)
+        .and_then(|object| object.pt)
+        .map_or(i32::from(*amount), |pt| pt.power);
+    Some(Conventions::get().strike_band(power))
 }
 
 /// How what the step `act` makes room among goes to its new place. A permanent's row makes
@@ -217,20 +260,16 @@ fn touches_hand(act: &Act, found: &Table) -> bool {
     }
 }
 
-/// Where each named phase of the step `act`'s motion begins: a strike's poise and hit.
-fn phases_of(act: &Act) -> Vec<Phase> {
-    if !matches!(act, Act::Strike { .. }) {
-        return Vec::new();
-    }
-    let strike = Conventions::get().strike();
+/// Where each named phase of a strike of `band` begins: its poise and its hit.
+fn phases_of(band: Band) -> Vec<Phase> {
     vec![
         Phase {
             name: "poise".to_owned(),
-            at: strike.poise,
+            at: band.poise,
         },
         Phase {
             name: "hit".to_owned(),
-            at: strike.hit,
+            at: band.hit,
         },
     ]
 }
@@ -415,7 +454,10 @@ fn motion(
         ) = before
             && hit == player
         {
-            let lands = data.strike().hit * timing_of(strike, found, None, beside).duration;
+            let lands = band_of(strike, found, None).map_or(0.0, |band| {
+                let band = data.strike(band);
+                band.hit * band.duration
+            });
             return StepTiming {
                 delay: lands,
                 with: true,
@@ -508,10 +550,12 @@ fn batched(stagger: f64, count: usize) -> f64 {
 /// and do not leave its case out (`except`: a land played lands with no flash, as Arena's
 /// does), and only its case's own where the case has any (a card that leaves for exile is lost
 /// in light, and does not break up besides).
-pub fn effects_of(act: &Act, found: &Table) -> Vec<StepEffect> {
+pub fn effects_of(act: &Act, found: &Table, before: Option<&Act>) -> Vec<StepEffect> {
     let case = case_of(act, found, &[]);
-    let duration = Conventions::get().timing(act.verb(), case).duration;
-    effects_in(act, case, None, duration)
+    let data = Conventions::get();
+    let band = band_of(act, found, before).map(|band| data.strike(band));
+    let duration = band.map_or_else(|| data.timing(act.verb(), case).duration, |b| b.duration);
+    effects_in(act, case, None, duration, band)
 }
 
 /// [`effects_of`] for a step of `case` whose cause is `responsible`, which lasts `duration`. An
@@ -523,6 +567,7 @@ fn effects_in(
     case: Option<&str>,
     responsible: Option<Subject>,
     duration: f64,
+    band: Option<Band>,
 ) -> Vec<StepEffect> {
     let data = Conventions::get();
     let into = carried(act).map(|object| object.zone);
@@ -554,7 +599,6 @@ fn effects_in(
         } if !matches!(from, Subject::Player { .. }) => Some(*from),
         _ => None,
     };
-    let phases = data.strike();
     let chosen = if own.is_empty() { fit } else { own };
     chosen
         .into_iter()
@@ -573,8 +617,8 @@ fn effects_in(
                 Some(_) => return None,
             };
             let into = match used.when.as_str() {
-                "blow" => Some(phases.hit),
-                "dash" => Some(phases.poise),
+                "blow" => Some(band?.hit),
+                "dash" => Some(band?.poise),
                 "lands" => Some(data.lands()),
                 _ => None,
             };
@@ -613,7 +657,7 @@ pub fn time_script(script: &Script, before: &Table) -> Vec<StepTiming> {
         for (i, step) in beat.iter().enumerate() {
             let before = i.checked_sub(1).map(|j| beside[j]);
             let mut timing = timing_of(&step.act, &table, before, &beside);
-            timing.effects = effects_of(&step.act, &table);
+            timing.effects = effects_of(&step.act, &table, before);
             if let Some(from) = bolt::bolt_from(step, &table) {
                 timing = bolt::bolted(&step.act, from, timing);
             }

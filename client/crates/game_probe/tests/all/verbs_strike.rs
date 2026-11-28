@@ -14,27 +14,38 @@ use glam::{Vec2, Vec3};
 use kit_text::text::{Glyphs, Text, glyph_key};
 use kit_ui::input::{GlyphCell, GlyphKey};
 
-/// A strike's duration in both cases, in milliseconds, and its phases as shares of the step
-/// (`strike` in data/ui-conventions.json). Neither case has a delay.
-const DURATION: f64 = 1250.0;
-const POISE: f64 = 0.32;
-const HIT: f64 = 0.376;
+/// A strike's duration in milliseconds and its poise and hit as shares of the step, for each
+/// power band, weakest first (`strike`'s `bands` in data/ui-conventions.json). No case has a
+/// delay.
+const BANDS: [(f64, f64, f64); 4] = [
+    (1130.0, 0.132, 0.295),
+    (1330.0, 0.165, 0.301),
+    (2297.0, 0.158, 0.218),
+    (2797.0, 0.173, 0.238),
+];
 
-/// The timing the session sends with a strike of `case`.
-fn strike_timing(case: &str) -> StepTiming {
+/// The band of the Angel's power, 4.
+const ANGEL: u8 = 2;
+const POISE: f64 = BANDS[ANGEL as usize].1;
+const HIT: f64 = BANDS[ANGEL as usize].2;
+
+/// The timing the session sends with a strike of `case` in the band at `profile`.
+fn strike_timing(case: &str, profile: u8) -> StepTiming {
+    let (duration, poise, hit) = BANDS[usize::from(profile)];
     StepTiming {
         case: Some(case.to_owned()),
         phases: vec![
             Phase {
                 name: "poise".to_owned(),
-                at: POISE,
+                at: poise,
             },
             Phase {
                 name: "hit".to_owned(),
-                at: HIT,
+                at: hit,
             },
         ],
-        ..timing(DURATION)
+        profile,
+        ..timing(duration)
     }
 }
 
@@ -58,6 +69,11 @@ fn strikes(case: &str, at: Option<Subject>, back: bool) -> Struck {
 
 /// As `strikes`, with the Wall marked with `damage` in the view the script leads to.
 fn strikes_dealing(case: &str, at: Option<Subject>, back: bool, damage: i32) -> Struck {
+    strikes_in(case, at, back, damage, ANGEL)
+}
+
+/// As `strikes_dealing`, played in the power band at `profile`.
+fn strikes_in(case: &str, at: Option<Subject>, back: bool, damage: i32, profile: u8) -> Struck {
     let mut builder = ViewBuilder::new();
     let attacker = builder.card(ZoneName::Battlefield, Side::You, "Serra Angel");
     attacker.types = vec![CardType::Creature];
@@ -94,7 +110,7 @@ fn strikes_dealing(case: &str, at: Option<Subject>, back: bool, damage: i32) -> 
         .iter()
         .map(|_| StepTiming {
             with: back,
-            ..strike_timing(case)
+            ..strike_timing(case, profile)
         })
         .collect();
     let mut after = start.view.clone();
@@ -221,6 +237,36 @@ fn each_case_of_strike_plays_to_its_placement() {
         let at = (case == "unblocked attacker").then_some(player);
         plays_to_rest(&mut strike(case, at));
     }
+}
+
+#[test]
+fn a_strike_of_each_power_band_plays_to_its_placement() {
+    for profile in 0..4 {
+        plays_to_rest(&mut strikes_in("blocked attacker", None, false, 0, profile));
+    }
+}
+
+/// A stronger creature winds up farther, as Arena's attack splines for more power rear back
+/// and rise more: at its poise, a creature of 4 or more power has gone more than twice as far
+/// from its place on the screen as one of 1.
+#[test]
+fn a_stronger_creature_winds_up_farther() {
+    let wound = |profile: u8| {
+        let struck = strikes_in("blocked attacker", None, false, 0, profile);
+        let poise = BANDS[usize::from(profile)].1;
+        struck
+            .on_screen(struck.at(poise))
+            .distance(struck.on_screen(struck.at(0.0)))
+    };
+    let (weak, strong, strongest) = (wound(0), wound(2), wound(3));
+    assert!(
+        strong > 2.0 * weak,
+        "{strong} at power 4, {weak} at power 1"
+    );
+    assert!(
+        strongest > 2.0 * weak,
+        "{strongest} at power 8, {weak} at power 1"
+    );
 }
 
 #[test]

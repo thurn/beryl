@@ -724,7 +724,9 @@ fn a_step_says_when_what_it_makes_room_among_moves_and_a_strike_its_phases() {
         at,
     };
     let timing = time(&strike);
-    assert_eq!(timing.phases, [phase("poise", 0.32), phase("hit", 0.376)]);
+    // It deals 2 and the table shows no power for it: the band of power 2 to 3.
+    assert_eq!(timing.phases, [phase("poise", 0.165), phase("hit", 0.301)]);
+    assert_eq!(timing.profile, 1);
     assert_eq!(timing.room, Room::Step);
 
     // What leaves the battlefield for a graveyard touches no hand, and what vanishes from

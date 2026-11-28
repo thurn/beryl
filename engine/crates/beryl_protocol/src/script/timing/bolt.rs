@@ -56,7 +56,7 @@ pub(super) fn bolted(act: &Act, from: Subject, timing: StepTiming) -> StepTiming
                 at: lands,
             },
         ],
-        effects: effects_in(act, Some(BOLTED), Some(from), own.duration),
+        effects: effects_in(act, Some(BOLTED), Some(from), own.duration, None),
         duration: own.duration,
         delay: own.delay,
         curve: own.curve,

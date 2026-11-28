@@ -476,6 +476,20 @@ def timing(verb: dict[str, Any]) -> str:
     if values.get("curve"):
         # A curve of none: nothing travels (a fade, a pop, a hold).
         said.append("in place" if values["curve"] == "none" else values["curve"])
+    # A strike lasts as long as its creature's power band says.
+    bands = verb.get("bands", [])
+    least = None
+    for band in bands:
+        most = band["power"]
+        power = (
+            f"power {most} or less"
+            if least is None
+            else (
+                f"power {least} or more" if most is None else f"power {least} to {most}"
+            )
+        )
+        said.append(f"{band['duration']} ms at {power}")
+        least = None if most is None else most + 1
     return f" Beryl: {', '.join(said)}." if said else ""
 
 

@@ -263,13 +263,15 @@
       }
     },
     "strike": {
-      "wind": 0.08,
-      "stay": 0.48,
-      "rear": 0.6,
-      "lift": 0.1,
       "lean": 15,
       "near": 2,
-      "least": 0.3
+      "least": 0.3,
+      "bands": [
+        { "wind": 0.132, "stay": 0.41, "rear": 0.05, "lift": 0.047, "wind_ease": [0, 0], "dash_ease": [0.6, 1.4], "back_ease": [2.46, 0] },
+        { "wind": 0.045, "stay": 0.398, "rear": 0.13, "lift": 0.064, "wind_ease": [0.5, 0.2], "dash_ease": [0.6, 1.5], "back_ease": [2.46, 0] },
+        { "wind": 0.092, "stay": 0.274, "rear": 0.6, "lift": 0.1, "wind_ease": [0, 0], "dash_ease": [0, 2], "back_ease": [3, 0] },
+        { "wind": 0.101, "stay": 0.285, "rear": 0.6, "lift": 0.1, "wind_ease": [0, 0], "dash_ease": [0, 0], "back_ease": [2.46, 0] }
+      ]
     },
     "count": {
       "drift": 24
