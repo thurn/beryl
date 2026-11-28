@@ -72,6 +72,9 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
                     std::cmp::Ordering::Equal => None,
                 }
             }
+            // A creature's power or toughness changed (Arena's `PropertyUpdateVFX` on the
+            // power and toughness properties).
+            Tally::Stats { .. } => Some("stats change"),
             _ => None,
         },
         Act::Fly { from, object, .. } => match (from, object.zone) {

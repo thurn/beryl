@@ -997,11 +997,11 @@ plays that timing. `just client check` checks the motion in a recording, and
   5UHzpVvUkfI 19:59.25). Beryl: 400 ms, 125 ms after its cause, ease-out.
   Effects: pulse as it begins (but not life loss, life gain, counter add,
   counter add negative, counter remove, shield counter add, shield counter
-  remove), counter-add as it begins (counter add), counter-add-neg as it begins
-  (counter add negative), counter-remove as it begins (counter remove),
-  shield-add as it begins (shield counter add), shield-remove as it begins
-  (shield counter remove), loss as it begins (life loss), gain as it begins
-  (life gain).
+  remove, stats change), pt-plump as it begins (stats change), counter-add as it
+  begins (counter add), counter-add-neg as it begins (counter add negative),
+  counter-remove as it begins (counter remove), shield-add as it begins (shield
+  counter add), shield-remove as it begins (shield counter remove), loss as it
+  begins (life loss), gain as it begins (life gain).
 - **set.** The table changes and nothing moves: a step of the turn begins, a
   library is shuffled, a permanent's characteristics change. Nothing animates as
   a step begins, and nothing shows on a library when it is shuffled (IEXcjBn3BXk
@@ -1192,6 +1192,12 @@ says what a player may do; an effect says what just happened, and is gone.
   badge, followed by an expanding shockwave ring and wispy energy smoke across
   the card when a positive or standard counter is added (2VW6ZzmS8U4 20:29;
   PS_Counter_Spawn_Sm_KH). Drawn over its card. Beryl: 520 ms, linear.
+- **pt-plump.** A warm glow flashes behind the numbers in the power and
+  toughness box, with a hot core and one soft swell ring leaving it, when a
+  creature's power or toughness changes (vfx_PowerToughness_plumping_final,
+  properties 35 and 40). No Arena recording of it was found by the survey, so
+  the look follows the prefab's description. Baseline plays a single soft ring.
+  Drawn over its card. Beryl: 305 ms, linear.
 - **counter-add-neg.** A harsher crimson-violet cross-flare, tight shockwave
   ring, and dark smoky wisps across the card when a harmful (-1/-1 style)
   counter is added (0VsYGs88NXA 31:09.5; vfx_counter_spawn_neg). Drawn over its

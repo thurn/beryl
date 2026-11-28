@@ -2369,6 +2369,12 @@
           "stagger": null,
           "curve": "none"
         },
+        "stats change": {
+          "duration": 305,
+          "delay": null,
+          "stagger": null,
+          "curve": "none"
+        },
         "loyalty": {
           "duration": 400,
           "delay": null,
@@ -2387,8 +2393,14 @@
             "counter add negative",
             "counter remove",
             "shield counter add",
-            "shield counter remove"
+            "shield counter remove",
+            "stats change"
           ]
+        },
+        {
+          "effect": "pt-plump",
+          "when": "start",
+          "case": "stats change"
         },
         {
           "effect": "counter-add",
@@ -2992,6 +3004,16 @@
       "layer": "over",
       "values": {
         "duration": 520,
+        "delay": null,
+        "curve": "linear"
+      }
+    },
+    {
+      "name": "pt-plump",
+      "shows": "A warm glow flashes behind the numbers in the power and toughness box, with a hot core and one soft swell ring leaving it, when a creature's power or toughness changes (vfx_PowerToughness_plumping_final, properties 35 and 40). No Arena recording of it was found by the survey, so the look follows the prefab's description. Baseline plays a single soft ring.",
+      "layer": "over",
+      "values": {
+        "duration": 305,
         "delay": null,
         "curve": "linear"
       }

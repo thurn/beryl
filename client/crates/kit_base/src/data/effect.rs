@@ -150,6 +150,8 @@ pub enum Vfx {
     ShieldAdd = 9,
     /// Shield counter broken shatter (`VFX_SNC_Shield_Counter_Break`).
     ShieldRemove = 10,
+    /// Power and toughness change glow and swell (`vfx_PowerToughness_plumping_final`).
+    PtPlump = 21,
     /// Permanent landing dust, collision flash, shockwave, and ground shadow (`vfx_card_dust_*`).
     Settle = 11,
     /// Looping rounded-outline highlight with scrolling flare panner and thin additive rim.

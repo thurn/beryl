@@ -146,6 +146,11 @@ fn each_case_of_the_data_is_found_on_one_act() {
             object: card(1, ZoneName::Battlefield, you),
         },
     };
+    let stats = Act::Count {
+        tally: Tally::Stats {
+            object: card(1, ZoneName::Battlefield, you),
+        },
+    };
     let counters_count = |counter, count| {
         let mut obj = card(1, ZoneName::Battlefield, you);
         if count != 0 {
@@ -434,6 +439,7 @@ fn each_case_of_the_data_is_found_on_one_act() {
             &table_with_counters,
             vec![],
         ),
+        ("stats change", stats, &table, vec![]),
         ("loyalty", counters(Counter::Loyalty), &table, vec![]),
         (
             "step begins",

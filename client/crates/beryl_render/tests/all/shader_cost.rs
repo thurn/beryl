@@ -41,7 +41,7 @@ const ENHANCED_MATERIALS: [(&str, &str); 3] = [
     ("shade_particle", "particle"),
 ];
 /// The procedural Enhanced VFX functions, each with the name its counts go under.
-const VFX_MATERIALS: [(&str, &str); 20] = [
+const VFX_MATERIALS: [(&str, &str); 21] = [
     ("shade_attacker_chevron", "vfx_chevron"),
     ("shade_blocker_shield", "vfx_shield"),
     ("shade_line_ribbon", "vfx_line_ribbon"),
@@ -62,6 +62,7 @@ const VFX_MATERIALS: [(&str, &str); 20] = [
     ("shade_stack_exit", "vfx_stack_exit"),
     ("shade_mythic_stack", "vfx_mythic_stack"),
     ("shade_mythic_stack_outro", "vfx_mythic_stack_outro"),
+    ("shade_pt_plump", "vfx_pt_plump"),
 ];
 /// The FNV-1a hash of `src/shader.wgsl`'s bytes. The Baseline shader is frozen by the Enhanced
 /// tier, which reuses its functions and repeats its entry points; a deliberate change to it
