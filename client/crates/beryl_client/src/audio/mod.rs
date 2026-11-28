@@ -108,7 +108,7 @@ impl Audio {
         let thread = match thread {
             Ok(thread) => Some(thread),
             Err(error) => {
-                eprintln!("beryl: the audio thread could not start, so the app is silent: {error}");
+                println!("beryl: the audio thread could not start, so the app is silent: {error}");
                 None
             }
         };
@@ -148,7 +148,7 @@ impl Audio {
             return 0;
         };
         thread.join().unwrap_or_else(|_| {
-            eprintln!("beryl: the audio thread panicked");
+            println!("beryl: the audio thread panicked");
             0
         })
     }
@@ -231,7 +231,7 @@ fn run(output: Output, sender: &Sender<Message>, receiver: &Receiver<Message>) -
     let manifest = match Manifest::read() {
         Ok(manifest) => manifest,
         Err(error) => {
-            eprintln!("beryl: the app is silent: {error}");
+            println!("beryl: the app is silent: {error}");
             return drain(receiver);
         }
     };
@@ -243,7 +243,7 @@ fn run(output: Output, sender: &Sender<Message>, receiver: &Receiver<Message>) -
                 Some(device)
             }
             Err(error) => {
-                eprintln!("beryl: no audio device, so the app is silent: {error}");
+                println!("beryl: no audio device, so the app is silent: {error}");
                 None
             }
         },
@@ -257,7 +257,7 @@ fn run(output: Output, sender: &Sender<Message>, receiver: &Receiver<Message>) -
                 let _ = sender.send(Message::Effects(files::decode_effects(&manifest)));
             });
         if let Err(error) = decoding {
-            eprintln!("beryl: the sound effects could not be decoded: {error}");
+            println!("beryl: the sound effects could not be decoded: {error}");
         }
     }
     let mut thread = Thread {
@@ -299,14 +299,14 @@ fn run(output: Output, sender: &Sender<Message>, receiver: &Receiver<Message>) -
                 thread.effects = Some(effects);
             }
             Message::Effects(Err(error)) => {
-                eprintln!("beryl: the sound effects could not be decoded: {error}");
+                println!("beryl: the sound effects could not be decoded: {error}");
             }
             Message::Track {
                 ticket,
                 use_for,
                 clip,
             } => match clip {
-                Err(error) => eprintln!("beryl: a track could not be decoded: {error}"),
+                Err(error) => println!("beryl: a track could not be decoded: {error}"),
                 Ok(_) if ticket != thread.ticket => {}
                 Ok(clip) => match use_for {
                     Use::Start => thread.start(clip),
@@ -448,7 +448,7 @@ impl Thread {
                 });
             });
         if let Err(error) = decoding {
-            eprintln!("beryl: a track could not be decoded: {error}");
+            println!("beryl: a track could not be decoded: {error}");
         }
     }
 
