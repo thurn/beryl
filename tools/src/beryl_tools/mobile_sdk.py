@@ -279,9 +279,21 @@ def alive(pid: int) -> bool:
     return True
 
 
-def paired_device() -> str | None:
-    """The identifier of the first iPhone paired with this Mac: devicectl connects to it on
-    demand, over USB or the network."""
+def device_family(props: dict[str, Any]) -> str | None:
+    """`"iphone"` or `"ipad"` for the `hardwareProperties` of a device that `devicectl list
+    devices` printed. It reads `deviceType` (`"iPad"`) and falls back to the `productType`
+    prefix (`"iPad14,3"`), because older Xcode versions leave `deviceType` out."""
+    kind = str(props.get("deviceType") or props.get("productType") or "").lower()
+    for family in ("iphone", "ipad"):
+        if kind.startswith(family):
+            return family
+    return None
+
+
+def paired_device(family: str | None = None) -> str | None:
+    """The identifier of the first iOS device paired with this Mac, or of the first `"iphone"`
+    or `"ipad"` when `family` names one: devicectl connects to it on demand, over USB or the
+    network."""
     out = paths.cache_root() / "devicectl.json"
     listed = run("xcrun", "devicectl", "list", "devices", "--json-output", str(out))
     if listed.returncode != 0 or not out.exists():
@@ -290,6 +302,8 @@ def paired_device() -> str | None:
     for d in devices:
         props: dict[str, Any] = d.get("hardwareProperties", {})
         conn: dict[str, Any] = d.get("connectionProperties", {})
-        if props.get("platform") == "iOS" and conn.get("pairingState") == "paired":
+        if props.get("platform") != "iOS" or conn.get("pairingState") != "paired":
+            continue
+        if family is None or device_family(props) == family:
             return str(d["identifier"])
     return None

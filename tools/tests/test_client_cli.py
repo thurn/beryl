@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from beryl_tools import cli as public_cli
-from beryl_tools import paths
+from beryl_tools import mobile_sdk, paths
 from beryl_tools.client import app, cli, phone
 
 
@@ -115,6 +115,73 @@ def test_native_iphone_build_only_does_not_contact_a_paired_device(
     assert builds == []
     assert cli.main(["ios-device", "--no-sign"]) == 0
     assert builds == [("iphoneos", True, False)]
+
+
+def paired_devices(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Lists a paired iPhone, an unpaired iPad and a paired iPad, in that order."""
+
+    def listing(identifier: str, device_type: str, pairing: str) -> dict[str, object]:
+        return {
+            "identifier": identifier,
+            "hardwareProperties": {"platform": "iOS", "deviceType": device_type},
+            "connectionProperties": {"pairingState": pairing},
+        }
+
+    devices: list[dict[str, object]] = [
+        listing("phone", "iPhone", "paired"),
+        listing("old-pad", "iPad", "unpaired"),
+        {
+            "identifier": "pad",
+            "hardwareProperties": {"platform": "iOS", "productType": "iPad14,3"},
+            "connectionProperties": {"pairingState": "paired"},
+        },
+    ]
+
+    def fake_run(*args: str, **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        Path(args[-1]).write_text(json.dumps({"result": {"devices": devices}}))
+        return subprocess.CompletedProcess[str](args, 0, "", "")
+
+    monkeypatch.setattr(mobile_sdk, "run", fake_run)
+
+
+def test_ios_device_picks_the_paired_device_of_the_requested_family(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(paths, "cache_root", lambda: tmp_path)
+    paired_devices(monkeypatch)
+    assert mobile_sdk.paired_device() == "phone"
+    assert mobile_sdk.paired_device("iphone") == "phone"
+    assert mobile_sdk.paired_device("ipad") == "pad"
+
+
+def test_ios_device_ipad_installs_on_the_ipad_and_names_a_missing_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(paths, "is_agent", lambda: False)
+    wanted: list[str | None] = []
+    paired: dict[str | None, str | None] = {"ipad": "pad", "iphone": None}
+
+    def find(family: str | None = None) -> str | None:
+        wanted.append(family)
+        return paired[family]
+
+    monkeypatch.setattr(phone.mobile, "paired_device", find)
+    monkeypatch.setattr(phone, "ios_app", lambda *_a, **_k: tmp_path / "Beryl.app")
+    installs: list[tuple[str, ...]] = []
+
+    def devicectl(*args: str) -> subprocess.CompletedProcess[str]:
+        installs.append(args)
+        return subprocess.CompletedProcess[str](args, 0, "", "")
+
+    monkeypatch.setattr(phone, "devicectl", devicectl)
+    assert cli.main(["ios-device", "--ipad", "--live"]) == 0
+    assert installs[0][:4] == ("device", "install", "app", "--device")
+    assert installs[0][4] == "pad"
+    assert cli.main(["ios-device", "--iphone"]) == 1
+    assert "no iPhone is paired" in capsys.readouterr().out
+    assert wanted == ["ipad", "iphone"]
+    with pytest.raises(SystemExit):
+        cli.main(["ios-device", "--ipad", "--iphone"])
 
 
 def test_release_build_records_the_local_filing_tools(

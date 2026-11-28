@@ -172,6 +172,23 @@ def ios_device_arguments(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help="serve an install page over Tailscale instead, for a phone off the Mac's Wi-Fi",
     )
+    # Without either flag the install goes to the first paired device that devicectl lists,
+    # whose order the caller cannot control when an iPhone and an iPad are both paired.
+    family = parser.add_mutually_exclusive_group()
+    family.add_argument(
+        "--iphone",
+        action="store_const",
+        const="iphone",
+        dest="family",
+        help="install on the paired iPhone, not on another paired device",
+    )
+    family.add_argument(
+        "--ipad",
+        action="store_const",
+        const="ipad",
+        dest="family",
+        help="install on the paired iPad, not on another paired device",
+    )
 
 
 def devicectl(*args: str) -> subprocess.CompletedProcess[str]:
@@ -204,9 +221,12 @@ def run_ios_device(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 2
-    paired = mobile.paired_device() if install else None
+    paired = mobile.paired_device(args.family) if install else None
     if install and paired is None:
-        print("ios-device: no iPhone is paired with this Mac, so none is reachable")
+        named = {"iphone": "iPhone", "ipad": "iPad"}.get(
+            args.family or "", "iPhone or iPad"
+        )
+        print(f"ios-device: no {named} is paired with this Mac, so none is reachable")
         return 1
     try:
         bundle = ios_app("iphoneos", release=True, sign=not args.no_sign)

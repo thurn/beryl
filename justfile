@@ -69,7 +69,7 @@ ios *args:
 ios-smoke *args:
     {{ by }} ios-smoke "$@"
 
-# Build the release iOS app and install it on the paired iPhone when asked
+# Build the release iOS app and install it on the paired iPhone or iPad when asked (--iphone, --ipad)
 [group('app')]
 ios-device *args:
     {{ by }} ios-device "$@"
