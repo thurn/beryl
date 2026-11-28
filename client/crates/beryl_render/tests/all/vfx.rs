@@ -746,3 +746,38 @@ fn scry_glow_stays_inside_its_quad_runs_blue_and_its_burst_is_gone_by_its_end() 
     let late = channel_sums(&shade(Vfx::ScryEnd, 0.99));
     assert!(late.iter().sum::<u64>() * 10 < burst.iter().sum::<u64>());
 }
+
+/// The lowest row with a lit pixel in columns `from..to` of a 200 by 200 picture.
+fn lowest_lit_row(picture: &Picture, from: usize, to: usize) -> Option<usize> {
+    (0..200).rev().find(|&row| {
+        (from..to).any(|column| {
+            let at = (row * 200 + column) * 4;
+            picture.pixels[at..at + 3]
+                .iter()
+                .any(|&channel| channel > 12)
+        })
+    })
+}
+
+/// The attacker chevron has a glow along the top edge of its card, so its lowest lit row is
+/// in the middle of the card's width, as well as at the corners, where the V ends.
+#[test]
+fn attacker_chevron_glows_along_the_card_top_edge() {
+    let mut renderer = enhanced();
+    let picture = render_vfx(
+        &mut renderer,
+        placed_vfx(
+            Vfx::Chevron,
+            100.0,
+            25.0,
+            vfx::CHEVRON_PAD,
+            [0.5, 1.0, 0.2, 0.25],
+        ),
+    );
+    let overall = lowest_lit_row(&picture, 0, 200).expect("the chevron is lit");
+    let middle = lowest_lit_row(&picture, 90, 110).expect("the middle is lit");
+    assert!(
+        middle + 3 >= overall,
+        "the edge glow reaches the card edge in the middle: middle {middle}, overall {overall}"
+    );
+}
