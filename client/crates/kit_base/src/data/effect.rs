@@ -202,6 +202,11 @@ pub enum Vfx {
     /// strengths chosen by the layer's style (`VFX_CollisionCombat_NoDamage`, `_LowDamage` and
     /// `_HighDamage`). The strongest adds a dome glow, streaks of light and drifting embers.
     CombatHit = 28,
+    /// Looping glow over a pile of cards while its owner scries: a symbol, pale blue wisps and a
+    /// polar wave (`Bucket_Card.MultistepEffects_FX` Start, scry).
+    Scry = 29,
+    /// The burst a scry ends with, over the pile (`Bucket_Card.MultistepEffects_FX` End).
+    ScryEnd = 30,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

@@ -151,6 +151,8 @@ pub struct Table {
     fights: Fights,
     /// The cards a prompt holds up in its tray, and how they lie and move (`table::tray`).
     pub(super) held: Option<Held>,
+    /// The glow over each library while its owner scries (`table::scry_glow`).
+    pub(super) scry_glow: crate::table::scry_glow::ScryGlow,
     pub(super) tray: TrayMotion,
     /// The cards shown in the flat layer's boxes, and their moves (`table::shown`).
     pub(super) shown: Shown,
@@ -446,7 +448,7 @@ impl Table {
                 builder,
             );
         }
-        self.write_piles(&piles, builder);
+        self.write_piles(&piles, dress.now, builder);
         self.write_tray_library(back, builder);
         self.write_abilities(view, motion, faces, (back, dress), builder);
         self.write_revealed(faces, (back, dress.now), revealed, builder);

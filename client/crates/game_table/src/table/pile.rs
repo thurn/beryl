@@ -27,6 +27,7 @@ use glam::{Affine3A, Mat3, Vec2, Vec3};
 
 use super::place::{Placement, Rest, turn};
 use super::scene::{Motion, SceneObject, Table};
+use super::tray_layout::TrayKind;
 use super::{Camera, Layout, Place};
 use kit_base::data::Card;
 use kit_base::data::profiles::PileGeometry;
@@ -540,7 +541,7 @@ impl Table {
     /// those are: a script that takes every card of a pile, or the top cards one after another,
     /// would otherwise leave the dark rims of cards already gone with nothing on them, a black
     /// card where the pile's top card should be.
-    pub(super) fn write_piles(&self, now: &PilesNow, builder: &mut FrameBuilder) {
+    pub(super) fn write_piles(&self, now: &PilesNow, at: u64, builder: &mut FrameBuilder) {
         for (index, pile) in self.objects.piles.iter().enumerate() {
             let present = PileShown {
                 count: pile.count.saturating_sub(now.left[index]),
@@ -565,6 +566,17 @@ impl Table {
             else {
                 continue;
             };
+            // A prompt that holds a library's top card in a tray of boxes is a scry or a surveil.
+            if zone == ZoneName::Library {
+                let scrying = self.in_tray(slot)
+                    && self.held.as_ref().is_some_and(|held| {
+                        matches!(held.kind, TrayKind::Boxes | TrayKind::SingleBox)
+                    });
+                let which = usize::from(side == Some(Side::Opponent));
+                let card = builder.card();
+                let tuning = &self.data().own.scry_glow;
+                (self.scry_glow).write(tuning, which, (top, card), (scrying, at), builder);
+            }
             if self.layout().style.show_pile_sides {
                 write_side(
                     builder,

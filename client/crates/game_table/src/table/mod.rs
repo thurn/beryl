@@ -26,6 +26,7 @@ mod region_fit;
 mod revealed;
 mod rows;
 mod scene;
+mod scry_glow;
 mod shadows;
 mod shown;
 mod stack;

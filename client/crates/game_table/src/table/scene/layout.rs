@@ -8,6 +8,7 @@ use kit_frame::frame::OBJECTS;
 
 use super::{Fights, Objects, Placed, RowFits, Scroll, Shown, Table, TrayMotion, scroll};
 use crate::profiles::Profile;
+use crate::table::scry_glow::ScryGlow;
 use crate::table::{RegionFit, Window};
 
 impl Table {
@@ -37,6 +38,7 @@ impl Table {
             revealed: Vec::new(),
             fights: Fights::with_capacity(OBJECTS),
             held: None,
+            scry_glow: ScryGlow::default(),
             tray: TrayMotion::new(),
             shown: Shown::default(),
             prompt_covers: false,

@@ -101,6 +101,19 @@ restore the old behavior.
   until the debris is gone and then fades, 0.5 to 0.9 s later (I3Te0m1bBFw
   39:50.0, IEXcjBn3BXk 51:35.0).
 - **A finished ability.** It is removed at once, with no fade (by-c8b).
+- **A library while its owner scries.** In the Enhanced tier, while a scry or
+  surveil prompt holds a library's cards up, a glow lies over that library's
+  pile: an eye-shaped symbol breathing over the top card, pale blue ghost-line
+  wisps rising from it, and a polar wave that leaves the card's outline every
+  half second or so. When the prompt closes, a flash, a shock ring with spokes
+  and thrown motes burst from the pile for 0.65 s. The Baseline tier draws one
+  pale halo while the prompt is up and no burst. Surveil and explore have no
+  symbol or flash of their own yet: every prompt that holds cards from a library
+  in boxes shows the scry glow. Arena shows a symbol, blue wisps and a polar
+  wave over the library while a scry or surveil prompt is up, and ends it in a
+  burst (`Bucket_Card.MultistepEffects_FX` Start and End, `Ability_SubCategory`
+  15 for scry, 11 for surveil, 8 for explore) (UrGalw_f35w 24:33.5, UrGalw_f35w
+  43:24.5).
 - **A line from an ability to its source.** It is always shown while the ability
   is on the stack, thin and faint as Arena draws it, and hidden during a prompt.
   A heavy arrow is not that line (by-wkr, by-afh, by-110h).

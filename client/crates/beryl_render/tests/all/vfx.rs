@@ -722,3 +722,27 @@ fn bounce_burst_stays_inside_its_quad_runs_warm_and_is_gone_by_its_end() {
     let late = channel_sums(&shade(&mut renderer, 0.98));
     assert!(late.iter().sum::<u64>() * 10 < [r, g, b].iter().sum::<u64>());
 }
+
+#[test]
+fn scry_glow_stays_inside_its_quad_runs_blue_and_its_burst_is_gone_by_its_end() {
+    let mut renderer = enhanced();
+    // A quad 2.2 card widths across and square, as the library glow draws it.
+    let tf = Affine3A::from_scale_rotation_translation(
+        Vec3::new(180.0, 180.0, 1.0),
+        Quat::IDENTITY,
+        Vec3::new(0.0, 0.0, 1.0),
+    );
+    let blue = [130, 190, 255, 255];
+    let mut shade =
+        |kind, t| render_vfx(&mut renderer, Draw::vfx(tf, blue, kind, [t, 1.0, 0.3, 1.0]));
+    let looped = shade(Vfx::Scry, 0.7);
+    for (x, y) in [(0, 0), (199, 0), (0, 199), (199, 199)] {
+        assert_eq!(looped.at(x, y), [0, 0, 0], "corner ({x},{y}) stays dark");
+    }
+    let [r, g, b] = channel_sums(&looped);
+    assert!(b > g && g > r, "the loop runs blue: {:?}", [r, g, b]);
+    let burst = channel_sums(&shade(Vfx::ScryEnd, 0.12));
+    assert!(burst[2] > burst[0], "the burst runs blue: {burst:?}");
+    let late = channel_sums(&shade(Vfx::ScryEnd, 0.99));
+    assert!(late.iter().sum::<u64>() * 10 < burst.iter().sum::<u64>());
+}

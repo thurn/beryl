@@ -224,9 +224,35 @@ pub struct Own {
     pub coin: OwnIcon,
     pub away: AwayHalo,
     pub mythic_stack: MythicStack,
+    pub scry_glow: ScryTuning,
     pub wedge: Wedge,
     pub crescent: Crescent,
     pub combat_fx: CombatFx,
+}
+
+/// The glow over a pile of cards while its owner scries, and the burst that ends it (`own.json`'s
+/// `scry_glow`). MTG Arena shows a symbol, blue wisps and a polar wave over the library while
+/// the prompt is up (`UrGalw_f35w` at 24:33.5).
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ScryTuning {
+    /// How far the quad reaches past each side of the pile's card, as a share of its width.
+    /// Must match `SCRY_CARD_HALF` in `fx/scry.wgsl`: the card's half width there is
+    /// 1 / (2 * (1 + 2 * pad)).
+    #[serde(deserialize_with = "positive")]
+    pub pad: f32,
+    /// How long the burst plays once the prompt closes.
+    #[serde(deserialize_with = "positive")]
+    pub end_ms: f32,
+    /// How far over the pile's top card the glow lies.
+    pub lift: f32,
+    /// The glow's tint.
+    pub tint: [u8; 4],
+    /// The phase seed of the first pile, and how far each next pile's lies from it.
+    pub seed: [f32; 2],
+    /// How far past the card's half size the Baseline halo reaches, as a multiple of it.
+    #[serde(deserialize_with = "positive")]
+    pub halo_reach: f32,
 }
 
 /// Enhanced-tier procedural combat visuals (`own.json`'s `combat_fx`).
