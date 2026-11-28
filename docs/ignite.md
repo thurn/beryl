@@ -3661,9 +3661,10 @@ that has one, the same way pins are inherited, so an untiered ticket under an
 epic labelled `tier:opus` runs on Opus. The hub resolves both before it offers
 the ticket and sends them with the ticket's details. The ticket page shows the
 effective values in its Tier and Effort rows and marks inherited ones, and the
-session page names the inherited tier. [Machine and provider pins](#machine-and-provider-pins) constrain
-where the ticket runs. `ignite ticket batch` creates or changes many tickets in
-one request that succeeds or fails as a whole.
+session page names the inherited tier.
+[Machine and provider pins](#machine-and-provider-pins) constrain where the
+ticket runs. `ignite ticket batch` creates or changes many tickets in one
+request that succeeds or fails as a whole.
 
 Every change to anything in Beryl has a ticket. `ignite start "<summary>"` makes
 that cheap for a session that was handed a task directly: it files the ticket
