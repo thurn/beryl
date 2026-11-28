@@ -10,11 +10,12 @@ use app_client::Client;
 use app_client::Input;
 use app_client::command::Request;
 use app_client::settings::Graphics;
-use beryl_render::{Picture, Readback, Renderer};
+use beryl_render::{Readback, Renderer};
 use kit_frame::frame::{Frame, Wake};
 use kit_ui::input::{Lifecycle, Tier};
 
 use crate::assets::Assets;
+pub use crate::feed::{Feed, NoFeed};
 use crate::performance::Monitor;
 use crate::rate::{Paced, RateRule, Step, Thresholds};
 use crate::timing::{CpuTiming, PacingChange, Timing, elapsed};
@@ -150,85 +151,6 @@ impl Chosen {
         self.graphics == Graphics::Automatic && self.tier == Tier::Enhanced
     }
 }
-
-/// What a host's app adds to the loop: inputs it gives the client before a frame (a recording's
-/// views), what it does with the client's queues after one (commands for the session thread),
-/// and when it next needs a tick of its own.
-pub trait Feed {
-    /// Called once, when the host has opened its window or target and before the first frame.
-    fn opened(&mut self, _opened: &Opened) {}
-
-    /// Sees every input before the client does.
-    fn input(&mut self, _input: &Input) {}
-
-    /// Sees an input before the client does, with when the operating system stamped the event
-    /// that made it (`FrameLoop::handle_stamped`). By default the same as `input`.
-    fn stamped_input(&mut self, input: &Input, _stamped: Instant) {
-        self.input(input);
-    }
-
-    /// Called on a tick before the frame is made, with the client's clock.
-    fn before(&mut self, _client: &mut Client, _clock: u64) {}
-
-    /// Called after each frame the loop drew.
-    fn after(&mut self, _client: &mut Client, _ticked: &Ticked) {}
-
-    /// Sees each of the client's requests before the host carries it out, as the sound
-    /// requests that the app plays and the settings it saves.
-    fn request(&mut self, _request: &Request) {}
-
-    /// A request of the feed's own for the platform, which the host carries out before the
-    /// client's, such as a phone app's `Request::BugsSaved`.
-    fn platform_request(&mut self) -> Option<Request> {
-        None
-    }
-
-    /// When the feed next needs a frame, beside the client's own wake.
-    fn wake(&self) -> Wake {
-        Wake::Never
-    }
-
-    /// Whether the feed wants a picture of the frame just drawn. Asked after every frame.
-    fn capture_wanted(&mut self) -> bool {
-        false
-    }
-
-    /// A picture the feed asked for, once the GPU has finished it: some frames after the one it
-    /// shows.
-    fn captured(&mut self, _picture: Picture) {}
-
-    /// Scripts of actions to play now, each with an id, on the display's clock from this tick.
-    /// Unlike the run's own script, a finished one does not end the run.
-    #[cfg(feature = "drive")]
-    fn scripts(&mut self) -> Vec<(u64, crate::drive::Drive)> {
-        Vec::new()
-    }
-
-    /// The script with this id has been played, or stopped with an error.
-    #[cfg(feature = "drive")]
-    fn script_done(&mut self, _id: u64, _result: Result<(), String>) {}
-
-    /// Starts the live diagnostic clock and receives its events.
-    fn timing_started(&mut self, _epoch: Instant) {}
-    fn timing(&mut self, _event: &Timing) {}
-
-    /// Whether the feed has nothing more to show, as when the game it plays is over: the host
-    /// then ends the run.
-    fn ended(&self) -> bool {
-        false
-    }
-
-    /// Called once when the host's run is ending, after its last frame. On macOS a desktop host
-    /// calls this from winit's `exiting`, which Cmd+Q reaches through
-    /// `applicationWillTerminate:`, and the process then ends without returning from the event
-    /// loop, so a feed writes here whatever must outlast the run.
-    fn exiting(&mut self) {}
-}
-
-/// A feed that adds nothing.
-pub struct NoFeed;
-
-impl Feed for NoFeed {}
 
 /// How long the event loop may sleep before it must check the client again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

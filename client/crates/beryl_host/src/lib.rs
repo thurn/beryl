@@ -14,6 +14,7 @@ mod data_watch;
 mod drive;
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 mod events;
+mod feed;
 mod frames;
 #[cfg(feature = "headless")]
 mod headless;
