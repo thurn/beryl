@@ -35,6 +35,7 @@ TARGET: Path = paths.WORKSPACE / "target"
 BINARY: Path = system.exe(TARGET / "debug" / "beryl")
 RELEASE_BINARY: Path = system.exe(TARGET / "release" / "beryl")
 MAC_APP_NAME = "Beryl"
+BUNDLE_ID = "ca.thurn.beryl"
 # What the app prints when its first frame is shown (`FIRST_SHOWN` in beryl_client's app.rs).
 FIRST_SHOWN = "beryl: first frame shown"
 # What it prints, followed by the path, when its live socket listens (`LIVE_SOCKET`).
@@ -124,7 +125,7 @@ def package_macos(bundle: Path) -> None:
                 {
                     "CFBundleExecutable": executable.name,
                     "CFBundleIconFile": icon.name,
-                    "CFBundleIdentifier": "ca.thurn.beryl",
+                    "CFBundleIdentifier": BUNDLE_ID,
                     "CFBundleInfoDictionaryVersion": "6.0",
                     "CFBundleName": MAC_APP_NAME,
                     "CFBundlePackageType": "APPL",
@@ -149,7 +150,47 @@ def package_windows(folder: Path) -> None:
         shutil.copytree(audio.OUTPUT, staged / "audio")
 
 
-def run_release(_args: argparse.Namespace) -> int:
+# Where `just bundle --install` puts the app on macOS.
+INSTALLED_APP: Path = Path("/Applications") / f"{MAC_APP_NAME}.app"
+
+
+def release_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--install",
+        action="store_true",
+        help=f"on macOS, replace {INSTALLED_APP} with the new build, quitting it first",
+    )
+    parser.add_argument(
+        "--launch",
+        action="store_true",
+        help="open the installed app afterwards (with --install)",
+    )
+
+
+def install_macos(bundle: Path, launch: bool) -> None:
+    """Replace the installed app with `bundle`, quitting a running copy first so the new one is
+    what opens, and open it when asked."""
+    system.ignite_step("Installing")
+    running = ["/usr/bin/pgrep", "-f", str(INSTALLED_APP / "Contents" / "MacOS")]
+    if subprocess.run(running, check=False, capture_output=True).returncode == 0:
+        # Ask the app to quit, as the Dock's Quit does, and give it ten seconds.
+        subprocess.run(
+            ["/usr/bin/osascript", "-e", f'quit app id "{BUNDLE_ID}"'],
+            check=False,
+            capture_output=True,
+        )
+        for _ in range(20):
+            if subprocess.run(running, check=False, capture_output=True).returncode:
+                break
+            time.sleep(0.5)
+    with staging(INSTALLED_APP) as target:
+        shutil.copytree(bundle, target, symlinks=True)
+    if launch:
+        system.ignite_step("Launching")
+        subprocess.run(["/usr/bin/open", INSTALLED_APP], check=True)
+
+
+def run_release(args: argparse.Namespace) -> int:
     if build_release() != 0:
         return deps.CANNOT_RUN
     output = RELEASE_BINARY
@@ -166,6 +207,16 @@ def run_release(_args: argparse.Namespace) -> int:
         print(f"release: cannot package {output}: {error}", file=sys.stderr)
         return deps.CANNOT_RUN
     print(f"release: {output}")
+    if getattr(args, "install", False):
+        if sys.platform != "darwin":
+            print("release: --install is for macOS only", file=sys.stderr)
+            return deps.CANNOT_RUN
+        try:
+            install_macos(output, getattr(args, "launch", False))
+        except (OSError, subprocess.CalledProcessError) as error:
+            print(f"release: cannot install {output}: {error}", file=sys.stderr)
+            return deps.CANNOT_RUN
+        print(f"release: installed {INSTALLED_APP}")
     return 0
 
 
@@ -181,6 +232,7 @@ COMMANDS = (
             ("just client release --help", "this text"),
         ),
         run_release,
+        release_arguments,
     ),
 )
 

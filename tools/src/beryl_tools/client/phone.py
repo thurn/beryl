@@ -236,11 +236,13 @@ def run_ios_device(args: argparse.Namespace) -> int:
     print(f"ios-device: {bundle}")
     if paired is None:
         return 0
+    system.ignite_step("Installing")
     installed = devicectl("device", "install", "app", "--device", paired, str(bundle))
     if installed.returncode != 0:
         print(f"ios-device: install failed: {installed.stderr.strip()}")
         return 1
     if args.live:
+        system.ignite_step("Launching")
         launched = devicectl(
             "device",
             "process",

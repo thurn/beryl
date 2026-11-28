@@ -233,6 +233,14 @@ class LockHeld(Exception):
     """Another process held a lock past the wait for it."""
 
 
+def ignite_step(name: str) -> None:
+    """Mark the start of a step for Ignite when it runs this command for a dashboard action
+    button: it reads `ignite-step: <name>` lines and shows the step and a progress bar. Prints
+    nothing when no action runs the command."""
+    if os.environ.get("IGNITE_ACTION"):
+        print(f"ignite-step: {name}", flush=True)
+
+
 @contextmanager
 def file_lock(path: Path, timeout: float | None = None) -> Iterator[None]:
     """Holds an exclusive lock on the file at `path` for the duration, waiting for it: forever,
