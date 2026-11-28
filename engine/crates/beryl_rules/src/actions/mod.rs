@@ -17,10 +17,10 @@
 //!    A simultaneous version for a set (`destroy_all`, `sacrifice_all`) moves the set as
 //!    one event.
 //! 3. The interpreter's arm, `pub(crate) fn instruction` (or `<variant>_instruction` where the
-//!    file has several), named in the table in `interpret/run.rs`. It reads the effect's
-//!    operands against the scene, calls the action's function for each object or player in
-//!    the order the rules give, and returns the `Outcome` later instructions read ("those
-//!    cards", "if you do").
+//!    file has several), named in the table in `interpret/run/instructions.rs`. It reads the
+//!    effect's operands against the scene, calls the action's function for each object or
+//!    player in the order the rules give, and returns the `Outcome` later instructions read
+//!    ("those cards", "if you do").
 //!
 //! Implements: none. Groups keyword actions and coin flips.
 

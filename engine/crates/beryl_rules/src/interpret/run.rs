@@ -1,38 +1,30 @@
-//! Carrying out effect data's instructions. [`Run::carry_out`] takes apart those that hold
-//! others, and [`Run::instruction`] is the table of the rest: an entry's arm is in its
-//! library function's module, named `instruction` (the crate's contract, "Modules").
+//! Carrying out effect data's instructions. [`Run`] holds one resolution's game and what it
+//! keeps between instructions. [`Run::carry_out`] takes apart the instructions that hold
+//! others, and [`instructions`] is the table of the rest.
 //!
-//! An instruction acts on every object it names at once where the engine has a primitive
-//! that does, and otherwise on each permanent in the order they entered the battlefield, an
-//! order the game can see (slots are none: the deal puts cards in them at random). Either
-//! way the events of such an instruction are kept as one group ([`at_once`]).
-//!
-//! Implements: CR 400.7j, CR 608.2f
+//! Implements: CR 400.7j
 
-use beryl_card::{Effect, ExileMatch, Objects, Players, Types};
+use beryl_card::{Effect, Objects, Players};
 use beryl_kernel::chosen::ChosenValue;
 use beryl_kernel::reference::Permanents;
 
-use crate::actions::{
-    attach, coins, counter, destroy, discard, exile, explore, fateseal, manifest_dread, meld, mill,
-    regenerate, sacrifice, scry, search, shuffle, tap, transform,
-};
 use crate::bitboard::Bitboard;
 use crate::card::{Flow, Stop};
-use crate::casting::{payment, start};
-use crate::filter::Evaluate;
+use crate::casting::payment;
+use crate::continuous::layers;
 use crate::fixed::Full;
-use crate::game::{Game, ending, life, restart, subgame};
+use crate::game::{Game, restart};
 use crate::ids::Seat;
+use crate::interpret::choices;
 use crate::interpret::scene::{Outcome, Registers, Scene};
-use crate::keywords::flashback;
 use crate::layout::{Layout, Queue, Table};
-use crate::objects::{copy, linked, one_shot};
 use crate::resolution::Resolution;
-use crate::stack::delayed_triggers::{self, reflexive};
 use crate::state::{AbilityRef, PendingTrigger, StackItem, State, TriggeredAbility, Zone, placed};
-use crate::zones::{self, counters, drawing, emblems, library, tokens};
-use crate::{combat::damage, continuous, continuous::layers, interpret::choices, mana};
+
+mod instructions;
+
+use instructions::at_once;
+pub(crate) use instructions::no_primitive;
 
 /// One resolution of an ability written as data: the game, what is resolving in it, and
 /// what it keeps between instructions.
@@ -275,237 +267,6 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
         Ok(())
     }
 
-    /// Runs a single instruction, keeping its simultaneous events together in the sink.
-    fn carry_out_instruction(&mut self, effect: &'static Effect) -> Result<Outcome<L>, Stop> {
-        let together = self.game.sink.records() && at_once(effect);
-        if together {
-            self.game.sink.together();
-        }
-        let outcome = self.instruction(effect);
-        if together {
-            self.game.sink.apart();
-        }
-        outcome
-    }
-
-    /// Carries out one instruction that holds no other: the table of the entries, each
-    /// naming its arm. The outcome is what the instruction after reads.
-    #[inline]
-    #[allow(clippy::too_many_lines)] // A line or five per entry.
-    fn instruction(&mut self, effect: &'static Effect) -> Result<Outcome<L>, Stop> {
-        Ok(match *effect {
-            Effect::EndTurn
-            | Effect::RestartGame { .. }
-            | Effect::Sequence(_)
-            | Effect::If { .. }
-            | Effect::May { .. }
-            | Effect::Unless { .. }
-            | Effect::ForEachPlayer { .. } => unreachable!("`carry_out` takes these apart"),
-            Effect::Choose {
-                player,
-                among,
-                prompt,
-                optional,
-                hidden,
-            } => choices::choose_instruction(self, player, among, prompt, (optional, hidden))?,
-            Effect::ChooseAtRandom(among) => choices::choose_at_random_instruction(self, among),
-            Effect::LookAt { player, cards } => zones::look_at_instruction(self, player, cards),
-            Effect::ChooseValue { player, kind } => super::named::instruction(self, player, kind)?,
-            Effect::Counter(objects) => counter::instruction(self, objects)?,
-            Effect::CounterInto { spells, zone } => counter::into_instruction(self, spells, zone)?,
-            Effect::CopySpell {
-                spells,
-                count,
-                except,
-                new_targets,
-            } => copy::instruction(self, spells, count, except, new_targets)?,
-            Effect::Destroy {
-                objects,
-                regeneration,
-            } => destroy::instruction(self, objects, regeneration)?,
-            Effect::Regenerate(objects) => regenerate::instruction(self, objects)?,
-            Effect::Tap(objects) => crate::actions::tap::instruction(self, objects)?,
-            Effect::Untap(objects) => tap::untap_instruction(self, objects)?,
-            Effect::PhaseOut(objects) => crate::objects::phasing::instruction(self, objects)?,
-            Effect::SetPrepared { objects, prepared } => {
-                crate::objects::preparation::instruction(self, objects, prepared)?
-            }
-            Effect::PreventDamage {
-                to,
-                prevention,
-                from,
-            } => damage::prevent_instruction(self, to, prevention, from)?,
-            Effect::Attach { objects, to } => attach::instruction(self, objects, to),
-            Effect::Exile(objects) => exile::instruction(self, objects)?,
-            Effect::ExileUntil {
-                player,
-                matching,
-                when_found,
-            } => self.exile_until(player, matching, when_found)?,
-            Effect::ExileUntilThisLeaves(objects) => {
-                one_shot::exile_until_this_leaves_instruction(self, objects)?
-            }
-            Effect::ExileLinked(cards) => linked::exile_instruction(self, cards)?,
-            Effect::Sacrifice(objects) => sacrifice::instruction(self, objects)?,
-            Effect::ReturnToHand(objects) => zones::return_to_hand_instruction(self, objects)?,
-            Effect::PutIntoGraveyard(objects) => {
-                zones::put_into_graveyard_instruction(self, objects)?
-            }
-            Effect::ReturnToBattlefield(cards) => zones::return_instruction(self, cards)?,
-            Effect::PutOntoBattlefield(onto) => zones::put_onto_instruction(self, onto)?,
-            Effect::Reveal(cards) => crate::actions::reveal::instruction(self, cards)?,
-            Effect::Transform(objects) => transform::instruction(self, objects)?,
-            Effect::Meld(partner) => meld::instruction(self, partner)?,
-            Effect::Flip(objects) => crate::actions::flip::instruction(self, objects)?,
-            Effect::ReturnTransformed(cards) => transform::return_instruction(self, cards)?,
-            Effect::PutIntoLibrary { objects, position } => {
-                library::put_instruction(self, objects, position)?
-            }
-            Effect::PutBack { player, count } => {
-                library::put_back_instruction(self, player, count)?
-            }
-            Effect::PutAnyOnBottom { player } => {
-                library::put_any_on_bottom_instruction(self, player)?
-            }
-            Effect::ShuffleInto { player, cards } => {
-                shuffle::into_instruction(self, player, cards)?
-            }
-            Effect::Dig {
-                player,
-                look,
-                take,
-                top,
-                rest,
-            } => library::dig_instruction(self, player, look, take, top, rest)?,
-            Effect::Fateseal {
-                player,
-                library,
-                count,
-            } => fateseal::instruction(self, player, library, count)?,
-            Effect::Search {
-                player,
-                filter,
-                count,
-                found,
-            } => search::instruction(self, player, filter, count, found)?,
-            Effect::Wish { filter } => zones::outside::wish(self, filter)?,
-            Effect::Draw { player, count } => drawing::instruction(self, player, count)?,
-            Effect::Discard { player, count } => discard::instruction(self, player, count)?,
-            Effect::Mill { player, count } => mill::instruction(self, player, count)?,
-            Effect::Scry { player, count } => scry::instruction(self, player, count)?,
-            Effect::Explore(objects) => explore::instruction(self, objects)?,
-            Effect::Mutate(objects) => crate::objects::mutate::instruction(self, objects)?,
-            Effect::ManifestDread(players) => manifest_dread::instruction(self, players)?,
-            Effect::Subgame => subgame::instruction(self)?,
-            Effect::FlipCoin(players) => coins::instruction(self, players)?,
-            Effect::DealDamage { to, amount } => damage::instruction(self, to, amount)?,
-            Effect::GainLife { player, amount } => life::gain_instruction(self, player, amount)?,
-            Effect::LoseLife { player, amount } => life::lose_instruction(self, player, amount)?,
-            Effect::CreateTokens {
-                player,
-                token,
-                count,
-            } => tokens::create_instruction(self, player, token, count)?,
-            Effect::CreateAttackingTokens {
-                player,
-                token,
-                count,
-                attacking,
-            } => tokens::create_attacking_instruction(self, player, token, count, attacking)?,
-            Effect::CreateCopies {
-                player,
-                of,
-                count,
-                except,
-            } => tokens::create_copies_instruction(self, player, of, count, except)?,
-            Effect::BecomeCopy {
-                objects,
-                of,
-                except,
-            } => continuous::become_copy_instruction(self, objects, of, except)?,
-            Effect::AddCounters {
-                objects,
-                kind,
-                count,
-            } => counters::add_instruction(self, objects, kind, count)?,
-            Effect::RemoveCounters {
-                objects,
-                kind,
-                count,
-            } => counters::remove_instruction(self, objects, kind, count)?,
-            Effect::RemoveAllCounters(objects) => counters::remove_all_instruction(self, objects)?,
-            Effect::DoubleCounters { objects, kind } => counters::double(self, objects, kind)?,
-            Effect::AddMana { player, mana } => mana::add_instruction(self, player, mana)?,
-            Effect::AddProduct { player } => mana::add_product_instruction(self, player)?,
-            Effect::AddManaOfKind {
-                player,
-                kind,
-                amount,
-            } => mana::add_of_kind_instruction(self, player, kind, amount)?,
-            Effect::Modify {
-                objects,
-                modifications,
-                duration,
-            } => continuous::instruction(self, objects, modifications, duration)?,
-            Effect::ChangeText {
-                objects,
-                words,
-                duration,
-            } => crate::continuous::text::instruction(self, objects, words, duration)?,
-            Effect::ExchangeControl(first, second) => {
-                continuous::exchange_instruction(self, first, second)?
-            }
-            Effect::ChangeRule { rule, duration } => {
-                continuous::change_rule_instruction(self, rule, duration)?
-            }
-            Effect::ChangeMana { change, duration } => {
-                continuous::change_mana_instruction(self, change, duration)?
-            }
-            Effect::ControlPlayer(players) => {
-                continuous::control_player_instruction(self, players)?
-            }
-            Effect::AdditionalStep(step) => crate::turn::additional_step(self.game(), step)?,
-            Effect::AdditionalPhases { after, phases } => {
-                crate::turn::additional_phases(self.game(), after, phases)?
-            }
-            Effect::ExtraTurn(players, ability) => {
-                continuous::extra_turn_instruction(self, players, ability)?
-            }
-            Effect::GainFlashback(cards) => flashback::instruction(self, cards)?,
-            Effect::PermitCast {
-                player,
-                cards,
-                duration,
-                terms,
-            } => start::permit_instruction(self, player, cards, duration, terms)?,
-            Effect::MayCast {
-                player,
-                card,
-                free,
-                free_below,
-                copy,
-                face,
-                within_x,
-            } => start::may_cast_instruction(
-                self, player, card, free, free_below, copy, face, within_x,
-            )?,
-            Effect::UntapUpTo {
-                player,
-                count,
-                permanents,
-            } => tap::untap_up_to_instruction(self, player, count, permanents)?,
-            Effect::Delay {
-                ability,
-                carrying,
-                object,
-            } => delayed_triggers::instruction(self, ability, carrying, object)?,
-            Effect::Reflexive { condition, ability } => reflexive(self, condition, ability)?,
-            Effect::GetEmblem { player, emblem } => emblems::instruction(self, player, emblem)?,
-            Effect::WinGame(players) => ending::win_instruction(self, players),
-            Effect::LoseGame(players) => ending::lose_instruction(self, players),
-        })
-    }
-
     /// Carries out the effect an [`Effect::If`], [`Effect::May`] or [`Effect::Unless`] came
     /// to, whose outcome is then its own; one that came to nothing did nothing.
     pub(crate) fn carry_out_or_nothing(&mut self, effect: Option<&'static Effect>) -> Flow {
@@ -513,6 +274,13 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
             self.registers.outcome = Outcome::NOTHING;
             return Ok(());
         };
+        self.carry_out(effect)
+    }
+
+    /// Carries out `effect` as though the instruction before it had come to `before`, whose
+    /// objects are then "those" in it: for an instruction that runs another on what it found.
+    pub(crate) fn carry_out_after(&mut self, before: Outcome<L>, effect: &'static Effect) -> Flow {
+        self.registers.outcome = before;
         self.carry_out(effect)
     }
 
@@ -582,73 +350,6 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
     pub(crate) fn elsewhere_than(&self, objects: Objects, zone: Zone) -> Bitboard<L::Slot> {
         let s = &*self.game.state;
         (self.scene().objects(objects)).filter(|slot| s.object(slot).zone() != zone)
-    }
-
-    /// Runs the instruction for the matching card, then restores the outcome to the
-    /// original exiled cards that are still there. See [CR 702.85a]: "all cards exiled this
-    /// way that weren’t cast".
-    ///
-    /// [CR 702.85a]: https://yawgatog.com/resources/magic-rules/#R70285a
-    fn exile_until(
-        &mut self,
-        player: Players,
-        matching: ExileMatch,
-        when_found: &'static Effect,
-    ) -> Result<Outcome<L>, Stop> {
-        let Some(player) = self.one(player) else {
-            return Ok(Outcome::NOTHING);
-        };
-        let mut original = None;
-        let (cards, found) = match matching {
-            ExileMatch::ManaValueBelow { filter, below } => {
-                let below = self.scene().amount(below)?;
-                let words = self.resolving.words(self.game);
-                let you = self.resolving.entry.controller();
-                let x = self.resolving.entry.x;
-                exile::from_top_until(self.game, player, |game, slot| {
-                    game.state.mana_value(game.table, slot) < below
-                        && filter.matches_x(game.state, game.table, slot, you, &words, x)
-                })?
-            }
-            ExileMatch::SharesTypeWithTriggeringSpell => {
-                let types = self.triggering_spell_types();
-                original = exile::instruction(self, Objects::TriggeredOnIn(Zone::Stack))?
-                    .objects
-                    .sole()
-                    .map(|slot| self.state().object_ref(slot));
-                exile::from_top_until(self.game, player, |game, slot| {
-                    game.state.types(game.table, slot).intersects(types)
-                })?
-            }
-        };
-        if let Some(found) = found {
-            self.registers.outcome = Outcome::acted_on(Bitboard::single(found));
-            self.carry_out(when_found)?;
-        }
-        Ok(Outcome::acted_on(
-            cards
-                .iter()
-                .copied()
-                .chain(original)
-                .filter_map(|card| self.state().current(card))
-                .map(|card| card.reference().slot)
-                .collect(),
-        ))
-    }
-
-    /// Reads the spell as it is on the stack or as it last was there (see [CR 608.2h]):
-    /// "if it’s no longer in that zone ... the effect uses the object’s last known information."
-    ///
-    /// [CR 608.2h]: https://yawgatog.com/resources/magic-rules/#R6082h
-    fn triggering_spell_types(&self) -> Types {
-        let Some(spell) = self.subject.info.object else {
-            return Types::NONE;
-        };
-        let s = self.state();
-        match s.spell(spell) {
-            Some(on_stack) => s.types(self.game.table, on_stack.slot()),
-            None => (s.departed_spell(spell)).map_or(Types::NONE, |known| known.types),
-        }
     }
 
     /// Notes who controls each of `leaving`, and what is known of the targets among them,
@@ -737,63 +438,4 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
         let s = &*self.game.state;
         Outcome::acted_on(objects.filter(|slot| s.object(slot).zone() == zone))
     }
-}
-
-/// Whether what `effect` does to every player and object it names is one event of the
-/// rules ([CR 608.2f](https://yawgatog.com/resources/magic-rules/#R6082f)): "Some spells and
-/// abilities include actions taken on multiple players and/or objects. In most cases, each
-/// such action is processed simultaneously. If the action can't be processed
-/// simultaneously, it's instead processed considering each affected player or object
-/// individually."
-///
-/// Not so the instructions of several steps (a search and its shuffle, a look and what is
-/// done with each card), those that take whole other actions (casting a spell), nor draws
-/// (see [CR 121.2](https://yawgatog.com/resources/magic-rules/#R1212)): "Cards may only be drawn
-/// one at a time. If a player is instructed to draw multiple cards, that player performs
-/// that many individual card draws." A move of several cards those make is still one event,
-/// which the move itself says (`event::move_batch`).
-///
-/// Only a recording sink asks.
-#[cold]
-fn at_once(effect: &Effect) -> bool {
-    matches!(
-        effect,
-        Effect::Destroy { .. }
-            | Effect::Exile(_)
-            | Effect::ExileUntilThisLeaves(_)
-            | Effect::ExileLinked(_)
-            | Effect::Sacrifice(_)
-            | Effect::ReturnToHand(_)
-            | Effect::PutIntoGraveyard(_)
-            | Effect::ReturnToBattlefield(_)
-            | Effect::PutOntoBattlefield(_)
-            | Effect::PutIntoLibrary { .. }
-            | Effect::ShuffleInto { .. }
-            | Effect::Discard { .. }
-            | Effect::Mill { .. }
-            | Effect::DealDamage { .. }
-            | Effect::GainLife { .. }
-            | Effect::LoseLife { .. }
-            | Effect::CreateTokens { .. }
-            | Effect::CreateAttackingTokens { .. }
-            | Effect::CreateCopies { .. }
-            | Effect::AddCounters { .. }
-            | Effect::RemoveCounters { .. }
-            | Effect::RemoveAllCounters(_)
-            | Effect::DoubleCounters { .. }
-            | Effect::AddMana { .. }
-            | Effect::AddManaOfKind { .. }
-            | Effect::AddProduct { .. }
-            | Effect::Untap(_)
-            | Effect::UntapUpTo { .. }
-            | Effect::WinGame(_)
-            | Effect::LoseGame(_)
-    )
-}
-
-/// Stops on an entry the engine has no primitive for: no card can come to depend on one
-/// before the engine can do it.
-#[cold]
-pub(crate) fn no_primitive(entry: &dyn std::fmt::Debug) -> ! {
-    unimplemented!("the engine cannot do {entry:?} yet")
 }

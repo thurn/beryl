@@ -174,8 +174,8 @@
 //!    than one. It takes the interpreter's `Run` and the entry's operands as the vocabulary
 //!    writes them (`Objects`, `Players`, `Amount`), reads them against the scene, calls the
 //!    function, and returns the outcome the instructions after it read. `Run::instruction`
-//!    (`interpret/run.rs`) is the table of entries, one line for each, naming its arm; an
-//!    entry whose module is not written still has its arm there. Two entries that differ
+//!    (`interpret/run/instructions.rs`) is the table of entries, one line for each, naming
+//!    its arm; an entry whose module is not written still has its arm there. Two entries that differ
 //!    only in where they put a card share one arm, which each one's own names
 //!    ([`zones`]'s for [`zones::library`]'s "put into a library").
 //!

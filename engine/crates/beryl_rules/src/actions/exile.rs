@@ -2,9 +2,11 @@
 //!
 //! Implements: CR 701.13, CR 702.85a
 
-use beryl_card::Objects;
+use beryl_card::{Effect, ExileMatch, Objects, Players, Types};
 
 use crate::bitboard::Bitboard;
+use crate::card::Stop;
+use crate::filter::Evaluate;
 use crate::fixed::Full;
 use crate::game::Game;
 use crate::ids::Seat;
@@ -76,4 +78,75 @@ pub(crate) fn instruction<L: Layout>(
     let taker = run.taker();
     exile(run.game(), taker, objects)?;
     Ok(run.now_in(found, Zone::Exile))
+}
+
+/// [`Effect::ExileUntil`]: "exile cards from the top of [player]'s library until you exile
+/// [a matching card]", then an instruction on that card. Runs `when_found` on the matching
+/// card, then makes the outcome the exiled cards that are still in exile, with the
+/// triggering spell where it was exiled too ([CR 702.85a]): "all cards exiled this way that weren’t cast".
+///
+/// [CR 702.85a]: https://yawgatog.com/resources/magic-rules/#R70285a
+pub(crate) fn until_instruction<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    player: Players,
+    matching: ExileMatch,
+    when_found: &'static Effect,
+) -> Result<Outcome<L>, Stop> {
+    let Some(player) = run.one(player) else {
+        return Ok(Outcome::NOTHING);
+    };
+    let mut original = None;
+    let (cards, found) = match matching {
+        ExileMatch::ManaValueBelow { filter, below } => {
+            let below = run.scene().amount(below)?;
+            let (game, resolving) = run.resolving();
+            let words = resolving.words(game);
+            let you = resolving.entry.controller();
+            let x = resolving.entry.x;
+            from_top_until(game, player, |game, slot| {
+                game.state.mana_value(game.table, slot) < below
+                    && filter.matches_x(game.state, game.table, slot, you, &words, x)
+            })?
+        }
+        ExileMatch::SharesTypeWithTriggeringSpell => {
+            let types = triggering_spell_types(run);
+            original = instruction(run, Objects::TriggeredOnIn(Zone::Stack))?
+                .objects
+                .sole()
+                .map(|slot| run.state().object_ref(slot));
+            from_top_until(run.game(), player, |game, slot| {
+                game.state.types(game.table, slot).intersects(types)
+            })?
+        }
+    };
+    if let Some(found) = found {
+        run.carry_out_after(Outcome::acted_on(Bitboard::single(found)), when_found)?;
+    }
+    let s = run.state();
+    Ok(Outcome::acted_on(
+        cards
+            .iter()
+            .copied()
+            .chain(original)
+            .filter_map(|card| s.current(card))
+            .map(|card| card.reference().slot)
+            .collect(),
+    ))
+}
+
+/// The types of the spell the ability triggered on, read as it is on the stack or as it
+/// last was there (see [CR 608.2h]): "if it’s no longer in that zone ... the effect uses the
+/// object’s last known information."
+///
+/// [CR 608.2h]: https://yawgatog.com/resources/magic-rules/#R6082h
+fn triggering_spell_types<L: Layout>(run: &Run<'_, '_, L>) -> Types {
+    let scene = run.scene();
+    let Some(spell) = scene.subject.info.object else {
+        return Types::NONE;
+    };
+    let s = scene.s;
+    match s.spell(spell) {
+        Some(on_stack) => s.types(scene.t, on_stack.slot()),
+        None => (s.departed_spell(spell)).map_or(Types::NONE, |known| known.types),
+    }
 }
