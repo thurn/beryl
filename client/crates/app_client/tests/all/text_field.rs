@@ -1,19 +1,21 @@
 //! The text field, driven through the `Page` test driver: the bug report's description field,
-//! edited in place with typing, keys, the clipboard and an input method.
+//! edited in place with typing, keys, the clipboard and an input method, and typed into over the
+//! table a bug report froze.
 
 use app_client::Input;
 use app_client::command::Request;
-use app_client::driver::{Duration, Page, Recording};
+use app_client::driver::{Duration, KeyChord, Moment, Page, Recording};
 use beryl_protocol::ipc::FixtureMessage;
 use beryl_protocol::protocol::Side;
 use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
+use game_probe::story::{Body, Story};
 use glam::Vec2;
 use kit_base::tokens::color;
 use kit_frame::frame::Material;
 use kit_probe::agent::Rule;
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{
-    Button, KeyCode, Modifiers, Pointer, PointerKind, PointerPhase, Size, TextChange,
+    Button, Key, KeyCode, KeyPhase, Modifiers, Pointer, PointerKind, PointerPhase, Size, TextChange,
 };
 
 const FIELD: &str = "field \"description\"";
@@ -201,4 +203,93 @@ fn a_field_is_named_and_its_text_fits() {
         .map(|fault| fault.message.clone())
         .collect();
     assert_eq!(faults, Vec::<String>::new());
+}
+
+/// The table a player was typing a bug report over when they reported that typing lagged: a
+/// shared-deck game at turn 10 with a spell resolving, in their 1728 by 1117 window, with the
+/// report open over it, its whole window chosen and its description field focused.
+fn reported_table() -> Page {
+    let source = include_str!("../../../game_table/stories/bug-report-typing.story");
+    let Body::Capture { capture, .. } = Story::parse(source).expect("the story parses").body else {
+        panic!("bug-report-typing is a capture story");
+    };
+    let size = Size {
+        width: 1728.0,
+        height: 1117.0,
+    };
+    let recording = Recording(capture.messages).into();
+    let mut page = Page::new(crate::test_data::data(), recording, Side::You, size)
+        .expect("the views can be read")
+        .with_catch_up(capture.catch_up);
+    page.seek(&Moment::At(Duration(capture.at)))
+        .expect("the reported moment");
+    page.chord("Cmd+B");
+    page.still();
+    page.key(KeyCode::Space);
+    page.still();
+    requests(&mut page);
+    page
+}
+
+/// How many glyphs the flat layer draws in the color of typed text, which the sheet's other
+/// words share.
+fn typed_glyphs(page: &mut Page) -> usize {
+    let frame = page.frame();
+    (frame.draws[frame.layer as usize..].iter())
+        .filter(|draw| draw.material == Material::Glyph as u8 && draw.tint == color::TYPE)
+        .count()
+}
+
+/// The draws under the flat layer: the table the report froze.
+fn table_draws(page: &mut Page) -> Vec<kit_frame::frame::Draw> {
+    let frame = page.frame();
+    frame.draws[..frame.layer as usize].to_vec()
+}
+
+/// A player said typing into the bug report lagged. Their frame log showed that the client
+/// drew every frame on time, but took the key presses in bursts about 100 ms apart. This types
+/// the start of what they typed, as the desktop host sends it (each key going down, its text,
+/// and the key going up), and checks that the client's own part stays small. The frame after
+/// each key shows its character. The table under the report does not move. And no key asks
+/// the host for anything, such as a new picture of the table or a restart of the input method
+/// over the field, which on macOS asks the input method for the field's place again.
+#[test]
+fn typing_over_a_reported_table_shows_each_character_next_frame_and_nothing_else() {
+    let mut page = reported_table();
+    let table = table_draws(&mut page);
+    let before = typed_glyphs(&mut page);
+    let typed = "there is a lot of lag";
+    for (index, character) in typed.char_indices() {
+        let name = if character == ' ' {
+            "Space".to_owned()
+        } else {
+            character.to_ascii_uppercase().to_string()
+        };
+        let code = KeyChord::parse(&name).expect("a key's name").code;
+        let key = |phase| {
+            Input::Device(DeviceInput::Key(Key {
+                code,
+                phase,
+                modifiers: Modifiers::default(),
+            }))
+        };
+        page.give_input(key(KeyPhase::Down));
+        page.give_input(Input::Device(DeviceInput::Text(TextChange::Insert(
+            character.to_string(),
+        ))));
+        let so_far = &typed[..=index];
+        assert_eq!(page.field("description").text, so_far);
+        let glyphs = so_far.chars().count();
+        assert_eq!(
+            typed_glyphs(&mut page) - before,
+            glyphs,
+            "the frame after {character:?} draws {so_far:?}"
+        );
+        page.give_input(key(KeyPhase::Up));
+        assert_eq!(requests(&mut page), Vec::new(), "typing {character:?}");
+    }
+    assert!(
+        table_draws(&mut page) == table,
+        "the table under the report stays as it froze"
+    );
 }
