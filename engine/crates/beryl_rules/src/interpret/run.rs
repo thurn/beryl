@@ -1,6 +1,6 @@
 //! Carrying out effect data's instructions. [`Run`] holds one resolution's game and what it
-//! keeps between instructions. [`Run::carry_out`] takes apart the instructions that hold
-//! others, and [`instructions`] is the table of the rest.
+//! keeps between instructions, [`Run::carry_out`] carries out one instruction, and
+//! [`instructions`] is the table of every instruction's arm.
 //!
 //! Implements: CR 400.7j
 
@@ -9,13 +9,11 @@ use beryl_kernel::chosen::ChosenValue;
 use beryl_kernel::reference::Permanents;
 
 use crate::bitboard::Bitboard;
-use crate::card::{Flow, Stop};
-use crate::casting::payment;
+use crate::card::Flow;
 use crate::continuous::layers;
 use crate::fixed::Full;
-use crate::game::{Game, restart};
+use crate::game::Game;
 use crate::ids::Seat;
-use crate::interpret::choices;
 use crate::interpret::scene::{Outcome, Registers, Scene};
 use crate::layout::{Layout, Queue, Table};
 use crate::resolution::Resolution;
@@ -138,132 +136,21 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
 
     /// Carries out one instruction, or each of several in order
     /// ([CR 608.2c](https://yawgatog.com/resources/magic-rules/#R6082c)): "The controller of
-    /// the spell or ability follows its instructions in the order written."
-    #[expect(
-        clippy::too_many_lines,
-        reason = "dispatches each control-flow instruction and the leaf instructions"
-    )]
+    /// the spell or ability follows its instructions in the order written." The outcome is
+    /// what the instruction after reads, and the events of an instruction that acts on
+    /// several objects at once are kept together in the sink ([`at_once`]).
     pub(crate) fn carry_out(&mut self, effect: &'static Effect) -> Flow {
         // For the bar of a library entry: one hand-written scenario carries it out.
         crate::coverage::hit(effect);
-        self.registers.outcome = match *effect {
-            Effect::Sequence(effects) => {
-                for effect in effects {
-                    self.carry_out(effect)?;
-                }
-                return Ok(());
-            }
-            // See CR 608.2h: "the answer is determined only once, when the effect is applied."
-            Effect::If {
-                condition,
-                then,
-                otherwise,
-            } => {
-                let branch = if self.scene().holds(&condition) {
-                    Some(then)
-                } else {
-                    otherwise
-                };
-                return self.carry_out_or_nothing(branch);
-            }
-            // See CR 608.2d: "If an effect of a spell or ability offers any choices ..., the
-            // player announces these while applying the effect."
-            Effect::May { player, effect } => {
-                return choices::may_instruction(self, player, effect);
-            }
-            Effect::Unless {
-                effect,
-                player,
-                cost,
-            } => return payment::unless_instruction(self, effect, player, cost),
-            Effect::ForEachPlayer { players, effect } => {
-                return self.for_each_player(players, effect);
-            }
-            Effect::RestartGame { filter } => return restart::instruction(self, filter),
-            Effect::EndTurn => {
-                let (game, resolving) = self.resolving();
-                crate::turn::end_the_turn(game, resolving)?;
-                return Err(Stop::EndTurn);
-            }
-            Effect::Choose { .. }
-            | Effect::ChooseAtRandom(_)
-            | Effect::LookAt { .. }
-            | Effect::ChooseValue { .. }
-            | Effect::Counter(_)
-            | Effect::CounterInto { .. }
-            | Effect::CopySpell { .. }
-            | Effect::Destroy { .. }
-            | Effect::Regenerate(_)
-            | Effect::Tap(_)
-            | Effect::Untap(_)
-            | Effect::PhaseOut(_)
-            | Effect::SetPrepared { .. }
-            | Effect::Exile(_)
-            | Effect::ExileUntilThisLeaves(_)
-            | Effect::ExileLinked(_)
-            | Effect::Sacrifice(_)
-            | Effect::ReturnToHand(_)
-            | Effect::PutIntoGraveyard(_)
-            | Effect::ReturnToBattlefield(_)
-            | Effect::PutOntoBattlefield(_)
-            | Effect::ReturnTransformed(_)
-            | Effect::Transform(_)
-            | Effect::Meld(_)
-            | Effect::Flip(_)
-            | Effect::Reveal(_)
-            | Effect::PutIntoLibrary { .. }
-            | Effect::PutBack { .. }
-            | Effect::PutAnyOnBottom { .. }
-            | Effect::ShuffleInto { .. }
-            | Effect::Dig { .. }
-            | Effect::ExileUntil { .. }
-            | Effect::Fateseal { .. }
-            | Effect::Wish { .. }
-            | Effect::Search { .. }
-            | Effect::Draw { .. }
-            | Effect::Discard { .. }
-            | Effect::Mill { .. }
-            | Effect::Scry { .. }
-            | Effect::Explore(_)
-            | Effect::ManifestDread(_)
-            | Effect::Subgame
-            | Effect::FlipCoin(_)
-            | Effect::DealDamage { .. }
-            | Effect::PreventDamage { .. }
-            | Effect::GainLife { .. }
-            | Effect::LoseLife { .. }
-            | Effect::CreateTokens { .. }
-            | Effect::CreateAttackingTokens { .. }
-            | Effect::CreateCopies { .. }
-            | Effect::BecomeCopy { .. }
-            | Effect::Mutate(_)
-            | Effect::AddCounters { .. }
-            | Effect::RemoveCounters { .. }
-            | Effect::RemoveAllCounters(_)
-            | Effect::DoubleCounters { .. }
-            | Effect::AddMana { .. }
-            | Effect::AddManaOfKind { .. }
-            | Effect::AddProduct { .. }
-            | Effect::Modify { .. }
-            | Effect::ChangeText { .. }
-            | Effect::ExchangeControl(..)
-            | Effect::Attach { .. }
-            | Effect::ChangeRule { .. }
-            | Effect::ChangeMana { .. }
-            | Effect::GainFlashback(_)
-            | Effect::PermitCast { .. }
-            | Effect::MayCast { .. }
-            | Effect::UntapUpTo { .. }
-            | Effect::Delay { .. }
-            | Effect::Reflexive { .. }
-            | Effect::GetEmblem { .. }
-            | Effect::WinGame(_)
-            | Effect::LoseGame(_)
-            | Effect::ControlPlayer(_)
-            | Effect::AdditionalStep(_)
-            | Effect::AdditionalPhases { .. }
-            | Effect::ExtraTurn(..) => self.carry_out_instruction(effect)?,
-        };
+        let together = self.game.sink.records() && at_once(effect);
+        if together {
+            self.game.sink.together();
+        }
+        let outcome = self.instruction(effect);
+        if together {
+            self.game.sink.apart();
+        }
+        self.registers.outcome = outcome?;
         Ok(())
     }
 
@@ -295,7 +182,7 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
     /// actions happen simultaneously." Its events are kept as one group, though the engine
     /// has each player act in turn. An effect of several steps is carried out whole for each
     /// player, so its events are grouped a step and a player at a time.
-    fn for_each_player(&mut self, players: Players, effect: &'static Effect) -> Flow {
+    pub(super) fn for_each_player(&mut self, players: Players, effect: &'static Effect) -> Flow {
         let together = self.game.sink.records() && at_once(effect);
         if together {
             self.game.sink.together();

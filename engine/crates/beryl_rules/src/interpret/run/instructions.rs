@@ -1,7 +1,7 @@
-//! The table of the instructions that hold no other instruction: [`Run::instruction`]
-//! names each entry's arm, which is in its library function's module and named
-//! `instruction` (the crate's contract, "Modules"). [`Run::carry_out`] takes apart the
-//! instructions that hold others and sends the rest here.
+//! The table of the instructions: [`Run::instruction`] names each entry's arm, which is in
+//! its library function's module and named `instruction` (the crate's contract,
+//! "Modules"). The instructions that hold others ([`Effect::Sequence`], [`Effect::If`] and
+//! the like) carry those out through [`Run::carry_out`].
 //!
 //! An instruction acts on every object it names at once where the engine has a primitive
 //! that does, and otherwise on each permanent in the order they entered the battlefield, an
@@ -17,8 +17,8 @@ use crate::actions::{
     regenerate, sacrifice, scry, search, shuffle, tap, transform,
 };
 use crate::card::Stop;
-use crate::casting::start;
-use crate::game::{ending, life, subgame};
+use crate::casting::{payment, start};
+use crate::game::{ending, life, restart, subgame};
 use crate::interpret::named;
 use crate::interpret::run::Run;
 use crate::interpret::scene::Outcome;
@@ -30,35 +30,60 @@ use crate::zones::{self, counters, drawing, emblems, library, tokens};
 use crate::{combat::damage, continuous, interpret::choices, mana};
 
 impl<L: Layout> Run<'_, '_, L> {
-    /// Runs a single instruction, keeping its simultaneous events together in the sink.
-    pub(super) fn carry_out_instruction(
-        &mut self,
-        effect: &'static Effect,
-    ) -> Result<Outcome<L>, Stop> {
-        let together = self.game.sink.records() && at_once(effect);
-        if together {
-            self.game.sink.together();
-        }
-        let outcome = self.instruction(effect);
-        if together {
-            self.game.sink.apart();
-        }
-        outcome
-    }
-
-    /// Carries out one instruction that holds no other: the table of the entries, each
-    /// naming its arm. The outcome is what the instruction after reads.
+    /// Carries out one instruction: the table of the entries, each naming its arm. The
+    /// outcome is what the instruction after reads. An instruction that holds others comes
+    /// to the outcome of the last one it carried out, which [`Run::carry_out`] has kept.
     #[inline]
     #[allow(clippy::too_many_lines)] // A line or five per entry.
-    fn instruction(&mut self, effect: &'static Effect) -> Result<Outcome<L>, Stop> {
+    pub(super) fn instruction(&mut self, effect: &'static Effect) -> Result<Outcome<L>, Stop> {
         Ok(match *effect {
-            Effect::EndTurn
-            | Effect::RestartGame { .. }
-            | Effect::Sequence(_)
-            | Effect::If { .. }
-            | Effect::May { .. }
-            | Effect::Unless { .. }
-            | Effect::ForEachPlayer { .. } => unreachable!("`carry_out` takes these apart"),
+            Effect::Sequence(effects) => {
+                for effect in effects {
+                    self.carry_out(effect)?;
+                }
+                self.registers.outcome
+            }
+            // See CR 608.2h: "the answer is determined only once, when the effect is applied."
+            Effect::If {
+                condition,
+                then,
+                otherwise,
+            } => {
+                let branch = if self.scene().holds(&condition) {
+                    Some(then)
+                } else {
+                    otherwise
+                };
+                self.carry_out_or_nothing(branch)?;
+                self.registers.outcome
+            }
+            // See CR 608.2d: "If an effect of a spell or ability offers any choices ..., the
+            // player announces these while applying the effect."
+            Effect::May { player, effect } => {
+                choices::may_instruction(self, player, effect)?;
+                self.registers.outcome
+            }
+            Effect::Unless {
+                effect,
+                player,
+                cost,
+            } => {
+                payment::unless_instruction(self, effect, player, cost)?;
+                self.registers.outcome
+            }
+            Effect::ForEachPlayer { players, effect } => {
+                self.for_each_player(players, effect)?;
+                self.registers.outcome
+            }
+            Effect::RestartGame { filter } => {
+                restart::instruction(self, filter)?;
+                self.registers.outcome
+            }
+            Effect::EndTurn => {
+                let (game, resolving) = self.resolving();
+                crate::turn::end_the_turn(game, resolving)?;
+                return Err(Stop::EndTurn);
+            }
             Effect::Choose {
                 player,
                 among,
