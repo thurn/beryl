@@ -815,11 +815,13 @@ recordings do not show them.
   is aimed at: "Choose attack target", "Choose what to block". Piles of a split:
   "Hand", "Exile", "Battlefield". The pass button's captions for where Arena
   shows none: "To Untap", "To Upkeep", "To Main 1", "To Main 2", "To Cleanup",
-  "Nothing to play" under a halt and "To Opponent's Turn" under the player's own
-  End Turn. The own-target warning (exception 7) asks Arena's question less its
-  end, "Do you want to target {name}?", and a spell picked on the stack reads
-  "Target {name}", or the warning's question where it is the player's own. Only
-  the opponent's manifest dread, fateseal and put-back are seen, and games begin
+  "Nothing to play" under a halt "To Opponent's Turn" under the player's own End
+  Turn, "To My Turn" under their own End Turn before an extra turn of theirs,
+  and "Pass" over "To Opponent's Turn" before an opponent's extra turn. The
+  own-target warning (exception 7) asks Arena's question less its end, "Do you
+  want to target {name}?", and a spell picked on the stack reads "Target
+  {name}", or the warning's question where it is the player's own. Only the
+  opponent's manifest dread, fateseal and put-back are seen, and games begin
   with the first player chosen (pE4XSNi-nZc 28:43.5, pE4XSNi-nZc 34:55.0,
   pE4XSNi-nZc 27:18.0, 0VsYGs88NXA 16:58.0).
 - **Words: what a card's text would say.** Arena words many prompts from the
