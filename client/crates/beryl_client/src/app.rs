@@ -509,6 +509,7 @@ fn surface_app_feed(
     display_hz: f32,
     (finish, bugs): (Finish, Bugs),
 ) -> Box<dyn Feed> {
+    let (fixture_is_none, game_is_none) = (fixture.is_none(), game.is_none());
     Box::new(AppFeed {
         source: Some(source),
         log: Rc::new(RefCell::new(None)),
@@ -533,7 +534,11 @@ fn surface_app_feed(
         },
         searching: false,
         shown_first: false,
-        audio: None,
+        // A person's live game plays sound, at the default levels until the settings screen
+        // sends others. A replayed recording and an agent's stand-in game stay silent, so that
+        // smoke runs make no noise, as `start_audio` does for a desktop run with no window.
+        audio: (fixture_is_none && game_is_none)
+            .then(|| start_audio(Window::Fullscreen, &app_client::settings::Settings::default())),
         saver: None,
         bugs: bugs.uploading(),
         clock: 0,
