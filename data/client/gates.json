@@ -66,7 +66,7 @@
     },
     "vfx_chevron": {
       "samples": 0,
-      "expressions": 590
+      "expressions": 595
     },
     "vfx_shield": {
       "samples": 0,
@@ -74,43 +74,43 @@
     },
     "vfx_line_ribbon": {
       "samples": 0,
-      "expressions": 506
+      "expressions": 511
     },
     "vfx_line_head": {
       "samples": 0,
-      "expressions": 521
+      "expressions": 526
     },
     "vfx_probe": {
       "samples": 0,
-      "expressions": 198
+      "expressions": 203
     },
     "vfx_counter_add": {
       "samples": 0,
-      "expressions": 425
+      "expressions": 430
     },
     "vfx_counter_add_neg": {
       "samples": 0,
-      "expressions": 438
+      "expressions": 443
     },
     "vfx_counter_remove": {
       "samples": 0,
-      "expressions": 564
+      "expressions": 569
     },
     "vfx_shield_add": {
       "samples": 0,
-      "expressions": 476
+      "expressions": 481
     },
     "vfx_shield_remove": {
       "samples": 0,
-      "expressions": 437
+      "expressions": 442
     },
     "vfx_pt_plump": {
       "samples": 0,
-      "expressions": 254
+      "expressions": 259
     },
     "vfx_combat_hit": {
       "samples": 0,
-      "expressions": 729
+      "expressions": 734
     },
     "vfx_settle": {
       "samples": 0,
@@ -118,11 +118,11 @@
     },
     "vfx_highlight_shimmer": {
       "samples": 0,
-      "expressions": 403
+      "expressions": 408
     },
     "vfx_highlight_pop": {
       "samples": 0,
-      "expressions": 343
+      "expressions": 348
     },
     "vfx_mythic_arrival": {
       "samples": 0,
@@ -130,51 +130,51 @@
     },
     "vfx_mana_hit": {
       "samples": 0,
-      "expressions": 470
+      "expressions": 475
     },
     "vfx_mana_birth": {
       "samples": 0,
-      "expressions": 517
+      "expressions": 522
     },
     "vfx_stack_enter": {
       "samples": 0,
-      "expressions": 581
+      "expressions": 586
     },
     "vfx_stack_exit": {
       "samples": 0,
-      "expressions": 532
+      "expressions": 537
     },
     "vfx_mythic_stack": {
       "samples": 0,
-      "expressions": 682
+      "expressions": 687
     },
     "vfx_mythic_stack_outro": {
       "samples": 0,
-      "expressions": 526
+      "expressions": 531
     },
     "vfx_bolt_birth": {
       "samples": 0,
-      "expressions": 347
+      "expressions": 352
     },
     "vfx_bolt": {
       "samples": 0,
-      "expressions": 480
+      "expressions": 485
     },
     "vfx_bolt_hit": {
       "samples": 0,
-      "expressions": 550
+      "expressions": 555
     },
     "vfx_bounce": {
       "samples": 0,
-      "expressions": 732
+      "expressions": 737
     },
     "vfx_loyalty_down": {
       "samples": 0,
-      "expressions": 381
+      "expressions": 386
     },
     "vfx_loyalty_up": {
       "samples": 0,
-      "expressions": 381
+      "expressions": 386
     },
     "vfx_scry": {
       "samples": 0,
@@ -190,7 +190,15 @@
     },
     "vfx_life_loss": {
       "samples": 0,
-      "expressions": 475
+      "expressions": 480
+    },
+    "vfx_turn_frame": {
+      "samples": 0,
+      "expressions": 480
+    },
+    "vfx_decision_glow": {
+      "samples": 0,
+      "expressions": 401
     }
   },
   "tests": {

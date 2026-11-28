@@ -322,6 +322,21 @@ restore the old behavior.
   (I3Te0m1bBFw 39:49.4, IEXcjBn3BXk 51:34.5, IEXcjBn3BXk 51:35.3, MnhyzykajXw
   36:19.5, 5UHzpVvUkfI 58:15, 3sEoP_s4DQE 46:55.5, EyXrltZ1IBE 34:26.5,
   IHPV6yRaFlk 56:44.3).
+- **Whose turn it is and who must decide.** In the Enhanced tier the active
+  player's life orb glows for the whole turn: a hot rim round the orb and a
+  streak along its arms, orange on the viewer's orb and blue on the opponent's.
+  From the beginning of combat to its end the glow grows three blade-like spikes
+  on each side. While a player must decide, pale gold rays fan up from behind
+  their orb, flaring as they come on and shimmering until the player acts; the
+  opponent's thinking indicator (exception 9) still shows beneath their orb.
+  Each glow comes up in 0.18 s and goes in 0.25 s. The Baseline tier keeps the
+  orb's own orange flare for the active player and draws a pale gold burst of
+  rays behind the orb of whoever must decide, with no spikes. Arena's avatar
+  frame glows orange for the viewer's turn and blue for the opponent's
+  (`Player_TurnFrame`, `Opponent_TurnFill`), grows spikes in combat
+  (`Player_CombatFrame`), and fans pale gold rays from behind the avatar of the
+  player who must act (`Player_DecisionGlow`, the prefab's `DecisionIndicator`)
+  (UrGalw_f35w 19:24.5, UrGalw_f35w 19:57.5, UrGalw_f35w 20:53.5).
 - **Wording.** Arena's exactly, case and punctuation too: "All Attack", "Choose
   attackers." Every prompt's title and buttons are one table in the session
   (`engine/crates/beryl_session/src/prompt/wording.rs`), each entry beside the

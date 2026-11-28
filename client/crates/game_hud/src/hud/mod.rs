@@ -2,6 +2,7 @@
 //! of the turn, the notices `announce` steps show, the step banner and the game log.
 
 pub mod anchors;
+pub mod avatar_glow;
 pub mod banner;
 pub mod counts;
 pub mod full_control;

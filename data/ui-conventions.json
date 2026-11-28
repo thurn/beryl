@@ -933,6 +933,28 @@
     },
     {
       "kind": "settled",
+      "name": "Whose turn it is and who must decide",
+      "rule": "In the Enhanced tier the active player's life orb glows for the whole turn: a hot rim round the orb and a streak along its arms, orange on the viewer's orb and blue on the opponent's. From the beginning of combat to its end the glow grows three blade-like spikes on each side. While a player must decide, pale gold rays fan up from behind their orb, flaring as they come on and shimmering until the player acts; the opponent's thinking indicator (exception 9) still shows beneath their orb. Each glow comes up in 0.18 s and goes in 0.25 s. The Baseline tier keeps the orb's own orange flare for the active player and draws a pale gold burst of rays behind the orb of whoever must decide, with no spikes.",
+      "arena": {
+        "does": "Arena's avatar frame glows orange for the viewer's turn and blue for the opponent's (`Player_TurnFrame`, `Opponent_TurnFill`), grows spikes in combat (`Player_CombatFrame`), and fans pale gold rays from behind the avatar of the player who must act (`Player_DecisionGlow`, the prefab's `DecisionIndicator`).",
+        "evidence": [
+          {
+            "recording": "UrGalw_f35w",
+            "time": "19:24.5"
+          },
+          {
+            "recording": "UrGalw_f35w",
+            "time": "19:57.5"
+          },
+          {
+            "recording": "UrGalw_f35w",
+            "time": "20:53.5"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "Wording",
       "rule": "Arena's exactly, case and punctuation too: \"All Attack\", \"Choose attackers.\" Every prompt's title and buttons are one table in the session (`engine/crates/beryl_session/src/prompt/wording.rs`), each entry beside the recording moments that show it. A browser's title is the line that asks: its sentence of rules text, or its heading where the line under it only says how to drag. A pick is confirmed by \"Submit\" and the number picked, an arrangement by \"Done\", a \"may\" by \"Take Action\" or \"Decline\".",
       "reports": [

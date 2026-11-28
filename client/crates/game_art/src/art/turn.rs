@@ -157,5 +157,6 @@ pub const fn artwork(side: Side) -> LayeredIcon {
         origin: [-SIZE / 2.0; 2],
         scale: 1.0,
         highlighted: false,
+        highlight_baseline_only: false,
     }
 }

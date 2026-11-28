@@ -14,6 +14,17 @@
     "gap": 8,
     "turn_ms": 800
   },
+  "avatar_glow": {
+    "turn_size": [300, 150],
+    "decision_size": [300, 280],
+    "decision_rise": 80,
+    "turn_tints": [[255, 128, 24, 255], [40, 160, 255, 255]],
+    "decision_tint": [255, 226, 168, 255],
+    "fade_in_ms": 180,
+    "fade_out_ms": 250,
+    "burst_size": 2.6,
+    "burst_opacity": 0.55
+  },
   "opening": {
     "waiting_gap": 40,
     "waiting_height": 52,

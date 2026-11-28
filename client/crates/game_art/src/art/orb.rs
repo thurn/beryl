@@ -464,6 +464,9 @@ pub fn artwork(side: Side, active: bool, scale: f32) -> LayeredIcon {
         origin: [ART[0], ART[1]],
         scale,
         highlighted: active,
+        // The Enhanced tier draws the turn glow itself, in Arena's seat colors
+        // (`hud::avatar_glow`).
+        highlight_baseline_only: true,
     }
 }
 

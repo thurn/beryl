@@ -880,3 +880,98 @@ fn attacker_chevron_glows_along_the_card_top_edge() {
         "the edge glow reaches the card edge in the middle: middle {middle}, overall {overall}"
     );
 }
+
+/// The light in rows `rows` of `picture`, summed over its channels.
+fn rows_light(picture: &Picture, rows: std::ops::Range<u32>) -> u64 {
+    let mut sum = 0;
+    for y in rows {
+        for x in 0..picture.width {
+            sum += picture.at(x, y).iter().map(|&c| u64::from(c)).sum::<u64>();
+        }
+    }
+    sum
+}
+
+#[test]
+fn turn_frame_runs_in_its_tint_stays_inside_its_quad_and_grows_spikes_in_combat() {
+    let mut renderer = enhanced();
+    // A quad twice as wide as it is tall, as the life orb's turn glow draws it.
+    let tf = Affine3A::from_scale_rotation_translation(
+        Vec3::new(190.0, 95.0, 1.0),
+        Quat::IDENTITY,
+        Vec3::new(0.0, 0.0, 1.0),
+    );
+    let mut shade = |tint, style, combat| {
+        render_vfx(
+            &mut renderer,
+            Draw::vfx_styled(tf, tint, Vfx::TurnFrame, style, [0.7, 1.0, combat, 0.5]),
+        )
+    };
+    let orange = shade([255, 128, 24, 255], 0, 0.0);
+    for (x, y) in [(0, 0), (199, 0), (0, 199), (199, 199), (3, 100), (196, 100)] {
+        assert_eq!(orange.at(x, y), [0, 0, 0], "({x},{y}) stays dark");
+    }
+    let [r, g, b] = channel_sums(&orange);
+    assert!(
+        r > g && g > b,
+        "the viewer's turn glow runs orange: {:?}",
+        [r, g, b]
+    );
+    let [r, g, b] = channel_sums(&shade([40, 160, 255, 255], 0, 0.0));
+    assert!(
+        b > g && g > r,
+        "the opponent's turn glow runs blue: {:?}",
+        [r, g, b]
+    );
+    let calm = channel_sums(&orange).iter().sum::<u64>();
+    let fighting = channel_sums(&shade([255, 128, 24, 255], 1, 1.0))
+        .iter()
+        .sum::<u64>();
+    assert!(
+        fighting * 20 > calm * 21,
+        "combat spikes add light: {calm} -> {fighting}"
+    );
+}
+
+#[test]
+fn decision_glow_fans_up_and_flares_as_it_comes_on() {
+    let mut renderer = enhanced();
+    let tf = Affine3A::from_scale_rotation_translation(
+        Vec3::new(190.0, 177.0, 1.0),
+        Quat::IDENTITY,
+        Vec3::new(0.0, 0.0, 1.0),
+    );
+    let gold = [255, 226, 168, 255];
+    let mut shade = |intro| {
+        render_vfx(
+            &mut renderer,
+            Draw::vfx(
+                tf,
+                gold,
+                Vfx::DecisionGlow,
+                [0.7, 1.0, intro, 177.0 / 190.0],
+            ),
+        )
+    };
+    let settled = shade(5.0);
+    for (x, y) in [(0, 0), (199, 0), (0, 199), (199, 199)] {
+        assert_eq!(settled.at(x, y), [0, 0, 0], "corner ({x},{y}) stays dark");
+    }
+    let [r, g, b] = channel_sums(&settled);
+    assert!(r > g && g > b, "the rays run pale gold: {:?}", [r, g, b]);
+    // The orb's core sits low in the quad, about rows 128 to 174, and the rays fan up from it:
+    // a row above the core is lit far more than a row below it.
+    let (above, below) = (
+        rows_light(&settled, 0..120) / 120,
+        rows_light(&settled, 176..200) / 24,
+    );
+    assert!(
+        above > below * 3,
+        "the rays fan up: {above} a row above, {below} below"
+    );
+    let flare = channel_sums(&shade(0.05)).iter().sum::<u64>();
+    assert!(
+        flare > channel_sums(&settled).iter().sum::<u64>(),
+        "it flares as it comes on"
+    );
+}

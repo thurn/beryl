@@ -17,6 +17,7 @@ use super::{Layer, Node, text_top};
 use crate::element::{Anchor, Display, Element, LayerDepth, Overflow, Property, Shown, TextAlign};
 use crate::input::{FaceId, FaceSize, Rect};
 use crate::widgets::icons::{LayeredIcon, cell_width};
+use kit_base::atlas::Tier;
 use kit_base::geometry::plane::{ScreenPlane, Zoom};
 use kit_base::tokens::color;
 use kit_frame::frame::text::{BlockLook, faded, write_block};
@@ -453,6 +454,10 @@ impl Layer {
             if layer.highlight && !icon.highlighted {
                 continue;
             }
+            let tier_only = layer.highlight && icon.highlight_baseline_only;
+            if tier_only && builder.tier() != Tier::Baseline {
+                continue;
+            }
             let [x, y, w, h] = layer.view;
             let width = cell_width(w, units);
             let Some(sprite) = self.icons.get(layer.icon, width) else {
@@ -485,10 +490,12 @@ impl Layer {
                 faded(look.filters.color(layer.color), look.opacity),
                 sprite,
             );
-            builder.draw(
-                Band::Layer,
-                if clip > 0 { draw.with_clip(clip) } else { draw },
-            );
+            let draw = if clip > 0 { draw.with_clip(clip) } else { draw };
+            if tier_only {
+                builder.draw_tier_only(Band::Layer, draw);
+            } else {
+                builder.draw(Band::Layer, draw);
+            }
         }
         missing
     }

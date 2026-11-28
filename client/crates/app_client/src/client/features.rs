@@ -41,8 +41,8 @@ mod hud;
 mod inspect;
 mod keys;
 use game_hud::hud::{
-    banner::Banner, counts::CountFloats, inspector::Inspector, notices::NoticeFloats,
-    piles::PileCounts,
+    avatar_glow::AvatarGlows, banner::Banner, counts::CountFloats, inspector::Inspector,
+    notices::NoticeFloats, piles::PileCounts,
 };
 pub use inspect::{FeatureInfo, composed_features, registered_features};
 mod manual;
@@ -71,6 +71,7 @@ const REGISTRY: &[Registration] = &[
     Registration::floating::<PileCounts>("pile-counts"),
     Registration::floating::<NoticeFloats>("notices"),
     Registration::floating::<Banner>("step-banner"),
+    Registration::floating::<AvatarGlows>("avatar-glows"),
     Registration::floating::<Inspector>("inspector"),
     Registration::floating::<FpsMonitor>("fps-monitor"),
     Registration::routed::<StepRow>("steps"),

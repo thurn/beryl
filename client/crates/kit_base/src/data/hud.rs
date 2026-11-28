@@ -11,6 +11,7 @@ pub struct Hud {
     pub incoming: IncomingStyle,
     pub opening: OpeningStyle,
     pub thinking: ThinkingStyle,
+    pub avatar_glow: AvatarGlow,
     pub banner_ms: u32,
     #[serde(deserialize_with = "nonnegative")]
     pub banner_gap: f32,
@@ -24,6 +25,38 @@ pub struct ThinkingStyle {
     /// How long the spinner takes to turn once.
     #[serde(deserialize_with = "positive")]
     pub turn_ms: f32,
+}
+
+/// The glows on a player's life orb (`hud.json`'s `avatar_glow`), after MTG Arena's avatar
+/// frame: the active player's turn glow, the spikes it grows during combat, and the rays behind
+/// the orb of the player who must decide (`UrGalw_f35w` at 19:24.5, 19:57.5 and 20:53.5).
+/// Sizes are in the orb art's units, which the layout's `orb_scale` scales.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct AvatarGlow {
+    /// The width and height of the turn glow's quad, centred on the orb's face. Must match
+    /// `TURN_CORE` in `fx/avatar.wgsl`: the core's half size there is 49 and 37 units over these.
+    pub turn_size: [f32; 2],
+    /// The width and height of the decision glow's quad.
+    pub decision_size: [f32; 2],
+    /// How far above the orb's face the decision glow's quad is centred.
+    pub decision_rise: f32,
+    /// The viewer's turn glow (Arena's orange) and the opponent's (Arena's blue).
+    pub turn_tints: [[u8; 4]; 2],
+    /// The decision glow's pale gold.
+    pub decision_tint: [u8; 4],
+    /// How long a glow takes to come up, and to go.
+    #[serde(deserialize_with = "positive")]
+    pub fade_in_ms: f32,
+    #[serde(deserialize_with = "positive")]
+    pub fade_out_ms: f32,
+    /// The width of the Baseline tier's decision glow, a burst of rays behind the orb, as a
+    /// multiple of the core's width.
+    #[serde(deserialize_with = "positive")]
+    pub burst_size: f32,
+    /// The Baseline burst's opacity.
+    #[serde(deserialize_with = "fraction")]
+    pub burst_opacity: f32,
 }
 
 impl ThinkingStyle {

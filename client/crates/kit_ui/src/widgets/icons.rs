@@ -140,6 +140,9 @@ pub struct LayeredIcon {
     /// Logical points per artwork unit.
     pub scale: f32,
     pub highlighted: bool,
+    /// Whether the Enhanced tier draws a procedural effect in place of the highlighted layers:
+    /// they are then drawn only in the Baseline tier, as records of that tier alone.
+    pub highlight_baseline_only: bool,
 }
 
 /// The width in logical points of a cell `units` wide drawn at `scale` points to a unit: a

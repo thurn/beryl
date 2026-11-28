@@ -3,6 +3,7 @@
 use app_screens::performance::{FpsMonitor, FrameRates, MonitorView};
 use beryl_protocol::prompt::Click;
 use game_hud::hud::FloatFeature;
+use game_hud::hud::avatar_glow::AvatarGlows;
 use game_hud::hud::banner::Banner;
 use game_hud::hud::counts::CountFloats;
 use game_hud::hud::inspector::{self, Inspector};
@@ -61,6 +62,11 @@ impl Features {
         self.slot::<NoticeFloats>().apply(update)
     }
 
+    /// The fades of the glows on the life orbs, which the frame draws (`hud::avatar_glow`).
+    pub fn avatar_glows(&self) -> &AvatarGlows {
+        self.state_of::<AvatarGlows>()
+    }
+
     pub fn banner_state(&self) -> &Banner {
         self.state_of::<Banner>()
     }
@@ -95,6 +101,7 @@ trait PassiveFloat:
 impl PassiveFloat for PileCounts {}
 impl PassiveFloat for NoticeFloats {}
 impl PassiveFloat for Banner {}
+impl PassiveFloat for AvatarGlows {}
 impl PassiveFloat for Inspector {}
 impl PassiveFloat for FpsMonitor {}
 

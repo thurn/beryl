@@ -214,6 +214,11 @@ pub enum Vfx {
     /// A life total dropping: a dark red flare over the avatar with a hot core, a star flare,
     /// sharp rays and sparks (`Bucket_LifeChange.LifeLossVfx`).
     LifeLoss = 32,
+    /// The active player's turn glow on their life orb, in the seat's color; style 1 adds combat
+    /// spikes (`Player_TurnFrame`, `Opponent_TurnFill`, `Player_CombatFrame`).
+    TurnFrame = 33,
+    /// Rays fanning up behind the deciding player's life orb (`Player_DecisionGlow`).
+    DecisionGlow = 34,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

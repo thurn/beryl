@@ -454,6 +454,8 @@ impl Client {
         };
         let table = self.show.table();
         let plane = table.camera().screen_plane();
+        let orbs = visible && !manual;
+        avatar_glows(&self.show, &self.features, (table_now, orbs), &mut builder);
         self.layer.write_with(
             &mut builder,
             &plane,
@@ -721,6 +723,27 @@ impl Client {
             self.show.faces().shown_full()
         }
     }
+}
+
+/// Writes the turn, combat and decision glows on the life orbs (`hud::avatar_glow`), when the
+/// orbs are on screen (`orbs`) and the opening does not dim them.
+fn avatar_glows(
+    show: &Show,
+    features: &features::Features,
+    (now, orbs): (u64, bool),
+    builder: &mut FrameBuilder<'_>,
+) {
+    features.avatar_glows().write(
+        &game_hud::hud::avatar_glow::Draws {
+            table: show.table(),
+            plane: &show.table().camera().screen_plane(),
+            view: show.shown().map(|update| &update.view),
+            latest: show.latest().map(|update| &update.view),
+            now,
+            shown: orbs && !features.opening.shown,
+        },
+        builder,
+    );
 }
 
 /// Updates the HUD features (totals, piles, notices, rows and banner) for the current frame.
