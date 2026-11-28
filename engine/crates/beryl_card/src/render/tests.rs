@@ -520,3 +520,43 @@ fn a_combat_rule_says_what_it_requires_or_restricts() {
          control that's attacking you."
     );
 }
+
+/// A subtype's plural read through a text change: Dandân's "When you control no Islands,
+/// sacrifice this creature." with "Island" changed to "Plains" (Magical Hack) says "no
+/// Plains", since "Plains" is its own plural, and "Swamp" (Mind Bend) says "no Swamps".
+#[test]
+fn a_changed_land_type_says_its_own_plural() {
+    use crate::definition::FaceIx;
+    use crate::effect::build::{permanents, sacrifice, yours};
+    use crate::words::{TextWord, Words};
+    use crate::{Subtype, render::render_face_read};
+    static NO_ISLANDS: Condition = Condition::Compare(
+        Amount::Count(&permanents(Filter::All(&[
+            Filter::Subtype(Subtype::Island),
+            yours(),
+        ]))),
+        Comparison::Equal,
+        Amount::Fixed(0),
+    );
+    static SACRIFICE: Effect = sacrifice(this());
+    static DANDAN: CardDef = one_face(
+        "Dandân",
+        &[Face::EMPTY
+            .types(Types::CREATURE)
+            .abilities(&[Ability::triggered(&Trigger::state(&NO_ISLANDS)).effect(&SACRIFICE)])],
+    );
+    let read = |to: Subtype| {
+        let change = TextWord::LandType(Subtype::Island)
+            .to(TextWord::LandType(to))
+            .expect("two basic land types");
+        render_face_read(&DANDAN, FaceIx::FRONT, &Words::NONE.changing(change))
+    };
+    assert_eq!(
+        read(Subtype::Plains),
+        "When you control no Plains, sacrifice this creature."
+    );
+    assert_eq!(
+        read(Subtype::Swamp),
+        "When you control no Swamps, sacrifice this creature."
+    );
+}
