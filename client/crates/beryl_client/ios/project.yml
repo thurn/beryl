@@ -18,13 +18,20 @@ targets:
     sources:
       - path: Beryl
         excludes: [Info.plist]
-      # The sound files (data/audio/assets), copied into the app bundle as a folder named
-      # `assets`, where `audio::files::folder` looks for them.
-      - path: ../../../../data/audio/assets
-        type: folder
-        buildPhase: resources
+    # The sound files (data/audio/assets), copied into the app bundle as a folder named
+    # `assets`, where `audio::files::folder` looks for them. A folder reference would not do:
+    # XcodeGen writes its path relative to this file, and phone_build.py generates the
+    # project outside the checkout, where that path leads nowhere.
+    postCompileScripts:
+      - name: Copy the sound files
+        basedOnDependencyAnalysis: false
+        script: |
+          rsync -a --delete "${BERYL_CLIENT_CRATE_DIR}/../../../data/audio/assets/" \
+            "${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/assets/"
     settings:
       base:
+        # The script that copies the sound files reads the checkout.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
         # Different from the Tauri app's ca.thurn.beryl, so both can be installed.
         PRODUCT_BUNDLE_IDENTIFIER: ca.thurn.beryl
         DEVELOPMENT_TEAM: D77745XTVL
