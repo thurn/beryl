@@ -20,7 +20,9 @@ pub use probe::ContainerDecision;
 pub(crate) use probe::Decisions;
 mod row;
 use row::battlefield_row;
-pub use row::{RowDecision, Zooms, blocked, blocking_rows, prepared as prepare_row, row_of};
+pub use row::{
+    RowDecision, Zooms, blocked, blocking_rows, prepared as prepare_row, row_of, row_slots,
+};
 pub(crate) use row::{RowFits, rezoom, zooms};
 mod castable;
 use castable::graveyard_pile;
@@ -96,9 +98,19 @@ pub struct Rows {
     pub hand: RowWindow,
     /// The stack, its items in order from the bottom.
     pub stack: RowWindow,
+    /// For each battlefield row, ordered as `battlefield`, the top card of the one pile it
+    /// stands as when its cards do not fit (`RowZoom::collapse`), or `None` for a row laid out
+    /// card by card.
+    pub collapsed: [[Option<ObjectId>; 3]; 2],
 }
 
 impl Rows {
+    /// The top card of the pile `side`'s `row` is collapsed into, if it is collapsed.
+    #[must_use]
+    pub fn collapsed(&self, side: Side, row: RowName) -> Option<ObjectId> {
+        self.collapsed[side_index(side)][row_index(row)]
+    }
+
     /// Which groups of `scroller` are in view.
     #[must_use]
     pub fn get(&self, scroller: Scroller) -> RowWindow {

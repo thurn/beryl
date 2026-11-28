@@ -532,7 +532,8 @@ recordings do not show them.
   strip of each uncovered shows as many as fit and scrolls one group for each
   notch of the wheel or 48 points of a sideways drag. It shows no count of the
   cards off its ends: a row shrinks its cards far enough that it scrolls only on
-  a board far larger than any game reaches.
+  a board far larger than any game reaches. On the landscape layout a crowded
+  row collapses into one pile instead ("A crowded row on the landscape layout").
 - **A card picked face down.** While the other player still has to pick, as for
   Show and Tell, a card a player has picked from their hand lies apart from that
   hand where the cards a player handles lie: face up for its player, face down
@@ -552,6 +553,15 @@ recordings do not show them.
   seen.
 - **A creature that enters attacking.** It gets an explicit choice of what it
   attacks, and its line stays drawn throughout (by-l26, by-y3sp).
+- **A crowded row on the landscape layout.** On the landscape layout, a
+  battlefield row whose cards do not fit at its smallest size stands as one pile
+  where its first card would stand, with its stacked edge, no count, and the
+  eligible mark if any card of it is eligible. Pressing the pile opens the
+  viewer, headed with the row's name ("Lands", "Opponent's Creatures"), which
+  lists the row's cards; pressing one there does what pressing it on the table
+  does. The viewer closes when dismissed or when the prompt it was opened under
+  ends. Cards fly to the pile and fan back out with the motions a row already
+  has. Arena's recordings show no row this crowded.
 - **A free mulligan.** In a shared-deck game, when a player's opening hand
   qualifies before a regular mulligan, the mode mulligan prompt shows "Free
   Mulligan" in place of "Mulligan" above the primary "Keep 7" button. Taking it

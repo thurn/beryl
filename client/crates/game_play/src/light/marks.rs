@@ -163,6 +163,16 @@ pub fn write(
         let Span::Mark(MarkSpan { mark, on }) = mark_open.span else {
             continue;
         };
+        // A card beneath a collapsed row's pile is hidden, so the pile's top card wears its
+        // mark, once for each kind of mark the pile's cards wear.
+        let on = pile_top(scene, on);
+        let drawn = open[..index].iter().any(|earlier| {
+            matches!(earlier.span, Span::Mark(MarkSpan { mark: other, on: marked })
+                if other == mark && pile_top(scene, marked) == on && shown(earlier, now) > 0.0)
+        });
+        if drawn {
+            continue;
+        }
         if matches!(on, Subject::Player { .. }) && orb_face_mark(mark) {
             continue;
         }
@@ -304,6 +314,18 @@ fn write_hover(
         },
         |quad: Vec2| pose.frame((quad * scale).extend(1.0), position),
     );
+}
+
+/// The thing that wears a mark on `on`: the top card of the collapsed battlefield row's pile
+/// that hides the card `on` names (`Table::collapsed_top`), and otherwise `on` itself.
+fn pile_top(scene: &Scene<'_>, on: Subject) -> Subject {
+    match on {
+        Subject::Object { slot } => scene
+            .table()
+            .collapsed_top(slot)
+            .map_or(on, |slot| Subject::Object { slot }),
+        Subject::Ability { .. } | Subject::Player { .. } => on,
+    }
 }
 
 /// One layer of a mark's outline as `ui/src/stage/stage.css` writes it, centred on the box:

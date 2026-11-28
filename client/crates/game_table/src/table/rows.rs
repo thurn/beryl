@@ -93,6 +93,19 @@ impl<'a> Groups<'a, '_> {
     }
 }
 
+/// A crowded row's cards gathered into one pile (`RowZoom::collapse`): the permanents of
+/// `groups`, in row order, the first on top, and under them the cards that `beneath` tucked
+/// under one of them, which the pile hides with the rest.
+pub fn collapsed<'a, 'b>(
+    groups: &Groups<'a, 'b>,
+    beneath: Beneath<'a>,
+) -> (Groups<'a, 'b>, Beneath<'a>) {
+    let mut cards: Vec<&'a ObjectView> = groups.piles().flatten().copied().collect();
+    cards.extend(beneath.cards.into_iter().map(|(_, card)| card));
+    let ends = vec![cards.len()];
+    (Groups::Piles { cards, ends }, Beneath { cards: Vec::new() })
+}
+
 /// `cards` gathered into the groups the solver lays out side by side: identical permanents into
 /// piles where the row piles them (`stack_slots`), and each other card alone.
 pub fn grouped<'a, 'b>(
@@ -167,16 +180,17 @@ impl Groups<'_, '_> {
 
 impl<'a> Groups<'a, '_> {
     /// Turn an arranged item's centre and layer into its card pose, for cards of `card`'s size.
+    /// A permanent lies turned as its own tapped state says, or as `tapped` says where given.
     pub(super) fn pose(
         &self,
         beneath: &Beneath<'a>,
         placed: &Placed,
-        (y, card): (f32, Card),
+        (y, card, tapped): (f32, Card, Option<bool>),
     ) -> (&'a ObjectView, Pose) {
         let (object, rotation) = match placed.member {
             Member::Copy(index) => {
                 let object = self.get(placed.group)[index];
-                let rotation = if object.tapped {
+                let rotation = if tapped.unwrap_or(object.tapped) {
                     Quat::from_xyzw(0.0, 0.0, -FRAC_1_SQRT_2, FRAC_1_SQRT_2)
                 } else {
                     Quat::IDENTITY

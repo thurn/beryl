@@ -162,6 +162,9 @@ pub struct RowZoom {
     /// other cards even on an empty board, as the phone draws them at most
     /// `banded::Rows::land_width` points wide.
     pub lands_most: f32,
+    /// Whether a row that does not fit at its least zoom collapses into one pile
+    /// (`banded::Rows::collapse`) rather than overlapping and scrolling its cards.
+    pub collapse: bool,
 }
 
 impl RowZoom {
@@ -179,7 +182,15 @@ impl RowZoom {
             back: limit,
             lands: None,
             lands_most: 1.0,
+            collapse: false,
         }
+    }
+
+    /// `self`, with rows that do not fit at their least zoom collapsing into one pile if
+    /// `collapse`.
+    #[must_use]
+    pub const fn collapsing(self, collapse: bool) -> Self {
+        Self { collapse, ..self }
     }
 
     /// `self` with the lands' rows zoomed from `least` to `most`, on their own.

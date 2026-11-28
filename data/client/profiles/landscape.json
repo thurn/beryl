@@ -138,11 +138,12 @@
       "rows_clear_piles": true,
       "phase_room": 44,
       "rows": {
-        "least_width": 48,
+        "least_width": 36,
         "land_least": 0.15,
         "land_least_height": 36,
         "land_width": 1000,
-        "land_room": 0
+        "land_room": 0,
+        "collapse": true
       }
     },
     "order_tray": {

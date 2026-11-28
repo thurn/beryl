@@ -5,7 +5,7 @@
 //! stays in view slides to its new place over `regroup_ms` in `data/client/slide.json`, and each card that comes into
 //! view fades in where it rests. A card that leaves the view is no longer drawn.
 
-use beryl_protocol::protocol::{Side, ZoneName};
+use beryl_protocol::protocol::{ObjectId, Side, ZoneName};
 
 use super::{Place, SceneObject, Table};
 use crate::table::place::{row_index, side_index};
@@ -44,6 +44,27 @@ impl Table {
     #[must_use]
     pub fn rows(&self) -> &Rows {
         self.objects.rows()
+    }
+
+    /// The top card of the collapsed battlefield row's pile that the card in `slot` lies
+    /// beneath (`Rows::collapsed`), which wears the pile's marks for it. `None` for the top card
+    /// itself, a card shown in one of the viewer's boxes, and any card of a row laid out card by
+    /// card.
+    #[must_use]
+    pub fn collapsed_top(&self, slot: ObjectId) -> Option<ObjectId> {
+        let index = usize::from(slot.0);
+        let Some(Place::Card {
+            zone: ZoneName::Battlefield,
+            side,
+            row: Some(row),
+        }) = self.objects().card_place(index)
+        else {
+            return None;
+        };
+        if self.in_box(index) {
+            return None;
+        }
+        (self.rows().collapsed(side, row)).filter(|top| *top != slot)
     }
 
     /// Which groups of `scroller` are in view, as the table shows the view at rest.

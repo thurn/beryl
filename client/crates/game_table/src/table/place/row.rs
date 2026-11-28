@@ -1,5 +1,6 @@
 //! Battlefield row placement and the geometry shared by all placements in a window.
 
+use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::{CardType, Combat, ObjectId, ObjectView, RowName, Side};
 
 use std::borrow::Cow;
@@ -8,7 +9,7 @@ use super::{
     Group, PileRules, Placement, ROWS, Rest, Rules, Zones, host_slot, lay, members, row_index,
     side_index,
 };
-use crate::table::rows::{Beneath, NameIds, SameName, face_up, grouped};
+use crate::table::rows::{Beneath, Groups, NameIds, SameName, collapsed, face_up, grouped};
 use crate::table::{Camera, FittedRow, Layout, Place, RowArea, RowWindow, RowZoom, row_area};
 use glam::{Quat, Vec3};
 use kit_base::pose::Pose;
@@ -161,7 +162,7 @@ pub(crate) fn rezoom(
         let group = Group::Row { side, row };
         let cards = members(zones, group);
         let (cards, under, names) = prepared(&cards, row, ids);
-        let (_, _, container) = row_rules((layout, fits.get(side, row)), (side, row), 1.0);
+        let (_, _, container) = row_rules((layout, fits.get(side, row)), (side, row), (1.0, 1.0));
         let beneath = Beneath::new(under, &cards);
         let groups = grouped((&cards, &beneath), (names, ids, piles.for_group(group)));
         container.fit(groups.solver_groups(&beneath, layout, &[]))
@@ -200,12 +201,26 @@ pub fn prepared<'a, 'b>(
     (permanents, under, None)
 }
 
+/// The cards of `side`'s battlefield row `row` in `view`, in the order the row stands them
+/// (`prepared`), and after them the cards that lie under one of them: the cards a collapsed
+/// row's pile holds, as the viewer lists them.
+#[must_use]
+pub fn row_slots(view: &PlayerView, side: Side, row: RowName) -> Vec<ObjectId> {
+    let zones = Zones::of_view(view, &[]);
+    let cards = members(&zones, Group::Row { side, row });
+    let (cards, under, _) = prepared(&cards, row, None);
+    (cards.iter().chain(&under))
+        .map(|object| object.slot)
+        .collect()
+}
+
 /// The projected row, its scale, and the container measured in units of an unscaled card.
-/// The cards are scaled about the row's left end.
+/// The cards are scaled about the row's left end. A pile's cards step apart by the layout's
+/// `pile_step` times `spread`.
 fn row_rules(
     (layout, fit): (&Layout, RowFit),
     (side, row): (Side, RowName),
-    zoom: f32,
+    (zoom, spread): (f32, f32),
 ) -> (Option<FittedRow>, f32, Row) {
     let RowFit {
         row: container,
@@ -221,7 +236,7 @@ fn row_rules(
     let container = container
         .with_spacing(
             (gap, tapped_gap),
-            layout.pile_step,
+            layout.pile_step * spread,
             layout.beneath_step.x * layout.camera.card.width,
             limit,
         )
@@ -240,6 +255,28 @@ pub struct RowDecision {
     pub region: &'static str,
 }
 
+impl RowDecision {
+    /// The decision for `side`'s row `row`, laid out as `inputs` at `zoom`, `fitted` to a
+    /// region or not, where the solver chose `fit`.
+    fn of(
+        inputs: &[solver::Group],
+        zoom: f32,
+        (layout, fitted, side, row): (&Layout, bool, Side, RowName),
+        fit: solver::Decision,
+    ) -> Self {
+        Self {
+            items: (inputs.iter())
+                .map(|group| group.copies + group.tucks.len())
+                .sum(),
+            groups: inputs.len(),
+            zoom,
+            least_zoom: layout.row_zoom.map(|limits| limits.least(row)),
+            fit,
+            region: region_key(fitted, side, row),
+        }
+    }
+}
+
 /// One of one side's three battlefield rows, `cards` in the order they entered. They keep that
 /// order, except that mana sources stand untapped first, so how much mana is open reads at a
 /// glance, lands before artifacts, and each name together, in the order the names first appear.
@@ -252,18 +289,24 @@ pub(super) fn battlefield_row(
     (ids, stack_slots): (Option<&NameIds<'_>>, Option<&[ObjectId]>),
 ) {
     let RowFit { area, y, .. } = fit;
-    let items = cards.len();
     let (cards, under, names) = prepared(cards, row, ids);
     let beneath = Beneath::new(under, &cards);
     let groups = grouped((&cards, &beneath), (names, ids, stack_slots));
     let known = placement.zooms.get(side, row);
-    let zoom = laid_zoom(known, (layout, fit, side, row), (&groups, &beneath));
-    let (fitted, scale, container) = row_rules((layout, fit), (side, row), zoom);
-    let banded = layout.bands.is_some();
-    let line = shrunk_line(y, zoom, (fitted, banded, side, row), camera.data.card);
+    let (zoom, fits) = laid_zoom(known, (layout, fit, side, row), (&groups, &beneath));
+    let crowded = !fits && layout.row_zoom.is_some_and(|limits| limits.collapse);
+    let (groups, beneath, top, spread) = collapse_crowded(crowded, groups, beneath);
+    let (fitted, scale, container) = row_rules((layout, fit), (side, row), (zoom, spread));
+    // Every card of a collapsed row's pile lies turned as its top card does, so that none
+    // sticks out past the top card's edges and covers the margin a press on it reaches.
+    let (collapse, turned) = (top.is_some(), top.map(|top| top.tapped));
+    let banded = (fitted, layout.bands.is_some(), side, row);
+    let line = shrunk_line(y, zoom, banded, camera.data.card);
     let height = fitted.map_or(0.0, |fitted| fitted.height(line, camera.data.card));
     let on_line = (camera, area, row, Vec3::new(0.0, line, height));
-    let faces = faces(&cards, placement, on_line, layout.blocker_spacing, |x| {
+    // A collapsed row's pile faces no attacker: its blockers are read in the viewer.
+    let facing: &[&ObjectView] = if collapse { &[] } else { &cards };
+    let faces = faces(facing, placement, on_line, layout.blocker_spacing, |x| {
         fit.row.unscaled(x, scale)
     });
     let inputs: Vec<_> = groups.solver_groups(&beneath, layout, &faces).collect();
@@ -273,7 +316,7 @@ pub(super) fn battlefield_row(
         row: Some(row),
     };
     let posed = |placed: &solver::Placed| {
-        let (object, mut pose) = groups.pose(&beneath, placed, (y, camera.data.card));
+        let (object, mut pose) = groups.pose(&beneath, placed, (y, camera.data.card, turned));
         if let Some(fitted) = fitted {
             let at = pose.position;
             pose.position = Vec3::new(
@@ -292,7 +335,10 @@ pub(super) fn battlefield_row(
             // keeps the height of its place in the row: the row's plane rises from the near edge
             // of an untapped card, so the opponent's attacker, moved toward the viewer, would
             // otherwise sink with its near edge and its wedge under the table.
-            pose.position.z += fitted.height(pose.position.y, camera.data.card);
+            // A collapsed row's pile keeps every card at its top card's height, so that the
+            // cards stepped up the table beneath it never lie nearer the camera than the top.
+            let rise_at = if collapse { line } else { pose.position.y };
+            pose.position.z += fitted.height(rise_at, camera.data.card);
             if matches!(object.combat, Some(Combat::Attacking { .. })) {
                 pose.position.y += fitted.advance[usize::from(object.tapped)];
             }
@@ -302,9 +348,13 @@ pub(super) fn battlefield_row(
             // it, so it keeps its pose: sheared, its pose would change with every card that
             // joins and give it a track for nothing.
             if placed.visible {
-                pose = layout
-                    .region_fit
-                    .row_pose(&fitted, zoom, camera, pose, object.tapped);
+                pose = layout.region_fit.row_pose(
+                    &fitted,
+                    zoom,
+                    camera,
+                    pose,
+                    turned.unwrap_or(object.tapped),
+                );
             }
         } else if scale < 1.0 {
             pose = shrunk_pose(pose, (area.left, y, line), scale);
@@ -323,9 +373,8 @@ pub(super) fn battlefield_row(
     // A row's cards overlap on purpose only once it has shrunk them as far as it may. A row
     // that overlaps them while it could still shrink them leaves them unmarked, so that the
     // row-overlap check reports it.
-    let least = layout.row_zoom.map_or(1.0, |limits| limits.least(row));
     // `Zooms::of_fits` clamps a row's zoom to its least, so a row at its least holds it exactly.
-    let shrunk = zoom <= least;
+    let shrunk = zoom <= layout.row_zoom.map_or(1.0, |limits| limits.least(row));
     let restore = |placed: solver::Placed| {
         let (object, pose) = posed(&placed);
         let face = matches!(placed.member, solver::Member::Copy(0));
@@ -335,7 +384,7 @@ pub(super) fn battlefield_row(
                 pose,
                 place: place(object.zone),
                 visible: placed.visible,
-                copies: u16::try_from(placed.copies).unwrap_or(u16::MAX),
+                copies: rest_copies(collapse, placed.copies),
                 overlapped: placed.overlapped && (shrunk || !face),
             },
         );
@@ -351,21 +400,32 @@ pub(super) fn battlefield_row(
         capture.then_some(&mut decision),
     );
     if let Some(rows) = placement.decisions.as_mut() {
-        rows.battlefield[side_index(side)][row_index(row)] = RowDecision {
-            items,
-            groups: inputs.len(),
-            zoom,
-            least_zoom: layout.row_zoom.map(|limits| limits.least(row)),
-            fit: decision,
-            region: region_key(fitted.is_some(), side, row),
-        };
+        let row_rules = (layout, fitted.is_some(), side, row);
+        rows.battlefield[side_index(side)][row_index(row)] =
+            RowDecision::of(&inputs, zoom, row_rules, decision);
     }
-    placement.rows.battlefield[side_index(side)][row_index(row)] = RowWindow::new(
-        window.scroll.first,
-        window.scroll.shown,
-        window.scroll.last,
+    let rows = &mut placement.rows;
+    rows.collapsed[side_index(side)][row_index(row)] = top.map(|top| top.slot);
+    rows.battlefield[side_index(side)][row_index(row)] = window_of(&window);
+}
+
+/// Which groups of a row the solver's `window` shows.
+fn window_of(window: &solver::Window) -> RowWindow {
+    let scroll = window.scroll;
+    RowWindow::new(
+        scroll.first,
+        scroll.shown,
+        scroll.last,
         (window.before, window.after),
-    );
+    )
+}
+
+/// The `Rest::copies` of a card the solver placed as `copies` copies. A collapsed row's pile
+/// wears no count: its cards are not alike, and `client/AGENTS.md` ("Sizes on a phone") rules
+/// out a count of the cards a crowded row hides.
+fn rest_copies(collapse: bool, copies: usize) -> u16 {
+    let copies = if collapse { copies.min(1) } else { copies };
+    u16::try_from(copies).unwrap_or(u16::MAX)
 }
 
 /// The line of centres of a row whose line at full size is `y`, zoomed out by `zoom`. A
@@ -402,28 +462,58 @@ fn shrunk_line(
 /// least. A row that does not fit then shrinks further rather than overlapping or scrolling
 /// cards it could still show whole: the cards tucked under a permanent keep a strip of the
 /// touch target uncovered, which is wider, in the row's unscaled units, the smaller the row is
-/// drawn, so the fit is measured again at each zoom tried.
+/// drawn, so the fit is measured again at each zoom tried. Also says whether the groups fit at
+/// that zoom; a layout without row zooms keeps every row whole and says they do.
 fn laid_zoom(
     zoom: f32,
     (layout, fit, side, row): (&Layout, RowFit, Side, RowName),
-    (groups, beneath): (&crate::table::rows::Groups<'_, '_>, &Beneath<'_>),
-) -> f32 {
+    (groups, beneath): (&Groups<'_, '_>, &Beneath<'_>),
+) -> (f32, bool) {
     let Some(limits) = layout.row_zoom else {
-        return zoom;
+        return (zoom, true);
     };
     let least = limits.least(row);
+    let room = |zoom: f32| {
+        let (_, _, measure) = row_rules((layout, fit), (side, row), (zoom, 1.0));
+        measure.fit(groups.solver_groups(beneath, layout, &[]))
+    };
     let mut zoom = zoom;
     for _ in 0..8 {
-        let (_, _, measure) = row_rules((layout, fit), (side, row), zoom);
-        let room = measure.fit(groups.solver_groups(beneath, layout, &[]));
+        let room = room(zoom);
         if room >= 1.0 || zoom <= least {
-            break;
+            return (zoom, room >= 1.0);
         }
         // The shortfall twice over: the measure grows as the zoom falls, so the zoom that just
         // fits lies below the one the measure names.
         zoom = (zoom * room * room).max(least);
     }
-    zoom
+    (zoom, room(zoom) >= 1.0)
+}
+
+/// A row's groups as it lays them out: on a layout that collapses crowded rows, a row whose
+/// cards do not fit at its least zoom (`collapse`) stands as one pile, which a press opens in
+/// the viewer, so that no card is left too small or too covered to press. Also gives the
+/// pile's top card, and how far apart the row's piles step their cards, as a share of the
+/// layout's `pile_step`: a collapsed row shows no more stacked edge than a pile of three, so
+/// that its pile stays clear of the rows beside it.
+fn collapse_crowded<'a, 'b>(
+    collapse: bool,
+    groups: Groups<'a, 'b>,
+    beneath: Beneath<'a>,
+) -> (Groups<'a, 'b>, Beneath<'a>, Option<&'a ObjectView>, f32) {
+    if !collapse {
+        return (groups, beneath, None, 1.0);
+    }
+    let (groups, beneath) = collapsed(&groups, beneath);
+    let pile = groups.piles().next().unwrap_or_default();
+    let top = pile.first().copied();
+    #[expect(clippy::cast_precision_loss, reason = "a row holds far fewer cards")]
+    let spread = if pile.len() > 3 {
+        2.0 / (pile.len() - 1) as f32
+    } else {
+        1.0
+    };
+    (groups, beneath, top, spread)
 }
 
 /// `pose`, laid out on a row's line at full size, in a row shrunk by `scale` to fit its room: its

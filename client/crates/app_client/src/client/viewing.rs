@@ -1,5 +1,6 @@
 //! Routes the pile viewer and the opening's playback to the session and the table.
 
+use beryl_protocol::prompt::{PartName, Purpose};
 use beryl_protocol::protocol::{Declaration, ObjectId, SessionId, Side, ZoneName};
 use beryl_protocol::script::OwnStep;
 use beryl_protocol::{GameUpdate, PlayerView};
@@ -38,6 +39,9 @@ pub(super) struct ScreenCards {
     placements: Vec<ShowPlacement>,
     was_opening: bool,
     laid_in: Option<Window>,
+    /// The purpose and part of the prompt open when the viewer of a collapsed battlefield row
+    /// opened, or `None` if none was open. The viewer closes once that prompt ends.
+    row_prompt: Option<(Purpose, PartName)>,
 }
 
 /// The opponent's choice of starting player is held back during the opening's first spin.
@@ -153,8 +157,14 @@ impl Client {
         );
         self.features
             .inspect(&game_hud::hud::inspector::Message::Pin(None));
+        self.features.screen_cards.row_prompt = self.prompt_key();
         self.features.show_viewer(viewed, revealed);
         self.show_screen();
+    }
+
+    /// The purpose and part of the open prompt, which say when it ends.
+    fn prompt_key(&self) -> Option<(Purpose, PartName)> {
+        (self.features.prompts.current()).map(|prompt| (prompt.purpose, prompt.part))
     }
 
     /// Puts the Revealed Cards pile away: each face in it leaves now, and its viewer closes.
@@ -301,6 +311,13 @@ impl Client {
                 && open.ends.is_none_or(|ends| ends.to > self.now)
         });
         if !holds && self.features.viewer().open() == Some(Viewed::Revealed) {
+            self.view(None);
+        }
+        // A collapsed row's viewer lets the player answer the prompt it was opened under, and
+        // closes once that prompt ends.
+        if matches!(self.features.viewer().open(), Some(Viewed::Row { .. }))
+            && self.prompt_key() != self.features.screen_cards.row_prompt
+        {
             self.view(None);
         }
         self.features.viewer_playback(Playback::Draw {

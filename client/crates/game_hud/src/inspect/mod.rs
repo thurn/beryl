@@ -14,4 +14,10 @@ pub enum Viewed {
     ),
     /// The faces of the Revealed Cards pile.
     Revealed,
+    /// The permanents of `side`'s battlefield row `row`, which a crowded row on a layout that
+    /// collapses it shows as one pile.
+    Row {
+        side: beryl_protocol::protocol::Side,
+        row: beryl_protocol::protocol::RowName,
+    },
 }

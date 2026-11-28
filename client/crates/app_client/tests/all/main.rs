@@ -27,6 +27,7 @@ mod ability_printings;
 mod avatar_glow;
 mod bug_report;
 mod checks;
+mod collapsed_row;
 #[path = "../common/mod.rs"]
 mod common;
 mod compile_in_parts;

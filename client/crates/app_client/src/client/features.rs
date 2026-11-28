@@ -298,7 +298,10 @@ impl Features {
     pub fn viewer_view(&mut self, input: viewer::Inputs<'_>) -> Option<Element> {
         let slot = self.slot::<Viewer>();
         let open = slot.state().open()?;
-        if matches!(open, game_hud::inspect::Viewed::Pile(..)) {
+        if matches!(
+            open,
+            game_hud::inspect::Viewed::Pile(..) | game_hud::inspect::Viewed::Row { .. }
+        ) {
             input.view?;
         }
         Some(slot.view(input).clone())

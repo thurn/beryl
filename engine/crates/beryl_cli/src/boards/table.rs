@@ -5,9 +5,10 @@ use beryl_card_names::names::{
     ELITE_SPELLBINDER, FRACTURED_IDENTITY, GET_LOST, ISLAND, JACE_THE_MIND_SCULPTOR,
     JACE_VRYNS_PRODIGY, MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN, NO_MORE_LIES, OUST,
     OVERLORD_OF_THE_MISTMOORS, PLAINS, PORTABLE_HOLE, REPRIEVE, SEACHROME_COAST, SNAPCASTER_MAGE,
-    STAFF_OF_THE_STORYTELLER, STOCK_UP, SUBTLETY, SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA,
-    TEFERI_TIME_RAVELER, THE_WANDERING_EMPEROR, THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY,
-    THUNDERTRAP_TRAINER, TIME_SPIRAL, TRINKET_MAGE, TUNDRA, WINDS_OF_ABANDON,
+    SPARAS_HEADQUARTERS, STAFF_OF_THE_STORYTELLER, STOCK_UP, STRIP_MINE, SUBTLETY,
+    SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA, TEFERI_TIME_RAVELER, THE_WANDERING_EMPEROR,
+    THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER, TIME_SPIRAL, TRINKET_MAGE,
+    TUNDRA, WINDS_OF_ABANDON,
 };
 use beryl_engine::state::CounterKind;
 use beryl_engine::{DecisionKind, TurnStep};
@@ -17,6 +18,22 @@ use super::shorthand::{
     ISLAND_, JACE_TELEPATH_UNBOUND, LANDS, PLAINS_, cast_with_option, choose, play_land,
 };
 use super::tables::wu_mirror;
+
+/// Twelve lands, six names each untapped and tapped, no two alike in what the table shows.
+const CROWDED_LANDS: &[Permanent] = &[
+    Permanent::new(ISLAND),
+    Permanent::new(ISLAND).tapped(),
+    Permanent::new(PLAINS),
+    Permanent::new(PLAINS).tapped(),
+    Permanent::new(TUNDRA),
+    Permanent::new(TUNDRA).tapped(),
+    Permanent::new(SEACHROME_COAST),
+    Permanent::new(SEACHROME_COAST).tapped(),
+    Permanent::new(STRIP_MINE),
+    Permanent::new(STRIP_MINE).tapped(),
+    Permanent::new(SPARAS_HEADQUARTERS),
+    Permanent::new(SPARAS_HEADQUARTERS).tapped(),
+];
 
 /// Boards that show the table itself: its piles, marks, signals and permanents.
 pub(super) const TABLE: &[Scenario] = &[
@@ -267,6 +284,16 @@ pub(super) const TABLE: &[Scenario] = &[
         .hand(P1, &[STOCK_UP])
         .library(P1, LANDS)
         .actions(&[Action::cast(P1, STOCK_UP)]),
+    // Twelve lands a side, six names each untapped and tapped, so that no two pile together:
+    // more than the landscape layout's lands' row holds at its least size on a short phone,
+    // where the row collapses into one pile that opens in the viewer.
+    Scenario::new("lands-crowded")
+        .at(4, P0, TurnStep::PrecombatMain)
+        .permanents(P0, CROWDED_LANDS)
+        .hand(P0, &[COUNTERSPELL])
+        .library(P0, LANDS)
+        .permanents(P1, CROWDED_LANDS)
+        .library(P1, LANDS),
     // More permanents than the phone's rows can show at full width: fourteen creatures and
     // twelve other nonland permanents on each side, with tapped copies that cannot stack.
     Scenario::new("crowded-max")

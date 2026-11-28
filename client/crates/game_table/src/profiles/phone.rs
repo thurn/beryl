@@ -393,7 +393,9 @@ fn row_zoom(camera: &Camera, (lands_y, far_y): (f32, f32), (rows, width): (Rows,
     let land_least = rows.land_least_height.map_or(rows.land_least, |height| {
         (height * ratio(camera.data.card) / full(lands_y)).clamp(rows.land_least, 1.0)
     });
-    RowZoom::independent(least).with_lands(land_least, width / full(lands_y))
+    RowZoom::independent(least)
+        .with_lands(land_least, width / full(lands_y))
+        .collapsing(rows.collapse)
 }
 
 /// Where the lands' rows lie on a phone: the viewer's row, which the opponent's mirrors, and the

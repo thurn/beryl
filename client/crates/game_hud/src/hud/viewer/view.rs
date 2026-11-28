@@ -4,6 +4,8 @@
 //! one, and the table moves the card from its pile into the box and back (`table::shown`), so
 //! that it is the same card on the table and in the viewer. The faces of the Revealed Cards
 //! pile are second elements, not scene objects, so its viewer draws them flat (`Shown::Face`).
+//! A crowded battlefield row that stands as one pile lists its permanents the same way, and a
+//! press on one in the grid does what a press on it on the table does.
 
 use super::Message;
 use crate::inspect::Viewed;
@@ -13,7 +15,8 @@ use glam::Vec2;
 
 use super::revealed::{REVEALED, RevealedFace};
 use crate::hud::piles::pile_cards;
-use game_table::table::pile_name;
+use beryl_protocol::protocol::RowName;
+use game_table::table::{pile_name, row_slots};
 use kit_base::data::Card;
 use kit_base::tokens::{color, size, space, type_style};
 use kit_frame::frame::{ElementId, Role};
@@ -47,6 +50,14 @@ pub(super) fn dialog(
         Viewed::Revealed => {
             let boxes = revealed.iter().map(|face| face_box(face, card)).collect();
             (REVEALED.to_owned(), boxes)
+        }
+        Viewed::Row { side, row } => {
+            let view = view?;
+            let boxes: Vec<Element> = row_slots(view, side, row)
+                .into_iter()
+                .map(|slot| object_box(view, slot, card))
+                .collect();
+            (row_title(side, row).to_owned(), boxes)
         }
     };
     let count = boxes.len();
@@ -119,6 +130,19 @@ pub fn pile_title(side: Option<Side>, zone: ZoneName) -> &'static str {
         (Some(Side::You), ZoneName::Library) => "Library",
         (Some(Side::Opponent), ZoneName::Library) => "Opponent's Library",
         _ => pile_name(side, zone),
+    }
+}
+
+/// What the viewer of `side`'s collapsed battlefield row `row` is called. Arena has no such
+/// viewer, so the titles name the row as plainly as the piles' titles name a pile.
+fn row_title(side: Side, row: RowName) -> &'static str {
+    match (side, row) {
+        (Side::You, RowName::Creatures) => "Creatures",
+        (Side::You, RowName::Lands) => "Lands",
+        (Side::You, RowName::Others) => "Permanents",
+        (Side::Opponent, RowName::Creatures) => "Opponent's Creatures",
+        (Side::Opponent, RowName::Lands) => "Opponent's Lands",
+        (Side::Opponent, RowName::Others) => "Opponent's Permanents",
     }
 }
 

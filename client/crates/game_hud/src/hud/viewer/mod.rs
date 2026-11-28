@@ -92,7 +92,8 @@ impl Feature for Viewer {
     }
 
     fn view_key(state: &State, input: &Inputs<'_>) -> Self::ViewKey {
-        let revision = matches!(state.open, Some(Viewed::Pile(..))).then_some(input.revision);
+        let revision = matches!(state.open, Some(Viewed::Pile(..) | Viewed::Row { .. }))
+            .then_some(input.revision);
         (input.window, input.centre, input.card, state.open, revision)
     }
 

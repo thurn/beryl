@@ -78,6 +78,11 @@ pub struct Rows {
     /// landscape layout does.
     #[serde(deserialize_with = "nonnegative")]
     pub land_room: f32,
+    /// Whether a row whose cards do not fit at its least size collapses into one pile, which a
+    /// press opens in the viewer, instead of overlapping its cards and scrolling. Every card a
+    /// finger presses then keeps its touch target (`client/AGENTS.md`, "Sizes on a phone").
+    #[serde(default)]
+    pub collapse: bool,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
