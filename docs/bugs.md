@@ -16,17 +16,17 @@ fixed in the same session. Newest first.
   guard, and `data/card-text-allowlist.json` shows any rendered text that
   changes.
 
-- **Casting a spell asked how to pay when tapping lands covered the cost.**
-  With an Island and Svyelunite Temple on the battlefield, casting Dandân
-  (`{U}{U}`) under the smart stops showed the "Pay {U}{U}." prompt. The engine
-  offered two plans, tapping both lands or sacrificing the Temple for `{U}{U}`,
-  and `beryl_session` paid without asking only when no plan sacrificed a
-  permanent, so the second plan forced the prompt. Fixed: the session pays
-  with the first plan that keeps every permanent and the player's life, and
-  asks only when every such plan costs life and another sacrifices a
-  permanent. Guard: `beryl_session`'s `tests/payments.rs` replays the report's
-  game to just before the cast and casts Dandân, and a scenario checks that
-  exact stops still offer both plans.
+- **Casting a spell asked how to pay when tapping lands covered the cost.** With
+  an Island and Svyelunite Temple on the battlefield, casting Dandân (`{U}{U}`)
+  under the smart stops showed the "Pay {U}{U}." prompt. The engine offered two
+  plans, tapping both lands or sacrificing the Temple for `{U}{U}`, and
+  `beryl_session` paid without asking only when no plan sacrificed a permanent,
+  so the second plan forced the prompt. Fixed: the session pays with the first
+  plan that keeps every permanent and the player's life, and asks only when
+  every such plan costs life and another sacrifices a permanent. Guard:
+  `beryl_session`'s `tests/payments.rs` replays the report's game to just before
+  the cast and casts Dandân, and a scenario checks that exact stops still offer
+  both plans.
 
 - **An ability that sacrifices its own source was offered when its mana could be
   paid only before the sacrifice.** In a fuzz game, the player controlled The
