@@ -1175,5 +1175,10 @@
     "label": "Dispatch offers finished work (a reverted landing, or a saved branch whose landing gate has run) even when its epic has allocation zero or is at its `--max-workers` cap; saved work that never reached a gate still waits for its epic. On 2026-11-28 at 04:50 five product epics were set to allocation zero for an experiment, and `EP4KG.86`, released at 06:50 with its fix done and only its landing left, was never offered again: 6 hours and growing, with handoffs to other tickets at 07:06 and 07:12 that would have taken it",
     "metric": "bead.minutes",
     "expect": "down"
+  },
+  {
+    "label": "Placement's estimate for an ordinary ticket counts the machine's measured speed: the ticket's builds, tests and landing gate (650 s on the fastest machine, the 7-day median on jarvis) and its cold builds are divided by the speed, so a slow machine leaves the ticket to a faster one with room. In the 7 days to 2026-11-28, the 21 product tickets whose landing gate ran on cygnus (speed 0.16) took a median of 109 minutes from first gate to landing, against 16 to 19 on the Macs, and held 95 of the 282 ticket-hours spent waiting to land",
+    "metric": "bead.minutes",
+    "expect": "down"
   }
 ]

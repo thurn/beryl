@@ -1,5 +1,6 @@
 //! A ticket that holds `master` back goes to the fastest machine that can take it, and to the
-//! culprit's machine only when that machine is nearly as fast.
+//! culprit's machine only when that machine is nearly as fast. An ordinary ticket's placement
+//! estimate counts the machine's speed too.
 
 use rusqlite::Connection;
 use serde_json::{Value, json};
@@ -7,7 +8,7 @@ use serde_json::{Value, json};
 use ignite_core::time::Timestamp;
 use ignite_store::hub;
 
-use super::placement_tests::{capacity, record};
+use super::placement_tests::{capacity, record, request};
 use super::tests::{at, file, free, open, post, register, start};
 
 /// jarvis (`m-1`) and multivac (`m-2`) run macOS and cygnus (`m-3`) runs Windows. Each has room
@@ -118,4 +119,27 @@ fn a_machine_pin_someone_added_still_binds_a_regression() {
     let id = regression(&mut conn, r#"["regression","machine:multivac"]"#);
     assert_eq!(ask(&mut conn, "m-1", at(1.0)), Value::Null);
     assert_eq!(ask(&mut conn, "m-2", at(2.0))["ticket"], id);
+}
+
+#[test]
+fn a_slow_machine_leaves_an_ordinary_ticket_to_a_faster_one_with_room() {
+    let mut conn = fleet(["1.0", "0.79", "0.16"], at(1.0));
+    let id = file(&mut conn, &[("change the engine", &[], &[])]).remove(0);
+    let mut cygnus = request("m-3", &capacity(true), 0);
+    cygnus["os"] = json!("windows");
+    let (status, reply) = post(&mut conn, "/next", &cygnus, at(1.0));
+    assert_eq!(status, 200, "{reply}");
+    assert_eq!(
+        reply["nothing"],
+        format!(
+            "{id} is better placed on jarvis: its estimate is 650 s and ours is 4062 s (speed 1.00, here 0.16)"
+        )
+    );
+    let (_, reply) = post(
+        &mut conn,
+        "/next",
+        &request("m-1", &capacity(true), 0),
+        at(2.0),
+    );
+    assert_eq!(reply["ticket"], id.as_str(), "{reply}");
 }

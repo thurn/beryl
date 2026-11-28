@@ -11,12 +11,13 @@ use ignite_core::dispatch::{self, ReadyTicket};
 use ignite_core::dispatch_pressure::DispatchPressure;
 use ignite_core::fleet::{FleetSettings, MachineState};
 use ignite_core::ids::IdError;
+use ignite_core::machine_speed::Speed;
 use ignite_core::mix::{self, ProviderLoad};
 use ignite_core::placement::{self, MachineView, PlacementTicket};
 use ignite_core::plan_usage::Hold;
 use ignite_core::protocol::hub::{MachineFree, ProviderOffer};
 use ignite_core::time::Timestamp;
-use ignite_store::hub::{capacity, fleet, placement_deferrals};
+use ignite_store::hub::{capacity, fleet, machine_speeds, placement_deferrals};
 use ignite_store::{Result, StoreError};
 
 use super::families::Requirements;
@@ -28,6 +29,8 @@ pub(super) struct Placement<'a> {
     /// Where a ticket that holds `master` back goes, which this comparison leaves out.
     fastest: super::speed::Fastest,
     current: Option<CapacityReport>,
+    /// The asker's speed, which scales its own estimate as each peer's scales theirs.
+    speed: Speed,
     peers: Vec<Peer>,
 }
 
@@ -38,6 +41,7 @@ struct Peer {
     os: Os,
     families: Vec<String>,
     capacity: CapacityReport,
+    speed: Speed,
     offers: Vec<ProviderOffer>,
     loads: Vec<ProviderLoad>,
 }
@@ -59,6 +63,7 @@ impl<'a> Placement<'a> {
             fastest: super::speed::Fastest::load(conn, asker, settings, ready, now)?,
             asker,
             current: None,
+            speed: Speed::ONE,
             peers: Vec::new(),
         };
         if !ready.iter().any(compares) {
@@ -73,7 +78,12 @@ impl<'a> Placement<'a> {
         if placement.current.is_none() {
             return Ok(placement);
         }
+        let speeds = machine_speeds::speeds(conn, settings)?;
         for machine in fleet::machines(conn)? {
+            if machine.id == asker.machine.as_str() {
+                // An asker's request may leave out its registered name.
+                placement.speed = machine_speeds::of(&speeds, &machine.name);
+            }
             if settings.machine(&machine.name).state != MachineState::Active {
                 continue;
             }
@@ -93,10 +103,10 @@ impl<'a> Placement<'a> {
             }
             let (os, families) =
                 fleet::parse_dispatch_capabilities(&machine.os, &machine.families)?;
+            let speed = machine_speeds::of(&speeds, &machine.name);
             placement.peers.push(Peer::new(
                 (machine.id, machine.name),
-                os,
-                families,
+                (os, families, speed),
                 report,
                 settings,
                 holds,
@@ -132,6 +142,7 @@ impl<'a> Placement<'a> {
             families: &self.asker.families,
             state: MachineState::Active,
             capacity,
+            speed: self.speed,
             provider,
         };
         let ticket = PlacementTicket {
@@ -197,8 +208,7 @@ fn asking_capacity(asker: &MachineFree, latest: Option<CapacityReport>) -> Optio
 impl Peer {
     fn new(
         (id, name): (String, String),
-        os: Os,
-        families: Vec<String>,
+        (os, families, speed): (Os, Vec<String>, Speed),
         capacity: CapacityReport,
         settings: &FleetSettings,
         holds: &BTreeMap<String, Vec<Hold>>,
@@ -212,6 +222,7 @@ impl Peer {
             os,
             families,
             capacity,
+            speed,
             offers,
             loads,
         }
@@ -266,6 +277,7 @@ impl Peer {
             families: &self.families,
             state: MachineState::Active,
             capacity: &self.capacity,
+            speed: self.speed,
             provider: Some(provider),
         })
     }

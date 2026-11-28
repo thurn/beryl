@@ -39,6 +39,7 @@ fn machine<'a>(name: &'a str, capacity: &'a CapacityReport) -> MachineView<'a> {
         families: &[],
         state: MachineState::Active,
         capacity,
+        speed: Speed::ONE,
         provider: Some("codex"),
     }
 }
@@ -56,14 +57,23 @@ fn cost_uses_donors_from_free_and_leased_trees_and_at_least_one_core() {
             .into(),
         ..CapacityReport::default()
     };
-    assert_eq!(cost(&ticket, &machine("one", &report)), Some(410.0));
+    assert_eq!(
+        cost(&ticket, &machine("one", &report)),
+        Some(410.0 + TICKET_WORK_S)
+    );
     report.free_trees.push(vec!["engine/target".into()]);
     report.free_cores = 0.5;
-    assert_eq!(cost(&ticket, &machine("one", &report)), Some(1010.0));
+    assert_eq!(
+        cost(&ticket, &machine("one", &report)),
+        Some(1010.0 + TICKET_WORK_S)
+    );
     report
         .leased_trees
         .insert("other".parse().unwrap(), vec!["client/target".into()]);
-    assert_eq!(cost(&ticket, &machine("one", &report)), Some(10.0));
+    assert_eq!(
+        cost(&ticket, &machine("one", &report)),
+        Some(10.0 + TICKET_WORK_S)
+    );
 }
 
 #[test]
@@ -107,7 +117,7 @@ fn ineligible_machines_have_no_cost() {
     ] {
         assert_eq!(cost(&ticket, &view), None);
     }
-    assert_eq!(cost(&ticket, &machine("one", &room)), Some(0.0));
+    assert_eq!(cost(&ticket, &machine("one", &room)), Some(TICKET_WORK_S));
 }
 
 #[test]
@@ -171,5 +181,58 @@ fn only_large_time_differences_or_exact_ties_defer_and_patience_expires() {
     assert_eq!(
         takes(&ticket, &machine("c", &fast), &peer(), None, first),
         Some("b")
+    );
+}
+
+#[test]
+fn a_slow_machine_leaves_a_ticket_to_a_faster_peer_with_room() {
+    let ready = ready();
+    let ticket = ticket(&ready);
+    let report = CapacityReport {
+        worker_room: 1,
+        free_cores: 4.0,
+        admit_cores: 4.0,
+        outputs: vec!["engine/target".into()],
+        ..CapacityReport::default()
+    };
+    let slow = |speed: f64| MachineView {
+        speed: Speed::try_from(speed).unwrap(),
+        ..machine("cygnus", &report)
+    };
+    // The ticket's work and its cold build both take longer on a slower machine.
+    assert_eq!(
+        cost(&ticket, &slow(0.5)),
+        Some(2.0 * (250.0 + TICKET_WORK_S))
+    );
+    let fast = [machine("jarvis", &report)];
+    assert_eq!(
+        takes(&ticket, &slow(0.16), &fast, None, Timestamp::EPOCH),
+        Some("jarvis")
+    );
+    // A busy fast machine still loses to an idle slow one once its wait outweighs the speed.
+    let busy = CapacityReport {
+        queue_seconds: 5_000.0,
+        ..report.clone()
+    };
+    assert_eq!(
+        takes(
+            &ticket,
+            &slow(0.16),
+            &[machine("jarvis", &busy)],
+            None,
+            Timestamp::EPOCH
+        ),
+        None
+    );
+    // The faster machine never defers to the slower one.
+    assert_eq!(
+        takes(
+            &ticket,
+            &machine("jarvis", &report),
+            &[slow(0.16)],
+            None,
+            Timestamp::EPOCH
+        ),
+        None
     );
 }

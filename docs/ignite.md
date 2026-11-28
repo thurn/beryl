@@ -5069,11 +5069,19 @@ reports at most 60 seconds old. The Fleet API uses the same window. When
 available, the hub uses current scheduler and build information from the
 requesting machine's request. The hub keeps machine snapshots for 14 days.
 
-The hub estimates how soon each eligible active machine can build the ticket.
-The estimate is the wait for cores plus 1,000 CPU-seconds per missing output,
-divided by the machine's free cores with a minimum divisor of one for the build
-cost. An output is present if a free or leased tree can donate it. A ticket with
-no build cost pays only the queue wait. The cold-build estimate comes from
+The hub estimates how soon each eligible active machine can finish the ticket's
+work. The estimate is the wait for cores, plus 1,000 CPU-seconds per missing
+output divided by the machine's free cores (a minimum divisor of one), plus 650
+seconds for the ticket's own builds, tests and landing gate. The last two terms
+are divided by the machine's measured speed (see "Work that holds master back
+goes to the fastest machine"), so a machine with speed 0.16 counts about 4,060
+seconds of work where the fastest counts 650. An output is present if a free or
+leased tree can donate it. The 650 seconds is the median wall time that one
+ticket spent in builds, tests and its landing gate on the fastest machine over
+the seven days to 2026-11-28; the slowest machine took 5,923. Before speed was
+counted, product tickets whose landing gate ran on that machine waited a median
+of 109 minutes from the first gate to landing, against 16 to 19 minutes on the
+others. The cold-build estimate comes from
 measurements of 947 to 1,390 CPU-seconds per output, compared with about 6
 seconds after copying a donor. Peers need worker room after their pending
 reservations, compatible operating systems and check families, and an eligible

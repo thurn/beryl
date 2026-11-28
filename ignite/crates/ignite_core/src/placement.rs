@@ -5,6 +5,7 @@ use crate::config::Os;
 use crate::dispatch::ReadyTicket;
 use crate::dispatch_pressure::wants_output;
 use crate::fleet::MachineState;
+use crate::machine_speed::Speed;
 use crate::pins::Pins;
 use crate::time::Timestamp;
 
@@ -16,6 +17,11 @@ pub const PATIENCE_S: f64 = 60.0;
 pub const REPORT_MAX_AGE_S: f64 = 60.0;
 /// The estimated CPU time to build one missing output.
 pub const COLD_BUILD_CPU_S: f64 = 1_000.0;
+/// The wall seconds one ticket spends in builds, tests and its landing gate on the fastest
+/// machine: the median over the seven days to 2026-11-28 was 649 s on jarvis (speed 1.00),
+/// against 838 s on multivac (0.79) and 5,923 s on cygnus (0.16). A machine takes about this
+/// long divided by its speed, so placement counts it in [`cost`].
+pub const TICKET_WORK_S: f64 = 650.0;
 /// Start a few workers at once so their memory use is visible before more start.
 pub const START_BURST: u32 = 3;
 /// Use this footprint until there are measurements of worker turns.
@@ -30,6 +36,9 @@ pub struct MachineView<'a> {
     pub families: &'a [String],
     pub state: MachineState,
     pub capacity: &'a CapacityReport,
+    /// How fast the machine runs the same work, relative to the fastest
+    /// ([`crate::machine_speed`]).
+    pub speed: Speed,
     /// The provider chosen for the ticket on this machine, if one can take it.
     pub provider: Option<&'a str>,
 }
@@ -59,9 +68,9 @@ pub fn missing_outputs<'a>(
         .map(String::as_str)
 }
 
-/// The time to build `outputs` cold on this machine at its currently free cores.
-pub fn cold_seconds(capacity: &CapacityReport, outputs: usize) -> f64 {
-    COLD_BUILD_CPU_S * outputs as f64 / capacity.free_cores.max(1.0)
+/// The time to build `outputs` cold on a machine of `speed` at its currently free cores.
+pub fn cold_seconds(capacity: &CapacityReport, speed: Speed, outputs: usize) -> f64 {
+    COLD_BUILD_CPU_S * outputs as f64 / capacity.free_cores.max(1.0) / speed.value()
 }
 
 pub fn free_fraction(capacity: &CapacityReport) -> f64 {
@@ -72,6 +81,15 @@ pub fn free_fraction(capacity: &CapacityReport) -> f64 {
     }
 }
 
+/// How soon `machine` could finish `ticket`'s work: its wait for cores, the cold builds of the
+/// outputs it lacks, and the ticket's own builds, tests and landing gate ([`TICKET_WORK_S`]),
+/// the last two scaled by the machine's speed.
+///
+/// Seen in the seven days to 2026-11-28: product tickets whose landing gate ran on cygnus
+/// (speed 0.16) took a median of 109 minutes from the first gate to landing, against 16 to 19
+/// minutes on the Macs, and those 21 tickets held 95 of the 282 ticket-hours spent waiting to
+/// land. Placement compared only the wait for cores and cold builds, which leave out the
+/// machine's speed, so cygnus took ordinary tickets whenever it asked while a Mac had room.
 pub fn cost(ticket: &PlacementTicket<'_>, machine: &MachineView<'_>) -> Option<f64> {
     let capacity = machine.capacity;
     if machine.state != MachineState::Active
@@ -85,9 +103,11 @@ pub fn cost(ticket: &PlacementTicket<'_>, machine: &MachineView<'_>) -> Option<f
     {
         return None;
     }
+    let missing = missing_outputs(ticket.ready, capacity).count();
     Some(
         capacity.queue_seconds
-            + cold_seconds(capacity, missing_outputs(ticket.ready, capacity).count()),
+            + cold_seconds(capacity, machine.speed, missing)
+            + TICKET_WORK_S / machine.speed.value(),
     )
 }
 

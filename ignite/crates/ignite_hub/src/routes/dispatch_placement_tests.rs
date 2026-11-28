@@ -80,7 +80,7 @@ pub(super) fn record(conn: &Connection, machine: &str, report: &CapacityReport, 
     machine_snapshots::record(conn, machine, &snapshot, Some(report)).unwrap();
 }
 
-fn request(machine: &str, report: &CapacityReport, queue_seconds: u32) -> Value {
+pub(super) fn request(machine: &str, report: &CapacityReport, queue_seconds: u32) -> Value {
     let mut ask = free(machine, &[]);
     ask["explain"] = json!(true);
     ask["free_cores"] = json!(report.free_cores);

@@ -20,7 +20,12 @@ pub fn why_placement(
     let reason = if warm.is_empty() {
         let here = placement::cost(ticket, asker).expect("the asker can take the ticket");
         let there = placement::cost(ticket, better).expect("the peer can take the ticket");
-        if !here.total_cmp(&there).is_eq() {
+        if !here.total_cmp(&there).is_eq() && better.speed != asker.speed {
+            format!(
+                "its estimate is {there:.0} s and ours is {here:.0} s (speed {}, here {})",
+                better.speed, asker.speed
+            )
+        } else if !here.total_cmp(&there).is_eq() {
             format!("its estimate is {there:.0} s and ours is {here:.0} s")
         } else if placement::free_fraction(better.capacity)
             > placement::free_fraction(asker.capacity)
@@ -31,7 +36,7 @@ pub fn why_placement(
         }
     } else {
         let outputs = warm.join(", ");
-        let seconds = placement::cold_seconds(asker.capacity, warm.len());
+        let seconds = placement::cold_seconds(asker.capacity, asker.speed, warm.len());
         format!("it holds {outputs}, and here they would build cold (about {seconds:.0} s)")
     };
     format!(
