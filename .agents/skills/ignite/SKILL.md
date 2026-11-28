@@ -104,8 +104,11 @@ start, because the person may not be there later.
   every file to change. These run on every provider (`[pool.models]` in `ignite.toml`). A tier named
   after a model, such as `tier:opus` or `tier:hydrogen`, runs only on that
   model; use one only when the work needs that model, as a model trial's arms
-  do. Never `tier:fable` unless the person asked for it. No tier or lane label
-  on an epic, because children inherit an epic's labels.
+  do. Never `tier:fable` unless the person asked for it. `tier:` and `effort:`
+  labels inherit: a ticket with no label of its own of that kind runs with the
+  one on its nearest ancestor, and its own label always wins. So a tier on an
+  epic becomes the tier of every child filed without one. Give each child its
+  own tier instead, and put no tier or lane label on an epic.
 - **Pins only for hard requirements.** Add `machine:<name>` when work requires
   a specific machine and `provider:<name>` when it requires a specific coding
   agent CLI. Each pin applies to descendants that lack their own pin of that
