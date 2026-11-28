@@ -651,7 +651,10 @@ impl Show {
     fn write_light_and_effects(&self, now: u64, prompt: bool, builder: &mut FrameBuilder) {
         let scene = Scene::new(self, now);
         scene.register_light_targets(builder);
-        light::arrows::write(&self.lit, now, prompt, &scene, builder);
+        // A prompt shades the table when it lists its choices over it or holds cards up in its
+        // tray, and the table's arrows are not drawn over that shade.
+        let covered = self.table.prompt_covers() || self.table.held().is_some();
+        light::arrows::write(&self.lit, now, prompt, covered, &scene, builder);
         light::marks::write(&self.lit, now, &scene, builder);
         builder.clear_owner();
         light::streaks::write(&self.lit, now, &scene, builder);

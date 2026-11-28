@@ -59,8 +59,22 @@ pub const AIM_ID: u32 = ARROW_IDS + (1 << 16);
 /// Writes the records of the arrows and lines in `lit` as they are at `now`, and the arrows to
 /// the pointer. While the table shows a `prompt` that asks something other than priority, the
 /// line from an ability to its source is hidden, as the web stage's `Overlay.lines` hides it
-/// (UI Conventions, "A line from an ability to its source").
-pub fn write(lit: &Lit, now: u64, prompt: bool, scene: &Scene<'_>, builder: &mut FrameBuilder<'_>) {
+/// (UI Conventions, "A line from an ability to its source"). While the open prompt shades the
+/// table (`covered`), as a catalog of words, an order of triggers or a tray of cards held up
+/// does, no arrow of the table is drawn, as Arena shows none over its browsers: with Thoughtseize
+/// on the stack aimed at the opponent, its "Choose One" browser of the opponent's hand hides the
+/// arrow (`2VW6ZzmS8U4 0:57.5`). The arrows' ribbons lie in the overlay band, above the shade.
+pub fn write(
+    lit: &Lit,
+    now: u64,
+    prompt: bool,
+    covered: bool,
+    scene: &Scene<'_>,
+    builder: &mut FrameBuilder<'_>,
+) {
+    if covered {
+        return;
+    }
     for (index, open) in lit.open().iter().enumerate() {
         let Span::Arrow(arrow) = open.span else {
             continue;

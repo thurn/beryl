@@ -157,6 +157,13 @@ impl Table {
         self.prompt_covers = covers;
     }
 
+    /// Whether the open prompt lists what it asks about over the table on a shade of its own
+    /// (`cover_for_prompt`).
+    #[must_use]
+    pub fn prompt_covers(&self) -> bool {
+        self.prompt_covers
+    }
+
     /// Whether the card in `slot` is held up in the tray.
     #[must_use]
     pub fn in_tray(&self, slot: usize) -> bool {
