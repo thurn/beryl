@@ -305,6 +305,7 @@ impl HeadlessDispatch {
                 session: session.clone(),
                 text: message.clone(),
                 urgent: false,
+                ack: None,
             });
             if let Some(current) = &mut state.shared.current {
                 current.messaged.insert(session.to_string());

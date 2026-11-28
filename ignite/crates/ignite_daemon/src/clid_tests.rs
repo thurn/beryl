@@ -102,14 +102,14 @@ impl Turns for FakeTurns {
         Some(PID)
     }
 
-    fn end(&self, session: &SessionId, turn: u32) -> Result<()> {
+    fn end(&self, session: &SessionId, turn: u32) -> Result<bool> {
         let key = (session.to_string(), turn);
         lock(&self.live).remove(&key);
         if let Some(run) = lock(&self.runs).get_mut(&key) {
             run.exit = None;
         }
         lock(&self.ended).push(key);
-        Ok(())
+        Ok(true)
     }
 }
 
@@ -660,7 +660,8 @@ fn messages_reach_the_next_turn_and_an_urgent_one_ends_the_running_turn() {
         .message(&session, "Message about T.1: stop now", true)
         .unwrap();
     assert_eq!(lock(&rig.turns.ended).clone(), [(session.to_string(), 1)]);
-    // `decide` already put the first message in its prompt; the second is added after it.
+    // `decide` already put the first message in its prompt; the second, an urgent one, is put
+    // in front of it, so the order opens the prompt.
     rig.then(Action::Resume {
         prompt: "Your process was interrupted.\n\nMessage about T.1: rebase first".to_owned(),
     });
@@ -669,8 +670,8 @@ fn messages_reach_the_next_turn_and_an_urgent_one_ends_the_running_turn() {
     assert_eq!(rig.asked()[0].1.messages.len(), 2);
     assert_eq!(
         rig.turns.prompts()[1],
-        "Your process was interrupted.\n\nMessage about T.1: rebase first\n\n\
-         Message about T.1: stop now"
+        "Message about T.1: stop now\n\nYour process was interrupted.\n\n\
+         Message about T.1: rebase first"
     );
     let waiting = rig
         .pool

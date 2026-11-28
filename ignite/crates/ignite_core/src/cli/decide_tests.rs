@@ -208,7 +208,7 @@ fn every_rule_and_boundary_chooses_its_action() {
                 messages: vec![message()],
                 ..facts()
             },
-            Is(resume(format!("{INTERRUPTED_TEXT}\n\n{}", message()))),
+            Is(resume(format!("{}\n\n{INTERRUPTED_TEXT}", message()))),
         ),
         (
             "5 interrupted ends in a row: release",

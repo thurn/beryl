@@ -100,14 +100,24 @@ fn cli_holder(rig: &Rig) -> (std::sync::Arc<crate::clid::FakeCliPool>, &'static 
     (fake, worker)
 }
 
+/// The text a CLI worker receives for an urgent tell of `text` about T.1.
+fn order(text: &str) -> String {
+    format!(
+        "Urgent order about T.1, sent with `ignite tell --now`. Do this before anything else: \
+         {text}"
+    )
+}
+
 #[test]
 fn tell_now_ends_a_cli_workers_turn_and_a_plain_tell_waits() {
     let rig = rig(&[]);
     let (fake, worker) = cli_holder(&rig);
     let reply = rig.tell(&["--now", "T.1", "Stop and release."]);
     assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    // No daemon here reads the feed while the tell waits, so nothing says what happened, and
+    // the reply does not claim that the turn ended.
     assert!(
-        reply.text.contains("running turn ends now"),
+        reply.text.contains("has not said within 45 s"),
         "{}",
         reply.text
     );
@@ -115,8 +125,13 @@ fn tell_now_ends_a_cli_workers_turn_and_a_plain_tell_waits() {
     let sent = fake.sent();
     assert_eq!(sent.len(), 1);
     assert_eq!(sent[0].session.as_str(), worker);
-    assert_eq!(sent[0].text, "Message about T.1: Stop and release.");
+    assert_eq!(sent[0].text, order("Stop and release."));
     assert!(sent[0].urgent);
+    // The holder's daemon recorded what it did, for the next `tell --now` to report.
+    assert_eq!(
+        tell::acknowledged(&rig.ctx, &ticket_id("T.1"), 1).as_deref(),
+        Some(crate::clid::messages::Delivery::TurnEnded.describe())
+    );
     // The CLI pool ends the session's wait when it queues the message.
     assert!(lock(&rig.host.interrupts).is_empty());
 
@@ -143,10 +158,7 @@ fn every_tell_from_a_justiciar_is_urgent_for_a_cli_worker() {
     rig.headless_dispatch.poll_feed(&rig.ctx, 0).unwrap();
     let sent = fake.sent();
     assert_eq!(sent.len(), 1);
-    assert_eq!(
-        sent[0].text,
-        "Message about T.1: from local_j1: Release it."
-    );
+    assert_eq!(sent[0].text, order("from local_j1: Release it."));
     assert!(sent[0].urgent);
 }
 
@@ -168,9 +180,23 @@ fn a_broadcast_from_the_incident_commander_is_urgent_for_cli_workers() {
     assert_eq!(sent.len(), 1);
     assert_eq!(
         sent[0].text,
-        "Message about T.1: from local_i1: Incident IP4R7. Stop the build."
+        order("from local_i1: Incident IP4R7. Stop the build.")
     );
     assert!(sent[0].urgent);
+}
+
+/// The dispatch loop's tick reads the feed, so a tell reaches the worker without anything else
+/// reading it. Once nothing in the daemon read the feed, and every tell stayed on its ticket.
+#[test]
+fn the_dispatch_tick_delivers_a_tell() {
+    let rig = rig(&[]);
+    let (fake, _) = cli_holder(&rig);
+    let reply = rig.tell(&["T.1", "Rebase first."]);
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    super::cli_tests::tick(&rig);
+    let sent = fake.sent();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].text, "Message about T.1: Rebase first.");
 }
 
 #[test]

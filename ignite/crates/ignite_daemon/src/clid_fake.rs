@@ -9,6 +9,7 @@ use ignite_core::protocol::cli::TranscriptLine;
 use ignite_core::protocol::hub::Reservation;
 use ignite_core::traits::{Error, Result};
 
+use super::messages::Delivery;
 use super::{CliPool, Resume, SessionCheck, lock};
 
 /// A message [`FakeCliPool`] was given.
@@ -171,13 +172,17 @@ impl CliPool for FakeCliPool {
         Ok(Some(session))
     }
 
-    fn message(&self, session: &SessionId, text: &str, urgent: bool) -> Result<()> {
+    fn message(&self, session: &SessionId, text: &str, urgent: bool) -> Result<Delivery> {
         lock(&self.sent).push(SentMessage {
             session: session.clone(),
             text: text.to_owned(),
             urgent,
         });
-        Ok(())
+        Ok(if urgent {
+            Delivery::TurnEnded
+        } else {
+            Delivery::Queued
+        })
     }
 
     fn check(&self, session: &SessionId) -> SessionCheck {

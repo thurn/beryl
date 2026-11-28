@@ -513,31 +513,6 @@ fn cli_e2e_a_worker_that_lost_its_ticket_while_away_ends_its_turn_and_frees_its_
 }
 
 #[test]
-fn cli_e2e_tell_now_ends_the_running_turn_and_the_next_prompt_holds_the_text() {
-    let rig = Rig::new("tell");
-    rig.script(1, &held());
-    let session = rig.begin();
-    rig.wait_started(1);
-    let text = "Message about T.1: stop and land what you have.";
-    rig.daemon.message(&session, text, true).unwrap();
-    rig.wait_turn(&session, 1);
-    rig.daemon.step().unwrap();
-    rig.wait_turn(&session, 2);
-
-    assert_eq!(rig.ends(), vec![TurnEnd::Interrupted]);
-    assert_eq!(rig.invocations(), 2);
-    let prompt = rig.prompt(2);
-    assert!(prompt.starts_with(INTERRUPTED_TEXT), "{prompt}");
-    assert_eq!(prompt.matches(text).count(), 1, "{prompt}");
-    let conn = Rig::open(&rig.home);
-    assert!(
-        store::undelivered(&conn, session.as_str())
-            .unwrap()
-            .is_empty()
-    );
-}
-
-#[test]
 fn cli_e2e_a_clean_end_holding_the_ticket_gets_the_block_text_once_then_releases() {
     let rig = Rig::new("block");
     rig.script(2, &[Init, Say("I stopped for the night".to_owned()), Done]);

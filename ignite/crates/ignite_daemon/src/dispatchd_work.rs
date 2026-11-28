@@ -88,11 +88,19 @@ impl HeadlessDispatch {
     }
 
     /// Updates claims and reservations, retries unread tickets and asks the hub for work.
-    /// Starts reserved workers and delivers pending checks and messages.
+    /// Reads the hub's feed for tells to the sessions here, then starts reserved workers and
+    /// delivers pending checks and messages.
+    ///
+    /// The feed is read here, after the holders are refreshed, because nothing else reads it:
+    /// a daemon that skipped this step would write every `ignite tell` to the ticket and never
+    /// send it to the worker.
     pub fn tick(&self, ctx: &Context) {
         self.host.observe_queue(ctx.clock.now());
         let mut members = self.pool.members().unwrap_or_default();
         self.refresh_state(ctx, &mut members);
+        if let Err(error) = self.poll_feed(ctx, 0) {
+            eprintln!("ignite: could not read the hub's feed for tells: {error}");
+        }
         self.run_cli_calls(ctx);
     }
 

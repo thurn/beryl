@@ -41,16 +41,27 @@ pub(super) fn deliver_tell(state: &mut State, holder: &SessionId, detail: &Ticke
     if !held_here || !claimed_before {
         return;
     }
-    let text = format!("Message about {}: {}", ticket.id, comment.text);
     let urgent = ticket
         .metadata
         .get(tell::NOW_KEY)
         .and_then(serde_json::Value::as_u64)
         == Some(tell);
+    // An urgent tell is an order that ends the running turn. It says so, so the worker does it
+    // before whatever its transcript says it was in the middle of.
+    let text = if urgent {
+        format!(
+            "Urgent order about {}, sent with `ignite tell --now`. Do this before anything \
+             else: {}",
+            ticket.id, comment.text
+        )
+    } else {
+        format!("Message about {}: {}", ticket.id, comment.text)
+    };
     state.cli_calls.push(cli::Call::Message {
         session: holder.clone(),
         text,
         urgent,
+        ack: urgent.then(|| (ticket.id.clone(), tell)),
     });
 }
 

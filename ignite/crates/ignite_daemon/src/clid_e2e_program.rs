@@ -2,6 +2,7 @@
 
 use std::fs::{self, OpenOptions};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -17,6 +18,9 @@ pub(super) enum Step {
     Result,
     Emit(Value),
     Wait,
+    /// Runs a child process, as a CLI runs a shell command for a tool call, and waits for it.
+    /// The child, not the program, waits at the turn's gate.
+    Shell,
     Exit(i32),
 }
 
@@ -98,8 +102,27 @@ fn role_cli() {
             Step::Wait => {
                 ChildGate::wait(&fs::read_to_string(dir.join(format!("gate.{n}"))).unwrap());
             }
+            Step::Shell => {
+                let gate = fs::read_to_string(dir.join(format!("gate.{n}"))).unwrap();
+                let status = Command::new(std::env::current_exe().unwrap())
+                    .args(["--exact", &format!("{ROLES}program::role_shell")])
+                    .args(["--ignored", "--nocapture", "--", &gate])
+                    .stdout(Stdio::null())
+                    .status()
+                    .unwrap();
+                assert!(status.success());
+            }
             Step::Exit(exit) => std::process::exit(exit),
         }
     }
     std::process::exit(0);
+}
+
+#[test]
+#[ignore = "run as the scripted CLI's shell command by the end-to-end tests"]
+fn role_shell() {
+    let mut args = std::env::args().skip_while(|arg| arg != "--").skip(1);
+    if let Some(gate) = args.next() {
+        ChildGate::wait(&gate);
+    }
 }

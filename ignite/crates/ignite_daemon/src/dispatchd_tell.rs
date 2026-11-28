@@ -9,10 +9,15 @@
 //! `tell_now` to the same comment number, and the holder's daemon then ends the running turn and
 //! starts the next one with the text. A desktop session's turn cannot be ended from outside, so
 //! `--now` to one is refused.
+//!
+//! The holder's daemon may be on another machine, so the daemon that answers `--now` cannot see
+//! what it did. The holder's daemon records that in the ticket's metadata key `tell_now_did`
+//! (see [`acknowledge`]), and `ignite tell --now` waits on the hub's feed for the record and
+//! reports it. Without one it says that it does not know whether the turn ended.
 
 use std::collections::BTreeMap;
 
-use ignite_core::ids::{SessionId, TicketId};
+use ignite_core::ids::{Seq, SessionId, TicketId};
 use ignite_core::protocol::client::{Exit, Reply, Request};
 use ignite_core::protocol::emergency::has_emergency_label;
 use ignite_core::protocol::tickets::{
@@ -22,10 +27,17 @@ use ignite_core::traits::{Error, Result};
 
 use super::cli::is_cli_session;
 use super::hub_exit;
+use crate::clid::messages::Delivery;
 use crate::server::{Context, Verb};
 
 /// Attempts at a batch whose tickets changed between reading and writing.
 const ATTEMPTS: u32 = 3;
+
+/// How many times `ignite tell --now` waits on the hub's feed for the holder's daemon to record
+/// what it did, and how long each wait is. That daemon reads the feed every 10 seconds, in its
+/// dispatch loop, so 45 seconds leaves room for a slow round.
+const ACK_ROUNDS: u32 = 9;
+const ACK_WAIT_S: u32 = 5;
 
 /// The usage line of `ignite tell`.
 const USAGE: &str = "usage: ignite tell [--now] <ticket | session> \"<text>\" | \
@@ -128,12 +140,24 @@ fn tell_one(ctx: &Context, req: &Request, target: &str, text: &str, now: bool) -
         ));
     }
     let urgent = urgent(&ticket, now, from_emergency_holder(req, &tickets));
-    write(ctx, &[(ticket.id.clone(), mark, urgent)], text)?;
+    let numbers = write(ctx, &[(ticket.id.clone(), mark, urgent)], text)?;
     let text = match (&ticket.session, mark) {
-        (Some(session), true) if urgent => format!(
-            "told     {} and its session {session}, whose running turn ends now",
-            ticket.id
-        ),
+        (Some(session), true) if urgent => {
+            let tell = numbers.first().copied().unwrap_or_default();
+            match await_ack(ctx, &ticket.id, tell) {
+                Some(did) => format!(
+                    "told     {} and its session {session}, whose daemon {did}",
+                    ticket.id
+                ),
+                None => format!(
+                    "told     {} and its session {session}; its daemon has not said within {} s \
+                     whether it ended the running turn, so the message may wait for the turn \
+                     to end",
+                    ticket.id,
+                    ACK_ROUNDS * ACK_WAIT_S
+                ),
+            }
+        }
         (Some(session), true) => format!("told     {} and its session {session}", ticket.id),
         (Some(session), false) if held(&ticket) => {
             format!("commented {} for desktop session {session}", ticket.id)
@@ -178,11 +202,12 @@ fn tell_all(ctx: &Context, req: &Request, text: &str) -> Result<Reply> {
 /// Comments on every ticket, and marks each one `mark`ed for delivery, and each one marked
 /// urgent as urgent too, in one batch. The comment's number is the next after the ticket's last,
 /// which the batch's version preconditions keep true; a ticket that changed meanwhile is read
-/// again.
-fn write(ctx: &Context, tickets: &[(TicketId, bool, bool)], text: &str) -> Result<()> {
+/// again. Returns each ticket's new comment number, in order.
+fn write(ctx: &Context, tickets: &[(TicketId, bool, bool)], text: &str) -> Result<Vec<u64>> {
     let mut last = Error::Conflict("not attempted".to_owned());
     for _ in 0..ATTEMPTS {
         let mut request = BatchRequest::default();
+        let mut numbers = Vec::new();
         for (id, mark, urgent) in tickets {
             let detail = ctx.hub.ticket(id)?;
             request.preconditions.push(Precondition::Version {
@@ -193,15 +218,16 @@ fn write(ctx: &Context, tickets: &[(TicketId, bool, bool)], text: &str) -> Resul
                 id: id.to_string(),
                 text: text.to_owned(),
             });
+            let n = detail
+                .comments
+                .iter()
+                .flatten()
+                .map(|c| c.n)
+                .max()
+                .unwrap_or(0)
+                + 1;
+            numbers.push(u64::from(n));
             if *mark {
-                let n = detail
-                    .comments
-                    .iter()
-                    .flatten()
-                    .map(|c| c.n)
-                    .max()
-                    .unwrap_or(0)
-                    + 1;
                 request.ops.push(Operation::Update {
                     id: id.to_string(),
                     set: None,
@@ -213,7 +239,7 @@ fn write(ctx: &Context, tickets: &[(TicketId, bool, bool)], text: &str) -> Resul
             }
         }
         match ctx.hub.batch(&request) {
-            Ok(_) => return Ok(()),
+            Ok(_) => return Ok(numbers),
             Err(error @ Error::Conflict(_)) => last = error,
             Err(error) => return Err(error),
         }
@@ -233,3 +259,67 @@ fn tell_meta(n: u32, urgent: bool) -> BTreeMap<String, serde_json::Value> {
 
 /// The metadata key that holds the number of the latest urgent tell's comment.
 pub(super) const NOW_KEY: &str = "tell_now";
+
+/// The metadata key in which the holder's daemon records what delivering an urgent tell did:
+/// `{"tell": <comment number>, "did": "<what it did>"}`.
+const DID_KEY: &str = "tell_now_did";
+
+/// Records on `ticket` what delivering urgent tell number `tell` did, for the `ignite tell
+/// --now` that waits for it. A failure to record is only logged: the message was queued or not
+/// either way, and the sender then says that it does not know.
+pub(super) fn acknowledge(
+    ctx: &Context,
+    ticket: &TicketId,
+    tell: u64,
+    delivered: &Result<Delivery>,
+) {
+    let did = match delivered {
+        Ok(delivery) => delivery.describe().to_owned(),
+        Err(error) => format!("could not queue the message: {error}"),
+    };
+    let request = BatchRequest {
+        ops: vec![Operation::Update {
+            id: ticket.to_string(),
+            set: None,
+            add_labels: Vec::new(),
+            remove_labels: Vec::new(),
+            set_meta: BTreeMap::from([(
+                DID_KEY.to_owned(),
+                serde_json::json!({ "tell": tell, "did": did }),
+            )]),
+            unset_meta: Vec::new(),
+        }],
+        ..BatchRequest::default()
+    };
+    if let Err(error) = ctx.hub.batch(&request) {
+        eprintln!("ignite: could not record on {ticket} what its urgent tell did: {error}");
+    }
+}
+
+/// What the holder's daemon recorded for urgent tell number `tell` on `ticket`, if it has.
+pub(super) fn acknowledged(ctx: &Context, ticket: &TicketId, tell: u64) -> Option<String> {
+    let detail = ctx.hub.ticket(ticket).ok()?;
+    let did = detail.ticket.metadata.get(DID_KEY)?;
+    if did.get("tell")?.as_u64()? != tell {
+        return None;
+    }
+    did.get("did")?.as_str().map(str::to_owned)
+}
+
+/// Waits on the hub's feed for the holder's daemon to record what urgent tell number `tell` on
+/// `ticket` did, for at most [`ACK_ROUNDS`] waits of [`ACK_WAIT_S`] seconds each.
+fn await_ack(ctx: &Context, ticket: &TicketId, tell: u64) -> Option<String> {
+    let mut since = ctx.hub.feed(Seq(u64::MAX), 0).ok().map(|batch| batch.seq);
+    for _ in 0..ACK_ROUNDS {
+        if let Some(did) = acknowledged(ctx, ticket, tell) {
+            return Some(did);
+        }
+        let position = since?;
+        since = ctx
+            .hub
+            .feed(position, ACK_WAIT_S)
+            .ok()
+            .map(|batch| batch.seq);
+    }
+    acknowledged(ctx, ticket, tell)
+}

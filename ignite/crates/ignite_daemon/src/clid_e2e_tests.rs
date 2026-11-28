@@ -274,7 +274,7 @@ impl Turns for ClockedTurns {
     fn process(&self, session: &SessionId, turn: u32) -> Option<u32> {
         self.inner.process(session, turn)
     }
-    fn end(&self, session: &SessionId, turn: u32) -> Result<()> {
+    fn end(&self, session: &SessionId, turn: u32) -> Result<bool> {
         self.inner.end(session, turn)
     }
 }
@@ -307,7 +307,7 @@ impl Turns for FailFirst {
     fn process(&self, session: &SessionId, turn: u32) -> Option<u32> {
         self.inner.process(session, turn)
     }
-    fn end(&self, session: &SessionId, turn: u32) -> Result<()> {
+    fn end(&self, session: &SessionId, turn: u32) -> Result<bool> {
         self.inner.end(session, turn)
     }
 }
@@ -509,7 +509,10 @@ impl Rig {
 
     /// Configures invocation `n` of the scripted program, including its gate if needed.
     fn script(&self, n: u32, steps: &[Step]) {
-        if steps.iter().any(|step| matches!(step, Step::Wait)) {
+        if steps
+            .iter()
+            .any(|step| matches!(step, Step::Wait | Step::Shell))
+        {
             let gate = ChildGate::new();
             fs::write(
                 self.cli.join(format!("gate.{n}")),
@@ -531,6 +534,11 @@ impl Rig {
 
     fn open_gate(&self, n: u32) {
         lock(&self.gates)[&n].release();
+    }
+
+    /// Waits until whatever waits at invocation `n`'s gate has ended.
+    fn wait_gate_closed(&self, n: u32) {
+        lock(&self.gates)[&n].wait_closed();
     }
 
     fn invocations(&self) -> u32 {
@@ -680,8 +688,8 @@ impl Turns for NoTurns {
     fn process(&self, _session: &SessionId, _turn: u32) -> Option<u32> {
         None
     }
-    fn end(&self, _session: &SessionId, _turn: u32) -> Result<()> {
-        Ok(())
+    fn end(&self, _session: &SessionId, _turn: u32) -> Result<bool> {
+        Ok(false)
     }
 }
 
@@ -689,3 +697,5 @@ impl Turns for NoTurns {
 mod cases;
 #[path = "clid_e2e_silence.rs"]
 mod silence;
+#[path = "clid_e2e_tell.rs"]
+mod tell;

@@ -5,7 +5,7 @@ use std::sync::{Arc, PoisonError};
 
 use ignite_core::capacity::{ProviderCapacity, RoomInputs, start_room, worker_memory_room};
 use ignite_core::config::Config;
-use ignite_core::ids::SessionId;
+use ignite_core::ids::{SessionId, TicketId};
 use ignite_core::protocol::hub::{ProviderOffer, Reservation};
 use ignite_core::time::Timestamp;
 use ignite_core::traits::Error;
@@ -51,6 +51,10 @@ pub(super) enum Call {
         session: SessionId,
         text: String,
         urgent: bool,
+        /// For an `ignite tell --now`, the ticket and the tell's comment number, under which
+        /// the daemon records on the ticket what delivering it did (see `tell::acknowledge`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ack: Option<(TicketId, u64)>,
     },
     /// Check whether the worker still has a running turn.
     Check {
@@ -303,9 +307,14 @@ impl HeadlessDispatch {
                     session,
                     text,
                     urgent,
+                    ack,
                 } => {
-                    if let Err(error) = cli.pool.message(&session, &text, urgent) {
+                    let delivered = cli.pool.message(&session, &text, urgent);
+                    if let Err(error) = &delivered {
                         eprintln!("ignite: could not queue a message for {session}: {error}");
+                    }
+                    if let Some((ticket, tell)) = ack {
+                        super::tell::acknowledge(ctx, &ticket, tell, &delivered);
                     }
                 }
                 Call::Check { session } => {

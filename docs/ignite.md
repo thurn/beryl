@@ -4000,10 +4000,19 @@ Messages, usage and repair:
   `cli_messages`, and the next turn's prompt is every undelivered one in order.
   A message is marked delivered in the transaction that records the turn as
   starting, and queued again if that turn printed nothing.
+- A tell reaches the worker through the hub's feed, which the daemon's dispatch
+  loop reads every 10 seconds.
 - `ignite tell --now`, and every order from the holder of an incident or
-  justiciar ticket, ends the running turn's processes and resumes with the
-  message. It waits while a `land` of the session has begun its push. An
-  ordinary `tell` waits for the turn's end.
+  justiciar ticket, ends the running turn's processes, whatever the worker is
+  doing (an `ignite` verb, a shell command or writing), and resumes with the
+  message marked as an urgent order. It waits while a `land` of the session has
+  begun its push. An ordinary `tell` waits for the turn's end.
+- A resumed turn's prompt opens with its messages, and the note about how the
+  last turn ended ("Your process was interrupted...") follows them.
+- The holder's daemon records what it did with an urgent tell in the ticket's
+  `tell_now_did` metadata. `ignite tell --now` waits up to 45 seconds for that
+  record and reports it (it ended the turn, the session is landing, or no turn
+  was running). Without a record it says that it does not know.
 - Every `rate_limit_event` of a Claude turn is a sample of the plan's usage, so
   the daemon can report usage while workers run. When a Codex turn ends, the
   daemon reads the latest rate-limit snapshot from that turn in the Codex
@@ -4052,7 +4061,8 @@ provider, a fake clock, real supervisors and a real database file. They cover a
 daemon restart during a turn, a program killed mid-turn, a reboot that left no
 supervisor and no result, a crash between recording a turn and starting it, two
 starts of one turn, a row an older build wrote, a plan-limit end, a refusal with
-its CLI hold and probe, `ignite tell --now`, and the block text followed by a
+its CLI hold and probe, `ignite tell --now` during a shell command, a message
+waiting when a turn is ended from outside, and the block text followed by a
 release.
 
 ### What the daemon hands off, and when

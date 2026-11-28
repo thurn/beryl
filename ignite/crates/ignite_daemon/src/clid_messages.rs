@@ -21,6 +21,37 @@ use ignite_store::local::rows::CliMessage;
 
 use super::{CliDaemon, slot_of};
 
+/// What queueing a message did, so `ignite tell --now` can report it instead of promising it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Delivery {
+    /// An urgent message ended the running turn's processes, and the next turn opens with it.
+    TurnEnded,
+    /// An urgent message found the turn running, but no process of it to end, as when its
+    /// supervisor has not started the program yet. The message waits for the turn to end.
+    NoProcess,
+    /// An urgent message found the session landing, so it waits for the turn to end.
+    Landing,
+    /// No turn was running (or the message was not urgent), so the message waits for the next
+    /// turn. A session inside `ignite wait` had the wait ended.
+    Queued,
+}
+
+impl Delivery {
+    /// What the session's daemon did, as the end of a sentence about the session.
+    pub fn describe(self) -> &'static str {
+        match self {
+            Delivery::TurnEnded => "ended its running turn; its next turn opens with the message",
+            Delivery::NoProcess => {
+                "found no process of its running turn to end; the message opens the turn after it"
+            }
+            Delivery::Landing => {
+                "left its turn running because it is landing; the message opens the turn after it"
+            }
+            Delivery::Queued => "found no running turn; the message opens its next turn",
+        }
+    }
+}
+
 /// The prompt of a turn that delivers `messages`, in order, one paragraph each; `None` for no
 /// messages.
 pub fn prompt(messages: &[String]) -> Option<String> {
@@ -30,13 +61,13 @@ pub fn prompt(messages: &[String]) -> Option<String> {
 impl CliDaemon {
     /// Queues `text` for `session`'s next turn, then makes sure the session sees it: an urgent
     /// message ends the running turn; otherwise a session inside `ignite wait` has the wait
-    /// ended. Fails when the session has no CLI slot.
+    /// ended. Returns what it did. Fails when the session has no CLI slot.
     pub(super) fn queue_message(
         &self,
         session: &SessionId,
         text: &str,
         urgent: bool,
-    ) -> Result<()> {
+    ) -> Result<Delivery> {
         let row = self
             .row(session)?
             .ok_or_else(|| Error::NotFound(format!("{session} has no CLI slot")))?;
@@ -51,8 +82,13 @@ impl CliDaemon {
         };
         self.database(|conn| store::queue_message(conn, &message))?;
         let slot = slot_of(&row);
-        if urgent && slot.state == SlotState::Running && !self.host.ending_ticket(session) {
-            return self.turns.end(session, slot.turn);
+        let landing = urgent && slot.state == SlotState::Running && self.host.ending_ticket(session);
+        if urgent && slot.state == SlotState::Running && !landing {
+            return Ok(if self.turns.end(session, slot.turn)? {
+                Delivery::TurnEnded
+            } else {
+                Delivery::NoProcess
+            });
         }
         let notice = match &row.ticket {
             Some(ticket) => format!("{ticket} has a message for you. End your turn to receive it."),
@@ -60,6 +96,10 @@ impl CliDaemon {
         };
         self.host
             .interrupt(session, Reply::text(Exit::Success, notice));
-        Ok(())
+        Ok(if landing {
+            Delivery::Landing
+        } else {
+            Delivery::Queued
+        })
     }
 }

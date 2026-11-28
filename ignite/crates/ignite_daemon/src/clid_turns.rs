@@ -207,11 +207,13 @@ impl Turns for SupervisedTurns {
         self.worker_peaks.usual()
     }
 
-    fn end(&self, session: &SessionId, turn: u32) -> Result<()> {
-        match self.run(session, turn) {
-            Some(run) => run.end().map_err(|e| Error::Io(e.to_string())),
-            None => Ok(()),
-        }
+    fn end(&self, session: &SessionId, turn: u32) -> Result<bool> {
+        let Some(run) = self.run(session, turn) else {
+            return Ok(false);
+        };
+        let started = run.dir().join(GROUP).exists();
+        run.end().map_err(|e| Error::Io(e.to_string()))?;
+        Ok(started)
     }
 }
 

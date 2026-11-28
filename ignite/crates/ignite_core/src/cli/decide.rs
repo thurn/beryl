@@ -17,9 +17,9 @@
 //! 5. A clean end with the ticket held waits for the session's running `ignite` verb, else
 //!    resumes with the waiting messages, else resumes once with [`block_text`]. A second clean
 //!    end after the block text releases the ticket, with the worker's last message as the note.
-//! 6. An interrupted end resumes at once with [`INTERRUPTED_TEXT`], until the
-//!    [`INTERRUPTED_LIMIT`]th in a row with no `ignite` command between them, which releases the
-//!    ticket. The daemon sends the justiciar report that goes with that release.
+//! 6. An interrupted end resumes at once with the waiting messages followed by
+//!    [`INTERRUPTED_TEXT`], until the [`INTERRUPTED_LIMIT`]th in a row with no `ignite` command
+//!    between them, which releases the ticket. The daemon sends the justiciar report that goes with that release.
 //! 7. A plan-limit end releases the ticket. The daemon records the window's 100% sample for
 //!    Claude or starts a CLI hold for the affected provider.
 //!
@@ -219,13 +219,16 @@ fn guard_hold(chosen: Action, facts: &Facts) -> Action {
     }
 }
 
-/// `text`, followed by every waiting message in order.
-fn with_messages(text: &str, messages: &[String]) -> String {
-    let mut prompt = text.to_owned();
+/// Every waiting message in order, then `note`, which says how the last turn ended. The
+/// messages come first: a worker resumed with "continue" at the top of its prompt carries on
+/// from its transcript and can pass over an order to stop that follows it.
+fn with_messages(note: &str, messages: &[String]) -> String {
+    let mut prompt = String::new();
     for message in messages {
-        prompt.push_str("\n\n");
         prompt.push_str(message);
+        prompt.push_str("\n\n");
     }
+    prompt.push_str(note);
     prompt
 }
 

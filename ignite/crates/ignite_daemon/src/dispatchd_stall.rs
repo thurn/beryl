@@ -191,6 +191,7 @@ impl HeadlessDispatch {
                                 session: session.clone(),
                                 text: message,
                                 urgent: false,
+                                ack: None,
                             });
                         }
                         None

@@ -87,6 +87,13 @@ impl ChildGate {
         self.peer.get_or_init(|| self.listener.accept().unwrap().0)
     }
 
+    /// Blocks until the child at the gate has gone: its end of the connection closes, or is
+    /// reset, when its process ends.
+    pub(crate) fn wait_closed(&self) {
+        let mut peer = self.peer();
+        assert!(matches!(peer.read(&mut [0]), Ok(0) | Err(_)));
+    }
+
     pub(crate) fn wait(address: &str) {
         let mut peer = TcpStream::connect(address).unwrap();
         assert_eq!(peer.read(&mut [0]).unwrap(), 0);

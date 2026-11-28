@@ -150,8 +150,9 @@ pub trait CliPool: Send + Sync {
             .map(|session| session.expect("the start was admitted"))
     }
     /// Queues `text` for the session's next turn. An urgent message (`tell --now`, or an order
-    /// from a justiciar) ends the running turn and resumes with it.
-    fn message(&self, session: &SessionId, text: &str, urgent: bool) -> Result<()>;
+    /// from a justiciar) ends the running turn and resumes with it. Returns what it did.
+    fn message(&self, session: &SessionId, text: &str, urgent: bool)
+    -> Result<messages::Delivery>;
     /// Whether the session runs, waits on a verb, is otherwise idle, or has no slot.
     fn check(&self, session: &SessionId) -> SessionCheck;
     /// Current worker rows of `app`, ordered by number.
@@ -227,7 +228,8 @@ pub trait Turns: Send + Sync {
         2_000
     }
     /// Ends every process of the turn. Its run then records an exit with no result line.
-    fn end(&self, session: &SessionId, turn: u32) -> Result<()>;
+    /// Returns whether the turn had a started process to end.
+    fn end(&self, session: &SessionId, turn: u32) -> Result<bool>;
 }
 
 /// What the loop hands to other parts of the daemon. Each is called at least once for what it
@@ -562,20 +564,27 @@ impl CliDaemon {
     fn next_turn(&self, row: &CliSlot) -> Result<Option<(CliTurn, Vec<i64>)>> {
         let session = row.session.clone().unwrap_or_default();
         let waiting = self.database(|conn| store::undelivered(conn, &session))?;
-        let mut prompt = row.next_prompt.clone().unwrap_or_default();
+        let planned = row.next_prompt.clone().unwrap_or_default();
         // A prompt `decide` built already holds the messages it was told of; any that came
-        // later are added after it. Every waiting message is delivered by this turn.
-        let later: Vec<String> = waiting
+        // later are added to it. An urgent one goes before it, so an order opens the prompt
+        // rather than following a note that says to continue; others go after it. Every
+        // waiting message is delivered by this turn.
+        let (urgent, other): (Vec<&CliMessage>, Vec<&CliMessage>) = waiting
             .iter()
-            .filter(|m| !prompt.contains(&m.text))
-            .map(|m| m.text.clone())
-            .collect();
-        if let Some(text) = (self.rules.prompt)(&later) {
-            if !prompt.is_empty() {
-                prompt.push_str("\n\n");
-            }
-            prompt.push_str(&text);
-        }
+            .filter(|m| !planned.contains(&m.text))
+            .partition(|m| m.urgent != 0);
+        let texts = |messages: Vec<&CliMessage>| -> Vec<String> {
+            messages.into_iter().map(|m| m.text.clone()).collect()
+        };
+        let parts: Vec<String> = [
+            (self.rules.prompt)(&texts(urgent)),
+            Some(planned).filter(|p| !p.is_empty()),
+            (self.rules.prompt)(&texts(other)),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        let prompt = parts.join("\n\n");
         if prompt.is_empty() {
             return Ok(None);
         }
@@ -718,7 +727,12 @@ impl CliPool for CliDaemon {
     /// Queues the message (see `messages`). An urgent one ends the running turn, unless a
     /// `land` of the session is under way, so the loop finds the turn interrupted and resumes
     /// it with the message; any other ends the session's `ignite wait`.
-    fn message(&self, session: &SessionId, text: &str, urgent: bool) -> Result<()> {
+    fn message(
+        &self,
+        session: &SessionId,
+        text: &str,
+        urgent: bool,
+    ) -> Result<messages::Delivery> {
         self.queue_message(session, text, urgent)
     }
 
