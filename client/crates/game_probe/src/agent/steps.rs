@@ -15,7 +15,7 @@ use game_table::table::Camera;
 use game_table::table::Place;
 use kit_base::data::Audit;
 use kit_base::pose::{Pose, Segment};
-use kit_frame::frame::{Frame, Role};
+use kit_frame::frame::{Frame, Role, StateBits};
 use kit_probe::agent::motion::{self, Jump, same, seen};
 use kit_probe::agent::{Judged, Rule};
 use kit_scene::hit::{bounds, covered, hit};
@@ -345,6 +345,18 @@ pub fn sample(frame: &Frame, slot: usize, t: u64, size: Size, audit: Audit) -> O
                 && top.opacity > audit.transparent
                 && frame.name(top.name) == frame.name(element.name)
         });
+    // A card flying with others to the same place, as a hand and a graveyard shuffled into a
+    // library do, is shown by the card of its batch that covers it: the batch is seen moving
+    // as one, as a buried copy is seen in its pile.
+    let centre = Vec2::new(rect.x + 0.5 * rect.width, rect.y + 0.5 * rect.height);
+    let shown_by_batch = element.state.has(StateBits::MOVING)
+        && hit(frame, centre).is_some_and(|top| {
+            let top = &frame.resolved[top as usize];
+            top.state.has(StateBits::MOVING)
+                && top.role == element.role
+                && top.place == element.place
+                && top.opacity > audit.transparent
+        });
     // While the opening's screen is up, it shows the hands dealt, the mulligans and the cards
     // put back, over a table that plays them beneath it or holds its hand below the window, so
     // every card counts as seen, as the web interface's stage audit counts it (`seen` in
@@ -355,7 +367,7 @@ pub fn sample(frame: &Frame, slot: usize, t: u64, size: Size, audit: Audit) -> O
         Some("outside the window")
     } else if element.opacity <= audit.transparent {
         Some("transparent")
-    } else if !shown_by_pile && covered(frame, index) > 1.0 - audit.seen {
+    } else if !shown_by_pile && !shown_by_batch && covered(frame, index) > 1.0 - audit.seen {
         Some("covered")
     } else {
         None
