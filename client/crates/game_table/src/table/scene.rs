@@ -33,6 +33,7 @@ use kit_space::motion::Track;
 use kit_ui::input::FaceSize;
 
 mod abilities;
+mod face;
 mod layout;
 mod motion;
 mod mythic;
@@ -40,6 +41,8 @@ mod objects;
 mod placement;
 mod scroll;
 
+pub(super) use face::face_of;
+use face::kept_face;
 pub use motion::{Motion, Turn};
 pub use motion::{PileCount, ZoneChange};
 
@@ -599,7 +602,11 @@ impl Table {
     ) {
         let shown = &view.objects[object.view_index as usize];
         let name = shown.name.as_deref().unwrap_or("");
-        let (listed, face) = faces.listed_board_of(shown, name);
+        let resting = self.objects.cards.get(slot).copied().flatten();
+        let earlier = resting.map(|r| &shown_view.objects[r.view_index as usize]);
+        let face_record = kept_face(shown, earlier).unwrap_or(shown);
+        let (listed, face) =
+            faces.listed_board_of(face_record, face_record.name.as_deref().unwrap_or(""));
         if object.tapped {
             state |= TAPPED;
         }
@@ -611,9 +618,9 @@ impl Table {
         state |= u32::from(object.overlapped) * OVERLAPPED;
         // The desktop hand and stack show the full frame. The phone uses the board frame
         // (`scanOrFrame` in `ui/src/mobile/faces.tsx`).
-        let full = (matches!(shown.zone, ZoneName::Hand | ZoneName::Stack)
+        let full = (matches!(face_record.zone, ZoneName::Hand | ZoneName::Stack)
             && self.layout.style.full_card_faces)
-            .then(|| faces.full_layers_of_object(shown))
+            .then(|| faces.full_layers_of_object(face_record))
             .flatten();
         // A copy beneath the top card peeks out too little to be pressed by itself.
         // A pile is pressed through its top card. The tray makes only its own cards pressable.
@@ -783,14 +790,4 @@ impl Table {
         );
         at
     }
-}
-
-/// The board-size layer of the face of the card `shown` records, if it has one. A card's
-/// printing, or a token's, which tells apart tokens that share a name, is found first.
-pub(super) fn face_of(faces: &Faces, shown: &ObjectView) -> Option<u16> {
-    (shown.printing.and_then(|ix| faces.printing_layer(ix)))
-        .or_else(|| {
-            (shown.token_printing.as_deref()).and_then(|printing| faces.board_layer(printing))
-        })
-        .or_else(|| faces.board_layer(shown.name.as_deref().unwrap_or("")))
 }
