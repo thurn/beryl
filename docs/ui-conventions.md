@@ -1010,8 +1010,9 @@ plays that timing. `just client check` checks the motion in a recording, and
   remove, stats change), pt-plump as it begins (stats change), counter-add as it
   begins (counter add), counter-add-neg as it begins (counter add negative),
   counter-remove as it begins (counter remove), shield-add as it begins (shield
-  counter add), shield-remove as it begins (shield counter remove), loss as it
-  begins (life loss), gain as it begins (life gain).
+  counter add), shield-remove as it begins (shield counter remove), loyalty-up
+  as it begins (loyalty up), loyalty-down as it begins (loyalty down), loss as
+  it begins (life loss), gain as it begins (life gain).
 - **set.** The table changes and nothing moves: a step of the turn begins, a
   library is shuffled, a permanent's characteristics change. Nothing animates as
   a step begins, and nothing shows on a library when it is shuffled (IEXcjBn3BXk
@@ -1246,6 +1247,16 @@ says what a player may do; an effect says what just happened, and is gone.
   glowing shield emblem on the badge with a subtle teal card-rim pulse when a
   shield counter is added (VFX_SNC_Shield_Counter_Add). Drawn over its card.
   Beryl: 620 ms, linear.
+- **loyalty-up.** Five gold-white glow bits rise from the loyalty shield on a
+  planeswalker's bottom-right corner along a thin vertical beam, with the
+  shield's glow pulsing twice, when its loyalty goes up (0VsYGs88NXA 31:09.5;
+  VFX_Planeswalker_Loyalty_Increase). Drawn over its card. Beryl: 600 ms,
+  linear.
+- **loyalty-down.** Five violet glow bits fall from the loyalty shield along a
+  longer vertical beam, with the shield's glow pulsing twice, when a
+  planeswalker's loyalty goes down (0VsYGs88NXA 31:09.5;
+  VFX_Planeswalker_Loyalty_Decrease). Drawn over its card. Beryl: 600 ms,
+  linear.
 - **shield-remove.** Ice-white crackle across a deep steel-blue shield emblem on
   the badge that splits into three flying shards and bits when a shield counter
   is removed (VFX_SNC_Shield_Counter_Break). Drawn over its card. Beryl: 600 ms,

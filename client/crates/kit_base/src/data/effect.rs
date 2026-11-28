@@ -192,6 +192,12 @@ pub enum Vfx {
     /// A permanent returned to its owner's hand: a wide lens flare, bokeh, a ring of fire-like
     /// waves, rising ghost lines, motes and fog (`vfx_bounce_card`).
     Bounce = 25,
+    /// Loyalty gained: sparks and a beam rise from the loyalty shield
+    /// (`VFX_Planeswalker_Loyalty_Increase`).
+    LoyaltyUp = 26,
+    /// Loyalty lost: sparks and a longer beam fall from the loyalty shield
+    /// (`VFX_Planeswalker_Loyalty_Decrease`).
+    LoyaltyDown = 27,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

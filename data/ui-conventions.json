@@ -2413,6 +2413,18 @@
           "delay": null,
           "stagger": null,
           "curve": "none"
+        },
+        "loyalty up": {
+          "duration": 400,
+          "delay": null,
+          "stagger": null,
+          "curve": "none"
+        },
+        "loyalty down": {
+          "duration": 400,
+          "delay": null,
+          "stagger": null,
+          "curve": "none"
         }
       },
       "effects": [
@@ -2459,6 +2471,16 @@
           "effect": "shield-remove",
           "when": "start",
           "case": "shield counter remove"
+        },
+        {
+          "effect": "loyalty-up",
+          "when": "start",
+          "case": "loyalty up"
+        },
+        {
+          "effect": "loyalty-down",
+          "when": "start",
+          "case": "loyalty down"
         },
         {
           "effect": "loss",
@@ -3128,6 +3150,26 @@
       "layer": "over",
       "values": {
         "duration": 620,
+        "delay": null,
+        "curve": "linear"
+      }
+    },
+    {
+      "name": "loyalty-up",
+      "shows": "Five gold-white glow bits rise from the loyalty shield on a planeswalker's bottom-right corner along a thin vertical beam, with the shield's glow pulsing twice, when its loyalty goes up (0VsYGs88NXA 31:09.5; VFX_Planeswalker_Loyalty_Increase).",
+      "layer": "over",
+      "values": {
+        "duration": 600,
+        "delay": null,
+        "curve": "linear"
+      }
+    },
+    {
+      "name": "loyalty-down",
+      "shows": "Five violet glow bits fall from the loyalty shield along a longer vertical beam, with the shield's glow pulsing twice, when a planeswalker's loyalty goes down (0VsYGs88NXA 31:09.5; VFX_Planeswalker_Loyalty_Decrease).",
+      "layer": "over",
+      "values": {
+        "duration": 600,
         "delay": null,
         "curve": "linear"
       }
