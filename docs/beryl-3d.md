@@ -183,14 +183,19 @@ Frame pacing compares presentation gaps with the rate the host asked for
 only when drawing explains it: the frame before it spent more than half the
 interval between the start of its tick and the return of its present call,
 including the wait for a drawable. A late tick after a short frame never steps
-down, because a lower rate does not help it. When 60 of the last 240 animation
-frames were explained misses, Automatic graphics mode first switches to
-Baseline, and then the rate steps down to the next divisor of the display rate.
-The rate steps back up after a run of 600 frames in which at most 30 were late
-or had too much work for the higher rate. A step down within 600 frames of a
-step up doubles the run the next step up needs. The thresholds are in
-`data/client/frame-rate.json`. The frame log records the selected rate and tier
-alongside the presentation gaps.
+down, because a lower rate does not help it. Nor does a wait for a drawable when
+the frame's own work and the GPU's last sampled main pass both had room: the
+window server was holding presentation to a lower cadence, which macOS does for
+a second or so at a time on a 120 Hz display, and a step down would only keep
+the app at 60 Hz for 600 frames after the hold ended. A host with no GPU samples
+counts every long wait as explained. When 60 of the last 240 animation frames
+were explained misses, Automatic graphics mode first switches to Baseline, and
+then the rate steps down to the next divisor of the display rate. The rate steps
+back up after a run of 600 frames in which at most 30 were late or had too much
+work for the higher rate. A step down within 600 frames of a step up doubles the
+run the next step up needs. The thresholds are in `data/client/frame-rate.json`.
+The frame log records the selected rate and tier alongside the presentation
+gaps.
 
 **Low memory.** The client drops the full-size face cache and the renderer
 releases its full-size texture array. Board-size faces can still be drawn, and

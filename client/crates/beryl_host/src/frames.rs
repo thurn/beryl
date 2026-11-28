@@ -17,6 +17,7 @@ use kit_ui::input::{Lifecycle, Tier};
 use crate::assets::Assets;
 pub use crate::feed::{Feed, NoFeed};
 use crate::performance::Monitor;
+pub use crate::rate::Shown;
 use crate::rate::{Paced, RateRule, Step, Thresholds};
 use crate::timing::{CpuTiming, PacingChange, Timing, elapsed};
 
@@ -31,26 +32,6 @@ pub trait Ticks {
     /// (`crate::rate`). A source that cannot change its rate ignores it, and its host counts
     /// frames against a fixed rate instead (`FrameLoop::fixed_at`).
     fn set_rate(&mut self, _hz: f32) {}
-}
-
-/// What drawing one frame cost, in nanoseconds.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Shown {
-    /// Waiting for a drawable from the display: the window server's time, not the app's.
-    pub waited: u64,
-    /// Encoding the frame's GPU commands and submitting them, after the drawable came.
-    pub encoded: u64,
-    /// The present call, including what the host does just before it (`--slow-gpu` sleeps
-    /// there). Zero for a host that does not measure it apart from encoding.
-    pub presented: u64,
-}
-
-impl Shown {
-    /// The app's own work for the frame: encoding and presenting, without the wait.
-    #[must_use]
-    pub fn work(&self) -> u64 {
-        self.encoded + self.presented
-    }
 }
 
 /// Where a frame goes once the client has made it.
@@ -181,9 +162,11 @@ pub struct FrameLoop<T> {
     rate: Option<RateRule>,
     /// The rate frames are counted against: the rule's choice, or the fixed rate.
     hz: f32,
-    /// The last frame's time from the start of its tick to the return of its present call,
-    /// which says whether a miss of the frame after it is explained (`crate::rate`).
-    previous_total: u64,
+    /// The last frame's time from the start of its tick to the return of its present call, and
+    /// its own work without the wait for a drawable, and the GPU's last sampled main pass:
+    /// together they say whether a miss of the frame after it is explained (`crate::rate`).
+    previous: (u64, u64),
+    gpu: Option<u64>,
     monitor: Monitor,
     timing_epoch: Option<Instant>,
     cpu: CpuTiming,
@@ -214,7 +197,8 @@ impl<T: Ticks> FrameLoop<T> {
             last: None,
             rate: None,
             hz: 60.0,
-            previous_total: 0,
+            previous: (0, 0),
+            gpu: None,
             monitor: Monitor::default(),
             timing_epoch: None,
             cpu: CpuTiming::default(),
@@ -324,6 +308,11 @@ impl<T: Ticks> FrameLoop<T> {
     }
 
     pub(crate) fn note_timing(&mut self, event: &Timing) {
+        if let Timing::Gpu(gpu) = event
+            && gpu.main_pass_gpu_ns.is_some()
+        {
+            self.gpu = gpu.main_pass_gpu_ns;
+        }
         self.feed.timing(event);
     }
 
@@ -594,13 +583,15 @@ impl<T: Ticks> FrameLoop<T> {
     fn pace(&mut self, since_last: Option<u64>, client: u64, shown: Option<Shown>) -> Option<Step> {
         let work = client + shown.map_or(0, |shown| shown.work());
         let total = work + shown.map_or(0, |shown| shown.waited);
-        let previous = std::mem::replace(&mut self.previous_total, total);
+        let (previous, previous_work) = std::mem::replace(&mut self.previous, (total, work));
         let rule = self.rate.as_mut()?;
         let gap = since_last?;
         let step = rule.frame(Paced {
             gap,
             work,
             previous,
+            previous_work,
+            gpu: self.gpu,
         })?;
         let decision = rule.decision();
         let previous = (self.hz, self.client.tier());

@@ -13,6 +13,7 @@ mod faces;
 mod frames;
 mod icons;
 mod native_surface;
+mod pacing;
 mod paints;
 mod threads;
 mod tier;

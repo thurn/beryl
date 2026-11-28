@@ -16,8 +16,13 @@
 //! - **A miss is explained** when the frame before it spent more than `room` of the interval
 //!   from the start of its tick to the return of its present call: the client's frame, the
 //!   wait for a drawable, encoding and presenting. A slow GPU is explained, because its frames
-//!   wait for a drawable, and so is a display that the window server holds to a lower cadence.
-//!   A tick that came late after a short frame is not.
+//!   wait for a drawable. A tick that came late after a short frame is not.
+//! - **A window server hold is not explained.** When the app's own work for the frame before
+//!   had room and the GPU's last sampled main pass also had room, the wait for a drawable was
+//!   the window server holding presentation to a lower cadence, not the app. macOS does this
+//!   for a second or so at a time on a 120 Hz display, and asking for a lower rate then only
+//!   keeps the app at that rate for `up_frames` after the hold has ended. A host with no GPU
+//!   samples counts every long wait as explained, as before.
 //! - **Stepping down.** When `misses` of the last `window` animating frames were explained
 //!   misses, the rule first drops the Enhanced tier to Baseline, if the tier is chosen
 //!   automatically and is Enhanced. If frames still miss, it asks for the next rate that
@@ -48,6 +53,30 @@ pub struct Paced {
     /// its work and its wait for a drawable. A miss counts toward a step down only when this
     /// is over `room` of the interval.
     pub previous: u64,
+    /// The frame before it's own work, without its wait for a drawable.
+    pub previous_work: u64,
+    /// The GPU's most recent sampled time for the main render pass, if the host samples it.
+    pub gpu: Option<u64>,
+}
+
+/// What drawing one frame cost, in nanoseconds.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Shown {
+    /// Waiting for a drawable from the display: the window server's time, not the app's.
+    pub waited: u64,
+    /// Encoding the frame's GPU commands and submitting them, after the drawable came.
+    pub encoded: u64,
+    /// The present call, including what the host does just before it (`--slow-gpu` sleeps
+    /// there). Zero for a host that does not measure it apart from encoding.
+    pub presented: u64,
+}
+
+impl Shown {
+    /// The app's own work for the frame: encoding and presenting, without the wait.
+    #[must_use]
+    pub fn work(&self) -> u64 {
+        self.encoded + self.presented
+    }
 }
 
 /// A change the host must make.
@@ -66,6 +95,11 @@ pub struct Decision {
     pub gap_ns: u64,
     pub work_ns: u64,
     pub previous_ns: u64,
+    /// The frame before's own work and the last sampled GPU main pass (`Paced`).
+    #[serde(default)]
+    pub previous_work_ns: u64,
+    #[serde(default)]
+    pub gpu_ns: Option<u64>,
     /// Explained misses in the last `window` frames, and how many step down.
     pub missed: usize,
     pub window: usize,
@@ -158,10 +192,12 @@ impl RateRule {
         gap as f64 > f64::from(self.thresholds.late_intervals) * self.interval()
     }
 
-    /// Whether a frame that took `previous` nanoseconds from its tick to its present call
-    /// explains a miss of the frame after it.
-    fn explains(&self, previous: u64) -> bool {
-        previous as f64 > f64::from(self.thresholds.room) * self.interval()
+    /// Whether the frame before `paced` explains its miss: it took over `room` of the interval
+    /// from its tick to its present call, and either its own work or the GPU lacked room.
+    fn explains(&self, paced: Paced) -> bool {
+        let room = f64::from(self.thresholds.room) * self.interval();
+        paced.previous as f64 > room
+            && (paced.previous_work as f64 > room || paced.gpu.is_none_or(|gpu| gpu as f64 > room))
     }
 
     /// Counts an animating frame, and returns the step the host must take, if any.
@@ -171,7 +207,7 @@ impl RateRule {
             return None;
         }
         let missed = self.misses(paced.gap);
-        let explained = missed && self.explains(paced.previous);
+        let explained = missed && self.explains(paced);
         if let Some(since) = &mut self.since_up {
             *since += 1;
             if *since >= self.thresholds.up_frames {
@@ -224,6 +260,8 @@ impl RateRule {
             gap_ns: paced.gap,
             work_ns: paced.work,
             previous_ns: paced.previous,
+            previous_work_ns: paced.previous_work,
+            gpu_ns: paced.gpu,
             missed: self.missed_count,
             window: self.missed.len(),
             misses_needed: self.thresholds.misses,
@@ -301,6 +339,8 @@ mod tests {
             gap: (1e9 / hz) as u64,
             work: (work_ms * 1e6) as u64,
             previous: (previous_ms * 1e6) as u64,
+            previous_work: (work_ms * 1e6) as u64,
+            gpu: None,
         }
     }
 
@@ -375,6 +415,33 @@ mod tests {
     fn a_display_held_to_60_with_little_work_does_not_step() {
         let mut rule = RateRule::new(120.0, false, THRESHOLDS);
         assert_eq!(feed(&mut rule, (0..10_000).map(|_| quick_60())), vec![]);
+    }
+
+    /// A frame held to 60 Hz after a frame of 0.3 ms of work that waited 16 ms for a drawable,
+    /// with the GPU's last sampled main pass taking `gpu_ms`.
+    fn waited_with_gpu(gpu_ms: f64) -> Paced {
+        Paced {
+            gpu: Some((gpu_ms * 1e6) as u64),
+            ..at(60.0, 0.3, 16.3)
+        }
+    }
+
+    #[test]
+    fn a_window_server_hold_with_room_on_the_gpu_does_not_step() {
+        // The app's work and the GPU both fit 120 Hz, so the wait for a drawable was the
+        // window server's: asking for 60 Hz would only keep the app there after the hold.
+        let mut rule = RateRule::new(120.0, false, THRESHOLDS);
+        let frames = (0..10_000).map(|_| waited_with_gpu(1.3));
+        assert_eq!(feed(&mut rule, frames), vec![]);
+        assert!((rule.hz() - 120.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn a_slow_gpu_still_steps_down() {
+        // A 6 ms main pass is over half of 120 Hz's 8.3 ms: the GPU explains the wait.
+        let mut rule = RateRule::new(120.0, false, THRESHOLDS);
+        let frames = (0..300).map(|_| waited_with_gpu(6.0));
+        assert_eq!(feed(&mut rule, frames), vec![(59, Step::Rate(60.0))]);
     }
 
     #[test]
