@@ -75,7 +75,9 @@ fn verbs_zones_plays_to_its_end_from_both_seats() {
 }
 
 /// Each sound a frame lists comes within one tick of the start or the end of a step: the step
-/// that asks for it. A strike's hit sounds part of the way through its step.
+/// that asks for it. A strike's hit sounds part of the way through its step, and so does the
+/// destruction sound of a vanish step whose bolt flies first: it plays as the bolt lands, at
+/// the step's `hit` phase.
 #[test]
 fn verbs_zones_sounds_as_its_steps_begin_and_end() {
     for seat in SEATS {
@@ -88,7 +90,7 @@ fn verbs_zones_sounds_as_its_steps_begin_and_end() {
             assert!(
                 steps.iter().any(|step| near(step.from)
                     || near(step.to)
-                    || (step.verb == Verb::Strike
+                    || (matches!(step.verb, Verb::Strike | Verb::Vanish)
                         && (step.from..=step.to + TICK.0).contains(&time))),
                 "{seat:?}: sound {sound:?} at {time} ns is not within a tick of a step's start or end"
             );
