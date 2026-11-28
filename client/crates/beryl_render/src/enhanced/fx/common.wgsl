@@ -57,3 +57,11 @@ fn vfx_quad_edge(uv: vec2<f32>, start: f32) -> f32 {
     return (1.0 - smoothstep(start, 1.0, abs(uv.x * 2.0 - 1.0)))
         * (1.0 - smoothstep(start, 1.0, abs(uv.y * 2.0 - 1.0)));
 }
+
+// Smooth fade to zero on the oval inscribed in the quad, from `start` of its radius (`[0, 1)`)
+// out to its rim. For a cloud or shadow that still has strength where `vfx_quad_edge` begins, that
+// fade follows the quad's straight sides and shows a rectangle on the table; this one follows an
+// oval, so the effect ends in a round soft edge and is zero all along the quad's border.
+fn vfx_oval_edge(uv: vec2<f32>, start: f32) -> f32 {
+    return 1.0 - smoothstep(start, 1.0, length(uv * 2.0 - vec2<f32>(1.0)));
+}

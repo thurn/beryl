@@ -17,7 +17,7 @@ fn shade_mythic_arrival(
     let pol = vfx_polar(p);
     let angle = pol.x;
     let dist = pol.y;
-    let edge = vfx_quad_edge(uv, 0.80);
+    let edge = vfx_oval_edge(uv, 0.5);
     let card_d = length(p * vec2<f32>(1.0, 0.74));
 
     // 1. Wide soft color-tinted aura (`glow`).

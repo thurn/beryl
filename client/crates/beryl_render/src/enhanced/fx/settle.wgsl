@@ -1,7 +1,8 @@
 // Procedural Enhanced-tier permanent landing dust (`Vfx::Settle`):
 // warm yellow collision flash with starburst rays, soft expanding dust cloud, wispy shockwave
 // ring, and dark ground shadow (`vfx_card_dust_sm`, `_med`, `_lg`, and `_flying_*`).
-// Zero texture samples; smooth quad-edge feathering.
+// Zero texture samples. The dust and shadow fade out on an oval inside the quad, so no straight
+// side of the quad shows on the table.
 
 const VFX_SETTLE: u32 = 11u;
 
@@ -22,7 +23,7 @@ fn shade_settle(
     let pol = vfx_polar(p);
     let dist = pol.y;
     let angle = pol.x;
-    let edge = vfx_quad_edge(uv, 0.84);
+    let edge = vfx_oval_edge(uv, 0.5);
 
     let is_flying = style >= 3u;
     let size_tier = style % 3u;

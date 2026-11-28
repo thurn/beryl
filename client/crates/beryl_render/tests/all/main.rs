@@ -32,6 +32,7 @@ mod shadow;
 mod tabletop;
 mod text;
 mod vfx;
+mod vfx_border;
 
 fn reference_camera() -> kit_space::camera::CameraData {
     use kit_base::data::profiles::Profiles;
