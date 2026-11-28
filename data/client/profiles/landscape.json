@@ -132,7 +132,7 @@
       "button_height": 44,
       "pool_offset": [-55, -8],
       "opponent_life_below_safe": 34,
-      "dock_room": 118,
+      "dock_room": 134,
       "rows": {
         "least_width": 48,
         "land_least": 0.15,
