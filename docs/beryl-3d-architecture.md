@@ -254,8 +254,13 @@ module in `game_table` for what data cannot say.
   piles at the left and the stack at the right. Its camera is moved until the
   table is centred in the battlefield (`phone::centred`), and its rows reach
   only as far as the battlefield's edges (`clearance::inside_battlefield`), so
-  one set of numbers fits a short phone and an iPad. Every card stays at least
-  36 points tall, and lands at least `land_least_height`.
+  one set of numbers fits a short phone and an iPad. A card is drawn at least 36
+  points wide on the smallest iPhone, and pressed over 40 with the press margin
+  around it; a crowded row shrinks its cards to no less than 48 points wide, and
+  its lands to no less than `land_least_height`. The back rows keep room for the
+  piles at the left and the prompt's buttons at the right, the creatures' rows
+  keep room for the phase icon, and the stack's column at the right is kept
+  clear of the rows (`banded::Stack::reserved`).
 - **A feature asks for a slot by name**, as `slot("prompt.dock")`, and for the
   profile's **size class**, compact or regular, when its content differs by
   size. It never asks which profile is in use.

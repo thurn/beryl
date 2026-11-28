@@ -227,13 +227,14 @@ fn proposal(proposal: &ProposalView, target: Option<f32>) -> Element {
 pub fn labels(labels: &[LabelView], view: &PlayerView, profile: Profile<'_>) -> Vec<Element> {
     let manual = profile.data().manual;
     let target = manual.map(|_| profile.data().checks.target_points);
+    let cards = manual.is_none_or(|manual| manual.card_labels);
     let mut on: Vec<(Subject, String, Vec<&LabelView>)> = Vec::new();
     for label in labels {
         let (subject, name) = match label.on {
             TargetRef::Object { slot } => {
                 let battlefield = (view.objects.iter())
                     .any(|object| object.slot == slot && object.zone == ZoneName::Battlefield);
-                if !battlefield {
+                if !battlefield || !cards {
                     continue;
                 }
                 (Subject::Object { slot }, format!("labels {}", slot.0))

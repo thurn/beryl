@@ -370,6 +370,15 @@ pub struct ManualControls {
     pub pool_width: f32,
     #[serde(deserialize_with = "positive")]
     pub pool_done_width: f32,
+    /// Whether the labels of state nudges stand over the permanents they are about. A table as
+    /// dense as a phone held sideways has no room for a row of touch-sized buttons above a card
+    /// without covering the card above it, so there they are left out.
+    #[serde(default = "shown")]
+    pub card_labels: bool,
+}
+
+fn shown() -> bool {
+    true
 }
 
 /// A layout profile before it is fitted to a window.

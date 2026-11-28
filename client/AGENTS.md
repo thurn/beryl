@@ -88,7 +88,9 @@ things cannot all keep that size, such as a crowded row of permanents, collapse
 the group into one target that opens a browser of all of them. Never shrink them
 below the target, and never show a count of the ones left out. Lands are read by
 pressing them and are not targets of their own, so their row may draw them
-smaller.
+smaller. A table card's press area includes a margin of up to 3 points around it
+where nothing else catches the press (`kit_scene::hit::PRESS_MARGIN`), so a card
+drawn 36 points wide is pressed over 40.
 
 ## Frame budgets
 
