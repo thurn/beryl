@@ -177,6 +177,12 @@ pub trait Feed {
     /// requests that the app plays and the settings it saves.
     fn request(&mut self, _request: &Request) {}
 
+    /// A request of the feed's own for the platform, which the host carries out before the
+    /// client's, such as a phone app's `Request::BugsSaved`.
+    fn platform_request(&mut self) -> Option<Request> {
+        None
+    }
+
     /// When the feed next needs a frame, beside the client's own wake.
     fn wake(&self) -> Wake {
         Wake::Never
@@ -590,9 +596,13 @@ impl<T: Ticks> FrameLoop<T> {
         self.wake(now)
     }
 
-    /// The next thing the client asks of the platform, shown to the feed first. A host drains
-    /// these after each frame and carries out the ones it can.
+    /// The next thing the feed (`Feed::platform_request`) or the client asks of the platform,
+    /// with the client's shown to the feed first. A host drains these after each frame and
+    /// carries out the ones it can.
     pub fn next_request(&mut self) -> Option<Request> {
+        if let Some(request) = self.feed.platform_request() {
+            return Some(request);
+        }
         let request = self.client.next_request()?;
         if let Request::SaveSettings(settings) = &request
             && settings.graphics != self.graphics

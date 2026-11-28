@@ -142,6 +142,7 @@ pub const BERYL_REQUEST_END_TEXT_ENTRY: u32 = 1;
 pub const BERYL_REQUEST_SHARE: u32 = 2;
 pub const BERYL_REQUEST_HAPTIC: u32 = 3;
 pub const BERYL_REQUEST_OPEN_URL: u32 = 4;
+pub const BERYL_REQUEST_BUGS_SAVED: u32 = 5;
 
 pub const BERYL_HAPTIC_LIGHT: u32 = 0;
 pub const BERYL_HAPTIC_MEDIUM: u32 = 1;
@@ -303,6 +304,14 @@ pub fn request_to_c(request: &Request, text: &mut CString) -> Option<BerylReques
             out.kind = BERYL_REQUEST_OPEN_URL;
             out.text = set_text(url);
         }
+        // The iOS host uploads the reports in the folder. The Android host uploads nothing.
+        #[cfg(not(target_os = "android"))]
+        Request::BugsSaved { folder } => {
+            out.kind = BERYL_REQUEST_BUGS_SAVED;
+            out.text = set_text(&folder.to_string_lossy());
+        }
+        #[cfg(target_os = "android")]
+        Request::BugsSaved { .. } => return None,
         // A phone's text is edited in its native field, which copies and pastes for itself, so
         // the clipboard requests of a field edited in place never come from a phone's client.
         // The app's feed takes the bug report's picture and saves the report, as it sees each
@@ -392,6 +401,13 @@ mod tests {
             convert(&Request::OpenUrl("https://example.com/a\0b".to_owned())).expect("crosses");
         assert_eq!(url.kind, BERYL_REQUEST_OPEN_URL);
         assert_eq!(text.as_deref(), Some("https://example.com/ab"));
+
+        let (saved, text) = convert(&Request::BugsSaved {
+            folder: PathBuf::from("/data/bugs"),
+        })
+        .expect("crosses");
+        assert_eq!(saved.kind, BERYL_REQUEST_BUGS_SAVED);
+        assert_eq!(text.as_deref(), Some("/data/bugs"));
     }
 
     #[test]

@@ -184,6 +184,7 @@ enum {
     BERYL_REQUEST_SHARE = 2,
     BERYL_REQUEST_HAPTIC = 3,
     BERYL_REQUEST_OPEN_URL = 4,
+    BERYL_REQUEST_BUGS_SAVED = 5,
 };
 
 enum {
@@ -193,7 +194,8 @@ enum {
 
 /* Something the app asks of the platform. For BEGIN_TEXT_ENTRY, the rectangle is
  * the edited field's, in points, and one field is edited at a time. `text` is the
- * field's contents, the path to share or the URL, else NULL: UTF-8 the app owns,
+ * field's contents, the path to share, the URL or, for BUGS_SAVED, the absolute path
+ * of the bugs folder (sent once at start and after each saved report), else NULL: UTF-8 the app owns,
  * valid until the next call of beryl_client_next_request or beryl_client_frame. */
 typedef struct {
     uint32_t kind;     /* BERYL_REQUEST_ */
@@ -239,5 +241,11 @@ BerylWake beryl_client_frame(BerylClient *app, uint64_t now_nanoseconds);
 /* Writes the next thing the app asks of the platform into *out and returns true,
  * or returns false when there is none. Call after each frame until false. */
 bool beryl_client_next_request(BerylClient *app, BerylRequest *out);
+
+/* Writes a bundle (a ZIP, as `by bugs import` and `by bugs serve` read) of the one
+ * bug report in the folder report_folder to the file destination, atomically.
+ * Returns false, after printing why, when either path is NULL or the bundle cannot
+ * be written. Takes no app, so it may be called on any thread. */
+bool beryl_bug_archive(const char *report_folder, const char *destination);
 
 #endif

@@ -83,7 +83,7 @@ pub(super) fn front_matter(out: &mut String, m: &Markdown<'_>, viewport: &str) {
          title: {}\n\
          kind: {}\n\
          status: open\n\
-         bead:\n\
+         ticket:\n\
          created: {}\n\
          version: {}\n\
          commit: {}{}\n\

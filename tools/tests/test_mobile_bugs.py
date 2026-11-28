@@ -11,7 +11,7 @@ from subprocess import CompletedProcess
 
 import pytest
 
-from beryl_tools import bugs, mobile_bugs, mobile_sdk
+from beryl_tools import bug_bundles, bugs, mobile_bugs, mobile_sdk
 from beryl_tools.client import bug, phone
 from beryl_tools import cli
 
@@ -134,7 +134,7 @@ def test_shared_zip_uses_existing_import(
         bundles.append(args.bundle)
         return 0
 
-    monkeypatch.setattr(bugs, "import_cmd", fake_import)
+    monkeypatch.setattr(bug_bundles, "import_cmd", fake_import)
     assert cli.main(["mobile-bugs", str(bundle)]) == 0
     assert bundles == [bundle]
 

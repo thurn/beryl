@@ -738,6 +738,89 @@ reports saved while Ignite was unavailable and reports pulled from phones.
 `just mobile-bugs` imports from the native app's `Documents/bugs` on iOS and
 `files/bugs` on Android. Pass `--device` to include a paired iPhone.
 
+### Uploading reports from an iPhone
+
+An iOS build with an endpoint also uploads each report it saves, so that nobody
+has to attach the phone and run `just mobile-bugs`. The endpoint is the build
+setting `BERYL_BUG_ENDPOINT`, which `just client ios-device` takes from the
+environment variable of the same name and the app reads as the Info.plist key
+`BerylBugEndpoint`. It must be an `https://` URL ending in `/bug-reports`. A
+debug build also accepts `http://127.0.0.1:<port>/bug-reports`, and takes the
+endpoint from the launch environment as well, for
+`just client ios-smoke --upload`. With no endpoint the app uploads nothing.
+
+The bug sheet says the report is saved as soon as it is written to the phone.
+The app then bundles the report (version 2 of the format `by bugs import` reads)
+and posts it on a queue of its own. The Rust library tells the host the bugs
+folder when the app starts and after each save. The host uploads, oldest first,
+each report that has no receipt in
+`Library/Application Support/bug-uploads/receipts/`. A 202 writes a receipt. A
+4xx or a redirect writes a receipt marked `rejected`, and that report is not
+sent again. A network error or a 5xx leaves the report to be retried, up to six
+times per foreground with a delay that starts at 5 seconds and doubles to at
+most 5 minutes. Going to the background stops the retries, and coming back to
+the foreground starts them again. The report folder itself is never changed.
+
+On Jarvis, `by bugs serve --port <port> --allow-login <login>` receives the
+uploads on `127.0.0.1:<port>` only. Tailscale Serve publishes it to the tailnet
+over HTTPS on a port of its own, separate from any other Serve configuration:
+
+```sh
+tailscale serve --bg --https=8443 http://127.0.0.1:8790
+```
+
+Never enable Funnel on that port. Tailscale Serve names the tailnet user who
+sent each request in the `Tailscale-User-Login` header, and the receiver accepts
+only the login given as `--allow-login`. A request without that header, such as
+one through Funnel or from a tagged device, gets 403. So the phone must be
+signed in to the tailnet as that login. The endpoint for this setup is
+`https://<jarvis>.<tailnet>.ts.net:8443/bug-reports`.
+
+The receiver checks each upload as `by bugs import` checks a bundle, and also
+requires exactly one report, at most 64 MiB uploaded and at most 512 MiB
+expanded, and only regular files. It stores the report in the bugs folder
+(`$BERYL_BUGS`, else the desktop app's), where `just bugs` sees it, and writes a
+pending marker in `<bugs folder>/.receiver/pending/` before it answers 202. A
+worker thread files a ticket for each marker, under the same launch epic and
+with the same labels, body and attachments as a report filed from the desktop.
+It then deletes the marker. A filing that fails is retried with a delay that
+starts at 30 seconds and doubles to at most 30 minutes, and markers left by a
+restart are filed when the receiver starts again.
+
+A launchd agent starts the receiver at login on Jarvis. Save it as
+`~/Library/LaunchAgents/ca.thurn.beryl.bug-receiver.plist`, with the checkout
+path, the port and the login filled in, and load it with
+`launchctl load ~/Library/LaunchAgents/ca.thurn.beryl.bug-receiver.plist`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>ca.thurn.beryl.bug-receiver</string>
+	<key>WorkingDirectory</key>
+	<string>/path/to/beryl</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/opt/homebrew/bin/just</string>
+		<string>bugs</string>
+		<string>serve</string>
+		<string>--port</string>
+		<string>8790</string>
+		<string>--allow-login</string>
+		<string>you@example.com</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>StandardErrorPath</key>
+	<string>/tmp/beryl-bug-receiver.log</string>
+</dict>
+</plist>
+```
+
 ## Saved data and compatibility
 
 ### Desktop data

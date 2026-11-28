@@ -1,11 +1,12 @@
 """Bug reports from the app's bug button (beryl_session's `bugs` module writes them): `by bugs`
 lists them, `by bugs file` files a ticket for each open one and `by bugs done` marks them
-fixed.
+fixed. `by bugs import` reads a bundle of reports (`bug_bundles`), and `by bugs serve` receives
+the reports a phone uploads (`bug_receiver`).
 
 Each report is a folder under $BERYL_BUGS, else
 `~/Library/Application Support/ca.thurn.beryl/bugs` (on Windows, `%APPDATA%\\ca.thurn.beryl\\bugs`):
 `report.md`, whose front matter holds its
-`status` (open, filed, done) and `bead`, beside its screenshots, replay, views and logs. A
+`status` (open, filed, done) and `ticket`, beside its screenshots, replay, views and logs. A
 done report moves to `done/`.
 """
 
@@ -21,7 +22,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import zipfile
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -32,20 +32,6 @@ from . import paths, system
 REPORT = "report.md"
 DONE = "done"
 REPORT_ID: re.Pattern[str] = re.compile(r"[0-9]{8}-[0-9]{6}-[a-z0-9-]{1,80}")
-BUNDLE_FILES: frozenset[str] = frozenset(
-    (
-        REPORT,
-        "screenshot.png",
-        "window.png",
-        "replay.json",
-        "table.jsonl",
-        "searches.json",
-        "view.json",
-        "fixture.json",
-        "ui.json",
-        "journal.jsonl",
-    )
-)
 # Every ticket filed from a report carries it, so `ignite ticket list --label bug-report` finds
 # them. A ticket also carries `bug-report:<report id>`, which says which report it came from.
 LABEL = "bug-report"
@@ -129,8 +115,10 @@ class Report:
         return self.fields.get("kind", "bug")
 
     @property
-    def bead(self) -> str:
-        return self.fields.get("bead", "")
+    def ticket(self) -> str:
+        """The ticket filed for the report. Reports written before the field was renamed
+        name it `bead`."""
+        return self.fields.get("ticket") or self.fields.get("bead", "")
 
     @property
     def title(self) -> str:
@@ -164,10 +152,19 @@ def load(folder: Path) -> Report | None:
 
 
 def update(report: Report, **changes: str) -> None:
-    """Sets front matter fields of `report`, in place in its file."""
+    """Sets front matter fields of `report`, in place in its file. Setting `ticket` drops the
+    old name of the field, `bead`."""
     path = report.folder / REPORT
     lines = path.read_text().split("\n")
     end = lines.index("---", 1)
+    if "ticket" in changes:
+        lines = [
+            line
+            for i, line in enumerate(lines)
+            if not (0 < i < end and line.partition(":")[0].strip() == "bead")
+        ]
+        end = lines.index("---", 1)
+        report.fields.pop("bead", None)
     seen: set[str] = set()
     for i in range(1, end):
         key = lines[i].partition(":")[0].strip()
@@ -205,8 +202,8 @@ def find(root: Path, key: str) -> Report | None:
     """The report with id `key` (or a unique prefix of it), or filed as ticket `key`."""
     everything = reports(root, done=True)
     for r in everything:
-        if key in (r.id, r.bead) or (
-            r.bead and key.removeprefix("by-") == r.bead.removeprefix("by-")
+        if key in (r.id, r.ticket) or (
+            r.ticket and key.removeprefix("by-") == r.ticket.removeprefix("by-")
         ):
             return r
     matches = [r for r in everything if r.id.startswith(key)]
@@ -305,7 +302,7 @@ def embeds(report: Report) -> str:
     )
 
 
-def bead_description(report: Report) -> str:
+def ticket_description(report: Report) -> str:
     f = report.fields
     game = ", ".join(
         f"{k} {f[k]}"
@@ -432,42 +429,43 @@ def client_epic(report: Report, scratch: Path) -> str | None:
     return str(created["results"][0]["id"])
 
 
-def file_bead(report: Report) -> str:
+def file_ticket(report: Report) -> str:
     """Files a ticket for `report` and returns its ID, or the ID of the one already filed for
-    it, such as by an earlier attempt that failed before the report recorded the ID."""
-    filed = filed_beads()
+    it, such as by an earlier attempt that failed before the report recorded the ID. The
+    ticket gets no attachments here: `attach_missing` adds them."""
+    filed = filed_tickets()
     if report.id in filed:
         return filed[report.id]
-    labels = [LABEL, f"{LABEL}:{report.id}"]
+    key = f"{LABEL}:{report.id}"
+    labels = [LABEL, key]
     if report.kind == "ai":
         labels.append(AI_LABEL)
     elif report.kind == "spec-viewer":
         labels.append(SPEC_VIEWER_LABEL)
     with tempfile.TemporaryDirectory(prefix="beryl-bug-") as folder:
         scratch = Path(folder)
-        body = scratch / "body.md"
-        body.write_text(bead_description(report), encoding="utf-8")
         epic = client_epic(report, scratch)
-        created = ignite_ticket(
-            "create",
-            report.title or report.id,
-            "--type",
-            "bug",
-            "--labels",
-            ",".join(labels),
-            "--body-file",
-            str(body),
-            # Grouped reports use the launch epic's allocation. Standalone reports wait for review.
-            *(["--parent", epic, "--independent"] if epic else ["--allocation", "0"]),
-            *[
-                arg
-                for path in [
-                    *(p for p, _ in images(report)),
-                    *capture(report, scratch),
-                ]
-                for arg in ("--attach", str(path))
-            ],
+        fields: dict[str, Any] = {
+            "title": report.title or report.id,
+            "type": "bug",
+            "labels": labels,
+            "body": ticket_description(report),
+        }
+        create: dict[str, Any] = {"op": "create", "request_key": key, "fields": fields}
+        if epic:
+            # Grouped reports use the launch epic's allocation.
+            create["parent"] = epic
+        else:
+            # Standalone reports wait for review.
+            fields["allocation"] = 0
+        batch = scratch / "ticket.json"
+        # The request key makes a retry after an unclear failure (the ticket was made but the
+        # reply was lost) return the same ticket. `independent` keeps the hub from making the
+        # ticket depend on unlanded work of whoever runs this, as `create --independent` does.
+        batch.write_text(
+            json.dumps({"ops": [create], "independent": True}), encoding="utf-8"
         )
+        created = ignite_ticket("batch", str(batch))
     return str(created["results"][0]["id"])
 
 
@@ -479,6 +477,20 @@ def attached_names(ticket: str) -> set[str]:
         for item in listed.get("attachments") or []
         if not item.get("removed_at")
     }
+
+
+def attach_missing(report: Report, ticket: str) -> list[str]:
+    """Attaches to `ticket` the files of `report` it lacks, by name: the images, with a comment
+    that shows them, and the capture files, with none. Returns the names attached."""
+    with tempfile.TemporaryDirectory(prefix="beryl-bug-") as folder:
+        have = attached_names(ticket)
+        pictures = [p for p, _ in images(report) if p.name not in have]
+        files = [p for p in capture(report, Path(folder)) if p.name not in have]
+        if pictures:
+            ignite_ticket("attach", ticket, *[str(p) for p in pictures])
+        if files:
+            ignite_ticket("attach", ticket, "--no-comment", *[str(p) for p in files])
+    return [p.name for p in [*pictures, *files]]
 
 
 def attach_cmd(args: argparse.Namespace) -> int:
@@ -498,23 +510,13 @@ def attach_cmd(args: argparse.Namespace) -> int:
         if ticket is None:
             continue
         try:
-            with tempfile.TemporaryDirectory(prefix="beryl-bug-") as folder:
-                have = attached_names(ticket)
-                pictures = [p for p, _ in images(r) if p.name not in have]
-                files = [p for p in capture(r, Path(folder)) if p.name not in have]
-                if pictures:
-                    ignite_ticket("attach", ticket, *[str(p) for p in pictures])
-                if files:
-                    ignite_ticket(
-                        "attach", ticket, "--no-comment", *[str(p) for p in files]
-                    )
+            names = attach_missing(r, ticket)
         except (OSError, TicketError) as error:
             print(f"bugs: {error}", file=sys.stderr)
             code = 1
             continue
-        if pictures or files:
-            names = ", ".join(p.name for p in [*pictures, *files])
-            print(f"{ticket} {r.id}: attached {names}")
+        if names:
+            print(f"{ticket} {r.id}: attached {', '.join(names)}")
     return code
 
 
@@ -557,9 +559,9 @@ def print_games(ledger: Path) -> None:
 
 
 def print_report(r: Report) -> None:
-    bead = f" {r.bead}" if r.bead else ""
+    ticket = f" {r.ticket}" if r.ticket else ""
     kind = " [ai]" if r.kind == "ai" else ""
-    print(f"{r.status:<6}{bead}{kind} {r.id}: {r.title}")
+    print(f"{r.status:<6}{ticket}{kind} {r.id}: {r.title}")
     print(f"       {r.folder}")
 
 
@@ -580,7 +582,7 @@ def file_reports(args: argparse.Namespace, root: Path) -> int:
     todo = [
         r
         for r in (chosen or reports(root))
-        if r is not None and r.status == "open" and not r.bead
+        if r is not None and r.status == "open" and not r.ticket
     ]
     if not todo:
         print("bugs: no open reports to file")
@@ -590,81 +592,14 @@ def file_reports(args: argparse.Namespace, root: Path) -> int:
             print(f"would file {r.id}: {r.title}")
             continue
         try:
-            bead = file_bead(r)
-            update(r, status="filed", bead=bead)
+            ticket = file_ticket(r)
+            update(r, status="filed", ticket=ticket)
+            attach_missing(r, ticket)
         except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
             print(f"bugs: {error}", file=sys.stderr)
             return 1
-        print(f"{bead} {r.id}: {r.title}")
+        print(f"{ticket} {r.id}: {r.title}")
     return 0
-
-
-def stage_bundle(archive: zipfile.ZipFile, staging: Path) -> list[str]:
-    """Validates the v1 manifest and stages only recognized, bounded report files."""
-    entries = archive.infolist()
-    names = {entry.filename for entry in entries}
-    if (
-        len(entries) != len(names)
-        or len(entries) > 10_000
-        or sum(entry.file_size for entry in entries) > 1024**3
-        or "manifest.json" not in names
-        or archive.getinfo("manifest.json").file_size > 1024**2
-    ):
-        raise ValueError("invalid or oversized report bundle")
-    manifest = json.loads(archive.read("manifest.json"))
-    if (
-        not isinstance(manifest, dict)
-        or manifest.get("format") != "beryl-bug-reports"
-        or manifest.get("version") != 1
-    ):
-        raise ValueError("unsupported report bundle format")
-    ids = manifest.get("reports")
-    if not isinstance(ids, list) or not all(
-        isinstance(key, str) and REPORT_ID.fullmatch(key) for key in ids
-    ):
-        raise ValueError("invalid report IDs")
-    keys = set(ids)
-    if len(keys) != len(ids):
-        raise ValueError("duplicate report IDs")
-
-    for name in names - {"manifest.json"}:
-        parts = name.split("/")
-        if (
-            len(parts) != 3
-            or parts[0] != "reports"
-            or parts[1] not in keys
-            or parts[2] not in BUNDLE_FILES
-        ):
-            raise ValueError(f"unexpected report file {name!r}")
-        _, key, filename = parts
-        folder = staging / key
-        folder.mkdir(exist_ok=True)
-        with archive.open(name) as source, (folder / filename).open("wb") as target:
-            shutil.copyfileobj(source, target)
-    for key in ids:
-        report = load(staging / key)
-        if report is None or report.fields.get("id") != key:
-            raise ValueError(f"missing or invalid report {key}")
-        # Sender-side filing state has no authority in this tracker; `import_cmd`
-        # restores `filed` only for a report this tracker has a ticket for.
-        update(report, status="open", bead="", fixed="", fix="")
-    return ids
-
-
-def adopt_report(staged: Path, root: Path) -> bool:
-    """Moves a validated staged report into local triage, unless it is already known."""
-    key = staged.name
-    if not REPORT_ID.fullmatch(key):
-        raise ValueError(f"invalid report ID {key!r}")
-    report = load(staged)
-    if report is None or report.fields.get("id") != key:
-        raise ValueError(f"missing or invalid report {key}")
-    root.mkdir(parents=True, exist_ok=True)
-    with system.file_lock(root / ".triage.lock"):
-        if (root / key).exists() or (root / DONE / key).exists():
-            return False
-        staged.rename(root / key)
-    return True
 
 
 def report_issues(issues: list[dict[str, Any]]) -> dict[str, str]:
@@ -679,45 +614,10 @@ def report_issues(issues: list[dict[str, Any]]) -> dict[str, str]:
     return found
 
 
-def filed_beads() -> dict[str, str]:
+def filed_tickets() -> dict[str, str]:
     """Tickets already filed for a report, including those filed on another machine. Raises
     `TicketError` when the tickets cannot be listed."""
     return report_issues(ignite_ticket("list", "--all", "--label", LABEL))
-
-
-def import_cmd(args: argparse.Namespace) -> int:
-    root = bugs_dir()
-    root.mkdir(parents=True, exist_ok=True)
-    try:
-        with tempfile.TemporaryDirectory(dir=root, prefix=".import-") as temp:
-            staging = Path(temp)
-            with zipfile.ZipFile(args.bundle) as archive:
-                keys = stage_bundle(archive, staging)
-            try:
-                beads = filed_beads()
-            except (OSError, TicketError) as error:
-                print(
-                    f"bugs: can't list filed reports, importing as open: {error}",
-                    file=sys.stderr,
-                )
-                beads = {}
-            for key in keys:
-                # The sender's `bead:` field isn't trusted, but a ticket in this tracker
-                # labeled with the report's ID is: the report was filed already.
-                bead = beads.get(key, "")
-                if bead:
-                    report = load(staging / key)
-                    if report is not None:
-                        update(report, status="filed", bead=bead)
-                filed = f" (filed as {bead})" if bead else ""
-                if adopt_report(staging / key, root):
-                    print(f"imported {key}{filed}")
-                else:
-                    print(f"already saved {key}")
-    except (OSError, ValueError, RuntimeError, zipfile.BadZipFile) as error:
-        print(f"bugs: {error}", file=sys.stderr)
-        return 1
-    return 0
 
 
 def done_cmd(args: argparse.Namespace) -> int:
@@ -750,11 +650,14 @@ def finish_reports(args: argparse.Namespace, root: Path) -> int:
         if r.folder.parent.name != DONE:
             (root / DONE).mkdir(parents=True, exist_ok=True)
             r.folder.rename(root / DONE / r.folder.name)
-        print(f"done {r.id}" + (f" ({r.bead})" if r.bead else ""))
+        print(f"done {r.id}" + (f" ({r.ticket})" if r.ticket else ""))
     return code
 
 
 def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    # Both build on this module, so they are imported once it is loaded.
+    from . import bug_bundles, bug_receiver
+
     p = sub.add_parser(
         "bugs", help="the app's bug reports: list, file as tickets, done"
     )
@@ -780,7 +683,12 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
         help="save reports from a ZIP for local triage, keeping tickets filed here",
     )
     v.add_argument("bundle", type=Path)
-    v.set_defaults(func=import_cmd)
+    v.set_defaults(func=bug_bundles.import_cmd)
+    bug_receiver.register(
+        verbs.add_parser(
+            "serve", help="receive the reports phones upload and file a ticket for each"
+        )
+    )
     v = verbs.add_parser("done", help="mark reports fixed and move them to done/")
     v.add_argument("reports", nargs="+", help="report ids or their tickets")
     v.add_argument("--commit", help="the fixing commit (required)")

@@ -442,6 +442,36 @@ pub unsafe extern "C" fn beryl_client_next_request(
     true
 }
 
+/// Writes a bundle of the one bug report in the folder `report_folder` to the file
+/// `destination`, atomically (`beryl_session::bugs::archive::write_one`). Returns false, after
+/// printing why, when either path is NULL or the bundle cannot be written. It takes no app, so
+/// the iOS host calls it on its upload queue.
+///
+/// # Safety
+///
+/// Each path must be NULL or valid and NUL-terminated for the length of the call.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_bug_archive(
+    report_folder: *const c_char,
+    destination: *const c_char,
+) -> bool {
+    // SAFETY: the host's paths, as documented.
+    let (Some(folder), Some(destination)) = (unsafe { optional(report_folder) }, unsafe {
+        optional(destination)
+    }) else {
+        report("beryl_bug_archive: a path is NULL");
+        return false;
+    };
+    match beryl_session::bugs::archive::write_one(Path::new(&folder), Path::new(&destination)) {
+        Ok(()) => true,
+        Err(error) => {
+            report(&format!("the bug report {folder} was not bundled: {error}"));
+            false
+        }
+    }
+}
+
 /// Draws into an offscreen target of `width` by `height` pixels in place of a native surface,
 /// for the test of the header (`tests/c/header.c`), which has no view to give. Declared in
 /// `tests/c/offscreen.h`, not in the hosts' header, and left out of phone and release builds.

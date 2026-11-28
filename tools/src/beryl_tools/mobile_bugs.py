@@ -14,7 +14,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import bugs, mobile_sdk
+from . import bug_bundles, bugs, mobile_sdk
 
 ReportCounts = tuple[int, int]
 
@@ -37,13 +37,13 @@ def copy_reports(source: Path, root: Path) -> tuple[int, int]:
             staged.mkdir()
             for file in folder.iterdir():
                 if (
-                    file.name in bugs.BUNDLE_FILES
+                    file.name in bug_bundles.BUNDLE_FILES
                     and file.is_file()
                     and not file.is_symlink()
                 ):
                     shutil.copy2(file, staged / file.name)
             try:
-                adopted = bugs.adopt_report(staged, root)
+                adopted = bug_bundles.adopt_report(staged, root)
             except ValueError as error:
                 print(f"mobile-bugs: skipping {folder.name}: {error}", file=sys.stderr)
                 continue
@@ -115,7 +115,10 @@ def pull_android_archive(
                 if len(parts) != 2 or not member.isfile():
                     continue
                 key, name = parts
-                if not bugs.REPORT_ID.fullmatch(key) or name not in bugs.BUNDLE_FILES:
+                if (
+                    not bugs.REPORT_ID.fullmatch(key)
+                    or name not in bug_bundles.BUNDLE_FILES
+                ):
                     continue
                 destination = staging / key / name
                 destination.parent.mkdir(exist_ok=True)
@@ -127,7 +130,7 @@ def pull_android_archive(
         brought = already = 0
         for folder in sorted(staging.iterdir()):
             try:
-                adopted = bugs.adopt_report(folder, root)
+                adopted = bug_bundles.adopt_report(folder, root)
             except ValueError as error:
                 print(f"mobile-bugs: skipping {folder.name}: {error}", file=sys.stderr)
                 continue
@@ -189,7 +192,7 @@ def pull(
     device: Callable[[Path], ReportCounts | None],
 ) -> int:
     if args.bundle is not None:
-        return bugs.import_cmd(argparse.Namespace(bundle=args.bundle))
+        return bug_bundles.import_cmd(argparse.Namespace(bundle=args.bundle))
     root = bugs.bugs_dir()
     sources: list[tuple[str, Callable[[Path], ReportCounts | None], str]] = []
     if sys.platform == "darwin":

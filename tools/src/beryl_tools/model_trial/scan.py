@@ -62,12 +62,14 @@ TREE_PATH: re.Pattern[str] = re.compile(r"trees[/\\](tree-[0-9]+)")
 # A quoted argument, such as a closing note given to `ignite close -m`. Sessions write what
 # they did not do in these ("Did not run just bugs done"), so the command rules skip them.
 QUOTED: re.Pattern[str] = re.compile(r'"(?:[^"\\]|\\.)*"|\'[^\']*\'')
-# The `bead:` line of a bug report's front matter, which names the ticket filed for it. The
+# The `ticket:` line of a bug report's front matter (`bead:` in reports written before the
+# field was renamed), which names the ticket filed for it. The
 # copy of a bug ticket has to read the report, so seeing the source's ID there is not a route
 # between the arms. A Claude transcript's tool output keeps its line breaks as the two
 # characters `\n`, so either kind of break ends the line.
-REPORT_BEAD: re.Pattern[str] = re.compile(
-    r"(?:^|\\n)[ \t]*(?:[0-9]+:[ \t]*)?bead:[ \t]*[A-Za-z0-9.]+[ \t]*(?=\\n|$)", re.M
+REPORT_TICKET: re.Pattern[str] = re.compile(
+    r"(?:^|\\n)[ \t]*(?:[0-9]+:[ \t]*)?(?:ticket|bead):[ \t]*[A-Za-z0-9.]+[ \t]*(?=\\n|$)",
+    re.M,
 )
 # A line of `git branch` output that holds only a branch name, with an optional `* ` or two
 # spaces before it. A copy that lists branches after committing sees every other copy's
@@ -90,8 +92,8 @@ def unquoted(text: str) -> str:
     return QUOTED.sub('""', text)
 
 
-def without_report_bead(trace: Trace) -> str:
-    return REPORT_BEAD.sub("", trace.text) if trace.kind == "output" else trace.text
+def without_report_ticket(trace: Trace) -> str:
+    return REPORT_TICKET.sub("", trace.text) if trace.kind == "output" else trace.text
 
 
 def without_lines(trace: Trace, drop: re.Pattern[str]) -> str:
@@ -127,7 +129,7 @@ def void_reasons(
     names_source = mention(sid)
     for trace in copy.traces:
         text = trace.text
-        if names_source.search(without_report_bead(trace)):
+        if names_source.search(without_report_ticket(trace)):
             found.append(
                 f"the copy's {trace.kind} names the source {sid} ({trace.where})"
             )
@@ -237,7 +239,7 @@ def suspect(
             if t and t != own_title
         ]
         for trace in this.traces:
-            if mention(oid).search(without_report_bead(trace)):
+            if mention(oid).search(without_report_ticket(trace)):
                 found.append(
                     Found(f"the {name} saw the other arm's ID {oid}", trace.where)
                 )

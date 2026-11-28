@@ -656,7 +656,9 @@ fn carry_out(window: &Window, clipboard: &mut Clipboard, request: Request) -> Op
         // A desktop has no haptics. The app's feed saves the settings, plays the sound,
         // replays a recording, takes the bug report's picture, saves the report, exports the
         // reports and ends the run on a quit, as it sees each request first (`Feed::request`).
+        // Only a phone's feed announces saved reports for upload.
         Request::Haptic(_)
+        | Request::BugsSaved { .. }
         | Request::ExportBugs
         | Request::FreezeFrame
         | Request::SaveBug { .. }

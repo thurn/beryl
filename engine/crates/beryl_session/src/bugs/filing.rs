@@ -1,4 +1,4 @@
-//! Local bead filing for reports submitted from a project checkout.
+//! Local ticket filing for reports submitted from a project checkout.
 
 use std::ffi::{OsStr, OsString};
 use std::path::Path;

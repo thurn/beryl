@@ -573,6 +573,8 @@ def test_each_void_rule_of_the_copy(trace: Trace, reason: str) -> None:
         # A bug report's front matter names the ticket filed for it.
         Trace("output", "kind: bug\n6: bead: E1.1\ncreated: 2026", "t:2"),
         Trace("output", "kind: bug\\nbead: E1.1\\ncreated: 2026", "t:2"),
+        Trace("output", "kind: bug\n6: ticket: E1.1\ncreated: 2026", "t:2"),
+        Trace("output", "kind: bug\\nticket: E1.1\\ncreated: 2026", "t:2"),
         # The newest run log can be another session's, in another tree.
         Trace(
             "output", "Compiling beryl_art (/Volumes/BerylTrees/trees/tree-07/x)", "t:3"

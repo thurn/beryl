@@ -288,7 +288,9 @@ impl NativeSurface {
     /// surface.
     pub fn next_request(&mut self) -> Option<Request> {
         match &mut self.state {
-            State::Running(running) => running.frames.client().next_request(),
+            // Through the frame loop, as the desktop host drains them, so that the feed sees
+            // each request first (it saves a bug report) and can add its own.
+            State::Running(running) => running.frames.next_request(),
             _ => None,
         }
     }

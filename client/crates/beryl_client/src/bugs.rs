@@ -61,6 +61,11 @@ pub struct Bugs {
     replayed: Option<Replayed>,
     /// The host's inbox, which a report written on a thread of its own answers.
     inbox: Option<Inbox>,
+    /// Whether the host uploads saved reports (a phone's), and so is told the folder with
+    /// `Request::BugsSaved` at the start and after each save.
+    uploads: bool,
+    /// Whether that request is due.
+    announce: bool,
 }
 
 impl Bugs {
@@ -78,7 +83,27 @@ impl Bugs {
             views: VecDeque::new(),
             replayed: None,
             inbox: None,
+            uploads: false,
+            announce: false,
         }
+    }
+
+    /// The same, for a host that uploads the reports it saves: the first request it is given
+    /// is `Request::BugsSaved`, and another follows each report saved.
+    #[must_use]
+    pub fn uploading(self) -> Self {
+        Self {
+            uploads: true,
+            announce: true,
+            ..self
+        }
+    }
+
+    /// The `Request::BugsSaved` that is due, once.
+    pub fn announcement(&mut self) -> Option<Request> {
+        std::mem::take(&mut self.announce).then(|| Request::BugsSaved {
+            folder: self.folder.clone(),
+        })
     }
 
     /// Answers reports written on a thread of their own through `inbox`.
@@ -94,8 +119,12 @@ impl Bugs {
         Self::new(dirs.map_or_else(bugs::dir, |dirs| dirs.bugs))
     }
 
-    /// Keeps a view the client was given, for the report's `fixture.json`.
+    /// Keeps a view the client was given, for the report's `fixture.json`, and notes a report
+    /// saved for upload.
     pub fn seen(&mut self, input: &Input) {
+        if matches!(input, Input::BugSaved(Ok(()))) && self.uploads {
+            self.announce = true;
+        }
         if let Input::Update(update) = input {
             if self.views.len() == VIEWS {
                 self.views.pop_front();

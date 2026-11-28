@@ -1,6 +1,7 @@
 import gzip
 import json
 import subprocess
+import threading
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -10,7 +11,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from beryl_tools import bugs, cli
+from beryl_tools import bug_bundles, bugs, cli
 
 REPORT = """---
 id: 20261108-143012-arrow-jumps
@@ -79,36 +80,48 @@ def test_lists_games_per_day_without_reports(
 
 
 class Ignite:
-    """A stand-in for the `ignite` command: lists `issues` and creates tickets, recording each
-    created ticket's title, labels, allocation and body."""
+    """A stand-in for the `ignite` command: lists `issues`, creates epics and tickets through
+    batches (the same request key gives the same ticket), and records each created ticket's
+    title, labels, allocation, parent, body and the files attached to it. Each verb in `fail`
+    fails once, the first time it is run."""
 
     def __init__(self, issues: Sequence[dict[str, Any]], created: str) -> None:
         self.issues: list[dict[str, Any]] = list(issues)
         self.created = created
         self.tickets: list[dict[str, Any]] = []
+        self.keys: dict[str, str] = {}
         self.commands: list[list[str]] = []
         self.attached: dict[str, list[str]] = {}
         self.attach_commands: list[list[str]] = []
+        self.fail: list[str] = []
+        self.lock = threading.Lock()
 
     def run(
         self, argv: list[str], **_kwargs: object
     ) -> subprocess.CompletedProcess[str]:
+        with self.lock:
+            return self.answer(argv)
+
+    def answer(self, argv: list[str]) -> subprocess.CompletedProcess[str]:
         self.commands.append(argv)
         assert argv[:3] == ["ignite", "--json", "ticket"]
         verb, rest = argv[3], argv[4:]
+        if verb in self.fail:
+            self.fail.remove(verb)
+            return subprocess.CompletedProcess(argv, 1, "", "hub unreachable")
         if verb == "list":
             assert rest[-2] == "--label"
             out: object = [
                 issue for issue in self.issues if rest[-1] in issue["labels"]
             ]
         elif verb == "batch":
-            [operation] = json.loads(Path(rest[0]).read_text())["ops"]
-            epic = operation["fields"]
+            batch = json.loads(Path(rest[0]).read_text())
+            [operation] = batch["ops"]
             assert operation["op"] == "create"
-            assert operation["request_key"] == epic["labels"][0]
-            epic["id"] = f"E{len(self.issues) + 1}"
-            self.issues.append(epic)
-            out = {"results": [{"id": epic["id"]}]}
+            key = operation["request_key"]
+            if key not in self.keys:
+                self.keys[key] = self.create(operation, batch.get("independent"))
+            out = {"results": [{"id": self.keys[key]}]}
         elif verb == "attachment":
             assert rest[0] == "list"
             out = {
@@ -117,31 +130,40 @@ class Ignite:
                     for name in self.attached.get(rest[1], [])
                 ]
             }
-        elif verb == "attach":
+        else:
+            assert verb == "attach"
             files = [a for a in rest[1:] if a != "--no-comment"]
             self.attached.setdefault(rest[0], []).extend(Path(f).name for f in files)
             self.attach_commands.append(rest)
+            for ticket in self.tickets:
+                if ticket["id"] == rest[0]:
+                    ticket["attach"].extend(files)
             out = {"id": rest[0]}
-        else:
-            assert verb == "create"
-            option = lambda name: rest[rest.index(name) + 1]  # noqa: E731
-            self.tickets.append(
-                {
-                    "title": rest[0],
-                    "type": option("--type"),
-                    "allocation": (
-                        int(option("--allocation")) if "--allocation" in rest else None
-                    ),
-                    "labels": option("--labels").split(","),
-                    "body": Path(option("--body-file")).read_text(),
-                    "attach": [
-                        rest[i + 1] for i, a in enumerate(rest) if a == "--attach"
-                    ],
-                    "parent": option("--parent") if "--parent" in rest else None,
-                }
-            )
-            out = {"results": [{"id": self.created}]}
         return subprocess.CompletedProcess(argv, 0, json.dumps(out), "")
+
+    def create(self, operation: dict[str, Any], independent: object) -> str:
+        fields = operation["fields"]
+        if fields["type"] == "epic":
+            assert operation["request_key"] == fields["labels"][0]
+            epics = sum(1 for issue in self.issues if issue.get("type") == "epic")
+            fields["id"] = f"E{epics + 1}"
+            self.issues.append(fields)
+            return str(fields["id"])
+        assert operation["request_key"] == fields["labels"][1]
+        assert independent is True
+        ticket = {
+            "id": self.created if not self.tickets else f"by-x{len(self.tickets) + 1}",
+            "title": fields["title"],
+            "type": fields["type"],
+            "allocation": fields.get("allocation"),
+            "labels": fields["labels"],
+            "body": fields["body"],
+            "parent": operation.get("parent"),
+            "attach": [],
+        }
+        self.tickets.append(ticket)
+        self.issues.append({"id": ticket["id"], "labels": ticket["labels"]})
+        return str(ticket["id"])
 
 
 def fake_ignite(
@@ -171,7 +193,7 @@ def test_file_and_done(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert calls[0]["allocation"] == 0, "a report waits for the planner's review"
     assert calls[0]["parent"] is None
     filed = bugs.load(folder)
-    assert filed is not None and filed.status == "filed" and filed.bead == "by-x1"
+    assert filed is not None and filed.status == "filed" and filed.ticket == "by-x1"
     # Filed once only.
     assert cli.main(["bugs", "file"]) == 0 and len(calls) == 1
 
@@ -227,7 +249,7 @@ def test_client_reports_from_a_run_share_one_epic(
         assert saved is not None
         bugs.update(saved, client_run=run)
         assert cli.main(["bugs", "file", folder.name]) == 0
-        epic = ignite.issues[-1]
+        epic = [i for i in ignite.issues if i.get("type") == "epic"][-1]
         assert epic["type"] == "epic" and epic["allocation"] == 0
         assert epic["labels"] == [f"bug-report-run:{run}"]
         assert ignite.tickets[-1]["parent"] == epic["id"]
@@ -248,7 +270,7 @@ def test_client_reports_from_a_run_share_one_epic(
             == 0
         )
 
-    assert len(ignite.issues) == 2
+    assert len([i for i in ignite.issues if i.get("type") == "epic"]) == 2
     assert [ticket["parent"] for ticket in ignite.tickets] == ["E1", "E1", "E2"]
     assert all(ticket["allocation"] is None for ticket in ignite.tickets)
 
@@ -308,9 +330,9 @@ def test_file_attaches_the_capture_and_the_end_of_the_frame_log(
 
     def record(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
         # The gzip lives in a scratch folder that is gone once filing ends.
-        for i, arg in enumerate(argv):
-            if arg == "--attach" and argv[i + 1].endswith(".gz"):
-                sent["frames"] = gzip.decompress(Path(argv[i + 1]).read_bytes())
+        for arg in argv:
+            if arg.endswith(".gz"):
+                sent["frames"] = gzip.decompress(Path(arg).read_bytes())
         return run(argv, **kwargs)
 
     monkeypatch.setattr(bugs.subprocess, "run", record)
@@ -370,7 +392,7 @@ def test_attach_adds_what_filed_tickets_lack(
     assert len(ignite.attach_commands) == count
 
 
-def test_an_ai_report_files_an_incident_bead(
+def test_an_ai_report_files_an_incident_ticket(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("BERYL_BUGS", str(tmp_path))
@@ -410,7 +432,7 @@ def test_spec_viewer_report_files_reproduction_context(
     assert "1280×800 CSS px at 2× scale" in body
     assert ignite.tickets[0]["labels"][-1] == "spec-viewer"
     saved = bugs.load(folder)
-    assert saved is not None and saved.bead == "by-viewer"
+    assert saved is not None and saved.ticket == "by-viewer"
 
 
 def test_playground_report_names_its_card_and_variant(
@@ -435,7 +457,7 @@ def test_playground_report_names_its_card_and_variant(
     )
 
 
-def test_retry_recovers_existing_bead(
+def test_retry_recovers_existing_ticket(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("BERYL_BUGS", str(tmp_path))
@@ -449,7 +471,7 @@ def test_retry_recovers_existing_bead(
     assert ignite.tickets == []
     saved = bugs.load(folder)
     assert (
-        saved is not None and saved.status == "filed" and saved.bead == "by-recovered"
+        saved is not None and saved.status == "filed" and saved.ticket == "by-recovered"
     )
 
 
@@ -468,14 +490,16 @@ def test_import_resets_sender_status_and_preserves_evidence(
         )
         archive.writestr(
             f"reports/{key}/report.md",
-            REPORT.replace("status: open\nbead:", "status: filed\nbead: by-sender"),
+            # A report written before `bead:` was renamed `ticket:`.
+            REPORT.replace("status: open\nticket:", "status: filed\nbead: by-sender"),
         )
         archive.writestr(f"reports/{key}/replay.json", "{}")
 
     assert cli.main(["bugs", "import", str(bundle)]) == 0
     folder = root / key
     saved = bugs.load(folder)
-    assert saved is not None and saved.status == "open" and not saved.bead
+    assert saved is not None and saved.status == "open" and not saved.ticket
+    assert "bead:" not in (folder / "report.md").read_text()
     assert (folder / "replay.json").read_text() == "{}"
     assert (
         cli.main(
@@ -492,7 +516,7 @@ def test_import_resets_sender_status_and_preserves_evidence(
     assert not (root / "unexpected").exists()
 
 
-def test_import_keeps_a_bead_this_tracker_has(
+def test_import_keeps_a_ticket_this_tracker_has(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = tmp_path / "bugs"
@@ -511,11 +535,11 @@ def test_import_keeps_a_bead_this_tracker_has(
                 }
             ),
         )
-        for key, bead in ((synced, "by-sender"), (unsynced, "by-missing")):
+        for key, ticket in ((synced, "by-sender"), (unsynced, "by-missing")):
             archive.writestr(
                 f"reports/{key}/report.md",
                 REPORT.replace("20261108-143012-arrow-jumps", key).replace(
-                    "status: open\nbead:", f"status: filed\nbead: {bead}"
+                    "status: open\nticket:", f"status: filed\nticket: {ticket}"
                 ),
             )
 
@@ -529,8 +553,8 @@ def test_import_keeps_a_bead_this_tracker_has(
     assert cli.main(["bugs", "import", str(bundle)]) == 0
     kept = bugs.load(root / synced)
     reset = bugs.load(root / unsynced)
-    assert kept is not None and kept.status == "filed" and kept.bead == "by-local"
-    assert reset is not None and reset.status == "open" and not reset.bead
+    assert kept is not None and kept.status == "filed" and kept.ticket == "by-local"
+    assert reset is not None and reset.status == "open" and not reset.ticket
 
 
 def test_import_with_unavailable_tracker_imports_as_open(
@@ -553,4 +577,61 @@ def test_import_with_unavailable_tracker_imports_as_open(
     monkeypatch.setattr(bugs.subprocess, "run", unavailable)
     assert cli.main(["bugs", "import", str(bundle)]) == 0
     saved = bugs.load(root / key)
-    assert saved is not None and saved.status == "open" and not saved.bead
+    assert saved is not None and saved.status == "open" and not saved.ticket
+
+
+def bundle(path: Path, version: int, files: dict[str, str]) -> Path:
+    """A bundle of the one report `REPORT` describes, holding `files` beside its report.md."""
+    key = "20261108-143012-arrow-jumps"
+    with ZipFile(path, "w") as archive:
+        archive.writestr(
+            "manifest.json",
+            json.dumps(
+                {"format": "beryl-bug-reports", "version": version, "reports": [key]}
+            ),
+        )
+        archive.writestr(f"reports/{key}/report.md", REPORT)
+        for name, text in files.items():
+            archive.writestr(f"reports/{key}/{name}", text)
+    return path
+
+
+@pytest.mark.parametrize("version", [1, 2])
+def test_stage_bundle_reads_both_versions(tmp_path: Path, version: int) -> None:
+    staged = tmp_path / "staged"
+    staged.mkdir()
+    with ZipFile(bundle(tmp_path / "b.zip", version, {"replay.json": "{}"})) as archive:
+        assert bug_bundles.stage_bundle(archive, staged) == [
+            "20261108-143012-arrow-jumps"
+        ]
+    assert (staged / "20261108-143012-arrow-jumps" / "replay.json").is_file()
+
+
+def test_stage_bundle_keeps_the_client_files_of_version_2_only(tmp_path: Path) -> None:
+    files = {"tree.txt": "tree", "frames.jsonl": "{}\n"}
+    staged = tmp_path / "v2"
+    staged.mkdir()
+    with ZipFile(bundle(tmp_path / "v2.zip", 2, files)) as archive:
+        bug_bundles.stage_bundle(archive, staged)
+    folder = staged / "20261108-143012-arrow-jumps"
+    assert (folder / "tree.txt").read_text() == "tree"
+    assert (folder / "frames.jsonl").read_text() == "{}\n"
+
+    staged = tmp_path / "v1"
+    staged.mkdir()
+    with ZipFile(bundle(tmp_path / "v1.zip", 1, files)) as archive:
+        with pytest.raises(ValueError, match="unexpected report file"):
+            bug_bundles.stage_bundle(archive, staged)
+
+
+def test_a_report_named_bead_reads_and_rewrites_as_ticket(tmp_path: Path) -> None:
+    folder = report(tmp_path)
+    md = folder / "report.md"
+    md.write_text(md.read_text().replace("ticket:", "bead: by-old"))
+    saved = bugs.load(folder)
+    assert saved is not None and saved.ticket == "by-old"
+    bugs.update(saved, ticket="by-new")
+    text = md.read_text()
+    assert "ticket: by-new" in text and "bead" not in text
+    again = bugs.load(folder)
+    assert again is not None and again.ticket == "by-new"

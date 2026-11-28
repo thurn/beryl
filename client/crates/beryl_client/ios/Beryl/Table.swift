@@ -18,6 +18,8 @@ final class TableController: UIViewController {
     private var passed: (width: UInt32, height: UInt32, scale: Float, insets: UIEdgeInsets)?
     /// The native field behind the field being edited, which shows the keyboard.
     let textEntry = TextEntry()
+    /// Uploads saved bug reports, when the build names an endpoint.
+    let bugUploader = BugUploader()
     /// The height in points of the keyboard over the view's bottom, or 0 while it is down. The
     /// library is told it as the bottom of the safe area, so that it lays the edited field out
     /// above the keyboard.
@@ -253,6 +255,7 @@ final class TableController: UIViewController {
     @objc private func background() {
         foregrounded = false
         passed = nil
+        bugUploader.background()
         if let app {
             beryl_client_lifecycle(app, UInt32(BERYL_SUSPENDED))
             beryl_client_surface_lost(app)
@@ -265,6 +268,7 @@ final class TableController: UIViewController {
 
     @objc private func foreground() {
         foregrounded = true
+        bugUploader.foreground()
         guard let app else { return }
         beryl_client_lifecycle(app, UInt32(BERYL_RESUMED))
         attach()
@@ -282,7 +286,7 @@ final class TableController: UIViewController {
         // let the headless smoke drive the same handlers as UIKit and the Rust request queue.
         private func observeTestNotifications(context: UnsafeMutableRawPointer) {
             let center = CFNotificationCenterGetDarwinNotifyCenter()
-            for name in ["memory-warning", "share", "haptic", "open-url"] {
+            for name in ["memory-warning", "share", "haptic", "open-url", "save-bug"] {
                 CFNotificationCenterAddObserver(
                     center, context,
                     { _, observer, name, _, _ in

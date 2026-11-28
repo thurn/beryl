@@ -145,6 +145,8 @@ def ios_app(sdk: str, release: bool, sign: bool, tests: bool = False) -> Path:
                 *worker_limit("-jobs"),
                 f"BERYL_CLIENT_LIB_DIR={lib}",
                 f"BERYL_CLIENT_CRATE_DIR={CRATE}",
+                # Where the app uploads saved bug reports; empty turns uploading off.
+                f"BERYL_BUG_ENDPOINT={os.environ.get('BERYL_BUG_ENDPOINT', '')}",
                 "build-for-testing" if tests else "build",
             ],
             check=False,

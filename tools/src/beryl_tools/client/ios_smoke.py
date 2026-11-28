@@ -41,6 +41,11 @@ def ios_smoke_arguments(parser: argparse.ArgumentParser) -> None:
         help="run the UI test that touches, rotates and idles a live game instead of a replay",
     )
     mode.add_argument(
+        "--upload",
+        action="store_true",
+        help="save a bug report offline and check it is uploaded once on the next foreground",
+    )
+    mode.add_argument(
         "--game",
         choices=("wu-control", "forgetful-fish"),
         help="play a whole seeded game of this deck against the AI and check its result",
@@ -56,6 +61,10 @@ def run_ios_smoke(args: argparse.Namespace) -> int:
         from .ios_touch import run_ios_touch
 
         return run_ios_touch()
+    if args.upload:
+        from .ios_upload import run_ios_upload
+
+        return run_ios_upload()
     label = "ios-smoke --lifecycle" if args.lifecycle else "ios-smoke"
     bundle = ios_app("iphonesimulator", release=False, sign=False)
     run = out_dir("phone") / f"{run_name()}-ios"

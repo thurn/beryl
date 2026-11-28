@@ -1,5 +1,10 @@
-//! Version 1 report bundles contain a manifest and the known evidence files for each report.
-//! The format is independent of the file picker or any future transport.
+//! Report bundles: a ZIP of `manifest.json` and `reports/<id>/<file>` for the known evidence
+//! files of each report. The format is independent of the file picker or the transport: the
+//! desktop's export writes one, and a phone uploads one per report to `by bugs serve`.
+//!
+//! Version 2 is version 1 with `tree.txt`, `frames.jsonl` and `table.jsonl` added to the files a
+//! report may hold. Every writer writes version 2, so an importer that knows only version 1
+//! rejects the bundle as an unsupported format instead of as holding an unexpected file.
 
 use std::fs::{self, File};
 use std::io::{self, Seek, Write};
@@ -19,9 +24,15 @@ const FILES: &[&str] = &[
     "fixture.json",
     "ui.json",
     "journal.jsonl",
+    "tree.txt",
+    "frames.jsonl",
+    "table.jsonl",
 ];
 
-/// Completed report folders at the root, including reports already filed as beads.
+/// The bundle format version every writer writes.
+const VERSION: u32 = 2;
+
+/// Completed report folders at the root, including reports already filed as tickets.
 /// Archived reports in `done/` are excluded.
 pub fn active(root: &Path) -> io::Result<Vec<PathBuf>> {
     let entries = match fs::read_dir(root) {
@@ -47,6 +58,12 @@ pub fn active(root: &Path) -> io::Result<Vec<PathBuf>> {
     }
     folders.sort_unstable();
     Ok(folders)
+}
+
+/// Writes a bundle of the one report in `folder` atomically at `destination`, as a phone
+/// uploads each report it saves.
+pub fn write_one(folder: &Path, destination: &Path) -> io::Result<()> {
+    save(&[folder.to_owned()], destination)
 }
 
 /// Writes an archive atomically at the chosen destination.
@@ -88,7 +105,7 @@ pub fn write(folders: &[PathBuf], target: impl Write + Seek) -> io::Result<()> {
     zip.start_file("manifest.json", options)?;
     zip.write_all(&serde_json::to_vec(&json!({
         "format": "beryl-bug-reports",
-        "version": 1,
+        "version": VERSION,
         "reports": ids,
     }))?)?;
     zip.finish()?;
@@ -118,5 +135,28 @@ mod tests {
             serde_json::from_reader(zip.by_name("manifest.json").unwrap()).unwrap();
         assert_eq!(manifest["reports"], json!(["new-report"]));
         assert!(zip.by_name("reports/new-report/replay.json").is_ok());
+    }
+
+    #[test]
+    fn single_report_bundle_holds_the_client_files() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("20260101-000000-phone");
+        fs::create_dir_all(&folder).unwrap();
+        for name in ["report.md", "tree.txt", "frames.jsonl"] {
+            fs::write(folder.join(name), name).unwrap();
+        }
+        let destination = temp.path().join("one.zip");
+        write_one(&folder, &destination).unwrap();
+        let mut zip = zip::ZipArchive::new(File::open(destination).unwrap()).unwrap();
+        let manifest: serde_json::Value =
+            serde_json::from_reader(zip.by_name("manifest.json").unwrap()).unwrap();
+        assert_eq!(manifest["version"], json!(2));
+        assert_eq!(manifest["reports"], json!(["20260101-000000-phone"]));
+        for name in ["tree.txt", "frames.jsonl"] {
+            assert!(
+                zip.by_name(&format!("reports/20260101-000000-phone/{name}"))
+                    .is_ok()
+            );
+        }
     }
 }

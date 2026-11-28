@@ -322,6 +322,10 @@ impl Feed for AppFeed {
         }
     }
 
+    fn platform_request(&mut self) -> Option<Request> {
+        self.bugs.announcement()
+    }
+
     fn request(&mut self, request: &Request) {
         match request {
             Request::Music(music) => {
@@ -496,7 +500,7 @@ pub(crate) fn surface_live_feed(
 }
 
 /// A phone's app feed of `source`, writing its frame log in `log_dir` against `display_hz`,
-/// finishing it as `finish` says and writing bug reports with `bugs`.
+/// finishing it as `finish` says and writing bug reports with `bugs`, which the host uploads.
 fn surface_app_feed(
     source: Source,
     fixture: Option<String>,
@@ -531,7 +535,7 @@ fn surface_app_feed(
         shown_first: false,
         audio: None,
         saver: None,
-        bugs,
+        bugs: bugs.uploading(),
         clock: 0,
         tier: Rc::default(),
         #[cfg(all(feature = "tools", any(unix, windows)))]

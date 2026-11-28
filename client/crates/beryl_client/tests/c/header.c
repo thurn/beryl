@@ -50,6 +50,7 @@ int beryl_client_header_test(const char *data_dir) {
     BerylRequest request;
     BerylClient *app;
     int requests = 0;
+    int bugs_saved = 0;
     config.fixture = "verbs-zones";
     config.data_dir = data_dir;
     config.stand_in = NULL;
@@ -84,9 +85,19 @@ int beryl_client_header_test(const char *data_dir) {
         return 4;
     }
     while (beryl_client_next_request(app, &request)) {
-        if (request.kind > BERYL_REQUEST_OPEN_URL || ++requests > 100) {
+        if (request.kind > BERYL_REQUEST_BUGS_SAVED || ++requests > 100) {
             return 5;
         }
+        if (request.kind == BERYL_REQUEST_BUGS_SAVED && request.text != NULL) {
+            ++bugs_saved;
+        }
+    }
+    if (bugs_saved != 1) {
+        return 6; /* the bugs folder is announced once at the start */
+    }
+    /* The data folder holds no report.md, so it is no report to bundle. */
+    if (beryl_bug_archive(NULL, NULL) || beryl_bug_archive(data_dir, data_dir)) {
+        return 7;
     }
     beryl_client_surface_lost(app);
     beryl_client_close(app);
