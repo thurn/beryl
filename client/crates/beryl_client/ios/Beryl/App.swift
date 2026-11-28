@@ -15,10 +15,10 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
-        // Ambient: Beryl's sounds mix with the player's music and respect the silent switch.
+        // Playback: Beryl's sounds play whatever the mute setting says, and stop other apps' audio.
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.ambient)
+            try session.setCategory(.playback)
             try session.setActive(true)
         } catch {
             print("beryl: the audio session could not be set up: \(error)")

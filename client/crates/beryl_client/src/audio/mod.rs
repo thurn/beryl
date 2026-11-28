@@ -238,7 +238,10 @@ fn run(output: Output, sender: &Sender<Message>, receiver: &Receiver<Message>) -
     let device = match output {
         Output::Silent => None,
         Output::Device => match open() {
-            Ok(device) => Some(device),
+            Ok(device) => {
+                eprintln!("beryl: audio output opened");
+                Some(device)
+            }
             Err(error) => {
                 eprintln!("beryl: no audio device, so the app is silent: {error}");
                 None
@@ -291,7 +294,10 @@ fn run(output: Output, sender: &Sender<Message>, receiver: &Receiver<Message>) -
                 thread.levels = levels;
                 thread.poll();
             }
-            Message::Effects(Ok(effects)) => thread.effects = Some(effects),
+            Message::Effects(Ok(effects)) => {
+                eprintln!("beryl: {} sound effects decoded", effects.len());
+                thread.effects = Some(effects);
+            }
             Message::Effects(Err(error)) => {
                 eprintln!("beryl: the sound effects could not be decoded: {error}");
             }
