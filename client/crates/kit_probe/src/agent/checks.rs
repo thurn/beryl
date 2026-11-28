@@ -13,8 +13,8 @@ use kit_frame::frame::{
     outline_corners,
 };
 use kit_scene::hit::{
-    Overlaps, bounds, contains, covering, has_free_rect, hit, intersection, is_within,
-    painted_over, visible_bounds,
+    Overlaps, PRESS_MARGIN, bounds, contains, covering, has_free_rect, hit, intersection,
+    is_within, margin_reaches, painted_over, visible_bounds,
 };
 use kit_ui::input::{Rect, Size};
 
@@ -208,8 +208,9 @@ pub fn overlap(frame: &Frame, context: &Context) -> Vec<Fault> {
 /// (its box cut to its clip) returns that element (or something inside it), and no later
 /// element of the flat layer is drawn on a panel over that centre, which a press would go
 /// through but which would cover the element's look (`hit::painted_over`). Every interactive card at rest has an uncovered area at
-/// least the profile's target size square where a hit test
-/// returns it. Cards are judged only on a frame where nothing on the table moves: a card passing
+/// least the profile's target size square where a hit test returns it, or is uncovered and at
+/// least that large with the press margin around it (`hit::margin_reaches`), as a card drawn 36
+/// points wide on a touch layout is pressed over 40. Cards are judged only on a frame where nothing on the table moves: a card passing
 /// over another covers it for a moment, which leaves no card out of reach. A hand card the
 /// pointer has up out of the fan is judged where it rests in the fan (`Frame::lifted`), as the
 /// pointer's hit test finds it: a press on a card the raised card covers moves the pointer
@@ -239,12 +240,16 @@ pub fn reachable(frame: &Frame, context: &Context) -> Vec<Fault> {
             if !still {
                 continue;
             }
-            let min = Size {
-                width: side,
-                height: side,
-            };
+            let (width, height) = (side, side);
+            let min = Size { width, height };
             let overlaps = overlaps.get_or_insert_with(|| Overlaps::new(frame));
-            if !has_free_rect(frame, overlaps, index, min) {
+            let rect = bounds(element);
+            // A card uncovered with nothing else in its margin is pressed over its box and
+            // the margin around it.
+            let with_margin = rect.width + 2.0 * PRESS_MARGIN >= width
+                && rect.height + 2.0 * PRESS_MARGIN >= height
+                && margin_reaches(frame, overlaps, index);
+            if !with_margin && !has_free_rect(frame, overlaps, index, min) {
                 let subject = subject(frame, index);
                 let over: Vec<String> = covering(frame, overlaps, index)
                     .into_iter()
@@ -255,8 +260,8 @@ pub fn reachable(frame: &Frame, context: &Context) -> Vec<Fault> {
                     Rule::Reachable,
                     context,
                     format!(
-                        "{} has no uncovered area {side} by {side} points where a press reaches \
-                         it; under {}",
+                        "{} has no uncovered area {width} by {height} points where a press \
+                         reaches it; under {}",
                         subject.describe(),
                         if over.is_empty() {
                             "nothing".to_owned()

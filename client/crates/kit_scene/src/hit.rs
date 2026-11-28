@@ -40,12 +40,19 @@ pub fn pointer(
         PointerHit::Layer(target)
     } else if layer.pointer_modal(open) {
         PointerHit::Blocked
-    } else if let Some(index) = frame.pick(point, |node| {
-        region(node)
-            || ((node.place != Place::Layer || node.pose.is_some())
-                && catches_anywhere(node)
-                && table_accepts(node))
-    }) {
+    } else if let Some(index) = frame
+        .pick(point, |node| {
+            region(node)
+                || ((node.place != Place::Layer || node.pose.is_some())
+                    && catches_anywhere(node)
+                    && table_accepts(node))
+        })
+        .or_else(|| {
+            near_card(frame, point, |node| {
+                (node.place != Place::Layer || node.pose.is_some()) && table_accepts(node)
+            })
+        })
+    {
         PointerHit::Table(index)
     } else {
         PointerHit::Empty
@@ -59,10 +66,68 @@ pub(crate) fn hit_where(
     point: Vec2,
     accepts: impl Fn(&Resolved) -> bool,
 ) -> Option<u32> {
-    let index = frame.pick(point, |element| {
-        catches_anywhere(element) && accepts(element)
-    })?;
+    let index = frame
+        .pick(point, |element| catches_anywhere(element) && accepts(element))
+        .or_else(|| near_card(frame, point, &accepts))?;
     Some(redirect(frame, point, index))
+}
+
+/// How far outside a card, in logical points, a press still reaches it where nothing else
+/// catches the press: half the least gap between two cards of a row, so that the margins of
+/// neighbouring cards never overlap. A card on a touch layout may be drawn shorter than a
+/// finger's target, and its press area is then the card and this margin around it.
+pub const PRESS_MARGIN: f32 = 2.0;
+
+/// The card a press at `point` reaches through its margin when it reaches nothing itself: of
+/// the cards that catch a press and that `accepts`, the one whose box grown by `PRESS_MARGIN`
+/// holds `point` and lies nearest it, the topmost of equally near ones.
+fn near_card(frame: &Frame, point: Vec2, accepts: impl Fn(&Resolved) -> bool) -> Option<u32> {
+    let mut best: Option<(f32, u32)> = None;
+    for (index, element) in frame.resolved.iter().enumerate() {
+        if element.role != Role::Card || !catches_anywhere(element) || !accepts(element) {
+            continue;
+        }
+        let rect = bounds(element);
+        let dx = (rect.x - point.x).max(point.x - rect.x - rect.width).max(0.0);
+        let dy = (rect.y - point.y).max(point.y - rect.y - rect.height).max(0.0);
+        let distance = dx.max(dy);
+        if distance > PRESS_MARGIN {
+            continue;
+        }
+        let index = index as u32;
+        let nearer = best.is_none_or(|(least, other)| {
+            distance < least || (distance == least && frame.compare_paint(index, other).is_gt())
+        });
+        if nearer {
+            best = Some((distance, index));
+        }
+    }
+    best.map(|(_, index)| index)
+}
+
+/// Whether a press anywhere in element `index`'s box grown by `PRESS_MARGIN` reaches it: it
+/// is a card, nothing that catches a press is drawn over any part of it, and nothing but its
+/// own descendants and ancestors catches a press in its margin. `overlaps` must have been
+/// built from `frame`.
+#[must_use]
+pub fn margin_reaches(frame: &Frame, overlaps: &Overlaps, index: u32) -> bool {
+    let element = &frame.resolved[index as usize];
+    if element.role != Role::Card || !catches_anywhere(element) {
+        return false;
+    }
+    let rect = bounds(element);
+    let grown = Rect {
+        x: rect.x - PRESS_MARGIN,
+        y: rect.y - PRESS_MARGIN,
+        width: rect.width + 2.0 * PRESS_MARGIN,
+        height: rect.height + 2.0 * PRESS_MARGIN,
+    };
+    overlaps.near(grown).into_iter().all(|other| {
+        other == index
+            || is_within(frame, other, index)
+            || is_within(frame, index, other)
+            || !catches_anywhere(&frame.resolved[other as usize])
+    })
 }
 
 fn redirect(frame: &Frame, point: Vec2, index: u32) -> u32 {
