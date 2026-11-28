@@ -35,7 +35,7 @@ pub struct Banded {
     /// combat damage, stays in the window where the opponent's strip is at its top edge.
     #[serde(default, deserialize_with = "nonnegative")]
     pub opponent_life_below_safe: f32,
-    /// The room the viewer's lands and other permanents keep free at the battlefield's right,
+    /// The room both players' lands and other permanents keep free at the battlefield's right,
     /// in logical points, where the prompt's buttons stack upward from the viewer's strip.
     #[serde(default, deserialize_with = "nonnegative")]
     pub dock_room: f32,

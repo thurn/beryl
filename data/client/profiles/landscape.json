@@ -11,8 +11,8 @@
       "fov_degrees": 24.29,
       "target": [0, 0, 0],
       "required": [
-        [-280, -192],
-        [280, 192]
+        [-280, -197],
+        [280, 197]
       ]
     },
     "strip": 36,
@@ -22,12 +22,12 @@
       "right": 600
     },
     "lands": {
-      "y": -147,
+      "y": -152,
       "left": -600,
       "right": -45
     },
     "others": {
-      "y": -147,
+      "y": -152,
       "left": 45,
       "right": 600
     },
@@ -46,7 +46,7 @@
       "opponent_rim_direction": [-0.3, 0.65]
     },
     "gap": 6,
-    "pile_step": [0, 4],
+    "pile_step": [0, 1],
     "beneath_step": [0.3, 0.17],
     "tray_tuning": {
       "depth": 280,
@@ -134,16 +134,27 @@
       "button_height": 44,
       "pool_offset": [-55, -8],
       "opponent_life_below_safe": 34,
-      "dock_room": 118,
+      "dock_room": 168,
       "rows_clear_piles": true,
       "phase_room": 44,
       "rows": {
-        "least_width": 37,
+        "least_width": 48,
         "land_least": 0.15,
         "land_least_height": 36,
         "land_width": 1000,
         "land_room": 0
       }
+    },
+    "order_tray": {
+      "stage_height": 393,
+      "y": 58,
+      "height": 224,
+      "half_most": 240,
+      "stack_side": 0,
+      "most": 88,
+      "least": 52,
+      "gap": 10,
+      "heading": 22
     }
   },
   "table_style": {
@@ -237,7 +248,7 @@
     },
     "opening": {
       "region": "safe_area",
-      "inset": [36, 0, 0, 0]
+      "inset": [36, 44, 0, 44]
     },
     "result": {
       "region": "safe_area"
@@ -253,7 +264,7 @@
     },
     "prompt.catalog": {
       "region": "catalog",
-      "inset": [12, 0, 0, 0]
+      "inset": [6, 0, 0, 0]
     },
     "divide.edge": {
       "region": "safe_area"
@@ -272,7 +283,7 @@
     },
     "prompt.bar": {
       "region": "prompt_area",
-      "inset": [0, 0, 0, 125],
+      "inset": [0, 0, 0, 44],
       "max_width": 480
     },
     "prompt.dock": {
@@ -289,7 +300,7 @@
       "max_height": 44,
       "align_y": "center",
       "inset": [0, 0, 0, 125],
-      "max_width": 215
+      "max_width": 330
     },
     "log": {
       "region": "log_area",
@@ -345,7 +356,7 @@
     "manual.proposals.panel": {
       "region": "play_area",
       "inset": [0, 16, 0, 16],
-      "max_width": 136,
+      "max_width": 120,
       "max_height": 176,
       "align_x": "end",
       "align_y": "center"
@@ -386,7 +397,7 @@
   "settings_quick_action_min_width": 84,
   "manual": {
     "menu_preview_width": 144,
-    "label_overlap": 16,
+    "label_overlap": 6,
     "pool_right": 32,
     "pool_width": 48,
     "pool_done_width": 84

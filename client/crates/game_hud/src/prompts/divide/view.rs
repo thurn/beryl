@@ -116,7 +116,10 @@ fn edge_share(
         .radius(space::S)
         .height(high)
         .min_width(high);
-    if let Some(bounds) = side.and_then(|side| beside(input, slot, side, (target, high), steppers))
+    // Beside the card, the share stands between its steppers, outside the card, so it takes a
+    // stepper's size whatever the card's height leaves for a strip on it.
+    if let Some(bounds) =
+        side.and_then(|side| beside(input, slot, side, (target, target), steppers))
     {
         steppers.push(bounds);
         let mut control = row()
@@ -124,20 +127,42 @@ fn edge_share(
             .gap(space::S)
             .align_items(Align::Center)
             .child(more)
-            .child(shown.width(high))
+            .child(shown.height(target).min_width(target).width(target))
             .child(less);
         control.anchor = Some(Anchor::Point(Vec2::new(bounds.x, bounds.y), Vec2::ZERO));
         return Some(vec![control]);
     }
-    let mut control = column().name(&name).gap(space::S).child(more).child(less);
+    // A card too short for a strip that leaves a touch target free above it, as on the
+    // landscape phone, holds no share: the steppers then stand in a row, with the share between
+    // them at a stepper's size.
+    let line = type_style::BODY.size * type_style::BODY.line_height;
+    let in_row = high < line;
+    let (mut control, control_size) = if in_row {
+        let share = shown.clone().height(target).min_width(target).width(target);
+        (
+            row()
+                .name(&name)
+                .gap(space::S)
+                .align_items(Align::Center)
+                .child(more)
+                .child(share)
+                .child(less),
+            Vec2::new(3.0 * target + 2.0 * space::S, target),
+        )
+    } else {
+        (
+            column().name(&name).gap(space::S).child(more).child(less),
+            Vec2::new(target, 2.0 * target + space::S),
+        )
+    };
     let above = input
         .placement_scene
         .and_then(|layout| {
             let card = layout.bounds(ElementId(u32::from(slot.0)))?;
-            let height = 2.0 * target + space::S;
-            let x = card.x + (card.width - target) / 2.0;
-            let above = rect(x, card.y - height, target, height);
-            let below = rect(x, card.y + card.height, target, height);
+            let (width, height) = (control_size.x, control_size.y);
+            let x = card.x + (card.width - width) / 2.0;
+            let above = rect(x, card.y - height, width, height);
+            let below = rect(x, card.y + card.height, width, height);
             let preferred = if theirs {
                 [above, below]
             } else {
@@ -168,7 +193,11 @@ fn edge_share(
             Some(Anchor::Below(anchor_target(share.on), -high)),
         )
     };
-    Some(vec![control, shown])
+    Some(if in_row {
+        vec![control]
+    } else {
+        vec![control, shown]
+    })
 }
 
 /// The slot reserves room for a full-size stepper alongside a recipient.

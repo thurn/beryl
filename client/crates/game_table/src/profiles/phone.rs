@@ -359,8 +359,8 @@ pub(super) fn tray_in(
         y: top,
         height: bands.middle.top - shape.inset - top,
         across: Across::Column {
-            left: bands.left,
-            width: bands.right - phase.max(dock_room) - bands.left,
+            left: bands.left + data.phase_room,
+            width: bands.right - phase.max(dock_room) - bands.left - data.phase_room,
         },
         second: Some(Second {
             y: foot,

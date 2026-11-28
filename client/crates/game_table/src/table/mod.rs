@@ -271,7 +271,7 @@ pub struct Layout {
     /// The window bands used by features that follow the table.
     pub bands: Option<TableBands>,
     pub(crate) camera_area: Option<Rect>,
-    /// The room the viewer's back rows keep free at the battlefield's right, in logical points,
+    /// The room both players' back rows keep free at the battlefield's right, in logical points,
     /// where the prompt's buttons stack upward from the viewer's strip
     /// (`banded::Banded::dock_room`).
     pub(crate) dock_room: f32,
