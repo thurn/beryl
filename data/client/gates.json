@@ -159,6 +159,10 @@
     "vfx_bolt_hit": {
       "samples": 0,
       "expressions": 532
+    },
+    "vfx_bounce": {
+      "samples": 0,
+      "expressions": 900
     }
   },
   "tests": {

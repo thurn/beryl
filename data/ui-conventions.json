@@ -1980,6 +1980,11 @@
           "case": "bounced"
         },
         {
+          "effect": "bounce",
+          "when": "start",
+          "case": "bounced"
+        },
+        {
           "effect": "stack-exit",
           "when": "start",
           "case": "countered"
@@ -2985,6 +2990,19 @@
         "delay": null,
         "curve": "linear"
       }
+    },
+    {
+      "name": "bounce",
+      "shows": "As a permanent is returned to its owner's hand, a wide horizontal lens flare is up at once and gone by the half, with a few soft bokeh discs, two rings of fire-colored waves with radial spokes spreading from the card, wispy lines that rise as it lifts away, warm motes and a thin fog, all gone in about 1.2 s. In Baseline, an orange burst and ring.",
+      "layer": "over",
+      "arena": {
+        "does": "A permanent returned to its owner's hand pops with bokeh, a lens flare, motes and a ring of fire-like waves as it lifts away for about 1 to 3 s (vfx_bounce_card).",
+        "evidence": [
+          { "recording": "TbrYIs2juCw", "time": "20:19.5" },
+          { "recording": "3sEoP_s4DQE", "time": "45:30.5" }
+        ]
+      },
+      "values": { "duration": 1200, "delay": null, "curve": "linear" }
     },
     {
       "name": "bolt-birth",

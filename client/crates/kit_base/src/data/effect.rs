@@ -189,6 +189,9 @@ pub enum Vfx {
     /// That bolt landing: a white flash with rays, a back glow, licks of light that curl round
     /// the middle, a ring and 18 sparks (`Bucket_Projectile` `HitVFX`).
     BoltHit = 24,
+    /// A permanent returned to its owner's hand: a wide lens flare, bokeh, a ring of fire-like
+    /// waves, rising ghost lines, motes and fog (`vfx_bounce_card`).
+    Bounce = 25,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and
