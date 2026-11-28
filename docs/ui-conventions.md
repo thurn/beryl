@@ -675,9 +675,9 @@ recordings do not show them.
   prompt pill keeps clear of it. The per-player pile places stay empty.
 - **Text-changed cards.** A spell or permanent whose text or type line was
   changed by a text-changing effect shows a "Text changed" tag on the table,
-  renders Beryl's card frame with its new type line and rules text on the table
-  and in the zoom view, and renders any ability it puts on the stack with its
-  changed text on the ability plate.
+  renders Beryl's card frame with its new type line and rules text, around the
+  art of its printed card, on the table and in the zoom view, and renders any
+  ability it puts on the stack with its changed text on the ability plate.
 - **The opponent's draws and discards.** A card the opponent draws flies face
   down from their library to their hand, as long as any card flies and never
   spinning round on the way. One they discard flies to their graveyard and turns

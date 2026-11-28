@@ -40,6 +40,10 @@ pub struct ListedFace {
     /// For a face that shows one ability on the stack, which ability: its source's picture
     /// wearing a plate that says the ability. `None` for a card's own face.
     pub plate: Option<Plate>,
+    /// Whether the face's words differ from its scan's, because a text-changing effect altered
+    /// the card's rules text or type line: Beryl's drawn frame sets `text`, and only the art is
+    /// taken from the scan.
+    pub art_only: bool,
 }
 
 /// The words a face prints, as the card store gives them, which Beryl's drawn frame sets.
@@ -407,6 +411,7 @@ impl FaceList {
                 printed,
                 text,
                 plate: None,
+                art_only: false,
             });
         }
         let listed = &mut self.faces[usize::from(id.0)];

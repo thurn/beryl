@@ -10,6 +10,9 @@
 //! plate the web interface's `AbilityPlate` draws over the lower half, saying the ability; the
 //! plate goes over a scan as well as over a drawn frame ([`plate_over`]).
 //!
+//! A face whose words a text-changing effect altered is this frame, setting the changed words,
+//! around the art cut from its scan ([`frame_around`]): the scan prints the old words.
+//!
 //! The frame's colors and lengths are the web stylesheets' own values, so that both clients draw
 //! the same frame.
 //!
@@ -202,7 +205,7 @@ pub fn frame(face: &MatchFace, size: FaceSize) -> Vec<u8> {
             &face.colors,
             &face.text,
             size,
-            face.plate.is_none(),
+            (face.plate.is_none(), None),
         );
         if let Some(plate) = &face.plate {
             let look = look::look(family(&face.colors, &face.text));
@@ -236,6 +239,70 @@ pub fn plate_over(pixels: Vec<u8>, face: &MatchFace, size: FaceSize) -> Vec<u8> 
     })
 }
 
+/// Beryl's frame for `face` at `size`, with the art cut from `pixels`, a decoded scan of the
+/// face at that size, in place of the stand-in painting: the face of a card whose words a
+/// text-changing effect altered, which the scan prints as they were.
+#[must_use]
+pub fn frame_around(pixels: Vec<u8>, face: &MatchFace, size: FaceSize) -> Vec<u8> {
+    let (width, height) = dimensions(size);
+    let scan = tiny_skia::IntSize::from_wh(width, height)
+        .and_then(|size_of| Pixmap::from_vec(pixels, size_of));
+    let Some(scan) = scan else {
+        return frame(face, size);
+    };
+    FRAMES_DRAWN.with(|drawn| drawn.set(drawn.get() + 1));
+    with_typesetter(|text| {
+        let pixmap = Pixmap::new(width, height).expect("a face has an area");
+        let mut canvas = Canvas::new(pixmap);
+        draw_frame(
+            &mut canvas,
+            text,
+            &face.name,
+            &face.colors,
+            &face.text,
+            size,
+            (true, Some(&scan)),
+        );
+        canvas.pixmap.take()
+    })
+}
+
+/// Where a scan's art lies, as shares of the card's width and height: the art box of the
+/// modern frame. A full-art card's art fills this box too, and an older frame's art box
+/// covers most of it.
+const SCAN_ART: [f32; 4] = [0.08, 0.11, 0.92, 0.555];
+
+/// The art of `scan`, a picture the size of the face, drawn to fill the frame's art box
+/// `art`: the middle of the scan's art box, cut to the frame box's proportions.
+fn draw_scan_art(canvas: &mut Canvas, art: Box2, scan: &Pixmap) {
+    let (width, height) = (scan.width() as f32, scan.height() as f32);
+    let [left, top, right, bottom] = SCAN_ART;
+    let source = Box2 {
+        x: left * width,
+        y: top * height,
+        width: (right - left) * width,
+        height: (bottom - top) * height,
+    };
+    let scale = (art.width / source.width).max(art.height / source.height);
+    let shift = |to: f32, from: f32| to - scale * from;
+    let transform = tiny_skia::Transform::from_row(
+        scale,
+        0.0,
+        0.0,
+        scale,
+        shift(art.x + art.width / 2.0, source.x + source.width / 2.0),
+        shift(art.y + art.height / 2.0, source.y + source.height / 2.0),
+    );
+    let pattern = tiny_skia::Pattern::new(
+        scan.as_ref(),
+        tiny_skia::SpreadMode::Pad,
+        tiny_skia::FilterQuality::Bilinear,
+        1.0,
+        transform,
+    );
+    canvas.fill_box(art, 0.0, pattern);
+}
+
 /// Runs `draw` with this thread's typesetter, made the first time: registering the bundled
 /// fonts is the slow part.
 fn with_typesetter<T>(draw: impl FnOnce(&mut Typesetter) -> T) -> T {
@@ -252,7 +319,7 @@ fn draw_frame(
     colors: &[String],
     printed: &FaceText,
     size: FaceSize,
-    stats: bool,
+    (stats, scan): (bool, Option<&Pixmap>),
 ) {
     let g = Geometry::new(size);
     let em = g.em;
@@ -287,6 +354,9 @@ fn draw_frame(
     );
     draw_name(canvas, text, &g, name, printed);
     draw_art(canvas, &g, name, key, palette, accent);
+    if let Some(scan) = scan {
+        draw_scan_art(canvas, g.art, scan);
+    }
     let has_stats = printed.power.is_some() && printed.toughness.is_some();
     if let (Some(type_bar), Some(rules)) = (g.type_bar, g.rules) {
         draw_bar(canvas, type_bar, palette, accent, 0.12 * 0.8 * em);

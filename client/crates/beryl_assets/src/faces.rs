@@ -27,6 +27,9 @@ pub struct MatchFace {
     pub text: FaceText,
     /// For a face that shows an ability on the stack, the ability its plate says.
     pub plate: Option<Plate>,
+    /// Whether the scan gives only the face's art: a text-changing effect altered the card's
+    /// words, so the face is Beryl's drawn frame with `text`, around the scan's art.
+    pub art_only: bool,
 }
 
 impl MatchFace {
@@ -38,8 +41,18 @@ impl MatchFace {
         colors: Vec<String>,
         text: FaceText,
         plate: Option<Plate>,
+        art_only: bool,
     ) -> Self {
         let (scan, mut key) = scan_and_key(image);
+        if art_only {
+            // A frame around the scan's art is a picture of its own for each changed text.
+            let words = format!(
+                "{}\n{}",
+                text.type_line,
+                text.rules.as_deref().unwrap_or("")
+            );
+            key = format!("{key}-text-{:08x}", fnv(&words));
+        }
         if let Some(plate) = &plate {
             // A plate face shares its source's scan but is a picture of its own, in the look of
             // its source's frame family.
@@ -57,6 +70,7 @@ impl MatchFace {
             colors,
             text,
             plate,
+            art_only,
         }
     }
 }

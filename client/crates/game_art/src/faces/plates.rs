@@ -87,6 +87,7 @@ impl FaceList {
             printed: None,
             text: face.text,
             plate: Some(plate),
+            art_only: false,
         };
         if triggered {
             self.faces.push(ability);

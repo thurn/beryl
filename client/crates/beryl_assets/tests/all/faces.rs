@@ -29,6 +29,7 @@ fn test_faces(cards: u16) -> MatchFaces {
                 ..FaceText::default()
             },
             None,
+            false,
         )
     };
     let back = face(

@@ -2,7 +2,8 @@
 //! face sizes.
 
 use beryl_assets::{
-    FaceText, MatchFace, Plate, dimensions, frame, frames_drawn_on_this_thread, plate_over,
+    FaceText, MatchFace, Plate, dimensions, frame, frame_around, frames_drawn_on_this_thread,
+    plate_over,
 };
 use kit_base::atlas::{FaceId, FaceSize};
 
@@ -17,6 +18,7 @@ fn made_up(name: &str, colors: &[&str], text: FaceText) -> MatchFace {
         colors: colors.iter().map(|&c| c.to_owned()).collect(),
         text,
         plate: None,
+        art_only: false,
     }
 }
 
@@ -300,4 +302,59 @@ fn each_frame_family_has_its_own_legible_plate() {
         "the blue land's plate is {:?}",
         papers[8]
     );
+}
+
+/// A card whose words a text-changing effect altered, such as an Island Magical Hack made a
+/// Swamp, is drawn as Beryl's frame setting its new words around the art cut from its scan:
+/// the art box shows the scan's colors, and the frame's name bar and rules box are drawn as on
+/// any drawn face.
+#[test]
+fn a_text_changed_face_frames_the_art_of_its_scan() {
+    let mut island = made_up(
+        "Island",
+        &[],
+        FaceText {
+            type_line: "Basic Land — Swamp".to_owned(),
+            rules: Some("({T}: Add {B}.)".to_owned()),
+            ..FaceText::default()
+        },
+    );
+    island.art_only = true;
+    for size in SIZES {
+        let (width, height) = dimensions(size);
+        // A scan that is pure magenta, a color no frame uses.
+        let scan = [0xff, 0x00, 0xff, 0xff].repeat((width * height) as usize);
+        let framed = frame_around(scan, &island, size);
+        let drawn = frame(&island, size);
+        let at = |pixels: &[u8], x: f32, y: f32| {
+            let at =
+                (((y * height as f32) as u32 * width + (x * width as f32) as u32) * 4) as usize;
+            [pixels[at], pixels[at + 1], pixels[at + 2]]
+        };
+        assert_eq!(
+            at(&framed, 0.5, 0.3),
+            [0xff, 0x00, 0xff],
+            "{size:?}: the art"
+        );
+        assert_ne!(
+            at(&drawn, 0.5, 0.3),
+            [0xff, 0x00, 0xff],
+            "{size:?}: the stand-in"
+        );
+        // Above the art, the name bar is the drawn frame's.
+        assert_eq!(
+            at(&framed, 0.7, 0.09),
+            at(&drawn, 0.7, 0.09),
+            "{size:?}: the name bar"
+        );
+    }
+    let (width, _) = dimensions(FaceSize::Full);
+    let framed = frame_around(
+        [0xff, 0x00, 0xff, 0xff].repeat((width * dimensions(FaceSize::Full).1) as usize),
+        &island,
+        FaceSize::Full,
+    );
+    // The full frame's rules box below the art holds the new words.
+    let words = dark_pixels(&framed, width, (0.62, 0.9), (0.1, 0.9), 90);
+    assert!(words > 100, "{words} pixels of words");
 }

@@ -35,7 +35,7 @@ use kit_base::atlas::{AssetReady, FaceId, FaceSize};
 use crate::cache::{self, CacheKey};
 use crate::encode::{ENCODER_VERSION, Format, Layer, decode, encode, encode_cutout};
 use crate::faces::{MatchFace, MatchFaces};
-use crate::frame::{card_back, frame, plate_over};
+use crate::frame::{card_back, frame, frame_around, plate_over};
 use crate::placeholder::Placeholders;
 use crate::{Prepared, Upload};
 
@@ -537,9 +537,13 @@ fn cache_file(shared: &Shared, job: &Job, face: &MatchFace) -> PathBuf {
 }
 
 /// The face's pixels from its scan's bytes: the scan scaled to the face's size, and for a face
-/// that shows an ability on the stack, its plate drawn over it.
+/// that shows an ability on the stack, its plate drawn over it. A face whose words were
+/// changed is Beryl's frame around the scan's art instead.
 fn from_scan(bytes: &[u8], face: &MatchFace, size: FaceSize) -> Option<Vec<u8>> {
     let pixels = decode(bytes, size).ok()?;
+    if face.art_only {
+        return Some(frame_around(pixels, face, size));
+    }
     Some(plate_over(pixels, face, size))
 }
 

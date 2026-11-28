@@ -89,6 +89,7 @@ pub fn match_faces(list: &FaceList) -> MatchFaces {
                     choice: plate.choice,
                     rules: plate.rules.clone(),
                 }),
+                face.art_only,
             )
         })
         .collect();

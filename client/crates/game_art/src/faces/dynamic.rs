@@ -56,15 +56,16 @@ impl FaceList {
             if let Some(rules) = &object.text {
                 text.rules = Some(rules.clone());
             }
-            // Clear `image` so the asset worker renders Beryl's drawn frame with the updated
-            // type line and rules text rather than the unmodified Scryfall scan.
+            // The scan prints the card's old words, so the asset worker draws Beryl's frame
+            // with the changed type line and rules text, and takes only the art from the scan.
             self.faces.push(ListedFace {
-                image: String::new(),
+                image: printed.image,
                 names: printed.names,
                 colors: printed.colors,
                 printed: printed.printed,
                 text,
                 plate: None,
+                art_only: true,
             });
             self.changed_faces.push(ChangedFace {
                 base,
@@ -116,6 +117,7 @@ impl FaceList {
                     choice: false,
                     rules: rules.clone(),
                 }),
+                art_only: false,
             });
             self.custom_plates.push(CustomPlate {
                 source,

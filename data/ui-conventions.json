@@ -1433,7 +1433,7 @@
     {
       "kind": "not-seen",
       "name": "Text-changed cards",
-      "rule": "A spell or permanent whose text or type line was changed by a text-changing effect shows a \"Text changed\" tag on the table, renders Beryl's card frame with its new type line and rules text on the table and in the zoom view, and renders any ability it puts on the stack with its changed text on the ability plate."
+      "rule": "A spell or permanent whose text or type line was changed by a text-changing effect shows a \"Text changed\" tag on the table, renders Beryl's card frame with its new type line and rules text, around the art of its printed card, on the table and in the zoom view, and renders any ability it puts on the stack with its changed text on the ability plate."
     },
     {
       "kind": "not-seen",
