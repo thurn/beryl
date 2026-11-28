@@ -4,12 +4,28 @@
   "layers": [
     {
       "kind": "streak",
-      "lookback_ms": 70,
+      "lookback_ms": 140,
+      "width": 0.9,
+      "minimum": 0.7,
+      "tint": [255, 170, 70, 255],
+      "opacity": { "remaining_power": 0.55 },
+      "record": { "scale": 1, "opacity": 1 }
+    },
+    {
+      "kind": "streak",
+      "lookback_ms": 100,
       "width": 0.55,
       "minimum": 0.5,
-      "tint": [255, 246, 222, 255],
-      "opacity": { "remaining_power": 0.8 },
-      "record": { "scale": 1, "opacity": 1 }
+      "tint": [255, 214, 140, 255],
+      "opacity": { "remaining_power": 0.8 }
+    },
+    {
+      "kind": "streak",
+      "lookback_ms": 70,
+      "width": 0.25,
+      "minimum": 0.3,
+      "tint": [255, 250, 235, 255],
+      "opacity": { "remaining_power": 0.9 }
     }
   ]
 }

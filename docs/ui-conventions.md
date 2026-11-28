@@ -1144,10 +1144,12 @@ says what a player may do; an effect says what just happened, and is gone.
 - **shake.** The whole table jolts side to side and a little up and down, twice,
   each swing smaller than the last, as a creature's blow lands. Drawn over its
   card. Beryl: 170 ms, linear.
-- **trail.** A streak of white light behind a creature as it dashes at what it
-  strikes, widest at the card and thinning behind it, about as long as the card
-  goes in a few frames, gone as the blow lands. Drawn over its card. Beryl: 150
-  ms, linear.
+- **trail.** A streak of energy behind a creature as it dashes at what it
+  strikes: a wide amber glow, a paler gold streak inside it and a thin white-hot
+  core inside that, widest at the card and thinning behind it, trailing about as
+  far as the card goes in a few frames, gone as the blow lands. Seen in Arena
+  recording UrGalw_f35w at about 22:55.5. In both Baseline and Enhanced, built
+  from three streaks. Drawn over its card. Beryl: 150 ms, linear.
 - **flash.** A flare of white light with rays over a spell or ability as the
   mana that pays for it lands, brightest at once, that spreads to about twice
   the card's width and is gone. Drawn over its card. Beryl: 330 ms, linear.
