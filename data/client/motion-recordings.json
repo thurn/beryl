@@ -31,6 +31,7 @@
     "mana-hit": "verbs-zones",
     "stack-enter": "verbs-zones",
     "stack-exit": "verbs-zones",
+    "bounce": "verbs-zones",
     "beam": "verbs-piles",
     "pulse": "verbs-piles",
     "loss": "verbs-burn",

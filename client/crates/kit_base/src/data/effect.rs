@@ -178,6 +178,9 @@ pub enum Vfx {
     /// card-shaped shockwave, rays, a star flare and thrown sparks
     /// (`VFX_Stack_Mythic_Tier2_outro_LUT`).
     MythicStackOutro = 20,
+    /// A permanent returned to its owner's hand: a wide lens flare, bokeh, a ring of fire-like
+    /// waves, rising ghost lines, motes and fog (`vfx_bounce_card`).
+    Bounce = 21,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

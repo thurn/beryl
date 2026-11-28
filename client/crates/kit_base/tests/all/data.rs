@@ -9,7 +9,7 @@ use kit_base::data::{Card, Data, profiles};
 use serde_json::Value;
 
 const VERBS: &str = include_str!("../../../../../data/client/verbs.json");
-const EFFECTS: [(&str, &str); 23] = [
+const EFFECTS: [(&str, &str); 24] = [
     (
         "glow",
         include_str!("../../../../../data/client/effects/glow.json"),
@@ -101,6 +101,10 @@ const EFFECTS: [(&str, &str); 23] = [
     (
         "stack-exit",
         include_str!("../../../../../data/client/effects/stack-exit.json"),
+    ),
+    (
+        "bounce",
+        include_str!("../../../../../data/client/effects/bounce.json"),
     ),
 ];
 const AUDIT: &str = include_str!("../../../../../data/client/audit.json");
