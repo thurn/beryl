@@ -1930,3 +1930,19 @@ fixed in the same session. Newest first.
   entry is no longer present. Prevention: `beryl_session`'s
   `undo::each_undo_in_a_shared_game_takes_back_one_answer_and_replays` builds
   resolving views after a text-changed Dandân trigger empties the stack.
+
+- **An outlet's mana made a cost payable in payments that cannot activate an
+  outlet.** An outlet is a mana ability whose cost sacrifices or taps another
+  permanent the player chooses (Krark-Clan Ironworks). `Funds::pays_for` and
+  `mana::payable` count what outlets could add, but only the casting steps and a
+  cost paid during a resolution offer an outlet. Paying to attack under a cost
+  such as Propaganda's, turning a face-down permanent face up, and paying an
+  Azorius Signet's price at priority pay only from plans of plain sources, or by
+  hand. So a second attacker, a face-up cost or a Signet whose cost only an
+  outlet could pay was offered, and then its payment had no plan: a debug build
+  panicked on "an attack offered is paid for", and a release build asked a
+  decision with no options. Fixed: those three use `Funds::pays_without_outlets`
+  and `mana::payable_without_outlets`, which skip the outlet search. Prevention:
+  the engine test `an_outlet_does_not_pay_a_cost_to_attack`. No type ties a
+  payability check to the payment that follows it, so a new kind of payment must
+  still choose between the two checks.

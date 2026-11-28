@@ -122,7 +122,7 @@ fn available_costs<L: Layout>(
     for option in &mut costs {
         if let Some(cost) = *option
             && (!other_parts_payable(s, t, player, permanent, cost)
-                || !mana::payable(
+                || !mana::payable_without_outlets(
                     s,
                     t,
                     player,

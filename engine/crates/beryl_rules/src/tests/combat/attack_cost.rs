@@ -5,7 +5,8 @@
 
 use super::Game;
 use crate::card::{
-    Ability, CardDef, Face, Keywords, ManaCost, ManaSet, Objects, Players, RuleChange, Types,
+    Ability, CardDef, Cost, CostPart, Face, Keywords, ManaColor, ManaCost, ManaSet, Objects,
+    Players, RuleChange, Types,
 };
 use crate::profile::{Breakpoint, Payment};
 use crate::reference::verify_all_paths;
@@ -14,7 +15,7 @@ use crate::{
     Candidates, CardTable, Choice, Decision, DecisionKind, Decklist, GameTable, Opt, Profile,
     Replay, Step, TurnStep, apply, next,
 };
-use beryl_card::{Governed, When};
+use beryl_card::{Filter, Governed, When};
 use beryl_kernel::format::Format;
 
 static ATTACK_COST: RuleChange = RuleChange {
@@ -142,8 +143,23 @@ static WALKER: CardDef = CardDef {
     tokens: &[],
 };
 
+// "Sacrifice an artifact: Add {C}{C}.", an outlet: a mana ability whose cost is another
+// permanent the player chooses.
+card!(
+    FORGE,
+    "Forge",
+    Types::ARTIFACT,
+    None,
+    Keywords::NONE,
+    &[Ability::mana(
+        Cost::of_parts(&[CostPart::sacrifice(Filter::Types(Types::ARTIFACT))]),
+        ManaSet::of(ManaColor::Colorless, 2),
+    )]
+);
+card!(BAUBLE, "Bauble", Types::ARTIFACT, None, Keywords::NONE, &[]);
+
 static CARDS: CardTable = CardTable::new(&[
-    &TOLL, &ISLE, &PEAK, &PLAIN, &DORK, &WATCHER, &RECKLESS, &SHY, &WALKER,
+    &TOLL, &ISLE, &PEAK, &PLAIN, &DORK, &WATCHER, &RECKLESS, &SHY, &WALKER, &FORGE, &BAUBLE,
 ]);
 
 const DECK: &Decklist = &[
@@ -159,7 +175,11 @@ const DECK: &Decklist = &[
 ];
 
 fn game(seed: u64) -> Game {
-    let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [DECK, DECK]).expect("attack cost table");
+    game_of(DECK, seed)
+}
+
+fn game_of(deck: &Decklist, seed: u64) -> Game {
+    let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [deck, deck]).expect("attack cost table");
     Game::with_table(t, seed)
 }
 
@@ -237,6 +257,44 @@ fn a_creature_that_must_attack_is_not_forced_to_pay_and_may() {
         assert_eq!(isles.map(|isle| tapped(&g, isle)), [attacks; 2]);
         assert_eq!(g.life(g.defender()), if attacks { 18 } else { 20 });
     }
+}
+
+/// The payment of a cost to attack offers no outlet, so an outlet's mana does not make a
+/// second attacker payable. With a Watcher (vigilance, taps for {U}) and an Isle, one creature
+/// can attack for {2}, but two cost {4}: that is payable only by sacrificing the Bauble and then
+/// the Forge itself to the Forge, which the payment would not offer, so it must not be offered.
+#[test]
+fn an_outlet_does_not_pay_a_cost_to_attack() {
+    const OUTLET_DECK: &Decklist = &[
+        (2, "Toll"),
+        (6, "Isle"),
+        (3, "Plain"),
+        (3, "Watcher"),
+        (2, "Forge"),
+        (2, "Bauble"),
+    ];
+    let mut g = game_of(OUTLET_DECK, 4);
+    let watcher = g.put(g.attacker, "Watcher");
+    let plain = g.put(g.attacker, "Plain");
+    g.put(g.attacker, "Isle");
+    g.put(g.attacker, "Forge");
+    g.put(g.attacker, "Bauble");
+    g.put(g.defender(), "Toll");
+    let d = to_attackers(&mut g);
+    assert_eq!(
+        options(&d),
+        [Opt::Done, Opt::attack(watcher), Opt::attack(plain)]
+    );
+    choose(&mut g, &d, Opt::attack(watcher));
+    if let Step::Decide(d) = next(&mut g.s, &g.t, &mut g.x, &mut Replay)
+        && d.kind == DecisionKind::Attacker
+    {
+        assert!(!options(&d).contains(&Opt::attack(plain)), "{d:?}");
+        choose(&mut g, &d, Opt::Done);
+        assert!(!matches!(*g.s.pending(), Pending::PayingToAttack { .. }));
+    }
+    assert!(g.s.object(watcher).attack_target().is_some());
+    assert!(g.s.object(plain).attack_target().is_none());
 }
 
 /// Under manual payment the cost to attack is paid one source at a time, after the attackers

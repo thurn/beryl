@@ -35,7 +35,7 @@ use crate::state::{AbilityRef, ManaAmounts, PendingTrigger, State, TriggeredAbil
 use crate::table::{Capability, GameTable, is_priced};
 
 use super::pay::{activate_consuming, activate_restricted, human_taps, tapped_source};
-use super::pool::Funds;
+use super::pool::{Funds, Outlets};
 use super::remembered::{self, Paying};
 use super::solver::Plan;
 use super::sources::Sources;
@@ -131,13 +131,15 @@ pub(super) fn pays<L: Layout>(
     cost: ManaCost,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
+    outlets: Outlets,
 ) -> bool {
     let Ok(sources) = Sources::of(s, t, funds.player(), exclude, paying) else {
         // More classes than Small holds: say it may be paid so the payment's own scan widens.
         return true;
     };
     pays_with_sources(s, funds.player(), cost, &sources)
-        || (t.can(Capability::PricedMana)
+        || (outlets == Outlets::Count
+            && t.can(Capability::PricedMana)
             // Too many classes for Small, as above.
             && pays_through_outlets(s, t, funds.player(), cost, exclude, paying).unwrap_or(true))
 }

@@ -125,7 +125,26 @@ impl<L: Layout> Funds<L> {
         self.pays(s, t, cost, exclude)
             || (paying.reads_restrictions(t) && self.pays_restricted(s, t, cost, exclude, paying))
             || (t.can_either(Capability::PricedMana, Capability::ManaChanges)
-                && super::rich::pays(self, s, t, cost, exclude, paying))
+                && super::rich::pays(self, s, t, cost, exclude, paying, Outlets::Count))
+    }
+
+    /// [`Funds::pays_for`] for a payment that offers no outlet (a mana ability whose cost
+    /// sacrifices or taps another permanent): paying to attack, turning a permanent face up and
+    /// paying a mana ability's price at priority are paid by plans or by hand from sources and
+    /// floating mana only, so mana an outlet would add must not make such a cost payable.
+    #[inline]
+    pub(crate) fn pays_without_outlets(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        cost: ManaCost,
+        exclude: Bitboard<L::Slot>,
+        paying: Paying<L>,
+    ) -> bool {
+        self.pays(s, t, cost, exclude)
+            || (paying.reads_restrictions(t) && self.pays_restricted(s, t, cost, exclude, paying))
+            || (t.can_either(Capability::PricedMana, Capability::ManaChanges)
+                && super::rich::pays(self, s, t, cost, exclude, paying, Outlets::Skip))
     }
 
     /// [`Funds::pays_for`] for casting `face` of the card in `slot`, with nothing excluded:
@@ -371,6 +390,15 @@ impl<L: Layout> Funds<L> {
 /// their place, which is `2^BOTH_WAYS` checks.
 const BOTH_WAYS: usize = 10;
 
+/// Whether a payability check counts the mana that outlets could add. Only the payments that
+/// offer outlets (casting a spell, activating an ability, and a cost paid while a spell or
+/// ability resolves) may count it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Outlets {
+    Count,
+    Skip,
+}
+
 /// The payability prefilter: whether `player` can pay `cost` for what `paying` is for at all.
 pub(crate) fn payable<L: Layout>(
     s: &State<L>,
@@ -379,6 +407,30 @@ pub(crate) fn payable<L: Layout>(
     cost: ManaCost,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
+) -> Result<bool, Full> {
+    payable_counting(s, t, player, cost, exclude, paying, Outlets::Count)
+}
+
+/// [`payable`] for a payment that offers no outlet (see [`Funds::pays_without_outlets`]).
+pub(crate) fn payable_without_outlets<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    cost: ManaCost,
+    exclude: Bitboard<L::Slot>,
+    paying: Paying<L>,
+) -> Result<bool, Full> {
+    payable_counting(s, t, player, cost, exclude, paying, Outlets::Skip)
+}
+
+fn payable_counting<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    cost: ManaCost,
+    exclude: Bitboard<L::Slot>,
+    paying: Paying<L>,
+    outlets: Outlets,
 ) -> Result<bool, Full> {
     if !t.can_either(Capability::PricedMana, Capability::ManaChanges) {
         return Ok(available(s, t, player, exclude, paying)?.pays(cost));
@@ -391,7 +443,8 @@ pub(crate) fn payable<L: Layout>(
         return Ok(true);
     }
     Ok(super::rich::pays_with_sources(s, player, cost, &sources)
-        || (t.can(Capability::PricedMana)
+        || (outlets == Outlets::Count
+            && t.can(Capability::PricedMana)
             && super::rich::pays_through_outlets(s, t, player, cost, exclude, paying)?))
 }
 

@@ -99,9 +99,13 @@ impl<L: Layout> AttackCosts<L> {
             return Ok(true);
         }
         let total = times(self.per, n)?;
-        Ok(self
-            .funds
-            .pays_for(s, t, total, tapping(s, attackers), mana::Paying::NOTHING))
+        Ok(self.funds.pays_without_outlets(
+            s,
+            t,
+            total,
+            tapping(s, attackers),
+            mana::Paying::NOTHING,
+        ))
     }
 }
 

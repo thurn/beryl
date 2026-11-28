@@ -1788,16 +1788,16 @@ fn spend_as_any_color_covers_matching_activations_only() {
     assert!(options(&mut with_wastes, &mut x).contains(&act_colorless));
 
     // The opponent's creature gets nothing from `me`'s Cauldron.
-    s.board().set_priority(them);
     crate::reference::check_references(&s, &t).unwrap();
-    if let crate::Step::Decide(d_opp) = crate::next(&mut s, &t, &mut x, &mut crate::Replay)
-        && d_opp.player == them
-    {
-        let opp_opts: Vec<_> = (0..d_opp.len())
-            .filter_map(|i| d_opp.candidates.option(crate::Choice(i as u16)))
-            .collect();
-        assert!(!opp_opts.contains(&act(opp_creature, 0)));
-    }
+    assert!(crate::continuous::rule_change::spends_as_any_color(
+        &s, &t, me, creature
+    ));
+    assert!(!crate::continuous::rule_change::spends_as_any_color(
+        &s,
+        &t,
+        them,
+        opp_creature
+    ));
 }
 
 static TEST_FLARE_CHANGE: beryl_card::ManaChange = beryl_card::ManaChange::Adds {

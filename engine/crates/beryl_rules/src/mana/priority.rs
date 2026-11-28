@@ -109,7 +109,9 @@ fn is_mana_priced_now<L: Layout>(
     funds
         .get_or_init(|| Funds::of(s, t, player).ok())
         .as_ref()
-        .is_some_and(|f| f.pays_for(s, t, price, Bitboard::single(slot), Paying::NOTHING))
+        .is_some_and(|f| {
+            f.pays_without_outlets(s, t, price, Bitboard::single(slot), Paying::NOTHING)
+        })
 }
 
 fn has_mana_priced<L: Layout>(

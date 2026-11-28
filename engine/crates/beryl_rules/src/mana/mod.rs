@@ -41,7 +41,7 @@ pub(crate) use add::{add_instruction, add_of_kind_instruction, add_product_instr
 pub(crate) use manual::{manual_candidates, manual_options, manual_pay};
 pub(crate) use outlet::{activate_paid as activate_outlet, answer_outlet, outlet_decision};
 pub(crate) use pay::{activate, pay};
-pub(crate) use pool::{Funds, payable};
+pub(crate) use pool::{Funds, payable, payable_without_outlets};
 pub(crate) use priority::{
     activate_chosen, begin_instant, choose_mana_type, instant_options, is_instant,
     is_standalone_activate, mana_price_decision, pay_mana_price, standalone_options,
