@@ -78,11 +78,11 @@ fn a_tests_name_opens_its_recording_in_tree() {
     );
 }
 
-/// The whole matrix is the four desktop windows, one of them at the Retina scale, and the three
-/// phone windows, from each seat a recording is recorded for; the default run plays all seven and
-/// `--phone-only` only the phone ones.
+/// The whole matrix is the four desktop windows, one of them at the Retina scale, the landscape
+/// iPad window and the three phone windows, from each seat a recording is recorded for; the
+/// default run plays all eight and `--phone-only` only the touch ones.
 #[test]
-fn the_window_matrix_has_seven_sizes_from_each_recorded_seat() {
+fn the_window_matrix_has_eight_sizes_from_each_recorded_seat() {
     let names = |windows| -> Vec<String> {
         let tests = runner::tests("pay-default/", windows).expect("the pack opens");
         tests.iter().map(Test::name).collect()
@@ -92,6 +92,7 @@ fn the_window_matrix_has_seven_sizes_from_each_recorded_seat() {
         "1600x900@2",
         "1920x1080",
         "2560x1080",
+        "1180x820@2",
         "393x759",
         "375x647",
         "430x932",
@@ -234,7 +235,7 @@ fn the_compact_matrix_never_updates_the_fault_list() {
     let ran = run(&["test", "pay-default/", "--phone-only", "--json"]);
     assert!(ran.code <= 1, "{}{}", ran.stdout, ran.stderr);
     let value: Value = serde_json::from_str(&ran.stdout).expect("JSON");
-    assert_eq!(value["tests"], 6, "{value}");
+    assert_eq!(value["tests"], 8, "{value}");
     assert_eq!(
         value["command"],
         "just client test pay-default/ --phone-only --json"

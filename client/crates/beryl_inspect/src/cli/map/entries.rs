@@ -160,7 +160,11 @@ fn layouts() -> Result<Vec<LayoutSource>, String> {
             definition,
         })
         .collect();
-    for preview in &pages::INSPECTION_PROFILES {
+    // A shipped profile that tools also select by name is listed once, as shipped.
+    for preview in pages::INSPECTION_PROFILES
+        .iter()
+        .filter(|preview| layouts.iter().all(|shipped| shipped.name != preview.name()))
+    {
         sources.push(LayoutSource {
             file: preview.file(),
             layouts: &preview.data()?.profiles,
@@ -300,7 +304,8 @@ pub(super) fn data() -> Result<Vec<Entry>, String> {
     let profile_files = profiles::FILES.into_iter().chain(
         pages::INSPECTION_PROFILES
             .iter()
-            .map(pages::InspectionProfile::file),
+            .map(pages::InspectionProfile::file)
+            .filter(|file| !profiles::FILES.contains(file)),
     );
     entries.extend(profile_files.map(|file| Entry::new(file, data_path(file), PROFILE_READER)));
     entries.extend(tuning::checkout_ref()?.effects.iter().map(|effect| {
