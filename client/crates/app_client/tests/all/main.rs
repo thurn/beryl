@@ -56,6 +56,7 @@ mod orb;
 mod own;
 mod piles;
 mod pointer;
+mod primary_key;
 mod prompts;
 mod revealed;
 mod screens;
