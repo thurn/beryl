@@ -65,7 +65,10 @@ pub(super) fn near_card(
         }
         let index = index as u32;
         let nearer = best.is_none_or(|(least, other)| {
-            distance < least || (distance == least && frame.compare_paint(index, other).is_gt())
+            distance
+                .total_cmp(&least)
+                .then_with(|| frame.compare_paint(other, index))
+                .is_lt()
         });
         if nearer {
             best = Some((distance, index));
