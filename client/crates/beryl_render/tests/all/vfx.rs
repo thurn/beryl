@@ -634,7 +634,10 @@ fn bounce_burst_stays_inside_its_quad_runs_warm_and_is_gone_by_its_end() {
     );
     let fire = [255, 128, 48, 255];
     let shade = |renderer: &mut beryl_render::Renderer, t| {
-        render_vfx(renderer, Draw::vfx(tf, fire, Vfx::Bounce, [t, 1.0, 1.0, 1.0]))
+        render_vfx(
+            renderer,
+            Draw::vfx(tf, fire, Vfx::Bounce, [t, 1.0, 1.0, 1.0]),
+        )
     };
     let pic = shade(&mut renderer, 0.15);
     for (x, y) in [(0, 0), (199, 0), (0, 199), (199, 199)] {
