@@ -33,9 +33,8 @@ pub fn row_area((layout, camera): (&Layout, &Camera), side: Side, row: RowName) 
 }
 
 /// `area`, a row at height `y` on the table, cut to the battlefield the camera was fitted in
-/// (`Layout::camera_area`), a `layout.gap` inside each edge. The landscape layout runs from a
-/// short phone to an iPad, and its rows reach further across the table than an iPad shows, so
-/// that a wide phone, which shows more of the table's width, gives its rows that room. A
+/// (`Layout::camera_area`), a `layout.gap` inside each edge. The compact landscape layout gives
+/// wider windows more room in each row by extending its rows to the battlefield's edges. A
 /// layout fitted to the whole window keeps its rows' areas. Both players' back rows also keep
 /// `Layout::dock_room` free at the right, where the prompt's buttons stack under the stack's
 /// column, so that the right side of the battlefield is free from top to bottom, and
