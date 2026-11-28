@@ -94,6 +94,17 @@ fn shade_attacker_chevron(
 
     let flicker = 0.90 + 0.18 * wisp;
 
+    // Card-edge glow: a lit band along the card's top edge (py == 0), brightest at the middle and
+    // tapering to nothing at the corners, with the plasma scrolling along it. It straddles the
+    // edge so a little spills onto the card's frame and the rest rises into the chevron body.
+    let edge_span = 1.0 - smoothstep(0.30, 0.50, ax);
+    let edge_scroll = vfx_fbm(vec2<f32>(px * 7.0 + t * 0.55, py * 5.0) + warp * 0.5);
+    let edge_d = py + 0.004;
+    let edge_core = exp(-(edge_d * edge_d) / (2.0 * 0.0045 * 0.0045));
+    let edge_soft = exp(-abs(edge_d) / select(0.030, 0.022, blocked)) * (1.0 - 0.5 * step(edge_d, 0.0));
+    let edge_glow = (edge_core * 0.70 + edge_soft * 0.50) * (0.70 + 0.55 * edge_scroll)
+        * edge_span * q_edge;
+
     // Unblocked: deep crimson-red base -> vivid vermilion plasma -> warm white-peach V-rim.
     // Blocked: deep burnished amber base -> rich solar gold -> warm ivory-gold V-rim.
     let deep_col = select(vec3<f32>(0.64, 0.04, 0.01), vec3<f32>(0.62, 0.36, 0.03), blocked);
@@ -114,6 +125,7 @@ fn shade_attacker_chevron(
         + hot_col * rim_band * (0.88 * flicker)
         + core_col * core_line * (1.18 * flicker)
         + core_col * (apex * rim_band * 0.38)
+        + mix(mid_col, hot_col, edge_core * 0.8) * edge_glow * 0.62
     ) * (fade * add_gain);
 
     return vec4<f32>(body_rgb + add_rgb, body_alpha);
