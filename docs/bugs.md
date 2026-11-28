@@ -6,6 +6,28 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A text change to "Plains" rendered as "Plainses".** After Magical Hack
+  changed Dandân's "Island" to "Plains", its trigger read "When you control no
+  Plainses, sacrifice this creature." `render::words::plural` added "es" to
+  every noun ending in "s", and the subtype "Plains" is its own plural. Fixed:
+  "Plains" is listed with the other subtypes that take no plural ending. Guard:
+  a render test in `beryl_card`'s `render/tests.rs` reads Dandân through the
+  change. No type can say which nouns are their own plural, so the list is the
+  guard, and `data/card-text-allowlist.json` shows any rendered text that
+  changes.
+
+- **Casting a spell asked how to pay when tapping lands covered the cost.**
+  With an Island and Svyelunite Temple on the battlefield, casting Dandân
+  (`{U}{U}`) under the smart stops showed the "Pay {U}{U}." prompt. The engine
+  offered two plans, tapping both lands or sacrificing the Temple for `{U}{U}`,
+  and `beryl_session` paid without asking only when no plan sacrificed a
+  permanent, so the second plan forced the prompt. Fixed: the session pays
+  with the first plan that keeps every permanent and the player's life, and
+  asks only when every such plan costs life and another sacrifices a
+  permanent. Guard: `beryl_session`'s `tests/payments.rs` replays the report's
+  game to just before the cast and casts Dandân, and a scenario checks that
+  exact stops still offer both plans.
+
 - **An ability that sacrifices its own source was offered when its mana could be
   paid only before the sacrifice.** In a fuzz game, the player controlled The
   Surgical Bay (`{1}{U}`, `{T}`, sacrifice it: draw a card), Reflecting Pool and
