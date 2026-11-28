@@ -389,6 +389,9 @@ impl HeadlessDispatch {
 }
 
 /// The successor uses its own ticket's model and effort even when it resumes a transcript.
+/// The tier and effort are the ticket's own labels or else its nearest ancestor's, which the
+/// hub resolves into `model_labels`, so an untiered ticket under a tiered epic runs on the epic's
+/// tier.
 fn handoff_details(
     config: &Config,
     reservation: &Reservation,
@@ -396,8 +399,9 @@ fn handoff_details(
     detail: &TicketDetail,
 ) -> Option<Reserved> {
     let labels = &detail.ticket.labels;
+    let inherited = &detail.model_labels;
     // Untiered tickets use the provider's default. A requested tier needs a model ID.
-    let model = match label(labels, "tier:") {
+    let model = match inherited.tier.as_deref().or_else(|| label(labels, "tier:")) {
         Some(tier) => Some(config.pool.model_id(app, tier)?),
         None => None,
     };
@@ -406,7 +410,10 @@ fn handoff_details(
         expires_at: reservation.expires_at,
         code: Some(reservation.code.clone()),
         model,
-        effort: label(labels, "effort:")
+        effort: inherited
+            .effort
+            .as_deref()
+            .or_else(|| label(labels, "effort:"))
             .unwrap_or_else(|| config.pool.default_effort(app))
             .to_owned(),
         app: app.to_owned(),

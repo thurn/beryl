@@ -34,7 +34,7 @@ pub fn page(
     root: &str,
     project: &str,
     data: &TicketData,
-    pin_properties: [(String, String); 2],
+    pin_properties: [(String, String); 4],
     seq: &str,
     (editable, private): (bool, bool),
 ) -> PageOptions {

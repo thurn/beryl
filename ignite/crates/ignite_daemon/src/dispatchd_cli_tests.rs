@@ -227,6 +227,46 @@ fn configured_providers_offer_their_tiers_and_use_their_effort_defaults() {
 }
 
 #[test]
+fn an_untiered_ticket_starts_on_the_tier_and_effort_it_inherits() {
+    let rig = rig(&[]);
+    let fake = cli(&rig, 2);
+    // The hub sends the tier and effort the ticket inherits from its epic in `model_labels`.
+    let inherited = ignite_core::pins::ModelLabels {
+        tier: Some("opus".to_owned()),
+        effort: Some("low".to_owned()),
+    };
+    let mut untiered = detail("T.1", "open", None, &[], "");
+    untiered.model_labels = inherited.clone();
+    rig.hub.insert_ticket(untiered);
+    // A ticket's own tier wins over its epic's.
+    let mut own = detail("T.2", "open", None, &["tier:light"], "");
+    own.model_labels = ignite_core::pins::ModelLabels {
+        tier: Some("light".to_owned()),
+        ..inherited
+    };
+    rig.hub.insert_ticket(own);
+    offer(&rig, "T.1", "claude", "reservation-1");
+    offer(&rig, "T.2", "claude", "reservation-2");
+    tick(&rig);
+
+    let begun: BTreeMap<_, _> = fake
+        .begun()
+        .into_iter()
+        .map(|(reservation, model, effort)| (reservation.ticket.to_string(), (model, effort)))
+        .collect();
+    let opus = rig.ctx.config.pool.model_id("claude", "opus").unwrap();
+    let light = rig.ctx.config.pool.model_id("claude", "light").unwrap();
+    assert_eq!(
+        begun,
+        [
+            ("T.1".to_owned(), (opus, Some("low".to_owned()))),
+            ("T.2".to_owned(), (light, Some("low".to_owned()))),
+        ]
+        .into()
+    );
+}
+
+#[test]
 fn zero_room_allows_the_hub_to_offer_a_ticket_that_holds_master_back() {
     let rig = rig(&[]);
     let fake = cli(&rig, 2);

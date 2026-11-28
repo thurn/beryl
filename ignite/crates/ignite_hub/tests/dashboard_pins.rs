@@ -117,11 +117,14 @@ fn ticket_properties_show_effective_pins_and_cards_show_own_pins() {
     }
     drop(conn);
 
-    // An epic pins both values. Its child overrides only the provider.
+    // An epic pins both values and names a tier and effort. Its child overrides only the
+    // provider and the tier.
     let create = json!({"ops": [
         {"op": "create", "fields": {"title": "Windows work", "type": "epic",
-                                    "labels": ["machine:cygnus", "provider:codex"]}},
-        {"op": "create", "parent": "$0", "fields": {"title": "Port it", "type": "task", "labels": ["provider:claude"]}},
+                                    "labels": ["machine:cygnus", "provider:codex",
+                                               "tier:opus", "effort:medium"]}},
+        {"op": "create", "parent": "$0", "fields": {"title": "Port it", "type": "task",
+                                                    "labels": ["provider:claude", "tier:light"]}},
         {"op": "create", "fields": {"title": "Anything", "type": "task"}},
     ]});
     let (status, reply) = send(
@@ -138,18 +141,23 @@ fn ticket_properties_show_effective_pins_and_cards_show_own_pins() {
     let (_, child) = send(public.address(), "GET", &format!("/{}", id(1)), &[], "");
     assert!(child.contains("<dt>Machine</dt>") && child.contains("<dt>Provider</dt>"));
     assert!(child.contains("cygnus <span class=\"c-muted\">inherited</span>"));
+    assert!(child.contains("<dt>Tier</dt><dd>light</dd>"), "{child}");
+    assert!(child.contains("medium <span class=\"c-muted\">inherited</span>"));
     assert!(child.contains("claude"));
     let (_, loose) = send(public.address(), "GET", &format!("/{}", id(2)), &[], "");
     assert_eq!(
         loose
             .matches("<dd><span class=\"c-muted\">None</span></dd>")
             .count(),
-        2
+        4
     );
     let (_, home) = send(public.address(), "GET", "/", &[], "");
-    // The epic's own pins: its machine, and the model its pinned provider runs (`[pool]` is
-    // not given here, so the tier's name stands for the model).
-    assert!(home.contains(">Cygnus</span>") && home.contains(">sonnet</span>"));
+    // The epic's own pins: its machine, and the model its pinned provider runs for its tier.
+    assert!(
+        home.contains(">Cygnus</span>")
+            && home.contains("data-tip=\"Assigned to this model\" tabindex=\"0\">sol</span>"),
+        "{home}"
+    );
 
     let (_, editable) = send(
         private.address(),

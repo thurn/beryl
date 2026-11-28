@@ -234,22 +234,10 @@ fn run_view(conn: &Connection, session: &str, ticket: &str) -> Result<(String, S
     Ok((model, effort))
 }
 
-/// The model tier (`sonnet`, `opus`) named by the ticket's `tier:` label.
+/// The model tier (`sonnet`, `opus`) named by the ticket's `tier:` label, or else by its nearest
+/// ancestor's, which is the tier its worker was given.
 fn tier_of(conn: &Connection, ticket: &str) -> Result<Option<String>, ReadError> {
-    let labels: Option<String> = conn
-        .query_row(
-            "SELECT labels FROM tickets WHERE id = ?1",
-            [ticket],
-            |row| row.get(0),
-        )
-        .optional()?;
-    Ok(labels
-        .and_then(|labels| serde_json::from_str::<Vec<String>>(&labels).ok())
-        .and_then(|labels| {
-            labels
-                .into_iter()
-                .find_map(|label| label.strip_prefix("tier:").map(str::to_owned))
-        }))
+    Ok(ignite_store::hub::pins::model_labels(conn, ticket)?.tier)
 }
 
 /// The lines as JSON for a `<script type="application/json">` element, in the shape

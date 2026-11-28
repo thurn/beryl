@@ -442,6 +442,10 @@ pub struct TicketDetail {
     /// another parent, and names from earlier trackers.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub aliases: Vec<String>,
+    /// The `tier:` and `effort:` labels the ticket runs with: each its own, or else its nearest
+    /// ancestor's. A worker chooses its model and effort from these, not from `labels`.
+    #[serde(default, skip_serializing_if = "crate::pins::ModelLabels::is_empty")]
+    pub model_labels: crate::pins::ModelLabels,
 }
 
 /// The query of `GET /tickets`.

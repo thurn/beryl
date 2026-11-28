@@ -78,6 +78,7 @@ pub fn get(
             "SELECT alias FROM aliases WHERE id = ?1 ORDER BY alias",
             &[id.as_str()],
         )?,
+        model_labels: super::pins::model_labels(conn, id.as_str())?,
         ticket,
     }))
 }

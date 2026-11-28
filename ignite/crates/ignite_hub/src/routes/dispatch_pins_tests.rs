@@ -314,3 +314,52 @@ fn a_lanes_next_ticket_pinned_elsewhere_is_not_handed_to_the_same_session() {
     assert_eq!(status, 200, "{reply}");
     assert_eq!(reply["next"], Value::Null, "{reply}");
 }
+
+#[test]
+fn an_untiered_child_runs_on_its_epics_tier_and_effort() {
+    let mut conn = two_machines();
+    let (epic, ids) = super::tests::file_under(
+        &mut conn,
+        super::tests::Parent::Epic(Some(2)),
+        &[("untiered", &[], &[]), ("own tier", &[], &[])],
+    );
+    let epic = epic.unwrap();
+    set(
+        &conn,
+        epic.as_str(),
+        "labels",
+        r#"["tier:opus","effort:medium"]"#,
+    );
+    set(&conn, ids[1].as_str(), "labels", r#"["tier:light"]"#);
+
+    // The daemon reads the tier and effort it starts the worker with from the ticket's detail.
+    let detail = |id: &ignite_core::ids::TicketId| {
+        tickets::get(&conn, id.as_str(), false, false, start())
+            .unwrap()
+            .unwrap()
+            .model_labels
+    };
+    let inherited = detail(&ids[0]);
+    assert_eq!(
+        (inherited.tier.as_deref(), inherited.effort.as_deref()),
+        (Some("opus"), Some("medium"))
+    );
+    let own = detail(&ids[1]);
+    assert_eq!(
+        (own.tier.as_deref(), own.effort.as_deref()),
+        (Some("light"), Some("medium"))
+    );
+
+    // A worker whose provider has no `opus` model passes over the untiered child, which would
+    // otherwise come first, and takes the child with its own `light` tier.
+    let mut light_only = free("m-1", &["local_a"]);
+    light_only["idle_workers"][0]["models"] = json!(["light", "sonnet"]);
+    let (_, offer) = post(&mut conn, "/next", &light_only, start());
+    assert_eq!(offer["ticket"], ids[1].as_str());
+    light_only["idle_workers"][0]["session"] = json!("local_b");
+    let (_, none) = post(&mut conn, "/next", &light_only, at(1.0));
+    assert_eq!(none, Value::Null);
+    // A worker that runs `opus` takes the untiered child.
+    let (_, offer) = post(&mut conn, "/next", &free("m-1", &["local_c"]), at(2.0));
+    assert_eq!(offer["ticket"], ids[0].as_str());
+}

@@ -544,7 +544,8 @@ impl Snapshot {
 
     /// The ready tickets nobody holds or has reserved that may be offered to some machine,
     /// leaving out epics and milestones, which are containers rather than work. Each carries
-    /// its effective pins, which `ignite_core::dispatch` matches against the asking machine.
+    /// its effective pins, which `ignite_core::dispatch` matches against the asking machine,
+    /// and labels that include any `tier:` and `effort:` it inherits.
     fn ready_tickets(
         &self,
         conn: &Connection,
@@ -560,9 +561,10 @@ impl Snapshot {
             if self.reserved.contains_key(id.as_str()) {
                 continue;
             }
-            let Some(ticket) = tickets::load(conn, id.as_str())? else {
+            let Some(mut ticket) = tickets::load(conn, id.as_str())? else {
                 continue;
             };
+            pins::add_inherited_model_labels(conn, &mut ticket)?;
             if ticket.status != Status::Open
                 || ticket.assignee.is_some()
                 || (triage_busy && flaky_triage::is_batch(&ticket))

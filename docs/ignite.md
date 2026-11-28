@@ -3654,7 +3654,14 @@ key. The semantic tiers `tier:high` (design work) and `tier:light` (mechanical
 work) are in every provider's table, each mapped to that provider's model of
 that strength. A model tier such as `tier:opus`, `tier:sol` or `tier:hydrogen`
 is in only the table of the provider that runs that model, so it pins the ticket
-to one model. [Machine and provider pins](#machine-and-provider-pins) constrain
+to one model. An `effort:<level>` label sets the worker's reasoning effort, and
+without one the worker uses its provider's default. A ticket with no `tier:` or
+`effort:` label of its own takes that kind of label from its nearest ancestor
+that has one, the same way pins are inherited, so an untiered ticket under an
+epic labelled `tier:opus` runs on Opus. The hub resolves both before it offers
+the ticket and sends them with the ticket's details. The ticket page shows the
+effective values in its Tier and Effort rows and marks inherited ones, and the
+session page names the inherited tier. [Machine and provider pins](#machine-and-provider-pins) constrain
 where the ticket runs. `ignite ticket batch` creates or changes many tickets in
 one request that succeeds or fails as a whole.
 

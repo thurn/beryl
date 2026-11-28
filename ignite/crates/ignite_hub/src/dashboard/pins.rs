@@ -1,6 +1,7 @@
-//! Machine and provider pins on ticket cards and in ticket properties.
+//! Machine and provider pins on ticket cards, and the pins and the tier and effort labels in
+//! ticket properties. A value the ticket inherits from an ancestor is marked "inherited".
 
-use ignite_core::pins::{Pins, from_labels};
+use ignite_core::pins::{ModelLabels, Pins, from_labels};
 use ignite_store::Result;
 use ignite_store::hub::{fleet, fleet_settings, pins};
 use rusqlite::Connection;
@@ -21,9 +22,11 @@ pub(super) fn properties(
     id: &str,
     labels: &[String],
     editable: bool,
-) -> Result<[(String, String); 2]> {
+) -> Result<[(String, String); 4]> {
     let own = from_labels(labels);
     let effective = pins::of(conn, id)?;
+    let own_model = ModelLabels::from_labels(labels);
+    let model = pins::model_labels(conn, id)?;
     let (machines, providers) = if editable {
         let machines = fleet::machines(conn)?
             .into_iter()
@@ -53,6 +56,22 @@ pub(super) fn properties(
             own.provider.as_deref(),
             effective.provider.as_deref(),
             providers,
+        ),
+        property(
+            "tier",
+            "Tier",
+            labels,
+            own_model.tier.as_deref(),
+            model.tier.as_deref(),
+            None,
+        ),
+        property(
+            "effort",
+            "Effort",
+            labels,
+            own_model.effort.as_deref(),
+            model.effort.as_deref(),
+            None,
         ),
     ])
 }

@@ -1,4 +1,5 @@
-//! Pin resolution for dispatch, including the fallback for work holding master back.
+//! Pin and model label resolution for dispatch, including the fallback for work holding master
+//! back.
 
 use std::collections::HashSet;
 
@@ -54,6 +55,14 @@ pub(super) fn effective(
         pins.machine = None;
     }
     Ok(pins)
+}
+
+/// Adds the `tier:` and `effort:` labels `ticket` inherits from its nearest ancestor with one,
+/// for each kind it has no label of its own. Every check of a ready ticket's tier (which worker
+/// runs its model, which provider's table has it) then reads the tier the worker will use.
+pub(super) fn add_inherited_model_labels(conn: &Connection, ticket: &mut Ticket) -> Result<()> {
+    pins::model_labels(conn, ticket.id.as_str())?.add_missing_to(&mut ticket.labels);
+    Ok(())
 }
 
 /// When the ticket last became claimable: its last release, or its creation if it was never

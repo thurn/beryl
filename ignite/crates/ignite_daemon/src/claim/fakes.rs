@@ -101,6 +101,7 @@ impl FakeDesk {
             comments: Some(Vec::new()),
             history: Some(Vec::new()),
             aliases: Vec::new(),
+            model_labels: ignite_core::pins::ModelLabels::default(),
         };
         lock(&self.details).insert(detail.ticket.id.clone(), detail);
     }
