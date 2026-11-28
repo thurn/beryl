@@ -370,8 +370,7 @@ impl PoolVerb {
                 _ => return Err(usage()),
             }
         }
-        let (Some(target), Some(reason)) = (target, reason.filter(|r| !r.trim().is_empty()))
-        else {
+        let (Some(target), Some(reason)) = (target, reason.filter(|r| !r.trim().is_empty())) else {
             return Err(usage());
         };
         if let Err(why) = crate::stop::emergency_or_operator(ctx) {

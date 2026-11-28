@@ -56,7 +56,11 @@ fn stopping_a_worker_ends_its_process_saves_its_work_and_reopens_the_ticket() {
     assert!(reply.text.contains("its work is saved"), "{}", reply.text);
     assert_eq!(released(&rig), [ticket_id("T.1")], "only that worker");
     assert_eq!(pool.retired(), [session(WORKER)], "its process ends");
-    assert_eq!(*lock(&rig.host.stopped), [session(WORKER)], "its verbs stop");
+    assert_eq!(
+        *lock(&rig.host.stopped),
+        [session(WORKER)],
+        "its verbs stop"
+    );
     assert!(
         lock(&rig.host.interrupts)
             .iter()
@@ -68,7 +72,11 @@ fn stopping_a_worker_ends_its_process_saves_its_work_and_reopens_the_ticket() {
     let [(reason, cause)] = reasons.as_slice() else {
         panic!("one release, found {reasons:?}");
     };
-    assert_eq!(*cause, ReleaseCause::Stopped, "not counted against the ticket");
+    assert_eq!(
+        *cause,
+        ReleaseCause::Stopped,
+        "not counted against the ticket"
+    );
     assert!(
         reason.contains("Stopped by the operator: started on the wrong model."),
         "the comment says who stopped it and why: {reason}"
@@ -96,10 +104,16 @@ fn discarding_releases_without_saving_and_park_sets_the_allocation_to_zero() {
     );
 
     assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
-    assert_eq!(*lock(&rig.host.unsaved), [ticket_id("T.1")], "no branch saved");
-    assert!(lock(&rig.host.release_reasons)[0]
-        .0
-        .contains("Its work was discarded."));
+    assert_eq!(
+        *lock(&rig.host.unsaved),
+        [ticket_id("T.1")],
+        "no branch saved"
+    );
+    assert!(
+        lock(&rig.host.release_reasons)[0]
+            .0
+            .contains("Its work was discarded.")
+    );
     let parked = rig.hub.batches().iter().any(|batch| {
         batch.ops.iter().any(|op| {
             matches!(op, Operation::Update { id, set: Some(set), .. }

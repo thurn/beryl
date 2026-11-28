@@ -32,10 +32,10 @@ mod returning;
 mod shared;
 #[path = "dispatchd_shed.rs"]
 mod shed;
-#[path = "dispatchd_stop.rs"]
-mod stop;
 #[path = "dispatchd_stall.rs"]
 mod stall;
+#[path = "dispatchd_stop.rs"]
+mod stop;
 #[path = "dispatchd_tell.rs"]
 mod tell;
 #[path = "dispatchd_turn.rs"]
@@ -158,7 +158,9 @@ pub trait Host: Send + Sync {
         cause: ReleaseCause,
     ) -> Result<()> {
         let _ = (reason, cause);
-        Err(Error::NotFound(format!("{session} holds no tree for {ticket} here")))
+        Err(Error::NotFound(format!(
+            "{session} holds no tree for {ticket} here"
+        )))
     }
     /// Saves the work of the session's tree for a ticket it lost while this machine was away,
     /// without asking the hub, and frees the tree. Returns the saved branch, or `None` when the
@@ -450,11 +452,11 @@ mod returning_tests;
 #[path = "dispatchd_shed_tests.rs"]
 mod shed_tests;
 #[cfg(test)]
-#[path = "dispatchd_stop_tests.rs"]
-mod stop_tests;
-#[cfg(test)]
 #[path = "dispatchd_stall_tests.rs"]
 mod stall_tests;
+#[cfg(test)]
+#[path = "dispatchd_stop_tests.rs"]
+mod stop_tests;
 #[cfg(test)]
 #[path = "dispatchd_tell_tests.rs"]
 mod tell_tests;

@@ -338,7 +338,10 @@ fn a_stopped_worker_s_work_is_saved_unless_discarded() {
     let release = lock(&world.desk.releases)[0].clone();
     assert_eq!(release.cause, ReleaseCause::Stopped);
     assert!(release.saved.branch.is_empty(), "{release:?}");
-    assert!(world.claims.holder(TREE.as_ref()).is_none(), "its tree is freed");
+    assert!(
+        world.claims.holder(TREE.as_ref()).is_none(),
+        "its tree is freed"
+    );
 }
 
 #[test]

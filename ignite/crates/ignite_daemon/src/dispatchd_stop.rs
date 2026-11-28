@@ -181,7 +181,12 @@ fn held_at_hub(ctx: &Context, target: &str) -> Result<Ticket> {
     ctx.hub
         .tickets(&query)?
         .into_iter()
-        .find(|ticket| ticket.session.as_ref().is_some_and(|s| s.as_str() == target))
+        .find(|ticket| {
+            ticket
+                .session
+                .as_ref()
+                .is_some_and(|s| s.as_str() == target)
+        })
         .ok_or_else(|| {
             Error::NotFound(format!(
                 "no worker holds a ticket or session named {target}; `ignite pool list` shows \

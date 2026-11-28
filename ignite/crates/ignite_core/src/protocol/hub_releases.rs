@@ -119,7 +119,11 @@ mod tests {
 
     #[test]
     fn a_cause_reads_back_as_written_and_an_unknown_one_is_not_counted() {
-        for cause in [ReleaseCause::PlanLimit, ReleaseCause::TakenBack, ReleaseCause::Stopped] {
+        for cause in [
+            ReleaseCause::PlanLimit,
+            ReleaseCause::TakenBack,
+            ReleaseCause::Stopped,
+        ] {
             let text = serde_json::to_string(&cause).unwrap();
             assert_eq!(text, format!("\"{}\"", cause.as_str()));
             assert_eq!(serde_json::from_str::<ReleaseCause>(&text).unwrap(), cause);

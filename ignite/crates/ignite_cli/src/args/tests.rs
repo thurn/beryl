@@ -116,7 +116,16 @@ fn parses_pool_shed() {
 /// `ignite pool stop` reaches the daemon's `pool` verb with its flags as written.
 #[test]
 fn parses_pool_stop() {
-    let raw = ["ignite", "pool", "stop", "T.1", "--discard", "-m", "wrong model"].map(str::to_owned);
+    let raw = [
+        "ignite",
+        "pool",
+        "stop",
+        "T.1",
+        "--discard",
+        "-m",
+        "wrong model",
+    ]
+    .map(str::to_owned);
     let cli = Cli::try_parse_from(&raw).unwrap();
     assert!(matches!(
         &cli.command,
@@ -125,7 +134,10 @@ fn parses_pool_stop() {
         } if target == "T.1" && reason == "wrong model"
     ));
     let request = crate::client::request(cli.command.verb(), &raw, PathBuf::default(), None);
-    assert_eq!(request.args, ["stop", "T.1", "--discard", "-m", "wrong model"]);
+    assert_eq!(
+        request.args,
+        ["stop", "T.1", "--discard", "-m", "wrong model"]
+    );
     assert!(
         Cli::try_parse_from(["ignite", "pool", "stop", "T.1"]).is_err(),
         "a reason is required"

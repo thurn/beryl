@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 use crate::fleet::FleetCommand;
-pub use pool::PoolCommand;
 use crate::values::{parse_every, parse_priority, parse_saving};
+pub use pool::PoolCommand;
 
 /// Builds, checks and delivery for agents. Run `ignite prime` for the whole workflow.
 #[derive(Debug, Parser)]

@@ -7,8 +7,8 @@ use rusqlite::Connection;
 use ignite_core::protocol::hub::Heartbeat;
 use ignite_core::protocol::hub::shed::{BuildHoldings, ShedDone, ShedOrder};
 use ignite_core::protocol::hub::stop::StopOrder;
-use ignite_core::protocol::tickets::Status;
 use ignite_core::protocol::machine_state::MachineSample;
+use ignite_core::protocol::tickets::Status;
 use ignite_core::time::Timestamp;
 use ignite_store::hub::{fleet, shed, tickets};
 
@@ -61,8 +61,8 @@ pub(in crate::routes) fn stop(conn: &Connection, order: &StopOrder) -> Answer {
     let ticket = tickets::load(conn, order.ticket.as_str())
         .map_err(|e| store_failure(&e))?
         .ok_or_else(|| failure(404, &format!("no ticket {}", order.ticket)))?;
-    let held_by_session = ticket.status == Status::InProgress
-        && ticket.session.as_ref() == Some(&order.session);
+    let held_by_session =
+        ticket.status == Status::InProgress && ticket.session.as_ref() == Some(&order.session);
     let machine = ticket.machine.filter(|_| held_by_session).ok_or_else(|| {
         failure(
             409,

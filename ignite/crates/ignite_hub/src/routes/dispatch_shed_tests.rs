@@ -112,9 +112,7 @@ fn a_stop_rides_the_next_heartbeat_of_the_machine_holding_the_ticket_once() {
         post(&mut conn, "/claims", &claim(id, "local_a"), at(1.0)).0,
         200
     );
-    let order = |session: &str| {
-        json!({"ticket": id, "session": session, "reason": "wrong model", "by": "the operator"})
-    };
+    let order = |session: &str| json!({"ticket": id, "session": session, "reason": "wrong model", "by": "the operator"});
     assert_eq!(
         post(&mut conn, "/stop", &order("local_b"), at(2.0)).0,
         409,
