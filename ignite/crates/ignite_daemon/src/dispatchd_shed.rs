@@ -25,6 +25,17 @@ use crate::server::Context;
 pub(crate) const AUTOMATIC: &str = "Ignite, because the machine held more than twice its limit \
                                     for 5 minutes";
 
+/// How [`HeadlessDispatch::take_back`] gives a ticket back.
+pub(super) struct TakeBack<'a> {
+    /// What an `ignite wait` the worker is blocked in answers.
+    pub told: String,
+    /// The release comment.
+    pub reason: &'a str,
+    pub cause: ReleaseCause,
+    /// Release the tree without saving its work.
+    pub discard: bool,
+}
+
 /// What one shed did.
 #[derive(Debug, Default)]
 pub struct Shed {
@@ -147,19 +158,39 @@ impl HeadlessDispatch {
             }
         }
         if !shed.released.is_empty() {
-            self.forget_shed(&shed.released);
+            self.forget_taken(&shed.released);
             Self::record_shed(ctx, &shed, by);
         }
         Ok(shed)
     }
 
-    /// Takes one ticket back without the worker's help. The turn ends first, so the worker
-    /// cannot start another command meanwhile.
+    /// Takes one ticket back without the worker's help, as shed.
     fn shed_one(
         &self,
         session: &SessionId,
         ticket: &TicketId,
         reason: &str,
+        notes: &mut Vec<String>,
+    ) -> Result<()> {
+        let told = format!("refused  {ticket} was shed: {reason}");
+        let back = TakeBack {
+            told,
+            reason,
+            cause: ReleaseCause::Shed,
+            discard: false,
+        };
+        self.take_back(session, ticket, &back, notes)
+    }
+
+    /// Takes one ticket back without the worker's help, for a shed or `ignite pool stop`. The
+    /// turn ends first and the slot is freed, so the worker cannot start another command
+    /// meanwhile. Then the verbs it started stop, an `ignite wait` it is blocked in ends with
+    /// `back.told`, and the ticket is released with `back.reason` as its comment.
+    pub(super) fn take_back(
+        &self,
+        session: &SessionId,
+        ticket: &TicketId,
+        back: &TakeBack<'_>,
         notes: &mut Vec<String>,
     ) -> Result<()> {
         if let Some(cli) = self.cli.get()
@@ -168,16 +199,19 @@ impl HeadlessDispatch {
             notes.push(format!("warning  {session}'s turn was not ended: {error}"));
         }
         notes.extend(self.host.stop_verbs(session));
-        let told = format!("refused  {ticket} was shed: {reason}");
         self.host
-            .interrupt(session, Reply::text(Exit::Conflict, told));
-        self.host
-            .release(session, ticket, reason, ReleaseCause::Shed)
+            .interrupt(session, Reply::text(Exit::Conflict, back.told.clone()));
+        if back.discard {
+            self.host
+                .release_unsaved(session, ticket, back.reason, back.cause)
+        } else {
+            self.host.release(session, ticket, back.reason, back.cause)
+        }
     }
 
     /// Drops the released tickets from the count and from what the daemon tracks of their
     /// sessions, so that a second shed before the next count does not pick them again.
-    fn forget_shed(&self, released: &[(TicketId, SessionId)]) {
+    pub(super) fn forget_taken(&self, released: &[(TicketId, SessionId)]) {
         let mut state = self.state();
         for (ticket, session) in released {
             state.held.remove(session);

@@ -93,6 +93,41 @@ impl Claims {
         }
     }
 
+    /// Gives back `session`'s ticket without saving its tree's work, and resets the tree, for
+    /// `ignite pool stop --discard`. The release names no saved branch.
+    pub fn release_session_unsaved(
+        &self,
+        ctx: &Context,
+        session: &SessionId,
+        ticket: &TicketId,
+        reason: &str,
+        cause: ReleaseCause,
+    ) -> Result<()> {
+        let held = lock(&self.state)
+            .held
+            .values()
+            .find(|h| &h.session == session && &h.ticket == ticket)
+            .cloned()
+            .ok_or_else(|| Error::NotFound(format!("{session} holds no tree for {ticket}")))?;
+        let release = ReleaseRequest {
+            ticket: held.ticket.clone(),
+            machine: ctx.machine.clone(),
+            session: held.session.clone(),
+            note: reason.to_owned(),
+            needs: None,
+            saved: Saved::default(),
+            cause,
+        };
+        let given = self.give_back(&held, release, None)?;
+        if let Some(error) = given.reset {
+            eprintln!(
+                "ignite: released {ticket} without its work, but {} not reset: {error}",
+                held.tree
+            );
+        }
+        Ok(())
+    }
+
     /// Saves the work before preparing the request to return its lease.
     pub(super) fn prepare_release(
         &self,

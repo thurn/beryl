@@ -1,0 +1,80 @@
+//! Stopping one pool worker: `ignite pool stop <ticket | session> -m <reason>`.
+//!
+//! A person who sees a worker doing the wrong thing (on the wrong model, or on the wrong
+//! ticket) had no way to stop that one worker. `ignite tell` relies on the worker to comply at
+//! its next turn, `ignite pool pause` lets running workers finish, and `ignite pool shed` only
+//! takes back build tickets above a machine's limit.
+//!
+//! The daemon that holds the worker's tree ends the worker's turn and frees its slot, stops the
+//! verbs it started, saves the tree's work on the remote (unless [`StopOrder::discard`]), and
+//! releases the ticket with [`super::ReleaseCause::Stopped`], which the hub does not count
+//! against the ticket. The release comment says who stopped the worker and why, and the stop
+//! goes into the fleet's recent changes through `POST /shed/done`.
+//!
+//! When the worker runs on another machine, `POST /stop` gives the order to the hub, which keeps
+//! it for the machine that holds the ticket until that machine's next heartbeat, whose reply
+//! carries it in `stops`.
+
+use serde::{Deserialize, Serialize};
+
+use crate::ids::{SessionId, TicketId};
+
+/// `POST /stop`: stop the worker `session`, which holds `ticket`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StopOrder {
+    pub ticket: TicketId,
+    pub session: SessionId,
+    /// Why the worker was stopped, which goes into the release comment.
+    pub reason: String,
+    /// Who stopped it: a session, or the operator.
+    pub by: String,
+    /// Release the tree without saving its work.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub discard: bool,
+}
+
+impl StopOrder {
+    /// The release comment, which records on the ticket who stopped its worker and why. A
+    /// release that saves the work adds the saved branch after it.
+    #[must_use]
+    pub fn comment(&self) -> String {
+        let work = if self.discard {
+            " Its work was discarded."
+        } else {
+            ""
+        };
+        let reason = self.reason.trim();
+        let stop = if reason.ends_with(['.', '!', '?']) {
+            ""
+        } else {
+            "."
+        };
+        format!(
+            "Stopped by {}: {reason}{stop} The worker {} was ended with `ignite pool stop`.{work}",
+            self.by, self.session
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_comment_names_who_stopped_the_worker_and_why() {
+        let order = StopOrder {
+            ticket: TicketId::new("T.1").unwrap(),
+            session: SessionId::new("cli-claude-1").unwrap(),
+            reason: "wrong model ".to_owned(),
+            by: "the operator".to_owned(),
+            discard: true,
+        };
+        assert_eq!(
+            order.comment(),
+            "Stopped by the operator: wrong model. The worker cli-claude-1 was ended with \
+             `ignite pool stop`. Its work was discarded."
+        );
+        let json = serde_json::to_value(&order).unwrap();
+        assert_eq!(serde_json::from_value::<StopOrder>(json).unwrap(), order);
+    }
+}

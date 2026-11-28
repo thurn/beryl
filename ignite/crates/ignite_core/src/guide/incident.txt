@@ -23,10 +23,10 @@ evidence of why the normal handler failed, or explain why no fix is needed.
    To stop hand-offs but keep regression and justiciar tickets starting, run
    ignite pool pause --all --except-holding-master. Plain --all stops those
    too. ignite pool resume --all ends either pause, never the emergency.
-   Unwind over-allocation with ignite pool shed --machine <name>. Stop
-   harmful commands with ignite stop <handle> --force. Use ignite tell or
-   ignite tell --all with both IDs, the facts and the action; recipients
-   verify with ignite ticket show. Contact desktop sessions directly.
+   Unwind over-allocation with ignite pool shed --machine <name>. End one
+   worker with ignite pool stop <ticket> -m <why>, a harmful command with
+   ignite stop <handle> --force. Use ignite tell or ignite tell --all with
+   both IDs, facts and action; recipients verify with ignite ticket show.
 
 3. Stop the harm first. You may take over work, claims or dependencies.
    When leased trees hold every build slot, free one with

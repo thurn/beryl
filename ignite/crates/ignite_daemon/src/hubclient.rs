@@ -633,6 +633,10 @@ impl Hub for HubClient {
             .map(|_| ())
     }
 
+    fn stop(&self, order: &ignite_core::protocol::hub::stop::StopOrder) -> Result<()> {
+        self.post::<_, serde_json::Value>("/stop", order).map(|_| ())
+    }
+
     fn shed_done(&self, done: &ignite_core::protocol::hub::shed::ShedDone) -> Result<()> {
         self.post::<_, serde_json::Value>("/shed/done", done)
             .map(|_| ())

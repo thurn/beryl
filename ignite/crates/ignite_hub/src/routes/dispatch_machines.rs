@@ -117,6 +117,7 @@ pub(super) fn heartbeat(conn: &mut Connection, beat: &Heartbeat, now: Timestamp)
         .is_some()
         .then(|| sheds::take_order(conn, beat))
         .flatten();
+    let stops = sheds::take_stops(conn, beat);
     // The heartbeat was recorded above. The reply only reads, so it can take a snapshot
     // without holding the write lock while assembling the fleet policy.
     let snapshot = conn
@@ -147,6 +148,7 @@ pub(super) fn heartbeat(conn: &mut Connection, beat: &Heartbeat, now: Timestamp)
         reconciled,
         build_tickets,
         shed,
+        stops,
     };
     snapshot.commit().map_err(sql_failure)?;
     if let Some(sample) = &beat.sample

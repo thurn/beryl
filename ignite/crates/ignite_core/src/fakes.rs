@@ -724,6 +724,10 @@ impl Hub for FakeHub {
         self.fake_shed_done(done)
     }
 
+    fn stop(&self, order: &crate::protocol::hub::stop::StopOrder) -> Result<()> {
+        self.fake_stop(order)
+    }
+
     fn pause(&self, pause: &Pause) -> Result<()> {
         self.reachable()?;
         lock(&self.pauses).push(pause.clone());

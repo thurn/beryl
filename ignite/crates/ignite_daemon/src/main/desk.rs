@@ -111,7 +111,7 @@ impl TicketDesk for HubDesk {
             session: release.session.clone(),
             reason: release.note.clone(),
             needs: release.needs.clone(),
-            branch: Some(release.saved.branch.clone()),
+            branch: Some(release.saved.branch.clone()).filter(|branch| !branch.is_empty()),
             cause: release.cause,
         })
     }
@@ -584,6 +584,17 @@ impl Host for DaemonHost {
     ) -> Result<()> {
         self.claims
             .release_session(&self.ctx, session, ticket, reason, cause)
+    }
+
+    fn release_unsaved(
+        &self,
+        session: &SessionId,
+        ticket: &TicketId,
+        reason: &str,
+        cause: ReleaseCause,
+    ) -> Result<()> {
+        self.claims
+            .release_session_unsaved(&self.ctx, session, ticket, reason, cause)
     }
 
     fn free_lost(&self, session: &SessionId, ticket: &TicketId) -> Result<Option<String>> {

@@ -4936,6 +4936,20 @@ releases the ticket with a comment that says who shed it and why, and frees the
 worker's slot. The worker never has to cooperate, and a shed release does not
 count against the ticket. Each shed appears in the fleet's recent changes.
 
+`ignite pool stop <ticket | session> -m <reason> [--discard] [--park]`, for the
+same people, ends one worker without its help: one that started on the wrong
+model, say, where `ignite tell` would rely on the worker to comply. The daemon
+that holds the worker's tree does what a shed does for one ticket: it ends the
+turn and frees the slot, stops the worker's verbs, ends any `ignite wait`, saves
+the tree's work on the remote, and releases the ticket with a comment that says
+who stopped the worker and why. When the worker runs on another machine, the hub
+keeps the order for the machine that holds the ticket and its next heartbeat
+reply carries it. `--discard` releases the tree without saving its work, and
+`--park` first sets the ticket's allocation to zero so that the pool does not
+hand it straight back out. A stop is refused while the worker is landing,
+releasing or closing its ticket, is not counted against the ticket, and appears
+in the fleet's recent changes.
+
 The hub stores versioned settings and an audit log. Each change records the
 actor, time, summary and resulting policy. A new database seeds the machines and
 providers named in `ignite.toml` with the standard defaults: active machines

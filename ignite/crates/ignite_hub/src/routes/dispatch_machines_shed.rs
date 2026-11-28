@@ -1,13 +1,16 @@
-//! `POST /shed`, `POST /shed/done`, and what a heartbeat's reply says about the machine's build
-//! tickets (see `ignite_core::protocol::hub::shed`).
+//! `POST /shed`, `POST /stop`, `POST /shed/done`, and what a heartbeat's reply says about the
+//! machine's build tickets and the workers to stop (see `ignite_core::protocol::hub::shed` and
+//! `ignite_core::protocol::hub::stop`).
 
 use rusqlite::Connection;
 
 use ignite_core::protocol::hub::Heartbeat;
 use ignite_core::protocol::hub::shed::{BuildHoldings, ShedDone, ShedOrder};
+use ignite_core::protocol::hub::stop::StopOrder;
+use ignite_core::protocol::tickets::Status;
 use ignite_core::protocol::machine_state::MachineSample;
 use ignite_core::time::Timestamp;
-use ignite_store::hub::{fleet, shed};
+use ignite_store::hub::{fleet, shed, tickets};
 
 use super::super::{Answer, Request, done, failure, same_machine, store_failure};
 
@@ -41,6 +44,36 @@ pub(in crate::routes) fn take_order(conn: &Connection, beat: &Heartbeat) -> Opti
         eprintln!("ignite: shed order for {} not read: {error}", beat.machine);
         None
     })
+}
+
+/// Removes and returns the stops waiting for the beat's machine. A failure is logged, and the
+/// next heartbeat tries again.
+pub(in crate::routes) fn take_stops(conn: &Connection, beat: &Heartbeat) -> Vec<StopOrder> {
+    shed::take_stops(conn, beat.machine.as_str()).unwrap_or_else(|error| {
+        eprintln!("ignite: stop orders for {} not read: {error}", beat.machine);
+        Vec::new()
+    })
+}
+
+/// Keeps an `ignite pool stop` order for the machine that holds the ticket, until that
+/// machine's next heartbeat. The ticket must be in progress with the order's session.
+pub(in crate::routes) fn stop(conn: &Connection, order: &StopOrder) -> Answer {
+    let ticket = tickets::load(conn, order.ticket.as_str())
+        .map_err(|e| store_failure(&e))?
+        .ok_or_else(|| failure(404, &format!("no ticket {}", order.ticket)))?;
+    let held_by_session = ticket.status == Status::InProgress
+        && ticket.session.as_ref() == Some(&order.session);
+    let machine = ticket.machine.filter(|_| held_by_session).ok_or_else(|| {
+        failure(
+            409,
+            &format!(
+                "{} is not in progress with {} on any machine",
+                order.ticket, order.session
+            ),
+        )
+    })?;
+    shed::order_stop(conn, machine.as_str(), order).map_err(|e| store_failure(&e))?;
+    Ok(done())
 }
 
 /// Keeps an order for the named machine until its next heartbeat with a sample.

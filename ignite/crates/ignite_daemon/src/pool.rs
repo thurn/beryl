@@ -193,6 +193,7 @@ impl Verb for PoolVerb {
             Some((&"resume", rest)) => self.pause(ctx, req, rest, false),
             Some((&"watch", rest)) => self.watch(rest),
             Some((&"shed", rest)) => self.shed(ctx, req, rest),
+            Some((&"stop", rest)) => self.stop(ctx, req, rest),
             Some((&"usage", [])) => Ok(crate::dispatchd::usage_report(
                 self.headless_dispatch.pool(),
                 ctx.clock.now(),
@@ -200,7 +201,8 @@ impl Verb for PoolVerb {
             Some(_) => Err(Error::Invalid(
                 "usage: ignite pool list | pause [--all [--except-holding-master]] | resume \
                  [--all] | usage \
-                 | watch <ticket | session> [--after <n>] | shed [--machine <name>] [--to <n>]"
+                 | watch <ticket | session> [--after <n>] | shed [--machine <name>] [--to <n>] \
+                 | stop <ticket | session> [--discard] [--park] -m <reason>"
                     .to_owned(),
             )),
         };
@@ -341,6 +343,84 @@ impl PoolVerb {
         }
         let shed = self.headless_dispatch.shed(ctx, to, &by)?;
         Ok(Reply::text(Exit::Success, shed.lines().join("\n")))
+    }
+
+    /// `ignite pool stop <ticket | session> [--discard] [--park] -m <reason>`: ends one worker
+    /// on whichever machine runs it, saves its work (or discards it) and reopens its ticket.
+    /// `--park` also sets the ticket's allocation to zero. Only the operator, an incident
+    /// commander or a justiciar may, as for `shed`.
+    fn stop(&self, ctx: &Context, req: &Request, words: &[&str]) -> Result<Reply> {
+        let usage = || {
+            Error::Invalid(
+                "usage: ignite pool stop <ticket | session> [--discard] [--park] -m <reason>"
+                    .into(),
+            )
+        };
+        let (mut target, mut reason, mut discard, mut park) = (None, None, false, false);
+        let mut rest = words.iter();
+        while let Some(word) = rest.next() {
+            match *word {
+                "--discard" => discard = true,
+                "--park" => park = true,
+                "-m" | "--message" => reason = Some(*rest.next().ok_or_else(usage)?),
+                other if other.starts_with("--message=") => {
+                    reason = other.strip_prefix("--message=");
+                }
+                other if !other.starts_with('-') && target.is_none() => target = Some(other),
+                _ => return Err(usage()),
+            }
+        }
+        let (Some(target), Some(reason)) = (target, reason.filter(|r| !r.trim().is_empty()))
+        else {
+            return Err(usage());
+        };
+        if let Err(why) = crate::stop::emergency_or_operator(ctx) {
+            return Ok(Reply::text(
+                Exit::Conflict,
+                format!(
+                    "refused  `ignite pool stop` is for incident commanders, justiciars and the \
+                     operator: {why}"
+                ),
+            ));
+        }
+        let by = ctx
+            .session
+            .clone()
+            .or_else(|| req.session.clone())
+            .map_or_else(|| "the operator".to_owned(), |session| session.to_string());
+        let found = self.headless_dispatch.stop_target(ctx, target)?;
+        let order = ignite_core::protocol::hub::stop::StopOrder {
+            ticket: found.ticket.clone(),
+            session: found.session.clone(),
+            reason: reason.to_owned(),
+            by,
+            discard,
+        };
+        let mut lines = Vec::new();
+        // Parked first, so that the pool cannot hand the ticket out between its release and
+        // the park.
+        if park {
+            lines.push(match HeadlessDispatch::park(ctx, &order.ticket) {
+                Ok(()) => format!(
+                    "parked   {}: its allocation is zero, so the pool does not hand it out again",
+                    order.ticket
+                ),
+                Err(error) => format!("warning  {} was not parked: {error}", order.ticket),
+            });
+        }
+        match &found.elsewhere {
+            None => lines.extend(self.headless_dispatch.stop_worker(ctx, &order)?),
+            Some(machine) => {
+                ctx.hub.stop(&order)?;
+                lines.push(format!(
+                    "ordered  {machine} to stop {}, which holds {}, at its next heartbeat, \
+                     within about a minute\nnext     ignite fleet shows the stop in its recent \
+                     changes",
+                    order.session, order.ticket
+                ));
+            }
+        }
+        Ok(Reply::text(Exit::Success, lines.join("\n")))
     }
 
     /// Changes this machine's state, or pauses or resumes all hand-offs. Resuming all hand-offs

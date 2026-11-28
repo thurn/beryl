@@ -301,6 +301,46 @@ fn a_failed_save_keeps_the_ticket_held() {
     assert!(world.claims.holder(TREE.as_ref()).is_some());
 }
 
+/// `ignite pool stop` saves the tree's work and names the branch in the release, which the hub
+/// does not count; with `--discard` nothing is saved and the release names no branch.
+#[test]
+fn a_stopped_worker_s_work_is_saved_unless_discarded() {
+    let ticket = id("Tq.48");
+    let world = started();
+    world
+        .claims
+        .release_session(
+            &world.ctx,
+            &session(WORKER),
+            &ticket,
+            "Stopped by the operator: wrong model.",
+            ReleaseCause::Stopped,
+        )
+        .unwrap();
+    assert!(lock(&world.trees.saved).contains_key(&ticket));
+    let release = lock(&world.desk.releases)[0].clone();
+    assert_eq!(release.cause, ReleaseCause::Stopped);
+    assert_eq!(release.saved.branch, "ignite/Tq.48");
+    assert!(world.claims.holder(TREE.as_ref()).is_none());
+
+    let world = started();
+    world
+        .claims
+        .release_session_unsaved(
+            &world.ctx,
+            &session(WORKER),
+            &ticket,
+            "Stopped by the operator: wrong model. Its work was discarded.",
+            ReleaseCause::Stopped,
+        )
+        .unwrap();
+    assert!(!lock(&world.trees.saved).contains_key(&ticket), "not saved");
+    let release = lock(&world.desk.releases)[0].clone();
+    assert_eq!(release.cause, ReleaseCause::Stopped);
+    assert!(release.saved.branch.is_empty(), "{release:?}");
+    assert!(world.claims.holder(TREE.as_ref()).is_none(), "its tree is freed");
+}
+
 #[test]
 fn a_stall_that_clears_while_saving_keeps_the_lease() {
     let world = started();

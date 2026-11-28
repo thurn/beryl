@@ -88,6 +88,7 @@ fn hear_fleet_state(rig: &Rig) {
             reconciled: Vec::new(),
             build_tickets: None,
             shed: None,
+            stops: Vec::new(),
         },
     )
     .unwrap();

@@ -668,6 +668,13 @@ pub trait Hub: Send + Sync {
         Err(not_supported("order a machine to shed"))
     }
 
+    /// Gives the hub an `ignite pool stop` order for the machine that holds the ticket, which
+    /// gets it at its next heartbeat (`POST /stop`).
+    fn stop(&self, order: &crate::protocol::hub::stop::StopOrder) -> Result<()> {
+        let _ = order;
+        Err(not_supported("order a worker stopped"))
+    }
+
     /// Records what a machine shed in the fleet's recent changes (`POST /shed/done`).
     fn shed_done(&self, done: &crate::protocol::hub::shed::ShedDone) -> Result<()> {
         let _ = done;

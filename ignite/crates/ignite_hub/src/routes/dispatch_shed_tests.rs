@@ -101,3 +101,35 @@ fn an_order_rides_the_next_sampled_heartbeat_once_and_a_shed_is_a_fleet_change()
         "shed T1: held 3 of limit 2 build tickets"
     );
 }
+
+#[test]
+fn a_stop_rides_the_next_heartbeat_of_the_machine_holding_the_ticket_once() {
+    let mut conn = open();
+    register(&mut conn);
+    let ids = file(&mut conn, &[("wrong model", &[], &[])]);
+    let id = ids[0].as_str();
+    assert_eq!(
+        post(&mut conn, "/claims", &claim(id, "local_a"), at(1.0)).0,
+        200
+    );
+    let order = |session: &str| {
+        json!({"ticket": id, "session": session, "reason": "wrong model", "by": "the operator"})
+    };
+    assert_eq!(
+        post(&mut conn, "/stop", &order("local_b"), at(2.0)).0,
+        409,
+        "another session does not hold it"
+    );
+    assert_eq!(post(&mut conn, "/stop", &order("local_a"), at(2.0)).0, 200);
+
+    let plain = json!({"machine": "m-1", "version": "d97ed0e", "workers": []});
+    assert_eq!(
+        beat(&mut conn, &plain, 3.0)["stops"],
+        json!([order("local_a")]),
+        "any heartbeat carries it, with or without a sample"
+    );
+    assert!(
+        beat(&mut conn, &plain, 4.0).get("stops").is_none(),
+        "delivered once"
+    );
+}

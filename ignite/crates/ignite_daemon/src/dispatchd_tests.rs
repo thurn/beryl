@@ -29,6 +29,9 @@ pub(super) struct FakeHost {
     pub(super) releases: Mutex<Vec<(SessionId, TicketId)>>,
     /// The reason and cause of each release, in the order of `releases`.
     pub(super) release_reasons: Mutex<Vec<(String, ReleaseCause)>>,
+    /// Each ticket released without saving its work (`ignite pool stop --discard`), also in
+    /// `releases`.
+    pub(super) unsaved: Mutex<Vec<TicketId>>,
     /// Each session whose running verbs were told to stop.
     pub(super) stopped: Mutex<Vec<SessionId>>,
     /// Every release fails, as one at the hub does when the hub is unreachable.
@@ -149,6 +152,18 @@ impl Host for FakeHost {
         lock(&self.release_reasons).push((reason.to_owned(), cause));
         lock(&self.holders).remove(session);
         lock(&self.releases).push((session.clone(), ticket.clone()));
+        Ok(())
+    }
+
+    fn release_unsaved(
+        &self,
+        session: &SessionId,
+        ticket: &TicketId,
+        reason: &str,
+        cause: ReleaseCause,
+    ) -> Result<()> {
+        self.release(session, ticket, reason, cause)?;
+        lock(&self.unsaved).push(ticket.clone());
         Ok(())
     }
 }

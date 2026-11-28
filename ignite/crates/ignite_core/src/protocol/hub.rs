@@ -122,6 +122,9 @@ pub struct HeartbeatReply {
     /// An `ignite pool shed --machine` order for this machine, delivered once ([`shed`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shed: Option<shed::ShedOrder>,
+    /// `ignite pool stop` orders for workers on this machine, each delivered once ([`stop`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stops: Vec<stop::StopOrder>,
 }
 
 /// An idle pool member that could take a ticket.
@@ -347,6 +350,9 @@ pub use releases::{Close, Release, ReleaseCause};
 
 #[path = "hub_shed.rs"]
 pub mod shed;
+
+#[path = "hub_stop.rs"]
+pub mod stop;
 
 // Verdicts and reverted landings live in a file of their own, with their tests.
 #[path = "hub_verdicts.rs"]

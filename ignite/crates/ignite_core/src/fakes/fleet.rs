@@ -8,6 +8,7 @@ use crate::fleet::{FleetNotice, MachineState};
 use crate::ids::MachineId;
 use crate::protocol::fleet::FleetVersions;
 use crate::protocol::hub::shed::{ShedDone, ShedOrder};
+use crate::protocol::hub::stop::StopOrder;
 use crate::traits::Result;
 
 /// The versions [`FakeHub::set_fleet_versions`] set; none until then.
@@ -17,6 +18,7 @@ pub(super) struct FakeFleet {
     notices: Mutex<BTreeMap<MachineId, FleetNotice>>,
     sheds: Mutex<Vec<ShedOrder>>,
     shed_dones: Mutex<Vec<ShedDone>>,
+    stops: Mutex<Vec<StopOrder>>,
 }
 
 impl FakeHub {
@@ -33,6 +35,17 @@ impl FakeHub {
     pub(super) fn fake_shed(&self, order: &ShedOrder) -> Result<()> {
         self.reachable()?;
         lock(&self.fleet.sheds).push(order.clone());
+        Ok(())
+    }
+
+    /// Every `ignite pool stop` order given to the hub so far, in order.
+    pub fn stops(&self) -> Vec<StopOrder> {
+        lock(&self.fleet.stops).clone()
+    }
+
+    pub(super) fn fake_stop(&self, order: &StopOrder) -> Result<()> {
+        self.reachable()?;
+        lock(&self.fleet.stops).push(order.clone());
         Ok(())
     }
 

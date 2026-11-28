@@ -84,7 +84,8 @@ pub struct ClaimRequest {
 
 /// What a release saved: the branch on the remote, the commits it holds beyond the tip the tree
 /// was leased at (the saved commit included), and the uncommitted paths that commit took in.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// An empty branch means nothing was saved: `ignite pool stop --discard` gave the tree back.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Saved {
     pub branch: String,
     pub commits: u32,

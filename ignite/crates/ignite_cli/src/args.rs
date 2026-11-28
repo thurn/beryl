@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 use crate::fleet::FleetCommand;
+pub use pool::PoolCommand;
 use crate::values::{parse_every, parse_priority, parse_saving};
 
 /// Builds, checks and delivery for agents. Run `ignite prime` for the whole workflow.
@@ -392,52 +393,6 @@ pub enum ManifestCommand {
 }
 
 #[derive(Debug, Subcommand)]
-pub enum PoolCommand {
-    /// List the pool's sessions and what each holds.
-    List,
-    /// Stop handing off new tickets; running workers finish.
-    Pause {
-        /// On every machine.
-        #[arg(long)]
-        all: bool,
-        /// With `--all`: still hand off the tickets that hold master back (regressions and
-        /// justiciar tickets), one at a time per machine.
-        #[arg(long, requires = "all")]
-        except_holding_master: bool,
-    },
-    /// Start handing off tickets again. An emergency in force goes on; `ignite emergency end`
-    /// ends it.
-    Resume {
-        /// On every machine.
-        #[arg(long)]
-        all: bool,
-    },
-    /// Print the newest sample of each Claude plan window, and the usage hold if one is in
-    /// force.
-    Usage,
-    /// Take back the newest build tickets of a machine that holds more than its limit, without
-    /// the workers' help: their work is saved and the tickets are open again. For the operator,
-    /// incident commanders and justiciars.
-    Shed {
-        /// The machine to shed on, by name; this machine when left out.
-        #[arg(long)]
-        machine: Option<String>,
-        /// The number of build tickets to keep; the machine's limit when left out.
-        #[arg(long)]
-        to: Option<u32>,
-    },
-    /// Print the digest of a CLI worker's transcript (what it said, its tool calls and how each
-    /// turn ended) and follow it until interrupted.
-    Watch {
-        /// The ticket the worker holds or last held, or its session.
-        target: String,
-        /// Print what exists and exit.
-        #[arg(long)]
-        no_follow: bool,
-    },
-}
-
-#[derive(Debug, Subcommand)]
 pub enum PlanCommand {
     /// Report the epic's graph and fail on blocking dependencies outside the plan.
     Check { epic: String },
@@ -789,5 +744,6 @@ pub enum RushCommand {
     End,
 }
 
+mod pool;
 #[cfg(test)]
 mod tests;

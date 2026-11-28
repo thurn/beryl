@@ -32,6 +32,8 @@ mod returning;
 mod shared;
 #[path = "dispatchd_shed.rs"]
 mod shed;
+#[path = "dispatchd_stop.rs"]
+mod stop;
 #[path = "dispatchd_stall.rs"]
 mod stall;
 #[path = "dispatchd_tell.rs"]
@@ -146,6 +148,18 @@ pub trait Host: Send + Sync {
         reason: &str,
         cause: ReleaseCause,
     ) -> Result<()>;
+    /// Gives back the ticket of a session without saving its tree's work, for
+    /// `ignite pool stop --discard`. The default is for a host that holds no trees.
+    fn release_unsaved(
+        &self,
+        session: &SessionId,
+        ticket: &TicketId,
+        reason: &str,
+        cause: ReleaseCause,
+    ) -> Result<()> {
+        let _ = (reason, cause);
+        Err(Error::NotFound(format!("{session} holds no tree for {ticket} here")))
+    }
     /// Saves the work of the session's tree for a ticket it lost while this machine was away,
     /// without asking the hub, and frees the tree. Returns the saved branch, or `None` when the
     /// session holds no tree for the ticket. The default is for a host that holds no trees.
@@ -435,6 +449,9 @@ mod returning_tests;
 #[cfg(test)]
 #[path = "dispatchd_shed_tests.rs"]
 mod shed_tests;
+#[cfg(test)]
+#[path = "dispatchd_stop_tests.rs"]
+mod stop_tests;
 #[cfg(test)]
 #[path = "dispatchd_stall_tests.rs"]
 mod stall_tests;

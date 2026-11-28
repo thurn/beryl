@@ -90,6 +90,7 @@ pub fn handle(
         | "/close"
         | "/pause"
         | "/shed"
+        | "/stop"
         | "/shed/done"
         | "/session-titles"
         | "/emergency" => true,
@@ -205,6 +206,8 @@ fn route(
         "/emergency" => emergency_route::change(conn, request, now),
         // Any machine may order another to shed, as `ignite pool shed --machine` does.
         "/shed" => machines::sheds::order(conn, &body(request)?),
+        // Any machine may order a worker on another stopped, as `ignite pool stop` does.
+        "/stop" => machines::sheds::stop(conn, &body(request)?),
         "/shed/done" => machines::sheds::record(conn, request, &body(request)?, now),
         other => Err(failure(404, &format!("no route {other}"))),
     }

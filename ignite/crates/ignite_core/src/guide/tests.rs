@@ -114,6 +114,7 @@ fn the_incident_guide_connects_operator_authority_to_the_pause_and_orders() {
         "ignite emergency adopt <ticket>",
         "ignite emergency end",
         "ignite trees evict <tree>",
+        "ignite pool stop <ticket>",
     ] {
         assert!(incident.text.contains(phrase), "missing {phrase}");
     }

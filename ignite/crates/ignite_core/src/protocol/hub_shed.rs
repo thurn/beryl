@@ -97,8 +97,8 @@ pub struct ShedOrder {
     pub by: String,
 }
 
-/// `POST /shed/done`: what a machine shed, which the hub records in the fleet's recent changes
-/// so that `ignite fleet` shows it.
+/// `POST /shed/done`: what a machine shed, or which worker it stopped (see [`super::stop`]),
+/// which the hub records in the fleet's recent changes so that `ignite fleet` shows it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ShedDone {
     pub machine: MachineId,
