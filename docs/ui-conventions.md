@@ -1269,9 +1269,12 @@ says what a player may do; an effect says what just happened, and is gone.
 - **pulse.** A ring of light round a card's frame while its numbers swell and
   settle: a counter put on it or taken off, its loyalty, its power and
   toughness. Drawn over its card. Beryl: 320 ms, ease-out.
-- **loss.** A life total flares red, and the number that says how much it lost
-  sinks away from it and fades, for as long as its step. Drawn over its card.
-  Beryl: linear.
+- **loss.** A life total drops: a dark red flare throws a hot white-gold core, a
+  four-pointed star flare, sharp rays and sparks outward from the avatar, then
+  fades, while the number that says how much it lost sinks away from it and
+  fades, for as long as its step (UrGalw_f35w 18:31.0;
+  Bucket_LifeChange.LifeLossVfx). Baseline draws a red ring and a soft burst
+  instead. Drawn over its card. Beryl: linear.
 - **gain.** A life total flares green, and the number that says how much it
   gained rises from it and fades, for as long as its step. In the Enhanced tier
   a green ring also rises from the avatar with a band of mist, upward wisps and

@@ -167,6 +167,9 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
         case VFX_COMBAT_HIT: {
             return shade_combat_hit(in.mesh_uv, time_s, seed, aspect, tint, in.style);
         }
+        case VFX_LIFE_LOSS: {
+            return shade_life_loss(in.mesh_uv, time_s, seed, aspect, tint);
+        }
         case VFX_SCRY: {
             return shade_scry(in.mesh_uv, time_s, seed, aspect, tint);
         }
@@ -264,6 +267,9 @@ fn vfx_bloom_gain(kind: u32, style: u32) -> f32 {
         }
         case VFX_COMBAT_HIT: {
             return BLOOM_GAIN_COMBAT_HIT;
+        }
+        case VFX_LIFE_LOSS: {
+            return BLOOM_GAIN_LIFE_LOSS;
         }
         case VFX_SCRY: {
             return BLOOM_GAIN_SCRY;

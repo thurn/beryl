@@ -3167,7 +3167,7 @@
     },
     {
       "name": "loss",
-      "shows": "A life total flares red, and the number that says how much it lost sinks away from it and fades, for as long as its step.",
+      "shows": "A life total drops: a dark red flare throws a hot white-gold core, a four-pointed star flare, sharp rays and sparks outward from the avatar, then fades, while the number that says how much it lost sinks away from it and fades, for as long as its step (UrGalw_f35w 18:31.0; Bucket_LifeChange.LifeLossVfx). Baseline draws a red ring and a soft burst instead.",
       "layer": "over",
       "values": {
         "duration": null,

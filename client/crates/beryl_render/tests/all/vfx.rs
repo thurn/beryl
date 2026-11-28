@@ -820,6 +820,32 @@ fn life_gain_stays_inside_its_quad_runs_green_and_grows_with_the_gain() {
     assert!(late * 10 < large, "the effect is gone by its end");
 }
 
+#[test]
+fn life_loss_flare_stays_inside_its_quad_runs_warm_and_is_gone_by_its_end() {
+    let mut renderer = enhanced();
+    // A quad 2.6 avatar widths across and square, as the effect file draws it.
+    let tf = Affine3A::from_scale_rotation_translation(
+        Vec3::new(180.0, 180.0, 1.0),
+        Quat::IDENTITY,
+        Vec3::new(0.0, 0.0, 1.0),
+    );
+    let red = [255, 120, 85, 255];
+    let mut shade = |t| {
+        render_vfx(
+            &mut renderer,
+            Draw::vfx(tf, red, Vfx::LifeLoss, [t, 1.0, 1.0, 1.0]),
+        )
+    };
+    let early = shade(0.12);
+    for (x, y) in [(0, 0), (199, 0), (0, 199), (199, 199)] {
+        assert_eq!(early.at(x, y), [0, 0, 0], "corner ({x},{y}) stays dark");
+    }
+    let [r, g, b] = channel_sums(&early);
+    assert!(r > g && g > b, "the flare runs warm: {:?}", [r, g, b]);
+    let late = channel_sums(&shade(0.98));
+    assert!(late.iter().sum::<u64>() * 10 < [r, g, b].iter().sum::<u64>());
+}
+
 /// The lowest row with a lit pixel in columns `from..to` of a 200 by 200 picture.
 fn lowest_lit_row(picture: &Picture, from: usize, to: usize) -> Option<usize> {
     (0..200).rev().find(|&row| {

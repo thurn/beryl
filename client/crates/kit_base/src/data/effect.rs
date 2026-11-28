@@ -211,6 +211,9 @@ pub enum Vfx {
     /// Life gained: a green ring, mist, wisps and sparks rise round the avatar, in three sizes
     /// chosen by the layer's style (`vfx_life_up`).
     LifeUp = 31,
+    /// A life total dropping: a dark red flare over the avatar with a hot core, a star flare,
+    /// sharp rays and sparks (`Bucket_LifeChange.LifeLossVfx`).
+    LifeLoss = 32,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and
