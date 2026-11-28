@@ -1,11 +1,12 @@
-story table 759x393 phone
-profile wide-compact
-// Shared-deck table on wide-compact from seat 1.
+story table 852x393 phone
+profile landscape
+// Shared-deck table on landscape from seat 0.
 shared
-life yours 12
-life theirs 16
+life yours 16
+life theirs 12
 
-card library face-down x40
+card library face-down x39
+card "Dandan" library
 card "Island" graveyard
 card "Brainstorm" graveyard
 card "Memory Lapse" graveyard
@@ -17,25 +18,25 @@ card "Predict" exile
 
 card "Dandan" battlefield.yours.creatures stats(4/1)
 card "Dandan" battlefield.yours.creatures stats(4/1) tapped
-card "Mystic Sanctuary" battlefield.yours.lands
-card "Lonely Sandbar" battlefield.yours.lands
+card "Dandan" battlefield.yours.creatures stats(4/1)
+card "Halimar Depths" battlefield.yours.lands
 card "Island" battlefield.yours.lands x3
 card "Island" battlefield.yours.lands tapped x2
-card "Crystal Spray" battlefield.yours.others
+card "Control Magic" battlefield.yours.others
 
 card "Dandan" battlefield.theirs.creatures stats(4/1)
 card "Dandan" battlefield.theirs.creatures stats(4/1) tapped
-card "Dandan" battlefield.theirs.creatures stats(4/1)
-card "Halimar Depths" battlefield.theirs.lands
+card "Mystic Sanctuary" battlefield.theirs.lands
+card "Lonely Sandbar" battlefield.theirs.lands
 card "Island" battlefield.theirs.lands x3
 card "Island" battlefield.theirs.lands tapped x2
-card "Control Magic" battlefield.theirs.others
+card "Crystal Spray" battlefield.theirs.others
 
-card "Accumulated Knowledge" hand.yours
-card "Predict" hand.yours
+card "Brainstorm" hand.yours
+card "Memory Lapse" hand.yours
 card "Dandan" hand.yours
 card "Island" hand.yours
-card "Unsubstantiate" hand.yours
-card "Telling Time" hand.yours
-card "Capture of Jingzhou" hand.yours
+card "Chart a Course" hand.yours
+card "Metamorphose" hand.yours
+card "Magical Hack" hand.yours
 card hand.theirs face-down x7

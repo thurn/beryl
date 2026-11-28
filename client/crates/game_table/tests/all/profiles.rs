@@ -14,24 +14,34 @@ use kit_scene::{SizeClass, Slot};
 
 use crate::reference;
 
+/// A window whose shorter side is under 500 points gets a touch layout, the landscape one when
+/// it is wider than tall; on a touch screen so does a window of any size, so an iPad held
+/// sideways gets the landscape layout and held upright the phone's.
 #[test]
-fn the_shorter_side_selects_the_profile_in_logical_points() {
+fn the_shorter_side_orientation_and_touch_select_the_profile() {
+    use kit_base::data::profiles::Touch;
+
     let data = crate::test_data::data();
-    for (width, height, name, class) in [
-        (499.9, 1200.0, "phone", SizeClass::Compact),
-        (1200.0, 499.9, "phone", SizeClass::Compact),
-        (500.0, 500.0, "desktop", SizeClass::Regular),
-        (1200.0, 500.0, "desktop", SizeClass::Regular),
+    let touch = data.profiles.clone().with_touch(Touch::Always);
+    for (profiles, width, height, name, class) in [
+        (&data.profiles, 499.9, 1200.0, "phone", SizeClass::Compact),
+        (&data.profiles, 1200.0, 499.9, "landscape", SizeClass::Compact),
+        (&data.profiles, 499.9, 499.9, "phone", SizeClass::Compact),
+        (&data.profiles, 500.0, 500.0, "desktop", SizeClass::Regular),
+        (&data.profiles, 1200.0, 500.0, "desktop", SizeClass::Regular),
+        (&touch, 1180.0, 820.0, "landscape", SizeClass::Compact),
+        (&touch, 820.0, 1180.0, "phone", SizeClass::Compact),
     ] {
         let window = Window {
             size: Size { width, height },
             scale: 2.0,
             ..Window::default()
         };
-        let profile = Profile::for_window(&data.profiles, window);
-        assert_eq!(profile.data().name, name);
+        let profile = Profile::for_window(profiles, window);
+        assert_eq!(profile.data().name, name, "{width}x{height}");
         assert_eq!(profile.size_class(), class);
     }
+    assert_eq!(data.profiles.for_size_class(SizeClass::Compact).name, "phone");
     assert_eq!(
         data.profiles.for_size(Window::default().size).table.camera,
         reference().camera
@@ -41,7 +51,7 @@ fn the_shorter_side_selects_the_profile_in_logical_points() {
 #[test]
 fn every_named_slot_fits_in_each_test_window() {
     let data = crate::test_data::data();
-    assert_eq!(data.profiles.iter().len(), 2);
+    assert_eq!(data.profiles.iter().len(), 3);
     for definition in data.profiles.iter() {
         for window in definition.test_windows() {
             let profile = Profile::for_window(&data.profiles, window);
@@ -78,7 +88,7 @@ fn the_windows_use_the_supplied_table_and_screen_tuning() {
     use kit_base::data::Data;
     use kit_base::data::profiles::HeldDraw;
 
-    let renamed = SHIPPED[0]
+    let renamed = SHIPPED[1]
         .1
         .replace("\"name\": \"phone\"", "\"name\": \"narrow test\"")
         .replace("\"side\": 8,", "\"side\": 14,")
@@ -105,7 +115,7 @@ fn the_windows_use_the_supplied_table_and_screen_tuning() {
             beryl_test_files::read_to_string(format!("data/client/{name}"))
                 .map_err(|error| format!("{name}: {error}"))
         },
-        &[("narrow-test.json", &renamed), SHIPPED[1]],
+        &[("narrow-test.json", &renamed), SHIPPED[2]],
         effects,
     )
     .unwrap();
@@ -134,12 +144,12 @@ fn the_reference_and_window_layouts_read_the_supplied_geometry() {
 
     let shipped = Profiles::parse(&SHIPPED, crate::test_data::data().card).unwrap();
     let window = shipped.fallback().usual_window();
-    let modified = SHIPPED[1]
+    let modified = SHIPPED[2]
         .1
         .replace("\"pitch_degrees\": 27.0", "\"pitch_degrees\": 29.0")
         .replace("\"depth\": 300", "\"depth\": 306");
     let profiles = Profiles::parse(
-        &[SHIPPED[0], (SHIPPED[1].0, &modified)],
+        &[SHIPPED[1], (SHIPPED[2].0, &modified)],
         crate::test_data::data().card,
     )
     .unwrap();
@@ -160,15 +170,15 @@ fn a_put_back_tray_uses_the_deck_geometry_of_its_own_profile() {
     use game_table::table::{Held, Table, TrayKind};
     use kit_base::data::profiles::Profiles;
 
-    let compact = SHIPPED[0]
+    let compact = SHIPPED[1]
         .1
         .replace("\"deck_backs\": 4", "\"deck_backs\": 5");
-    let regular = SHIPPED[1]
+    let regular = SHIPPED[2]
         .1
         .replace("\"deck_backs\": 4", "\"deck_backs\": 3");
     let mut data = (*crate::test_data::data()).clone();
     data.profiles = Profiles::parse(
-        &[(SHIPPED[0].0, &compact), (SHIPPED[1].0, &regular)],
+        &[(SHIPPED[1].0, &compact), (SHIPPED[2].0, &regular)],
         data.card,
     )
     .unwrap();
@@ -196,10 +206,10 @@ fn a_tray_narrower_than_a_card_keeps_its_cards_and_drops_inside_the_band() {
     use kit_scene::hit::{contains, corner_bounds};
 
     let mut data = (*crate::test_data::data()).clone();
-    let regular = SHIPPED[1]
+    let regular = SHIPPED[2]
         .1
         .replace("\"half_most\": 650", "\"half_most\": 40");
-    data.profiles = Profiles::parse(&[SHIPPED[0], (SHIPPED[1].0, &regular)], data.card).unwrap();
+    data.profiles = Profiles::parse(&[SHIPPED[1], (SHIPPED[2].0, &regular)], data.card).unwrap();
     let table = Table::new(Arc::new(data), Window::default());
     let camera = table.camera();
     let size = camera.window.size;

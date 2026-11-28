@@ -328,12 +328,12 @@ fn a_compact_size_alone_uses_the_same_insets_and_checks_as_its_matrix_window() {
 
 #[test]
 fn a_preview_fault_reopens_the_preview_at_the_checked_scale() {
-    let usual = check_json(&["screen/table-left", "--profile", "wide-compact"]);
+    let usual = check_json(&["screen/table-left", "--profile", "landscape"]);
     assert!(
         usual["command"]
             .as_str()
             .unwrap()
-            .contains("--profile wide-compact --size 759x393"),
+            .contains("--profile landscape --size 852x393"),
         "{usual}"
     );
     // The usual window fits the connection notice. A shorter window overlaps the notice
@@ -343,7 +343,7 @@ fn a_preview_fault_reopens_the_preview_at_the_checked_scale() {
         "--layout",
         "desktop",
         "--profile",
-        "wide-compact",
+        "landscape",
         "--size",
         "120x92",
         "--scale",
@@ -356,7 +356,7 @@ fn a_preview_fault_reopens_the_preview_at_the_checked_scale() {
         .unwrap_or_else(|| panic!("expected an overlap: {checked}"))["show"]
         .as_str()
         .unwrap();
-    assert!(show.contains("--profile wide-compact"), "{show}");
+    assert!(show.contains("--profile landscape"), "{show}");
     assert!(show.contains("--size 120x92 --scale 2"), "{show}");
     assert!(!show.contains("--layout"), "{show}");
     ok(&show.split_whitespace().skip(2).collect::<Vec<_>>());

@@ -210,7 +210,7 @@
     ],
     "tools/tests/test_client_new.py": [
       "data/client/effects/glow.json",
-      "data/client/profiles/wide-compact.json",
+      "data/client/profiles/landscape.json",
       "data/ui-conventions.json",
       "client/crates/app_client/src/client/features.rs",
       "client/crates/app_client/src/client/features/prompt.rs",

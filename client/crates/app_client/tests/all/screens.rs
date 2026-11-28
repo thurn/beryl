@@ -369,12 +369,8 @@ fn compact_profiles_can_arrange_the_gallery_differently_in_the_same_window() {
     assert!(catalog.y + catalog.height <= preview.y);
 
     let mut wide = (*data).clone();
-    let (_, file) = game_table::profiles::wide_compact::SOURCE;
-    let profile = beryl_test_files::read_to_string(format!("data/client/{file}")).unwrap();
-    wide.profiles = wide
-        .profiles
-        .with_preview(file, &profile, wide.card)
-        .unwrap();
+    let (name, _) = game_table::profiles::landscape::SOURCE;
+    wide.profiles = wide.profiles.selecting(name).unwrap();
     page.give_input(Input::Data(Arc::new(wide)));
     page.still();
     let catalog = page.find("list \"Stories\"").rect();

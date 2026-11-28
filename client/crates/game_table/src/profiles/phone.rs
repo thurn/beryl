@@ -43,7 +43,7 @@ use glam::{Vec2, Vec3};
 
 use super::row;
 use crate::table::{
-    Across, Camera, CentredStack, HandData, Layout, LifeDock, PlayerAnchor, RegionFit, RowZoom,
+    Across, Camera, CameraData, CentredStack, HandData, Layout, LifeDock, PlayerAnchor, RegionFit, RowZoom,
     Second, StackPlacement, TraySpace, Window,
 };
 use kit_base::data::Card;
@@ -385,7 +385,12 @@ fn row_zoom(camera: &Camera, (lands_y, far_y): (f32, f32), (rows, width): (Rows,
     };
     // The opponent's other permanents lie farthest from the camera, where a card is smallest.
     let least = (rows.least_width / full(far_y)).min(1.0);
-    RowZoom::independent(least).with_lands(rows.land_least, width / full(lands_y))
+    // A land's height on screen is its width over the card's ratio.
+    let land_least = rows.land_least_height.map_or(rows.land_least, |height| {
+        (height * ratio(camera.data.card) / full(lands_y))
+            .clamp(rows.land_least, 1.0)
+    });
+    RowZoom::independent(least).with_lands(land_least, width / full(lands_y))
 }
 
 /// Where the lands' rows lie on a phone: the viewer's row, which the opponent's mirrors, and the
@@ -402,7 +407,9 @@ pub(crate) struct LandRows {
 /// card of the farthest row narrower than `least_width` points, as on the shortest phones, the
 /// camera leaves the lands only as much room as keeps those cards that wide, down to none, and
 /// the lands are drawn as small as that room holds (`LandRows`). A profile whose rows do not
-/// shrink (`banded::Rows`) places its lands where its `lands` row says.
+/// shrink (`banded::Rows`), or whose lands take no room of their own (`land_room` 0, the
+/// landscape layout, whose lands share the back row with the other permanents), places its
+/// lands where its `lands` row says.
 pub(crate) fn fit_camera(
     profile: &ProfileData,
     window: Window,
@@ -412,6 +419,12 @@ pub(crate) fn fit_camera(
     let Some(rows) = table.banded.and_then(|banded| banded.rows) else {
         return (Camera::fit_inside(table.camera, window, area), None);
     };
+    // Lands beside the other permanents take no room of their own beyond the required rectangle.
+    if rows.land_room == 0.0 {
+        let camera = centred(table.camera, window, area);
+        let width = rows.land_width;
+        return (camera, Some(LandRows { row: table.lands, width }));
+    }
     // The opponent's other permanents lie farthest from the camera, where a card is smallest.
     let far = Vec3::new(0.0, table.others.y.abs(), 0.0);
     let fit = |room: f32| {
@@ -449,6 +462,35 @@ pub(crate) fn fit_camera(
         ..table.lands
     };
     (camera, Some(LandRows { row, width }))
+}
+
+/// The camera fitted inside `area` with its required rectangle centred there, top to bottom.
+/// `Camera::fit_inside` keeps the target at the window's middle, and the battlefield of a
+/// landscape window lies above it, since the hand's band at the bottom is taller than the
+/// opponent's strip at the top; the rectangle then fits only twice the room below the middle.
+/// No one target suits both a phone and an iPad, so the target moves up the table by as far as
+/// the fitted rectangle's middle lies off the area's, and the camera is fitted again, until the
+/// two agree to within a point.
+fn centred(mut data: CameraData, window: Window, area: Rect) -> Camera {
+    let mut camera = Camera::fit_inside(data, window, area);
+    for _ in 0..6 {
+        let corners = camera.required_corners();
+        let (top, bottom) = corners
+            .iter()
+            .fold((f32::INFINITY, f32::NEG_INFINITY), |(top, bottom), corner| {
+                (top.min(corner.y), bottom.max(corner.y))
+            });
+        let off = f32::midpoint(top, bottom) - (area.y + area.height / 2.0);
+        if off.abs() < 1.0 {
+            break;
+        }
+        let scale = camera.points_per_millimetre(data.target);
+        // The viewer's side of the table, lower on the screen, has the lower y, so moving the
+        // target that way raises the rectangle.
+        data.target.y -= off / scale;
+        camera = Camera::fit_inside(data, window, area);
+    }
+    camera
 }
 
 /// The life total at `y` points from the window's top and its mana pool's offset.

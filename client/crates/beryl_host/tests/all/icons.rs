@@ -324,11 +324,11 @@ fn an_edited_profile_adds_its_orb_cells_at_the_current_display_scale() {
         .flat_map(|(_, cells)| keys(cells))
         .collect();
 
-    let (name, text) = SHIPPED[1];
+    let (name, text) = SHIPPED[2];
     let regular = text.replace(r#""orb_scale": 0.95693785"#, r#""orb_scale": 0.75"#);
     assert_ne!(regular, text);
     let updated = Profiles::parse(
-        &[SHIPPED[0], (name, &regular)],
+        &[SHIPPED[1], (name, &regular)],
         crate::test_data::data().card,
     )
     .unwrap();

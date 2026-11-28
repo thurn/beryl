@@ -27,8 +27,42 @@ pub fn row_area((layout, camera): (&Layout, &Camera), side: Side, row: RowName) 
         return (area, area.y);
     }
     let (area, y) = left_of_stack((layout, camera), side, row);
+    let area = inside_battlefield((layout, camera), (area, y));
     let area = clear_of_life((layout, camera), side, row, (area, y));
     (right_of_shared_piles((layout, camera), (area, y)), y)
+}
+
+/// `area`, a row at height `y` on the table, cut to the battlefield the camera was fitted in
+/// (`Layout::camera_area`), a `layout.gap` inside each edge. The landscape layout runs from a
+/// short phone to an iPad, and its rows reach further across the table than an iPad shows, so
+/// that a wide phone, which shows more of the table's width, gives its rows that room. A
+/// layout fitted to the whole window keeps its rows' areas.
+fn inside_battlefield((layout, camera): (&Layout, &Camera), (area, y): (RowArea, f32)) -> RowArea {
+    let Some(field) = layout.camera_area else {
+        return area;
+    };
+    // Along a line of the table at one height, a point's place across the screen is linear in
+    // its x. A card's edge runs the length of an untapped card, and of its two ends the one
+    // further out on screen meets the battlefield's edge first.
+    let reach = camera.data.card.height / 2.0;
+    let across = |screen_x: f32| {
+        [-reach, reach].map(|along| {
+            let point = Vec3::new(0.0, y + along, 0.0);
+            (screen_x - camera.to_screen(point).x) / camera.points_per_millimetre(point)
+        })
+    };
+    let [near, far] = across(field.x);
+    let left = near.max(far) + layout.gap;
+    let [near, far] = across(field.x + field.width);
+    let right = near.min(far) - layout.gap;
+    if right - left < camera.data.card.height {
+        return area;
+    }
+    RowArea {
+        left: area.left.max(left),
+        right: area.right.min(right),
+        ..area
+    }
 }
 
 /// `area`, a row at height `y` on the table, started a `layout.gap` right of the shared piles'

@@ -179,13 +179,7 @@ fn story_window(
         if let Some(profiles) = original.profiles.selecting(profile) {
             Arc::make_mut(&mut data).profiles = profiles;
         } else {
-            let (name, file) = game_table::profiles::wide_compact::SOURCE;
-            let text = include_str!("../../../../../data/client/profiles/wide-compact.json");
-            if profile != name {
-                return Err(format!("unknown story profile {profile:?}"));
-            }
-            let data = Arc::make_mut(&mut data);
-            data.profiles = data.profiles.clone().with_preview(file, text, data.card)?;
+            return Err(format!("unknown story profile {profile:?}"));
         }
     } else {
         let current = original.profiles.for_size(header.window);

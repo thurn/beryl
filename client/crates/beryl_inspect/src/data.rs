@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 use std::time::SystemTime;
 
-use kit_base::data::{Data, profiles};
+use kit_base::data::profiles::{self, Touch};
+use kit_base::data::Data;
 
 use crate::recordings;
 
@@ -126,7 +127,13 @@ pub fn checkout() -> Result<Arc<Data>, String> {
 
 pub(crate) fn checkout_ref() -> Result<&'static Arc<Data>, String> {
     static DATA: OnceLock<Result<Arc<Data>, String>> = OnceLock::new();
-    DATA.get_or_init(|| load(&directory()).map(Arc::new))
+    // The tools stand in for every host, so an iPad's test window counts as a touch screen.
+    DATA.get_or_init(|| {
+        load(&directory()).map(|mut data| {
+            data.profiles = data.profiles.with_touch(Touch::TestWindows);
+            Arc::new(data)
+        })
+    })
         .as_ref()
         .map_err(Clone::clone)
 }

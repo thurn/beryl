@@ -110,10 +110,10 @@ fn the_window_matrix_has_seven_sizes_from_each_recorded_seat() {
 
 #[test]
 fn the_explicit_profile_plays_only_fixtures_in_its_own_window() {
-    let listed = run(&["test", "--profile", "wide-compact", "--list"]);
+    let listed = run(&["test", "--profile", "landscape", "--list"]);
     assert_eq!(listed.code, 0, "{}", listed.stderr);
     let names: Vec<_> = listed.stdout.lines().collect();
-    assert!(names.contains(&"client:pay-default/you/759x393"));
+    assert!(names.contains(&"client:pay-default/you/852x393"));
     let fixtures: Value = serde_json::from_str(
         &beryl_test_files::read_to_string("data/client/fixtures.json").expect("fixture list"),
     )
@@ -122,7 +122,7 @@ fn the_explicit_profile_plays_only_fixtures_in_its_own_window() {
     assert!(names.iter().all(|name| {
         let (recording, window) = name.rsplit_once('/').expect("test window");
         let (recording, _) = recording.rsplit_once('/').expect("test seat");
-        window == "759x393"
+        ["852x393", "667x375", "1180x820"].contains(&window)
             && fixtures
                 .iter()
                 .any(|fixture| fixture["name"].as_str() == recording.strip_prefix("client:"))
@@ -130,15 +130,15 @@ fn the_explicit_profile_plays_only_fixtures_in_its_own_window() {
 
     let args = ["tree", "pay-default", "--at", "prompt:1"];
     let normal = run(&[&args[..], &["--layout", "phone", "--size", "759x393"]].concat());
-    let preview = run(&[&args[..], &["--profile", "wide-compact"]].concat());
+    let preview = run(&[&args[..], &["--profile", "landscape"]].concat());
     assert_eq!(normal.code, 0, "{}", normal.stderr);
     assert_eq!(preview.code, 0, "{}", preview.stderr);
     let (command, tree) = preview
         .stdout
         .split_once('\n')
         .expect("tree and its command");
-    assert!(command.contains("--size 759x393"));
-    assert!(command.contains("--profile wide-compact"));
+    assert!(command.contains("--size 852x393"));
+    assert!(command.contains("--profile landscape"));
     assert_ne!(tree, normal.stdout.split_once('\n').expect("normal tree").1);
     let size = Size {
         width: 759.0,
@@ -146,7 +146,7 @@ fn the_explicit_profile_plays_only_fixtures_in_its_own_window() {
     };
     assert_eq!(
         crate::test_data::data().profiles.for_size(size).name,
-        "phone"
+        "landscape"
     );
 }
 

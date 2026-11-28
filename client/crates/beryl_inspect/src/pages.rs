@@ -56,10 +56,15 @@ impl InspectionProfile {
                 let incoming = crate::data::checkout_ref()?;
                 let mut data = incoming.as_ref().clone();
                 let (name, file) = self.source;
-                let path = crate::data::directory().join(file);
-                let text = std::fs::read_to_string(&path)
-                    .map_err(|error| format!("{}: {error}", path.display()))?;
-                data.profiles = data.profiles.with_preview(file, &text, data.card)?;
+                // A shipped profile is selected by name; any other file is an explicit preview.
+                data.profiles = if let Some(profiles) = data.profiles.selecting(name) {
+                    profiles
+                } else {
+                    let path = crate::data::directory().join(file);
+                    let text = std::fs::read_to_string(&path)
+                        .map_err(|error| format!("{}: {error}", path.display()))?;
+                    data.profiles.with_preview(file, &text, data.card)?
+                };
                 if data.profiles.for_size(Size::default()).name != name {
                     return Err(format!("{file}: expected profile name {name}"));
                 }
@@ -87,7 +92,7 @@ impl InspectionProfile {
 }
 
 pub(crate) static INSPECTION_PROFILES: [InspectionProfile; 1] = [InspectionProfile {
-    source: game_table::profiles::wide_compact::SOURCE,
+    source: game_table::profiles::landscape::SOURCE,
     data: OnceLock::new(),
 }];
 

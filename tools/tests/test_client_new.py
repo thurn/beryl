@@ -57,7 +57,7 @@ CASES: dict[str, tuple[list[str], list[str], str]] = {
     ),
     "profile": (
         [
-            "data/client/profiles/wide-compact.json",
+            "data/client/profiles/landscape.json",
             CRATES + "game_table/src/profiles/mod.rs",
             CRATES + "beryl_inspect/src/pages.rs",
             INSPECT_TESTS,

@@ -20,7 +20,7 @@ from .new_files import CRATES, Files, Invalid
 DATA = Path("data/client")
 CONVENTIONS = Path("data/ui-conventions.json")
 PROTOCOL = Path("engine/crates/beryl_protocol/src")
-PROFILE_SOURCE: Path = DATA / "profiles/wide-compact.json"
+PROFILE_SOURCE: Path = DATA / "profiles/landscape.json"
 EFFECT_SOURCE: Path = DATA / "effects/glow.json"
 REGISTRY: Path = CRATES / "app_client/src/client/features.rs"
 NAME: re.Pattern[str] = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
@@ -272,6 +272,9 @@ def add_profile(files: Files, _: argparse.Namespace) -> None:
     definition = DATA / f"profiles/{name}.json"
     data = json.loads(files.read(PROFILE_SOURCE))
     data["name"] = name
+    # A preview is chosen by name, so it drops the conditions that select the landscape profile.
+    for condition in ("shorter_side_below", "orientation", "touch"):
+        data.pop(condition, None)
     files.add(definition, json.dumps(data, indent=2) + "\n")
     profiles = CRATES / "game_table/src/profiles"
     files.require_new_module(profiles)
@@ -664,7 +667,7 @@ RECIPES = (
     ),
     Recipe(
         "profile",
-        "An explicit preview layout cloned from the wide compact profile.",
+        "An explicit preview layout cloned from the landscape profile.",
         "Edit the slots, table geometry and test windows in the new JSON file.\n"
         "See it with just client tree story/game_table/<name> or just client png story/game_table/<name>.\n"
         "Run ignite test client-source and just client test story/game_table/<name>.",

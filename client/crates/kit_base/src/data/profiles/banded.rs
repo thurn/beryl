@@ -45,6 +45,10 @@ pub struct Rows {
     /// targets of their own, so their row may shrink further than the others.
     #[serde(deserialize_with = "positive_fraction")]
     pub land_least: f32,
+    /// The shortest a land is drawn, in logical points, where that is taller than `land_least`
+    /// makes it: a land stays this tall so that it can still be told apart and pressed.
+    #[serde(default)]
+    pub land_least_height: Option<f32>,
     /// The widest a land is drawn, in logical points, so that the lands' rows leave the other
     /// permanents most of the battlefield. Lands this small are read by pressing them, and are not
     /// targets of their own for the touch-target checks (`Layout::too_small_to_press`).
@@ -52,8 +56,10 @@ pub struct Rows {
     pub land_width: f32,
     /// The table the lands' rows take beyond the camera's required rectangle on each side, in
     /// millimetres, where the cards of the other rows can stay `least_width` points wide with
-    /// it; on a phone too short for that, the lands get less (`phone::fit_camera`).
-    #[serde(deserialize_with = "positive")]
+    /// it; on a phone too short for that, the lands get less (`phone::fit_camera`). Zero puts
+    /// the lands where the table's `lands` row says, beside the other permanents, as the
+    /// landscape layout does.
+    #[serde(deserialize_with = "nonnegative")]
     pub land_room: f32,
 }
 

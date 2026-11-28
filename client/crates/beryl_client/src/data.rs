@@ -2,24 +2,39 @@
 
 use std::sync::{Arc, OnceLock};
 
-use kit_base::data::{Data, profiles};
+use kit_base::data::profiles::{self, Touch};
+use kit_base::data::Data;
 
-const PROFILES: [(&str, &str); 2] = [
+const PROFILES: [(&str, &str); 3] = [
     (
         profiles::FILES[0],
-        include_str!("../../../../data/client/profiles/phone.json"),
+        include_str!("../../../../data/client/profiles/landscape.json"),
     ),
     (
         profiles::FILES[1],
+        include_str!("../../../../data/client/profiles/phone.json"),
+    ),
+    (
+        profiles::FILES[2],
         include_str!("../../../../data/client/profiles/desktop.json"),
     ),
 ];
+
+/// A phone or tablet host has a touch screen at any size, so an iPad gets a touch layout.
+const TOUCH: Touch = if cfg!(any(target_os = "ios", target_os = "android")) {
+    Touch::Always
+} else {
+    Touch::Never
+};
 const EFFECTS: &[(&str, &str)] = &include!(concat!(env!("OUT_DIR"), "/effects.rs"));
 
 pub(crate) fn embedded() -> Result<Arc<Data>, String> {
     static DATA: OnceLock<Result<Arc<Data>, String>> = OnceLock::new();
     DATA.get_or_init(|| {
-        Data::parse(embedded_tuning, &PROFILES, EFFECTS.iter().copied()).map(Arc::new)
+        Data::parse(embedded_tuning, &PROFILES, EFFECTS.iter().copied()).map(|mut data| {
+            data.profiles = data.profiles.with_touch(TOUCH);
+            Arc::new(data)
+        })
     })
     .clone()
 }

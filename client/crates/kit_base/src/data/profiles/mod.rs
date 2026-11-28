@@ -1,6 +1,6 @@
 //! The host-supplied layout profiles and the conditions that select them.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use glam::{Vec2, Vec3};
 use serde::{Deserialize, Deserializer};
@@ -15,6 +15,7 @@ pub mod anchored;
 mod banded;
 mod hud;
 mod pile;
+mod set;
 mod slot;
 mod tray;
 pub use anchored::Anchored;
@@ -23,6 +24,7 @@ pub use hud::{
     FloatingPrompt, Heading, Hud, Incoming, Inspector, Piece, ResultLayout, SingleRow, WrappedHand,
 };
 pub use pile::PileGeometry;
+pub use set::{FILES, Orientation, Profiles, Touch};
 pub use slot::SlotName;
 pub use tray::{PutBack, TrayTuning};
 
@@ -371,7 +373,14 @@ pub struct ManualControls {
 pub struct ProfileData {
     pub name: String,
     pub size_class: SizeClass,
+    /// The profile applies to a window whose shorter side is under this, in points.
     shorter_side_below: Option<f32>,
+    /// It applies only to a window turned this way.
+    #[serde(default)]
+    orientation: Option<Orientation>,
+    /// It also applies at any size on a touch screen.
+    #[serde(default)]
+    touch: bool,
     pub table: Table,
     pub table_style: TableStyle,
     pub play: Play,
@@ -603,158 +612,4 @@ fn is_positive(value: f32) -> bool {
 
 fn is_nonnegative(value: f32) -> bool {
     value.is_finite() && value >= 0.0
-}
-
-/// Profiles ordered from the smallest applicable window to the fallback.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Profiles {
-    automatic: Vec<ProfileData>,
-    preview: Option<Box<ProfileData>>,
-}
-
-/// The profile files in selection order, relative to the host's data directory.
-pub const FILES: [&str; 2] = ["profiles/phone.json", "profiles/desktop.json"];
-
-impl Profiles {
-    /// Loads the layout profiles in selection order.
-    ///
-    /// # Errors
-    ///
-    /// Returns the file and field at fault if the profiles are invalid.
-    pub fn parse(files: &[(&str, &str)], card: Card) -> Result<Self, String> {
-        let mut profiles = Vec::with_capacity(files.len());
-        let mut previous = 0.0;
-        let mut names = BTreeSet::new();
-        for (index, &(file, text)) in files.iter().enumerate() {
-            let mut profile: ProfileData = read(file, text)?;
-            profile.table.camera.card = card;
-            profile.validate().map_err(|why| format!("{file}: {why}"))?;
-            let fallback = index + 1 == files.len();
-            if profile.shorter_side_below.is_none() != fallback
-                || profile
-                    .shorter_side_below
-                    .is_some_and(|limit| limit <= previous)
-            {
-                return Err(format!(
-                    "{file}: profiles must have increasing size limits followed by one fallback"
-                ));
-            }
-            if !names.insert(profile.name.clone()) {
-                return Err(format!("{file}: duplicate profile name {}", profile.name));
-            }
-            previous = profile.shorter_side_below.unwrap_or(previous);
-            profiles.push(profile);
-        }
-        if profiles.is_empty() {
-            return Err("no layout profiles supplied".to_owned());
-        }
-        let profiles = Self {
-            automatic: profiles,
-            preview: None,
-        };
-        for class in [SizeClass::Compact, SizeClass::Regular] {
-            if !profiles.iter().any(|profile| profile.size_class == class) {
-                return Err(format!(
-                    "layout profiles are missing the {class:?} size class"
-                ));
-            }
-        }
-        for (profile, (file, _)) in profiles.iter().zip(files) {
-            if profile
-                .test_windows()
-                .any(|window| !std::ptr::eq(profile, profiles.for_size(window.size)))
-            {
-                return Err(format!(
-                    "{file}: test_matrix contains a window that selects another profile"
-                ));
-            }
-        }
-        Ok(profiles)
-    }
-
-    /// Selects a profile explicitly for all windows in this data set.
-    ///
-    /// # Errors
-    ///
-    /// Returns the file and field at fault if the preview profile is invalid or
-    /// specifies a condition for automatic selection.
-    pub fn with_preview(mut self, file: &str, text: &str, card: Card) -> Result<Self, String> {
-        let mut profile: ProfileData = read(file, text)?;
-        profile.table.camera.card = card;
-        profile.validate().map_err(|why| format!("{file}: {why}"))?;
-        if profile.shorter_side_below.is_some() {
-            return Err(format!(
-                "{file}: an explicit profile cannot set shorter_side_below"
-            ));
-        }
-        self.preview = Some(Box::new(profile));
-        Ok(self)
-    }
-
-    /// Selects an existing automatic profile for an authored window.
-    #[must_use]
-    pub fn selecting(&self, name: &str) -> Option<Self> {
-        let profile = self.iter().find(|profile| profile.name == name)?;
-        let mut profiles = self.clone();
-        profiles.preview = Some(Box::new(profile.clone()));
-        Some(profiles)
-    }
-
-    /// The explicit preview, the first matching automatic profile, or the fallback.
-    #[must_use]
-    pub fn for_size(&self, size: Size) -> &ProfileData {
-        self.preview
-            .as_deref()
-            .or_else(|| {
-                self.iter().find(|profile| {
-                    profile
-                        .shorter_side_below
-                        .is_none_or(|limit| shorter_side_below(size, limit))
-                })
-            })
-            .expect("validated profiles have a fallback")
-    }
-
-    /// The first automatic profile for a size class, used when a caller chooses only a class.
-    ///
-    /// # Panics
-    ///
-    /// If the class has no automatic profile. Loading profiles requires one for each class.
-    #[must_use]
-    pub fn for_size_class(&self, class: SizeClass) -> &ProfileData {
-        self.iter()
-            .find(|profile| profile.size_class == class)
-            .expect("validated profiles cover every size class")
-    }
-
-    /// Selects a size class for the window passed to existing layout consumers.
-    #[must_use]
-    pub fn resolve_window(&self, mut window: Window) -> Window {
-        window.size_class = Some(self.for_size(window.size).size_class);
-        window
-    }
-
-    /// The final profile, which applies when no size limit does.
-    #[must_use]
-    pub fn fallback(&self) -> &ProfileData {
-        self.automatic
-            .last()
-            .expect("validated profiles have a fallback")
-    }
-
-    /// The profiles eligible for automatic selection.
-    pub fn iter(&self) -> impl ExactSizeIterator<Item = &ProfileData> + DoubleEndedIterator {
-        self.automatic.iter()
-    }
-
-    /// The profile explicitly selected by the host, when present.
-    #[must_use]
-    pub fn preview(&self) -> Option<&ProfileData> {
-        self.preview.as_deref()
-    }
-}
-
-/// The shorter dimension determines the layout even when the window is turned sideways.
-fn shorter_side_below(size: Size, limit: f32) -> bool {
-    size.width.min(size.height) < limit
 }

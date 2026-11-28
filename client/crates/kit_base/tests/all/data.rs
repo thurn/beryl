@@ -313,7 +313,7 @@ fn the_shipped_cover_ramp_can_change_instantly() {
 fn invalid_camera_geometry_names_the_file_and_field() {
     use serde_json::json;
 
-    let (file, text) = SHIPPED[0];
+    let (file, text) = SHIPPED[1];
     for (field, value) in [
         ("pitch_degrees", json!(90)),
         ("fov_degrees", json!(0)),
@@ -321,7 +321,7 @@ fn invalid_camera_geometry_names_the_file_and_field() {
     ] {
         let mut profile: Value = serde_json::from_str(text).unwrap();
         profile["table"]["camera"][field] = value;
-        let error = profiles::Profiles::parse(&[(file, &profile.to_string()), SHIPPED[1]], card())
+        let error = profiles::Profiles::parse(&[(file, &profile.to_string()), SHIPPED[2]], card())
             .unwrap_err();
         assert!(
             error.starts_with(&format!("{file}: table.camera.{field}:")),
@@ -332,12 +332,12 @@ fn invalid_camera_geometry_names_the_file_and_field() {
 
 #[test]
 fn an_out_of_range_camera_coordinate_names_its_index() {
-    let (file, text) = SHIPPED[0];
+    let (file, text) = SHIPPED[1];
     let mut profile: Value = serde_json::from_str(text).unwrap();
     profile["table"]["camera"]["target"][2] = "1e400".into();
     // This number overflows both f32 and f64, so both JSON decoding paths reject it.
     let invalid = profile.to_string().replacen("\"1e400\"", "1e400", 1);
-    let error = profiles::Profiles::parse(&[(file, &invalid), SHIPPED[1]], card()).unwrap_err();
+    let error = profiles::Profiles::parse(&[(file, &invalid), SHIPPED[2]], card()).unwrap_err();
     assert!(
         error.starts_with(&format!("{file}: table.camera.target[2]:")),
         "{error}"
@@ -350,11 +350,11 @@ fn table_profiles_reject_unknown_geometry_fields() {
     use kit_base::data::profiles::Profiles;
 
     for (index, key, section) in [
-        (0, "beneath_step", "table"),
-        (0, "deck_backs", "table.tray_tuning.put_back"),
-        (1, "bias_degrees", "table.anchored.hand"),
-        (1, "spare", "table.anchored.stack"),
-        (1, "narrow_step", "table.inspector"),
+        (1, "beneath_step", "table"),
+        (1, "deck_backs", "table.tray_tuning.put_back"),
+        (2, "bias_degrees", "table.anchored.hand"),
+        (2, "spare", "table.anchored.stack"),
+        (2, "narrow_step", "table.inspector"),
     ] {
         let mut files = SHIPPED;
         let (file, text) = files[index];
@@ -368,11 +368,11 @@ fn table_profiles_reject_unknown_geometry_fields() {
 
 #[test]
 fn a_profile_rejects_an_unknown_named_slot() {
-    let (file, text) = SHIPPED[0];
+    let (file, text) = SHIPPED[1];
     let mut profile: Value = serde_json::from_str(text).unwrap();
     profile["slots"]["unused.slot"] = profile["slots"]["screen.column"].clone();
     let why =
-        profiles::Profiles::parse(&[(file, &profile.to_string()), SHIPPED[1]], card()).unwrap_err();
+        profiles::Profiles::parse(&[(file, &profile.to_string()), SHIPPED[2]], card()).unwrap_err();
     assert!(
         why.starts_with(file) && why.contains("unknown slot `unused.slot`"),
         "{why}"

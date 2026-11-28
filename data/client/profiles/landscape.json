@@ -1,32 +1,35 @@
 {
-  "name": "wide-compact",
+  "name": "landscape",
+  "shorter_side_below": 500,
+  "orientation": "landscape",
+  "touch": true,
   "size_class": "compact",
   "gallery_arrangement": "side_by_side",
   "table": {
     "camera": {
       "pitch_degrees": 3.0,
       "fov_degrees": 24.29,
-      "target": [0, -46, 0],
+      "target": [0, 0, 0],
       "required": [
-        [-378, -131],
-        [378, 131]
+        [-280, -198],
+        [280, 198]
       ]
     },
-    "strip": 46,
+    "strip": 36,
     "creatures": {
-      "y": -56,
-      "left": -310,
-      "right": 238
+      "y": -54,
+      "left": -600,
+      "right": 600
     },
     "lands": {
-      "y": -132,
-      "left": -295,
-      "right": -13
+      "y": -150,
+      "left": -600,
+      "right": -10
     },
     "others": {
-      "y": -132,
-      "left": 75,
-      "right": 250
+      "y": -150,
+      "left": 10,
+      "right": 600
     },
     "blocker_spacing": 1.04,
     "cloth": { "size": 4000, "depth": 0.5 },
@@ -69,9 +72,9 @@
       "side": 8,
       "opponent_strip": 46,
       "you_strip": 44,
-      "hand_width": 80,
-      "hand_share": 0.25,
-      "hand_shown": 0.58,
+      "hand_width": 120,
+      "hand_share": 0.1,
+      "hand_shown": 0.55,
       "hand_top": 1
     },
     "banded": {
@@ -126,7 +129,14 @@
       },
       "dock_gap": 6,
       "button_height": 44,
-      "pool_offset": [-55, -8]
+      "pool_offset": [-55, -8],
+      "rows": {
+        "least_width": 26,
+        "land_least": 0.15,
+        "land_least_height": 36,
+        "land_width": 1000,
+        "land_room": 0
+      }
     },
     "order_tray": {
       "stage_height": 393,
@@ -364,13 +374,17 @@
     }
   },
   "checks": {
-    "target_points": 44,
+    "target_points": 40,
     "text_points": 11
   },
   "test_matrix": {
-    "safe_area": [0, 0, 0, 0],
+    "safe_area": [0, 59, 21, 59],
     "usual_window": 0,
-    "windows": [[759, 393, 1]]
+    "windows": [
+      [852, 393, 3],
+      [667, 375, 2],
+      [1180, 820, 2]
+    ]
   },
   "settings_quick_action_min_width": 84,
   "manual": {

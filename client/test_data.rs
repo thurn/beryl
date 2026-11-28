@@ -41,6 +41,12 @@ pub fn data() -> Arc<Data> {
                 &contents,
                 effects,
             )
+            .map(|mut data| {
+                // Tests stand in for every host, as the inspection tools do, so an iPad's
+                // test window counts as a touch screen.
+                data.profiles = data.profiles.with_touch(profiles::Touch::TestWindows);
+                data
+            })
             .expect("repository tuning"),
         )
     }))
