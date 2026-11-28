@@ -28,9 +28,15 @@ impl Client {
     /// word a refused click puts under a permanent, at the table's time `now`.
     pub(super) fn inspect(&mut self, now: u64) {
         let until = self.refusal_frame(now);
-        let hovered = self.hovered_slot();
+        // The bug report freezes the table with the card the player was reading still shown,
+        // so that its picture holds it: the pointer then moves over the report, not the table.
+        let hovered = if self.bug_open() {
+            self.features.bug_inspected
+        } else {
+            self.hovered_slot()
+        };
         let visible = matches!(self.features.screen, Screen::Game | Screen::Table)
-            && self.features.sheet.is_none();
+            && (self.features.sheet.is_none() || self.bug_open());
         let decision = self.open_decision().map(|decision| decision.id);
         let view = self
             .show

@@ -743,3 +743,34 @@ fn cmd_b_and_ctrl_b_open_the_bug_report_at_a_manual_table() {
         );
     }
 }
+
+/// Ctrl+B over a hovered card keeps the card's inspector on screen, so that the report's
+/// picture shows what the player was reading. The report's shade takes the pointer from the
+/// table, which hid the inspector before (the player's report, replayed from its capture).
+#[test]
+fn the_report_keeps_the_hovered_cards_inspector() {
+    use game_probe::story::{Body, Story};
+
+    let source = include_str!("../../../game_table/stories/bug-report-keeps-inspector.story");
+    let Body::Capture { capture, .. } = Story::parse(source).expect("the story parses").body else {
+        panic!("the story is a capture");
+    };
+    let mut page = Page::new(
+        crate::test_data::data(),
+        Recording(capture.messages).into(),
+        Side::You,
+        Size {
+            width: 1728.0,
+            height: 1117.0,
+        },
+    )
+    .expect("the capture plays");
+    page.still();
+    let inspected = "region \"Svyelunite Temple, inspected\"";
+    let (hover, opened) = capture.actions.split_at(2);
+    page.story_actions(hover).expect("the card is hovered");
+    page.find(inspected);
+    page.story_actions(opened).expect("the report opens");
+    page.find("text \"Drag to select\"");
+    page.find(inspected);
+}

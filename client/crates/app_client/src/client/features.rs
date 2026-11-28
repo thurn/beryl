@@ -213,6 +213,9 @@ pub(super) struct Features {
     pub focus_after_show: Option<&'static str>,
     /// The decision whose searchable catalog filter field has already been focused.
     pub catalog_focused: Option<beryl_protocol::DecisionId>,
+    /// The card under the pointer when the bug report opened, which the inspector keeps
+    /// showing while the report is open: the report's shade takes the pointer from the table.
+    pub bug_inspected: Option<beryl_protocol::protocol::ObjectId>,
 }
 
 impl Default for Features {
@@ -232,6 +235,7 @@ impl Default for Features {
             frame_times: BTreeSet::new(),
             focus_after_show: None,
             catalog_focused: None,
+            bug_inspected: None,
         }
     }
 }
