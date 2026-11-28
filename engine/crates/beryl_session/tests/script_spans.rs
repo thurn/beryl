@@ -5,8 +5,8 @@
 
 use crate::common::fixtures::{
     ADELINE_ATTACKS_PLANESWALKER, ADELINE_TOKEN, BEZA, COUNTERSPELL, MANA_CRYPT, MANA_DRAIN,
-    PORTABLE_HOLE_TARGET_GONE, REPRIEVE_COUNTERSPELL, SKYDIVER, SPHINX, TEFERI_DIES_IN_COMBAT,
-    TWO_PLANESWALKERS_ATTACKED,
+    MEMORY_LAPSE_UNDER_UNSUBSTANTIATE, PORTABLE_HOLE_TARGET_GONE, REPRIEVE_COUNTERSPELL, SKYDIVER,
+    SPHINX, TEFERI_DIES_IN_COMBAT, TWO_PLANESWALKERS_ATTACKED,
 };
 
 use crate::common;
@@ -266,15 +266,15 @@ fn a_combat_inside_one_script_shows_its_lines() {
 
 /// The theme of six reports (by-yfw, by-ad8, by-8uw among them): an arrow left on a card that
 /// moved, or drawn at it in its graveyard or hand. A trigger aims at a permanent that is
-/// returned to its owner's hand in response: the trigger's arrow ends before the permanent
-/// goes, in the same beat as the arrow of the spell that returns it, and is not drawn again
-/// though the trigger stays on the stack still naming the card, now in a hand.
+/// returned to its owner's hand in response: the trigger's arrow ends as the spell that
+/// returns it goes on the stack over it (only the top item draws its target arrows), and is
+/// not drawn again though the trigger is on top once more, still naming the card, now in a
+/// hand.
 #[test]
 fn an_arrow_ends_before_its_target_moves_and_does_not_follow_it() {
     let [first, second] = script(PORTABLE_HOLE_TARGET_GONE, 5);
     let returned = text(&[
-        "-point hostile-target a1 > #256",
-        "& -point hostile-target #4 > #256",
+        "-point hostile-target #4 > #256",
         "vanish #256 (Wetland Sambar) battlefield>hand effect <- #4",
         "vanish #4 (Sink into Stupor) stack>graveyard resolve <- #4",
     ]);
@@ -282,7 +282,7 @@ fn an_arrow_ends_before_its_target_moves_and_does_not_follow_it() {
     assert_eq!(second, returned);
     let aimed = lines(&[
         (2, "+point hostile-target a1 > #256"),
-        (5, "-point hostile-target a1 > #256"),
+        (4, "-point hostile-target a1 > #256"),
     ]);
     let [first, second] = steps(PORTABLE_HOLE_TARGET_GONE, "target a1");
     assert_eq!(first, aimed);
@@ -301,13 +301,13 @@ fn an_arrow_ends_before_its_target_moves_and_does_not_follow_it() {
         .unwrap();
     assert_eq!(creature.zone, ZoneName::Hand);
     // A spell returned to its owner's hand takes no arrow there with it (by-8uw): the
-    // arrow at it, and its own at what it would have countered, end before it goes.
+    // arrow at it ends before it goes. Its own at what it would have countered ended when
+    // Reprieve went on the stack over it.
     let [first, _] = script(REPRIEVE_COUNTERSPELL, 6);
     assert_eq!(
         first,
         text(&[
-            "-point hostile-target #259 > #0",
-            "& -point hostile-target #3 > #259",
+            "-point hostile-target #3 > #259",
             "vanish #259 (Counterspell) stack>hand effect <- #3",
             "fly #4 (Island) library>hand draw <- #3",
             "vanish #3 (Reprieve) stack>graveyard resolve <- #3",
@@ -321,6 +321,32 @@ fn an_arrow_ends_before_its_target_moves_and_does_not_follow_it() {
             (6, "-point hostile-target #3 > #259"),
         ])
     );
+}
+
+/// Only the top item on the stack draws its target arrows, as Arena draws them
+/// (`3sEoP_s4DQE 46:55.5`): two spells on overlapping cards with arrows at the same card read
+/// as one arc. A spell's arrow ends as another goes on the stack over it, and begins again
+/// once that one has resolved and left it on top.
+#[test]
+fn only_the_top_item_on_the_stack_draws_its_target_arrows() {
+    // Memory Lapse (#256) at Dandân (#1), then Unsubstantiate (#4) at a creature (#259).
+    let arrows = lines(&[
+        (3, "+point hostile-target #256 > #1"),
+        (4, "-point hostile-target #256 > #1"),
+        (5, "+point hostile-target #4 > #259"),
+        (6, "-point hostile-target #4 > #259"),
+        (6, "+point hostile-target #256 > #1"),
+        (8, "-point hostile-target #256 > #1"),
+    ]);
+    let [first, second] = steps(MEMORY_LAPSE_UNDER_UNSUBSTANTIATE, "-target");
+    assert_eq!(first, arrows);
+    assert_eq!(second, arrows);
+    // A screen that starts on the view with all three on the stack (a game resumed there)
+    // draws only Unsubstantiate's arrow.
+    let views = views(MEMORY_LAPSE_UNDER_UNSUBSTANTIATE, |_, _, _| {});
+    let mut screen = Screen::default();
+    let script = screen.script(&views[5][0], &Heard::default()).to_string();
+    assert_eq!(script, "reset\n+point hostile-target #4 > #259\n");
 }
 
 /// `count` of a pool and `streak` of mana from one: mana an effect adds with nothing to pay
@@ -375,13 +401,15 @@ fn mana_counts_in_a_pool_and_streaks_out_of_it() {
 
 /// `streak` of mana from a source sacrificed for it: the Treasure's mana leaves where the
 /// Treasure lay, as it is taken from sight, after the mana of the land tapped with it: all in
-/// one beat, the payment being one event of the rules.
+/// one beat, the payment being one event of the rules. The countered spell's own arrow ends as
+/// the Counterspell lands over it, since only the top item draws its target arrows.
 #[test]
 fn a_sacrificed_sources_mana_streaks_from_where_it_lay() {
     let [first, second] = scripts(BEZA).swap_remove(9);
     let paid = |who: &str| {
         text(&[
             format!("fly #1 (Counterspell) hand>stack cast at #258 <- {who}"),
+            "& -point hostile-target #258 > #2".to_owned(),
             "& +point hostile-target #1 > #258".to_owned(),
             format!("tap #0 (Island) <- {who}"),
             format!("& tap #512 (Treasure Token) <- {who}"),

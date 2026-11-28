@@ -350,6 +350,27 @@ pub const REPRIEVE_COUNTERSPELL: &Scenario =
             ME.has(Zone::Battlefield, Prop::Artifact, 1),
         ]);
 
+/// The stack of a bug report: Dandân, Memory Lapse at it, then Unsubstantiate at a creature on
+/// the battlefield. Unsubstantiate resolves first and leaves Memory Lapse on top again.
+pub const MEMORY_LAPSE_UNDER_UNSUBSTANTIATE: &Scenario =
+    &Scenario::new("Memory Lapse's arrow comes back once the spell over it resolves")
+        .battlefield(P0, &[names::ISLAND; 4])
+        .hand(P0, &[names::DANDAN, names::UNSUBSTANTIATE])
+        .library(P0, &[names::ISLAND])
+        .battlefield(P1, &[Prop::Vanilla, names::ISLAND, names::ISLAND])
+        .hand(P1, &[names::MEMORY_LAPSE])
+        .actions(&[
+            ME.casts(names::DANDAN),
+            ME.passes(),
+            THEM.casts(names::MEMORY_LAPSE),
+            ME.casts(names::UNSUBSTANTIATE),
+            ME.targets(Prop::Vanilla),
+            Resolve,
+            THEM.has(Zone::Hand, Prop::Vanilla, 1),
+            Resolve,
+            ME.has(Zone::Library, names::DANDAN, 1),
+        ]);
+
 pub const REPRIEVE_SPELL_WITH_X: &Scenario =
     &Scenario::new("Reprieve returns a spell with X to its owner's hand and draws")
         .battlefield(P0, &[names::ISLAND; 4])

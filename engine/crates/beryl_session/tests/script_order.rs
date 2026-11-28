@@ -201,8 +201,9 @@ const TITHED: Scenario = Scenario::new("stack targets")
     .library(P1, &[PLAINS; 6]);
 
 /// A spell being cast, on the stack and waiting for its target, draws no arrow yet and ends
-/// none: the arrow of the spell under it, begun when that was cast, is still drawn. Its own
-/// begins once its target is chosen.
+/// none: the arrow of the spell under it, begun when that was cast, is still drawn, as Arena
+/// holds the card apart from the stack until its targets are chosen. Its own begins once its
+/// target is chosen, and the arrow under it ends then.
 #[test]
 fn a_spell_waiting_on_its_target_keeps_the_arrow_under_it() {
     let mut play = Play::against(&TITHED, Some(Box::new(Casts)));
@@ -220,13 +221,13 @@ fn a_spell_waiting_on_its_target_keeps_the_arrow_under_it() {
     );
     assert!(play.decision().prompt.is(Purpose::Target));
     let chosen = played(&mut play, |c| *c == Candidate::Object { slot: tithe });
-    // Its own arrow begins with its target, and the one under it ends only as the spells
-    // resolve.
+    // Its own arrow begins with its target, and the one under it ends then: only the top
+    // item on the stack draws its target arrows.
     assert_eq!(
         arrows(&chosen)[..2],
         [
+            format!("& -{aimed}"),
             format!("& +point hostile-target #{counterspell} > #{tithe}"),
-            format!("-{aimed}"),
         ]
     );
 }

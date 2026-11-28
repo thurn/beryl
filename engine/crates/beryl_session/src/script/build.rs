@@ -123,7 +123,8 @@ impl Screen {
     fn reset(&mut self, table: &mut Table, view: &PlayerView) -> Script {
         let abilities = table.stack.iter().filter_map(|e| e.id).collect();
         self.held.clear();
-        self.spans = spans::wanted(table, view.pending_attackers.as_deref().unwrap_or(&[]));
+        let aimless = view.pending_attackers.as_deref().unwrap_or(&[]);
+        self.spans = spans::wanted(table, aimless, spans::casting(view));
         self.spans
             .extend(spans::lift_of(view.handling).map(|handling| Open::Lift { handling }));
         self.broken.clear();
@@ -207,6 +208,9 @@ pub(super) struct Builder<'a> {
     pub(super) aimless: Vec<ObjectId>,
     /// The attackers whose target is still to be chosen as the view ends.
     pub(super) pending: &'a [ObjectId],
+    /// The card of the spell or ability the viewer is still casting as the view ends
+    /// ([`spans::casting`]).
+    pub(super) casting: Option<ObjectId>,
     /// The players whose pools' losses have gone into what they paid for, and whether a
     /// step ends in the script, which empties every pool.
     drained: Vec<Side>,
@@ -254,6 +258,7 @@ impl<'a> Builder<'a> {
             ended: Vec::new(),
             aimless,
             pending,
+            casting: spans::casting(view),
             drained: Vec::new(),
             empties: view.events.iter().any(begins),
             touched: BTreeMap::new(),

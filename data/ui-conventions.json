@@ -871,12 +871,12 @@
     {
       "kind": "settled",
       "name": "Two items on the stack",
-      "rule": "The top one still gets its target arrow. Each item beneath peeks out to the left of the one over it by a quarter of its width (a fifth past five items, as far as the room left of the stack allows), so a spell leaving from under another is seen as it goes.",
+      "rule": "Only the top one draws its target arrows. An item beneath draws none until it is on top again, so two spells at the same card read as one arc from the top card. Each item beneath peeks out to the left of the one over it by a quarter of its width (a fifth past five items, as far as the room left of the stack allows), so a spell leaving from under another is seen as it goes.",
       "reports": [
         "by-i88"
       ],
       "arena": {
-        "does": "A cyan arc runs from the top item to its target, even when that is the one card under it; the top card sits a little right of and below the one beneath, which shows about a third of its width beside it, and a countered spell crumbles in that strip.",
+        "does": "A cyan arc runs from the top item to its target, even when that is the one card under it, and none from the items beneath: Spell Pierce's arc at Mind Twist goes as Force of Will lands on it; the top card sits a little right of and below the one beneath, which shows about a third of its width beside it, and a countered spell crumbles in that strip.",
         "evidence": [
           {
             "recording": "I3Te0m1bBFw",
@@ -897,6 +897,18 @@
           {
             "recording": "5UHzpVvUkfI",
             "time": "58:15"
+          },
+          {
+            "recording": "3sEoP_s4DQE",
+            "time": "46:55.5"
+          },
+          {
+            "recording": "EyXrltZ1IBE",
+            "time": "34:26.5"
+          },
+          {
+            "recording": "IHPV6yRaFlk",
+            "time": "56:44.3"
           }
         ]
       }

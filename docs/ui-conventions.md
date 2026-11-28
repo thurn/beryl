@@ -293,15 +293,19 @@ restore the old behavior.
   (by-kgc, by-81h). Arena's appears whole with a short glow, about 0.1 s after
   its ability leaves the stack; a batch appears as one group (UrGalw_f35w
   17:38.4, WQiYBv23buw 23:57.0, iRr-GeSF0lI 21:58.3).
-- **Two items on the stack.** The top one still gets its target arrow. Each item
-  beneath peeks out to the left of the one over it by a quarter of its width (a
-  fifth past five items, as far as the room left of the stack allows), so a
-  spell leaving from under another is seen as it goes (by-i88). A cyan arc runs
-  from the top item to its target, even when that is the one card under it; the
-  top card sits a little right of and below the one beneath, which shows about a
+- **Two items on the stack.** Only the top one draws its target arrows. An item
+  beneath draws none until it is on top again, so two spells at the same card
+  read as one arc from the top card. Each item beneath peeks out to the left of
+  the one over it by a quarter of its width (a fifth past five items, as far as
+  the room left of the stack allows), so a spell leaving from under another is
+  seen as it goes (by-i88). A cyan arc runs from the top item to its target,
+  even when that is the one card under it, and none from the items beneath:
+  Spell Pierce's arc at Mind Twist goes as Force of Will lands on it; the top
+  card sits a little right of and below the one beneath, which shows about a
   third of its width beside it, and a countered spell crumbles in that strip
   (I3Te0m1bBFw 39:49.4, IEXcjBn3BXk 51:34.5, IEXcjBn3BXk 51:35.3, MnhyzykajXw
-  36:19.5, 5UHzpVvUkfI 58:15).
+  36:19.5, 5UHzpVvUkfI 58:15, 3sEoP_s4DQE 46:55.5, EyXrltZ1IBE 34:26.5,
+  IHPV6yRaFlk 56:44.3).
 - **Wording.** Arena's exactly, case and punctuation too: "All Attack", "Choose
   attackers." Every prompt's title and buttons are one table in the session
   (`engine/crates/beryl_session/src/prompt/wording.rs`), each entry beside the

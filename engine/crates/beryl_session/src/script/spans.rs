@@ -60,11 +60,26 @@ fn continues(held: CardHandling, now: CardHandling) -> bool {
 /// The arrows and lines `table` calls for, in the order they begin: each spell's and
 /// ability's from the bottom of the stack, then combat's in the order of the battlefield.
 /// `aimless`: the attackers whose line is not drawn, what they attack being not yet chosen
-/// ([`crate::protocol::PlayerView::pending_attackers`]).
-pub(super) fn wanted(table: &Table, aimless: &[ObjectId]) -> Vec<Open> {
-    let mut spans = aimed(table);
+/// ([`crate::protocol::PlayerView::pending_attackers`]). `casting`: the card of the spell
+/// or ability the viewer is still casting or activating ([`casting`]).
+pub(super) fn wanted(table: &Table, aimless: &[ObjectId], casting: Option<ObjectId>) -> Vec<Open> {
+    let mut spans = aimed(table, casting);
     spans.extend(combat(table, aimless));
     spans
+}
+
+/// The card of the spell the viewer is still casting, or of the source of the ability they
+/// are still activating: the decision is part of it and can still take it back
+/// (`DecisionView::cancellable`), and is not asked by something resolving. Its entry is on the
+/// table's stack, but Arena holds such a card apart from the stack until its targets are
+/// chosen, and the arrows of the item under it stay until then.
+pub(super) fn casting(view: &PlayerView) -> Option<ObjectId> {
+    match &view.status {
+        Status::Deciding { decision } if decision.cancellable && decision.resolving.is_none() => {
+            decision.source
+        }
+        _ => None,
+    }
 }
 
 fn permanent(table: &Table, slot: ObjectId) -> Option<&ObjectView> {
@@ -72,9 +87,15 @@ fn permanent(table: &Table, slot: ObjectId) -> Option<&ObjectView> {
     object.filter(|o| o.zone == ZoneName::Battlefield)
 }
 
-/// The arrows from each spell and ability on `table`'s stack, whose abilities are numbered:
-/// to its targets, and from an ability to its source.
-fn aimed(table: &Table) -> Vec<Open> {
+/// The arrows from the spells and abilities on `table`'s stack, whose abilities are numbered:
+/// from each ability to its source, and from the top item alone to its targets. Arena draws
+/// only the top item's target arrows: when a counterspell goes on the stack over a spell that
+/// targets something, the lower spell's arrow goes and comes back only once the counterspell
+/// has left (`3sEoP_s4DQE 46:55.5`, `EyXrltZ1IBE 34:26.5`, `IHPV6yRaFlk 56:44.3`). Two arrows
+/// from overlapping cards at the same target read as one arc from the top card. A top entry
+/// the viewer is still casting (`casting`) and has chosen no targets for yet does not count:
+/// the item under it is the top.
+fn aimed(table: &Table, casting: Option<ObjectId>) -> Vec<Open> {
     let mut spans = Vec::new();
     let mut want = |arrow, from, to| {
         let span = Open::Point { arrow, from, to };
@@ -83,7 +104,16 @@ fn aimed(table: &Table) -> Vec<Open> {
         }
     };
     let permanent = |slot: ObjectId| permanent(table, slot);
-    for entry in &table.stack {
+    let pending = |entry: &Entry| {
+        casting.is_some_and(|card| match &entry.item {
+            StackItem::Spell { slot, targets, .. } => *slot == card && targets.is_empty(),
+            StackItem::Ability {
+                source, targets, ..
+            } => *source == Some(card) && targets.is_empty(),
+        })
+    };
+    let top = table.stack.iter().rposition(|entry| !pending(entry));
+    for (place, entry) in table.stack.iter().enumerate() {
         let from = entry.subject();
         let (targets, controller) = match &entry.item {
             StackItem::Spell { slot, targets, .. } => {
@@ -104,7 +134,7 @@ fn aimed(table: &Table) -> Vec<Open> {
                 (targets, Some(*controller))
             }
         };
-        let Some(controller) = controller else {
+        let Some(controller) = controller.filter(|_| Some(place) == top) else {
             continue;
         };
         for target in targets {
@@ -254,7 +284,7 @@ impl Builder<'_> {
     /// sets the records it joins (`attack.rs`), so a combat that begins and ends in one
     /// script shows its lines.
     pub(super) fn sync(&mut self) {
-        let wanted = wanted(&self.table, &self.aimless);
+        let wanted = wanted(&self.table, &self.aimless, self.casting);
         let arrow = |span: &&Open| matches!(span, Open::Point { .. });
         let stale: Vec<Open> = self.spans.iter().filter(arrow).copied().collect();
         for span in stale {
