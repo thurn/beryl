@@ -251,7 +251,10 @@ fn passes() -> impl Iterator<Item = (&'static str, &'static str)> {
     ]
     .into_iter()
     .chain(STEPS.map(PassLeads::Step));
-    leads.flat_map(|leads| [true, false].map(|yours| pass_words(leads, yours)))
+    leads.flat_map(|leads| {
+        [(true, false), (true, true), (false, true), (false, false)]
+            .map(|(yours, next_yours)| pass_words(leads, yours, next_yours))
+    })
 }
 
 /// The pass button always has a label, and a caption wherever passing leads on from the
@@ -340,4 +343,15 @@ fn cards_ordered_on_the_library_lie_between_bottom_and_top() {
     );
     let triggers = Prompt::new(Purpose::TriggerOrder);
     assert_eq!(end_words(&triggers), Some(["Last", "First"]));
+}
+
+/// Where the next turn is taken decides the words of the pass that ends this one, not whose
+/// turn this is: an opponent's end step before their own extra turn does not say "My Turn".
+#[test]
+fn the_end_of_a_turn_names_whose_turn_comes_next() {
+    let words = |yours, next_yours| pass_words(PassLeads::NextTurn, yours, next_yours);
+    assert_eq!(words(true, false), ("End Turn", "To Opponent's Turn"));
+    assert_eq!(words(true, true), ("End Turn", "To My Turn"));
+    assert_eq!(words(false, true), ("My Turn", "End Turn"));
+    assert_eq!(words(false, false), ("Pass", "To Opponent's Turn"));
 }

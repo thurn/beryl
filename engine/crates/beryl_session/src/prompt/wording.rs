@@ -603,8 +603,9 @@ pub(crate) enum PassLeads {
 /// reads "Pay" over "X = 0" (`0VsYGs88NXA 55:32.0`).
 pub(crate) const X_VALUE: &str = "X = {n}";
 
-/// The pass button's label and the caption under it, by where passing leads and whether the
-/// turn is the viewer's (`yours`).
+/// The pass button's label and the caption under it, by where passing leads, whether the
+/// turn is the viewer's (`yours`) and whether the turn after it is (`next_yours`: an extra
+/// turn makes it the same side's again).
 ///
 /// The label is Arena's: "Next" on the viewer's own turn (`0VsYGs88NXA 17:05.0`,
 /// `3sEoP_s4DQE 43:25.5`) and "Pass" on an opponent's (`0VsYGs88NXA 23:23.5`,
@@ -620,8 +621,12 @@ pub(crate) const X_VALUE: &str = "X = {n}";
 /// `3sEoP_s4DQE 43:55.0`), "To End of Combat" (`3sEoP_s4DQE 23:41.5`, `qF4GF-vfc8Y 1:09:45.0`),
 /// "To End" (`0VsYGs88NXA 28:06.5`, `IEXcjBn3BXk 35:37.5`), "To Draw" (`IEXcjBn3BXk 19:44.5`).
 /// The captions of the untap step, the upkeep, the main phases and the cleanup step, a halt's
-/// and the one under the viewer's own "End Turn" are composed.
-pub(crate) const fn pass_words(leads: PassLeads, yours: bool) -> (&'static str, &'static str) {
+/// and the ones under an "End Turn" and under the "Pass" before an opponent's extra turn are composed.
+pub(crate) const fn pass_words(
+    leads: PassLeads,
+    yours: bool,
+    next_yours: bool,
+) -> (&'static str, &'static str) {
     let pass = if yours { "Next" } else { "Pass" };
     match leads {
         PassLeads::Halt => ("End Turn", "Nothing to play"),
@@ -645,8 +650,12 @@ pub(crate) const fn pass_words(leads: PassLeads, yours: bool) -> (&'static str, 
                 Step::Cleanup => "To Cleanup",
             },
         ),
-        PassLeads::NextTurn if yours => ("End Turn", "To Opponent's Turn"),
-        PassLeads::NextTurn => ("My Turn", "End Turn"),
+        PassLeads::NextTurn => match (yours, next_yours) {
+            (true, false) => ("End Turn", "To Opponent's Turn"),
+            (true, true) => ("End Turn", "To My Turn"),
+            (false, true) => ("My Turn", "End Turn"),
+            (false, false) => ("Pass", "To Opponent's Turn"),
+        },
     }
 }
 

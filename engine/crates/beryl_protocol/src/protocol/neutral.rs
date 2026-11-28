@@ -23,6 +23,7 @@ impl PlayerView {
                 starting: None,
                 flip_winner: None,
                 controlled_by: None,
+                next_active: None,
             },
             players: Players { you, opponent },
             shared: None,

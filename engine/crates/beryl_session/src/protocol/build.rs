@@ -180,6 +180,7 @@ pub fn player_view<L: Layout>(
             starting: obs.starting_player().map(|p| side(obs, p)),
             flip_winner: None,
             controlled_by: turn.controller().map(|p| side(obs, p)),
+            next_active: Some(side(obs, obs.shown().next_turn_player())),
         },
         players,
         battlefield: slots(obs.battlefield().iter().chain(&phased_out).copied()),

@@ -23,6 +23,8 @@ pub(crate) struct Priority {
     pass: Option<u16>,
     /// Whether the turn is the viewer's.
     yours: bool,
+    /// Whether the turn after this one is the viewer's.
+    next_yours: bool,
     /// The pass button's word where the view does not say where passing leads.
     word: String,
     buttons: Vec<PromptButton>,
@@ -127,6 +129,14 @@ impl Priority {
             cards,
             pass,
             yours: table.view.turn.active == Side::You,
+            // A view that does not say has turns that alternate.
+            next_yours: table
+                .view
+                .turn
+                .next_active
+                .map_or(table.view.turn.active != Side::You, |next| {
+                    next == Side::You
+                }),
             word: decision.prompt.words.decline.clone(),
             buttons: Vec::new(),
             base: (*decision.prompt).clone(),
@@ -149,8 +159,8 @@ impl Priority {
             PassTo::NextTurn => PassLeads::NextTurn,
         };
         let (label, caption) = match (&decision.pass_to, decision.halt) {
-            (_, true) => pass_words(PassLeads::Halt, self.yours),
-            (Some(to), false) => pass_words(leads(to), self.yours),
+            (_, true) => pass_words(PassLeads::Halt, self.yours, self.next_yours),
+            (Some(to), false) => pass_words(leads(to), self.yours, self.next_yours),
             (None, false) => (self.word.as_str(), ""),
         };
         let pass = PromptButton {
@@ -160,7 +170,7 @@ impl Priority {
         let on = (decision.pass_on.as_ref()).map(|to| {
             button(
                 ButtonId::PassOn,
-                pass_words(leads(to), self.yours).1,
+                pass_words(leads(to), self.yours, self.next_yours).1,
                 true,
                 false,
             )

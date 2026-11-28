@@ -255,6 +255,14 @@ pub struct TurnView {
     /// [CR 724.1]: https://yawgatog.com/resources/magic-rules/#R7241
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub controlled_by: Option<Side>,
+    /// The side whose turn begins after this one, which an extra turn that is waiting changes
+    /// from the other side ([CR 500.7]: "The most recently created turn will be taken
+    /// first."). None in a view without a game behind it, and in views saved before this
+    /// field; the turns are then taken to alternate.
+    ///
+    /// [CR 500.7]: https://yawgatog.com/resources/magic-rules/#R5007
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_active: Option<Side>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
