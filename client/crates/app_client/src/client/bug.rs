@@ -56,6 +56,7 @@ impl Client {
         if was {
             self.update_bug(&Message::Closed(self.now));
             self.layer.focus(None);
+            self.features.bug_inspected = None;
         }
         self.features.sheet = sheet;
         // Closing or changing the sheet resets the settings confirmation.
