@@ -333,7 +333,7 @@ fn a_preview_fault_reopens_the_preview_at_the_checked_scale() {
         usual["command"]
             .as_str()
             .unwrap()
-            .contains("--profile landscape --size 852x393"),
+            .contains("--profile landscape --size 1180x820"),
         "{usual}"
     );
     // The usual window fits the connection notice. A shorter window overlaps the notice

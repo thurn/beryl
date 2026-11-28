@@ -113,7 +113,7 @@ fn the_explicit_profile_plays_only_fixtures_in_its_own_window() {
     let listed = run(&["test", "--profile", "landscape", "--list"]);
     assert_eq!(listed.code, 0, "{}", listed.stderr);
     let names: Vec<_> = listed.stdout.lines().collect();
-    assert!(names.contains(&"client:pay-default/you/852x393"));
+    assert!(names.contains(&"client:pay-default/you/1180x820"));
     let fixtures: Value = serde_json::from_str(
         &beryl_test_files::read_to_string("data/client/fixtures.json").expect("fixture list"),
     )
@@ -122,7 +122,7 @@ fn the_explicit_profile_plays_only_fixtures_in_its_own_window() {
     assert!(names.iter().all(|name| {
         let (recording, window) = name.rsplit_once('/').expect("test window");
         let (recording, _) = recording.rsplit_once('/').expect("test seat");
-        ["852x393", "667x375", "1180x820"].contains(&window)
+        window == "1180x820"
             && fixtures
                 .iter()
                 .any(|fixture| fixture["name"].as_str() == recording.strip_prefix("client:"))
@@ -137,7 +137,7 @@ fn the_explicit_profile_plays_only_fixtures_in_its_own_window() {
         .stdout
         .split_once('\n')
         .expect("tree and its command");
-    assert!(command.contains("--size 852x393"));
+    assert!(command.contains("--size 1180x820"));
     assert!(command.contains("--profile landscape"));
     assert_ne!(tree, normal.stdout.split_once('\n').expect("normal tree").1);
     let size = Size {

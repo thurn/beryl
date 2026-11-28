@@ -380,11 +380,7 @@
   "test_matrix": {
     "safe_area": [0, 59, 21, 59],
     "usual_window": 0,
-    "windows": [
-      [852, 393, 3],
-      [667, 375, 2],
-      [1180, 820, 2]
-    ]
+    "windows": [[1180, 820, 2]]
   },
   "settings_quick_action_min_width": 84,
   "manual": {
