@@ -275,6 +275,14 @@ pub struct Layout {
     /// where the prompt's buttons stack upward from the viewer's strip
     /// (`banded::Banded::dock_room`).
     pub(crate) dock_room: f32,
+    /// The room both players' back rows keep free at the battlefield's left, in logical points,
+    /// where the piles stand in the players' strips and reach down beside those rows
+    /// (`banded::Banded::rows_clear_piles`).
+    pub(crate) pile_room: f32,
+    /// The room the creatures' rows keep free at the battlefield's left, in logical points,
+    /// where the phase icon stands at the left end of the middle band
+    /// (`banded::Banded::phase_room`).
+    pub(crate) phase_room: f32,
     pub(crate) life_dock: Option<LifeDock>,
     /// Revealed cards' centre in normalized device coordinates and height as a fraction of
     /// the window's height.

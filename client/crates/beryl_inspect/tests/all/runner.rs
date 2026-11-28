@@ -78,11 +78,11 @@ fn a_tests_name_opens_its_recording_in_tree() {
     );
 }
 
-/// The whole matrix is the four desktop windows, one of them at the Retina scale, the landscape
-/// iPad window and the three phone windows, from each seat a recording is recorded for; the
-/// default run plays all eight and `--phone-only` only the touch ones.
+/// The whole matrix is the four desktop windows, one of them at the Retina scale, the three landscape
+/// windows and the three phone windows, from each seat a recording is recorded for; the
+/// default run plays all ten and `--phone-only` only the touch ones.
 #[test]
-fn the_window_matrix_has_eight_sizes_from_each_recorded_seat() {
+fn the_window_matrix_has_ten_sizes_from_each_recorded_seat() {
     let names = |windows| -> Vec<String> {
         let tests = runner::tests("pay-default/", windows).expect("the pack opens");
         tests.iter().map(Test::name).collect()
@@ -92,6 +92,8 @@ fn the_window_matrix_has_eight_sizes_from_each_recorded_seat() {
         "1600x900@2",
         "1920x1080",
         "2560x1080",
+        "852x393@3",
+        "667x375@2",
         "1180x820@2",
         "393x759",
         "375x647",
@@ -123,7 +125,7 @@ fn the_explicit_profile_plays_only_fixtures_in_its_own_window() {
     assert!(names.iter().all(|name| {
         let (recording, window) = name.rsplit_once('/').expect("test window");
         let (recording, _) = recording.rsplit_once('/').expect("test seat");
-        window == "1180x820"
+        ["852x393", "667x375", "1180x820"].contains(&window)
             && fixtures
                 .iter()
                 .any(|fixture| fixture["name"].as_str() == recording.strip_prefix("client:"))
@@ -138,7 +140,7 @@ fn the_explicit_profile_plays_only_fixtures_in_its_own_window() {
         .stdout
         .split_once('\n')
         .expect("tree and its command");
-    assert!(command.contains("--size 1180x820"));
+    assert!(command.contains("--size 852x393"));
     assert!(command.contains("--profile landscape"));
     assert_ne!(tree, normal.stdout.split_once('\n').expect("normal tree").1);
     let size = Size {
@@ -235,7 +237,7 @@ fn the_compact_matrix_never_updates_the_fault_list() {
     let ran = run(&["test", "pay-default/", "--phone-only", "--json"]);
     assert!(ran.code <= 1, "{}{}", ran.stdout, ran.stderr);
     let value: Value = serde_json::from_str(&ran.stdout).expect("JSON");
-    assert_eq!(value["tests"], 8, "{value}");
+    assert_eq!(value["tests"], 12, "{value}");
     assert_eq!(
         value["command"],
         "just client test pay-default/ --phone-only --json"

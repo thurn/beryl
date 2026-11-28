@@ -33,6 +33,9 @@ pub(crate) struct CentredStack {
     /// share their piles (`banded::Stack::ends` and `shared_ends`).
     pub ends: f32,
     pub shared_ends: f32,
+    /// Whether the rows keep clear of the column, as they do of the desktop's stack
+    /// (`clearance::left_of_stack`), rather than lying under its items.
+    pub reserved: bool,
 }
 
 /// An item of the stack as placement reads it.
@@ -271,8 +274,17 @@ fn anchored(data: &StackData, camera: &Camera, target: f32) -> (Cascade, Anchore
 
 /// The stack's steady clearance rectangle in logical points, from top left to bottom right.
 pub(super) fn reservation(layout: &Layout, camera: &Camera) -> Option<(Vec2, Vec2)> {
-    let StackPlacement::Anchored(data) = &layout.stack else {
-        return None;
+    let data = match &layout.stack {
+        StackPlacement::Anchored(data) => data,
+        StackPlacement::Centred(column) => {
+            let half = column.height / 2.0;
+            return column.reserved.then(|| {
+                (
+                    Vec2::new(column.left, column.middle - half),
+                    Vec2::new(column.right, column.middle + half),
+                )
+            });
+        }
     };
     let (cascade, region, _) = anchored(data, camera, layout.target);
     Some(to_screen_bounds(camera, cascade.reservation(region)))

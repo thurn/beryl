@@ -39,6 +39,14 @@ pub struct Banded {
     /// in logical points, where the prompt's buttons stack upward from the viewer's strip.
     #[serde(default, deserialize_with = "nonnegative")]
     pub dock_room: f32,
+    /// Whether both players' back rows start right of their piles, which stand in the players'
+    /// strips and, on a short window, reach down beside those rows.
+    #[serde(default)]
+    pub rows_clear_piles: bool,
+    /// The room the creatures' rows keep free at the battlefield's left, in logical points,
+    /// where the phase icon stands at the left end of the middle band.
+    #[serde(default, deserialize_with = "nonnegative")]
+    pub phase_room: f32,
 }
 
 /// How a banded table's battlefield rows shrink to fit their cards.
@@ -125,6 +133,10 @@ pub struct Stack {
     /// icon stands at the right end of the middle band.
     #[serde(default, deserialize_with = "nonnegative")]
     pub side_right: f32,
+    /// Whether the rows keep clear of the column at the right, rather than lying under the
+    /// stack's items, so that a creature is never covered by a spell cast above it.
+    #[serde(default)]
+    pub reserved: bool,
     #[serde(deserialize_with = "positive")]
     pub width: f32,
     #[serde(deserialize_with = "positive")]
@@ -203,4 +215,9 @@ pub struct Tray {
     pub heading: f32,
     #[serde(deserialize_with = "nonnegative")]
     pub least_step: f32,
+    /// Whether the prompt's buttons stand at the right of the viewer's strip, beside the
+    /// tray's second pile rather than under it: the second pile then reaches down to the top
+    /// of the viewer's strip, and the tray keeps `Banded::dock_room` free at its right.
+    #[serde(default)]
+    pub beside_dock: bool,
 }

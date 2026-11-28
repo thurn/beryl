@@ -13,8 +13,8 @@ use kit_frame::frame::{
     outline_corners,
 };
 use kit_scene::hit::{
-    Overlaps, PRESS_MARGIN, bounds, contains, covering, has_free_rect, hit, intersection,
-    is_within, margin_reaches, painted_over, visible_bounds,
+    Overlaps, bounds, contains, covering, has_free_rect, hit, intersection, is_within,
+    painted_over, press_area, visible_bounds,
 };
 use kit_ui::input::{Rect, Size};
 
@@ -209,7 +209,7 @@ pub fn overlap(frame: &Frame, context: &Context) -> Vec<Fault> {
 /// element of the flat layer is drawn on a panel over that centre, which a press would go
 /// through but which would cover the element's look (`hit::painted_over`). Every interactive card at rest has an uncovered area at
 /// least the profile's target size square where a hit test returns it, or is uncovered and at
-/// least that large with the press margin around it (`hit::margin_reaches`), as a card drawn 36
+/// least that large with the press margin around it (`hit::press_area`), as a card drawn 36
 /// points wide on a touch layout is pressed over 40. Cards are judged only on a frame where nothing on the table moves: a card passing
 /// over another covers it for a moment, which leaves no card out of reach. A hand card the
 /// pointer has up out of the fan is judged where it rests in the fan (`Frame::lifted`), as the
@@ -243,12 +243,9 @@ pub fn reachable(frame: &Frame, context: &Context) -> Vec<Fault> {
             let (width, height) = (side, side);
             let min = Size { width, height };
             let overlaps = overlaps.get_or_insert_with(|| Overlaps::new(frame));
-            let rect = bounds(element);
-            // A card uncovered with nothing else in its margin is pressed over its box and
-            // the margin around it.
-            let with_margin = rect.width + 2.0 * PRESS_MARGIN >= width
-                && rect.height + 2.0 * PRESS_MARGIN >= height
-                && margin_reaches(frame, overlaps, index);
+            // An uncovered card is pressed over its box and the margin around it.
+            let with_margin = press_area(frame, overlaps, index)
+                .is_some_and(|area| area.width >= width && area.height >= height);
             if !with_margin && !has_free_rect(frame, overlaps, index, min) {
                 let subject = subject(frame, index);
                 let over: Vec<String> = covering(frame, overlaps, index)

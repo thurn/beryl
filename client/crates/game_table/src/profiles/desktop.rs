@@ -65,6 +65,8 @@ pub(super) fn reference(profile: &ProfileData, data: &Anchored) -> Layout {
         fitted_piles: None,
         tabletop_shade: None,
         dock_room: 0.0,
+        pile_room: 0.0,
+        phase_room: 0.0,
     }
 }
 

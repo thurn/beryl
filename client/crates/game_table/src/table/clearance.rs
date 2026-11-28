@@ -37,7 +37,9 @@ pub fn row_area((layout, camera): (&Layout, &Camera), side: Side, row: RowName) 
 /// short phone to an iPad, and its rows reach further across the table than an iPad shows, so
 /// that a wide phone, which shows more of the table's width, gives its rows that room. A
 /// layout fitted to the whole window keeps its rows' areas. The viewer's back rows also keep
-/// `Layout::dock_room` free at the right, where the prompt's buttons stack.
+/// `Layout::dock_room` free at the right, where the prompt's buttons stack, and both players'
+/// back rows keep `Layout::pile_room` free at the left, beside the piles, and the creatures'
+/// rows keep `Layout::phase_room`, beside the phase icon.
 fn inside_battlefield(
     (layout, camera): (&Layout, &Camera),
     (side, row): (Side, RowName),
@@ -46,8 +48,15 @@ fn inside_battlefield(
     let Some(mut field) = layout.camera_area else {
         return area;
     };
-    if side == Side::You && row != RowName::Creatures {
-        field.width -= layout.dock_room;
+    if row == RowName::Creatures {
+        field.x += layout.phase_room;
+        field.width -= layout.phase_room;
+    } else {
+        field.x += layout.pile_room;
+        field.width -= layout.pile_room;
+        if side == Side::You {
+            field.width -= layout.dock_room;
+        }
     }
     // Along a line of the table at one height, a point's place across the screen is linear in
     // its x. A card's edge runs the length of an untapped card, and of its two ends the one

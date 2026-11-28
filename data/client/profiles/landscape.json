@@ -11,24 +11,24 @@
       "fov_degrees": 24.29,
       "target": [0, 0, 0],
       "required": [
-        [-280, -198],
-        [280, 198]
+        [-280, -192],
+        [280, 192]
       ]
     },
     "strip": 36,
     "creatures": {
-      "y": -54,
+      "y": -53,
       "left": -600,
       "right": 600
     },
     "lands": {
-      "y": -150,
+      "y": -147,
       "left": -600,
-      "right": -10
+      "right": -45
     },
     "others": {
-      "y": -150,
-      "left": 10,
+      "y": -147,
+      "left": 45,
       "right": 600
     },
     "blocker_spacing": 1.04,
@@ -45,8 +45,8 @@
       "rim_curve_depth": 45,
       "opponent_rim_direction": [-0.3, 0.65]
     },
-    "gap": 4,
-    "pile_step": [3, 3],
+    "gap": 6,
+    "pile_step": [0, 4],
     "beneath_step": [0.3, 0.17],
     "tray_tuning": {
       "depth": 280,
@@ -70,11 +70,11 @@
     },
     "bands": {
       "side": 8,
-      "opponent_strip": 52,
-      "you_strip": 44,
+      "opponent_strip": 44,
+      "you_strip": 40,
       "hand_width": 120,
       "hand_share": 0.1,
-      "hand_shown": 0.55,
+      "hand_shown": 0.6,
       "hand_top": 1
     },
     "banded": {
@@ -101,7 +101,8 @@
         "depth": 400,
         "step_depth": 1.5,
         "side_width": 124,
-        "side_right": 52
+        "side_right": 52,
+        "reserved": true
       },
       "hand": {
         "depth": 300,
@@ -121,36 +122,28 @@
         "fan_radius": 36.217
       },
       "tray": {
-        "inset": 14,
+        "inset": 6,
         "most": 104,
         "least": 54,
         "gap": 6,
         "heading": 18,
-        "least_step": 52
+        "least_step": 52,
+        "beside_dock": true
       },
       "dock_gap": 6,
       "button_height": 44,
       "pool_offset": [-55, -8],
       "opponent_life_below_safe": 34,
-      "dock_room": 134,
+      "dock_room": 118,
+      "rows_clear_piles": true,
+      "phase_room": 44,
       "rows": {
-        "least_width": 48,
+        "least_width": 37,
         "land_least": 0.15,
         "land_least_height": 36,
         "land_width": 1000,
         "land_room": 0
       }
-    },
-    "order_tray": {
-      "stage_height": 393,
-      "y": 58,
-      "height": 224,
-      "half_most": 295,
-      "stack_side": 0,
-      "most": 88,
-      "least": 52,
-      "gap": 10,
-      "heading": 22
     }
   },
   "table_style": {
@@ -259,7 +252,8 @@
       "region": "above_viewer_rows"
     },
     "prompt.catalog": {
-      "region": "catalog"
+      "region": "catalog",
+      "inset": [12, 0, 0, 0]
     },
     "divide.edge": {
       "region": "safe_area"
@@ -383,7 +377,11 @@
   "test_matrix": {
     "safe_area": [0, 59, 21, 59],
     "usual_window": 0,
-    "windows": [[1180, 820, 2]]
+    "windows": [
+      [852, 393, 3],
+      [667, 375, 2],
+      [1180, 820, 2]
+    ]
   },
   "settings_quick_action_min_width": 84,
   "manual": {

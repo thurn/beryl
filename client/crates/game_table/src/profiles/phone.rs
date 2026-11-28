@@ -349,14 +349,18 @@ pub(super) fn tray_in(
     let (button, gap) = (data.button_height, data.dock_gap);
     let hand_top = bands.your_strip.top - sizes.hand_top;
     let dock = bands.your_strip.middle().min(hand_top - gap - button / 2.0);
-    let buttons = dock - button / 2.0 - gap;
+    let (buttons, dock_room) = if shape.beside_dock {
+        (bands.your_strip.top - shape.gap, data.dock_room)
+    } else {
+        (dock - button / 2.0 - gap, 0.0)
+    };
     TraySpace {
         stage_height: window.size.height,
         y: top,
         height: bands.middle.top - shape.inset - top,
         across: Across::Column {
             left: bands.left,
-            width: bands.right - phase - bands.left,
+            width: bands.right - phase.max(dock_room) - bands.left,
         },
         second: Some(Second {
             y: foot,
@@ -531,6 +535,7 @@ fn centred_stack(
         step_depth: data.stack.step_depth,
         ends: data.stack.ends,
         shared_ends: data.stack.shared_ends,
+        reserved: data.stack.reserved,
     }
 }
 
@@ -620,5 +625,12 @@ pub(super) fn layout(profile: &ProfileData, window: Window, data: Banded) -> Lay
         fitted_piles: None,
         tabletop_shade: None,
         dock_room: data.dock_room,
+        phase_room: data.phase_room,
+        pile_room: if data.rows_clear_piles {
+            // From the battlefield's left edge to a gap right of the third pile.
+            data.piles.you.x.z + data.piles.you.width / 2.0 + data.hand.gap - sizes.side
+        } else {
+            0.0
+        },
     }
 }
