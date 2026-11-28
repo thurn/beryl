@@ -622,3 +622,77 @@ fn mythic_stack_aura_hugs_the_card_in_its_colors_and_its_burst_fades() {
         "the burst is nearly gone by its end: {end} against {flash}"
     );
 }
+
+#[test]
+fn bolt_flashes_fly_front_first_and_fade_in_the_spells_colors() {
+    let mut renderer = enhanced();
+    let violet = [154, 92, 214, 255];
+    let square = Affine3A::from_scale_rotation_translation(
+        Vec3::new(180.0, 180.0, 1.0),
+        Quat::IDENTITY,
+        Vec3::new(0.0, 0.0, 1.0),
+    );
+    let flash = |renderer: &mut beryl_render::Renderer, kind, t| {
+        render_vfx(
+            renderer,
+            Draw::vfx(square, violet, kind, [t, 1.0, 0.4, 1.0]),
+        )
+    };
+    for kind in [Vfx::BoltBirth, Vfx::BoltHit] {
+        let early = flash(&mut renderer, kind, 0.12);
+        for (x, y) in [(0, 0), (199, 0), (0, 199), (199, 199)] {
+            assert_eq!(
+                early.at(x, y),
+                [0, 0, 0],
+                "{kind:?} corner ({x},{y}) stays dark"
+            );
+        }
+        let [r, g, _] = channel_sums(&early);
+        assert!(r > g, "{kind:?} takes a black spell's violet: {r},{g}");
+        let late = channel_sums(&flash(&mut renderer, kind, 0.98));
+        let early = channel_sums(&early);
+        assert!(
+            late.iter().sum::<u64>() * 10 < early.iter().sum::<u64>(),
+            "{kind:?} is nearly gone by its end: {late:?} against {early:?}"
+        );
+    }
+    // The hit's white flash is up at once, brighter than what lingers after it.
+    let struck = channel_sums(&flash(&mut renderer, Vfx::BoltHit, 0.05));
+    let lingers = channel_sums(&flash(&mut renderer, Vfx::BoltHit, 0.5));
+    assert!(
+        lingers.iter().sum::<u64>() * 2 < struck.iter().sum::<u64>(),
+        "the flash outshines what lingers: {struck:?} against {lingers:?}"
+    );
+
+    // The head: a quad 180 long along x and 60 across, its front at four fifths of the way.
+    let long = Affine3A::from_scale_rotation_translation(
+        Vec3::new(180.0, 60.0, 1.0),
+        Quat::IDENTITY,
+        Vec3::new(0.0, 0.0, 1.0),
+    );
+    let head = render_vfx(
+        &mut renderer,
+        Draw::vfx(long, violet, Vfx::Bolt, [0.5, 1.0, 0.4, 60.0 / 180.0]),
+    );
+    let brightness = |x: u32| {
+        let [r, g, b] = head.at(x, 100);
+        u32::from(r) + u32::from(g) + u32::from(b)
+    };
+    // The picture is 200 across, the quad's x from 10 to 190: its front is near 154.
+    assert!(
+        brightness(150) > brightness(60),
+        "the bolt is brightest at its front: {} against {}",
+        brightness(150),
+        brightness(60)
+    );
+    assert!(
+        brightness(150) > 300,
+        "its front is hot: {}",
+        brightness(150)
+    );
+    assert_eq!(
+        head.at(199, 100),
+        [0, 0, 0],
+        "nothing lies ahead of its quad"
+    );
+}

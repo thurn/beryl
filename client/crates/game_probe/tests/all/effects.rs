@@ -17,6 +17,7 @@ pub(crate) fn effect(name: &str, when: Edge) -> StepEffect {
         name: name.to_owned(),
         when,
         on: None,
+        tint: None,
         into: None,
         duration: None,
         delay: 0.0,

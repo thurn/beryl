@@ -180,14 +180,26 @@ fn pair(act: &Act, found: &Found<'_>) -> [Option<Cue>; 2] {
             from, why, object, ..
         } => at(Edge::Start, moving(*from, object.zone, *why)),
         // A card is then at its new place; an ability done, or a token ceasing to exist, has none.
+        // A permanent a spell's bolt strikes first goes as the bolt lands (the `hit` of its
+        // phases).
         Act::Vanish {
             from, why, object, ..
-        } => at(
-            Edge::Start,
+        } => [
             object
                 .as_ref()
-                .and_then(|object| moving(*from, object.zone, *why)),
-        ),
+                .and_then(|object| moving(*from, object.zone, *why))
+                .map(|sound| Cue {
+                    sound: id(sound),
+                    edge: Edge::Start,
+                    into: found
+                        .timing
+                        .phases
+                        .iter()
+                        .find(|phase| phase.name == "hit")
+                        .map(|phase| phase.at),
+                }),
+            None,
+        ],
         Act::Emerge { .. } => at(Edge::Start, Some("ability")),
         // An attacker taps as it is declared: its record says both.
         Act::Tap { object } => [

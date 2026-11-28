@@ -18,8 +18,13 @@ pub fn write(
     builder: &mut FrameBuilder<'_>,
 ) {
     for run in runs {
+        // A run drawn in another's colors takes them from where that is now.
+        let colors = run
+            .colors
+            .or_else(|| Some(reach_at(run.tinted_by?, 0)?.colors));
         player::write_light(
             run,
+            colors,
             now,
             |ago| reach_at(run.on, ago),
             (eye, effects.lift(), effects.palette()),

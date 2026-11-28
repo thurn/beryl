@@ -7,7 +7,7 @@
 use beryl_protocol::script::Act;
 
 use super::{StepIn, StepOut};
-use crate::light::StreakRun;
+use crate::light::{Flow, StreakRun};
 
 pub const BUILT: bool = true;
 
@@ -24,7 +24,7 @@ pub fn play(step: &StepIn<'_>, out: &mut StepOut<'_>) {
     };
     if step.own.duration() > 0 {
         out.streak(StreakRun {
-            stream: *stream,
+            flow: Flow::Stream(*stream),
             from: *from,
             to: *to,
             amount: *amount,

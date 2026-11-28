@@ -75,6 +75,7 @@ fn a_frame_that_starts_a_script_allocates_nothing() {
             on: Some(Subject::Object {
                 slot: ObjectId(u16::try_from(at).expect("few slots")),
             }),
+            tint: None,
             into: None,
             duration: Some(2000.0),
             delay: 0.0,
@@ -294,6 +295,7 @@ fn forty_effects_allocate_nothing() {
             on: Some(Subject::Object {
                 slot: ObjectId(u16::try_from(at).expect("few slots")),
             }),
+            tint: None,
             into: None,
             duration: Some(2000.0),
             delay: 0.0,

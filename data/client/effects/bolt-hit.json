@@ -1,0 +1,38 @@
+{
+  "name": "bolt-hit",
+  "target": "subject",
+  "layers": [
+    {
+      "kind": "burst",
+      "baseline_only": true,
+      "quad": {
+        "scale": { "from": 1.6, "by": 1.0 },
+        "tint": [255, 250, 245, 217],
+        "fade": { "from": 0, "by": 1, "start": 0.0, "end": 0.4 },
+        "alpha": { "remaining_power": 0.6 },
+        "record": {
+          "scale": { "from": 1.0, "by": 0.2 },
+          "opacity": { "from": 1.0, "by": -1.0 }
+        }
+      }
+    },
+    {
+      "kind": "ring",
+      "baseline_only": true,
+      "quad": {
+        "scale": { "from": 0.4, "by": 1.1 },
+        "tint": "subject_colors",
+        "alpha": 0.75,
+        "fade": { "from": 0, "by": 1, "start": 0.0, "end": 0.55 }
+      }
+    },
+    {
+      "kind": "vfx",
+      "enhanced_only": true,
+      "vfx": "bolt_hit",
+      "size": 1.9,
+      "tint": "subject_colors",
+      "fade": { "from": 0, "by": 1, "start": 0.92 }
+    }
+  ]
+}

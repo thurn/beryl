@@ -31,6 +31,7 @@ struct VerbTimings {
     stagger: HashMap<String, f64>,
     regroup: Option<f64>,
     room: Option<f64>,
+    lands: Option<f64>,
 }
 
 /// How an effect is played where a step begins it.
@@ -42,9 +43,10 @@ pub(crate) struct Look {
 }
 
 /// One of the effects a verb's steps begin, as the data says it: at which end of the step or
-/// as its blow lands (`blow`) or its dash begins (`dash`), of which steps (those of a case, or
-/// those that leave their card in a zone, but not those of the cases in `except`), and on
-/// what, where that is not what the step is about (`struck` or `source`).
+/// as its blow lands (`blow`), its dash begins (`dash`) or its bolt lands (`lands`), of which
+/// steps (those of a case, or those that leave their card in a zone, but not those of the
+/// cases in `except`), and on what, where that is not what the step is about (`struck`,
+/// `source` or `cause`).
 #[derive(Debug, Deserialize)]
 pub(crate) struct Use {
     pub effect: String,
@@ -54,6 +56,8 @@ pub(crate) struct Use {
     #[serde(default)]
     pub except: Vec<String>,
     pub on: Option<String>,
+    /// Whose colors it is drawn in, where that is not what it is on (`cause`).
+    pub tint: Option<String>,
     /// How long after its edge of the step it begins, where that is not its look's own delay.
     pub delay: Option<f64>,
 }
@@ -87,6 +91,7 @@ struct VerbData {
     stagger: HashMap<String, f64>,
     regroup: Option<f64>,
     room: Option<f64>,
+    lands: Option<f64>,
 }
 
 #[derive(Clone, Deserialize)]
@@ -185,6 +190,7 @@ impl Conventions {
                     stagger: verb.stagger,
                     regroup: verb.regroup,
                     room: verb.room,
+                    lands: verb.lands,
                 };
                 (verb.name, timings)
             })
@@ -243,6 +249,15 @@ impl Conventions {
             .get(Verb::Tap.name())
             .and_then(|t| t.room)
             .expect("the tap verb has a room in data/ui-conventions.json")
+    }
+
+    /// How far through a step of the `destroyed by spell` case the bolt from the spell lands on
+    /// the permanent it destroys, which then begins to go (the `vanish` verb's `lands`).
+    pub(crate) fn lands(&self) -> f64 {
+        self.verbs
+            .get(Verb::Vanish.name())
+            .and_then(|t| t.lands)
+            .expect("the vanish verb has a lands in data/ui-conventions.json")
     }
 
     /// How long what a step of `verb` and `case` left room for takes to close up after it

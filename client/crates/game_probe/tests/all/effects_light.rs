@@ -20,6 +20,7 @@ fn effect(name: &str) -> StepEffect {
         name: name.to_owned(),
         when: Edge::Start,
         on: None,
+        tint: None,
         into: Some(0.25),
         duration: Some(150.0),
         delay: 0.0,

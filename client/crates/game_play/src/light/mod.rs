@@ -61,17 +61,28 @@ pub struct SpanChange {
     pub step: usize,
 }
 
-/// Mana or damage streaming from one thing to another over `over`, on the script's clock once
-/// written and in nanoseconds since the client started once the show applies it.
+/// Mana or damage streaming from one thing to another, or a bolt flying from a spell to what
+/// it destroys, over `over`, on the script's clock once written and in nanoseconds since the
+/// client started once the show applies it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StreakRun {
-    pub stream: Stream,
+    pub flow: Flow,
     pub from: Option<Subject>,
     pub to: Subject,
     pub amount: u8,
     pub over: Interval,
     pub curve: Curve,
     pub step: usize,
+}
+
+/// What a streak carries.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Flow {
+    /// Mana or damage, as a `streak` step says.
+    Stream(Stream),
+    /// The bolt a resolving spell or ability fires at a permanent it destroys, in the colors
+    /// of what fires it (the `launch` and `hit` phases of a `vanish` step).
+    Bolt,
 }
 
 /// One span the table shows: when it began to appear, when it stood whole, and when it began and

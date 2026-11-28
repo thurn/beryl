@@ -180,6 +180,15 @@ pub enum Vfx {
     /// card-shaped shockwave, rays, a star flare and thrown sparks
     /// (`VFX_Stack_Mythic_Tier2_outro_LUT`).
     MythicStackOutro = 20,
+    /// A resolving spell's bolt leaving it for a permanent it destroys: a front and a back
+    /// flash, a ring and 12 sparks (`Bucket_Projectile` `BirthVFX`).
+    BoltBirth = 22,
+    /// The head of that bolt along its way: a comet with a rounded hot front, a tapering body,
+    /// flickering wisps and sparks shed behind (`VFX_Projectile_Generic_*` `SustainVFX`).
+    Bolt = 23,
+    /// That bolt landing: a white flash with rays, a back glow, licks of light that curl round
+    /// the middle, a ring and 18 sparks (`Bucket_Projectile` `HitVFX`).
+    BoltHit = 24,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

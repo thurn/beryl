@@ -908,19 +908,28 @@ plays that timing. `just client check` checks the motion in a recording, and
   card is at its new place as it is gone: destroyed, exiled, sacrificed,
   countered, returned to a hand, or done resolving. Its step is its going alone;
   what it left room for closes up after, as one move even where the going is a
-  cut, and where nothing does the next thing follows at once. A destroyed
-  permanent falls to ash in about 1 s, an exiled one becomes a vortex, a
-  sacrificed one flashes, and a returned one glows and is gone; none flies to a
-  pile or a hand. A countered spell crumbles on the stack. A resolved instant
-  darkens and dissolves there, or shrinks into its graveyard. A finished ability
-  is gone between two frames (RwKoGGUmw2k 27:36.4, IEXcjBn3BXk 22:25.4,
-  5UHzpVvUkfI 26:06.7, UrGalw_f35w 19:28.5, 3sEoP_s4DQE 24:49.4, I3Te0m1bBFw
-  39:50.0, WQiYBv23buw 29:15.67, pE4XSNi-nZc 22:01.3, IHPV6yRaFlk 39:46.9).
-  Beryl: 395 ms, 260 ms after its cause, in place. Effects: dissolve as it
-  begins, dissolve as it begins (countered), dim as it begins (resolved instant
-  or sorcery), blanch as it begins (exiled), glow as it begins (bounced),
-  stack-exit as it begins (countered), stack-exit as it begins (resolved instant
-  or sorcery).
+  cut, and where nothing does the next thing follows at once. A permanent that a
+  resolving spell or ability destroys is first struck by a bolt in that spell's
+  colors, which flashes as it leaves the spell, flies to the permanent on a low
+  arc with a trail of sparks, and flashes on it as it lands; the permanent then
+  goes as a destroyed one does. A destroyed permanent falls to ash in about 1 s,
+  an exiled one becomes a vortex, a sacrificed one flashes, and a returned one
+  glows and is gone; none flies to a pile or a hand. A countered spell crumbles
+  on the stack. A resolved instant darkens and dissolves there, or shrinks into
+  its graveyard. A finished ability is gone between two frames. A spell that
+  destroys a permanent first fires a bolt in its colors from the stack: a flash
+  on the spell, about 0.28 s of flight, and a white flash with sparks and licks
+  of light on the permanent, which then breaks up (RwKoGGUmw2k 27:36.4,
+  IEXcjBn3BXk 22:25.4, 5UHzpVvUkfI 26:06.7, UrGalw_f35w 19:28.5, 3sEoP_s4DQE
+  24:49.4, I3Te0m1bBFw 39:50.0, WQiYBv23buw 29:15.67, pE4XSNi-nZc 22:01.3,
+  IHPV6yRaFlk 39:46.9, TbrYIs2juCw 20:07.67). Beryl: 395 ms, 260 ms after its
+  cause, in place. Effects: dissolve as it begins, dissolve as it begins
+  (countered), dim as it begins (resolved instant or sorcery), blanch as it
+  begins (exiled), glow as it begins (bounced), stack-exit as it begins
+  (countered), stack-exit as it begins (resolved instant or sorcery), bolt-birth
+  as it begins (destroyed by spell) (on the spell or ability it comes from),
+  bolt-hit as its bolt lands (destroyed by spell) (in the colors of the spell or
+  ability it comes from), dissolve as its bolt lands (destroyed by spell).
 - **emerge.** An ability lifts out of its source and goes on the stack: a small
   copy appears in the middle of its source and travels all but straight to the
   stack, sagging a little toward the middle of the table, and grows as it goes.
@@ -1173,6 +1182,22 @@ says what a player may do; an effect says what just happened, and is gone.
   leaving the stack puffs into smoke with wisps, a ghost outline and spores
   (vfx_stack_flare_exit) (TbrYIs2juCw 19:11.5, 0VsYGs88NXA 19:44.5). Beryl: 700
   ms, linear.
+- **bolt-birth.** As a spell or ability that destroys a permanent fires its
+  bolt, a flash in the spell's colors on it: a hot white core with a front and a
+  back glow, a ring that runs outward and 12 sparks thrown out, all gone in
+  about 0.35 s. In Baseline, a glow and a ring in the spell's colors. Drawn over
+  its card. A destroying spell flashes in its color as its bolt leaves it, with
+  sparks (Bucket_Projectile BirthVFX: a front and a back flash and 12 sparks)
+  (TbrYIs2juCw 20:07.67). Beryl: 350 ms, linear.
+- **bolt-hit.** As a bolt lands on the permanent it destroys, a white star flash
+  with rays over it, a glow behind it and licks of light in the spell's colors
+  that curl round it, and 18 sparks scattered outward, all gone in about 0.6 s
+  while the permanent breaks up under it. In Baseline, a white flare and a ring
+  in the spell's colors. Drawn over its card. Where the bolt lands, a white
+  flash with spikes, then a violet glow, circular licks of light and sparks
+  round the creature as it breaks up (Bucket_Projectile HitVFX: 18 sparks,
+  flashes, a back glow, circular licks and a white flash) (TbrYIs2juCw 20:08.0).
+  Beryl: 600 ms, linear.
 - **beam.** A cone of white and yellow light shoots from the side of a triggered
   ability that has come to rest on the stack, toward the middle of the table,
   from a little above its middle: it reaches nearly two cards' widths in a

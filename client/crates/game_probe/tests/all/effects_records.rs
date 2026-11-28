@@ -43,6 +43,7 @@ fn records(effect: &str, data: &Effects) -> String {
             _ => None,
         },
         colors: None,
+        tinted_by: None,
         start: 1_000,
         duration: 10_000,
         curve: if effect == "glow" {
@@ -120,6 +121,7 @@ fn remaining_records(effect: &str, on: Subject, moving: bool, data: &Effects) ->
             _ => None,
         },
         colors: None,
+        tinted_by: None,
         start: 100 * MS,
         duration: 1_000 * MS,
         curve: Curve::LINEAR,

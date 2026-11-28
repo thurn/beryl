@@ -3,7 +3,7 @@
 use glam::{Quat, Vec2, Vec3};
 use kit_base::data::effect::{
     Clock, DirectedSprite, Direction, EffectPalette, Layer, LightRecord, NumberOrigin, Primitive,
-    Quad, Scalar, Shape, Surface, Tint, Vfx,
+    Quad, Scalar, Shape, SubjectColors, Surface, Tint, Vfx,
 };
 use kit_frame::frame::{
     Band, Draw, EffectTarget, FrameBuilder, NodeRef, Sprite, StateBits, sprites,
@@ -68,6 +68,7 @@ fn sprite(shape: Shape) -> Sprite {
 /// Draws the layers that cast light where the subject is, or along its recent path.
 pub(super) fn write_light(
     run: &EffectRun,
+    colors: Option<SubjectColors>,
     now: u64,
     reach_at: impl Fn(u64) -> Option<Reach>,
     (eye, lift, palette): (Vec3, f32, &EffectPalette),
@@ -90,7 +91,7 @@ pub(super) fn write_light(
             continue;
         }
         let Some(mut reach) = reach_at(0) else { return };
-        reach.colors = run.colors.unwrap_or(reach.colors);
+        reach.colors = colors.unwrap_or(reach.colors);
         if layer.mythic_only && !reach.mythic {
             continue;
         }

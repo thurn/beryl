@@ -74,8 +74,9 @@ EFFECT_VALUES = ("duration", "delay", "curve")
 # blow or the dash of a strike, part of the way through), and what it is on when that is not what its step
 # is about.
 LAYERS = ("under", "over")
-WHENS = ("start", "end", "blow", "dash")
-ONS = ("struck", "source")
+WHENS = ("start", "end", "blow", "dash", "lands")
+ONS = ("struck", "source", "cause")
+TINTS = ("cause",)
 
 MOTION: Path = paths.REPO / "data" / "arena-motion.json"
 # How an instance was taken: by `by video measure`, or counted on a filmstrip.
@@ -183,16 +184,27 @@ def use_problems(where: str, verb: dict[str, Any], data: dict[str, Any]) -> list
             found.append(f"{where}: {use['case']!r} is not one of its cases")
         if "on" in use and use["on"] not in ONS:
             found.append(f"{where}: an effect is on one of {ONS}, or on its step's own")
+        if "tint" in use and use["tint"] not in TINTS:
+            found.append(f"{where}: an effect takes its tint from one of {TINTS}")
         for left_out in use.get("except", []):
             if left_out not in verb.get("cases", {}):
                 found.append(f"{where}: {left_out!r} is not one of its cases")
         delay = use.get("delay", 0)
         if not isinstance(delay, int) or delay < 0:
             found.append(f"{where}: an effect's delay is a whole number of ms")
-        if set(use) - {"effect", "when", "case", "into", "except", "on", "delay"}:
+        if set(use) - {
+            "effect",
+            "when",
+            "case",
+            "into",
+            "except",
+            "on",
+            "tint",
+            "delay",
+        }:
             found.append(
-                f"{where}: an effect's use is effect, when, case, into, except, on"
-                " and delay"
+                f"{where}: an effect's use is effect, when, case, into, except, on,"
+                " tint and delay"
             )
     return found
 
@@ -412,12 +424,14 @@ WHEN_WORDS = {
     "end": "as it ends",
     "blow": "as its blow lands",
     "dash": "as it dashes",
+    "lands": "as its bolt lands",
 }
 
 
 ON_WORDS = {
     "struck": "(on what it strikes)",
     "source": "(on what it leaves)",
+    "cause": "(on the spell or ability it comes from)",
 }
 
 
@@ -432,6 +446,11 @@ def uses(verb: dict[str, Any]) -> str:
                 *([f"(into the {use['into']})"] if "into" in use else []),
                 *([f"(but not {', '.join(use['except'])})"] if "except" in use else []),
                 *([ON_WORDS[use["on"]]] if "on" in use else []),
+                *(
+                    ["(in the colors of the spell or ability it comes from)"]
+                    if "tint" in use
+                    else []
+                ),
                 *([f"{use['delay']} ms later"] if "delay" in use else []),
             ]
         )

@@ -565,6 +565,23 @@ fn each_case_of_the_data_is_found_on_one_act() {
         assert_eq!(case_of(act, table, &beside), Some(*case), "{act:?}");
         found.insert(format!("{}/{case}", act.verb().name()));
     }
+    // A permanent destroyed by a spell on the stack is struck by its bolt first, which the
+    // step's cause says and its act alone does not.
+    let mut destroying = stack.clone();
+    destroying
+        .objects
+        .insert(ObjectId(1), card(1, ZoneName::Battlefield, them));
+    let destroyed = Script {
+        reset: None,
+        beats: vec![vec![Step {
+            act: vanish(object(1), Why::Destroy, gone(ZoneName::Graveyard)),
+            cause: Some(object(2)),
+        }]],
+        timing: Vec::new(),
+    };
+    let bolted = time_script(&destroyed, &destroying);
+    let case = bolted[0].case.clone().expect("a bolted step has a case");
+    found.insert(format!("vanish/{case}"));
     let wanted: BTreeSet<String> = data_cases()
         .into_iter()
         .filter(|case| !case.starts_with("lift/"))

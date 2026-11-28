@@ -27,16 +27,25 @@
 //! has a hot core down the middle of its ribbon, and sheds sparks behind its head that drift off
 //! and fade. The burst where mana leaves and the flare where it lands are the `mana-birth` and
 //! `mana-hit` effects.
+//!
+//! A bolt from a spell to the permanent it destroys (`Flow::Bolt`) is drawn the same way in the
+//! colors of the spell, on Arena's color ramp (`data/client/effects/palette.json`). In the
+//! Enhanced tier its head is also a procedural comet (`Vfx::Bolt`), long along its way with a
+//! rounded hot front, flickering wisps and sparks behind it, as Arena's projectile is
+//! (`VFX_Projectile_Generic_*`, recording `TbrYIs2juCw` at 20:07.75). The flashes where it
+//! leaves and lands are the `bolt-birth` and `bolt-hit` effects.
 
 use beryl_protocol::protocol::Mana;
 use beryl_protocol::script::{Stream, Subject};
-use glam::{Vec2, Vec3, Vec3Swizzles};
+use glam::{Affine3A, Vec2, Vec3, Vec3Swizzles};
 
-use super::{Lit, StreakRun};
+use super::{Flow, Lit, StreakRun};
 use crate::play::{Reach, Scene};
+use kit_base::atlas::Tier;
+use kit_base::data::effect::SubjectColors;
 use kit_base::data::verbs::Streak;
 use kit_base::tokens::color;
-use kit_frame::frame::{Band, Draw, FrameBuilder, sprites};
+use kit_frame::frame::{Band, Draw, FrameBuilder, Vfx, sprites};
 use kit_fx::effects::light::quad;
 use kit_fx::effects::vfx::unit_hash;
 
@@ -89,13 +98,29 @@ pub fn write(lit: &Lit, now: u64, scene: &Scene<'_>, builder: &mut FrameBuilder<
         };
         let comet = Comet::new(from, to, through, run.amount, nth, faces, tuning);
         let eye = scene.table().camera().eye;
-        let tint = tint(run.stream);
+        let tint = match run.flow {
+            Flow::Stream(stream) => tint(stream),
+            Flow::Bolt => {
+                let colors = run
+                    .from
+                    .map_or(SubjectColors::NONE, |by| scene.subject_colors(by));
+                scene.table().data().effects.palette().resolve(colors)
+            }
+        };
         // The glow where it left, in its color with a hot middle, which fades as its head
         // goes: the web's `flash` glint `orb` times the head's width at the curve's start,
         // at `1.1 * (1 - through)^0.7`.
         let orb = 1.1 * (1.0 - through).powf(0.7);
         let source = comet.a;
-        for (size, color) in [(tuning.orb, tint), (tuning.orb * 0.5, hot(tint))] {
+        // A bolt's source flashes in its own effect, `bolt-birth`. In the Enhanced tier the
+        // bolt is its procedural head, which draws its own trail and core, and sparks.
+        let bolt = run.flow == Flow::Bolt;
+        let own_head = bolt && builder.tier() == Tier::Enhanced;
+        let orbs = if bolt { 0 } else { 2 };
+        for (size, color) in [(tuning.orb, tint), (tuning.orb * 0.5, hot(tint))]
+            .into_iter()
+            .take(orbs)
+        {
             let across = 2.0 * size * comet.wide;
             builder.draw(
                 Band::Glows,
@@ -107,57 +132,84 @@ pub fn write(lit: &Lit, now: u64, scene: &Scene<'_>, builder: &mut FrameBuilder<
                 ),
             );
         }
-        // How far apart the records lie along the lit part of the arc; each reaches half way
-        // to its neighbours, so that they overlap.
-        let length = comet.length();
-        let lit = through - comet.back;
-        #[expect(clippy::cast_precision_loss, reason = "8 records")]
-        let spacing = length * lit / RECORDS as f32;
-        for record in 1..=RECORDS {
-            #[expect(clippy::cast_precision_loss, reason = "a record's number, under 9")]
-            let share = record as f32 / RECORDS as f32;
-            let t = comet.back + lit * share;
-            let at = comet.at(t);
-            let tangent = comet.tangent(t);
-            let half = comet.wide * share * share * tuning.ribbon * tuning.halo;
-            let long = (2.0 * spacing).max(2.0 * half);
-            // The material lights a record from the tail at `head - tail` to the head at
-            // `head`, in units of the record's own length, and fades it from the head back. So
-            // that the records together fade evenly along the whole streak, each is given the
-            // place of the streak's head and the streak's lit length measured in its own
-            // length, from its middle at `t`.
-            let own = (long / length.max(f32::EPSILON)).max(f32::EPSILON);
-            builder.draw(
-                Band::Glows,
-                Draw::streak(
-                    quad(at, tangent, eye, long, 2.0 * half),
-                    tint,
-                    sprites::RIBBON,
-                    (through - t) / own + 0.5,
-                    lit / own,
-                ),
+        if own_head {
+            write_sparks(&comet, through, (run, tint), eye, builder);
+            write_bolt_head(
+                &comet,
+                through,
+                (run, tint),
+                (to, eye, BOLT_LIFT * to.half.x),
+                builder,
             );
+            continue;
         }
-        write_core(
-            &comet,
-            (through, lit, spacing),
-            tint,
-            (eye, tuning),
+        write_comet(&comet, through, (run, tint, bolt), (eye, tuning), builder);
+    }
+}
+
+/// Draws a streak as the web stage's comet: a ribbon of records from its tail to its head, a hot
+/// core down its middle, the sparks it sheds and a hot point at its head. A bolt's ribbon, core
+/// and point are records of the Baseline tier only (`bolt`), since the Enhanced tier draws its
+/// head procedurally.
+fn write_comet(
+    comet: &Comet,
+    through: f32,
+    (run, tint, bolt): (&StreakRun, [u8; 4], bool),
+    (eye, tuning): (Vec3, &Streak),
+    builder: &mut FrameBuilder<'_>,
+) {
+    // How far apart the records lie along the lit part of the arc; each reaches half way
+    // to its neighbours, so that they overlap.
+    let length = comet.length();
+    let lit = through - comet.back;
+    #[expect(clippy::cast_precision_loss, reason = "8 records")]
+    let spacing = length * lit / RECORDS as f32;
+    for record in 1..=RECORDS {
+        #[expect(clippy::cast_precision_loss, reason = "a record's number, under 9")]
+        let share = record as f32 / RECORDS as f32;
+        let t = comet.back + lit * share;
+        let at = comet.at(t);
+        let tangent = comet.tangent(t);
+        let half = comet.wide * share * share * tuning.ribbon * tuning.halo;
+        let long = (2.0 * spacing).max(2.0 * half);
+        // The material lights a record from the tail at `head - tail` to the head at
+        // `head`, in units of the record's own length, and fades it from the head back. So
+        // that the records together fade evenly along the whole streak, each is given the
+        // place of the streak's head and the streak's lit length measured in its own
+        // length, from its middle at `t`.
+        let own = (long / length.max(f32::EPSILON)).max(f32::EPSILON);
+        put(
             builder,
-        );
-        write_sparks(&comet, through, (run, tint), eye, builder);
-        // The hot point at its head (the web's dot `5` times the head's width across).
-        let across = tuning.dot * comet.wide;
-        builder.draw(
-            Band::Glows,
-            Draw::glow(
-                quad(comet.at(through), Vec3::X, eye, across, across),
-                hot(tint),
-                sprites::DISC,
-                0.0,
+            bolt,
+            Draw::streak(
+                quad(at, tangent, eye, long, 2.0 * half),
+                tint,
+                sprites::RIBBON,
+                (through - t) / own + 0.5,
+                lit / own,
             ),
         );
     }
+    write_core(
+        comet,
+        (through, lit, spacing),
+        (tint, bolt),
+        (eye, tuning),
+        builder,
+    );
+    write_sparks(comet, through, (run, tint), eye, builder);
+    // The hot point at its head (the web's dot `5` times the head's width across).
+    let across = tuning.dot * comet.wide;
+    put(
+        builder,
+        bolt,
+        Draw::glow(
+            quad(comet.at(through), Vec3::X, eye, across, across),
+            hot(tint),
+            sprites::DISC,
+            0.0,
+        ),
+    );
 }
 
 /// Draws a streak's hot core, a narrower band near white down the middle of its ribbon, as
@@ -165,7 +217,7 @@ pub fn write(lit: &Lit, now: u64, scene: &Scene<'_>, builder: &mut FrameBuilder<
 fn write_core(
     comet: &Comet,
     (through, lit, spacing): (f32, f32, f32),
-    tint: [u8; 4],
+    (tint, tier_only): ([u8; 4], bool),
     (eye, tuning): (Vec3, &Streak),
     builder: &mut FrameBuilder<'_>,
 ) {
@@ -177,8 +229,9 @@ fn write_core(
         let half = comet.wide * share * share * tuning.ribbon * CORE;
         let long = (2.0 * spacing).max(2.0 * half);
         let own = (long / length.max(f32::EPSILON)).max(f32::EPSILON);
-        builder.draw(
-            Band::Glows,
+        put(
+            builder,
+            tier_only,
             Draw::streak(
                 quad(comet.at(t), comet.tangent(t), eye, long, 2.0 * half),
                 hot(tint),
@@ -187,6 +240,16 @@ fn write_core(
                 lit / own,
             ),
         );
+    }
+}
+
+/// Draws `draw` in `Band::Glows`, as a record of the active tier only where `tier_only`: the
+/// Baseline ribbon of a bolt, which the Enhanced tier draws as its procedural head instead.
+fn put(builder: &mut FrameBuilder<'_>, tier_only: bool, draw: Draw) {
+    if tier_only {
+        builder.draw_tier_only(Band::Glows, draw);
+    } else {
+        builder.draw(Band::Glows, draw);
     }
 }
 
@@ -234,6 +297,59 @@ fn write_sparks(
             ),
         );
     }
+}
+
+/// How long a bolt's Enhanced head is, as a share of the half-width of what it flies to, and how
+/// wide: Arena's is about two thirds of a card long with its trail, and its glow about a quarter
+/// of one across
+/// (`TbrYIs2juCw` at 20:07.83).
+const BOLT_LONG: f32 = 1.3;
+const BOLT_WIDE: f32 = 0.55;
+
+/// How far toward the eye a bolt's Enhanced head is drawn, as a share of the half-width of what
+/// it flies to: enough that the table's depth cuts none of it.
+const BOLT_LIFT: f32 = 0.8;
+
+/// Draws a bolt's Enhanced head (`Vfx::Bolt`): a quad square to the line of sight, long along
+/// the way the head goes as the eye sees it, its front at the head. The bolt falls from the
+/// stack, close to the eye, to the table, so a quad along its way in the table's space would be
+/// seen end on, and one lying flat would point askew; and it is drawn `lift` toward the eye, so
+/// that the table's depth does not cut the half of it below the head. Its size is a share of
+/// the width of what it flies to, and its shader's clock is how far it has flown.
+fn write_bolt_head(
+    comet: &Comet,
+    through: f32,
+    (run, tint): (&StreakRun, [u8; 4]),
+    (to, eye, lift): (Reach, Vec3, f32),
+    builder: &mut FrameBuilder<'_>,
+) {
+    let half = to.half.x;
+    let (long, wide) = (BOLT_LONG * half, BOLT_WIDE * half);
+    let at = comet.at(through);
+    let sight = (eye - at).normalize_or(Vec3::Z);
+    let tangent = comet.tangent(through);
+    let along = (tangent - sight * tangent.dot(sight)).normalize_or(Vec3::X);
+    if long <= 0.0 {
+        return;
+    }
+    let across = sight.cross(along);
+    // The front of the comet lies a fifth of the quad back from its leading edge.
+    let middle = at - along * (0.3 * long) + sight * lift;
+    let transform = Affine3A::from_cols(
+        (along * long).into(),
+        (across * wide).into(),
+        sight.into(),
+        middle.into(),
+    );
+    builder.draw_tier_only(
+        Band::Glows,
+        Draw::vfx(
+            transform,
+            tint,
+            Vfx::Bolt,
+            [through, 1.0, unit_hash(run.step, 97), wide / long],
+        ),
+    );
 }
 
 /// `tint` most of the way to white, as the hot middle of the web's light (`core` in `TONES`,

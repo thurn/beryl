@@ -1852,9 +1852,9 @@
     },
     {
       "name": "vanish",
-      "shows": "A card or an ability goes from where it is with no flight, and a card is at its new place as it is gone: destroyed, exiled, sacrificed, countered, returned to a hand, or done resolving. Its step is its going alone; what it left room for closes up after, as one move even where the going is a cut, and where nothing does the next thing follows at once.",
+      "shows": "A card or an ability goes from where it is with no flight, and a card is at its new place as it is gone: destroyed, exiled, sacrificed, countered, returned to a hand, or done resolving. Its step is its going alone; what it left room for closes up after, as one move even where the going is a cut, and where nothing does the next thing follows at once. A permanent that a resolving spell or ability destroys is first struck by a bolt in that spell's colors, which flashes as it leaves the spell, flies to the permanent on a low arc with a trail of sparks, and flashes on it as it lands; the permanent then goes as a destroyed one does.",
       "arena": {
-        "does": "A destroyed permanent falls to ash in about 1 s, an exiled one becomes a vortex, a sacrificed one flashes, and a returned one glows and is gone; none flies to a pile or a hand. A countered spell crumbles on the stack. A resolved instant darkens and dissolves there, or shrinks into its graveyard. A finished ability is gone between two frames.",
+        "does": "A destroyed permanent falls to ash in about 1 s, an exiled one becomes a vortex, a sacrificed one flashes, and a returned one glows and is gone; none flies to a pile or a hand. A countered spell crumbles on the stack. A resolved instant darkens and dissolves there, or shrinks into its graveyard. A finished ability is gone between two frames. A spell that destroys a permanent first fires a bolt in its colors from the stack: a flash on the spell, about 0.28 s of flight, and a white flash with sparks and licks of light on the permanent, which then breaks up.",
         "evidence": [
           {
             "recording": "RwKoGGUmw2k",
@@ -1891,6 +1891,10 @@
           {
             "recording": "IHPV6yRaFlk",
             "time": "39:46.9"
+          },
+          {
+            "recording": "TbrYIs2juCw",
+            "time": "20:07.67"
           }
         ]
       },
@@ -1903,6 +1907,12 @@
       "cases": {
         "destroyed": {
           "duration": 675,
+          "delay": 140,
+          "stagger": null,
+          "curve": "none"
+        },
+        "destroyed by spell": {
+          "duration": 955,
           "delay": 140,
           "stagger": null,
           "curve": "none"
@@ -1978,6 +1988,23 @@
           "effect": "stack-exit",
           "when": "start",
           "case": "resolved instant or sorcery"
+        },
+        {
+          "effect": "bolt-birth",
+          "when": "start",
+          "case": "destroyed by spell",
+          "on": "cause"
+        },
+        {
+          "effect": "bolt-hit",
+          "when": "lands",
+          "case": "destroyed by spell",
+          "tint": "cause"
+        },
+        {
+          "effect": "dissolve",
+          "when": "lands",
+          "case": "destroyed by spell"
         }
       ],
       "closes": {
@@ -1986,7 +2013,8 @@
       "stagger": {
         "exiled": 300,
         "next zone": 300
-      }
+      },
+      "lands": 0.293
     },
     {
       "name": "emerge",
@@ -2954,6 +2982,44 @@
       },
       "values": {
         "duration": 700,
+        "delay": null,
+        "curve": "linear"
+      }
+    },
+    {
+      "name": "bolt-birth",
+      "shows": "As a spell or ability that destroys a permanent fires its bolt, a flash in the spell's colors on it: a hot white core with a front and a back glow, a ring that runs outward and 12 sparks thrown out, all gone in about 0.35 s. In Baseline, a glow and a ring in the spell's colors.",
+      "layer": "over",
+      "arena": {
+        "does": "A destroying spell flashes in its color as its bolt leaves it, with sparks (Bucket_Projectile BirthVFX: a front and a back flash and 12 sparks).",
+        "evidence": [
+          {
+            "recording": "TbrYIs2juCw",
+            "time": "20:07.67"
+          }
+        ]
+      },
+      "values": {
+        "duration": 350,
+        "delay": null,
+        "curve": "linear"
+      }
+    },
+    {
+      "name": "bolt-hit",
+      "shows": "As a bolt lands on the permanent it destroys, a white star flash with rays over it, a glow behind it and licks of light in the spell's colors that curl round it, and 18 sparks scattered outward, all gone in about 0.6 s while the permanent breaks up under it. In Baseline, a white flare and a ring in the spell's colors.",
+      "layer": "over",
+      "arena": {
+        "does": "Where the bolt lands, a white flash with spikes, then a violet glow, circular licks of light and sparks round the creature as it breaks up (Bucket_Projectile HitVFX: 18 sparks, flashes, a back glow, circular licks and a white flash).",
+        "evidence": [
+          {
+            "recording": "TbrYIs2juCw",
+            "time": "20:08.0"
+          }
+        ]
+      },
+      "values": {
+        "duration": 600,
         "delay": null,
         "curve": "linear"
       }

@@ -640,6 +640,7 @@ fn effects_of(
                 _ => None,
             },
             colors: carried_colors(&step.act),
+            tinted_by: effect.tint.map(game_table::effect::target),
             start,
             duration: end - start,
             curve: named_curve(effect.curve),

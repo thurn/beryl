@@ -1,0 +1,38 @@
+{
+  "name": "bolt-birth",
+  "target": "subject",
+  "layers": [
+    {
+      "kind": "sprite",
+      "baseline_only": true,
+      "shape": "disc",
+      "quad": {
+        "scale": { "from": 0.7, "by": 0.5 },
+        "tint": "subject_colors",
+        "alpha": 0.8,
+        "fade": {
+          "rise": { "from": 1, "by": -1, "start": 0.0, "end": 0.08 },
+          "fall": { "from": 0, "by": 1, "start": 0.2, "end": 0.75 }
+        }
+      }
+    },
+    {
+      "kind": "ring",
+      "baseline_only": true,
+      "quad": {
+        "scale": { "from": 0.3, "by": 0.9 },
+        "tint": "subject_colors",
+        "alpha": 0.7,
+        "fade": { "from": 0, "by": 1, "start": 0.0, "end": 0.6 }
+      }
+    },
+    {
+      "kind": "vfx",
+      "enhanced_only": true,
+      "vfx": "bolt_birth",
+      "size": 1.3,
+      "tint": "subject_colors",
+      "fade": { "from": 0, "by": 1, "start": 0.9 }
+    }
+  ]
+}

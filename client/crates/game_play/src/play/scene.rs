@@ -88,16 +88,22 @@ impl Scene<'_> {
     }
 
     /// The subject card's colors as a compact bitmask for `"tint": "subject_colors"` VFX layers.
+    /// A card the view at rest does not name, such as the opponent's spell cast from a hand
+    /// the viewer cannot see, takes its colors from the view the playing script leads to,
+    /// where it is face up on the stack or in a graveyard.
     #[must_use]
     pub fn subject_colors(&self, subject: Subject) -> kit_base::data::effect::SubjectColors {
         let Subject::Object { slot } = subject else {
             return kit_base::data::effect::SubjectColors::NONE;
         };
-        let Some(object) = self
+        let leads_to = self
             .show
-            .shown
+            .playing
             .as_ref()
-            .and_then(|shown| shown.view.objects.get(usize::from(slot.0)))
+            .and_then(|playing| record(playing.update.as_deref(), slot));
+        let Some(object) = record(self.show.shown.as_deref(), slot)
+            .filter(|object| object.name.is_some())
+            .or(leads_to)
         else {
             return kit_base::data::effect::SubjectColors::NONE;
         };
@@ -300,4 +306,12 @@ pub(crate) struct LightTarget {
     pub element: Option<(u32, Resolved)>,
     pub band: PaintBand,
     pub moving: bool,
+}
+
+/// The record of the object in `slot` in `update`'s view, if it has one.
+fn record(
+    update: Option<&beryl_protocol::GameUpdate>,
+    slot: beryl_protocol::protocol::ObjectId,
+) -> Option<&beryl_protocol::protocol::ObjectView> {
+    update?.view.objects.get(usize::from(slot.0))
 }

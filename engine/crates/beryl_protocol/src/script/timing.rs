@@ -9,6 +9,7 @@
 //! verb has several, and the effects each verb's steps begin.
 
 mod acts;
+mod bolt;
 mod cases;
 mod conventions;
 mod own;
@@ -120,6 +121,10 @@ pub struct StepEffect {
     /// What it is on, where that is not the step's own subject.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub on: Option<Subject>,
+    /// Whose colors it is drawn in, where that is not what it is on: the flash of a bolt on
+    /// the permanent it destroys is in the colors of the spell that fired it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tint: Option<Subject>,
     /// How far through the step it begins, from 0 to 1, where that is not an edge of it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub into: Option<f64>,
@@ -504,8 +509,22 @@ fn batched(stagger: f64, count: usize) -> f64 {
 /// does), and only its case's own where the case has any (a card that leaves for exile is lost
 /// in light, and does not break up besides).
 pub fn effects_of(act: &Act, found: &Table) -> Vec<StepEffect> {
-    let data = Conventions::get();
     let case = case_of(act, found, &[]);
+    let duration = Conventions::get().timing(act.verb(), case).duration;
+    effects_in(act, case, None, duration)
+}
+
+/// [`effects_of`] for a step of `case` whose cause is `responsible`, which lasts `duration`. An
+/// effect the data puts `on` the `cause` is on it, and one that takes its `tint` from it is drawn in its
+/// colors. One that begins as a bolt lands (`lands`) and names no time of its own lasts the rest
+/// of the step.
+fn effects_in(
+    act: &Act,
+    case: Option<&str>,
+    responsible: Option<Subject>,
+    duration: f64,
+) -> Vec<StepEffect> {
+    let data = Conventions::get();
     let into = carried(act).map(|object| object.zone);
     let fit: Vec<_> = data
         .uses(act.verb())
@@ -545,8 +564,21 @@ pub fn effects_of(act: &Act, found: &Table) -> Vec<StepEffect> {
                 None => None,
                 Some("struck") => Some(struck?),
                 Some("source") => Some(source?),
+                Some("cause") => Some(responsible?),
                 Some(_) => return None,
             };
+            let tint = match used.tint.as_deref() {
+                None => None,
+                Some("cause") => Some(responsible?),
+                Some(_) => return None,
+            };
+            let into = match used.when.as_str() {
+                "blow" => Some(phases.hit),
+                "dash" => Some(phases.poise),
+                "lands" => Some(data.lands()),
+                _ => None,
+            };
+            let rest = (used.when == "lands").then(|| duration * (1.0 - data.lands()));
             Some(StepEffect {
                 name: used.effect.clone(),
                 when: if used.when == "end" {
@@ -555,12 +587,9 @@ pub fn effects_of(act: &Act, found: &Table) -> Vec<StepEffect> {
                     Edge::Start
                 },
                 on,
-                into: match used.when.as_str() {
-                    "blow" => Some(phases.hit),
-                    "dash" => Some(phases.poise),
-                    _ => None,
-                },
-                duration: look.duration,
+                tint,
+                into,
+                duration: look.duration.or(rest),
                 delay: used.delay.or(look.delay).unwrap_or(0.0),
                 curve: curve(look.curve.as_deref()),
             })
@@ -585,6 +614,9 @@ pub fn time_script(script: &Script, before: &Table) -> Vec<StepTiming> {
             let before = i.checked_sub(1).map(|j| beside[j]);
             let mut timing = timing_of(&step.act, &table, before, &beside);
             timing.effects = effects_of(&step.act, &table);
+            if let Some(from) = bolt::bolt_from(step, &table) {
+                timing = bolt::bolted(&step.act, from, timing);
+            }
             timings.push(timing);
             let _ = table.apply(&step.act);
         }

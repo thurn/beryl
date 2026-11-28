@@ -63,6 +63,10 @@ pub struct EffectRun {
     /// own: the color of the mana a streak brings, on the source it leaves and on what it pays
     /// for. `None` uses the subject's colors.
     pub colors: Option<SubjectColors>,
+    /// What the run is drawn in the colors of, where that is not what it is on: the flash a bolt
+    /// makes on the permanent it destroys is in the colors of the spell that fired it. `colors`,
+    /// where given, comes first.
+    pub tinted_by: Option<EffectTarget>,
     pub start: u64,
     pub duration: u64,
     pub curve: Curve,
@@ -93,6 +97,7 @@ impl EffectRun {
             on_point: false,
             particle_seed: Some(0),
             colors: None,
+            tinted_by: None,
             start: 0,
             duration,
             curve: Curve::LINEAR,
