@@ -366,19 +366,12 @@ fn motion(
     }
     // The cards of one draw are all in the hand as the first leaves the library: the hand
     // opens their places once, and each card then flies to a place that stays where it is.
-    // Compress multi-draw stagger so total stagger time never exceeds 1500 ms.
+    // Compress multi-draw stagger so total stagger time never exceeds `BATCH_STAGGER`.
     if draws(act) {
         let count = beside.iter().filter(|other| draws(other)).count();
-        let stagger = if count > 1 && own.stagger > 0.0 {
-            #[allow(clippy::cast_precision_loss)]
-            let capped = 1500.0 / count as f64;
-            own.stagger.min(capped)
-        } else {
-            own.stagger
-        };
         return StepTiming {
             ahead: true,
-            stagger,
+            stagger: batched(own.stagger, count),
             ..own
         };
     }
@@ -463,6 +456,21 @@ fn motion(
     // table leaving"). A subgame's start or end takes every card of the game left behind at
     // once and puts the new game's there, and 16 cards breaking up in four zones at once
     // read as no move at all.
+    // A batch of cards flying in one beat staggers no longer than a batch of draws does: Day's
+    // Undoing late in a game shuffled 58 cards from hands and graveyards into libraries one
+    // every 0.33 s, about 19 s, before its seven-card draws began.
+    let own = if matches!(act, Act::Fly { .. }) {
+        let count = beside
+            .iter()
+            .filter(|other| matches!(other, Act::Fly { .. }))
+            .count();
+        StepTiming {
+            stagger: batched(own.stagger, count),
+            ..own
+        }
+    } else {
+        own
+    };
     if let Some(stagger) = zoned {
         return StepTiming {
             stagger: own.stagger.max(stagger),
@@ -470,6 +478,22 @@ fn motion(
         };
     }
     own
+}
+
+/// The longest a batch of like moves in one beat staggers, first start to last, in
+/// milliseconds.
+const BATCH_STAGGER: f64 = 1500.0;
+
+/// `stagger`, the time between the starts of two like moves, shortened so that `count` of
+/// them stagger no longer than `BATCH_STAGGER` in all.
+fn batched(stagger: f64, count: usize) -> f64 {
+    if count > 1 && stagger > 0.0 {
+        #[allow(clippy::cast_precision_loss)]
+        let capped = BATCH_STAGGER / count as f64;
+        stagger.min(capped)
+    } else {
+        stagger
+    }
 }
 
 /// The effects the step `act` begins, which finds the table `found`: its verb's that fit it

@@ -564,3 +564,26 @@ fn opponent_discard_uses_its_own_duration_including_in_shared_games() {
     assert_eq!(timing.case.as_deref(), Some("opponent discard"));
     assert_eq!(timing.duration, 475.0);
 }
+
+/// A batch of cards flying to a library in one beat, as Day's Undoing shuffles hands and
+/// graveyards away, staggers no longer than a batch of draws: 58 cards one every 0.33 s took
+/// about 19 s.
+#[test]
+fn a_large_batch_of_flights_compresses_its_stagger() {
+    let main = Table::empty(20);
+    let batch: Vec<Act> = (1..=58)
+        .map(|slot| {
+            fly(
+                ZoneName::Graveyard,
+                Why::Effect,
+                ObjectView::hidden(ObjectId(slot), ZoneName::Library, Side::You, Side::You),
+            )
+        })
+        .collect();
+    let refs: Vec<&Act> = batch.iter().collect();
+    let staggers: f64 = refs
+        .iter()
+        .map(|act| timing_of(act, &main, None, &refs).stagger)
+        .sum();
+    assert!(staggers <= 1500.0 + 1e-6, "{staggers}");
+}

@@ -7,6 +7,7 @@
 #[path = "../../../../test_data.rs"]
 mod test_data;
 
+mod bug_moments;
 mod chrome;
 mod cli;
 mod conventions;
