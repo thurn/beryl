@@ -18,6 +18,11 @@ targets:
     sources:
       - path: Beryl
         excludes: [Info.plist]
+      # The sound files (data/audio/assets), copied into the app bundle as a folder named
+      # `assets`, where `audio::files::folder` looks for them.
+      - path: ../../../../data/audio/assets
+        type: folder
+        buildPhase: resources
     settings:
       base:
         # Different from the Tauri app's ca.thurn.beryl, so both can be installed.

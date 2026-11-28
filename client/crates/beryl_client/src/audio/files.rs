@@ -23,7 +23,7 @@ const VOICES: usize = 4;
 /// Every music the client asks for, in the order `Manifest::music` holds them.
 pub const MUSIC: [Music; 4] = [Music::Menu, Music::Game, Music::Win, Music::Loss];
 
-/// The audio resources in a desktop release, or the checkout's `data/audio/assets`.
+/// The audio resources in a desktop release or an iOS app bundle, or the checkout's `data/audio/assets`.
 #[must_use]
 pub fn folder() -> PathBuf {
     #[cfg(target_os = "macos")]
@@ -32,6 +32,16 @@ pub fn folder() -> PathBuf {
         && macos.ends_with("Contents/MacOS")
     {
         return macos.join("../Resources/audio");
+    }
+    // The iOS project copies `data/audio/assets` into the app bundle, beside the executable.
+    // Without this the path below names the build machine's checkout, which the device lacks,
+    // and the app is silent.
+    #[cfg(target_os = "ios")]
+    if let Ok(executable) = std::env::current_exe()
+        && let Some(bundle) = executable.parent()
+        && bundle.join("assets").is_dir()
+    {
+        return bundle.join("assets");
     }
     #[cfg(target_os = "windows")]
     if let Ok(executable) = std::env::current_exe()
