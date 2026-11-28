@@ -147,7 +147,7 @@ fn edge_share(
                 .child(more)
                 .child(share)
                 .child(less),
-            Vec2::new(3.0 * target + 2.0 * space::S, target),
+            Vec2::new(target + 2.0 * (target + space::S), target),
         )
     } else {
         (
