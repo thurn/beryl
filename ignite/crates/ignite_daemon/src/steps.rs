@@ -68,8 +68,10 @@ use ignite_core::time::Timestamp;
 use ignite_core::traits::Clock;
 
 mod view;
+pub mod waited;
 
 pub use view::View;
+pub use waited::Waiting;
 
 /// What kind of work an activity is.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -123,6 +125,7 @@ struct State {
     next_wait: u64,
     /// Seconds spent in waits for cores that have ended.
     cores_waited_s: f64,
+    waited: waited::Tally,
     stop: Stop,
     /// How many [`critical`] guards are held.
     critical: u32,
@@ -176,6 +179,7 @@ impl Activity {
                 waits: Vec::new(),
                 next_wait: 0,
                 cores_waited_s: 0.0,
+                waited: waited::Tally::default(),
                 stop: Stop::Running,
                 critical: 0,
                 finished: false,
@@ -206,6 +210,9 @@ impl Activity {
 
     /// Records the end of the work and wakes everyone waiting for it.
     pub fn finish(&self) {
+        if !self.is_finished() {
+            waited::finished(self);
+        }
         let mut state = lock(&self.state);
         state.finished = true;
         state.observers.clear();
@@ -378,10 +385,12 @@ impl Activity {
     }
 
     fn push_wait(&self, what: &str, cores: bool) -> u64 {
+        let at = self.clock.now();
         let mut state = lock(&self.state);
+        let state = &mut *state;
+        state.waited.charge(&state.waits, at);
         let id = state.next_wait;
         state.next_wait += 1;
-        let at = self.clock.now();
         state.waits.push(Wait {
             id,
             what: what.to_owned(),
@@ -397,6 +406,8 @@ impl Activity {
     fn pop_wait(&self, id: u64) {
         let now = self.clock.now();
         let mut state = lock(&self.state);
+        let state = &mut *state;
+        state.waited.charge(&state.waits, now);
         if let Some(at) = state.waits.iter().position(|wait| wait.id == id) {
             let wait = state.waits.remove(at);
             if wait.cores {
@@ -430,6 +441,7 @@ impl Activity {
             }
             None => state.step = None,
         }
+        state.waited.charge(&state.waits, now);
         let (mut old, local): (Vec<_>, Vec<_>) = std::mem::take(&mut state.waits)
             .into_iter()
             .partition(|wait| wait.mirrored);
@@ -550,38 +562,6 @@ impl Drop for Critical {
         if let Some(activity) = self.held.take() {
             let mut state = lock(&activity.state);
             state.critical = state.critical.saturating_sub(1);
-        }
-    }
-}
-
-/// The guard [`waiting`] returns.
-pub struct Waiting {
-    held: Option<(Arc<Activity>, u64)>,
-}
-
-impl Waiting {
-    /// Names a new blocker without restarting the clock of the same wait.
-    pub(crate) fn update(&self, what: &str) {
-        let Some((activity, id)) = &self.held else {
-            return;
-        };
-        let mut state = lock(&activity.state);
-        if let Some(wait) = state.waits.iter_mut().find(|wait| wait.id == *id)
-            && wait.what != what
-        {
-            what.clone_into(&mut wait.what);
-            let line = format!("waiting for {what}");
-            state
-                .observers
-                .retain(|observer| observer.send(line.clone()).is_ok());
-        }
-    }
-}
-
-impl Drop for Waiting {
-    fn drop(&mut self) {
-        if let Some((activity, id)) = self.held.take() {
-            activity.pop_wait(id);
         }
     }
 }

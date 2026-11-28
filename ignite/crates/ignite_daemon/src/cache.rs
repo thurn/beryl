@@ -217,6 +217,41 @@ impl ResultCache {
         None
     }
 
+    /// What the daemon does with each finished verb's waits ([`crate::steps::waited`]): one
+    /// record per cause, verb `wait`, the cause as its family and the seconds as its wall time,
+    /// sent to the hub or queued like any other record.
+    pub fn wait_records(
+        self,
+        ignite: String,
+    ) -> Box<dyn Fn(crate::steps::waited::Waited) + Send + Sync> {
+        Box::new(move |waited| {
+            for (cause, seconds) in &waited.by {
+                self.record(&Record {
+                    machine: self.machine.clone(),
+                    ticket: waited.work.ticket.clone(),
+                    session: waited.work.session.clone(),
+                    tree: waited.work.tree.clone(),
+                    verb: "wait".to_owned(),
+                    class: waited
+                        .work
+                        .class
+                        .unwrap_or(ignite_core::protocol::Class::Agent),
+                    family: Some(format!("{}:{cause}", waited.verb)),
+                    queued_s: 0.0,
+                    wall_s: *seconds,
+                    cpu_s: 0.0,
+                    instructions: None,
+                    peak_mb: 0,
+                    outcome: None,
+                    commit: None,
+                    ignite: ignite.clone(),
+                    at: waited.at,
+                    compile_units: Vec::new(),
+                });
+            }
+        })
+    }
+
     /// Reports a run's flakes together, or queues the batch if the hub cannot take it.
     pub fn flaky(&self, reports: &[FlakyReport]) {
         if !reports.is_empty() && self.hub.flaky_batch(reports).is_err() {

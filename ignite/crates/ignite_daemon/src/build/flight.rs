@@ -9,6 +9,7 @@ use ignite_core::traits::BuildResult;
 
 use super::store::Change;
 use super::{BuildManager, Request, State, lock};
+use crate::steps::{Activity, Kind};
 
 /// How often a request waiting on another build checks whether its own work was asked to stop.
 pub(super) const STOP_RECHECK: Duration = Duration::from_millis(250);
@@ -17,15 +18,23 @@ pub(super) const STOP_RECHECK: Duration = Duration::from_millis(250);
 pub(super) struct Flight {
     pub(super) outputs: Vec<String>,
     owner: Option<String>,
+    /// The work that started the build when that work only guesses at what a tree's holder
+    /// will need ([`is_prebuild`]), which a holder's own build may stop.
+    pub(super) guess: Option<Arc<Activity>>,
     result: Mutex<Option<BuildResult>>,
     done: Condvar,
 }
 
 impl Flight {
-    pub(super) fn new(outputs: Vec<String>, owner: Option<String>) -> Self {
+    pub(super) fn new(
+        outputs: Vec<String>,
+        owner: Option<String>,
+        guess: Option<Arc<Activity>>,
+    ) -> Self {
         Self {
             outputs,
             owner,
+            guess,
             result: Mutex::default(),
             done: Condvar::new(),
         }
@@ -150,3 +159,14 @@ impl Drop for FlightGuard<'_> {
         self.manager.ended.notify_all();
     }
 }
+
+/// Whether `activity` builds products ahead of need: a tree's lease build, which builds every
+/// prebuild product for the ticket that just leased it, or the idle build of a free tree. Such
+/// a build is a guess. Once a command in the tree asks for a product, that command knows what
+/// it needs, and the guess gives way to it.
+pub(super) fn is_prebuild(activity: &Activity) -> bool {
+    matches!(activity.kind(), Kind::Loop(name) if PREBUILDS.contains(&name.as_str()))
+}
+
+/// The names of the loops that build ahead of need.
+pub(crate) const PREBUILDS: [&str; 2] = ["ignite-lease-prebuild", "ignite-idle-prebuild"];

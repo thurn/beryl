@@ -1180,5 +1180,10 @@
     "label": "Placement's estimate for an ordinary ticket counts the machine's measured speed: the ticket's builds, tests and landing gate (650 s on the fastest machine, the 7-day median on jarvis) and its cold builds are divided by the speed, so a slow machine leaves the ticket to a faster one with room. In the 7 days to 2026-11-28, the 21 product tickets whose landing gate ran on cygnus (speed 0.16) took a median of 109 minutes from first gate to landing, against 16 to 19 on the Macs, and held 95 of the 282 ticket-hours spent waiting to land",
     "metric": "bead.minutes",
     "expect": "down"
+  },
+  {
+    "label": "A tree's build-output cleanup no longer waits for processes that only wait on Ignite (an ignite client in the tree, its ancestors and its command line's process group), and a lease's or idle tree's guessed build stops when a command in the tree needs another product. On 2026-11-28 a one-test change spent about ten minutes of a 31-minute landing waiting for its own `ignite wait | tail` shell, and both its test run and its landing waited behind lease builds of products it never used",
+    "metric": "ignite.gate-wait-seconds",
+    "expect": "down"
   }
 ]

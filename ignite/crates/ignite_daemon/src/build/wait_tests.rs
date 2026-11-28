@@ -153,3 +153,81 @@ fn a_build_waits_while_its_tree_is_seeded_and_says_so() {
     assert!(matches!(result, BuildResult::Built { .. }), "{result:?}");
     assert_eq!(f.launcher.builds().len(), 1);
 }
+
+/// A fresh lease builds every prebuild product in turn, and a command in the tree that needed
+/// another product waited for each of them. The lease's build is a guess, so a command that
+/// asks for a product now stops it, and builds once the build already running ends.
+#[test]
+fn a_lease_build_gives_way_to_a_command_that_asks_for_another_product() {
+    let f = fixture("prebuild-yields", true);
+    let steps = Steps::new(Arc::new(FakeClock::new(Timestamp::from_millis(0))));
+    let lease = steps.begin(
+        Kind::Loop("ignite-lease-prebuild".to_owned()),
+        Work::default(),
+    );
+    let guessed = {
+        let (manager, lease) = (f.manager.clone(), lease.clone());
+        thread::spawn(move || {
+            let _entered = lease.enter();
+            manager.ensure(&tree(), "tests", &[])
+        })
+    };
+    f.launcher.wait_for(|s| s.active == 1);
+    assert!(!lease.stop_requested());
+
+    let gate = steps.begin(Kind::Verb("land".to_owned()), Work::default());
+    let progress = gate.subscribe();
+    let asked = {
+        let (manager, gate) = (f.manager.clone(), gate.clone());
+        thread::spawn(move || {
+            let _entered = gate.enter();
+            manager.ensure(&tree(), "lint", &[])
+        })
+    };
+    while !progress.recv().unwrap().starts_with("waiting for ") {}
+    assert!(lease.stop_requested());
+
+    f.launcher.release_one();
+    let _ = guessed.join().unwrap();
+    f.launcher.wait_for(|s| s.active == 1);
+    f.launcher.release_one();
+    assert!(matches!(asked.join().unwrap(), BuildResult::Built { .. }));
+}
+
+/// One lease build waiting on another does not stop it: neither knows what the holder needs.
+#[test]
+fn a_lease_build_does_not_stop_another_guess() {
+    let f = fixture("prebuild-no-yield", true);
+    let steps = Steps::new(Arc::new(FakeClock::new(Timestamp::from_millis(0))));
+    let first = steps.begin(
+        Kind::Loop("ignite-idle-prebuild".to_owned()),
+        Work::default(),
+    );
+    let running = {
+        let (manager, first) = (f.manager.clone(), first.clone());
+        thread::spawn(move || {
+            let _entered = first.enter();
+            manager.ensure(&tree(), "tests", &[])
+        })
+    };
+    f.launcher.wait_for(|s| s.active == 1);
+    let second = steps.begin(
+        Kind::Loop("ignite-lease-prebuild".to_owned()),
+        Work::default(),
+    );
+    let progress = second.subscribe();
+    let queued = {
+        let (manager, second) = (f.manager.clone(), second.clone());
+        thread::spawn(move || {
+            let _entered = second.enter();
+            manager.ensure(&tree(), "lint", &[])
+        })
+    };
+    while !progress.recv().unwrap().starts_with("waiting for ") {}
+    assert!(!first.stop_requested());
+    f.launcher.release_one();
+    assert!(matches!(running.join().unwrap(), BuildResult::Built { .. }));
+    f.launcher.wait_for(|s| s.active == 1);
+    f.launcher.release_one();
+    assert!(matches!(queued.join().unwrap(), BuildResult::Built { .. }));
+}

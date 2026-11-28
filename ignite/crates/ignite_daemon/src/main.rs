@@ -120,6 +120,15 @@ impl Daemon {
                 machinery.scheduler.clone(),
             )),
         )?;
+        crate::steps::waited::send_to(
+            crate::cache::ResultCache::new(
+                base.open()?,
+                base.hub.clone(),
+                base.machine.clone(),
+                base.clock.clone(),
+            )
+            .wait_records(base.options.version.clone()),
+        );
         let ctx = Context {
             config: base.config.clone(),
             repo: base.options.repo.clone(),

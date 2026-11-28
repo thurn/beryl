@@ -21,6 +21,7 @@ use super::{Inner, Kind, Locked, Seeding, Trees, disk, store_error};
 use crate::supervise::Run;
 
 mod evict;
+mod occupancy;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct BuildSlots {
@@ -193,11 +194,25 @@ impl Trees {
         if let Some(current) = crate::steps::current() {
             spared.extend(current.work().caller_processes);
         }
-        Ok(Native
-            .occupants(path)?
-            .into_iter()
-            .filter(|process| !spared.contains(&process.pid))
-            .collect())
+        let ignite = std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.file_name().map(ToOwned::to_owned));
+        let machine = occupancy::Machine {
+            parent: &|pid| Native.parent(pid),
+            group: &|pid| Native.group(pid),
+            client: &|occupant| {
+                let name = occupant.executable.as_deref().and_then(Path::file_name);
+                ignite.is_some() && name == ignite.as_deref()
+            },
+            own_group: Native.group(std::process::id()),
+        };
+        let canonical = ignite_os::paths::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+        Ok(occupancy::blocking(
+            &canonical,
+            Native.occupants(path)?,
+            spared,
+            &machine,
+        ))
     }
 
     pub(crate) fn build_service(&self) -> std::sync::Arc<dyn ignite_core::traits::Builds> {

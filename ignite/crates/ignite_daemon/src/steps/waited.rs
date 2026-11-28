@@ -1,0 +1,231 @@
+//! Where a command's waiting time went, kept so that a review of slow landings can see it.
+//!
+//! A wait used to exist only while it lasted, as the text `ignite wait` printed. Its time went
+//! into whatever step held it: a landing that waited ten minutes for a shell parked in its tree
+//! before it could clean the tree's build outputs recorded those minutes as listing a family,
+//! and the hub's records showed only a gap. Now each verb charges the time it spends waiting to
+//! the innermost wait at each moment, sorted into a few causes ([`cause`]), and when the verb
+//! finishes, the daemon sends one record per cause: verb `wait`, the cause as its family, and
+//! the seconds as its wall time, under the verb's ticket, session and tree.
+
+use std::collections::BTreeMap;
+use std::sync::{Arc, OnceLock};
+
+use ignite_core::time::Timestamp;
+
+use super::{Activity, Kind, Wait, Work, lock};
+
+/// The seconds a piece of work has spent in each cause of waiting so far.
+#[derive(Default)]
+pub(super) struct Tally {
+    since: Option<Timestamp>,
+    by: BTreeMap<&'static str, f64>,
+}
+
+impl Tally {
+    /// Charges the time since the last change to the innermost of `waits`, which are about to
+    /// change. Call it before every change to an activity's waits.
+    pub(super) fn charge(&mut self, waits: &[Wait], now: Timestamp) {
+        if let (Some(since), Some(innermost)) = (self.since, waits.last()) {
+            *self
+                .by
+                .entry(cause(&innermost.what, innermost.cores))
+                .or_default() += now.seconds_since(since).max(0.0);
+        }
+        self.since = Some(now);
+    }
+}
+
+/// The cause a wait's text names. The texts come from the daemon's own wait sites, and a test
+/// holds one example of each.
+#[must_use]
+pub fn cause(what: &str, cores: bool) -> &'static str {
+    let has = |part: &str| what.contains(part);
+    if cores || has(" cores") {
+        "cores"
+    } else if has("build directories to be copied") || has("a build directory copy") {
+        "tree-copy"
+    } else if has("before cleaning build outputs") || has("disk cleanup") {
+        "tree-cleanup"
+    } else if has("-prebuild)") {
+        "lease-build"
+    } else if has("build slot") {
+        "build-slot"
+    } else if has("disk space") {
+        "disk-space"
+    } else if has("the build of ") {
+        "build-queue"
+    } else if has("lease, which another landing holds") {
+        "landing-tree"
+    } else if has("lock") {
+        "lock"
+    } else {
+        "other"
+    }
+}
+
+/// What a finished verb waited for.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Waited {
+    pub verb: String,
+    pub work: Work,
+    pub at: Timestamp,
+    /// Seconds by cause, each over zero, in name order.
+    pub by: Vec<(&'static str, f64)>,
+}
+
+type Sink = Box<dyn Fn(Waited) + Send + Sync>;
+
+static SINK: OnceLock<Sink> = OnceLock::new();
+
+/// Sends every finished verb's waits to `sink`. The daemon sets it once, at start.
+pub fn send_to(sink: Sink) {
+    let _ = SINK.set(sink);
+}
+
+/// Hands a finished verb's waits to the sink, if there is one and the verb waited.
+pub(super) fn finished(activity: &Activity) {
+    let Kind::Verb(verb) = &activity.kind else {
+        return;
+    };
+    let now = activity.clock.now();
+    let (work, by) = {
+        let mut state = lock(&activity.state);
+        let state = &mut *state;
+        state.waited.charge(&state.waits, now);
+        let by = std::mem::take(&mut state.waited.by);
+        (state.work.clone(), by)
+    };
+    let by: Vec<_> = by.into_iter().filter(|(_, s)| *s >= 0.5).collect();
+    if let (Some(sink), false) = (SINK.get(), by.is_empty()) {
+        sink(Waited {
+            verb: verb.clone(),
+            work,
+            at: now,
+            by,
+        });
+    }
+}
+
+/// The guard [`super::waiting`] returns.
+pub struct Waiting {
+    pub(super) held: Option<(Arc<Activity>, u64)>,
+}
+
+impl Waiting {
+    /// Names a new blocker without restarting the clock of the same wait.
+    pub(crate) fn update(&self, what: &str) {
+        let Some((activity, id)) = &self.held else {
+            return;
+        };
+        let now = activity.clock.now();
+        let mut state = lock(&activity.state);
+        let state = &mut *state;
+        if state
+            .waits
+            .iter()
+            .any(|wait| wait.id == *id && wait.what != what)
+        {
+            state.waited.charge(&state.waits, now);
+        }
+        if let Some(wait) = state.waits.iter_mut().find(|wait| wait.id == *id)
+            && wait.what != what
+        {
+            what.clone_into(&mut wait.what);
+            let line = format!("waiting for {what}");
+            state
+                .observers
+                .retain(|observer| observer.send(line.clone()).is_ok());
+        }
+    }
+}
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        if let Some((activity, id)) = self.held.take() {
+            activity.pop_wait(id);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use ignite_core::fakes::FakeClock;
+    use ignite_core::time::Timestamp;
+
+    use super::super::{Kind, Steps, Work, lock, waiting};
+    use super::cause;
+
+    /// Time inside a nested wait goes to the inner wait alone, so the causes add up to the
+    /// time spent waiting, and a blocker renamed partway splits the wait between causes.
+    #[test]
+    fn a_verbs_waits_are_charged_to_the_innermost_cause() {
+        let clock = Arc::new(FakeClock::new(Timestamp::from_millis(0)));
+        let steps = Steps::new(clock.clone());
+        let land = steps.begin(Kind::Verb("land".to_owned()), Work::default());
+        let entered = land.enter();
+        let outer = waiting("the build of client in tree-04 (ignite land L-1) to finish");
+        clock.advance(10.0);
+        let inner = waiting("tail (PID 4) before cleaning build outputs in tree-04");
+        clock.advance(600.0);
+        inner.update("a build directory copy before cleaning build outputs in tree-04");
+        clock.advance(20.0);
+        drop(inner);
+        clock.advance(5.0);
+        drop(outer);
+        clock.advance(100.0);
+        drop(entered);
+        let by = lock(&land.state).waited.by.clone();
+        assert_eq!(
+            by.into_iter().collect::<Vec<_>>(),
+            [
+                ("build-queue", 15.0),
+                ("tree-cleanup", 600.0),
+                ("tree-copy", 20.0)
+            ]
+        );
+    }
+
+    #[test]
+    fn each_wait_the_daemon_shows_has_a_cause() {
+        let cases = [
+            ("8 cores for idle work", "cores"),
+            ("this tree's build directories to be copied", "tree-copy"),
+            (
+                "a build directory copy before cleaning build outputs in tree-04",
+                "tree-copy",
+            ),
+            (
+                "tail (PID 4) before cleaning build outputs in tree-04, leased to s",
+                "tree-cleanup",
+            ),
+            ("checkout or disk cleanup in tree-04 to end", "tree-cleanup"),
+            (
+                "the build of exhaust-tests in tree-04 (ignite-lease-prebuild) to finish before \
+                 building client",
+                "lease-build",
+            ),
+            (
+                "the build of fixed in tree-01 (ignite check C-1) to finish before building lint",
+                "build-queue",
+            ),
+            ("a build slot for tree-04", "build-slot"),
+            (
+                "disk space: 20 GB free, under half the tree ceiling (30 GB)",
+                "disk-space",
+            ),
+            (
+                "the landing-2 lease, which another landing holds",
+                "landing-tree",
+            ),
+            ("land-1 to release the idle job lock", "lock"),
+            ("something new", "other"),
+        ];
+        for (what, expected) in cases {
+            assert_eq!(cause(what, false), expected, "{what}");
+        }
+        assert_eq!(cause("anything", true), "cores");
+    }
+}

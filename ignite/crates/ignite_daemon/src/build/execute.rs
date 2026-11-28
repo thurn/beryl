@@ -4,7 +4,7 @@ use std::sync::{Arc, PoisonError};
 
 use ignite_core::traits::BuildResult;
 
-use super::flight::{FlightGuard, STOP_RECHECK};
+use super::flight::{FlightGuard, STOP_RECHECK, is_prebuild};
 use super::{BuildManager, Flight, Plan, Usage, lock};
 use crate::steps::{Activity, Kind, Waiting};
 
@@ -61,6 +61,21 @@ impl BuildManager {
                             .iter()
                             .any(|dir| plan.product.outputs.contains(dir)))
             });
+            // A build that only guesses at what this tree's holder needs gives way to a command
+            // that asks for a product. In November 2026 a one-test change waited behind a fresh
+            // lease's builds of two products it never used before its landing could build.
+            if let Some(((held, _), flight)) = blocker
+                && let Some(guess) = &flight.guess
+                && activity.as_deref().is_none_or(|own| !is_prebuild(own))
+                && !guess.stop_requested()
+                && guess.request_stop().is_ok()
+            {
+                eprintln!(
+                    "ignite: stopped {} so that {} builds first",
+                    flight.describe(held),
+                    plan.request.product
+                );
+            }
             let blocker = blocker.map(|((request, _), flight)| flight.describe(request));
             if cancelled() {
                 drop(state);
@@ -87,7 +102,8 @@ impl BuildManager {
         }
         drop(waiting);
         let owner = activity.as_deref().map(describe_owner);
-        let flight = Arc::new(Flight::new(plan.product.outputs.clone(), owner));
+        let guess = activity.clone().filter(|own| is_prebuild(own));
+        let flight = Arc::new(Flight::new(plan.product.outputs.clone(), owner, guess));
         state.flights.insert(flight_key, Arc::clone(&flight));
         drop(state);
 

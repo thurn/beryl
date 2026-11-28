@@ -100,7 +100,7 @@ impl BuildManager {
                 "supervised run {}",
                 run.dir().file_name().unwrap_or_default().to_string_lossy()
             );
-            let flight = Arc::new(Flight::new(key.outputs, Some(owner)));
+            let flight = Arc::new(Flight::new(key.outputs, Some(owner), None));
             {
                 let mut state = lock(&self.state);
                 let flight_key = (request.clone(), hash.clone());
