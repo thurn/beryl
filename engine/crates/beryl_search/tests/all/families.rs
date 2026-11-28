@@ -230,6 +230,12 @@ fn every_family_together() {
 
 #[test]
 #[ignore = "random games of one family: `just fuzz` plays them"]
+fn mana_changes() {
+    family("mana-changes");
+}
+
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
 fn attachments() {
     family("attachments");
 }

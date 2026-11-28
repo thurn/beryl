@@ -273,6 +273,25 @@ pub const FAMILIES: &[Family] = &[
             (2, names::FOREST, names::ISLAND),
         ],
     },
+    // The mana-changes family: High Tide (every Island's mana doubles until end of turn), Mana
+    // Flare (every land's mana doubles, always), Wild Growth (an Aura that adds {G} to a land),
+    // Mana Reflection (all mana multiplied) and Reflecting Pool (mana of the types the other
+    // lands could make). Each makes a payment take the slow path of `sources::source`.
+    // Mountains and Forests stand in for Plains so Mana Flare, Wild Growth and Mana
+    // Reflection can be cast, and a Pool stands in for a Plains.
+    Family {
+        name: "mana-changes",
+        swaps: &[
+            (1, names::HIGH_TIDE, names::REPRIEVE),
+            (1, names::HIGH_TIDE, names::OUST),
+            (1, names::MANA_FLARE, names::PORTABLE_HOLE),
+            (1, names::WILD_GROWTH, names::NO_MORE_LIES),
+            (1, names::MANA_REFLECTION, names::CURRENCY_CONVERTER),
+            (1, names::REFLECTING_POOL, names::PLAINS),
+            (2, names::MOUNTAIN, names::PLAINS),
+            (2, names::FOREST, names::PLAINS),
+        ],
+    },
 ];
 
 /// The family called `name`.
