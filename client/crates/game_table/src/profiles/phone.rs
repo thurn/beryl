@@ -506,6 +506,34 @@ fn life_anchor(window: Window, y: f32, pool_offset: Vec2) -> PlayerAnchor {
     }
 }
 
+/// The stack's items between the creatures' rows: centred in the profile's column at the right
+/// of the battlefield, clear of the room it keeps for the phase icon, or across the middle band.
+fn centred_stack(
+    camera: &Camera,
+    bands: &TableBands,
+    (data, creatures_y, target): (Banded, f32, f32),
+) -> CentredStack {
+    let middle = bands.middle.middle();
+    let right = bands.right - data.stack.side_right;
+    let left = if data.stack.side_width > 0.0 {
+        (right - data.stack.side_width).max(bands.left)
+    } else {
+        bands.left
+    };
+    CentredStack {
+        middle,
+        height: stack_height(camera, middle, (data.stack.width, creatures_y, target)),
+        step: data.stack.step,
+        left,
+        right,
+        count_room: data.stack.count_room,
+        depth: data.stack.depth,
+        step_depth: data.stack.step_depth,
+        ends: data.stack.ends,
+        shared_ends: data.stack.shared_ends,
+    }
+}
+
 /// Fits the table inside the bands, with its stack between the creatures' rows.
 pub(super) fn layout(profile: &ProfileData, window: Window, data: Banded) -> Layout {
     let table = &profile.table;
@@ -517,30 +545,7 @@ pub(super) fn layout(profile: &ProfileData, window: Window, data: Banded) -> Lay
     let (piles, pile_scale) = piles(&camera, &bands, data);
     let (shared_piles, shared_pile_scale) = shared_piles(&camera, &bands, data);
     let target = profile.checks.target_points;
-    let middle = bands.middle.middle();
-    let stack_right = bands.right - data.stack.side_right;
-    let stack_left = if data.stack.side_width > 0.0 {
-        (stack_right - data.stack.side_width).max(bands.left)
-    } else {
-        bands.left
-    };
-    let stack_height = stack_height(
-        &camera,
-        middle,
-        (data.stack.width, table.creatures.y, target),
-    );
-    let stack = CentredStack {
-        middle,
-        height: stack_height,
-        step: data.stack.step,
-        left: stack_left,
-        right: stack_right,
-        count_room: data.stack.count_room,
-        depth: data.stack.depth,
-        step_depth: data.stack.step_depth,
-        ends: data.stack.ends,
-        shared_ends: data.stack.shared_ends,
-    };
+    let stack = centred_stack(&camera, &bands, (data, table.creatures.y, target));
     let anchor = |y: f32| life_anchor(window, y, data.pool_offset);
     let opponent_life = bands
         .opponent_strip
