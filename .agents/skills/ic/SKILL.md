@@ -51,6 +51,13 @@ procedure. If the CLI is down, read
   tree, `--force` stops those commands first, and the lease holder's ticket is
   told. Never delete a tree's build directories by hand: in November 2026
   that broke a test running in one of them.
+- To end one pool worker that is doing harm (on the wrong model or the wrong
+  ticket), run `ignite pool stop <ticket | session> -m "<reason>"`. It ends
+  the worker on whichever machine runs it without its help, saves its work,
+  reopens the ticket with your reason as the comment, and is not counted
+  against the ticket. `--discard` drops the work instead, and `--park` sets
+  the ticket's allocation to zero so the pool does not hand it straight back
+  out. Prefer it to `ignite tell`, which relies on the worker to comply.
 - Renew the pause with the same scope before it expires in two hours. If
   Ignite is down, keep the timeline locally, proceed with recovery and record
   it on the ticket when the hub answers.
