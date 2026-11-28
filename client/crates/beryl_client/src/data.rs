@@ -2,8 +2,8 @@
 
 use std::sync::{Arc, OnceLock};
 
-use kit_base::data::profiles::{self, Touch};
 use kit_base::data::Data;
+use kit_base::data::profiles::{self, Touch};
 
 const PROFILES: [(&str, &str); 3] = [
     (

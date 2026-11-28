@@ -134,8 +134,7 @@ impl Profiles {
         let mut profile: ProfileData = read(file, text)?;
         profile.table.camera.card = card;
         profile.validate().map_err(|why| format!("{file}: {why}"))?;
-        if profile.shorter_side_below.is_some() || profile.orientation.is_some() || profile.touch
-        {
+        if profile.shorter_side_below.is_some() || profile.orientation.is_some() || profile.touch {
             return Err(format!(
                 "{file}: an explicit profile cannot set a selection condition"
             ));
@@ -198,7 +197,10 @@ impl Profiles {
     /// If the class has no automatic profile. Loading profiles requires one for each class.
     #[must_use]
     pub fn for_size_class(&self, class: SizeClass) -> &ProfileData {
-        let of_class = || self.iter().filter(move |profile| profile.size_class == class);
+        let of_class = || {
+            self.iter()
+                .filter(move |profile| profile.size_class == class)
+        };
         of_class()
             .find(|profile| profile.orientation.is_none())
             .or_else(|| of_class().next())

@@ -11,8 +11,8 @@ use kit_ui::widgets::screen::ScreenColumn;
 use crate::table::{Layout, RegionFit, RowArea, ScreenProjection, TraySpace};
 
 mod desktop;
-mod phone;
 pub mod landscape;
+mod phone;
 pub use kit_base::geometry::Band;
 pub use phone::TableBands;
 

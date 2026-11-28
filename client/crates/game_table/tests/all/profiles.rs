@@ -25,7 +25,13 @@ fn the_shorter_side_orientation_and_touch_select_the_profile() {
     let touch = data.profiles.clone().with_touch(Touch::Always);
     for (profiles, width, height, name, class) in [
         (&data.profiles, 499.9, 1200.0, "phone", SizeClass::Compact),
-        (&data.profiles, 1200.0, 499.9, "landscape", SizeClass::Compact),
+        (
+            &data.profiles,
+            1200.0,
+            499.9,
+            "landscape",
+            SizeClass::Compact,
+        ),
         (&data.profiles, 499.9, 499.9, "phone", SizeClass::Compact),
         (&data.profiles, 500.0, 500.0, "desktop", SizeClass::Regular),
         (&data.profiles, 1200.0, 500.0, "desktop", SizeClass::Regular),
@@ -41,7 +47,10 @@ fn the_shorter_side_orientation_and_touch_select_the_profile() {
         assert_eq!(profile.data().name, name, "{width}x{height}");
         assert_eq!(profile.size_class(), class);
     }
-    assert_eq!(data.profiles.for_size_class(SizeClass::Compact).name, "phone");
+    assert_eq!(
+        data.profiles.for_size_class(SizeClass::Compact).name,
+        "phone"
+    );
     assert_eq!(
         data.profiles.for_size(Window::default().size).table.camera,
         reference().camera

@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 use std::time::SystemTime;
 
-use kit_base::data::profiles::{self, Touch};
 use kit_base::data::Data;
+use kit_base::data::profiles::{self, Touch};
 
 use crate::recordings;
 
@@ -134,6 +134,6 @@ pub(crate) fn checkout_ref() -> Result<&'static Arc<Data>, String> {
             Arc::new(data)
         })
     })
-        .as_ref()
-        .map_err(Clone::clone)
+    .as_ref()
+    .map_err(Clone::clone)
 }

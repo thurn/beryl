@@ -59,9 +59,9 @@ Later sections refer to these by number.
 - **A3. The division into crates preserved behavior.** The split landed before
   changes to arrangement, layout profiles and features.
 - **A4. Layout profiles: any number, and three are shipped.** A profile
-  describes the table and the screen for one class of window. Desktop and phone
-  portrait are chosen by window size, and `wide-compact` is a preview that tools
-  select. Features use the profile's slots and size class.
+  describes the table and the screen for one class of window. Desktop, phone
+  portrait and landscape are chosen by window size, orientation and whether the
+  host has a touch screen. Features use the profile's slots and size class.
 - **A5. Frame cost is held to budgets, and its trend is recorded.** A board's
   work counters must stay under a fixed budget. The measured counts are not
   committed. A job at the tip of `staging` records them and files a ticket when
@@ -241,18 +241,29 @@ features stand, the sizes of touch targets and text, and the windows its tests
 run in. A profile is a data file, `data/client/profiles/<name>.json`, and one
 module in `game_table` for what data cannot say.
 
-- **Three profiles are shipped**: `desktop`, `phone` for a window whose shorter
-  side is under 500 points, and `wide-compact`, the explicit preview of a short,
-  wide touch window that a tool selects by name. One function chooses between
-  the first two.
+- **Three profiles are shipped**: `landscape` for a window wider than tall whose
+  shorter side is under 500 points, `phone` for any other such window, and
+  `desktop`. On a touch screen (`profiles::Touch`, which the iOS and Android
+  hosts set) the first two apply at any size, so an iPad held sideways gets
+  `landscape` and held upright gets `phone`. The tools count a window as a touch
+  screen when a touch profile's test matrix lists its size. One function,
+  `Profiles::for_size`, chooses.
+- **The landscape table** is banded like the phone's but laid out like the
+  desktop's: each side has its creatures in front and one back row behind them,
+  the lands from the left and the other permanents from the middle, with the
+  piles at the left and the stack at the right. Its camera is moved until the
+  table is centred in the battlefield (`phone::centred`), and its rows reach
+  only as far as the battlefield's edges (`clearance::inside_battlefield`), so
+  one set of numbers fits a short phone and an iPad. Every card stays at least
+  36 points tall, and lands at least `land_least_height`.
 - **A feature asks for a slot by name**, as `slot("prompt.dock")`, and for the
   profile's **size class**, compact or regular, when its content differs by
   size. It never asks which profile is in use.
 - **Profile names belong in their definitions and data.** The `profile-words`
   check prevents new uses outside those files and tracks remaining identifiers.
 - **Adding a profile** is adding a data file, a module and a row of the test
-  matrix. The wide-compact preview exercises the same features with different
-  slots.
+  matrix. `just client new profile` clones the landscape profile as an explicit
+  preview that tools select by name.
 - **The table has one of two shapes**, `TableShape::PerPlayerPiles` or
   `SharedPiles`, taken from whether the view has `shared` (the shared-deck
   format, `engine-architecture.md` §12.4). A per-player table has six piles, a
@@ -265,10 +276,10 @@ module in `game_table` for what data cannot say.
   table's left edge: the library on the seam between the two players' creature
   rows, the graveyard above it and the exile pile below it. On the desktop
   `shared_piles` holds their positions (`library`, `graveyard` and `exile`) and
-  a scale. The phone and `wide-compact` profiles hold a `width`, the inset
-  `left` and the `gap` between two piles of the column. A card moves between a
-  shared pile and a hand, the stack or the battlefield with the same verbs as
-  any other, from the pile's position.
+  a scale. The phone and landscape profiles hold a `width`, the inset `left` and
+  the `gap` between two piles of the column. A card moves between a shared pile
+  and a hand, the stack or the battlefield with the same verbs as any other,
+  from the pile's position.
 
 ## Features
 
