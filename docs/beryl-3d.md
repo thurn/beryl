@@ -747,12 +747,16 @@ reports saved while Ignite was unavailable and reports pulled from phones.
 
 An iOS build with an endpoint also uploads each report it saves, so that nobody
 has to attach the phone and run `just mobile-bugs`. The endpoint is the build
-setting `BERYL_BUG_ENDPOINT`, which `just client ios-device` takes from the
-environment variable of the same name and the app reads as the Info.plist key
-`BerylBugEndpoint`. It must be an `https://` URL ending in `/bug-reports`. A
-debug build also accepts `http://127.0.0.1:<port>/bug-reports`, and takes the
-endpoint from the launch environment as well, for
-`just client ios-smoke --upload`. With no endpoint the app uploads nothing.
+setting `BERYL_BUG_ENDPOINT`, which the app reads as the Info.plist key
+`BerylBugEndpoint`. `just client ios-device` takes it from the environment
+variable of the same name. When that variable is not set, a device build uses
+the endpoint of the receiver running on the building machine (below), and with
+no receiver running it has no endpoint. A simulator build never takes the
+receiver's endpoint. Setting the variable to nothing turns uploading off. An
+endpoint must be an `https://` URL ending in `/bug-reports`. A debug build also
+accepts `http://127.0.0.1:<port>/bug-reports`, and takes the endpoint from the
+launch environment as well, for `just client ios-smoke --upload`. With no
+endpoint the app uploads nothing.
 
 The bug sheet says the report is saved as soon as it is written to the phone.
 The app then bundles the report (version 2 of the format `by bugs import` reads)
@@ -780,6 +784,12 @@ only the login given as `--allow-login`. A request without that header, such as
 one through Funnel or from a tagged device, gets 403. So the phone must be
 signed in to the tailnet as that login. The endpoint for this setup is
 `https://<jarvis>.<tailnet>.ts.net:8443/bug-reports`.
+
+Pass `--https-port 8443` to `by bugs serve`, with the port given to Serve, and
+the receiver records that URL in `<bugs folder>/.receiver/endpoint` for as long
+as it runs. A device build on that machine then uploads there without the
+environment variable. A phone that cannot reach the endpoint keeps the report on
+the phone, as in the earlier flow, and `just mobile-bugs` imports it.
 
 The receiver checks each upload as `by bugs import` checks a bundle, and also
 requires exactly one report, at most 64 MiB uploaded and at most 512 MiB
@@ -815,6 +825,8 @@ path, the port and the login filled in, and load it with
 		<string>8790</string>
 		<string>--allow-login</string>
 		<string>you@example.com</string>
+		<string>--https-port</string>
+		<string>8443</string>
 	</array>
 	<key>RunAtLoad</key>
 	<true/>

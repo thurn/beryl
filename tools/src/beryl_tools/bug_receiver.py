@@ -11,6 +11,11 @@ list`, `file` and `done` see it, and a pending marker `.receiver/pending/<id>` i
 beside it. Both are on disk before the phone gets its 202. One worker thread files a ticket for
 each marker, attaches the report's files, and then deletes the marker. A marker left by a
 restart is filed when the server starts again.
+
+With `--https-port`, the server also records the HTTPS URL that Tailscale Serve publishes it
+at in `.receiver/endpoint` while it runs. An iOS device build that is given no
+`BERYL_BUG_ENDPOINT` reads that record (`published_endpoint`), so a phone built on the machine
+that receives reports uploads to it, and a build anywhere else uploads nothing.
 """
 
 from __future__ import annotations
@@ -18,6 +23,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
+import signal
+import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -43,6 +52,60 @@ BAD_ZIP: tuple[type[Exception], ...] = (
     NotImplementedError,
     RuntimeError,
 )
+
+
+def endpoint_file(root: Path) -> Path:
+    """Where a running receiver records the URL its uploads go to."""
+    return root / ".receiver" / "endpoint"
+
+
+def tailnet_host() -> str | None:
+    """This machine's name on the tailnet, such as `jarvis.example.ts.net`, or `None` when
+    Tailscale is missing or signed out."""
+    tailscale = shutil.which("tailscale")
+    if tailscale is None:
+        return None
+    try:
+        done = subprocess.run(
+            [tailscale, "status", "--json"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
+        )
+        name = json.loads(done.stdout)["Self"]["DNSName"]
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        return None
+    return name.rstrip(".") if isinstance(name, str) and name else None
+
+
+def publish_endpoint(root: Path, https_port: int, local_port: int) -> str | None:
+    """Records the URL Tailscale Serve publishes the receiver at, and the loopback port it
+    listens on, and returns the URL. Returns `None`, recording nothing, when the machine's
+    tailnet name is unknown."""
+    host = tailnet_host()
+    if host is None:
+        return None
+    url = f"https://{host}:{https_port}{ROUTE}"
+    file = endpoint_file(root)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(json.dumps({"endpoint": url, "port": local_port}))
+    return url
+
+
+def published_endpoint(root: Path) -> str | None:
+    """The URL of the receiver for the bugs folder `root`, or `None` when none is running:
+    no record, an unreadable one, or nothing listening on the recorded loopback port (a
+    receiver that was killed leaves its record behind)."""
+    try:
+        record = json.loads(endpoint_file(root).read_text())
+        url, port = record["endpoint"], record["port"]
+        if not isinstance(url, str) or not isinstance(port, int):
+            return None
+        with socket.create_connection(("127.0.0.1", port), timeout=2):
+            return url
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 class Rejected(ValueError):
@@ -326,11 +389,17 @@ def serve(args: argparse.Namespace) -> int:
     receiver.start()
     server = Server(receiver, args.port)
     log(f"receiving {ROUTE} on 127.0.0.1:{server.server_port} into {root}")
+    if args.https_port is not None:
+        url = publish_endpoint(root, args.https_port, server.server_port)
+        log(f"building iOS devices will upload to {url}" if url else "no tailnet name")
+    # A stop from launchd is a SIGTERM, which by default ends the process without cleanup.
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        endpoint_file(root).unlink(missing_ok=True)
         server.server_close()
     return 0
 
@@ -343,5 +412,11 @@ def register(parser: argparse.ArgumentParser) -> None:
         "--allow-login",
         required=True,
         help="the tailnet login (Tailscale-User-Login) allowed to upload",
+    )
+    parser.add_argument(
+        "--https-port",
+        type=int,
+        help="the port Tailscale Serve publishes the receiver on over HTTPS; while the "
+        "server runs, iOS device builds without BERYL_BUG_ENDPOINT upload there",
     )
     parser.set_defaults(func=serve)

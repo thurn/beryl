@@ -4,6 +4,7 @@ folder, and the stand-in for `ignite` from `test_bugs`."""
 import http.client
 import io
 import json
+import socket
 import stat
 import struct
 import threading
@@ -335,3 +336,27 @@ def test_filing_that_fails_after_the_create_is_retried_on_the_same_ticket(
         "screenshot.png",
         "tree.txt",
     ]
+
+
+def test_published_endpoint_names_only_a_running_receiver(
+    served: Served, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(bug_receiver, "tailnet_host", lambda: "mac.example.ts.net")
+    assert bug_receiver.published_endpoint(served.root) is None
+    url = bug_receiver.publish_endpoint(served.root, 8444, served.port)
+    assert url == "https://mac.example.ts.net:8444/bug-reports"
+    assert bug_receiver.published_endpoint(served.root) == url
+    # A record left by a receiver that was killed names a port nobody listens on.
+    with socket.socket() as closed:
+        closed.bind(("127.0.0.1", 0))
+        dead = closed.getsockname()[1]
+    bug_receiver.publish_endpoint(served.root, 8444, dead)
+    assert bug_receiver.published_endpoint(served.root) is None
+
+
+def test_no_tailnet_name_records_no_endpoint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(bug_receiver, "tailnet_host", lambda: None)
+    assert bug_receiver.publish_endpoint(tmp_path, 8444, 1) is None
+    assert bug_receiver.published_endpoint(tmp_path) is None
