@@ -617,3 +617,52 @@ fn ai_thinking_indicator_shows_while_thinking_and_hides_otherwise() {
         "compact thinking spinner should scale with orb_scale, got width {compact_width}"
     );
 }
+
+/// Plays the capture story of a bug report in which the opponent-thinking spinner stood in a
+/// faint rounded square: the top element of a float is drawn on the usual panel, and the spinner
+/// cleared that panel's fill but kept its metal rim. At the story's end, in the desktop window
+/// the report came from and in a phone window, the spinner shows and its element is drawn on no
+/// visible fill or rim.
+#[test]
+fn the_thinking_spinner_draws_no_panel_rim() {
+    use app_client::driver::{Duration, Page, Recording};
+    use game_probe::story::{Body, Story};
+
+    let source = include_str!("../../../game_table/stories/opponent-thinking-spinner.story");
+    let Body::Capture { capture, .. } = Story::parse(source).expect("the story parses").body else {
+        panic!("opponent-thinking-spinner is a capture story");
+    };
+    for (width, height) in [(1728.0, 1117.0), (393.0, 759.0)] {
+        let size = kit_ui::input::Size { width, height };
+        let mut page = Page::new(
+            crate::test_data::data(),
+            Recording(capture.messages.clone()).into(),
+            Side::You,
+            size,
+        )
+        .expect("the views can be read")
+        .named("opponent-thinking-spinner");
+        page.set_looking(true);
+        page.step(Duration::from_millis(2_000));
+        let frame = page.frame();
+        let ring = find(frame, Role::Region, "Opponent thinking");
+        let look = frame
+            .looks
+            .elements
+            .iter()
+            .find(|look| look.element as usize == ring);
+        let fill = look.and_then(|look| look.background).unwrap_or([0; 4]);
+        assert_eq!(
+            fill[3], 0,
+            "{width}x{height}: the spinner is drawn on a fill {fill:?}"
+        );
+        let rim = look.and_then(|look| look.border).filter(|border| {
+            (border.width.iter().zip(border.color))
+                .any(|(width, color)| *width > 0.0 && color[3] > 0)
+        });
+        assert_eq!(
+            rim, None,
+            "{width}x{height}: the spinner is drawn inside a rim"
+        );
+    }
+}

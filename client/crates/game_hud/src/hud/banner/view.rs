@@ -2,7 +2,7 @@ use super::words;
 use crate::art::spinner;
 use kit_base::tokens::{color, gradient, shadow, size, type_style};
 use kit_frame::frame::Role;
-use kit_ui::element::{Align, Element, Justify, Shown, column, text};
+use kit_ui::element::{Align, Element, Justify, Shown, column, holder, text};
 
 /// The banner with the detail at `detail`: the gold title in capitals over the detail, on a
 /// smoky shade that fades out toward its edges (`.step-banner`'s radial gradient).
@@ -36,13 +36,14 @@ pub(super) fn banner(detail: usize) -> Element {
 }
 
 /// The spinner under the opponent's orb while the AI opponent decides. Its arcs turn with the
-/// float's `icon_progress`.
+/// float's `icon_progress`. It is a `holder`, with a clear panel and no border, because the top
+/// element of a float is otherwise drawn on the usual panel, whose metal rim showed as a faint
+/// rounded square around the spinner.
 pub(super) fn thinking_ring() -> Element {
-    let mut element = Element::new(Role::Region)
+    let mut element = holder()
         .name("Opponent thinking")
         .width(spinner::SIZE)
         .height(spinner::SIZE)
-        .background([0; 4])
         .passes(true);
     element.shows = Some(Shown::Layers(spinner::artwork()));
     element
