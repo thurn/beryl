@@ -94,12 +94,12 @@ impl Player {
                 ));
                 authored.push(None);
             }
-            Body::Effect(name, rect) => {
+            Body::Effect(name, rect, amount) => {
                 let definition = data
                     .effects
                     .get(name)
                     .ok_or_else(|| format!("line 2: no loaded effect is named {name:?}"))?;
-                let run = preview::run(Arc::clone(definition));
+                let run = preview::run(Arc::clone(definition), *amount);
                 preview::prepare_text(&run, &mut layer);
                 effect = Some((run, *rect));
             }

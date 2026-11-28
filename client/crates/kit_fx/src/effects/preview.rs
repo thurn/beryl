@@ -17,10 +17,14 @@ use kit_ui::layout::{FloatLook, Layer};
 /// The length of the standalone preview, in nanoseconds.
 pub const DURATION: u64 = 600_000_000;
 
-/// Runs a resolved effect on the preview's single surface.
+/// Runs a resolved effect on the preview's single surface, carrying `amount` for its layers
+/// with a `for_amount` range.
 #[must_use]
-pub fn run(definition: Arc<Definition>) -> EffectRun {
-    EffectRun::preview(definition, DURATION)
+pub fn run(definition: Arc<Definition>, amount: Option<u32>) -> EffectRun {
+    EffectRun {
+        amount,
+        ..EffectRun::preview(definition, DURATION)
+    }
 }
 
 /// Whether the rectangle moves to show an effect that follows its path.

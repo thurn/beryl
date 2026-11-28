@@ -4,7 +4,8 @@
 //!   A line can end with ` | ` and space-separated `key=value` paint or widget properties.
 //! - Container: `container <row|fan> <x>,<y> <width>x<height> gap=<points> max=<count>`,
 //!   then one `item <width>x<height> group=<name>` per item.
-//! - Effect: `effect <effect-name> <x>,<y> <width>x<height>`.
+//! - Effect: `effect <effect-name> <x>,<y> <width>x<height> [<amount>]`, where `amount` is the
+//!   number the run carries for layers with a `for_amount` range, such as how hard a hit is.
 //!
 //! Every line ends in LF. The crate guide gives examples and the property and state vocabulary.
 //!
@@ -378,9 +379,16 @@ fn container_header(line: &str) -> Option<Container> {
 }
 
 fn effect<'a>(mut lines: impl Iterator<Item = &'a str>) -> Result<Body, ParseError> {
-    let bad = || error(2, "invalid effect", "effect <name> x,y widthxheight");
+    let bad = || {
+        error(
+            2,
+            "invalid effect",
+            "effect <name> x,y widthxheight [amount]",
+        )
+    };
     let mut words = lines.next().ok_or_else(bad)?.split(' ');
-    let (Some("effect"), Some(name), Some(corner), Some(dimensions), None) = (
+    let (Some("effect"), Some(name), Some(corner), Some(dimensions), amount, None) = (
+        words.next(),
         words.next(),
         words.next(),
         words.next(),
@@ -388,6 +396,10 @@ fn effect<'a>(mut lines: impl Iterator<Item = &'a str>) -> Result<Body, ParseErr
         words.next(),
     ) else {
         return Err(bad());
+    };
+    let amount = match amount {
+        Some(word) => Some(word.parse::<u32>().map_err(|_| bad())?),
+        None => None,
     };
     if name.is_empty() {
         return Err(bad());
@@ -400,7 +412,7 @@ fn effect<'a>(mut lines: impl Iterator<Item = &'a str>) -> Result<Body, ParseErr
             "the end of the file",
         ));
     }
-    Ok(Body::Effect(name.to_owned(), rect))
+    Ok(Body::Effect(name.to_owned(), rect, amount))
 }
 
 pub(super) fn number(word: &str, min: f32) -> Option<f32> {

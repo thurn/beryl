@@ -48,6 +48,7 @@ fn run_probe(effects: &Effects, tier: Tier, colors: SubjectColors, now: u64) -> 
         particle_seed: Some(7),
         colors: None,
         tinted_by: None,
+        amount: None,
         start: 1_000,
         duration: 10_000,
         curve: Curve::LINEAR,
@@ -185,6 +186,7 @@ fn settle_effect_encodes_mana_tier_and_flying_in_enhanced_and_sprites_in_baselin
         particle_seed: Some(7),
         colors: None,
         tinted_by: None,
+        amount: None,
         start: 1_000,
         duration: 10_000,
         curve: Curve::LINEAR,
@@ -317,5 +319,73 @@ fn highlight_emits_shimmer_and_400ms_pop_in_enhanced_and_animates_tint_in_baseli
     assert!(
         pop_tint[0] > steady_tint[0],
         "Baseline tint lifts brighter during the 400ms appear pop: {pop_tint:?} vs {steady_tint:?}"
+    );
+}
+
+const IMPACT_EFFECT: &str = include_str!("../../../../../data/client/effects/impact.json");
+
+/// The draws of `impact` on a card at 50 ms of its second, on `tier`, for a run carrying
+/// `amount`.
+fn impact_draws(tier: Tier, amount: Option<u32>) -> Vec<Draw> {
+    let palette = EffectPalette::parse(PALETTE_JSON).expect("palette.json");
+    let effects = Effects::parse([("impact", IMPACT_EFFECT)])
+        .expect("impact.json parses")
+        .with_lift(1.0)
+        .with_palette(palette);
+    let run = EffectRun {
+        definition: Arc::clone(effects.get("impact").expect("impact")),
+        on: EffectTarget::Key(ElementId(7)),
+        on_point: false,
+        particle_seed: Some(7),
+        colors: None,
+        tinted_by: None,
+        amount,
+        start: 0,
+        duration: 1_000_000_000,
+        curve: Curve::LINEAR,
+        step: 0,
+    };
+    let reach = Reach {
+        pose: Pose::default(),
+        half: Vec2::new(31.5, 44.0),
+        colors: SubjectColors::NONE,
+        settle: kit_base::data::effect::SettleKind::Small,
+        mythic: false,
+    };
+    let mut frame = Frame::with_capacity(16, 32, 256);
+    let mut builder = FrameBuilder::new(&mut frame, tier, Vec2::new(63.0, 88.0));
+    effects::write(
+        &effects,
+        &[run],
+        50_000_000,
+        |_, _| Some(reach),
+        (Vec3::Z, 1.0),
+        &mut builder,
+    );
+    builder.finish();
+    frame.draws.clone()
+}
+
+#[test]
+fn a_blows_damage_picks_the_impact_strength_as_arena_does() {
+    // Arena's `ALT_Combat` `VFXHit`: no damage up to 0, low damage from 1 to 5, high from 6.
+    for (amount, style) in [(0, 0), (1, 1), (5, 1), (6, 2), (20, 2)] {
+        let draws = impact_draws(Tier::Enhanced, Some(amount));
+        let vfx: Vec<_> = draws.iter().filter(|draw| draw.is_vfx()).collect();
+        assert_eq!(vfx.len(), 1, "one combat hit for {amount} damage");
+        assert_eq!(vfx[0].uv[0], Vfx::CombatHit as u16);
+        assert_eq!(
+            vfx[0].uv[3], style,
+            "the strength of a hit of {amount} damage"
+        );
+        let baseline = impact_draws(Tier::Baseline, Some(amount));
+        assert!(!baseline.is_empty(), "Baseline draws a hit of {amount}");
+        assert!(baseline.iter().all(|draw| !draw.is_vfx()));
+    }
+    let more = |amount| impact_draws(Tier::Baseline, Some(amount)).len();
+    assert!(more(7) > more(3), "Baseline's high hit adds a second ring");
+    assert!(
+        impact_draws(Tier::Enhanced, None).is_empty(),
+        "a run that carries no damage plays none of the strengths"
     );
 }

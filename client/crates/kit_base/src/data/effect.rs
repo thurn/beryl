@@ -198,6 +198,10 @@ pub enum Vfx {
     /// Loyalty lost: sparks and a longer beam fall from the loyalty shield
     /// (`VFX_Planeswalker_Loyalty_Decrease`).
     LoyaltyDown = 27,
+    /// A blow landing: a warm glow, a white-hot core, shock rings and thrown debris, in three
+    /// strengths chosen by the layer's style (`VFX_CollisionCombat_NoDamage`, `_LowDamage` and
+    /// `_HighDamage`). The strongest adds a dome glow, streaks of light and drifting embers.
+    CombatHit = 28,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and
@@ -422,8 +426,38 @@ pub struct Layer {
     pub baseline_only: bool,
     #[serde(default)]
     pub mythic_only: bool,
+    /// The numbers the run must carry for the layer to play, such as the damage a blow deals.
+    /// A run that carries no number plays no layer with a range.
+    #[serde(default)]
+    pub for_amount: Option<AmountRange>,
     #[serde(flatten)]
     pub primitive: Primitive,
+}
+
+impl Layer {
+    /// Whether a run carrying `amount` plays this layer.
+    #[must_use]
+    pub fn plays_for(&self, amount: Option<u32>) -> bool {
+        match (&self.for_amount, amount) {
+            (None, _) => true,
+            (Some(range), Some(amount)) => (range.min..=range.max).contains(&amount),
+            (Some(_), None) => false,
+        }
+    }
+}
+
+/// An inclusive range of the number a run carries.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct AmountRange {
+    #[serde(default)]
+    pub min: u32,
+    #[serde(default = "u32_max")]
+    pub max: u32,
+}
+
+const fn u32_max() -> u32 {
+    u32::MAX
 }
 
 // Keep the JSON tag, the drawable variants and their fieldless inventory together.
@@ -526,6 +560,9 @@ primitives! {
         /// Quad height-to-width ratio; defaults to a square quad (`1.0`).
         #[serde(default = "one", deserialize_with = "super::tuning::positive")]
         aspect: f32,
+        /// The look the shader draws, for a kind with several (`Draw::uv[3]`).
+        #[serde(default)]
+        style: u8,
     },
 }
 

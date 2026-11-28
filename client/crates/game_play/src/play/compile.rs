@@ -641,11 +641,27 @@ fn effects_of(
             },
             colors: carried_colors(&step.act),
             tinted_by: effect.tint.map(game_table::effect::target),
+            amount: carried_amount(&step.act),
             start,
             duration: end - start,
             curve: named_curve(effect.curve),
             step: number,
         });
+    }
+}
+
+/// The number `act` carries for its effects' layers with a `for_amount` range: the damage a
+/// creature's blow deals (Arena's `ALT_Combat` `VFXHit` picks its no, low and high damage hit
+/// from it), or the damage a streak of damage deals. Mana carries none.
+fn carried_amount(act: &Act) -> Option<u32> {
+    match act {
+        Act::Strike { amount, .. }
+        | Act::Streak {
+            stream: Stream::Damage,
+            amount,
+            ..
+        } => Some(u32::from(*amount)),
+        _ => None,
     }
 }
 

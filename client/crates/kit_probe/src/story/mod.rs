@@ -56,7 +56,8 @@ impl Story {
 enum Body {
     Elements(Vec<Node>),
     Container(Container),
-    Effect(String, Rect),
+    /// An effect's name, the rectangle it plays on, and the number its run carries.
+    Effect(String, Rect, Option<u32>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -145,8 +146,12 @@ impl fmt::Display for Story {
                     writeln!(out, "item {width}x{height} group={}", item.group)?;
                 }
             }
-            Body::Effect(effect, rect) => {
-                writeln!(out, "effect {effect} {}", BoxText(*rect))?;
+            Body::Effect(effect, rect, amount) => {
+                write!(out, "effect {effect} {}", BoxText(*rect))?;
+                if let Some(amount) = amount {
+                    write!(out, " {amount}")?;
+                }
+                writeln!(out)?;
             }
         }
         Ok(())

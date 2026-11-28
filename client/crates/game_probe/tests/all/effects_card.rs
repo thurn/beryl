@@ -31,6 +31,7 @@ fn run(effect: &str) -> EffectRun {
         particle_seed: Some(7),
         colors: None,
         tinted_by: None,
+        amount: None,
         start: 1_000 * MS,
         duration: 1_000 * MS,
         curve: Curve::LINEAR,

@@ -35,6 +35,9 @@ pub(super) fn sampled_layers(
         if layer.baseline_only && tier == Tier::Enhanced {
             return None;
         }
+        if !layer.plays_for(run.amount) {
+            return None;
+        }
         let progress = match layer.clock {
             Clock::Eased => eased?,
             Clock::Elapsed => elapsed?,
@@ -197,12 +200,13 @@ fn write_light_primitive(
             fade,
             offset,
             aspect,
+            style,
         } => {
             if builder.tier() != Tier::Enhanced {
                 return;
             }
             write_vfx(
-                (*vfx, size, *tint, fade, *offset, *aspect),
+                (*vfx, size, *tint, fade, *offset, *aspect, *style),
                 (p, lift, palette),
                 run,
                 reach,
@@ -214,7 +218,15 @@ fn write_light_primitive(
 }
 
 fn write_vfx(
-    (kind, size, tint, fade, offset, aspect): (Vfx, &Scalar, Tint, &Scalar, Option<Vec2>, f32),
+    (kind, size, tint, fade, offset, aspect, style): (
+        Vfx,
+        &Scalar,
+        Tint,
+        &Scalar,
+        Option<Vec2>,
+        f32,
+        u8,
+    ),
     (progress, lift, palette): (f32, f32, &EffectPalette),
     run: &EffectRun,
     reach: Reach,
@@ -251,7 +263,7 @@ fn write_vfx(
     let style = if kind == Vfx::Settle {
         reach.settle as u8
     } else {
-        0
+        style
     };
     builder.draw_tier_only(
         vfx_band(run, builder),

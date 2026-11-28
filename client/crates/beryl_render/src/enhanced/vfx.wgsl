@@ -164,6 +164,9 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
         case VFX_LOYALTY_DOWN: {
             return shade_loyalty_down(in.mesh_uv, time_s, seed, aspect, tint);
         }
+        case VFX_COMBAT_HIT: {
+            return shade_combat_hit(in.mesh_uv, time_s, seed, aspect, tint, in.style);
+        }
         default: {
             return vec4<f32>(0.0);
         }
@@ -249,6 +252,9 @@ fn vfx_bloom_gain(kind: u32, style: u32) -> f32 {
         }
         case VFX_LOYALTY_DOWN: {
             return BLOOM_GAIN_LOYALTY_DOWN;
+        }
+        case VFX_COMBAT_HIT: {
+            return BLOOM_GAIN_COMBAT_HIT;
         }
         default: {
             return 0.0;

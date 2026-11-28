@@ -67,6 +67,9 @@ pub struct EffectRun {
     /// makes on the permanent it destroys is in the colors of the spell that fired it. `colors`,
     /// where given, comes first.
     pub tinted_by: Option<EffectTarget>,
+    /// The number the step carries, which chooses among layers with a `for_amount` range: the
+    /// damage a blow or a streak deals. `None` plays only the layers with no range.
+    pub amount: Option<u32>,
     pub start: u64,
     pub duration: u64,
     pub curve: Curve,
@@ -98,6 +101,7 @@ impl EffectRun {
             particle_seed: Some(0),
             colors: None,
             tinted_by: None,
+            amount: None,
             start: 0,
             duration,
             curve: Curve::LINEAR,

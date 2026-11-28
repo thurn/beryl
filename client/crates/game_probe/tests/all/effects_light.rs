@@ -1,6 +1,6 @@
-//! The effects that are one record of light each, `glow`, `impact`, `flash`, `beam`, `pulse`
-//! and `trail` (docs/beryl-3d.md, "Effects"): each is drawn while its run is under way and at
-//! no other time, where its card is on that frame, and changes nothing else on the table.
+//! The effects that are one record of light each, `glow`, `flash`, `beam`, `pulse` and `trail`
+//! (docs/beryl-3d.md, "Effects"): each is drawn while its run is under way and at no other
+//! time, where its card is on that frame, and changes nothing else on the table.
 
 use beryl_protocol::script::{Curve, Edge, StepEffect, StepTiming, Subject};
 use game_play::play::Show;
@@ -10,8 +10,9 @@ use kit_frame::frame::{Frame, Material};
 
 use crate::common::{MS, before, discard, empty_frame, frame, window};
 
-/// The six effects this file covers.
-const EFFECTS: [&str; 6] = ["glow", "impact", "flash", "beam", "pulse", "trail"];
+/// The five effects this file covers. `impact` draws several records, chosen by the damage its
+/// run carries, and its records are held in `effects_records.rs`.
+const EFFECTS: [&str; 5] = ["glow", "flash", "beam", "pulse", "trail"];
 
 /// An effect named `name` on the step's subject from a quarter of the way through its step,
 /// for 150 ms: from 200 to 350 ms in the script of `started`, while the card is in flight.
@@ -99,7 +100,7 @@ fn each_effect_is_one_record_while_its_run_plays_and_none_outside_it() {
 
 #[test]
 fn a_light_follows_its_card_in_flight() {
-    let mut show = started(vec![effect("glow"), effect("impact")]);
+    let mut show = started(vec![effect("glow"), effect("pulse")]);
     let mut buffer = empty_frame();
     let mut centres = Vec::new();
     for now in [210 * MS, 270 * MS, 340 * MS] {
@@ -126,7 +127,7 @@ fn a_light_follows_its_card_in_flight() {
 fn a_light_lies_just_over_its_card() {
     // A card lies on the table itself, so even the glow the web draws under it lies over it,
     // where the depth test can tell it from the table.
-    for name in ["glow", "impact", "flash", "pulse"] {
+    for name in ["glow", "flash", "pulse"] {
         let mut show = started(vec![effect(name)]);
         let mut buffer = empty_frame();
         let now = 250 * MS;

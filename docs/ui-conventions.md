@@ -1137,11 +1137,20 @@ says what a player may do; an effect says what just happened, and is gone.
 - **cover.** A veil of light closes over a card, hides it while it changes, and
   clears from what it now is, for as long as its step. Drawn over its card.
   Beryl: linear.
-- **impact.** A burst of hot light on what a creature strikes or a streak of
-  damage hits, a card or a player's life total: white-hot with rays and about
-  one and a half of its widths across as the blow lands, spreading a little as
-  it fades in about a third of a second, a ring leaving it. Drawn over its card.
-  Beryl: 300 ms, ease-out.
+- **impact.** Where a creature's blow or a streak of damage lands, on a card or
+  a player's life total, a flash that is bigger the more damage it deals, gone
+  in about a second. With no damage, a pale warm glow, faint shock rings and a
+  few chips. With 1 to 5 damage, an orange glow about one and a half card widths
+  across, a white-hot core with short rays for about 0.15 s, two gold shock
+  rings and a blue soft ring that run out in about 0.25 s, and chips thrown
+  outward. With 6 or more, a deeper glow, a brighter core, wider orange rings, a
+  violet soft ring, an orange dome glow, four red-orange streaks of light and
+  drifting embers. In Baseline, a glow, a ring and a white-hot burst with rays,
+  each larger as the damage rises. Drawn over its card. Where a blow lands, a
+  white-hot flash with rays and a blue-violet ring flashes over the card, about
+  one and a half card widths across, gone in about 0.3 s, with chips thrown out.
+  Arena picks a no, low or high damage hit from the attacker's power (0 or less,
+  1 to 5, 6 or more) (IEXcjBn3BXk 22:25.4). Beryl: 1000 ms, linear.
 - **shake.** The whole table jolts side to side and a little up and down, twice,
   each swing smaller than the last, as a creature's blow lands. Drawn over its
   card. Beryl: 170 ms, linear.

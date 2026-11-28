@@ -44,6 +44,7 @@ fn records(effect: &str, data: &Effects) -> String {
         },
         colors: None,
         tinted_by: None,
+        amount: None,
         start: 1_000,
         duration: 10_000,
         curve: if effect == "glow" {
@@ -122,6 +123,8 @@ fn remaining_records(effect: &str, on: Subject, moving: bool, data: &Effects) ->
         },
         colors: None,
         tinted_by: None,
+        // A blow of 3 damage, which plays the impact's low damage layers.
+        amount: (effect == "impact").then_some(3),
         start: 100 * MS,
         duration: 1_000 * MS,
         curve: Curve::LINEAR,
