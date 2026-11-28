@@ -58,6 +58,7 @@ mod piles;
 mod pointer;
 mod primary_key;
 mod prompts;
+mod report_captures;
 mod revealed;
 mod screens;
 mod screens_compact;

@@ -47,7 +47,8 @@ pub use place::{
     ContainerDecision, Placement, ROWS, Rest, RowDecision, Rows, Scroll, Scroller, place,
 };
 pub use place::{
-    Group, NO_GROUP, PileRules, Zones, Zooms, arrival, blocked, blocking_rows, host_slot,
+    Group, MOST_CREATURES_UNPILED, NO_GROUP, PileRules, Zones, Zooms, arrival, blocked,
+    blocking_rows, host_slot,
 };
 pub use place::{in_hand_fan, names_host, prepare_row, row_of, stack_slots, zone_members};
 pub use region_fit::{
@@ -237,6 +238,9 @@ pub struct Layout {
     /// How far each copy under the top of a pile of identical permanents peeks out, in
     /// millimetres to the right and away from the viewer.
     pub pile_step: Vec2,
+    /// How many creatures a controller needs before alike creatures share piles in their row
+    /// (UI Conventions, exception 5), which each profile sets.
+    pub creatures_piled_from: usize,
     /// How far each card under a merged permanent peeks out from behind it, to the left and
     /// away from the viewer, as a fraction of a card's width and height: the web interface's
     /// `BENEATH_STEP` (`ui/src/game/placement.ts`).

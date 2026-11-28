@@ -15,7 +15,7 @@ mod policy;
 mod probe;
 pub use group::{Group, NO_GROUP};
 pub use indexed::arrival;
-pub use policy::PileRules;
+pub use policy::{MOST_CREATURES_UNPILED, PileRules};
 pub use probe::ContainerDecision;
 pub(crate) use probe::Decisions;
 mod row;
@@ -186,7 +186,7 @@ pub(super) fn solve_zones(
     rules: Rules<'_>,
     decisions: Option<Box<Decisions>>,
 ) -> Placement {
-    let piles = zones.pile_rules();
+    let piles = zones.pile_rules(rules.0.creatures_piled_from);
     let mut placement = Placement {
         zooms: zooms(zones, &piles, rules),
         decisions,
@@ -222,7 +222,11 @@ pub(crate) fn place_reusing(
         decisions: None,
     };
     let mut laid = 0;
-    let (piles, known_piles) = (zones.pile_rules(), known_zones.pile_rules());
+    let creatures_from = rules.0.creatures_piled_from;
+    let (piles, known_piles) = (
+        zones.pile_rules(creatures_from),
+        known_zones.pile_rules(creatures_from),
+    );
     placement.zooms = zooms(zones, &piles, rules);
     let zoomed = placement.zooms != zooms(known_zones, &known_piles, rules);
     let groups = Group::ALL.into_iter().zip(zone_members(zones));

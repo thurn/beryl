@@ -3,7 +3,8 @@
 use beryl_protocol::protocol::{ObjectView, PlayerView};
 
 use game_table::table::{
-    Beneath, Group, PileRules, TableShape, Zones, grouped, prepare_row, zone_members,
+    Beneath, Group, MOST_CREATURES_UNPILED, PileRules, TableShape, Zones, grouped, prepare_row,
+    zone_members,
 };
 
 /// A group of cards laid out together, with the cards tucked to either side of it.
@@ -19,7 +20,8 @@ pub(super) struct CardGroup<'a> {
 pub(super) fn zone_groups(view: &PlayerView) -> Vec<Vec<CardGroup<'_>>> {
     let shape = TableShape::of_view(view);
     let zones = Zones::of_view(view, &[]);
-    let rules = PileRules::of_view(view);
+    // The rule under which the fewest rows pile, so a signature tells apart the most.
+    let rules = PileRules::of_view(view, MOST_CREATURES_UNPILED);
     Group::ALL
         .into_iter()
         .zip(zone_members(&zones))

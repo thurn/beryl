@@ -2,7 +2,7 @@
 
 use crate::common::{MS, empty_frame, frame, window};
 use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{PlayerView, SessionId};
+use beryl_protocol::protocol::{ObjectId, PlayerView, SessionId};
 use beryl_protocol::testing::timing;
 use game_play::play::Show;
 use game_probe::story::{Body, Story};
@@ -137,11 +137,31 @@ fn stacked_tokens_share_a_stat_badge_until_their_stats_differ() {
     let [single, stacked, split] = table.views.as_slice() else {
         panic!("expected the second token to appear and then leave the pile");
     };
-    let update = |view: &PlayerView| GameUpdate {
-        session: SessionId(1),
-        view: view.clone(),
+    // The wide window piles alike creatures only once their controller has seven creatures
+    // (`MOST_CREATURES_UNPILED`), so there the player has five more, with no power and
+    // toughness and so no badge. The narrow one piles them from the second copy.
+    let update = |view: &PlayerView, crowded: bool| {
+        let mut view = view.clone();
+        if crowded {
+            let beza = view.objects.iter().find(|o| o.slot == ObjectId(1)).cloned();
+            let beza = beza.expect("Beza is on the battlefield");
+            for slot in 20..25 {
+                let mut other = beza.clone();
+                other.slot = ObjectId(slot);
+                other.name = Some(format!("Creature {slot}"));
+                other.pt = None;
+                view.battlefield.push(other.slot);
+                view.objects.push(other);
+            }
+        }
+        GameUpdate {
+            session: SessionId(1),
+            view,
+        }
     };
     for (width, height) in [(1728.0, 1117.0), (393.0, 759.0)] {
+        let crowded = width > height;
+        let update = |view: &PlayerView| update(view, crowded);
         let mut show = badged(
             Show::new(Table::new(crate::test_data::data(), window(width, height))),
             &update(single),

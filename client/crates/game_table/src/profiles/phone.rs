@@ -509,6 +509,9 @@ pub(super) fn layout(profile: &ProfileData, window: Window, data: Banded) -> Lay
         cloth: table.cloth,
         pile: table.pile,
         pile_step: table.pile_step,
+        // A phone row has little room, so alike creatures pile from the second copy, as Arena
+        // piles them.
+        creatures_piled_from: 2,
         beneath_step: table.beneath_step,
         piles,
         pile_scale,

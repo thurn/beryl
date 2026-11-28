@@ -22,7 +22,7 @@ impl<'a> Motion<'a> {
         act: &'a Act,
         timed: bool,
     ) -> Option<[bool; Group::ALL.len()]> {
-        let (change, lands_may_change) = self.placement_change(act);
+        let (change, counts_may_change) = self.placement_change(act);
         let touched = &mut self.touched;
         touched.clear();
         if self
@@ -120,7 +120,7 @@ impl<'a> Motion<'a> {
             }
         }
         if !self.touched.is_empty() || dirty[Group::Stack.index()] {
-            self.piles.update(&zones, &mut dirty, lands_may_change);
+            self.piles.update(&zones, &mut dirty, counts_may_change);
         }
         let fit = (table, &zones, &self.piles, &self.names);
         zoom(&mut self.fresh.zooms, fit, &mut dirty);
@@ -165,7 +165,8 @@ impl<'a> Motion<'a> {
         table.placement_reusing(&view, (&played, &self.rests))
     }
 
-    /// Whether the act changes a row in place or can change the land count for either side.
+    /// Whether the act changes a row in place or can change the land or creature count for
+    /// either side, which decides whether that side's lands or creatures pile.
     fn placement_change(&self, act: &'a Act) -> (Option<(&'a ObjectView, RowChange)>, bool) {
         // These acts replace a record where it stands. A flight can carry an equal record
         // and still reorder the row. A set can end a motion even where the rest stays put.
@@ -190,7 +191,7 @@ impl<'a> Motion<'a> {
         let change = in_place
             .zip(was)
             .map(|(now, was)| (now, RowChange::between(was, now)));
-        let lands_may_change = self.first
+        let counts_may_change = self.first
             || self.whole
             || matches!(
                 act,
@@ -198,15 +199,22 @@ impl<'a> Motion<'a> {
                     fact: Fact::Forget { .. } | Fact::ShuffledLibrary { .. }
                 }
             )
-            || was.and_then(land_side) != carried.and_then(land_side);
-        (change, lands_may_change)
+            || was.and_then(counted_side) != carried.and_then(counted_side);
+        (change, counts_may_change)
     }
 }
 
 /// A land counts for its controller while it is on the battlefield.
-fn land_side(object: &ObjectView) -> Option<beryl_protocol::protocol::Side> {
-    (object.zone == ZoneName::Battlefield && object.types.contains(&CardType::Land))
-        .then_some(object.controller)
+/// Of a permanent that counts toward whether its controller's lands or creatures pile, its
+/// controller and whether it is a land and a creature.
+fn counted_side(object: &ObjectView) -> Option<(beryl_protocol::protocol::Side, bool, bool)> {
+    let is = |kind| object.types.contains(&kind);
+    (object.zone == ZoneName::Battlefield && (is(CardType::Land) || is(CardType::Creature)))
+        .then_some((
+            object.controller,
+            is(CardType::Land),
+            is(CardType::Creature),
+        ))
 }
 
 /// Finds again how far each battlefield row is zoomed out (`place::rezoom`) when a row is placed

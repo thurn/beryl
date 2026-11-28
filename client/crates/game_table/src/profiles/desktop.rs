@@ -28,6 +28,8 @@ pub(super) fn reference(profile: &ProfileData, data: &Anchored) -> Layout {
         cloth: table.cloth,
         pile: table.pile,
         pile_step: table.pile_step,
+        // A desktop row has room for a few creatures side by side.
+        creatures_piled_from: crate::table::MOST_CREATURES_UNPILED,
         beneath_step: table.beneath_step,
         piles: piles.map(|pile| [pile.outer, pile.middle, pile.inner]),
         pile_scale: piles.map(|pile| pile.scale),

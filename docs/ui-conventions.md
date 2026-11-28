@@ -39,11 +39,14 @@ removes an entry; nothing else does.
    its one red line is an opponent's declared attack, with a red chevron under
    the attacker (UrGalw_f35w 40:58, UrGalw_f35w 48:57, IEXcjBn3BXk 34:04,
    UrGalw_f35w 48:33.5).
-5. **Lands unstacked until seven.** Each land is separate until its controller
-   has seven or more; then same-named lands stack (by-p9e, by-goui). Arena piles
-   same-named lands from the second copy, a tapped pile apart from an untapped
-   one, and a pile of four shows "x4" (UrGalw_f35w 17:00, UrGalw_f35w 48:44,
-   iRr-GeSF0lI 49:10).
+5. **Lands and desktop creatures unstacked until seven.** Each land is separate
+   until its controller has seven or more; then same-named lands stack. On a
+   desktop, creatures follow the same rule in their own row: alike creatures
+   stack only once their controller has seven or more creatures. A phone, with
+   less room, stacks alike creatures from the second copy (by-p9e, by-goui).
+   Arena piles same-named lands from the second copy, a tapped pile apart from
+   an untapped one, and a pile of four shows "x4" (UrGalw_f35w 17:00,
+   UrGalw_f35w 48:44, iRr-GeSF0lI 49:10).
 6. **Linked exile under its host.** A card exiled "until this leaves the
    battlefield" sits tucked under the permanent that exiled it (by-8g5). Arena
    shows no link on the table.

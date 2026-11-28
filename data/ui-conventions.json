@@ -134,8 +134,8 @@
     {
       "kind": "exception",
       "number": 5,
-      "name": "Lands unstacked until seven",
-      "rule": "Each land is separate until its controller has seven or more; then same-named lands stack.",
+      "name": "Lands and desktop creatures unstacked until seven",
+      "rule": "Each land is separate until its controller has seven or more; then same-named lands stack. On a desktop, creatures follow the same rule in their own row: alike creatures stack only once their controller has seven or more creatures. A phone, with less room, stacks alike creatures from the second copy.",
       "reports": [
         "by-p9e",
         "by-goui"

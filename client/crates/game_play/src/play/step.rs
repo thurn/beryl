@@ -178,7 +178,7 @@ impl<'a> Motion<'a> {
         let tracks = Vec::with_capacity(end);
         let steps = timings.len();
         let index = (steps >= index::LEAST_STEPS).then(|| Index::new(before, played));
-        let piles = PileRules::of_view(before);
+        let piles = PileRules::of_view(before, table.layout().creatures_piled_from);
         Self {
             names: NameIds::of(&before.objects),
             played: played.clone(),
