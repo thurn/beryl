@@ -125,6 +125,9 @@ pub struct HeartbeatReply {
     /// `ignite pool stop` orders for workers on this machine, each delivered once ([`stop`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stops: Vec<stop::StopOrder>,
+    /// Dashboard actions for this machine to run, each delivered once ([`crate::actions`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<crate::actions::ActionOrder>,
 }
 
 /// An idle pool member that could take a ticket.

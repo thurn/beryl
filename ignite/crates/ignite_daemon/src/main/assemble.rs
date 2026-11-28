@@ -513,7 +513,10 @@ pub fn server(
         mirror: Some(parts.home.root.join(crate::mirror::FILE)),
         emergency: Some(parts.emergencies.clone()),
         managed_trees: Some(parts.trees.clone()),
-        update_tree: Some(parts.home.update_tree()),
+        own_trees: vec![
+            parts.home.update_tree(),
+            parts.home.actions_dir().join("tree"),
+        ],
     }));
     registry.register(Box::new(
         StatusVerb::new(status_sections(base, parts)).running_under(executable_of(base)?),

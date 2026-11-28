@@ -1,5 +1,6 @@
 //! The hub's shared database. Each submodule owns the queries over its tables.
 
+pub mod action_runs;
 pub mod attachments;
 pub mod batch;
 pub mod capacity;
@@ -338,6 +339,11 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 56,
         sql: "",
         code: Some(routing_migrations::soften_regression_pins),
+    },
+    Migration {
+        version: 57,
+        sql: include_str!("action_runs.sql"),
+        code: None,
     },
 ];
 

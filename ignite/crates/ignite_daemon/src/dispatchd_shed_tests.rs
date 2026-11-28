@@ -46,6 +46,7 @@ fn reply(holdings: Option<BuildHoldings>, order: Option<ShedOrder>) -> Heartbeat
         build_tickets: holdings,
         shed: order,
         stops: Vec::new(),
+        actions: Vec::new(),
     }
 }
 

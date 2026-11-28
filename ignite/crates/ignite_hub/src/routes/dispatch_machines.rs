@@ -9,7 +9,7 @@ use ignite_core::protocol::hub::{
 };
 use ignite_core::time::Timestamp;
 use ignite_store::StoreError;
-use ignite_store::hub::{emergency, fleet, fleet_settings, tokens};
+use ignite_store::hub::{action_runs, emergency, fleet, fleet_settings, tokens};
 
 use super::{
     Answer, HUB_VERSION, Request, Response, done, failure, sql_failure, store_failure, usage,
@@ -118,6 +118,21 @@ pub(super) fn heartbeat(conn: &mut Connection, beat: &Heartbeat, now: Timestamp)
         .then(|| sheds::take_order(conn, beat))
         .flatten();
     let stops = sheds::take_stops(conn, beat);
+    // Like the stops, a failure here must not cost the machine its heartbeat. A run not
+    // delivered is counted as failed after a while (see `action_runs`).
+    // Actions name machines as `ignite.toml` does, by name rather than by ID.
+    let actions = fleet::name_of(conn, beat.machine.as_str())
+        .and_then(|name| match name {
+            Some(name) => action_runs::take_orders(conn, &name, now),
+            None => Ok(Vec::new()),
+        })
+        .unwrap_or_else(|error| {
+            eprintln!(
+                "ignite: action runs for {} not delivered: {error}",
+                beat.machine
+            );
+            Vec::new()
+        });
     // The heartbeat was recorded above. The reply only reads, so it can take a snapshot
     // without holding the write lock while assembling the fleet policy.
     let snapshot = conn
@@ -149,6 +164,7 @@ pub(super) fn heartbeat(conn: &mut Connection, beat: &Heartbeat, now: Timestamp)
         build_tickets,
         shed,
         stops,
+        actions,
     };
     snapshot.commit().map_err(sql_failure)?;
     if let Some(sample) = &beat.sample

@@ -32,6 +32,7 @@ fn reply_with(stops: Vec<StopOrder>) -> HeartbeatReply {
         build_tickets: None,
         shed: None,
         stops,
+        actions: Vec::new(),
     }
 }
 

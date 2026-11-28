@@ -650,8 +650,10 @@ pub struct DoctorVerb {
     pub emergency: Option<Arc<crate::emergency::Emergencies>>,
     /// The daemon's live tree configuration and last fleet notice.
     pub managed_trees: Option<crate::trees::Trees>,
-    /// The daemon's update tree (see [`crate::update::Home::update_tree`]); `None` in a test.
-    pub update_tree: Option<PathBuf>,
+    /// The worktrees the daemon keeps builds in: its update tree (see
+    /// [`crate::update::Home::update_tree`]) and the dashboard actions' tree (see
+    /// [`crate::actions`]). Empty in a test.
+    pub own_trees: Vec<PathBuf>,
 }
 
 impl Verb for DoctorVerb {
@@ -675,7 +677,7 @@ impl Verb for DoctorVerb {
         let trees = GitTrees {
             repo: ctx.repo.clone(),
             dir,
-            own: self.update_tree.iter().cloned().collect(),
+            own: self.own_trees.clone(),
         };
         let input = DoctorInput {
             config: &ctx.config,

@@ -33,6 +33,7 @@ use rusqlite::Connection;
 use serde_json::json;
 use tiny_http::{Header, Server};
 
+use ignite_core::actions::Actions;
 use ignite_core::config::{Config, PoolConfig, Rules};
 use ignite_core::time::{SystemClock, Timestamp};
 use ignite_core::traits::Clock;
@@ -123,6 +124,7 @@ impl HubServer {
             rules: self.config.rules.clone(),
             test_paths: self.config.repository.test_paths.clone(),
             worker_pool: self.config.pool.clone(),
+            actions: self.config.actions.clone(),
             database: self.database.clone(),
             attachments: AttachmentFiles::beside(
                 &self.database,
@@ -215,6 +217,8 @@ struct Shared {
     evaluations: EvaluationGate,
     /// `[pool]` from `ignite.toml`, which names the model each provider runs for each tier.
     worker_pool: PoolConfig,
+    /// `[actions]` from `ignite.toml`: the dashboard's action buttons.
+    actions: Actions,
 }
 
 struct Pool {
@@ -352,15 +356,7 @@ fn respond(shared: &Shared, http: &mut tiny_http::Request, now: Timestamp) -> Re
     ) {
         return redirect;
     }
-    // The API is under `/<project>/api`. Every other address is a dashboard page at the root.
-    let api = path
-        .strip_prefix('/')
-        .and_then(|p| p.strip_prefix(shared.project.as_str()))
-        .and_then(|rest| rest.strip_prefix("/api"))
-        .filter(|api| api.is_empty() || api.starts_with('/'))
-        // The dashboard's pages are at the root, and their script follows the change feed at
-        // `api/feed` relative to the root.
-        .or_else(|| (path == "/api/feed").then_some("/feed"));
+    let api = api_path(&path, &shared.project);
     // Not cached, like the dashboard's own 404 page, so a cache never keeps the refusal.
     if shared.read_only && api.is_some_and(|api| !PUBLIC_API.contains(&api)) {
         return failure(404, "Unknown route").with_header("Cache-Control", "no-store".to_owned());
@@ -440,9 +436,24 @@ fn respond(shared: &Shared, http: &mut tiny_http::Request, now: Timestamp) -> Re
     response
 }
 
+/// The API route a path names, or `None` for a dashboard page. The API is under
+/// `/<project>/api`, and every other address is a dashboard page at the root, except that the
+/// pages' script follows the change feed at `api/feed` and reads and presses the action buttons
+/// at `api/actions` relative to the root.
+fn api_path<'p>(path: &'p str, project: &str) -> Option<&'p str> {
+    path.strip_prefix('/')
+        .and_then(|p| p.strip_prefix(project))
+        .and_then(|rest| rest.strip_prefix("/api"))
+        .filter(|api| api.is_empty() || api.starts_with('/'))
+        .or_else(|| {
+            path.strip_prefix("/api")
+                .filter(|api| *api == "/feed" || *api == "/actions" || api.starts_with("/actions/"))
+        })
+}
+
 /// Who may write with this request, and whether its pages carry the dashboard's edit controls.
 /// A machine writes with its token. The dashboard's edit controls write as the Tailscale user, on
-/// the private listener for ticket edits and fleet settings (see `auth`).
+/// the private listener for ticket edits, fleet settings and action buttons (see `auth`).
 fn writer<'h>(
     conn: &Connection,
     read_only: bool,
@@ -454,7 +465,9 @@ fn writer<'h>(
     let writer = auth::authorize(conn, header("authorization"), header("x-actor"))
         .ok()
         .or_else(|| {
-            (api == Some("/batch") || (api == Some("/fleet") && method == "PUT"))
+            (api == Some("/batch")
+                || (api == Some("/fleet") && method == "PUT")
+                || (api == Some("/actions/runs") && method == "POST"))
                 .then(|| auth::dashboard_writer(login, header(auth::DASHBOARD_HEADER)))
                 .flatten()
         });
@@ -502,6 +515,7 @@ fn api_route(
         .or_else(|| routes::check_state::handle(conn, request, now))
         .or_else(|| routes::dispatch::handle(conn, request, now, &shared.test_paths))
         .or_else(|| routes::commands::handle(conn, request, now))
+        .or_else(|| routes::actions::handle(conn, request, &shared.actions, now))
         .or_else(|| routes::transcripts::handle(conn, request, private, now))
         .unwrap_or_else(|| failure(404, "Unknown route"))
 }

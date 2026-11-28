@@ -215,7 +215,11 @@ impl HubClient {
         self.post("/machines/storage-stuck", report)
     }
 
-    fn post<B: Serialize, R: DeserializeOwned>(&self, path: &str, body: &B) -> Result<R> {
+    pub(crate) fn post<B: Serialize, R: DeserializeOwned>(
+        &self,
+        path: &str,
+        body: &B,
+    ) -> Result<R> {
         let answer = self.post_raw(path, body, None)?;
         decode(path, &self.ok(path, answer)?.body)
     }

@@ -108,6 +108,9 @@ pub struct Config {
     /// What a tip round reverts; unset reverts nothing.
     #[serde(default)]
     pub revert: Revert,
+    /// The dashboard's action buttons ([`crate::actions`]); unset shows none.
+    #[serde(default)]
+    pub actions: crate::actions::Actions,
 }
 
 /// When a daemon restarts into a new release of Ignite (see "Processes" in the design document).
@@ -698,6 +701,8 @@ impl Config {
         }
         self.validate_pool()?;
         self.validate_cli()?;
+        let machines: Vec<&str> = self.machine.keys().map(String::as_str).collect();
+        self.actions.validate(&machines)?;
         for (name, machine) in &self.machine {
             if machine.stuck_storage_reboot_after_s == Some(0) {
                 let key = format!("machine.{name}.stuck_storage_reboot_after_s");

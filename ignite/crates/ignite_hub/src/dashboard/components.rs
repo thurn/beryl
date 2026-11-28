@@ -126,7 +126,8 @@ stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-lin
 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 \
 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 \
 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 \
-1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z\"/></svg></summary>";
+1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z\"/></svg>\
+<span class=\"c-settings-badge\" data-actions-badge hidden></span></summary>";
 
 /// The settings panel's theme section: Auto, Light and Dark as one segmented control. The
 /// script in `static/theme.js` saves the choice in the browser and marks the current one;
@@ -139,11 +140,17 @@ const THEME_SECTION: &str = "<section class=\"c-settings-section\" aria-labelled
 <button type=\"button\" class=\"c-settings-choice\" data-theme-choice=\"dark\" aria-pressed=\"false\">Dark</button>\
 </div></section>";
 
+/// The settings panel's action buttons (see `ignite_core::actions`), which `static/actions.js`
+/// fills from the hub's `api/actions`. That route answers only on the private listener, so on
+/// the public one, and without script, the section stays hidden.
+const ACTIONS_SECTION: &str = "<section class=\"c-settings-section c-actions\" data-actions \
+aria-live=\"polite\" hidden></section>";
+
 /// The settings panel at the right of the header.
 fn settings() -> String {
     format!(
         "<details class=\"c-settings\">{SETTINGS_BUTTON}\
-         <div class=\"c-settings-menu\">{THEME_SECTION}</div></details>"
+         <div class=\"c-settings-menu\">{ACTIONS_SECTION}{THEME_SECTION}</div></details>"
     )
 }
 

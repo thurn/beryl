@@ -20,14 +20,15 @@ const STYLES: [&str; 6] = [
     include_str!("../../static/css/6-spend.css"),
 ];
 /// The scripts, served as one file: Cirrus, data cards, ticket and fleet editing, session
-/// transcripts and the theme choice.
-const SCRIPTS: [&str; 6] = [
+/// transcripts, the theme choice and the action buttons.
+const SCRIPTS: [&str; 7] = [
     include_str!("../../static/cirrus.js"),
     include_str!("../../static/datacard.js"),
     include_str!("../../static/edit.js"),
     include_str!("../../static/fleet.js"),
     include_str!("../../static/session.js"),
     include_str!("../../static/theme.js"),
+    include_str!("../../static/actions.js"),
 ];
 const WORKER: &str = include_str!("../../static/sw.js");
 const FAVICON_SVG: &[u8] = include_bytes!("../../static/favicon.svg");

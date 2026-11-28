@@ -118,7 +118,7 @@ a.c-crumb:hover,
   gap: var(--space-2);
 }
 
-.c-settings-section + .c-settings-section {
+.c-settings-section:not([hidden]) + .c-settings-section {
   padding-top: var(--space-3);
   border-top: 1px solid var(--hairline);
 }
@@ -161,6 +161,114 @@ a.c-crumb:hover,
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-1);
+}
+
+/* Action buttons in the settings menu (actions.js) */
+
+.c-settings-button {
+  position: relative;
+}
+
+/* A dot on the gear while an action runs. */
+.c-settings-badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.c-actions-buttons {
+  display: grid;
+  grid-template-columns: repeat(var(--c-actions-count, 3), 1fr);
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--sunk);
+}
+
+.c-actions-buttons .c-settings-choice:not(:disabled):hover {
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.c-actions-buttons .c-settings-choice:disabled {
+  color: var(--ink-3);
+  cursor: default;
+}
+
+.c-actions-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.c-actions-title,
+.c-actions-meta,
+.c-actions-note {
+  margin: 0;
+}
+
+.c-actions-title {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.c-actions-meta,
+.c-actions-note {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.c-actions-meta a {
+  color: inherit;
+}
+
+.c-actions-error {
+  color: var(--tone-red);
+  overflow-wrap: anywhere;
+}
+
+.c-actions-bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--sunk);
+}
+
+.c-actions-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 1s linear;
+}
+
+.c-actions-bar-done > span {
+  background: var(--tone-green);
+}
+
+.c-actions-bar-failed > span {
+  background: var(--tone-red);
+}
+
+/* No estimate yet: a band that sweeps across the track. */
+.c-actions-bar-waiting > span {
+  width: 30%;
+  animation: c-actions-sweep 1.6s var(--ease-in-out) infinite;
+}
+
+@keyframes c-actions-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
 }
 
 /* Page */

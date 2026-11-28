@@ -458,4 +458,21 @@ crate::tables! {
         created_by: String,
         removed_at: Option<String>,
     }
+
+    /// One run of a dashboard action button.
+    ActionRun = "action_runs" {
+        id: i64,
+        action: String,
+        machine: String,
+        requested_by: String,
+        requested_at: String,
+        state: String,
+        delivered_at: Option<String>,
+        updated_at: String,
+        commit_sha: Option<String>,
+        steps: String,
+        finished_at: Option<String>,
+        message: Option<String>,
+        log: Option<String>,
+    }
 }

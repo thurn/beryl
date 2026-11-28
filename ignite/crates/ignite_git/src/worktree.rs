@@ -101,6 +101,17 @@ pub fn detach(tree: &Path, at: &Commit) -> Result<()> {
     Ok(())
 }
 
+/// Checks out `at` in `tree` with a detached `HEAD`, discarding edits to tracked files.
+/// Untracked files, build directories among them, are kept, so a build in the tree after the
+/// checkout is incremental.
+pub fn checkout_detached(tree: &Path, at: &Commit) -> Result<()> {
+    cmd::run(
+        tree,
+        ["checkout", "--quiet", "--force", "--detach", at.as_str()],
+    )?;
+    Ok(())
+}
+
 /// Removes the worktree at `path`, discarding its edits and untracked files.
 pub fn remove(repo: &Path, path: &Path) -> Result<()> {
     let mut command = cmd::git(repo, ["worktree", "remove", "--force"]);

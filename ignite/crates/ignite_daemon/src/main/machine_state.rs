@@ -95,7 +95,10 @@ fn heard(
     reply: &ignite_core::protocol::hub::HeartbeatReply,
     home: &crate::update::Home,
     trees: &crate::trees::Trees,
+    actions: &crate::actions::ActionRunner,
 ) {
+    // Each run goes on in a thread of its own and reports to the hub itself.
+    drop(actions.heard(&reply.actions));
     if let Err(error) = crate::fleet_notice::heard(pool, reply) {
         eprintln!("ignite: fleet notice not saved: {error}");
     }
@@ -103,6 +106,16 @@ fn heard(
 }
 
 impl Parts {
+    /// The runner of the dashboard's actions on this machine (see [`crate::actions`]).
+    fn action_runner(&self) -> crate::actions::ActionRunner {
+        crate::actions::ActionRunner::new(
+            &self.ctx.config,
+            &self.ctx.repo,
+            self.home.actions_dir(),
+            self.client.clone(),
+        )
+    }
+
     /// Sends the outbox, the heartbeat and any landing the hub has not heard of. After each
     /// heartbeat it compares the daemon's version with the hub's and restarts into a new
     /// executable once one is ready and no landing holds it back (see
@@ -124,7 +137,7 @@ impl Parts {
         let reporter = self.reporter.clone();
         let emergencies = self.emergencies.clone();
         let titles = self.titles.clone();
-        let hostname = self.hostname.clone();
+        let (hostname, actions) = (self.hostname.clone(), self.action_runner());
         self.start_loop("ignite-sender", SENDER_STALLS_AFTER, move |ticker| {
             // The hub's version from the last heartbeat it answered.
             let hub_version: RefCell<Option<String>> = RefCell::new(None);
@@ -177,7 +190,7 @@ impl Parts {
                         client.heartbeat(&beat)
                     },
                 )?;
-                heard(pool, &reply, &home, &trees);
+                heard(pool, &reply, &home, &trees, &actions);
                 headless_dispatch.reconciled(&ctx, &reply.reconciled);
                 headless_dispatch.heard_builds(&ctx, &reply);
                 headless_dispatch.heard_stops(&ctx, &reply);

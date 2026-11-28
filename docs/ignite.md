@@ -3772,6 +3772,44 @@ While the hub cannot be reached:
   and reports it in the daemon's log.
 - Claims and landings exit with code 4, because both need the hub.
 
+### Dashboard actions
+
+The dashboard's settings menu (the gear at the right of the header) can hold
+buttons that run a command on one machine, such as building the app and
+installing it on a phone paired with that machine. `[actions]` in `ignite.toml`
+lists them: each `[[actions.run]]` has an `id`, a `label`, the `machine` that
+runs it, the `command` (a program and its arguments, read by no shell), the
+`steps` the command goes through, and `limit_minutes`, after which the command
+is ended (60 when unset).
+
+- Only the private listener shows the buttons and accepts a press, which the
+  dashboard sends as `POST /by/api/actions/runs` with the same Tailscale login
+  and `X-Ignite-Dashboard` header as a ticket edit. Any Tailscale user who can
+  edit tickets can press them. A process on the hub's machine can also send
+  those headers to the hub's local port, as it can for ticket edits.
+- A machine runs one action at a time. A press while the machine has a run in
+  progress is refused with that run, and the buttons for that machine are
+  disabled.
+- The named machine's next heartbeat reply carries the run. The daemon looks the
+  action up in its own `ignite.toml`, so the hub can only ask for a command the
+  machine already lists. It fetches the integration branch and checks out its
+  newest commit in a worktree it keeps for actions (`actions/tree` in Ignite's
+  home folder), whose build directories survive between runs, and runs the
+  command there with `IGNITE_ACTION` set to the action's ID.
+- A line of output that starts with `ignite-step: ` starts the step it names.
+  The first configured step starts with the run. The daemon reports each step as
+  it starts, and once a minute while the command runs. At the end it reports the
+  outcome and the last 64 KiB of output, which the menu links as the run's log.
+  The whole log stays on the machine in `actions/logs`.
+- The hub keeps every run's step times. While a run is in progress the menu
+  reads `GET /by/api/actions` every three seconds and fills a progress bar
+  against the step lengths of the last run of that action that succeeded, so
+  every open tab and device shows the same run. A dot on the gear marks a run in
+  progress.
+- A run that its machine has not taken within ten minutes, or has not reported
+  on for five, counts as failed, so a machine that restarted or went offline
+  does not hold its buttons for good.
+
 ### Attachments
 
 A ticket can carry images, such as the screenshot of a bug report, so that a

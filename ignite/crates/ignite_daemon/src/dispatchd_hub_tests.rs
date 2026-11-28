@@ -89,6 +89,7 @@ fn hear_fleet_state(rig: &Rig) {
             build_tickets: None,
             shed: None,
             stops: Vec::new(),
+            actions: Vec::new(),
         },
     )
     .unwrap();

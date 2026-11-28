@@ -96,6 +96,13 @@ impl Home {
         self.root.join("update")
     }
 
+    /// The folder that holds the worktree the dashboard's actions run in and their logs (see
+    /// [`crate::actions`]). Its build directories are kept between runs, so `doctor` does not
+    /// report them as stray builds.
+    pub fn actions_dir(&self) -> PathBuf {
+        self.root.join("actions")
+    }
+
     /// The update tree, where the daemon builds its own releases. Its build directory is kept
     /// between updates, so `doctor` does not report it as a stray build.
     pub fn update_tree(&self) -> PathBuf {
