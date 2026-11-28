@@ -191,9 +191,10 @@ def story_text(text: str, name: str, words: str) -> str:
     out.append(f"// A bug report's moment. The player said: {first}\n")
     for line in lines[1:]:
         if line.startswith("capture "):
-            parts = line.split(" ")
-            parts[1] = name
-            line = " ".join(parts)
+            # The source is everything before the last four fields (time, seat, scale, pace),
+            # since a report folder's path may hold spaces ("Application Support" on macOS).
+            fields = line.removeprefix("capture ").rsplit(" ", 4)[1:]
+            line = " ".join(["capture", name, *fields])
         out.append(line)
     return "".join(out)
 
