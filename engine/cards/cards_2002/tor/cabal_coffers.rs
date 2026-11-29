@@ -25,6 +25,37 @@ pub mod scenarios {
     use crate::prelude::*;
 
     pub const SCENARIOS: &[Scenario] = &[
+        // CR 602.2b permits the activation when its costs can be paid, even with no net gain.
+        Scenario::new("Cabal Coffers can activate with only two Swamps")
+            .battlefield(P0, &[Card::CabalCoffers, Card::Swamp, Card::Swamp])
+            .hand(P0, &[Card::Island])
+            .actions(&[
+                ME.activates(Card::CabalCoffers, 0),
+                ME.tapped(Card::CabalCoffers, 1),
+                ME.tapped(Card::Swamp, 2),
+                ME.mana(ManaColor::Black, 2),
+            ]),
+        // CR 305.6 gives Urborg and Coffers the Swamp subtype along with the other lands.
+        Scenario::new("Cabal Coffers counts every land made a Swamp by Urborg")
+            .interaction(&[Card::UrborgTombOfYawgmoth, Card::LilianasShade])
+            .battlefield(
+                P0,
+                &[
+                    Card::CabalCoffers,
+                    Card::UrborgTombOfYawgmoth,
+                    Card::Island,
+                    Card::Island,
+                ],
+            )
+            .hand(P0, &[Card::LilianasShade])
+            .actions(&[
+                ME.casts(Card::LilianasShade),
+                ME.tapped(Card::CabalCoffers, 1),
+                Resolve,
+                Resolve,
+                ME.no(),
+                ME.controls(Card::LilianasShade, 1),
+            ]),
         // Three Swamps alone produce only three mana, so casting Liliana's Shade ({2}{B}{B})
         // requires activating Cabal Coffers: two Swamps pay {2}, Cabal Coffers adds {B}{B}{B},
         // and the third Swamp adds {B}.

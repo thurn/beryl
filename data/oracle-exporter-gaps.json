@@ -394,5 +394,17 @@
     "card": "Reflecting Pool",
     "scenario": "Reflecting Pool makes unrestricted mana of a type Cavern of Souls makes",
     "gap": "a choice Beryl leaves out because no answer changes anything, which the oracle asks anyway: the creature type Cavern of Souls enters with, when no spell in the scenario is a creature"
+  },
+  {
+    "oracle": "xmage",
+    "card": "Mystic Gate",
+    "scenario": "Mystic Gate filters one white mana into two",
+    "gap": "The exporter cannot select Mystic Gate’s priced mana ability because the land has two mana abilities, and XMage cannot find the required payment on its own."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Mystic Gate",
+    "scenario": "Mystic Gate filters one blue mana into two",
+    "gap": "The exporter cannot select Mystic Gate’s priced mana ability because the land has two mana abilities, and XMage cannot find the required payment on its own."
   }
 ]

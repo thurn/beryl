@@ -39,6 +39,9 @@ tolerance_percent = 1.0
 # The present-cost gate (docs/benchmarking.md, "The present-cost gate"): each family's
 # rollouts, every step counted on the state the rollout is at and on the same state with the
 # family taken out. `ratio` is the maximum allowed ratio for verifier profiles.
+[family.priced-mana]
+ratio = 1.25
+
 [family.grants]
 ratio = 1.25
 
@@ -146,6 +149,7 @@ combat-assignment = 1.25
 lent-abilities = 1.25
 combat-requirements = 1.25
 mana-changes = 5.0
+priced-mana = 1.25
 
 # Jarvis. Two runs at this revision measured 379,282,830 instructions against the existing bar.
 [profile.m-cf83bfb6]
@@ -163,7 +167,7 @@ rustc = "rustc 1.98.1 (48a229cea 2026-09-01)"
 gungraun = "gungraun-runner 0.20.0"
 
 [profile.m-cf83bfb6.limits]
-instructions = 374_344_081
+instructions = 348_665_705
 
 [profile.m-cf83bfb6.limits.family]
 doubling = 1.25
@@ -188,3 +192,4 @@ combat-assignment = 1.25
 lent-abilities = 1.25
 combat-requirements = 1.25
 mana-changes = 5.0
+priced-mana = 1.25

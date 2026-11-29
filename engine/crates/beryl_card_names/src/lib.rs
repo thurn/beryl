@@ -162,6 +162,27 @@ pub mod decks {
     /// the cards of a family meet each other far more often than in decks drawn from every card.
     pub const KEYSTONE_FAMILIES: &[(&str, &[&str])] = &[
         (
+            "priced-mana",
+            &[
+                names::KRARK_CLAN_IRONWORKS,
+                names::AZORIUS_SIGNET,
+                names::MYSTIC_GATE,
+                names::CABAL_COFFERS,
+                names::PHYREXIAN_ALTAR,
+                names::SPRINGLEAF_DRUM,
+                names::MYR_RETRIEVER,
+                names::URBORG_TOMB_OF_YAWGMOTH,
+                names::SHRAPNEL_BLAST,
+                names::MANA_CRYPT,
+                names::GOLD_MYR,
+                names::TRINISPHERE,
+                names::BLOOD_MOON,
+                names::PITHING_NEEDLE,
+                names::STIFLE,
+                names::BLOOD_ARTIST,
+            ],
+        ),
+        (
             "doubling",
             &[
                 names::DOUBLING_SEASON,

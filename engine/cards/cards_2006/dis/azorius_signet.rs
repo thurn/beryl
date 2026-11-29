@@ -19,6 +19,27 @@ pub mod scenarios {
     use crate::prelude::*;
 
     pub const SCENARIOS: &[Scenario] = &[
+        // CR 601.2f applies Trinisphere to a spell's total cost, not to activated abilities.
+        Scenario::new("Trinisphere raises a spell but not the Signet activation")
+            .interaction(&[Card::Trinisphere, Card::MotherOfRunes])
+            .battlefield(
+                P0,
+                &[
+                    Card::AzoriusSignet,
+                    Card::Trinisphere,
+                    Card::Island,
+                    Card::Plains,
+                ],
+            )
+            .hand(P0, &[Card::MotherOfRunes])
+            .actions(&[
+                ME.casts(Card::MotherOfRunes),
+                ME.tapped(Card::AzoriusSignet, 1),
+                ME.tapped(Card::Island, 1),
+                ME.tapped(Card::Plains, 1),
+                Resolve,
+                ME.controls(Card::MotherOfRunes, 1),
+            ]),
         // Beza costs {2}{W}{W}. One Mountain pays the Signet's {1} for {W}{U}, the other
         // makes {R}, and Cavern of Souls makes the second {W}, which it may only for an
         // Elemental creature spell, not for the Signet's price. The payment search once left

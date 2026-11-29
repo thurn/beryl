@@ -261,6 +261,7 @@
       ]
     }
   ],
+  "Azorius Signet": [],
   "Benalish Hero": [
     {
       "published_at": "2008-10-01",
@@ -324,6 +325,15 @@
       "scenario": [
         "two banders share the block and choose where all its damage goes",
         "the defender assigns a trampler's damage to its banding blocker and other blocker"
+      ]
+    }
+  ],
+  "Blood Artist": [
+    {
+      "published_at": "2016-06-08",
+      "hash": "b6e4702d486d",
+      "scenario": [
+        "Blood Artist dying with two others triggers three times"
       ]
     }
   ],
@@ -613,6 +623,15 @@
       "hash": "ba1238d7a656",
       "scenario": [
         "no eligible card outside the game"
+      ]
+    }
+  ],
+  "Cabal Coffers": [
+    {
+      "published_at": "2021-06-18",
+      "hash": "859068f12b60",
+      "scenario": [
+        "Cabal Coffers counts every land made a Swamp by Urborg"
       ]
     }
   ],
@@ -1856,6 +1875,7 @@
       ]
     }
   ],
+  "Krark-Clan Ironworks": [],
   "Life from the Loam": [
     {
       "published_at": "2024-01-12",
@@ -2159,6 +2179,13 @@
       ]
     }
   ],
+  "Mana Crypt": [
+    {
+      "published_at": "2020-08-07",
+      "hash": "f250de18bb57",
+      "untestable": "The scenario runner cannot insert a player action between instructions of a resolving ability; the flip and damage occur in the same resolution."
+    }
+  ],
   "Mana Flare": [
     {
       "published_at": "2023-09-01",
@@ -2443,6 +2470,16 @@
       ]
     }
   ],
+  "Myr Retriever": [
+    {
+      "published_at": "2020-08-07",
+      "hash": "f214bbfcd4a0",
+      "scenario": [
+        "A Retriever returns an artifact creature that died with it"
+      ]
+    }
+  ],
+  "Mystic Gate": [],
   "Mystic Sanctuary": [
     {
       "published_at": "2019-10-04",
@@ -2832,6 +2869,7 @@
       "untestable": "No implemented creature has X in its printed mana cost. A scenario with an X creature such as Stonecoil Serpent needs an entry replacement whose counter count comes from the cast spell’s X."
     }
   ],
+  "Phyrexian Altar": [],
   "Pithing Needle": [
     {
       "published_at": "2005-06-01",
@@ -3247,6 +3285,22 @@
     }
   ],
   "Spell Snare": [],
+  "Springleaf Drum": [
+    {
+      "published_at": "2020-08-07",
+      "hash": "5ef9558bc7cb",
+      "scenario": [
+        "The Drum taps a creature that entered this turn"
+      ]
+    },
+    {
+      "published_at": "2025-11-17",
+      "hash": "5ef9558bc7cb",
+      "scenario": [
+        "The Drum taps a creature that entered this turn"
+      ]
+    }
+  ],
   "Stasis": [
     {
       "published_at": "2004-10-04",

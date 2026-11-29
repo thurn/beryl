@@ -183,6 +183,24 @@ fn lent_abilities_corpus_exercises_both_lenders() {
     assert!(cauldron, "no Cauldron borrower lists a lent ability");
 }
 
+/// The priced-mana corpus keeps an outlet, a priced source and another artifact on one board.
+#[test]
+fn priced_mana_corpus_has_an_outlet_and_a_signet() {
+    let w = FamilyWorkload::new("priced-mana");
+    assert_eq!(w.positions.len(), POSITIONS);
+    for s in &w.positions {
+        assert!(s.permanents_with_derived().any(|(slot, _)| {
+            let controller = s.controller(slot);
+            w.family.board_groups.iter().all(|group| {
+                s.permanents_with_derived().any(|(other, _)| {
+                    s.controller(other) == controller
+                        && group.contains(&s.copiable(other).name(&w.table))
+                })
+            })
+        }));
+    }
+}
+
 #[test]
 fn doubling_corpus_has_both_replacements_and_counter_or_token_makers() {
     let w = FamilyWorkload::new("doubling");

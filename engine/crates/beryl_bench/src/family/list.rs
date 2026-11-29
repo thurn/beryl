@@ -4,6 +4,32 @@ use super::Family;
 use beryl_cards::names;
 
 pub const FAMILIES: &[Family] = &[
+    // Multiple artifacts give the Ironworks sacrifices and the Signet a mana source.
+    Family {
+        name: "priced-mana",
+        board_groups: &[
+            &[names::KRARK_CLAN_IRONWORKS],
+            &[names::AZORIUS_SIGNET],
+            &[
+                names::MYR_RETRIEVER,
+                names::GOLD_MYR,
+                names::CURRENCY_CONVERTER,
+                names::STAFF_OF_THE_STORYTELLER,
+                names::PORTABLE_HOLE,
+            ],
+        ],
+        swaps: &[
+            (1, names::KRARK_CLAN_IRONWORKS, names::COUNTERSPELL),
+            (1, names::KRARK_CLAN_IRONWORKS, names::NO_MORE_LIES),
+            (1, names::KRARK_CLAN_IRONWORKS, names::FRACTURED_IDENTITY),
+            (1, names::AZORIUS_SIGNET, names::REPRIEVE),
+            (1, names::AZORIUS_SIGNET, names::OUST),
+            (1, names::AZORIUS_SIGNET, names::DAMN),
+            (1, names::MYR_RETRIEVER, names::STOCK_UP),
+            (1, names::MYR_RETRIEVER, names::THIRST_FOR_DISCOVERY),
+            (1, names::GOLD_MYR, names::WINDS_OF_ABANDON),
+        ],
+    },
     // The Cauldron and Ooze lend abilities from creatures in exile and graveyards.
     Family {
         name: "lent-abilities",
