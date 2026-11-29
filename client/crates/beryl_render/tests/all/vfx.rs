@@ -846,6 +846,33 @@ fn life_loss_flare_stays_inside_its_quad_runs_warm_and_is_gone_by_its_end() {
     assert!(late.iter().sum::<u64>() * 10 < [r, g, b].iter().sum::<u64>());
 }
 
+#[test]
+fn result_banner_flashes_a_flare_raises_an_emblem_and_is_gone_by_two_seconds() {
+    let mut renderer = enhanced();
+    let tf = Affine3A::from_scale_rotation_translation(
+        Vec3::new(180.0, 65.0, 1.0),
+        Quat::IDENTITY,
+        Vec3::new(0.0, 0.0, 1.0),
+    );
+    let gold = [255, 196, 92, 255];
+    let mut shade = |t| {
+        render_vfx(
+            &mut renderer,
+            Draw::vfx(tf, gold, Vfx::ResultBanner, [t, 1.0, 0.0, 0.36]),
+        )
+    };
+    let opening = shade(0.05);
+    let [r, g, b] = channel_sums(&opening);
+    assert!(r > g && g > b, "the banner runs gold: {:?}", [r, g, b]);
+    for (x, y) in [(0, 0), (199, 0), (0, 199), (199, 199)] {
+        assert_eq!(opening.at(x, y), [0, 0, 0], "corner ({x},{y}) stays dark");
+    }
+    let held = channel_sums(&shade(0.9)).iter().sum::<u64>();
+    assert!(held > 0, "the emblem holds");
+    let late = channel_sums(&shade(1.99)).iter().sum::<u64>();
+    assert!(late * 20 < held, "the banner is gone by its end");
+}
+
 /// The lowest row with a lit pixel in columns `from..to` of a 200 by 200 picture.
 fn lowest_lit_row(picture: &Picture, from: usize, to: usize) -> Option<usize> {
     (0..200).rev().find(|&row| {

@@ -203,6 +203,8 @@ pub(super) struct Features {
     /// The layer's waiting elements draw and take input after playback settles.
     /// The bug report opens the layer even while it freezes the table.
     pub layer_open: bool,
+    /// When the result's flare and emblem began (`game_hud::screens::game_over::fx`).
+    pub result_fx: game_hud::screens::game_over::fx::ResultFx,
     /// The route of the open sheet, shared by the settings and bug report.
     pub sheet: Option<Sheet>,
     pub lobby_view: Option<beryl_protocol::ipc::LobbyView>,
@@ -230,6 +232,7 @@ impl Default for Features {
             shown: (Screen::Game, None),
             prompts: prompts::router::Router::default(),
             layer_open: false,
+            result_fx: game_hud::screens::game_over::fx::ResultFx::default(),
             sheet: None,
             lobby_view: None,
             log_history: Logged::default(),

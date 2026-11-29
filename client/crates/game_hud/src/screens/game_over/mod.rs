@@ -1,5 +1,6 @@
 //! The result and the control that puts it aside to show the battlefield.
 
+pub mod fx;
 mod view;
 
 use beryl_protocol::protocol::{AbilityClass, OutcomeView, PlayerView, Status};
@@ -19,6 +20,14 @@ pub struct GameOver;
 #[derive(Debug, Default)]
 pub struct State {
     aside: bool,
+}
+
+impl State {
+    /// Whether the result is put aside to show the battlefield.
+    #[must_use]
+    pub fn aside(&self) -> bool {
+        self.aside
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

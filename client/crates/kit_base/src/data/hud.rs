@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-use super::tuning::{fraction, nonnegative, positive};
+use super::tuning::{fraction, nonnegative, positive, positive_fraction};
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -12,9 +12,37 @@ pub struct Hud {
     pub opening: OpeningStyle,
     pub thinking: ThinkingStyle,
     pub avatar_glow: AvatarGlow,
+    pub result_banner: ResultBanner,
     pub banner_ms: u32,
     #[serde(deserialize_with = "nonnegative")]
     pub banner_gap: f32,
+}
+
+/// The flare and emblem behind the result's title (`hud.json`'s `result_banner`).
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ResultBanner {
+    /// The banner's width as a share of the window's width.
+    #[serde(deserialize_with = "positive_fraction")]
+    pub width: f32,
+    /// Its height as a share of its width. Must match what `fx/result.wgsl` expects: the
+    /// emblem's spikes and point reach 0.17 of the width over and under the middle at this
+    /// aspect.
+    #[serde(deserialize_with = "positive")]
+    pub aspect: f32,
+    /// The Baseline burst: how long it takes to open across the banner, in seconds, when it
+    /// starts to fade and how long the fade takes (the Enhanced shader's own timeline is the
+    /// same), its height as a share of the banner's width, and its opacity.
+    #[serde(deserialize_with = "positive")]
+    pub burst_open_s: f32,
+    #[serde(deserialize_with = "positive")]
+    pub burst_fade_from_s: f32,
+    #[serde(deserialize_with = "positive")]
+    pub burst_fade_s: f32,
+    #[serde(deserialize_with = "positive_fraction")]
+    pub burst_height: f32,
+    #[serde(deserialize_with = "positive_fraction")]
+    pub burst_opacity: f32,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]

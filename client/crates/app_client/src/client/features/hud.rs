@@ -67,6 +67,12 @@ impl Features {
         self.state_of::<AvatarGlows>()
     }
 
+    /// Whether the game's result is put aside to show the battlefield.
+    pub fn result_aside(&self) -> bool {
+        self.state_of::<game_hud::screens::game_over::GameOver>()
+            .aside()
+    }
+
     pub fn banner_state(&self) -> &Banner {
         self.state_of::<Banner>()
     }

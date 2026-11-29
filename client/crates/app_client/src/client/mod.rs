@@ -49,6 +49,7 @@ mod own;
 mod performance;
 mod profiles;
 mod refusal;
+mod result;
 mod screen;
 mod scrolling;
 mod stops;
@@ -462,6 +463,7 @@ impl Client {
             self.features.layer_open,
             Some(&layers),
             |builder| {
+                result::write(&self.show, &self.features, table_now, &plane, builder);
                 if visible && !manual {
                     game_hud::hud::orb_marks::write(
                         self.show.lit(),

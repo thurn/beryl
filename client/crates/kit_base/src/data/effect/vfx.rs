@@ -103,6 +103,10 @@ pub enum Vfx {
     Death = 35,
     /// A dying card's burning rim along the edge of its surface's `dissolve` channel.
     DeathEdge = 36,
+    /// The flare and spiked emblem behind the title of the end-of-game display, in gold for a
+    /// victory and violet for a defeat (Arena's `VictoryMatchEndDisplayPrefab`). Its time is the
+    /// seconds since the banner appeared.
+    ResultBanner = 37,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

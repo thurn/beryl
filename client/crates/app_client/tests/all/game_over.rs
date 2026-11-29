@@ -1,12 +1,13 @@
 //! The game over screen: the web interface's `GameOver` (`ui/src/screens/GameOver.tsx`) drawn
 //! flat over a finished game.
 
-use app_client::driver::{Page, Recording};
+use app_client::driver::{Duration, Page, Recording};
 use beryl_card_records::{TokenMakers, fixture_message};
 use beryl_protocol::ipc::FixtureMessage;
 use beryl_protocol::protocol::{Culprit, LossReason, OutcomeView, Side, Stall, Status, ZoneName};
 use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
-use kit_ui::input::Size;
+use kit_base::data::effect::Vfx;
+use kit_ui::input::{Size, Tier};
 
 const WINDOW: Size = Size {
     width: 1600.0,
@@ -15,6 +16,11 @@ const WINDOW: Size = Size {
 
 /// A page showing a game that ended with `outcome`, whose table holds one card, "Jace".
 fn over(outcome: OutcomeView) -> Page {
+    over_in(outcome, Tier::Baseline)
+}
+
+/// The same, drawn in `tier`.
+fn over_in(outcome: OutcomeView, tier: Tier) -> Page {
     let mut builder = ViewBuilder::new();
     builder.card(ZoneName::Battlefield, Side::You, "Jace, the Mind Sculptor");
     builder.script(ScriptBuilder::reset().build());
@@ -28,7 +34,8 @@ fn over(outcome: OutcomeView) -> Page {
         Side::You,
         WINDOW,
     )
-    .expect("the view can be read");
+    .expect("the view can be read")
+    .with_tier(tier);
     page.still();
     page
 }
@@ -140,4 +147,60 @@ fn the_result_blurs_and_darkens_what_is_drawn_under_it() {
         frame.layer
     );
     assert!((backdrop.at as usize) < frame.draws.len());
+}
+
+/// The kinds of the result banner's procedural effects in `page`'s present frame.
+fn vfx_kinds(page: &mut Page) -> Vec<u16> {
+    let frame = page.frame();
+    frame
+        .draws
+        .iter()
+        .filter(|draw| draw.is_vfx() && draw.uv[0] == Vfx::ResultBanner as u16)
+        .map(|draw| draw.uv[0])
+        .collect()
+}
+
+#[test]
+fn the_result_banner_plays_for_two_seconds_in_the_winners_color() {
+    // Arena's end-of-game display, `UrGalw_f35w` at 51:13.0 (victory) and 38:07.0 (defeat).
+    for (winner, tint) in [
+        (Side::You, [255, 196, 92, 255]),
+        (Side::Opponent, [186, 92, 255, 255]),
+    ] {
+        let mut page = over_in(win(winner, LossReason::Life, None), Tier::Enhanced);
+        let banner: Vec<_> = page
+            .frame()
+            .draws
+            .iter()
+            .filter(|draw| draw.is_vfx() && draw.uv[0] == Vfx::ResultBanner as u16)
+            .map(|draw| draw.tint)
+            .collect();
+        assert_eq!(banner, [tint], "one banner for {winner:?}");
+        page.step(Duration(1_000_000_000));
+        assert_eq!(vfx_kinds(&mut page), [Vfx::ResultBanner as u16]);
+        page.step(Duration(1_100_000_000));
+        assert!(vfx_kinds(&mut page).is_empty(), "the banner ends");
+    }
+}
+
+#[test]
+fn only_a_win_or_a_loss_has_a_banner_and_putting_the_result_aside_hides_it() {
+    for outcome in [
+        OutcomeView::Draw,
+        OutcomeView::Stalled {
+            reason: Stall::Turns,
+        },
+    ] {
+        let mut page = over_in(outcome, Tier::Enhanced);
+        assert!(vfx_kinds(&mut page).is_empty());
+    }
+    let mut page = over_in(win(Side::You, LossReason::Life, None), Tier::Enhanced);
+    page.press("button \"View Battlefield\"");
+    assert!(vfx_kinds(&mut page).is_empty());
+}
+
+#[test]
+fn the_baseline_tier_draws_the_banner_without_a_procedural_effect() {
+    let mut page = over_in(win(Side::You, LossReason::Life, None), Tier::Baseline);
+    assert!(vfx_kinds(&mut page).is_empty());
 }
