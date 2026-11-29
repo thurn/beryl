@@ -290,9 +290,9 @@ fn granted_mana_activation_and_trigger_read_the_grantors_words() {
         taps_mana: Some(g.me),
         ..Profile::EXACT
     });
-    g.pick(Opt::Mana {
+    g.pick(Opt::Activate {
         slot: grunt,
-        color: ManaColor::Green,
+        ability: ObjectAbility::Granted(0),
     });
     assert_eq!(g.s.player(g.me).mana()[ManaColor::Green], 1);
 
