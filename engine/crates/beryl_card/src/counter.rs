@@ -54,6 +54,7 @@ impl CounterKind {
     pub const fn keywords(self) -> crate::Keywords {
         use crate::Keywords;
         match self {
+            CounterKind::Deathtouch => Keywords::DEATHTOUCH,
             CounterKind::DoubleStrike => Keywords::DOUBLE_STRIKE,
             CounterKind::FirstStrike => Keywords::FIRST_STRIKE,
             CounterKind::Flying => Keywords::FLYING,

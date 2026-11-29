@@ -5,7 +5,7 @@
 //!
 //! [CR 613.6]: https://yawgatog.com/resources/magic-rules/#R6136
 
-use beryl_card::effect::build::{add_counters, modify, remove_counters, target};
+use beryl_card::effect::build::{add_counters, modify, remove_counters, sequence, target};
 use beryl_card::{
     Amount, Colors, CounterKind, Keywords, Objects, SpecIx, Subtype, Subtypes, Supertypes,
     TargetSpec,
@@ -204,10 +204,10 @@ fn equipment_attached_after_the_effect_grants_its_ability_and_before_it_only_its
 
 static CREATURE: TargetSpec = TargetSpec::permanent(Filter::Types(Types::CREATURE));
 
-static GIVE_FLIGHT: Ability =
-    Ability::spell()
-        .target(&CREATURE)
-        .effect(&add_counters(target(), CounterKind::Flying, 1));
+static GIVE_KEYWORD_COUNTERS: Ability = Ability::spell().target(&CREATURE).effect(&sequence(&[
+    add_counters(target(), CounterKind::Flying, 1),
+    add_counters(target(), CounterKind::Deathtouch, 1),
+]));
 
 static TAKE_FLIGHT: Ability =
     Ability::spell()
@@ -219,7 +219,7 @@ static COUNTERS: CardDef = CardDef {
     shape: beryl_card::definition::Shape::Single,
     faces: &[Face {
         types: Types::SORCERY,
-        abilities: &[GIVE_FLIGHT],
+        abilities: &[GIVE_KEYWORD_COUNTERS],
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -237,6 +237,7 @@ fn keyword_counters_follow_layer_six_timestamps_and_combat_rules() {
     ];
     let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [&deck, &deck]).unwrap();
     assert!(t.can(crate::table::Capability::KeywordCounters));
+    assert!(t.can(crate::table::Capability::Deathtouch));
     let mut s = State::new(&t, 3, Profile::EXACT).unwrap();
     s.board().begin_at(1, Seat::P0, TurnStep::DeclareBlockers);
     let attacker = enters(&t, &mut s, "Test Bear");
@@ -255,16 +256,17 @@ fn keyword_counters_follow_layer_six_timestamps_and_combat_rules() {
     let can_block = |s: &State| crate::combat::can_block(s, &t, blocker, attacker);
     assert!(can_block(&s));
 
-    cast(&mut s, &mut scratch, &GIVE_FLIGHT);
+    cast(&mut s, &mut scratch, &GIVE_KEYWORD_COUNTERS);
     assert!(flying(&s));
     assert!(!can_block(&s));
+    assert!(s.derived(attacker).keywords.contains(Keywords::DEATHTOUCH));
 
     elk(&t, &mut s, attacker);
     assert_eq!(s.counters_of(attacker, CounterKind::Flying), 1);
     assert!(!flying(&s));
     assert!(can_block(&s));
 
-    cast(&mut s, &mut scratch, &GIVE_FLIGHT);
+    cast(&mut s, &mut scratch, &GIVE_KEYWORD_COUNTERS);
     assert_eq!(s.counters_of(attacker, CounterKind::Flying), 2);
     assert!(flying(&s));
     assert!(!can_block(&s));

@@ -635,6 +635,8 @@ fn body_capabilities(body: Behavior) -> u64 {
                 if effect.any(&|instruction| {
                     matches!(instruction, Effect::Modify { modifications, .. }
                         if keyword_grants(modifications) & capability.bit() != 0)
+                        || matches!(instruction, Effect::AddCounters { kind, .. }
+                            if counter_capabilities(*kind) & capability.bit() != 0)
                 }) {
                     found |= capability.bit();
                 }
