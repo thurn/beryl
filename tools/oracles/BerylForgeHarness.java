@@ -2351,6 +2351,40 @@ public final class BerylForgeHarness {
 
         @Override
         public Map<Card, forge.card.mana.ManaCostShard> chooseCardsForConvokeOrImprovise(SpellAbility sa, forge.card.mana.ManaCost manaCost, CardCollectionView untapped, boolean artifacts, boolean creatures, Integer maxReduction) {
+            String purpose = creatures ? "convoke" : "improvise";
+            if (!(artifacts && creatures) && run.isAnswerFor(run.peekPastAsserts(), player, purpose)) {
+                run.checkAsserts();
+                Map<Card, forge.card.mana.ManaCostShard> tapped = new java.util.LinkedHashMap<>();
+                List<Card> remaining = new ArrayList<>(untapped);
+                var colors = List.of(forge.card.mana.ManaCostShard.WHITE, forge.card.mana.ManaCostShard.BLUE,
+                        forge.card.mana.ManaCostShard.BLACK, forge.card.mana.ManaCostShard.RED,
+                        forge.card.mana.ManaCostShard.GREEN);
+                Map<forge.card.mana.ManaCostShard, Integer> owed = new java.util.HashMap<>();
+                for (var color : colors) {
+                    owed.put(color, manaCost.getShardCount(color));
+                }
+                for (JsonObject pick = run.takeFollowingFor(player, purpose); pick != null; pick = run.takeFollowingFor(player, purpose)) {
+                    if (pick.get("pick").getAsString().equals("Done")) {
+                        break;
+                    }
+                    Card card = (Card) run.resolvePick(pick, remaining);
+                    remaining.remove(card);
+                    var shard = forge.card.mana.ManaCostShard.GENERIC;
+                    if (creatures) {
+                        // Beryl offers each owed color in this order; a card pick takes the
+                        // first one. With no matching color it pays generic mana instead.
+                        for (var color : colors) {
+                            if (owed.get(color) > 0 && card.getColor().hasAnyColor(color.getColorMask())) {
+                                shard = color;
+                                owed.put(color, owed.get(color) - 1);
+                                break;
+                            }
+                        }
+                    }
+                    tapped.put(card, shard);
+                }
+                return tapped;
+            }
             if (!run.isAnswerFor(run.peekPastAsserts(), player, "waterbend")) {
                 return super.chooseCardsForConvokeOrImprovise(sa, manaCost, untapped, artifacts, creatures, maxReduction);
             }
