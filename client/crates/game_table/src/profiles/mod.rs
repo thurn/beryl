@@ -82,7 +82,7 @@ impl<'a> Profile<'a> {
         } else {
             let anchored = table.anchored.as_ref().expect("validated anchored table");
             let mut layout = desktop::reference(self.data, anchored);
-            layout.hand.room = desktop::fitted_hand_room(self.data, self.window, layout.hand);
+            layout.hand.clear_right = Some(desktop::hand_right(self.window));
             layout
         };
         layout.tray = self.fit_tray(layout.tray);

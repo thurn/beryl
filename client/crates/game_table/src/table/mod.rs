@@ -139,10 +139,11 @@ pub struct HandData {
     pub room: f32,
     /// How far the whole fan leans clockwise, in degrees.
     pub bias_degrees: f32,
-    /// Where across the screen the fan's middle stands, in normalized device coordinates: the
-    /// window's middle on the desktop, and on the phone the opponent's fan stands at the right
-    /// of their strip, as the web interface's `backSpot` puts it.
+    /// The preferred horizontal centre in normalized device coordinates. The opponent's
+    /// phone fan stands at the right of their strip.
     pub across: f32,
+    /// The right edge the viewer's desktop hand must clear, in logical points.
+    pub clear_right: Option<f32>,
     /// The highest the inner edge of the hand's back row may stand, in normalized device
     /// coordinates. Cards that cannot keep a press square below the ceiling scroll into view.
     pub ceiling: f32,

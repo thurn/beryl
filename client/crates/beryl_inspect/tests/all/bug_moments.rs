@@ -2,9 +2,8 @@
 //! the report's own capture (`just client bug <report> --story <name>`), with the property the
 //! player asked for asserted on the reported moment.
 //!
-//! The generic checks (overlap, off-screen, reachability, duplicate objects, motion) judge a
-//! frame's geometry. They cannot know how long a script's steps wait for one another, so each
-//! of these tests names the one property a report broke.
+//! These tests assert properties the generic checks cannot judge, such as how long script
+//! steps wait for one another or how much of a reachable card is visible.
 
 use beryl_inspect::scene::Scene;
 use beryl_protocol::protocol::Side;
@@ -86,4 +85,46 @@ fn a_shuffle_of_many_cards_into_libraries_takes_a_moment() {
         "the graveyards' cards stagger {piles} ms"
     );
     assert!(whole <= 6000.0, "the beat staggers {whole} ms");
+}
+
+/// The generic reachability check passed even when the fan hid 74% of six cards. Leave
+/// more of each face visible on the reported window, where all seven already took presses.
+#[test]
+fn the_landscape_tablet_hand_leaves_more_of_each_card_visible() {
+    use kit_base::data::profiles::SizeClass;
+    use kit_frame::frame::Role;
+    use kit_scene::hit::covered;
+
+    let window = Size {
+        width: 1180.0,
+        height: 820.0,
+    };
+    let mut scene = Scene::open(
+        "story/game_table/landscape-tablet-hand",
+        Side::You,
+        Some(SizeClass::Regular),
+        window,
+        2.0,
+    )
+    .expect("the reported hand opens");
+    scene
+        .seek(&"end".parse().expect("the end moment"))
+        .expect("the main-phase prompt rests");
+    let frame = scene.frame();
+    let cards: Vec<_> = frame
+        .resolved
+        .iter()
+        .enumerate()
+        .filter(|(_, card)| card.role == Role::Card && card.place.label() == "hand.yours")
+        .collect();
+    assert_eq!(cards.len(), 7);
+    for (index, card) in cards {
+        let hidden = covered(frame, u32::try_from(index).unwrap());
+        assert!(
+            hidden < 0.65,
+            "{} is {:.0}% covered",
+            frame.name(card.name),
+            hidden * 100.0
+        );
+    }
 }
