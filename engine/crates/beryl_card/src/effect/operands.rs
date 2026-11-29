@@ -211,6 +211,7 @@ impl Effect {
             | Effect::DiscardAtRandom { player, count }
             | Effect::Mill { player, count }
             | Effect::Scry { player, count }
+            | Effect::Surveil { player, count }
             | Effect::PutBack { player, count }
             | Effect::GainLife {
                 player,

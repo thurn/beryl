@@ -353,9 +353,9 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
         // "Order Triggers", over "Drag triggers to choose resolution order"
         // (`UrGalw_f35w 56:30.5`, `iRr-GeSF0lI 1:01:01.0`).
         Purpose::TriggerOrder => arranges("Order Triggers"),
-        // "Scry", over "Drag cards to put them on the top or bottom of your library."
-        // (`IHPV6yRaFlk 19:58.0`, `SN9QFe2kM4Y 14:50.5`).
+        // The library sorting screens (`IHPV6yRaFlk 19:58.0`, `3SEgIYXJgdQ 7:04.5`).
         Purpose::Scry => arranges("Scry"),
+        Purpose::Surveil => arranges("Surveil"),
         // "Choose Two" over "Put two of them into your hand.", whose button counts the cards
         // picked, "Submit 0" to "Submit 2" (`SN9QFe2kM4Y 27:05.0`, `AhTcvQ-lQQQ 11:11.5`, 11:25.0).
         // A prompt that opens at its second part, the first's picks made, is Arena's "Order
@@ -725,6 +725,7 @@ pub(crate) const fn pile_word(purpose: Purpose, place: Place) -> &'static str {
         (Place::None, _) => "",
         (Place::Top | Place::OnTop, Purpose::Scry) => "TOP",
         (Place::Bottom, Purpose::Scry) => "BOTTOM",
+        (Place::Top | Place::OnTop, Purpose::Surveil) => "Library",
         (Place::Top | Place::OnTop, _) => "Top",
         (Place::Bottom, _) => "Bottom",
         (Place::Graveyard, _) => "Graveyard",
@@ -739,12 +740,11 @@ pub(crate) const fn pile_word(purpose: Purpose, place: Place) -> &'static str {
 /// "Order Cards" browser and "Top" under the right, for cards ordered on top of a library
 /// (Ponder, `Qrd11-wXZrk 8:04.0`; Brainstorm, `AhTcvQ-lQQQ 4:59.0`). A split's prompt is such an
 /// order where it opens at its second part, the first pile's cards dealt out, with the rest
-/// bound for the library: the one pile left to order. None for a prompt that orders nothing,
-/// and for a scry, whose two piles are named over them (`pile_word`).
+/// bound for the library. Scry and surveil name their piles instead (`pile_word`).
 pub(crate) const fn end_words(prompt: &Prompt) -> Option<[&'static str; 2]> {
     match prompt.purpose {
         Purpose::TriggerOrder => Some(["Last", "First"]),
-        Purpose::Scry => None,
+        Purpose::Scry | Purpose::Surveil => None,
         purpose
             if matches!(purpose.shape(), Shape::Split)
                 && matches!(prompt.part, Part::Second)

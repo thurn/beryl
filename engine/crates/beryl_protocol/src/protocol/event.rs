@@ -37,6 +37,11 @@ pub enum GameEvent {
         top: u8,
         bottom: u8,
     },
+    Surveil {
+        player: Side,
+        top: u8,
+        graveyard: u8,
+    },
     /// A player put a card on the top or the bottom of their library by their own choice.
     TopOrBottom {
         player: Side,

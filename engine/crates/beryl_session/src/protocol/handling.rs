@@ -47,7 +47,7 @@ pub(super) fn card_handling<L: Layout>(
             Some(CardHandling::Library {
                 side: side(obs, player),
                 count,
-                scry: (d.prompt.purpose == Purpose::Scry).then_some(true),
+                scry: matches!(d.prompt.purpose, Purpose::Scry | Purpose::Surveil).then_some(true),
             })
         }
         Zone::Hand => Some(CardHandling::Hand {

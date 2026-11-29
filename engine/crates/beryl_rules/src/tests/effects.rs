@@ -95,7 +95,7 @@ fn run(
 }
 
 /// A game with a land of `p`'s on the battlefield to be the source of abilities.
-fn game_with_source() -> (GameTable, State, Scratch, Seat, ObjectRef) {
+pub(super) fn game_with_source() -> (GameTable, State, Scratch, Seat, ObjectRef) {
     let (t, mut s, p) = game();
     let mut x = Scratch::recording();
     let land = put(&t, &mut s, &mut x, p, "Test Land");

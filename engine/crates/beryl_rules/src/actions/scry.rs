@@ -55,9 +55,28 @@ pub fn scry<L: Layout>(
         left.remove(slot);
         bottom += 1;
     }
+    let top = order_on_top(game, resolution, player, left, scry)?;
+    if n > 0 {
+        game.sink.note(Event::Scry {
+            player,
+            top,
+            bottom,
+        });
+    }
+    Ok(())
+}
+
+/// Asks for the cards still in the library from the top down, then puts them in that order.
+pub(super) fn order_on_top<L: Layout>(
+    game: &mut Game<'_, L>,
+    resolution: &mut Resolution<'_, L>,
+    player: Seat,
+    mut left: Bitboard<L::Slot>,
+    prompt: Prompt,
+) -> Result<u8, Stop> {
     let mut order: L::Queue<L::Slot, 60> = Default::default();
     while left.count() > 1 {
-        let slot = choices::pick(game, resolution, player, left, scry.part(Part::Second))?;
+        let slot = choices::pick(game, resolution, player, left, prompt.part(Part::Second))?;
         left.remove(slot);
         order.push(slot)?;
     }
@@ -71,14 +90,7 @@ pub fn scry<L: Layout>(
             .expect("a card selected from the library");
         s.reorder_library(card, Place::Top)?;
     }
-    if n > 0 {
-        game.sink.note(Event::Scry {
-            player,
-            top: u8::try_from(order.len()).expect("scry top fits in u8"),
-            bottom,
-        });
-    }
-    Ok(())
+    Ok(u8::try_from(order.len()).expect("a library look counts at most u8::MAX cards"))
 }
 
 /// [`Effect::Scry`](beryl_card::Effect::Scry): "[Player] scries [count]." The outcome is the

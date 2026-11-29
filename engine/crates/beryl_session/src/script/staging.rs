@@ -221,9 +221,9 @@ pub(super) fn order(events: &[GameEvent], told: &[Told]) -> Vec<usize> {
     order
 }
 
-/// The cards `view` has its seat looking at, or watching the opponent handle: one of them put
-/// into a graveyard next is there with no flight (`seenInChoice` and `directToGraveyard` in
-/// `beats.ts`; Arena, `iRr-GeSF0lI 21:23.9`).
+/// Cards a choice shows without lifting them beside the opponent's library. A looked-at
+/// card sent to the graveyard appears there when the choice closes (`iRr-GeSF0lI 21:23.9`).
+/// An opponent's lifted card instead travels from where it was held.
 pub(super) fn looked(view: &PlayerView) -> Vec<ObjectId> {
     let top = |player: Side, count: u8| {
         // In a shared-deck game both players' own libraries are empty: the one library is
@@ -269,7 +269,7 @@ pub(super) fn looked(view: &PlayerView) -> Vec<ObjectId> {
         Some(CardHandling::Library {
             side,
             count: Some(count),
-            ..
+            scry: None | Some(false),
         }) => top(side, count),
         _ => Vec::new(),
     }

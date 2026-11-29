@@ -416,6 +416,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         | Effect::DiscardAtRandom { .. }
         | Effect::Mill { .. }
         | Effect::Scry { .. }
+        | Effect::Surveil { .. }
         | Effect::Explore(_)
         | Effect::ManifestDread(_)
         | Effect::Subgame

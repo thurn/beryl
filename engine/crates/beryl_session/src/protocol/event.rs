@@ -151,6 +151,15 @@ fn library_event<L: Layout>(obs: Observation<'_, L>, e: &Event<L>) -> GameEvent 
             top,
             bottom,
         },
+        Event::Surveil {
+            player,
+            top,
+            graveyard,
+        } => GameEvent::Surveil {
+            player: side(player),
+            top,
+            graveyard,
+        },
         Event::TopOrBottom { player, top } => GameEvent::TopOrBottom {
             player: side(player),
             top,
@@ -316,6 +325,7 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
         },
         Event::Draw { .. }
         | Event::Scry { .. }
+        | Event::Surveil { .. }
         | Event::TopOrBottom { .. }
         | Event::LibraryShuffled { .. } => library_event(obs, e),
         Event::DrawCard { .. } => unreachable!("draw slots are grouped with their draw"),

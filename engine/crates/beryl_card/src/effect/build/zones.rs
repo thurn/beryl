@@ -247,6 +247,14 @@ pub const fn scry(player: Players, count: u8) -> Effect {
     }
 }
 
+/// [`Effect::Surveil`]: "[player] surveils [count]".
+pub const fn surveil(player: Players, count: u8) -> Effect {
+    Effect::Surveil {
+        player,
+        count: Amount::Fixed(count),
+    }
+}
+
 /// [`Effect::Explore`]: "[permanents] explore".
 pub const fn explore(permanents: Objects) -> Effect {
     Effect::Explore(permanents)

@@ -7,7 +7,7 @@
 //! the table shows,
 //! as the web's `Prompts.#mark` plays it.
 
-use beryl_protocol::prompt::{Pile, PlaceName, PromptView, ShapeBody};
+use beryl_protocol::prompt::{Pile, PlaceName, PromptView, Purpose, ShapeBody};
 use beryl_protocol::protocol::ObjectId;
 use beryl_protocol::script::OwnStep;
 
@@ -68,10 +68,9 @@ impl Kind {
     /// How a split into `onto` and `from` is laid out, as the web's `trayOf` decides: a fan
     /// while the first pile takes cards out of the library to somewhere else and the second
     /// leaves them on the library (a look that puts two of them into the hand: Arena shows one
-    /// fan), until the first pile is closed and what is left is ordered in its box; a put-back
-    /// where the first pile puts cards on top of the library and the second leaves them where
-    /// they lie, in the hand; boxes for any other.
-    fn of(onto: &Pile, from: &Pile) -> Self {
+    /// fan). Surveil sorts both destinations in boxes, as scry does. A put-back shows the pile
+    /// that goes on top of the library beside the rest of the hand.
+    fn of(purpose: Purpose, onto: &Pile, from: &Pile) -> Self {
         let taken = matches!(
             onto.place,
             Some(
@@ -79,7 +78,7 @@ impl Kind {
             )
         );
         let left = matches!(from.place, Some(PlaceName::Top | PlaceName::Bottom));
-        if !onto.closed && taken && left {
+        if purpose != Purpose::Surveil && !onto.closed && taken && left {
             Self::Fan
         } else if onto.place == Some(PlaceName::OnTop) && from.place.is_none() {
             Self::PutBack
@@ -134,7 +133,7 @@ impl<'a> Piles<'a> {
                     rooms: [first.exactly, second.exactly],
                     indices: [0, 1],
                     count: 2,
-                    kind: Kind::of(first, second),
+                    kind: Kind::of(prompt.purpose, first, second),
                 }),
                 _ => None,
             },

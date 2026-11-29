@@ -22,6 +22,10 @@ pub(crate) enum Branches<'a> {
 impl Effect {
     /// How it reaches other instructions, if it contains any.
     #[inline]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "every effect is classified explicitly"
+    )]
     pub(crate) const fn branches(&self) -> Branches<'_> {
         match self {
             Effect::Sequence(effects) => Branches::Sequence(effects),
@@ -79,6 +83,7 @@ impl Effect {
             | Effect::DiscardAtRandom { .. }
             | Effect::Mill { .. }
             | Effect::Scry { .. }
+            | Effect::Surveil { .. }
             | Effect::Explore(_)
             | Effect::ManifestDread(_)
             | Effect::Subgame
@@ -206,6 +211,7 @@ impl Effect {
             | Effect::DiscardAtRandom { .. }
             | Effect::Mill { .. }
             | Effect::Scry { .. }
+            | Effect::Surveil { .. }
             | Effect::Explore(_)
             | Effect::ManifestDread(_)
             | Effect::Subgame
@@ -363,6 +369,7 @@ impl Effect {
             | Effect::DiscardAtRandom { .. }
             | Effect::Mill { .. }
             | Effect::Scry { .. }
+            | Effect::Surveil { .. }
             | Effect::Explore(_)
             | Effect::ManifestDread(_)
             | Effect::Subgame

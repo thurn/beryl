@@ -59,6 +59,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::DiscardAtRandom { .. }
         | Effect::Mill { .. }
         | Effect::Scry { .. }
+        | Effect::Surveil { .. }
         | Effect::Explore(_)
         | Effect::ManifestDread(_)
         | Effect::Subgame

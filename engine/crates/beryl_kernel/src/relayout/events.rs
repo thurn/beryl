@@ -113,6 +113,15 @@ impl<L: Layout> Relayout for Event<L> {
                 top,
                 bottom,
             },
+            &Event::Surveil {
+                player,
+                top,
+                graveyard,
+            } => Event::Surveil {
+                player,
+                top,
+                graveyard,
+            },
             &Event::TopOrBottom { player, top } => Event::TopOrBottom { player, top },
             &Event::ValueChosen { player, value } => Event::ValueChosen {
                 player,

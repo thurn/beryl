@@ -418,6 +418,15 @@ impl Display for Notice {
                 top,
                 bottom,
             } => write!(f, "scry {} {top} top {bottom} bottom", wire(player)),
+            Notice::Surveil {
+                player,
+                top,
+                graveyard,
+            } => write!(
+                f,
+                "surveil {} {top} top {graveyard} graveyard",
+                wire(player)
+            ),
             Notice::TopOrBottom { player, top } => {
                 let end = if top { "top" } else { "bottom" };
                 write!(f, "end {} {end}", wire(player))

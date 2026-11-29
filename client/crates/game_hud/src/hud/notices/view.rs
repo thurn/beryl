@@ -13,6 +13,9 @@ pub(super) fn element(input: &Inputs<'_>) -> Element {
     match input.notice {
         Notice::Turn { active } => turn_banner(*active, input.turn_width),
         Notice::Scry { top, bottom, .. } => pill(&format!("Scry: {top} top, {bottom} bottom.")),
+        Notice::Surveil { top, graveyard, .. } => {
+            pill(&format!("Surveil: {top} top, {graveyard} graveyard."))
+        }
         Notice::TopOrBottom { top, .. } => pill(if *top { "Top" } else { "Bottom" }),
         Notice::Chosen { value, .. } => chosen_pill(value),
         Notice::Coin { player, won, .. } => {

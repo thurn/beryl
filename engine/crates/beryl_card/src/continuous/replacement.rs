@@ -393,6 +393,7 @@ impl ChosenKind {
             | Purpose::CombatDamage
             | Purpose::TriggerOrder
             | Purpose::Scry
+            | Purpose::Surveil
             | Purpose::Arrange
             | Purpose::PutBack
             | Purpose::May

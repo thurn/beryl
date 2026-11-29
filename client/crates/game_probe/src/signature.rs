@@ -455,6 +455,11 @@ fn notice_shape(notice: &Notice) -> Value {
             top,
             bottom,
         } => json!(["scry", player, top, bottom]),
+        Notice::Surveil {
+            player,
+            top,
+            graveyard,
+        } => json!(["surveil", player, top, graveyard]),
         Notice::TopOrBottom { player, top } => json!(["topOrBottom", player, top]),
         Notice::Chosen { player, value } => json!(["chosen", player, value]),
         Notice::Coin { player, won, .. } => json!(["coin", player, won]),

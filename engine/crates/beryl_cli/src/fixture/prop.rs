@@ -12,7 +12,7 @@
 //! this instead.
 
 use beryl_engine::CardTable;
-use beryl_engine::card::{Prompt, Purpose};
+use beryl_engine::card::{Part, Place, Prompt, Purpose};
 use beryl_engine::{
     Bitboard, Decision, DecisionKind, GameTable, Layout, OPTIONS, Observation, Opt, Replay,
     Scratch, Seat, Small, State, Step, next,
@@ -20,7 +20,7 @@ use beryl_engine::{
 use beryl_scenario::Scenario;
 use beryl_session::prompt::{ClickReply, ClickRequest, Clicked, Held};
 use beryl_session::protocol::{Moment, player_view};
-use beryl_session::script::Script;
+use beryl_session::script::{Heard, Screen, Script};
 use beryl_session::{DecisionId, GameUpdate, Status, StopsSetting};
 
 /// The player a prop's decision is put to: the first, whose turn a prop's board opens in.
@@ -33,6 +33,8 @@ pub(super) enum Prop {
     Color,
     /// Five damage divided among the permanents on the battlefield.
     Divide,
+    /// A surveil of the library's top two cards.
+    Surveil,
 }
 
 /// What a division prop gives out.
@@ -43,6 +45,7 @@ impl Prop {
         match text {
             "color" => Ok(Prop::Color),
             "divide" => Ok(Prop::Divide),
+            "surveil" => Ok(Prop::Surveil),
             _ => Err(format!("no prop is named {text:?}")),
         }
     }
@@ -81,6 +84,26 @@ impl Prop {
                     .most(DAMAGE);
                 Ok(numbers(1, DAMAGE - others, prompt)?.about(among))
             }
+            Prop::Surveil => {
+                let mut offered = <Small as Layout>::Queue::<Opt, OPTIONS>::default();
+                offered.push(Opt::Done).map_err(|_| "too many options")?;
+                for slot in state.library_cards_from_top(ASKED).take(2) {
+                    offered
+                        .push(Opt::Object(slot))
+                        .map_err(|_| "too many options")?;
+                }
+                let prompt = Prompt::new(Purpose::Surveil)
+                    .count(2)
+                    .most(2)
+                    .places(Place::Graveyard, Place::Top)
+                    .part(Part::First);
+                Ok(Decision::options(
+                    ASKED,
+                    DecisionKind::ChooseUpTo,
+                    offered,
+                    prompt,
+                ))
+            }
         }
     }
 }
@@ -116,6 +139,10 @@ fn position(
     let Step::Decide(_) = next(&mut state, &table, &mut scratch, &mut Replay) else {
         return Err("the board ends before a decision".to_owned());
     };
+    if prop == Prop::Surveil {
+        let cards = state.library_cards_from_top(ASKED).take(2).collect();
+        state.look(&mut scratch.events, ASKED, cards);
+    }
     let decision = prop.decision(&state)?;
     Ok((table, state, decision))
 }
@@ -147,6 +174,10 @@ pub(super) fn stand(
     }
     let mut update = stop.clone();
     update.view.status = view.status;
+    if prop == Prop::Surveil {
+        update.view.objects = view.objects;
+        update.view.script = Some(Screen::default().script(&update.view, &Heard::default()));
+    }
     let stood = Stood {
         table,
         state,
@@ -187,6 +218,10 @@ pub(super) fn watched(
     );
     let mut update = first.clone();
     update.view.status = view.status;
+    if prop == Prop::Surveil {
+        update.view.handling = view.handling;
+        update.view.script = Some(Screen::default().script(&update.view, &Heard::default()));
+    }
     Ok(update)
 }
 

@@ -325,6 +325,20 @@ impl Lines<'_> {
                 library_choice: Some(format!("Scry \u{b7} {top} top \u{b7} {bottom} bottom")),
                 scry: true,
             }),
+            GameEvent::Surveil {
+                player,
+                top,
+                graveyard,
+            } => self.out.push(LogLine {
+                kind: LogKind::Action,
+                side: *player,
+                text: format!(
+                    "{} put {top} on top and {graveyard} into the graveyard",
+                    who(*player)
+                ),
+                library_choice: Some(format!("Surveil · {top} top · {graveyard} graveyard")),
+                scry: true,
+            }),
             GameEvent::Draw { player, cards, .. } => {
                 // The draw step's draw goes without saying.
                 if view.turn.step == Step::Draw && *player == view.turn.active {

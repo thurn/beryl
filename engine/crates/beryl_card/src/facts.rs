@@ -155,6 +155,7 @@ impl Effect {
             | Effect::DiscardAtRandom { .. }
             | Effect::Mill { .. }
             | Effect::Scry { .. }
+            | Effect::Surveil { .. }
             | Effect::Explore(_)
             | Effect::ManifestDread(_)
             | Effect::Subgame

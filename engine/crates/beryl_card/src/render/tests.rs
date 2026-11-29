@@ -52,6 +52,23 @@ fn an_effect_renders_as_its_oracle_sentence() {
 }
 
 #[test]
+fn surveil_renders_its_reminder_for_one_or_more_cards() {
+    use crate::effect::build::surveil;
+
+    const ONE: Effect = surveil(you(), 1);
+    const TWO: Effect = surveil(you(), 2);
+    assert_eq!(
+        super::render_ability(&Ability::spell().effect(&ONE)),
+        "Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)"
+    );
+    assert_eq!(
+        super::render_ability(&Ability::spell().effect(&TWO)),
+        "Surveil 2. (Look at the top two cards of your library, then put any number of them \
+         into your graveyard and the rest on top of your library in any order.)"
+    );
+}
+
+#[test]
 fn any_number_from_hand_and_a_draw_of_that_many_plus_one_render_as_one_sentence() {
     static EFFECT: Effect = sequence(&[
         put_any_on_bottom(you()),

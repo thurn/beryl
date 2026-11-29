@@ -1437,6 +1437,8 @@ shape-pick-theirs
 shape-pile
 shape-split
 shape-split-theirs
+shape-surveil
+shape-surveil-theirs
 shape-yes
 shape-yes-theirs
 shape-zone

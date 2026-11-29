@@ -186,10 +186,12 @@ restore the old behavior.
   14:16.3, 6aai5sMxV1o 11:38.5).
 - **Cards the opponent looks at.** They come off the top of their library face
   down at library size and lie beside it; a top-bound card slides back onto the
-  library and a bottom-bound one slides away from it, to either side. A pill
-  above their avatar reads "Scry: 1 top, 1 bottom." for about 3 s (by-pv6p,
-  by-yfb2, by-nva). No card is enlarged (IHPV6yRaFlk 52:54.6, IHPV6yRaFlk
-  53:31.2, qF4GF-vfc8Y 52:59.9, IEXcjBn3BXk 33:32.3).
+  library and a bottom-bound one slides away from it, to either side. A
+  surveilled card sent to the graveyard moves there face up, and a card kept on
+  top stays face down. A pill above their avatar gives the result for about 3 s
+  (by-pv6p, by-yfb2, by-nva). No card is enlarged (IHPV6yRaFlk 52:54.6,
+  IHPV6yRaFlk 53:31.2, qF4GF-vfc8Y 52:59.9, IEXcjBn3BXk 33:32.3, 9-iWvWANENU
+  14:01.3).
 - **Choosing from a list.** The entries stand in a column over the shaded table.
   A press lights an entry and "Submit 1" answers with it, where Arena takes a
   color at the press: no card asks for an entry yet, and the prompt is the one a

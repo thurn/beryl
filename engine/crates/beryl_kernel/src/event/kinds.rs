@@ -302,6 +302,7 @@ impl<L: Layout> Event<L> {
             Event::ZoneChange { .. }
             | Event::DrawCard { .. }
             | Event::Scry { .. }
+            | Event::Surveil { .. }
             | Event::TopOrBottom { .. }
             | Event::ValueChosen { .. }
             | Event::PermanentAffected { .. }

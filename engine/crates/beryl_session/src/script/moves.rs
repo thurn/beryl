@@ -354,6 +354,7 @@ impl Builder<'_> {
             GameEvent::Draw { player, .. }
             | GameEvent::LibraryShuffled { player }
             | GameEvent::Scry { player, .. }
+            | GameEvent::Surveil { player, .. }
             | GameEvent::TopOrBottom { player, .. }
             | GameEvent::ValueChosen { player, .. }
             | GameEvent::Reveal { player, .. } => return Some(player),

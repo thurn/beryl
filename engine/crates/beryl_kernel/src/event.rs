@@ -106,6 +106,12 @@ pub enum Event<L: Layout = Small> {
         top: u8,
         bottom: u8,
     },
+    /// The public result of a surveil, without the identities or order of kept cards.
+    Surveil {
+        player: Seat,
+        top: u8,
+        graveyard: u8,
+    },
     /// A player put a card on the top (`top`) or the bottom of their library by their own
     /// choice (see [CR 608.2d]): "the player announces these while applying the effect." The
     /// public result of the choice, without the card's identity.

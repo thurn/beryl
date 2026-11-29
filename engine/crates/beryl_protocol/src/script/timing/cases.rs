@@ -255,9 +255,10 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
             Notice::Turn { .. } => Some("turn banner"),
             // The pill naming the end of a library the opponent chose or a value a player
             // chose stands as long as a scry's.
-            Notice::Scry { .. } | Notice::TopOrBottom { .. } | Notice::Chosen { .. } => {
-                Some("scry pill")
-            }
+            Notice::Scry { .. }
+            | Notice::Surveil { .. }
+            | Notice::TopOrBottom { .. }
+            | Notice::Chosen { .. } => Some("scry pill"),
             Notice::Coin { .. } => Some("coin"),
             _ => None,
         },

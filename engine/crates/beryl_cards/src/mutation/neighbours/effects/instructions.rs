@@ -412,22 +412,24 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                 &mut add,
             );
         }
-        Effect::Mill { player, count } => {
-            player_count(
-                player,
-                count,
-                |player, count| Effect::Mill { player, count },
-                &mut add,
-            );
-        }
-        Effect::Scry { player, count } => {
-            player_count(
-                player,
-                count,
-                |player, count| Effect::Scry { player, count },
-                &mut add,
-            );
-        }
+        Effect::Mill { player, count } => player_count(
+            player,
+            count,
+            |player, count| Effect::Mill { player, count },
+            &mut add,
+        ),
+        Effect::Scry { player, count } => player_count(
+            player,
+            count,
+            |player, count| Effect::Scry { player, count },
+            &mut add,
+        ),
+        Effect::Surveil { player, count } => player_count(
+            player,
+            count,
+            |player, count| Effect::Surveil { player, count },
+            &mut add,
+        ),
         Effect::ManifestDread(player) => {
             for (name, player) in players(player) {
                 add(Kind::EffectPlayers, name, Effect::ManifestDread(player));

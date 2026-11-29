@@ -265,6 +265,7 @@ fn times<L: Layout>(e: &Event<L>) -> u8 {
         | Event::Damage { .. }
         | Event::DrawCard { .. }
         | Event::Scry { .. }
+        | Event::Surveil { .. }
         | Event::TopOrBottom { .. }
         | Event::ValueChosen { .. }
         | Event::PermanentAffected { .. }

@@ -638,7 +638,7 @@ impl<L: Layout> Expert<'_, L> {
                 let slot = d.about.min(|slot| slot)?;
                 (self.whose(slot), self.obs().object(slot).zone())
             }
-            Purpose::Scry => (self.me(), Zone::Library),
+            Purpose::Scry | Purpose::Surveil => (self.me(), Zone::Library),
             _ => return None,
         };
         // Our library: dying, the answer we can cast now.

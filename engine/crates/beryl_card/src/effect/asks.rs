@@ -19,6 +19,7 @@ impl Effect {
             | Effect::Discard { .. }
             | Effect::DiscardUpTo { .. }
             | Effect::Scry { .. }
+            | Effect::Surveil { .. }
             | Effect::Explore(_)
             // Over or under is chosen as it resolves.
             | Effect::Mutate(_)
@@ -212,6 +213,7 @@ impl Effect {
             | Effect::DiscardAtRandom { .. }
             | Effect::Mill { .. }
             | Effect::Scry { .. }
+            | Effect::Surveil { .. }
             | Effect::Explore(_)
             | Effect::ManifestDread(_)
             | Effect::Subgame

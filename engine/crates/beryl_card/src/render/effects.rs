@@ -13,7 +13,7 @@ use super::clauses::prefix;
 use crate::ability::Behavior;
 use crate::continuous::Duration;
 use crate::cost::Cost;
-use crate::effect::{Effect, Objects, Players, Recipients};
+use crate::effect::{Amount, Effect, Objects, Players, Recipients};
 
 impl Ctx {
     /// The clauses an effect says, each a sentence once capitalized and closed: "draw three
@@ -183,6 +183,21 @@ impl Ctx {
             }
             Effect::Scry { player, count } => {
                 vec![self.clause(player, ("scry", "scries"), |c| c.amount(count))]
+            }
+            Effect::Surveil { player, count } => {
+                self.done_this_way = Some("put into your graveyard");
+                let clause = self.clause(player, ("surveil", "surveils"), |c| c.amount(count));
+                vec![match (player, count) {
+                    (Players::You, Amount::Fixed(1)) => format!(
+                        "{clause}. (Look at the top card of your library. You may put it into your graveyard.)"
+                    ),
+                    (Players::You, Amount::Fixed(n @ 2..)) => format!(
+                        "{clause}. (Look at the top {} cards of your library, then put any number of \
+                         them into your graveyard and the rest on top of your library in any order.)",
+                        super::words::number(n)
+                    ),
+                    _ => clause,
+                }]
             }
             Effect::FlipCoin(player) => {
                 vec![self.clause(player, ("flip", "flips"), |_| "a coin".to_owned())]

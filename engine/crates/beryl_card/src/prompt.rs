@@ -378,6 +378,9 @@ purposes! {
     Modes = "modes" => Mode,
     /// Cards from a reveal, up to one of each card type.
     TakeByType = "take-by-type" => Pick,
+    /// Cards looked at from a library, dealt between the graveyard and the library's top
+    /// (see CR 701.25a).
+    Surveil = "surveil" => Split,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

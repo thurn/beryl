@@ -333,6 +333,11 @@ pub enum Effect {
     /// means to look at the top N cards of your library, then put any number of them on the
     /// bottom of your library in any order and the rest on top of your library in any order."
     Scry { player: Players, count: Amount },
+    /// "[Player] surveils [count]"
+    /// ([CR 701.25a](https://yawgatog.com/resources/magic-rules/#R70125a)): "look at the
+    /// top N cards of your library, then put any number of them into your graveyard and
+    /// the rest on top of your library in any order."
+    Surveil { player: Players, count: Amount },
     /// "[Permanents] explore"
     /// ([CR 701.44a](https://yawgatog.com/resources/magic-rules/#R70144a)): "that permanent's
     /// controller reveals the top card of their library. If a land card is revealed this

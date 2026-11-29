@@ -417,6 +417,7 @@ impl<'a> Builder<'a> {
             } => self.affect(slot, impact, controller == source_controller, cause),
             GameEvent::CoinFlip { .. }
             | GameEvent::Scry { .. }
+            | GameEvent::Surveil { .. }
             | GameEvent::TopOrBottom { .. }
             | GameEvent::ValueChosen { .. } => {
                 if let Some(notice) = notice(&events[i]) {
@@ -742,6 +743,15 @@ fn notice(event: &GameEvent) -> Option<Notice> {
             player,
             top,
             bottom,
+        }),
+        GameEvent::Surveil {
+            player,
+            top,
+            graveyard,
+        } => Some(Notice::Surveil {
+            player,
+            top,
+            graveyard,
         }),
         // The viewer's own choice needs no telling.
         GameEvent::TopOrBottom {

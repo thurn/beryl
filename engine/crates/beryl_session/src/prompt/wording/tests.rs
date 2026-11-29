@@ -143,7 +143,7 @@ fn every_purpose_and_button_has_words() {
             let library = matches!(place, Place::Top | Place::OnTop | Place::Bottom);
             let ordered = purpose.shape() == Shape::Order
                 || (purpose.shape() == Shape::Split
-                    && purpose != Purpose::Scry
+                    && !matches!(purpose, Purpose::Scry | Purpose::Surveil)
                     && part == Part::Second
                     && library);
             assert_eq!(

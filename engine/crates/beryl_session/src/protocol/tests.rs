@@ -315,3 +315,219 @@ fn modal_spell_choices_and_stack_text_from_both_seats() {
         }
     }
 }
+
+fn game_at_surveil() -> (
+    beryl_engine::GameTable,
+    beryl_engine::State,
+    beryl_engine::Scratch,
+    beryl_engine::Decision,
+) {
+    use beryl_card::definition::Shape;
+    use beryl_card::effect::build::{surveil, you};
+    use beryl_engine::card::{Ability, CardDef, Face, Purpose, Types};
+    use beryl_engine::{
+        CardTable, Choice, Decklist, Format, GameTable, Opt, Profile, Replay, Scratch, State, Step,
+        apply, next,
+    };
+
+    static SPELL: CardDef = CardDef {
+        name: "Test Surveil",
+        shape: Shape::Single,
+        faces: &[Face {
+            types: Types::SORCERY,
+            abilities: &[Ability::spell().effect(&surveil(you(), 2))],
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    static LAND: CardDef = CardDef {
+        name: "Test Surveil Land",
+        shape: Shape::Single,
+        faces: &[Face {
+            types: Types::LAND,
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    static CARDS: CardTable = CardTable::new(&[&SPELL, &LAND]);
+    const DECK: &Decklist = &[(20, "Test Surveil"), (20, "Test Surveil Land")];
+    let table = GameTable::new(Format::CONSTRUCTED, &CARDS, [DECK, DECK]).unwrap();
+    let mut state = State::new(&table, 5, Profile::EXACT).unwrap();
+    let mut scratch = Scratch::recording();
+    let mut cast = false;
+    let decision = loop {
+        let Step::Decide(d) = next(&mut state, &table, &mut scratch, &mut Replay) else {
+            panic!("the game ended before surveil");
+        };
+        if d.prompt.purpose == Purpose::Surveil {
+            break d;
+        }
+        let choose = (0..u16::try_from(d.len()).unwrap())
+            .map(Choice)
+            .find(|&c| !cast && matches!(d.candidates.option(c), Some(Opt::Cast { .. })));
+        cast |= choose.is_some();
+        apply(
+            &mut state,
+            &table,
+            &mut scratch,
+            &mut Replay,
+            choose.unwrap_or(Choice(0)),
+        );
+    };
+    (table, state, scratch, decision)
+}
+
+fn assert_surveil_prompt(local: &super::PlayerView, [sent, kept]: [super::ObjectId; 2]) {
+    use super::Status;
+    use beryl_engine::card::Purpose;
+
+    let Status::Deciding {
+        decision: local_decision,
+    } = &local.status
+    else {
+        panic!("surveil did not open a prompt");
+    };
+    assert_eq!(local_decision.prompt.purpose, Purpose::Surveil);
+    assert_eq!(local_decision.prompt.title, "Surveil");
+    assert_eq!(local_decision.prompt.words.piles, ["Graveyard", "Library"]);
+    assert_eq!(local_decision.prompt.words.confirm, "Done");
+    assert!(
+        local
+            .objects
+            .iter()
+            .filter(|card| [sent, kept].contains(&card.slot))
+            .all(|card| card.name.is_some())
+    );
+}
+
+fn assert_surveil_flight(
+    script: &crate::script::Script,
+    sent_id: super::ObjectId,
+    kept_id: super::ObjectId,
+) {
+    use super::{Side, ZoneName};
+    use crate::script::{Act, Notice};
+
+    assert!(!script.beats.iter().flatten().any(|step| {
+        step.act
+            .object()
+            .is_some_and(|card| card.slot == kept_id && card.name.is_some())
+    }));
+    assert!(script.beats.iter().flatten().any(|step| matches!(
+        &step.act, Act::Fly { object, from: ZoneName::Library, .. }
+            if object.slot == sent_id && object.zone == ZoneName::Graveyard && object.name.is_some()
+    )));
+    assert!(script.beats.iter().flatten().any(|step| matches!(
+        step.act,
+        Act::Announce {
+            notice: Notice::Surveil {
+                player: Side::Opponent,
+                top: 1,
+                graveyard: 1
+            }
+        }
+    )));
+}
+
+#[test]
+fn surveil_shows_kept_cards_only_to_the_looking_seat() {
+    use super::{
+        CardHandling, DecisionId, Moment, ObjectId, SessionId, Side, StopsSetting, ZoneName,
+        player_view,
+    };
+    use crate::script::{Act, Heard, Screen, Span};
+    use beryl_engine::card::Purpose;
+    use beryl_engine::{Choice, Observation, Opt, Replay, State, Step, apply, next, view};
+    use beryl_engine::{SlotId, two_player::TwoPlayerSeat as _};
+
+    let (table, mut state, mut scratch, decision) = game_at_surveil();
+    let player = decision.player;
+    let opponent = decision.decider.opponent();
+    let shown = view(&state, &table, &mut scratch);
+    let top: Vec<_> = shown.library_cards_from_top(player).take(2).collect();
+    let [sent, kept] = [top[0], top[1]].map(|slot| ObjectId(slot.num()));
+    let make_view =
+        |state: &State, seat, moment: Moment<'_>, events: &[beryl_engine::event::Event]| {
+            player_view(
+                &table,
+                Observation::new(state, seat),
+                moment,
+                StopsSetting::default(),
+                events,
+            )
+        };
+    let local = make_view(
+        shown,
+        player,
+        Moment::Deciding(
+            DecisionId {
+                session: SessionId(1),
+                seq: 1,
+            },
+            &decision,
+            None,
+        ),
+        &[],
+    );
+    assert_surveil_prompt(&local, [sent, kept]);
+    let mut screen = Screen::default();
+    screen.script(
+        &make_view(&state, opponent, Moment::Playing, &[]),
+        &Heard::default(),
+    );
+    let watching = make_view(
+        shown,
+        opponent,
+        Moment::Thinking {
+            resolving: None,
+            decision: Some(&decision),
+        },
+        &[],
+    );
+    let handling = CardHandling::Library {
+        side: Side::Opponent,
+        count: Some(2),
+        scry: Some(true),
+    };
+    assert_eq!(watching.handling, Some(handling));
+    assert!(
+        watching
+            .objects
+            .iter()
+            .filter(|card| [sent, kept].contains(&card.slot))
+            .all(|card| card.name.is_none())
+    );
+    let script = screen.script(&watching, &Heard::default());
+    assert!(script.beats.iter().flatten().any(|step| matches!(
+        step.act, Act::Lift { span: Span::Begin, handling: lift } if lift == handling
+    )));
+
+    scratch.events.drain();
+    // The first non-Done option takes one of the viewed cards.
+    let Some(Opt::Object(slot)) = decision.candidates.option(Choice(1)) else {
+        panic!("surveil did not offer a viewed card");
+    };
+    let sent_id = ObjectId(slot.num());
+    let kept_id = if sent == sent_id { kept } else { sent };
+    apply(&mut state, &table, &mut scratch, &mut Replay, Choice(1));
+    let Step::Decide(next_decision) = next(&mut state, &table, &mut scratch, &mut Replay) else {
+        panic!("the game ended before the second surveil choice");
+    };
+    assert_eq!(next_decision.prompt.purpose, Purpose::Surveil);
+    apply(&mut state, &table, &mut scratch, &mut Replay, Choice(0));
+    assert!(matches!(
+        next(&mut state, &table, &mut scratch, &mut Replay),
+        Step::Decide(_)
+    ));
+    let events: Vec<_> = scratch.events.drain().collect();
+    let after = make_view(&state, opponent, Moment::Playing, &events);
+    assert!(after.objects.iter().any(|card| card.slot == sent_id
+        && card.zone == ZoneName::Graveyard
+        && card.name.is_some()));
+    assert!(
+        after.objects.iter().any(|card| card.slot == kept_id
+            && card.zone == ZoneName::Library
+            && card.name.is_none())
+    );
+    assert_surveil_flight(&screen.script(&after, &Heard::default()), sent_id, kept_id);
+}

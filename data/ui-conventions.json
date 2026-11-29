@@ -470,7 +470,7 @@
     {
       "kind": "settled",
       "name": "Cards the opponent looks at",
-      "rule": "They come off the top of their library face down at library size and lie beside it; a top-bound card slides back onto the library and a bottom-bound one slides away from it, to either side. A pill above their avatar reads \"Scry: 1 top, 1 bottom.\" for about 3 s.",
+      "rule": "They come off the top of their library face down at library size and lie beside it; a top-bound card slides back onto the library and a bottom-bound one slides away from it, to either side. A surveilled card sent to the graveyard moves there face up, and a card kept on top stays face down. A pill above their avatar gives the result for about 3 s.",
       "reports": [
         "by-pv6p",
         "by-yfb2",
@@ -494,6 +494,10 @@
           {
             "recording": "IEXcjBn3BXk",
             "time": "33:32.3"
+          },
+          {
+            "recording": "9-iWvWANENU",
+            "time": "14:01.3"
           }
         ]
       }

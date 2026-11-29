@@ -111,7 +111,8 @@ impl Split {
             cards.reverse();
         }
         let stays = matches!(rest, Some(PlaceName::Top | PlaceName::Bottom));
-        let chooses = first && stays && matches!(picks(to), Picks::Any);
+        let chooses =
+            purpose != Purpose::Surveil && first && stays && matches!(picks(to), Picks::Any);
         Some(Split {
             dealt: cards.clone(),
             chooses,

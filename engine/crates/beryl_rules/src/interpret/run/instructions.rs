@@ -14,7 +14,7 @@ use beryl_card::Effect;
 
 use crate::actions::{
     attach, coins, counter, destroy, discard, exile, explore, fateseal, manifest_dread, meld, mill,
-    regenerate, sacrifice, scry, search, shuffle, tap, transform,
+    regenerate, sacrifice, scry, search, shuffle, surveil, tap, transform,
 };
 use crate::card::Stop;
 use crate::casting::{payment, start};
@@ -183,6 +183,7 @@ impl<L: Layout> Run<'_, '_, L> {
             }
             Effect::Mill { player, count } => mill::instruction(self, player, count)?,
             Effect::Scry { player, count } => scry::instruction(self, player, count)?,
+            Effect::Surveil { player, count } => surveil::instruction(self, player, count)?,
             Effect::Explore(objects) => explore::instruction(self, objects)?,
             Effect::Mutate(objects) => crate::objects::mutate::instruction(self, objects)?,
             Effect::ManifestDread(players) => manifest_dread::instruction(self, players)?,

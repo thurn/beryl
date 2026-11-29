@@ -43,6 +43,7 @@ impl Place {
     pub const fn of(notice: &Notice) -> Self {
         match notice {
             Notice::Scry { player, .. }
+            | Notice::Surveil { player, .. }
             | Notice::TopOrBottom { player, .. }
             | Notice::Chosen { player, .. } => Self::Pill(*player),
             Notice::Coin { .. } => Self::Coin,
@@ -74,7 +75,10 @@ impl Fade {
     pub const fn of(notice: &Notice, tuning: Notices) -> Self {
         let shares = match notice {
             Notice::Turn { .. } => tuning.turn,
-            Notice::Scry { .. } | Notice::TopOrBottom { .. } | Notice::Chosen { .. } => tuning.pill,
+            Notice::Scry { .. }
+            | Notice::Surveil { .. }
+            | Notice::TopOrBottom { .. }
+            | Notice::Chosen { .. } => tuning.pill,
             _ => tuning.banner,
         };
         // The turn banner starts at 0.93 scale and sinks toward the active player at its end.

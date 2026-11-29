@@ -102,10 +102,10 @@ pub(super) fn uncapitalized(text: &str) -> String {
     }
 }
 
-/// `text` as one sentence: capitalized, with a full stop unless it has one.
+/// Capitalizes `text` and adds a full stop if its text or reminder lacks one.
 pub(super) fn sentence(text: &str) -> String {
     let text = capitalized(text.trim());
-    if text.is_empty() || text.ends_with('.') || text.ends_with('"') {
+    if text.is_empty() || text.ends_with('.') || text.ends_with('"') || text.ends_with(".)") {
         text
     } else {
         format!("{text}.")

@@ -260,6 +260,7 @@ fn pair(act: &Act, found: &Found<'_>) -> [Option<Cue>; 2] {
                 | Notice::Rewind { .. }
                 | Notice::Game { .. }
                 | Notice::Scry { .. }
+                | Notice::Surveil { .. }
                 | Notice::TopOrBottom { .. }
                 | Notice::Chosen { .. } => None,
             },
@@ -382,6 +383,7 @@ pub fn side_of(step: &Step, table: &Played) -> Option<Side> {
         Act::Announce { notice } => match notice {
             Notice::Turn { active } => Some(*active),
             Notice::Scry { player, .. }
+            | Notice::Surveil { player, .. }
             | Notice::TopOrBottom { player, .. }
             | Notice::Chosen { player, .. }
             | Notice::Coin { player, .. } => Some(*player),

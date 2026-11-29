@@ -66,6 +66,7 @@ impl Effect {
             | Effect::DiscardAtRandom { .. }
             | Effect::Mill { .. }
             | Effect::Scry { .. }
+            | Effect::Surveil { .. }
             | Effect::PutBack { .. }
             | Effect::PutAnyOnBottom { .. }
             | Effect::ShuffleInto { .. }
