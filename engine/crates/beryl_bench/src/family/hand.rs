@@ -1,15 +1,16 @@
 //! Convoke's cost is read from spells in hand, before they are cast. Its controls
 //! replace those spells as well as the family's permanents and stack spells.
 
-use super::{CardIx, Choice, Decision, GameTable, InTable, Keywords, Observation, State};
+use super::{Choice, Decision, GameTable, InTable, Keywords, Layout, Observation, State};
 use beryl_engine::card::{Colors, Types};
+use beryl_engine::layout::Queue;
 use beryl_engine::state::StackEntry;
 
-pub(super) fn objects(
-    s: &State,
+pub(super) fn objects<L: Layout>(
+    s: &State<L>,
     t: &GameTable,
     family: &InTable,
-) -> Vec<(beryl_engine::Slot, CardIx)> {
+) -> Vec<(L::Slot, L::Card)> {
     let mut found = Vec::new();
     for owner in s.players().in_seat_order() {
         for &slot in s.hand_by_definition(owner).as_slice() {
@@ -56,7 +57,13 @@ pub(super) fn eligible(s: &State, t: &GameTable, family: &InTable) -> bool {
 
 /// A decision offered while casting a convoke spell was built with convoke. Its
 /// stand-in may not be payable, so applying that decision to the control is invalid.
-pub(super) fn casting(s: &State, t: &GameTable, family: &InTable, d: &Decision, c: Choice) -> bool {
+pub(super) fn casting<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    family: &InTable,
+    d: &Decision<L>,
+    c: Choice,
+) -> bool {
     if let Some(beryl_engine::Opt::Cast { slot, .. }) = d.candidates.option(c)
         && objects(s, t, family).iter().any(|&(hand, _)| hand == slot)
     {

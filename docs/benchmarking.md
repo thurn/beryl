@@ -154,8 +154,7 @@ it is in play. The present-cost gate measures what it costs while one is:
   Giant, Valakut Awakening and Delver of Secrets (and Mountains, so the red
   halves can be cast), `levels` The Eldest Reborn, Wizard Class, Case of the
   Crimson Pulse and Student of Warfare, `face-down` Exalted Angel and Gathan
-  Raiders (not Illusionary Mask, whose rollouts outgrow `Small` as soon as it
-  spends mana on X), and `outside` Burning Wish and Lurrus of the Dream-Den,
+  Raiders, and `outside` Burning Wish and Lurrus of the Dream-Den,
   `turn-structure` Time Stop, Paradox Haze, Relentless Assault and Time Vault
   (ending the turn, additional upkeep, combat phases and an extra turn), and
   `restart` Karn Liberated, three copies, `cast-in-resolution` Bloodbraid Elf,
@@ -190,6 +189,11 @@ it is in play. The present-cost gate measures what it costs while one is:
   the choice to both and advances each to the next decision. The rollout goes on
   from S and S' is dropped. A step whose choice S' does not offer is left out of
   both sums and counted as skipped.
+- **Each rollout uses one layout.** An unmeasured preflight plays the seeded
+  start under the rollout policy in `Small`. If it ends in `Stalled(Capacity)`,
+  the benchmark widens the original start to `Large` and pairs the full replay
+  in that layout, including the transitions before the stall. Otherwise it pairs
+  the rollout in `Small`.
 - **The control has its own table** (`family::control_table`): the same cards
   under the same indices, with the capabilities
   (`beryl_engine::table::Capability`) the game would have if no card of the
@@ -220,10 +224,9 @@ it is in play. The present-cost gate measures what it costs while one is:
   It fails when the ratio passes the verifier's limit in `count-gate.toml`, or
   when more than a tenth of the steps were skipped, since the ratio then
   describes too few of them. The steps come from `benches/family_steps.rs`,
-  which runs the same rollouts natively and also prints the rollouts that ended
-  in `Stalled(Capacity)` (a list filled, so a `Large` game would have gone on)
-  and the layer recomputes per step. Ignite lists each family with a bar as
-  `counts:family/<name>`.
+  which runs the same rollouts natively and also reports starts and pairs
+  measured in `Large`, any capacity stalls that remain after replay, and layer
+  recomputes. Ignite lists each family with a bar as `counts:family/<name>`.
 
 The ARM64 Lima measurements from 2026-11-25 used Callgrind's function-entry
 toggles. Callgrind treated successive calls as recursive and kept collecting

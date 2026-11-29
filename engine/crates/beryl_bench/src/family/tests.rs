@@ -67,11 +67,8 @@ fn family_corpora_are_deterministic_and_full() {
 
 /// Each family pairs nearly all its steps, which `just count-gate --family` needs (it fails
 /// past a tenth skipped, `SKIPPED_LIMIT` in `tools/src/beryl_tools/count_gate.py`); the
-/// do-nothing family pairs every one; no rollout stalls on a full fixed-capacity list, whose
-/// steps would not be what a `Large` game costs, unless a card of the family records the mana
-/// spent on an ability's X (`Capability::SpentOnX`, Illusionary Mask): only `Large` holds that
-/// record, so every activation for X above 0 stalls a `Small` rollout, and the family is
-/// measured up to it; the control's steps keep the engine's invariants on the control's table,
+/// do-nothing family pairs every one in `Small`; every rollout finishes after widening if
+/// needed; the control's steps keep the engine's invariants on the control's table,
 /// which `roll_paired` checks in a debug build; and the counts are the same on a second run,
 /// since the gate compares counts from separate runs. The exact counts are not pinned: they
 /// move with every change to the engine or the rollout policy, and the corpora are checked by
@@ -89,10 +86,9 @@ fn families_pair_their_steps() {
         );
         if f.name == "blank" {
             assert_eq!(p.skipped, 0, "{p:?}");
+            assert_eq!(p.large_rollouts, 0, "{p:?}");
         }
-        if !w.table.can(Capability::SpentOnX) {
-            assert_eq!(p.capacity_stalls, 0, "{}: {p:?}", f.name);
-        }
+        assert_eq!(p.capacity_stalls, 0, "{}: {p:?}", f.name);
         let boundaries = [
             (TransitionSide::Control, true),
             (TransitionSide::Control, false),

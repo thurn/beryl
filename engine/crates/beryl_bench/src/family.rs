@@ -13,6 +13,8 @@
 //! from S; S' is dropped. Rollouts with and without the family would play different games, and
 //! a game with more combat or more passes moves the instructions per decision by more than a
 //! mechanism does; a step from one state isolates the mechanism.
+//! A preflight plays each start in `Small` with collection off. A rollout that stalls for
+//! capacity is then paired from its original start widened into `Large`.
 //!
 //! The control replaces each permanent and spell of the family with its stand-in
 //! ([`stand_in`]), the same card with no static or triggered ability and no keyword, and ends
@@ -40,11 +42,11 @@ use beryl_engine::card::{
 };
 use beryl_engine::state::{Affects, Payload};
 use beryl_engine::{
-    CardIx, Choice, Decision, DecisionKind, Format, GameTable, Observation, Outcome, Profile,
-    Replay, Scratch, StallReason, State, Step, Stops, Zone, apply, apply_decided, next, observe,
-    rederive,
+    CardId, CardIx, Choice, Decision, DecisionKind, Format, GameTable, Layout, Observation,
+    Outcome, Profile, Replay, Scratch, StallReason, State, Step, Stops, Zone, apply, apply_decided,
+    next, observe, rederive,
 };
-use beryl_search::{Agent, AgentDecision, GreedyAgent, Inline, RolloutPolicy};
+use beryl_search::{Agent, AgentDecision, GreedyAgent, Inline, RolloutPolicy, rollout};
 use beryl_session::save::Chosen;
 
 use crate::rollout::SEED;
@@ -226,15 +228,15 @@ impl InTable {
         )
     }
 
-    fn stand_in_of(&self, card: CardIx) -> Option<CardIx> {
+    fn stand_in_of<C: CardId>(&self, card: C) -> Option<C> {
         self.pairs
             .iter()
-            .find(|&&(of, _)| of == card)
-            .map(|&(_, stand_in)| stand_in)
+            .find(|&&(of, _)| of.index() == card.index())
+            .map(|&(_, stand_in)| C::from_index(stand_in.index()))
     }
 
     /// The permanents and spells in `s` that are cards of the family, each with its stand-in.
-    fn objects(&self, s: &State) -> Vec<(beryl_engine::Slot, CardIx)> {
+    fn objects<L: Layout>(&self, s: &State<L>) -> Vec<(L::Slot, L::Card)> {
         let mut found = Vec::new();
         let mut look = |slot| {
             // A permanent or a spell always has an owner.
@@ -323,7 +325,12 @@ pub fn control_table(t: &GameTable, family: &InTable) -> GameTable {
 /// The swaps are recomputed under the present table `t` first: a list the layers keep only in
 /// a game with the capability, such as the effects that reach other zones, is rebuilt there
 /// without the family's, and a recompute under `tc` would leave it as it was.
-pub fn control(s: &State, t: &GameTable, tc: &GameTable, family: &InTable) -> Option<State> {
+pub fn control<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    tc: &GameTable,
+    family: &InTable,
+) -> Option<State<L>> {
     // A question about which of several legendary permanents to keep is asked of a state with
     // such a group, which the control has no longer if a copy by the family was in it.
     if matches!(s.pending(), beryl_engine::state::Pending::LegendRule { .. })
@@ -347,10 +354,10 @@ pub fn control(s: &State, t: &GameTable, tc: &GameTable, family: &InTable) -> Op
     }) {
         return None;
     }
-    let mut c = *s;
+    let mut c = s.clone();
     let mut board = c.board();
     for &(card, _) in &family.pairs {
-        board.end_effects_from(card);
+        board.end_effects_from(L::Card::from_index(card.index()));
     }
     // After the effects end: a permanent that was a copy by a card of the family is that card
     // again, and is swapped like any other.
@@ -432,12 +439,14 @@ impl FamilyWorkload {
 pub struct Pairing {
     /// Steps counted on both sides.
     pub paired: u64,
+    /// Of the paired steps, how many ran in `Large` on both sides.
+    pub large_paired: u64,
+    /// Starts replayed and measured in `Large` after the `Small` preflight stalled.
+    pub large_rollouts: u64,
     /// Steps left out of both: the control offered no candidate that does what the
     /// rollout's choice did, or its recompute had no room.
     pub skipped: u64,
-    /// Rollouts that ended in `Stalled(Capacity)`: a fixed-capacity list filled, which a game
-    /// in the `Large` layout would have gone on past. Their steps are in the sums, but a
-    /// state of `Small` that cannot go on is not what a `Large` one costs.
+    /// Measured rollouts that still ended in `Stalled(Capacity)` after widening.
     pub capacity_stalls: u64,
     /// `layer_recomputes` the present side's steps made, from the rollout's own counts.
     pub layer_recomputes: u64,
@@ -455,15 +464,15 @@ pub struct Pairing {
 /// the game advanced to its next decision. The final instruction prevents a tail call and keeps
 /// the two transition symbols distinct so their costs can be identified in a Callgrind profile.
 #[inline(never)]
-fn present_step(
-    s: &mut State,
+fn present_step<L: Layout>(
+    s: &mut State<L>,
     t: &GameTable,
-    x: &mut Scratch,
+    x: &mut Scratch<L>,
     a: &mut Inline<'_>,
-    d: &Decision,
+    d: &Decision<L>,
     c: Choice,
     mut measure: impl FnMut(bool),
-) -> Step {
+) -> Step<L> {
     measure(true);
     apply_decided(s, t, x, a, d, c);
     let after = next(s, t, x, a);
@@ -474,15 +483,15 @@ fn present_step(
 
 /// [`present_step`] on the control state: the transition the control side counts.
 #[inline(never)]
-fn control_step(
-    s: &mut State,
+fn control_step<L: Layout>(
+    s: &mut State<L>,
     t: &GameTable,
-    x: &mut Scratch,
+    x: &mut Scratch<L>,
     a: &mut Inline<'_>,
-    d: &Decision,
+    d: &Decision<L>,
     c: Choice,
     mut measure: impl FnMut(bool),
-) -> Step {
+) -> Step<L> {
     measure(true);
     apply_decided(s, t, x, a, d, c);
     let after = next(s, t, x, a);
@@ -493,15 +502,15 @@ fn control_step(
 
 /// Advances the control to its decision and matches the rollout's choice there.
 /// Returns `None` when the control cannot make an equivalent choice.
-fn match_control_choice(
+fn match_control_choice<L: Layout>(
     w: &FamilyWorkload,
-    s: &State,
-    d: &Decision,
+    s: &State<L>,
+    d: &Decision<L>,
     c: Choice,
-    sc: &mut State,
-    xc: &mut Scratch,
+    sc: &mut State<L>,
+    xc: &mut Scratch<L>,
     a: &mut Inline<'_>,
-) -> Option<(Decision, Choice)> {
+) -> Option<(Decision<L>, Choice)> {
     if w.in_table.hand && hand::casting(s, &w.table, &w.in_table, d, c) {
         return None;
     }
@@ -544,10 +553,42 @@ pub enum TransitionSide {
 
 /// Rolls out the same pairs as [`roll_paired`], calling `measure(side, true)` immediately
 /// before each paired transition and `measure(side, false)` immediately after it.
+/// Each start is played in `Small` with collection off first. If that game stalls for capacity,
+/// both sides are measured from the widened start.
 pub fn roll_paired_with_measurement(
     w: &FamilyWorkload,
     mut measure: impl FnMut(TransitionSide, bool),
 ) -> Pairing {
+    let mut preflight = Scratch::unchecked();
+    // Check the control in debug builds because its table has fewer capabilities than the
+    // table the game was dealt on.
+    let (mut x, mut xc) = (Scratch::unchecked(), Scratch::new());
+    let mut wide = None;
+    let mut pairing = Pairing::default();
+    for start in &w.starts {
+        let mut s = *start;
+        let outcome = rollout(&mut s, &w.table, &mut preflight, &w.policy);
+        if outcome == Outcome::Stalled(StallReason::Capacity) {
+            let (x, xc) = wide.get_or_insert_with(|| (Scratch::unchecked(), Scratch::new()));
+            let before = pairing.paired;
+            roll_start(w, start.widen(), x, xc, &mut pairing, &mut measure);
+            pairing.large_paired += pairing.paired - before;
+            pairing.large_rollouts += 1;
+        } else {
+            roll_start(w, *start, &mut x, &mut xc, &mut pairing, &mut measure);
+        }
+    }
+    pairing
+}
+
+fn roll_start<L: Layout>(
+    w: &FamilyWorkload,
+    mut s: State<L>,
+    x: &mut Scratch<L>,
+    xc: &mut Scratch<L>,
+    pairing: &mut Pairing,
+    measure: &mut impl FnMut(TransitionSide, bool),
+) {
     let t = &w.table;
     let mut a = Inline {
         policy: &w.policy,
@@ -557,67 +598,55 @@ pub fn roll_paired_with_measurement(
         policy: &w.policy,
         t: &w.control_table,
     };
-    // The control side is checked in a debug build ([`Scratch::new`]): its states run on a
-    // table with fewer capabilities than the game they were cut from, and a step that reaches
-    // a path the table switched off would be counted wrong. A release build checks neither.
-    let mut xc = Scratch::new();
-    let mut x = Scratch::unchecked();
-    let mut pairing = Pairing::default();
-    for start in &w.starts {
-        let mut s = *start;
-        let mut step = next(&mut s, t, &mut x, &mut a);
-        let mut before = x.counts.layer_recomputes;
-        let mut copies = x.counts.state_copies;
-        while let Step::Decide(d) = step {
-            let c = w.policy.choose(t, Observation::new(&s, d.decider), &d);
-            let paired = control(&s, t, &w.control_table, &w.in_table).is_some_and(|mut sc| {
-                let Some((dc, cc)) = match_control_choice(w, &s, &d, c, &mut sc, &mut xc, &mut ac)
-                else {
-                    return false;
-                };
-                black_box(control_step(
-                    &mut sc,
-                    &w.control_table,
-                    &mut xc,
-                    &mut ac,
-                    &dc,
-                    cc,
-                    |collecting| measure(TransitionSide::Control, collecting),
-                ));
-                true
+    let control_before = xc.counts;
+    let mut step = next(&mut s, t, x, &mut a);
+    let before = x.counts;
+    while let Step::Decide(d) = step {
+        let c = w.policy.choose(t, Observation::new(&s, d.decider), &d);
+        let paired = control(&s, t, &w.control_table, &w.in_table).is_some_and(|mut sc| {
+            let Some((dc, cc)) = match_control_choice(w, &s, &d, c, &mut sc, xc, &mut ac) else {
+                return false;
+            };
+            black_box(control_step(
+                &mut sc,
+                &w.control_table,
+                xc,
+                &mut ac,
+                &dc,
+                cc,
+                |collecting| measure(TransitionSide::Control, collecting),
+            ));
+            true
+        });
+        if paired {
+            pairing.paired += 1;
+            step = present_step(&mut s, t, x, &mut a, &d, c, |collecting| {
+                measure(TransitionSide::Present, collecting);
             });
-            if paired {
-                pairing.paired += 1;
-                step = present_step(&mut s, t, &mut x, &mut a, &d, c, |collecting| {
-                    measure(TransitionSide::Present, collecting);
-                });
-            } else {
-                pairing.skipped += 1;
-                step = next_unpaired(&mut s, t, &mut x, &mut a, &d, c);
-            }
-            pairing.layer_recomputes += x.counts.layer_recomputes - before;
-            before = x.counts.layer_recomputes;
-            pairing.transactions += x.counts.state_copies - copies;
-            copies = x.counts.state_copies;
-        }
-        if matches!(step, Step::Over(Outcome::Stalled(StallReason::Capacity))) {
-            pairing.capacity_stalls += 1;
+        } else {
+            pairing.skipped += 1;
+            step = next_unpaired(&mut s, t, x, &mut a, &d, c);
         }
     }
-    pairing.control_layer_recomputes = xc.counts.layer_recomputes;
-    pairing.control_transactions = xc.counts.state_copies;
-    pairing
+    pairing.layer_recomputes += x.counts.layer_recomputes - before.layer_recomputes;
+    pairing.transactions += x.counts.state_copies - before.state_copies;
+    pairing.control_layer_recomputes +=
+        xc.counts.layer_recomputes - control_before.layer_recomputes;
+    pairing.control_transactions += xc.counts.state_copies - control_before.state_copies;
+    if matches!(step, Step::Over(Outcome::Stalled(StallReason::Capacity))) {
+        pairing.capacity_stalls += 1;
+    }
 }
 
 /// The rollout's transition when the control has no matching choice.
-fn next_unpaired(
-    s: &mut State,
+fn next_unpaired<L: Layout>(
+    s: &mut State<L>,
     t: &GameTable,
-    x: &mut Scratch,
+    x: &mut Scratch<L>,
     a: &mut Inline<'_>,
-    d: &Decision,
+    d: &Decision<L>,
     c: Choice,
-) -> Step {
+) -> Step<L> {
     apply_decided(s, t, x, a, d, c);
     next(s, t, x, a)
 }
