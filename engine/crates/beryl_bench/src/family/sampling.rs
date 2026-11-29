@@ -7,7 +7,10 @@ use beryl_engine::card::Types;
 /// The first swap of the swarm workload is the landfall creature. Keep a position where its
 /// controller has reached the six-land copy threshold.
 fn has_six_lands(s: &State, t: &GameTable, family: &InTable) -> bool {
-    let name = t.def(family.pairs[0].0).name;
+    let Some(card) = family.swarm else {
+        return false;
+    };
+    let name = t.def(card).name;
     s.permanents_with_derived().any(|(slot, _)| {
         s.definition_name(t, slot) == name
             && s.permanents_with_derived()
@@ -82,7 +85,7 @@ pub(super) fn cut(t: &GameTable, family: &InTable, seed: u64, out: &mut Vec<Stat
 
 /// Select a full corpus while retaining both types of lending when the games reach them.
 pub(super) fn select(positions: &mut Vec<State>, table: &GameTable, in_table: &InTable) {
-    if in_table.swarm && positions.len() > POSITIONS {
+    if in_table.swarm.is_some() && positions.len() > POSITIONS {
         let late = positions
             .iter()
             .find(|s| has_six_lands(s, table, in_table))

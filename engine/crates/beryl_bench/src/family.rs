@@ -195,8 +195,8 @@ pub struct InTable {
     board_groups: &'static [&'static [&'static str]],
     /// Minimum grant rows required in a sampled position.
     pub min_grants: usize,
-    /// Keep a late landfall position in the swarm corpus.
-    pub swarm: bool,
+    /// The landfall card whose controller must have six lands in a sampled position.
+    pub swarm: Option<CardIx>,
 }
 
 impl InTable {
@@ -207,7 +207,7 @@ impl InTable {
         let stand_ins: Vec<&'static CardDef> = cards.iter().map(|&def| stand_in(def)).collect();
         let t = GameTable::with_extra(Format::CONSTRUCTED, &CARDS, [&deck, &deck], &stand_ins)
             .expect("the family's deck makes a table");
-        let pairs = cards
+        let pairs: Vec<_> = cards
             .iter()
             .zip(&stand_ins)
             .map(|(&card, &stand_in)| {
@@ -217,6 +217,7 @@ impl InTable {
                 )
             })
             .collect();
+        let swarm = (family.name == "swarm").then(|| pairs[0].0);
         (
             t,
             InTable {
@@ -226,7 +227,7 @@ impl InTable {
                 lent_abilities: family.name == "lent-abilities",
                 board_groups: family.board_groups,
                 min_grants: if family.name == "grants" { 4 } else { 0 },
-                swarm: family.name == "swarm",
+                swarm,
             },
         )
     }
@@ -401,7 +402,8 @@ impl FamilyWorkload {
         let (table, in_table) = InTable::table(family);
         let mut positions = Vec::new();
         for game in 0..MAX_GAMES {
-            if positions.len() >= POSITIONS && !in_table.lent_abilities && !in_table.swarm {
+            if positions.len() >= POSITIONS && !in_table.lent_abilities && in_table.swarm.is_none()
+            {
                 break;
             }
             sampling::cut(&table, &in_table, SEED ^ (game << 1), &mut positions);
