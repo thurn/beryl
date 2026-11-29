@@ -631,7 +631,6 @@ impl Show {
             pointer: &|slot, camera, look| {
                 crate::pointer::look(pointer, slot, (now, camera), tuning, look);
             },
-            jostle: effects::shake::jostle(&self.active_effects, now, builder.tier()),
             now,
         };
         let revealed = self.lit.open().iter().filter_map(|open| match open.span {
