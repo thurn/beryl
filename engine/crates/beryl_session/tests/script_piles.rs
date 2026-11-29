@@ -9,7 +9,16 @@ use crate::common::fixtures::{
     TRINKET_MAGE_FINDS_MANA_CRYPT,
 };
 
-use beryl_protocol::protocol::ZoneName;
+use beryl_cards::CARDS;
+use beryl_cards::names::{COUNTERSPELL, ISLAND, OUST, PORTABLE_HOLE};
+use beryl_engine::state::{Continuous, Duration, Permission};
+use beryl_engine::{Observation, Seat, State, TurnStep, Zone, ZoneKey};
+use beryl_protocol::protocol::{ObjectId, ObjectView, PlayerView, Side, ZoneName};
+use beryl_protocol::script::Table;
+use beryl_scenario::Scenario;
+use beryl_session::StopsSetting;
+use beryl_session::protocol::{Moment, player_view};
+use beryl_session::script::{Heard, Screen};
 use common::{script, text, views};
 
 /// `fly` of a mill: the cards go from the library to the graveyard face up, together, and the
@@ -82,6 +91,112 @@ fn a_card_with_flashback_is_marked_castable_in_its_owners_view_alone() {
     owner[3..5].fill(true);
     assert_eq!(marked(0), owner);
     assert_eq!(marked(1), [false; 9]);
+}
+
+#[test]
+fn spellbinders_card_is_marked_from_exile_until_it_is_cast() {
+    let views = views(SPELLBINDER, |_, _, _| {});
+    let mut seen_in_exile = false;
+    for [other, owner] in &views {
+        assert!(other.objects.iter().all(|o| !o.castable_from_exile));
+        for object in &owner.objects {
+            let expected =
+                object.zone == ZoneName::Exile && object.name.as_deref() == Some(PORTABLE_HOLE);
+            assert_eq!(object.castable_from_exile, expected, "{object:?}");
+            seen_in_exile |= expected;
+        }
+    }
+    assert!(seen_in_exile);
+    assert!(views[10][1].objects.iter().any(|o| {
+        o.zone == ZoneName::Stack
+            && o.name.as_deref() == Some(PORTABLE_HOLE)
+            && !o.castable_from_exile
+    }));
+}
+
+#[test]
+fn an_exile_permission_marks_only_known_spells_for_its_holder_and_expires() {
+    let scenario = Scenario::new("One seat may cast another seat's exiled cards this turn")
+        .at(1, Seat::P1, TurnStep::PrecombatMain)
+        .exile(Seat::P1, &[PORTABLE_HOLE, OUST, ISLAND, COUNTERSPELL]);
+    let (table, mut state) = beryl_scenario::position(&CARDS, &scenario).unwrap();
+    let slot = |name| {
+        state
+            .zone(ZoneKey::Of(Seat::P1, Zone::Exile))
+            .filter(|slot| state.definition_name(&table, slot) == name)
+            .sole()
+            .unwrap()
+    };
+    let (known, hidden, land) = (slot(PORTABLE_HOLE), slot(OUST), slot(ISLAND));
+    state.forget(Seat::P0, hidden);
+    let terms = Permission {
+        player: Seat::P0,
+        increase: 2,
+        on_adventure: false,
+        replacement: None,
+    };
+    let source = state.card_behind(known).unwrap();
+    for slot in [known, hidden, land] {
+        state
+            .start_effect(
+                source,
+                Continuous::Cast(state.object_ref(slot), terms),
+                Duration::EndOfTurn,
+            )
+            .unwrap();
+    }
+    let view = |state: &State, seat| {
+        player_view(
+            &table,
+            Observation::new(state, seat),
+            Moment::Playing,
+            StopsSetting::SMART,
+            &[],
+        )
+    };
+    let active = view(&state, Seat::P0);
+    assert_eq!(active.turn.active, Side::Opponent);
+    let known = ObjectId::of(known);
+    let hidden = ObjectId::of(hidden);
+    let marked = |view: &PlayerView| {
+        view.objects
+            .iter()
+            .filter(|o| o.castable_from_exile)
+            .map(|o| o.slot)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(marked(&active), [known]);
+    assert!(
+        active
+            .objects
+            .iter()
+            .any(|o| o.slot == hidden && o.name.is_none())
+    );
+    assert!(marked(&view(&state, Seat::P1)).is_empty());
+
+    let mut screen = Screen::default();
+    let heard = Heard::default();
+    screen.script(&active, &heard);
+    state.expire(Duration::EndOfTurn);
+    let expired = view(&state, Seat::P0);
+    assert!(marked(&expired).is_empty());
+    let script = screen.script(&expired, &heard);
+    assert!(script.reset.is_none());
+    let mut shown = Table::of(&active);
+    for step in script.beats.iter().flatten() {
+        shown.apply(&step.act).unwrap();
+    }
+    let card = &shown.objects[&known];
+    assert_eq!(card.zone, ZoneName::Exile);
+    assert!(!card.castable_from_exile);
+
+    let old_record = serde_json::to_value(card).unwrap();
+    assert!(old_record.get("castableFromExile").is_none());
+    assert!(
+        !serde_json::from_value::<ObjectView>(old_record)
+            .unwrap()
+            .castable_from_exile
+    );
 }
 
 /// `fly` of a card cast from exile: from the pile Elite Spellbinder put it in to the stack.

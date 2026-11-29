@@ -194,15 +194,33 @@ pub fn player_view<L: Layout>(
     }
 }
 
-/// Puts `objects` in slot order and marks the viewer's own graveyard cards among them that
-/// they may cast from there, which the table shows in their hand. Whether a card may be cast
-/// that way is public: the graveyard is, and so is the effect that allowed it.
+/// Puts `objects` in slot order and marks cards the viewer has permission to cast from
+/// their graveyard or from exile. An exiled card's mark requires the viewer to know its face.
 fn finish_objects<L: Layout>(t: &GameTable, obs: Observation<'_, L>, objects: &mut [ObjectView]) {
     objects.sort_by_key(|o| o.slot);
-    let castable = beryl_engine::castable_from_graveyard(obs.shown(), t, obs.viewer());
-    for object in objects.iter_mut() {
-        object.castable_from_graveyard = object.zone == super::ZoneName::Graveyard
-            && L::Slot::from_num(object.slot.0).is_some_and(|slot| castable.contains(slot));
+    let graveyard = beryl_engine::castable_from_graveyard(obs.shown(), t, obs.viewer());
+    let mut exile = beryl_engine::Bitboard::EMPTY;
+    for permission in obs.cast_permissions() {
+        let (slot, terms) = (permission.card.slot, permission.terms);
+        if terms.player == obs.viewer()
+            && obs.shown().object(slot).zone() == Zone::Exile
+            && obs.knows(slot)
+            && let Some(def) = obs.shown().card_def(t, slot)
+            && def.face_ixs().any(|ix| {
+                let face = def.face(ix);
+                terms.allows_face(ix) && face.playable() && !face.types.intersects(Types::LAND)
+            })
+        {
+            exile.insert(slot);
+        }
+    }
+    for object in objects {
+        let (marked, castable) = match object.zone {
+            super::ZoneName::Graveyard => (&mut object.castable_from_graveyard, graveyard),
+            super::ZoneName::Exile => (&mut object.castable_from_exile, exile),
+            _ => continue,
+        };
+        *marked = L::Slot::from_num(object.slot.0).is_some_and(|slot| castable.contains(slot));
     }
 }
 
@@ -422,7 +440,6 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
             count: i32::try_from(beryl_engine::UnsignedNumber::to_u32(count)).unwrap_or(i32::MAX),
         })
         .collect();
-    let some = |s: Option<L::Slot>| s.map(|s| ObjectId(s.num()));
     let changed = obs
         .card(slot)
         .and_then(|card| super::rules_text::changed(t, card, o.face(), &obs.words_of(slot)));
@@ -466,9 +483,9 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
                 .collect()
         }),
         mana_ability: on_battlefield && has_mana_ability(t, obs, slot),
-        attached_to: some(o.attached_to()),
-        exiled_by: some(obs.memos(slot).exiled_until()),
-        exiled_with: some(obs.memos(slot).exiled_with()),
+        attached_to: o.attached_to().map(ObjectId::of),
+        exiled_by: obs.memos(slot).exiled_until().map(ObjectId::of),
+        exiled_with: obs.memos(slot).exiled_with().map(ObjectId::of),
         phased_out: o.is_phased_out(),
         part_of: obs.memos(slot).iter().find_map(|memo| match memo {
             Memo::PartOf(host) => Some(ObjectId(host.num())),
@@ -495,7 +512,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
                 blocked: *blocked,
             }),
             CombatRole::Blocking { attackers, .. } => Some(Combat::Blocking {
-                attacker: some(attackers.first()),
+                attacker: attackers.first().map(ObjectId::of),
             }),
             CombatRole::None => None,
         },
@@ -506,6 +523,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         doesnt_untap: false,
         hidden_pick: obs.hidden_picks().contains(slot),
         castable_from_graveyard: false,
+        castable_from_exile: false,
         designations: if on_battlefield {
             designations(t, obs, slot)
         } else {

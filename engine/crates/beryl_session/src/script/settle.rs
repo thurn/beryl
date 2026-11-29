@@ -233,8 +233,8 @@ impl Builder<'_> {
             );
             return;
         }
-        // What is left shows no motion: the latest step with the object's record carries it,
-        // or a step of its own does.
+        // Other changes, including permission to cast from exile, use the latest step with
+        // the object's record or a step of their own with no motion.
         let step = self
             .touched
             .get(&next.slot)
