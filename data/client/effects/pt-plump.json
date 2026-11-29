@@ -21,8 +21,8 @@
       "vfx": "pt_plump",
       "size": 1.8,
       "aspect": 1.4,
-      "tint": [255, 235, 160, 255],
-      "fade": { "from": 0, "by": 1, "start": 0.72 }
+      "tint": [235, 242, 255, 255],
+      "fade": { "from": 0, "by": 1, "start": 0.85 }
     }
   ]
 }

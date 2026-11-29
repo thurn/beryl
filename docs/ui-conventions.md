@@ -1408,12 +1408,10 @@ says what a player may do; an effect says what just happened, and is gone.
   badge, followed by an expanding shockwave ring and wispy energy smoke across
   the card when a positive or standard counter is added (2VW6ZzmS8U4 20:29;
   PS_Counter_Spawn_Sm_KH). Drawn over its card. Beryl: 520 ms, linear.
-- **pt-plump.** A warm glow flashes behind the numbers in the power and
-  toughness box, with a hot core and one soft swell ring leaving it, when a
-  creature's power or toughness changes (vfx_PowerToughness_plumping_final,
-  properties 35 and 40). No Arena recording of it was found by the survey, so
-  the look follows the prefab's description. Baseline plays a single soft ring.
-  Drawn over its card. Beryl: 305 ms, linear.
+- **pt-plump.** The power and toughness box flashes with a pale outline as its
+  numbers change, and a thin, wispy ring expands around it and fades over about
+  a second (IEXcjBn3BXk 42:34.4; FGsR_FGChOU 11:50.9). Baseline plays a single
+  soft ring. Drawn over its card. Beryl: 1000 ms, linear.
 - **counter-add-neg.** A harsher crimson-violet cross-flare, tight shockwave
   ring, and dark smoky wisps across the card when a harmful (-1/-1 style)
   counter is added (0VsYGs88NXA 31:09.5; vfx_counter_spawn_neg). Drawn over its

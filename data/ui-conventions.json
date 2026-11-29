@@ -2583,7 +2583,7 @@
           "curve": "none"
         },
         "stats change": {
-          "duration": 305,
+          "duration": 1000,
           "delay": null,
           "stagger": null,
           "curve": "none"
@@ -3413,10 +3413,10 @@
     },
     {
       "name": "pt-plump",
-      "shows": "A warm glow flashes behind the numbers in the power and toughness box, with a hot core and one soft swell ring leaving it, when a creature's power or toughness changes (vfx_PowerToughness_plumping_final, properties 35 and 40). No Arena recording of it was found by the survey, so the look follows the prefab's description. Baseline plays a single soft ring.",
+      "shows": "The power and toughness box flashes with a pale outline as its numbers change, and a thin, wispy ring expands around it and fades over about a second (IEXcjBn3BXk 42:34.4; FGsR_FGChOU 11:50.9). Baseline plays a single soft ring.",
       "layer": "over",
       "values": {
-        "duration": 305,
+        "duration": 1000,
         "delay": null,
         "curve": "linear"
       }
