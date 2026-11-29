@@ -47,6 +47,19 @@ def taps(
     if at is None:
         return []
     found = payment(action, actions, trace, index)
+    # Cost substitutions also tap permanents, but they must remain untapped until
+    # Forge asks for convoke or improvise. This includes mana-producing creatures and
+    # artifacts: remove one occurrence per pick, leaving any identical mana source.
+    answers = cast(list[JsonObject], trace[at].get("forced", []))[:]
+    if at > index + 1:
+        answers.append({**actions[at - 1], "purpose": trace[at - 1].get("purpose")})
+    for answer in answers:
+        if answer.get("purpose") not in ("convoke", "improvise"):
+            continue
+        pick = cast(JsonObject, answer.get("pick", {}))
+        name = pick.get("card")
+        if isinstance(name, str) and name in found:
+            found.remove(name)
     if any(
         name not in cards.modal_back
         and any(

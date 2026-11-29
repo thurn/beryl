@@ -403,8 +403,9 @@ class Exporter:
             paid = None if payment is None else list(payment.taps)
             self.cards.delve_reachable(self.setup, action["player"], paid)
         if Position.taps_objects_next(self.trace, self.index):
-            # The test player has no command that taps a chosen creature for convoke or
-            # artifact for improvise, and XMage's AI taps its own choice.
+            # XMage can script special mana payments with auto-payment disabled, but this
+            # exporter does not yet queue every mana payment and convoke or improvise target
+            # that manual mode requires. With auto-payment on, XMage chooses the objects.
             raise Unsupported(
                 "tapping creatures for convoke or artifacts for improvise"
             )

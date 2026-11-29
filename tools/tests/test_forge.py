@@ -6,6 +6,7 @@ import pytest
 
 from beryl_tools import card_store, forge, oracle_summary, paths
 from beryl_tools.card_facts import Cards, ESCAPE, Unsupported
+from beryl_tools.forge_payment import taps
 
 FIXTURE: Path = Path(__file__).parent / "fixtures" / "scenarios-forge.json"
 
@@ -261,6 +262,81 @@ def test_granted_escape_keeps_delve_and_exile_picks_on_the_cast() -> None:
         },
         {"op": "resolve"},
     ]
+
+
+@pytest.mark.parametrize("purpose", ["convoke", "improvise"])
+def test_spell_payment_replays_asked_and_forced_picks(purpose: str) -> None:
+    entry = dumped()[0]
+    answer = {"action": "Answer", "kind": "ManaPayment", "player": 0}
+    pick = {"pick": "Card", "card": "Grizzly Bears"}
+    entry["actions"] = [
+        {
+            "action": "Cast",
+            "player": 0,
+            "card": "Chord of Calling",
+            "face": 0,
+            "costs": 0,
+        },
+        {**answer, "pick": pick},
+        {"action": "Resolve"},
+    ]
+    entry["trace"] = [
+        {"kind": "Priority", "stack": [], "flips": []},
+        {"kind": "ManaPayment", "purpose": purpose, "flips": []},
+        {
+            "kind": "Priority",
+            "flips": [],
+            "forced": [{**answer, "purpose": purpose, "pick": pick}],
+        },
+    ]
+    scenarios, skipped = forge.export([entry], card_store.STORE)
+    assert skipped == []
+    assert [s.get("purpose") for s in steps(scenarios[0])] == [
+        None,
+        purpose,
+        purpose,
+        None,
+    ]
+
+
+def test_convoke_does_not_float_the_chosen_mana_source() -> None:
+    entry = dumped()[0]
+    cards = Cards(cast(Json, entry["cards"]))
+    spell: Json = {"action": "Cast", "player": 0, "card": "Thieving Skydiver"}
+    actions: list[Json] = [spell, {"action": "Resolve"}]
+    trace: list[Json] = [
+        {"kind": "Priority", "taps": []},
+        {
+            "kind": "Priority",
+            "taps": ["Island", "Island"],
+            "forced": [
+                {"purpose": "convoke", "pick": {"pick": "Card", "card": "Island"}}
+            ],
+        },
+    ]
+    # One of two identical mana sources convoked; the other was tapped for mana.
+    assert taps(spell, actions, trace, 0, cards, {"Island"}) == ["Island"]
+
+
+def test_a_later_convoke_pick_does_not_remove_an_earlier_mana_tap() -> None:
+    entry = dumped()[0]
+    cards = Cards(cast(Json, entry["cards"]))
+    spell: Json = {"action": "Cast", "player": 0, "card": "Thieving Skydiver"}
+    actions: list[Json] = [
+        spell,
+        {
+            "action": "Answer",
+            "kind": "ManaPayment",
+            "pick": {"pick": "Card", "card": "Island"},
+        },
+        {"action": "Resolve"},
+    ]
+    trace: list[Json] = [
+        {"kind": "Priority", "taps": []},
+        {"kind": "ManaPayment", "purpose": "convoke", "taps": ["Island"]},
+        {"kind": "Priority", "taps": ["Island"]},
+    ]
+    assert taps(spell, actions, trace, 0, cards, {"Island"}) == ["Island"]
 
 
 def test_scenarios_outside_the_vocabulary_are_unsupported() -> None:

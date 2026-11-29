@@ -509,16 +509,6 @@ def export(
             escape_cast: JsonObject | None = None
             for i, action in enumerate(actions):
                 position = trace[i] if i < len(trace) else {}
-                tapped = [position.get("purpose")] + [
-                    f.get("purpose")
-                    for f in cast(list[JsonObject], position.get("forced", []))
-                ]
-                if any(p in ("convoke", "improvise") for p in tapped):
-                    # The harness scripts only waterbend's generic picks: it cannot say which
-                    # symbol a creature tapped for convoke pays (CR 702.51a).
-                    raise Unsupported(
-                        "tapping creatures for convoke or artifacts for improvise"
-                    )
                 if 0 < i < len(trace) and actions[i - 1].get("kind") == "Target":
                     replay = resolve_after_target(trace[i - 1], position)
                     if replay is not None:
@@ -531,7 +521,7 @@ def export(
                     if record_escape_payment(escape_cast, answer, purpose):
                         continue
                     if forced["kind"] in ("Target", "X", "DamageDivision") or (
-                        purpose == "legend-rule"
+                        purpose in ("legend-rule", "convoke", "improvise")
                     ):
                         steps.append(cast(JsonObject, step(answer, described, purpose)))
                 if position.get("kind") == "Priority":
