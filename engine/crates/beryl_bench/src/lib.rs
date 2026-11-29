@@ -4,6 +4,7 @@
 //! - [`rng`]: a fixed, seeded generator, so every run measures the same inputs.
 //! - [`cores`]: asks the OS to run the benchmark thread on the fastest cores.
 //! - [`abba`]: old-versus-new timing interleaved in one executable.
+//! - [`callgrind`]: client requests to collect and dump instruction counts.
 //! - [`example`]: the sample subject the `example_*` benchmarks measure.
 //! - [`rollout`]: the rollout benchmark, the `rollout_*` benchmarks' corpus and
 //!   subjects.
@@ -14,6 +15,7 @@
 //!   rollouts, every step paired with the same step on a control state.
 
 pub mod abba;
+pub mod callgrind;
 pub mod cores;
 pub mod dandan;
 pub mod example;

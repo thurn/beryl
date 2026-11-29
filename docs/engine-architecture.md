@@ -2500,15 +2500,11 @@ first run: implemented 0 to 10, store 12 to 13, drafted 27 to 22, composed 35 to
 Theros, is where a set's cost is: its two largest groups (`static:Continuous`,
 21 cards, and heroic's `trigger:SpellCast`, 16) are one vocabulary entry each.
 
-**Present cost** (P14), each family's steps against its controls', bar 1.25:
-blank 0.9998, attachments 1.000, layers 0.9998, replacement 0.9996, costs
-0.9999, zones-and-text 1.000, copies 1.000, identity 1.000, two-faced 1.000,
-levels 1.000, face-down 1.000, outside 1.000, turn-structure 1.000, restart
-1.000, cast-in-resolution 1.000 and combat-assignment 1.000. A subgame step
-costs 1.095 times a plain `Large` step, unpaired (`just count-gate --subgame`).
-The control keeps the game's `GameTable`, so a family whose work is all behind a
-`Capability` pays its capability checks on both sides; those checks are in the
-absent cost, and such families measure 1.000.
+**Present cost** (P14) compares each family's paired steps with its controls.
+ARM64 Lima's original ratios near 1.000 included both sides' work in each count.
+See [The present-cost gate](benchmarking.md#the-present-cost-gate) for how the
+counts are now isolated. A subgame step costs 1.095 times a plain `Large` step,
+unpaired (`just count-gate --subgame`).
 
 **The rollout count, the state and the code.** The WU mirror's rollouts measured
 378,210,316 instructions at the first change of Part II and about 380.7 million

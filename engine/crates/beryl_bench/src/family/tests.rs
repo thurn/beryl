@@ -93,7 +93,19 @@ fn families_pair_their_steps() {
         if !w.table.can(Capability::SpentOnX) {
             assert_eq!(p.capacity_stalls, 0, "{}: {p:?}", f.name);
         }
-        assert_eq!(roll_paired(&w), p, "{}: a second run differs", f.name);
+        let boundaries = [
+            (TransitionSide::Control, true),
+            (TransitionSide::Control, false),
+            (TransitionSide::Present, true),
+            (TransitionSide::Present, false),
+        ];
+        let mut measured = 0;
+        let measured_pairing = roll_paired_with_measurement(&w, |side, collecting| {
+            assert_eq!((side, collecting), boundaries[measured % boundaries.len()]);
+            measured += 1;
+        });
+        assert_eq!(measured as u64, p.paired * 4, "{}: boundaries", f.name);
+        assert_eq!(measured_pairing, p, "{}: a second run differs", f.name);
     }
 }
 

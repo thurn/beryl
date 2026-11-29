@@ -9,7 +9,7 @@
 //! step of every rollout is paired: from the state S the rollout is at, [`control`] builds S',
 //! the same state with the family taken out, and the rollout's choice is applied to both and
 //! the game advanced to the next decision, each in a function of its own
-//! ([`present_step`], [`control_step`]), which is what Callgrind counts. The rollout goes on
+//! (`present_step`, `control_step`), which is what Callgrind counts. The rollout goes on
 //! from S; S' is dropped. Rollouts with and without the family would play different games, and
 //! a game with more combat or more passes moves the instructions per decision by more than a
 //! mechanism does; a step from one state isolates the mechanism.
@@ -452,42 +452,48 @@ pub struct Pairing {
 }
 
 /// One transition of the rollout, the one the present side counts: `c` applied to `s`, then
-/// the game advanced to its next decision. Out of line, so Callgrind counts from its entry
-/// (`benches/family_counts.rs`); the constant keeps the linker from folding it into
-/// [`control_step`], which has the same body.
+/// the game advanced to its next decision. The final instruction prevents a tail call and keeps
+/// the two transition symbols distinct so their costs can be identified in a Callgrind profile.
 #[inline(never)]
-pub fn present_step(
+fn present_step(
     s: &mut State,
     t: &GameTable,
     x: &mut Scratch,
     a: &mut Inline<'_>,
     d: &Decision,
     c: Choice,
+    mut measure: impl FnMut(bool),
 ) -> Step {
-    black_box(0x5052_4553);
+    measure(true);
     apply_decided(s, t, x, a, d, c);
-    next(s, t, x, a)
+    let after = next(s, t, x, a);
+    measure(false);
+    black_box(0x5052_4553);
+    after
 }
 
 /// [`present_step`] on the control state: the transition the control side counts.
 #[inline(never)]
-pub fn control_step(
+fn control_step(
     s: &mut State,
     t: &GameTable,
     x: &mut Scratch,
     a: &mut Inline<'_>,
     d: &Decision,
     c: Choice,
+    mut measure: impl FnMut(bool),
 ) -> Step {
-    black_box(0x434F_4E54);
+    measure(true);
     apply_decided(s, t, x, a, d, c);
-    next(s, t, x, a)
+    let after = next(s, t, x, a);
+    measure(false);
+    black_box(0x434F_4E54);
+    after
 }
 
-/// The control's step for the rollout's choice `c` of `d` in `s`, if the control `sc` offers a
-/// candidate that does the same; none, and nothing counted, otherwise. `a` answers on the
-/// control's table.
-fn pair(
+/// Advances the control to its decision and matches the rollout's choice there.
+/// Returns `None` when the control cannot make an equivalent choice.
+fn match_control_choice(
     w: &FamilyWorkload,
     s: &State,
     d: &Decision,
@@ -495,14 +501,14 @@ fn pair(
     sc: &mut State,
     xc: &mut Scratch,
     a: &mut Inline<'_>,
-) -> bool {
+) -> Option<(Decision, Choice)> {
     if w.in_table.hand && hand::casting(s, &w.table, &w.in_table, d, c) {
-        return false;
+        return None;
     }
     // A spell already being cast may have been offered using a mana change that the
     // control removed. Its later target or mode decision cannot safely finish that cast.
     if s.has_mana_changes() && matches!(s.pending(), beryl_engine::state::Pending::Casting(_)) {
-        return false;
+        return None;
     }
     let tc = &w.control_table;
     // A grant can make priority a decision on the present side even when the control
@@ -518,17 +524,30 @@ fn pair(
     let step = next(sc, tc, xc, a);
     sc.set_profile(profile);
     let Step::Decide(dc) = step else {
-        return false;
+        return None;
     };
-    let Some(cc) = Chosen::new(&w.table, s, d, c).find(tc, sc, &dc) else {
-        return false;
-    };
-    black_box(control_step(sc, tc, xc, a, &dc, cc));
-    true
+    let cc = Chosen::new(&w.table, s, d, c).find(tc, sc, &dc)?;
+    Some((dc, cc))
 }
 
 /// Rolls each start out under the rollout policy, pairing every step with the control's.
 pub fn roll_paired(w: &FamilyWorkload) -> Pairing {
+    roll_paired_with_measurement(w, |_, _| {})
+}
+
+/// Which state a measured transition advances.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TransitionSide {
+    Present,
+    Control,
+}
+
+/// Rolls out the same pairs as [`roll_paired`], calling `measure(side, true)` immediately
+/// before each paired transition and `measure(side, false)` immediately after it.
+pub fn roll_paired_with_measurement(
+    w: &FamilyWorkload,
+    mut measure: impl FnMut(TransitionSide, bool),
+) -> Pairing {
     let t = &w.table;
     let mut a = Inline {
         policy: &w.policy,
@@ -551,11 +570,27 @@ pub fn roll_paired(w: &FamilyWorkload) -> Pairing {
         let mut copies = x.counts.state_copies;
         while let Step::Decide(d) = step {
             let c = w.policy.choose(t, Observation::new(&s, d.decider), &d);
-            let paired = control(&s, t, &w.control_table, &w.in_table)
-                .is_some_and(|mut sc| pair(w, &s, &d, c, &mut sc, &mut xc, &mut ac));
+            let paired = control(&s, t, &w.control_table, &w.in_table).is_some_and(|mut sc| {
+                let Some((dc, cc)) = match_control_choice(w, &s, &d, c, &mut sc, &mut xc, &mut ac)
+                else {
+                    return false;
+                };
+                black_box(control_step(
+                    &mut sc,
+                    &w.control_table,
+                    &mut xc,
+                    &mut ac,
+                    &dc,
+                    cc,
+                    |collecting| measure(TransitionSide::Control, collecting),
+                ));
+                true
+            });
             if paired {
                 pairing.paired += 1;
-                step = present_step(&mut s, t, &mut x, &mut a, &d, c);
+                step = present_step(&mut s, t, &mut x, &mut a, &d, c, |collecting| {
+                    measure(TransitionSide::Present, collecting);
+                });
             } else {
                 pairing.skipped += 1;
                 step = next_unpaired(&mut s, t, &mut x, &mut a, &d, c);
@@ -574,8 +609,7 @@ pub fn roll_paired(w: &FamilyWorkload) -> Pairing {
     pairing
 }
 
-/// The rollout's transition on a step left out of both sums: [`present_step`]'s work under
-/// another name, so neither side counts it.
+/// The rollout's transition when the control has no matching choice.
 fn next_unpaired(
     s: &mut State,
     t: &GameTable,

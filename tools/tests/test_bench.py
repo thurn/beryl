@@ -436,22 +436,23 @@ def test_a_family_counts_both_sides_then_prints_its_pairing() -> None:
     assert steps[-1] == "attachments"
 
 
-def test_a_family_reads_both_counts_and_its_pairing() -> None:
-    def side(name: str, ir: int) -> str:
-        metrics = {"Ir": {"values": {"new": ir}}}
-        profile = {"tool": "Callgrind", "data": {"total": {"metrics": metrics}}}
-        return json.dumps(
-            {
-                "module_path": f"family_counts::present_cost::{name}",
-                "id": "attachments",
-                "profiles": [profile],
-            }
-        )
+def family_summary(name: str, side: str, count: int) -> str:
+    metrics = {"Ir": {"values": {"new": count}}}
+    profile = {"tool": "Callgrind", "data": {"total": {"metrics": metrics}}}
+    return json.dumps(
+        {
+            "module_path": f"family_counts::present_cost::{side}",
+            "id": name,
+            "profiles": [profile],
+        }
+    )
 
+
+def test_a_family_reads_both_counts_and_its_pairing() -> None:
     out = "\n".join(
         [
-            side("present", 1_100),
-            side("control", 1_000),
+            family_summary("attachments", "present", 1_100),
+            family_summary("attachments", "control", 1_000),
             '{"family": "attachments", "positions": 12, "paired": 90, "skipped": 10}',
         ]
     )
@@ -464,6 +465,22 @@ def test_a_family_reads_both_counts_and_its_pairing() -> None:
     assert (present, control) == (1_100, 1_000)
     assert count_gate.pairing(out, "attachments") == count_gate.Pairing(90, 10)
     assert count_gate.pairing(out, "blank") is None
+
+
+@pytest.mark.parametrize(("present", "control"), [(0, 1_000), (1_000, 0)])
+def test_a_family_with_an_empty_profile_is_incomplete(
+    present: int, control: int, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = "\n".join(
+        [
+            family_summary("blank", "present", present),
+            family_summary("blank", "control", control),
+            '{"family": "blank", "paired": 100, "skipped": 0}',
+        ]
+    )
+    bars = {"blank": count_gate.FamilyBar("blank", 1.25)}
+    assert count_gate.judge_families_output(["blank"], bars, out) == 2
+    assert "expected instructions on both sides" in capsys.readouterr().err
 
 
 def test_a_family_fails_over_its_ratio_or_with_a_tenth_skipped() -> None:

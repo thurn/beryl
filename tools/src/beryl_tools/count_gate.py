@@ -394,6 +394,12 @@ def judge_families_output(
                 f"Gungraun or {FAMILY_STEPS} reported nothing for the family {name}"
             )
             return 2
+        if present <= 0 or control <= 0:
+            bench.log(
+                f"family {name}: expected instructions on both sides, "
+                f"got {present:,} with the family and {control:,} on the controls"
+            )
+            return 2
         ok, message = judge_family(bars[name], present, control, found)
         bench.log(message)
         # One line per family that the Ignite adapter reads (`VERDICT` in ignite/rest.py).

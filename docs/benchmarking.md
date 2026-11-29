@@ -211,11 +211,11 @@ it is in play. The present-cost gate measures what it costs while one is:
   only by the family.
 - **What is counted.** The transition on S runs in `family::present_step` and
   the one on S' in `family::control_step`, two functions with the same body.
-  `family_counts` has a benchmark for each side, each running every rollout in
-  full with Callgrind's collection toggled on only inside its function
-  (Gungraun's `EntryPoint::Custom`, Callgrind's `--toggle-collect`). Building
-  S', advancing it to its decision and matching the choice run outside both
-  functions, so neither side counts them.
+  `family_counts` starts each side's benchmark with Callgrind collection off and
+  uses client requests to toggle it inside that side's transition. Each
+  benchmark runs the full paired workload. Policy selection, building S',
+  advancing it to its decision, matching the choice and advancing unpaired steps
+  all run with collection off.
 - **The gate** reports both sums, their ratio and the steps paired and skipped.
   It fails when the ratio passes the verifier's limit in `count-gate.toml`, or
   when more than a tenth of the steps were skipped, since the ratio then
@@ -225,17 +225,14 @@ it is in play. The present-cost gate measures what it costs while one is:
   and the layer recomputes per step. Ignite lists each family with a bar as
   `counts:family/<name>`.
 
-Measured on the ARM64 Lima verifier on 2026-11-25, after the control got its own
-table, each of the last eight families still measured a ratio of 1.000:
-`two-faced` 300,593,256 against 300,611,447 instructions, `levels` 383,200,168
-against 383,208,828, `face-down` 361,992,460 against 362,002,502, `outside`
-201,553,275 against 201,593,397, `turn-structure` 189,760,044 against
-189,767,934, `restart` 257,314,902 against 257,330,478, `cast-in-resolution`
-330,385,225 against 330,392,334 and `combat-assignment` 267,645,025 against
-267,651,394. The control does take other paths: in `combat-assignment` 71 of
-3,118 control decisions lost their banding options, and in `turn-structure` 820
-of 1,871 control steps ended in another state than on the present table. What a
-capability switches on costs a step too little to show.
+The ARM64 Lima measurements from 2026-11-25 used Callgrind's function-entry
+toggles. Callgrind treated successive calls as recursive and kept collecting
+after the transition returned. The resulting ratios near 1.000 included both
+transitions and control setup in each total.
+
+With explicit collection on ARM64 Lima, `mana-changes` measured 579,971,826
+instructions with the family and 260,907,260 on the controls (2.223×). It paired
+2,942 transitions and skipped 317 (9.7%).
 
 A subgame cannot be paired: only `State<Large>` suspends a game, and a state
 inside a subgame has no control with a card taken out.
@@ -246,15 +243,10 @@ rollout step in the opening turns of a subgame against the same turns of a plain
 before a subgame begins has Shahrazad only as a spell, which has no static or
 triggered ability, so its control is itself.
 
-What a paired step does not see: work the mechanism did earlier that changed the
-state, such as a card exiled where it would have gone to a graveyard. Both sides
-share that history, and its cost was counted at the step that did it. Nor does
-it see a capability check: the control keeps the game's `GameTable`, so a check
-behind a `Capability` the family's cards turn on runs on both sides. A family
-whose work is all behind such checks (every family from `two-faced` on) measures
-1.000, and what those checks cost is in the absent-cost count. Each family's
-measured ratio is in the architecture document's third appendix, "Measurements
-behind Part II".
+A paired step starts from the same history on both sides. For example, a card
+exiled earlier stays exiled on both sides, and the transition that exiled it
+accounts for that work. The control table's capabilities determine which paths
+remain available to the control during the measured step.
 
 To add a family: add it to `family::FAMILIES`, add its name as a
 `#[bench::<name>(FamilyWorkload::new("<name>"))]` on both functions in

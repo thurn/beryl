@@ -735,6 +735,7 @@ run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client
 inputs = [
   "crate:beryl_inspect",
   "crate:beryl_record",
+  "engine/crates/beryl_bench/src/callgrind.rs",
   "engine/crates/beryl_card/**",
   "engine/crates/beryl_card_build/**",
   "engine/crates/beryl_card_names/**",

@@ -10,22 +10,27 @@
 
 #[cfg(target_os = "linux")]
 use {
-    beryl_bench::family::{self, FamilyWorkload},
+    beryl_bench::callgrind::{Request, client_request},
+    beryl_bench::family::{self, FamilyWorkload, TransitionSide},
     gungraun::prelude::*,
     gungraun::{Callgrind, EntryPoint},
     std::hint::black_box,
 };
 
-// Each counts from one function's entry: Callgrind collects only while it runs, with what it
-// calls. (Gungraun's macros reject doc comments here.)
+// On ARM64, Callgrind mistook successive calls to the same step function for recursion and
+// kept collecting after the step. Toggle collection at the two explicit boundaries instead.
 #[cfg(target_os = "linux")]
-#[library_benchmark(
-    config = LibraryBenchmarkConfig::default().tool(
-        Callgrind::default().entry_point(EntryPoint::Custom(
-            "beryl_bench::family::present_step".to_owned()
-        ))
-    )
-)]
+fn measure(w: &FamilyWorkload, side: TransitionSide) -> u64 {
+    family::roll_paired_with_measurement(black_box(w), |transition, _| {
+        if transition == side {
+            client_request(Request::ToggleCollect);
+        }
+    })
+    .paired
+}
+
+#[cfg(target_os = "linux")]
+#[library_benchmark]
 #[bench::doubling(FamilyWorkload::new("doubling"))]
 #[bench::convoke(FamilyWorkload::new("convoke"))]
 #[bench::lent_abilities(FamilyWorkload::new("lent-abilities"))]
@@ -49,17 +54,11 @@ use {
 #[bench::combat_requirements(FamilyWorkload::new("combat-requirements"))]
 #[bench::mana_changes(FamilyWorkload::new("mana-changes"))]
 fn present(w: FamilyWorkload) -> u64 {
-    black_box(family::roll_paired(black_box(&w)).paired)
+    black_box(measure(&w, TransitionSide::Present))
 }
 
 #[cfg(target_os = "linux")]
-#[library_benchmark(
-    config = LibraryBenchmarkConfig::default().tool(
-        Callgrind::default().entry_point(EntryPoint::Custom(
-            "beryl_bench::family::control_step".to_owned()
-        ))
-    )
-)]
+#[library_benchmark]
 #[bench::doubling(FamilyWorkload::new("doubling"))]
 #[bench::convoke(FamilyWorkload::new("convoke"))]
 #[bench::lent_abilities(FamilyWorkload::new("lent-abilities"))]
@@ -83,11 +82,16 @@ fn present(w: FamilyWorkload) -> u64 {
 #[bench::combat_requirements(FamilyWorkload::new("combat-requirements"))]
 #[bench::mana_changes(FamilyWorkload::new("mana-changes"))]
 fn control(w: FamilyWorkload) -> u64 {
-    black_box(family::roll_paired(black_box(&w)).paired)
+    black_box(measure(&w, TransitionSide::Control))
 }
 
 #[cfg(target_os = "linux")]
-library_benchmark_group!(name = present_cost, benchmarks = [present, control]);
+library_benchmark_group!(
+    name = present_cost,
+    config = LibraryBenchmarkConfig::default()
+        .tool(Callgrind::with_args(["collect-atstart=no"]).entry_point(EntryPoint::None)),
+    benchmarks = [present, control]
+);
 
 #[cfg(target_os = "linux")]
 main!(library_benchmark_groups = present_cost);
