@@ -64,6 +64,56 @@ def test_steps_carry_forge_names() -> None:
     assert exported()["Thieving Skydiver"]["unchecked"] == 1
 
 
+def test_spell_resolved_after_its_last_target_before_the_next_assertion() -> None:
+    entry = dumped()[0]
+    entry["actions"] = [
+        {
+            "action": "Cast",
+            "player": 1,
+            "card": "Sink into Stupor",
+            "face": 0,
+            "costs": 0,
+        },
+        {
+            "action": "Answer",
+            "player": 1,
+            "kind": "Target",
+            "pick": {"pick": "Card", "card": "Ornithopter"},
+        },
+        {
+            "action": "Assert",
+            "assertion": {
+                "assert": "Controls",
+                "player": 0,
+                "card": "Ornithopter",
+                "count": 0,
+            },
+        },
+        {"action": "Resolve"},
+    ]
+    trigger = {"name": "Venerated Loxodon", "spell": False, "controller": 0}
+    spell = {"name": "Sink into Stupor", "spell": True, "controller": 1}
+    priority = {"kind": "Priority", "stack": [trigger], "flips": []}
+    entry["trace"] = [
+        priority,
+        {"kind": "Target", "stack": [trigger, spell], "flips": []},
+        priority,
+        priority,
+    ]
+    scenarios, skipped = forge.export([entry], card_store.STORE)
+    assert skipped == []
+    replay = steps(scenarios[0])
+    assert [action["op"] for action in replay] == [
+        "cast",
+        "answer",
+        "resolve",
+        "assert",
+        "resolve",
+    ]
+    assert replay[2] == {"op": "resolve", "stack": 2}
+    assert replay[4] == {"op": "resolve"}
+
+
 def test_activations_name_forge_abilities() -> None:
     first = steps(exported()["Jace, Vryn's Prodigy"])[0]
     assert first == {

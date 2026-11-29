@@ -389,6 +389,24 @@ def resolved_in_cast(trace: Sequence[JsonObject], index: int) -> int:
     return 0
 
 
+def resolve_after_target(before: JsonObject, after: JsonObject) -> JsonObject | None:
+    """Replay a spell Beryl resolved while answering its last target."""
+    if after.get("kind") != "Priority" or (before.get("turn"), before.get("step")) != (
+        after.get("turn"),
+        after.get("step"),
+    ):
+        return None
+    pending = cast(list[JsonObject], before.get("stack", []))
+    remaining = cast(list[JsonObject], after.get("stack", []))
+    if len(pending) <= len(remaining) or not pending[-1].get("spell"):
+        return None
+    if pending[: len(remaining)] != remaining:
+        return None
+    # Forge still holds the spell. Leave the objects Beryl kept on its stack
+    # before checking assertions or taking the next scripted priority action.
+    return {"op": "resolve", "stack": len(remaining) + 1}
+
+
 def replays_plan(action: JsonObject, paid_as_made: bool) -> bool:
     """Whether `action` answers a choice among the ways to pay ("PaymentPlan") that the
     harness need not answer: the payment before it tapped every one of its sources for the
@@ -501,6 +519,10 @@ def export(
                     raise Unsupported(
                         "tapping creatures for convoke or artifacts for improvise"
                     )
+                if 0 < i < len(trace) and actions[i - 1].get("kind") == "Target":
+                    replay = resolve_after_target(trace[i - 1], position)
+                    if replay is not None:
+                        steps.append(replay)
                 # Include answers Beryl chose silently. Forge can offer more targets or
                 # choose a different X, and needs the final Done for each damage division.
                 for forced in cast(list[JsonObject], position.get("forced", [])):
