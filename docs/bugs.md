@@ -6,6 +6,17 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A colored activation could panic after losing permission to spend any
+  color.** The engine converted its mana requirement to generic before the
+  player chose mana abilities. An outlet could then sacrifice the only
+  permission provider, or the activation could remove its qualifying counter
+  before spending mana. Payment now keeps the printed symbols, checks permission
+  after the chosen mana abilities run, and spends the mana before removing a
+  counter required by the activation. The payment tests cover off-color funding,
+  sacrifices with and without white mana, self-sacrificing mana sources, and
+  removal of the last qualifying counter.
+  [Fixing commit](https://github.com/thurn/beryl/commit/28c3b20a339f325bc5a02d08c00233cb5113434d).
+
 - **Auto Tap stopped the client from building after it landed on staging.** The
   fixed-cost planner still passed a bare plan to `outlook` after the shared
   scorer changed to take a `PlanRef`. The planner now uses `PlanRef::plain` for
