@@ -243,24 +243,23 @@ module in `game_table` for what data cannot say.
 
 - **Three profiles are shipped**: `landscape` for a window wider than tall whose
   shorter side is under 500 points, `phone` for any other such window, and
-  `desktop`. On a touch screen (`profiles::Touch`, which the iOS and Android
-  hosts set) the first two apply at any size, so an iPad held sideways gets
-  `landscape` and held upright gets `phone`. The tools count a window as a touch
-  screen when a touch profile's test matrix lists its size. One function,
-  `Profiles::for_size`, chooses.
+  `desktop` for windows with at least 500 points on both sides, including
+  landscape tablet windows. On touch hosts the `phone` profile also applies to
+  larger portrait windows. Hosts and inspection tools use `Profiles::for_size`
+  to choose.
 - **The landscape table** is banded like the phone's but laid out like the
   desktop's: each side has its creatures in front and one back row behind them,
   the lands from the left and the other permanents from the middle, with the
   piles at the left and the stack at the right. Its camera is moved until the
   table is centred in the battlefield (`phone::centred`), and its rows reach
   only as far as the battlefield's edges (`clearance::inside_battlefield`), so
-  one set of numbers fits a short phone and an iPad. A card is drawn at least 36
-  points wide on the smallest iPhone, and pressed over 40 with the press margin
-  around it; a crowded row shrinks its cards to no less than 48 points wide, and
-  its lands to no less than `land_least_height`. The back rows keep room for the
-  piles at the left and the prompt's buttons at the right, the creatures' rows
-  keep room for the phase icon, and the stack's column at the right is kept
-  clear of the rows (`banded::Stack::reserved`).
+  one set of numbers fits both short and wide phones. A card is drawn at least
+  36 points wide on the smallest iPhone, and pressed over 40 with the press
+  margin around it; a crowded row shrinks its cards to no less than 48 points
+  wide, and its lands to no less than `land_least_height`. The back rows keep
+  room for the piles at the left and the prompt's buttons at the right, the
+  creatures' rows keep room for the phase icon, and the stack's column at the
+  right is kept clear of the rows (`banded::Stack::reserved`).
 - **A feature asks for a slot by name**, as `slot("prompt.dock")`, and for the
   profile's **size class**, compact or regular, when its content differs by
   size. It never asks which profile is in use.

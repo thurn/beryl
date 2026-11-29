@@ -14,9 +14,6 @@ use kit_scene::{SizeClass, Slot};
 
 use crate::reference;
 
-/// A window whose shorter side is under 500 points gets a touch layout, the landscape one when
-/// it is wider than tall; on a touch screen so does a window of any size, so an iPad held
-/// sideways gets the landscape layout and held upright the phone's.
 #[test]
 fn the_shorter_side_orientation_and_touch_select_the_profile() {
     use kit_base::data::profiles::Touch;
@@ -35,7 +32,8 @@ fn the_shorter_side_orientation_and_touch_select_the_profile() {
         (&data.profiles, 499.9, 499.9, "phone", SizeClass::Compact),
         (&data.profiles, 500.0, 500.0, "desktop", SizeClass::Regular),
         (&data.profiles, 1200.0, 500.0, "desktop", SizeClass::Regular),
-        (&touch, 1180.0, 820.0, "landscape", SizeClass::Compact),
+        (&touch, 852.0, 393.0, "landscape", SizeClass::Compact),
+        (&touch, 1180.0, 820.0, "desktop", SizeClass::Regular),
         (&touch, 820.0, 1180.0, "phone", SizeClass::Compact),
     ] {
         let window = Window {

@@ -127,7 +127,7 @@ pub fn checkout() -> Result<Arc<Data>, String> {
 
 pub(crate) fn checkout_ref() -> Result<&'static Arc<Data>, String> {
     static DATA: OnceLock<Result<Arc<Data>, String>> = OnceLock::new();
-    // The tools stand in for every host, so an iPad's test window counts as a touch screen.
+    // The tools use the touch conditions for the windows declared by touch profiles.
     DATA.get_or_init(|| {
         load(&directory()).map(|mut data| {
             data.profiles = data.profiles.with_touch(Touch::TestWindows);

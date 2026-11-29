@@ -58,10 +58,12 @@ fn a_tests_name_opens_its_recording_in_tree() {
             "client:verbs-zones/you/1600x900@2",
             "client:verbs-zones/you/1920x1080",
             "client:verbs-zones/you/2560x1080",
+            "client:verbs-zones/you/1180x820@2",
             "client:verbs-zones/opponent/1440x900",
             "client:verbs-zones/opponent/1600x900@2",
             "client:verbs-zones/opponent/1920x1080",
             "client:verbs-zones/opponent/2560x1080",
+            "client:verbs-zones/opponent/1180x820@2",
         ]
     );
     let ran = run(&[
@@ -78,11 +80,10 @@ fn a_tests_name_opens_its_recording_in_tree() {
     );
 }
 
-/// The whole matrix is the four desktop windows, one of them at the Retina scale, the three landscape
-/// windows and the three phone windows, from each seat a recording is recorded for; the
-/// default run plays all ten and `--phone-only` only the touch ones.
+/// The default run plays desktop, landscape tablet and phone windows for each recorded seat.
+/// The phone-only run plays the compact windows.
 #[test]
-fn the_window_matrix_has_ten_sizes_from_each_recorded_seat() {
+fn the_window_matrix_includes_tablets_in_the_regular_size_class() {
     let names = |windows| -> Vec<String> {
         let tests = runner::tests("pay-default/", windows).expect("the pack opens");
         tests.iter().map(Test::name).collect()
@@ -92,9 +93,9 @@ fn the_window_matrix_has_ten_sizes_from_each_recorded_seat() {
         "1600x900@2",
         "1920x1080",
         "2560x1080",
+        "1180x820@2",
         "852x393@3",
         "667x375@2",
-        "1180x820@2",
         "393x759",
         "375x647",
         "430x932",
@@ -104,7 +105,7 @@ fn the_window_matrix_has_ten_sizes_from_each_recorded_seat() {
         .flat_map(|seat| sizes.map(|size| format!("client:pay-default/{seat}/{size}")))
         .collect();
     assert_eq!(names(Windows::All), every);
-    let is_compact = |name: &String| sizes[4..].iter().any(|size| name.ends_with(size));
+    let is_compact = |name: &String| sizes[5..].iter().any(|size| name.ends_with(size));
     let regular: Vec<String> = every.iter().filter(|n| !is_compact(n)).cloned().collect();
     let compact: Vec<String> = every.iter().filter(|n| is_compact(n)).cloned().collect();
     assert_eq!(names(Windows::Class(SizeClass::Regular)), regular);
@@ -116,7 +117,7 @@ fn the_explicit_profile_plays_only_fixtures_in_its_own_window() {
     let listed = run(&["test", "--profile", "landscape", "--list"]);
     assert_eq!(listed.code, 0, "{}", listed.stderr);
     let names: Vec<_> = listed.stdout.lines().collect();
-    assert!(names.contains(&"client:pay-default/you/1180x820"));
+    assert!(names.contains(&"client:pay-default/you/667x375"));
     let fixtures: Value = serde_json::from_str(
         &beryl_test_files::read_to_string("data/client/fixtures.json").expect("fixture list"),
     )
@@ -125,7 +126,7 @@ fn the_explicit_profile_plays_only_fixtures_in_its_own_window() {
     assert!(names.iter().all(|name| {
         let (recording, window) = name.rsplit_once('/').expect("test window");
         let (recording, _) = recording.rsplit_once('/').expect("test seat");
-        ["852x393", "667x375", "1180x820"].contains(&window)
+        ["852x393", "667x375"].contains(&window)
             && fixtures
                 .iter()
                 .any(|fixture| fixture["name"].as_str() == recording.strip_prefix("client:"))
@@ -237,7 +238,7 @@ fn the_compact_matrix_never_updates_the_fault_list() {
     let ran = run(&["test", "pay-default/", "--phone-only", "--json"]);
     assert!(ran.code <= 1, "{}{}", ran.stdout, ran.stderr);
     let value: Value = serde_json::from_str(&ran.stdout).expect("JSON");
-    assert_eq!(value["tests"], 12, "{value}");
+    assert_eq!(value["tests"], 10, "{value}");
     assert_eq!(
         value["command"],
         "just client test pay-default/ --phone-only --json"
@@ -245,9 +246,12 @@ fn the_compact_matrix_never_updates_the_fault_list() {
     for fault in value["faults"].as_array().expect("faults") {
         let test = fault["test"].as_str().unwrap_or_default();
         assert!(
-            ["393x759", "375x647", "430x932"]
+            ["852x393", "667x375", "393x759", "375x647", "430x932"]
                 .iter()
-                .any(|size| test.ends_with(size)),
+                .any(|size| test
+                    .rsplit('/')
+                    .next()
+                    .is_some_and(|window| window.split('@').next() == Some(*size))),
             "{fault}"
         );
     }
@@ -453,23 +457,27 @@ fn a_retina_tests_name_opens_the_same_scale_in_test_tree_and_check() {
     let tests =
         runner::tests("pay-default/you/", Windows::Class(SizeClass::Regular)).expect("the tests");
     let retina: Vec<&Test> = tests.iter().filter(|test| test.scale > 1.0).collect();
-    assert_eq!(retina.len(), 1, "{tests:?}");
-    let test = retina[0];
-    assert_eq!(test.scale.to_bits(), 2.0_f32.to_bits());
-    let name = test.name();
-    assert_eq!(name, "client:pay-default/you/1600x900@2");
-    let page = test.page().expect("the page opens");
-    assert_eq!(page.scale().to_bits(), 2.0_f32.to_bits());
-    for command in ["tree", "check"] {
-        let spec = Spec {
-            recording: true,
-            ..Spec::default()
-        };
-        let options =
-            Options::parse(command, std::slice::from_ref(&name), spec).expect("a test's name");
-        assert_eq!(
-            (options.name(), options.size, options.scale),
-            ("pay-default", test.size, 2.0)
-        );
+    assert_eq!(retina.len(), 2, "{tests:?}");
+    for (test, expected) in retina.into_iter().zip([
+        "client:pay-default/you/1600x900@2",
+        "client:pay-default/you/1180x820@2",
+    ]) {
+        assert_eq!(test.scale.to_bits(), 2.0_f32.to_bits());
+        let name = test.name();
+        assert_eq!(name, expected);
+        let page = test.page().expect("the page opens");
+        assert_eq!(page.scale().to_bits(), 2.0_f32.to_bits());
+        for command in ["tree", "check"] {
+            let spec = Spec {
+                recording: true,
+                ..Spec::default()
+            };
+            let options =
+                Options::parse(command, std::slice::from_ref(&name), spec).expect("a test's name");
+            assert_eq!(
+                (options.name(), options.size, options.scale),
+                ("pay-default", test.size, 2.0)
+            );
+        }
     }
 }
