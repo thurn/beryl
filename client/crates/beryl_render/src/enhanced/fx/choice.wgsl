@@ -5,7 +5,7 @@ const BLOOM_GAIN_CHOICE_FLASH: f32 = 0.24;
 fn shade_choice_flash(uv: vec2<f32>, t: f32, seed: f32, aspect: f32, tint: vec4<f32>) -> vec4<f32> {
     let p = (uv - vec2<f32>(0.5)) * vec2<f32>(1.0, max(aspect, 0.1));
     let r = length(p);
-    let edge = vfx_quad_edge(uv, 0.82);
+    let edge = vfx_oval_edge(uv, 0.70);
     let flash = exp(-r * r * 14.0) * smoothstep(0.10, 0.20, t) * (1.0 - smoothstep(0.22, 0.48, t));
     let angle = atan2(p.y, p.x + 0.00001);
     let spiral = abs(sin(angle * 2.0 + r * 22.0 - t * 5.0 + seed));
