@@ -1234,7 +1234,7 @@
     {
       "kind": "not-seen",
       "name": "A copy on the stack",
-      "rule": "It appears on the stack with no flight. Its arrival is not seen. A spell copy on the stack has a blue haze and bright motes at its edges (tovCPHl-gOM 15:54.67 and 15:55.67)."
+      "rule": "It appears on the stack with no flight. None is seen."
     },
     {
       "kind": "not-seen",
@@ -1339,11 +1339,6 @@
       "kind": "not-seen",
       "name": "An Aura that takes control",
       "rule": "No Aura that gains control of what it enchants is in the recordings. Control Magic resolves as any Aura does: it flies from the stack to the creature and settles behind it in the creature's row. Then the creature slides, with the Aura, straight to its new controller's creature row, as a permanent changing sides does (Coveted Jewel, 0VsYGs88NXA 27:39.5). When the Aura leaves, the creature slides back the same way, after the spell that removed the Aura has gone."
-    },
-    {
-      "kind": "not-seen",
-      "name": "An independent non-targeted choice mark",
-      "rule": "The open sacrifice prompt in SswBO8aOOgc 46:22–46:37 shows eligibility outlines, but does not distinguish an independent looping choice mark from ordinary selection feedback. Beryl keeps its chooser marks."
     },
     {
       "kind": "not-seen",
@@ -3024,33 +3019,7 @@
         "delay": null,
         "stagger": null,
         "curve": "none"
-      },
-      "cases": {
-        "helpful": {
-          "duration": 0,
-          "delay": null,
-          "stagger": null,
-          "curve": "none"
-        },
-        "harmful": {
-          "duration": 0,
-          "delay": null,
-          "stagger": null,
-          "curve": "none"
-        }
-      },
-      "effects": [
-        {
-          "effect": "choice-helpful",
-          "when": "start",
-          "case": "helpful"
-        },
-        {
-          "effect": "choice-harmful",
-          "when": "start",
-          "case": "harmful"
-        }
-      ]
+      }
     }
   ],
   "effects": [
@@ -3081,10 +3050,7 @@
       "arena": {
         "does": "A destroyed card flashes white with rays, darkens and burns away in about 0.7 s along a noisy edge that glows as it eats in, while wisps in its colors curl round it and smoke, dark flakes and embers fly off (VFX_Death_Card_Remastered).",
         "evidence": [
-          {
-            "recording": "6aai5sMxV1o",
-            "time": "17:24.0"
-          }
+          { "recording": "6aai5sMxV1o", "time": "17:24.0" }
         ]
       },
       "values": {
@@ -3460,26 +3426,6 @@
       "layer": "over",
       "values": {
         "duration": 600,
-        "delay": null,
-        "curve": "linear"
-      }
-    },
-    {
-      "name": "choice-helpful",
-      "shows": "A blue-white flash and curling wisps mark each permanent affected by a resolving effect. The group flashes together (FGsR_FGChOU 11:50.87–11:52.12); sacrifice overlaps the departure (WMK0KcVqdS8 12:46.3–12:47.8). Baseline uses a burst.",
-      "layer": "over",
-      "values": {
-        "duration": 750,
-        "delay": null,
-        "curve": "linear"
-      }
-    },
-    {
-      "name": "choice-harmful",
-      "shows": "A red flash and curling wisps mark each permanent affected by a resolving effect. The group flashes together (FGsR_FGChOU 11:50.87–11:52.12); sacrifice overlaps the departure (WMK0KcVqdS8 12:46.3–12:47.8). Baseline uses a burst.",
-      "layer": "over",
-      "values": {
-        "duration": 750,
         "delay": null,
         "curve": "linear"
       }

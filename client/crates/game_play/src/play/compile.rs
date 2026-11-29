@@ -710,7 +710,6 @@ fn carried_colors(act: &Act) -> Option<SubjectColors> {
 /// lights nothing.
 fn lit_by(act: &Act) -> Option<Subject> {
     match act {
-        Act::Affect { subject, .. } => Some(*subject),
         Act::Count {
             tally: Tally::Life { player, .. },
         } => Some(Subject::Player { player: *player }),

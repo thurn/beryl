@@ -52,7 +52,7 @@ fn a_span_stands_whole_until_it_ends_and_is_forgotten_once_gone() {
     assert_eq!(
         lit.open().iter().map(|open| open.span).collect::<Vec<_>>(),
         [arrow],
-        "the mark is gone at its end"
+        "the mark is gone"
     );
     // An instant end must be discarded on the same frame, even if no later frame is drawn.
     lit.begin(mark(2), over(300, 300));

@@ -739,24 +739,3 @@ fn a_step_says_when_what_it_makes_room_among_moves_and_a_strike_its_phases() {
     assert_eq!(time(&dies).room, Room::Step);
     assert!(time(&draw).phases.is_empty());
 }
-
-#[test]
-fn affect_cues_choose_a_tone_without_delaying_the_next_step() {
-    use crate::script::AffectTone;
-    for (tone, expected) in [
-        (AffectTone::Helpful, "choice-helpful"),
-        (AffectTone::Harmful, "choice-harmful"),
-    ] {
-        let act = Act::Affect {
-            subject: object(1),
-            tone,
-        };
-        let table = Table::empty(20);
-        let timing = timing_of(&act, &table, None, &[]);
-        let effects = super::effects_of(&act, &table, None);
-        assert!(timing.duration.abs() < f64::EPSILON);
-        assert_eq!(effects.len(), 1);
-        assert_eq!(effects[0].name, expected);
-        assert_eq!(effects[0].duration, Some(750.0));
-    }
-}

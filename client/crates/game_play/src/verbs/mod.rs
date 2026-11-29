@@ -76,7 +76,7 @@ pub const fn built(verb: Verb) -> bool {
         Verb::Point => point::BUILT,
         Verb::Mark => mark::BUILT,
         Verb::Lift => lift::BUILT,
-        Verb::Affect => true,
+        Verb::Affect => false,
     }
 }
 
