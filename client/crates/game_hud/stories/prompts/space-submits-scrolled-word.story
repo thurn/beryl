@@ -6,6 +6,7 @@ story table 1728x1117 desktop
 // press of its own, so it did nothing.
 capture space-submits-scrolled-word 0 you 2 catch-up
 story-catalog []
+action wheel button "White" 0,-240
 action press button "Island"
 action key Space
 action still
