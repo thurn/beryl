@@ -300,7 +300,7 @@ pub const TURN_DISCOUNT: f64 = 0.98;
 /// where one on turn 3 scores 0.029: stalling ten turns was worth more than a line that wins
 /// one game in twenty, and when ahead, winning six turns sooner was worth risking five games in
 /// a hundred. The `paired` test now keeps noise from choosing among moves in a decided
-/// position, which was the reason for the full discount. Not yet measured by a match.
+/// position, which was the reason for the full discount.
 pub const SPEED_WEIGHT: f64 = 0.02;
 
 impl fmt::Display for Family {

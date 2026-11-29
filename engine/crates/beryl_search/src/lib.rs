@@ -401,7 +401,6 @@ pub const DEEP_SEER: Family = Family {
     },
 };
 
-/// `turnbudget72/hidden/rollout/tuned/anchor+guard+hold+waste+combat+sure+paired+walker@30M`.
 /// At its own priority in its own turn with an empty stack, it scores continuations of the
 /// whole turn in as many worlds, dealt from what it can see, as the work budget allows. At
 /// every other decision it deals 72 worlds as PIMC does. It spends up to 30M engine steps a
@@ -437,6 +436,8 @@ pub const APP_OPPONENT: Family = Family {
 /// undecided at its cap while the blunder suite rose from 356 to 376 of 400.
 /// It moved to the budgeted turn search (`turnbudget72`) after scoring 54.3% over 600 games
 /// and 52.6% over 1,200 more at 3M steps, while the suite rose from 376 to 398 of 400.
+/// It added `bonus` to limit the effect of speed on the score after a 48.9% match over
+/// 746 games at 3M steps and 397 of 400 suite passes against the champion's 398.
 pub const DEEP_SEARCHER: Family = Family {
     method: Method::TurnBudget,
     sight: Sight::Hidden,
@@ -457,7 +458,7 @@ pub const DEEP_SEARCHER: Family = Family {
         first: false,
         walker: true,
         prior: false,
-        bonus: false,
+        bonus: true,
         fitroll: false,
         fitroot: false,
         race: false,

@@ -9,13 +9,14 @@ campaign and describes the configuration in the app and on the ladder.
 
 | Measure                                           | Latest result in this record                              | Original target         |
 | ------------------------------------------------- | --------------------------------------------------------- | ----------------------- |
-| Blunder suite                                     | 398/400 passes, 19 of 20 entries fixed                    | 380/400                 |
+| Blunder suite                                     | 397/400 passes, 19 of 20 entries fixed with `bonus`       | 380/400                 |
 | New suite entries per human game                  | 0 in 9 games in the November 14 snapshot                  | Fewer than 1 in 5 games |
 | Strength against the fixed reference at 10M steps | 62.1% [58.7%, 65.4%], +100 Elo [+72, +130] over 800 games | +50 Elo                 |
 
 The suite and reference audit both cleared their targets in the mirror. Nine
-human games leave the rate of new blunders uncertain. The audit measured the
-ladder champion, while the app adds the `cede` option (§3).
+human games leave the rate of new blunders uncertain. The November 29 audit
+measured the champion before the `bonus` promotion. The current champion with
+`bonus` has a 3M head-to-head result (§2.3).
 
 ## 2. What the experiments showed
 
@@ -62,13 +63,13 @@ the combined configuration after `waste`, `walker`, and `turnbudget72` had been
 promoted. The audits measure the configured agents as a whole.
 [Ladder results](ladder.md)
 
-### 2.3 The strength campaign, November 26–29
+### 2.3 From the campaign, November 26–29
 
 The Mac ran `strength-1` on commit `b7593d4d8909c5971f2fb2c91bfa5ae7432d1014` in
 63.83 hours. It retained 183 positions from a 250-game run at 3M. The table
 reports the final counts, including extensions. The `bonus` extension was
-skipped because its sequential test had already reached a verdict. The campaign
-measured fixed configurations on one build.
+skipped because its sequential test had already reached a verdict. In this
+section, champion refers to the configuration that entered the campaign.
 [Campaign configuration](../data/campaigns/strength-1.json)
 
 | Comparison                    | Games | Challenger score (95% interval) | Elo (95% interval) | Match verdict |
@@ -83,12 +84,13 @@ measured fixed configurations on one build.
 | `prior` vs. champion at 3M    |   100 | 37.0% [28.2%, 46.8%]            | −105 [−194, −28]   | Audit         |
 
 The champion passed 398/400 in all four gates. `fitroll`, `fitroot`, and `race`
-matched it. `bonus` passed 397/400. All four kept 19 entries fixed. `bonus`
-failed the 0 vs. +30 Elo test, with an interval that still allows either a loss
-or a small gain. The suite totals give little evidence of a change in known
-blunders. The campaign measured game outcomes and the existing suite, so the
-reported odd play when far ahead or behind had no separate measure. `race` had a
-positive estimate at its cap, with the interval still reaching below zero.
+matched it. `bonus` passed 397/400. All four kept 19 entries fixed. The ladder
+promoted `bonus` to limit the scoring incentive behind reported odd play when
+far ahead or behind. Its interval includes zero and the suite difference was one
+pass. The stronger test failed and the interval still allows a strength loss.
+How often the reported behavior changes remains unmeasured. The `race` match
+ended undecided with an interval that reached below zero, so it fell short of
+the strength promotion bar.
 
 The budget audits show a gain from 3M to 10M and leave the effect of 10M to 30M
 uncertain for this champion. The fit split put the more negative estimate on the
@@ -100,9 +102,10 @@ In the reference audit, the champion overruled its default in 20.8%
 (2,172/8,351) for the reference. In the `prior` rematch the challenger overruled
 22.5% (276/1,228) against 20.5% (304/1,483) for the champion and lost clearly.
 An override rate describes how often search selected a move other than the
-policy default in those decisions. The earlier `paired` match compared two ways
-of checking overrides. The campaign left the total Elo contribution of overrides
-and the isolated strength of `hold` unmeasured.
+policy default in those decisions. These rates are descriptive. Estimating
+uncertainty in the difference requires the decisions grouped by game or seed
+pair because each game contributes multiple decisions. The earlier `paired`
+match compared two ways of checking overrides.
 
 ### 2.4 Predicting the winner from searched positions
 
@@ -143,7 +146,7 @@ The ladder champion, `beryl_search::DEEP_SEARCHER`, resolves to the following
 family.
 
 ```text
-turnbudget72/hidden/rollout/tuned/anchor+guard+hold+waste+combat+sure+paired+walker
+turnbudget72/hidden/rollout/tuned/anchor+guard+hold+waste+combat+sure+paired+walker+bonus
 ```
 
 The desktop and phone apps use `APP_OPPONENT`, which adds `cede` and spends up
@@ -172,8 +175,9 @@ Seer remain comparison agents.
   Whole-turn search compares candidate lines in matching scoring worlds.
 - **Rollouts.** The policy's softmax at temperature 10 samples moves to the end
   of the game. The tuned card values come from tables, including a deck overlay.
-  The reward discounts wins and losses toward 0.5 by a factor of 0.98 each turn.
-  This favors earlier wins and later losses.
+  `bonus` applies the per-turn factor of 0.98 to 2% of the reward. Speed can
+  move the score by at most 0.01 of a win while still favoring earlier wins and
+  later losses.
 
 The app also offers the Dandân shared-deck format (`decks::FORGETFUL_FISH`).
 That deck has no tuned overlay, so its card values come from
@@ -212,10 +216,12 @@ required choice. The suite runs each position at 3M and 30M with ten seeds per
 budget. An entry is fixed when at least 19 of its 20 runs pass.
 [Suite entries](../data/blunders.json)
 
-The champion column below is from the `turnbudget72` comparison. Staff of the
-Storyteller before combat damage was the remaining open entry. The Policy column
-is one run of `greedy+hold+waste+combat`. The best measured column preserves the
-10-seed results from November 12–13 where recorded.
+The Champion column below describes the `turnbudget72` promotion comparison.
+Staff of the Storyteller before combat damage was the remaining open entry. In
+the campaign, the champion with `bonus` passed 397/400 and kept 19 entries
+fixed. The Policy column is one run of `greedy+hold+waste+combat`. The best
+measured column preserves the 10-seed results from November 12–13 where
+recorded.
 
 | Entry                              | Greedy | Policy | Champion | Best measured   | Associated options |
 | ---------------------------------- | ------ | ------ | -------- | --------------- | ------------------ |
@@ -346,7 +352,7 @@ chance of winning. For example, the standard reward scores losses on turns 13
 and 3 at about 0.115 and 0.029 respectively. `bonus` blends the discounted score
 with the undiscounted result using a 0.02 weight, bounding the effect of speed
 to 0.01 of a win. The campaign recorded 48.9% and 397/400 suite passes. The
-champion and the app still use the full discount.
+champion and the app use the bounded discount after the campaign (§2.3).
 
 ### 6.11 `cede`
 
@@ -356,3 +362,41 @@ rest of the first twelve rounds cannot overturn the default's visit lead, and
 skips the final four rounds if the default is still leading. It is enabled in
 the app and absent from the ladder champion. The strength campaign did not
 include a `cede` match.
+
+## 7. A policy model trained on search decisions
+
+The proposed model would learn to rank moves from the game state, card effects,
+costs, targets, and timing, using moves that won the paired comparison as
+labels. A model can learn from shared mechanics as the card pool grows. The
+general rules for known blunders would still constrain its choices.
+
+The fit experiments establish that labels from search can improve agreement with
+the teacher and greedy play in the mirror. In a full search, the same fit scored
+−35 Elo [−80, +9] in simulations and −10 Elo [−44, +23] at the root. Both used
+3M steps and matched the existing suite. The simulation estimate was lower and
+the intervals overlap. Evaluate a distilled model at the root and in simulations
+separately before relying on it in both roles. The `prior` rematch also gives
+reason to test its use as an exploration prior separately.
+
+The standalone value model predicted winners worse than calibrated search on the
+logged decisions. The combined model's smaller log-loss estimate had an interval
+that crossed zero (§2.4). The tested value model gives no basis for replacing
+full rollouts. The proposed policy model would rank moves, which the
+winner-prediction test did not measure.
+
+## 8. Open questions after the campaign
+
+- How much strength comes from search overriding the default? The campaign
+  measured the override rates for the reference audit and the `prior` rematch,
+  while the strength contribution of those overrides remains open.
+- Can a policy model trained on paired-search decisions improve the root or the
+  simulations at equal work? The fit split measured the existing fitted values.
+  The value test measured winner prediction from positions.
+- Does the strength gain from 3M to 10M persist beyond 10M? The 30M match left
+  the gain uncertain. The reference audit was for the pre-`bonus` champion.
+- How often does `bonus` change the reported odd play in decided positions? The
+  match and suite measured game outcomes and known blunders. The app also
+  enables `cede`, which the campaign did not include.
+- The campaign left `hold`'s isolated strength and the cause of the earlier
+  `snapcaster-sorcery-speed` regression unmeasured. It also left open whether a
+  broader set of candidate attacks and blocks would help the combat planner.

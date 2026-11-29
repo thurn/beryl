@@ -196,27 +196,23 @@ fn expert_anchored_search_replays_a_game_from_its_seed() {
     assert!(checked > 0, "the game must exercise the anchor");
 }
 
-/// A family's name parses and prints back unchanged, the champion's with the speed bonus too,
-/// and the champion itself scores with the full turn discount.
+/// The current champion and its predecessor remain selectable by their family names.
 #[test]
 fn families_name_themselves() {
     let f: Family = "ismcts18/hidden/rollout/estimate".parse().unwrap();
     assert_eq!(f.to_string(), "ismcts18/hidden/rollout/estimate");
-    const { assert!(!DEEP_SEARCHER.options.bonus) };
-    let name = format!("{DEEP_SEARCHER}+bonus");
-    let f: Family = name.parse().unwrap();
-    assert!(f.options.bonus);
-    assert_eq!(f.to_string(), name);
-    assert_eq!(
-        Family {
-            options: Options {
-                bonus: false,
-                ..f.options
-            },
-            ..f
+    let previous = Family {
+        options: Options {
+            bonus: false,
+            ..DEEP_SEARCHER.options
         },
-        DEEP_SEARCHER
-    );
+        ..DEEP_SEARCHER
+    };
+    let name = previous.to_string();
+    assert_eq!(name.parse::<Family>().unwrap(), previous);
+    let with_bonus = format!("{name}+bonus");
+    assert_eq!(with_bonus.parse::<Family>().unwrap(), DEEP_SEARCHER);
+    assert_eq!(DEEP_SEARCHER.to_string(), with_bonus);
 }
 
 /// `fitroll` and `fitroot` each print back as given, and each requires `tuned` knowledge
