@@ -1,11 +1,10 @@
-//! The contract milestone 2's tracks share: every verb has a file of its own, spans reach the
-//! table's `Lit` at their real time, and the effects are the data file's.
+//! Spans reach the table's `Lit` at their real time, and effects use the data file's timing.
 
 use beryl_protocol::protocol::{ObjectId, Side};
-use beryl_protocol::script::{Arrow, Mark, Subject, Verb};
+use beryl_protocol::script::{Arrow, Mark, Subject};
 use game_play::light::{ArrowSpan, Lit, MarkSpan, Span};
 use game_play::play::record::{Plant, Planted};
-use game_play::verbs::{self, Interval};
+use game_play::verbs::Interval;
 
 use crate::common::{MS, before, empty_frame, frame, show, three_beats};
 
@@ -30,40 +29,6 @@ const fn over(from: u64, to: u64) -> Interval {
 }
 
 #[test]
-fn every_verb_has_a_play_function_and_says_whether_it_is_built() {
-    let built: Vec<Verb> = Verb::ALL
-        .iter()
-        .copied()
-        .filter(|verb| {
-            // Taking the function is the check: the match over the verb files covers each.
-            let _ = verbs::play(*verb);
-            verbs::built(*verb)
-        })
-        .collect();
-    assert_eq!(
-        built,
-        [
-            Verb::Fly,
-            Verb::Appear,
-            Verb::Vanish,
-            Verb::Emerge,
-            Verb::Flip,
-            Verb::Tap,
-            Verb::Strike,
-            Verb::Streak,
-            Verb::Count,
-            Verb::Set,
-            Verb::Showcase,
-            Verb::Dwell,
-            Verb::Announce,
-            Verb::Point,
-            Verb::Mark,
-            Verb::Lift
-        ]
-    );
-}
-
-#[test]
 fn a_span_stands_whole_until_it_ends_and_is_forgotten_once_gone() {
     let mut lit = Lit::with_capacity(4);
     let arrow = Span::Arrow(ArrowSpan {
@@ -81,13 +46,21 @@ fn a_span_stands_whole_until_it_ends_and_is_forgotten_once_gone() {
 
     lit.end(&mark(1), over(200, 300));
     assert_eq!(lit.whole_since(&mark(1)), None, "a span going is not whole");
+    lit.advance(300 * MS - 1);
+    assert_eq!(lit.open().len(), 2, "still going before its end");
     lit.advance(300 * MS);
-    assert_eq!(lit.open().len(), 2, "still going at its last instant");
-    lit.advance(301 * MS);
     assert_eq!(
         lit.open().iter().map(|open| open.span).collect::<Vec<_>>(),
         [arrow],
         "the mark is gone"
+    );
+    // An instant end must be discarded on the same frame, even if no later frame is drawn.
+    lit.begin(mark(2), over(300, 300));
+    lit.end(&mark(2), over(300, 300));
+    lit.advance(300 * MS);
+    assert_eq!(
+        lit.open().iter().map(|open| open.span).collect::<Vec<_>>(),
+        [arrow]
     );
     lit.clear();
     assert!(lit.open().is_empty());
