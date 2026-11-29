@@ -257,33 +257,40 @@ fn saved(region: Rect, window: Rect, layout: Layout) -> Vec<Element> {
 
 /// The panel in the middle of the window or, on a phone whose safe area is `phone`, as a
 /// sheet along the window's foot (`body.phone .bug-panel`): as wide as the window, with rounded
-/// corners, padded past the safe area's foot. A panel's corners all share one radius here, so
-/// its bottom corners are rounded too, unlike the web's. While the system keyboard is up the
-/// window is shorter, so the sheet stands on the keyboard.
+/// corners. A panel's corners all share one radius here, so its bottom corners are rounded too,
+/// unlike the web's. The available area ends at the safe inset, including the keyboard.
 fn placed_panel(mut panel: Element, window: Rect, layout: Layout) -> Element {
-    let Some((slot, metrics)) = layout.sheet.zip(layout.metrics) else {
-        return centred("panel", panel, window);
-    };
     let safe = layout.safe_area;
+    let available = Rect {
+        x: 0.0,
+        y: safe.top,
+        width: window.width,
+        height: (window.height - safe.top - safe.bottom).max(0.0),
+    };
+    let Some((slot, metrics)) = layout.sheet.zip(layout.metrics) else {
+        panel.style.max_height = Some(available.height);
+        panel.style.overflow = kit_ui::element::Overflow::Scroll;
+        return centred("panel", panel, available);
+    };
     panel.style.width = Some(window.width);
     panel.style.gap = metrics.gap;
     panel.style.radius = metrics.radius;
     panel.style.padding = [
         metrics.padding_y,
         safe.right + metrics.padding_x,
-        safe.bottom + metrics.padding_y,
+        metrics.padding_y,
         safe.left + metrics.padding_x,
     ];
-    panel.style.max_height = Some(window.height - slot.y);
+    panel.style.max_height = Some((available.height - (slot.y - safe.top).max(0.0)).max(0.0));
     panel.style.overflow = kit_ui::element::Overflow::Scroll;
     column()
         .name("panel")
         .background([0; 4])
         .border(([0; 4], 0.0))
         .position(Position::Absolute)
-        .inset([Some(0.0), None, None, Some(0.0)])
+        .inset([Some(available.y), None, None, Some(0.0)])
         .width(window.width)
-        .height(window.height)
+        .height(available.height)
         .justify_content(Justify::End)
         .text_align(TextAlign::Start)
         .child(panel)
@@ -431,7 +438,7 @@ fn centred(name: &str, child: Element, window: Rect) -> Element {
         .background([0; 4])
         .border(([0; 4], 0.0))
         .position(Position::Absolute)
-        .inset([Some(0.0), None, None, Some(0.0)])
+        .inset([Some(window.y), None, None, Some(window.x)])
         .width(window.width)
         .height(window.height)
         .align_items(Align::Center)

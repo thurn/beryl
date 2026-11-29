@@ -774,3 +774,104 @@ fn the_report_keeps_the_hovered_cards_inspector() {
     page.find("text \"Drag to select\"");
     page.find(inspected);
 }
+
+/// The captured iPad game keeps the description above the keyboard as the host changes
+/// its bottom safe inset, and keeps the text when the keyboard closes. A cropped report and
+/// a compact phone exercise the same overlay without relying on a generic overlap check,
+/// which cannot model a keyboard outside the rendered window.
+#[test]
+fn report_description_stays_above_keyboard() {
+    use game_probe::story::{Body, Story};
+
+    let source = include_str!("../../../game_table/stories/ipad-bug-keyboard.story");
+    let Body::Capture { capture, .. } = Story::parse(source).expect("the capture parses").body
+    else {
+        panic!("the story is a capture");
+    };
+    for (size, cropped, resting, keyboard) in [
+        (
+            Size {
+                width: 1180.0,
+                height: 820.0,
+            },
+            false,
+            25.0,
+            422.0,
+        ),
+        (
+            Size {
+                width: 1180.0,
+                height: 820.0,
+            },
+            true,
+            25.0,
+            422.0,
+        ),
+        (
+            Size {
+                width: 390.0,
+                height: 844.0,
+            },
+            false,
+            34.0,
+            340.0,
+        ),
+    ] {
+        let mut page = Page::new(
+            crate::test_data::data(),
+            Recording(capture.messages.clone()).into(),
+            Side::You,
+            size,
+        )
+        .expect("the capture plays")
+        .with_scale(2.0)
+        .with_safe_area(Insets {
+            bottom: resting,
+            ..Insets::default()
+        });
+        page.still();
+        open(&mut page);
+        if cropped {
+            mouse(&mut page, PointerPhase::Down, Vec2::new(100.0, 100.0));
+            mouse(&mut page, PointerPhase::Move, Vec2::new(300.0, 200.0));
+            mouse(&mut page, PointerPhase::Up, Vec2::new(300.0, 200.0));
+        } else {
+            page.press("button \"Whole window\"");
+        }
+        page.still();
+        let original = page.find(FIELD).rect();
+        page.type_text(FIELD, "keyboard report");
+        for (index, bottom) in [keyboard, resting].into_iter().enumerate() {
+            page.give_input(Input::Device(DeviceInput::Surface {
+                size,
+                scale: 2.0,
+                safe_area: Insets {
+                    bottom,
+                    ..Insets::default()
+                },
+            }));
+            let field = page.find(FIELD).rect();
+            assert!(
+                field.y >= 0.0 && field.y + field.height <= size.height - bottom,
+                "field {field:?}, inset {bottom}"
+            );
+            assert_eq!(page.field("description").text, "keyboard report");
+            let submit = page.find(SUBMIT).rect();
+            assert!(
+                submit.y + submit.height <= size.height - bottom,
+                "submit {submit:?}, inset {bottom}"
+            );
+            if cropped && index == 0 {
+                page.press(SUBMIT);
+                assert!(saves(&mut page).iter().any(|request| matches!(request, Request::SaveBug { description, .. } if description == "keyboard report")));
+                break;
+            }
+        }
+        if cropped {
+            continue;
+        }
+        assert_eq!(page.find(FIELD).rect(), original);
+        page.press(SUBMIT);
+        assert!(saves(&mut page).iter().any(|request| matches!(request, Request::SaveBug { description, .. } if description == "keyboard report")));
+    }
+}
