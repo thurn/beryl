@@ -245,6 +245,20 @@
     },
     {
       "kind": "settled",
+      "name": "A card you may cast from exile",
+      "rule": "A visible card the viewer may cast from exile keeps Beryl’s existing exile placement and controls. In Enhanced, dark wisps mark the card while permission lasts. Baseline draws a breathing halo. The eligibility outline remains visible. The mark clears when permission ends or the card leaves exile.",
+      "arena": {
+        "does": "After Expressive Iteration, Inti is visible to the right of the hand at 35:47.5–35:48.5 and is on the stack at 35:49.0. The dark wisps cannot be isolated from the table and eligibility glow in these frames; their appearance is based on the castable-card prefab’s masked, scrolling wisps.",
+        "evidence": [
+          {
+            "recording": "3sEoP_s4DQE",
+            "time": "35:47.5"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "A card you may cast from your graveyard",
       "rule": "While you may cast a card from your graveyard (flashback, such as Snapcaster Mage gives, escape, or a permanent that lets you), it lies at the right end of your hand's fan, after the cards in your hand. Rising pale violet wisps and a soft edge mark it in Enhanced. Baseline draws a breathing violet halo. The cyan outline still shows whether you can play it now. The card flies from the graveyard into the fan in about half a second as it gains permission, and back onto the graveyard when it loses permission. The mark follows it into the fan and clears when it loses permission or is cast from the fan to the stack. The opponent's castable cards stay on their graveyard.",
       "arena": {

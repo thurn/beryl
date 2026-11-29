@@ -127,6 +127,8 @@ pub enum Vfx {
     CometOrbit = 44,
     /// A cracked cover, warm border and violet ring while a permanent transforms.
     TransformFlare = 45,
+    /// Dark wisps around a visible card the viewer may cast from exile.
+    ExileCastWisps = 46,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

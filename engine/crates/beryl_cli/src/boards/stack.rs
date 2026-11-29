@@ -180,6 +180,7 @@ pub(super) const STACK: &[Scenario] = &[
         .library(P0, LANDS)
         .permanents(P1, &[PLAINS_, PLAINS_, ISLAND_, ISLAND_])
         .hand(P1, &[ELITE_SPELLBINDER, THIEVING_SKYDIVER, OUST])
+        .exile(P1, &[COUNTERSPELL])
         .library(P1, LANDS)
         .actions(&[
             Action::cast(P1, ELITE_SPELLBINDER),

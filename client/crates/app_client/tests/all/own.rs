@@ -109,6 +109,58 @@ fn graveyard_wisps_mark_only_the_eligible_card_and_can_freeze() {
     assert!(phases(&show(&mut client, &view(false), 2_000 * MS)).is_empty());
 }
 
+// The generic interface checks cover placement, but cannot inspect shader kinds or permission changes.
+#[test]
+fn exile_cast_wisps_follow_visible_permission() {
+    let view = |eligible, zone, known: bool| {
+        let mut view = ViewBuilder::new();
+        view.card(ZoneName::Exile, Side::You, "Counterspell");
+        let card = view.card(zone, Side::You, "Teferi, Time Raveler");
+        card.castable_from_exile = eligible;
+        if !known {
+            card.name = None;
+        }
+        view
+    };
+    let count = |frame: &Frame| {
+        frame
+            .draws
+            .iter()
+            .filter(|draw| draw.is_vfx() && draw.uv[0] == Vfx::ExileCastWisps as u16)
+            .count()
+    };
+    let mut client = client();
+    client.handle(Input::Device(DeviceInput::Tier(Tier::Enhanced)));
+    assert_eq!(
+        count(&show(&mut client, &view(true, ZoneName::Exile, true), 0)),
+        1
+    );
+    assert_eq!(
+        count(&show(
+            &mut client,
+            &view(false, ZoneName::Exile, true),
+            100 * MS
+        )),
+        0
+    );
+    assert_eq!(
+        count(&show(
+            &mut client,
+            &view(true, ZoneName::Exile, false),
+            200 * MS
+        )),
+        0
+    );
+    assert_eq!(
+        count(&show(
+            &mut client,
+            &view(true, ZoneName::Stack, true),
+            300 * MS
+        )),
+        0
+    );
+}
+
 fn transform(draw: &Draw) -> Affine3A {
     let m = draw.model;
     Affine3A::from_cols_array(&[

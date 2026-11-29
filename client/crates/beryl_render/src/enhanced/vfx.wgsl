@@ -219,6 +219,9 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
         case VFX_GRAVEYARD_WISPS: {
             return shade_graveyard_wisps(uv, time_s, seed, aspect, tint);
         }
+        case VFX_EXILE_CAST_WISPS: {
+            return shade_exile_cast_wisps(uv, time_s, seed, aspect, tint);
+        }
         default: {
             return vec4<f32>(0.0);
         }

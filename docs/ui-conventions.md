@@ -84,6 +84,15 @@ restore the old behavior.
   size once the chooser closes; it is not shown large first (by-2ma). A
   surveilled card lands on the graveyard as the overlay closes; kept cards close
   with the overlay (iRr-GeSF0lI 21:23.9, SN9QFe2kM4Y 13:10).
+- **A card you may cast from exile.** A visible card the viewer may cast from
+  exile keeps Beryl’s existing exile placement and controls. In Enhanced, dark
+  wisps mark the card while permission lasts. Baseline draws a breathing halo.
+  The eligibility outline remains visible. The mark clears when permission ends
+  or the card leaves exile. After Expressive Iteration, Inti is visible to the
+  right of the hand at 35:47.5–35:48.5 and is on the stack at 35:49.0. The dark
+  wisps cannot be isolated from the table and eligibility glow in these frames;
+  their appearance is based on the castable-card prefab’s masked, scrolling
+  wisps (3sEoP_s4DQE 35:47.5).
 - **A card you may cast from your graveyard.** While you may cast a card from
   your graveyard (flashback, such as Snapcaster Mage gives, escape, or a
   permanent that lets you), it lies at the right end of your hand's fan, after
