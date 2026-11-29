@@ -97,15 +97,38 @@ impl<L: Layout> Funds<L> {
     fn without_sources(&self, s: &State<L>, t: &GameTable, excluded: Bitboard<L::Slot>) -> Units {
         let alternatives = t.can(Capability::SacrificeAlternative);
         excluded.fold(self.units, |mut units, slot| {
-            let (kinds, amount, _, consumed) =
-                source(s, t, self.player, slot, s.derived(slot)).expect("a source");
-            let alternative = (!consumed)
-                .then(|| sacrifice_alternative(s, t, self.player, slot, alternatives))
-                .flatten();
-            let (kinds, amount) = capacity(kinds, amount, alternative);
+            let (kinds, amount) = self.source_capacity(s, t, slot, alternatives);
             units.take(kinds, u16::from(amount));
             units
         })
+    }
+
+    /// The contribution lost if `slot` is excluded from a payment using plain sources.
+    pub(crate) fn plain_source_capacity(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        slot: L::Slot,
+    ) -> Option<(u8, u8)> {
+        self.slots
+            .contains(slot)
+            .then(|| self.source_capacity(s, t, slot, t.can(Capability::SacrificeAlternative)))
+    }
+
+    #[inline]
+    fn source_capacity(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        slot: L::Slot,
+        alternatives: bool,
+    ) -> (u8, u8) {
+        let (kinds, amount, _, consumed) =
+            source(s, t, self.player, slot, s.derived(slot)).expect("a source");
+        let alternative = (!consumed)
+            .then(|| sacrifice_alternative(s, t, self.player, slot, alternatives))
+            .flatten();
+        capacity(kinds, amount, alternative)
     }
 
     /// Whether the player can pay `cost` with none of `exclude` for what `paying` is for:

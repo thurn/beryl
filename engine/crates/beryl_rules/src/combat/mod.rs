@@ -177,7 +177,7 @@ pub(crate) fn attack_decision<L: Layout>(
                 Ok(())
             })?;
             if t.can(Capability::Banding) {
-                banding::append_attack_options(s, t, attackers, &mut list)?;
+                banding::append_attack_options(s, t, attackers, &mut list, |_, _| Ok(true))?;
             }
         }
         (s.turn().active(), DecisionKind::Attacker, Part::Pick)

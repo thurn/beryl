@@ -108,6 +108,17 @@ card!(
     &[Ability::tap_for_mana(BLUE)]
 );
 card!(
+    DRIVEN,
+    "Driven",
+    Types::CREATURE,
+    Some(1),
+    Keywords::NONE,
+    &[
+        Ability::tap_for_mana(BLUE),
+        Ability::rule_change(&MUST_ATTACK)
+    ]
+);
+card!(
     WATCHER,
     "Watcher",
     Types::CREATURE,
@@ -130,6 +141,15 @@ card!(
     Some(2),
     Keywords::NONE,
     &[Ability::rule_change(&ALONE)]
+);
+
+card!(
+    BANDER,
+    "Bander",
+    Types::CREATURE,
+    Some(1),
+    Keywords::BANDING,
+    &[]
 );
 
 static WALKER: CardDef = CardDef {
@@ -160,6 +180,7 @@ card!(BAUBLE, "Bauble", Types::ARTIFACT, None, Keywords::NONE, &[]);
 
 static CARDS: CardTable = CardTable::new(&[
     &TOLL, &ISLE, &PEAK, &PLAIN, &DORK, &WATCHER, &RECKLESS, &SHY, &WALKER, &FORGE, &BAUBLE,
+    &BANDER, &DRIVEN,
 ]);
 
 const DECK: &Decklist = &[
@@ -339,6 +360,81 @@ fn under_manual_payment_the_cost_to_attack_is_paid_one_source_at_a_time() {
     g.finish_combat();
     assert!(tapped(&g, peak));
     assert_eq!(g.life(g.defender()), 18);
+}
+
+#[test]
+fn a_creature_can_join_a_band_attacking_the_player_only_if_both_attacks_are_payable() {
+    for lands in [2, 4] {
+        let mut g = game_of(&[(2, "Bander"), (8, "Isle"), (1, "Toll"), (1, "Walker")], 8);
+        let first = g.put(g.attacker, "Bander");
+        let second = g.put(g.attacker, "Bander");
+        let isles: Vec<_> = (0..lands).map(|_| g.put(g.attacker, "Isle")).collect();
+        g.put(g.defender(), "Toll");
+        g.put(g.defender(), "Walker");
+
+        let d = to_attackers(&mut g);
+        choose(
+            &mut g,
+            &d,
+            Opt::Attack {
+                slot: first,
+                band: Some(first),
+            },
+        );
+        g.pick(DecisionKind::AttackTarget, Opt::Defender(None));
+        let d = g.expect(DecisionKind::Attacker);
+        let join = Opt::Attack {
+            slot: second,
+            band: Some(first),
+        };
+        assert_eq!(options(&d).contains(&join), lands == 4);
+        if lands == 4 {
+            choose(&mut g, &d, join);
+        } else {
+            // The other creature can still attack the planeswalker on its own.
+            choose(&mut g, &d, Opt::attack(second));
+        }
+        g.finish_combat();
+        assert!(isles.iter().all(|&slot| tapped(&g, slot)));
+        assert_eq!(g.life(g.defender()), 20 - lands / 2);
+    }
+}
+
+#[test]
+fn thirteen_mana_creatures_can_declare_and_pay_for_an_attack() {
+    let mut g = game_of(
+        &[
+            (12, "Dork"),
+            (1, "Driven"),
+            (1, "Toll"),
+            (1, "Walker"),
+            (1, "Plain"),
+            (12, "Isle"),
+        ],
+        9,
+    );
+    let plain = g.put(g.attacker, "Plain");
+    let driven = g.put(g.attacker, "Driven");
+    let dorks: Vec<_> = (0..12).map(|_| g.put(g.attacker, "Dork")).collect();
+    g.put(g.defender(), "Toll");
+    let walker = g.put(g.defender(), "Walker");
+
+    let d = to_attackers(&mut g);
+    choose(&mut g, &d, Opt::attack(plain));
+    g.pick(DecisionKind::AttackTarget, Opt::Defender(None));
+    let d = g.expect(DecisionKind::Attacker);
+    // The required attacker can still attack Jace while two sources stay back to pay.
+    assert!(!options(&d).contains(&Opt::Done));
+    choose(&mut g, &d, Opt::attack(dorks[0]));
+    g.pick(DecisionKind::AttackTarget, Opt::Defender(Some(walker)));
+    g.pick(DecisionKind::Attacker, Opt::attack(driven));
+    g.pick(DecisionKind::AttackTarget, Opt::Defender(Some(walker)));
+    g.pick(DecisionKind::Attacker, Opt::Done);
+    g.finish_combat();
+
+    assert_eq!(g.life(g.defender()), 18);
+    assert!(tapped(&g, plain) && tapped(&g, driven) && tapped(&g, dorks[0]));
+    assert_eq!(dorks.iter().filter(|&&slot| tapped(&g, slot)).count(), 3);
 }
 
 fn next_rng(rng: &mut u64) -> u64 {

@@ -47,6 +47,17 @@ pub(super) struct AttackCosts<L: Layout> {
     funds: Funds<L>,
 }
 
+/// The contribution to the attack payment a creature loses by tapping to attack.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum AttackSource {
+    Plain {
+        kinds: u8,
+        amount: u8,
+    },
+    /// Payability can depend on more than the amount and kinds of mana this source makes.
+    Rich,
+}
+
 impl<L: Layout> AttackCosts<L> {
     /// The cost in force, or `None` if attacking costs nothing.
     #[cold]
@@ -107,6 +118,35 @@ impl<L: Layout> AttackCosts<L> {
             mana::Paying::NOTHING,
         ))
     }
+
+    /// Groups creatures that will tap as they attack by their contribution to payment. A
+    /// generic cost only cares how much mana they make. With priced or changed sources, the
+    /// caller groups only interchangeable permanents.
+    pub(super) fn tapped_source(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        slot: L::Slot,
+    ) -> Option<AttackSource> {
+        if s.derived(slot).keywords.contains(Keywords::VIGILANCE) {
+            return None;
+        }
+        if t.can_either(Capability::PricedMana, Capability::ManaChanges) {
+            return (s.intrinsic_mana(t, slot) != 0
+                || s.abilities(t, slot)
+                    .any(|(_, ability)| ability.kind() == AbilityKind::Mana))
+            .then_some(AttackSource::Rich);
+        }
+        let (kinds, amount) = self.funds.plain_source_capacity(s, t, slot)?;
+        Some(AttackSource::Plain {
+            kinds: if self.per.symbol_count() == 0 {
+                0
+            } else {
+                kinds
+            },
+            amount,
+        })
+    }
 }
 
 /// The defending player: in a two-player game, the one player who isn't active.
@@ -127,14 +167,6 @@ fn controls_planeswalker<L: Layout>(s: &State<L>, player: Seat) -> bool {
 /// [CR 702.20b]: https://yawgatog.com/resources/magic-rules/#R70220b
 pub(super) fn tapping<L: Layout>(s: &State<L>, attackers: Bitboard<L::Slot>) -> Bitboard<L::Slot> {
     attackers.filter(|slot| !s.derived(slot).keywords.contains(Keywords::VIGILANCE))
-}
-
-/// Whether the creature in `slot`, if it attacked, could change what pays the cost: it will
-/// be tapped and it has a mana ability.
-pub(super) fn taps_a_source<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
-    !s.derived(slot).keywords.contains(Keywords::VIGILANCE)
-        && s.abilities(t, slot)
-            .any(|(_, ability)| ability.kind() == AbilityKind::Mana)
 }
 
 /// The creatures attacking the defending player itself, which pay the cost, rather than a

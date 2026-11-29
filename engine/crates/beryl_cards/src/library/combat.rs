@@ -495,6 +495,36 @@ pub const ATTACK_COST: &[Scenario] = &[
             THEM.has_loyalty(props::PLANESWALKER.card, 1),
             THEM.life(20),
         ]),
+    Scenario::new("under Propaganda Benalish Hero can pay while another attacker goes to Jace")
+        .interaction(&[names::BENALISH_HERO, names::TEFERI_TIME_RAVELER])
+        .battlefield(
+            P0,
+            &[names::BENALISH_HERO, GROUND, names::PLAINS, names::PLAINS],
+        )
+        .battlefield(
+            P1,
+            &[
+                names::PROPAGANDA,
+                props::PLANESWALKER.card,
+                names::TEFERI_TIME_RAVELER,
+            ],
+        )
+        .actions(&[
+            advance_to(1, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.attacks_with(names::BENALISH_HERO),
+            ME.answers(DecisionKind::AttackTarget, Pick::DefendingPlayer),
+            ME.attacks_with(GROUND),
+            ME.deciding(DecisionKind::AttackTarget, 2),
+            ME.chooses(DecisionKind::AttackTarget, props::PLANESWALKER.card),
+            advance_to(1, TurnStep::DeclareAttackers),
+            ME.attacking(names::BENALISH_HERO, 1),
+            ME.attacking(GROUND, 1),
+            ME.tapped(names::PLAINS, 2),
+            advance_to(1, TurnStep::PostcombatMain),
+            THEM.life(19),
+            THEM.has_loyalty(props::PLANESWALKER.card, 1),
+        ]),
     Scenario::new("under two Propagandas one attacker costs {4}")
         .battlefield(
             P0,

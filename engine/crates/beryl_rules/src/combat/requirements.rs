@@ -14,16 +14,16 @@
 //!
 //! Implements: CR 702.111b
 
-use super::attack_cost::{self, AttackCosts};
+use super::attack_cost::{self, AttackCosts, AttackSource};
 use super::{banding, eligible_attackers, eligible_blockers};
 use crate::bitboard::Bitboard;
 use crate::continuous::combat_rules::{combat_rules_for, combat_rules_on};
 use crate::decision::{Candidates, OPTIONS, Opt};
-use crate::engine::collapse;
+use crate::engine::{collapse, interchangeable};
 use crate::fixed::Full;
-use crate::ids::Seat;
+use crate::ids::{Seat, SlotId};
 use crate::layout::{Layout, Queue};
-use crate::state::{RuleKind, State};
+use crate::state::{AttackTarget, RuleKind, State};
 use crate::table::{Capability, GameTable};
 use beryl_card::Governed;
 
@@ -59,7 +59,23 @@ pub(super) fn attack_options<L: Layout>(
     }
     Candidates::<L>::extend_options(list, kept, |out, slot| out.push(Opt::attack(slot)))?;
     if t.can(Capability::Banding) {
-        banding::append_attack_options(s, t, kept, list)?;
+        banding::append_attack_options(s, t, kept, list, |slot, first| {
+            let Some(costs) = costs.filter(|costs| !costs.new_attackers_pay()) else {
+                return Ok(true);
+            };
+            // Joining a band fixes the creature's target (see CR 702.22d: "All creatures in
+            // an attacking band must attack the same player, planeswalker, or battle."),
+            // skipping the target decision that checks the cost of attacking the player.
+            if !matches!(
+                s.object(first).attack_target(),
+                Some(AttackTarget::Player(_))
+            ) {
+                return Ok(true);
+            }
+            let mut attackers = attack_cost::attacking(s);
+            attackers.insert(slot);
+            costs.pays(s, t, attack_cost::attacking_the_player(s) + 1, attackers)
+        })?;
     }
     Ok(())
 }
@@ -303,7 +319,8 @@ fn best_attack<L: Layout>(
 ///
 /// With a planeswalker, creatures declared from now on attack it for free, but those that
 /// will tap take their mana from what pays for the creatures already attacking the player.
-/// Each set of such creatures is tried, and the rest are added as freely as with no cost.
+/// The search counts such creatures by the mana they would take away. The rest are added
+/// as freely as with no cost.
 #[cold]
 #[inline(never)]
 #[allow(clippy::too_many_arguments)]
@@ -342,45 +359,116 @@ fn best_paid_attack<L: Layout>(
         }
         return Ok(Some(0));
     }
-    let optional_of = |slots: &mut dyn Iterator<Item = &L::Slot>| -> Vec<(u8, bool)> {
-        slots
-            .map(|&slot| (must_attack_count(s, t, slot), cant_attack_alone(s, t, slot)))
-            .collect()
-    };
     if paying == 0 {
-        return Ok(best_of(limit, chosen, optional_of(&mut eligible.iter())));
+        let optional = eligible
+            .iter()
+            .map(|&slot| (must_attack_count(s, t, slot), cant_attack_alone(s, t, slot)))
+            .collect();
+        return Ok(best_of(limit, chosen, optional));
     }
-    let (sources, free): (Vec<L::Slot>, Vec<L::Slot>) = eligible
-        .iter()
-        .partition(|&&slot| attack_cost::taps_a_source(s, t, slot));
-    // Each subset of the sources is tried: more than this many is more than the search allows.
-    if sources.len() > MOST_SOURCES_TRIED {
-        return Err(Full);
+    if !costs.pays(s, t, paying, attackers)? {
+        return Ok(None);
     }
-    let optional = optional_of(&mut free.iter());
-    let mut best = None;
-    for mask in 0u32..(1 << sources.len()) {
-        let mut with = chosen;
-        let mut tapped = attackers;
-        for (i, &slot) in sources.iter().enumerate() {
-            if mask & (1 << i) != 0 {
-                with = with.with(must_attack_count(s, t, slot), cant_attack_alone(s, t, slot));
-                tapped.insert(slot);
-            }
-        }
-        if with.count > limit || !costs.pays(s, t, paying, tapped)? {
+
+    let mut classes: Vec<SourceClass<L::Slot>> = Vec::new();
+    let mut free = Vec::new();
+    for &slot in eligible {
+        let required = must_attack_count(s, t, slot);
+        let Some(source) = costs.tapped_source(s, t, slot) else {
+            free.push((required, false));
             continue;
-        }
-        if let Some(obeyed) = best_of(limit, with, optional.clone()) {
-            best = Some(best.map_or(obeyed, |b: u16| b.max(obeyed)));
+        };
+        if let Some(class) = classes.iter_mut().find(|class| {
+            class.source == source
+                && (source != AttackSource::Rich || interchangeable(s, class.members[0].0, slot))
+        }) {
+            class.members.push((slot, required));
+        } else {
+            classes.push(SourceClass {
+                source,
+                members: vec![(slot, required)],
+            });
         }
     }
+    for class in &mut classes {
+        // Given a count to exclude from the funds, take the attackers that obey the most
+        // requirements. At least one attacker already attacks the player, so none of these
+        // creatures would attack alone.
+        class
+            .members
+            .sort_unstable_by_key(|&(_, required)| std::cmp::Reverse(required));
+    }
+    classes.sort_unstable_by_key(|class| std::cmp::Reverse(class.members[0].1));
+    let search = PaidAttackSearch {
+        limit,
+        free: &free,
+        pays: |attackers| costs.pays(s, t, paying, attackers),
+    };
+    let mut best = None;
+    search.visit(&classes, chosen, attackers, &mut best)?;
     Ok(best)
 }
 
-/// The most mana-making creatures that may yet attack whose subsets [`best_paid_attack`]
-/// tries, one by one, while a planeswalker can be attacked for free.
-const MOST_SOURCES_TRIED: usize = 12;
+struct SourceClass<S> {
+    source: AttackSource,
+    members: Vec<(S, u8)>,
+}
+
+struct PaidAttackSearch<'a, P> {
+    limit: usize,
+    free: &'a [(u8, bool)],
+    pays: P,
+}
+
+impl<P> PaidAttackSearch<'_, P> {
+    /// The declared attack is payable on entry. Stop a branch if its best completion with
+    /// unlimited mana cannot improve the result. Stop taking members of a class when adding
+    /// the next member makes payment impossible.
+    fn visit<S: SlotId>(
+        &self,
+        classes: &[SourceClass<S>],
+        chosen: Chosen,
+        attackers: Bitboard<S>,
+        best: &mut Option<u16>,
+    ) -> Result<(), Full>
+    where
+        P: Fn(Bitboard<S>) -> Result<bool, Full>,
+    {
+        *best = (*best).max(best_of(self.limit, chosen, self.free.to_vec()));
+        if classes.is_empty() || chosen.count == self.limit {
+            return Ok(());
+        }
+        let mut all = self.free.to_vec();
+        all.extend(
+            classes
+                .iter()
+                .flat_map(|class| class.members.iter().map(|&(_, req)| (req, false))),
+        );
+        let upper = best_of(self.limit, chosen, all);
+        for (i, class) in classes.iter().enumerate() {
+            let mut chosen = chosen;
+            let mut attackers = attackers;
+            for &(slot, required) in class.members.iter().take(self.limit - chosen.count) {
+                // An optional attacker can only help if the first attacker needs company.
+                if required == 0
+                    && (chosen.count > 1 || !chosen.sole_alone || !self.free.is_empty())
+                {
+                    break;
+                }
+                if *best >= upper {
+                    return Ok(());
+                }
+                attackers.insert(slot);
+                if !(self.pays)(attackers)? {
+                    break;
+                }
+                chosen = chosen.with(required, false);
+                self.visit(&classes[i + 1..], chosen, attackers, best)?;
+            }
+        }
+        Ok(())
+    }
+}
 
 /// The most requirements a legal declaration of `chosen` and some of `optional`, each with the
 /// requirements it would obey and whether it can't attack alone, obeys, no more than `limit`

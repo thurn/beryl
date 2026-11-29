@@ -16,7 +16,8 @@ use beryl_kernel::reference::Permanent;
 /// Offers a new band for each creature that can start one, and each legal way to join a band
 /// already declared. A band starts with a creature with banding, or with a creature with
 /// "bands with other [quality]" that has the quality, and every legal band can be declared
-/// in that order. An attacker is picked once.
+/// in that order. An attacker is picked once. `can_join` checks any attack cost for the
+/// target the creature would inherit from the existing band.
 ///
 /// Under [CR 702.22c], "As a player declares attackers, they may declare that one or more attacking
 /// creatures with banding and up to one attacking creature without banding (even if it has
@@ -33,6 +34,7 @@ pub(super) fn append_attack_options<L: Layout>(
     t: &GameTable,
     attackers: Bitboard<L::Slot>,
     list: &mut L::Queue<Opt<L>, OPTIONS>,
+    mut can_join: impl FnMut(L::Slot, L::Slot) -> Result<bool, Full>,
 ) -> Result<(), Full> {
     let mut bands = Bitboard::EMPTY;
     for (_, band) in s.band_members() {
@@ -58,7 +60,7 @@ pub(super) fn append_attack_options<L: Layout>(
         {
             let mut group = members(s, first);
             group.insert(slot);
-            if is_band(s, t, group) {
+            if is_band(s, t, group) && can_join(slot, first)? {
                 list.push(Opt::Attack {
                     slot,
                     band: Some(first),

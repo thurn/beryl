@@ -6,6 +6,16 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A paid attack offered a band its controller could not afford, and wide
+  boards could stall while attackers were being chosen.** Joining a band skipped
+  the target choice that checks the cost of attacking a player. The search for
+  legal attackers also treated more than twelve mana creatures as a capacity
+  error. Joining a band now checks what its target would cost with the joiner
+  included. The search counts interchangeable mana sources and bounds each
+  branch by the most requirements it could obey. Regression tests in
+  `beryl_rules/src/tests/combat/attack_cost.rs` play a band under an attack cost
+  and finish a declaration with thirteen mana creatures available.
+
 - **A text change to "Plains" rendered as "Plainses".** After Magical Hack
   changed Dandân's "Island" to "Plains", its trigger read "When you control no
   Plainses, sacrifice this creature." `render::words::plural` added "es" to
