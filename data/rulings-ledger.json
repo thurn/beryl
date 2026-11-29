@@ -712,6 +712,52 @@
       ]
     }
   ],
+  "Chord of Calling": [
+    {
+      "published_at": "2020-08-07",
+      "hash": "ee8b9edf995b",
+      "covered": "ManaCost::mana_value"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "82f7375440f1",
+      "covered": "Keywords::CONVOKE"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "06cdd5a6c4c1",
+      "covered": "Keywords::CONVOKE"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "7ac32ca0de6c",
+      "covered": "a creature that entered this turn convokes"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "9f4d824c4378",
+      "scenario": [
+        "an attacking creature with vigilance can convoke and deal damage"
+      ]
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "918640b23789",
+      "covered": "Keywords::CONVOKE"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "15640d05676f",
+      "scenario": [
+        "six creatures cast Chord of Calling for 3, which finds a creature of mana value 3"
+      ]
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "38e89535a02b",
+      "covered": "Keywords::CONVOKE"
+    }
+  ],
   "Chronicler of Heroes": [
     {
       "published_at": "2017-11-17",
@@ -2724,6 +2770,61 @@
       ]
     }
   ],
+  "Reverse Engineer": [
+    {
+      "published_at": "2018-07-13",
+      "hash": "b893736f0775",
+      "scenario": [
+        "improvise does not change the spell's mana value"
+      ]
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "7a13ac6b89ee",
+      "scenario": [
+        "Thalia increases the cost before artifacts improvise"
+      ]
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "845417ffe742",
+      "scenario": [
+        "improvise pays the generic part of the cost"
+      ]
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "2db094ff6399",
+      "scenario": [
+        "tapping Equipment to improvise does not tap its creature"
+      ]
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "83d7babcc109",
+      "scenario": [
+        "tapping Equipment to improvise does not tap its creature",
+        "an attacking equipped creature does not tap its Equipment"
+      ]
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "0f2c46a0dc44",
+      "covered": "Keywords::IMPROVISE"
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "04339b93e7ee",
+      "untestable": "Reverse Engineer has no X in its cost; the ruling describes an improvise spell with X."
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "9b59aeac6d10",
+      "scenario": [
+        "Mana Tithe cannot be paid by improvising another artifact"
+      ]
+    }
+  ],
   "Shahrazad": [
     {
       "published_at": "2004-10-04",
@@ -2839,6 +2940,43 @@
       "published_at": "2004-10-04",
       "hash": "a870d0f450ea",
       "covered": "TargetSpec::ability"
+    }
+  ],
+  "Stoke the Flames": [
+    {
+      "published_at": "2024-01-12",
+      "hash": "918640b23789",
+      "covered": "Keywords::CONVOKE"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "38e89535a02b",
+      "scenario": [
+        "creatures convoke Stoke cast for its flashback cost"
+      ]
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "7ac32ca0de6c",
+      "covered": "a creature that entered this turn convokes"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "06cdd5a6c4c1",
+      "covered": "Keywords::CONVOKE"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "82f7375440f1",
+      "scenario": [
+        "Thalia increases the cost before creatures convoke",
+        "Helm reduces the cost before creatures convoke"
+      ]
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "9f4d824c4378",
+      "covered": "Keywords::CONVOKE"
     }
   ],
   "Student of Warfare": [
@@ -3566,6 +3704,45 @@
       "published_at": "2020-09-25",
       "hash": "dfd0e69739be",
       "untestable": "The triangles are printed face symbols and have no game behavior to assert."
+    }
+  ],
+  "Venerated Loxodon": [
+    {
+      "published_at": "2018-10-05",
+      "hash": "37142139e8b2",
+      "covered": "creatures cannot pay more than the total cost"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "38e89535a02b",
+      "covered": "Keywords::CONVOKE"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "7ac32ca0de6c",
+      "covered": "a creature that entered this turn convokes"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "82f7375440f1",
+      "covered": "Keywords::CONVOKE"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "9f4d824c4378",
+      "covered": "Keywords::CONVOKE"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "918640b23789",
+      "covered": "Keywords::CONVOKE"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "06cdd5a6c4c1",
+      "scenario": [
+        "a green and white creature convokes white mana"
+      ]
     }
   ],
   "Wear // Tear": [

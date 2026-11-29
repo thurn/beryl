@@ -162,6 +162,30 @@ pub mod decks {
     /// the cards of a family meet each other far more often than in decks drawn from every card.
     pub const KEYSTONE_FAMILIES: &[(&str, &[&str])] = &[
         (
+            "convoke",
+            &[
+                names::CHORD_OF_CALLING,
+                names::STOKE_THE_FLAMES,
+                names::VENERATED_LOXODON,
+                names::REVERSE_ENGINEER,
+                names::THALIA_GUARDIAN_OF_THRABEN,
+                names::TRINISPHERE,
+                names::HELM_OF_AWAKENING,
+                names::MANA_TITHE,
+                names::NO_MORE_LIES,
+                names::GOLD_MYR,
+                names::PAINTERS_SERVANT,
+                names::FORK,
+                names::FLICKERWISP,
+                names::MONASTERY_SWIFTSPEAR,
+                names::ADELINE_RESPLENDENT_CATHAR,
+                names::BRUNA_THE_FADING_LIGHT,
+                names::SNAPCASTER_MAGE,
+                names::MANA_CRYPT,
+                names::MANA_DRAIN,
+            ],
+        ),
+        (
             "designations",
             &[
                 names::WIZARD_CLASS,

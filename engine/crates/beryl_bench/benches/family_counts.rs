@@ -26,6 +26,7 @@ use {
         ))
     )
 )]
+#[bench::convoke(FamilyWorkload::new("convoke"))]
 #[bench::blank(FamilyWorkload::new("blank"))]
 #[bench::attachments(FamilyWorkload::new("attachments"))]
 #[bench::layers(FamilyWorkload::new("layers"))]
@@ -54,6 +55,7 @@ fn present(w: FamilyWorkload) -> u64 {
         ))
     )
 )]
+#[bench::convoke(FamilyWorkload::new("convoke"))]
 #[bench::blank(FamilyWorkload::new("blank"))]
 #[bench::attachments(FamilyWorkload::new("attachments"))]
 #[bench::layers(FamilyWorkload::new("layers"))]

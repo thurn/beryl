@@ -1,4 +1,5 @@
 use super::*;
+use beryl_cards::names;
 use beryl_engine::table::Capability;
 
 use crate::rollout::stable_hash;
@@ -111,5 +112,28 @@ fn the_control_table_lacks_the_family_capabilities() {
             !control_table(&t, &in_table).can(capability),
             "{name}: {capability:?}"
         );
+    }
+}
+
+/// Every convoke position has the requested board and a spell in hand. The
+/// control removes the keyword from that same card, so it cannot use creatures.
+#[test]
+fn convoke_controls_remove_the_keywords_from_spells_in_hand() {
+    let w = FamilyWorkload::new("convoke");
+    for s in &w.positions {
+        assert!(hand::eligible(s, &w.table, &w.in_table));
+        let cards = hand::objects(s, &w.table, &w.in_table);
+        assert!(!cards.is_empty());
+        let control = control(s, &w.table, &w.control_table, &w.in_table).expect("room");
+        for (slot, stand_in) in cards {
+            let owner = control
+                .object(slot)
+                .owner()
+                .expect("hand card has an owner");
+            assert_eq!(Observation::new(&control, owner).card(slot), Some(stand_in));
+            let keywords = w.control_table.def(stand_in).front().keywords;
+            assert!(!keywords.intersects(Keywords::CONVOKE));
+            assert!(!keywords.intersects(Keywords::IMPROVISE));
+        }
     }
 }

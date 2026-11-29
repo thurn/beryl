@@ -1,0 +1,245 @@
+//! Deck swaps used by the present-cost families.
+
+use super::Family;
+use beryl_cards::names;
+
+pub const FAMILIES: &[Family] = &[
+    // Cheap creatures give convoke spells bodies to tap. Forests and Mountains let the
+    // green and red spells be cast alongside the white and blue cards in the deck.
+    Family {
+        name: "convoke",
+        swaps: &[
+            (1, names::CHORD_OF_CALLING, names::COUNTERSPELL),
+            (1, names::STOKE_THE_FLAMES, names::REPRIEVE),
+            (1, names::VENERATED_LOXODON, names::FRACTURED_IDENTITY),
+            (1, names::MONASTERY_SWIFTSPEAR, names::STOCK_UP),
+            (1, names::GOLD_MYR, names::CURRENCY_CONVERTER),
+            (1, names::THALIA_GUARDIAN_OF_THRABEN, names::OUST),
+            (1, names::MONASTERY_SWIFTSPEAR, names::PORTABLE_HOLE),
+            (1, names::WILD_NACATL, names::DAMN),
+            (1, names::WILD_NACATL, names::WINDS_OF_ABANDON),
+            (2, names::FOREST, names::ISLAND),
+            (2, names::MOUNTAIN, names::PLAINS),
+        ],
+    },
+    // The control of the method: Tundra has no static or triggered ability, so its stand-in
+    // is the same card under another index and the family must measure 1.00.
+    Family {
+        name: "blank",
+        swaps: &[(1, names::TUNDRA, names::PLAINS)],
+    },
+    // The two cards whose static abilities the layers apply: an Aura that changes the
+    // enchanted permanent's types and grants it crew, and an Equipment that gives +1/+1.
+    Family {
+        name: "attachments",
+        swaps: &[
+            (1, names::SWIFT_RECONFIGURATION, names::STOCK_UP),
+            (1, names::SWIFT_RECONFIGURATION, names::THIRST_FOR_DISCOVERY),
+            (1, names::SWIFT_RECONFIGURATION, names::WINDS_OF_ABANDON),
+            (1, names::LEONIN_SCIMITAR, names::CURRENCY_CONVERTER),
+            (1, names::LEONIN_SCIMITAR, names::STAFF_OF_THE_STORYTELLER),
+            (1, names::LEONIN_SCIMITAR, names::FRACTURED_IDENTITY),
+        ],
+    },
+    // The cards whose effects need every layer: Blood Moon (type changing, layer 4),
+    // Humility (abilities and power and toughness, layers 6 and 7b), Glorious Anthem
+    // (layer 7c) and Tarmogoyf (a characteristic-defining ability reading graveyards,
+    // layer 7a). Mountains and Forests stand in for basics so Blood Moon and Tarmogoyf
+    // can be cast.
+    Family {
+        name: "layers",
+        swaps: &[
+            (1, names::BLOOD_MOON, names::REPRIEVE),
+            (1, names::HUMILITY, names::OUST),
+            (1, names::GLORIOUS_ANTHEM, names::PORTABLE_HOLE),
+            (1, names::GLORIOUS_ANTHEM, names::NO_MORE_LIES),
+            (1, names::TARMOGOYF, names::COUNTERSPELL),
+            (1, names::TARMOGOYF, names::DAMN),
+            (2, names::MOUNTAIN, names::PLAINS),
+            (2, names::FOREST, names::ISLAND),
+        ],
+    },
+    // The replacement pipeline's cards (CR 614, 616): Rest in Peace (graveyard to exile),
+    // Chains of Mephistopheles (draws, with a choice of order against other replacements),
+    // Containment Priest (creatures that were not cast) and Furnace of Rath (damage doubled).
+    Family {
+        name: "replacement",
+        swaps: &[
+            (1, names::REST_IN_PEACE, names::REPRIEVE),
+            (1, names::CHAINS_OF_MEPHISTOPHELES, names::OUST),
+            (1, names::CONTAINMENT_PRIEST, names::PORTABLE_HOLE),
+            (1, names::FURNACE_OF_RATH, names::NO_MORE_LIES),
+        ],
+    },
+    // The costs family: Trinisphere (a floor on a spell's total cost, CR 601.2f), Thalia (a
+    // static increase on noncreature spells), Pithing Needle (a prohibition keyed on a chosen
+    // name) and Cavern of Souls (mana that remembers what it may pay for). Cost rules are read
+    // at every priority for every card in hand.
+    Family {
+        name: "costs",
+        swaps: &[
+            (1, names::TRINISPHERE, names::CURRENCY_CONVERTER),
+            (1, names::THALIA_GUARDIAN_OF_THRABEN, names::TRINKET_MAGE),
+            (1, names::PITHING_NEEDLE, names::STAFF_OF_THE_STORYTELLER),
+            (2, names::CAVERN_OF_SOULS, names::PLAINS),
+        ],
+    },
+    // The every-zone and text family: Painter's Servant (a color added to every card in
+    // every zone, CR 613.1e), Mind Bend and Crystal Spray (a text-changing effect on a
+    // permanent or spell, CR 612) and Underworld Breach (casting from the graveyard, with
+    // an escape cost). Mountains stand in for Plains so Breach can be cast.
+    Family {
+        name: "zones-and-text",
+        swaps: &[
+            (1, names::PAINTERS_SERVANT, names::CURRENCY_CONVERTER),
+            (1, names::MIND_BEND, names::STAFF_OF_THE_STORYTELLER),
+            (1, names::CRYSTAL_SPRAY, names::THIRST_FOR_DISCOVERY),
+            (1, names::UNDERWORLD_BREACH, names::WINDS_OF_ABANDON),
+            (2, names::MOUNTAIN, names::PLAINS),
+        ],
+    },
+    // The copies family: Phantasmal Image and Quicksilver Gargantuan (a permanent that enters as
+    // a copy of a creature, with a rewrite of entering), Thespian's Stage (a land that becomes
+    // a copy of another land) and Fork (a copy of a spell on the stack). Copies are
+    // permanents whose characteristics come from another object's through layer 1.
+    Family {
+        name: "copies",
+        swaps: &[
+            (1, names::PHANTASMAL_IMAGE, names::REPRIEVE),
+            (1, names::PHANTASMAL_IMAGE, names::OUST),
+            (1, names::QUICKSILVER_GARGANTUAN, names::PORTABLE_HOLE),
+            (1, names::THESPIANS_STAGE, names::TRINKET_MAGE),
+            (1, names::FORK, names::NO_MORE_LIES),
+        ],
+    },
+    // The stack and identity family: Animate Dead (an Aura that enters from a graveyard and
+    // reanimates), Gemrazer (a creature that mutates onto another, making a merged permanent,
+    // CR 729 and 730), Teferi's Protection (phases out every permanent its controller has,
+    // CR 702.26) and Stifle (a counterspell for an ability on the stack, an object that is not
+    // a spell). Swamps and Forests stand in for basics so Animate Dead and Gemrazer can be cast.
+    // Its positions also keep a merged permanent or a phased-out permanent (`in_play`). The
+    // control leaves a phased-out permanent as it is, and makes no step while a card of the
+    // family is merged with a permanent, since it cannot undo a merge (`control`).
+    Family {
+        name: "identity",
+        swaps: &[
+            (1, names::ANIMATE_DEAD, names::REPRIEVE),
+            (1, names::ANIMATE_DEAD, names::OUST),
+            (1, names::GEMRAZER, names::PORTABLE_HOLE),
+            (1, names::TEFERIS_PROTECTION, names::CURRENCY_CONVERTER),
+            (1, names::STIFLE, names::NO_MORE_LIES),
+            (2, names::SWAMP, names::PLAINS),
+            (2, names::FOREST, names::ISLAND),
+        ],
+    },
+    // The card-shape family: cards with more than one face or a copiable shape the engine
+    // reads for every card. Fire // Ice (a split card with combined characteristics off the
+    // stack), Wear // Tear (a fuse card), Bonecrusher Giant (an Adventure), Valakut Awakening
+    // (a modal double-faced card) and Delver of Secrets (a transforming card). Mountains
+    // stand in for Plains so the red halves can be cast.
+    Family {
+        name: "two-faced",
+        swaps: &[
+            (1, names::FIRE_ICE, names::REPRIEVE),
+            (1, names::WEAR_TEAR, names::OUST),
+            (1, names::BONECRUSHER_GIANT, names::PORTABLE_HOLE),
+            (1, names::VALAKUT_AWAKENING, names::TRINKET_MAGE),
+            (1, names::DELVER_OF_SECRETS, names::NO_MORE_LIES),
+            (2, names::MOUNTAIN, names::PLAINS),
+        ],
+    },
+    // The level family: The Eldest Reborn (a Saga, with chapters), Wizard Class and Case of the
+    // Crimson Pulse (permanents whose abilities appear as a level or solve condition is
+    // reached) and Student of Warfare (a creature with level up). Mountains stand in for
+    // Plains so the red cards can be cast.
+    Family {
+        name: "levels",
+        swaps: &[
+            (1, names::THE_ELDEST_REBORN, names::REPRIEVE),
+            (1, names::WIZARD_CLASS, names::OUST),
+            (1, names::CASE_OF_THE_CRIMSON_PULSE, names::PORTABLE_HOLE),
+            (1, names::STUDENT_OF_WARFARE, names::NO_MORE_LIES),
+            (2, names::MOUNTAIN, names::PLAINS),
+        ],
+    },
+    // The face-down family: Exalted Angel (morph) and Gathan Raiders (morph with a hellbent
+    // bonus). Illusionary Mask is left out: an activation that spends mana on its X records
+    // that mana, which only `Large` can hold, so its rollouts stall on capacity in `Small`
+    // and their steps are not what the game costs.
+    Family {
+        name: "face-down",
+        swaps: &[
+            (1, names::EXALTED_ANGEL, names::REPRIEVE),
+            (1, names::GATHAN_RAIDERS, names::OUST),
+        ],
+    },
+    // The outside-the-game family: Burning Wish (a sideboard card to hand) and Lurrus of the
+    // Dream-Den (a companion with a graveyard permission).
+    Family {
+        name: "outside",
+        swaps: &[
+            (1, names::BURNING_WISH, names::STAFF_OF_THE_STORYTELLER),
+            (
+                1,
+                names::LURRUS_OF_THE_DREAM_DEN,
+                names::THIRST_FOR_DISCOVERY,
+            ),
+            (2, names::MOUNTAIN, names::PLAINS),
+        ],
+    },
+    // The turn-structure family: Time Stop (ends the turn during resolution, exiling the
+    // stack), Paradox Haze (an additional upkeep, CR 500.8), Relentless Assault (additional
+    // combat and main phases, CR 500.8) and Time Vault (a turn skipped, then an extra
+    // turn, CR 614.10 and 500.7). Each changes the turn plan the step order reads.
+    Family {
+        name: "turn-structure",
+        swaps: &[
+            (1, names::TIME_STOP, names::REPRIEVE),
+            (1, names::PARADOX_HAZE, names::OUST),
+            (1, names::RELENTLESS_ASSAULT, names::PORTABLE_HOLE),
+            (1, names::TIME_VAULT, names::NO_MORE_LIES),
+        ],
+    },
+    // The restart family: Karn Liberated, whose -14 restarts the game from the cards in it
+    // (CR 727). Three copies, so a game reaches one. A rollout step with Karn in play is a
+    // step before the restart; a step after it is in a game with no card of the family.
+    Family {
+        name: "restart",
+        swaps: &[
+            (1, names::KARN_LIBERATED, names::CURRENCY_CONVERTER),
+            (1, names::KARN_LIBERATED, names::STAFF_OF_THE_STORYTELLER),
+            (1, names::KARN_LIBERATED, names::TRINKET_MAGE),
+        ],
+    },
+    // The cast-in-resolution family: Bloodbraid Elf (cascade, a cast made inside a resolution),
+    // Knowledge Pool (a cast trigger that exiles the spell and offers another card) and
+    // Panglacial Wurm (cast from the library during a search, which Trinket Mage and Sylvan
+    // Scrying give it). Mountains, Forests and Islands stand in for Plains so the red and
+    // green cards can be cast.
+    Family {
+        name: "cast-in-resolution",
+        swaps: &[
+            (1, names::BLOODBRAID_ELF, names::REPRIEVE),
+            (1, names::KNOWLEDGE_POOL, names::OUST),
+            (1, names::PANGLACIAL_WURM, names::PORTABLE_HOLE),
+            (1, names::SYLVAN_SCRYING, names::NO_MORE_LIES),
+            (2, names::MOUNTAIN, names::PLAINS),
+            (2, names::FOREST, names::ISLAND),
+        ],
+    },
+    // The combat-assignment family: Benalish Hero (banding), Palace Guard (blocks any number
+    // of creatures), Fencing Ace (double strike) and Master of the Hunt ("bands with other"
+    // Wolves). Combat damage is assigned by the player `combat::assigner` names, and a band or
+    // a multiple block widens what each assignment can be. Forests stand in for Islands so
+    // Master of the Hunt can be cast.
+    Family {
+        name: "combat-assignment",
+        swaps: &[
+            (1, names::BENALISH_HERO, names::CURRENCY_CONVERTER),
+            (1, names::PALACE_GUARD, names::STAFF_OF_THE_STORYTELLER),
+            (1, names::FENCING_ACE, names::THIRST_FOR_DISCOVERY),
+            (1, names::MASTER_OF_THE_HUNT, names::WINDS_OF_ABANDON),
+            (2, names::FOREST, names::ISLAND),
+        ],
+    },
+];

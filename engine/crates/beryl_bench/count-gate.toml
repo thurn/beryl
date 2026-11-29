@@ -39,6 +39,9 @@ tolerance_percent = 1.0
 # The present-cost gate (docs/benchmarking.md, "The present-cost gate"): each family's
 # rollouts, every step counted on the state the rollout is at and on the same state with the
 # family taken out. `ratio` is the maximum allowed ratio for verifier profiles.
+[family.convoke]
+ratio = 1.25
+
 [family.blank]
 ratio = 1.25
 
@@ -106,6 +109,7 @@ gungraun = "gungraun-runner 0.20.0"
 instructions = 436_580_889
 
 [profile.m-1d943bdd.limits.family]
+convoke = 1.25
 blank = 1.25
 attachments = 1.25
 layers = 1.25
@@ -142,6 +146,7 @@ gungraun = "gungraun-runner 0.20.0"
 instructions = 378_137_522
 
 [profile.m-cf83bfb6.limits.family]
+convoke = 1.25
 blank = 1.25
 attachments = 1.25
 layers = 1.25

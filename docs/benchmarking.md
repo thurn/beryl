@@ -170,6 +170,8 @@ it is in play. The present-cost gate measures what it costs while one is:
   family's deck in both seats: the first decision with a card of the family on
   the battlefield, on the stack or the source of an effect in force, which is
   often the turn it arrives, then every third turn after while one is in play.
+  Convoke positions instead require a spell with convoke or improvise in hand
+  and at least three creatures of two colors under its owner’s control.
   `family::tests::family_corpora_are_deterministic_and_full` checks that each
   corpus is full and the same on every build; its exact states move with the
   engine and are not pinned.
@@ -178,11 +180,13 @@ it is in play. The present-cost gate measures what it costs while one is:
   builds the control S' (`family::control`): S with each permanent and spell of
   the family replaced by its stand-in, the same card with no static or triggered
   ability and no keyword, and every effect a card of the family created ended.
-  It finds the candidate of S' that does what c does, as a save matches a
-  recorded answer (`beryl_session::save::Chosen`), and applies the choice to
-  both and advances each to the next decision. The rollout goes on from S and S'
-  is dropped. A step whose choice S' does not offer is left out of both sums and
-  counted as skipped.
+  For convoke, spells in hand with convoke or improvise also become stand-ins.
+  Casting decisions for those spells are skipped because the control spell may
+  no longer be payable. It finds the candidate of S' that does what c does, as a
+  save matches a recorded answer (`beryl_session::save::Chosen`), and applies
+  the choice to both and advances each to the next decision. The rollout goes on
+  from S and S' is dropped. A step whose choice S' does not offer is left out of
+  both sums and counted as skipped.
 - **The control has its own table** (`family::control_table`): the same cards
   under the same indices, with the capabilities
   (`beryl_engine::table::Capability`) the game would have if no card of the
