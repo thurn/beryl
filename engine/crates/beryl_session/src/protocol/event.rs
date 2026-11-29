@@ -379,6 +379,15 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
             amount: beryl_engine::SignedNumber::to_i16_saturating(amount),
         },
         Event::CountersAdded { .. } | Event::CountersRemoved { .. } => counters_event(e),
+        Event::PlayerCounters {
+            player,
+            kind,
+            count,
+        } => GameEvent::PlayerCounters {
+            player: side(player),
+            name: kind.name().to_owned(),
+            count: beryl_engine::UnsignedNumber::to_u32(count),
+        },
         Event::Tap { object } => GameEvent::Tap {
             slot: ObjectId(object.slot.num()),
         },

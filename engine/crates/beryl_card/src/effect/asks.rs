@@ -15,6 +15,7 @@ impl Effect {
         match *self {
             Effect::May { .. }
             | Effect::Unless { .. }
+            | Effect::MayPayCounters { .. }
             | Effect::Discard { .. }
             | Effect::DiscardUpTo { .. }
             | Effect::Scry { .. }
@@ -104,6 +105,7 @@ impl Effect {
             | Effect::CreateCopies { .. }
             | Effect::BecomeCopy { .. }
             | Effect::AddCounters { .. }
+            | Effect::AddPlayerCounters { .. }
             | Effect::RemoveCounters { .. }
             | Effect::RemoveAllCounters(_)
             | Effect::DoubleCounters { .. }
@@ -166,6 +168,7 @@ impl Effect {
             | Effect::If { .. }
             | Effect::May { .. }
             | Effect::Unless { .. }
+            | Effect::MayPayCounters { .. }
             | Effect::ForEachPlayer { .. }
             | Effect::ChooseAtRandom(_)
             | Effect::LookAt { .. }
@@ -221,6 +224,7 @@ impl Effect {
             | Effect::BecomeCopy { .. }
             | Effect::Mutate(_)
             | Effect::AddCounters { .. }
+            | Effect::AddPlayerCounters { .. }
             | Effect::RemoveCounters { .. }
             | Effect::RemoveAllCounters(_)
             | Effect::DoubleCounters { .. }

@@ -101,7 +101,9 @@ pub(super) fn activatable<L: Layout, const TARGETS: bool>(
     {
         return false;
     }
-    if a.cost().pays_life_or_chooses() && !life_payable(s, t, player, a.cost().parts()) {
+    if a.cost().pays_player_resources_or_chooses()
+        && !player_resources_payable(s, t, player, a.cost().parts())
+    {
         return false;
     }
     if matches!(a.cost().removes(), Some(kind) if beryl_kernel::Number::is_zero(s.counters_of(slot, kind)))
@@ -325,18 +327,27 @@ fn ability_payable<L: Layout>(
         CostPart::This(_)
         | CostPart::Loyalty(_)
         | CostPart::Life(_)
+        | CostPart::PayCounters(..)
         | CostPart::OneOf(_)
         | CostPart::DiscardHand => true,
     })
 }
 
-/// Whether `player` can pay every payment of life among `parts`, as [`life::can_pay`]
-/// answers for each (see [CR 119.4](https://yawgatog.com/resources/magic-rules/#R1194)): "If a
+/// Whether `player` can pay the parts that cost life or counters. [`life::can_pay`]
+/// checks payments of life (see [CR 119.4](https://yawgatog.com/resources/magic-rules/#R1194)): "If a
 /// cost or effect allows a player to pay an amount of life greater than 0, the player may do
 /// so only if their life total is greater than or equal to the amount of the payment."
-fn life_payable<L: Layout>(s: &State<L>, t: &GameTable, player: Seat, parts: &[CostPart]) -> bool {
+fn player_resources_payable<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    parts: &[CostPart],
+) -> bool {
     parts.iter().all(|part| match part {
         CostPart::Life(n) => life::can_pay(s, t, player, *n),
+        CostPart::PayCounters(kind, _) => {
+            parts::counter_parts_fit(s, t, player, *kind, || parts.iter())
+        }
         CostPart::This(_)
         | CostPart::Chosen(..)
         | CostPart::Loyalty(_)

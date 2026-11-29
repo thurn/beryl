@@ -900,7 +900,8 @@ recordings do not show them.
   that card into your hand{from}?", "Put that card into your graveyard{from}?",
   "Put that card onto the battlefield{from}?", "Put that card on top of your
   library{from}?", "Put that card on the bottom of your library{from}?", "Move
-  that card{from}?". A cost of no mana: "Pay {0}." The opening choices: "Play or
+  that card{from}?". A cost of no mana: "Pay {0}." Optional energy: "Pay
+  {cost}." with "Pay {cost}" and "Decline". The opening choices: "Play or
   draw?", answered Play or Draw, and "Keep or mulligan?" over Arena's own
   buttons. Catalogs: "Choose Creature Type", "Choose Word to Replace", "Choose
   New Word". Waterbend: "Tap permanents to Waterbend". Convoke: "Tap creatures

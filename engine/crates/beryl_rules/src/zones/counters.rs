@@ -4,7 +4,10 @@
 
 use beryl_kernel::Number as _;
 
-use beryl_card::{Amount, Objects};
+use beryl_card::{Amount, Objects, Players};
+use beryl_kernel::UnsignedNumber as _;
+
+use crate::bitboard::Bitboard;
 use beryl_kernel::reference::{Permanent, Permanents};
 
 use crate::fixed::Full;
@@ -227,4 +230,34 @@ fn counters_on<L: Layout>(
             .map(|(_, n)| n.to_i64().unsigned_abs())
             .sum(),
     })
+}
+
+/// Gives each player named by the instruction counters of this kind (see CR 122.1).
+#[cold]
+#[inline(never)]
+pub(crate) fn add_player_instruction<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    who: Players,
+    kind: CounterKind,
+    count: Amount,
+) -> Result<Outcome<L>, Full> {
+    let scene = run.scene();
+    let count = scene.amount(count)?;
+    let players = scene.players(who);
+    let (game, _) = run.resolving();
+    debug_assert!(game.table.can(crate::table::Capability::PlayerCounters));
+    let mut outcome = Outcome::NOTHING;
+    for player in players.in_seat_order() {
+        game.state.add_player_counters(player, kind, count)?;
+        if !count.is_zero() {
+            let count = game.state.player_counters_of(player, kind);
+            game.sink.note(replacement::event::Event::PlayerCounters {
+                player,
+                kind,
+                count,
+            });
+        }
+        outcome = outcome.with(Outcome::of(Bitboard::EMPTY, count.to_u32())?)?;
+    }
+    Ok(outcome)
 }

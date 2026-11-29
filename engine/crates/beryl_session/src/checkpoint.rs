@@ -18,11 +18,14 @@ use beryl_engine::card::{CastingKind, CastingKinds, ExceptIx, FaceIx, Types};
 use beryl_engine::layout::Queue;
 use beryl_engine::query::Copiable;
 use beryl_engine::rng::SplitMix64;
-use beryl_engine::state::{CounterKind, Flag, Link, LinkKind, Memo};
+use beryl_engine::state::{Flag, Link, LinkKind, Memo};
 use beryl_engine::two_player::TwoPlayerSeat as _;
 use beryl_engine::{CardIx, GameTable, Layout, Seat, Small, State, Zone, ZoneKey};
-use serde::de::Error as _;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
+
+mod counters;
+
+pub use counters::{CounterName, PlayerCounter};
 
 /// The board as a turn begins.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,6 +74,9 @@ pub struct Side {
     pub known: Vec<Known>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub emblems: Vec<String>,
+    /// Counters on the player, by their names in the rules.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub counters: Vec<PlayerCounter>,
 }
 
 /// A card of a library that some player knows, as a look at the top puts it.
@@ -267,28 +273,6 @@ impl Counter {
     }
 }
 
-/// A kind of counter as a save writes it: by its name in the rules
-/// ([CR 122.1](https://yawgatog.com/resources/magic-rules/#R1221): "Counters with the same
-/// name or description are interchangeable."), which the list of kinds gives each
-/// ([`CounterKind::name`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CounterName(pub CounterKind);
-
-impl Serialize for CounterName {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(self.0.name())
-    }
-}
-
-impl<'de> Deserialize<'de> for CounterName {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let name = String::deserialize(deserializer)?;
-        CounterKind::named(&name)
-            .map(CounterName)
-            .ok_or_else(|| D::Error::custom(format!("no kind of counter is named {name:?}")))
-    }
-}
-
 /// The players who know the object in `slot`.
 fn knowers<L: Layout>(s: &State<L>, slot: L::Slot) -> Vec<u8> {
     Seat::BOTH
@@ -342,6 +326,11 @@ impl Checkpoint {
         s.board().begin_before_turn(self.turn, seat(self.active)?);
         for (p, side) in Seat::BOTH.into_iter().zip(&self.players) {
             s.board().set_life(p, side.life);
+            for counter in &side.counters {
+                let count = u8::try_from(counter.count).map_err(|_| "too many player counters")?;
+                s.add_player_counters(p, counter.kind.0, count)
+                    .map_err(|_| "player counter store is full")?;
+            }
             for name in &side.emblems {
                 s.board()
                     .add_emblem(p, game_index(t, name)?)
@@ -611,6 +600,13 @@ fn side<L: Layout>(
         .collect();
     Side {
         life: beryl_engine::SignedNumber::to_i16_saturating(s.player(p).life()),
+        counters: s
+            .player_counters(p)
+            .map(|(kind, count)| PlayerCounter {
+                kind: CounterName(kind),
+                count: beryl_engine::UnsignedNumber::to_u32(count),
+            })
+            .collect(),
         hand,
         shown,
         graveyard: s

@@ -1,6 +1,6 @@
 //! The counters on an object, each kind with its own count.
 //!
-//! [CR 122.1](https://yawgatog.com/resources/magic-rules/#R1221): "Counters with the same
+//! see [CR 122.1](https://yawgatog.com/resources/magic-rules/#R1221): "Counters with the same
 //! name or description are interchangeable." The kinds are the vocabulary's list
 //! (`beryl_card::counter_kinds`), and an object has any number of them at once.
 //!
@@ -18,7 +18,7 @@
 //! 'removed'; they simply cease to exist."). The zone move pays for the table the bit test
 //! of the keyed slots it pays for every store.
 //!
-//! Implements: CR 122.1, CR 122.2
+//! Implements: CR 122.2
 
 use beryl_card::{CounterKind, Keywords, counter_kinds};
 
@@ -293,7 +293,7 @@ pub struct CountersOf<'a, L: Layout = Small> {
 
 impl<L: Layout> CountersOf<'_, L> {
     /// How many counters of a kind are on the object
-    /// ([CR 122.1](https://yawgatog.com/resources/magic-rules/#R1221)).
+    /// (see [CR 122.1](https://yawgatog.com/resources/magic-rules/#R1221)).
     #[inline]
     pub fn get(&self, kind: CounterKind) -> L::Count {
         match self.fields.field(kind) {
@@ -420,7 +420,7 @@ impl<L: Layout> State<L> {
     }
 
     /// How many counters of a kind are on the object in `slot`
-    /// ([CR 122.1](https://yawgatog.com/resources/magic-rules/#R1221)). A kind the object
+    /// (see [CR 122.1](https://yawgatog.com/resources/magic-rules/#R1221)). A kind the object
     /// keeps in a field is one read; any other, with nothing stored about the object, one
     /// bit test more.
     #[inline]

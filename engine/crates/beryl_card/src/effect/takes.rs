@@ -79,6 +79,8 @@ impl Effect {
             | Effect::CreateCopies { .. }
             | Effect::BecomeCopy { .. }
             | Effect::AddCounters { .. }
+            | Effect::AddPlayerCounters { .. }
+            | Effect::MayPayCounters { .. }
             | Effect::RemoveCounters { .. }
             | Effect::RemoveAllCounters(_)
             | Effect::DoubleCounters { .. }

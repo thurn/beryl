@@ -44,7 +44,8 @@ pub fn pays_for_ability(part: &CostPart) -> bool {
             | CostAction::RemoveCounter(_),
         )
         | CostPart::Loyalty(_)
-        | CostPart::Life(_) => true,
+        | CostPart::Life(_)
+        | CostPart::PayCounters(..) => true,
         CostPart::Chosen(CostAction::Tap, chosen) => matches!(
             chosen,
             Chosen {
@@ -86,6 +87,7 @@ pub fn pays_for_spell(part: &CostPart) -> bool {
                 ..
             }
         ) | CostPart::Life(_)
+            | CostPart::PayCounters(..)
     )
 }
 

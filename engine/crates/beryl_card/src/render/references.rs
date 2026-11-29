@@ -474,6 +474,13 @@ impl Ctx {
                 kind.name(),
                 self.objects(objects)
             ),
+            Amount::PlayerCounters(players, kind) => {
+                format!(
+                    "the number of {} {} counters",
+                    self.possessive(players),
+                    kind.name()
+                )
+            }
             Amount::Life(players) => format!("{} life total", self.possessive(players)),
             Amount::SpellsCast(players) => {
                 format!(
@@ -542,6 +549,7 @@ impl Ctx {
             | Amount::Toughness(_)
             | Amount::ManaValue(_)
             | Amount::Counters(..)
+            | Amount::PlayerCounters(..)
             | Amount::Life(_)
             | Amount::Most(..)
             | Amount::SpellsCast(_)
@@ -588,6 +596,7 @@ impl Ctx {
             | Amount::Toughness(_)
             | Amount::ManaValue(_)
             | Amount::Counters(..)
+            | Amount::PlayerCounters(..)
             | Amount::Life(_)
             | Amount::Most(..)
             | Amount::SpellsCast(_)

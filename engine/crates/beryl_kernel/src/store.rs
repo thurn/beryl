@@ -256,7 +256,8 @@ impl<L: Layout> State<L> {
         self.effects.fits::<M>()?;
         self.memos.fits::<M>()?;
         self.trackers.fits::<M>()?;
-        self.counters.fits::<M>()
+        self.counters.fits::<M>()?;
+        self.player_counters.fits::<M>()
     }
 
     /// The stores' invariants ([`State::check_invariants`]): each store's own, and that the
@@ -266,6 +267,7 @@ impl<L: Layout> State<L> {
         self.memos.check(self, t)?;
         self.trackers.check(self, t)?;
         self.counters.check(self, t)?;
+        self.player_counters.check(t)?;
         check(
             self.keyed == self.store_keys(),
             "the keyed slots disagree with the stores",

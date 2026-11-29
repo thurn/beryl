@@ -300,19 +300,25 @@ impl Builder<'_> {
         }
     }
 
-    /// Life totals, mana pools and the turn.
+    /// Life totals, mana pools, player counters and the turn.
     fn numbers(&mut self) {
         let after = self.after;
         for player in [Side::You, Side::Opponent] {
             let (now, end) = (self.table.player(player), after.player(player));
             let (life, mana) = (end.life, end.mana);
             let (counts_life, counts_mana) = (now.life != life, now.mana != mana);
+            let counters =
+                (now.named_counters != end.named_counters).then(|| end.named_counters.clone());
             if counts_life {
                 let tally = Tally::Life { player, life };
                 self.emit(Act::Count { tally }, None);
             }
             if counts_mana {
                 let tally = Tally::Pool { player, mana };
+                self.emit(Act::Count { tally }, None);
+            }
+            if let Some(counters) = counters {
+                let tally = Tally::PlayerCounters { player, counters };
                 self.emit(Act::Count { tally }, None);
             }
         }

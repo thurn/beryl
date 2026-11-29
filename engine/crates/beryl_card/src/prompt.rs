@@ -41,6 +41,7 @@
 //! ask them are cited at each purpose. A pick the engine does not ask, because one answer was
 //! left, is skipped in the run and its answer taken as given (§7.2).
 
+use crate::counter::CounterKind;
 use crate::mana::ManaCost;
 
 /// How a player answers a prompt. The list is closed: the UI builds each shape once.
@@ -371,6 +372,8 @@ purposes! {
     /// A card with a companion ability to reveal from outside the game as its owner's
     /// companion before the game begins, or none (see CR 103.2b).
     Companion = "companion" => Catalog,
+    /// An optional payment of counters already on the player (CR 118.12).
+    PayCounters = "pay-counters" => YesNo,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the
@@ -454,7 +457,8 @@ pub struct Prompt {
     /// looked at, the power a crew cost asks, the life a payment costs, the amount to divide.
     /// Zero says nothing: every card of the zone is shown.
     pub count: u8,
-    /// How much this part still takes at most: the objects still to pick, the cards still to
+    /// For [`Purpose::PayCounters`], the kind of counter as an index into [`CounterKind::ALL`].
+    /// Otherwise, how much this part still takes at most: the objects still to pick, the cards still to
     /// go to a split's first destination, the power still to tap, the amount still to divide.
     /// Zero where the shape counts nothing (yes or no, a mode, a number) or sets no limit.
     pub most: u8,
@@ -525,6 +529,24 @@ impl Prompt {
     pub const fn places(mut self, first: Place, second: Place) -> Prompt {
         self.places = [first, second];
         self
+    }
+
+    /// An optional payment of a player's counters, in the existing prompt record.
+    pub const fn pay_counters(kind: CounterKind, count: u8) -> Prompt {
+        Self::new(Purpose::PayCounters)
+            .count(count)
+            .most(kind as u8)
+    }
+
+    /// The kind and count of counters to pay, for [`Purpose::PayCounters`] alone.
+    pub fn counter_cost(self) -> Option<(CounterKind, u8)> {
+        if self.purpose == Purpose::PayCounters {
+            CounterKind::ALL
+                .get(usize::from(self.most))
+                .map(|&kind| (kind, self.count))
+        } else {
+            None
+        }
     }
 
     /// This prompt about the mana cost `cost` ([`Prompt::cost`]).

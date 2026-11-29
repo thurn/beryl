@@ -45,3 +45,22 @@ pub const fn add_mana_of_kind(player: Players, kind: ManaColor, amount: Amount) 
         amount,
     }
 }
+
+/// [`Effect::AddPlayerCounters`]: "[player] gets [count] [kind] counters".
+pub const fn add_player_counters(player: Players, kind: CounterKind, count: u8) -> Effect {
+    Effect::AddPlayerCounters {
+        player,
+        kind,
+        count: Amount::Fixed(count),
+    }
+}
+
+/// [`Effect::MayPayCounters`]: "[player] may pay [count] [kind] counters". Follow it
+/// with [`super::reflexive`] on [`crate::Condition::Did`] for "when you do".
+pub const fn may_pay_counters(player: Players, kind: CounterKind, count: u8) -> Effect {
+    Effect::MayPayCounters {
+        player,
+        kind,
+        count,
+    }
+}

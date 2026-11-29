@@ -438,6 +438,7 @@ fn own_amount<L: Layout>(s: &State<L>, you: Seat, amount: Amount) -> Option<u8> 
         | Amount::Toughness(_)
         | Amount::ManaValue(_)
         | Amount::Counters(..)
+        | Amount::PlayerCounters(..)
         | Amount::Life(_)
         | Amount::Most(..)
         | Amount::SpellsCast(_)

@@ -208,6 +208,26 @@ impl Ctx {
                 kind,
                 count,
             } => self.counters(objects, kind, count, true),
+            Effect::AddPlayerCounters {
+                player,
+                kind,
+                count,
+            } => vec![
+                self.stated(player, ("get", "gets"), |c| match (kind, count) {
+                    (_, crate::Amount::Fixed(n)) => super::counter_payment(kind, n),
+                    _ => c.quantity(count, &format!("{} counters", kind.name())),
+                }),
+            ],
+            Effect::MayPayCounters {
+                player,
+                kind,
+                count,
+            } => {
+                self.may = true;
+                vec![self.clause(player, ("pay", "pays"), |_| {
+                    super::counter_payment(kind, count)
+                })]
+            }
             Effect::RemoveCounters {
                 objects,
                 kind,

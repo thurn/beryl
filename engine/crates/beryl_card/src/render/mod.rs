@@ -32,6 +32,7 @@ mod clauses;
 mod conditions;
 mod copies;
 mod costs;
+pub use costs::counter_payment;
 mod designations;
 mod effects;
 mod filters;

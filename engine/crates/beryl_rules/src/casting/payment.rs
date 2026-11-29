@@ -9,7 +9,7 @@
 //! player pays or declines in the middle of a resolution: mana ([`may_pay`]), or the discard
 //! of a card ([`may_discard`]).
 
-use beryl_card::{Chosen, Cost, CostAction, CostPart, Effect, Measure};
+use beryl_card::{Chosen, Cost, CostAction, CostPart, CounterKind, Effect, Measure};
 
 use crate::actions::discard;
 use crate::bitboard::Bitboard;
@@ -19,7 +19,7 @@ use crate::filter::Evaluate;
 use crate::game::Game;
 use crate::ids::Seat;
 use crate::interpret::choices;
-use crate::interpret::{Run, no_primitive};
+use crate::interpret::{Outcome, Run, no_primitive};
 use crate::layout::{Layout, Queue, index};
 use crate::mana;
 use crate::profile::Payment;
@@ -63,6 +63,39 @@ pub fn may_pay<L: Layout>(
         item: resolution.entry.clone(),
     });
     Ok(true)
+}
+
+/// A player who can pay may remove their own counters (CR 118.12 and see
+/// CR 107.14). The outcome records whether they did, for a reflexive trigger.
+#[cold]
+#[inline(never)]
+pub(crate) fn may_pay_counters<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    who: Players,
+    kind: CounterKind,
+    count: u8,
+) -> Result<Outcome<L>, Stop> {
+    let Some(player) = run.one(who) else {
+        return Ok(Outcome::NOTHING);
+    };
+    let (game, resolution) = run.resolving();
+    let none = Bitboard::EMPTY;
+    if !super::parts::counter_payment_fits(game.state, game.table, player, kind, u32::from(count))
+        || !choices::yes_no(
+            game,
+            resolution,
+            player,
+            Prompt::pay_counters(kind, count),
+            none,
+        )?
+    {
+        return Ok(Outcome::NOTHING);
+    }
+    super::parts::pay_player_counters(game.state, game.sink, player, kind, count);
+    Ok(Outcome {
+        did: true,
+        ..Outcome::of(none, u32::from(count))?
+    })
 }
 
 /// `player` pays the mana cost `cost`, which they can pay, under the profile's payment rules
@@ -301,6 +334,8 @@ fn discards_of<L: Layout>(
         | Effect::BecomeCopy { .. }
         | Effect::Mutate(_)
         | Effect::AddCounters { .. }
+        | Effect::AddPlayerCounters { .. }
+        | Effect::MayPayCounters { .. }
         | Effect::RemoveCounters { .. }
         | Effect::RemoveAllCounters(_)
         | Effect::DoubleCounters { .. }

@@ -15,6 +15,7 @@ use crate::layout::{Layout, PileCards, Piles, Queue, Table};
 use crate::object::{Derived, Object};
 use crate::pending::Pending;
 use crate::player::{ManaPool, MulliganStatus, Player};
+use crate::player_counters::PlayerCounters;
 use crate::profile::Profile;
 use crate::rng::Rng;
 use crate::rule_changes::Rules;
@@ -302,6 +303,7 @@ impl<L: Layout> State<L> {
             phased_out: Bitboard::EMPTY,
             memos: Memos::empty(),
             counters: CounterTable::empty(),
+            player_counters: PlayerCounters::default(),
             elsewhere: Default::default(),
             grants: Default::default(),
             sideboard_taken: crate::sideboard::Taken::default(),

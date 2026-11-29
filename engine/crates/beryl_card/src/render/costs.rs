@@ -4,8 +4,23 @@
 use super::Ctx;
 use super::filters::{Kind, zone_name};
 use super::words::{capitalized, counted, list, mana_text, number, with_article};
+use crate::CounterKind;
 use crate::cost::{Chosen, Cost, CostAction, CostPart, Measure};
 use crate::ids::Zone;
+
+/// Counter symbols for a payment, or the amount and kind for an unnamed symbol.
+pub fn counter_payment(kind: CounterKind, count: u8) -> String {
+    if kind == CounterKind::Energy {
+        "{E}".repeat(usize::from(count))
+    } else {
+        let name = kind.name();
+        counted(
+            count,
+            &format!("{name} counter"),
+            &format!("{name} counters"),
+        )
+    }
+}
 
 impl Ctx {
     /// A cost as it is written before the colon
@@ -62,6 +77,7 @@ impl Ctx {
             CostPart::Chosen(action, chosen) => return self.chosen(action, chosen),
             CostPart::Loyalty(_) => return None,
             CostPart::Life(n) => format!("pay {n} life"),
+            CostPart::PayCounters(kind, n) => counter_payment(kind, n),
             CostPart::DiscardHand => "discard your hand".to_owned(),
             CostPart::OneOf(costs) => {
                 let each: Vec<String> = costs.iter().map(|c| self.cost_text(c)).collect();

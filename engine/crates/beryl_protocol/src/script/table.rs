@@ -48,7 +48,7 @@ pub struct Piles {
     pub life: i32,
     pub mana: ManaPool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub named_counters: Vec<NamedCounter>,
+    pub named_counters: Vec<NamedCounter<i64>>,
     /// Bottom first.
     pub library: Vec<ObjectId>,
     /// Bottom first.

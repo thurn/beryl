@@ -279,7 +279,9 @@ impl Ctx {
                         if joined_by_then(before, inner)
                 )
             });
-            self.continued = then && previous.and_then(subject_of) == subject_of(effect);
+            let joined_gain = and && matches!(effect, Effect::AddPlayerCounters { .. });
+            self.continued =
+                (then || joined_gain) && previous.and_then(subject_of) == subject_of(effect);
             let mut more = self.effect(effect);
             self.continued = false;
             if then
@@ -632,8 +634,15 @@ fn joined_by_then(before: &Effect, after: &Effect) -> bool {
 }
 
 /// Whether Oracle text joins two instructions with "and": a player losing life and you
-/// gaining it, "target player loses 2 life and you gain 2 life".
+/// gaining it, or one player gaining life and getting counters.
 fn joined_by_and(before: &Effect, after: &Effect) -> bool {
+    if let (
+        Effect::GainLife { player: first, .. },
+        Effect::AddPlayerCounters { player: second, .. },
+    ) = (before, after)
+    {
+        return first == second;
+    }
     matches!(
         (before, after),
         (
@@ -678,6 +687,8 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::PermitCast { player, .. }
         | Effect::MayCast { player, .. }
         | Effect::UntapUpTo { player, .. }
+        | Effect::AddPlayerCounters { player, .. }
+        | Effect::MayPayCounters { player, .. }
         | Effect::GetEmblem { player, .. }
         | Effect::ManifestDread(player)
         | Effect::FlipCoin(player)

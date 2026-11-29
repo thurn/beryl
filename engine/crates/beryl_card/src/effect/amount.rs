@@ -100,6 +100,8 @@ pub enum Amount {
     ///
     /// [CR 702.40a]: https://yawgatog.com/resources/magic-rules/#R70240a
     SpellsCastBefore,
+    /// The total number of counters of this kind the players have.
+    PlayerCounters(Players, CounterKind),
 }
 
 impl Amount {
@@ -119,9 +121,10 @@ impl Amount {
             Amount::Times(_, amount)
             | Amount::Plus(_, amount)
             | Amount::Half { of: amount, .. } => amount.needs_a_resolution(),
-            Amount::Life(players) | Amount::SpellsCast(players) | Amount::CardsDrawn(players) => {
-                players.needs_a_resolution()
-            }
+            Amount::PlayerCounters(players, _)
+            | Amount::Life(players)
+            | Amount::SpellsCast(players)
+            | Amount::CardsDrawn(players) => players.needs_a_resolution(),
             Amount::Most(players, amount) => {
                 players.needs_a_resolution() || amount.needs_a_resolution()
             }
@@ -147,6 +150,7 @@ impl Amount {
             | Amount::Plus(_, amount)
             | Amount::Half { of: amount, .. } => amount.names_paid(),
             Amount::Life(players)
+            | Amount::PlayerCounters(players, _)
             | Amount::ThoseOf(players)
             | Amount::SpellsCast(players)
             | Amount::CardsDrawn(players) => players.names_paid(),

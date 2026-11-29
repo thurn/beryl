@@ -465,6 +465,9 @@ fn casting_options<L: Layout>(
                 }
                 words.extend(parts.iter().filter_map(|part| match part {
                     CostPart::Life(n) => Some(format!("{n} life")),
+                    CostPart::PayCounters(kind, n) => {
+                        Some(beryl_card::render::counter_payment(*kind, *n))
+                    }
                     part => exile_text(part),
                 }));
                 format!(" for {}", words.join(", "))
@@ -548,6 +551,9 @@ pub(super) fn cost_text(cost: &Cost) -> String {
     }
     for part in cost.parts() {
         match *part {
+            CostPart::PayCounters(kind, n) => {
+                parts.push(beryl_card::render::counter_payment(kind, n));
+            }
             CostPart::This(CostAction::Tap) => parts.push("{T}".to_owned()),
             CostPart::This(CostAction::Sacrifice) => parts.push("Sacrifice this".to_owned()),
             CostPart::This(CostAction::Discard) => parts.push("Discard this card".to_owned()),

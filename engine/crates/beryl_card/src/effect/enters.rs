@@ -115,6 +115,8 @@ impl Effect {
             | Effect::BecomeCopy { .. }
             | Effect::Mutate(_)
             | Effect::AddCounters { .. }
+            | Effect::AddPlayerCounters { .. }
+            | Effect::MayPayCounters { .. }
             | Effect::RemoveCounters { .. }
             | Effect::RemoveAllCounters(_)
             | Effect::DoubleCounters { .. }

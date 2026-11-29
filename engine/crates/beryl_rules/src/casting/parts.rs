@@ -36,11 +36,13 @@ use super::steps::{finish, pay_mana, top};
 
 mod eligibility;
 mod moving;
+mod player_counters;
 mod source;
 
 pub(in crate::casting) use eligibility::payable_through;
 use eligibility::power_of;
 pub(crate) use eligibility::{candidates, candidates_through, payable};
+pub(crate) use player_counters::{counter_parts_fit, counter_payment_fits, pay_player_counters};
 
 pub(super) use source::pay_removing_source;
 use source::{pay_with_source, removes};
@@ -126,6 +128,7 @@ pub(super) fn substitute(
         CostPart::This(_)
         | CostPart::Loyalty(_)
         | CostPart::Life(_)
+        | CostPart::PayCounters(..)
         | CostPart::OneOf(_)
         | CostPart::DiscardHand => None,
     })
@@ -161,13 +164,32 @@ fn spell_parts_payable<L: Layout>(
     if moving::has_moving_parts(face, costs) {
         return moving::payable(s, t, player, slot, face, costs);
     }
-    Ok(face.cost_parts(costs).all(|part| match part {
-        CostPart::Chosen(action, chosen) => payable(s, t, player, slot, *action, chosen),
-        CostPart::Life(n) => life::can_pay(s, t, player, *n),
-        CostPart::This(_) | CostPart::Loyalty(_) | CostPart::OneOf(_) | CostPart::DiscardHand => {
-            unreachable!("the card table refuses a spell's cost the engine cannot pay")
+    let mut has_object_cost = false;
+    let mut shares_objects = false;
+    for part in face.cost_parts(costs) {
+        let fits = match part {
+            CostPart::Chosen(action, chosen) => {
+                shares_objects |= has_object_cost;
+                has_object_cost = true;
+                payable(s, t, player, slot, *action, chosen)
+            }
+            CostPart::Life(n) => life::can_pay(s, t, player, *n),
+            CostPart::PayCounters(kind, _) => {
+                counter_parts_fit(s, t, player, *kind, || face.cost_parts(costs))
+            }
+            CostPart::This(_)
+            | CostPart::Loyalty(_)
+            | CostPart::OneOf(_)
+            | CostPart::DiscardHand => {
+                unreachable!("the card table refuses a spell's cost the engine cannot pay")
+            }
+        };
+        if !fits {
+            return Ok(false);
         }
-    }) && parts_share_enough(s, t, player, slot, face, costs))
+    }
+    // An object can pay for only one part. A single part has already found enough objects.
+    Ok(!shares_objects || parts_share_enough(s, t, player, slot, face, costs))
 }
 
 /// Whether the parts of the cost of casting `face` with the options `costs` that each take a
@@ -315,6 +337,10 @@ pub(super) fn pay<L: Layout>(
                     return Ok(());
                 }
             },
+            CostPart::PayCounters(kind, n) => {
+                let player = top(s).controller();
+                pay_player_counters(s, sink, player, kind, n);
+            }
             CostPart::Life(n) => {
                 // See CR 119.4: "If a player pays life, the payment is subtracted from their life
                 // total; in other words, the player loses that much life". The player who

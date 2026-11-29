@@ -213,6 +213,7 @@ impl<L: Layout> State<L> {
             phased_out: _,
             memos: _,
             counters: _,
+            player_counters: _,
             trackers: _,
             // Its own match says ([`State::pending_fits`]).
             pending: _,

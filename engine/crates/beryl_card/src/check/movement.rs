@@ -72,6 +72,8 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::BecomeCopy { .. }
         | Effect::Mutate(_)
         | Effect::AddCounters { .. }
+        | Effect::AddPlayerCounters { .. }
+        | Effect::MayPayCounters { .. }
         | Effect::RemoveCounters { .. }
         | Effect::RemoveAllCounters(_)
         | Effect::DoubleCounters { .. }

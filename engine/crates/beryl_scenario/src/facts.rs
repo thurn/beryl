@@ -558,6 +558,12 @@ fn part_facts(part: &CostPart) -> PartFacts {
             amount: Some(i16::from(n)),
             ..PartFacts::default()
         },
+        CostPart::PayCounters(kind, n) => PartFacts {
+            action: "PayCounters".to_owned(),
+            counter: Some(variant(&kind)),
+            count: Some(n),
+            ..PartFacts::default()
+        },
         CostPart::DiscardHand => PartFacts {
             action: "DiscardHand".to_owned(),
             ..PartFacts::default()

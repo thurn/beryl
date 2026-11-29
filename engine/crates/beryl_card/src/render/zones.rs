@@ -227,6 +227,7 @@ impl Ctx {
             | Amount::Toughness(_)
             | Amount::ManaValue(_)
             | Amount::Counters(..)
+            | Amount::PlayerCounters(..)
             | Amount::Life(_)
             | Amount::Most(..)
             | Amount::SpellsCast(_)

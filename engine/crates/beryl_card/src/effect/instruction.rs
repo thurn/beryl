@@ -741,6 +741,20 @@ pub enum Effect {
     DiscardCards(Objects),
     /// "[Player] may discard up to [count] cards", of that player's choice (see CR 701.9b).
     DiscardUpTo { player: Players, count: Amount },
+    /// "[Player] gets [count] [kind] counters", including "you get {E}".
+    AddPlayerCounters {
+        player: Players,
+        kind: CounterKind,
+        count: Amount,
+    },
+    /// "[Player] may pay [count] [kind] counters". Only a player able to pay is asked.
+    /// A successful payment sets [`Condition::Did`] for the following instruction, such
+    /// as an [`Effect::Reflexive`] ("when you do").
+    MayPayCounters {
+        player: Players,
+        kind: CounterKind,
+        count: u8,
+    },
 }
 
 impl Effect {

@@ -259,7 +259,7 @@ pub enum Tally {
     /// A player's named counters, in their view order.
     PlayerCounters {
         player: Side,
-        counters: Vec<NamedCounter>,
+        counters: Vec<NamedCounter<i64>>,
     },
     /// The damage marked on the object, without a hit or a source.
     Damage {

@@ -251,6 +251,13 @@ impl<L: Layout> Payment<'_, L> {
                     return Ok(false);
                 }
                 CostPart::Life(_) => {}
+                CostPart::PayCounters(kind, _) => {
+                    if !super::counter_parts_fit(s, self.t, self.player, *kind, || {
+                        parts.iter().map(|part| part.0)
+                    }) {
+                        return Ok(false);
+                    }
+                }
                 CostPart::This(_)
                 | CostPart::Loyalty(_)
                 | CostPart::OneOf(_)

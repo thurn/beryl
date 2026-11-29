@@ -300,11 +300,12 @@ pub struct State<L: Layout = Small> {
     pub(crate) subgame_turns: L::SubgameTurns,
     /// Turns in games that ended by restarting. They date checkpoints and search horizons.
     pub(crate) restarted_turns: u16,
+    pub(crate) player_counters: crate::player_counters::PlayerCounters<L>,
 }
 
 // Subgame storage occupies no space in Small.
 const _: () = {
-    assert!(size_of::<State<Small>>() == 19_968);
+    assert!(size_of::<State<Small>>() == 20_000);
     assert!(size_of::<<Small as Layout>::Outer>() == 0);
     assert!(size_of::<<Small as Layout>::SubgameTurns>() == 0);
 };
@@ -378,6 +379,7 @@ impl<L: Layout> State<L> {
             memos,
             trackers,
             counters,
+            player_counters,
             // Found from the faces on the battlefield and the memos, which the hash covers.
             elsewhere: _,
             grants,
@@ -425,6 +427,9 @@ impl<L: Layout> State<L> {
         memos.hash(h);
         trackers.hash(h);
         counters.hash(h);
+        if !player_counters.is_empty() {
+            player_counters.hash(h);
+        }
         pending.hash(h);
         knowledge.hash(h);
         rng.hash(h);

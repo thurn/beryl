@@ -297,6 +297,7 @@ impl CostPart {
             CostPart::This(_)
             | CostPart::Loyalty(_)
             | CostPart::Life(_)
+            | CostPart::PayCounters(..)
             | CostPart::DiscardHand => {}
             CostPart::Chosen(_, chosen) => chosen.filter.walk(visit),
             CostPart::OneOf(costs) => {
@@ -425,6 +426,7 @@ impl Amount {
             | Amount::Plus(_, amount)
             | Amount::Half { of: amount, .. } => amount.walk(visit),
             Amount::Life(players)
+            | Amount::PlayerCounters(players, _)
             | Amount::ThoseOf(players)
             | Amount::SpellsCast(players)
             | Amount::CardsDrawn(players) => players.walk(visit),
@@ -557,6 +559,8 @@ impl Effect {
                 | Effect::BecomeCopy { .. }
                 | Effect::Mutate(_)
                 | Effect::AddCounters { .. }
+                | Effect::AddPlayerCounters { .. }
+                | Effect::MayPayCounters { .. }
                 | Effect::RemoveCounters { .. }
                 | Effect::RemoveAllCounters(_)
                 | Effect::DoubleCounters { .. }

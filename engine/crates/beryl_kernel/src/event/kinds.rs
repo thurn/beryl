@@ -309,6 +309,7 @@ impl<L: Layout> Event<L> {
             | Event::LifeLoss { .. }
             | Event::CountersAdded { .. }
             | Event::CountersRemoved { .. }
+            | Event::PlayerCounters { .. }
             | Event::Tap { .. }
             | Event::Untap { .. }
             | Event::Mana { .. }

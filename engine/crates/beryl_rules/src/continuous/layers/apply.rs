@@ -557,13 +557,10 @@ fn modify<L: Layout>(
     Ok(())
 }
 
-/// The value of an amount a static ability's part reads as its layer applies, for the
-/// reader `by` of the ability: of the permanents as layers 2 to 6
-/// left them, so a count sees each one's final types and controller. "Its mana value" is
-/// that of `member`, the permanent the part changes (see [CR 202.3]): "The mana value of an
-/// object is a number equal to the total amount of mana in its mana cost, regardless of
-/// color." No layer changes it. The card table has only amounts read this way
-/// (`beryl_kernel`'s `static_ability::read_amounts`).
+/// An amount from the perspective of `by` reads the types and controllers left by layers 2 to 6.
+/// "Its mana value" reads `member` (see [CR 202.3]): "The mana value of an object is a number equal
+/// to the total amount of mana in its mana cost, regardless of color." No layer changes it.
+/// The card table admits only amounts supported by `static_ability::read_amounts`.
 ///
 /// [CR 202.3]: https://yawgatog.com/resources/magic-rules/#R2023
 fn defined<L: Layout>(
@@ -608,6 +605,7 @@ fn defined<L: Layout>(
         | Amount::Toughness(_)
         | Amount::ManaValue(_)
         | Amount::Counters(..)
+        | Amount::PlayerCounters(..)
         | Amount::Life(_)
         | Amount::Most(..)
         | Amount::SpellsCast(_)
@@ -738,6 +736,7 @@ pub(super) fn amount_reads<L: Layout>(
             | Amount::Toughness(_)
             | Amount::ManaValue(_)
             | Amount::Counters(..)
+            | Amount::PlayerCounters(..)
             | Amount::Life(_)
             | Amount::Most(..)
             | Amount::SpellsCast(_)

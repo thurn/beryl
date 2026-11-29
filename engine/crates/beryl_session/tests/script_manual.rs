@@ -13,7 +13,7 @@ fn round_trip(view: &PlayerView) -> PlayerView {
     serde_json::from_value(serde_json::to_value(view).unwrap()).unwrap()
 }
 
-fn named(name: &str, count: i32) -> NamedCounter {
+fn named<N>(name: &str, count: N) -> NamedCounter<N> {
     NamedCounter {
         name: name.to_owned(),
         count,
@@ -34,7 +34,7 @@ fn manual_numbers_replay_through_each_count() {
         blue: 2_000_000,
         ..ManaPool::default()
     };
-    you.named_counters = vec![named("Energy", i32::MAX)];
+    you.named_counters = vec![named("Energy", i64::from(i32::MAX))];
     let mut counts = vec![
         Tally::Life {
             player: Side::You,

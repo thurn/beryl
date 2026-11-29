@@ -155,6 +155,15 @@ impl<L: Layout> Relayout for Event<L> {
                 kind,
                 amount: number(amount),
             },
+            &Event::PlayerCounters {
+                player,
+                kind,
+                count,
+            } => Event::PlayerCounters {
+                player,
+                kind,
+                count: number(count),
+            },
             &Event::CountersRemoved {
                 object,
                 kind,

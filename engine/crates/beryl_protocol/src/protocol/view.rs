@@ -290,8 +290,9 @@ pub struct PlayerState {
     pub graveyard: Vec<ObjectId>,
     /// The emblems' names.
     pub emblems: Vec<String>,
+    /// Public counters on the player, named by the rules or by the manual table.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub named_counters: Vec<NamedCounter>,
+    pub named_counters: Vec<NamedCounter<i64>>,
 }
 
 /// Mana by type.

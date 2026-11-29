@@ -15,11 +15,15 @@ use beryl_engine::{
 };
 
 use super::{
-    CardType, Combat, CounterView, DecisionId, DesignationView, Facing, Keyword, ManaPool,
-    ObjectId, ObjectView, PaidCost, PlayerState, PlayerView, Players, PowerToughness,
-    SHARED_PILE_SIDE, SharedPiles, Side, StackItem, Status, StopsSetting, TargetRef, TurnView,
-    decision_view, game_events, halt_view, outcome_view, own_number,
+    CardType, Combat, CounterView, DecisionId, DesignationView, Facing, Keyword, ObjectId,
+    ObjectView, PaidCost, PlayerView, Players, PowerToughness, SHARED_PILE_SIDE, SharedPiles, Side,
+    StackItem, Status, StopsSetting, TargetRef, TurnView, decision_view, game_events, halt_view,
+    outcome_view, own_number,
 };
+
+mod players;
+
+use players::player_state;
 
 /// Where the game stands, as the session knows it: what [`player_view`] turns into a [`Status`].
 #[derive(Clone, Copy, Debug)]
@@ -288,52 +292,6 @@ pub(super) fn pending_attackers<L: Layout>(moment: Moment<'_, L>) -> Option<Vec<
     decision
         .filter(|d| d.prompt.purpose == Purpose::Attack && d.prompt.part == Part::Aim)
         .map(|d| slots(slots_by_id(d.about)))
-}
-
-fn player_state<L: Layout>(t: &GameTable, obs: Observation<'_, L>, p: Seat) -> PlayerState {
-    let player = obs.player(p);
-    // Mana that remembers what it may be spent on counts as mana of its kind (CR 106.6: "This
-    // doesn't affect the mana's type").
-    let mut amounts = player
-        .mana()
-        .amounts()
-        .map(beryl_engine::UnsignedNumber::to_u32);
-    for mana in player.remembered_mana() {
-        amounts[mana.color.index()] += 1;
-    }
-    let [white, blue, black, red, green, colorless] = amounts;
-    PlayerState {
-        life: beryl_engine::SignedNumber::to_i32(player.life()),
-        mana: ManaPool {
-            white,
-            blue,
-            black,
-            red,
-            green,
-            colorless,
-        },
-        lands_played: player.lands_played(),
-        mulligans: player.mulligans(),
-        mulligan: player.mulligan().into(),
-        library: own_pile(obs, obs.library(p)),
-        graveyard: own_pile(obs, obs.graveyard(p)),
-        emblems: player
-            .emblems()
-            .iter()
-            .map(|&e| t.def(e).name.to_owned())
-            .collect(),
-        named_counters: Vec::new(),
-    }
-}
-
-/// A player's own library or graveyard, `pile`: empty in a shared-deck game, whose piles are
-/// [`PlayerView::shared`]'s.
-fn own_pile<L: Layout>(obs: Observation<'_, L>, pile: &[L::Slot]) -> Vec<ObjectId> {
-    if obs.shown().shares_zones() {
-        Vec::new()
-    } else {
-        slots(pile.iter().copied())
-    }
 }
 
 /// Takes off the stack of `view`, a view of the game `s`, an opponent's ability whose cost is

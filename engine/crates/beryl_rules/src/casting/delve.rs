@@ -114,6 +114,7 @@ pub(super) fn delve_most<S: SlotId>(face: &Face, costs: Castings, cards: Bitboar
             | CostPart::Chosen(..)
             | CostPart::Loyalty(_)
             | CostPart::Life(_)
+            | CostPart::PayCounters(..)
             | CostPart::OneOf(_)
             | CostPart::DiscardHand => 0,
         })

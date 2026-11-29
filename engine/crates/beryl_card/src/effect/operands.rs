@@ -140,6 +140,7 @@ impl Effect {
             },
             Effect::RestartGame { filter } => Operands::NONE.filter(Some(filter)),
             Effect::May { player, .. }
+            | Effect::MayPayCounters { player, .. }
             | Effect::ForEachPlayer {
                 players: player, ..
             }
@@ -318,6 +319,9 @@ impl Effect {
                 count,
                 permanents: objects,
             } => Operands::of_players(player).objects(objects).amount(count),
+            Effect::AddPlayerCounters { player, count, .. } => {
+                Operands::of_players(player).amount(count)
+            }
             Effect::AddCounters { objects, count, .. }
             | Effect::RemoveCounters { objects, count, .. } => {
                 Operands::of_objects(objects).amount(count)

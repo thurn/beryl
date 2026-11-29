@@ -402,6 +402,7 @@ impl ChosenKind {
             | Purpose::TopOrBottom
             | Purpose::Mutate
             | Purpose::Explore
+            | Purpose::PayCounters
             | Purpose::UnlessPays
             | Purpose::PayLife
             | Purpose::X

@@ -720,6 +720,7 @@ pub mod payable;
 mod pending;
 pub mod phasing;
 mod player;
+mod player_counters;
 mod player_set;
 mod players;
 pub mod profile;

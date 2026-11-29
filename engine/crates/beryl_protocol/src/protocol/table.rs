@@ -101,12 +101,12 @@ pub struct ManualAbility {
     pub face: Option<FaceName>,
 }
 
-/// A counter with a player-supplied name.
+/// A counter with a rules-defined or player-supplied name.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct NamedCounter {
+pub struct NamedCounter<N = i32> {
     pub name: String,
-    pub count: i32,
+    pub count: N,
 }
 
 /// The current phase on the manual table's turn track.

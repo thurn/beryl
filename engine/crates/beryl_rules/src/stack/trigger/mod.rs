@@ -269,6 +269,7 @@ fn times<L: Layout>(e: &Event<L>) -> u8 {
         | Event::LifeLoss { .. }
         | Event::CountersAdded { .. }
         | Event::CountersRemoved { .. }
+        | Event::PlayerCounters { .. }
         | Event::Tap { .. }
         | Event::Untap { .. }
         | Event::Mana { .. }

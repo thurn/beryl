@@ -596,6 +596,7 @@ impl Scope<'_> {
             | Amount::Plus(_, amount)
             | Amount::Half { of: amount, .. } => self.amount(amount),
             Amount::Life(players)
+            | Amount::PlayerCounters(players, _)
             | Amount::ThoseOf(players)
             | Amount::SpellsCast(players)
             | Amount::CardsDrawn(players) => self.players(players),

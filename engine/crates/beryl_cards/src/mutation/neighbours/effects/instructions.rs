@@ -9,6 +9,7 @@ use super::super::operands::{
 use super::super::{Kind, LINKED, Neighbours, leak, leak_slice};
 
 mod casting;
+mod counters;
 mod damage;
 mod faces;
 mod modify;
@@ -526,6 +527,9 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                     copy(count, None, new_targets),
                 );
             }
+        }
+        Effect::AddPlayerCounters { .. } | Effect::MayPayCounters { .. } => {
+            counters::player_counters(*effect, &mut add);
         }
         Effect::AddCounters {
             objects: which,

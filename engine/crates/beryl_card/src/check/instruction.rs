@@ -143,6 +143,7 @@ impl Scope<'_> {
                 | Amount::Toughness(_)
                 | Amount::ManaValue(_)
                 | Amount::Counters(..)
+                | Amount::PlayerCounters(..)
                 | Amount::Life(_)
                 | Amount::Most(..)
                 | Amount::SpellsCast(_)
@@ -263,6 +264,8 @@ impl Scope<'_> {
             | Effect::BecomeCopy { .. }
             | Effect::Mutate(_)
             | Effect::AddCounters { .. }
+            | Effect::AddPlayerCounters { .. }
+            | Effect::MayPayCounters { .. }
             | Effect::RemoveCounters { .. }
             | Effect::RemoveAllCounters(_)
             | Effect::DoubleCounters { .. }

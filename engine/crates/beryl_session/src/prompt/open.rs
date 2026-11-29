@@ -27,7 +27,11 @@ pub(crate) fn prompt_view<L: Layout>(
     let about = d.about.min(|slot| slot);
     let shown_slot = shown(d);
     let shown = shown_slot.map(|slot| obs.object(slot));
-    let cost = (d.prompt.cost != ManaCost::default()).then(|| mana_text(d.prompt.cost));
+    let cost = d
+        .prompt
+        .counter_cost()
+        .map(|(kind, count)| beryl_card::render::counter_payment(kind, count))
+        .or_else(|| (d.prompt.cost != ManaCost::default()).then(|| mana_text(d.prompt.cost)));
     let holes = Holes {
         count: d.prompt.count,
         most: d.prompt.most,

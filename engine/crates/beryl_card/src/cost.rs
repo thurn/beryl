@@ -38,7 +38,7 @@ mod kinds {
     pub(super) const THIS: u8 = 1 << 3;
     pub(super) const LOYALTY: u8 = 1 << 4;
     pub(super) const CHOSEN: u8 = 1 << 5;
-    /// A payment of life or a choice of costs.
+    /// A payment of life or player counters, or a choice of costs.
     pub(super) const OTHER: u8 = 1 << 6;
     /// Discarding the whole hand.
     pub(super) const HAND: u8 = 1 << 7;
@@ -72,6 +72,8 @@ pub enum CostPart {
     /// "To discard a card, move it from its owner's hand to that player's graveyard." No card
     /// is chosen, and an empty hand pays it.
     DiscardHand,
+    /// Pay by removing this many counters of the given kind from the payer.
+    PayCounters(CounterKind, u8),
 }
 
 /// What paying a cost part does to an object.
@@ -315,7 +317,7 @@ impl Cost {
                 CostPart::This(_) => kinds::THIS,
                 CostPart::Loyalty(_) => kinds::LOYALTY,
                 CostPart::Chosen(..) => kinds::CHOSEN,
-                CostPart::Life(_) | CostPart::OneOf(_) => kinds::OTHER,
+                CostPart::Life(_) | CostPart::PayCounters(..) | CostPart::OneOf(_) => kinds::OTHER,
                 CostPart::DiscardHand => kinds::HAND,
             };
             i += 1;
@@ -369,10 +371,10 @@ impl Cost {
         self.kinds & kinds::CHOSEN != 0
     }
 
-    /// Whether it has a payment of life or a choice of costs ([`CostPart::Life`],
+    /// Whether it has a payment of life, player counters or a choice of costs ([`CostPart::Life`],
     /// [`CostPart::OneOf`]): most costs have neither, so a caller may skip looking at the parts.
     #[inline]
-    pub const fn pays_life_or_chooses(&self) -> bool {
+    pub const fn pays_player_resources_or_chooses(&self) -> bool {
         self.kinds & kinds::OTHER != 0
     }
 
@@ -393,6 +395,7 @@ impl Cost {
             CostPart::This(_)
             | CostPart::Chosen(..)
             | CostPart::Life(_)
+            | CostPart::PayCounters(..)
             | CostPart::OneOf(_)
             | CostPart::DiscardHand => None,
         })
@@ -410,6 +413,7 @@ impl Cost {
             | CostPart::Chosen(..)
             | CostPart::Loyalty(_)
             | CostPart::Life(_)
+            | CostPart::PayCounters(..)
             | CostPart::OneOf(_)
             | CostPart::DiscardHand => None,
         })
@@ -427,6 +431,7 @@ impl Cost {
             CostPart::This(_)
             | CostPart::Loyalty(_)
             | CostPart::Life(_)
+            | CostPart::PayCounters(..)
             | CostPart::OneOf(_)
             | CostPart::DiscardHand => None,
         })

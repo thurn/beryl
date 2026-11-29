@@ -2,7 +2,7 @@
 //!
 //! Implements: none. Reads quantities under the rules declared by the parent.
 
-use beryl_card::{Amount, Objects, Players, Types};
+use beryl_card::{Amount, CounterKind, Objects, Players, Types};
 use beryl_kernel::Number as _;
 
 use crate::fixed::Full;
@@ -83,6 +83,7 @@ impl<L: Layout> Scene<'_, L> {
                     });
                 types.0.count_ones().into()
             }
+            Amount::PlayerCounters(players, kind) => self.player_counter_total(players, kind),
             // See CR 119.1: a player's life total, which may be below zero.
             Amount::Life(players) => {
                 let who = self.players(players);
@@ -136,6 +137,16 @@ impl<L: Layout> Scene<'_, L> {
                 |known| known.counters.get(kind).to_i64(),
             ),
         })
+    }
+
+    /// The counters of this kind on the players named by the amount (see CR 122.1).
+    #[cold]
+    #[inline(never)]
+    fn player_counter_total(&self, players: Players, kind: CounterKind) -> i64 {
+        self.players(players)
+            .in_seat_order()
+            .map(|player| self.s.player_counters_of(player, kind).to_i64())
+            .sum()
     }
 
     /// The total of `count` this turn over the players `players` names.

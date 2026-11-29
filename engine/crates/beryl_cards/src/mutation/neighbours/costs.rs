@@ -61,6 +61,9 @@ fn changes(part: CostPart) -> Neighbours<CostPart> {
         CostPart::This(CostAction::Sacrifice) => vec![("tap".to_owned(), CostPart::TAP)],
         CostPart::This(_) | CostPart::DiscardHand => Vec::new(),
         CostPart::Life(n) => number(n, CostPart::Life),
+        CostPart::PayCounters(kind, n) => unsigned(n)
+            .map(|n| (n.to_string(), CostPart::PayCounters(kind, n)))
+            .collect(),
         CostPart::Loyalty(n) => signed(n)
             .map(|value| (value.to_string(), CostPart::Loyalty(value)))
             .collect(),

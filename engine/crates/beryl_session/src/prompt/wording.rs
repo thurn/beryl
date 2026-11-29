@@ -418,10 +418,10 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
             no: "Library",
             ..NONE
         },
-        // Arena opens the payment itself, "Pay {cost}." with Decline beside Auto Pay
-        // (`0VsYGs88NXA 56:48.5`, `3sEoP_s4DQE 25:15.0`). Beryl asks first: the yes is
-        // composed, as "Pay 2 Life" answers "Pay 2 life?".
-        Purpose::UnlessPays => Wording {
+        // Arena shows "Pay {cost}." with Decline and Auto Pay (`0VsYGs88NXA 56:48.5`,
+        // `3sEoP_s4DQE 25:15.0`). Beryl composes the yes as "Pay {cost}".
+        // Counter payment is composed. `3SEgIYXJgdQ 10:57.0` shows the opponent's ability.
+        Purpose::UnlessPays | Purpose::PayCounters => Wording {
             title: "Pay {cost}.",
             unnamed: "Pay {0}.",
             yes: "Pay {cost}",

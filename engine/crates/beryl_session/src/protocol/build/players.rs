@@ -1,0 +1,64 @@
+//! The public counters, mana, life and piles of each seat.
+
+use beryl_engine::{GameTable, Layout, Observation, Seat};
+
+use super::super::{ManaPool, NamedCounter, ObjectId, PlayerState, slots};
+
+pub(super) fn player_state<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    p: Seat,
+) -> PlayerState {
+    let player = obs.player(p);
+    // Mana that remembers what it may be spent on counts as mana of its kind (CR 106.6: "This
+    // doesn't affect the mana's type").
+    let mut amounts = player
+        .mana()
+        .amounts()
+        .map(beryl_engine::UnsignedNumber::to_u32);
+    for mana in player.remembered_mana() {
+        amounts[mana.color.index()] += 1;
+    }
+    let [white, blue, black, red, green, colorless] = amounts;
+    let mut named_counters: Vec<_> = obs
+        .shown()
+        .player_counters(p)
+        .map(|(kind, count)| NamedCounter {
+            name: kind.name().to_owned(),
+            count: beryl_engine::Number::to_i64(count),
+        })
+        .collect();
+    named_counters.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+    PlayerState {
+        life: beryl_engine::SignedNumber::to_i32(player.life()),
+        mana: ManaPool {
+            white,
+            blue,
+            black,
+            red,
+            green,
+            colorless,
+        },
+        lands_played: player.lands_played(),
+        mulligans: player.mulligans(),
+        mulligan: player.mulligan().into(),
+        library: own_pile(obs, obs.library(p)),
+        graveyard: own_pile(obs, obs.graveyard(p)),
+        emblems: player
+            .emblems()
+            .iter()
+            .map(|&e| t.def(e).name.to_owned())
+            .collect(),
+        named_counters,
+    }
+}
+
+/// A player's own library or graveyard, `pile`: empty in a shared-deck game, whose piles are
+/// [`PlayerView::shared`]'s.
+fn own_pile<L: Layout>(obs: Observation<'_, L>, pile: &[L::Slot]) -> Vec<ObjectId> {
+    if obs.shown().shares_zones() {
+        Vec::new()
+    } else {
+        slots(pile.iter().copied())
+    }
+}

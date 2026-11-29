@@ -239,10 +239,12 @@ pub enum Capability {
     Deathtouch,
     /// A card can put a keyword counter on an object, so the layers apply its keyword.
     KeywordCounters,
+    /// A card gives, counts or spends a player's counters.
+    PlayerCounters,
 }
 
 // The game keeps its capabilities in a `u64`.
-const _: () = assert!((Capability::KeywordCounters as u32) < u64::BITS);
+const _: () = assert!((Capability::PlayerCounters as u32) < u64::BITS);
 
 impl Capability {
     /// The capabilities of every face and subtype the game can contain.
@@ -558,6 +560,14 @@ fn casting_capabilities(face: &Face) -> u64 {
     {
         found |= Capability::SacrificeToCast.bit();
     }
+    if face
+        .additional_cost
+        .iter()
+        .chain(face.casting.iter().flat_map(|option| option.parts()))
+        .any(is_counter_payment)
+    {
+        found |= Capability::PlayerCounters.bit();
+    }
     face.casting.iter().fold(found, |found, option| {
         found
             | match option {
@@ -574,6 +584,10 @@ fn casting_capabilities(face: &Face) -> u64 {
                 | CastingOption::Prototype { .. } => 0,
             }
     })
+}
+
+fn is_counter_payment(part: &CostPart) -> bool {
+    matches!(part, CostPart::PayCounters(..))
 }
 
 /// The capabilities needed by the instructions a spell or ability can carry out.
@@ -597,6 +611,14 @@ fn body_capabilities(body: Behavior) -> u64 {
                 )
             }) {
                 found |= Capability::ReadsDepartedTriggeringSpell.bit();
+            }
+            if effect.any(&|instruction| {
+                matches!(
+                    instruction,
+                    Effect::AddPlayerCounters { .. } | Effect::MayPayCounters { .. }
+                )
+            }) {
+                found |= Capability::PlayerCounters.bit();
             }
             if copies_itself(effect) {
                 found |= Capability::ReadsDepartedSpell.bit();
@@ -662,6 +684,9 @@ fn facts_read_by(ability: &Ability) -> u64 {
     {
         found |= Capability::SpellsCast.bit();
     }
+    if ability.cost().parts().iter().any(is_counter_payment) {
+        found |= Capability::PlayerCounters.bit();
+    }
     let works_on_stack =
         ability.kind() == AbilityKind::Triggered && ability.zones().contains(Zone::Stack);
     ability.walk(&mut |node| {
@@ -673,6 +698,7 @@ fn facts_read_by(ability: &Ability) -> u64 {
             Node::Amount(Amount::ManaValue(Objects::This)) if works_on_stack => {
                 Capability::ReadsDepartedSpell.bit()
             }
+            Node::Amount(Amount::PlayerCounters(..)) => Capability::PlayerCounters.bit(),
             Node::Amount(Amount::CardsDrawn(_)) => Capability::CardsDrawn.bit(),
             Node::Condition(Condition::DrewInDrawStep(_)) => Capability::DrewInDrawStep.bit(),
             Node::Condition(Condition::AttackedThisTurn(_)) => Capability::AttackersDeclared.bit(),

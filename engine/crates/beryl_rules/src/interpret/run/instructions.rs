@@ -215,6 +215,16 @@ impl<L: Layout> Run<'_, '_, L> {
                 kind,
                 count,
             } => counters::add_instruction(self, objects, kind, count)?,
+            Effect::AddPlayerCounters {
+                player,
+                kind,
+                count,
+            } => counters::add_player_instruction(self, player, kind, count)?,
+            Effect::MayPayCounters {
+                player,
+                kind,
+                count,
+            } => payment::may_pay_counters(self, player, kind, count)?,
             Effect::RemoveCounters {
                 objects,
                 kind,
@@ -335,6 +345,8 @@ pub(super) fn at_once(effect: &Effect) -> bool {
             | Effect::CreateAttackingTokens { .. }
             | Effect::CreateCopies { .. }
             | Effect::AddCounters { .. }
+            | Effect::AddPlayerCounters { .. }
+            | Effect::MayPayCounters { .. }
             | Effect::RemoveCounters { .. }
             | Effect::RemoveAllCounters(_)
             | Effect::DoubleCounters { .. }

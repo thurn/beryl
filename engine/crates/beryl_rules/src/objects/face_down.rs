@@ -457,6 +457,9 @@ fn other_parts_payable<L: Layout>(
     let slot = permanent.slot();
     cost.parts().iter().all(|part| match *part {
         CostPart::Life(amount) => life::can_pay(s, t, player, amount),
+        CostPart::PayCounters(kind, _) => {
+            parts::counter_parts_fit(s, t, player, kind, || cost.parts().iter())
+        }
         CostPart::Chosen(action, chosen) => parts::payable(s, t, player, slot, action, &chosen),
         CostPart::This(_) | CostPart::Loyalty(_) | CostPart::OneOf(_) | CostPart::DiscardHand => {
             unreachable!("the card table refuses unsupported morph costs")
@@ -478,6 +481,9 @@ fn pay_other_parts<L: Layout>(
     let player = s.controller(slot);
     for (part, &part_cost) in (from..).zip(cost.parts().iter().skip(usize::from(from))) {
         match part_cost {
+            CostPart::PayCounters(kind, amount) => {
+                parts::pay_player_counters(s, sink, player, kind, amount);
+            }
             CostPart::Life(amount) => {
                 life::lose(&mut Game::new(s, t, sink), player, L::Life::from(amount))?;
             }

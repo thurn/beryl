@@ -82,6 +82,12 @@ pub enum GameEvent {
         counter: Counter,
         amount: u8,
     },
+    /// The new count of this kind of counter on the player.
+    PlayerCounters {
+        player: Side,
+        name: String,
+        count: u32,
+    },
     CountersRemoved {
         slot: ObjectId,
         counter: Counter,

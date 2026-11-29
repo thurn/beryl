@@ -367,22 +367,7 @@ impl<'a> Builder<'a> {
                 player,
                 cards,
                 slots,
-            } => {
-                // From the top of the library, its list's end.
-                let slots = slots.clone().unwrap_or_else(|| {
-                    let library = &self.table.piles(*player).library;
-                    library
-                        .iter()
-                        .rev()
-                        .take(usize::from(*cards))
-                        .copied()
-                        .collect()
-                });
-                for slot in slots {
-                    let zones = (ZoneName::Library, ZoneName::Hand);
-                    self.zone_change(i, slot, zones, Why::Draw, None, still, cause);
-                }
-            }
+            } => self.draw(i, *player, *cards, slots.as_deref(), still, cause),
             &GameEvent::Tap { slot } => self.tap(slot, true, cause),
             &GameEvent::Untap { slot } => self.tap(slot, false, cause),
             &GameEvent::CountersAdded {
@@ -395,6 +380,13 @@ impl<'a> Builder<'a> {
                 counter,
                 amount,
             } => self.counters(slot, counter, -i16::from(amount), cause),
+            GameEvent::PlayerCounters {
+                player,
+                name,
+                count,
+            } => {
+                self.player_counters(*player, name, *count, cause);
+            }
             &GameEvent::LifeGain { player, amount } => self.life(player, i16::from(amount), cause),
             &GameEvent::LifeLoss { player, amount } => {
                 self.life(player, -amount, cause);
@@ -451,6 +443,37 @@ impl<'a> Builder<'a> {
             | GameEvent::TokensCreated { .. }
             | GameEvent::Lose { .. }
             | GameEvent::Win { .. } => {}
+        }
+    }
+
+    fn draw(
+        &mut self,
+        i: usize,
+        player: Side,
+        cards: u8,
+        slots: Option<&[ObjectId]>,
+        still: bool,
+        cause: Option<Subject>,
+    ) {
+        let inferred;
+        let slots = if let Some(slots) = slots {
+            slots
+        } else {
+            // The top of the library is the end of its list.
+            inferred = self
+                .table
+                .piles(player)
+                .library
+                .iter()
+                .rev()
+                .take(usize::from(cards))
+                .copied()
+                .collect::<Vec<_>>();
+            &inferred
+        };
+        for &slot in slots {
+            let zones = (ZoneName::Library, ZoneName::Hand);
+            self.zone_change(i, slot, zones, Why::Draw, None, still, cause);
         }
     }
 
@@ -574,6 +597,26 @@ impl<'a> Builder<'a> {
                 (pt.toughness + i32::from(each)).clamp(i32::from(i8::MIN), i32::from(i8::MAX));
         }
         let tally = Tally::Counters { counter, object };
+        self.emit(Act::Count { tally }, cause);
+    }
+
+    fn player_counters(&mut self, player: Side, name: &str, count: u32, cause: Option<Subject>) {
+        let mut counters = self.table.player(player).named_counters.clone();
+        match counters.binary_search_by(|counter| counter.name.as_str().cmp(name)) {
+            Ok(i) if count == 0 => {
+                counters.remove(i);
+            }
+            Ok(i) => counters[i].count = i64::from(count),
+            Err(i) if count > 0 => counters.insert(
+                i,
+                beryl_protocol::protocol::NamedCounter {
+                    name: name.to_owned(),
+                    count: i64::from(count),
+                },
+            ),
+            Err(_) => return,
+        }
+        let tally = Tally::PlayerCounters { player, counters };
         self.emit(Act::Count { tally }, cause);
     }
 

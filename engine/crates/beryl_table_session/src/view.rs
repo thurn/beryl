@@ -162,7 +162,7 @@ pub(super) fn piles(table: &Table, seat: Seat, slots: &Slots) -> (PlayerState, M
             _ => {
                 state.named_counters.push(NamedCounter {
                     name: name.clone(),
-                    count: *count,
+                    count: i64::from(*count),
                 });
                 continue;
             }
