@@ -18,7 +18,7 @@ use crate::table::{Capability, GameTable, ManaFace, has_other_ability, is_sacrif
 
 use super::remembered::{self, Paying};
 use super::rich::Extra;
-use super::solver::{Plan, PlanRef};
+use super::solver::PlanRef;
 use super::{CLASSES, KINDS, Taps, units::Supply};
 
 /// Interchangeable sources: the same mana, and nothing else to do with them.
@@ -101,13 +101,12 @@ impl<L: Layout> Class<L> {
 #[allow(clippy::struct_excessive_bools)]
 pub(crate) struct Sources<L: Layout = Small> {
     classes: L::Queue<Class<L>, CLASSES>,
-    /// The mana that remembers in the pool that the payment's restriction accepts: each
-    /// entry's place in the pool, its kind as a [`ManaColor`] index and whether its
-    /// restriction has a rider. A plan spends some of them ([`Plan::remembered`]).
+    /// Accepted remembered mana, with each entry's place in the pool, its [`ManaColor`]
+    /// index and whether its restriction has a rider.
     remembered: L::Queue<(u8, u8, bool), 4>,
     restricted: bool,
-    /// Whether any class is consumed when tapped.
-    has_consumed: bool,
+    /// Whether any mana activation sacrifices its source.
+    pub(super) has_consumed: bool,
     /// Whether any class makes more than one mana per tap.
     has_several: bool,
     /// Whether a class is restricted, a source has twin classes ([`Class::twin`]) or the pool
@@ -557,8 +556,10 @@ impl<L: Layout> Sources<L> {
             }
         }
         if rich_mana {
-            out.memory |=
+            let (restricted, consumed) =
                 super::rich::collect_extras(s, t, player, exclude, paying, &mut out.extras)?;
+            out.memory |= restricted;
+            out.has_consumed |= consumed;
         }
         Ok(out)
     }
@@ -569,11 +570,6 @@ impl<L: Layout> Sources<L> {
     #[inline]
     pub(super) fn has_memory(&self) -> bool {
         self.memory
-    }
-
-    #[inline]
-    pub(super) fn has_consumed(&self) -> bool {
-        self.has_consumed
     }
 
     #[inline]
@@ -624,12 +620,11 @@ impl<L: Layout> Sources<L> {
         super::rich::rides(&self.extras, plan.sequence)
     }
 
-    /// What a plan does but which sources it taps: the mana it leaves floating, the sources
-    /// it sacrifices, the mana that remembers it spends and whether it gives the spell a
-    /// rider. Plans of one outcome are one choice (§10).
+    /// The floating remainder, sources sacrificed, remembered mana spent and whether the
+    /// spell gets a rider. Plans of one outcome are one choice (§10).
     #[inline]
-    pub(super) fn outcome(&self, p: PlanRef<'_, L>) -> ([L::Mana; KINDS], u8, u8, bool) {
-        (p.left, self.sacrificed(&p), p.remembered, self.rides(p))
+    pub(super) fn outcome(&self, p: PlanRef<'_, L>) -> ([L::Mana; KINDS], u16, u8, bool) {
+        (p.left, self.sacrificed(p), p.remembered, self.rides(p))
     }
 
     pub(super) fn classes(&self) -> &[Class<L>] {
@@ -705,18 +700,19 @@ impl<L: Layout> Sources<L> {
         }
     }
 
-    /// How many sources a plan sacrifices.
+    /// How many sources a plan sacrifices, including in a rich sequence.
     #[inline]
-    pub(super) fn sacrificed(&self, plan: &Plan<L>) -> u8 {
+    pub(super) fn sacrificed(&self, plan: PlanRef<'_, L>) -> u16 {
         if !self.has_consumed {
             return 0;
         }
-        self.classes()
+        let class_total: u16 = self
+            .classes()
             .iter()
             .zip(plan.taps.iter())
-            .filter(|(c, _)| c.is_consumed())
-            .map(|(_, &n)| n)
-            .sum()
+            .filter_map(|(c, &n)| c.is_consumed().then_some(u16::from(n)))
+            .sum();
+        class_total + plan.sequence.map_or(0, |seq| seq.sacrificed(&self.extras))
     }
 
     /// Whether the source in `slot` is tapped by a plan.

@@ -62,6 +62,16 @@ fixed in the same session. Newest first.
   triggered mana that follows. The Reflecting Pool rules-library scenario
   verifies that a player can choose blue beside an Island and a Plains.
 
+- **A payment could sacrifice a Treasure even when lands could pay.** When a
+  mana effect changed the Treasure's output, the solver ignored its sacrifice
+  when comparing plans and when checking whether the spell's other costs could
+  still be paid. A replacement plan could also inherit the score of the plan it
+  replaced. The solver counts sacrifices from both plain and rich sources and
+  clears the cached score when a rich plan takes its place. The casting tests in
+  `beryl_rules/src/tests/payment.rs` check that lands can pay without losing the
+  Treasure, that it can only pay one part of a spell's cost, and that the solver
+  uses the replacement plan's score to drop a redundant sacrifice.
+
 - **A game could stall again after widening when it doubled counters.** A
   counter replacement still took a byte, so placing 432 counters returned `Full`
   in both layouts. Combat damage and trigger amounts also lost precision, and

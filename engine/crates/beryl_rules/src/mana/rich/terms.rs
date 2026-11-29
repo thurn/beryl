@@ -168,7 +168,8 @@ impl<M: UnsignedNumber> RichActivation<M> {
 
 /// Collects all untapped permanents `player` controls (not in `exclude`) that have a priced or
 /// multi-term/counted mana ability or live mana change into `extras`, including restricted mana
-/// abilities accepted by `paying`. Returns whether any collected activation is restricted.
+/// abilities accepted by `paying`. Returns whether any collected activation is restricted
+/// and whether any sacrifices its source.
 /// Out of line: called only in a game with `PricedMana` or `ManaChanges`.
 #[cold]
 #[inline(never)]
@@ -179,7 +180,7 @@ pub(in crate::mana) fn collect_extras<L: Layout>(
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
     extras: &mut Vec<Extra<L>>,
-) -> Result<bool, Full> {
+) -> Result<(bool, bool), Full> {
     let mut has_restricted = false;
     for (slot, d) in super::super::sources::controlled(s, player) {
         if exclude.contains(slot) || super::super::sources::source(s, t, player, slot, d).is_some()
@@ -188,7 +189,10 @@ pub(in crate::mana) fn collect_extras<L: Layout>(
         }
         has_restricted |= collect_extra(s, t, player, slot, d, paying, extras)?;
     }
-    Ok(has_restricted)
+    let has_consumed = extras
+        .iter()
+        .any(|e| e.activations.iter().any(|a| a.consumed));
+    Ok((has_restricted, has_consumed))
 }
 
 fn collect_extra<L: Layout>(

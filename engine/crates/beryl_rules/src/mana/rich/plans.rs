@@ -22,7 +22,7 @@ use crate::state::State;
 use crate::table::GameTable;
 
 use super::super::remembered::Paying;
-use super::super::solver::{Plan, PlanRef, Plans};
+use super::super::solver::{Plan, PlanRef, Plans, Scored};
 use super::super::sources::Sources;
 use super::super::{CLASSES, KINDS, Taps};
 use super::walk::{Chosen, Free, Walk, after_restricted, is_free, restricted_units, unrestricted};
@@ -31,8 +31,8 @@ use super::{Sequence, Step, each_pool_payment, pays_from_state, pays_with_source
 /// Adds to `out` the plans of a payment of `cost` by `player` with none of `exclude`, for what
 /// `paying` is for, that activate the sources the classes of `sources` cannot say
 /// (`Sources::extras`), each as [`super::super::plans_accepting`] offers a plan: kept only where
-/// `accepted` takes it, and one for each outcome. Under `greedy`, the first such plan alone,
-/// and only where `out` holds none.
+/// `accepted` takes it, and one for each outcome. Replacing a plan clears its cached score.
+/// Under `greedy`, the first such plan alone, and only where `out` holds none.
 #[cold]
 #[inline(never)]
 #[allow(clippy::too_many_arguments)]
@@ -50,6 +50,7 @@ pub(in crate::mana) fn plans<L: Layout>(
     accepted: &mut impl FnMut(PlanRef<'_, L>) -> bool,
     sources: &Sources<L>,
     out: &mut Plans<L>,
+    scores: &mut [Scored],
 ) -> Result<(), Full> {
     if sources.extras.is_empty() {
         return Ok(());
@@ -92,6 +93,9 @@ pub(in crate::mana) fn plans<L: Layout>(
             }
             if let Some(pos) = same {
                 out.replace(pos, entry, Some(sequence));
+                if let Some(cached) = scores.get_mut(pos) {
+                    *cached = None;
+                }
             } else if out.push_rich(entry, sequence).is_err() {
                 *full = true;
             } else if greedy {

@@ -30,7 +30,7 @@ pub(super) fn floats_for_nothing<L: Layout>(
         || q.sequence.is_some()
         || q.taps.iter().zip(p.taps.iter()).any(|(a, b)| a > b)
         || q.left.iter().zip(&p.left).any(|(a, b)| a > b)
-        || sources.sacrificed(q) > sources.sacrificed(p)
+        || sources.sacrificed(PlanRef::plain(q)) > sources.sacrificed(PlanRef::plain(p))
         || (sources.has_memory()
             && (p.remembered != q.remembered
                 || sources.rides(PlanRef::plain(p)) != sources.rides(PlanRef::plain(q))))

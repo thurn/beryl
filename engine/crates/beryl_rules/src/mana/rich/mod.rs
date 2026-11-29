@@ -85,6 +85,18 @@ pub(crate) struct Sequence<M> {
     pub(super) restricted_spend: [u32; KINDS],
 }
 
+impl<M> Sequence<M> {
+    #[cold]
+    #[inline(never)]
+    pub(super) fn sacrificed<L: Layout>(&self, extras: &[Extra<L>]) -> u16 {
+        self.steps.iter().fold(0, |count, step| {
+            let activation =
+                &extras[usize::from(step.extra)].activations[usize::from(step.activation)];
+            count + u16::from(activation.consumed)
+        })
+    }
+}
+
 /// Whether any extra source has a restricted mana ability with a rider.
 pub(super) fn has_rider<L: Layout>(extras: &[Extra<L>]) -> bool {
     extras.iter().any(|e| e.activations.iter().any(|a| a.rider))

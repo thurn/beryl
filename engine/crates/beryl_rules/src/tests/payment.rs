@@ -2,7 +2,7 @@
 //! decisions.
 
 use super::LAND;
-use super::cast::{BEAR, Game, ISLAND, LIES, TREASURE, cast};
+use super::cast::{BEAR, Game, ISLAND, LIES, SAGE, TREASURE, cast};
 use crate::bitboard::Bitboard;
 use crate::card::{Ability, CardDef, Cost, CostPart, Face, ManaColor, ManaCost, Types};
 use crate::ids::{Slot, SlotId};
@@ -1872,6 +1872,174 @@ static TEST_FLARE_CREATURE: CardDef = CardDef {
     }],
     tokens: &[],
 };
+
+static TEST_ARTIFACT_FLARE: CardDef = beryl_card::definition::card(
+    "Test Artifact Flare",
+    &[Face {
+        types: Types::ENCHANTMENT,
+        abilities: &[Ability::mana_change(&beryl_card::ManaChange::Adds {
+            tapped: beryl_card::Tapped::A(beryl_card::Filter::Types(Types::ARTIFACT)),
+            added: beryl_card::Added::TypeProduced,
+        })],
+        ..Face::EMPTY
+    }],
+);
+
+static TEST_TWO_SPELL: CardDef = beryl_card::definition::card(
+    "Test Two Spell",
+    &[Face {
+        cost: ManaCost::generic(2),
+        types: Types::SORCERY,
+        ..Face::EMPTY
+    }],
+);
+
+#[test]
+fn mana_changed_treasure_is_kept_when_lands_pay() {
+    static CARDS: CardTable = CardTable::new(&[
+        &ISLAND,
+        &TREASURE,
+        &TEST_ARTIFACT_FLARE,
+        &TEST_ONE_SPELL,
+        &TEST_TWO_SPELL,
+    ]);
+    // Either two Islands or the Treasure can pay {2} with no mana left floating.
+    // Paying {1} with the Treasure would instead leave a mana floating.
+    for (spell, lands_needed) in [(&TEST_TWO_SPELL, 2), (&TEST_ONE_SPELL, 1)] {
+        let mut g = Game::with(
+            &CARDS,
+            &[
+                (8, ISLAND.name),
+                (1, TREASURE.name),
+                (1, TEST_ARTIFACT_FLARE.name),
+                (1, spell.name),
+            ],
+            Profile::EXACT,
+        );
+        let treasure = g.give(g.me, TREASURE.name, Zone::Battlefield);
+        g.give(g.them, TEST_ARTIFACT_FLARE.name, Zone::Battlefield);
+        let lands = [
+            g.give(g.me, ISLAND.name, Zone::Battlefield),
+            g.give(g.me, ISLAND.name, Zone::Battlefield),
+        ];
+        let spell = g.give(g.me, spell.name, Zone::Hand);
+        g.pick(cast(spell));
+        assert_eq!(g.s.object(spell).zone(), Zone::Stack);
+        assert_eq!(g.s.object(treasure).zone(), Zone::Battlefield);
+        assert_eq!(
+            lands.iter().filter(|&&slot| tapped(&g, slot)).count(),
+            lands_needed
+        );
+    }
+}
+
+#[test]
+fn mana_changed_treasure_cannot_pay_both_mana_and_an_artifact_sacrifice() {
+    static SPELL: CardDef = beryl_card::definition::card(
+        "Test Rich Artifact Sacrifice",
+        &[Face {
+            cost: ManaCost::generic(1),
+            types: Types::SORCERY,
+            additional_cost: &[CostPart::sacrifice(beryl_card::Filter::Types(
+                Types::ARTIFACT,
+            ))],
+            ..Face::EMPTY
+        }],
+    );
+    static CARDS: CardTable = CardTable::new(&[&ISLAND, &TREASURE, &TEST_ARTIFACT_FLARE, &SPELL]);
+    let mut g = Game::with(
+        &CARDS,
+        &[
+            (8, ISLAND.name),
+            (1, TREASURE.name),
+            (1, TEST_ARTIFACT_FLARE.name),
+            (1, SPELL.name),
+        ],
+        Profile::EXACT,
+    );
+    let spell = g.give(g.me, SPELL.name, Zone::Hand);
+    let treasure = g.give(g.me, TREASURE.name, Zone::Battlefield);
+    g.give(g.them, TEST_ARTIFACT_FLARE.name, Zone::Battlefield);
+    assert!(!g.offers_cast(spell));
+
+    let island = g.give(g.me, ISLAND.name, Zone::Battlefield);
+    g.pick(cast(spell));
+    assert_eq!(g.s.object(spell).zone(), Zone::Stack);
+    assert!(tapped(&g, island));
+    assert_eq!(g.s.object(treasure).zone(), Zone::Graveyard);
+}
+
+#[test]
+fn replacing_a_plain_plan_uses_the_rich_plans_own_score() {
+    use beryl_card::ManaSet;
+
+    static RELIC: CardDef = beryl_card::definition::card(
+        "Test Green Relic",
+        &[Face {
+            types: Types::ARTIFACT,
+            abilities: &[Ability::mana_of(
+                Cost::TAP,
+                &[
+                    beryl_card::Term::one(ManaColor::Green),
+                    beryl_card::Term::one(ManaColor::Green),
+                ],
+            )],
+            ..Face::EMPTY
+        }],
+    );
+    static RESERVE: CardDef = beryl_card::definition::card(
+        "Test Green Reserve",
+        &[Face {
+            types: Types::LAND,
+            abilities: &[Ability::mana(
+                Cost::of_parts(&[CostPart::TAP, CostPart::SACRIFICE]),
+                ManaSet::one(ManaColor::Green),
+            )],
+            ..Face::EMPTY
+        }],
+    );
+    static CARDS: CardTable = CardTable::new(&[
+        &ISLAND,
+        &TEST_SWAMP,
+        &RELIC,
+        &RESERVE,
+        &TEST_TWO_SPELL,
+        &SAGE,
+    ]);
+    let mut g = Game::with(
+        &CARDS,
+        &[
+            (8, ISLAND.name),
+            (1, TEST_SWAMP.name),
+            (1, RELIC.name),
+            (1, RESERVE.name),
+            (1, TEST_TWO_SPELL.name),
+            (1, SAGE.name),
+        ],
+        Profile::EXACT,
+    );
+    let islands = [
+        g.give(g.me, ISLAND.name, Zone::Battlefield),
+        g.give(g.me, ISLAND.name, Zone::Battlefield),
+    ];
+    let swamp = g.give(g.me, TEST_SWAMP.name, Zone::Battlefield);
+    let relic = g.give(g.me, RELIC.name, Zone::Battlefield);
+    let reserve = g.give(g.me, RESERVE.name, Zone::Battlefield);
+    let spell = g.give(g.me, TEST_TWO_SPELL.name, Zone::Hand);
+    let later = g.give(g.me, SAGE.name, Zone::Hand);
+
+    // Tapping two ordinary lands spends at least one Island. The two-mana relic leaves both
+    // Islands untapped, so sacrificing the reserve to keep {U}{U} payable adds no choice.
+    g.pick(cast(spell));
+    assert_ne!(g.current().kind, DecisionKind::PaymentPlan);
+    assert_eq!(g.s.object(spell).zone(), Zone::Stack);
+    assert_eq!(g.s.object(reserve).zone(), Zone::Battlefield);
+    assert!(tapped(&g, relic));
+    assert!(!tapped(&g, swamp));
+    assert!(islands.iter().all(|&slot| !tapped(&g, slot)));
+    g.pass_both();
+    assert!(g.offers_cast(later));
+}
 
 static TEST_WILD_GROWTH_AURA: CardDef = CardDef {
     name: "Test Wild Growth",
