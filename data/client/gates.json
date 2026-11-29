@@ -146,7 +146,7 @@
     },
     "vfx_stack_copy": {
       "samples": 0,
-      "expressions": 300
+      "expressions": 303
     },
     "vfx_mythic_stack": {
       "samples": 0,
@@ -246,11 +246,15 @@
     },
     "vfx_transform_flare": {
       "samples": 0,
-      "expressions": 480
+      "expressions": 483
     },
     "vfx_choice_flash": {
       "samples": 0,
       "expressions": 230
+    },
+    "vfx_defeat": {
+      "samples": 0,
+      "expressions": 900
     }
   },
   "tests": {

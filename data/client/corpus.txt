@@ -640,6 +640,7 @@ furnace-of-rath/preventing-first-mending-hands-stops-a-bolt-under-furnace-of-rat
 furnace-of-rath/two-furnaces-of-rath-multiply-lightning-bolts-damage-by-4
 game-over
 game-over-jace
+game-over-library
 gathan-raiders/discarding-the-last-card-to-turn-the-raiders-up-gives-them-hellbent
 gathan-raiders/discarding-the-last-card-to-turn-the-raiders-up-gives-them-hellbent-0
 gathan-raiders/drawing-a-card-makes-marked-damage-lethal-to-the-raiders

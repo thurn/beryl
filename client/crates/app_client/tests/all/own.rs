@@ -340,6 +340,7 @@ fn a_resolving_creature_spell_has_no_sickness_effect_until_it_lands() {
             }])
             .beat([Act::Dwell {
                 subject: Subject::Object { slot },
+                loss: None,
             }])
             .beat([Act::Tap { object: tapped }])
             .build(),

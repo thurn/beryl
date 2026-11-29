@@ -262,7 +262,9 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
             _ => None,
         },
         // On a player, it is the table left to be seen as the game ends (script/spans.rs).
-        Act::Dwell { subject } => matches!(subject, Subject::Player { .. }).then_some("game's end"),
+        Act::Dwell { subject, .. } => {
+            matches!(subject, Subject::Player { .. }).then_some("game's end")
+        }
         Act::Set { fact } => match fact {
             Fact::Turn { .. } => Some("step begins"),
             Fact::Library { .. } | Fact::ShuffledLibrary { .. } => Some("library shuffled"),

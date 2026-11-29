@@ -266,6 +266,8 @@ impl Definition {
 pub enum Target {
     Subject,
     Named,
+    /// The library belonging to the step's player subject, or the shared library.
+    PlayerLibrary,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]

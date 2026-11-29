@@ -500,6 +500,7 @@ fn each_case_of_the_data_is_found_on_one_act() {
             "game's end",
             Act::Dwell {
                 subject: player(you),
+                loss: None,
             },
             &table,
             vec![],

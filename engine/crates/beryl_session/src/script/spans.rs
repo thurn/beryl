@@ -399,16 +399,20 @@ impl Builder<'_> {
         let stack: Vec<Subject> = self.table.stack.iter().map(Entry::subject).collect();
         self.broken.retain(|(from, _)| stack.contains(from));
         if let Status::Over { outcome } = &view.status {
-            let player = match outcome {
+            let (player, loss) = match outcome {
                 OutcomeView::Win {
-                    winner: Side::You, ..
-                } => Side::Opponent,
-                _ => Side::You,
+                    winner: Side::You,
+                    reason,
+                    ..
+                } => (Side::Opponent, Some(*reason)),
+                OutcomeView::Win { reason, .. } => (Side::You, Some(*reason)),
+                _ => (Side::You, None),
             };
             self.open = false;
             self.emit(
                 Act::Dwell {
                     subject: Subject::Player { player },
+                    loss,
                 },
                 None,
             );

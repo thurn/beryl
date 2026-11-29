@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use beryl_protocol::protocol::{Mana, PlayerView, StackItem};
+use beryl_protocol::protocol::{LossReason, Mana, PlayerView, StackItem};
 use beryl_protocol::script::{
     Act, Edge, Script, Step, StepTiming, Stream, Subject, Table as Played, Tally, Verb, mover_of,
     replay,
@@ -623,7 +623,7 @@ fn effects_of(
             continue;
         };
         let subject = || {
-            (definition.target == Target::Subject)
+            (definition.target != Target::Named)
                 .then(|| lit_by(&step.act))
                 .flatten()
         };
@@ -640,10 +640,21 @@ fn effects_of(
         if end <= start {
             continue;
         }
+        let target = match (definition.target, on) {
+            (Target::PlayerLibrary, Subject::Player { player }) => {
+                kit_frame::frame::EffectTarget::Label(match player {
+                    beryl_protocol::protocol::Side::You => "your-library",
+                    beryl_protocol::protocol::Side::Opponent => "opponent-library",
+                })
+            }
+            (Target::PlayerLibrary, _) => continue,
+            _ => game_table::effect::target(on),
+        };
         runs.push(EffectRun {
             definition: Arc::clone(definition),
-            on: game_table::effect::target(on),
-            on_point: matches!(on, Subject::Player { .. }),
+            on: target,
+            on_point: definition.target != Target::PlayerLibrary
+                && matches!(on, Subject::Player { .. }),
             particle_seed: match on {
                 Subject::Object { slot } => Some(u32::from(slot.0)),
                 _ => None,
@@ -661,11 +672,16 @@ fn effects_of(
 
 /// The number `act` carries for its effects' layers with a `for_amount` range: the damage a
 /// creature's blow deals (Arena's `ALT_Combat` `VFXHit` picks its no, low and high damage hit
-/// from it), the damage a streak of damage deals, or the life a player's total gains (Arena's
-/// `ALT_LifeChange` `LifeGainVfx` sizes the effect by it; `played` still shows the total before
+/// from it), the damage a streak of damage deals, why the player at a game's end lost (Arena's
+/// `Bucket_Avatar.DeathVFX_*`: 0 for a generic loss and 1 for an empty library), or the life a player's total gains
+/// (Arena's `ALT_LifeChange` `LifeGainVfx` sizes the effect by it; `played` still shows the total before
 /// the step). Mana carries none.
 fn carried_amount(act: &Act, played: Option<&Played>) -> Option<u32> {
     match act {
+        Act::Dwell { loss, .. } => Some(match loss {
+            Some(LossReason::Library) => 1,
+            Some(LossReason::Life | LossReason::Effect | LossReason::Concede) | None => 0,
+        }),
         Act::Count {
             tally: Tally::Life { player, life },
         } => {
@@ -710,7 +726,7 @@ fn carried_colors(act: &Act) -> Option<SubjectColors> {
 /// lights nothing.
 fn lit_by(act: &Act) -> Option<Subject> {
     match act {
-        Act::Affect { subject, .. } => Some(*subject),
+        Act::Affect { subject, .. } | Act::Dwell { subject, .. } => Some(*subject),
         Act::Count {
             tally: Tally::Life { player, .. },
         } => Some(Subject::Player { player: *player }),
