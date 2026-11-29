@@ -392,7 +392,7 @@ pub struct ProfileData {
     /// It applies only to a window turned this way.
     #[serde(default)]
     orientation: Option<Orientation>,
-    /// It also applies to portrait touch windows at any size.
+    /// It also applies at any size on a touch screen.
     #[serde(default)]
     touch: bool,
     pub table: Table,

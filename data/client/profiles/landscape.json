@@ -2,6 +2,7 @@
   "name": "landscape",
   "shorter_side_below": 500,
   "orientation": "landscape",
+  "touch": true,
   "size_class": "compact",
   "gallery_arrangement": "side_by_side",
   "table": {
@@ -389,7 +390,8 @@
     "usual_window": 0,
     "windows": [
       [852, 393, 3],
-      [667, 375, 2]
+      [667, 375, 2],
+      [1180, 820, 2]
     ]
   },
   "settings_quick_action_min_width": 84,

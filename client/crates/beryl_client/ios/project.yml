@@ -41,7 +41,7 @@ targets:
         HEADER_SEARCH_PATHS: $(BERYL_CLIENT_CRATE_DIR)/include
         LIBRARY_SEARCH_PATHS: $(BERYL_CLIENT_LIB_DIR)
         OTHER_LDFLAGS: [-lberyl_client, -lc++]
-        # iPhone and iPad. The client uses the desktop layout on tablet-sized landscape windows.
+        # iPhone and iPad. A touch host selects the landscape or phone profile at any size.
         TARGETED_DEVICE_FAMILY: "1,2"
         # The Rust library is built for arm64 alone, on the Simulator as on a phone.
         ARCHS: arm64

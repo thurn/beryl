@@ -27,7 +27,8 @@ impl Orientation {
     }
 }
 
-/// Whether to apply the profiles' touch-screen conditions.
+/// Whether the host's screen is a touch screen, which makes a profile marked `touch` apply at
+/// any size: an iPad has a phone's fingers and a desktop's room.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Touch {
     /// A desktop host, driven by a mouse.
@@ -35,8 +36,8 @@ pub enum Touch {
     Never,
     /// A phone or tablet host.
     Always,
-    /// The inspection tools: a portrait window is a touch screen when a `touch` profile's
-    /// test matrix lists its size.
+    /// The inspection tools: a window is a touch screen when a `touch` profile's test matrix
+    /// lists its size, so that an iPad window can be inspected on a desktop.
     TestWindows,
 }
 
@@ -153,13 +154,13 @@ impl Profiles {
 
     /// The explicit preview, the first matching automatic profile, or the fallback.
     ///
-    /// A profile with a size limit applies when the window's shorter side is under it.
-    /// A profile marked `touch` also applies to portrait touch windows at any size.
-    /// Both paths respect the profile's orientation condition.
+    /// A profile with a size limit applies when the window's shorter side is under it, or on a
+    /// touch screen when the profile is marked `touch`, and, when it names an orientation, only
+    /// to a window turned that way. So a phone turned sideways and an iPad held either way get
+    /// touch layouts, and a desktop window keeps the desktop layout at any size above the limit.
     #[must_use]
     pub fn for_size(&self, size: Size) -> &ProfileData {
-        let orientation = Orientation::of(size);
-        let touch_portrait = orientation == Orientation::Portrait && self.is_touch(size);
+        let touch = self.is_touch(size);
         self.preview
             .as_deref()
             .or_else(|| {
@@ -167,8 +168,10 @@ impl Profiles {
                     let Some(limit) = profile.shorter_side_below else {
                         return true;
                     };
-                    (size.width.min(size.height) < limit || (touch_portrait && profile.touch))
-                        && profile.orientation.is_none_or(|way| way == orientation)
+                    (size.width.min(size.height) < limit || (touch && profile.touch))
+                        && profile
+                            .orientation
+                            .is_none_or(|way| way == Orientation::of(size))
                 })
             })
             .expect("validated profiles have a fallback")

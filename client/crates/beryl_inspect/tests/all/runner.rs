@@ -58,12 +58,10 @@ fn a_tests_name_opens_its_recording_in_tree() {
             "client:verbs-zones/you/1600x900@2",
             "client:verbs-zones/you/1920x1080",
             "client:verbs-zones/you/2560x1080",
-            "client:verbs-zones/you/1180x820@2",
             "client:verbs-zones/opponent/1440x900",
             "client:verbs-zones/opponent/1600x900@2",
             "client:verbs-zones/opponent/1920x1080",
             "client:verbs-zones/opponent/2560x1080",
-            "client:verbs-zones/opponent/1180x820@2",
         ]
     );
     let ran = run(&[
@@ -80,10 +78,11 @@ fn a_tests_name_opens_its_recording_in_tree() {
     );
 }
 
-/// The default run plays desktop, landscape tablet and phone windows for each recorded seat.
-/// The phone-only run plays the compact windows.
+/// The whole matrix is the four desktop windows, one of them at the Retina scale, the three landscape
+/// windows and the three phone windows, from each seat a recording is recorded for; the
+/// default run plays all ten and `--phone-only` only the touch ones.
 #[test]
-fn the_window_matrix_includes_tablets_in_the_regular_size_class() {
+fn the_window_matrix_has_ten_sizes_from_each_recorded_seat() {
     let names = |windows| -> Vec<String> {
         let tests = runner::tests("pay-default/", windows).expect("the pack opens");
         tests.iter().map(Test::name).collect()
@@ -93,9 +92,9 @@ fn the_window_matrix_includes_tablets_in_the_regular_size_class() {
         "1600x900@2",
         "1920x1080",
         "2560x1080",
-        "1180x820@2",
         "852x393@3",
         "667x375@2",
+        "1180x820@2",
         "393x759",
         "375x647",
         "430x932",
@@ -105,7 +104,7 @@ fn the_window_matrix_includes_tablets_in_the_regular_size_class() {
         .flat_map(|seat| sizes.map(|size| format!("client:pay-default/{seat}/{size}")))
         .collect();
     assert_eq!(names(Windows::All), every);
-    let is_compact = |name: &String| sizes[5..].iter().any(|size| name.ends_with(size));
+    let is_compact = |name: &String| sizes[4..].iter().any(|size| name.ends_with(size));
     let regular: Vec<String> = every.iter().filter(|n| !is_compact(n)).cloned().collect();
     let compact: Vec<String> = every.iter().filter(|n| is_compact(n)).cloned().collect();
     assert_eq!(names(Windows::Class(SizeClass::Regular)), regular);
@@ -117,7 +116,7 @@ fn the_explicit_profile_plays_only_fixtures_in_its_own_window() {
     let listed = run(&["test", "--profile", "landscape", "--list"]);
     assert_eq!(listed.code, 0, "{}", listed.stderr);
     let names: Vec<_> = listed.stdout.lines().collect();
-    assert!(names.contains(&"client:pay-default/you/667x375"));
+    assert!(names.contains(&"client:pay-default/you/1180x820"));
     let fixtures: Value = serde_json::from_str(
         &beryl_test_files::read_to_string("data/client/fixtures.json").expect("fixture list"),
     )
@@ -126,7 +125,7 @@ fn the_explicit_profile_plays_only_fixtures_in_its_own_window() {
     assert!(names.iter().all(|name| {
         let (recording, window) = name.rsplit_once('/').expect("test window");
         let (recording, _) = recording.rsplit_once('/').expect("test seat");
-        ["852x393", "667x375"].contains(&window)
+        ["852x393", "667x375", "1180x820"].contains(&window)
             && fixtures
                 .iter()
                 .any(|fixture| fixture["name"].as_str() == recording.strip_prefix("client:"))

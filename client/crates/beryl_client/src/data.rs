@@ -20,7 +20,7 @@ const PROFILES: [(&str, &str); 3] = [
     ),
 ];
 
-/// The native mobile hosts enable profile conditions for touch screens.
+/// A phone or tablet host has a touch screen at any size, so an iPad gets a touch layout.
 const TOUCH: Touch = if cfg!(any(target_os = "ios", target_os = "android")) {
     Touch::Always
 } else {
