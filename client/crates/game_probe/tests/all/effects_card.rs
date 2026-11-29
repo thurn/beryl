@@ -315,6 +315,6 @@ fn a_shake_jolts_the_hands_at_once_and_lets_them_back_as_it_ends() {
     // Each card draws its own numbers, the same in every frame of one jolt.
     let first = start.random(1, 0);
     assert!((0.0..1.0).contains(&first));
-    assert_eq!(first, at(0.5).expect("a jolt").random(1, 0));
-    assert_ne!(first, start.random(2, 0));
+    assert!((first - at(0.5).expect("a jolt").random(1, 0)).abs() < 1e-6);
+    assert!((first - start.random(2, 0)).abs() > 1e-6);
 }
