@@ -74,132 +74,132 @@ fn vs_vfx(v: VfxVertexIn) -> VfxOut {
 }
 
 fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
+    let uv = in.mesh_uv;
     let time_s = in.params.x;
     let fade = in.params.y * in.tint.a;
     let seed = in.params.z;
     let aspect = in.params.w;
     let tint = vec4<f32>(in.tint.rgb, fade);
-    let uv = in.mesh_uv;
     switch in.kind {
         case VFX_CHEVRON: {
-            return shade_attacker_chevron(in.mesh_uv, fade, time_s, seed, aspect, false);
+            return shade_attacker_chevron(uv, fade, time_s, seed, aspect, false);
         }
         case VFX_CHEVRON_BLOCKED: {
-            return shade_attacker_chevron(in.mesh_uv, fade, time_s, seed, aspect, true);
+            return shade_attacker_chevron(uv, fade, time_s, seed, aspect, true);
         }
         case VFX_SHIELD_DOME: {
-            return shade_blocker_shield(in.mesh_uv, fade, time_s, seed, aspect);
+            return shade_blocker_shield(uv, fade, time_s, seed, aspect);
         }
         case VFX_LINE_RIBBON: {
-            return shade_line_ribbon(in.mesh_uv, in.tint.a, in.style, in.params);
+            return shade_line_ribbon(uv, in.tint.a, in.style, in.params);
         }
         case VFX_LINE_HEAD: {
-            return shade_line_head(in.mesh_uv, fade, in.style, in.params);
+            return shade_line_head(uv, fade, in.style, in.params);
         }
         case VFX_PROBE: {
-            return shade_probe(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_probe(uv, time_s, seed, aspect, tint);
         }
         case VFX_COUNTER_ADD: {
-            return shade_counter_add(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_counter_add(uv, time_s, seed, aspect, tint);
         }
         case VFX_COUNTER_ADD_NEG: {
-            return shade_counter_add_neg(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_counter_add_neg(uv, time_s, seed, aspect, tint);
         }
         case VFX_COUNTER_REMOVE: {
-            return shade_counter_remove(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_counter_remove(uv, time_s, seed, aspect, tint);
         }
         case VFX_SHIELD_ADD: {
-            return shade_shield_add(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_shield_add(uv, time_s, seed, aspect, tint);
         }
         case VFX_SHIELD_REMOVE: {
-            return shade_shield_remove(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_shield_remove(uv, time_s, seed, aspect, tint);
         }
         case VFX_SETTLE: {
-            return shade_settle(in.mesh_uv, time_s, seed, aspect, tint, in.style);
+            return shade_settle(uv, time_s, seed, aspect, tint, in.style);
         }
         case VFX_HIGHLIGHT_SHIMMER: {
-            return shade_highlight_shimmer(in.mesh_uv, time_s, seed, aspect, tint, in.style);
+            return shade_highlight_shimmer(uv, time_s, seed, aspect, tint, in.style);
         }
         case VFX_HIGHLIGHT_POP: {
-            return shade_highlight_pop(in.mesh_uv, time_s, seed, aspect, tint, in.style);
+            return shade_highlight_pop(uv, time_s, seed, aspect, tint, in.style);
         }
         case VFX_MYTHIC_ARRIVAL: {
-            return shade_mythic_arrival(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_mythic_arrival(uv, time_s, seed, aspect, tint);
         }
         case VFX_MANA_BIRTH: {
-            return shade_mana_birth(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_mana_birth(uv, time_s, seed, aspect, tint);
         }
         case VFX_MANA_HIT: {
-            return shade_mana_hit(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_mana_hit(uv, time_s, seed, aspect, tint);
         }
         case VFX_STACK_ENTER: {
-            return shade_stack_enter(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_stack_enter(uv, time_s, seed, aspect, tint);
         }
         case VFX_STACK_EXIT: {
-            return shade_stack_exit(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_stack_exit(uv, time_s, seed, aspect, tint);
         }
         case VFX_BOLT_BIRTH: {
-            return shade_bolt_birth(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_bolt_birth(uv, time_s, seed, aspect, tint);
         }
         case VFX_BOLT: {
-            return shade_bolt(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_bolt(uv, time_s, seed, aspect, tint);
         }
         case VFX_BOLT_HIT: {
-            return shade_bolt_hit(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_bolt_hit(uv, time_s, seed, aspect, tint);
         }
         case VFX_MYTHIC_STACK: {
-            return shade_mythic_stack(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_mythic_stack(uv, time_s, seed, aspect, tint);
         }
         case VFX_MYTHIC_STACK_OUTRO: {
-            return shade_mythic_stack_outro(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_mythic_stack_outro(uv, time_s, seed, aspect, tint);
         }
         case VFX_PT_PLUMP: {
-            return shade_pt_plump(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_pt_plump(uv, time_s, seed, aspect, tint);
         }
         case VFX_BOUNCE: {
-            return shade_bounce(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_bounce(uv, time_s, seed, aspect, tint);
         }
         case VFX_LOYALTY_UP: {
-            return shade_loyalty_up(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_loyalty_up(uv, time_s, seed, aspect, tint);
         }
         case VFX_LOYALTY_DOWN: {
-            return shade_loyalty_down(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_loyalty_down(uv, time_s, seed, aspect, tint);
         }
         case VFX_COMBAT_HIT: {
-            return shade_combat_hit(in.mesh_uv, time_s, seed, aspect, tint, in.style);
+            return shade_combat_hit(uv, time_s, seed, aspect, tint, in.style);
         }
         case VFX_LIFE_LOSS: {
-            return shade_life_loss(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_life_loss(uv, time_s, seed, aspect, tint);
         }
         case VFX_SCRY: {
-            return shade_scry(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_scry(uv, time_s, seed, aspect, tint);
         }
         case VFX_SCRY_END: {
-            return shade_scry_end(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_scry_end(uv, time_s, seed, aspect, tint);
         }
         case VFX_LIFE_UP: {
-            return shade_life_up(in.mesh_uv, time_s, seed, aspect, tint, in.style);
+            return shade_life_up(uv, time_s, seed, aspect, tint, in.style);
         }
         case VFX_TURN_FRAME: {
-            return shade_turn_frame(in.mesh_uv, time_s, seed, aspect, tint, in.style);
+            return shade_turn_frame(uv, time_s, seed, aspect, tint, in.style);
         }
         case VFX_DECISION_GLOW: {
-            return shade_decision_glow(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_decision_glow(uv, time_s, seed, aspect, tint);
         }
         case VFX_EXILE: {
-            return shade_exile(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_exile(uv, time_s, seed, aspect, tint);
         }
         case VFX_DEATH: {
-            return shade_death(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_death(uv, time_s, seed, aspect, tint);
         }
         case VFX_DEATH_EDGE: {
-            return shade_death_edge(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_death_edge(uv, time_s, seed, aspect, tint);
         }
         case VFX_SELECT_BURST: {
-            return shade_select_burst(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_select_burst(uv, time_s, seed, aspect, tint);
         }
         case VFX_RESULT_BANNER: {
-            return shade_result_banner(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_result_banner(uv, time_s, seed, aspect, tint);
         }
         case VFX_AMBIENT: {
             return shade_ambient(uv, time_s, seed, aspect, tint);
@@ -209,6 +209,9 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
         }
         case VFX_SUMMONING_SICKNESS: {
             return shade_summoning_sickness(uv, time_s, seed, tint);
+        }
+        case VFX_GRAVEYARD_WISPS: {
+            return shade_graveyard_wisps(uv, time_s, seed, aspect, tint);
         }
         default: {
             return vec4<f32>(0.0);
@@ -331,6 +334,9 @@ fn vfx_bloom_gain(kind: u32, style: u32) -> f32 {
         }
         case VFX_RESULT_BANNER: {
             return BLOOM_GAIN_RESULT_BANNER;
+        }
+        case VFX_GRAVEYARD_WISPS: {
+            return BLOOM_GAIN_GRAVEYARD_WISPS;
         }
         default: {
             return 0.0;

@@ -196,6 +196,7 @@ pub(super) const STACK: &[Scenario] = &[
         .graveyard(P0, &[COUNTERSPELL, THIRST_FOR_DISCOVERY])
         .library(P0, LANDS)
         .permanents(P1, &[PLAINS_, ISLAND_])
+        .graveyard(P1, &[STOCK_UP])
         .library(P1, LANDS)
         .actions(&[
             Action::cast(P0, SNAPCASTER_MAGE),

@@ -86,16 +86,18 @@ restore the old behavior.
 - **A card you may cast from your graveyard.** While you may cast a card from
   your graveyard (flashback, such as Snapcaster Mage gives, escape, or a
   permanent that lets you), it lies at the right end of your hand's fan, after
-  the cards really in your hand, ringed in a soft violet halo that breathes
-  slowly, apart from the cyan outline of a card you may play. It flies from the
-  graveyard into the fan in about half a second as it becomes castable, and back
-  onto the graveyard when it no longer is. Cast, it flies from its place in the
-  fan to the stack. The opponent's castable cards stay on their graveyard. When
-  Past in Flames resolves, the cards in the graveyard that gained flashback
-  leave the graveyard together and fan into the hand within about a quarter of a
-  second, to the right of the cards already there, each wrapped in drifting
-  white and violet smoke over the cyan outline of a card that may be played. One
-  cast leaves the fan for the stack (tovCPHl-gOM 9:07.75, tovCPHl-gOM 15:02.5).
+  the cards in your hand. Rising pale violet wisps and a soft edge mark it in
+  Enhanced. Baseline draws a breathing violet halo. The cyan outline still shows
+  whether you can play it now. The card flies from the graveyard into the fan in
+  about half a second as it gains permission, and back onto the graveyard when
+  it loses permission. The mark follows it into the fan and clears when it loses
+  permission or is cast from the fan to the stack. The opponent's castable cards
+  stay on their graveyard. When Past in Flames resolves, the cards in the
+  graveyard that gained flashback leave the graveyard together and fan into the
+  hand within about a quarter of a second, to the right of the cards already
+  there, each wrapped in drifting white and violet smoke over the cyan outline
+  of a card that may be played. One cast leaves the fan for the stack
+  (tovCPHl-gOM 9:07.75, tovCPHl-gOM 15:02.5).
 - **A countered spell.** It leaves before the spell that countered it (by-kxyq).
   The countered spell crumbles in place under the counterspell, which stays
   until the debris is gone and then fades, 0.5 to 0.9 s later (I3Te0m1bBFw

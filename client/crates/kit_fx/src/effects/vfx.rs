@@ -35,7 +35,7 @@ pub struct StateLoop {
     pub tint: [u8; 4],
     /// Combined opacity in `[0, 1]`.
     pub opacity: f32,
-    /// When true, reduced motion is active: nothing is drawn and ambient wake is not requested.
+    /// Whether to draw the effect at a fixed phase without requesting ambient ticks.
     pub reduced_motion: bool,
 }
 
@@ -53,23 +53,29 @@ pub fn loop_time_s(now: u64) -> f32 {
 /// Writes a state-driven looping procedural VFX quad on a card face or anchor as a pure function
 /// of `(seed, now)`.
 ///
-/// Draws only in the Enhanced tier and does nothing under `reduced_motion` or zero opacity.
-/// Pushing a `Material::Vfx` draw sets `Frame::ambient_motion`, which keeps live hosts ticking
-/// through `display_wake` while finite scripts and `--do still` still settle (`Wake::Never`).
+/// Draws only in the Enhanced tier, with a frozen phase under reduced motion. Animated loops
+/// set `Frame::ambient_motion` so live hosts keep ticking through `display_wake` while finite
+/// scripts and `--do still` still settle.
 pub fn write_state_loop(builder: &mut FrameBuilder<'_>, transform: Affine3A, fx: &StateLoop) {
-    if builder.tier() != Tier::Enhanced || fx.reduced_motion || fx.opacity <= 0.0 {
+    if builder.tier() != Tier::Enhanced || fx.opacity <= 0.0 {
         return;
     }
-    let time_s = loop_time_s(fx.now);
-    builder.draw(
-        fx.band,
-        Draw::vfx(
-            transform,
-            fx.tint,
-            fx.kind,
-            [time_s, fx.opacity.clamp(0.0, 1.0), fx.seed, fx.aspect],
-        ),
+    let time_s = if fx.reduced_motion {
+        0.0
+    } else {
+        loop_time_s(fx.now)
+    };
+    let draw = Draw::vfx(
+        transform,
+        fx.tint,
+        fx.kind,
+        [time_s, fx.opacity.clamp(0.0, 1.0), fx.seed, fx.aspect],
     );
+    if fx.reduced_motion {
+        builder.draw_frozen_vfx(fx.band, draw);
+    } else {
+        builder.draw_tier_only(fx.band, draw);
+    }
 }
 
 /// Inputs for emitting an Enhanced-tier procedural highlight shimmer loop and one-shot appear pop

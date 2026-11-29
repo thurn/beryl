@@ -231,6 +231,10 @@
     "vfx_summoning_sickness": {
       "samples": 0,
       "expressions": 200
+    },
+    "vfx_graveyard_wisps": {
+      "samples": 0,
+      "expressions": 350
     }
   },
   "tests": {

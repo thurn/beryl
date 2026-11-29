@@ -46,6 +46,9 @@ pub const HIGHLIGHT_POP_PAD: f32 = 0.19;
 /// Quad padding ratio around a picked card's burst (`Vfx::SelectBurst`), which throws dust and
 /// smoke farther out than the pop. Must match `fx/highlight.wgsl`.
 pub const SELECT_BURST_PAD: f32 = 0.32;
+/// Quad padding around graveyard wisps as a share of the card width. Matches
+/// the padding in the Enhanced graveyard wisps shader.
+pub const GRAVEYARD_WISPS_PAD: f32 = 0.18;
 /// Duration of a picked card's burst, in nanoseconds (1.1 s).
 pub const SELECT_BURST_NS: u64 = 1_100_000_000;
 /// Duration of the one-shot highlight appear pop, in nanoseconds (400 ms).

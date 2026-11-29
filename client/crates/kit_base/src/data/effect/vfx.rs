@@ -121,6 +121,8 @@ pub enum Vfx {
     Exile = 41,
     /// Two orbiting strokes of slate mist on a summoning-sick creature's art.
     SummoningSickness = 42,
+    /// Rising pale violet wisps around a graveyard card in the viewer's hand fan.
+    GraveyardWisps = 43,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

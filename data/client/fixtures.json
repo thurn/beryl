@@ -910,7 +910,8 @@
       "name": "flashback",
       "board": "flashback",
       "until": "first priority decision for seat 0",
-      "where": ["castable from the graveyard"]
+      "where": ["castable from the graveyard"],
+      "clicks": ["Thirst for Discovery"]
     },
     {
       "name": "pay-default",

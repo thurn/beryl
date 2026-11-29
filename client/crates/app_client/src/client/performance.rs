@@ -1,4 +1,4 @@
-//! The host's frame rate readout floats over the current screen.
+//! Host rendering preferences and the frame rate readout over the current screen.
 
 use app_screens::performance::MonitorView;
 use app_screens::screens::{
@@ -9,6 +9,7 @@ use glam::Vec2;
 use kit_base::data::profiles::SlotName;
 use kit_base::geometry::Window;
 use kit_base::tokens::{size, space};
+use kit_frame::frame::Wake;
 use kit_scene::SizeClass;
 use kit_ui::element::{Action, floats};
 use kit_ui::layout::FloatLook;
@@ -27,6 +28,12 @@ impl Client {
     /// Lets the settings sheet show whether the host's renderer can draw Enhanced.
     pub fn set_enhanced_available(&mut self, available: bool) {
         self.dispatch(&Action::new(SettingsMessage::EnhancedAvailable(available)));
+    }
+
+    /// Supplies the host's reduced-motion preference for effects that honor it.
+    pub fn set_reduced_motion(&mut self, enabled: bool) {
+        self.frame.set_reduced_motion(enabled);
+        self.wake = Wake::Now;
     }
 
     /// Whether the host should measure frame delivery.

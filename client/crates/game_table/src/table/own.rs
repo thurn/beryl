@@ -8,10 +8,8 @@
 //! - A permanent its owner does not control gets no mark. MTG Arena draws none: a Coveted Jewel
 //!   the player has taken shows nothing when tapped and only the pale "playable" outline the
 //!   player's lands also show when it may be used (`0VsYGs88NXA` at 29:20 and 30:32).
-//! - A card the hand shows from its owner's graveyard, one they may cast from there: two soft
-//!   halos, violet and pale, breathing out of step, as MTG Arena rings such a card in drifting
-//!   smoke (`tovCPHl-gOM` at 9:08 and 15:02.5). Drawn on the card wherever it is, so the ring
-//!   rides with it from the graveyard into the hand.
+//! - A card the hand shows from its owner's graveyard wears rising violet wisps in Enhanced
+//!   and two soft halos in Baseline. The mark follows the card from the pile to the fan.
 //! - A mythic rare spell on the stack: in the Enhanced tier, a looping aura in the spell's colors
 //!   round the card (`Vfx::MythicStack`), which bursts (`Vfx::MythicStackOutro`) as the spell
 //!   leaves the stack, as MTG Arena's `VFX_Stack_Mythic_Tier2` does (`9-iWvWANENU` at 28:46,
@@ -39,6 +37,7 @@ use super::Look;
 use kit_base::atlas::Tier;
 use kit_base::data::light::Own;
 use kit_base::tokens::color;
+use kit_frame::frame::vfx::GRAVEYARD_WISPS_PAD;
 use kit_frame::frame::{Band, Draw, FrameBuilder, PaintBand, Sprite, Vfx, sprites};
 use kit_fx::effects::edge::{Edge, past_edge, with_opacity, write_away_halo, write_halo};
 use kit_fx::effects::vfx::{
@@ -136,7 +135,7 @@ pub(super) struct StackAura {
 }
 
 /// Writes what `record`, the card in `slot` drawn as `look`, wears for the zone it is in: a
-/// permanent's marks (`write`), the halo of a card the hand shows from its graveyard, and the
+/// permanent's marks (`write`), the mark of a card the hand shows from its graveyard, and the
 /// aura of a mythic rare spell on the stack or the burst it leaves as it goes.
 pub(super) fn write_any(
     (slot, record, show_sickness, mythic): (usize, &ObjectView, bool, StackAura),
@@ -156,7 +155,7 @@ pub(super) fn write_any(
     } else {
         fights.forget(slot);
         if super::place::in_hand_fan(record) {
-            from_graveyard((look, own), (now, band), builder);
+            from_graveyard(slot, (look, own), (now, band), builder);
         }
     }
     if mythic.mythic {
@@ -292,21 +291,51 @@ fn write(
     }
 }
 
-/// Writes the halo of a card the hand shows from its owner's graveyard, drawn as `look`, at
-/// `now`, in nanoseconds since the client started.
+/// Rings a graveyard card with wisps or a halo, using its current pose so the mark
+/// follows it as it moves into the hand fan.
 fn from_graveyard(
+    slot: usize,
     (look, own): (&Look, &Own),
     (now, band): (u64, PaintBand),
     builder: &mut FrameBuilder,
 ) {
-    if look.pose.opacity > 0.0 {
-        let place = (look.pose.upward(), own.lift);
-        let opacity = look.pose.opacity.clamp(0.0, 1.0);
+    let opacity = look.pose.opacity.clamp(0.0, 1.0);
+    if opacity <= 0.0 {
+        return;
+    }
+    let pose = look.pose.upward();
+    let glows = band.records(Band::Glows);
+    let reduced_motion = builder.reduced_motion();
+    if builder.tier() == Tier::Enhanced {
+        let card = builder.card();
+        let size = card + Vec2::splat(2.0 * GRAVEYARD_WISPS_PAD * card.x);
+        let transform = pose
+            * Affine3A::from_scale_rotation_translation(
+                size.extend(1.0),
+                Quat::IDENTITY,
+                Vec3::Z * own.lift,
+            );
+        write_state_loop(
+            builder,
+            transform,
+            &StateLoop {
+                kind: Vfx::GraveyardWisps,
+                band: glows,
+                seed: unit_hash(slot, 0),
+                now,
+                aspect: size.y / size.x,
+                tint: [u8::MAX; 4],
+                opacity,
+                reduced_motion,
+            },
+        );
+    } else {
+        let clock = if reduced_motion { 0 } else { now };
         write_away_halo(
             builder,
             &own.away,
-            place,
-            (now, band.records(Band::Glows), opacity),
+            (pose, own.lift),
+            (clock, glows, opacity),
         );
     }
 }

@@ -119,7 +119,7 @@ fn subject_colors_resolves_mono_red_two_color_and_colorless_from_palette() {
 }
 
 #[test]
-fn state_loop_marks_ambient_motion_in_enhanced_and_is_silent_under_reduced_motion_or_baseline() {
+fn state_loop_animates_in_enhanced_and_freezes_under_reduced_motion() {
     let seed = unit_hash(3, 0);
     let draw_loop = |tier: Tier, now: u64, reduced_motion: bool| {
         let mut frame = Frame::with_capacity(8, 16, 128);
@@ -153,9 +153,12 @@ fn state_loop_marks_ambient_motion_in_enhanced_and_is_silent_under_reduced_motio
     );
 
     let reduced = draw_loop(Tier::Enhanced, 250_000_000, true);
-    assert!(
-        reduced.draws.is_empty(),
-        "reduced motion emits no state loop"
+    let later = draw_loop(Tier::Enhanced, 750_000_000, true);
+    assert_eq!(glows(&reduced).len(), 1);
+    assert_eq!(
+        glows(&reduced)[0].params.map(f32::to_bits),
+        glows(&later)[0].params.map(f32::to_bits),
+        "the reduced motion phase stays fixed"
     );
     assert!(
         !reduced.ambient_motion,

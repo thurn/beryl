@@ -7,9 +7,9 @@ use kit_base::geometry::Rect;
 use kit_base::paint::Shadow;
 
 use super::{
-    BANDS, Band, CLIPS, Draw, ElementId, ElementLook, Frame, Load, Material, Missing, NameRef,
-    PARTICLES, Paints, RINGS, Resolved, Ring, Sound, StateBits, TEXT_RECORDS, TextLine, Undrawn,
-    Work, index, order,
+    BANDS, Band, CLIPS, Draw, ElementId, ElementLook, Frame, Load, Material, Missing,
+    MotionPreference, NameRef, PARTICLES, Paints, RINGS, Resolved, Ring, Sound, StateBits,
+    TEXT_RECORDS, TextLine, Undrawn, Work, index, order,
 };
 
 /// What `Client::frame` writes a frame into. Making one clears the frame, keeping its capacity.
@@ -70,6 +70,12 @@ impl<'a> FrameBuilder<'a> {
     #[must_use]
     pub fn tier(&self) -> Tier {
         self.frame.tier
+    }
+
+    /// Whether the host prefers a fixed phase for decorative motion.
+    #[must_use]
+    pub fn reduced_motion(&self) -> bool {
+        self.frame.motion == MotionPreference::Reduced
     }
 
     /// Adds `element` named `name`, and returns its index. The builder sets `element.name`.
@@ -180,6 +186,14 @@ impl<'a> FrameBuilder<'a> {
     /// `enhanced_only`), so cross-tier parity checks skip it.
     pub fn draw_tier_only(&mut self, band: Band, draw: Draw) {
         self.push(band, draw, false, true);
+    }
+
+    /// Adds a frozen procedural effect without requesting a display tick for it.
+    pub fn draw_frozen_vfx(&mut self, band: Band, draw: Draw) {
+        debug_assert!(draw.is_vfx());
+        let ambient_motion = self.frame.ambient_motion;
+        self.draw_tier_only(band, draw);
+        self.frame.ambient_motion = ambient_motion;
     }
 
     /// Adds a record to `band` that lies on the record pushed just before it, in the same band,

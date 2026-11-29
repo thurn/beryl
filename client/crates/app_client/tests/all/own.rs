@@ -68,6 +68,47 @@ fn marks(frame: &Frame, sprite: Sprite) -> Vec<(usize, Draw)> {
         .collect()
 }
 
+// Interface checks inspect poses and hit regions. Draw records also show whether reduced motion
+// freezes the effect's shader clock and whether only the eligible card gets the mark.
+#[test]
+fn graveyard_wisps_mark_only_the_eligible_card_and_can_freeze() {
+    let view = |eligible| {
+        let mut view = ViewBuilder::new();
+        view.card(ZoneName::Hand, Side::You, "Island");
+        view.card(ZoneName::Graveyard, Side::You, "Counterspell");
+        view.card(ZoneName::Graveyard, Side::Opponent, "Stock Up");
+        view.card(ZoneName::Graveyard, Side::You, "Thirst for Discovery")
+            .castable_from_graveyard = eligible;
+        view
+    };
+    let phases = |frame: &Frame| {
+        frame
+            .draws
+            .iter()
+            .filter(|draw| draw.is_vfx() && draw.uv[0] == Vfx::GraveyardWisps as u16)
+            .map(|draw| draw.params[0].to_bits())
+            .collect::<Vec<_>>()
+    };
+    let mut client = client();
+    let baseline = show(&mut client, &view(true), 0);
+    assert_eq!(marks(&baseline, sprites::HALO).len(), 2);
+    assert!(phases(&baseline).is_empty());
+
+    client.handle(Input::Device(DeviceInput::Tier(Tier::Enhanced)));
+    let first = phases(client.frame(250 * MS));
+    let later = phases(client.frame(750 * MS));
+    assert_eq!(first.len(), 1);
+    assert_eq!(later.len(), 1);
+    assert_ne!(first, later);
+
+    client.set_reduced_motion(true);
+    let still = phases(client.frame(1_000 * MS));
+    assert_eq!(still.len(), 1);
+    assert_eq!(still, phases(client.frame(1_500 * MS)));
+
+    assert!(phases(&show(&mut client, &view(false), 2_000 * MS)).is_empty());
+}
+
 fn transform(draw: &Draw) -> Affine3A {
     let m = draw.model;
     Affine3A::from_cols_array(&[

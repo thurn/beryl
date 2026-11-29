@@ -350,6 +350,12 @@ pub struct Inset {
     pub viewport: Rect,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MotionPreference {
+    Full,
+    Reduced,
+}
+
 /// What the client core hands the renderer and the checks for one moment.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Frame {
@@ -384,6 +390,8 @@ pub struct Frame {
     /// Whether this frame contains continuous ambient animation (such as procedural combat
     /// plasma) that should keep live displays ticking even when finite scripts are at rest.
     pub ambient_motion: bool,
+    /// The host's motion preference, kept as the frame is reused.
+    motion: MotionPreference,
     /// The camera's view and projection: from the table's space to the renderer's clip space,
     /// with depth from 0 at the near plane to 1 at the far one. It serves every record,
     /// because a flat-layer record is placed on a plane just in front of the camera.
@@ -480,6 +488,7 @@ impl Frame {
             bands: [0; BANDS + 1],
             tier: Tier::Baseline,
             ambient_motion: false,
+            motion: MotionPreference::Full,
             view_projection: Mat4::IDENTITY,
             inset: None,
             card: Vec2::ONE,
@@ -503,6 +512,15 @@ impl Frame {
             text_room: TEXT_RECORDS,
             scratch: order::Scratch::with_capacity(draws, elements),
         }
+    }
+
+    /// Supplies the host's reduced-motion preference to frame builders.
+    pub fn set_reduced_motion(&mut self, enabled: bool) {
+        self.motion = if enabled {
+            MotionPreference::Reduced
+        } else {
+            MotionPreference::Full
+        };
     }
 
     /// The name of a resolved element.
