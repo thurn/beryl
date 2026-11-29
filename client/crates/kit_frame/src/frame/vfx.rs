@@ -182,3 +182,98 @@ pub fn padded_quad(base_width: f32, height: f32, [side, bottom, top]: [f32; 3]) 
     let center = f32::midpoint(height, (top - bottom) * base_width);
     (Vec2::new(width, quad_height), center)
 }
+
+/// Period over which continuous ambient VFX clocks wrap, in nanoseconds (1000 seconds),
+/// keeping `f32` phase precision crisp across long games.
+const LOOP_WRAP_NS: u64 = 1_000_000_000_000;
+
+/// Converts a nanosecond frame clock into a wrapped looping time in seconds (`[0, 1000)`).
+#[must_use]
+pub fn loop_time_s(now: u64) -> f32 {
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "wrapped to 1000 seconds so f32 retains sub-millisecond precision"
+    )]
+    let time_s = (now % LOOP_WRAP_NS) as f32 / 1e9;
+    time_s
+}
+
+/// The tint of a Baseline highlight, including when its entrance began and its phase.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HighlightTint {
+    pub base: [u8; 4],
+    pub began: u64,
+    pub seed: f32,
+}
+
+impl HighlightTint {
+    /// Samples the highlight at the table's clock time, in nanoseconds.
+    #[must_use]
+    pub fn at(self, now: u64) -> [u8; 4] {
+        baseline_highlight_tint(self.base, now, now.saturating_sub(self.began), self.seed)
+    }
+
+    /// Samples the tint of one shadow in the outline at its share of the full opacity.
+    #[must_use]
+    pub fn shadow_at(self, now: u64, opacity: u8) -> [u8; 4] {
+        let mut tint = self.at(now);
+        tint[3] = shadow_opacity(tint[3], opacity);
+        tint
+    }
+}
+
+/// Scales an outline's opacity for one of its shadows.
+#[must_use]
+pub fn shadow_opacity(alpha: u8, opacity: u8) -> u8 {
+    u8::try_from(u16::from(alpha) * u16::from(opacity) / 255).expect("the product is at most 255")
+}
+
+/// A draw record whose tint changes with the clock while its geometry is at rest.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct TintedDraw {
+    pub(super) index: u32,
+    pub(super) tint: HighlightTint,
+    pub(super) opacity: u8,
+}
+
+/// Computes a cheap Baseline-tier animated tint for an outline highlight: a slow 3.5 s shimmer
+/// plus a brief 400 ms brightness lift when the highlight first appears.
+#[must_use]
+pub fn baseline_highlight_tint(tint: [u8; 4], now: u64, age_ns: u64, seed: f32) -> [u8; 4] {
+    let time_s = loop_time_s(now);
+    let wave =
+        0.5 + 0.5 * (time_s * (std::f32::consts::TAU / 3.5) + seed * std::f32::consts::TAU).sin();
+    let pop = if age_ns < HIGHLIGHT_POP_NS {
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "age_ns is strictly below 400_000_000 ns"
+        )]
+        let u = 1.0 - age_ns as f32 / HIGHLIGHT_POP_NS as f32;
+        u * u
+    } else {
+        0.0
+    };
+    let lift = 0.14 * wave + 0.30 * pop;
+    let alpha_scale = (0.90 + 0.10 * wave + 0.08 * pop).min(1.0);
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "clamped to [0, 255] before casting"
+    )]
+    let lift_channel = |channel: u8, target: f32| -> u8 {
+        let c = f32::from(channel);
+        (c + (target - c) * lift).clamp(0.0, 255.0).round() as u8
+    };
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "clamped to [0, 255] before casting"
+    )]
+    let alpha = (f32::from(tint[3]) * alpha_scale).clamp(0.0, 255.0).round() as u8;
+    [
+        lift_channel(tint[0], 195.0),
+        lift_channel(tint[1], 255.0),
+        lift_channel(tint[2], 242.0),
+        alpha,
+    ]
+}

@@ -420,6 +420,7 @@ impl Client {
 
     /// The host rebuilt the face arrays. Full-size faces need uploading again.
     pub fn face_arrays_made(&mut self) {
+        self.wake = kit_frame::frame::Wake::Now;
         if self.active_story_faces() {
             self.stories
                 .board_mut()

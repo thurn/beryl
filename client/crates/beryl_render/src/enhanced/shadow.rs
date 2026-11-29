@@ -201,6 +201,9 @@ impl Shadow {
         let dragged =
             draws.frame.bands[Band::Dragged as usize]..draws.frame.bands[Band::Foreground as usize];
         for run in runs(draws.frame) {
+            if run.edge_at.is_some() {
+                continue;
+            }
             // A blended card is drawn with its soft edge, and casts as the card it is.
             if run.mesh != Mesh::Card as u8 && run.mesh != Mesh::CardEdge as u8 {
                 continue;

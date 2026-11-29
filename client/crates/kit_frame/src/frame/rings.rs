@@ -34,6 +34,8 @@ pub struct Ring {
     pub outer: [f32; 2],
     /// The outline's color and opacity, the opacity falling as the mark comes and goes.
     pub tint: [u8; 4],
+    /// The tint curve of a Baseline highlight that can repaint while at rest.
+    pub animated_tint: Option<super::vfx::HighlightTint>,
     /// The CSS box shadows the outline is drawn with, their lengths in frames (the web
     /// interface's `--frame`, a card's width), their colors white at each shadow's own opacity,
     /// which `tint` colors. Empty for an outline drawn as a sprite (a player's).

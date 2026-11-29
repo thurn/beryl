@@ -73,7 +73,7 @@ use crate::notice::Announced;
 use crate::pointer::Pointer;
 use game_table::faces::Faces;
 use game_table::table::badges::{BadgeSizes, Badges};
-use game_table::table::{Dress, Table, ability_track};
+use game_table::table::{Table, ability_track};
 use kit_base::data::playback::CatchUp;
 use kit_base::pose::Pose;
 use kit_frame::frame::FrameBuilder;
@@ -627,23 +627,7 @@ impl Show {
                 .filter(|run| run.definition.on_card())
                 .cloned(),
         );
-        let (data, pointer) = (self.table.data(), &self.pointer);
-        let dress = Dress {
-            effects: &self.card_effects,
-            badges: &self.badges,
-            marks: &|on, look| light::marks::look(&data.light, &self.lit, on, now, look),
-            pointer: &|slot, camera, look| {
-                crate::pointer::look(pointer, slot, (now, camera), &data.pointer, look);
-            },
-            now,
-            tabletop: self.tabletop,
-        };
-        let revealed = self.lit.open().iter().filter_map(|open| match open.span {
-            light::Span::Revealed { slot, .. } if open.ends.is_none() => Some((slot, open.begins)),
-            _ => None,
-        });
-        self.table
-            .write(shown, motion, &self.faces, &dress, revealed, builder);
+        self.write_table(shown, motion, now, builder);
         // The view shown, its scripts played out, asks something other than priority, as the
         // web stage's `#prompt` says: the line from an ability to its source is hidden then.
         let prompt = self.settled()
@@ -668,12 +652,12 @@ impl Show {
         builder.clear_owner();
         light::streaks::write(&self.lit, now, &scene, builder);
         let camera = self.table.camera();
-        effects::write(
+        effects::write_lights(
             &self.table.data().effects,
             &self.active_effects,
             now,
             |target, ago| scene.effect_reach(target, ago),
-            (camera.eye, camera.window.scale),
+            camera.eye,
             builder,
         );
     }

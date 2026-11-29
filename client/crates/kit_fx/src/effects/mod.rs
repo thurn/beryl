@@ -44,9 +44,21 @@ pub fn write(
     (eye, scale): (Vec3, f32),
     builder: &mut FrameBuilder<'_>,
 ) {
+    write_lights(effects, runs, now, reach, eye, builder);
+    shake::write(runs, now, scale, builder);
+}
+
+/// Writes table-space effects when the caller has already applied the frame's shake.
+pub fn write_lights(
+    effects: &Effects,
+    runs: &[EffectRun],
+    now: u64,
+    reach: impl Fn(EffectTarget, u64) -> Option<Reach>,
+    eye: Vec3,
+    builder: &mut FrameBuilder<'_>,
+) {
     light::write(effects, runs, now, &reach, eye, builder);
     particles::write(effects, runs, now, |subject| reach(subject, 0), builder);
-    shake::write(runs, now, scale, builder);
 }
 
 /// One effect played on `on`, from `start` for `duration` along `curve`, in nanoseconds since

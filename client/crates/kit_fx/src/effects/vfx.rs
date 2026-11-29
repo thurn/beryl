@@ -8,15 +8,12 @@ use kit_base::atlas::Tier;
 use kit_base::data::light::{CombatSparks, Own};
 use kit_base::tokens::color;
 use kit_frame::frame::vfx::HighlightStyle;
+pub use kit_frame::frame::vfx::{baseline_highlight_tint, loop_time_s};
 use kit_frame::frame::{Band, Draw, FrameBuilder, Vfx, sprites, vfx};
 
 /// IEEE-754 representation of `2^-24` (`1 / 16_777_216`), used to map a 24-bit integer hash
 /// uniformly into `[0, 1)`.
 const UNIT_24_BITS: u32 = 0x3380_0000;
-
-/// Period over which continuous ambient VFX clocks wrap, in nanoseconds (1000 seconds),
-/// keeping `f32` phase precision crisp across long games.
-const LOOP_WRAP_NS: u64 = 1_000_000_000_000;
 
 /// Inputs for emitting a state-driven looping procedural VFX on a card face or anchor.
 #[derive(Clone, Copy, Debug)]
@@ -37,17 +34,6 @@ pub struct StateLoop {
     pub opacity: f32,
     /// Whether to draw the effect at a fixed phase without requesting ambient ticks.
     pub reduced_motion: bool,
-}
-
-/// Converts a nanosecond frame clock into a wrapped looping time in seconds (`[0, 1000)`).
-#[must_use]
-pub fn loop_time_s(now: u64) -> f32 {
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "wrapped to 1000 seconds so f32 retains sub-millisecond precision"
-    )]
-    let time_s = (now % LOOP_WRAP_NS) as f32 / 1e9;
-    time_s
 }
 
 /// Writes a state-driven looping procedural VFX quad on a card face or anchor as a pure function
@@ -177,47 +163,6 @@ pub fn write_highlight(
         );
     }
     true
-}
-
-/// Computes a cheap Baseline-tier animated tint for an outline highlight: a slow 3.5 s shimmer
-/// plus a brief 400 ms brightness lift when the highlight first appears.
-#[must_use]
-pub fn baseline_highlight_tint(tint: [u8; 4], now: u64, age_ns: u64, seed: f32) -> [u8; 4] {
-    let time_s = loop_time_s(now);
-    let wave = 0.5 + 0.5 * (time_s * (TAU / 3.5) + seed * TAU).sin();
-    let pop = if age_ns < vfx::HIGHLIGHT_POP_NS {
-        #[expect(
-            clippy::cast_precision_loss,
-            reason = "age_ns is strictly below 400_000_000 ns"
-        )]
-        let u = 1.0 - age_ns as f32 / vfx::HIGHLIGHT_POP_NS as f32;
-        u * u
-    } else {
-        0.0
-    };
-    let lift = 0.14 * wave + 0.30 * pop;
-    let alpha_scale = (0.90 + 0.10 * wave + 0.08 * pop).min(1.0);
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "clamped to [0, 255] before casting"
-    )]
-    let lift_channel = |channel: u8, target: f32| -> u8 {
-        let c = f32::from(channel);
-        (c + (target - c) * lift).clamp(0.0, 255.0).round() as u8
-    };
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "clamped to [0, 255] before casting"
-    )]
-    let alpha = (f32::from(tint[3]) * alpha_scale).clamp(0.0, 255.0).round() as u8;
-    [
-        lift_channel(tint[0], 195.0),
-        lift_channel(tint[1], 255.0),
-        lift_channel(tint[2], 242.0),
-        alpha,
-    ]
 }
 
 /// Which combat visual a fighting subject wears in the Enhanced tier.

@@ -28,12 +28,12 @@ use kit_base::data::light::Light;
 use kit_base::pose::{Curve, Pose};
 use kit_base::tokens::color;
 use kit_frame::frame::text::faded;
-use kit_frame::frame::vfx::HighlightStyle;
+use kit_frame::frame::vfx::{HighlightStyle, HighlightTint, shadow_opacity};
 use kit_frame::frame::{
     Band, Draw, ElementId, FrameBuilder, MARK_IDS, NameRef, Place, Resolved, Ring, Role,
     ShapeAnchor, StateBits, box_shadow_reach, outline_corners, rows, sprites,
 };
-use kit_fx::effects::vfx::{HighlightVfx, baseline_highlight_tint, unit_hash, write_highlight};
+use kit_fx::effects::vfx::{HighlightVfx, unit_hash, write_highlight};
 use kit_ui::element::Shadow;
 use kit_ui::layout::shape_radius;
 
@@ -246,6 +246,7 @@ pub fn write(
             line: sprites::OUTLINE_LINE,
             outer: sprites::OUTLINE_OUTER,
             tint,
+            animated_tint: None,
             shadows: &[],
             frames: 0.0,
             radius: 0.0,
@@ -483,11 +484,12 @@ impl Outline {
                 placed,
             )
         });
-        let draw_tint = if style.is_some() && !enhanced {
-            baseline_highlight_tint(tint, now, age_ns, seed)
-        } else {
-            tint
-        };
+        let animated_tint = (style.is_some() && !enhanced).then_some(HighlightTint {
+            base: tint,
+            began: now.saturating_sub(age_ns),
+            seed,
+        });
+        let draw_tint = animated_tint.map_or(tint, |track| track.at(now));
         let mut farthest = 0.0_f32;
         for inset in [false, true] {
             for layer in self
@@ -497,29 +499,31 @@ impl Outline {
                 .filter(|layer| layer.inset == inset)
             {
                 let [red, green, blue, _] = draw_tint;
-                let opacity = u16::from(layer.color[3]) * u16::from(draw_tint[3]) / 255;
+                let opacity = shadow_opacity(draw_tint[3], layer.color[3]);
                 let shadow = Shadow {
                     blur: layer.blur * frame,
                     spread: layer.spread * frame,
-                    color: [red, green, blue, u8::try_from(opacity).unwrap_or(u8::MAX)],
+                    color: [red, green, blue, opacity],
                     ..*layer
                 };
                 let reach = box_shadow_reach(&shadow);
                 farthest = farthest.max(reach);
                 if !enhanced {
                     let spread = if inset { -shadow.spread } else { shadow.spread };
-                    builder.draw_tier_only(
-                        band,
-                        Draw::box_shadow(
-                            placed(size + Vec2::splat(2.0 * reach)),
-                            shadow.color,
-                            size,
-                            radius,
-                            &shadow,
-                            shape_radius(size, radius, spread),
-                        )
-                        .with_clip(clip),
-                    );
+                    let draw = Draw::box_shadow(
+                        placed(size + Vec2::splat(2.0 * reach)),
+                        shadow.color,
+                        size,
+                        radius,
+                        &shadow,
+                        shape_radius(size, radius, spread),
+                    )
+                    .with_clip(clip);
+                    if let Some(track) = animated_tint {
+                        builder.draw_highlight_shadow(band, draw, track, layer.color[3]);
+                    } else {
+                        builder.draw_tier_only(band, draw);
+                    }
                 }
             }
         }
@@ -531,6 +535,7 @@ impl Outline {
             line,
             outer: outer.to_array(),
             tint: draw_tint,
+            animated_tint,
             shadows: self.shadows,
             frames: size.x / frame,
             radius: self.radius,

@@ -353,6 +353,7 @@ impl Client {
     /// Whether each frame records how its flat-layer elements look and the words of each line
     /// of text (`Frame::looking`), for the frame inspector.
     pub fn set_looking(&mut self, looking: bool) {
+        self.wake = Wake::Now;
         self.frame.looking = looking;
     }
 
@@ -367,6 +368,9 @@ impl Client {
 
     /// The frame at `now`, in nanoseconds since the client started.
     pub fn frame(&mut self, now: u64) -> &Frame {
+        if self.reuse_game_frame(now) {
+            return &self.frame;
+        }
         self.now = now;
         self.features.begin_frame(now);
         // The table plays on its own clock, which the bug report stops (`bug`).
@@ -422,20 +426,9 @@ impl Client {
         builder.layout_work(layout_nodes, text_runs);
         builder.placement_work(self.show.table().take_placed(), self.show.take_compiled());
         // The bug report is drawn whether or not the table has settled (`bug`).
-        self.features.layer_open = reporting || self.show.settled();
-        if self.features.screen == Screen::Game
-            && self.features.sheet.is_none()
-            && self.show.settled()
-            && self
-                .features
-                .prompts
-                .current()
-                .is_some_and(game_hud::prompts::catalog::is_searchable)
-            && self.features.catalog_focused != self.features.prompts.decision()
-        {
-            self.features.catalog_focused = self.features.prompts.decision();
-            self.layer.focus_field(game_hud::prompts::catalog::FIELD);
-        }
+        let settled = self.show.settled();
+        self.features.layer_open = reporting || settled;
+        own::focus_catalog_prompt(&mut self.features, &mut self.layer, settled);
         let faces = self.show.faces();
         // While scripts play only what waits for the table (`Element::waits`) is left out.
         let face_layers = |face, size| match size {
@@ -507,6 +500,7 @@ impl Client {
     /// The spans and streaks the table shows, for the marks and arrows a prompt begins and ends
     /// itself, timed by the session's `own_timings`.
     pub fn lit_mut(&mut self) -> &mut game_play::light::Lit {
+        self.wake = Wake::Now;
         self.show.lit_mut()
     }
 
@@ -604,6 +598,7 @@ impl Client {
     /// The flat layer, for tests that show an element of their own in place of the screen. The
     /// next change of screen, sheet or settings shows the screen again.
     pub fn layer_mut(&mut self) -> &mut Layer {
+        self.wake = Wake::Now;
         &mut self.layer
     }
 

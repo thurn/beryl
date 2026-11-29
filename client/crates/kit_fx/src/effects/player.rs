@@ -350,13 +350,21 @@ fn write_quad(
         quad.record.as_ref()
     };
     write_record(record, (progress, lift), run, reach, builder);
-    let tint = quad.tint.resolve(palette, reach.colors);
+    let tint = light::fade(
+        quad.tint.resolve(palette, reach.colors),
+        quad.alpha.at(progress),
+    );
+    let fade = quad.fade.at(progress).clamp(0.0, 1.0);
+    // A glow adds no light once either its tint or its fade makes it transparent.
+    if tint[3] == 0 || fade >= 1.0 {
+        return;
+    }
     let draw = light::lying(
         (&reach.pose, lift),
         size * quad.scale.at(progress),
-        light::fade(tint, quad.alpha.at(progress)),
+        tint,
         sprite,
-        quad.fade.at(progress).clamp(0.0, 1.0),
+        fade,
     );
     if tier_only {
         builder.draw_tier_only(Band::Glows, draw);

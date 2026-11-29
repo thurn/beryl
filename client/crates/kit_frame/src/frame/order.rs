@@ -8,8 +8,9 @@
 //! alternate between meshes or texture arrays, as a fading card among the marks of the cards
 //! around it does. So within each blended band of the table, `batch` then moves records
 //! earlier, next to records drawn the same way, past only records they do not overlap on
-//! screen. Two records that cover no pixel in common blend the same in either order, so the
-//! picture is unchanged.
+//! screen. Raised cards above the flat layer also batch while each face still paints
+//! before its own edge. Two records that cover no pixel in common blend the same in
+//! either order, so the picture is unchanged.
 
 use glam::{Mat4, Vec2, Vec4};
 
@@ -285,6 +286,35 @@ fn set_bands(frame: &mut Frame) {
 }
 
 impl Frame {
+    /// Retains a settled frame's geometry and resamples its clock-dependent tints.
+    /// Counts the draw records whose tint changed and clears sounds already delivered.
+    pub fn repaint(&mut self, now: u64) {
+        self.sounds.clear();
+        self.work = super::Work::default();
+        if self.tinted_draws.is_empty() {
+            return;
+        }
+        for (draw, &key) in self.draws.iter_mut().zip(&self.scratch.keys) {
+            let pushed = super::index(record_index(key));
+            if let Ok(at) = self
+                .tinted_draws
+                .binary_search_by_key(&pushed, |tint| tint.index)
+            {
+                let tint = self.tinted_draws[at];
+                let color = tint.tint.shadow_at(now, tint.opacity);
+                if draw.tint != color {
+                    draw.tint = color;
+                    self.work.records += 1;
+                }
+            }
+        }
+        for ring in &mut self.rings {
+            if let Some(tint) = ring.animated_tint {
+                ring.tint = tint.at(now);
+            }
+        }
+    }
+
     pub(super) fn order_nodes(&mut self) {
         self.scratch.nodes.clear();
         self.scratch.nodes.extend(
@@ -383,6 +413,30 @@ impl Frame {
             .is_some_and(|key| key & OPAQUE_LAYER_CARD != 0)
     }
 
+    /// Contiguous opaque card instances whose edge strips share the same array and clip.
+    /// The renderer draws these after the contact shadows and before other table marks.
+    pub fn table_edge_runs(&self) -> impl Iterator<Item = std::ops::Range<u32>> + '_ {
+        let mut next = 0;
+        std::iter::from_fn(move || self.next_table_edge_run(&mut next))
+    }
+
+    /// Advances an opaque instance cursor to the next run of shared edge strips.
+    pub fn next_table_edge_run(&self, next: &mut u32) -> Option<std::ops::Range<u32>> {
+        let opaque = &self.draws[..(self.opaque as usize).min(self.draws.len())];
+        let start = *next as usize
+            + opaque
+                .get(*next as usize..)?
+                .iter()
+                .position(Draw::has_shared_edge)?;
+        let flags = opaque[start].flags;
+        let count = opaque[start..]
+            .iter()
+            .take_while(|draw| draw.flags == flags && draw.has_shared_edge())
+            .count();
+        *next = super::index(start + count);
+        Some(super::index(start)..*next)
+    }
+
     /// The screen area of the opaque and of the blended records of the finished frame, each
     /// divided by the screen's: the rectangle that bounds each record's mesh, cut to the view
     /// volume. The one-pixel edge strip counts as no area, and clips are not taken into
@@ -436,16 +490,12 @@ impl FrameBuilder<'_> {
         let opaque_layer =
             raised && band == Band::LayerCards && resting == Band::Opaque && draw.clip() == 0;
         match band {
-            // An opaque card cannot blend its own edge, so its edge (`Draw::edge`) is a second
-            // record among the blended records drawn after the opaque pass.
-            Band::Opaque | Band::MovingOpaque => {
+            Band::Opaque => self.draw(band, draw.with_shared_edge()),
+            // Moving cards retain their edge record in their own pass, where it can share a
+            // run with other softened cards.
+            Band::MovingOpaque => {
                 self.draw(band, draw);
-                let marks = if band == Band::Opaque {
-                    Band::TableMarks
-                } else {
-                    Band::Moving
-                };
-                self.draw(marks, draw.edge());
+                self.draw(Band::Moving, draw.edge());
             }
             // The flat layer has no depth buffer, so the edge is drawn just after its card.
             _ if opaque_layer => {
@@ -541,9 +591,14 @@ fn draw_calls(frame: &Frame) -> u32 {
             + u8::from(index >= moving)
             + u8::from(index >= frame.layer)
     };
-    let mut calls = 0;
+    let edge_at = frame.bands[Band::TableMarks as usize];
+    let edge_calls = super::index(frame.table_edge_runs().count());
+    let mut calls = edge_calls;
     let mut previous = None;
     for (index, (draw, &key)) in frame.draws.iter().zip(&frame.scratch.keys).enumerate() {
+        if super::index(index) == edge_at && edge_calls > 0 {
+            previous = None;
+        }
         let key = (
             pass(super::index(index)),
             key & OPAQUE_LAYER_CARD,
@@ -557,8 +612,7 @@ fn draw_calls(frame: &Frame) -> u32 {
     calls
 }
 
-/// Batches the records of each blended band of the table (`batch`). The flat layer's bands
-/// keep the order of their tree.
+/// Batches the blended table bands and the raised cards. Flat controls keep tree order.
 fn batch_bands(scratch: &mut Scratch, draws: &[Draw], camera: (&Mat4, Vec2)) {
     let Scratch {
         keys,
@@ -567,11 +621,11 @@ fn batch_bands(scratch: &mut Scratch, draws: &[Draw], camera: (&Mat4, Vec2)) {
         ..
     } = scratch;
     let mut start = keys.partition_point(|&key| band_of(key) == Band::Opaque);
-    let end = keys.partition_point(|&key| band_of(key) < Band::Layer);
+    let end = keys.partition_point(|&key| band_of(key) <= Band::LayerCards);
     while start < end {
         let band = band_of(keys[start]);
         let len = keys[start..end].partition_point(|&key| band_of(key) == band);
-        if band != Band::MovingOpaque && *mixed & (1 << band as u16) != 0 {
+        if !matches!(band, Band::MovingOpaque | Band::Layer) && *mixed & (1 << band as u16) != 0 {
             batch(&mut keys[start..start + len], draws, camera, batching);
         }
         start += len;
@@ -594,14 +648,14 @@ const fn record_call_key(draw: &Draw) -> u16 {
 
 /// The call key of the record named by `key`.
 fn call_key(key: u64, draws: &[Draw]) -> u16 {
-    record_call_key(&draws[record_index(key)])
+    record_call_key(&draws[record_index(key)]) | (((key & OPAQUE_LAYER_CARD) as u16) << 9)
 }
 
 /// Whether every call key in `keys` comes in one unbroken run already, as in a band whose
 /// records are all drawn alike, so that reordering would save no call.
 fn grouped(keys: &[u64], draws: &[Draw]) -> bool {
-    // A bit for each of the 512 possible call keys whose run has ended.
-    let mut ended = [0_u64; 8];
+    // A bit for each of the possible call keys whose run has ended.
+    let mut ended = [0_u64; 16];
     let mut previous = None;
     for &key in keys {
         let call = call_key(key, draws);

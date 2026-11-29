@@ -80,7 +80,16 @@ impl Draws<'_> {
             let Some(drawn_with) = pipeline(&run) else {
                 continue;
             };
-            let part = run.records.start.max(records.start)..run.records.end.min(end);
+            let part = if let Some(at) = run.edge_at {
+                // Only scene passes include table edges. Bloom and backdrop overlays
+                // draw later bands, whose first record can share the edge insertion point.
+                if records.start != 0 || at > end {
+                    continue;
+                }
+                run.records.start..run.records.end.min(self.kept)
+            } else {
+                run.records.start.max(records.start)..run.records.end.min(end)
+            };
             if part.is_empty() {
                 continue;
             }
@@ -114,7 +123,12 @@ impl Draws<'_> {
             let count = part.len() as u32;
             let bytes = u64::from(part.start) * RECORD..u64::from(part.end) * RECORD;
             pass.set_vertex_buffer(1, self.slot.instances.slice(bytes));
-            pass.draw_indexed(indices.clone(), 0, 0..count);
+            let indices = if run.edge_at.is_some() {
+                self.ranges[Mesh::Card as usize].end..self.ranges[Mesh::CardEdge as usize].end
+            } else {
+                indices.clone()
+            };
+            pass.draw_indexed(indices, 0, 0..count);
             draw_calls += 1;
         }
         draw_calls

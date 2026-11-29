@@ -77,8 +77,9 @@ pub enum Mesh {
     Card = 0,
     /// A card with a soft edge: the card's triangles, then a strip around its outline that the
     /// shader fades from the card to nothing one pixel outside it. A blended card is drawn
-    /// with it (`Draw::softened`). An opaque card's edge is a second record with it that draws
-    /// the strip alone (`Draw::edge`), since the opaque pass cannot blend.
+    /// with it (`Draw::softened`). The opaque pass cannot blend, so an opaque table card's
+    /// instance is submitted again for the strip alone. Moving and raised cards emit
+    /// an explicit strip record (`Draw::edge`) in their own paint order.
     CardEdge = 1,
     /// A square from -0.5 to 0.5.
     Quad = 2,
@@ -621,6 +622,19 @@ impl Draw {
         self.material == Material::Card as u8
             && self.mesh() == Mesh::CardEdge
             && self.uv[1] == EDGE_ONLY
+    }
+
+    /// Marks an opaque table card whose edge strip can reuse its instance.
+    pub(super) fn with_shared_edge(mut self) -> Self {
+        debug_assert_eq!(self.material, Material::Card as u8);
+        self.uv[2] = 1;
+        self
+    }
+
+    /// Whether to draw the edge strip from this card's instance after the opaque pass.
+    #[must_use]
+    pub fn has_shared_edge(&self) -> bool {
+        self.material == Material::Card as u8 && self.uv[2] != 0
     }
 
     /// The same record, clipped to entry `clip` (1 to 15) of the frame's clips, or unclipped

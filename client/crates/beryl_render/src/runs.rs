@@ -43,12 +43,16 @@ pub struct Run {
     pub vfx: bool,
     /// The records drawn, as a range of `Frame::draws`.
     pub records: Range<u32>,
+    /// The position in paint order of a run that reuses opaque card instances for their edges.
+    pub edge_at: Option<u32>,
 }
 
 /// The draw calls of `frame`, in drawing order.
 pub fn runs(frame: &Frame) -> Runs<'_> {
     let total = frame.draws.len() as u32;
     let opaque = frame.opaque.min(total);
+    let mut edge_cursor = 0;
+    let edges = frame.next_table_edge_run(&mut edge_cursor);
     Runs {
         frame,
         next: 0,
@@ -56,6 +60,9 @@ pub fn runs(frame: &Frame) -> Runs<'_> {
         moving_opaque: frame.bands[Band::MovingOpaque as usize].clamp(opaque, total),
         moving: frame.bands[Band::Moving as usize].clamp(opaque, total),
         layer: frame.layer.clamp(opaque, total),
+        edge_at: frame.bands[Band::TableMarks as usize],
+        edge_cursor,
+        edges,
     }
 }
 
@@ -67,6 +74,9 @@ pub struct Runs<'a> {
     moving_opaque: u32,
     moving: u32,
     layer: u32,
+    edge_at: u32,
+    edge_cursor: u32,
+    edges: Option<Range<u32>>,
 }
 
 impl Runs<'_> {
@@ -93,12 +103,31 @@ impl Iterator for Runs<'_> {
     fn next(&mut self) -> Option<Run> {
         let draws = &self.frame.draws;
         let start = self.next;
+        if start == self.edge_at
+            && let Some(records) = self.edges.take()
+        {
+            let first = &draws[records.start as usize];
+            self.edges = self.frame.next_table_edge_run(&mut self.edge_cursor);
+            return Some(Run {
+                pass: Pass::Table,
+                mesh: first.mesh() as u8,
+                array: first.texture_array() as u8,
+                clip: first.clip(),
+                vfx: false,
+                records,
+                edge_at: Some(start),
+            });
+        }
         let first = draws.get(start as usize)?;
         let pass = self.pass(start);
         let vfx = first.is_vfx();
         let mut end = start + 1;
         while let Some(draw) = draws.get(end as usize) {
-            if draw.flags != first.flags || draw.is_vfx() != vfx || self.pass(end) != pass {
+            if (end == self.edge_at && self.edges.is_some())
+                || draw.flags != first.flags
+                || draw.is_vfx() != vfx
+                || self.pass(end) != pass
+            {
                 break;
             }
             end += 1;
@@ -111,6 +140,7 @@ impl Iterator for Runs<'_> {
             clip: first.clip(),
             vfx,
             records: start..end,
+            edge_at: None,
         })
     }
 }

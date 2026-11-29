@@ -6,7 +6,7 @@
 //! softens and comes in with height. A card lying on the table casts none.
 
 use beryl_protocol::protocol::ZoneName;
-use glam::{Affine3A, Vec2, Vec3};
+use glam::{Affine3A, Vec2, Vec3, Vec4};
 
 use super::pile::PileShown;
 use super::scene::{SceneObject, Table};
@@ -71,6 +71,11 @@ impl Table {
             reason = "0 to 255"
         )]
         let alpha = (alpha * f32::from(u8::MAX)).round() as u8;
+        // A hand or preview card can be visible while the shadow it casts ahead of it
+        // lies completely outside the window.
+        if alpha == 0 || !shadow_in_view(self, transform, builder.shake_offset()) {
+            return;
+        }
         // The blur is in the card mesh's own millimetres: the shadow fades over its spread.
         let blur = spread / (2.0 * scale * grown.x);
         builder.draw(
@@ -138,6 +143,35 @@ impl Table {
         }
         floor
     }
+}
+
+/// Tests the four corners of the shadow mesh's enclosing rectangle against the window.
+/// Clip-space planes also work for a shadow that crosses the near plane.
+fn shadow_in_view(table: &Table, transform: Affine3A, shake: Vec2) -> bool {
+    let camera = table.camera();
+    let size = camera.window.size;
+    let shake =
+        shake * Vec2::new(2.0, -2.0) / (Vec2::new(size.width, size.height) * camera.window.scale);
+    let half = camera.data.card.half();
+    let corners = [
+        (-half.x, -half.y),
+        (half.x, -half.y),
+        (half.x, half.y),
+        (-half.x, half.y),
+    ]
+    .map(|(x, y)| {
+        let point = transform.transform_point3(Vec3::new(x, y, 0.0));
+        let clip = camera.view_projection * point.extend(1.0);
+        clip + Vec4::new(shake.x, shake.y, 0.0, 0.0) * clip.w
+    });
+    ![
+        Vec4::new(1.0, 0.0, 0.0, 1.0),
+        Vec4::new(-1.0, 0.0, 0.0, 1.0),
+        Vec4::new(0.0, 1.0, 0.0, 1.0),
+        Vec4::new(0.0, -1.0, 0.0, 1.0),
+    ]
+    .iter()
+    .any(|&plane| corners.iter().all(|&corner| plane.dot(corner) < 0.0))
 }
 
 /// The cards lying on the table at rest, in a pile or a battlefield row, for `Table::floor`:

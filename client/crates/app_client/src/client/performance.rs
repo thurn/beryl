@@ -47,6 +47,7 @@ impl Client {
     pub fn set_frame_rates(&mut self, rates: FrameRates) {
         if self.fps_monitor_enabled() && self.features.update_fps_monitor(rates) {
             self.refresh_frame_rates();
+            self.wake = Wake::Now;
         }
     }
 

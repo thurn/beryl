@@ -80,7 +80,7 @@ impl Motion<'_> {
             ..segment
         };
         self.reveal(slot, segment.start);
-        let segment = self.as_drawn(slot, segment);
+        let segment = self.as_drawn(slot, segment, cause);
         self.append(slot, segment, cause);
         self.hide_on_arrival(slot);
     }
@@ -134,7 +134,7 @@ impl Motion<'_> {
     /// Control Magic that rested outside the creature row's window on top of its owner's
     /// library, the card's fade-in started opaque, so it was drawn first beside the row and
     /// then at once on the library, 402 mm away.
-    pub(super) fn as_drawn(&self, slot: usize, mut segment: Segment) -> Segment {
+    pub(super) fn as_drawn(&self, slot: usize, mut segment: Segment, cause: Cause) -> Segment {
         let Some((before, after)) = self.step_rests(slot) else {
             return segment;
         };
@@ -145,11 +145,16 @@ impl Motion<'_> {
         if stays {
             segment.from.opacity = 0.0;
             segment.to.opacity = 0.0;
-        } else if let Some(rest) = before
-            && segment.from.opacity <= 0.0
-            && segment.from.position.distance(rest.pose.position) < LEAVES_FROM_REST_MM
-        {
-            segment.from.opacity = rest.pose.opacity;
+        } else if let Some(rest) = before.filter(|_| segment.from.opacity <= 0.0) {
+            // An earlier layout slide can change a hidden card's depth at the end of its row.
+            // A later slide into view starts at that depth but should still start opaque.
+            let mut from = segment.from.position;
+            if matches!(cause, Cause::Slide(_)) {
+                from.z = rest.pose.position.z;
+            }
+            if from.distance(rest.pose.position) < LEAVES_FROM_REST_MM {
+                segment.from.opacity = rest.pose.opacity;
+            }
         }
         segment
     }

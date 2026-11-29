@@ -114,6 +114,27 @@ pub(super) fn deciding(prompt: PromptView) -> Input {
     }))
 }
 
+#[test]
+fn a_settled_game_reuses_its_frame_until_input_arrives() {
+    let mut client = client();
+    client.handle(deciding(prompt("Pay mana")));
+    client.frame(0);
+    let at = 2_000 * MS;
+    let first = client.frame(at);
+    assert!(first.work.records > 0);
+    let draws = first.draws.clone();
+    let load = first.load;
+    let repeated = client.frame(at + MS);
+    assert_eq!(repeated.draws, draws);
+    assert_eq!(repeated.load, load);
+    assert_eq!(repeated.work.records, 0);
+
+    client.handle(Input::Nudge);
+    let updated = client.frame(at + 2 * MS);
+    assert!(updated.work.records > 0);
+    assert_eq!(updated.draws, draws);
+}
+
 /// Gives every glyph the client wants a made-up place in atlas page 0.
 pub(super) fn fill_glyphs(client: &mut Client) {
     let glyphs: Vec<GlyphCell> = client

@@ -73,7 +73,15 @@ fn tilted_card(
     builder.draw_card(at, resting, card);
     let frame = builder.finish();
     let mut target = Target::offscreen(renderer, 200, 200);
-    renderer.render(frame, &mut target);
+    let drawn = renderer.render(frame, &mut target);
+    if state == 0 && resting == Band::Opaque {
+        // The floor and the opaque face are the only uploaded instances. The edge still
+        // renders in a third pass run, using the face's uploaded instance.
+        assert_eq!(frame.draws.len(), 2);
+        if tier == Tier::Baseline {
+            assert_eq!(drawn.draw_calls, frame.load.draw_calls);
+        }
+    }
     Picture {
         pixels: renderer.read(&target),
         width: 200,

@@ -10,9 +10,11 @@ impl Client {
         if let Some(changed) = self.route_feature(action) {
             if changed {
                 self.show_screen();
+                self.wake = kit_frame::frame::Wake::Now;
             }
         } else if action.downcast_ref::<DismissMenu>().is_some() {
             self.dismiss_menu();
+            self.wake = kit_frame::frame::Wake::Now;
         }
     }
 

@@ -82,6 +82,7 @@ pub fn write(
             line,
             outer,
             tint,
+            animated_tint: None,
             shadows: &[],
             frames: 0.0,
             radius: 0.0,

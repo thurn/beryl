@@ -439,6 +439,8 @@ pub struct Frame {
     pub decorations: Vec<Decoration>,
     /// Each mark's outline, with its drawn geometry and styling.
     pub rings: Vec<Ring>,
+    /// Draws whose color samples the clock even when their placement has settled.
+    tinted_draws: Vec<vfx::TintedDraw>,
     /// The handle-time placements and the resting boxes they must avoid.
     pub clearances: Arc<[Clearance]>,
     pub load: Load,
@@ -506,6 +508,7 @@ impl Frame {
             lifted: Vec::with_capacity(LIFTED),
             decorations: Vec::with_capacity(elements),
             rings: Vec::with_capacity(RINGS),
+            tinted_draws: Vec::with_capacity(draws),
             clearances: Arc::default(),
             load: Load::default(),
             work: Work::default(),

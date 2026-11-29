@@ -1,19 +1,55 @@
 //! What the writers of light and effects are given to ask where things are in a frame, whether
 //! they are moving, and which way their controllers face.
 
-use beryl_protocol::protocol::Side;
+use beryl_protocol::protocol::{PlayerView, Side};
 use beryl_protocol::script::Subject;
 
 use super::Show;
-use game_table::table::{Table, ability_track};
+use game_table::table::{Dress, Motion, Table, ability_track};
 use glam::{Quat, Vec2};
 use kit_frame::frame::{
     AnchorBox, ElementId, Endpoint, FrameBuilder, NodeRef, PaintBand, Resolved, StateBits,
     ability_element,
 };
-use kit_fx::effects::Reach;
+use kit_fx::effects::{Reach, shake};
 
 use crate::art::orb;
+use crate::light::{Span, marks};
+
+impl Show {
+    /// Draws the table and applies the screen shake before culling its shadows.
+    pub(super) fn write_table(
+        &self,
+        shown: &PlayerView,
+        motion: Option<Motion<'_>>,
+        now: u64,
+        builder: &mut FrameBuilder<'_>,
+    ) {
+        let data = self.table.data();
+        shake::write(
+            &self.active_effects,
+            now,
+            self.table.camera().window.scale,
+            builder,
+        );
+        let dress = Dress {
+            effects: &self.card_effects,
+            badges: &self.badges,
+            marks: &|on, look| marks::look(&data.light, &self.lit, on, now, look),
+            pointer: &|slot, camera, look| {
+                crate::pointer::look(&self.pointer, slot, (now, camera), &data.pointer, look);
+            },
+            now,
+            tabletop: self.tabletop,
+        };
+        let revealed = self.lit.open().iter().filter_map(|open| match open.span {
+            Span::Revealed { slot, .. } if open.ends.is_none() => Some((slot, open.begins)),
+            _ => None,
+        });
+        self.table
+            .write(shown, motion, &self.faces, &dress, revealed, builder);
+    }
+}
 
 /// The show as a frame draws it, for the writers of light and effects to ask where things are.
 #[derive(Clone, Copy)]

@@ -1,5 +1,5 @@
-//! Contact shadows: one under each card above what lies beneath it, none under a card lying on
-//! the table, and each at the height of what lies under it.
+//! Contact shadows are drawn where raised cards cast them into the viewport. Each lies at
+//! the height of the table or card underneath it.
 
 use app_client::Input;
 use app_client::{Client, Config};
@@ -7,7 +7,7 @@ use beryl_protocol::GameUpdate;
 use beryl_protocol::protocol::{CardType, Side, Why, ZoneName};
 use beryl_protocol::script::Act;
 use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, object, timing};
-use kit_frame::frame::{BANDS, Band, Draw, Frame, Material};
+use kit_frame::frame::{BANDS, Band, Draw, Frame, FrameBuilder, Material};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Insets, Size, Tier};
 
@@ -22,7 +22,7 @@ fn shadows(frame: &Frame) -> Vec<&Draw> {
 }
 
 #[test]
-fn every_card_in_a_hand_or_on_the_stack_casts_one_shadow_and_no_card_lying_down_does() {
+fn offscreen_contact_shadows_are_omitted() {
     let mut builder = ViewBuilder::new();
     for index in 0..7 {
         builder.card(ZoneName::Hand, Side::You, &format!("Mine {index}"));
@@ -71,7 +71,17 @@ fn every_card_in_a_hand_or_on_the_stack_casts_one_shadow_and_no_card_lying_down_
     }));
     client.handle(Input::Update(Box::new(builder.update())));
     let frame = client.frame(0);
-    assert_eq!(shadows(frame).len(), 7 + 5 + 3);
+    // In this layout the elevated cards' shadows fall beyond the viewport, even
+    // though the cards themselves are still drawn.
+    for name in ["Mine 0", "Spell 0"] {
+        assert!(
+            frame
+                .resolved
+                .iter()
+                .any(|node| frame.name(node.name) == name)
+        );
+    }
+    assert!(shadows(frame).is_empty());
 }
 
 #[test]
@@ -140,7 +150,7 @@ fn a_card_drawn_off_a_tall_library_casts_its_shadow_on_the_librarys_top() {
     };
     let mut show = show();
     show.push(Box::new(start.clone()), Vec::new());
-    show.push(Box::new(drawn), vec![timing(400.0)]);
+    show.push(Box::new(drawn.clone()), vec![timing(400.0)]);
     let mut scratch = empty_frame();
     frame(&mut show, &mut scratch, 0);
     let rests = show.table().placement(&start.view, &[]);
@@ -152,7 +162,7 @@ fn a_card_drawn_off_a_tall_library_casts_its_shadow_on_the_librarys_top() {
     let below = start.view.players.you.library[58];
     let floor = rests.get(below).expect("placed").pose.position.z;
     // The first moment the card has risen clear of the pile while still over it.
-    let mut checked = false;
+    let mut shadow_time = None;
     for ms in 1..400 {
         let now = ms * MS;
         let drawn = frame(&mut show, &mut scratch, now);
@@ -166,6 +176,10 @@ fn a_card_drawn_off_a_tall_library_casts_its_shadow_on_the_librarys_top() {
         }
         let shadows = shadows(&drawn);
         assert_eq!(shadows.len(), 1, "at {ms} ms the card casts one shadow");
+        assert_bands_bracket_records(&drawn);
+        let start = drawn.bands[Band::ContactShadows as usize];
+        let end = drawn.bands[Band::ContactShadows as usize + 1];
+        assert_eq!(end - start, 1);
         let height = shadows[0].model[11];
         assert!(
             height > floor && height < pose.position.z,
@@ -173,10 +187,27 @@ fn a_card_drawn_off_a_tall_library_casts_its_shadow_on_the_librarys_top() {
              under the card at {}",
             pose.position.z
         );
-        checked = true;
+        shadow_time = Some(now);
         break;
     }
-    assert!(checked, "the card rises clear of the library while over it");
+    let now = shadow_time.expect("the card rises clear of the library while over it");
+
+    // Replay the same on-screen flight in Enhanced. Its shadow is handled by the
+    // shadow map instead of the Baseline contact-shadow band.
+    let mut enhanced = crate::common::show();
+    enhanced.push(Box::new(start), Vec::new());
+    enhanced.push(Box::new(drawn), vec![timing(400.0)]);
+    for now in [0, now] {
+        let mut builder = FrameBuilder::new(
+            &mut scratch,
+            Tier::Enhanced,
+            crate::test_data::data().card.size(),
+        );
+        enhanced.frame(now, &mut builder);
+        let frame = builder.finish();
+        assert_bands_bracket_records(frame);
+        assert!(shadows(frame).is_empty());
+    }
 }
 
 /// Each record lies between the start of its band and the start of the next in
@@ -194,45 +225,4 @@ fn assert_bands_bracket_records(frame: &Frame) {
             "record {index} of band {band} outside {range:?}"
         );
     }
-}
-
-#[test]
-fn a_card_in_hand_casts_a_contact_shadow_in_baseline_and_none_in_enhanced() {
-    let mut builder = ViewBuilder::new();
-    builder.card(ZoneName::Hand, Side::You, "Opt");
-    builder
-        .card(ZoneName::Battlefield, Side::You, "Island")
-        .types = vec![CardType::Land];
-    builder.script(ScriptBuilder::reset().build());
-    let mut client = Client::new(
-        crate::test_data::data(),
-        Config {
-            elements: 256,
-            draws: 1024,
-            name_bytes: 8192,
-        },
-    );
-    client.handle(Input::Device(DeviceInput::Surface {
-        size: Size {
-            width: 1440.0,
-            height: 900.0,
-        },
-        scale: 2.0,
-        safe_area: Insets::default(),
-    }));
-    client.handle(Input::Update(Box::new(builder.update())));
-
-    let frame = client.frame(0);
-    assert_eq!(frame.tier, Tier::Baseline);
-    assert_eq!(shadows(frame).len(), 1);
-    assert_bands_bracket_records(frame);
-    let start = frame.bands[Band::ContactShadows as usize] as usize;
-    let end = frame.bands[Band::ContactShadows as usize + 1] as usize;
-    assert_eq!(end - start, 1, "{:?}", frame.bands);
-
-    client.handle(Input::Device(DeviceInput::Tier(Tier::Enhanced)));
-    let frame = client.frame(MS);
-    assert_eq!(frame.tier, Tier::Enhanced);
-    assert!(shadows(frame).is_empty());
-    assert_bands_bracket_records(frame);
 }

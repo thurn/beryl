@@ -11,6 +11,7 @@ use glam::camera::rh::{proj::directx, view::look_at_mat4};
 use glam::{Affine3A, Mat4, Vec2, Vec3};
 use kit_base::atlas::{FaceSize, Tier};
 use kit_base::geometry::Rect;
+use kit_frame::frame::vfx::HighlightTint;
 use kit_frame::frame::{Band, CLIPS, DRAWS, Draw, Frame, FrameBuilder, OBJECTS, Sprite, sprites};
 
 /// Counts the allocations made on the thread that turned counting on, so that other tests
@@ -62,6 +63,34 @@ fn card(id: u8, depth: f32, size: FaceSize) -> Draw {
 
 fn quad(id: u8, depth: f32) -> Draw {
     Draw::glyph(at(depth), tag(id), Sprite::default())
+}
+
+#[test]
+fn repaint_updates_the_tint_of_the_record_it_was_written_for() {
+    let mut frame = Frame::with_capacity(0, 4, 0);
+    let mut builder = FrameBuilder::new(&mut frame, Tier::Baseline, crate::card());
+    let tint = HighlightTint {
+        base: [71, 225, 252, 255],
+        began: 0,
+        seed: 0.0,
+    };
+    let shadow = Draw::glyph(at(0.1), tint.shadow_at(0, 115), Sprite::default());
+    let other = quad(19, 0.5);
+    builder.draw_highlight_shadow(Band::TableMarks, shadow, tint, 115);
+    builder.draw(Band::TableMarks, other);
+    builder.finish();
+    let now = 800_000_000;
+    frame.repaint(now);
+
+    assert_eq!(frame.draws[0], other);
+    assert_eq!(
+        frame.draws[1],
+        Draw {
+            tint: tint.shadow_at(now, 115),
+            ..shadow
+        }
+    );
+    assert_eq!(frame.work.records, 1);
 }
 
 #[test]

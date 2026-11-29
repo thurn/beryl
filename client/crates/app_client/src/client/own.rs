@@ -1,11 +1,48 @@
 //! Prepares table layout and records the flat layer's screen transitions.
 
-use super::Client;
+use super::{Client, features::Features};
 use app_screens::screens::Screen;
 use beryl_protocol::{SessionError, prompt::ClickReply};
 use game_hud::hud::{counts, notices};
+use game_hud::prompts::catalog;
+use kit_base::atlas::Tier;
+use kit_frame::frame::Wake;
+use kit_ui::layout::Layer;
+
+/// Focuses a searchable prompt once, after the table has settled and the field is available.
+pub(super) fn focus_catalog_prompt(features: &mut Features, layer: &mut Layer, settled: bool) {
+    if features.screen == Screen::Game
+        && features.sheet.is_none()
+        && settled
+        && features
+            .prompts
+            .current()
+            .is_some_and(catalog::is_searchable)
+        && features.catalog_focused != features.prompts.decision()
+    {
+        features.catalog_focused = features.prompts.decision();
+        layer.focus_field(catalog::FIELD);
+    }
+}
 
 impl Client {
+    /// Repaint a settled game without rebuilding its geometry. Any tint that samples the
+    /// clock is refreshed, and one-shot sounds are cleared.
+    pub(super) fn reuse_game_frame(&mut self, now: u64) -> bool {
+        if self.features.screen != Screen::Game
+            || self.tier != Tier::Baseline
+            || self.frame.looking
+            || self.frame.draws.is_empty()
+            || now < self.now
+            || self.display_wake() != Wake::Never
+        {
+            return false;
+        }
+        self.now = now;
+        self.frame.repaint(self.features.bug().table_time(now));
+        true
+    }
+
     pub(super) fn take_click_reply(&mut self, reply: Result<ClickReply, SessionError>) {
         let order = self.order_version();
         let Ok(reply) = reply else {

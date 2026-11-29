@@ -53,6 +53,7 @@ impl<'a> FrameBuilder<'a> {
         frame.lifted.clear();
         frame.decorations.clear();
         frame.rings.clear();
+        frame.tinted_draws.clear();
         frame.load = Load::default();
         frame.work = Work::default();
         frame.text_room = TEXT_RECORDS;
@@ -188,6 +189,22 @@ impl<'a> FrameBuilder<'a> {
         self.push(band, draw, false, true);
     }
 
+    /// Draws a Baseline highlight shadow, retaining the tint curve for a repaint at rest.
+    pub fn draw_highlight_shadow(
+        &mut self,
+        band: Band,
+        draw: Draw,
+        tint: super::vfx::HighlightTint,
+        opacity: u8,
+    ) {
+        self.frame.tinted_draws.push(super::vfx::TintedDraw {
+            index: index(self.frame.draws.len()),
+            tint,
+            opacity,
+        });
+        self.draw_tier_only(band, draw);
+    }
+
     /// Adds a frozen procedural effect without requesting a display tick for it.
     pub fn draw_frozen_vfx(&mut self, band: Band, draw: Draw) {
         debug_assert!(draw.is_vfx());
@@ -258,6 +275,12 @@ impl<'a> FrameBuilder<'a> {
     /// Shakes the whole picture, but for the flat layer, by `offset` physical pixels.
     pub fn shake(&mut self, offset: Vec2) {
         self.frame.shake = offset;
+    }
+
+    /// The frame's displacement in physical pixels, for culling table geometry.
+    #[must_use]
+    pub fn shake_offset(&self) -> Vec2 {
+        self.frame.shake
     }
 
     /// Adds a line of the text of the resolved element at `element`, whose type is `size`
