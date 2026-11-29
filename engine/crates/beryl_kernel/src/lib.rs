@@ -535,8 +535,8 @@
 //!
 //! Other crates read derived answers, not fields ([`query`]). A slot's definition index has
 //! no getter outside the crate, and an object none for its base controller: each is asked
-//! for by the rule that wants it. [`State::base_controller`] is the one named for what it
-//! is, for the layers, which start from it, and a saved position, which keeps it.
+//! for by the rule that wants it. [`State::base_controller_at`] takes a battlefield position.
+//! The layers start from that controller and a checkpoint saves it.
 //!
 //! | The rules ask | Query |
 //! | --- | --- |

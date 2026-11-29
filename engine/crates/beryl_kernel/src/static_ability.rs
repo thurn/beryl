@@ -662,16 +662,17 @@ impl LayerResults for NoResults {
     }
 }
 
-/// Whether a static ability's "as long as" holds for the permanent in `slot`, which has the
-/// ability. What the layers start from is read from the state; whether a permanent passes a
-/// filter, and how many do, from `results`, what the layers have made of them so far.
+/// Whether a static ability's "as long as" holds for the permanent at battlefield position
+/// `at`. The state gives the base values. The layer results so far determine which
+/// permanents pass a filter and how many do.
 ///
 /// # Panics
 ///
-/// For a condition [`applied`] refuses, which no static ability of a game's table has.
+/// If the condition needs a permanent and `at` is outside the battlefield list, or if
+/// [`applied`] refuses the condition.
 pub fn holds<L: Layout>(
     s: &State<L>,
-    slot: L::Slot,
+    at: usize,
     condition: &Condition,
     results: &impl LayerResults,
 ) -> bool {
@@ -679,7 +680,7 @@ pub fn holds<L: Layout>(
         Some(Counted::Number(n)) => i32::from(n),
         Some(Counted::Counters(kind)) => {
             use crate::layout::Number as _;
-            i32::try_from(s.counters_of(slot, kind).to_i64()).unwrap_or(i32::MAX)
+            i32::try_from(s.counters_of(s.battlefield()[at], kind).to_i64()).unwrap_or(i32::MAX)
         }
         Some(Counted::Hand) => i32::try_from(results.own_hand()).unwrap_or(i32::MAX),
         Some(Counted::Permanents(filter)) => {
@@ -690,7 +691,7 @@ pub fn holds<L: Layout>(
             // The layers have not run yet, so this is the controller before layer 2: a
             // permanent whose control another effect changes reads its "you" as its owner's
             // side until then.
-            let controller = s.base_controller(slot);
+            let controller = s.base_controller_at(at);
             let who = match players {
                 Players::You => PlayerSet::only(controller),
                 Players::EachOpponent
@@ -714,14 +715,14 @@ pub fn holds<L: Layout>(
     };
     match condition {
         // See CR 702.33d: a permanent remembers each kind of cost its spell paid.
-        Condition::Paid(kind) => s.paid(slot, *kind),
+        Condition::Paid(kind) => s.paid(s.battlefield()[at], *kind),
         Condition::Compare(left, comparison, right) => {
             comparison.holds(amount(left), amount(right))
         }
         Condition::Is(Objects::This, filter) => results.is(*filter),
-        Condition::Not(condition) => !holds(s, slot, condition, results),
-        Condition::All(conditions) => conditions.iter().all(|c| holds(s, slot, c, results)),
-        Condition::Any(conditions) => conditions.iter().any(|c| holds(s, slot, c, results)),
+        Condition::Not(condition) => !holds(s, at, condition, results),
+        Condition::All(conditions) => conditions.iter().all(|c| holds(s, at, c, results)),
+        Condition::Any(conditions) => conditions.iter().any(|c| holds(s, at, c, results)),
         Condition::Did
         | Condition::WonFlip
         | Condition::Is(..)

@@ -315,9 +315,8 @@ impl Checkpoint {
             ordinal: crate::save::saved_ordinal(s),
             active: s.turn().active().get(),
             players: Seat::BOTH.map(|p| side(t, s, p, &place)),
-            battlefield: battlefield
-                .iter()
-                .map(|&slot| permanent(t, s, slot, &place))
+            battlefield: (0..battlefield.len())
+                .map(|at| permanent(t, s, at, &place))
                 .collect(),
             lingering: s.off_board(t),
         }
@@ -632,21 +631,23 @@ fn side<L: Layout>(
     }
 }
 
-/// The permanent in `slot`; `place` finds a permanent's place on the battlefield.
+/// The permanent at battlefield position `at`. `place` finds the position of a slot.
 fn permanent<L: Layout>(
     t: &GameTable,
     s: &State<L>,
-    slot: L::Slot,
+    at: usize,
     place: &impl Fn(L::Slot) -> Option<u16>,
 ) -> Permanent {
+    let slot = s.battlefield()[at];
     let o = s.object(slot);
+    let controller = s.base_controller_at(at);
     let face = Face::of(o.face());
     let class_level = s.class_level(slot);
     Permanent {
         card: name(t, s, slot),
         // Every permanent has an owner: the battlefield is never shared.
-        owner: o.owner().unwrap_or(s.base_controller(slot)).get(),
-        controller: s.base_controller(slot).get(),
+        owner: o.owner().unwrap_or(controller).get(),
+        controller: controller.get(),
         face,
         token: o.is_token(),
         excepts: Exception::of(t, s, slot),

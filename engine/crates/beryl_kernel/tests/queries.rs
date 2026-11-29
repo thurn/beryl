@@ -186,7 +186,7 @@ fn derive(t: &GameTable, s: &mut State, boost: i8) {
     for i in 0..cache.battlefield().len() {
         let slot = cache.battlefield()[i];
         let what = cache.copiable(slot);
-        let controller = cache.base_controller(slot);
+        let controller = cache.base_controller_at(i);
         cache.results()[i] = Derived {
             power: what.power(t) + boost,
             toughness: what.toughness(t),

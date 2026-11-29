@@ -387,7 +387,7 @@ fn apply_layers<L: Layout>(
             types: f.types,
             supertypes: f.supertypes,
             colors: f.colors,
-            controller: s.base_controller(slot),
+            controller: s.base_controller_at(i),
             protection: Colors::NONE,
             keywords: f.keywords,
             subtypes: what.subtypes(t),
@@ -537,7 +537,7 @@ fn list_static<L: Layout>(
     let cond = spec.condition.as_ref();
     let target = match spec.affected {
         Objects::This | Objects::AttachedTo if !cond.is_some_and(static_ability::reads_results) => {
-            let applies = cond.is_none_or(|c| apply::holds_from_base(s, slot, c));
+            let applies = cond.is_none_or(|c| apply::holds_from_base(s, i, c));
             let target = if spec.affected == Objects::This {
                 Some(i)
             } else {
@@ -570,7 +570,7 @@ fn list_static<L: Layout>(
         | Objects::Paid(_)
         | Objects::Other(_) => Target::Static(index::<L>(i)),
     };
-    let you = s.base_controller(slot);
+    let you = s.base_controller_at(i);
     let words = text::words_for(s, slot, on.order);
     let parts = u8::try_from(spec.modifications.len())
         .expect("a layer spec has at most MODIFY_PARTS parts");

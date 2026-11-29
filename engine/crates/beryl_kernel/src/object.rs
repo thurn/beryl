@@ -318,7 +318,7 @@ pub struct Object<L: Layout = Small> {
     pub(crate) owner: Option<Seat>,
     /// The controller before continuous effects: the owner, but for a spell and a permanent
     /// ([`State::controller`](crate::State::controller),
-    /// [`State::base_controller`](crate::State::base_controller)).
+    /// [`State::base_controller_at`](crate::State::base_controller_at)).
     pub(crate) base_controller: Seat,
     pub(crate) flags: ObjectFlags,
     /// Damage marked this turn.

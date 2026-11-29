@@ -32,7 +32,7 @@ impl<L: Layout> State<L> {
         for i in 0..self.battlefield.len() {
             let slot = self.battlefield.as_slice()[i];
             let now = self.controller(slot);
-            let base = self.base_controller(slot);
+            let base = self.base_controller_at(i);
             let seen = self.controlled_by(slot).unwrap_or(base);
             if now == seen {
                 continue;

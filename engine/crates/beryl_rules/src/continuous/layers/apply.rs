@@ -294,7 +294,7 @@ pub(super) fn static_members<L: Layout>(
     if spec
         .condition
         .as_ref()
-        .is_some_and(|condition| !static_ability::holds(s, slot, condition, &so_far))
+        .is_some_and(|condition| !static_ability::holds(s, at, condition, &so_far))
     {
         return Bitboard::EMPTY;
     }
@@ -340,10 +340,10 @@ pub(super) fn static_members<L: Layout>(
 /// run, so read as the recompute lists the ability.
 pub(super) fn holds_from_base<L: Layout>(
     s: &Rederive<'_, L>,
-    slot: L::Slot,
+    at: usize,
     condition: &beryl_card::Condition,
 ) -> bool {
-    static_ability::holds(s, slot, condition, &NoResults)
+    static_ability::holds(s, at, condition, &NoResults)
 }
 
 /// The layer results so far, read for the static ability of the permanent at position `at`

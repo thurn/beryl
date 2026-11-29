@@ -735,17 +735,6 @@ impl<L: Layout> State<L> {
         }
     }
 
-    /// Who controls an object before continuous effects, which is what the layers start from and a
-    /// saved position keeps: for a permanent, the player who put it onto the battlefield, usually
-    /// its owner (see [CR 110.2]): "A permanent's owner is the same as the owner of the card that
-    /// represents it ... A permanent's controller is, by default, the player under whose control it
-    /// entered the battlefield." Who controls it now is [`State::controller`].
-    ///
-    /// [CR 110.2]: https://yawgatog.com/resources/magic-rules/#R1102
-    pub fn base_controller(&self, slot: L::Slot) -> Seat {
-        self.object(slot).base_controller
-    }
-
     /// The name of the object in `slot`: its face up's, which is the card's own name everywhere but
     /// on the stack and the battlefield (see [CR 712.6a]): "While a double-faced card is outside the
     /// game or in a zone other than the battlefield or stack, it has only the characteristics of

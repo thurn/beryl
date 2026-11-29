@@ -395,6 +395,33 @@ impl<L: Layout> State<L> {
         })
     }
 
+    /// The base controller of the permanent at position `at` in [`State::battlefield`].
+    /// Layers start from this player, and checkpoints save that seat (see [CR 110.2]):
+    /// "A permanent's controller is, by default, the player under whose control it
+    /// entered the battlefield." Who controls it now is [`State::controller`].
+    ///
+    /// A slot can also hold a card in the shared library or graveyard, where there may be
+    /// no player to return. This query takes a battlefield position, so it only reads permanents.
+    ///
+    /// ```compile_fail,E0308
+    /// use beryl_kernel::{Seat, State};
+    ///
+    /// fn library_controller(state: &State) -> Seat {
+    ///     let slot = state.library(Seat::P0)[0];
+    ///     state.base_controller_at(slot)
+    /// }
+    /// ```
+    ///
+    /// # Panics
+    ///
+    /// If `at` is outside the battlefield list.
+    ///
+    /// [CR 110.2]: https://yawgatog.com/resources/magic-rules/#R1102
+    #[inline]
+    pub fn base_controller_at(&self, at: usize) -> Seat {
+        self.object(self.battlefield()[at]).base_controller
+    }
+
     /// Who controls the object in `slot`: a permanent's controller after continuous effects
     /// (see [CR 110.2]) or the player who put the spell on the stack (see [CR 112.2]):
     /// "A spell's controller is, by default, the player who put it on the stack."
@@ -405,7 +432,9 @@ impl<L: Layout> State<L> {
     ///
     /// One read off the battlefield: the zone move gives an object back to its owner, and
     /// only becoming a spell or entering the battlefield names another controller
-    /// ([`State::become_spell`], [`State::arrive`]).
+    /// ([`State::become_spell`], [`State::arrive`]). An unclaimed card in a shared zone
+    /// has no owner and this query returns the stored `Seat::P0`. Callers that might read
+    /// such a card must check [`State::has_owner`] and choose the player for the instruction.
     ///
     /// # Panics
     ///

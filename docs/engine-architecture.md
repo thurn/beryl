@@ -1325,16 +1325,17 @@ below say how the engine carries it.
   subgame of a shared game are shared games. Every place that walks each
   player's library walks the shared one once: the deal, `restart`,
   `deal_subgame`, `chance::settle_all` and `chance::adopt_unknown`.
-- **Ownership.** A card at rest in a shared zone has no owner: `owner` and
-  `base_controller` hold `Seat::P0`, so equal positions hash equal, and
-  `State::has_owner` is false for it. `State::claim(slot, player)` gives a card
-  to the player who is about to take it, `State::disown` undoes a claim for a
-  move that did not happen, and `State::draw` claims what it draws.
-  `State::move_object` resets both fields as a card enters a shared zone, after
-  everything that depends on the old owner. Code that needs the player a card
-  came from reads it before the move: the "whenever a player discards a card"
-  trigger (`TriggerEvent::Discards`) takes the discarder from the event, not
-  from the card.
+- **Ownership.** A card at rest in a shared zone has no owner. `Object::owner`
+  returns `None` and `State::has_owner` is false. The stored base controller is
+  `Seat::P0`, so equal positions hash equal. `State::base_controller_at` reads
+  only battlefield positions, which always have a controller.
+  `State::claim(slot, player)` gives a card to the player who is about to take
+  it, `State::disown` undoes a claim for a move that did not happen, and
+  `State::draw` claims what it draws. `State::move_object` resets both fields as
+  a card enters a shared zone, after everything that depends on the old owner.
+  Code that needs the player a card came from reads it before the move: the
+  "whenever a player discards a card" trigger (`TriggerEvent::Discards`) takes
+  the discarder from the event, not from the card.
 - **The taker.** The player who takes a card out of a shared zone is the
   *taker*: the player an instruction names as doing it, otherwise the controller
   of the spell or ability; the payer for a cost; the caster or player for a cast

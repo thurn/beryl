@@ -309,7 +309,8 @@ fn a_static_rule_change_follows_its_permanents_controller_and_ends_with_it() {
         let stolen = game.state().permanent(stolen).unwrap();
         continuous::gain_control(game, resolution, stolen, Duration::EndOfTurn).unwrap();
     });
-    assert_eq!(g.s.base_controller(raveler), g.me);
+    let at = g.s.battlefield_position(raveler).unwrap();
+    assert_eq!(g.s.base_controller_at(at), g.me);
     assert!(!g.offers_cast(flasher), "under their control it limits me");
     // CR 708.2: face down it has no abilities, whoever controls it.
     g.s.board().set_face(raveler, FaceIx::DOWN);

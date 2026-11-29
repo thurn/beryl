@@ -1903,9 +1903,11 @@ fixed in the same session. Newest first.
   `Effect::ForEachPlayer` taking from a shared zone, and `State::defined_pt` in
   a shared graveyard and library. `Object::owner` now returns `Option<Seat>`,
   `None` for a card in a shared zone that no player has claimed, so every reader
-  of an owner must say what "its owner" means for such a card. No type yet
-  prevents reading `State::controller` or `State::base_controller` on an
-  ownerless slot, which still return the `Seat::P0` placeholder.
+  of an owner must say what "its owner" means for such a card.
+  `State::base_controller_at` takes a battlefield position, where every object
+  has a controller. Its compile-fail doctest rejects a library card's slot.
+  `State::controller` still accepts any slot and returns the placeholder for an
+  ownerless card.
 
 - **`without_floating` panicked on a source that can sacrifice itself for
   mana.** `beryl_session::game::playing::without_floating` asserts that every
