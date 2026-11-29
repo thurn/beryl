@@ -474,8 +474,10 @@ class Combat:
         attackers = self.attackers.get(p.turn, [])
         if len(attackers) == 1:
             attacker = attackers[0]
-        elif self.members.get(p.turn):
+        elif len(attackers) > 1:
             i = export.index + 1
+            if i >= len(export.actions):
+                raise Unsupported("a block target absent from the scenario trace")
             following = export.actions[i]
             if following.get("kind") == "BlockTarget":
                 export.taken.add(id(following))
@@ -491,7 +493,7 @@ class Combat:
                 )
             attacker = cast(str, selected.get("card"))
             if not attacker:
-                raise Unsupported("a band member chosen as a block target")
+                raise Unsupported("a block target absent from the scenario trace")
         else:
             raise Unsupported(f"a block among {len(attackers)} declared attackers")
         blocks = self.blocks.setdefault(p.turn, {})

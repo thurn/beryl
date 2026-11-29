@@ -217,7 +217,11 @@ def oracle_report(name: str) -> Json | str:
     start = result.stdout.find("\n{")
     text = result.stdout[start + 1 :] if start >= 0 else result.stdout
     try:
-        summary = cast(Json, json.loads(text)) if text.startswith("{") else None
+        summary = (
+            cast(Json, json.JSONDecoder().raw_decode(text)[0])
+            if text.startswith("{")
+            else None
+        )
     except json.JSONDecodeError:
         summary = None
     if summary is None:
@@ -235,6 +239,26 @@ def write(path: Path, entry: dict[str, str]) -> None:
     )
 
 
+def remove_stale(
+    path: Path, report: Mapping[str, object], name: str, scenario: str, oracle: str
+) -> None:
+    """Remove an entry only after the named oracle passes that scenario."""
+    key = f"{name} / {scenario}"
+    if statuses(report, oracle).get(key) != "pass":
+        raise Refused(f"{oracle} has not passed {key!r}")
+    entries = cast(list[dict[str, str]], json.loads(path.read_text(encoding="utf-8")))
+    kept = [
+        e
+        for e in entries
+        if (e["card"], e["scenario"], e["oracle"]) != (name, scenario, oracle)
+    ]
+    if len(kept) != len(entries) - 1:
+        raise Refused(f"expected one divergence for {key!r}")
+    path.write_text(
+        json.dumps(kept, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+
 def run(args: argparse.Namespace, sources: card.Sources = card.Sources()) -> int:
     with card_store.Store(sources.store) as store:
         found = card.find(args.name, store)
@@ -242,6 +266,26 @@ def run(args: argparse.Namespace, sources: card.Sources = card.Sources()) -> int
         print(f"card: {found}", file=sys.stderr)
         return 1
     name = str(found["name"])
+    if args.remove:
+        report = oracle_report(name)
+        if isinstance(report, str):
+            print(f"card diverge: refused: {report}", file=sys.stderr)
+            return 1
+        try:
+            remove_stale(DIVERGENCES, report, name, args.scenario, args.oracle)
+        except Refused as e:
+            print(f"card diverge: refused: {e}", file=sys.stderr)
+            return 1
+        print(
+            f"card diverge: removed {args.oracle}'s stale entry for {args.scenario!r} of {name}"
+        )
+        return 0
+    if not args.cr or not args.reason:
+        print(
+            "card diverge: --cr and --reason are required when recording a divergence",
+            file=sys.stderr,
+        )
+        return 1
     version = citations.pinned(paths.REPO)
     rules, missing = citations.step_rules(version, True)
     if rules is None:
@@ -273,6 +317,9 @@ def register(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> N
     p.add_argument("name", help="the card's name or slug")
     p.add_argument("scenario", help="the scenario's name, as `card check` prints it")
     p.add_argument("oracle", choices=ORACLES, help="the oracle that is wrong")
-    p.add_argument("--cr", required=True, help="the rule that says so, e.g. 701.23b")
-    p.add_argument("--reason", required=True, help="what that oracle does instead")
+    p.add_argument("--cr", help="the rule that says so, e.g. 701.23b")
+    p.add_argument("--reason", help="what that oracle does instead")
+    p.add_argument(
+        "--remove", action="store_true", help="remove an entry after that oracle passes"
+    )
     p.set_defaults(func=run)

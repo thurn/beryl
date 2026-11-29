@@ -358,5 +358,23 @@
     "card": "Harmonic Sliver",
     "scenario": "A second Harmonic Sliver enters with two granted triggers",
     "gap": "XMage asks its player to order two instances of the same triggered ability from one source, which Beryl puts on the stack without asking, so the exporter has no decision to answer it with."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Taunting Elf",
+    "scenario": "All creatures able to block Taunting Elf must block it",
+    "gap": "XMage declares a required blocker before the exported block command, so the test harness tries to declare that blocker twice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Emergent Growth",
+    "scenario": "Emergent Growth requires two blockers for menace",
+    "gap": "The exporter does not script the second blocker when Beryl selects it without asking, so XMage sees an illegal one-creature block against menace."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Silent Arbiter",
+    "scenario": "one of two required attackers attacks under Silent Arbiter",
+    "gap": "The strict-choose harness reports a missing action in declare attackers when two same-named creatures must attack under a one-attacker limit."
   }
 ]

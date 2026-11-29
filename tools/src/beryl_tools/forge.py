@@ -520,8 +520,15 @@ def export(
                     answer = as_their_own(forced, forced.get("decides_for"))
                     if record_escape_payment(escape_cast, answer, purpose):
                         continue
-                    if forced["kind"] in ("Target", "X", "DamageDivision") or (
-                        purpose in ("legend-rule", "convoke", "improvise")
+                    combat_pick = (
+                        forced["kind"]
+                        in ("Attacker", "Blocker", "AttackTarget", "BlockTarget")
+                        and cast(JsonObject, forced["pick"]).get("pick") != "Done"
+                    )
+                    if (
+                        forced["kind"] in ("Target", "X", "DamageDivision")
+                        or combat_pick
+                        or (purpose in ("legend-rule", "convoke", "improvise"))
                     ):
                         steps.append(cast(JsonObject, step(answer, described, purpose)))
                 if position.get("kind") == "Priority":
