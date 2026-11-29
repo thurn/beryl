@@ -24,7 +24,7 @@
 //!   needs. A failure or an `incomplete` check holds it. A cached failure is run once here
 //!   before it holds `master`, so a fault of one run, or of Ignite, heals.
 //! - If the tip fails, a bounded search can move `master` to an earlier landing whose
-//!   required checks already passed (see `ancestor`).
+//!   required checks already passed, or select an earlier landing to qualify (see `ancestor`).
 //! - A check that stays `incomplete` through its attempts is reported to the hub once, which
 //!   files a ticket, and is not run again by this machine for an hour, then two, and so on up
 //!   to a day. The hold also leaves its batch unclaimed, so the claim lapses and another
@@ -62,6 +62,7 @@ mod families;
 mod green;
 mod machines;
 mod meter;
+mod promotion;
 mod replayed;
 mod report;
 mod revert;
@@ -534,11 +535,16 @@ impl TipVerifier {
     pub fn round(&mut self, ctx: &Context, wait_s: u32) -> Result<Option<(Commit, TipOutcome)>> {
         let batch = ctx.hub.feed(self.since, wait_s)?;
         self.since = self.since.max(batch.seq);
-        let Some(tip) = self.next_target(ctx)? else {
+        let Some(selected) = self.next_candidate(ctx)? else {
             return Ok(None);
         };
-        let outcome = self.round_at(ctx, &tip, self.since)?;
-        Ok(Some((tip, outcome)))
+        let outcome = self.round_selected(
+            ctx,
+            &selected.commit,
+            self.since,
+            selected.failed_descendant(),
+        )?;
+        Ok(Some((selected.commit, outcome)))
     }
 
     /// The feed position already seen.
@@ -601,10 +607,20 @@ impl TipVerifier {
     /// One round: verifies `tip`, remembers whether it settled or rests, and saves the memory
     /// with the feed position `since` the round was started at.
     pub fn round_at(&mut self, ctx: &Context, tip: &Commit, since: Seq) -> Result<TipOutcome> {
+        self.round_selected(ctx, tip, since, None)
+    }
+
+    fn round_selected(
+        &mut self,
+        ctx: &Context,
+        tip: &Commit,
+        since: Seq,
+        failed_descendant: Option<&Commit>,
+    ) -> Result<TipOutcome> {
         self.since = self.since.max(since);
         let now = ctx.clock.now();
         let fleet_version = self.fleet_notice().map(|notice| notice.version);
-        let outcome = self.verify(ctx, tip)?;
+        let outcome = self.verify_selected(ctx, tip, failed_descendant)?;
         self.fleet_version = fleet_version;
         if self.settled.as_ref() == Some(tip) {
             self.settled = None;

@@ -807,6 +807,7 @@ mod culprit;
 mod culprit_batch;
 mod culprit_handoff;
 mod elsewhere;
+mod fallback;
 mod green;
 mod memory;
 mod more;

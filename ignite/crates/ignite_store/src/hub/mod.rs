@@ -41,6 +41,7 @@ pub mod session_titles;
 pub mod shed;
 pub mod ticket_spend;
 pub mod tickets;
+mod tip_candidate;
 pub mod tip_coverage;
 pub mod tip_misses;
 pub mod tip_rounds;

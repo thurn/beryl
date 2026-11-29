@@ -14,44 +14,61 @@ use crate::server::Context;
 impl TipVerifier {
     /// Selects the round's target before starting work. The hub compares against the
     /// selection we read so simultaneous starts agree even when their staging fetches differ.
-    pub(super) fn next_target(&self, ctx: &Context) -> Result<Option<Commit>> {
+    pub(super) fn next_candidate(&self, ctx: &Context) -> Result<Option<TipCandidate>> {
         if self.machine_is_off() {
             return Ok(None);
         }
         let repository = &ctx.config.repository;
         loop {
-            let candidate = ctx.hub.tip_candidate()?;
+            let selected = ctx.hub.tip_candidate()?;
             let staging = ctx.git.tip(&repository.staging)?;
-            if let Some(candidate) = &candidate {
-                if candidate.commit == staging {
-                    return Ok(self.due(ctx, &staging).then_some(staging));
-                }
-                if !candidate.retry_on_new_tip
-                    && ctx.git.is_ancestor(&candidate.commit, &staging)?
-                {
+            let mut replacement = TipCandidate::staging(staging.clone());
+            if let Some(candidate) = &selected {
+                if let Some(descendant) = candidate.failed_descendant() {
                     let master = ctx.git.tip(&repository.master)?;
-                    if master != candidate.commit
+                    if !(candidate.retry_on_new_tip && staging != *descendant)
+                        && ctx.git.is_ancestor(&candidate.commit, &staging)?
                         && ctx.git.is_ancestor(&master, &candidate.commit)?
                     {
-                        let tip = candidate.commit.clone();
-                        return Ok(self.due(ctx, &tip).then_some(tip));
+                        return Ok(self.due(ctx, &candidate.commit).then(|| candidate.clone()));
+                    }
+                    if staging == *descendant {
+                        replacement = TipCandidate::exhausted(descendant.clone());
+                    }
+                } else {
+                    if candidate.commit == staging {
+                        return Ok(self.due(ctx, &staging).then(|| candidate.clone()));
+                    }
+                    if !candidate.retry_on_new_tip
+                        && ctx.git.is_ancestor(&candidate.commit, &staging)?
+                    {
+                        let master = ctx.git.tip(&repository.master)?;
+                        if master != candidate.commit
+                            && ctx.git.is_ancestor(&master, &candidate.commit)?
+                        {
+                            return Ok(self.due(ctx, &candidate.commit).then(|| candidate.clone()));
+                        }
                     }
                 }
             }
-            if !self.due(ctx, &staging) {
+            let due = self.due(ctx, &staging);
+            if !due
+                && selected
+                    .as_ref()
+                    .and_then(TipCandidate::failed_descendant)
+                    .is_none()
+            {
                 return Ok(None);
             }
-            let update = TipCandidateUpdate {
-                expected: candidate,
-                replacement: TipCandidate {
-                    commit: staging.clone(),
-                    retry_on_new_tip: false,
-                },
-            };
-            if ctx.hub.update_tip_candidate(&update)? {
-                return Ok(Some(staging));
+            if replace(ctx, selected, replacement.clone())? {
+                return Ok(due.then_some(replacement));
             }
         }
+    }
+
+    #[cfg(test)]
+    pub(super) fn next_target(&self, ctx: &Context) -> Result<Option<Commit>> {
+        Ok(self.next_candidate(ctx)?.map(|candidate| candidate.commit))
     }
 }
 
@@ -128,40 +145,33 @@ pub(super) fn ends_checks(
 
 /// Lets a later staging tip try all required checks when this tip has a failed or blocked
 /// check. If another round has already selected a different tip, leave that selection alone.
-pub(super) fn allow_newer(ctx: &Context, tip: &Commit) -> Result<()> {
-    ctx.hub.update_tip_candidate(&TipCandidateUpdate {
-        expected: Some(TipCandidate {
-            commit: tip.clone(),
-            retry_on_new_tip: false,
-        }),
-        replacement: TipCandidate {
-            commit: tip.clone(),
+pub(super) fn allow_newer(ctx: &Context, current: TipCandidate) -> Result<()> {
+    replace(
+        ctx,
+        Some(current.clone()),
+        TipCandidate {
             retry_on_new_tip: true,
+            ..current
         },
-    })?;
+    )?;
     Ok(())
 }
 
 /// Moves the shared candidate forward to `target` when it is absent or a strict ancestor of
 /// `target`, so rounds do not spend time on commits before a revert or proven fix. Leaves a
-/// candidate that is already at `target` (preserving its `retry_on_new_tip` flag) or not an
-/// ancestor of `target` alone.
+/// candidate that is already at `target` or not an ancestor of `target` alone. A passing
+/// probe at the failed descendant does not end its ancestor's round.
 pub(super) fn advance_to(ctx: &Context, target: &Commit) -> Result<()> {
     loop {
         let current = ctx.hub.tip_candidate()?;
         if let Some(candidate) = &current
-            && (candidate.commit == *target || !ctx.git.is_ancestor(&candidate.commit, target)?)
+            && (candidate.commit == *target
+                || candidate.failed_descendant() == Some(target)
+                || !ctx.git.is_ancestor(&candidate.commit, target)?)
         {
             return Ok(());
         }
-        let update = TipCandidateUpdate {
-            expected: current,
-            replacement: TipCandidate {
-                commit: target.clone(),
-                retry_on_new_tip: false,
-            },
-        };
-        if ctx.hub.update_tip_candidate(&update)? {
+        if replace(ctx, current, TipCandidate::staging(target.clone()))? {
             return Ok(());
         }
     }
@@ -172,4 +182,15 @@ pub(super) fn advance_to_best_effort(ctx: &Context, target: &Commit) {
     if let Err(error) = advance_to(ctx, target) {
         eprintln!("ignite: could not advance tip candidate to {target}: {error}");
     }
+}
+
+pub(super) fn replace(
+    ctx: &Context,
+    expected: Option<TipCandidate>,
+    replacement: TipCandidate,
+) -> Result<bool> {
+    ctx.hub.update_tip_candidate(&TipCandidateUpdate {
+        expected,
+        replacement,
+    })
 }

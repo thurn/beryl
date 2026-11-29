@@ -547,6 +547,7 @@ fn an_adopted_round_blocked_in_listing_selects_a_successor_after_failure() {
     let candidate = |commit: &Commit| TipCandidate {
         commit: commit.clone(),
         retry_on_new_tip: false,
+        fallback: None,
     };
     assert!(
         machine
@@ -689,6 +690,7 @@ fn a_newer_tip_does_not_stop_a_running_culprit_search() {
                 replacement: TipCandidate {
                     commit: target.clone(),
                     retry_on_new_tip: false,
+                    fallback: None,
                 },
             })
             .unwrap()
@@ -953,6 +955,7 @@ fn a_checking_round_waits_for_the_grace_window_then_yields_to_a_newer_candidate(
     let candidate = |commit: &Commit| TipCandidate {
         commit: commit.clone(),
         retry_on_new_tip: false,
+        fallback: None,
     };
     assert!(
         machine
@@ -1015,6 +1018,7 @@ fn a_checking_round_yields_immediately_when_superseded_by_a_revert() {
     let candidate = |commit: &Commit| TipCandidate {
         commit: commit.clone(),
         retry_on_new_tip: false,
+        fallback: None,
     };
     assert!(
         machine

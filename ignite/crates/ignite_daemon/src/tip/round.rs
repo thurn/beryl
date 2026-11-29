@@ -120,14 +120,23 @@ impl TipRoundVerb {
         }
     }
 
-    fn parse(req: &Request) -> Result<(Commit, Seq)> {
-        let invalid = || Error::Invalid(format!("`{ROUND_VERB}` takes a commit and a position"));
-        let [tip, since] = req.args.as_slice() else {
+    fn parse(req: &Request) -> Result<(Commit, Seq, Option<Commit>)> {
+        let invalid = || {
+            Error::Invalid(format!(
+                "`{ROUND_VERB}` takes a commit, a position and an optional failed descendant"
+            ))
+        };
+        let [tip, since, tail @ ..] = req.args.as_slice() else {
             return Err(invalid());
         };
         let tip = Commit::new(tip).map_err(|_| invalid())?;
         let since = since.parse::<u64>().map_err(|_| invalid())?;
-        Ok((tip, Seq(since)))
+        let descendant = match tail {
+            [] => None,
+            [descendant] => Some(Commit::new(descendant).map_err(|_| invalid())?),
+            _ => return Err(invalid()),
+        };
+        Ok((tip, Seq(since), descendant))
     }
 }
 
@@ -139,11 +148,14 @@ impl Verb for TipRoundVerb {
     fn run(&self, ctx: &Context, req: &Request) -> Reply {
         // Its builds run in the `tip` class, as the tip loop's did.
         crate::steps::set_class(Class::Tip);
-        let (tip, since) = match Self::parse(req) {
+        let (tip, since, descendant) = match Self::parse(req) {
             Ok(parsed) => parsed,
             Err(error) => return error_reply(&error),
         };
-        match self.verifier().round_at(ctx, &tip, since) {
+        match self
+            .verifier()
+            .round_selected(ctx, &tip, since, descendant.as_ref())
+        {
             Ok(outcome) => {
                 let text = format!("tip {tip}: {outcome:?}");
                 let json = serde_json::to_value(RoundReply { tip, outcome }).ok();
@@ -203,7 +215,7 @@ impl TipLoop {
                 .wait(
                     ctx,
                     &handle,
-                    target.as_ref().map(|(tip, _)| tip),
+                    target.as_ref().map(|(tip, _, _)| tip),
                     Duration::ZERO,
                 )
                 .map(Some);
@@ -213,11 +225,15 @@ impl TipLoop {
             .hub
             .feed(self.since, if self.retry_now { 0 } else { wait_s })?;
         self.since = self.since.max(batch.seq);
-        let Some(tip) = self.verb.verifier().next_target(ctx)? else {
+        let Some(selected) = self.verb.verifier().next_candidate(ctx)? else {
             self.retry_now = false;
             return Ok(None);
         };
-        let request = TipRoundVerb::request(&tip, self.since, &ctx.repo);
+        let mut request = TipRoundVerb::request(&selected.commit, self.since, &ctx.repo);
+        if let Some(descendant) = selected.failed_descendant() {
+            request.args.push(descendant.to_string());
+        }
+        let tip = selected.commit;
         let handle = self.server.start_internal(self.verb.clone(), request);
         crate::steps::step(format!("verifying tip {tip} in {handle}"));
         self.wait(ctx, &handle, Some(&tip), self.poll_every)
@@ -328,14 +344,15 @@ impl TipLoop {
         if selected.commit != *target {
             return Some(selected.commit);
         }
-        if !selected.retry_on_new_tip {
+        if !selected.retry_on_new_tip && selected.failed_descendant().is_none() {
             return None;
         }
         self.verb
             .verifier()
-            .next_target(ctx)
+            .next_candidate(ctx)
             .ok()
             .flatten()
+            .map(|selected| selected.commit)
             .filter(|tip| tip != target)
     }
 }

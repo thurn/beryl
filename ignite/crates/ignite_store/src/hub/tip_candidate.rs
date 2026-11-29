@@ -1,0 +1,159 @@
+//! Compare-and-set selection of the commit the fleet verifies together.
+
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+
+use ignite_core::ids::Commit;
+use ignite_core::time::Timestamp;
+use ignite_core::tipround::{TipCandidate, TipCandidateUpdate};
+
+use super::{meta, results::parse, tips::seen};
+use crate::Result;
+
+pub(super) const CANDIDATE_KEY: &str = "tip_candidate";
+
+/// Place an ancestor before its descendant in tip history. If the two had the same first-seen
+/// time, recording the ancestor as verified would hide the descendant's failure from upkeep.
+pub(super) fn see_candidate(
+    conn: &Connection,
+    commit: &Commit,
+    failed_descendant: Option<&Commit>,
+    now: Timestamp,
+) -> Result<()> {
+    if let Some(descendant) = failed_descendant {
+        let descendant_seen: Option<String> = conn
+            .query_row(
+                "SELECT seen FROM tips WHERE commit_sha = ?1",
+                [descendant.as_str()],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let seen = descendant_seen
+            .map(|at| parse::<Timestamp>("tip's first-seen time", &at))
+            .transpose()?
+            .unwrap_or(now)
+            .plus_seconds(-0.001);
+        conn.execute(
+            "INSERT INTO tips (commit_sha, seen, verified, state) VALUES (?1, ?2, NULL, 'seen')
+             ON CONFLICT(commit_sha) DO UPDATE SET seen = min(tips.seen, excluded.seen)",
+            params![commit.as_str(), seen.to_string()],
+        )?;
+    } else {
+        seen(conn, commit.as_str(), now)?;
+    }
+    Ok(())
+}
+
+pub fn candidate(conn: &Connection) -> Result<Option<TipCandidate>> {
+    meta::get(conn, CANDIDATE_KEY)
+}
+
+/// Lets the next tip round move past the current candidate once a regression or justiciar fix
+/// lands at `landed_commit`, so rounds do not keep starting on a pre-fix commit.
+pub fn allow_newer_candidate(conn: &Connection, landed_commit: &str) -> Result<()> {
+    if let Some(mut selected) =
+        candidate(conn)?.filter(|tip| tip.commit.as_str() != landed_commit && !tip.retry_on_new_tip)
+    {
+        selected.retry_on_new_tip = true;
+        meta::put(conn, CANDIDATE_KEY, &selected)?;
+    }
+    Ok(())
+}
+
+/// One machine's selection wins even when two machines fetch different staging tips.
+pub fn update_candidate(
+    conn: &mut Connection,
+    update: &TipCandidateUpdate,
+    now: Timestamp,
+) -> Result<bool> {
+    update_selection(conn, update, now, false)
+}
+
+/// Older daemons only send commit and retry fields. They can hand off to another staging
+/// commit, but cannot change the retry flag or schedule another fallback on that snapshot.
+pub fn update_legacy_candidate(
+    conn: &mut Connection,
+    update: &TipCandidateUpdate,
+    now: Timestamp,
+) -> Result<bool> {
+    update_selection(conn, update, now, true)
+}
+
+fn update_selection(
+    conn: &mut Connection,
+    update: &TipCandidateUpdate,
+    now: Timestamp,
+    legacy: bool,
+) -> Result<bool> {
+    let transaction = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let selected = candidate(&transaction)?;
+    let mut replacement = update.replacement.clone();
+    if selected != update.expected {
+        let Some(current) = selected.as_ref().filter(|current| {
+            legacy
+                && current.fallback.is_some()
+                && replacement.fallback.is_none()
+                && replacement.commit != current.commit
+                && update.expected.as_ref().is_some_and(|expected| {
+                    expected.fallback.is_none()
+                        && expected.commit == current.commit
+                        && expected.retry_on_new_tip == current.retry_on_new_tip
+                })
+        }) else {
+            return Ok(false);
+        };
+        if current.failed_descendant() == Some(&replacement.commit) {
+            // The older daemon returned to the original failed tip. Keep the search settled.
+            replacement = TipCandidate::exhausted(replacement.commit);
+        }
+    }
+    see_candidate(
+        &transaction,
+        &replacement.commit,
+        replacement.failed_descendant(),
+        now,
+    )?;
+    meta::put(&transaction, CANDIDATE_KEY, &replacement)?;
+    transaction.commit()?;
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_older_daemon_can_handoff_but_cannot_reopen_a_settled_fallback() {
+        let mut conn = crate::hub::open_in_memory().unwrap();
+        let now = Timestamp::EPOCH;
+        let failed = Commit::new("dddd").unwrap();
+        let earlier = TipCandidate::ancestor(Commit::new("bbbb").unwrap(), failed.clone());
+        let install = TipCandidateUpdate {
+            expected: None,
+            replacement: earlier.clone(),
+        };
+        assert!(update_candidate(&mut conn, &install, now).unwrap());
+        let handoff = TipCandidateUpdate {
+            expected: Some(TipCandidate::staging(earlier.commit)),
+            replacement: TipCandidate::staging(failed.clone()),
+        };
+        assert!(!update_candidate(&mut conn, &handoff, now).unwrap());
+        assert!(update_legacy_candidate(&mut conn, &handoff, now).unwrap());
+
+        let exhausted = TipCandidate::exhausted(failed);
+        assert_eq!(candidate(&conn).unwrap(), Some(exhausted.clone()));
+        let mut old_snapshot = exhausted.clone();
+        old_snapshot.fallback = None;
+        let fix = TipCandidate::staging(Commit::new("eeee").unwrap());
+        let advance = TipCandidateUpdate {
+            expected: Some(old_snapshot),
+            replacement: fix.clone(),
+        };
+        assert!(update_legacy_candidate(&mut conn, &advance, now).unwrap());
+        let stale = TipCandidateUpdate {
+            expected: Some(exhausted),
+            replacement: install.replacement,
+        };
+        assert!(!update_candidate(&mut conn, &stale, now).unwrap());
+        assert_eq!(candidate(&conn).unwrap(), Some(fix));
+    }
+}

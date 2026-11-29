@@ -404,8 +404,8 @@ pub struct TipVerified {
     /// Present on a failed round from a daemon that records which checks failed at this tip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<TipFailure>,
-    /// A round verified this earlier commit while reporting a failure at this descendant.
-    /// The ancestor's report must not supersede any newer candidates.
+    /// A round checked this earlier commit while this descendant still had a failure.
+    /// The ancestor's verdict must preserve newer candidates and their evidence.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failed_descendant: Option<Commit>,
 }

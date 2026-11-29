@@ -40,6 +40,54 @@ pub struct TipCandidate {
     pub commit: Commit,
     /// A round found a failure or a blocker that a new landing might fix.
     pub retry_on_new_tip: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback: Option<TipFallback>,
+}
+
+impl TipCandidate {
+    /// A staging tip selected for ordinary verification.
+    pub fn staging(commit: Commit) -> Self {
+        Self {
+            commit,
+            retry_on_new_tip: false,
+            fallback: None,
+        }
+    }
+
+    /// An earlier landing selected because a descendant failed verification.
+    pub fn ancestor(commit: Commit, failed_descendant: Commit) -> Self {
+        Self {
+            commit,
+            retry_on_new_tip: false,
+            fallback: Some(TipFallback::Checking { failed_descendant }),
+        }
+    }
+
+    /// Return to the original failed tip after earlier candidates settled.
+    pub fn exhausted(commit: Commit) -> Self {
+        Self {
+            commit,
+            retry_on_new_tip: true,
+            fallback: Some(TipFallback::Exhausted),
+        }
+    }
+
+    pub fn failed_descendant(&self) -> Option<&Commit> {
+        match &self.fallback {
+            Some(TipFallback::Checking { failed_descendant }) => Some(failed_descendant),
+            _ => None,
+        }
+    }
+}
+
+/// Shared progress qualifying earlier landings after an attributed failure.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TipFallback {
+    /// The selected commit predates this failed descendant and needs its own checks.
+    Checking { failed_descendant: Commit },
+    /// The candidate is back at the failed staging tip. Do not start the same search again.
+    Exhausted,
 }
 
 /// Replace the candidate only if it still matches the read.

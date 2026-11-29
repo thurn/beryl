@@ -44,3 +44,20 @@ fn a_hub_without_the_route_is_an_error() {
     let hub = FakeHttpHub::start(|_, _, _| (404, r#"{"error": "no route"}"#.to_owned()));
     assert!(hub.client().tip_unclaimed(&ask()).is_err());
 }
+
+#[test]
+fn an_older_hub_does_not_receive_a_fallback_through_the_ordinary_route() {
+    use ignite_core::tipround::{TipCandidate, TipCandidateUpdate};
+
+    let hub = FakeHttpHub::start(|_, _, _| (404, r#"{"error": "no route"}"#.to_owned()));
+    let failed = Commit::new("dddd").unwrap();
+    let update = TipCandidateUpdate {
+        expected: Some(TipCandidate::staging(failed.clone())),
+        replacement: TipCandidate::ancestor(Commit::new("bbbb").unwrap(), failed),
+    };
+
+    assert!(!hub.client().update_tip_candidate(&update).unwrap());
+    let seen = hub.seen();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].url, "/test/api/tips/candidate/fallback");
+}

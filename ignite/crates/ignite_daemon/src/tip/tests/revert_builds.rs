@@ -211,6 +211,7 @@ fn a_pushed_revert_advances_a_pre_revert_candidate_to_the_revert() {
                     replacement: TipCandidate {
                         commit: selected.clone(),
                         retry_on_new_tip: false,
+                        fallback: None,
                     },
                 })
                 .unwrap()
@@ -225,6 +226,7 @@ fn a_pushed_revert_advances_a_pre_revert_candidate_to_the_revert() {
         Some(TipCandidate {
             commit: commit(WITH_CALLER),
             retry_on_new_tip: false,
+            fallback: None,
         })
     );
     assert_eq!(
@@ -268,6 +270,7 @@ fn a_proven_fix_on_staging_advances_an_older_candidate_to_that_tip() {
                     replacement: TipCandidate {
                         commit: selected.clone(),
                         retry_on_new_tip: false,
+                        fallback: None,
                     },
                 })
                 .unwrap()
@@ -283,6 +286,7 @@ fn a_proven_fix_on_staging_advances_an_older_candidate_to_that_tip() {
         Some(TipCandidate {
             commit: fixed,
             retry_on_new_tip: false,
+            fallback: None,
         })
     );
 }
@@ -304,6 +308,7 @@ fn advance_to_keeps_a_candidate_at_or_ahead_of_the_target() {
             replacement: TipCandidate {
                 commit: target.clone(),
                 retry_on_new_tip: true,
+                fallback: None,
             },
         })
         .unwrap();
@@ -313,6 +318,7 @@ fn advance_to_keeps_a_candidate_at_or_ahead_of_the_target() {
         Some(TipCandidate {
             commit: target.clone(),
             retry_on_new_tip: true,
+            fallback: None,
         })
     );
 
@@ -323,10 +329,12 @@ fn advance_to_keeps_a_candidate_at_or_ahead_of_the_target() {
             expected: Some(TipCandidate {
                 commit: target.clone(),
                 retry_on_new_tip: true,
+                fallback: None,
             }),
             replacement: TipCandidate {
                 commit: ahead.clone(),
                 retry_on_new_tip: false,
+                fallback: None,
             },
         })
         .unwrap();
@@ -337,6 +345,7 @@ fn advance_to_keeps_a_candidate_at_or_ahead_of_the_target() {
         Some(TipCandidate {
             commit: ahead,
             retry_on_new_tip: false,
+            fallback: None,
         })
     );
 }

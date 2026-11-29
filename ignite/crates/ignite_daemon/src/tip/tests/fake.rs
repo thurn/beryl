@@ -28,6 +28,9 @@ pub(super) struct FakeWork {
     pub(super) checks: Mutex<HashMap<Commit, Vec<TipCheck>>>,
     pub(super) outcomes: Mutex<HashMap<(Commit, CheckName), Outcome>>,
     pub(super) landings: Mutex<Vec<TipLanding>>,
+    pub(super) exact_landing_ranges: Mutex<bool>,
+    /// Commits with no kept check listing, even though a fresh listing is available.
+    pub(super) cold_listings: Mutex<HashSet<Commit>>,
     /// The output a failing run returns for a check, in place of the default message.
     pub(super) outputs: Mutex<HashMap<CheckName, String>>,
     /// Commits between the commits a test passes, grouped into landings as
@@ -258,7 +261,8 @@ impl TipWork for FakeWork {
     }
 
     fn cached_checks(&self, _ctx: &Context, at: &Commit) -> Result<Option<CachedTipSet>> {
-        let known = self.checks.lock().unwrap().contains_key(at);
+        let known = self.checks.lock().unwrap().contains_key(at)
+            && !self.cold_listings.lock().unwrap().contains(at);
         Ok(known.then(|| CachedTipSet {
             listing: self.listing(at, ListingPhase::All),
             covered_by: self.covered_by(),
@@ -335,7 +339,19 @@ impl TipWork for FakeWork {
         }
         let commits = self.commits.lock().unwrap().clone();
         if commits.is_empty() {
-            Ok(self.landings.lock().unwrap().clone())
+            let landings = self.landings.lock().unwrap();
+            if *self.exact_landing_ranges.lock().unwrap() {
+                let start = landings
+                    .iter()
+                    .position(|landing| landing.last() == Some(from))
+                    .map_or(0, |i| i + 1);
+                let end = landings
+                    .iter()
+                    .position(|landing| landing.last() == Some(to))
+                    .unwrap();
+                return Ok(landings[start..=end].to_vec());
+            }
+            Ok(landings.clone())
         } else {
             ticketed_landings(ctx, commits)
         }

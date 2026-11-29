@@ -144,6 +144,7 @@ fn master_lag_reports_candidate_failures_before_completion_and_keeps_their_commi
     let candidate = |commit| TipCandidate {
         commit: Commit::new(commit).unwrap(),
         retry_on_new_tip: false,
+        fallback: None,
     };
     let tip = candidate("bbbb000");
     assert!(

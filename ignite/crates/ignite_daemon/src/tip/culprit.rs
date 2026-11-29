@@ -277,6 +277,8 @@ pub(super) struct BlameEntry<'a> {
 pub(super) struct BlameSummary {
     pub culprits: HashSet<Commit>,
     pub complete: bool,
+    /// A culprit was attributed to one landing and no search ended with an unresolved range.
+    pub bounded: bool,
     /// The failures reported as regressions whose search named a single landing.
     pub named: Vec<Blamed>,
 }
@@ -698,6 +700,7 @@ impl TipVerifier {
         let plans = self.plan_blame(ctx, master, tip, &open, entries)?;
         let mut culprits = HashSet::new();
         let mut complete = true;
+        let mut bounded = true;
         let mut named = Vec::new();
         let mut hint = None;
         let mut probe_cache = HashMap::new();
@@ -709,6 +712,7 @@ impl TipVerifier {
                 continue;
             }
             if self.hand_off(ctx, tip, plan, &mut open) {
+                bounded = false;
                 if save_after_each {
                     self.save(ctx);
                 }
@@ -739,6 +743,7 @@ impl TipVerifier {
                 Ok(Some(found)) if found.suspects.len() == 1 => found.suspects.first().cloned(),
                 _ => None,
             };
+            bounded &= single.is_some();
             complete &= self.report_blamed(ctx, tip, plan, culprit, reported, &mut open)?;
             // A reverted culprit takes its other failures with it, so only a reported one counts.
             if let Some(landing) = single.filter(|_| open.contains(&check.check)) {
@@ -754,6 +759,7 @@ impl TipVerifier {
             }
         }
         Ok(BlameSummary {
+            bounded: bounded && !culprits.is_empty(),
             culprits,
             complete,
             named,

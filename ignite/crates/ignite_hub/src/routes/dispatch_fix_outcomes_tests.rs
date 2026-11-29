@@ -501,6 +501,7 @@ fn landing_a_regression_or_justiciar_fix_lets_tip_verification_advance_past_stal
     let stale = TipCandidate {
         commit: Commit::new("aaaaaaa").unwrap(),
         retry_on_new_tip: false,
+        fallback: None,
     };
     assert!(
         tips::update_candidate(

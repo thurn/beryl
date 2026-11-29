@@ -58,7 +58,11 @@ fn a_round_keeps_its_candidate_when_the_hub_cannot_confirm_a_replacement() {
             "alpha".to_owned(),
             Arc::new(move || {
                 git.set_tip("staging", commit("cccc000"));
-                super::super::candidate::allow_newer(&other, &candidate).unwrap();
+                super::super::candidate::allow_newer(
+                    &other,
+                    ignite_core::tipround::TipCandidate::staging(candidate.clone()),
+                )
+                .unwrap();
                 flag.store(unreachable, Ordering::SeqCst);
             }),
         );

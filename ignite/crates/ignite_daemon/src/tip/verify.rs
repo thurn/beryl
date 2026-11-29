@@ -6,15 +6,16 @@ use ignite_core::config::Os;
 use ignite_core::ids::{CheckName, Commit};
 use ignite_core::protocol::Outcome;
 use ignite_core::protocol::hub::{CachedResult, ResultKey, TipFailure, TipState, TipVerified};
-use ignite_core::traits::{Push, Result};
+use ignite_core::tipround::TipCandidate;
+use ignite_core::traits::Result;
 
 use super::coverage::{Required, Scope};
 use super::families::{RunPhase, observe_failed_verdicts};
 use super::round::{master_reached, require_running};
-use super::state::{self, FailedTip};
+use super::state::FailedTip;
 use super::{
-    Listed, ListingPhase, TipCheck, TipOutcome, TipRun, TipSet, TipVerifier, candidate, covered,
-    green, meter, names_of, settle_runs, split, verdict,
+    Listed, ListingPhase, TipCheck, TipOutcome, TipRun, TipSet, TipVerifier, ancestor, candidate,
+    covered, green, meter, names_of, settle_runs, split, verdict,
 };
 use crate::server::Context;
 
@@ -30,10 +31,25 @@ fn count(len: usize) -> u32 {
 }
 
 impl TipVerifier {
-    /// Verifies one tip: runs what its set still needs, then moves `master`, reports failures
-    /// or waits. A round that ran sends the hub a record of where its time went.
     pub fn verify(&mut self, ctx: &Context, tip: &Commit) -> Result<TipOutcome> {
+        self.verify_selected(ctx, tip, None)
+    }
+
+    /// Runs the selected tip's checks, then moves master, reports failures or waits.
+    pub(super) fn verify_selected(
+        &mut self,
+        ctx: &Context,
+        tip: &Commit,
+        failed_descendant: Option<&Commit>,
+    ) -> Result<TipOutcome> {
         self.require_machine_on()?;
+        let last = ctx.git.tip(&ctx.config.repository.master)?;
+        if last != *tip
+            && let Some(descendant) = failed_descendant
+            && let Some(by) = ancestor::fallback_replacement(ctx, tip, descendant)?
+        {
+            return Ok(TipOutcome::Superseded { by });
+        }
         self.failed = None;
         self.checking = None;
         *self
@@ -42,20 +58,23 @@ impl TipVerifier {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         self.retry_for_stall = None;
         crate::steps::step(format!("verifying tip {tip}"));
-        let last = ctx.git.tip(&ctx.config.repository.master)?;
         self.master_at_start = Some(last.clone());
         let coverage = ctx.hub.tip_coverage()?;
         let scope = Scope::new(ctx, self, &last, tip, &coverage)?;
         if last == *tip && !scope.catch_up_only() {
             // `master` already holds the tip: another machine verified it, or someone pushed it
             // by hand. The hub records it, so that it and older tips stop showing as waiting.
-            let outcome = self.record_verified(ctx, tip, Vec::new(), None)?;
+            let outcome = self.record_verified(ctx, tip, Vec::new(), failed_descendant)?;
+            if let Some(descendant) = failed_descendant {
+                self.finish_fallback(ctx, tip, descendant, None)?;
+            }
             self.save(ctx);
             return Ok(outcome);
         }
         let (meter, metered) = meter::Meter::start(ctx);
         let mut tally = meter::Tally::default();
-        let outcome = self.verify_round(&metered, &last, tip, &scope, &mut tally);
+        let outcome =
+            self.verify_round(&metered, &last, tip, &scope, &mut tally, failed_descendant);
         self.checking = None;
         *self
             .superseded_since
@@ -63,10 +82,19 @@ impl TipVerifier {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         self.save(ctx);
         meter::send(ctx, &meter.finish(ctx, tip, &tally));
-        outcome
+        let outcome = outcome?;
+        if let Some(descendant) = failed_descendant
+            && matches!(
+                outcome,
+                TipOutcome::Verified | TipOutcome::VerifiedWithDeferrals { .. }
+            )
+        {
+            self.finish_fallback(ctx, tip, descendant, None)?;
+        }
+        Ok(outcome)
     }
 
-    /// [`TipVerifier::verify`] when the tip still has checks to run, counting runs and cache hits
+    /// Verifies a tip that still has checks to run, counting runs and cache hits
     /// in `tally`.
     #[allow(clippy::too_many_lines)]
     fn verify_round(
@@ -76,12 +104,17 @@ impl TipVerifier {
         tip: &Commit,
         scope: &Scope,
         tally: &mut meter::Tally,
+        failed_descendant: Option<&Commit>,
     ) -> Result<TipOutcome> {
         self.own_outputs.clear();
         self.reverted.clear();
         self.round_builds.clear();
         self.listed.clear();
         self.send_reverts(ctx);
+        let replaced_fallback = || match failed_descendant {
+            Some(descendant) => ancestor::fallback_replacement(ctx, tip, descendant),
+            None => Ok(None),
+        };
         let mut verdicts = HashMap::new();
         let mut pending_green = None;
         let mut listing = if ctx.config.repository.green.is_some() {
@@ -120,6 +153,9 @@ impl TipVerifier {
             tally.cached = tally.cached.saturating_add(count(verdicts.len() - before));
             require_running()?;
             if let Some(by) = candidate::ends_checks(ctx, tip, &self.superseded_since) {
+                return Ok(TipOutcome::Superseded { by });
+            }
+            if let Some(by) = replaced_fallback()? {
                 return Ok(TipOutcome::Superseded { by });
             }
             if last != tip && !green::advance_if_ready(ctx, tip, &checks, &unlisted, &verdicts) {
@@ -373,7 +409,9 @@ impl TipVerifier {
         if let Some((builds, unlisted_builds)) = pending_green {
             Self::fill_from_cache(ctx, &builds, &mut verdicts)?;
             require_running()?;
-            green::advance_if_ready(ctx, tip, &builds, &unlisted_builds, &verdicts);
+            if replaced_fallback()?.is_none() {
+                green::advance_if_ready(ctx, tip, &builds, &unlisted_builds, &verdicts);
+            }
         }
         self.note_incomplete(ctx, tip, &checks, &verdicts, true);
         self.report_unlisted(ctx, tip, &unlisted);
@@ -471,14 +509,20 @@ impl TipVerifier {
                         commit: tip.clone(),
                         machine: ctx.machine.clone(),
                         state: TipState::Failed,
-                        regression_passes: (!passed.is_empty()).then_some(passed),
-                        failed_descendant: None,
+                        regression_passes: (failed_descendant.is_none() && !passed.is_empty())
+                            .then_some(passed),
+                        failed_descendant: failed_descendant.cloned(),
                         failure: Some(TipFailure {
                             checks: keys.clone(),
                             unverified_commits,
                         }),
                     })
-                    .and_then(|()| candidate::allow_newer(ctx, tip))
+                    .and_then(|()| {
+                        if failed_descendant.is_none() {
+                            candidate::allow_newer(ctx, TipCandidate::staging(tip.clone()))?;
+                        }
+                        Ok(())
+                    })
             };
             // Checks whose cache is disabled must run again to establish a new verdict.
             // Their older cached passes cannot end a search or requeue a settled tip.
@@ -569,8 +613,8 @@ impl TipVerifier {
                 .collect();
             let blame = self.blame_failed(ctx, last, tip, &regressions, &entries, true)?;
             recorded?;
-            let promoted = if blame.complete {
-                self.promote_ancestor(ctx, last, tip, &blame.culprits, &regressions)
+            let promoted = if failed_descendant.is_none() {
+                self.recover_ancestor(ctx, last, tip, &blame, &regressions)
                     .inspect_err(|error| {
                         eprintln!("ignite: tip {tip}: ancestor promotion: {error}");
                     })
@@ -590,6 +634,9 @@ impl TipVerifier {
                 &mut verdicts,
                 tally,
             );
+            if let Some(descendant) = failed_descendant {
+                self.finish_fallback(ctx, tip, descendant, Some(&blame))?;
+            }
             return Ok(TipOutcome::Failed {
                 checks: names_of(&failed),
                 promoted,
@@ -600,7 +647,11 @@ impl TipVerifier {
             self.save(ctx);
             let unrunnable = flagged?;
             if last != tip && (blocked_here || !unrunnable.is_empty()) {
-                candidate::allow_newer(ctx, tip)?;
+                let selected = failed_descendant.map_or_else(
+                    || TipCandidate::staging(tip.clone()),
+                    |descendant| TipCandidate::ancestor(tip.clone(), descendant.clone()),
+                );
+                candidate::allow_newer(ctx, selected)?;
             }
             waiting.sort();
             waiting.dedup();
@@ -612,6 +663,9 @@ impl TipVerifier {
         for names in deferred.values_mut() {
             names.sort();
             names.dedup();
+        }
+        if let Some(by) = replaced_fallback()? {
+            return Ok(TipOutcome::Superseded { by });
         }
         scope.record_deferrals(ctx, last, tip, &deferred)?;
         let regression_passes = checks
@@ -625,9 +679,9 @@ impl TipVerifier {
             .map(|check| check.key.clone())
             .collect();
         let outcome = if last == tip {
-            self.record_verified(ctx, tip, regression_passes, None)?
+            self.record_verified(ctx, tip, regression_passes, failed_descendant)?
         } else {
-            self.move_master(ctx, tip, regression_passes, None)?
+            self.move_master(ctx, tip, regression_passes, failed_descendant)?
         };
         if outcome != TipOutcome::Verified {
             return Ok(outcome);
@@ -647,21 +701,6 @@ impl TipVerifier {
         } else {
             TipOutcome::VerifiedWithDeferrals { checks: deferred }
         })
-    }
-
-    /// Cuts batches over the listing before omitting covered and switched-off checks, so that
-    /// every machine cuts them alike.
-    /// Saves that this round runs its own checks at `tip` before `master` moves, at once, so the
-    /// tip loop sees it while they run (see `round::checking`). A round still listing has
-    /// nothing to lose and gives way to a newer candidate as before.
-    fn start_checking(&mut self, ctx: &Context, tip: &Commit, scope: &Scope) {
-        if self.checking.is_none() && !scope.catch_up_only() {
-            self.checking = Some(state::RoundAt {
-                commit: tip.clone(),
-                round: crate::steps::current().and_then(|activity| activity.handle()),
-            });
-            self.save(ctx);
-        }
     }
 
     fn record_listing(&mut self, listing: &TipSet) {
@@ -747,74 +786,5 @@ impl TipVerifier {
     ) {
         tally.ran = tally.ran.saturating_add(count(runs.len()));
         settle_runs(checks, runs, verdicts, &mut self.own_outputs);
-    }
-
-    /// Moves `master` to a tip whose every check passed and records it as verified.
-    pub(super) fn move_master(
-        &mut self,
-        ctx: &Context,
-        tip: &Commit,
-        regression_passes: Vec<ResultKey>,
-        failed_descendant: Option<&Commit>,
-    ) -> Result<TipOutcome> {
-        let repository = &ctx.config.repository;
-        match ctx.git.push(&ctx.repo, tip, &repository.master)? {
-            Push::Pushed { .. } => {}
-            Push::Rejected { reason } => {
-                // Another machine may have verified a later tip and moved `master` past this
-                // one first. `master` then holds the tip already, so it is verified; reporting
-                // it as stuck would hold up every landing that waits for its result.
-                let moved_past = ctx
-                    .git
-                    .tip(&repository.master)
-                    .and_then(|master| ctx.git.is_ancestor(tip, &master))
-                    .unwrap_or(false);
-                if !moved_past {
-                    return Ok(self.master_stuck(ctx, tip, &reason));
-                }
-            }
-        }
-        self.record_verified(ctx, tip, regression_passes, failed_descendant)
-    }
-
-    /// Reports once that `master` refused the tip, and waits on it.
-    fn master_stuck(&mut self, ctx: &Context, tip: &Commit, reason: &str) -> TipOutcome {
-        // Typically `master` holds a commit `staging` lacks, such as a push by hand.
-        // Trying again gives the same answer, so the hub is told once.
-        let name = CheckName::new("tip:move-master")
-            .unwrap_or_else(|_| unreachable!("a family and a word make a check name"));
-        let output = format!(
-            "{} did not move to {tip}: {reason}",
-            ctx.config.repository.master
-        );
-        self.report_stuck(ctx, tip, &name, None, &output);
-        TipOutcome::Waiting {
-            checks: vec![name],
-            unrunnable: Vec::new(),
-        }
-    }
-
-    /// Records `tip` as verified with the hub and clears the waiting state.
-    fn record_verified(
-        &mut self,
-        ctx: &Context,
-        tip: &Commit,
-        regression_passes: Vec<ResultKey>,
-        failed_descendant: Option<&Commit>,
-    ) -> Result<TipOutcome> {
-        ctx.hub.tip_verified(&TipVerified {
-            commit: tip.clone(),
-            machine: ctx.machine.clone(),
-            state: TipState::Verified,
-            regression_passes: Some(regression_passes),
-            failure: None,
-            failed_descendant: failed_descendant.cloned(),
-        })?;
-        if failed_descendant.is_none() {
-            self.waiting_since.clear();
-            self.flagged.clear();
-            self.deferred.clear();
-        }
-        Ok(TipOutcome::Verified)
     }
 }

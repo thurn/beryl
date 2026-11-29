@@ -13,12 +13,14 @@ use ignite_core::protocol::hub::{
     TipUnclaimed, TipUnclaimedReply, TipVerified,
 };
 use ignite_core::time::Timestamp;
-use ignite_core::tipround::{TipCandidate, TipCandidateUpdate};
 
 use crate::hub::{meta, results::parse};
 use crate::{Result, StoreError};
 
-const CANDIDATE_KEY: &str = "tip_candidate";
+use super::tip_candidate::{CANDIDATE_KEY, see_candidate};
+pub use super::tip_candidate::{
+    allow_newer_candidate, candidate, update_candidate, update_legacy_candidate,
+};
 
 /// How long a claim holds its batch.
 pub const CLAIM_SECONDS: f64 = 900.0;
@@ -47,38 +49,6 @@ pub fn seen(conn: &Connection, commit: &str, now: Timestamp) -> Result<()> {
     Ok(())
 }
 
-pub fn candidate(conn: &Connection) -> Result<Option<TipCandidate>> {
-    meta::get(conn, CANDIDATE_KEY)
-}
-
-/// Lets the next tip round move past the current candidate once a regression or justiciar fix
-/// lands at `landed_commit`, so rounds do not keep starting on a pre-fix commit.
-pub fn allow_newer_candidate(conn: &Connection, landed_commit: &str) -> Result<()> {
-    if let Some(mut selected) =
-        candidate(conn)?.filter(|tip| tip.commit.as_str() != landed_commit && !tip.retry_on_new_tip)
-    {
-        selected.retry_on_new_tip = true;
-        meta::put(conn, CANDIDATE_KEY, &selected)?;
-    }
-    Ok(())
-}
-
-/// One machine's selection wins even when two machines fetch different staging tips.
-pub fn update_candidate(
-    conn: &mut Connection,
-    update: &TipCandidateUpdate,
-    now: Timestamp,
-) -> Result<bool> {
-    let transaction = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    if candidate(&transaction)? != update.expected {
-        return Ok(false);
-    }
-    seen(&transaction, update.replacement.commit.as_str(), now)?;
-    meta::put(&transaction, CANDIDATE_KEY, &update.replacement)?;
-    transaction.commit()?;
-    Ok(true)
-}
-
 /// Records failed required result keys. If this is the active candidate, it can give way to
 /// newer staging. A batch that finishes after replacement still belongs to its original tip.
 pub fn note_check_failures(conn: &mut Connection, report: &TipCheckFailures) -> Result<()> {
@@ -97,8 +67,11 @@ pub fn note_check_failures(conn: &mut Connection, report: &TipCheckFailures) -> 
         params![report.commit.as_str(), checks],
     )?;
     if recorded != 0
-        && let Some(mut selected) =
-            candidate(&tx)?.filter(|tip| tip.commit == report.commit && !tip.retry_on_new_tip)
+        && let Some(mut selected) = candidate(&tx)?.filter(|tip| {
+            tip.commit == report.commit
+                && !tip.retry_on_new_tip
+                && tip.failed_descendant().is_none()
+        })
     {
         selected.retry_on_new_tip = true;
         meta::put(&tx, CANDIDATE_KEY, &selected)?;
@@ -251,23 +224,28 @@ pub fn unclaimed(
 /// made the hub's upkeep blame silent machines for them. A recovered tip keeps its failure
 /// evidence, and a slower round cannot mark the verified commit failed again.
 pub fn verified(conn: &Connection, verified: &TipVerified, now: Timestamp) -> Result<()> {
-    if let Some(descendant) = &verified.failed_descendant {
-        // An ancestor can be recorded for the first time after the hub saw its descendant.
-        conn.execute(
-            "INSERT OR IGNORE INTO tips (commit_sha, seen, verified, state)
-             VALUES (?1, coalesce((SELECT seen FROM tips WHERE commit_sha = ?3), ?2), NULL, 'seen')",
-            params![verified.commit.as_str(), now.to_string(), descendant.as_str()],
-        )?;
+    let selected = if verified.failed_descendant.is_none() {
+        candidate(conn)?.filter(|selected| selected.commit == verified.commit)
     } else {
-        seen(conn, verified.commit.as_str(), now)?;
-    }
+        None
+    };
+    let failed_descendant = verified.failed_descendant.as_ref().or_else(|| {
+        selected
+            .as_ref()
+            .and_then(|selected| selected.failed_descendant())
+    });
+    see_candidate(conn, &verified.commit, failed_descendant, now)?;
     let finished = matches!(verified.state, TipState::Verified | TipState::Failed);
-    let passes = verified
-        .regression_passes
-        .as_ref()
-        .map(serde_json::to_string)
-        .transpose()
-        .map_err(|error| StoreError::Invalid(error.to_string()))?;
+    let passes = if failed_descendant.is_some() {
+        (verified.state == TipState::Verified).then(|| "[]".to_owned())
+    } else {
+        verified
+            .regression_passes
+            .as_ref()
+            .map(serde_json::to_string)
+            .transpose()
+            .map_err(|error| StoreError::Invalid(error.to_string()))?
+    };
     let failure = verified
         .failure
         .as_ref()
@@ -297,7 +275,7 @@ pub fn verified(conn: &Connection, verified: &TipVerified, now: Timestamp) -> Re
             failure,
         ],
     )?;
-    if finished && updated != 0 && verified.failed_descendant.is_none() {
+    if finished && updated != 0 && failed_descendant.is_none() {
         conn.execute(
             "UPDATE tips SET state = 'superseded'
              WHERE state IN ('seen', 'verifying')
@@ -445,6 +423,7 @@ mod tests {
     use super::*;
     use crate::hub;
     use ignite_core::ids::{CheckName, Commit, MachineId, TicketId};
+    use ignite_core::tipround::{TipCandidate, TipCandidateUpdate};
 
     fn at(seconds: f64) -> Timestamp {
         Timestamp::from_millis(0).plus_seconds(seconds)
@@ -597,24 +576,18 @@ mod tests {
     #[test]
     fn a_stale_round_cannot_replace_the_current_candidate() {
         let mut conn = hub::open_in_memory().unwrap();
-        let first = TipCandidate {
-            commit: Commit::new("aaaa").unwrap(),
-            retry_on_new_tip: false,
-        };
-        let newer = TipCandidate {
-            commit: Commit::new("bbbb").unwrap(),
-            retry_on_new_tip: false,
-        };
+        let first = TipCandidate::staging(Commit::new("bbbb").unwrap());
+        let earlier = TipCandidate::ancestor(Commit::new("aaaa").unwrap(), first.commit.clone());
         let select = |expected, replacement| TipCandidateUpdate {
             expected,
             replacement,
         };
         assert!(update_candidate(&mut conn, &select(None, first.clone()), at(1.0)).unwrap());
-        assert!(!update_candidate(&mut conn, &select(None, newer.clone()), at(2.0)).unwrap());
+        assert!(!update_candidate(&mut conn, &select(None, earlier.clone()), at(2.0)).unwrap());
         assert!(
             update_candidate(
                 &mut conn,
-                &select(Some(first.clone()), newer.clone()),
+                &select(Some(first.clone()), earlier.clone()),
                 at(3.0)
             )
             .unwrap()
@@ -633,7 +606,7 @@ mod tests {
             )
             .unwrap()
         );
-        assert_eq!(candidate(&conn).unwrap(), Some(newer));
+        assert_eq!(candidate(&conn).unwrap(), Some(earlier));
     }
 
     /// Tips 49a3e3b and 77fe5b6 stayed `verifying` for hours after a newer tip reached
@@ -702,7 +675,10 @@ mod tests {
             )
             .unwrap()
         };
-        assert_eq!(state("aaaa"), ("verified".to_owned(), at(10.0).to_string()));
+        assert_eq!(
+            state("aaaa"),
+            ("verified".to_owned(), at(9.999).to_string())
+        );
         assert_eq!(state("bbbb").0, "failed");
         assert_eq!(state("cccc").0, "seen");
     }

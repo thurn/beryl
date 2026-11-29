@@ -394,6 +394,7 @@ pub(super) fn select(ctx: &Context, tip: &Commit) {
                 replacement: TipCandidate {
                     commit: tip.clone(),
                     retry_on_new_tip: false,
+                    fallback: None,
                 },
             })
             .unwrap()
@@ -845,10 +846,12 @@ fn a_checking_round_stops_starting_families_after_the_grace_window() {
                     expected: Some(TipCandidate {
                         commit: old_tip.clone(),
                         retry_on_new_tip: false,
+                        fallback: None,
                     }),
                     replacement: TipCandidate {
                         commit: landed.clone(),
                         retry_on_new_tip: false,
+                        fallback: None,
                     },
                 })
                 .unwrap()
@@ -915,10 +918,12 @@ fn a_checking_round_stops_starting_families_when_superseded_by_a_revert() {
                     expected: Some(TipCandidate {
                         commit: old_tip.clone(),
                         retry_on_new_tip: false,
+                        fallback: None,
                     }),
                     replacement: TipCandidate {
                         commit: landed.clone(),
                         retry_on_new_tip: false,
+                        fallback: None,
                     },
                 })
                 .unwrap()

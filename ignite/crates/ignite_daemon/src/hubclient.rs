@@ -491,6 +491,18 @@ impl Hub for HubClient {
     }
 
     fn update_tip_candidate(&self, update: &TipCandidateUpdate) -> Result<bool> {
+        if update.replacement.fallback.is_some()
+            || update
+                .expected
+                .as_ref()
+                .is_some_and(|tip| tip.fallback.is_some())
+        {
+            // An older hub would accept the commit but discard the fallback's bounds.
+            return match self.post("/tips/candidate/fallback", update) {
+                Err(Error::NotFound(_)) => Ok(false),
+                reply => reply,
+            };
+        }
         match self.post("/tips/candidate/update", update) {
             // An older hub has no candidate slot. Keep verifying during a rolling upgrade.
             Err(Error::NotFound(_)) => Ok(true),

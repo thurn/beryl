@@ -80,6 +80,7 @@ pub fn handle(conn: &mut Connection, request: &Request, now: Timestamp) -> Optio
         | "/machines/storage-stuck"
         | "/tips/waiting"
         | "/tips/candidate/update"
+        | "/tips/candidate/fallback"
         | "/tips/coverage/update"
         | "/tips/budget"
         | "/tips/selection" => ("POST", true),
@@ -140,9 +141,13 @@ fn route(conn: &mut Connection, request: &Request, now: Timestamp) -> Result<Res
             }
             Ok(done())
         }
-        "/tips/candidate/update" => {
-            let updated = tips::update_candidate(conn, &body(request)?, now)
-                .map_err(|e| store_failure(&e))?;
+        "/tips/candidate/update" | "/tips/candidate/fallback" => {
+            let update = if request.path == "/tips/candidate/fallback" {
+                tips::update_candidate
+            } else {
+                tips::update_legacy_candidate
+            };
+            let updated = update(conn, &body(request)?, now).map_err(|e| store_failure(&e))?;
             Ok(Response::json(200, &json!(updated)))
         }
         "/tips/coverage" => {

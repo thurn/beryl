@@ -166,10 +166,7 @@ mod tests {
                 &mut conn,
                 &TipCandidateUpdate {
                     expected: None,
-                    replacement: TipCandidate {
-                        commit: newer.clone(),
-                        retry_on_new_tip: false
-                    },
+                    replacement: TipCandidate::staging(newer.clone()),
                 },
                 Timestamp::EPOCH
             )

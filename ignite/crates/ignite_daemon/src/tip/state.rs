@@ -20,7 +20,7 @@ use ignite_core::protocol::hub::{ResultKey, Reverted};
 use ignite_core::time::Timestamp;
 use ignite_store::local::tip_state;
 
-use super::TipVerifier;
+use super::{TipVerifier, coverage::Scope};
 use crate::server::Context;
 
 /// The fields of [`TipVerifier`] that outlive a round, as saved. Every field has a default, so
@@ -176,6 +176,18 @@ impl TipVerifier {
             rechecked: listed(self.rechecked.iter().cloned()),
             resting: self.resting.clone(),
             unsent_reverts: self.unsent_reverts.clone(),
+        }
+    }
+
+    /// Saves that the round has reached its own checks before master moves. The loop
+    /// gives these checks time to finish if a newer candidate appears.
+    pub(super) fn start_checking(&mut self, ctx: &Context, tip: &Commit, scope: &Scope) {
+        if self.checking.is_none() && !scope.catch_up_only() {
+            self.checking = Some(RoundAt {
+                commit: tip.clone(),
+                round: crate::steps::current().and_then(|activity| activity.handle()),
+            });
+            self.save(ctx);
         }
     }
 
