@@ -255,6 +255,10 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
             let pad = 2.0 * vfx::GRAVEYARD_WISPS_PAD * 63.0;
             Sweep::looped(1, (88.0 + pad) / (63.0 + pad))
         }
+        Vfx::StackCopy => {
+            let pad = 2.0 * vfx::STACK_COPY_PAD * 63.0;
+            Sweep::looped(1, (88.0 + pad) / (63.0 + pad))
+        }
         Vfx::ExileCastWisps => {
             let pad = 2.0 * vfx::EXILE_CAST_WISPS_PAD * 63.0;
             Sweep::looped(1, (88.0 + pad) / (63.0 + pad))
@@ -265,7 +269,7 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
 
 /// Every kind of `Vfx`, in the order of its discriminant. A new kind fails to compile in
 /// `sweep` until it is given a sweep there; add it here as well.
-const KINDS: [Vfx; 48] = [
+const KINDS: [Vfx; 49] = [
     Vfx::Chevron,
     Vfx::ChevronBlocked,
     Vfx::ShieldDome,
@@ -314,6 +318,7 @@ const KINDS: [Vfx; 48] = [
     Vfx::TransformFlare,
     Vfx::ExileCastWisps,
     Vfx::ChoiceFlash,
+    Vfx::StackCopy,
 ];
 
 /// How far an effect on `KNOWN` may change the table beyond what it did when listed, in levels

@@ -51,6 +51,8 @@ pub const SELECT_BURST_PAD: f32 = 0.32;
 pub const GRAVEYARD_WISPS_PAD: f32 = 0.18;
 /// Quad padding in card widths for the dark exile-casting wisps.
 pub const EXILE_CAST_WISPS_PAD: f32 = 0.30;
+/// Padding around a stack copy, in card widths. Matches `fx/stack_copy.wgsl`.
+pub const STACK_COPY_PAD: f32 = 0.14;
 /// Duration of a picked card's burst, in nanoseconds (1.1 s).
 pub const SELECT_BURST_NS: u64 = 1_100_000_000;
 /// Duration of the one-shot highlight appear pop, in nanoseconds (400 ms).

@@ -131,6 +131,8 @@ pub enum Vfx {
     ExileCastWisps = 46,
     /// A flash and curling wisps on a permanent affected by a resolving effect.
     ChoiceFlash = 47,
+    /// Cool haze and motes around a spell copy on the stack.
+    StackCopy = 48,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

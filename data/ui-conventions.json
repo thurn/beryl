@@ -1234,7 +1234,7 @@
     {
       "kind": "not-seen",
       "name": "A copy on the stack",
-      "rule": "It appears on the stack with no flight. None is seen."
+      "rule": "It appears on the stack with no flight. Its arrival is not seen. A spell copy on the stack has a blue haze and bright motes at its edges (tovCPHl-gOM 15:54.67 and 15:55.67)."
     },
     {
       "kind": "not-seen",
