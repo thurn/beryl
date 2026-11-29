@@ -95,12 +95,13 @@ impl<'a> Zones<'a> {
                     .is_some_and(|host| permanents.iter().any(|p| p.slot == host.slot))
             })
             .collect();
-        let attached = under
-            .iter()
-            .filter(|object| object.zone == ZoneName::Battlefield)
-            .count();
-        if attached > 1 {
-            // Stable, so the held cards keep their order before the attached ones.
+        if under.len() > 1
+            && under
+                .iter()
+                .any(|object| object.zone == ZoneName::Battlefield)
+        {
+            // Stable, so held cards keep their order. A lone attachment also follows
+            // them when a crowded row gathers both into one pile.
             under.sort_by_key(|object| {
                 (object.zone == ZoneName::Battlefield).then(|| {
                     self.battlefield
