@@ -13,7 +13,7 @@ fixed in the same session. Newest first.
   payment plans. A regression in `beryl_rules/src/tests/payment.rs` checks
   overflow from multiplication and from a triggered addition, then pays the cost
   after widening.
-  [Fix](https://github.com/thurn/beryl/commit/085296531ca649f05b4c7653a459449842ced4f0).
+  [Fix](https://github.com/thurn/beryl/commit/bdf0961d75f377ccf0546453665294a64d577fee).
 
 - **Wild Growth added mana when Reflecting Pool produced none.** The mana solver
   and priority activation counted fixed bonuses after a tap even when the
