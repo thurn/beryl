@@ -1414,15 +1414,21 @@ says what a player may do; an effect says what just happened, and is gone.
   soft ring. Drawn over its card. Beryl: 1000 ms, linear.
 - **counter-add-neg.** A harsher crimson-violet cross-flare, tight shockwave
   ring, and dark smoky wisps across the card when a harmful (-1/-1 style)
-  counter is added (0VsYGs88NXA 31:09.5; vfx_counter_spawn_neg). Drawn over its
-  card. Beryl: 500 ms, linear.
+  counter is added (vfx_counter_spawn_neg). The cited 0VsYGs88NXA 31:09.5
+  sequence selects a stun-counter ability and does not establish a
+  negative-counter burst. Drawn over its card. Beryl: 500 ms, linear.
 - **counter-remove.** A flash and expanding shockwave ring on the counter badge
   with outward sparks, wispy smoke, and tumbling shatter pieces when a counter
-  is removed (vfx_counter_removal). Drawn over its card. Beryl: 560 ms, linear.
+  is removed (vfx_counter_removal). In Arena, Walking Ballista loses counters
+  with a visible burst at its badge (gIhJjyoJ0_M 48:12.5 and 48:15.0); the
+  footage does not resolve every particle in the prefab. Drawn over its card.
+  Beryl: 560 ms, linear.
 - **shield-add.** A diamond flash, teal-cyan energy shockwave, sparks, and
   glowing shield emblem on the badge with a subtle teal card-rim pulse when a
-  shield counter is added (VFX_SNC_Shield_Counter_Add). Drawn over its card.
-  Beryl: 620 ms, linear.
+  shield counter is added (VFX_SNC_Shield_Counter_Add). A search of the indexed
+  Arena timelines and screen text for shield counters found no gameplay example,
+  so this appearance follows the prefab. Drawn over its card. Beryl: 620 ms,
+  linear.
 - **loyalty-up.** Five gold-white glow bits rise from the loyalty shield on a
   planeswalker's bottom-right corner along a thin vertical beam, with the
   shield's glow pulsing twice, when its loyalty goes up (0VsYGs88NXA 31:09.5;
@@ -1435,7 +1441,9 @@ says what a player may do; an effect says what just happened, and is gone.
   linear.
 - **shield-remove.** Ice-white crackle across a deep steel-blue shield emblem on
   the badge that splits into three flying shards and bits when a shield counter
-  is removed (VFX_SNC_Shield_Counter_Break). Drawn over its card. Beryl: 600 ms,
+  is removed (VFX_SNC_Shield_Counter_Break). A search of the indexed Arena
+  timelines and screen text for shield counters found no gameplay example, so
+  this appearance follows the prefab. Drawn over its card. Beryl: 600 ms,
   linear.
 - **choice-helpful.** A blue-white flash and curling wisps mark each permanent
   affected by a resolving effect. The group flashes together (FGsR_FGChOU
