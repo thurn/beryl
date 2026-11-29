@@ -307,3 +307,36 @@ fn a_run_without_a_hang_limit_is_stuck_at_45_minutes_and_told_how_to_declare_one
         );
     }
 }
+
+#[test]
+fn a_stuck_run_release_records_the_machine_handle_command_and_step() {
+    let (rig, fake) = waiting_on_run(Some(8 * 3600), Some("progress: game 9 of 2000"));
+    fake.set_check(&session("cli-claude-00000001"), SessionCheck::Idle);
+    rig.clock.advance(STUCK_STEP_S);
+    tick(&rig);
+    rig.clock.advance(IDLE_AFTER_MESSAGE_S);
+    tick(&rig);
+    let reasons = lock(&rig.host.release_reasons);
+    assert_eq!(reasons.len(), 1);
+    let (reason, cause) = &reasons[0];
+    assert_eq!(*cause, ReleaseCause::TakenBack);
+    for part in ["m-1", "R-1", "ignite run", "game 9 of 2000", "45 min"] {
+        assert!(reason.contains(part), "{part} missing from: {reason}");
+    }
+}
+
+#[test]
+fn a_stuck_command_without_a_handle_or_step_is_released() {
+    let (rig, fake) = waiting_on_test("wait L-1", None);
+    fake.set_check(&session("cli-claude-00000001"), SessionCheck::Idle);
+    rig.clock.advance(STUCK_COMMAND_S);
+    tick(&rig);
+    rig.clock.advance(IDLE_AFTER_MESSAGE_S);
+    tick(&rig);
+    let reasons = lock(&rig.host.release_reasons);
+    assert_eq!(reasons.len(), 1);
+    let (reason, cause) = &reasons[0];
+    assert_eq!(*cause, ReleaseCause::TakenBack);
+    assert!(reason.contains("m-1"), "{reason}");
+    assert!(reason.contains("ignite test"), "{reason}");
+}

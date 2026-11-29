@@ -221,6 +221,17 @@ impl HeadlessDispatch {
     /// Gives a ticket back, and returns the outcome for the daemon log.
     pub(super) fn release(&self, ctx: &Context, pool: &dyn CliPool, due: &DueRelease) -> String {
         let (session, ticket, reason) = (&due.session, &due.ticket, due.reason);
+        let detail = due.stuck.as_ref().map(|stuck| {
+            let handle = stuck
+                .handle
+                .as_ref()
+                .map_or_else(String::new, |handle| format!(" (handle {handle})"));
+            format!(
+                "{reason} on machine {}: {}{handle}",
+                ctx.machine, stuck.what
+            )
+        });
+        let reason = detail.as_deref().unwrap_or(reason);
         let released = match &due.stuck {
             Some(stuck) => self.host.release_if(session, ticket, reason, &|| match pool
                 .check(session)
