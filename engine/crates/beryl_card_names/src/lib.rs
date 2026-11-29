@@ -223,6 +223,27 @@ pub mod decks {
             ],
         ),
         (
+            "grants",
+            &[
+                names::GEMHIDE_SLIVER,
+                names::MUSCLE_SLIVER,
+                names::NECROTIC_SLIVER,
+                names::HARMONIC_SLIVER,
+                names::HIBERNATION_SLIVER,
+                names::ACIDIC_SLIVER,
+                names::CRYPTOLITH_RITE,
+                names::CHROMATIC_LANTERN,
+                names::HUMILITY,
+                names::OKO_THIEF_OF_CROWNS,
+                names::BLOOD_MOON,
+                names::PITHING_NEEDLE,
+                names::STIFLE,
+                names::PHANTASMAL_IMAGE,
+                names::DRESS_DOWN,
+                names::MOTHER_OF_RUNES,
+            ],
+        ),
+        (
             "designations",
             &[
                 names::WIZARD_CLASS,

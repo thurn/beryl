@@ -8,6 +8,18 @@
       ]
     }
   ],
+  "Acidic Sliver": [
+    {
+      "published_at": "2013-07-01",
+      "hash": "1eda39fd19f4",
+      "covered": "Filter::Subtype"
+    },
+    {
+      "published_at": "2013-07-01",
+      "hash": "4c5c9cebfd46",
+      "covered": "Two granting Slivers make a third Sliver's enters trigger fire twice"
+    }
+  ],
   "Adventurous Eater // Have a Bite": [
     {
       "published_at": "2026-03-20",
@@ -777,6 +789,15 @@
       "covered": "Keywords::CONVOKE"
     }
   ],
+  "Chromatic Lantern": [
+    {
+      "published_at": "2018-10-05",
+      "hash": "ad87437fb1d0",
+      "scenario": [
+        "A land keeps its own activated ability under Chromatic Lantern"
+      ]
+    }
+  ],
   "Chronicler of Heroes": [
     {
       "published_at": "2017-11-17",
@@ -844,6 +865,13 @@
       "scenario": [
         "Control Magic doesn't take the Auras on the creature"
       ]
+    }
+  ],
+  "Cryptolith Rite": [
+    {
+      "published_at": "2016-04-08",
+      "hash": "9f766954ded1",
+      "covered": "Two Gemhide Slivers offer one mana option for a Sliver"
     }
   ],
   "Crystal Spray": [
@@ -1372,6 +1400,18 @@
       ]
     }
   ],
+  "Gemhide Sliver": [
+    {
+      "published_at": "2013-07-01",
+      "hash": "1eda39fd19f4",
+      "covered": "Filter::Subtype"
+    },
+    {
+      "published_at": "2013-07-01",
+      "hash": "4c5c9cebfd46",
+      "covered": "Two granting Slivers make a third Sliver's enters trigger fire twice"
+    }
+  ],
   "Gemrazer": [],
   "Gisela, the Broken Blade": [
     {
@@ -1482,6 +1522,18 @@
       "scenario": [
         "Haunted Fengraf can return a creature card put into the graveyard in response"
       ]
+    }
+  ],
+  "Hibernation Sliver": [
+    {
+      "published_at": "2013-07-01",
+      "hash": "17557d61f930",
+      "covered": "Filter::Subtype"
+    },
+    {
+      "published_at": "2013-07-01",
+      "hash": "d41b3261981c",
+      "covered": "Two granting Slivers make a third Sliver's enters trigger fire twice"
     }
   ],
   "Humility": [
@@ -2212,6 +2264,34 @@
   ],
   "Mister Immortal": [],
   "Mother of Runes": [],
+  "Muscle Sliver": [
+    {
+      "published_at": "2013-07-01",
+      "hash": "4c5c9cebfd46",
+      "scenario": [
+        "A damaged Sliver dies when Muscle Sliver's bonus ends"
+      ]
+    },
+    {
+      "published_at": "2013-07-01",
+      "hash": "1eda39fd19f4",
+      "covered": "Filter::Subtype"
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "93c6e11ff293",
+      "scenario": [
+        "A damaged Sliver dies when Muscle Sliver's bonus ends"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "37c2fdf8a638",
+      "scenario": [
+        "A damaged Sliver dies when Muscle Sliver's bonus ends"
+      ]
+    }
+  ],
   "Mystic Sanctuary": [
     {
       "published_at": "2019-10-04",
@@ -2241,6 +2321,18 @@
       "published_at": "2011-01-01",
       "hash": "819d090fa69e",
       "covered": "Lends::Activated"
+    }
+  ],
+  "Necrotic Sliver": [
+    {
+      "published_at": "2013-07-01",
+      "hash": "4c5c9cebfd46",
+      "covered": "Two granting Slivers make a third Sliver's enters trigger fire twice"
+    },
+    {
+      "published_at": "2013-07-01",
+      "hash": "1eda39fd19f4",
+      "covered": "Filter::Subtype"
     }
   ],
   "Notion Thief": [

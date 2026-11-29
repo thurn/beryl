@@ -641,9 +641,9 @@ gathan-raiders/discarding-the-last-card-to-turn-the-raiders-up-gives-them-hellbe
 gathan-raiders/discarding-the-last-card-to-turn-the-raiders-up-gives-them-hellbent-0
 gathan-raiders/drawing-a-card-makes-marked-damage-lethal-to-the-raiders
 gemhide-sliver/a-sliver-that-entered-this-turn-cannot-tap-for-granted-mana
+gemhide-sliver/an-image-of-gemhide-grants-itself-mana-after-the-original-leaves
 gemhide-sliver/an-opponents-sliver-has-the-granted-mana-ability-and-its-controller-uses-it
-gemhide-sliver/generated-1-cast-from-hand
-gemhide-sliver/generated-2-cast-from-hand-with-filter-partners
+gemhide-sliver/five-different-slivers-grant-their-abilities-to-each-other
 gemhide-sliver/granted-mana-from-gemhide-sliver-pays-for-a-spell
 gemhide-sliver/two-gemhide-slivers-offer-one-mana-option-for-a-sliver
 gemrazer/glasspool-mimic-copying-gemrazers-merged-creature-has-both-cards-abilities
@@ -1135,7 +1135,7 @@ mother-of-runes/protection-from-white-makes-a-white-aura-fall-off-ask-4
 mother-of-runes/protection-from-white-makes-a-white-aura-fall-off-bounced-2
 mountain/generated-1-play-from-hand
 mountain/generated-3-cast-wetland-sambar-paying-beside-island
-muscle-sliver/generated-2-cast-from-hand-with-filter-partners
+muscle-sliver/a-damaged-sliver-dies-when-muscle-slivers-bonus-ends
 mystic-gate/cannot-cast-a-white-spell-by-itself
 mystic-sanctuary/in-a-shared-game-chooses-among-instants-and-sorceries-in-the-shared-graveyard
 mystic-sanctuary/in-a-shared-game-chooses-among-instants-and-sorceries-in-the-shared-graveyard-0

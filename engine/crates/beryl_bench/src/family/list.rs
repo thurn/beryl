@@ -54,6 +54,25 @@ pub const FAMILIES: &[Family] = &[
             (5, names::FOREST, names::ISLAND),
         ],
     },
+    // Slivers grant abilities to each other. Forests and Swamps let the deck cast them.
+    Family {
+        name: "grants",
+        board_groups: &[],
+        swaps: &[
+            (1, names::GEMHIDE_SLIVER, names::COUNTERSPELL),
+            (1, names::GEMHIDE_SLIVER, names::NO_MORE_LIES),
+            (1, names::GEMHIDE_SLIVER, names::THIRST_FOR_DISCOVERY),
+            (1, names::MUSCLE_SLIVER, names::STOCK_UP),
+            (1, names::MUSCLE_SLIVER, names::DAMN),
+            (1, names::MUSCLE_SLIVER, names::FRACTURED_IDENTITY),
+            (1, names::NECROTIC_SLIVER, names::REPRIEVE),
+            (1, names::HARMONIC_SLIVER, names::OUST),
+            (1, names::HIBERNATION_SLIVER, names::PORTABLE_HOLE),
+            (1, names::ACIDIC_SLIVER, names::WINDS_OF_ABANDON),
+            (4, names::FOREST, names::ISLAND),
+            (2, names::SWAMP, names::PLAINS),
+        ],
+    },
     // Cheap creatures give convoke spells bodies to tap. Forests and Mountains let the
     // green and red spells be cast alongside the white and blue cards in the deck.
     Family {

@@ -313,9 +313,8 @@ class Cards:
         return len(mana) > 1 or (bool(mana) and source in self.modal_back)
 
     def change_land_types(self) -> bool:
-        """Whether a card the scenario names sets or adds basic land types, as Blood Moon or
-        Urborg: a land may then tap for mana its own text doesn't write, so no payment's
-        mana ability can be named from a land's text."""
+        """Whether a card changes land types, so a land may tap for mana its text does not
+        name and a payment's mana ability cannot be named from its text."""
         return any(
             a.get("changes_land_types")
             for faces in self.faces.values()
@@ -324,8 +323,7 @@ class Cards:
         )
 
     def sacrificed_for_mana_of_any_color(self, source: str) -> bool:
-        """Whether `source` makes mana by sacrificing itself for one of several colors, the
-        color of which XMage asks and Beryl's trace does not record."""
+        """Whether `source` sacrifices itself for a color the trace does not record."""
         for a in self.abilities(source):
             if a["kind"] != "Mana":
                 continue
@@ -337,21 +335,23 @@ class Cards:
         return False
 
     def restricted_mana(self, source: str) -> bool:
-        """Whether a mana ability of `source` makes mana that remembers a restriction, "Spend
-        this mana only ...", as Cavern of Souls' colored mana: the oracles ask which of its
-        abilities to activate and the color, which the trace's `mana` records."""
+        """Whether `source` makes restricted mana, whose ability and color the oracles ask
+        for and the trace records, as with Cavern of Souls' colored mana."""
         return any(
             a["kind"] == "Mana" and a.get("restricted") for a in self.abilities(source)
         )
 
-    def made_text(self, source: str, made: Json) -> str | None:
-        """Start of the mana ability text on `source` (or granted in the scenario) that made
-        `made`: `{T}`-only, matching restriction, making one color or one mana of any color.
+    def made_text(
+        self, source: str, made: Json, *, grants_first: bool = False
+    ) -> str | None:
+        """Start of the `{T}`-only ability text that made `made`, including grants in the
+        scenario. It matches the restriction and makes one color or one mana of any color.
         """
         color = cast(str, made["color"])
         made_amount = cast(int, made.get("amount", 1))
         granted = [g for _, gs in self.grants for g in gs]
-        for a in self.abilities(source) + granted:
+        abilities = self.abilities(source)
+        for a in (granted + abilities if grants_first else abilities + granted):
             if a["kind"] != "Mana" or bool(a.get("restricted")) != made["restricted"]:
                 continue
             if a.get("cost") != {"parts": [{"action": "Tap", "of": "This"}]}:

@@ -153,6 +153,24 @@ def test_a_source_of_restricted_mana_taps_by_the_ability_that_made_it() -> None:
     assert cavern.made_text("Gadget", made) is None
 
 
+def test_a_grant_can_be_replayed_when_a_land_type_change_removes_printed_mana() -> None:
+    grant = mana(0, "White", "Blue", "Black", "Red", "Green")
+    cards = Cards(
+        {
+            "Gadget": card(mana(0, "White")),
+            "Granter": {
+                "faces": [{"name": "Granter", "abilities": [], "grants": [grant]}]
+            },
+        }
+    )
+    made: Json = {"source": "Gadget", "color": "White", "restricted": False}
+    assert cards.made_text("Gadget", made) == "{T}: Add {W}"
+    assert (
+        cards.made_text("Gadget", made, grants_first=True)
+        == "{T}: Add one mana of any color"
+    )
+
+
 def test_made_text_distinguishes_mana_amount() -> None:
     # A depletion land like Svyelunite Temple makes {U} on {T} or {U}{U} on {T}, Sacrifice:
     # made_text matches only the {T} ability when amount is 1, and None when amount is 2.

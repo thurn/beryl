@@ -28,6 +28,41 @@ pub mod scenarios {
     use crate::prelude::*;
 
     pub const SCENARIOS: &[Scenario] = &[
+        // CR 613.1f adds the mana ability without removing the land's other abilities.
+        Scenario::new("A land keeps its own activated ability under Chromatic Lantern")
+            .interaction(&[Card::ThespiansStage])
+            .battlefield(
+                P0,
+                &[
+                    Card::ChromaticLantern,
+                    Card::ThespiansStage,
+                    Card::Island,
+                    Card::Island,
+                ],
+            )
+            .actions(&[
+                ME.has_subtype(Card::ThespiansStage, Subtype::Island, false),
+                ME.has_subtype(Card::Island, Subtype::Island, true),
+                ME.activates(Card::ThespiansStage, 1),
+                ME.targets(Card::Island),
+                Resolve,
+                ME.controls(Card::Island, 3),
+            ]),
+        // CR 613.1d applies the type change before CR 613.1f grants abilities.
+        Scenario::new("Blood Moon leaves the Lantern's granted mana ability on a Mountain")
+            .interaction(&[Card::BloodMoon])
+            .battlefield(P0, &[Card::ChromaticLantern, Card::BloodMoon, Card::Tundra])
+            .hand(P0, &[Prop::GreenWhiteCreature])
+            .actions(&[
+                ME.has_subtype(Card::Tundra, Subtype::Mountain, true),
+                ME.has_subtype(Card::Tundra, Subtype::Island, false),
+                ME.has_subtype(Card::Tundra, Subtype::Plains, false),
+                ME.casts(Prop::GreenWhiteCreature),
+                Resolve,
+                ME.tapped(Card::Tundra, 1),
+                ME.tapped(Card::ChromaticLantern, 1),
+                ME.controls(Prop::GreenWhiteCreature, 1),
+            ]),
         Scenario::new("Chromatic Lantern taps for white mana to cast a white spell")
             .interaction(&[Card::HolyStrength])
             .battlefield(P0, &[Card::ChromaticLantern, Prop::Vanilla])

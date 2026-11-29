@@ -36,6 +36,7 @@ pub(super) fn cut(t: &GameTable, family: &InTable, seed: u64, out: &mut Vec<Stat
             !family.lent_abilities || has_lending(&s, t, true) || has_lending(&s, t, false);
         if s.turn().number() >= next_turn
             && lending
+            && s.grant_rows().len() >= family.min_grants
             && if family.hand {
                 hand::eligible(&s, t, family)
             } else if family.board_groups.is_empty() {

@@ -180,3 +180,19 @@ fn doubling_corpus_has_both_replacements_and_counter_or_token_makers() {
         }));
     }
 }
+
+/// The grants workload must include a board where several grant effects coexist.
+#[test]
+fn grants_corpus_has_several_grants() {
+    let w = FamilyWorkload::new("grants");
+    assert_eq!(w.positions.len(), POSITIONS, "the grants corpus is short");
+    let paired = roll_paired(&w);
+    assert!(
+        paired.skipped * 10 <= paired.paired + paired.skipped,
+        "{paired:?}"
+    );
+    assert!(
+        w.positions.iter().all(|s| s.grant_rows().len() >= 4),
+        "a grants corpus position has fewer than four granting effects"
+    );
+}

@@ -25,6 +25,31 @@ pub mod scenarios {
     use crate::prelude::*;
 
     pub const SCENARIOS: &[Scenario] = &[
+        // CR 603.2: "Whenever a game event or game state matches a triggered ability's
+        // trigger event, that ability automatically triggers." Each grant triggers separately.
+        Scenario::new("A second Harmonic Sliver enters with two granted triggers")
+            .battlefield(
+                P0,
+                &[
+                    Card::HarmonicSliver,
+                    Card::Forest,
+                    Card::Forest,
+                    Card::Plains,
+                ],
+            )
+            .hand(P0, &[Card::HarmonicSliver])
+            .battlefield(P1, &[Prop::Artifact, Card::Ornithopter])
+            .actions(&[
+                ME.casts(Card::HarmonicSliver),
+                Resolve,
+                ME.targets(Prop::Artifact),
+                ME.targets(Card::Ornithopter),
+                stack(2),
+                Resolve,
+                Resolve,
+                THEM.controls(Prop::Artifact, 0),
+                THEM.controls(Card::Ornithopter, 0),
+            ]),
         // The trigger destroys, and a regeneration shield saves its target. P1 keeps a second
         // shield so that they still have something to do once the first resolves.
         Scenario::new("Harmonic Sliver's trigger allows its target to regenerate")

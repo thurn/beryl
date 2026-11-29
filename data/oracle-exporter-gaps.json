@@ -352,5 +352,11 @@
     "card": "Doubling Season",
     "scenario": "Doubling Season and Parallel Lives make four tokens",
     "gap": "XMage asks which of the two equivalent token replacement effects to apply first; Beryl omits that choice because either order gives the same result."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Harmonic Sliver",
+    "scenario": "A second Harmonic Sliver enters with two granted triggers",
+    "gap": "XMage asks its player to order two instances of the same triggered ability from one source, which Beryl puts on the stack without asking, so the exporter has no decision to answer it with."
   }
 ]

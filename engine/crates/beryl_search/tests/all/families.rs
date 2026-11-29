@@ -432,3 +432,9 @@ fn a_dragon_exiling_more_than_small_holds_plays_on_in_large() {
 fn lent_abilities() {
     family("lent-abilities");
 }
+
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
+fn grants() {
+    family("grants");
+}

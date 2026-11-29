@@ -39,8 +39,9 @@ use beryl_engine::card::{
 };
 use beryl_engine::state::{Affects, Payload};
 use beryl_engine::{
-    CardIx, Choice, Decision, Format, GameTable, Observation, Outcome, Profile, Replay, Scratch,
-    StallReason, State, Step, Stops, Zone, apply, apply_decided, next, observe, rederive,
+    CardIx, Choice, Decision, DecisionKind, Format, GameTable, Observation, Outcome, Profile,
+    Replay, Scratch, StallReason, State, Step, Stops, Zone, apply, apply_decided, next, observe,
+    rederive,
 };
 use beryl_search::{Agent, AgentDecision, GreedyAgent, Inline, RolloutPolicy};
 use beryl_session::save::Chosen;
@@ -189,6 +190,8 @@ pub struct InTable {
     /// Keep lending positions only when an activated ability is actually lent.
     pub lent_abilities: bool,
     board_groups: &'static [&'static [&'static str]],
+    /// Minimum grant rows required in a sampled position.
+    pub min_grants: usize,
 }
 
 impl InTable {
@@ -217,6 +220,7 @@ impl InTable {
                 hand: family.name == "convoke",
                 lent_abilities: family.name == "lent-abilities",
                 board_groups: family.board_groups,
+                min_grants: if family.name == "grants" { 4 } else { 0 },
             },
         )
     }
@@ -478,7 +482,19 @@ fn pair(
         return false;
     }
     let tc = &w.control_table;
-    let Step::Decide(dc) = next(sc, tc, xc, a) else {
+    // A grant can make priority a decision on the present side even when the control
+    // would pass silently. Expose that pass while matching; restore the profile before
+    // measuring the transition so both sides advance under the same stops.
+    let profile = sc.profile();
+    if d.kind == DecisionKind::Priority {
+        sc.set_profile(Profile {
+            full_control: Some(d.decider),
+            ..profile
+        });
+    }
+    let step = next(sc, tc, xc, a);
+    sc.set_profile(profile);
+    let Step::Decide(dc) = step else {
         return false;
     };
     let Some(cc) = Chosen::new(&w.table, s, d, c).find(tc, sc, &dc) else {

@@ -446,5 +446,12 @@
     "scenario": "A creature card exiled fires the reflexive trigger and puts a counter on the target",
     "cr": "CR 603.12 (https://yawgatog.com/resources/magic-rules/#R60312): \"A resolving spell or ability may allow or instruct a player to take an action and create a triggered ability that triggers 'when [a player] [does or doesn't]' take that action or 'when [something happens] this way.' These reflexive triggered abilities follow the rules for delayed triggered abilities (see rule 603.7), except that they're checked immediately after being created and trigger based on whether the trigger event or events occurred earlier during the resolution of the spell or ability that created them.\"",
     "reason": "Forge does not put the reflexive triggered ability onto the stack as a separate object after the activated ability resolves."
+  },
+  {
+    "oracle": "forge",
+    "card": "Chromatic Lantern",
+    "scenario": "Blood Moon leaves the Lantern's granted mana ability on a Mountain",
+    "cr": "CR 613.1f (https://yawgatog.com/resources/magic-rules/#R6131f): \"Layer 6: Ability-adding effects, keyword counters, ability-removing effects, and effects that say an object can't have an ability are applied.\"",
+    "reason": "Forge does not cast the green-white spell using mana granted to the Mountain by Chromatic Lantern; Beryl and XMage both cast it."
   }
 ]
