@@ -244,7 +244,7 @@ impl<L: Layout> State<L> {
         for slot in L::Slot::all() {
             let object = self.object(slot);
             if object != &Object::EMPTY {
-                fits_number::<M::Count>("marked damage", object.damage.to_i64())?;
+                fits_number::<M::Count>("marked damage", object.damage().to_i64())?;
                 object.counters.fits::<M>()?;
             }
         }

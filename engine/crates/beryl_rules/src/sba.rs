@@ -1,6 +1,6 @@
 //! State-based actions (architecture §8.4).
 //!
-//! Implements: CR 104.2a, CR 104.3a, CR 104.4a, CR 704.3, CR 704.5a, CR 704.5b, CR 704.5d, CR 704.5e, CR 704.5f, CR 704.5g, CR 704.5i, CR 704.5j, CR 704.5m, CR 704.5n, CR 704.5s
+//! Implements: CR 104.2a, CR 104.3a, CR 104.4a, CR 704.3, CR 704.5a, CR 704.5b, CR 704.5d, CR 704.5e, CR 704.5f, CR 704.5g, CR 704.5h, CR 704.5i, CR 704.5j, CR 704.5m, CR 704.5n, CR 704.5s
 
 use beryl_kernel::Attachment;
 use beryl_kernel::format::Format;
@@ -51,10 +51,14 @@ pub(crate) fn check<L: Layout>(
     // State triggers are no state-based actions (see CR 603.8: "Note that state triggers aren't the
     // same as state-based actions."), but they are found at the same moments.
     crate::stack::trigger::match_states(s, t)?;
-    let (graveyard, tokens, legendary) = doomed(s, t);
-    // One table test skips both scans in games without these state-based actions.
-    let extra = if t.can_either(Capability::AttachmentStateChecks, Capability::Saga) {
-        read_equipment_and_sagas(s, t)
+    let (mut graveyard, tokens, legendary) = doomed(s, t);
+    // One table test skips these scans in games without these state-based actions.
+    let extra = if t.can_any([
+        Capability::AttachmentStateChecks,
+        Capability::Saga,
+        Capability::Deathtouch,
+    ]) {
+        read_additional_actions(s, t, &mut graveyard)
     } else {
         Extra::default()
     };
@@ -116,6 +120,9 @@ fn perform<L: Layout>(
     } else {
         Bitboard::EMPTY
     };
+    if t.can(Capability::Deathtouch) {
+        s.clear_deathtouch_damage(graveyard);
+    }
     let mut loose = s.permanents_in(loose);
     while let Some(equipment) = s.next_permanent(&mut loose) {
         s.unattach(equipment);
@@ -285,8 +292,8 @@ fn expired_tokens<L: Layout>(s: &State<L>, candidates: Bitboard<L::Slot>) -> Bit
     })
 }
 
-/// Those of `graveyard`, the permanents [`doomed`] found, that go there only because they are
-/// destroyed for lethal damage (CR 704.5g), which a regeneration shield may replace. A
+/// The permanents going to the graveyard only because they are destroyed for lethal damage
+/// or deathtouch (CR 704.5g–h), which a regeneration shield may replace. A
 /// creature with toughness 0 is put into its owner's graveyard and not destroyed
 /// ([CR 704.5f](https://yawgatog.com/resources/magic-rules/#R7045f)), and neither is an
 /// Aura attached to nothing or a planeswalker with no loyalty, so no shield saves them.
@@ -302,17 +309,55 @@ fn destroyed_for_damage<L: Layout>(
         let unattached = aura.of(d.subtypes) && o.attachment().is_none();
         let no_loyalty = d.types.contains(Types::PLANESWALKER)
             && beryl_kernel::Number::is_zero(o.counters().loyalty);
-        lethal_damage(d, o) && !unattached && !no_loyalty
+        (lethal_damage(d, o) || deathtouch_damage(d, o)) && !unattached && !no_loyalty
     })
 }
 
-/// Finds illegal attachments and completed Sagas when the game may have them.
+/// Under [CR 704.5h], "If a creature has toughness greater than 0, and it’s been dealt damage by a
+/// source with deathtouch since the last time state-based actions were checked, that creature is
+/// destroyed. Regeneration can replace this event."
 ///
-/// CR 704.5s: "... that Saga’s controller sacrifices it." Both conditions are read before
-/// the game changes any permanent.
+/// [CR 704.5h]: https://yawgatog.com/resources/magic-rules/#R7045h
+fn deathtouch_damage<L: Layout>(d: &Derived<L>, o: &Object<L>) -> bool {
+    use beryl_kernel::Number as _;
+    let toughness = d.toughness;
+    d.types.contains(Types::CREATURE) && toughness > L::Pt::ZERO && o.took_deathtouch_damage()
+}
+
+/// Collects a check's deathtouch destructions and consumes marks on the objects that survive.
+/// The destruction path consumes the rest after checking whether they can regenerate.
+fn check_deathtouch<L: Layout>(s: &mut State<L>, graveyard: &mut Bitboard<L::Slot>) {
+    let mut survivors = s
+        .phased_out()
+        .filter(|slot| s.object(slot).took_deathtouch_damage());
+    for (slot, d) in s.permanents_with_derived() {
+        let object = s.object(slot);
+        if object.took_deathtouch_damage() {
+            if deathtouch_damage(d, object) && !d.keywords.contains(Keywords::INDESTRUCTIBLE) {
+                graveyard.insert(slot);
+            } else {
+                survivors.insert(slot);
+            }
+        }
+    }
+    s.clear_deathtouch_damage(survivors);
+}
+
+/// Finds deathtouch destructions, illegal attachments and completed Sagas when the game
+/// may have them.
+///
+/// CR 704.5s: "... that Saga’s controller sacrifices it." The conditions are read before
+/// the game performs any of these actions.
 #[cold]
 #[inline(never)]
-fn read_equipment_and_sagas<L: Layout>(s: &State<L>, t: &GameTable) -> Extra<L> {
+fn read_additional_actions<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    graveyard: &mut Bitboard<L::Slot>,
+) -> Extra<L> {
+    if t.can(Capability::Deathtouch) {
+        check_deathtouch(s, graveyard);
+    }
     let loose = if t.can(Capability::AttachmentStateChecks) {
         attached_illegally(s, t)
     } else {

@@ -147,7 +147,7 @@ impl<L: Layout> State<L> {
         o.zone = to;
         o.base_controller = o.pile_seat();
         o.flags = o.flags.kept_across_zones();
-        o.damage = <L::Count as crate::layout::Number>::ZERO;
+        o.damage = crate::object::MarkedDamage::NONE;
         // See [CR 122.2](https://yawgatog.com/resources/magic-rules/#R1222): "Counters on an
         // object are not retained if that object moves from one zone to another." Those of
         // the table's kinds ended with what the stores hold.
@@ -595,7 +595,7 @@ impl<L: Layout> State<L> {
             Object {
                 incarnation: 0,
                 timestamp: 0,
-                battlefield_index: 0,
+                battlefield_index: L::Index::default(),
                 ..o.clone()
             },
             permanent,

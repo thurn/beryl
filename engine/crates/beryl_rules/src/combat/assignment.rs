@@ -3,7 +3,7 @@
 //!
 //! [CR 510]: https://yawgatog.com/resources/magic-rules/#R510
 //!
-//! Implements: CR 510, CR 702.4, CR 702.19b, CR 702.19d
+//! Implements: CR 510, CR 702.2c, CR 702.4, CR 702.19b, CR 702.19d
 
 use super::{banding, damage};
 use super::{blockers_of, has, in_combat_now};
@@ -81,8 +81,16 @@ pub(super) fn power<L: Layout>(s: &State<L>, slot: L::Slot) -> L::Count {
 /// it (see [CR 120.6]): "If the total damage marked on a creature is greater than or equal to its
 /// toughness, that creature has been dealt lethal damage". At least 1.
 ///
+/// Under [CR 702.2c], "Any nonzero amount of combat damage assigned to a creature by a source with
+/// deathtouch is considered to be lethal damage for the purposes of determining if excess damage
+/// is being dealt."
+///
 /// [CR 120.6]: https://yawgatog.com/resources/magic-rules/#R1206
-pub(super) fn lethal_damage<L: Layout>(s: &State<L>, slot: L::Slot) -> L::Count {
+/// [CR 702.2c]: https://yawgatog.com/resources/magic-rules/#R7022c
+fn lethal_damage<L: Layout>(s: &State<L>, slot: L::Slot, deathtouch: bool) -> L::Count {
+    if deathtouch {
+        return L::Count::ONE;
+    }
     let left = s.derived(slot).toughness.to_i64() - s.object(slot).damage().to_i64();
     L::Count::try_from_i64(left.max(1)).expect("positive toughness fits the layout's count")
 }
@@ -176,9 +184,10 @@ fn division<L: Layout>(
     s: &State<L>,
     source: L::Slot,
     lethal: &[LethalAssignment<L>],
+    deathtouch: bool,
 ) -> (Bitboard<L::Slot>, Bitboard<L::Slot>, u64) {
     let killed = lethal_targets(source, lethal);
-    let spent: u64 = killed.sum(|slot| u64::from(lethal_damage(s, slot).to_u32()));
+    let spent: u64 = killed.sum(|slot| u64::from(lethal_damage(s, slot, deathtouch).to_u32()));
     let left = u64::from(power(s, source).to_u32()) - spent;
     (killed, recipients(s, source) & !killed, left)
 }
@@ -255,13 +264,15 @@ pub(crate) fn division_decision<L: Layout>(
     source: L::Slot,
     lethal_picks: &[LethalAssignment<L>],
 ) -> Result<Decision<L>, Full> {
-    let (killed, unpicked, left) = division(s, source, lethal_picks);
-    let absorbable: u64 = unpicked.sum(|slot| u64::from(lethal_damage(s, slot).to_u32()) - 1);
+    let deathtouch = has(s, source, Keywords::DEATHTOUCH);
+    let (killed, unpicked, left) = division(s, source, lethal_picks, deathtouch);
+    let cost = |slot| u64::from(lethal_damage(s, slot, deathtouch).to_u32());
+    let absorbable: u64 = unpicked.sum(|slot| cost(slot) - 1);
     let mut list: L::Queue<Opt<L>, OPTIONS> = Default::default();
     if !killed.is_empty() || left <= absorbable {
         list.push(Opt::Done)?;
     }
-    let more = unpicked.filter(|slot| u64::from(lethal_damage(s, slot).to_u32()) <= left);
+    let more = unpicked.filter(|slot| cost(slot) <= left);
     Candidates::<L>::extend_options(&mut list, collapse(s, more), |out, slot| {
         out.push(Opt::Lethal(slot))
     })?;
@@ -292,9 +303,10 @@ pub fn preferred_damage<L: Layout>(s: &State<L>, d: &Decision<L>) -> Option<(Cho
     let Candidates::Options(options) = &d.candidates else {
         return None;
     };
-    let (_, unpicked, left) = division(s, *source, chosen.as_slice());
+    let deathtouch = has(s, *source, Keywords::DEATHTOUCH);
+    let (_, unpicked, left) = division(s, *source, chosen.as_slice(), deathtouch);
     let cost: u64 = unpicked.sum(|slot| {
-        let cost = u64::from(lethal_damage(s, slot).to_u32());
+        let cost = u64::from(lethal_damage(s, slot, deathtouch).to_u32());
         if cost <= left { cost } else { 0 }
     });
     let picks = options.iter().enumerate().filter_map(|(i, option)| {
@@ -303,7 +315,7 @@ pub fn preferred_damage<L: Layout>(s: &State<L>, d: &Decision<L>) -> Option<(Cho
         };
         Some((
             Choice(u16::try_from(i).expect("at most one lethal choice per recipient")),
-            lethal_damage(s, slot),
+            lethal_damage(s, slot, deathtouch),
             s.derived(slot).power,
         ))
     });
@@ -411,6 +423,7 @@ fn assign<L: Layout>(
                         attackers.iter().collect(),
                         amount,
                         false,
+                        has(s, slot, Keywords::DEATHTOUCH),
                         lethal_targets(slot, lethal),
                     );
                     for &(other, n) in divided.iter() {
@@ -429,15 +442,21 @@ fn assign<L: Layout>(
                 let trample = has(s, slot, Keywords::TRAMPLE);
                 let excess = if let Some(blocker) = blockers.sole() {
                     let n = if trample {
-                        lethal_damage(s, blocker).min(amount)
+                        lethal_damage(s, blocker, has(s, slot, Keywords::DEATHTOUCH)).min(amount)
                     } else {
                         amount
                     };
                     push(Recipient::Permanent(s.object_ref(blocker)), n)?;
                     amount - n
                 } else {
-                    let (divided, excess) =
-                        divide_among(s, blockers, amount, trample, lethal_targets(slot, lethal));
+                    let (divided, excess) = divide_among(
+                        s,
+                        blockers,
+                        amount,
+                        trample,
+                        has(s, slot, Keywords::DEATHTOUCH),
+                        lethal_targets(slot, lethal),
+                    );
                     for &(other, n) in divided.iter() {
                         push(Recipient::Permanent(s.object_ref(other)), n)?;
                     }
@@ -488,6 +507,7 @@ fn divide_among<L: Layout>(
     recipients: Bitboard<L::Slot>,
     mut left: L::Count,
     trample: bool,
+    deathtouch: bool,
     killed: Bitboard<L::Slot>,
 ) -> (Shares<L>, L::Count) {
     let mut out: Shares<L> = Default::default();
@@ -498,7 +518,7 @@ fn divide_among<L: Layout>(
             .filter(move |&b| set.contains(b))
     };
     for b in entered(killed) {
-        let n = lethal_damage(s, b).min(left);
+        let n = lethal_damage(s, b, deathtouch).min(left);
         left -= n;
         out.push_bounded((b, n));
     }
@@ -510,7 +530,7 @@ fn divide_among<L: Layout>(
         return (out, L::Count::ZERO);
     }
     for b in entered(recipients & !killed) {
-        let n = (lethal_damage(s, b) - L::Count::ONE).min(left);
+        let n = (lethal_damage(s, b, deathtouch) - L::Count::ONE).min(left);
         left -= n;
         if !n.is_zero() {
             out.push_bounded((b, n));

@@ -7,13 +7,13 @@
 //!
 //! Implements: none. Stores snapshots requested by the rules.
 //!
-//! The rows are a table of the state, keyed by the [`ObjectRef`] of the object that left,
-//! which is no longer current: the object's new incarnation is a new object (see [CR 400.7]).
-//! A row is written when an ability that looks back matched the object or an unresolved
-//! ability can copy its departing source ([`State::record_last_known`]).
-//! A waiting trigger, a stack entry or a delayed trigger reads its row by
-//! the object it names ([`State::last_known`]), and the rows no record names are forgotten
-//! between priorities ([`State::forget_last_known`]).
+//! Each row is keyed by the [`ObjectRef`] that left or phased out. A new incarnation is a new
+//! object (see [CR 400.7]). The rules record a row when a trigger looks back at a leaving
+//! permanent, an unresolved ability can copy its departing source ([`State::record_last_known`]),
+//! or a source with deathtouch stops being available ([`State::record_deathtouch_source`],
+//! see CR 702.2e). A waiting trigger, stack entry or delayed trigger reads a row by the
+//! object it names ([`State::last_known`]). Rows that none of them name are forgotten between
+//! priorities ([`State::forget_last_known`]).
 //!
 //! A second, smaller table keeps what a spell was as it left the stack without resolving,
 //! for abilities that copy it or read what it was ([`DepartedSpell`]).
@@ -22,6 +22,9 @@
 //! [CR 603.10]: https://yawgatog.com/resources/magic-rules/#R60310
 //! [CR 400.7]: https://yawgatog.com/resources/magic-rules/#R4007
 
+use beryl_card::{Keywords, Zone};
+
+use crate::bitboard::Bitboard;
 use crate::counters::Counters;
 use crate::fixed::Full;
 use crate::invariants::{Violation, check};
@@ -36,12 +39,12 @@ use crate::table::{Capability, GameTable};
 /// look back than this stalls the game into [`crate::Large`], whose table grows.
 pub const LAST_KNOWN: usize = 16;
 
-/// What a permanent was as it last existed on the battlefield: its layer results, the three
-/// counters it kept in fields, whether it was a token, its copiable values and what it was
-/// attached to.
+/// A permanent's last layer results, field counters, token status, copiable values and
+/// attachment. For a source recorded outside the battlefield, the characteristics reflect
+/// the effects that applied to it in that zone.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct LastKnown<L: Layout = Small> {
-    /// The object that left, as it was on the battlefield: no longer current.
+    /// The object that left its zone or phased out.
     pub object: ObjectRef<L>,
     pub derived: Derived<L>,
     pub counters: Counters<L>,
@@ -94,8 +97,7 @@ pub struct DepartedSpell<L: Layout = Small> {
 impl Copy for DepartedSpell<Small> {}
 
 impl<L: Layout> State<L> {
-    /// The last-known information of `object`, a permanent that left the battlefield, if
-    /// an ability kept it.
+    /// The snapshot of `object` kept when it left its zone or phased out.
     #[inline]
     pub fn last_known(&self, object: ObjectRef<L>) -> Option<&LastKnown<L>> {
         self.last_known.iter().find(|row| row.object == object)
@@ -115,8 +117,45 @@ impl<L: Layout> State<L> {
             !self.flags.derived_dirty,
             "last-known information with stale layers"
         );
-        let slot = permanent.slot();
-        let object = permanent.into();
+        self.save_last_known(permanent.into(), *self.derived(permanent.slot()))
+    }
+
+    /// Records a damage source with deathtouch before a move or phase-out makes its current
+    /// keywords unavailable (see CR 702.2e). A source without the keyword needs no row.
+    #[cold]
+    #[inline(never)]
+    pub fn record_deathtouch_source(&mut self, t: &GameTable, slot: L::Slot) -> Result<(), Full> {
+        let o = self.object(slot);
+        if o.zone() == Zone::Nowhere || o.is_phased_out() {
+            return Ok(());
+        }
+        let keywords = self.keywords(t, slot);
+        if !keywords.contains(Keywords::DEATHTOUCH) {
+            return Ok(());
+        }
+        if let Some(permanent) = self.permanent_at(slot) {
+            self.record_last_known(permanent)
+        } else {
+            let characteristics = self.elsewhere(t, slot);
+            self.save_last_known(
+                self.object_ref(slot),
+                Derived {
+                    keywords,
+                    power: self.power(t, slot),
+                    toughness: self.toughness(t, slot),
+                    types: characteristics.types,
+                    supertypes: characteristics.supertypes,
+                    subtypes: characteristics.subtypes,
+                    colors: characteristics.colors,
+                    controller: self.controller(slot),
+                    ..Derived::default()
+                },
+            )
+        }
+    }
+
+    fn save_last_known(&mut self, object: ObjectRef<L>, derived: Derived<L>) -> Result<(), Full> {
+        let slot = object.slot;
         if self.last_known(object).is_some() {
             return Ok(());
         }
@@ -127,7 +166,7 @@ impl<L: Layout> State<L> {
         // would, `listener::read_when_granted`).
         let derived = Derived {
             granted: Default::default(),
-            ..*self.derived(slot)
+            ..derived
         };
         let row = LastKnown {
             object,
@@ -259,14 +298,29 @@ impl<L: Layout> State<L> {
         self.last_known = kept;
     }
 
-    /// The table's invariants: one row for each object, each of an object that is no
-    /// longer current, as one that left the battlefield is not.
+    /// A phased-in object uses its current characteristics. If it phases out again, a new
+    /// snapshot must reflect what it was at the second phase-out.
+    pub(crate) fn forget_phased_in_sources(&mut self, slots: Bitboard<L::Slot>) {
+        if self.last_known.is_empty() {
+            return;
+        }
+        let mut kept: L::Queue<LastKnown<L>, LAST_KNOWN> = Default::default();
+        for row in self.last_known.iter() {
+            if !(slots.contains(row.object.slot) && self.is_current(row.object)) {
+                // A subset of a queue of the same capacity.
+                kept.push_bounded(*row);
+            }
+        }
+        self.last_known = kept;
+    }
+
+    /// Each row describes a different object that left its zone or is phased out.
     pub(crate) fn check_last_known(&self) -> Result<(), Violation> {
         let rows = self.last_known.as_slice();
         for (i, row) in rows.iter().enumerate() {
             check(
-                !self.is_current(row.object),
-                "last-known information of an object still current",
+                !self.is_current(row.object) || self.object(row.object.slot).is_phased_out(),
+                "last-known information of a current object that is phased in",
                 None,
             )?;
             check(

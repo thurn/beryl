@@ -235,10 +235,12 @@ pub enum Capability {
     /// keeps its copiable values while that ability is waiting or on the stack
     /// ([`crate::State::record_last_known`]).
     CopiesPermanentSource,
+    /// A face, token or ability can give an object deathtouch.
+    Deathtouch,
 }
 
 // The game keeps its capabilities in a `u64`.
-const _: () = assert!((Capability::CopiesPermanentSource as u32) < u64::BITS);
+const _: () = assert!((Capability::Deathtouch as u32) < u64::BITS);
 
 impl Capability {
     /// The capabilities of every face and subtype the game can contain.
@@ -344,11 +346,7 @@ impl Capability {
                 if (spec.modifications.iter()).any(|m| matches!(m, Modification::Lend(_))) {
                     found |= Capability::Grants.bit() | Capability::GrantsMana.bit();
                 }
-                if (spec.modifications.iter()).any(|m| {
-                    matches!(m, Modification::AddKeywords(keywords) if keywords.contains(Keywords::MENACE))
-                }) {
-                    found |= Capability::CombatRequirements.bit();
-                }
+                found |= keyword_grants(spec.modifications);
             }
             if a.spend().is_some() {
                 found |= Capability::RemembersMana.bit();
@@ -401,6 +399,15 @@ impl Capability {
 }
 
 impl super::GameTable {
+    /// Whether a card of the game has any of these capabilities, in one AND.
+    #[inline]
+    pub fn can_any<const N: usize>(&self, capabilities: [Capability; N]) -> bool {
+        let mask = capabilities
+            .into_iter()
+            .fold(0, |mask, capability| mask | capability.bit());
+        self.capabilities & mask != 0
+    }
+
     /// This table with its capabilities found again as if the cards at `without` were in no
     /// deck: the same cards under the same indices, so a state of this table is a state of
     /// the copy. Everything else the table found from those cards stays, such as their
@@ -494,10 +501,28 @@ fn keyword_capabilities(keywords: Keywords) -> u64 {
     if keywords.contains(Keywords::BANDING) {
         found |= Capability::Banding.bit();
     }
+    found | granted_keyword_capabilities(keywords)
+}
+
+fn granted_keyword_capabilities(keywords: Keywords) -> u64 {
+    let mut found = 0;
     if keywords.contains(Keywords::MENACE) {
         found |= Capability::CombatRequirements.bit();
     }
+    if keywords.contains(Keywords::DEATHTOUCH) {
+        found |= Capability::Deathtouch.bit();
+    }
     found
+}
+
+fn keyword_grants(modifications: &[Modification]) -> u64 {
+    modifications.iter().fold(0, |found, modification| {
+        if let Modification::AddKeywords(keywords) = modification {
+            found | granted_keyword_capabilities(*keywords)
+        } else {
+            found
+        }
+    })
 }
 
 /// The capabilities that come from a face's casting options, costs and permissions.
@@ -581,12 +606,16 @@ fn body_capabilities(body: Behavior) -> u64 {
             if effect.any(&|instruction| {
                 matches!(instruction, Effect::ChangeRule { rule, .. }
                     if RuleKind::of(rule).is_ok_and(RuleKind::is_combat))
-                    || matches!(instruction, Effect::Modify { modifications, .. }
-                        if modifications.iter().any(|m| {
-                            matches!(m, Modification::AddKeywords(keywords) if keywords.contains(Keywords::MENACE))
-                        }))
             }) {
                 found |= Capability::CombatRequirements.bit();
+            }
+            for capability in [Capability::CombatRequirements, Capability::Deathtouch] {
+                if effect.any(&|instruction| {
+                    matches!(instruction, Effect::Modify { modifications, .. }
+                        if keyword_grants(modifications) & capability.bit() != 0)
+                }) {
+                    found |= capability.bit();
+                }
             }
             found
         }

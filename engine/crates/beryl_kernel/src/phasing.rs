@@ -26,6 +26,7 @@ use crate::memos::Memo;
 use crate::observation::Observation;
 use crate::reference::Permanents;
 use crate::state::{Flag, State, Zone};
+use crate::table::{Capability, GameTable};
 
 /// Phased-out slots selected to phase in. Use within the current instruction.
 #[repr(transparent)]
@@ -70,7 +71,7 @@ impl<L: Layout> State<L> {
     ///
     /// [CR 702.26g]: https://yawgatog.com/resources/magic-rules/#R70226g
     /// [CR 702.26b]: https://yawgatog.com/resources/magic-rules/#R70226b
-    pub fn phase_out(&mut self, permanents: Permanents<L>) -> Result<(), Full> {
+    pub fn phase_out(&mut self, t: &GameTable, permanents: Permanents<L>) -> Result<(), Full> {
         let slots = permanents.slots();
         let all = self.with_attached(slots, self.in_zone(Zone::Battlefield));
         // See CR 702.26h: "If an object would simultaneously phase out directly and indirectly, it
@@ -84,6 +85,11 @@ impl<L: Layout> State<L> {
             let under = self.controller(slot);
             if under != o.base_controller {
                 self.remember(slot, Memo::PhasedOutUnder(under))?;
+            }
+        }
+        if t.can(Capability::Deathtouch) {
+            for slot in all.iter() {
+                self.record_deathtouch_source(t, slot)?;
             }
         }
         // See CR 506.4: "A creature that's removed from combat stops being an attacking,
@@ -135,6 +141,7 @@ impl<L: Layout> State<L> {
             self.zones.members[owner][Zone::Battlefield.index()].insert(slot);
         }
         self.forget_phased_out_under(slots);
+        self.forget_phased_in_sources(slots);
         self.flags.derived_dirty = true;
         Ok(())
     }

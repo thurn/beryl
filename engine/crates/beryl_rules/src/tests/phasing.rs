@@ -43,7 +43,7 @@ fn what_is_attached_phases_out_and_in_with_its_permanent() {
     g.s.board().attach(crypt, bear);
     settled(&mut g);
 
-    g.s.phase_out(g.s.permanents_in(Bitboard::single(bear)))
+    g.s.phase_out(&g.t, g.s.permanents_in(Bitboard::single(bear)))
         .unwrap();
     settled(&mut g);
     let both = Bitboard::single(bear) | Bitboard::single(crypt);
@@ -77,7 +77,7 @@ fn what_phased_out_alone_phases_in_unattached_once_its_permanent_left() {
     g.s.board().attach(crypt, bear);
     settled(&mut g);
 
-    g.s.phase_out(g.s.permanents_in(Bitboard::single(crypt)))
+    g.s.phase_out(&g.t, g.s.permanents_in(Bitboard::single(crypt)))
         .unwrap();
     settled(&mut g);
     assert_eq!(g.s.phased_out(), Bitboard::single(crypt));
@@ -116,7 +116,7 @@ fn a_permanent_phases_in_for_who_controlled_it_as_it_phased_out() {
     settled(&mut g);
     assert_eq!(g.s.controller(bear), g.me);
 
-    g.s.phase_out(g.s.permanents_in(Bitboard::single(bear)))
+    g.s.phase_out(&g.t, g.s.permanents_in(Bitboard::single(bear)))
         .unwrap();
     g.s.expire(Duration::EndOfTurn);
     settled(&mut g);
@@ -143,7 +143,7 @@ fn cleanup_removes_damage_from_a_phased_out_permanent() {
     settled(&mut g);
     let permanent = g.s.permanent_at(bear).unwrap();
     let _ = g.s.mark_damage(permanent.into(), permanent, 1, false);
-    g.s.phase_out(g.s.permanents_in(Bitboard::single(bear)))
+    g.s.phase_out(&g.t, g.s.permanents_in(Bitboard::single(bear)))
         .unwrap();
     assert!(g.s.phased_out().contains(bear));
     assert_eq!(g.s.object(bear).damage(), 1);
@@ -188,7 +188,7 @@ fn a_board_with_a_phased_out_or_merged_permanent_is_not_rebuilt() {
         Some("Test Bear merged with other cards")
     );
 
-    g.s.phase_out(g.s.permanents_in(Bitboard::single(bear)))
+    g.s.phase_out(&g.t, g.s.permanents_in(Bitboard::single(bear)))
         .unwrap();
     settled(&mut g);
     assert_eq!(g.s.off_board(&g.t).as_deref(), Some("Test Bear phased out"));

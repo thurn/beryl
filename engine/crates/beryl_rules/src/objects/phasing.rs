@@ -37,7 +37,7 @@ pub(crate) fn instruction<L: Layout>(
     }
     let game = run.game();
     layers::refresh(game.state, game.table, game.sink)?;
-    game.state.phase_out(permanents)?;
+    game.state.phase_out(game.table, permanents)?;
     Ok(Outcome::acted_on(permanents.slots()))
 }
 

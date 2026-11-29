@@ -7,16 +7,19 @@ use crate::bitboard::Bitboard;
 use crate::card::Keywords;
 use crate::layout::{Layout, Queue};
 use crate::state::{AttackTarget, DamageDivision, State};
+use crate::table::{Capability, GameTable};
 
 /// Under [CR 702.19b], "When checking for assigned lethal damage, take into account damage already
 /// marked on the creature and damage from other creatures that’s being assigned during the
 /// same combat damage step". A trampler can leave a blocker short of lethal if another
 /// attacker can make up the difference. Honor the choices that already sent excess damage to
-/// a player or planeswalker when offering later shares.
+/// a player or planeswalker when offering later shares. One point from any source with
+/// deathtouch is lethal (see CR 702.2c).
 ///
 /// [CR 702.19b]: https://yawgatog.com/resources/magic-rules/#R70219b
 pub(super) fn allows<L: Layout>(
     s: &State<L>,
+    t: &GameTable,
     division: &DamageDivision<L>,
     recipient: L::Slot,
     amount: L::Count,
@@ -52,33 +55,40 @@ pub(super) fn allows<L: Layout>(
     if required.is_empty() {
         return true;
     }
+    let deathtouch_possible = t.can(Capability::Deathtouch);
+    let has_deathtouch = |source| has(s, source, Keywords::DEATHTOUCH);
     let needs = s.battlefield().iter().copied().filter_map(|slot| {
         if !required.contains(slot) {
             return None;
         }
-        let assigned: i64 = division
+        let shares = division
             .shares
             .iter()
-            .filter(|share| share.target == Some(slot))
-            .map(|share| share.amount.to_i64())
-            .sum();
+            .filter(|share| share.target == Some(slot));
         let written = if slot == recipient {
             amount.to_i64()
         } else {
             0
         };
+        if deathtouch_possible
+            && ((written > 0 && has_deathtouch(division.source))
+                || shares.clone().any(|share| has_deathtouch(share.source)))
+        {
+            return None;
+        }
+        let assigned: i64 = shares.map(|share| share.amount.to_i64()).sum();
         let missing = beryl_kernel::Number::to_i64(s.derived(slot).toughness)
             - beryl_kernel::Number::to_i64(s.object(slot).damage())
             - assigned
             - written;
         (missing > 0).then_some((slot, missing))
     });
-    let needs: Vec<_> = needs.collect();
+    let mut needs: Vec<_> = needs.collect();
     if needs.is_empty() {
         return true;
     }
 
-    let current = (left.to_i64(), other_recipients);
+    let current = (division.source, left.to_i64(), other_recipients);
     let unassigned = s.battlefield().iter().copied().filter_map(|slot| {
         if slot == division.source
             || division.done.contains(slot)
@@ -87,13 +97,63 @@ pub(super) fn allows<L: Layout>(
         {
             return None;
         }
-        Some((power(s, slot).to_i64(), recipients(s, slot) & required))
+        Some((
+            slot,
+            power(s, slot).to_i64(),
+            recipients(s, slot) & required,
+        ))
     });
-    let donors: Vec<_> = std::iter::once(current)
+    let donors = std::iter::once(current)
         .chain(unassigned)
-        .filter(|(amount, blockers)| *amount > 0 && !blockers.is_empty())
-        .collect();
-    can_assign(&needs, &donors)
+        .filter(|(_, amount, blockers)| *amount > 0 && !blockers.is_empty());
+    let mut ordinary = Vec::new();
+    let mut deathtouch = Vec::new();
+    for (source, amount, targets) in donors {
+        if deathtouch_possible && has_deathtouch(source) {
+            deathtouch.push((amount, targets));
+        } else {
+            ordinary.push((amount, targets));
+        }
+    }
+    if deathtouch.is_empty() {
+        return can_assign(&needs, &ordinary);
+    }
+    let unit_needs: Vec<_> = needs.iter().map(|&(slot, _)| (slot, 1)).collect();
+    if can_assign(&unit_needs, &deathtouch) {
+        return true;
+    }
+    !ordinary.is_empty() && assign_deathtouch(&mut needs, &ordinary, &mut deathtouch, 0)
+}
+
+/// Tries the blockers that can take a deathtouch point. Each point eliminates one
+/// blocker's remaining need, but it can only do so once. For each such assignment,
+/// check whether ordinary damage can supply the remaining needs.
+fn assign_deathtouch<S: crate::ids::SlotId>(
+    needs: &mut [(S, i64)],
+    ordinary: &[(i64, Bitboard<S>)],
+    deathtouch: &mut [(i64, Bitboard<S>)],
+    first: usize,
+) -> bool {
+    if can_assign(needs, ordinary) {
+        return true;
+    }
+    for i in first..needs.len() {
+        let (blocker, missing) = needs[i];
+        for j in 0..deathtouch.len() {
+            let (power, targets) = deathtouch[j];
+            if power == 0 || !targets.contains(blocker) {
+                continue;
+            }
+            needs[i].1 = 0;
+            deathtouch[j].0 -= 1;
+            if assign_deathtouch(needs, ordinary, deathtouch, i + 1) {
+                return true;
+            }
+            deathtouch[j].0 = power;
+            needs[i].1 = missing;
+        }
+    }
+    false
 }
 
 /// Finds a legal allocation of the power still available to the blockers that must
@@ -173,9 +233,29 @@ fn supply<S: crate::ids::SlotId>(
 
 #[cfg(test)]
 mod tests {
-    use super::can_assign;
+    use super::{assign_deathtouch, can_assign};
     use crate::bitboard::Bitboard;
     use crate::ids::{Slot, SlotId as _};
+
+    #[test]
+    fn one_deathtouch_point_only_covers_one_blocker_for_trample() {
+        let first = Slot::from_index(0);
+        let second = Slot::from_index(1);
+        let both = Bitboard::single(first) | Bitboard::single(second);
+        let needs = [(first, 2), (second, 5)];
+        assert!(assign_deathtouch(
+            &mut { needs },
+            &[(2, both)],
+            &mut [(1, both)],
+            0
+        ));
+        assert!(!assign_deathtouch(
+            &mut { needs },
+            &[(1, both)],
+            &mut [(1, both)],
+            0
+        ));
+    }
 
     #[test]
     fn one_trampler_can_replace_anothers_assignment_to_free_damage() {

@@ -173,6 +173,8 @@ pub trait Layout: Copy + Debug + Default + Eq + Hash + Send + Sync + 'static {
     /// An index into a queue or a decision's options, as the state stores it: in a choice
     /// record or an [`Opt::Trigger`](crate::decision::Opt::Trigger).
     type Index: Item + Copy + Default + Ord + Into<usize> + Into<u16> + TryFrom<usize>;
+    /// A sentinel outside the range of battlefield positions.
+    const OFF_BATTLEFIELD: Self::Index;
     /// Power and toughness of a permanent (`i8` in [`Small`], `i32` in [`Large`]).
     type Pt: SignedNumber;
     /// Counter counts, marked damage and per-turn tracker counts (`u8` in [`Small`], `u32` in
@@ -241,6 +243,7 @@ impl Layout for Small {
     type Slot = Slot;
     type Card = CardIx;
     type Index = u8;
+    const OFF_BATTLEFIELD: u8 = u8::MAX;
     type Pt = i8;
     type Count = u8;
     type Mana = u8;
@@ -298,6 +301,7 @@ impl Layout for Large {
     type Slot = LargeSlot;
     type Card = LargeCardIx;
     type Index = u16;
+    const OFF_BATTLEFIELD: u16 = u16::MAX;
     type Pt = i32;
     type Count = u32;
     type Mana = u32;

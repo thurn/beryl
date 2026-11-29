@@ -1,12 +1,13 @@
 //! Damage ([CR 120](https://yawgatog.com/resources/magic-rules/#R120)).
 //!
-//! Implements: CR 120, CR 609.7a, CR 615.3, CR 702.15b, CR 702.15d
+//! Implements: CR 120, CR 609.7a, CR 615.3, CR 702.2d, CR 702.2e, CR 702.15b, CR 702.15d
 
 use beryl_card::prompt::Purpose;
 use beryl_card::{
     Amount, Filter, Keywords, Objects, Players, Prevention, Prompt, Recipients, Words,
 };
 
+use beryl_kernel::reference::Permanent;
 use beryl_kernel::{Number as _, UnsignedNumber as _};
 
 use crate::bitboard::Bitboard;
@@ -23,6 +24,7 @@ use crate::state::{
     ChosenSource, Continuous, Duration, ObjectRef, PendingTrigger, Shield, StackEntry, Subject,
     ZoneKey,
 };
+use crate::table::Capability;
 use crate::{continuous, continuous::rule_change, interpret::choices, replacement};
 
 /// Deals `amount` damage from `source` to a player or a permanent, combat damage with
@@ -92,7 +94,11 @@ pub fn deal<L: Layout>(
             let Some(permanent) = game.state.permanent(r) else {
                 return Ok(L::Count::ZERO);
             };
-            game.state.mark_damage(source, permanent, amount, combat)?
+            if game.table.can(Capability::Deathtouch) {
+                mark_damage_with_deathtouch(game, source, permanent, amount, combat)?
+            } else {
+                game.state.mark_damage(source, permanent, amount, combat)?
+            }
         }
     };
     game.settle(e)?;
@@ -100,6 +106,37 @@ pub fn deal<L: Layout>(
         life::gain(game, controller, amount.to_layout().ok_or(Full)?)?;
     }
     Ok(amount)
+}
+
+/// Accounts for deathtouch from current and departed sources. Per [CR 702.2d],
+/// "The deathtouch rules function no matter what zone an object with deathtouch deals damage
+/// from." Per [CR 702.2e], "its last known information is used to determine whether it had
+/// deathtouch" when the source is no longer in its expected zone.
+///
+/// [CR 702.2d]: https://yawgatog.com/resources/magic-rules/#R7022d
+/// [CR 702.2e]: https://yawgatog.com/resources/magic-rules/#R7022e
+#[cold]
+#[inline(never)]
+fn mark_damage_with_deathtouch<L: Layout>(
+    game: &mut Game<'_, L>,
+    source: ObjectRef<L>,
+    to: Permanent<L>,
+    amount: L::Count,
+    combat: bool,
+) -> Result<beryl_kernel::event::Event<L>, Full> {
+    let s = game.state();
+    let keywords = if s.is_current(source) && !s.object(source.slot).is_phased_out() {
+        s.keywords(game.table(), source.slot)
+    } else {
+        s.last_known(source)
+            .map_or(Keywords::NONE, |known| known.derived.keywords)
+    };
+    if keywords.contains(Keywords::DEATHTOUCH) {
+        game.state
+            .mark_deathtouch_damage(source, to, amount, combat)
+    } else {
+        game.state.mark_damage(source, to, amount, combat)
+    }
 }
 
 /// Who gains the life a source's damage gives for its lifelink, if it has lifelink

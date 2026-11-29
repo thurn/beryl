@@ -173,6 +173,9 @@ bitset! {
         /// controller, to gain that much life (in addition to any other results that damage
         /// causes)."
         LIFELINK = 12,
+        /// [CR 702.2a](https://yawgatog.com/resources/magic-rules/#R7022a): "Deathtouch is a
+        /// static ability."
+        DEATHTOUCH = 23,
         /// [CR 702.12b](https://yawgatog.com/resources/magic-rules/#R70212b): "A permanent
         /// with indestructible can't be destroyed. Such permanents aren't destroyed by lethal
         /// damage, and they ignore the state-based action that checks for lethal damage (see

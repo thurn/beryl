@@ -40,6 +40,7 @@ import mage.abilities.keyword.HasteAbility;
 import mage.abilities.keyword.IndestructibleAbility;
 import mage.abilities.keyword.IslandwalkAbility;
 import mage.abilities.keyword.LifelinkAbility;
+import mage.abilities.keyword.DeathtouchAbility;
 import mage.abilities.keyword.MenaceAbility;
 import mage.abilities.keyword.MountainwalkAbility;
 import mage.abilities.keyword.PlainswalkAbility;
@@ -1001,6 +1002,7 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
         SNAPSHOT_KEYWORDS.put("CONVOKE", ConvokeAbility.class);
         SNAPSHOT_KEYWORDS.put("TRAMPLE", TrampleAbility.class);
         SNAPSHOT_KEYWORDS.put("LIFELINK", LifelinkAbility.class);
+        SNAPSHOT_KEYWORDS.put("DEATHTOUCH", DeathtouchAbility.class);
         SNAPSHOT_KEYWORDS.put("INDESTRUCTIBLE", IndestructibleAbility.class);
         SNAPSHOT_KEYWORDS.put("CHANGELING", ChangelingAbility.class);
         SNAPSHOT_KEYWORDS.put("PLAINSWALK", PlainswalkAbility.class);

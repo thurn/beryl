@@ -23,9 +23,6 @@ pub use ability_mask::AbilityMask;
 pub use block_list::{BlockList, SlotSet};
 pub use grants::{GrantRef, GrantRow, GrantSource};
 
-/// The [`Object::battlefield_index`] of a slot not on the battlefield.
-pub(crate) const OFF_BATTLEFIELD: u16 = u16::MAX;
-
 /// A status an object keeps in its [`ObjectFlags`]. Each variant's value is its bit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(u8)]
@@ -294,6 +291,22 @@ impl<L: Layout> CombatRole<L> {
     }
 }
 
+/// Marked damage and whether a source with deathtouch dealt damage since the last SBA check
+/// (see CR 704.5h). They share the same reset when damage is removed.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(C)]
+pub(crate) struct MarkedDamage<C> {
+    pub amount: C,
+    pub deathtouch: bool,
+}
+
+impl<C: Number> MarkedDamage<C> {
+    pub(crate) const NONE: Self = Self {
+        amount: C::ZERO,
+        deathtouch: false,
+    };
+}
+
 /// The base data of the object in one slot (architecture §4.2).
 ///
 /// The fields are `pub(crate)`: other crates read an object through its getters, and only
@@ -322,7 +335,7 @@ pub struct Object<L: Layout = Small> {
     pub(crate) base_controller: Seat,
     pub(crate) flags: ObjectFlags,
     /// Damage marked this turn.
-    pub(crate) damage: L::Count,
+    pub(crate) damage: MarkedDamage<L::Count>,
     pub(crate) counters: Counters<L>,
     /// The object an Aura or Equipment is attached to.
     pub(crate) attached_to: Option<L::Slot>,
@@ -333,10 +346,9 @@ pub struct Object<L: Layout = Small> {
     /// What it is doing in combat.
     pub(crate) combat: CombatRole<L>,
     /// The object's index in [`State::battlefield`], so finding a permanent's `derived` is
-    /// one read rather than a search of the battlefield; [`OFF_BATTLEFIELD`] off it. Only
-    /// [`State::enter_battlefield`] and [`State::leave_battlefield`] change it, and it fills
-    /// what was padding.
-    pub(crate) battlefield_index: u16,
+    /// one read rather than a search of the battlefield. [`Layout::OFF_BATTLEFIELD`] marks
+    /// a slot outside that list. Only entering and leaving the list change this index.
+    pub(crate) battlefield_index: L::Index,
 }
 
 // A small object's clone is a copy, as with State<Small>.
@@ -358,13 +370,13 @@ impl<L: Layout> Object<L> {
         owner: None,
         base_controller: Seat::P0,
         flags: ObjectFlags::NONE,
-        damage: L::Count::ZERO,
+        damage: MarkedDamage::NONE,
         counters: Counters::NONE,
         attached_to: None,
         timestamp: 0,
         face: FaceIx::FRONT,
         combat: CombatRole::None,
-        battlefield_index: OFF_BATTLEFIELD,
+        battlefield_index: L::OFF_BATTLEFIELD,
     };
 }
 
@@ -396,7 +408,7 @@ impl<L: Layout> Object<L> {
     /// [CR 702.26d]: https://yawgatog.com/resources/magic-rules/#R70226d
     #[inline]
     pub fn on_battlefield(&self) -> bool {
-        self.battlefield_index != OFF_BATTLEFIELD
+        self.battlefield_index != L::OFF_BATTLEFIELD
     }
 
     /// see [CR 108.3](https://yawgatog.com/resources/magic-rules/#R1083): "The owner of a card in the
@@ -557,7 +569,14 @@ impl<L: Layout> Object<L> {
     /// [CR 120.6]: https://yawgatog.com/resources/magic-rules/#R1206
     #[inline]
     pub fn damage(&self) -> L::Count {
-        self.damage
+        self.damage.amount
+    }
+
+    /// Whether a source with deathtouch dealt damage to this object since the last check for
+    /// state-based actions (see CR 704.5h).
+    #[inline]
+    pub fn took_deathtouch_damage(&self) -> bool {
+        self.damage.deathtouch
     }
 
     /// Its counters of the kinds the rules themselves read; of any kind,
@@ -662,8 +681,9 @@ impl<L: Layout> std::hash::Hash for Object<L> {
         // The flags and combat role hash as the one `u32` of bits and the one slot they
         // were before combat had a type of its own ([`CombatRole::legacy`]).
         let (combat_bits, combat_slot) = combat.legacy();
-        (u32::from(flags.0) | combat_bits).hash(h);
-        damage.hash(h);
+        let deathtouch = u32::from(damage.deathtouch) << 12;
+        (u32::from(flags.0) | combat_bits | deathtouch).hash(h);
+        damage.amount.hash(h);
         counters.hash(h);
         attached_to.hash(h);
         crate::repeats::timestamp(*timestamp, crate::repeats::timestamp_live(*zone)).hash(h);

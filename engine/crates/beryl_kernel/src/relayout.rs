@@ -300,13 +300,20 @@ impl<L: Layout> Relayout for Object<L> {
             owner: self.owner,
             base_controller: self.base_controller,
             flags: self.flags,
-            damage: number(self.damage),
+            damage: crate::object::MarkedDamage {
+                amount: number(self.damage()),
+                deathtouch: self.took_deathtouch_damage(),
+            },
             counters: self.counters.relayout(),
             attached_to: self.attached_to.map(slot),
             timestamp: self.timestamp,
             face: self.face,
             combat: self.combat.map::<M>(slot),
-            battlefield_index: self.battlefield_index,
+            battlefield_index: if self.battlefield_index == L::OFF_BATTLEFIELD {
+                M::OFF_BATTLEFIELD
+            } else {
+                index::<M>(self.battlefield_index.into())
+            },
         }
     }
 }

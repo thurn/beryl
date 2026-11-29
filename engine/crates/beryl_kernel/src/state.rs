@@ -42,7 +42,6 @@ use crate::event::{Listens, Replaces};
 use crate::fixed::Full;
 use crate::ids::{Seat, Slot, SlotId};
 use crate::layout::{Layout, PerSeat, Piles, Queue, Small, Table};
-use crate::object::OFF_BATTLEFIELD;
 use crate::player_set::PlayerSet;
 use crate::profile::{Limits, Profile};
 use crate::repeats::Repeats;
@@ -710,7 +709,7 @@ impl<L: Layout> State<L> {
     /// battlefield.
     pub fn battlefield_position(&self, slot: L::Slot) -> Option<usize> {
         let i = self.object(slot).battlefield_index;
-        (i != OFF_BATTLEFIELD).then_some(usize::from(i))
+        (i != L::OFF_BATTLEFIELD).then_some(i.into())
     }
 
     /// Lists `slot` last on the battlefield.
@@ -718,7 +717,7 @@ impl<L: Layout> State<L> {
         debug_assert!(self.battlefield_position(slot).is_none());
         self.battlefield.push(slot)?;
         self.object_mut(slot).battlefield_index =
-            u16::try_from(self.battlefield.len() - 1).expect("a battlefield position fits in u16");
+            crate::layout::index::<L>(self.battlefield.len() - 1);
         Ok(())
     }
 
@@ -728,11 +727,10 @@ impl<L: Layout> State<L> {
             return;
         };
         self.battlefield.remove(i);
-        self.object_mut(slot).battlefield_index = OFF_BATTLEFIELD;
+        self.object_mut(slot).battlefield_index = L::OFF_BATTLEFIELD;
         for j in i..self.battlefield.len() {
             let later = self.battlefield.as_slice()[j];
-            self.object_mut(later).battlefield_index =
-                u16::try_from(j).expect("a battlefield position fits in u16");
+            self.object_mut(later).battlefield_index = crate::layout::index::<L>(j);
         }
     }
 

@@ -387,6 +387,11 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
         .filter(|&&(_, from, _, _)| from == Zone::Battlefield)
         .map(|&(slot, _, dest, _)| (slot, dest));
     trigger::match_look_back(s, t, leaving)?;
+    if t.can(Capability::Deathtouch) {
+        for &(slot, _, _, _) in moves.iter() {
+            s.record_deathtouch_source(t, slot)?;
+        }
+    }
     // The cards of merged or melded permanents going to a graveyard or library, which their
     // owners arrange once the batch has moved ([`piles`]): one AND while no permanent is made
     // of several cards, read before the moves end what the stores hold of them.

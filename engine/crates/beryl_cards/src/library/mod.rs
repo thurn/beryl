@@ -221,6 +221,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::banding::INFANTRY_SCENARIOS,
     ),
     (
+        "keywords::deathtouch",
+        names::TYPHOID_RATS,
+        keywords::deathtouch::SCENARIOS,
+    ),
+    (
         "keywords::evasion",
         keywords::evasion::FLYER,
         keywords::evasion::SCENARIOS,

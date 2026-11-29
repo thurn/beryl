@@ -124,7 +124,7 @@ fn chosen_names_omit_unknown_names_and_phased_out_permanents() {
         s.chosen_names(&t).collect::<Vec<_>>(),
         [(slots[0], BEAR.name)]
     );
-    s.phase_out(s.permanents_in(Bitboard::single(slots[0])))
+    s.phase_out(&t, s.permanents_in(Bitboard::single(slots[0])))
         .unwrap();
     assert_eq!(s.chosen(slots[0]), Some(known));
     assert_eq!(s.chosen_names(&t).next(), None);

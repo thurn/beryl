@@ -75,7 +75,7 @@ fn advance<L: Layout>(
                 give(&mut dividing, None, amount)?;
             }
         } else if let Some(last) = recipients.sole()
-            && !trample::allows(s, &dividing, last, amount - L::Count::ONE)
+            && !trample::allows(s, t, &dividing, last, amount - L::Count::ONE)
         {
             give(&mut dividing, Some(last), amount)?;
         } else {
@@ -103,7 +103,7 @@ pub(crate) fn decision<L: Layout>(
     let mut options: L::Queue<_, { crate::decision::OPTIONS }> = Default::default();
     for amount in 0..=dividing.remaining.to_i64() {
         let amount = L::Count::try_from_i64(amount).expect("within the remaining count");
-        if trample::allows(s, dividing, first, amount) {
+        if trample::allows(s, t, dividing, first, amount) {
             options.push(Opt::Number(
                 u8::try_from(amount.to_i64()).map_err(|_| Full)?,
             ))?;
