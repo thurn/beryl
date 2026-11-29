@@ -247,10 +247,12 @@ pub enum Capability {
     ModalSpells,
     /// A face, token or ability can give a permanent shroud.
     Shroud,
+    /// An ability has a damage division that can require announcing shares.
+    DividesDamage,
 }
 
 // The game keeps its capabilities in a `u64`.
-const _: () = assert!((Capability::Shroud as u32) < u64::BITS);
+const _: () = assert!((Capability::DividesDamage as u32) < u64::BITS);
 
 impl Capability {
     /// The capabilities of every face and subtype the game can contain.
@@ -621,6 +623,17 @@ fn body_capabilities(body: Behavior) -> u64 {
                     if kind.keywords() != Keywords::NONE)
             }) {
                 found |= Capability::KeywordCounters.bit() | Capability::LayerInputs.bit();
+            }
+            if effect.any(&|instruction| {
+                matches!(
+                    instruction,
+                    Effect::DealDamage {
+                        to: beryl_card::Recipients::Divided { total: 3.., .. },
+                        ..
+                    }
+                )
+            }) {
+                found |= Capability::DividesDamage.bit();
             }
             if effect.any(&|instruction| {
                 matches!(

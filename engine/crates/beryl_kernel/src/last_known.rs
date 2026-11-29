@@ -86,7 +86,7 @@ pub const DEPARTED_SPELLS: usize = 2;
 /// [CR 113.7a]: https://yawgatog.com/resources/magic-rules/#R1137a
 /// [CR 608.2h]: https://yawgatog.com/resources/magic-rules/#R6082h
 /// [CR 707.10]: https://yawgatog.com/resources/magic-rules/#R70710
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DepartedSpell<L: Layout = Small> {
     pub entry: StackEntry<L>,
     pub copiable: Copiable<L>,
@@ -94,6 +94,20 @@ pub struct DepartedSpell<L: Layout = Small> {
     pub types: beryl_card::Types,
     /// The modes announced as the spell was cast (see CR 707.10).
     pub modes: beryl_card::ModePicks,
+    /// The damage shares announced as the spell was cast (see CR 707.10).
+    pub damage_shares: crate::stack::DamageShares,
+}
+
+impl<L: Layout> std::hash::Hash for DepartedSpell<L> {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        self.entry.hash(h);
+        self.copiable.hash(h);
+        self.types.hash(h);
+        self.modes.hash(h);
+        if self.damage_shares != crate::stack::DamageShares::default() {
+            self.damage_shares.hash(h);
+        }
+    }
 }
 
 impl Copy for DepartedSpell<Small> {}
@@ -202,6 +216,7 @@ impl<L: Layout> State<L> {
         t: &GameTable,
         spell: Spell<L>,
         entry: &StackEntry<L>,
+        damage_shares: crate::stack::DamageShares,
     ) -> Result<(), Full> {
         if !t.can_either(
             Capability::ReadsDepartedSpell,
@@ -225,6 +240,7 @@ impl<L: Layout> State<L> {
         let row = DepartedSpell {
             entry: entry.clone(),
             copiable: self.copiable(spell.slot()),
+            damage_shares,
             modes: if t.can(Capability::ModalSpells) {
                 self.spell_modes(spell.slot())
             } else {

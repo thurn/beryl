@@ -26,9 +26,9 @@ pub use crate::pending::{
 };
 pub use crate::player::{ManaPool, MulliganStatus, Player};
 pub use crate::stack::{
-    AS_PRINTED, AbilityController, AbilityRef, AbilityTarget, ManaAmounts, PendingTrigger,
-    READ_NOW, Spent, SpentMana, StackEntry, StackItem, TARGETS, Target, TargetPlace, TargetPlaces,
-    TriggerInfo, TriggeredAbility, placed,
+    AS_PRINTED, AbilityController, AbilityRef, AbilityTarget, DamageShares, ManaAmounts,
+    PendingTrigger, READ_NOW, Spent, SpentMana, StackEntry, StackItem, TARGETS, Target,
+    TargetPlace, TargetPlaces, TriggerInfo, TriggeredAbility, placed,
 };
 pub use crate::store::{Duration, Stored};
 pub use crate::trackers::{Count, Tracked, Tracker, Trackers};
@@ -257,6 +257,9 @@ pub struct State<L: Layout = Small> {
     pub(crate) derived: L::Table<Derived<L>, BATTLEFIELD>,
     /// The stack's entries, bottom first: [`State::put_on_stack`] and its kin write it.
     pub(crate) stack: L::Queue<StackEntry<L>, 64>,
+    /// Announced damage shares, stored only for entries that needed a choice.
+    pub(crate) stack_damage:
+        L::Queue<crate::stack::StackDamage, { crate::stack::STACK_DAMAGE_ROWS }>,
     /// The text changes of the sources of abilities on the stack, as each went on it, which
     /// a [`StackEntry::words`] names ([`crate::effects::text`]). Emptied with the stack.
     pub(crate) captured_words: L::Queue<beryl_card::Words, CAPTURED_WORDS>,
@@ -305,7 +308,7 @@ pub struct State<L: Layout = Small> {
 
 // Subgame storage occupies no space in Small.
 const _: () = {
-    assert!(size_of::<State<Small>>() == 20_008);
+    assert!(size_of::<State<Small>>() == 20_160);
     assert!(size_of::<<Small as Layout>::Outer>() == 0);
     assert!(size_of::<<Small as Layout>::SubgameTurns>() == 0);
 };
@@ -370,6 +373,7 @@ impl<L: Layout> State<L> {
             objects,
             derived,
             stack,
+            stack_damage,
             captured_words,
             triggers,
             delayed,
@@ -411,6 +415,9 @@ impl<L: Layout> State<L> {
         players.hash(h);
         turn.hash(h);
         stack.hash(h);
+        if !stack_damage.is_empty() {
+            stack_damage.hash(h);
+        }
         // Empty in a game without a text change, which hashes as it did before the table.
         if !captured_words.is_empty() {
             captured_words.hash(h);

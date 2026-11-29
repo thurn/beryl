@@ -356,6 +356,49 @@ impl Ctx {
         format!("{count}{other}target {prefix}{named}")
     }
 
+    /// The recipients after "divided as you choose among".
+    pub(super) fn divided_recipients(&mut self, index: crate::SpecIx, total: u8) -> String {
+        let Some(&spec) = self.targets.get(index.index()) else {
+            return "targets".to_owned();
+        };
+        if let Some(mentioned) = self.mentioned.get_mut(index.index()) {
+            *mentioned = true;
+        }
+        if spec.kind == TargetKind::PermanentOrPlayer {
+            return match total {
+                1 => "one target",
+                2 => "one or two targets",
+                _ => "any number of targets",
+            }
+            .to_owned();
+        }
+        let kind = if spec.kind == TargetKind::Player {
+            Kind::Player
+        } else {
+            Kind::Permanent
+        };
+        let noun = self.noun(spec.filter, kind);
+        let other = if spec.other { "other " } else { "" };
+        if total == 1 {
+            return format!("one {other}target {}", noun.singular(kind));
+        }
+        let count = if total == 2 {
+            "one or two"
+        } else {
+            "any number of"
+        };
+        let names = if let Filter::AnyOf(filters) = spec.filter {
+            let alternatives: Vec<_> = filters
+                .iter()
+                .map(|&f| self.noun(f, kind).plural(kind))
+                .collect();
+            list(&alternatives, "and/or")
+        } else {
+            noun.plural(kind)
+        };
+        format!("{count} {other}target {names}")
+    }
+
     /// What the word "target" may choose, without the word: "creature or Vehicle", as an
     /// Aura's "Enchant creature or Vehicle" says it
     /// ([CR 702.5a](https://yawgatog.com/resources/magic-rules/#R7025a)).

@@ -73,6 +73,13 @@ pub enum CastStep<L: Layout = Small> {
     },
     /// Announcing the spell's modes (see CR 601.2b).
     Modes(beryl_card::ModePicks),
+    /// Announcing the next target's share, with `remaining` points still to give
+    /// (see CR 601.2d).
+    DivideDamage {
+        place: crate::state::TargetPlace,
+        remaining: u8,
+        most: u8,
+    },
 }
 
 /// The next payment decision before a special action can turn a permanent face up.

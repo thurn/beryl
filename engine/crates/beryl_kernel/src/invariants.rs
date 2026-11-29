@@ -380,6 +380,15 @@ impl<L: Layout> State<L> {
             "the battlefield index lists a slot off the battlefield",
             None,
         )?;
+        let mut next_position = 0;
+        for row in self.stack_damage.iter() {
+            check(
+                (next_position..self.stack.len()).contains(&row.position),
+                "damage shares name entries outside the stack or in the wrong order",
+                None,
+            )?;
+            next_position = row.position + 1;
+        }
         for (i, e) in self.stack.iter().enumerate() {
             // Only an entry above an ability can name it, which is what lets the kernel
             // repair the names when an entry leaves from below the top

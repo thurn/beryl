@@ -27,6 +27,7 @@ pub(super) fn resolve<'a, L: Layout>(
     let picks = game.state.spell_modes(spell.slot);
     let targets = std::mem::take(&mut resolution.entry.targets);
     let legal = resolution.legal;
+    let shares = resolution.damage_shares;
     let mut from = 0;
     for mode in modal.chosen(picks) {
         let to = from + mode.targets.len();
@@ -36,10 +37,13 @@ pub(super) fn resolve<'a, L: Layout>(
         for (place, target) in placed(targets.as_slice()) {
             let spec = target.spec().index();
             if (from..to).contains(&spec) {
+                let local = resolution.entry.targets.len();
+                resolution.damage_shares[local] = shares[place.index()];
                 if legal.contains(place) {
-                    let local = u8::try_from(resolution.entry.targets.len())
-                        .expect("targets of one mode fit in the entry's target list");
-                    resolution.legal.insert(TargetPlace::new(local));
+                    resolution.legal.insert(TargetPlace::new(
+                        u8::try_from(local)
+                            .expect("targets of one mode fit in the entry's target list"),
+                    ));
                 }
                 let local = SpecIx::new(u8::try_from(spec - from).expect("a spec within one mode"));
                 // This is a subset of the original entry's targets.

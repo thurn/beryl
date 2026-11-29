@@ -29,8 +29,8 @@ use crate::resolution::Resolution;
 use crate::scratch::Scratch;
 use crate::stack::trigger;
 use crate::state::{
-    AbilityRef, CounterKind, Pending, PendingTrigger, StackEntry, StackItem, State, TargetPlaces,
-    TriggerInfo, TriggeredAbility, Zone, hidden_pick_answer, placed,
+    AbilityRef, CounterKind, DamageShares, Pending, PendingTrigger, StackEntry, StackItem, State,
+    TargetPlaces, TriggerInfo, TriggeredAbility, Zone, hidden_pick_answer, placed,
 };
 use crate::table::{Capability, GameTable};
 use crate::{interpret, replacement};
@@ -64,7 +64,7 @@ pub(crate) fn resolve<L: Layout>(
     // unless the next entry is the same trigger again.
     if s.any_yielded() {
         let again = match s.stack() {
-            [.., beneath, top] => trigger::same_trigger_again(s, top, beneath),
+            [.., beneath, top] => trigger::same_trigger_again(s, t, top, beneath),
             _ => false,
         };
         s.note_resolving(again);
@@ -89,7 +89,7 @@ fn resolve_top<L: Layout>(
     x: &mut Scratch<L>,
     a: &mut dyn Answers<L>,
 ) -> Result<(), Full> {
-    let entry = s.stack().last().expect("a stack entry to resolve").clone();
+    let entry = s.stack().last().expect("a stack entry to resolve");
     let ability = entry.ability_in(t);
     let record = match s.pending() {
         Pending::Resolving(r) => r.record.clone(),
@@ -118,7 +118,7 @@ fn resolve_top<L: Layout>(
         | Pending::PayingToAttack { .. }
         | Pending::ArrangePiles { .. } => Default::default(),
     };
-    let may_ask = replacement::resolution_may_ask(s, t, &entry, ability);
+    let may_ask = replacement::resolution_may_ask(s, t, entry, ability);
     // The source is asked first: whether an ability written as data asks is read from its
     // effect, which a rollout's inline source never needs.
     let may_play_subgame =
@@ -137,7 +137,6 @@ fn resolve_top<L: Layout>(
                 record: record.as_slice(),
                 open: false,
             },
-            &entry,
             ability,
         );
         unwind(&mut x.events);
@@ -148,7 +147,7 @@ fn resolve_top<L: Layout>(
         );
         return Ok(());
     }
-    resolve_on_copy(s, t, x, a, &entry, ability, record)
+    resolve_on_copy(s, t, x, a, ability, record)
 }
 
 /// [`resolve`] on the scratch copy: for a body that may ask while its source pauses, and for
@@ -159,7 +158,6 @@ fn resolve_on_copy<L: Layout>(
     t: &GameTable,
     x: &mut Scratch<L>,
     a: &mut dyn Answers<L>,
-    entry: &StackEntry<L>,
     ability: Option<&'static Ability>,
     mut record: L::Queue<L::Index, 32>,
 ) -> Result<(), Full> {
@@ -174,7 +172,7 @@ fn resolve_on_copy<L: Layout>(
             record: record.as_slice(),
             open: true,
         };
-        let paused = run(spare, t, sink, answers, open, entry, ability);
+        let paused = run(spare, t, sink, answers, open, ability);
         unwind(sink);
         let question = match paused {
             Ok(None) => {
@@ -325,7 +323,7 @@ pub(crate) fn replay_to_question<'a, L: Layout>(
     let Pending::Resolving(r) = s.pending().clone() else {
         unreachable!("a paused resolution");
     };
-    let entry = s.stack().last().expect("a stack entry to resolve").clone();
+    let entry = s.stack().last().expect("a stack entry to resolve");
     let ability = entry.ability_in(t);
     let (spare, sink) = x.copy_to_spare(s);
     rewind(spare, sink);
@@ -334,7 +332,7 @@ pub(crate) fn replay_to_question<'a, L: Layout>(
         record: r.record.as_slice(),
         open: true,
     };
-    let paused = run(spare, t, sink, None, open, &entry, ability);
+    let paused = run(spare, t, sink, None, open, ability);
     unwind(sink);
     // Discard per-question flags set during the preview replay so they do not leak into the
     // next `next` call sharing this scratch.
@@ -430,7 +428,7 @@ fn condition_fails<L: Layout>(
     )
 }
 
-/// Resolves `entry`, the top of `s`'s stack, answering from `answered`'s record and then
+/// Resolves the top of `s`'s stack, answering from `answered`'s record and then
 /// `answers`. Returns the question it paused at, if it did: one its body asked, or a
 /// replacement effect's choice somewhere below it, which stops the run from any depth
 /// ([`crate::asking`]).
@@ -448,15 +446,14 @@ fn run<L: Layout>(
     sink: &mut Sink<L>,
     answers: Option<&mut dyn Answers<L>>,
     answered: Run<'_, L>,
-    entry: &StackEntry<L>,
     ability: Option<&'static Ability>,
 ) -> Result<Option<Decision<L>>, Full> {
     if answered.open || !answered.record.is_empty() {
-        return run_answered(s, t, sink, answers, answered, entry, ability);
+        return run_answered(s, t, sink, answers, answered, ability);
     }
-    s.take_top_of_stack();
+    let (entry, shares) = s.pop_resolving_entry(t);
     sink.enter_resolution(|| s.stack().len());
-    body(s, t, sink, answers, entry, ability)
+    body(s, t, sink, answers, entry, ability, shares)
 }
 
 /// [`run`] with a record to answer from or a question to stop at.
@@ -467,14 +464,13 @@ fn run_answered<L: Layout>(
     sink: &mut Sink<L>,
     answers: Option<&mut dyn Answers<L>>,
     answered: Run<'_, L>,
-    entry: &StackEntry<L>,
     ability: Option<&'static Ability>,
 ) -> Result<Option<Decision<L>>, Full> {
     sink.asking.begin(answered.record, answered.open)?;
-    s.take_top_of_stack();
+    let (entry, shares) = s.pop_resolving_entry(t);
     sink.enter_resolution(|| s.stack().len());
     let scopes = sink.save_scopes();
-    let ran = body(s, t, sink, answers, entry, ability);
+    let ran = body(s, t, sink, answers, entry, ability, shares);
     let stopped = sink.asking.end();
     match ran {
         Err(Full) => {
@@ -499,8 +495,9 @@ fn body<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     mut answers: Option<&mut dyn Answers<L>>,
-    entry: &StackEntry<L>,
+    entry: StackEntry<L>,
     ability: Option<&'static Ability>,
+    shares: DamageShares,
 ) -> Result<Option<Decision<L>>, Full> {
     let def = t.def(entry.card());
     // CR 702.102d: "the controller of the spell follows the instructions of the
@@ -511,27 +508,27 @@ fn body<L: Layout>(
     // illegal, the spell or ability doesn't resolve." One that chose no targets is not
     // targeted (see CR 115.6) and resolves.
     let legal = ability.map_or(TargetPlaces::NONE, |ability| {
-        legal_targets(s, t, entry, ability)
+        legal_targets(s, t, &entry, ability)
     });
     let spell = entry.spell();
-    let mutating = spell.is_some() && mutating(face, entry);
+    let mutating = spell.is_some() && mutating(face, &entry);
     if mutating && legal.is_empty() {
         // see CR 702.140b: "As a mutating creature spell begins resolving, if its target is
         // illegal, it ceases to be a mutating creature spell and continues resolving as a
         // creature spell and will be put onto the battlefield under the control of the spell's
         // controller."
-        enter_battlefield(s, t, sink, entry)?;
+        enter_battlefield(s, t, sink, &entry)?;
     } else if ability.is_some() && !entry.targets.is_empty() && legal.is_empty() {
         if spell.is_some() {
-            casting::leave_stack(s, t, sink, entry, Zone::Graveyard, Reason::Resolve)?;
+            casting::leave_stack(s, t, sink, &entry, Zone::Graveyard, Reason::Resolve)?;
         }
     } else if spell.is_some() && !face.is_instant_or_sorcery() && !mutating {
         // An Aura's spell ability, which says what it targets, does its work by entering.
         if let Some(ability) = ability {
             crate::coverage::hit(ability);
         }
-        enter_battlefield(s, t, sink, entry)?;
-    } else if ability.is_some_and(|b| condition_fails(s, t, entry, b)) {
+        enter_battlefield(s, t, sink, &entry)?;
+    } else if ability.is_some_and(|b| condition_fails(s, t, &entry, b)) {
         // Removed from the stack; it does nothing.
     } else {
         // An instant or sorcery without a spell ability does nothing.
@@ -544,7 +541,8 @@ fn body<L: Layout>(
                 crate::objects::designation::resolve(s, t, sink, entry.source(), designation)?;
             }
             let answers = answers.as_mut().map(|a| &mut **a as &mut dyn Answers<L>);
-            let mut resolution = Resolution::new(entry.clone(), ability, legal, answers);
+            let mut resolution = Resolution::new(entry, ability, legal, answers);
+            resolution.damage_shares = shares;
             let mut game = Game::new(s, t, sink);
             crate::coverage::hit(ability);
             let flow = interpret::resolve(&mut game, &mut resolution);
@@ -554,23 +552,17 @@ fn body<L: Layout>(
             // spells and abilities." The turn-ending instruction has handled the stack and
             // started cleanup. Commit the run without normal resolution's timing or moves.
             // See CR 728.1: "A game that is restarted immediately ends."
-            if matches!(flow, Err(Stop::EndTurn | Stop::RestartGame)) || s.outcome().is_some() {
+            if matches!(flow, Err(Stop::EndTurn | Stop::RestartGame))
+                || game.state.outcome().is_some()
+            {
                 return Ok(None);
             }
             if paused {
                 return Ok(question);
             }
-        }
-        // CR 608.2n: "As the final part of an instant or sorcery spell's resolution, the spell
-        // is put into its owner's graveyard. As the final part of an ability's resolution, the
-        // ability is removed from the stack and ceases to exist." Unless its own effect moved
-        // it already, as Time Spiral exiles itself.
-        if let Some(spell) = spell.and_then(|spell| s.spell(spell)) {
-            if entry.face() == FaceIx::BACK && def.shape == Shape::Adventure {
-                casting::finish_adventure(s, t, sink, entry, spell)?;
-            } else {
-                casting::leave_stack(s, t, sink, entry, Zone::Graveyard, Reason::Resolve)?;
-            }
+            finish_spell(game.state, t, game.sink, &resolution.entry, def.shape)?;
+        } else {
+            finish_spell(s, t, sink, &entry, def.shape)?;
         }
     }
     if spell.is_none() {
@@ -587,6 +579,26 @@ fn body<L: Layout>(
     // mana ability) resolves."
     s.give_priority(s.turn().active());
     Ok(None)
+}
+
+/// CR 608.2n: "As the final part of an instant or sorcery spell's resolution, the spell
+/// is put into its owner's graveyard." A spell that moved itself, as Time Spiral does, has
+/// already left the stack.
+#[inline]
+fn finish_spell<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    entry: &StackEntry<L>,
+    shape: Shape,
+) -> Result<(), Full> {
+    if let Some(spell) = entry.spell().and_then(|spell| s.spell(spell)) {
+        if entry.face() == FaceIx::BACK && shape == Shape::Adventure {
+            return casting::finish_adventure(s, t, sink, entry, spell);
+        }
+        casting::leave_stack(s, t, sink, entry, Zone::Graveyard, Reason::Resolve)?;
+    }
+    Ok(())
 }
 
 /// Whether `entry`, a spell of the face `face`, is a mutating creature spell: one cast for

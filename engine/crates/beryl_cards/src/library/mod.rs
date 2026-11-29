@@ -181,6 +181,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ("costs", names::VENERATED_LOXODON, costs::CONVOKED),
     ("damage", names::MANA_CRYPT, damage::SCENARIOS),
     ("damage", names::LIGHTNING_BOLT, damage::ANY_TARGET),
+    ("damage", names::FIRE_ICE, damage::DIVIDED),
     (
         "delayed_triggers",
         names::TEFERI_HERO_OF_DOMINARIA,

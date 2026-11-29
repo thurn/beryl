@@ -7,16 +7,49 @@ use beryl_engine::card::{
 use beryl_engine::chosen::ChosenValue;
 use beryl_engine::filter::Filter;
 use beryl_engine::layout::Queue;
-use beryl_engine::state::{FaceUpPayment, Pending, StackEntry};
+use beryl_engine::state::{CastStep, FaceUpPayment, Pending, StackEntry};
 use beryl_engine::two_player::TwoPlayerSeat as _;
 use beryl_engine::{
     Candidates, Decision, GameTable, Layout, Observation, Opt, Seat, SlotId, Zone, ZoneKey,
 };
 
+use crate::script::Subject;
+
 use super::ObjectId;
 use super::{
     Candidate, CandidateView, CastingName, Mana, Side, ability_order, face_name, name, side,
 };
+
+/// A division's remaining recipients in announcement order. The decision's object set alone
+/// loses that order and cannot name players.
+pub(crate) fn division_targets<L: Layout>(obs: Observation<'_, L>) -> Option<Vec<Subject>> {
+    let Pending::Casting(casting) = obs.shown().pending() else {
+        return None;
+    };
+    let CastStep::DivideDamage { place, .. } = casting.step else {
+        return None;
+    };
+    let entry = obs.stack().last()?;
+    let targets = entry.targets.as_slice().get(place.index()..)?;
+    let spec = targets.first()?.spec();
+    Some(
+        targets
+            .iter()
+            .take_while(|target| target.spec() == spec)
+            .filter_map(|target| {
+                if let Some(object) = target.as_object() {
+                    Some(Subject::Object {
+                        slot: ObjectId::of(object.slot),
+                    })
+                } else {
+                    target.as_player().map(|player| Subject::Player {
+                        player: side(obs, player),
+                    })
+                }
+            })
+            .collect(),
+    )
+}
 
 /// What each candidate of `d` is called, to the seat `obs` sees for: as the UI names the
 /// human's, for the agent's decisions in a report ([`crate::ai`]).

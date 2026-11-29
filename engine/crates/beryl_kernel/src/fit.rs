@@ -202,6 +202,7 @@ impl<L: Layout> State<L> {
             players,
             turn: _,
             stack,
+            stack_damage,
             captured_words,
             triggers,
             delayed,
@@ -264,6 +265,11 @@ impl<L: Layout> State<L> {
                 capacity(|s: &State<M>| &s.battlefield),
             ),
             ("the stack", stack.len(), capacity(|s: &State<M>| &s.stack)),
+            (
+                "the stack entries with announced damage shares",
+                stack_damage.len(),
+                capacity(|s: &State<M>| &s.stack_damage),
+            ),
             (
                 "the stack's captured text changes",
                 captured_words.len(),
@@ -379,6 +385,7 @@ impl<L: Layout> State<L> {
                     CastStep::Outlet { remaining, .. } => remaining,
                     CastStep::X
                     | CastStep::Modes(_)
+                    | CastStep::DivideDamage { .. }
                     | CastStep::TargetCount
                     | CastStep::Target { .. }
                     | CastStep::Plan

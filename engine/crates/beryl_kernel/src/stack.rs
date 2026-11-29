@@ -22,10 +22,13 @@ use crate::object::ObjectRef;
 use crate::state::State;
 use crate::table::GameTable;
 
+mod damage;
 mod places;
 mod spent;
 mod transform;
 mod yields;
+pub use damage::DamageShares;
+pub(crate) use damage::{STACK_DAMAGE_ROWS, StackDamage};
 pub use places::{TargetPlace, TargetPlaces, placed};
 pub use spent::{ManaAmounts, Spent, SpentMana};
 pub use transform::AbilityController;
@@ -628,7 +631,11 @@ impl<L: Layout> State<L> {
     /// [`Sink::departed`]).
     #[inline]
     pub fn take_top_of_stack(&mut self) -> Option<StackEntry<L>> {
-        self.stack.pop()
+        let entry = self.stack.pop();
+        if !self.stack_damage.is_empty() {
+            self.take_top_damage();
+        }
+        entry
     }
 
     /// The entry of a spell still on the stack. A spell being resolved has already lost
@@ -665,8 +672,8 @@ impl<L: Layout> State<L> {
         let Some(i) = self.spell_position(spell) else {
             return Ok(None);
         };
-        let entry = self.remove_from_stack(sink, i);
-        self.keep_departed_spell(t, spell, &entry)?;
+        let (entry, shares) = self.remove_from_stack(sink, i);
+        self.keep_departed_spell(t, spell, &entry, shares)?;
         Ok(Some(entry))
     }
 
@@ -686,7 +693,7 @@ impl<L: Layout> State<L> {
         entry
             .spell()
             .is_none()
-            .then(|| self.remove_from_stack(sink, place))
+            .then(|| self.remove_from_stack(sink, place).0)
     }
 
     /// Removes the entry at `i`, wherever in the stack it is, and repairs the ability targets
@@ -696,9 +703,10 @@ impl<L: Layout> State<L> {
     /// when it was targeted is illegal." Removing the top entry repairs nothing.
     ///
     /// [CR 608.2b]: https://yawgatog.com/resources/magic-rules/#R6082b
-    fn remove_from_stack(&mut self, sink: &mut Sink<L>, i: usize) -> StackEntry<L> {
+    fn remove_from_stack(&mut self, sink: &mut Sink<L>, i: usize) -> (StackEntry<L>, DamageShares) {
         sink.departed(|| i);
         let removed = self.stack.remove(i);
+        let shares = self.remove_stack_damage(i);
         for entry in &mut self.stack.as_mut_slice()[i..] {
             for target in entry.targets.as_mut_slice() {
                 *target = target.after_removal(i);
@@ -708,7 +716,7 @@ impl<L: Layout> State<L> {
             self.repair_departed_targets(i);
         }
         self.settle_captured_words();
-        removed
+        (removed, shares)
     }
 
     /// Announces the value of X for the spell or ability being cast, the top of the stack

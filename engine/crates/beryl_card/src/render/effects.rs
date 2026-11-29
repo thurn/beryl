@@ -375,9 +375,10 @@ impl Ctx {
     /// among one or two targets".
     fn deal_damage(&mut self, to: Recipients, amount: crate::Amount) -> Vec<String> {
         let damage = self.quantity(amount, "damage");
-        if matches!(to, Recipients::DividedTwo(_)) {
+        if let Recipients::Divided { spec, total } = to {
+            let recipients = self.divided_recipients(spec, total);
             return vec![format!(
-                "{} deals {damage} divided as you choose among one or two targets",
+                "{} deals {damage} divided as you choose among {recipients}",
                 self.this_word()
             )];
         }

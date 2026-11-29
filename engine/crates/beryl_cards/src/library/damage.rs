@@ -101,3 +101,35 @@ pub const ANY_TARGET: &[Scenario] = &[
             THEM.life(20),
         ]),
 ];
+
+/// With only two points to divide, announcing the targets determines their shares.
+/// The next decision is priority (see [CR 601.2d]).
+///
+/// [CR 601.2d]: https://yawgatog.com/resources/magic-rules/#R6012d
+pub const DIVIDED: &[Scenario] = &[
+    fire("Two damage to one target needs no share decision").actions(&[
+        ME.casts(names::FIRE_ICE),
+        ME.target_count(1),
+        ME.targets_player(THEM),
+        ME.deciding(DecisionKind::Priority, 1),
+        Resolve,
+        THEM.life(18),
+    ]),
+    fire("Two damage to two targets gives one to each").actions(&[
+        ME.casts(names::FIRE_ICE),
+        ME.target_count(2),
+        ME.targets_player(ME),
+        ME.targets_player(THEM),
+        ME.deciding(DecisionKind::Priority, 1),
+        Resolve,
+        ME.life(19),
+        THEM.life(19),
+    ]),
+];
+
+const fn fire(name: &'static str) -> Scenario {
+    Scenario::new(name)
+        .hand(P0, &[names::FIRE_ICE])
+        .battlefield(P0, &[names::MOUNTAIN, names::ISLAND])
+        .battlefield(P1, &[FLIER])
+}

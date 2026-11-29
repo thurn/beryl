@@ -23,6 +23,7 @@ mod counter_replacements;
 mod dash;
 mod delayed;
 mod discard;
+mod divided_damage;
 mod effects;
 mod entering;
 mod entering_together;

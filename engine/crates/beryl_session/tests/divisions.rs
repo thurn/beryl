@@ -1,30 +1,33 @@
 //! Divisions and catalogs answered by clicks alone: combat damage divided among
-//! blockers, and the two shapes no card asks yet, an amount divided among recipients and an
-//! entry of a catalog, from decisions built here. Each test holds the prompt's state after
+//! blockers, an amount divided among targets, and an entry of a catalog.
+//! Each test holds the prompt's state after
 //! each click to a text written by hand from what the screen shows, and checks the
 //! picks the clicks end in.
 
 use crate::play;
 
+use beryl_card::definition::Shape;
+use beryl_card::effect::build::deal_divided;
+use beryl_card::phrases::when_enters;
+use beryl_card::{CardDef, Face, Filter, Prompt, Purpose, TargetSpec, Types};
 use beryl_cards::names::{
     BEZA_THE_BOUNDING_SPRING, ELITE_SPELLBINDER, ISLAND, JACE_VRYNS_PRODIGY, THUNDERTRAP_TRAINER,
     TRINKET_MAGE,
 };
-use beryl_engine::card::{Prompt, Purpose};
 use beryl_engine::layout::Queue as _;
 use beryl_engine::{
-    Bitboard, Candidates, Choice, Decision, DecisionKind, Layout, OPTIONS, Observation, Opt, Seat,
-    Slot, SlotId as _, Small, TurnStep,
+    Candidates, CardTable, Choice, Decision, DecisionKind, Layout, OPTIONS, Observation, Opt,
+    Replay, Scratch, Seat, Slot, SlotId as _, Small, Step, TurnStep, apply, next,
 };
 use beryl_scenario::{P0, P1, Permanent, Scenario};
 use beryl_search::{Agent, AgentDecision};
-use beryl_session::StopsSetting;
-use beryl_session::prompt::{ButtonId, Click, Clicked, Held};
+use beryl_session::prompt::{ButtonId, Click, Clicked, Held, ShapeBody};
 use beryl_session::protocol::ObjectId;
-use beryl_session::protocol::{Candidate, Kind, Side, ZoneName};
+use beryl_session::protocol::{Candidate, Kind, Moment, Side, ZoneName, player_view};
 use beryl_session::replay::Entry;
 use beryl_session::save::Kind as SavedKind;
 use beryl_session::script::Subject;
+use beryl_session::{DecisionId, Status, StopsSetting};
 use play::{Play, asked, card, cards, position};
 
 const CONFIRM: Click = Click::Button {
@@ -211,7 +214,7 @@ fn numbers(from: u8, to: u8, prompt: Prompt) -> Decision {
     Decision::options(Seat::P0, DecisionKind::ChooseObject, offered, prompt)
 }
 
-/// An amount divided among recipients, which no card asks yet, from decisions built here:
+/// An amount divided among recipients, from decisions built here:
 /// five damage among three creatures. Each opens with one, a click that names a number sets
 /// a share within what is left, and the button confirms once all is given out. Each is marked
 /// as a target of the opponent's throughout. The picks are a number for each recipient in turn
@@ -220,11 +223,7 @@ fn numbers(from: u8, to: u8, prompt: Prompt) -> Decision {
 fn an_amount_is_divided_among_recipients() {
     let (table, state) = position(&RECIPIENTS);
     let slot = |num: u16| Slot::from_num(num).expect("a slot");
-    let among = |slots: &[u16]| {
-        (slots.iter()).fold(Bitboard::EMPTY, |all, &num| {
-            all | Bitboard::single(slot(num))
-        })
-    };
+    let among = |slots: &[u16]| slots.iter().copied().map(slot).collect();
     // The decision is about the recipients still to be given a share and offers the shares
     // the first may take: of five among three, one to three.
     let prompt = Prompt::new(Purpose::DivideDamage).count(5).most(5);
@@ -277,6 +276,11 @@ fn an_amount_is_divided_among_recipients() {
         held.click(&state, &table, Some(&d), share(2, b)),
         Clicked::Same
     ));
+    let Clicked::Answers(mut forced) = held.click(&state, &table, Some(&d), CONFIRM) else {
+        panic!("the button answers");
+    };
+    assert_eq!(forced.answer(&state, &d), Some(Choice(2)), "the number 3");
+    assert_eq!(forced.rest(), None, "both remaining shares are forced");
     assert!(matches!(
         held.click(&state, &table, Some(&d), share(0, c)),
         Clicked::Same
@@ -322,6 +326,133 @@ fn an_amount_is_divided_among_recipients() {
     let second = numbers(1, 2, prompt.most(3)).about(among(&[b.0, c.0]));
     assert_eq!(run.answer(&state, &second), Some(Choice(1)), "the number 2");
     assert_eq!(run.rest(), None);
+}
+
+const TEST_CREATURE: Face = Face {
+    types: Types::CREATURE,
+    power: Some(1),
+    toughness: Some(5),
+    ..Face::EMPTY
+};
+static ENTER_DIVIDER: CardDef = CardDef {
+    name: "Test Enter Divider",
+    tokens: &[],
+    shape: Shape::Single,
+    faces: &[Face {
+        abilities: &[when_enters(&deal_divided(4))
+            .target(&TargetSpec::permanent(Filter::Types(Types::CREATURE)).range(1, 4))],
+        ..TEST_CREATURE
+    }],
+};
+static TARGET_CREATURE: CardDef = CardDef {
+    name: "Test Target Creature",
+    faces: &[TEST_CREATURE],
+    ..ENTER_DIVIDER
+};
+static FILLER_LAND: CardDef = CardDef {
+    name: "Test Filler Land",
+    faces: &[Face {
+        types: Types::LAND,
+        ..Face::EMPTY
+    }],
+    ..ENTER_DIVIDER
+};
+static DIVISION_CARDS: CardTable =
+    CardTable::new(&[&ENTER_DIVIDER, &TARGET_CREATURE, &FILLER_LAND]);
+
+#[test]
+fn each_seat_announces_damage_in_target_selection_order() {
+    const HAND: &[&str] = &[ENTER_DIVIDER.name];
+    const BATTLEFIELD: &[&str] = &[TARGET_CREATURE.name];
+    const LIBRARY: &[&str] = &[FILLER_LAND.name; 6];
+    for (seat, caster, opponent) in [(Seat::P0, P0, P1), (Seat::P1, P1, P0)] {
+        let scenario = Scenario::new("Enter trigger divides damage")
+            .at(3, caster, TurnStep::PrecombatMain)
+            .hand(caster, HAND)
+            .battlefield(opponent, BATTLEFIELD)
+            .library(P0, LIBRARY)
+            .library(P1, LIBRARY);
+        let (table, mut state) = beryl_scenario::position(&DIVISION_CARDS, &scenario).unwrap();
+        let mut scratch = Scratch::new();
+        let mut replay = Replay;
+        let Step::Decide(priority) = next(&mut state, &table, &mut scratch, &mut replay) else {
+            panic!("expected priority to cast the creature");
+        };
+        let cast = (0..priority.len())
+            .map(|i| Choice(u16::try_from(i).unwrap()))
+            .find(|&choice| matches!(priority.candidates.option(choice), Some(Opt::Cast { .. })))
+            .unwrap();
+        apply(&mut state, &table, &mut scratch, &mut replay, cast);
+
+        let decision = loop {
+            let Step::Decide(decision) = next(&mut state, &table, &mut scratch, &mut replay) else {
+                panic!("expected the enter trigger");
+            };
+            if decision.prompt.purpose == Purpose::DivideDamage {
+                break decision;
+            }
+            let mut indices = (0..decision.len()).map(|i| Choice(u16::try_from(i).unwrap()));
+            let choice = match decision.kind {
+                DecisionKind::Priority => Choice(0),
+                DecisionKind::TargetCount => indices
+                    .find(|&i| decision.candidates.option(i) == Some(Opt::Number(2)))
+                    .unwrap(),
+                DecisionKind::Target => {
+                    indices
+                        .filter_map(|i| decision.candidates.object(i).map(|slot| (i, slot)))
+                        .max_by_key(|&(_, slot)| slot.num())
+                        .unwrap()
+                        .0
+                }
+                kind => panic!("unexpected decision {kind:?}"),
+            };
+            apply(&mut state, &table, &mut scratch, &mut replay, choice);
+        };
+        assert_eq!(decision.player, seat);
+        let chosen: Vec<_> = state
+            .stack()
+            .last()
+            .unwrap()
+            .targets
+            .iter()
+            .map(|target| ObjectId(target.as_object().unwrap().slot.num()))
+            .collect();
+        assert!(chosen[0].0 > chosen[1].0);
+        let view = player_view(
+            &table,
+            Observation::new(&state, seat),
+            Moment::Deciding(
+                DecisionId {
+                    session: play::SESSION,
+                    seq: 1,
+                },
+                &decision,
+                None,
+            ),
+            StopsSetting::EXACT,
+            &[],
+        );
+        let held = Held::opening(&view, &state, &table, Some(&decision)).unwrap();
+        let ShapeBody::Divide { shares, .. } = &held.view().body else {
+            panic!("expected damage shares");
+        };
+        assert_eq!(
+            shares.iter().map(|share| share.on).collect::<Vec<_>>(),
+            chosen.iter().copied().map(card).collect::<Vec<_>>()
+        );
+        let opponent_seat = if seat == Seat::P0 { Seat::P1 } else { Seat::P0 };
+        let watching = player_view(
+            &table,
+            Observation::new(&state, opponent_seat),
+            Moment::Thinking {
+                resolving: None,
+                decision: Some(&decision),
+            },
+            StopsSetting::EXACT,
+            &[],
+        );
+        assert!(matches!(watching.status, Status::Thinking));
+    }
 }
 
 /// An entry of a catalog, which no card asks yet, from a decision built here: a color. The

@@ -293,6 +293,7 @@ impl<L: Layout> State<L> {
                 starting_draw_later: false,
             },
             stack: Default::default(),
+            stack_damage: Default::default(),
             captured_words: Default::default(),
             triggers: Default::default(),
             delayed: Default::default(),

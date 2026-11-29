@@ -14,8 +14,8 @@ use crate::layout::{Layout, Queue, Small, index};
 use crate::observation::Observation;
 use crate::profile::Stops;
 use crate::state::{
-    ObjectRef, PendingTrigger, StackEntry, StackItem, Target, TargetPlace, TargetPlaces,
-    TriggerInfo, hidden_pick_of,
+    DamageShares, ObjectRef, PendingTrigger, StackEntry, StackItem, Target, TargetPlace,
+    TargetPlaces, TriggerInfo, hidden_pick_of,
 };
 
 /// One resolution of a spell or ability: what is resolving, and the record its questions are
@@ -26,6 +26,7 @@ pub struct Resolution<'a, L: Layout = Small> {
     /// The stack entry resolving: its source, controller, card, face and ability, its
     /// targets, the costs paid for it, X, and what triggered it.
     pub(crate) entry: StackEntry<L>,
+    pub(crate) damage_shares: DamageShares,
     pub(crate) ability: &'static Ability,
     /// Its targets that were legal as the resolution began, settled once for the whole effect
     /// (see [CR 608.2b](https://yawgatog.com/resources/magic-rules/#R6082b)): "If the spell or
@@ -62,6 +63,7 @@ impl<'a, L: Layout> Resolution<'a, L> {
     ) -> Self {
         Resolution {
             entry,
+            damage_shares: DamageShares::default(),
             ability,
             legal,
             mode_specs: None,

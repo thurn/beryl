@@ -5,10 +5,8 @@
 //! more targets, the player announces the division. Each of these targets must receive at
 //! least one of whatever is being divided."
 //!
-//! No card asks one yet. A decision of the shape is about the recipients still to be given a
-//! share and offers the shares the first of them may take, so the picks are a number for each
-//! recipient in turn. The last recipient's is not among them: what is left is all it can be
-//! given, and the engine asks no pick with one answer (architecture §7.2).
+//! Each decision offers the possible shares of the next recipient. The last recipient gets
+//! the rest. If only the minimum remains for each recipient, those shares are forced too.
 //!
 //! The prompt opens with the least share on each recipient, sets a share at a click that
 //! names its number, and confirms once nothing is left to give. Each recipient is marked as
@@ -20,7 +18,6 @@ use beryl_engine::card::{Part, Purpose};
 
 use super::held::{Clicked, Run, Step, Table, Want, button};
 use super::{ButtonId, Click, Marked, PromptView, ShapeBody, Share};
-use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, DecisionView, Side};
 use crate::script::{Mark, Subject};
 
@@ -33,9 +30,9 @@ pub(crate) struct Divide {
     /// The least a recipient may be given.
     least: u8,
     /// Each recipient and its share, in the order the engine asks for them.
-    shares: Vec<(ObjectId, u8)>,
+    shares: Vec<Share>,
     /// The recipients the viewer controls.
-    friendly: Vec<ObjectId>,
+    friendly: Vec<Subject>,
     confirm: String,
 }
 
@@ -49,46 +46,66 @@ impl Divide {
         decision: &DecisionView,
     ) -> Option<Divide> {
         let prompt = &decision.prompt;
-        let yours = |slot: &ObjectId| {
-            (table.object(*slot)).is_some_and(|object| object.controller == Side::You)
+        let yours = |on| match on {
+            Subject::Object { slot } => table
+                .object(slot)
+                .is_some_and(|object| object.controller == Side::You),
+            Subject::Player { player } => player == Side::You,
+            Subject::Ability { .. } => false,
         };
         let offered = (decision.candidates.iter()).filter_map(|c| match c.option {
             Candidate::Number { n } => Some(n),
             _ => None,
         });
         let (least, most) = (offered.clone().min()?, offered.max()?);
-        let others = u8::try_from(prompt.about.len().checked_sub(1)?).ok()?;
+        let (total, shares) = if let ShapeBody::Divide { total, shares, .. } = &prompt.body {
+            (*total, shares.clone())
+        } else {
+            let others = u8::try_from(prompt.about.len().checked_sub(1)?).ok()?;
+            let total = most.checked_add(least.checked_mul(others)?)?;
+            let shares = prompt
+                .about
+                .iter()
+                .map(|&slot| Share {
+                    on: Subject::Object { slot },
+                    amount: least,
+                })
+                .collect();
+            (total, shares)
+        };
+        let friendly = shares
+            .iter()
+            .map(|share| share.on)
+            .filter(|&on| yours(on))
+            .collect();
         Some(Divide {
             purpose,
-            total: most.saturating_add(least.saturating_mul(others)),
+            total,
             least,
-            shares: prompt.about.iter().map(|&id| (id, least)).collect(),
-            friendly: prompt.about.clone().into_iter().filter(yours).collect(),
+            shares,
+            friendly,
             confirm: prompt.words.confirm.clone(),
         })
     }
 
     /// How much is not yet given out.
     fn left(&self) -> u8 {
-        let given: u8 = self.shares.iter().map(|&(_, share)| share).sum();
+        let given: u8 = self.shares.iter().map(|share| share.amount).sum();
         self.total - given
     }
 
     pub(crate) fn click(&mut self, click: Click) -> Clicked {
         match click {
-            Click::Number {
-                n,
-                on: Some(Subject::Object { slot }),
-            } => {
+            Click::Number { n, on: Some(on) } => {
                 let left = self.left();
-                let Some((_, share)) = self.shares.iter_mut().find(|(on, _)| *on == slot) else {
+                let Some(share) = self.shares.iter_mut().find(|share| share.on == on) else {
                     return Clicked::Same;
                 };
                 // A share takes no more than its own and what is left.
-                if n == *share || n < self.least || n > *share + left {
+                if n == share.amount || n < self.least || n > share.amount + left {
                     return Clicked::Same;
                 }
-                *share = n;
+                share.amount = n;
                 Clicked::Changed
             }
             Click::Button {
@@ -98,23 +115,27 @@ impl Divide {
         }
     }
 
-    /// A number for each recipient in turn but the last, whose share is what is left.
+    /// Answers only the shares for which the engine offers a choice.
     fn run(&self) -> Run {
-        let asked = self.shares.len().max(2) - 1;
-        let shares = self.shares.iter().take(asked);
-        Run::new(
-            self.purpose,
-            shares.map(|&(_, share)| Step::One(Part::Pick, Want::Number(share))),
-        )
+        let mut remaining = usize::from(self.total);
+        let steps = self.shares.iter().enumerate().map_while(|(index, share)| {
+            let targets = self.shares.len() - index;
+            if index > 0 && (targets == 1 || remaining == targets * usize::from(self.least)) {
+                return None;
+            }
+            remaining -= usize::from(share.amount);
+            Some(Step::One(Part::Pick, Want::Number(share.amount)))
+        });
+        Run::new(self.purpose, steps)
     }
 
     /// Writes the state into `view`: each recipient marked as a target, and its share.
     pub(crate) fn show(&self, view: &mut PromptView) {
         let given = self.left() == 0;
         view.marks = (self.shares.iter())
-            .map(|&(slot, _)| Marked {
-                on: Subject::Object { slot },
-                mark: if self.friendly.contains(&slot) {
+            .map(|share| Marked {
+                on: share.on,
+                mark: if self.friendly.contains(&share.on) {
                     Mark::FriendlyTarget
                 } else {
                     Mark::HostileTarget
@@ -125,12 +146,7 @@ impl Divide {
         view.body = ShapeBody::Divide {
             total: self.total,
             left: self.left(),
-            shares: (self.shares.iter())
-                .map(|&(slot, amount)| Share {
-                    on: Subject::Object { slot },
-                    amount,
-                })
-                .collect(),
+            shares: self.shares.clone(),
         };
     }
 }

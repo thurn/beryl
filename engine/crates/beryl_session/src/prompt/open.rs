@@ -10,7 +10,8 @@ use super::wording::{
 };
 use super::{Lies, PromptView, ShapeBody, Words};
 use crate::protocol::ObjectId;
-use crate::protocol::{mana_text, name, shown, side, slots};
+use crate::protocol::{division_targets, mana_text, name, shown, side, slots};
+use crate::script::Subject;
 
 /// The prompt the pick `d` asks belongs to, as the seat `obs` sees for is sent it; `asker`
 /// names the spell or ability whose resolution asks, and `what` says one card its filter
@@ -94,6 +95,27 @@ pub(crate) fn prompt_view<L: Layout>(
                     .map(|index| picks.count(ModeIx::new(index)))
                     .collect(),
             }),
+        };
+    }
+    if d.prompt.purpose == Purpose::DivideDamage
+        && let Some(targets) = division_targets(obs)
+    {
+        let total = d.prompt.count;
+        let used = u8::try_from(targets.len()).expect("a byte counts the targets");
+        view.about = targets
+            .iter()
+            .filter_map(|target| match *target {
+                Subject::Object { slot } => Some(slot),
+                _ => None,
+            })
+            .collect();
+        view.body = ShapeBody::Divide {
+            total,
+            left: total - used,
+            shares: targets
+                .into_iter()
+                .map(|on| super::Share { on, amount: 1 })
+                .collect(),
         };
     }
     if d.prompt.purpose == Purpose::Target

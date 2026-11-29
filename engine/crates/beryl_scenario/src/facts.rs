@@ -468,8 +468,8 @@ fn leaf(effect: &Effect, shape: &Shape) -> Instruction {
         }
         Effect::Search { found, .. } => out.rest = Some(variant(&found)),
         Effect::DealDamage {
-            to: beryl_card::Recipients::DividedTwo(_),
-            amount: Amount::Fixed(total),
+            to: beryl_card::Recipients::Divided { total, .. },
+            ..
         } => {
             out.divided = Some(total);
         }

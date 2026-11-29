@@ -26,7 +26,6 @@ use crate::state::{
 use crate::table::{Capability, GameTable};
 
 use super::activation_payment::ActivationPayment;
-use super::convoke;
 use super::costs::{spent_by_entry, total_cost, x_range_start};
 use super::graveyard;
 use super::mana_payment::{self, SacrificeCost};
@@ -35,6 +34,7 @@ use super::spent;
 use super::start;
 use super::targets::{target_candidates, target_options};
 use super::timing::activated;
+use super::{convoke, divide};
 
 /// Begins casting a spell: moves it to the stack and starts the machine.
 ///
@@ -236,6 +236,7 @@ pub(super) fn advance<L: Layout>(
         match c.step {
             CastStep::X
             | CastStep::Modes(_)
+            | CastStep::DivideDamage { .. }
             | CastStep::Plan
             | CastStep::Manual { .. }
             | CastStep::Objects(_)
@@ -245,17 +246,13 @@ pub(super) fn advance<L: Layout>(
             CastStep::TargetCount | CastStep::Target { .. } => {
                 let entry = top(s);
                 let Some(spec) = target_spec(s, t, entry, c.spec) else {
-                    if c.triggered() {
-                        let event = ability_event(entry);
-                        s.settle_question();
-                        sink.push(event);
-                        return if t.listens_anywhere().hears(EventKind::Targeted) {
-                            targeted(s, t)
-                        } else {
-                            Ok(())
-                        };
+                    if t.can(Capability::DividesDamage)
+                        && let Some(step) = divide::first(s, t, entry, 0)
+                    {
+                        c.step = step;
+                        break;
                     }
-                    return begin_payment(s, t, sink, c);
+                    return finish_announcing(s, t, sink, c);
                 };
                 if c.step == CastStep::TargetCount {
                     // CR 601.2c: "If the spell has a variable number of targets, the player
@@ -275,6 +272,27 @@ pub(super) fn advance<L: Layout>(
         }
     }
     s.ask(Pending::Casting(c));
+    Ok(())
+}
+
+/// Finishes the announcement before payment, or puts a fully announced trigger on the stack
+/// (see CR 601.2d and see CR 603.3d).
+#[inline]
+pub(super) fn finish_announcing<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    c: Casting<L>,
+) -> Result<(), Full> {
+    if !c.triggered() {
+        return begin_payment(s, t, sink, c);
+    }
+    let event = ability_event(top(s));
+    s.settle_question();
+    sink.push(event);
+    if t.listens_anywhere().hears(EventKind::Targeted) {
+        targeted(s, t)?;
+    }
     Ok(())
 }
 
@@ -610,6 +628,11 @@ pub(crate) fn decision<L: Layout>(
             target_candidates(s, t, c)?,
             Prompt::new(Purpose::Target).most(left),
         ),
+        CastStep::DivideDamage {
+            place,
+            remaining,
+            most,
+        } => return divide::decision(top(s), c.player, place, remaining, most),
         CastStep::Plan if super::outlets::offered(s, t, c.player) => {
             super::outlets::plan_decision(s, t, sink, c)?
         }
@@ -678,6 +701,14 @@ pub(crate) fn perform<L: Layout>(
             };
             s.announce_target(target)?;
             c.step = CastStep::Target { left: left - 1 };
+        }
+        CastStep::DivideDamage {
+            place, remaining, ..
+        } => {
+            let Some(Opt::Number(share)) = option else {
+                unreachable!("an announced damage share");
+            };
+            return divide::announce(s, t, sink, c, place, remaining, share);
         }
         CastStep::Plan if !matches!(option, Some(Opt::Plan(_))) => {
             let option = option.expect("an answer to a payment");

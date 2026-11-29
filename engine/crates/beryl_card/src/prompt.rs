@@ -305,7 +305,7 @@ purposes! {
     ReplaceWord = "replace-word" => Catalog,
     /// The word a text-changing effect replaces the chosen word with: another of its kind.
     NewWord = "new-word" => Catalog,
-    /// Damage divided among targets (CR 601.2d). No card asks it yet.
+    /// Damage divided among targets (CR 601.2d).
     DivideDamage = "divide-damage" => Divide,
     /// Counters distributed among targets (CR 601.2d). No card asks it yet.
     DistributeCounters = "distribute-counters" => Divide,

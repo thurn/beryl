@@ -15,14 +15,15 @@ impl Scope<'_> {
     pub(super) const fn instruction(self, effect: &Effect) -> Checked {
         let entry = match effect {
             Effect::DealDamage {
-                to: Recipients::DividedTwo(spec),
+                to: Recipients::Divided { spec, total },
                 amount,
             } => {
                 let targets = self.ability.targets();
                 if spec.index() < targets.len()
-                    && matches!(amount, Amount::Fixed(2))
+                    && *total > 0
+                    && matches!(amount, Amount::Fixed(n) if *n == *total)
                     && targets[spec.index()].required() == 1
-                    && targets[spec.index()].count == 2
+                    && targets[spec.index()].count == *total
                     && matches!(
                         targets[spec.index()].kind,
                         crate::TargetKind::Permanent
@@ -36,7 +37,7 @@ impl Scope<'_> {
                 }
             }
             Effect::PreventDamage {
-                to: Recipients::DividedTwo(_),
+                to: Recipients::Divided { .. },
                 ..
             } => Err(Malformed::Target),
             Effect::CounterInto { zone, .. } => match zone {

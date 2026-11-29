@@ -111,6 +111,7 @@ fn step<L: Layout>(c: &Casting<L>) -> PayingObjects<L> {
         | CastStep::Target { .. }
         | CastStep::Plan
         | CastStep::Manual { .. }
+        | CastStep::DivideDamage { .. }
         | CastStep::Outlet { .. } => unreachable!("a casting paying with objects"),
     }
 }

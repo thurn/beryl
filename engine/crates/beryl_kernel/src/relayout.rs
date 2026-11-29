@@ -157,6 +157,7 @@ impl<L: Layout> Relayout for DepartedSpell<L> {
             copiable: self.copiable.relayout(),
             types: self.types,
             modes: self.modes,
+            damage_shares: self.damage_shares,
         }
     }
 }
@@ -474,6 +475,15 @@ impl<L: Layout> Relayout for Pending<L> {
                     CastStep::X => CastStep::X,
                     CastStep::Modes(picks) => CastStep::Modes(picks),
                     CastStep::TargetCount => CastStep::TargetCount,
+                    CastStep::DivideDamage {
+                        place,
+                        remaining,
+                        most,
+                    } => CastStep::DivideDamage {
+                        place,
+                        remaining,
+                        most,
+                    },
                     CastStep::Target { left } => CastStep::Target { left },
                     CastStep::Plan => CastStep::Plan,
                     CastStep::Manual { remaining } => CastStep::Manual {
@@ -699,6 +709,7 @@ impl<L: Layout> Relayout for State<L> {
             players,
             turn,
             stack,
+            stack_damage,
             captured_words,
             triggers,
             delayed,
@@ -751,6 +762,7 @@ impl<L: Layout> Relayout for State<L> {
             players: per_player(players, Player::relayout),
             turn: *turn,
             stack: queue(stack.as_slice(), StackEntry::relayout),
+            stack_damage: queue(stack_damage.as_slice(), |&row| row),
             captured_words: queue(captured_words.as_slice(), |&w| w),
             triggers: queue(triggers.as_slice(), PendingTrigger::relayout),
             delayed: queue(delayed.as_slice(), PendingTrigger::relayout),

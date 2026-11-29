@@ -178,8 +178,8 @@ pub(crate) fn instruction<L: Layout>(
     to: Recipients,
     amount: Amount,
 ) -> Result<Outcome<L>, Full> {
-    if let Recipients::DividedTwo(spec) = to {
-        return divided_two(run, spec);
+    if let Recipients::Divided { spec, total } = to {
+        return divided(run, spec, total);
     }
     let (players, permanents) = parts(to);
     let amount = run.scene().amount(amount)?;
@@ -204,44 +204,60 @@ pub(crate) fn instruction<L: Layout>(
 }
 
 /// The players and the permanents among `to`. A division of damage is dealt by
-/// [`divided_two`] and never comes here.
+/// [`divided`] and never comes here.
 fn parts(to: Recipients) -> (Option<Players>, Option<Objects>) {
     match to {
         Recipients::Players(players) => (Some(players), None),
         Recipients::Permanents(objects) => (None, Some(objects)),
         Recipients::Both(players, objects) => (Some(players), Some(objects)),
-        Recipients::DividedTwo(_) => unreachable!("a division of damage is dealt by divided_two"),
+        Recipients::Divided { .. } => unreachable!("divided damage is dealt separately"),
     }
 }
 
-/// Deals the shares determined by the number of targets chosen while casting.
-/// (see [CR 601.2d]): "Each of these targets must receive at least one of whatever is being
-/// divided." With two points the number of chosen targets determines the only legal
-/// division. Count those targets before checking which are still legal (see CR 608.2b).
+/// Deals the announced shares. The share at an illegal target's place is lost
+/// (see [CR 608.2b]): "Illegal targets, if any, won't be affected by parts of a resolving
+/// spell's effect for which they're illegal."
 ///
+/// See [CR 601.2d]: "Each of these targets must receive at least one of whatever is being divided."
+/// A forced share is one point if several recipients remain, and the remainder for the last.
+///
+/// [CR 608.2b]: https://yawgatog.com/resources/magic-rules/#R6082b
 /// [CR 601.2d]: https://yawgatog.com/resources/magic-rules/#R6012d
 #[cold]
 #[inline(never)]
-fn divided_two<L: Layout>(
+fn divided<L: Layout>(
     run: &mut Run<'_, '_, L>,
     spec: beryl_card::SpecIx,
+    mut remaining: u8,
 ) -> Result<Outcome<L>, Full> {
-    let resolution = run.resolution();
-    let source = resolution.source();
-    let count = resolution
-        .entry
-        .targets
-        .iter()
-        .filter(|target| target.spec() == spec)
-        .count();
-    let amount = L::Count::from(if count == 1 { 2 } else { 1 });
-    let mut targets = [None; 2];
-    for (place, target) in targets.iter_mut().zip(run.scene().legal_targets(spec)) {
-        *place = Some(target);
-    }
+    let source = run.resolution().source();
+    let allocated = {
+        let resolution = run.resolution();
+        let legal = run.scene().registers.legal;
+        let mut allocated = [None; crate::state::TARGETS];
+        let mut targets = crate::state::placed(resolution.entry.targets.as_slice())
+            .filter(|&(_, target)| target.spec() == spec)
+            .peekable();
+        for out in &mut allocated {
+            let Some((place, target)) = targets.next() else {
+                break;
+            };
+            let announced = resolution.damage_shares[place.index()];
+            let share = if targets.peek().is_none() {
+                remaining
+            } else {
+                announced.max(1)
+            };
+            remaining -= share;
+            if legal.contains(place) {
+                *out = Some((target, share));
+            }
+        }
+        allocated
+    };
     let mut damaged = Bitboard::EMPTY;
     let mut dealt = 0_u32;
-    for target in targets.into_iter().flatten() {
+    for (target, share) in allocated.into_iter().flatten() {
         let to = if let Some(player) = target.as_player() {
             Recipient::Player(player)
         } else {
@@ -249,7 +265,7 @@ fn divided_two<L: Layout>(
             damaged.insert(object.slot);
             Recipient::Permanent(object)
         };
-        let damage = deal(run.game(), source, to, amount, false)?;
+        let damage = deal(run.game(), source, to, L::Count::from(share), false)?;
         dealt = dealt.checked_add(damage.to_u32()).ok_or(Full)?;
     }
     Outcome::of(damaged, dealt)

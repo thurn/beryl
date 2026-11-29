@@ -36,7 +36,9 @@ use crate::layout::{Layout, Queue};
 use crate::query::Copiable;
 use crate::replacement::event::{self, EventKind, Reason};
 use crate::resolution::Resolution;
-use crate::state::{AbilityTarget, ObjectRef, StackEntry, StackItem, Target, TargetPlace, Zone};
+use crate::state::{
+    AbilityTarget, DamageShares, ObjectRef, StackEntry, StackItem, Target, TargetPlace, Zone,
+};
 
 /// [`Effect::CopySpell`](beryl_card::Effect::CopySpell): "Copy [spells] [count] times[, except
 /// ...]. You may choose new targets for the copies" (CR 707.10). Each spell still on the stack
@@ -100,6 +102,10 @@ pub(crate) fn instruction<L: Layout>(
         new_targets,
     };
     let mut made = Bitboard::EMPTY;
+    let divides = run
+        .game()
+        .table
+        .can(crate::table::Capability::DividesDamage);
     // The copies go on above the entries there now, whose places stay as they are.
     for place in 0..run.state().stack().len() {
         let original = run.state().stack()[place].clone();
@@ -115,10 +121,22 @@ pub(crate) fn instruction<L: Layout>(
         } else {
             ModePicks::default()
         };
-        copies.make(run, &original, what, modes, &mut made)?;
+        let shares = if divides {
+            run.state().stack_damage_shares(place)
+        } else {
+            DamageShares::default()
+        };
+        copies.make(run, &original, what, modes, shares, &mut made)?;
     }
     if let Some(row) = departed {
-        copies.make(run, &row.entry, row.copiable, row.modes, &mut made)?;
+        copies.make(
+            run,
+            &row.entry,
+            row.copiable,
+            row.modes,
+            row.damage_shares,
+            &mut made,
+        )?;
     }
     Ok(Outcome::acted_on(made))
 }
@@ -143,6 +161,7 @@ impl<L: Layout> Copies<L> {
         original: &StackEntry<L>,
         mut what: Copiable<L>,
         modes: ModePicks,
+        shares: DamageShares,
         made: &mut Bitboard<L::Slot>,
     ) -> Result<(), Stop> {
         if let Some(addition) = self.addition {
@@ -154,7 +173,7 @@ impl<L: Layout> Copies<L> {
             if self.new_targets {
                 choose_new_targets(game, resolution, self.controller, &mut copy, modes)?;
             }
-            made.insert(put_copy(game, self.controller, what, copy, modes)?);
+            made.insert(put_copy(game, self.controller, what, copy, modes, shares)?);
         }
         Ok(())
     }
@@ -257,6 +276,7 @@ fn put_copy<L: Layout>(
     what: Copiable<L>,
     mut copy: StackEntry<L>,
     modes: ModePicks,
+    shares: DamageShares,
 ) -> Result<L::Slot, Full> {
     let (s, t) = (&mut *game.state, game.table);
     let slot = L::Slot::pool()
@@ -283,6 +303,10 @@ fn put_copy<L: Layout>(
         s.remember(slot, Memo::Modes(modes))?;
     }
     s.put_on_stack(game.sink, copy)?;
+    // CR 707.10: "A copy of a spell or ability copies both the characteristics of the spell
+    // or ability and all decisions made for it, including modes, targets, the value of X,
+    // and additional or alternative costs."
+    s.keep_stack_damage(shares)?;
     // See CR 707.10c: "the copy is put onto the stack with those targets."
     if t.listens_anywhere().hears(EventKind::Targeted) {
         casting::targeted(s, t)?;
