@@ -56,6 +56,7 @@ pub(super) struct Situation<L: Layout = Small, const TARGETS: bool = true> {
     /// None once found if more classes of sources than [`Funds`] holds: a stall for whatever
     /// needed them.
     funds: OnceCell<Option<Funds<L>>>,
+    rich_sources: mana::CastingSources<L>,
     restricted: OnceCell<Option<L::Queue<mana::Restricted<L>, { mana::RESTRICTED }>>>,
     spell_costs: OnceCell<rule_change::SpellCosts>,
     full: Cell<bool>,
@@ -66,6 +67,7 @@ impl<L: Layout, const TARGETS: bool> Situation<L, TARGETS> {
         Situation {
             player,
             funds: OnceCell::new(),
+            rich_sources: OnceCell::new(),
             restricted: OnceCell::new(),
             spell_costs: OnceCell::new(),
             full: Cell::new(false),
@@ -191,7 +193,7 @@ fn pays_otherwise<L: Layout, const TARGETS: bool>(
         return true;
     }
     t.can_either(Capability::PricedMana, Capability::ManaChanges)
-        && funds.pays_casting(s, t, cost, slot, face)
+        && funds.pays_casting(s, t, cost, slot, face, &now.rich_sources)
 }
 
 /// Why `player` may not cast the card in `slot` with this face and these casting options:

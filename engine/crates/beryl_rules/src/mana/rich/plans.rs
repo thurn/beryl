@@ -277,10 +277,15 @@ impl<L: Layout, F: FnMut(Plan<L>, Sequence<L::Mana>, &[u8; CLASSES], &mut bool, 
             }
         }
         let walk = Walk::new(need, pool, self.sources, free);
-        walk.each(*used, &mut |ch| {
-            if chosen.is_empty() && ch.steps.is_empty() {
-                // A payment with no extra activation is the plain path's plan.
-                return Some(true);
+        walk.each(*used, &mut |ch, pool| {
+            if chosen.is_empty() {
+                if ch.steps.is_empty() {
+                    // A payment with no extra activation is the plain path's plan.
+                    return Some(true);
+                }
+                return self
+                    .pay_cost(ch, pool, [0; KINDS], &ch.steps)
+                    .then_some(!self.done());
             }
             let mut order = chosen.to_vec();
             let mut paid = false;
@@ -318,7 +323,7 @@ impl<L: Layout, F: FnMut(Plan<L>, Sequence<L::Mana>, &[u8; CLASSES], &mut bool, 
         paid: &mut bool,
     ) {
         let Some((&first, rest)) = order.split_first() else {
-            self.pay_cost(ch, pool, extra_restricted, steps, paid);
+            *paid |= self.pay_cost(ch, pool, extra_restricted, steps);
             return;
         };
         let option = self.options[first];
@@ -351,30 +356,31 @@ impl<L: Layout, F: FnMut(Plan<L>, Sequence<L::Mana>, &[u8; CLASSES], &mut bool, 
         pool: [L::Mana; KINDS],
         extra_restricted: [u32; KINDS],
         steps: &[Step<L::Mana>],
-        paid: &mut bool,
-    ) {
-        let mut units = restricted_units(self.sources, ch);
-        for (k, &n) in extra_restricted.iter().enumerate() {
-            if n > 0 {
-                let Some(n) = L::ManaSupply::try_from_i64(n.into()) else {
-                    self.full = true;
-                    return;
-                };
-                units.add(1 << k, n);
+    ) -> bool {
+        let (rest, restricted_spend) = if self.sources.has_memory() {
+            let mut units = restricted_units(self.sources, ch);
+            for (k, &n) in extra_restricted.iter().enumerate() {
+                if n > 0 {
+                    let Some(n) = L::ManaSupply::try_from_i64(n.into()) else {
+                        self.full = true;
+                        return false;
+                    };
+                    units.add(1 << k, n);
+                }
             }
-        }
-        for (k, &n) in pool.iter().enumerate() {
-            units.add(1 << k, n.into());
-        }
-        if !units.pays(self.cost) {
-            return;
-        }
-        let (rest, restricted_spend) =
-            after_restricted(self.cost, self.sources, ch, extra_restricted);
-        let Some(final_spend) = exact_concrete_spend(pool, rest) else {
-            return;
+            for (k, &n) in pool.iter().enumerate() {
+                units.add(1 << k, n.into());
+            }
+            if !units.pays(self.cost) {
+                return false;
+            }
+            after_restricted(self.cost, self.sources, ch, extra_restricted)
+        } else {
+            (self.cost, [0; KINDS])
         };
-        *paid = true;
+        let Some(final_spend) = exact_concrete_spend(pool, rest) else {
+            return false;
+        };
         let mut left = pool;
         for (l, &s) in left.iter_mut().zip(&final_spend) {
             *l -= L::Mana::try_from_i64(s.into()).expect("bounded by the pool");
@@ -400,6 +406,7 @@ impl<L: Layout, F: FnMut(Plan<L>, Sequence<L::Mana>, &[u8; CLASSES], &mut bool, 
             &mut self.full,
             &mut self.stop,
         );
+        true
     }
 }
 
@@ -436,6 +443,16 @@ fn is_wasteful<L: Layout>(
     rem_used: u8,
     cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
 ) -> Result<bool, Full> {
+    if !sources.has_memory() {
+        if let Some(wasteful) = super::payability::wasteful_with_free_sources(
+            init_pool, sources, plan_taps, extra_used, cost,
+        ) {
+            return Ok(wasteful);
+        }
+        if removing_any_falls_short(init_pool, sources, plan_taps, extra_used, cost.total(0)) {
+            return Ok(false);
+        }
+    }
     let mut base_taps: Taps<L> = Table::filled(0);
     for (i, c) in sources.classes().iter().enumerate() {
         if !c.is_twin() {
@@ -478,6 +495,37 @@ fn is_wasteful<L: Layout>(
     Ok(false)
 }
 
+/// Upper bounds the mana a plan with one fewer activation could make when every source
+/// belongs to just one class and there is no restricted or remembered mana. For a priced
+/// activation the gross output is still an upper bound.
+fn removing_any_falls_short<L: Layout>(
+    pool: [L::Mana; KINDS],
+    sources: &Sources<L>,
+    taps: &Taps<L>,
+    extra_used: &[u8; CLASSES],
+    cost: u32,
+) -> bool {
+    let mut total: u64 = pool.iter().map(|n| u64::from(n.to_u32())).sum();
+    let mut least = None::<u64>;
+    let classes = sources
+        .classes()
+        .iter()
+        .zip(taps.as_slice())
+        .map(|(class, &count)| (u64::from(class.amount), count));
+    let extras = sources
+        .extras
+        .iter()
+        .zip(extra_used)
+        .map(|(extra, &count)| (extra.most, count));
+    for (amount, count) in classes.chain(extras) {
+        if count != 0 {
+            total += amount * u64::from(count);
+            least = Some(least.map_or(amount, |small| small.min(amount)));
+        }
+    }
+    least.is_none_or(|least| total - least < u64::from(cost))
+}
+
 fn exact_concrete_spend(
     avail: [impl beryl_kernel::UnsignedNumber; KINDS],
     cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
@@ -492,9 +540,11 @@ fn exact_concrete_spend(
         left[k] -= need;
         spend[k] += need;
     }
-    let hybrids: Vec<(u8, u8)> = cost.hybrid.pairs().collect();
-    if !pay_hybrids(&hybrids, 0, &mut left, &mut spend) {
-        return None;
+    if !cost.hybrid.is_empty() {
+        let hybrids: Vec<(u8, u8)> = cost.hybrid.pairs().collect();
+        if !pay_hybrids(&hybrids, 0, &mut left, &mut spend) {
+            return None;
+        }
     }
     let mut generic = beryl_kernel::UnsignedNumber::to_u32(cost.generic);
     for k in 0..KINDS {

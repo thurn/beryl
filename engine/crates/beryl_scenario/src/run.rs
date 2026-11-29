@@ -279,6 +279,8 @@ struct Runner<L: Layout = beryl_engine::Small> {
     /// The next action that is not an assertion, if any, which decides where the game stops
     /// before it.
     upcoming: Option<Action>,
+    /// The player whose priority resumes after choosing a kind of mana.
+    mana_priority: Option<Seat>,
     /// What `next` returned for the current state, or `None` after an `apply`.
     position: Option<Step<L>>,
     /// Whether the open decision is an entry copy choice, for [`trace`].
@@ -310,6 +312,7 @@ impl<L: Layout> Clone for Runner<L> {
             x: Scratch::recording(),
             comparison: None,
             upcoming: self.upcoming,
+            mana_priority: self.mana_priority,
             position: self.position.clone(),
             enter_as_copy: self.enter_as_copy,
             forced: self.forced.clone(),
@@ -341,6 +344,7 @@ impl<L: Layout> Runner<L> {
             // Recording, for the coin flips each position reports.
             x: Scratch::recording(),
             upcoming: None,
+            mana_priority: None,
             position: None,
             enter_as_copy: false,
             forced: Vec::new(),
@@ -375,12 +379,15 @@ impl<L: Layout> Runner<L> {
             _ => None,
         };
         let taps_mana = self.activates_mana();
+        let mana_priority = self.mana_priority.take();
         self.set_profile(Profile {
             breakpoint,
             taps_mana,
             // `only_idle` passes a priority whose only non-pass options are standalone mana
             // abilities, so a scenario activating one with nothing else to do holds priority.
-            full_control: taps_mana,
+            // Also stop after the choice in a standalone activation, before stepping past
+            // the mana an assertion or the next action can use.
+            full_control: taps_mana.or(mana_priority),
             ..TRACED
         });
         loop {
@@ -432,6 +439,12 @@ impl<L: Layout> Runner<L> {
     }
 
     fn answer(&mut self, c: Choice) {
+        if matches!(
+            self.s.pending(),
+            Pending::ManaColor { .. } | Pending::ManaType(_)
+        ) {
+            self.mana_priority = Some(self.s.turn().priority());
+        }
         apply(&mut self.s, &self.t, &mut self.x, &mut Replay, c);
         self.note_mana_sources();
         if let Some(comparison) = &mut self.comparison {

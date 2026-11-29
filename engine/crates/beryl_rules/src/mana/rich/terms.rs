@@ -14,6 +14,7 @@ use crate::layout::Layout;
 use crate::state::{Derived, State};
 use crate::table::{GameTable, is_sacrificed};
 
+use super::super::changes::{self, MatchingChanges};
 use super::super::remembered::{self, Paying};
 use super::super::sources::{allowed, can_tap};
 use super::super::units::Units;
@@ -41,7 +42,7 @@ pub(in crate::mana) struct RichActivation<M> {
     pub(super) term_count: u8,
     /// Count of [`beryl_card::Added::TypeProduced`] triggers matching this tap.
     pub(super) type_produced: u8,
-    pub(super) consumed: bool,
+    pub(in crate::mana) consumed: bool,
     /// Whether the ability's own mana is restricted (see CR 106.6): its `own_terms` pay only
     /// the cost, while `extra_terms` and `type_produced` from mana-changing triggers are
     /// unrestricted.
@@ -166,53 +167,77 @@ impl<M: UnsignedNumber> RichActivation<M> {
     }
 }
 
-/// Collects all untapped permanents `player` controls (not in `exclude`) that have a priced or
-/// multi-term/counted mana ability or live mana change into `extras`, including restricted mana
-/// abilities accepted by `paying`. Returns whether any collected activation is restricted
-/// and whether any sacrifices its source.
-/// Out of line: called only in a game with `PricedMana` or `ManaChanges`.
-#[cold]
-#[inline(never)]
-pub(in crate::mana) fn collect_extras<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    player: Seat,
-    exclude: Bitboard<L::Slot>,
-    paying: Paying<L>,
-    extras: &mut Vec<Extra<L>>,
-) -> Result<(bool, bool), Full> {
-    let mut has_restricted = false;
-    for (slot, d) in super::super::sources::controlled(s, player) {
-        if exclude.contains(slot) || super::super::sources::source(s, t, player, slot, d).is_some()
-        {
-            continue;
-        }
-        has_restricted |= collect_extra(s, t, player, slot, d, paying, extras)?;
-    }
-    let has_consumed = extras
-        .iter()
-        .any(|e| e.activations.iter().any(|a| a.consumed));
-    Ok((has_restricted, has_consumed))
+/// A concrete outcome of activating one member of an extra class.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Outcome<M> {
+    pub(super) activation: u8,
+    pub(super) unrestricted: [M; KINDS],
+    pub(super) restricted: [M; KINDS],
 }
 
-fn collect_extra<L: Layout>(
+impl<L: Layout> Extra<L> {
+    /// Enumerates the products for a plan, reusing the outcomes if a payability check kept them.
+    pub(super) fn each_outcome(&self, mut f: impl FnMut(Outcome<L::Mana>)) -> Result<(), Full> {
+        if let Some(cached) = self.outcomes.get() {
+            let cached = cached.as_ref().map_err(|&err| err)?;
+            for &outcome in cached {
+                f(outcome);
+            }
+            return Ok(());
+        }
+        for (i, act) in self.activations.iter().enumerate() {
+            let activation = u8::try_from(i).expect("a permanent has few abilities");
+            act.each_made_split(&mut |unrestricted, restricted| {
+                f(Outcome {
+                    activation,
+                    unrestricted,
+                    restricted,
+                });
+                Ok(true)
+            })?;
+        }
+        Ok(())
+    }
+
+    /// Keeps the concrete outcomes for repeated two-kind payability queries.
+    pub(super) fn outcomes(&self) -> Result<&[Outcome<L::Mana>], Full> {
+        self.outcomes
+            .get_or_init(|| {
+                let mut outcomes = Vec::new();
+                self.each_outcome(|outcome| outcomes.push(outcome))?;
+                Ok(outcomes)
+            })
+            .as_deref()
+            .map_err(|&err| err)
+    }
+}
+
+/// Collects the rich activations of a permanent the plain source scan could not represent.
+/// Reuses the activation buffer when another source in its class already owns the same list.
+/// Returns whether any activation makes restricted mana.
+#[cold]
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+pub(in crate::mana) fn collect_extra<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
     slot: L::Slot,
     d: &Derived<L>,
     paying: Paying<L>,
+    changes: Option<Result<MatchingChanges, Full>>,
     extras: &mut Vec<Extra<L>>,
+    activations: &mut Vec<RichActivation<L::Mana>>,
 ) -> Result<bool, Full> {
     if !can_tap(s, player, slot, d) {
         return Ok(false);
     }
-    let changes = if s.has_mana_changes() {
-        super::super::changes::matching(s, t, slot)?
-    } else {
-        super::super::changes::MatchingChanges::default()
+    let changes = match changes {
+        Some(changes) => changes?,
+        None if s.has_mana_changes() => changes::matching(s, t, slot)?,
+        None => MatchingChanges::default(),
     };
-    let mut activations = Vec::new();
+    activations.clear();
     let intrinsic = s.intrinsic_mana(t, slot);
     for k in 0..KINDS {
         if intrinsic & (1 << k) != 0 {
@@ -278,7 +303,7 @@ fn collect_extra<L: Layout>(
     // room for extras.
     if let Some(existing) = extras
         .iter_mut()
-        .find(|e| e.least == key && e.count < u8::MAX && e.activations == activations)
+        .find(|e| e.least == key && e.count < u8::MAX && e.activations == *activations)
     {
         existing.members.insert(slot);
         existing.count += 1;
@@ -287,11 +312,19 @@ fn collect_extra<L: Layout>(
     if extras.len() >= CLASSES {
         return Err(Full);
     }
+    let most = activations
+        .iter()
+        .map(RichActivation::total_mana)
+        .max()
+        .unwrap_or(0);
     extras.push(Extra {
         members: Bitboard::single(slot),
         count: 1,
+        most,
+        free: std::cell::OnceCell::new(),
+        outcomes: std::cell::OnceCell::new(),
         least: key,
-        activations,
+        activations: std::mem::take(activations),
     });
     Ok(has_restricted)
 }

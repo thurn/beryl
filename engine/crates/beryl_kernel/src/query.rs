@@ -251,9 +251,10 @@ impl<L: Layout> State<L> {
     /// ([`crate::table::FaceFacts::mana`]): it has every ability of its face, no intrinsic
     /// mana ability of a basic land type but its face's (see [CR 305.7]), no granted mana
     /// ability (see [CR 613.1f]), and it is no merged permanent with the abilities of cards
-    /// under its top card ([`crate::query::Copiable::merged_faces`]). With no effect on the
-    /// battlefield removing abilities, changing land types, or granting a mana ability, and no
-    /// merged permanent, as most games go, one test of a flag the layers store.
+    /// under its top card ([`crate::query::Copiable::merged_faces`]). Mana multipliers and
+    /// triggered additions change the output of these abilities without changing the answer.
+    /// The query tests one flag when no effect removes abilities, changes land types, or grants
+    /// a mana ability, and there is no merged permanent.
     ///
     /// [CR 305.7]: https://yawgatog.com/resources/magic-rules/#R3057
     /// [CR 613.1f]: https://yawgatog.com/resources/magic-rules/#R6131f
@@ -268,9 +269,6 @@ impl<L: Layout> State<L> {
     #[cold]
     #[inline(never)]
     fn keeps_card_mana(&self, t: &crate::table::GameTable, slot: L::Slot) -> bool {
-        if self.has_mana_changes() {
-            return false;
-        }
         self.battlefield_position(slot).is_none_or(|i| {
             debug_assert!(!self.flags.derived_dirty, "derived read while dirty");
             let d = self.derived[i];

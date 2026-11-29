@@ -19,6 +19,7 @@
 mod manual;
 mod objects;
 mod outlets;
+mod payability;
 mod plans;
 mod terms;
 mod walk;
@@ -49,7 +50,7 @@ pub(super) use objects::pays_with_objects;
 pub(super) use outlets::pays_through_outlets;
 pub(crate) use outlets::{Outlet, outlets};
 pub(super) use plans::{each_plan, plans};
-pub(super) use terms::{EvaluatedTerm, RichActivation, collect_extras};
+pub(super) use terms::{EvaluatedTerm, RichActivation, collect_extra};
 
 /// A class of interchangeable sources the plain classes cannot say: permanents with a priced mana
 /// ability ([`is_priced`]) or a mana ability whose product one [`ManaSet`] cannot say.
@@ -57,6 +58,10 @@ pub(super) use terms::{EvaluatedTerm, RichActivation, collect_extras};
 pub(crate) struct Extra<L: Layout = Small> {
     pub(super) members: Bitboard<L::Slot>,
     pub(super) count: u8,
+    /// Maximum output of one activation, before paying its price.
+    pub(super) most: u64,
+    free: std::cell::OnceCell<Option<payability::FreeCapacity>>,
+    outcomes: std::cell::OnceCell<Result<Vec<terms::Outcome<L::Mana>>, Full>>,
     pub(super) least: crate::query::DefinitionKey<L::Card>,
     pub(super) activations: Vec<RichActivation<L::Mana>>,
 }
@@ -121,9 +126,11 @@ pub(super) fn rides<L: Layout>(extras: &[Extra<L>], sequence: Option<&Sequence<L
 #[cold]
 #[inline(never)]
 pub(super) fn has_extra_mana<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
-    if s.has_mana_changes() && super::changes::matches_any(s, t, slot) {
-        return true;
-    }
+    (s.has_mana_changes() && super::changes::matches_any(s, t, slot))
+        || has_rich_ability(s, t, slot)
+}
+
+pub(super) fn has_rich_ability<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
     s.abilities(t, slot).any(|(_, a)| {
         is_priced(a)
             || (a.kind() == AbilityKind::Mana
@@ -292,6 +299,17 @@ fn pays_from_units_with<L: Layout>(
         } else {
             base.add(c.kinds, (u16::from(c.amount) * u16::from(avail)).into());
         }
+    }
+    if splits.is_empty()
+        && let Some(pays) = payability::pays_with_free_sources(
+            &base,
+            &restricted,
+            &sources.extras,
+            extra_used,
+            cost,
+        )
+    {
+        return Ok(pays);
     }
     // A permanent whose mana abilities all lack a price is tapped up front: more mana never
     // makes a cost unpayable, and what it makes may pay a price (except the restricted part of

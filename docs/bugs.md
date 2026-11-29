@@ -74,7 +74,9 @@ fixed in the same session. Newest first.
   carries the rest of the product through each answer. The priority payment
   tests cover every split, single choices for uniform products, and the
   triggered mana that follows. The Reflecting Pool rules-library scenario
-  verifies that a player can choose blue beside an Island and a Plains.
+  verifies that a player can choose blue beside an Island and a Plains. The
+  scenario runner stops at the priority that follows the mana choice so the
+  assertion reads the pool before the step ends.
 
 - **A payment could sacrifice a Treasure even when lands could pay.** When a
   mana effect changed the Treasure's output, the solver ignored its sacrifice

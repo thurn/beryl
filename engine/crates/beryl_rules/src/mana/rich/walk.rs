@@ -29,6 +29,7 @@ pub(super) struct Free<M> {
     outcomes: Vec<FreeOutcome<M>>,
     /// The most mana one activation makes.
     most: u64,
+    consumed: bool,
 }
 
 impl<M: UnsignedNumber> Free<M> {
@@ -39,40 +40,31 @@ impl<M: UnsignedNumber> Free<M> {
                 continue;
             }
             let mut made_by: Vec<(FreeOutcome<M>, u8)> = Vec::new();
-            for (ai, act) in extra.activations.iter().enumerate() {
-                act.each_made_split(&mut |made, restricted_made| {
-                    let key = (made, restricted_made, act.rider);
-                    if !made_by.iter().any(|&(m, _)| m == key) {
-                        made_by.push((key, u8::try_from(ai).expect("fits u8")));
-                    }
-                    Ok(true)
-                })?;
-            }
+            extra.each_outcome(|outcome| {
+                let act = &extra.activations[usize::from(outcome.activation)];
+                let key = (outcome.unrestricted, outcome.restricted, act.rider);
+                if !made_by.iter().any(|&(m, _)| m == key) {
+                    made_by.push((key, outcome.activation));
+                }
+            })?;
             made_by.sort_unstable();
             let consumed = extra.activations.iter().any(|a| a.consumed);
             let outcomes: Vec<FreeOutcome<M>> = made_by.iter().map(|&(m, _)| m).collect();
             let acts: Vec<u8> = made_by.iter().map(|&(_, a)| a).collect();
             let member = (u8::try_from(ei).expect("fits u8"), acts);
-            if let Some(group) = free.iter_mut().find(|g| {
-                g.outcomes == outcomes
-                    && g.members.iter().all(|&(e, _)| {
-                        let other = &sources.extras[usize::from(e)];
-                        other.activations.iter().any(|a| a.consumed) == consumed
-                    })
-            }) {
+            if let Some(group) = free
+                .iter_mut()
+                .find(|g| g.outcomes == outcomes && g.consumed == consumed)
+            {
                 group.members.push(member);
                 continue;
             }
-            let most = outcomes
-                .iter()
-                .map(|&(m, r, _)| m.iter().chain(&r).map(|&n| u64::from(n.to_u32())).sum())
-                .max()
-                .unwrap_or(0);
-            if most > 0 {
+            if extra.most > 0 {
                 free.push(Free {
                     members: vec![member],
                     outcomes,
-                    most,
+                    most: extra.most,
+                    consumed,
                 });
             }
         }
@@ -128,13 +120,13 @@ impl<'a, L: Layout> Walk<'a, L> {
         }
     }
 
-    /// Calls `f` with each choice whose mana pays the cost. Where `f` returns `None`, the
-    /// choice's mana pays but no order of activations does, so the walk goes on adding sources;
-    /// `Some(false)` ends the walk.
+    /// Calls `f` with each choice whose mana pays the cost and the unrestricted pool the
+    /// choice produced. Where `f` returns `None`, no order of activations pays, so the walk
+    /// goes on adding sources. `Some(false)` ends the walk.
     pub(super) fn each(
         &self,
         extra_used: [u8; CLASSES],
-        f: &mut impl FnMut(&Chosen<L>) -> Option<bool>,
+        f: &mut impl FnMut(&Chosen<L>, [L::Mana; KINDS]) -> Option<bool>,
     ) {
         let mut ch = Chosen {
             rem_used: 0,
@@ -154,7 +146,7 @@ impl<'a, L: Layout> Walk<'a, L> {
         if most < u64::from(self.total) {
             return;
         }
-        self.walk(0, 0, pool_sum, true, &mut ch, f);
+        self.walk(0, 0, pool_sum, most - pool_sum, true, &mut ch, f);
     }
 
     fn free_avail(&self, fr: &Free<L::Mana>, ch: &Chosen<L>) -> u8 {
@@ -173,6 +165,7 @@ impl<'a, L: Layout> Walk<'a, L> {
     /// Chooses position `pos` onward: the remembered mana, then the classes, then the free
     /// sources. `must` counts the sources chosen, each of which pays at least one unit of the
     /// cost in a payment that needs it, and `have_max` the most mana the pool and they make.
+    /// `remaining` bounds what the pool could gain from the positions still to visit.
     /// `fresh` says the last position chose a source, so `ch` has not been offered to `f`.
     #[allow(clippy::too_many_arguments)]
     fn walk(
@@ -180,20 +173,24 @@ impl<'a, L: Layout> Walk<'a, L> {
         pos: usize,
         must: u32,
         have_max: u64,
+        remaining: u64,
         fresh: bool,
         ch: &mut Chosen<L>,
-        f: &mut impl FnMut(&Chosen<L>) -> Option<bool>,
+        f: &mut impl FnMut(&Chosen<L>, [L::Mana; KINDS]) -> Option<bool>,
     ) -> bool {
+        if have_max + remaining < u64::from(self.total) {
+            return true;
+        }
         let rem_len = self.sources.remembered().len();
         let classes = self.sources.classes();
         let end = rem_len + classes.len() + self.free.len();
         if fresh
             && have_max >= u64::from(self.total)
-            && self.units(ch).is_some_and(|u| u.pays(self.cost))
+            && let Some(pool) = self.paying_pool(ch)
         {
             // One more source would be one the payment does not need, unless no order of
             // activations pays with these.
-            match f(ch) {
+            match f(ch, pool) {
                 Some(more) => return more,
                 None if pos == end => return true,
                 None => {}
@@ -205,15 +202,18 @@ impl<'a, L: Layout> Walk<'a, L> {
         if pos < rem_len {
             let bit = 1u8 << pos;
             ch.rem_used |= bit;
-            let more = self.walk(pos + 1, must + 1, have_max + 1, true, ch, f);
+            let remaining = remaining - 1;
+            let more = self.walk(pos + 1, must + 1, have_max + 1, remaining, true, ch, f);
             ch.rem_used &= !bit;
-            return more && self.walk(pos + 1, must, have_max, false, ch, f);
+            return more && self.walk(pos + 1, must, have_max, remaining, false, ch, f);
         }
         if pos < rem_len + classes.len() {
-            return self.walk_class(pos, pos - rem_len, must, have_max, ch, f);
+            return self.walk_class(pos, pos - rem_len, must, have_max, remaining, ch, f);
         }
         let fr = &self.free[pos - rem_len - classes.len()];
-        let max_taps = u32::from(self.free_avail(fr, ch)).min(self.total - must);
+        let avail = self.free_avail(fr, ch);
+        let remaining = remaining - u64::from(avail) * fr.most;
+        let max_taps = u32::from(avail).min(self.total - must);
         for n in 0..=max_taps {
             let n_u8 = u8::try_from(n).expect("fits u8");
             let more = choose_outcomes(self.sources, fr, 0, n_u8, ch, &mut |ch| {
@@ -221,6 +221,7 @@ impl<'a, L: Layout> Walk<'a, L> {
                     pos + 1,
                     must + n,
                     have_max + u64::from(n) * fr.most,
+                    remaining,
                     n > 0,
                     ch,
                     f,
@@ -233,17 +234,22 @@ impl<'a, L: Layout> Walk<'a, L> {
         true
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn walk_class(
         &self,
         pos: usize,
         ci: usize,
         must: u32,
         have_max: u64,
+        remaining: u64,
         ch: &mut Chosen<L>,
-        f: &mut impl FnMut(&Chosen<L>) -> Option<bool>,
+        f: &mut impl FnMut(&Chosen<L>, [L::Mana; KINDS]) -> Option<bool>,
     ) -> bool {
         let c = &self.sources.classes()[ci];
         let avail = avail_class(self.sources, &ch.taps, ci);
+        // The initial bound counted both alternatives of a twin. Keep the original
+        // contribution here even when earlier taps have taken some of its members.
+        let remaining = remaining - u64::from(c.count()) * u64::from(c.amount);
         let max_taps = u32::from(avail).min(self.total - must);
         let base_len = ch.plain.len();
         for n in 0..=max_taps {
@@ -252,7 +258,7 @@ impl<'a, L: Layout> Walk<'a, L> {
             let ci_u8 = u8::try_from(ci).expect("fits u8");
             let keep_going = choose_class_colors(ci_u8, c.kinds, 0, n_u8, ch, &mut |ch| {
                 let more = have_max + u64::from(n) * u64::from(c.amount);
-                self.walk(pos + 1, must + n, more, n > 0, ch, f)
+                self.walk(pos + 1, must + n, more, remaining, n > 0, ch, f)
             });
             ch.plain.truncate(base_len);
             ch.taps[ci] -= n_u8;
@@ -263,19 +269,30 @@ impl<'a, L: Layout> Walk<'a, L> {
         true
     }
 
-    /// The units of the pool and of all the mana `ch` chose: `None` where one kind is more
-    /// than the layout holds, a choice the walk skips.
-    fn units(&self, ch: &Chosen<L>) -> Option<Supply<L>> {
-        let mut units = restricted_units(self.sources, ch);
-        for (k, &n) in unrestricted(self.pool, self.sources, ch)?
-            .iter()
-            .enumerate()
-        {
+    /// The unrestricted pool made by `ch`, if it fits in the layout and all the mana
+    /// chosen (including restricted mana) pays the cost.
+    fn paying_pool(&self, ch: &Chosen<L>) -> Option<[L::Mana; KINDS]> {
+        let pool = unrestricted(self.pool, self.sources, ch)?;
+        let memory = self.sources.has_memory();
+        if !memory && self.cost.hybrid.is_empty() {
+            let mut surplus = 0u64;
+            for (n, need) in pool.iter().zip(self.cost.symbols) {
+                let after = n.to_u32().checked_sub(u32::from(need))?;
+                surplus += u64::from(after);
+            }
+            return (surplus >= u64::from(self.cost.generic)).then_some(pool);
+        }
+        let mut units = if memory {
+            restricted_units(self.sources, ch)
+        } else {
+            Supply::<L>::NONE
+        };
+        for (k, &n) in pool.iter().enumerate() {
             if !n.is_zero() {
                 units.add(1 << k, n.into());
             }
         }
-        Some(units)
+        units.pays(self.cost).then_some(pool)
     }
 }
 
@@ -434,32 +451,39 @@ fn choose_outcomes<L: Layout>(
     } else {
         0
     };
+    // Remove one tap between branches to reuse their shared prefix.
     let base = ch.steps.len();
-    let used = ch.extra_used;
-    for n in (min_n..=left).rev() {
-        for _ in 0..n {
-            let &(extra, ref acts) = fr
-                .members
-                .iter()
-                .find(|&&(e, _)| {
-                    ch.extra_used[usize::from(e)] < sources.extras[usize::from(e)].count
-                })
-                .expect("an unused member");
-            ch.extra_used[usize::from(extra)] += 1;
-            ch.steps.push(Step {
-                extra,
-                activation: acts[from],
-                price_spend: [0; KINDS],
-                made,
-                restricted_made,
-            });
-        }
-        let cont = choose_outcomes(sources, fr, from + 1, left - n, ch, f);
-        ch.steps.truncate(base);
-        ch.extra_used = used;
-        if !cont {
-            return false;
-        }
+    for _ in 0..left {
+        let &(extra, ref acts) = fr
+            .members
+            .iter()
+            .find(|&&(e, _)| ch.extra_used[usize::from(e)] < sources.extras[usize::from(e)].count)
+            .expect("an unused member");
+        ch.extra_used[usize::from(extra)] += 1;
+        ch.steps.push(Step {
+            extra,
+            activation: acts[from],
+            price_spend: [0; KINDS],
+            made,
+            restricted_made,
+        });
     }
-    true
+    let mut n = left;
+    loop {
+        let cont = if n == left {
+            f(ch)
+        } else {
+            choose_outcomes(sources, fr, from + 1, left - n, ch, f)
+        };
+        if !cont || n == min_n {
+            while ch.steps.len() > base {
+                let step = ch.steps.pop().expect("a step chosen here");
+                ch.extra_used[usize::from(step.extra)] -= 1;
+            }
+            return cont;
+        }
+        let step = ch.steps.pop().expect("one step between consecutive counts");
+        ch.extra_used[usize::from(step.extra)] -= 1;
+        n -= 1;
+    }
 }

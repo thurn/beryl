@@ -186,7 +186,8 @@ impl<L: Layout> Runner<L> {
                     return None;
                 }
                 let plain = !s.derived(slot).types.contains(Types::CREATURE)
-                    && s.makes_card_mana(&self.t, slot);
+                    && s.makes_card_mana(&self.t, slot)
+                    && !s.has_mana_changes();
                 Some((slot, plain && abilities.all(makes_one_mana_for_a_tap)))
             })
     }

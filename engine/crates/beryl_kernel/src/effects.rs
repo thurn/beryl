@@ -664,10 +664,8 @@ impl<L: Layout> State<L> {
                     *rules = rules.with(rule);
                 }
                 Continuous::Copy(object, values) => self.take_copied_values(object, values)?,
-                Continuous::Mana(_) => {
-                    self.flags.mana_changed = true;
-                }
-                Continuous::Rule(Subject::Object(_), _)
+                Continuous::Mana(_)
+                | Continuous::Rule(Subject::Object(_), _)
                 | Continuous::Layer(..)
                 | Continuous::Regeneration(_)
                 | Continuous::Cost(..)

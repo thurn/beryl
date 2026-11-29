@@ -5,6 +5,8 @@
 //!
 //! [CR 106.7]: https://yawgatog.com/resources/magic-rules/#R1067
 
+use std::cell::OnceCell;
+
 use crate::filter::Evaluate;
 use crate::fixed::Full;
 use crate::ids::{CardId, Seat};
@@ -55,24 +57,6 @@ impl MatchingChanges {
     }
 }
 
-/// Whether a permanent `source_slot`'s mana-change trigger (`tapped`) matches tapping `slot`.
-fn permanent_matches<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    source_slot: L::Slot,
-    slot: L::Slot,
-    tapped: Tapped,
-) -> bool {
-    match tapped {
-        Tapped::A(filter) => {
-            let words = s.words_of(source_slot);
-            let controller = s.controller(source_slot);
-            filter.matches(s, t, slot, controller, &words)
-        }
-        Tapped::AttachedTo => s.object(source_slot).attached_to() == Some(slot),
-    }
-}
-
 /// Looks up the [`ManaChange`] data referenced by a live [`ManaEffect`].
 #[inline]
 #[allow(
@@ -97,56 +81,124 @@ pub(super) fn read_mana_change(
 #[cold]
 #[inline(never)]
 pub(super) fn matches_any<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
-    let tapped_controller = s.controller(slot);
-    for (card, effect) in s.mana_effects() {
+    let controller = s.controller(slot);
+    active(s, t).any(|change| change.applies(s, t, slot, controller))
+}
+
+/// The live mana changes shared by the source checks of one payment or priority decision.
+pub(super) struct ChangeScan<L: Layout> {
+    active: OnceCell<Vec<ActiveChange<L>>>,
+}
+
+impl<L: Layout> ChangeScan<L> {
+    pub(super) const fn new() -> Self {
+        Self {
+            active: OnceCell::new(),
+        }
+    }
+
+    pub(super) fn matching(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        slot: L::Slot,
+    ) -> Result<MatchingChanges, Full> {
+        let active = self.active.get_or_init(|| active(s, t).collect());
+        apply(s, t, slot, active.iter())
+    }
+
+    pub(super) fn matches(&self, s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
+        let active = self.active.get_or_init(|| active(s, t).collect());
+        let controller = s.controller(slot);
+        active
+            .iter()
+            .any(|change| change.applies(s, t, slot, controller))
+    }
+}
+
+enum TapMatcher<L: Layout> {
+    Filter(&'static Filter, Words),
+    AttachedTo(L::Slot),
+}
+
+/// The filter and the inputs that depend on the effect or permanent that supplies it.
+struct ActiveChange<L: Layout> {
+    change: &'static ManaChange,
+    matcher: TapMatcher<L>,
+    controller: Seat,
+    printed: Option<&'static Ability>,
+}
+
+impl<L: Layout> ActiveChange<L> {
+    fn applies(&self, s: &State<L>, t: &GameTable, slot: L::Slot, controller: Seat) -> bool {
+        if matches!(self.change, ManaChange::Multiplies { .. }) && self.controller != controller {
+            return false;
+        }
+        match &self.matcher {
+            TapMatcher::Filter(filter, words) => filter.matches(s, t, slot, self.controller, words),
+            TapMatcher::AttachedTo(attached) => *attached == slot,
+        }
+    }
+}
+
+fn active<'a, L: Layout>(
+    s: &'a State<L>,
+    t: &'a GameTable,
+) -> impl Iterator<Item = ActiveChange<L>> + 'a {
+    let continuous = s.mana_effects().filter_map(move |(card, effect)| {
         let change = read_mana_change(t, card, effect);
-        let words = Words::of_changes(effect.colors, effect.lands);
-        match *change {
+        let filter = match change {
             ManaChange::Adds {
                 tapped: Tapped::A(filter),
                 ..
-            } if filter.matches(s, t, slot, effect.controller, &words) => return true,
-            ManaChange::Multiplies { tapped, .. }
-                if tapped_controller == effect.controller
-                    && tapped.matches(s, t, slot, effect.controller, &words) =>
-            {
-                return true;
             }
-            ManaChange::Adds { .. } | ManaChange::Multiplies { .. } => {}
-        }
-    }
-    if s.replacing().is_some_and(Replaces::has_mana_change) {
-        let merges = t.can(Capability::Merges);
-        for &source_slot in s.battlefield() {
-            if !s.definition(source_slot).facts(t).has_mana_change && !merges {
-                continue;
-            }
-            let source_controller = s.controller(source_slot);
-            for (_, a) in s.abilities(t, source_slot) {
-                match a.changes_mana() {
-                    Some(&ManaChange::Adds { tapped, .. })
-                        if permanent_matches(s, t, source_slot, slot, tapped) =>
-                    {
-                        return true;
-                    }
-                    Some(&ManaChange::Multiplies { tapped, .. })
-                        if tapped_controller == source_controller
-                            && tapped.matches(
-                                s,
-                                t,
-                                slot,
-                                source_controller,
-                                &s.words_of(source_slot),
-                            ) =>
-                    {
-                        return true;
-                    }
-                    Some(&ManaChange::Adds { .. } | &ManaChange::Multiplies { .. }) | None => {}
+            | ManaChange::Multiplies { tapped: filter, .. } => filter,
+            ManaChange::Adds {
+                tapped: Tapped::AttachedTo,
+                ..
+            } => return None,
+        };
+        Some(ActiveChange {
+            change,
+            matcher: TapMatcher::Filter(filter, Words::of_changes(effect.colors, effect.lands)),
+            controller: effect.controller,
+            printed: None,
+        })
+    });
+    let permanents = if s.replacing().is_some_and(Replaces::has_mana_change) {
+        s.battlefield()
+    } else {
+        &[]
+    };
+    let merges = t.can(Capability::Merges);
+    let abilities = permanents
+        .iter()
+        .copied()
+        .filter(move |&slot| merges || s.definition(slot).facts(t).has_mana_change)
+        .flat_map(move |slot| s.abilities(t, slot).map(move |(_, a)| (slot, a)))
+        .filter_map(move |(slot, a)| {
+            let change = a.changes_mana()?;
+            let matcher = match change {
+                ManaChange::Adds {
+                    tapped: Tapped::A(filter),
+                    ..
                 }
-            }
-        }
-    }
-    false
+                | ManaChange::Multiplies { tapped: filter, .. } => {
+                    TapMatcher::Filter(filter, s.words_of(slot))
+                }
+                ManaChange::Adds {
+                    tapped: Tapped::AttachedTo,
+                    ..
+                } => TapMatcher::AttachedTo(s.object(slot).attached_to()?),
+            };
+            Some(ActiveChange {
+                change,
+                matcher,
+                controller: s.controller(slot),
+                printed: Some(a),
+            })
+        });
+    continuous.chain(abilities)
 }
 
 /// Total additional fixed mana, [`Added::TypeProduced`] triggers, and multipliers contributed by
@@ -165,57 +217,29 @@ pub(super) fn matching<L: Layout>(
     t: &GameTable,
     slot: L::Slot,
 ) -> Result<MatchingChanges, Full> {
+    apply(s, t, slot, active(s, t))
+}
+
+fn apply<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    active: impl IntoIterator<Item = impl std::borrow::Borrow<ActiveChange<L>>>,
+) -> Result<MatchingChanges, Full> {
+    let controller = s.controller(slot);
     let mut out = MatchingChanges::default();
-    let tapped_controller = s.controller(slot);
-    for (card, effect) in s.mana_effects() {
-        let change = read_mana_change(t, card, effect);
-        let words = Words::of_changes(effect.colors, effect.lands);
-        match *change {
-            ManaChange::Adds {
-                tapped: Tapped::A(filter),
-                added,
-            } if filter.matches(s, t, slot, effect.controller, &words) => {
-                record_added(&mut out, added)?;
-            }
-            ManaChange::Multiplies { tapped, by }
-                if tapped_controller == effect.controller
-                    && tapped.matches(s, t, slot, effect.controller, &words) =>
-            {
-                out.multiplier = out.multiplier.checked_mul(by).ok_or(Full)?;
-            }
-            ManaChange::Adds { .. } | ManaChange::Multiplies { .. } => {}
+    for change in active {
+        let change = change.borrow();
+        if !change.applies(s, t, slot, controller) {
+            continue;
         }
-    }
-    if s.replacing().is_some_and(Replaces::has_mana_change) {
-        let merges = t.can(Capability::Merges);
-        for &source_slot in s.battlefield() {
-            if !s.definition(source_slot).facts(t).has_mana_change && !merges {
-                continue;
-            }
-            let source_controller = s.controller(source_slot);
-            for (_, a) in s.abilities(t, source_slot) {
-                match a.changes_mana() {
-                    Some(&ManaChange::Adds { tapped, added })
-                        if permanent_matches(s, t, source_slot, slot, tapped) =>
-                    {
-                        crate::coverage::hit(a);
-                        record_added(&mut out, added)?;
-                    }
-                    Some(&ManaChange::Multiplies { tapped, by })
-                        if tapped_controller == source_controller
-                            && tapped.matches(
-                                s,
-                                t,
-                                slot,
-                                source_controller,
-                                &s.words_of(source_slot),
-                            ) =>
-                    {
-                        crate::coverage::hit(a);
-                        out.multiplier = out.multiplier.checked_mul(by).ok_or(Full)?;
-                    }
-                    Some(&ManaChange::Adds { .. } | &ManaChange::Multiplies { .. }) | None => {}
-                }
+        if let Some(a) = change.printed {
+            crate::coverage::hit(a);
+        }
+        match *change.change {
+            ManaChange::Adds { added, .. } => record_added(&mut out, added)?,
+            ManaChange::Multiplies { by, .. } => {
+                out.multiplier = out.multiplier.checked_mul(by).ok_or(Full)?;
             }
         }
     }

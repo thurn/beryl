@@ -1,0 +1,181 @@
+//! Mana that fits in the plain solver's source classes.
+//!
+//! Implements: none. Classifies the production of available mana abilities.
+
+use crate::card::{AbilityIx, Face, ObjectAbility};
+use crate::ids::Seat;
+use crate::layout::Layout;
+use crate::state::{Derived, State};
+use crate::table::{Capability, GameTable, ManaFace, has_other_ability, is_sacrificed, is_simple};
+
+use super::super::changes;
+use super::{allowed, can_tap};
+
+/// What an untapped source `player` controls makes, if the permanent in `slot`, whose derived
+/// characteristics are `d`, is one: the kinds of mana, how much, whether it has another
+/// ability, and whether making it sacrifices the source.
+#[inline]
+pub(in crate::mana) fn source<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    d: &Derived<L>,
+) -> Option<(u8, u8, bool, bool)> {
+    source_unless_changed(s, t, player, slot, d, || {
+        s.has_mana_changes() && changes::matches_any(s, t, slot)
+    })
+}
+
+/// Lets the payment's source scan reuse the changes it found when it collects rich activations.
+#[inline]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads a permanent's face up, which the table's facts describe"
+)]
+pub(in crate::mana) fn source_unless_changed<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    d: &Derived<L>,
+    changes_mana: impl FnOnce() -> bool,
+) -> Option<(u8, u8, bool, bool)> {
+    // Looked up only past the table's facts, which most permanents stop at.
+    let face = || s.definition(slot).face(t);
+    let mana = s.definition(slot).facts(t).mana;
+    // The table's facts stand in for reading the face, for a permanent that makes its card's
+    // mana: they must say what reading it would. One that lost an ability, or whose land
+    // types an effect changed, is read ability by ability (see CR 613.1f, see CR 305.7), as is a
+    // merged permanent, which has the abilities of the cards under it too (see CR 702.140e).
+    let card_mana = || s.makes_card_mana(t, slot);
+    debug_assert!(
+        mana != ManaFace::Not
+            || !card_mana()
+            || read_source(s, t, player, slot, face(), mana).is_none(),
+        "a face the table calls no source makes mana"
+    );
+    if (mana == ManaFace::Not && card_mana()) || !can_tap(s, player, slot, d) {
+        return None;
+    }
+    if changes_mana() {
+        return None;
+    }
+    if let ManaFace::Plain {
+        kinds,
+        amount,
+        other,
+    } = mana
+        && card_mana()
+    {
+        let plain = Some((kinds, amount, other, false));
+        debug_assert_eq!(
+            plain,
+            read_source(s, t, player, slot, face(), mana),
+            "a plain source's mana, as the table has it"
+        );
+        return plain;
+    }
+    // Past the plain faces, which most sources are: the rich path plans a priced face.
+    if mana == ManaFace::Priced && card_mana() {
+        return None;
+    }
+    read_source(s, t, player, slot, face(), mana)
+}
+
+/// Whether the permanent in `slot` is a merged permanent with the abilities of the cards
+/// under it ([`ObjectAbility::Merged`]): never, after one test, in a game with no card that
+/// merges.
+#[inline]
+fn merged<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
+    t.can(Capability::Merges) && s.has(slot, ObjectAbility::Merged(0, AbilityIx::new(0)))
+}
+
+/// Amount and whether the source is consumed by its mana activation, for payment previews.
+#[must_use]
+pub fn mana_contribution<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+) -> Option<(u8, bool)> {
+    source(s, t, player, slot, s.derived(slot)).map(|(_, amount, _, consumed)| (amount, consumed))
+}
+
+/// What [`source`] finds, read from the face of an untapped source `player` controls that may
+/// tap for mana now, the permanent in `slot`: of the abilities it has
+/// ([`State::abilities`]), with the intrinsic mana abilities of its basic land types
+/// ([`State::intrinsic_mana`]), each of which makes one mana of its kind.
+fn read_source<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    face: &Face,
+    facts: ManaFace,
+) -> Option<(u8, u8, bool, bool)> {
+    let mut kinds = s.intrinsic_mana(t, slot);
+    let mut amount = u8::from(kinds != 0);
+    // A source whose mana depends on other permanents, as Floodfarm Verge's {U}, is a class
+    // of its own: tapping it rather than another making the same mana now can leave
+    // different mana for later.
+    let mut conditional = false;
+    if t.can_either(Capability::PricedMana, Capability::ManaChanges)
+        && super::super::rich::has_rich_ability(s, t, slot)
+    {
+        return None;
+    }
+    let mut abilities = s.abilities(t, slot);
+    for (ability, a) in abilities.clone().filter(|(_, a)| is_simple(a)) {
+        let dynamic = crate::table::is_could_produce(a);
+        conditional |= dynamic || a.only_if_you_control().is_some();
+        let w = s.ability_words(slot, ability);
+        if !allowed(s, t, a, player, &w) {
+            continue;
+        }
+        let (k, n) = if dynamic {
+            let cp = changes::could_produce_of(s, t, player, a, &w);
+            (cp, u8::from(cp != 0))
+        } else {
+            (a.produces().colors, a.produces().amount)
+        };
+        if n > 0 {
+            kinds |= k;
+            debug_assert!(amount == 0 || amount == n);
+            amount = n;
+        }
+    }
+    if kinds == 0 {
+        // A Treasure: its one mana ability sacrifices it.
+        let (_, a) = abilities.find(|&(ability, a)| {
+            is_sacrificed(a) && allowed(s, t, a, player, &s.ability_words(slot, ability))
+        })?;
+        debug_assert!(
+            a.produces().amount == 1 || a.produces().colors.is_power_of_two(),
+            "a source of several mana makes one kind"
+        );
+        return Some((a.produces().colors, a.produces().amount, false, true));
+    }
+    debug_assert!(
+        amount == 1 || kinds.is_power_of_two(),
+        "a source of several mana makes one kind"
+    );
+    // A merged permanent's other cards may have other abilities: it is a class of its own.
+    let face_other = facts.other().unwrap_or_else(|| has_other_ability(face));
+    let other = face_other || (!s.makes_card_mana(t, slot) && merged(s, t, slot));
+    Some((kinds, amount, conditional || other, false))
+}
+
+/// A face without a mana ability needs the rich scan only if its current abilities may
+/// differ from the face's, or if the face has a restricted ability.
+pub(in crate::mana) fn may_have_rich_mana<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+) -> bool {
+    let facts = s.definition(slot).facts(t);
+    facts.mana != ManaFace::Not
+        || facts.has_restricted_mana
+        || t.can(Capability::GrantsMana)
+        || !s.makes_card_mana(t, slot)
+}

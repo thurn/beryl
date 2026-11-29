@@ -2,6 +2,8 @@
 //!
 //! Implements: none. Checks whether the pool and available sources can cover a cost.
 
+use std::cell::OnceCell;
+
 use beryl_kernel::UnsignedNumber;
 
 use crate::bitboard::Bitboard;
@@ -12,12 +14,20 @@ use crate::layout::{Layout, Queue, Small, Table};
 use crate::state::State;
 use crate::table::{Capability, GameTable};
 
+use super::changes::ChangeScan;
 use super::remembered::{self, Paying};
-use super::sources::{available, capacity, controlled, sacrifice_alternative, source};
+use super::sources::{
+    Sources, available, can_tap, capacity, controlled, may_have_rich_mana, sacrifice_alternative,
+    source, source_unless_changed,
+};
 use super::{
     CLASSES,
     units::{Groups, Supply},
 };
+
+/// Source classes shared by the casting checks of one priority decision. Allocated only
+/// when a spell needs the rich payability check and the payment cannot use restricted mana.
+pub(crate) type CastingSources<L> = OnceCell<Option<Box<Sources<L>>>>;
 
 /// Everything a player could pay mana with now, found once for the many payability checks of
 /// one decision: their pool and untapped sources, as units. What a source makes doesn't
@@ -26,6 +36,8 @@ use super::{
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Funds<L: Layout = Small> {
     player: Seat,
+    /// A source outside the plain scan may contribute, or an outlet may be payable.
+    may_have_rich: bool,
     /// The sources' slots.
     slots: Bitboard<L::Slot>,
     /// What the pool and all the sources make.
@@ -45,8 +57,16 @@ impl<L: Layout> Funds<L> {
         // too.
         let mut classes: L::Queue<_, CLASSES> = Default::default();
         let alternatives = t.can(Capability::SacrificeAlternative);
+        let mana_changes = t.can(Capability::ManaChanges);
+        let mut may_have_rich = t.can(Capability::PricedMana);
+        let live_changes = mana_changes && s.has_mana_changes();
+        let changes = ChangeScan::new();
         for (slot, d) in controlled(s, player) {
-            if let Some((kinds, amount, other, consumed)) = source(s, t, player, slot, d) {
+            if let Some((kinds, amount, other, consumed)) =
+                source_unless_changed(s, t, player, slot, d, || {
+                    live_changes && changes.matches(s, t, slot)
+                })
+            {
                 slots.insert(slot);
                 // A source that may also sacrifice itself for mana: its twin class too.
                 let alternative = (!consumed)
@@ -63,10 +83,13 @@ impl<L: Layout> Funds<L> {
                 if other || !classes.iter().any(|&c| c == class) {
                     classes.push(class)?;
                 }
+            } else if mana_changes && !may_have_rich && can_tap(s, player, slot, d) {
+                may_have_rich = may_have_rich_mana(s, t, slot);
             }
         }
         Ok(Funds {
             player,
+            may_have_rich,
             slots,
             units,
             all: units.groups(),
@@ -154,7 +177,7 @@ impl<L: Layout> Funds<L> {
     ) -> bool {
         self.pays(s, t, cost, exclude)
             || (paying.reads_restrictions(t) && self.pays_restricted(s, t, cost, exclude, paying))
-            || (t.can_either(Capability::PricedMana, Capability::ManaChanges)
+            || (self.may_have_rich
                 && super::rich::pays(self, s, t, cost, exclude, paying, Outlets::Count))
     }
 
@@ -173,14 +196,15 @@ impl<L: Layout> Funds<L> {
     ) -> bool {
         self.pays(s, t, cost, exclude)
             || (paying.reads_restrictions(t) && self.pays_restricted(s, t, cost, exclude, paying))
-            || (t.can_either(Capability::PricedMana, Capability::ManaChanges)
+            || (self.may_have_rich
                 && super::rich::pays(self, s, t, cost, exclude, paying, Outlets::Skip))
     }
 
-    /// [`Funds::pays_for`] for casting `face` of the card in `slot`, with nothing excluded:
-    /// restricted mana that the spell accepts pays too, beside priced mana abilities.
+    /// Checks rich sources for a spell after the plain check failed. When the game has no
+    /// restricted mana, the same source classes apply for every spell in the decision.
     #[cold]
     #[inline(never)]
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn pays_casting(
         &self,
         s: &State<L>,
@@ -188,9 +212,34 @@ impl<L: Layout> Funds<L> {
         cost: ManaCost<impl UnsignedNumber>,
         slot: L::Slot,
         face: crate::card::FaceIx,
+        cached: &CastingSources<L>,
     ) -> bool {
-        let paying = Paying::casting(s, t, slot, face);
-        self.pays_for(s, t, cost, Bitboard::EMPTY, paying)
+        if !self.may_have_rich {
+            return false;
+        }
+        if t.can(Capability::RemembersMana) {
+            let paying = Paying::casting(s, t, slot, face);
+            return self.pays_for(s, t, cost, Bitboard::EMPTY, paying);
+        }
+        let sources = cached.get_or_init(|| {
+            Sources::of(s, t, self.player, Bitboard::EMPTY, Paying::NOTHING)
+                .ok()
+                .map(Box::new)
+        });
+        // The payment's own scan widens if the sources don't fit in the layout.
+        sources.as_ref().is_none_or(|sources| {
+            super::rich::pays_with_sources(s, self.player, cost, sources).unwrap_or(true)
+                || (t.can(Capability::PricedMana)
+                    && super::rich::pays_through_outlets(
+                        s,
+                        t,
+                        self.player,
+                        cost,
+                        Bitboard::EMPTY,
+                        Paying::NOTHING,
+                    )
+                    .unwrap_or(true))
+        })
     }
 
     /// [`Funds::pays`] for a spell, in a game whose cards make restricted mana: a source of
@@ -378,7 +427,7 @@ impl<L: Layout> Funds<L> {
         // Under Mana Flare, or with priced mana abilities, the units above cannot say what the
         // sources make: the rich path tries the payment in sequence.
         plain
-            || (t.can_either(Capability::PricedMana, Capability::ManaChanges)
+            || (self.may_have_rich
                 && super::rich::pays_with_objects(
                     s,
                     t,
