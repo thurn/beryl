@@ -17,7 +17,7 @@ use crate::table::{Capability, GameTable, ManaFace, has_other_ability, is_sacrif
 use super::remembered::{self, Paying};
 use super::rich::Extra;
 use super::solver::Plan;
-use super::{CLASSES, KINDS, Taps, units::Units};
+use super::{CLASSES, KINDS, Taps, units::Supply};
 
 /// Interchangeable sources: the same mana, and nothing else to do with them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -628,7 +628,7 @@ impl<L: Layout> Sources<L> {
     /// it sacrifices, the mana that remembers it spends and whether it gives the spell a
     /// rider. Plans of one outcome are one choice (§10).
     #[inline]
-    pub(super) fn outcome(&self, p: &Plan<L>) -> ([u8; KINDS], u8, u8, bool) {
+    pub(super) fn outcome(&self, p: &Plan<L>) -> ([L::Mana; KINDS], u8, u8, bool) {
         (p.left, self.sacrificed(p), p.remembered, self.rides(p))
     }
 
@@ -636,45 +636,48 @@ impl<L: Layout> Sources<L> {
         self.classes.as_slice()
     }
 
-    /// The units these sources and a pool make together, less the sources a plan taps, with
-    /// the mana that remembers the payment accepts.
+    /// The units from the pool, untapped sources, and eligible mana that remembers.
     #[inline]
-    pub(super) fn units(&self, pool: [u8; KINDS], tapped: &Taps<L>) -> Units {
+    pub(super) fn units(&self, pool: [L::Mana; KINDS], tapped: &Taps<L>) -> Supply<L> {
         if self.has_memory() {
             return self.units_left(pool, tapped, 0);
         }
-        let mut u = Units::NONE;
+        let mut u = Supply::<L>::NONE;
         for (k, &n) in pool.iter().enumerate() {
-            u.add(1 << k, u16::from(n));
+            u.add(1 << k, n.into());
         }
         for (c, &taps) in self.classes().iter().zip(tapped.iter()) {
-            u.add(c.kinds, u16::from(c.amount) * u16::from(c.count() - taps));
+            let amount = u16::from(c.amount) * u16::from(c.count() - taps);
+            u.add(c.kinds, amount.into());
         }
         u
     }
 
-    /// [`Sources::units`], less the mana that remembers in `spent`, a bit per entry of
-    /// [`Sources::remembered`]. An untapped permanent with twin classes makes what
-    /// [`capacity`] says.
+    /// [`Sources::units`], excluding the remembered mana marked in `spent`. Untapped sources
+    /// with twin classes use [`capacity`].
     #[inline]
-    pub(super) fn units_left(&self, pool: [u8; KINDS], tapped: &Taps<L>, spent: u8) -> Units {
-        let mut u = Units::NONE;
+    pub(super) fn units_left(
+        &self,
+        pool: [L::Mana; KINDS],
+        tapped: &Taps<L>,
+        spent: u8,
+    ) -> Supply<L> {
+        let mut u = Supply::<L>::NONE;
         for (k, &n) in pool.iter().enumerate() {
-            u.add(1 << k, u16::from(n));
+            u.add(1 << k, n.into());
         }
         self.restricted_units(&mut u, tapped, spent);
         u
     }
 
-    /// [`Sources::units_left`]'s units of the classes and of the mana that remembers, where a
-    /// class is restricted or the pool holds such mana.
+    /// [`Sources::units_left`] where a class is restricted or the pool holds mana that remembers.
     #[cold]
     #[inline(never)]
-    fn restricted_units(&self, u: &mut Units, tapped: &Taps<L>, spent: u8) {
+    fn restricted_units(&self, u: &mut Supply<L>, tapped: &Taps<L>, spent: u8) {
         if !self.remembered.is_empty() {
             for (i, &(_, kind, _)) in self.remembered().iter().enumerate() {
                 if spent & (1 << i) == 0 {
-                    u.add(1 << kind, 1);
+                    u.add(1 << kind, 1_u8.into());
                 }
             }
         }
@@ -697,7 +700,7 @@ impl<L: Layout> Sources<L> {
                 (c.kinds, c.amount, c.count() - taps)
             };
             if left > 0 {
-                u.add(kinds, u16::from(amount) * u16::from(left));
+                u.add(kinds, (u16::from(amount) * u16::from(left)).into());
             }
         }
     }
@@ -733,9 +736,9 @@ pub(crate) fn available<L: Layout>(
     player: Seat,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
-) -> Result<Units, Full> {
+) -> Result<Supply<L>, Full> {
     let sources = Sources::of(s, t, player, exclude, paying)?;
-    Ok(sources.units(s.player(player).mana().amounts_u8(), &Table::filled(0)))
+    Ok(sources.units(s.player(player).mana().amounts(), &Table::filled(0)))
 }
 
 /// Adds to `classes` a class of its own for each source `player` controls, but those in

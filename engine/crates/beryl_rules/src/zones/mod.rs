@@ -141,7 +141,7 @@ pub fn put_onto_battlefield<L: Layout>(
     let entry = Entry {
         controller: Some(controller),
         face,
-        counters,
+        counters: counters.map(|(kind, n)| (kind, n.into())),
         ..Entry::default()
     };
     let (objects, to) = (Bitboard::single(object.slot), Zone::Battlefield);

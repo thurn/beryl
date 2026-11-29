@@ -2,11 +2,13 @@
 //!
 //! Implements: none. Enumerates which sources a sequence plan of `mana::rich` taps.
 
+use beryl_kernel::{Number as _, UnsignedNumber as _};
+
 use crate::card::ManaCost;
 use crate::layout::Layout;
 
 use super::super::sources::Sources;
-use super::super::units::Units;
+use super::super::units::Supply;
 use super::super::{CLASSES, KINDS, Taps};
 use super::Step;
 
@@ -102,22 +104,22 @@ pub(super) struct Chosen<L: Layout> {
 /// together make enough mana of the right kinds to pay `cost`, each without a source more once
 /// what it chose pays.
 pub(super) struct Walk<'a, L: Layout> {
-    cost: ManaCost,
+    cost: ManaCost<u32>,
     total: u32,
-    pool: [u8; KINDS],
+    pool: [L::Mana; KINDS],
     sources: &'a Sources<L>,
     free: &'a [Free],
 }
 
 impl<'a, L: Layout> Walk<'a, L> {
     pub(super) fn new(
-        cost: ManaCost,
-        pool: [u8; KINDS],
+        cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
+        pool: [L::Mana; KINDS],
         sources: &'a Sources<L>,
         free: &'a [Free],
     ) -> Self {
         Walk {
-            cost,
+            cost: cost.map_generic(beryl_kernel::UnsignedNumber::to_u32),
             total: cost.total(0),
             pool,
             sources,
@@ -140,15 +142,15 @@ impl<'a, L: Layout> Walk<'a, L> {
             extra_used,
             steps: Vec::new(),
         };
-        let pool_sum: u32 = self.pool.iter().map(|&n| u32::from(n)).sum();
-        let mut most = pool_sum + u32::try_from(self.sources.remembered().len()).expect("fits");
+        let pool_sum: u64 = self.pool.iter().map(|&n| u64::from(n.to_u32())).sum();
+        let mut most = pool_sum + u64::try_from(self.sources.remembered().len()).expect("fits");
         for (i, c) in self.sources.classes().iter().enumerate() {
-            most += u32::from(avail_class(self.sources, &ch.taps, i)) * u32::from(c.amount);
+            most += u64::from(avail_class(self.sources, &ch.taps, i)) * u64::from(c.amount);
         }
         for fr in self.free {
-            most += u32::from(self.free_avail(fr, &ch)) * fr.most;
+            most += u64::from(self.free_avail(fr, &ch)) * u64::from(fr.most);
         }
-        if most < self.total {
+        if most < u64::from(self.total) {
             return;
         }
         self.walk(0, 0, pool_sum, true, &mut ch, f);
@@ -176,7 +178,7 @@ impl<'a, L: Layout> Walk<'a, L> {
         &self,
         pos: usize,
         must: u32,
-        have_max: u32,
+        have_max: u64,
         fresh: bool,
         ch: &mut Chosen<L>,
         f: &mut impl FnMut(&Chosen<L>) -> Option<bool>,
@@ -184,7 +186,10 @@ impl<'a, L: Layout> Walk<'a, L> {
         let rem_len = self.sources.remembered().len();
         let classes = self.sources.classes();
         let end = rem_len + classes.len() + self.free.len();
-        if fresh && have_max >= self.total && self.units(ch).is_some_and(|u| u.pays(self.cost)) {
+        if fresh
+            && have_max >= u64::from(self.total)
+            && self.units(ch).is_some_and(|u| u.pays(self.cost))
+        {
             // One more source would be one the payment does not need, unless no order of
             // activations pays with these.
             match f(ch) {
@@ -211,7 +216,14 @@ impl<'a, L: Layout> Walk<'a, L> {
         for n in 0..=max_taps {
             let n_u8 = u8::try_from(n).expect("fits u8");
             let more = choose_outcomes(self.sources, fr, 0, n_u8, ch, &mut |ch| {
-                self.walk(pos + 1, must + n, have_max + n * fr.most, n > 0, ch, f)
+                self.walk(
+                    pos + 1,
+                    must + n,
+                    have_max + u64::from(n) * u64::from(fr.most),
+                    n > 0,
+                    ch,
+                    f,
+                )
             });
             if !more {
                 return false;
@@ -225,7 +237,7 @@ impl<'a, L: Layout> Walk<'a, L> {
         pos: usize,
         ci: usize,
         must: u32,
-        have_max: u32,
+        have_max: u64,
         ch: &mut Chosen<L>,
         f: &mut impl FnMut(&Chosen<L>) -> Option<bool>,
     ) -> bool {
@@ -238,7 +250,7 @@ impl<'a, L: Layout> Walk<'a, L> {
             ch.taps[ci] += n_u8;
             let ci_u8 = u8::try_from(ci).expect("fits u8");
             let keep_going = choose_class_colors(ci_u8, c.kinds, 0, n_u8, ch, &mut |ch| {
-                let more = have_max + n * u32::from(c.amount);
+                let more = have_max + u64::from(n) * u64::from(c.amount);
                 self.walk(pos + 1, must + n, more, n > 0, ch, f)
             });
             ch.plain.truncate(base_len);
@@ -252,14 +264,14 @@ impl<'a, L: Layout> Walk<'a, L> {
 
     /// The units of the pool and of all the mana `ch` chose: `None` where one kind is more
     /// than the layout holds, a choice the walk skips.
-    fn units(&self, ch: &Chosen<L>) -> Option<Units> {
+    fn units(&self, ch: &Chosen<L>) -> Option<Supply<L>> {
         let mut units = restricted_units(self.sources, ch);
         for (k, &n) in unrestricted(self.pool, self.sources, ch)?
             .iter()
             .enumerate()
         {
-            if n > 0 {
-                units.add(1 << k, u16::from(n));
+            if !n.is_zero() {
+                units.add(1 << k, n.into());
             }
         }
         Some(units)
@@ -269,21 +281,21 @@ impl<'a, L: Layout> Walk<'a, L> {
 /// `pool` and the mana `ch` chose that may pay a price, by kind: `None` where one kind is more
 /// than the layout holds.
 pub(super) fn unrestricted<L: Layout>(
-    pool: [u8; KINDS],
+    pool: [L::Mana; KINDS],
     sources: &Sources<L>,
     ch: &Chosen<L>,
-) -> Option<[u8; KINDS]> {
+) -> Option<[L::Mana; KINDS]> {
     let classes = sources.classes();
     let mut made = pool;
     for &(ci, color) in &ch.plain {
         let c = &classes[usize::from(ci)];
         if !c.is_restricted() {
-            made[usize::from(color)] = made[usize::from(color)].checked_add(c.amount)?;
+            made[usize::from(color)] = made[usize::from(color)].checked_add(c.amount.into())?;
         }
     }
     for step in &ch.steps {
         for (k, &n) in step.made.iter().enumerate() {
-            made[k] = made[k].checked_add(n)?;
+            made[k] = made[k].checked_add(n.into())?;
         }
     }
     Some(made)
@@ -291,23 +303,23 @@ pub(super) fn unrestricted<L: Layout>(
 
 /// The units of the mana `ch` chose that pays only the cost: the remembered mana, the mana of
 /// restricted classes, and the restricted mana of any chosen extra steps.
-pub(super) fn restricted_units<L: Layout>(sources: &Sources<L>, ch: &Chosen<L>) -> Units {
-    let mut units = Units::NONE;
+pub(super) fn restricted_units<L: Layout>(sources: &Sources<L>, ch: &Chosen<L>) -> Supply<L> {
+    let mut units = Supply::<L>::NONE;
     for (ri, &(_, kind, _)) in sources.remembered().iter().enumerate() {
         if ch.rem_used & (1 << ri) != 0 {
-            units.add(1 << kind, 1);
+            units.add(1 << kind, 1_u8.into());
         }
     }
     for &(ci, color) in &ch.plain {
         let c = &sources.classes()[usize::from(ci)];
         if c.is_restricted() {
-            units.add(1 << color, u16::from(c.amount));
+            units.add(1 << color, c.amount.into());
         }
     }
     for step in &ch.steps {
         for (k, &n) in step.restricted_made.iter().enumerate() {
             if n > 0 {
-                units.add(1 << k, u16::from(n));
+                units.add(1 << k, n.into());
             }
         }
     }
@@ -317,11 +329,11 @@ pub(super) fn restricted_units<L: Layout>(sources: &Sources<L>, ch: &Chosen<L>) 
 /// `cost` less what the mana `ch` chose (plus any `extra_restricted` from priced steps) that pays
 /// only the cost pays of it, together with how much restricted mana from steps was spent.
 pub(super) fn after_restricted<L: Layout>(
-    cost: ManaCost,
+    cost: ManaCost<u32>,
     sources: &Sources<L>,
     ch: &Chosen<L>,
-    extra_restricted: [u8; KINDS],
-) -> (ManaCost, [u8; KINDS]) {
+    extra_restricted: [u32; KINDS],
+) -> (ManaCost<u32>, [u32; KINDS]) {
     let mut cost = cost;
     for (ri, &(_, kind, _)) in sources.remembered().iter().enumerate() {
         if ch.rem_used & (1 << ri) != 0 {
@@ -336,7 +348,7 @@ pub(super) fn after_restricted<L: Layout>(
             }
         }
     }
-    let mut step_spend = [0u8; KINDS];
+    let mut step_spend = [0u32; KINDS];
     for step in &ch.steps {
         for (k, &n) in step.restricted_made.iter().enumerate() {
             for _ in 0..n {

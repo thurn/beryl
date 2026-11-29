@@ -49,7 +49,7 @@ impl<L: Layout> Run<'_, '_, L> {
                 then,
                 otherwise,
             } => {
-                let branch = if self.scene().holds(&condition) {
+                let branch = if self.scene().try_holds(&condition)? {
                     Some(then)
                 } else {
                     otherwise

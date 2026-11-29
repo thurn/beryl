@@ -1,0 +1,170 @@
+//! Evaluating the amount a card's effect asks for in the current scene.
+//!
+//! Implements: none. Reads quantities under the rules declared by the parent.
+
+use beryl_card::{Amount, Objects, Players, Types};
+use beryl_kernel::Number as _;
+
+use crate::fixed::Full;
+use crate::ids::Seat;
+use crate::layout::Layout;
+use crate::state::{AbilityRef, Count, PendingTrigger};
+
+use super::{Known, Scene};
+
+impl<L: Layout> Scene<'_, L> {
+    /// The total of `of` over the objects `objects` names, the targets the effect has moved
+    /// among them (CR 608.2h).
+    fn total(
+        &self,
+        objects: Objects,
+        of: impl Fn(&Self, L::Slot) -> i64,
+        known: impl Fn(&Known<L>) -> i64,
+    ) -> i64 {
+        let here: i64 = self.objects(objects).sum(|slot| of(self, slot));
+        here + self.moved(objects).map(known).sum::<i64>()
+    }
+
+    /// The value of `amount` read with `player` in the place of "you" ([`Amount::Most`]):
+    /// against this scene, as that player's.
+    fn value_for(&self, player: Seat, amount: Amount) -> Result<i64, Full> {
+        let subject = PendingTrigger {
+            of: AbilityRef {
+                controller: player.into(),
+                ..self.subject.of
+            },
+            ..*self.subject
+        };
+        let theirs = Scene {
+            s: self.s,
+            t: self.t,
+            subject: &subject,
+            costs: self.costs,
+            x: self.x,
+            targets: self.targets,
+            registers: self.registers,
+            words: self.words,
+        };
+        theirs.value(amount)
+    }
+
+    /// The value of `amount` before it is used, which may be below zero.
+    pub(crate) fn value(&self, amount: Amount) -> Result<i64, Full> {
+        Ok(match amount {
+            Amount::Fixed(n) => i64::from(n),
+            Amount::X => i64::from(self.x),
+            Amount::ThatMany => self.registers.outcome.number.to_i64(),
+            // CR 608.2h: settled once, as the effect that made the delayed ability was
+            // applied.
+            // What a delayed trigger carries, or what a "when you cast" ability kept as it
+            // triggered (`trigger::fires`), which the card table allows in no other ability.
+            Amount::Carried | Amount::SpellsCastBefore => self.subject.info.amount.to_i64(),
+            // Of those the instruction acted on, the ones each of the players controlled
+            // as it set out to (CR 608.2h).
+            Amount::ThoseOf(players) => {
+                let (who, those) = (self.players(players), self.registers.outcome.objects);
+                let theirs = |player: Seat| self.registers.controlled[player.index()] & those;
+                let each = who.in_seat_order();
+                each.map(|player| i64::from(theirs(player).count())).sum()
+            }
+            Amount::Count(objects) => self.objects(*objects).count().into(),
+            Amount::Times(n, amount) => self.value(*amount)?.checked_mul(n.into()).ok_or(Full)?,
+            Amount::Plus(n, amount) => self.value(*amount)?.checked_add(n.into()).ok_or(Full)?,
+            Amount::Half { of, round_up } => round_half(self.value(*of)?, round_up),
+            // See CR 300.1: each card type once, among the cards: a token is none (see CR 108.2).
+            // A union of types, the same in any order the cards are read.
+            Amount::CardTypesAmong(objects) => {
+                let types = self
+                    .objects(*objects)
+                    .filter(|slot| !self.s.object(slot).is_token())
+                    .fold(Types::NONE, |types, slot| {
+                        types.union(self.s.types(self.t, slot))
+                    });
+                types.0.count_ones().into()
+            }
+            // See CR 119.1: a player's life total, which may be below zero.
+            Amount::Life(players) => {
+                let who = self.players(players);
+                let players = who.in_seat_order();
+                players.map(|p| self.s.player(p).life().to_i64()).sum()
+            }
+            // Counted for each player this turn, in a game with a card that reads the count
+            // (`beryl_kernel`'s `Capability::SpellsCast` and `Capability::CardsDrawn`).
+            Amount::SpellsCast(players) => self.counted(players, Count::SpellsCast),
+            Amount::CardsDrawn(players) => self.counted(players, Count::CardsDrawn),
+            Amount::Most(players, amount) => {
+                let who = self.players(players);
+                let mut each = who.in_seat_order();
+                if let Some(first) = each.next() {
+                    each.try_fold(self.value_for(first, *amount)?, |most, player| {
+                        Ok::<_, Full>(most.max(self.value_for(player, *amount)?))
+                    })?
+                } else {
+                    0
+                }
+            }
+            Amount::Power(objects) => self.total(
+                objects,
+                |scene, slot| scene.s.power(scene.t, slot).to_i64(),
+                |known| known.power.to_i64(),
+            ),
+            Amount::Toughness(objects) => self.total(
+                objects,
+                |scene, slot| scene.s.toughness(scene.t, slot).to_i64(),
+                |known| known.toughness.to_i64(),
+            ),
+            // See CR 608.2h: "if it’s no longer in that zone ... the effect uses the
+            // object’s last known information." The original spell's chosen face and X
+            // survive when an ability still needs them after it has left the stack.
+            Amount::ManaValue(Objects::This) if self.objects(Objects::This).is_empty() => self
+                .subject
+                .of
+                .source
+                .and_then(|source| self.s.departed_spell(source))
+                .map_or(0, |spell| {
+                    i64::from(beryl_kernel::query::spell_mana_value(self.t, &spell.entry))
+                }),
+            Amount::ManaValue(objects) => self.total(
+                objects,
+                |scene, slot| i64::from(scene.s.mana_value(scene.t, slot)),
+                |known| i64::from(known.mana_value),
+            ),
+            Amount::Counters(objects, kind) => self.total(
+                objects,
+                |scene, slot| scene.s.counters_of(slot, kind).to_i64(),
+                |known| known.counters.get(kind).to_i64(),
+            ),
+        })
+    }
+
+    /// The total of `count` this turn over the players `players` names.
+    fn counted(&self, players: Players, count: Count) -> i64 {
+        let who = self.players(players);
+        let each = who.in_seat_order();
+        each.map(|player| self.s.counted(count, player).to_i64())
+            .sum()
+    }
+
+    /// The value of `amount` as its instruction is reached (CR 608.2h), never less than zero
+    /// ([CR 107.1b](https://yawgatog.com/resources/magic-rules/#R1071b)): "If a calculation
+    /// that would determine the result of an effect yields a negative number, zero is used
+    /// instead".
+    pub(crate) fn amount(&self, amount: Amount) -> Result<L::Count, Full> {
+        L::Count::try_from_i64(self.value(amount)?.max(0)).ok_or(Full)
+    }
+
+    /// Reads an amount for a caller whose instruction still takes a byte, such as choosing
+    /// how many targets to allow.
+    pub(crate) fn byte_amount(&self, amount: Amount) -> Result<u8, Full> {
+        u8::try_from(self.value(amount)?.max(0)).map_err(|_| Full)
+    }
+}
+
+/// Under [CR 107.1a], "If a spell or ability could generate a fractional number, the spell
+/// or ability will tell you whether to round up or down."
+///
+/// [CR 107.1a]: https://yawgatog.com/resources/magic-rules/#R1071a
+fn round_half(value: i64, round_up: bool) -> i64 {
+    let half = value.div_euclid(2);
+    half + i64::from(round_up && value.rem_euclid(2) != 0)
+}

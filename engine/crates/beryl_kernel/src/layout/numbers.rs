@@ -114,7 +114,7 @@ pub trait SignedNumber: Number + From<i8> + Neg<Output = Self> {
 pub trait LifeNumber: SignedNumber + From<u8> + From<i16> {}
 
 /// An unsigned layout quantity (`Layout::Count`, `Layout::Mana`).
-pub trait UnsignedNumber: Number + From<u8> {
+pub trait UnsignedNumber: Number + From<u8> + Into<u32> {
     fn to_u32(self) -> u32;
     fn to_usize(self) -> usize;
 
@@ -175,6 +175,8 @@ impl_number!(i16);
 impl_number!(i32);
 impl_number!(u8);
 impl_number!(u32);
+impl_number!(u16);
+impl_number!(i64);
 
 impl SignedNumber for i8 {
     #[inline]

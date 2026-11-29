@@ -57,10 +57,13 @@ pub(crate) use units::Units;
 /// Whether mana of the kinds and amounts of `amounts`, by [`ManaColor`] index, pays `cost`
 /// (X already announced): each of its symbols by mana of a kind it accepts, and the generic
 /// part by what is left.
-pub(crate) fn amounts_pay(amounts: [u8; KINDS], cost: crate::card::ManaCost) -> bool {
-    let mut units = units::Units::NONE;
+pub(crate) fn amounts_pay(
+    amounts: [impl beryl_kernel::UnsignedNumber; KINDS],
+    cost: crate::card::ManaCost<impl beryl_kernel::UnsignedNumber>,
+) -> bool {
+    let mut units = units::Units::<i64>::NONE;
     for (k, &n) in amounts.iter().enumerate() {
-        units.add(1 << k, u16::from(n));
+        units.add(1 << k, n.to_i64());
     }
     units.pays(cost)
 }

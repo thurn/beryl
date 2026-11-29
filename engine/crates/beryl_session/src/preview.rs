@@ -16,7 +16,7 @@ use beryl_engine::{
 use crate::Status;
 use crate::prompt::forced;
 use crate::protocol::ObjectId;
-use crate::protocol::{Payment, PlayerView, Side, TargetRef, mana_text};
+use crate::protocol::{Payment, PlayerView, Side, TargetRef};
 
 /// Adds to `view`, at the open decision `d` in `s`, the ways each candidate is paid
 /// ([`payments`]) and the attackers each blocker may block ([`blocks`]). They read the whole
@@ -290,7 +290,7 @@ fn walk<L: Layout>(
 fn priced<L: Layout>(at: Payment, s: &State<L>, t: &GameTable) -> Payment {
     match at.x {
         Some(x) if at.cost.is_none() => Payment {
-            cost: cost_being_cast(s, t, x).map(mana_text),
+            cost: cost_being_cast(s, t, x).map(beryl_card::render::mana_text),
             ..at
         },
         _ => at,

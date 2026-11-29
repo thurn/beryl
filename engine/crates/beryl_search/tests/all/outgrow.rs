@@ -248,3 +248,68 @@ fn mcts_widens_into_large_when_pumping_power_past_small_width() {
         if s.copiable(slot).name(&t) == names::HOLY_STRENGTH)
     );
 }
+
+#[test]
+fn kalonian_hydra_with_doubling_season_grows_through_six_attacks() {
+    use beryl_engine::{Choice, apply};
+
+    const BATTLEFIELD: &[Permanent] = &[
+        Permanent::new(names::DOUBLING_SEASON),
+        Permanent::new(names::KALONIAN_HYDRA).counters(CounterKind::PlusOne, 8),
+    ];
+    let scenario = Scenario::new("Kalonian Hydra attacks six times with Doubling Season")
+        .seed(71)
+        .at(3, P0, TurnStep::PrecombatMain)
+        .permanents(P0, BATTLEFIELD)
+        .library(P0, PLAINS_20)
+        .library(P1, PLAINS_20)
+        .life(P1, 20_000);
+    let (t, small) = position(&CARDS, &scenario).unwrap();
+    let mut s = small.widen();
+    let hydra = s
+        .battlefield()
+        .iter()
+        .copied()
+        .find(|&slot| s.copiable(slot).name(&t) == names::KALONIAN_HYDRA)
+        .unwrap();
+    let mut scratch = Scratch::new();
+    let mut next_count = 8;
+    let mut attacks_started = 0;
+    let mut attacks_finished = 0;
+    for _ in 0..1000 {
+        let Step::Decide(d) = next(&mut s, &t, &mut scratch, &mut Replay) else {
+            panic!(
+                "game ended after {attacks_finished} attacks: {:?}",
+                s.outcome()
+            );
+        };
+        if attacks_started > attacks_finished
+            && s.counters_of(hydra, CounterKind::PlusOne) != next_count
+        {
+            next_count *= 3;
+            assert_eq!(s.counters_of(hydra, CounterKind::PlusOne), next_count);
+            attacks_finished += 1;
+            if attacks_finished == 6 {
+                assert_eq!(next_count, 5832);
+                return;
+            }
+        }
+        let wanted = match d.kind {
+            DecisionKind::Attacker if d.player == P0 && attacks_started == attacks_finished => {
+                Opt::attack(hydra)
+            }
+            DecisionKind::Attacker | DecisionKind::Blocker => Opt::Done,
+            DecisionKind::Priority => Opt::Pass,
+            _ => panic!("unexpected decision {:?}", d.kind),
+        };
+        let choice = (0..u16::try_from(d.len()).unwrap())
+            .map(Choice)
+            .find(|&c| d.candidates.option(c) == Some(wanted))
+            .unwrap_or_else(|| panic!("missing {wanted:?} at {:?}", d.kind));
+        if wanted == Opt::attack(hydra) {
+            attacks_started += 1;
+        }
+        apply(&mut s, &t, &mut scratch, &mut Replay, choice);
+    }
+    panic!("six attacks did not resolve");
+}

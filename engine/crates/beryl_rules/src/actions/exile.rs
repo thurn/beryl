@@ -98,7 +98,7 @@ pub(crate) fn until_instruction<L: Layout>(
     let mut original = None;
     let (cards, found) = match matching {
         ExileMatch::ManaValueBelow { filter, below } => {
-            let below = run.scene().amount(below)?;
+            let below = run.scene().byte_amount(below)?;
             let (game, resolving) = run.resolving();
             let words = resolving.words(game);
             let you = resolving.entry.controller();

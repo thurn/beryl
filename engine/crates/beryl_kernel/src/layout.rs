@@ -180,6 +180,8 @@ pub trait Layout: Copy + Debug + Default + Eq + Hash + Send + Sync + 'static {
     type Count: UnsignedNumber;
     /// Unspent mana of one kind in a player's mana pool (`u8` in [`Small`], `u32` in [`Large`]).
     type Mana: UnsignedNumber;
+    /// Scratch counts of mana across the pool and all available sources, by payment kind.
+    type ManaSupply: Number + From<Self::Mana> + From<u16> + From<u8>;
     /// A player's life total (`i16` in [`Small`], `i32` in [`Large`]).
     type Life: LifeNumber;
     type Queue<T: Item + Default, const N: usize>: Queue<T>;
@@ -242,6 +244,7 @@ impl Layout for Small {
     type Pt = i8;
     type Count = u8;
     type Mana = u8;
+    type ManaSupply = u16;
     type Life = i16;
     type Queue<T: Item + Default, const N: usize> = Fixed<T, N>;
     type Table<T: Item, const N: usize> = [T; N];
@@ -298,6 +301,7 @@ impl Layout for Large {
     type Pt = i32;
     type Count = u32;
     type Mana = u32;
+    type ManaSupply = i64;
     type Life = i32;
     type Queue<T: Item + Default, const N: usize> = Vec<T>;
     type Table<T: Item, const N: usize> = PerSlot<T>;

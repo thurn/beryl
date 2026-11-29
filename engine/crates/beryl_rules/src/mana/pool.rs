@@ -2,6 +2,8 @@
 //!
 //! Implements: none. Checks whether the pool and available sources can cover a cost.
 
+use beryl_kernel::UnsignedNumber;
+
 use crate::bitboard::Bitboard;
 use crate::card::{Hybrid, ManaCost};
 use crate::fixed::Full;
@@ -14,7 +16,7 @@ use super::remembered::{self, Paying};
 use super::sources::{available, capacity, controlled, sacrifice_alternative, source};
 use super::{
     CLASSES,
-    units::{Groups, Units},
+    units::{Groups, Supply},
 };
 
 /// Everything a player could pay mana with now, found once for the many payability checks of
@@ -27,16 +29,16 @@ pub(crate) struct Funds<L: Layout = Small> {
     /// The sources' slots.
     slots: Bitboard<L::Slot>,
     /// What the pool and all the sources make.
-    units: Units,
+    units: Supply<L>,
     /// The same, grouped, for the checks that exclude none.
-    all: Groups,
+    all: Groups<L::ManaSupply>,
 }
 
 impl<L: Layout> Funds<L> {
     pub(crate) fn of(s: &State<L>, t: &GameTable, player: Seat) -> Result<Funds<L>, Full> {
-        let mut units = Units::NONE;
-        for (k, &n) in s.player(player).mana().amounts_u8().iter().enumerate() {
-            units.add(1 << k, u16::from(n));
+        let mut units = Supply::<L>::NONE;
+        for (k, &n) in s.player(player).mana().amounts().iter().enumerate() {
+            units.add(1 << k, n.into());
         }
         let mut slots = Bitboard::EMPTY;
         // The classes [`Sources::of`] would form, so that more than it holds is `Full` here
@@ -54,7 +56,7 @@ impl<L: Layout> Funds<L> {
                     classes.push((kinds, amount, true, Some(s.definition(slot).key())))?;
                 }
                 let (most, n) = capacity(kinds, amount, alternative);
-                units.add(most, u16::from(n));
+                units.add(most, n.into());
                 // Sources a plan consumes are a class per card.
                 let card = consumed.then(|| s.definition(slot).key());
                 let class = (kinds, amount, other, card);
@@ -82,7 +84,7 @@ impl<L: Layout> Funds<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        cost: ManaCost,
+        cost: ManaCost<impl UnsignedNumber>,
         exclude: Bitboard<L::Slot>,
     ) -> bool {
         debug_assert_eq!(cost.x, 0, "X is announced before payment");
@@ -94,11 +96,16 @@ impl<L: Layout> Funds<L> {
     }
 
     #[inline]
-    fn without_sources(&self, s: &State<L>, t: &GameTable, excluded: Bitboard<L::Slot>) -> Units {
+    fn without_sources(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        excluded: Bitboard<L::Slot>,
+    ) -> Supply<L> {
         let alternatives = t.can(Capability::SacrificeAlternative);
         excluded.fold(self.units, |mut units, slot| {
             let (kinds, amount) = self.source_capacity(s, t, slot, alternatives);
-            units.take(kinds, u16::from(amount));
+            units.take(kinds, amount.into());
             units
         })
     }
@@ -141,7 +148,7 @@ impl<L: Layout> Funds<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        cost: ManaCost,
+        cost: ManaCost<impl UnsignedNumber>,
         exclude: Bitboard<L::Slot>,
         paying: Paying<L>,
     ) -> bool {
@@ -160,7 +167,7 @@ impl<L: Layout> Funds<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        cost: ManaCost,
+        cost: ManaCost<impl UnsignedNumber>,
         exclude: Bitboard<L::Slot>,
         paying: Paying<L>,
     ) -> bool {
@@ -178,7 +185,7 @@ impl<L: Layout> Funds<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        cost: ManaCost,
+        cost: ManaCost<impl UnsignedNumber>,
         slot: L::Slot,
         face: crate::card::FaceIx,
     ) -> bool {
@@ -196,7 +203,7 @@ impl<L: Layout> Funds<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        cost: ManaCost,
+        cost: ManaCost<impl UnsignedNumber>,
         exclude: Bitboard<L::Slot>,
         paying: Paying<L>,
     ) -> bool {
@@ -217,7 +224,7 @@ impl<L: Layout> Funds<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        cost: ManaCost,
+        cost: ManaCost<impl UnsignedNumber>,
         exclude: Bitboard<L::Slot>,
         paying: Paying<L>,
         restricted: &[remembered::Restricted<L>],
@@ -242,7 +249,7 @@ impl<L: Layout> Funds<L> {
         exclude: Bitboard<L::Slot>,
         paying: Paying<L>,
         restricted: &[remembered::Restricted<L>],
-    ) -> Units {
+    ) -> Supply<L> {
         let entries = remembered::accepted_entries(s, t, self.player, paying);
         let mut u = self.without_sources(s, t, exclude & self.slots);
         for r in restricted {
@@ -251,14 +258,14 @@ impl<L: Layout> Funds<L> {
             }
             match source(s, t, self.player, r.slot, s.derived(r.slot)) {
                 Some((kinds, 1, _, _)) => {
-                    u.take(kinds, 1);
-                    u.add(kinds | r.kinds, 1);
+                    u.take(kinds, 1_u8.into());
+                    u.add(kinds | r.kinds, 1_u8.into());
                 }
-                _ => u.add(r.kinds, 1),
+                _ => u.add(r.kinds, 1_u8.into()),
             }
         }
         for &(_, kind, _) in entries.iter() {
-            u.add(1 << kind, 1);
+            u.add(1 << kind, 1_u8.into());
         }
         u
     }
@@ -288,7 +295,7 @@ impl<L: Layout> Funds<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        cost: ManaCost,
+        cost: ManaCost<impl UnsignedNumber>,
         exclude: Bitboard<L::Slot>,
         paying: Paying<L>,
         objects: Bitboard<L::Slot>,
@@ -352,18 +359,18 @@ impl<L: Layout> Funds<L> {
             };
             for (i, &(_, k)) in both.iter().enumerate() {
                 if tapped & (1 << i) != 0 {
-                    u.add(k, 1);
+                    u.add(k, 1_u8.into());
                 }
             }
             let u = free.fold(u, |mut u, slot| {
-                u.add(kinds(slot), 1);
+                u.add(kinds(slot), 1_u8.into());
                 u
             });
             let u = merged.fold(u, |mut u, slot| {
                 let (made, _, _, _) =
                     source(s, t, self.player, slot, s.derived(slot)).expect("a source");
-                u.take(made, 1);
-                u.add(made | kinds(slot), 1);
+                u.take(made, 1_u8.into());
+                u.add(made | kinds(slot), 1_u8.into());
                 u
             });
             u.pays(cost)
@@ -427,7 +434,7 @@ pub(crate) fn payable<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    cost: ManaCost,
+    cost: ManaCost<impl UnsignedNumber>,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
 ) -> Result<bool, Full> {
@@ -439,7 +446,7 @@ pub(crate) fn payable_without_outlets<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    cost: ManaCost,
+    cost: ManaCost<impl UnsignedNumber>,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
 ) -> Result<bool, Full> {
@@ -450,7 +457,7 @@ fn payable_counting<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    cost: ManaCost,
+    cost: ManaCost<impl UnsignedNumber>,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
     outlets: Outlets,
@@ -460,7 +467,7 @@ fn payable_counting<L: Layout>(
     }
     let sources = super::sources::Sources::of(s, t, player, exclude, paying)?;
     if sources
-        .units(s.player(player).mana().amounts_u8(), &Table::filled(0))
+        .units(s.player(player).mana().amounts(), &Table::filled(0))
         .pays(cost)
     {
         return Ok(true);
@@ -476,25 +483,27 @@ fn payable_counting<L: Layout>(
 /// of the unit's own kind first is never worse, and a hybrid symbol before generic mana
 /// neither: generic mana takes any unit. Between two hybrid pairs that share the kind, it pays
 /// the first in [`crate::card::Hybrid::PAIRS`] order.
-pub(super) fn pay_unit(remaining: &mut ManaCost, kind: usize) {
+pub(super) fn pay_unit<N: UnsignedNumber>(remaining: &mut ManaCost<N>, kind: usize) {
     if remaining.symbols[kind] > 0 {
         remaining.symbols[kind] -= 1;
     } else if let Some(pair) = hybrid_pair(*remaining, kind) {
         remaining.hybrid = remaining.hybrid.without_one(pair);
     } else {
-        debug_assert!(remaining.generic > 0);
-        remaining.generic -= 1;
+        debug_assert!(!remaining.generic.is_zero());
+        remaining.generic -= N::ONE;
     }
 }
 
 /// Whether a unit of `kind` can pay part of `remaining`.
-pub(super) fn helps(remaining: ManaCost, kind: usize) -> bool {
-    remaining.symbols[kind] > 0 || remaining.generic > 0 || hybrid_pair(remaining, kind).is_some()
+pub(super) fn helps(remaining: ManaCost<impl UnsignedNumber>, kind: usize) -> bool {
+    remaining.symbols[kind] > 0
+        || !remaining.generic.is_zero()
+        || hybrid_pair(remaining, kind).is_some()
 }
 
 /// The first hybrid pair of `remaining` with a half of `kind` (see CR 107.4e).
 #[inline]
-fn hybrid_pair(remaining: ManaCost, kind: usize) -> Option<u8> {
+fn hybrid_pair(remaining: ManaCost<impl UnsignedNumber>, kind: usize) -> Option<u8> {
     if remaining.hybrid.is_empty() {
         None
     } else {

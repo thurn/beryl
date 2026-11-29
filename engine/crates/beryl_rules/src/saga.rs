@@ -94,11 +94,12 @@ pub(crate) fn match_lore<L: Layout>(
     let before_u32 = before.to_u32();
     let after_u32 = after.to_u32();
     for &(card, face, ability, (first, last)) in matching.as_slice() {
+        // A matching chapter has a last printed number higher than the old lore count.
         for _ in u32::from(first).max(before_u32 + 1)..=u32::from(last).min(after_u32) {
             let info = TriggerInfo {
                 object: source,
                 player: controller,
-                amount: 0,
+                amount: L::Count::default(),
             };
             let of = trigger::of_object(s, slot, card, face, ability);
             trigger::enqueue(s, t, PendingTrigger { of, info })?;
@@ -115,7 +116,7 @@ pub(crate) fn match_lore<L: Layout>(
 pub(crate) fn place_entry_lore<L: Layout>(
     s: &mut State<L>,
     permanent: Permanent<L>,
-    amount: u8,
+    amount: L::Count,
 ) -> Result<(), Full> {
     let object = s.current(ObjectRef::from(permanent)).expect("just arrived");
     let _ = s.add_counters(object, CounterKind::Lore, amount, false)?;
@@ -186,7 +187,7 @@ pub(crate) fn advance<L: Layout>(
             crate::replacement::Counters {
                 on: slot,
                 kind: CounterKind::Lore,
-                amount: 1,
+                amount: L::Count::from(1),
                 by_effect: false,
             },
         )?;
@@ -261,7 +262,7 @@ pub(crate) fn entering<L: Layout>(
     if saga.possible() {
         let permanent = layers::entering::as_it_would_exist(s, t, slot, *entry, copied)?;
         if saga.of(permanent.subtypes) && { permanent.lost } != L::AbilityMask::ALL {
-            entry.saga_lore = 1;
+            entry.saga_lore = L::Count::from(1);
         }
     }
     Ok(())

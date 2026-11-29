@@ -139,10 +139,7 @@ pub(super) fn reference_sequences_with<L: Layout>(
     exclude: Bitboard<L::Slot>,
     spare: &[u8],
 ) -> Option<bool> {
-    let mut pool = Vec::new();
-    for (k, &n) in s.player(player).mana().amounts_u8().iter().enumerate() {
-        pool.extend(std::iter::repeat_n(1u8 << k, usize::from(n)));
-    }
+    let pool = super::outlets::pool_units(s, player)?;
     let mut spare = spare.to_vec();
     if paying.reads_restrictions(t) {
         for mana in s.player(player).remembered_mana() {

@@ -30,7 +30,7 @@ pub enum CastStep<L: Layout = Small> {
     Plan,
     /// Paying mana one source at a time, under the `manual_mana` profile: `remaining` is what
     /// is still to pay.
-    Manual { remaining: ManaCost },
+    Manual { remaining: ManaCost<L::Mana> },
     /// Paying one part of the cost with objects its player chooses, one at a time.
     Objects(PayingObjects<L>),
     /// Activating the outlet mana ability `ability` of the permanent in `slot` in the middle
@@ -43,7 +43,7 @@ pub enum CastStep<L: Layout = Small> {
         slot: L::Slot,
         ability: beryl_card::ObjectAbility,
         paid: Option<L::Slot>,
-        remaining: Option<ManaCost>,
+        remaining: Option<ManaCost<L::Mana>>,
     },
 }
 
@@ -321,7 +321,7 @@ pub struct LethalAssignment<L: Layout = Small> {
 pub struct DamageShare<L: Layout = Small> {
     pub source: L::Slot,
     pub target: Option<L::Slot>,
-    pub amount: u8,
+    pub amount: L::Count,
 }
 
 /// The exact combat damage division while the current source is still assigning.
@@ -330,7 +330,7 @@ pub struct DamageDivision<L: Layout = Small> {
     pub source: L::Slot,
     pub done: Bitboard<L::Slot>,
     pub recipients: Bitboard<L::Slot>,
-    pub remaining: u8,
+    pub remaining: L::Count,
     pub shares: L::Queue<DamageShare<L>, 32>,
 }
 

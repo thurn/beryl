@@ -6,10 +6,12 @@
 use crate::bitboard::Bitboard;
 use crate::card::{CastingOption, Castings, FACE_DOWN, Face, ManaCost};
 use crate::continuous::rule_change;
+use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::state::{Casting, PayingObjects, Pending, StackEntry, StackItem, State};
 use crate::table::GameTable;
+use beryl_kernel::{Number as _, UnsignedNumber as _};
 
 use super::legal::spent_by_cost;
 use super::steps::top;
@@ -120,20 +122,19 @@ pub(super) fn base_spell_cost(
     face: &Face,
     costs: Castings,
     x: u8,
-    increase: u8,
+    increase: u64,
     free: bool,
-) -> ManaCost {
+) -> ManaCost<u64> {
     let cost = if costs.is_empty() {
-        mana_cost(face, free)
+        mana_cost(face, free).map_generic(u64::from)
     } else {
         with_options(face, costs, free)
     };
-    // Generic cost increase is bounded by `ManaCost`'s `u8` vocabulary field.
     ManaCost {
-        generic: cost.generic.saturating_add(increase),
+        generic: cost.generic + increase + u64::from(cost.x) * u64::from(x),
+        x: 0,
         ..cost
     }
-    .with_x(x)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -145,11 +146,24 @@ pub(super) fn spell_cost<L: Layout>(
     face: &Face,
     costs: Castings,
     x: u8,
-    increase: u8,
+    increase: u64,
     free: bool,
-) -> ManaCost {
+) -> Result<ManaCost<L::Mana>, Full> {
     let cost = base_spell_cost(face, costs, x, increase, free);
-    rule_change::spell_cost(s, t, player, face, cost)
+    fit_cost::<L>(rule_change::spell_cost(s, t, player, face, cost))
+}
+
+/// Checks the adjusted generic requirement after decreases and the minimum have applied.
+#[inline]
+pub(super) fn fit_cost<L: Layout>(cost: ManaCost<u64>) -> Result<ManaCost<L::Mana>, Full> {
+    let generic = i64::try_from(cost.generic).map_err(|_| Full)?;
+    let generic = L::Mana::try_from_i64(generic).ok_or(Full)?;
+    if std::mem::size_of::<L::Mana>() > 1
+        && generic.to_u32().checked_add(cost.symbol_count()).is_none()
+    {
+        return Err(Full);
+    }
+    Ok(cost.map_generic(|_| generic))
 }
 
 fn mana_cost(face: &Face, free: bool) -> ManaCost {
@@ -169,17 +183,19 @@ fn mana_cost(face: &Face, free: bool) -> ManaCost {
 /// the common path, which pays the mana cost directly.
 #[cold]
 #[inline(never)]
-fn with_options(face: &Face, costs: Castings, free: bool) -> ManaCost {
+fn with_options(face: &Face, costs: Castings, free: bool) -> ManaCost<u64> {
     let mut cost = mana_cost(face, free);
     for o in costs.paid(face) {
         if o.is_alternative() {
             cost = o.cost();
         }
     }
+    let mut generic = u64::from(cost.generic);
     for o in costs.paid(face).filter(|o| !o.is_alternative()) {
+        generic += u64::from(o.cost().generic);
         cost = cost.plus(o.cost());
     }
-    cost
+    cost.map_generic(|_| generic)
 }
 
 /// The mana still to pay for the spell or ability being cast, once X is announced: its total
@@ -194,17 +210,17 @@ pub(super) fn total_cost<L: Layout>(
     t: &GameTable,
     entry: &StackEntry<L>,
     c: &Casting<L>,
-) -> ManaCost {
+) -> Result<ManaCost<L::Mana>, Full> {
     let face = t.def(entry.card()).face(entry.face());
-    match (entry.item, entry.ability()) {
+    Ok(match (entry.item, entry.ability()) {
         (StackItem::Spell { object, costs, .. }, _) => {
             let increase = s.cost_increase(object);
-            let mut cost = spell_cost(s, t, c.player, face, costs, entry.x, increase, c.free());
+            let mut cost = spell_cost(s, t, c.player, face, costs, entry.x, increase, c.free())?;
             // Cards delve exiled pay for generic mana of the locked-in total (see CR 702.66a),
             // as do creatures tapped for convoke (see CR 702.51a) and artifacts tapped for
             // improvise (see CR 702.126a), and creatures convoke tapped pay for symbols of
             // their colors.
-            cost.generic -= c.substituted;
+            cost.generic -= L::Mana::from(c.substituted);
             if c.paid_colors != 0 {
                 for (color, symbols) in cost.symbols.iter_mut().take(5).enumerate() {
                     *symbols -= c.paid(color);
@@ -214,18 +230,24 @@ pub(super) fn total_cost<L: Layout>(
         }
         (_, Some(ability)) => {
             let a = face.ability(ability);
-            let mut cost = a.cost().mana.with_x(entry.x);
+            let printed = a.cost().mana;
+            let mut cost =
+                printed.map_generic(|n| u64::from(n) + u64::from(printed.x) * u64::from(entry.x));
+            cost.x = 0;
             if a.zones().contains(crate::state::Zone::Battlefield)
                 && let Some(source) = source_of(entry)
                 && rule_change::spends_as_any_color(s, t, c.player, source)
             {
-                cost = cost.as_any_color();
+                let colored = cost.symbol_count() - u32::from(cost.symbols[5]);
+                cost.generic += u64::from(colored);
+                cost.symbols[..5].fill(0);
+                cost.hybrid = crate::card::Hybrid::NONE;
             }
-            cost.generic -= c.substituted;
-            cost
+            cost.generic -= u64::from(c.substituted);
+            fit_cost::<L>(cost)?
         }
         (_, None) => unreachable!("an ability's entry names its ability"),
-    }
+    })
 }
 
 /// The total mana cost of the spell or ability being cast were its X announced as `x`; none
@@ -233,9 +255,9 @@ pub(super) fn total_cost<L: Layout>(
 /// [CR 601.2f](https://yawgatog.com/resources/magic-rules/#R6012f): "The total cost is the
 /// mana cost or alternative cost (as determined in rule 601.2b), plus all additional costs and
 /// cost increases, and minus all cost reductions."
-pub fn cost_being_cast<L: Layout>(s: &State<L>, t: &GameTable, x: u8) -> Option<ManaCost> {
+pub fn cost_being_cast<L: Layout>(s: &State<L>, t: &GameTable, x: u8) -> Option<ManaCost<L::Mana>> {
     match *s.pending() {
-        Pending::Casting(c) => Some(total_cost(
+        Pending::Casting(c) => total_cost(
             s,
             t,
             &StackEntry {
@@ -243,7 +265,8 @@ pub fn cost_being_cast<L: Layout>(s: &State<L>, t: &GameTable, x: u8) -> Option<
                 ..top(s).clone()
             },
             &c,
-        )),
+        )
+        .ok(),
         Pending::None
         | Pending::PlayOrDraw { .. }
         | Pending::Mulligans

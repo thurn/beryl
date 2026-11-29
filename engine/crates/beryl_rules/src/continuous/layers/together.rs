@@ -94,14 +94,15 @@ fn parts<'a, L: Layout>(
                     // As the layers list it, "the chosen color" read from the permanent, so
                     // that only a part with an amount is left to read as it applies.
                     let chosen = || s.chosen_color(slot);
-                    let change = LayerChange::resolve(modification, you, &words, chosen).unwrap_or(
-                        LayerChange::Read {
+                    let change = LayerChange::resolve(modification, you, &words, chosen)
+                        .ok()
+                        .flatten()
+                        .unwrap_or(LayerChange::Read {
                             layer: read_layer(modification),
                             face: face_ix,
                             ability: AbilityIx::new(n),
                             part,
-                        },
-                    );
+                        });
                     let amount = apply::amount_reads(spec, change);
                     Part {
                         layer: change.layer(),

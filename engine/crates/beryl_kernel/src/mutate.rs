@@ -47,7 +47,7 @@ pub struct Arrival<L: Layout> {
     /// Counters it enters with (see [CR 122.6]).
     ///
     /// [CR 122.6]: https://yawgatog.com/resources/magic-rules/#R1226
-    pub counters: Option<(CounterKind, u8)>,
+    pub counters: Option<(CounterKind, L::Count)>,
     /// The object or player an Aura attaches to as it enters (see [CR 608.3c]).
     ///
     /// [CR 608.3c]: https://yawgatog.com/resources/magic-rules/#R6083c
@@ -119,12 +119,12 @@ impl<L: Layout> State<L> {
         &mut self,
         source: ObjectRef<L>,
         to: Permanent<L>,
-        amount: u8,
+        amount: L::Count,
         combat: bool,
     ) -> Result<Event<L>, Full> {
         let types = self.derived(to.slot()).types;
         let o = self.object_mut(to.slot());
-        let amount_count = L::Count::from(amount);
+        let amount_count = amount;
         let next_damage = if types.contains(Types::CREATURE) {
             Some(o.damage.checked_add(amount_count).ok_or(Full)?)
         } else {
@@ -442,7 +442,7 @@ impl<L: Layout> State<L> {
             o.set_attachment(Some(host));
         }
         match how.counters {
-            Some((kind, n)) => self.set_counters(slot, kind, L::Count::from(n)),
+            Some((kind, n)) => self.set_counters(slot, kind, n),
             None => Ok(()),
         }
     }

@@ -191,7 +191,11 @@ pub(crate) fn put_on_stack<L: Layout>(
     s.put_on_stack(
         sink,
         StackEntry {
-            x: if entering { tr.info.amount } else { 0 },
+            x: if entering {
+                u8::try_from(beryl_kernel::Number::to_i64(tr.info.amount)).map_err(|_| Full)?
+            } else {
+                0
+            },
             ..StackEntry::new(StackItem::Triggered {
                 of: tr.of,
                 info: tr.info,

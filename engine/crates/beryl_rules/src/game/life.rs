@@ -2,6 +2,8 @@
 //!
 //! Implements: CR 119
 
+use beryl_kernel::Number as _;
+
 use beryl_card::{Amount, Players};
 
 use crate::bitboard::Bitboard;
@@ -23,7 +25,7 @@ use crate::table::GameTable;
 ///
 /// [CR 119.7]: https://yawgatog.com/resources/magic-rules/#R1197
 #[inline]
-pub fn gain<L: Layout>(game: &mut Game<'_, L>, player: Seat, amount: u8) -> Result<(), Full> {
+pub fn gain<L: Layout>(game: &mut Game<'_, L>, player: Seat, amount: L::Life) -> Result<(), Full> {
     if !rule_change::life_can_change(game.state, game.table, player) {
         return Ok(());
     }
@@ -37,7 +39,7 @@ pub fn gain<L: Layout>(game: &mut Game<'_, L>, player: Seat, amount: u8) -> Resu
 ///
 /// [CR 119.8]: https://yawgatog.com/resources/magic-rules/#R1198
 #[inline]
-pub fn lose<L: Layout>(game: &mut Game<'_, L>, player: Seat, amount: i16) -> Result<(), Full> {
+pub fn lose<L: Layout>(game: &mut Game<'_, L>, player: Seat, amount: L::Life) -> Result<(), Full> {
     if !rule_change::life_can_change(game.state, game.table, player) {
         return Ok(());
     }
@@ -63,12 +65,12 @@ pub(crate) fn gain_instruction<L: Layout>(
     players: Players,
     amount: Amount,
 ) -> Result<Outcome<L>, Full> {
-    let amount = run.scene().amount(amount)?;
+    let amount: L::Life = run.scene().amount(amount)?.to_layout().ok_or(Full)?;
     change(
         run,
         players,
         |game, player| gain(game, player, amount),
-        amount == 0,
+        amount.is_zero(),
     )
 }
 
@@ -79,12 +81,12 @@ pub(crate) fn lose_instruction<L: Layout>(
     players: Players,
     amount: Amount,
 ) -> Result<Outcome<L>, Full> {
-    let amount = i16::try_from(run.scene().value(amount).max(0)).unwrap_or(i16::MAX);
+    let amount = L::Life::try_from_i64(run.scene().value(amount)?.max(0)).ok_or(Full)?;
     change(
         run,
         players,
         |game, player| lose(game, player, amount),
-        amount == 0,
+        amount.is_zero(),
     )
 }
 
@@ -99,14 +101,14 @@ fn change<L: Layout>(
     if zero {
         return Ok(Outcome::NOTHING);
     }
-    let mut total = 0;
+    let mut total = 0_u64;
     for player in run.in_turn_order(players) {
         let game = run.game();
         let before = game.state.player(player).life();
         change(game, player)?;
         let diff = beryl_kernel::Number::to_i64(game.state.player(player).life())
             .abs_diff(beryl_kernel::Number::to_i64(before));
-        total += u32::try_from(diff).unwrap_or(u32::MAX);
+        total += diff;
     }
-    Outcome::of(Bitboard::EMPTY, total)
+    Outcome::of(Bitboard::EMPTY, u32::try_from(total).map_err(|_| Full)?)
 }

@@ -169,6 +169,7 @@ impl<L: Layout> State<L> {
         let change = LayerChange::resolve(modification, you, &words, || {
             self.chosen_color(reach.source)
         })
+        .expect("these changes have no layout-dependent quantities")
         .expect("the card table admits only changes of types and colors, and escape, here");
         (filter, change)
     }

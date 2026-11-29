@@ -31,7 +31,13 @@ impl CustomBody for Reorder {
     };
 
     fn resolve<L: Layout>(game: &mut Game<'_, L>, resolution: &mut Resolution<'_, L>) -> Flow {
-        crate::stack::delayed_triggers::create(game, resolution, AbilityIx::new(1), 0, None)?;
+        crate::stack::delayed_triggers::create(
+            game,
+            resolution,
+            AbilityIx::new(1),
+            0.into(),
+            None,
+        )?;
         game.insert_step(TurnStep::Upkeep, Placement::After, TurnStep::Draw)?;
         game.insert_step(TurnStep::Upkeep, Placement::After, TurnStep::Upkeep)?;
         game.remove_step(TurnStep::PrecombatMain);

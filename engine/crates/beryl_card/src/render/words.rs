@@ -119,7 +119,8 @@ pub(super) fn sentence(text: &str) -> String {
 /// {R/G}, {R/W}, {G/W}, and {G/U}; ...". A cost of nothing is "{0}". Hybrid symbols come
 /// before the other colored symbols, as most printed costs that have both write them
 /// ("{2}{W/B}{U}").
-pub fn mana_text(cost: ManaCost) -> String {
+pub fn mana_text(cost: ManaCost<impl Into<u32>>) -> String {
+    let cost = cost.map_generic(Into::into);
     let mut text = "{X}".repeat(usize::from(cost.x));
     if cost.generic > 0 || (cost.x == 0 && cost.symbols == [0; 6] && cost.hybrid.is_empty()) {
         text.push('{');

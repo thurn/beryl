@@ -30,7 +30,7 @@ pub fn create<L: Layout>(
     game: &mut Game<'_, L>,
     resolution: &Resolution<'_, L>,
     ability: AbilityIx,
-    amount: u8,
+    amount: L::Count,
     object: Option<ObjectRef<L>>,
 ) -> Result<(), Full> {
     let delayed = PendingTrigger {
@@ -91,7 +91,9 @@ pub(crate) fn instruction<L: Layout>(
     carrying: Option<Amount>,
     object: Option<Objects>,
 ) -> Result<Outcome<L>, Full> {
-    let amount = carrying.map_or(Ok(0), |carrying| run.scene().amount(carrying))?;
+    let amount = carrying.map_or(Ok(L::Count::default()), |carrying| {
+        run.scene().amount(carrying)
+    })?;
     let object = if let Some(objects) = object {
         run.in_game_order(run.scene().objects(objects))?
             .as_slice()
@@ -135,7 +137,7 @@ pub(crate) fn reflexive<L: Layout>(
         let game = run.resolving().0;
         layers::refresh(game.state, game.table, game.sink)?;
     }
-    if condition.is_none_or(|condition| run.scene().holds(&condition)) {
+    if condition.map_or(Ok(true), |condition| run.scene().try_holds(&condition))? {
         let (game, resolution) = run.resolving();
         let reflexive = PendingTrigger {
             of: source(resolution, ability),

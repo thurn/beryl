@@ -50,10 +50,10 @@ pub(crate) struct Entry<L: Layout = Small> {
     /// The face up.
     pub face: FaceIx,
     /// Counters it enters with ("enters with N time counters").
-    pub counters: Option<(CounterKind, u8)>,
+    pub counters: Option<(CounterKind, L::Count)>,
     /// The lore counters of a Saga's intrinsic entering replacement (one, unless a replacement
     /// of counters changed the number), which can be placed alongside other entry counters.
-    pub saga_lore: u8,
+    pub saga_lore: L::Count,
     /// An entry replacement gives this permanent the prepared designation (see CR 723.3a).
     pub preparation: Preparation,
     /// Its controller chose to pay the life an "unless you pay N life" replacement asks.
@@ -97,7 +97,7 @@ pub(crate) fn arrive<L: Layout>(
             attach: entry.attach,
         },
     )?;
-    if entry.saga_lore > 0 {
+    if entry.saga_lore > L::Count::default() {
         crate::saga::place_entry_lore(s, permanent, entry.saga_lore)?;
     }
     if !entry.paid.is_empty() {

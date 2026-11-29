@@ -33,7 +33,7 @@ pub(super) fn record<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     c: &Casting<L>,
-    spent: ManaAmounts,
+    spent: [L::Mana; 6],
 ) -> Result<(), Full> {
     if !t.can(Capability::SpentOnX) {
         return Ok(());
@@ -47,15 +47,18 @@ fn record_read<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     c: &Casting<L>,
-    spent: ManaAmounts,
+    spent: [L::Mana; 6],
 ) -> Result<(), Full> {
     let entry = s.stack().last().expect("the ability being activated");
     if c.kind != CastKind::Activation || !reads_spent(t, entry) {
         return Ok(());
     }
     for (&color, &amount) in ManaColor::ALL.iter().zip(spent.iter()) {
-        if amount > 0 {
-            s.record_spent_on_x(color, amount)?;
+        if amount != L::Mana::default() {
+            s.record_spent_on_x(
+                color,
+                u8::try_from(beryl_kernel::Number::to_i64(amount)).map_err(|_| Full)?,
+            )?;
         }
     }
     Ok(())
@@ -69,8 +72,8 @@ pub(super) fn record_one<L: Layout>(
     c: &Casting<L>,
     color: ManaColor,
 ) -> Result<(), Full> {
-    let mut spent = [0; 6];
-    spent[color.index()] = 1;
+    let mut spent = [L::Mana::default(); 6];
+    spent[color.index()] = L::Mana::from(1);
     record(s, t, c, spent)
 }
 

@@ -2,6 +2,8 @@
 //!
 //! Implements: none. Supports `mana::manual::manual_options` and `manual_pay` in rich mana games.
 
+use beryl_kernel::Number as _;
+
 use crate::bitboard::Bitboard;
 use crate::card::{ManaColor, ManaCost, ObjectAbility};
 use crate::decision::{OPTIONS, Opt};
@@ -15,7 +17,7 @@ use crate::table::GameTable;
 use super::super::pool::{helps, pay_unit};
 use super::super::remembered::Paying;
 use super::super::sources::Sources;
-use super::super::units::Units;
+use super::super::units::Supply;
 use super::super::{CLASSES, KINDS};
 use super::{activate_extra_step, each_pool_payment, pays_from_state, pays_from_state_with};
 
@@ -23,9 +25,9 @@ use super::{activate_extra_step, each_pool_payment, pays_from_state, pays_from_s
 /// `filtered`, that leave `remaining` payable afterwards.
 #[cold]
 #[inline(never)]
-pub(in crate::mana) fn manual_extra_options<L: Layout>(
-    remaining: ManaCost,
-    pool: [u8; KINDS],
+pub(in crate::mana) fn manual_extra_options<L: Layout, N: beryl_kernel::UnsignedNumber>(
+    remaining: ManaCost<N>,
+    pool: [L::Mana; KINDS],
     sources: &Sources<L>,
     filtered: bool,
     out: &mut L::Queue<Opt<L>, OPTIONS>,
@@ -45,16 +47,16 @@ pub(in crate::mana) fn manual_extra_options<L: Layout>(
                     .each_made_split(&mut |made, restricted_made| {
                         let mut after = pool_after_price;
                         for (a, &m) in after.iter_mut().zip(&made) {
-                            let Some(sum) = a.checked_add(m) else {
+                            let Some(sum) = a.checked_add(m.into()) else {
                                 overflow = true;
                                 return false;
                             };
                             *a = sum;
                         }
-                        let mut spare = Units::NONE;
+                        let mut spare = Supply::<L>::NONE;
                         for (k, &n) in restricted_made.iter().enumerate() {
                             if n > 0 {
-                                spare.add(1 << k, u16::from(n));
+                                spare.add(1 << k, n.into());
                             }
                         }
                         if pays_from_state_with(
@@ -102,11 +104,11 @@ pub(in crate::mana) fn manual_extra_options<L: Layout>(
 /// of `remaining` payable.
 #[cold]
 #[inline(never)]
-pub(in crate::mana) fn manual_can_spend_after<L: Layout>(
+pub(in crate::mana) fn manual_can_spend_after<L: Layout, N: beryl_kernel::UnsignedNumber>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    remaining: ManaCost,
+    remaining: ManaCost<N>,
     color: ManaColor,
     paying: Paying<L>,
 ) -> Result<bool, Full> {
@@ -116,11 +118,11 @@ pub(in crate::mana) fn manual_can_spend_after<L: Layout>(
     let sources = Sources::of(s, t, player, Bitboard::EMPTY, paying)?;
     let mut rest = remaining;
     pay_unit(&mut rest, color.index());
-    let mut pool = s.player(player).mana().amounts_u8();
-    if pool[color.index()] == 0 {
+    let mut pool = s.player(player).mana().amounts();
+    if pool[color.index()].is_zero() {
         return Ok(true);
     }
-    pool[color.index()] -= 1;
+    pool[color.index()] -= L::Mana::ONE;
     Ok(sources.units(pool, &Table::filled(0)).pays(rest)
         || pays_from_state(pool, &sources, &Table::filled(0), 0, &[0; CLASSES], rest))
 }
@@ -130,18 +132,18 @@ pub(in crate::mana) fn manual_can_spend_after<L: Layout>(
 #[cold]
 #[inline(never)]
 #[allow(clippy::too_many_arguments)]
-pub(in crate::mana) fn manual_pay_extra<L: Layout>(
+pub(in crate::mana) fn manual_pay_extra<L: Layout, N: beryl_kernel::UnsignedNumber>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    remaining: ManaCost,
+    remaining: ManaCost<N>,
     slot: L::Slot,
     ability: ObjectAbility,
     paying: Paying<L>,
-) -> Result<(ManaCost, Option<ManaColor>), Full> {
+) -> Result<(ManaCost<N>, Option<ManaColor>), Full> {
     let sources = Sources::of(s, t, player, Bitboard::EMPTY, paying)?;
-    let pool = s.player(player).mana().amounts_u8();
+    let pool = s.player(player).mana().amounts();
     let (ei, act) = sources
         .extras
         .iter()
@@ -169,16 +171,16 @@ pub(in crate::mana) fn manual_pay_extra<L: Layout>(
                 first.get_or_insert((price_spend, made, restricted_made));
                 let mut after = pool_after_price;
                 for (a, &m) in after.iter_mut().zip(&made) {
-                    let Some(sum) = a.checked_add(m) else {
+                    let Some(sum) = a.checked_add(m.into()) else {
                         overflow = true;
                         return false;
                     };
                     *a = sum;
                 }
-                let mut spare = Units::NONE;
+                let mut spare = Supply::<L>::NONE;
                 for (k, &n) in restricted_made.iter().enumerate() {
                     if n > 0 {
-                        spare.add(1 << k, u16::from(n));
+                        spare.add(1 << k, n.into());
                     }
                 }
                 if pays_from_state_with(

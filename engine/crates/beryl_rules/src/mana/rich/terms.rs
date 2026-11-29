@@ -144,7 +144,11 @@ impl RichActivation {
 
     /// Calls `f` with each `Units` representation this activation can produce (branching only on
     /// `uniform` multi-kind terms, or concrete outcomes when `type_produced > 0`).
-    pub(super) fn each_units(&self, base: Units, f: &mut impl FnMut(Units) -> bool) -> bool {
+    pub(super) fn each_units<N: beryl_kernel::Number + From<u8>>(
+        &self,
+        base: Units<N>,
+        f: &mut impl FnMut(Units<N>) -> bool,
+    ) -> bool {
         if self.type_produced == 0 {
             return assign_term_units(self.terms(), 0, base, f);
         }
@@ -152,7 +156,7 @@ impl RichActivation {
             let mut units = base;
             for (k, &n) in made.iter().enumerate() {
                 if n > 0 {
-                    units.add(1 << k, u16::from(n));
+                    units.add(1 << k, n.into());
                 }
             }
             f(units)
@@ -161,11 +165,11 @@ impl RichActivation {
     }
 
     /// Calls `f` with each `(unrestricted, restricted)` `Units` pair this activation can produce.
-    pub(super) fn each_units_split(
+    pub(super) fn each_units_split<N: beryl_kernel::Number + From<u8>>(
         &self,
-        base: Units,
-        restricted: Units,
-        f: &mut impl FnMut(Units, Units) -> bool,
+        base: Units<N>,
+        restricted: Units<N>,
+        f: &mut impl FnMut(Units<N>, Units<N>) -> bool,
     ) -> bool {
         if !self.restricted {
             return self.each_units(base, &mut |u| f(u, restricted));
@@ -175,10 +179,10 @@ impl RichActivation {
             let mut r = restricted;
             for (k, (&nu, &nr)) in unres.iter().zip(&res).enumerate() {
                 if nu > 0 {
-                    u.add(1 << k, u16::from(nu));
+                    u.add(1 << k, nu.into());
                 }
                 if nr > 0 {
-                    r.add(1 << k, u16::from(nr));
+                    r.add(1 << k, nr.into());
                 }
             }
             f(u, r)
@@ -474,23 +478,23 @@ fn assign_each_of(
     Ok(true)
 }
 
-fn assign_term_units(
+fn assign_term_units<N: beryl_kernel::Number + From<u8>>(
     terms: &[EvaluatedTerm],
     ix: usize,
-    mut units: Units,
-    f: &mut impl FnMut(Units) -> bool,
+    mut units: Units<N>,
+    f: &mut impl FnMut(Units<N>) -> bool,
 ) -> bool {
     let Some(&term) = terms.get(ix) else {
         return f(units);
     };
     if !term.uniform || term.kinds.is_power_of_two() {
-        units.add(term.kinds, u16::from(term.amount));
+        units.add(term.kinds, term.amount.into());
         return assign_term_units(terms, ix + 1, units, f);
     }
     for k in 0..KINDS {
         if term.kinds & (1 << k) != 0 {
             let mut next = units;
-            next.add(1 << k, u16::from(term.amount));
+            next.add(1 << k, term.amount.into());
             if !assign_term_units(terms, ix + 1, next, f) {
                 return false;
             }

@@ -242,7 +242,7 @@ pub(crate) fn instruction<L: Layout>(
     players: Players,
     count: Amount,
 ) -> Result<Outcome<L>, Full> {
-    let count = run.scene().amount(count)?;
+    let count = run.scene().byte_amount(count)?;
     let mut drawn = Bitboard::EMPTY;
     let drawers = run.in_turn_order(players);
     if run.game().table.format().simultaneous_draws() != SimultaneousDraws::Together

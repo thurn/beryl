@@ -31,7 +31,7 @@ use crate::table::{GameTable, outlet_part};
 use super::super::outlet::outlet_candidates;
 use super::super::remembered::Paying;
 use super::super::sources::{Sources, allowed, can_tap, controlled};
-use super::super::units::Units;
+use super::super::units::Supply;
 use super::{each_units_payment, pays_from_units};
 
 /// Every kind of mana, W U B R G and C: a unit that pays any symbol.
@@ -117,7 +117,7 @@ pub(in crate::mana) fn pays_through_outlets<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    cost: ManaCost,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
 ) -> Result<bool, Full> {
@@ -125,15 +125,15 @@ pub(in crate::mana) fn pays_through_outlets<L: Layout>(
     if outlets.is_empty() {
         return Ok(false);
     }
-    let mut pool = Units::NONE;
-    for (k, &n) in s.player(player).mana().amounts_u8().iter().enumerate() {
-        pool.add(1 << k, u16::from(n));
+    let mut pool = Supply::<L>::NONE;
+    for (k, &n) in s.player(player).mana().amounts().iter().enumerate() {
+        pool.add(1 << k, n.into());
     }
     let search = Search {
         s,
         t,
         player,
-        cost,
+        cost: cost.map_generic(beryl_kernel::UnsignedNumber::to_u32),
         exclude,
         paying,
         sources: Sources::of(s, t, player, exclude, paying)?,
@@ -153,10 +153,10 @@ pub(in crate::mana) fn pays_through_outlets<L: Layout>(
                 .map(|o| o.printed.produces().amount)
                 .max()
                 .unwrap_or(0);
-            most.add(EVERY_KIND, u16::from(best));
+            most.add(EVERY_KIND, best.into());
         }
     }
-    if !search.rest_pays(most, Units::NONE, Bitboard::EMPTY)? {
+    if !search.rest_pays(most, Supply::<L>::NONE, Bitboard::EMPTY)? {
         return Ok(false);
     }
     let mut seen = BTreeSet::new();
@@ -164,7 +164,7 @@ pub(in crate::mana) fn pays_through_outlets<L: Layout>(
         Bitboard::EMPTY,
         Bitboard::EMPTY,
         pool,
-        Units::NONE,
+        Supply::<L>::NONE,
         &mut seen,
     )
 }
@@ -174,7 +174,7 @@ struct Search<'a, L: Layout> {
     s: &'a State<L>,
     t: &'a GameTable,
     player: Seat,
-    cost: ManaCost,
+    cost: ManaCost<u32>,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
     /// The sources with nothing used, for what a permanent makes when it is tapped for its
@@ -188,8 +188,8 @@ struct Search<'a, L: Layout> {
 type Position<L> = (
     Vec<<L as Layout>::Slot>,
     Vec<<L as Layout>::Slot>,
-    Units,
-    Units,
+    Supply<L>,
+    Supply<L>,
 );
 
 impl<L: Layout> Search<'_, L> {
@@ -197,8 +197,8 @@ impl<L: Layout> Search<'_, L> {
     /// the permanents not in `used`.
     fn rest_pays(
         &self,
-        pool: Units,
-        restricted: Units,
+        pool: Supply<L>,
+        restricted: Supply<L>,
         used: Bitboard<L::Slot>,
     ) -> Result<bool, Full> {
         let sources = Sources::of(
@@ -215,8 +215,8 @@ impl<L: Layout> Search<'_, L> {
         &self,
         gone: Bitboard<L::Slot>,
         tapped: Bitboard<L::Slot>,
-        pool: Units,
-        restricted: Units,
+        pool: Supply<L>,
+        restricted: Supply<L>,
         seen: &mut BTreeSet<Position<L>>,
     ) -> Result<bool, Full> {
         let position = (
@@ -284,16 +284,16 @@ impl<L: Layout> Search<'_, L> {
     fn own_mana(
         &self,
         slot: L::Slot,
-        pool: Units,
-        restricted: Units,
-        out: &mut Vec<(Units, Units)>,
+        pool: Supply<L>,
+        restricted: Supply<L>,
+        out: &mut Vec<(Supply<L>, Supply<L>)>,
     ) {
         if let Some(c) =
             (self.sources.classes().iter()).find(|c| !c.is_twin() && c.members.contains(slot))
         {
             if !c.is_consumed() && !c.is_restricted() {
                 let mut p = pool;
-                p.add(c.kinds, u16::from(c.amount));
+                p.add(c.kinds, c.amount.into());
                 out.push((p, restricted));
             }
             return;
@@ -313,12 +313,12 @@ impl<L: Layout> Search<'_, L> {
 
     /// The pools after `o` adds its mana to `pool`: one for each kind it could add, where its
     /// mana is all one kind chosen from several.
-    fn outlet_mana(o: &Outlet<L>, pool: Units) -> Vec<Units> {
+    fn outlet_mana(o: &Outlet<L>, pool: Supply<L>) -> Vec<Supply<L>> {
         let product = o.printed.produces();
         let amount = u16::from(product.amount);
         if product.colors.is_power_of_two() || product.amount == 1 {
             let mut p = pool;
-            p.add(product.colors, amount);
+            p.add(product.colors, amount.into());
             return vec![p];
         }
         (0..6)
@@ -326,7 +326,7 @@ impl<L: Layout> Search<'_, L> {
             .filter(|k| product.colors & k != 0)
             .map(|k| {
                 let mut p = pool;
-                p.add(k, amount);
+                p.add(k, amount.into());
                 p
             })
             .collect()

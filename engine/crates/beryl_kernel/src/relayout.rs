@@ -143,7 +143,7 @@ impl<L: Layout> Relayout for TriggerInfo<L> {
         TriggerInfo {
             object: self.object.map(|r| r.relayout()),
             player: self.player,
-            amount: self.amount,
+            amount: number(self.amount),
         }
     }
 }
@@ -366,12 +366,12 @@ impl<L: Layout> Relayout for crate::pending::DamageDivision<L> {
             source: slot(self.source),
             done: bits(self.done),
             recipients: bits(self.recipients),
-            remaining: self.remaining,
+            remaining: number(self.remaining),
             shares: queue(self.shares.as_slice(), |share| {
                 crate::pending::DamageShare {
                     source: slot(share.source),
                     target: share.target.map(slot),
-                    amount: share.amount,
+                    amount: number(share.amount),
                 }
             }),
         }
@@ -469,7 +469,9 @@ impl<L: Layout> Relayout for Pending<L> {
                     CastStep::TargetCount => CastStep::TargetCount,
                     CastStep::Target { left } => CastStep::Target { left },
                     CastStep::Plan => CastStep::Plan,
-                    CastStep::Manual { remaining } => CastStep::Manual { remaining },
+                    CastStep::Manual { remaining } => CastStep::Manual {
+                        remaining: remaining.map_generic(number),
+                    },
                     CastStep::Outlet {
                         slot: outlet,
                         ability,
@@ -479,7 +481,7 @@ impl<L: Layout> Relayout for Pending<L> {
                         slot: slot(outlet),
                         ability,
                         paid: paid.map(slot),
-                        remaining,
+                        remaining: remaining.map(|cost| cost.map_generic(number)),
                     },
                     CastStep::Objects(p) => CastStep::Objects(PayingObjects {
                         part: p.part,

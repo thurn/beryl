@@ -2,6 +2,10 @@
 //!
 //! Implements: none. Enumerates mana payments for the engine to offer.
 
+mod floating;
+
+use beryl_kernel::{Number as _, UnsignedNumber};
+
 use std::cell::Cell;
 
 use crate::bitboard::Bitboard;
@@ -16,15 +20,16 @@ use crate::table::{Capability, GameTable};
 use super::lookahead::{Later, later_costs, looking_ahead, still_payable};
 use super::remembered::Paying;
 use super::sources::{Class, Sources};
-use super::{CLASSES, KINDS, Taps, units::Units};
+use super::{CLASSES, KINDS, Taps, units::Supply};
+use floating::floats_for_nothing;
 
 /// One way to pay a cost: the floating mana spent by kind, how many sources of each class
 /// are tapped, and the mana left floating afterwards.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct Plan<L: Layout = Small> {
-    pub(super) spend: [u8; KINDS],
+    pub(super) spend: [L::Mana; KINDS],
     pub(super) taps: Taps<L>,
-    pub(crate) left: [u8; KINDS],
+    pub(crate) left: [L::Mana; KINDS],
     /// The mana that remembers it spends, a bit per entry of [`Sources::remembered`].
     pub(super) remembered: u8,
     /// Priced or multi-term mana sequence (`mana::rich`), `None` for a plain plan.
@@ -34,9 +39,9 @@ pub(crate) struct Plan<L: Layout = Small> {
 impl<L: Layout> Default for Plan<L> {
     fn default() -> Self {
         Plan {
-            spend: [0; KINDS],
+            spend: [L::Mana::ZERO; KINDS],
             taps: Table::filled(0),
-            left: [0; KINDS],
+            left: [L::Mana::ZERO; KINDS],
             remembered: 0,
             sequence: None,
         }
@@ -47,21 +52,21 @@ impl<L: Layout> Default for Plan<L> {
 /// greedy order: the most floating mana first, then the least flexible sources. `f`
 /// returns false to stop.
 pub(super) fn each_plan<L: Layout>(
-    cost: ManaCost,
-    pool: [u8; KINDS],
+    cost: ManaCost<impl UnsignedNumber>,
+    pool: [L::Mana; KINDS],
     sources: &Sources<L>,
     f: &mut dyn FnMut(&Plan<L>) -> bool,
 ) -> Result<(), Full> {
     let total = cost.total(0);
-    let pool_sum: u32 = pool.iter().map(|&n| u32::from(n)).sum();
+    let pool_sum: u64 = pool.iter().map(|&n| u64::from(n.to_u32())).sum();
     let mut rem = pool_sum;
     if sources.has_memory() {
-        rem += u32::try_from(sources.remembered().len()).expect("remembered fits in u32");
+        rem += u64::try_from(sources.remembered().len()).expect("remembered fits in u32");
     }
     for c in sources.classes() {
-        rem += u32::from(c.count()) * u32::from(c.amount);
+        rem += u64::from(c.count()) * u64::from(c.amount);
     }
-    if rem < total {
+    if rem < u64::from(total) {
         return Ok(());
     }
     let start = if pool_sum == 0 { KINDS } else { 0 };
@@ -83,14 +88,14 @@ pub(super) fn each_plan<L: Layout>(
 /// remembers ([`Sources::has_memory`]), so that a search of any other payment reads none of it.
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 fn walk<L: Layout, const MEMORY: bool>(
-    cost: ManaCost,
+    cost: ManaCost<impl UnsignedNumber>,
     total: u32,
-    pool: [u8; KINDS],
+    pool: [L::Mana; KINDS],
     sources: &Sources<L>,
     position: usize,
     must: u32,
     have_max: u32,
-    rem: u32,
+    rem: u64,
     plan: &mut Plan<L>,
     f: &mut dyn FnMut(&Plan<L>) -> bool,
 ) -> Result<bool, Full> {
@@ -123,23 +128,21 @@ fn walk<L: Layout, const MEMORY: bool>(
         };
     }
     if position < KINDS {
-        let next_rem = rem - u32::from(pool[position]);
-        for n in (0..=pool[position]).rev() {
-            if must + u32::from(n) > total {
-                continue;
-            }
-            if have_max + u32::from(n) + next_rem < total {
+        let held = pool[position].to_u32();
+        let next_rem = rem - u64::from(held);
+        for n in (0..=held.min(total - must)).rev() {
+            if u64::from(have_max) + u64::from(n) + next_rem < u64::from(total) {
                 break;
             }
-            plan.spend[position] = n;
+            plan.spend[position] = L::Mana::try_from_i64(n.into()).expect("bounded by the pool");
             if !walk::<L, MEMORY>(
                 cost,
                 total,
                 pool,
                 sources,
                 position + 1,
-                must + u32::from(n),
-                have_max + u32::from(n),
+                must + n,
+                have_max + n,
                 next_rem,
                 plan,
                 f,
@@ -147,7 +150,7 @@ fn walk<L: Layout, const MEMORY: bool>(
                 return Ok(false);
             }
         }
-        plan.spend[position] = 0;
+        plan.spend[position] = L::Mana::ZERO;
         return Ok(true);
     }
     if MEMORY && position < KINDS + remembered {
@@ -158,7 +161,7 @@ fn walk<L: Layout, const MEMORY: bool>(
             if must + add > total {
                 continue;
             }
-            if have_max + add + next_rem < total {
+            if u64::from(have_max + add) + next_rem < u64::from(total) {
                 break;
             }
             plan.remembered = if spent {
@@ -186,7 +189,7 @@ fn walk<L: Layout, const MEMORY: bool>(
     }
     let i = position - KINDS - remembered;
     let class = classes[i];
-    let next_rem = rem - u32::from(class.count()) * u32::from(class.amount);
+    let next_rem = rem - u64::from(class.count()) * u64::from(class.amount);
     // A permanent tapped for its other class's mana is tapped for this one's too.
     let room = match class.is_twin().then(|| class.twin()).flatten() {
         Some(twin) if MEMORY => class.count() - plan.taps[usize::from(twin)],
@@ -198,7 +201,7 @@ fn walk<L: Layout, const MEMORY: bool>(
             continue;
         }
         let add_max = u32::from(n) * u32::from(class.amount);
-        if have_max + add_max + next_rem < total {
+        if u64::from(have_max + add_max) + next_rem < u64::from(total) {
             break;
         }
         plan.taps[i] = n;
@@ -227,21 +230,21 @@ fn walk<L: Layout, const MEMORY: bool>(
 pub(super) fn fixed_units<L: Layout, const MEMORY: bool>(
     sources: &Sources<L>,
     plan: &Plan<L>,
-) -> Units {
-    let mut units = Units::NONE;
+) -> Supply<L> {
+    let mut units = Supply::<L>::NONE;
     for (k, &n) in plan.spend.iter().enumerate() {
-        units.add(1 << k, u16::from(n));
+        units.add(1 << k, n.into());
     }
     if MEMORY {
         for (i, &(_, kind, _)) in sources.remembered().iter().enumerate() {
             if plan.remembered & (1 << i) != 0 {
-                units.add(1 << kind, 1);
+                units.add(1 << kind, 1_u8.into());
             }
         }
     }
     for (c, &taps) in sources.classes().iter().zip(plan.taps.iter()) {
         if c.amount == 1 {
-            units.add(c.kinds, u16::from(taps));
+            units.add(c.kinds, taps.into());
         }
     }
     units
@@ -258,8 +261,8 @@ pub(super) fn spent_by_class<L: Layout>(
     sources: &Sources<L>,
     plan: &Plan<L>,
     need: u32,
-    cost: ManaCost,
-    fixed: Units,
+    cost: ManaCost<impl UnsignedNumber>,
+    fixed: Supply<L>,
 ) -> (L::Table<u32, CLASSES>, bool) {
     let classes = sources.classes();
     let mut spent: L::Table<u32, CLASSES> = Table::filled(0);
@@ -343,32 +346,32 @@ fn spread_all<L: Layout>(
 fn pays_with<L: Layout>(
     classes: &[Class<L>],
     spent: &L::Table<u32, CLASSES>,
-    cost: ManaCost,
-    fixed: Units,
+    cost: ManaCost<impl UnsignedNumber>,
+    fixed: Supply<L>,
 ) -> bool {
     let mut units = fixed;
     for (c, &n) in classes.iter().zip(spent.iter()) {
         if c.amount > 1 {
-            units.add(
-                c.kinds,
-                u16::try_from(n).expect("at most a byte of taps times a byte of mana"),
-            );
+            let n = u16::try_from(n).expect("at most a byte of taps times a byte of mana");
+            units.add(c.kinds, n.into());
         }
     }
     units.pays(cost)
 }
 
+type Completion<L> = ([<L as Layout>::Mana; KINDS], bool);
+
 /// Checks a plan's tap counts and floating spend: the mana it leaves floating when they pay
 /// `cost` exactly, and whether the plan tapped any source making several mana.
 fn complete<L: Layout, const MEMORY: bool>(
-    cost: ManaCost,
+    cost: ManaCost<impl UnsignedNumber>,
     total: u32,
-    pool: [u8; KINDS],
+    pool: [L::Mana; KINDS],
     sources: &Sources<L>,
     plan: &Plan<L>,
-) -> Result<Option<([u8; KINDS], bool)>, Full> {
+) -> Result<Option<Completion<L>>, Full> {
     let classes = sources.classes();
-    let mut must: u32 = plan.spend.iter().map(|&n| u32::from(n)).sum::<u32>();
+    let mut must: u32 = plan.spend.iter().map(|&n| n.to_u32()).sum::<u32>();
     if MEMORY {
         must += plan.remembered.count_ones();
     }
@@ -407,7 +410,7 @@ fn complete<L: Layout, const MEMORY: bool>(
     for (i, c) in classes.iter().enumerate() {
         let made = u32::from(plan.taps[i]) * u32::from(c.amount);
         if made > spent[i] {
-            let rem = u8::try_from(made - spent[i]).map_err(|_| Full)?;
+            let rem = L::Mana::try_from_i64(i64::from(made - spent[i])).ok_or(Full)?;
             let fl = &mut left[lowest_kind(c.kinds)];
             *fl = fl.checked_add(rem).ok_or(Full)?;
         }
@@ -425,9 +428,9 @@ fn complete<L: Layout, const MEMORY: bool>(
 #[allow(clippy::inline_always)]
 #[inline(always)]
 fn wasteful<L: Layout, const MEMORY: bool>(
-    cost: ManaCost,
+    cost: ManaCost<impl UnsignedNumber>,
     total: u32,
-    pool: [u8; KINDS],
+    pool: [L::Mana; KINDS],
     sources: &Sources<L>,
     plan: &mut Plan<L>,
 ) -> Result<bool, Full> {
@@ -440,43 +443,6 @@ fn wasteful<L: Layout, const MEMORY: bool>(
         plan.taps[i] += 1;
         Ok(fewer)
     })
-}
-
-/// Whether plan `p` taps sources only to leave mana floating that they would make as well
-/// left untapped, as plan `q` leaves them: `q` taps some of what `p` taps, sacrifices no more,
-/// and leaves less floating, by mana the sources `p` taps beyond it could make. A player who
-/// floated {R} from a Mountain pays a Lightning Bolt with it, not with their other Mountain,
-/// so `p` is dominated (§10) and never offered or taken: mana floats only until the step
-/// ends, and an untapped source makes it whenever its controller next has priority.
-///
-/// - [CR 106.4](https://yawgatog.com/resources/magic-rules/#R1064): "Each player's mana pool
-///   empties at the end of each step and phase".
-/// - see [CR 605.3a](https://yawgatog.com/resources/magic-rules/#R6053a): "A player may activate
-///   an activated mana ability whenever they have priority".
-fn floats_for_nothing<L: Layout>(sources: &Sources<L>, p: &Plan<L>, q: &Plan<L>) -> bool {
-    if p == q
-        || p.sequence.is_some()
-        || q.sequence.is_some()
-        || q.taps.iter().zip(p.taps.iter()).any(|(a, b)| a > b)
-        || q.left.iter().zip(&p.left).any(|(a, b)| a > b)
-        || sources.sacrificed(q) > sources.sacrificed(p)
-        || (sources.has_memory()
-            && (p.remembered != q.remembered || sources.rides(p) != sources.rides(q)))
-    {
-        return false;
-    }
-    let mut extra = Units::NONE;
-    for (i, c) in sources.classes().iter().enumerate() {
-        extra.add(
-            c.kinds,
-            u16::from(c.amount) * u16::from(p.taps[i] - q.taps[i]),
-        );
-    }
-    let mut more = [0; KINDS];
-    for (m, (a, b)) in more.iter_mut().zip(p.left.iter().zip(&q.left)) {
-        *m = a - b;
-    }
-    extra.pays(ManaCost::new(0, more))
 }
 
 pub(super) fn lowest_kind(kinds: u8) -> usize {
@@ -556,7 +522,7 @@ pub(crate) fn plans<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    cost: ManaCost,
+    cost: ManaCost<impl UnsignedNumber>,
     exclude: Bitboard<L::Slot>,
     greedy: bool,
     paying: Paying<L>,
@@ -574,7 +540,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool>(
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    cost: ManaCost,
+    cost: ManaCost<impl UnsignedNumber>,
     exclude: Bitboard<L::Slot>,
     greedy: bool,
     paying: Paying<L>,
@@ -594,7 +560,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool>(
             false
         }
     };
-    let pool = s.player(player).mana().amounts_u8();
+    let pool = s.player(player).mana().amounts();
     let mut out: L::Queue<Plan<L>, 64> = Default::default();
     let rich = t.can_either(Capability::PricedMana, Capability::ManaChanges);
     if greedy {
@@ -628,7 +594,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool>(
         }
         return if failed.get() { Err(Full) } else { Ok(out) };
     }
-    let max_outcomes = if pool == [0; KINDS]
+    let max_outcomes = if pool == [L::Mana::ZERO; KINDS]
         && !sources.has_consumed()
         && !sources.has_several()
         && sources.remembered().is_empty()
@@ -766,11 +732,11 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool>(
     let mut kept = out;
     // Only a pool can leave mana floating that a source would make again: a source's own
     // leftover mana is `wasteful`'s.
-    if kept.len() > 1 && pool.iter().any(|&n| n > 0) {
+    if kept.len() > 1 && pool.iter().any(|n| !n.is_zero()) {
         let all = kept.clone();
         kept.retain(|p| !all.iter().any(|q| floats_for_nothing(&sources, p, q)));
     }
-    let floating = |p: &Plan<L>| p.left.iter().map(|&n| u32::from(n)).sum::<u32>();
+    let floating = |p: &Plan<L>| p.left.iter().map(|&n| u64::from(n.to_u32())).sum::<u64>();
     if sources.has_memory() {
         // A rider first among plans alike but for it: the spell gets it at no cost but the
         // restricted mana.

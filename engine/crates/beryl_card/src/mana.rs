@@ -6,8 +6,8 @@ use crate::filter::Filter;
 
 /// A mana cost: generic mana plus colored and colorless symbols, hybrid symbols, and any {X}.
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
-pub struct ManaCost {
-    pub generic: u8,
+pub struct ManaCost<N = u8> {
+    pub generic: N,
     /// Symbols by [`ManaColor`] index: W, U, B, R, G, C.
     pub symbols: [u8; 6],
     /// How many {X} symbols it has
@@ -49,25 +49,6 @@ impl ManaCost {
         hybrid: Hybrid::NONE,
     };
 
-    /// The amount of mana paying it takes once X is `x`.
-    pub fn total(self, x: u8) -> u32 {
-        u32::from(self.generic) + self.symbol_count() + u32::from(self.x) * u32::from(x)
-    }
-
-    /// How many colored and colorless symbols it has, each hybrid symbol one of them
-    /// ([CR 107.4e]): "A hybrid mana symbol is also a colored mana symbol".
-    ///
-    /// [CR 107.4e]: https://yawgatog.com/resources/magic-rules/#R1074e
-    #[inline]
-    pub fn symbol_count(self) -> u32 {
-        let single = self.symbols.iter().map(|&n| u32::from(n)).sum::<u32>();
-        if self.hybrid.is_empty() {
-            single
-        } else {
-            single + self.hybrid.total_cold()
-        }
-    }
-
     /// Both costs together, X included: what
     /// ([CR 601.2f](https://yawgatog.com/resources/magic-rules/#R6012f)) totals as "the mana
     /// cost or alternative cost ..., plus all additional costs and cost increases".
@@ -97,10 +78,6 @@ impl ManaCost {
         }
     }
 
-    pub fn is_zero(self) -> bool {
-        self.total(0) == 0 && self.x == 0
-    }
-
     /// The mana value ([CR 202.3](https://yawgatog.com/resources/magic-rules/#R2023)): "The
     /// mana value of an object is a number equal to the total amount of mana in its mana cost,
     /// regardless of color."
@@ -118,23 +95,6 @@ impl ManaCost {
             // At most seven of each of ten pairs.
             value + u8::try_from(self.hybrid.total_cold()).unwrap_or(u8::MAX)
         }
-    }
-
-    /// The colors of its colored symbols, a bit per [`ManaColor`] index, colorless {C}
-    /// excluded: both halves of each hybrid symbol ([CR 202.2d]): "An object with one or more
-    /// hybrid mana symbols ... in its mana cost is all of the colors of those mana symbols".
-    ///
-    /// [CR 202.2d]: https://yawgatog.com/resources/magic-rules/#R2022d
-    pub const fn color_bits(self) -> u8 {
-        let mut bits = self.hybrid.colors();
-        let mut c = 0;
-        while c < 5 {
-            if self.symbols[c] > 0 {
-                bits |= 1 << c;
-            }
-            c += 1;
-        }
-        bits
     }
 
     /// This cost with every colored and hybrid symbol moved into its generic part, leaving
@@ -165,10 +125,65 @@ impl ManaCost {
     }
 }
 
+impl<N> ManaCost<N> {
+    /// Changes the representation of the generic part, keeping the printed symbols.
+    #[inline]
+    pub fn map_generic<M>(self, convert: impl FnOnce(N) -> M) -> ManaCost<M> {
+        ManaCost {
+            generic: convert(self.generic),
+            symbols: self.symbols,
+            x: self.x,
+            hybrid: self.hybrid,
+        }
+    }
+
+    /// How many colored and colorless symbols it has, each hybrid symbol one of them
+    /// ([CR 107.4e]): "A hybrid mana symbol is also a colored mana symbol".
+    ///
+    /// [CR 107.4e]: https://yawgatog.com/resources/magic-rules/#R1074e
+    #[inline]
+    pub fn symbol_count(self) -> u32 {
+        let single = self.symbols.iter().map(|&n| u32::from(n)).sum::<u32>();
+        if self.hybrid.is_empty() {
+            single
+        } else {
+            single + self.hybrid.total_cold()
+        }
+    }
+
+    /// The colors of its colored symbols, a bit per [`ManaColor`] index, colorless {C}
+    /// excluded: both halves of each hybrid symbol ([CR 202.2d]): "An object with one or more
+    /// hybrid mana symbols ... in its mana cost is all of the colors of those mana symbols".
+    ///
+    /// [CR 202.2d]: https://yawgatog.com/resources/magic-rules/#R2022d
+    pub const fn color_bits(&self) -> u8 {
+        let mut bits = self.hybrid.colors();
+        let mut c = 0;
+        while c < 5 {
+            if self.symbols[c] > 0 {
+                bits |= 1 << c;
+            }
+            c += 1;
+        }
+        bits
+    }
+}
+
+impl<N: Copy + Into<u32>> ManaCost<N> {
+    /// The amount of mana paying it takes once X is `x`.
+    pub fn total(self, x: u8) -> u32 {
+        self.generic.into() + self.symbol_count() + u32::from(self.x) * u32::from(x)
+    }
+
+    pub fn is_zero(self) -> bool {
+        self.total(0) == 0 && self.x == 0
+    }
+}
+
 /// Every field, but `hybrid` only where the cost has a hybrid symbol: a cost of none hashes as
 /// it did before costs held them, so the states the benchmark corpora pin by their hashes
 /// still hash the same, and the many hashes of decisions that carry a cost hash no more.
-impl std::hash::Hash for ManaCost {
+impl<N: std::hash::Hash> std::hash::Hash for ManaCost<N> {
     fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
         self.generic.hash(h);
         self.symbols.hash(h);
@@ -181,7 +196,7 @@ impl std::hash::Hash for ManaCost {
 
 /// Every field, but `hybrid` only where the cost has a hybrid symbol: a cost of none prints as
 /// it did before costs held them, which names of mutants and test expectations quote.
-impl std::fmt::Debug for ManaCost {
+impl<N: std::fmt::Debug> std::fmt::Debug for ManaCost<N> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut d = f.debug_struct("ManaCost");
         d.field("generic", &self.generic)

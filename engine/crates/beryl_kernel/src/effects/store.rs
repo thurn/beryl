@@ -359,7 +359,7 @@ impl<L: Layout> State<L> {
     /// (see [CR 601.2f](https://yawgatog.com/resources/magic-rules/#R6012f): "plus all additional
     /// costs and cost increases"). With no cost change live on any object, one AND.
     #[inline]
-    pub fn cost_increase(&self, object: ObjectRef<L>) -> u8 {
+    pub fn cost_increase(&self, object: ObjectRef<L>) -> u64 {
         let affected = Affects::object(object);
         self.effects
             .of(Kinds::COST)
@@ -368,8 +368,7 @@ impl<L: Layout> State<L> {
             .fold(0, |total, e| {
                 if let Payload::Cost(change) = e.payload {
                     let CostChange::Increase(n) = change;
-                    // Bounded by the `u8` generic cost field of `ManaCost`.
-                    total.saturating_add(n)
+                    total + u64::from(n)
                 } else {
                     total
                 }

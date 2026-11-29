@@ -71,7 +71,7 @@ impl<L: Layout> SacrificeCost<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        mana: ManaCost,
+        mana: ManaCost<L::Mana>,
         paying: Paying<L>,
     ) -> Result<bool, Full> {
         if !self.rest_is_payable(s, t)? {
@@ -103,7 +103,7 @@ impl<L: Layout> SacrificeCost<L> {
         s: &State<L>,
         t: &GameTable,
         sink: &mut Sink<L>,
-        cost: ManaCost,
+        cost: ManaCost<L::Mana>,
         greedy: bool,
         paying: Paying<L>,
     ) -> Result<L::Queue<Plan<L>, 64>, Full> {
@@ -150,7 +150,7 @@ pub(super) fn whole_cost_payable<L: Layout>(
     face_index: FaceIx,
     face: &'static Face,
     costs: Castings,
-    mana: ManaCost,
+    mana: ManaCost<L::Mana>,
 ) -> Result<bool, Full> {
     match SacrificeCost::of(player, slot, face, costs) {
         Some(other) => other.payable(s, t, mana, Paying::casting(s, t, slot, face_index)),
@@ -167,7 +167,7 @@ pub(super) fn plans<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     entry: &StackEntry<L>,
-    cost: ManaCost,
+    cost: ManaCost<L::Mana>,
     greedy: bool,
 ) -> Result<L::Queue<Plan<L>, 64>, Full> {
     let paying = Paying::entry(s, t, entry);
@@ -191,7 +191,7 @@ pub(super) fn options<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     entry: &StackEntry<L>,
-    remaining: ManaCost,
+    remaining: ManaCost<L::Mana>,
 ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
     let player = entry.controller();
     let paying = Paying::entry(s, t, entry);

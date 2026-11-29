@@ -2,6 +2,8 @@
 
 mod trample;
 
+use beryl_kernel::Number as _;
+
 use super::{Assignment, assigner, assigns_now, attacked, power, recipients};
 use crate::bitboard::Bitboard;
 use crate::card::{Keywords, Part, Prompt, Purpose};
@@ -34,7 +36,7 @@ fn next_source<L: Layout>(s: &State<L>, done: Bitboard<L::Slot>) -> Option<L::Sl
     s.battlefield()
         .iter()
         .copied()
-        .filter(|&slot| !done.contains(slot) && assigns_now(s, slot) && power(s, slot) > 0)
+        .filter(|&slot| !done.contains(slot) && assigns_now(s, slot) && !power(s, slot).is_zero())
         .min_by_key(|&slot| match s.object(slot).combat() {
             CombatRole::Attacking { .. } if !has(s, slot, Keywords::TRAMPLE) => 0,
             CombatRole::Attacking { .. } => 1,
@@ -73,7 +75,7 @@ fn advance<L: Layout>(
                 give(&mut dividing, None, amount)?;
             }
         } else if let Some(last) = recipients.sole()
-            && !trample::allows(s, &dividing, last, amount - 1)
+            && !trample::allows(s, &dividing, last, amount - L::Count::ONE)
         {
             give(&mut dividing, Some(last), amount)?;
         } else {
@@ -99,9 +101,12 @@ pub(crate) fn decision<L: Layout>(
 ) -> Result<Decision<L>, Full> {
     let first = first_recipient(s, dividing);
     let mut options: L::Queue<_, { crate::decision::OPTIONS }> = Default::default();
-    for amount in 0..=dividing.remaining {
+    for amount in 0..=dividing.remaining.to_i64() {
+        let amount = L::Count::try_from_i64(amount).expect("within the remaining count");
         if trample::allows(s, dividing, first, amount) {
-            options.push(Opt::Number(amount))?;
+            options.push(Opt::Number(
+                u8::try_from(amount.to_i64()).map_err(|_| Full)?,
+            ))?;
         }
     }
     let player = assigner(s, t, dividing.source);
@@ -125,9 +130,9 @@ fn first_recipient<L: Layout>(s: &State<L>, dividing: &DamageDivision<L>) -> L::
 fn give<L: Layout>(
     dividing: &mut DamageDivision<L>,
     target: Option<L::Slot>,
-    amount: u8,
+    amount: L::Count,
 ) -> Result<(), Full> {
-    if amount > 0 {
+    if !amount.is_zero() {
         dividing.shares.push(DamageShare {
             source: dividing.source,
             target,
@@ -151,13 +156,13 @@ pub(super) fn answer<L: Layout>(
         unreachable!("exact damage offers an amount");
     };
     let first = first_recipient(s, &dividing);
-    give(&mut dividing, Some(first), amount)?;
+    give(&mut dividing, Some(first), amount.into())?;
     dividing.recipients.remove(first);
     if dividing.recipients.is_empty() {
         let remainder = dividing.remaining;
         give(&mut dividing, None, remainder)?;
     }
-    if dividing.remaining > 0 {
+    if !dividing.remaining.is_zero() {
         s.ask(Pending::ExactCombatDamage(dividing));
         return Ok(());
     }

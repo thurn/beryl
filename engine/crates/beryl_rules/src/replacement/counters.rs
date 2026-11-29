@@ -5,6 +5,7 @@
 //!
 //! [CR 616.1]: https://yawgatog.com/resources/magic-rules/#R6161
 
+use beryl_kernel::Number as _;
 use beryl_kernel::query::Copiable;
 
 use super::tokens::{Applied, Candidate, Candidates, Change, choose};
@@ -27,7 +28,7 @@ pub(crate) struct Counters<L: Layout> {
     /// The permanent they are put on, or the object that is entering the battlefield with them.
     pub on: L::Slot,
     pub kind: CounterKind,
-    pub amount: u8,
+    pub amount: L::Count,
     /// True when an effect puts them ("If an effect would put one or more counters..."), and
     /// false for a cost (a loyalty ability's) or a turn-based action (a Saga's lore counter in
     /// its controller's precombat main phase). An event does not say what caused it, so each
@@ -52,7 +53,7 @@ pub(crate) struct Entering<L: Layout> {
 /// counters being put, the proposal's amount is returned after one test of
 /// [`State::replacing`].
 ///
-/// [`Full`] if the rewritten number does not fit in a `u8`, if the layout's scratch lists
+/// [`Full`] if the rewritten number does not fit in the layout, if the layout's scratch lists
 /// fill, or if a choice of order stops the run ([`super::answer`]).
 #[inline]
 pub(crate) fn counters<L: Layout>(
@@ -60,11 +61,11 @@ pub(crate) fn counters<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     proposal: Counters<L>,
-) -> Result<u8, Full> {
+) -> Result<L::Count, Full> {
     if !s
         .replacing()
         .is_some_and(|r| r.replaces(ReplacementKind::Counters))
-        || proposal.amount == 0
+        || proposal.amount.is_zero()
     {
         return Ok(proposal.amount);
     }
@@ -88,11 +89,11 @@ pub(crate) fn entering_counters<L: Layout>(
     sink: &mut Sink<L>,
     proposal: Counters<L>,
     entering: Entering<L>,
-) -> Result<u8, Full> {
+) -> Result<L::Count, Full> {
     if !s
         .replacing()
         .is_some_and(|r| r.replaces(ReplacementKind::Counters))
-        || proposal.amount == 0
+        || proposal.amount.is_zero()
     {
         return Ok(proposal.amount);
     }
@@ -124,13 +125,13 @@ fn replaced<L: Layout>(
     sink: &mut Sink<L>,
     mut p: Counters<L>,
     entering: Option<Entering<L>>,
-) -> Result<u8, Full> {
+) -> Result<L::Count, Full> {
     let chooser = match entering {
         Some(e) => e.controller,
         None => s.controller(p.on),
     };
     let mut applied = Applied::<L>::default();
-    while p.amount > 0 {
+    while !p.amount.is_zero() {
         let found = candidates(s, t, p, entering, applied.as_slice())?;
         let Some(c) = choose(s, sink, chooser, found.as_slice())? else {
             break;

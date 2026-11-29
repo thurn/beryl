@@ -176,9 +176,9 @@ pub(crate) fn candidates<L: Layout>(
 }
 
 /// A creature's power counted toward a total; less than 0 counts as 0.
-fn power_of<L: Layout>(s: &State<L>, slot: L::Slot) -> u8 {
+fn power_of<L: Layout>(s: &State<L>, slot: L::Slot) -> u64 {
     use beryl_kernel::Number as _;
-    u8::try_from(s.derived(slot).power.to_i64().max(0)).unwrap_or(u8::MAX)
+    s.derived(slot).power.to_i64().max(0).unsigned_abs()
 }
 
 /// Whether `player` has the objects to pay a part with
@@ -206,9 +206,8 @@ pub(crate) fn payable<L: Layout>(
             candidates(s, t, player, itself, action, chosen).count() >= u32::from(n)
         }
         Measure::TotalPower(n) => {
-            candidates(s, t, player, itself, action, chosen)
-                .sum(|slot| u32::from(power_of(s, slot)))
-                >= u32::from(n)
+            candidates(s, t, player, itself, action, chosen).sum(|slot| power_of(s, slot))
+                >= u64::from(n)
         }
         Measure::ForGeneric(_) | Measure::ForMana => true,
     }
@@ -298,7 +297,7 @@ pub(super) fn payable_with_substitutes<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     funds: &Funds<L>,
-    mut cost: ManaCost,
+    mut cost: ManaCost<L::Mana>,
     most: u8,
     objects: Bitboard<L::Slot>,
     exclude: Bitboard<L::Slot>,
@@ -311,7 +310,7 @@ pub(super) fn payable_with_substitutes<L: Layout>(
     let free = objects & !exclude & !sources;
     // None of these objects is a mana source. Only how many pay generic mana matters.
     let free = u8::try_from(free.count()).unwrap_or(u8::MAX);
-    cost.generic -= most.min(cost.generic).min(free);
+    cost.generic -= L::Mana::from(most.min(free)).min(cost.generic);
     funds.pays_for(s, t, cost, exclude, paying)
 }
 
@@ -357,9 +356,9 @@ pub(super) fn pay<L: Layout>(
                 if n > 0 {
                     // A cost puts these counters, not an effect, so a replacement of only
                     // the counters an effect puts does not apply.
-                    counters::add(game, source, CounterKind::Loyalty, amount, false)?;
+                    counters::add(game, source, CounterKind::Loyalty, amount.into(), false)?;
                 } else if n < 0 {
-                    counters::remove(game, source, CounterKind::Loyalty, amount)?;
+                    counters::remove(game, source, CounterKind::Loyalty, amount.into())?;
                 }
             }
             CostPart::Chosen(_, chosen) => match chosen.measure {
@@ -377,7 +376,7 @@ pub(super) fn pay<L: Layout>(
                 // total; in other words, the player loses that much life". The player who
                 // pays is the one casting the spell or activating the ability.
                 let player = top(s).controller();
-                life::lose(&mut Game::new(s, t, sink), player, i16::from(n))?;
+                life::lose(&mut Game::new(s, t, sink), player, L::Life::from(n))?;
             }
             // Only a mana ability activated as an instant discards its controller's hand,
             // and it never goes on the stack (`mana::activate` pays it).
@@ -429,7 +428,7 @@ pub(super) fn pay_substitutes<L: Layout>(
         .map(|(part, _, _, most)| (part, most)),
     };
     if let Some((part, most)) = found {
-        let left = most.min(convoke::payable_count(part, total_cost(s, t, entry, &c)));
+        let left = most.min(convoke::payable_count(part, total_cost(s, t, entry, &c)?));
         c.step = CastStep::Objects(PayingObjects::start(part, left));
         if left > 0 && !substitute_options(s, t, &c)?.is_empty() {
             s.ask(Pending::Casting(c));
@@ -451,7 +450,7 @@ fn substitute_options<L: Layout>(
 ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
     let entry = top(s);
-    let cost = total_cost(s, t, entry, c);
+    let cost = total_cost(s, t, entry, c)?;
     let mut objects: L::Queue<Opt<L>, OPTIONS> = Default::default();
     let paying_objects = step(c);
     let left = paying_objects.left;
@@ -463,7 +462,7 @@ fn substitute_options<L: Layout>(
         let able =
             candidates(s, t, c.player, itself(entry), action, chosen) & !paying_objects.chosen;
         let mut fewer = cost;
-        fewer.generic -= 1;
+        fewer.generic -= L::Mana::from(1);
         let funds = Funds::of(s, t, c.player)?;
         // Cards from a graveyard are chosen from the bottom up (see `choices`): each set is
         // one sequence of answers, and a card leaves only those above it to choose after.
@@ -618,7 +617,10 @@ pub(super) fn decision<L: Layout>(
         Measure::ForGeneric(_) | Measure::ForMana => (
             DecisionKind::ManaPayment,
             Candidates::Options(substitute_options(s, t, c)?),
-            prompt.cost(total_cost(s, t, entry, c)),
+            prompt.cost(
+                total_cost(s, t, entry, c)?
+                    .map_generic(beryl_kernel::UnsignedNumber::to_u8_saturating),
+            ),
         ),
         // The total the part asks for, and what of it is still to pay.
         Measure::TotalPower(n) => (
@@ -748,7 +750,8 @@ pub(super) fn perform<L: Layout>(
             let power = power_of(s, slot);
             pay_with(s, t, sink, action, slot)?;
             // Remaining power requirement (crew/saddle) floors at 0 once met.
-            paying.left = paying.left.saturating_sub(power);
+            paying.left -= u8::try_from(power.min(u64::from(paying.left)))
+                .expect("bounded by the remaining cost");
         }
         Measure::Count(_) => {
             // CR 601.2h: "The player pays the total cost." The cards stay where they are

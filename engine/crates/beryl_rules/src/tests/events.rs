@@ -275,7 +275,7 @@ impl CustomBody for HumanAttacking {
                 .players_in_turn_order(state.defending_players())
                 .next(),
         };
-        tokens::create(game, you, what, 1, how)?;
+        tokens::create(game, you, what, 1.into(), how)?;
         Ok(())
     }
 }

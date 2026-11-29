@@ -348,15 +348,15 @@ fn a_permission_and_a_spells_terms_survive_small_to_large_and_back() {
     // What a spell cast on such terms carries: its cost increases, added together, and
     // the replacement of where it goes.
     for terms in [
-        Continuous::Cost(Spell::unchecked(spell), CostChange::Increase(2)),
-        Continuous::Cost(Spell::unchecked(spell), CostChange::Increase(1)),
+        Continuous::Cost(Spell::unchecked(spell), CostChange::Increase(140)),
+        Continuous::Cost(Spell::unchecked(spell), CostChange::Increase(140)),
         Continuous::Move(spell, MoveReplacement::Flashback),
     ] {
         small
             .start_effect(CardIx::FIRST, terms, Duration::Indefinite)
             .unwrap();
     }
-    assert_eq!(small.cost_increase(spell), 3);
+    assert_eq!(small.cost_increase(spell), 280);
     assert_eq!(small.cost_increase(card), 0);
 
     let large: State<Large> = small.widen();
@@ -368,7 +368,7 @@ fn a_permission_and_a_spells_terms_survive_small_to_large_and_back() {
             source: LargeCardIx::from_index(3),
         }]
     );
-    assert_eq!(large.cost_increase(nth(&large, 9)), 3);
+    assert_eq!(large.cost_increase(nth(&large, 9)), 280);
     assert_eq!(
         large.move_replacements(nth(&large, 9)).collect::<Vec<_>>(),
         [MoveReplacement::Flashback]

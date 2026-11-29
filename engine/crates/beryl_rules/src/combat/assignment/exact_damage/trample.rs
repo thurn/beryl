@@ -1,5 +1,7 @@
 //! Checking the lethal assignments that let damage trample over.
 
+use beryl_kernel::Number as _;
+
 use super::{assigns_now, has, power, recipients};
 use crate::bitboard::Bitboard;
 use crate::card::Keywords;
@@ -17,12 +19,12 @@ pub(super) fn allows<L: Layout>(
     s: &State<L>,
     division: &DamageDivision<L>,
     recipient: L::Slot,
-    amount: u8,
+    amount: L::Count,
 ) -> bool {
     let mut other_recipients = division.recipients;
     other_recipients.remove(recipient);
     let left = division.remaining - amount;
-    let spills = left > 0 && other_recipients.is_empty();
+    let spills = !left.is_zero() && other_recipients.is_empty();
     if spills
         && (!has(s, division.source, Keywords::TRAMPLE)
             || s.object(division.source)
@@ -58,24 +60,25 @@ pub(super) fn allows<L: Layout>(
             .shares
             .iter()
             .filter(|share| share.target == Some(slot))
-            .map(|share| i64::from(share.amount))
+            .map(|share| share.amount.to_i64())
             .sum();
-        let written = if slot == recipient { amount } else { 0 };
+        let written = if slot == recipient {
+            amount.to_i64()
+        } else {
+            0
+        };
         let missing = beryl_kernel::Number::to_i64(s.derived(slot).toughness)
             - beryl_kernel::Number::to_i64(s.object(slot).damage())
             - assigned
-            - i64::from(written);
-        u8::try_from(missing)
-            .ok()
-            .filter(|&n| n > 0)
-            .map(|n| (slot, n))
+            - written;
+        (missing > 0).then_some((slot, missing))
     });
     let needs: Vec<_> = needs.collect();
     if needs.is_empty() {
         return true;
     }
 
-    let current = (left, other_recipients);
+    let current = (left.to_i64(), other_recipients);
     let unassigned = s.battlefield().iter().copied().filter_map(|slot| {
         if slot == division.source
             || division.done.contains(slot)
@@ -84,7 +87,7 @@ pub(super) fn allows<L: Layout>(
         {
             return None;
         }
-        Some((power(s, slot), recipients(s, slot) & required))
+        Some((power(s, slot).to_i64(), recipients(s, slot) & required))
     });
     let donors: Vec<_> = std::iter::once(current)
         .chain(unassigned)
@@ -95,18 +98,18 @@ pub(super) fn allows<L: Layout>(
 
 /// Finds a legal allocation of the power still available to the blockers that must
 /// receive lethal damage. Each unit assigned uses only one attacker's power.
-fn can_assign<S: crate::ids::SlotId>(needs: &[(S, u8)], donors: &[(u8, Bitboard<S>)]) -> bool {
+fn can_assign<S: crate::ids::SlotId>(needs: &[(S, i64)], donors: &[(i64, Bitboard<S>)]) -> bool {
     if let [(blocker, need)] = needs {
         return donors
             .iter()
             .filter(|(_, targets)| targets.contains(*blocker))
-            .map(|(amount, _)| u32::from(*amount))
-            .sum::<u32>()
-            >= u32::from(*need);
+            .map(|(amount, _)| *amount)
+            .sum::<i64>()
+            >= *need;
     }
 
     let mut available: Vec<_> = donors.iter().map(|(amount, _)| *amount).collect();
-    let mut assigned = vec![vec![0_u8; needs.len()]; donors.len()];
+    let mut assigned = vec![vec![0_i64; needs.len()]; donors.len()];
     let mut visited = vec![false; donors.len()];
     for (target, &(_, mut needed)) in needs.iter().enumerate() {
         while needed > 0 {
@@ -133,14 +136,14 @@ fn can_assign<S: crate::ids::SlotId>(needs: &[(S, u8)], donors: &[(u8, Bitboard<
 /// it was already assigned elsewhere, try to replace that assignment with another
 /// attacker's damage.
 fn supply<S: crate::ids::SlotId>(
-    needs: &[(S, u8)],
-    donors: &[(u8, Bitboard<S>)],
-    assigned: &mut [Vec<u8>],
-    available: &mut [u8],
+    needs: &[(S, i64)],
+    donors: &[(i64, Bitboard<S>)],
+    assigned: &mut [Vec<i64>],
+    available: &mut [i64],
     visited: &mut [bool],
     target: usize,
-    limit: u8,
-) -> u8 {
+    limit: i64,
+) -> i64 {
     for (donor, &(_, legal)) in donors.iter().enumerate() {
         if visited[donor] || !legal.contains(needs[target].0) {
             continue;

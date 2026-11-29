@@ -41,7 +41,7 @@ use super::{parts, spent};
 
 /// Whether the rest of a cost, `ManaCost`, is still payable in a state a step of the payment
 /// leaves.
-type Keeps<'a, L> = &'a dyn Fn(&State<L>, ManaCost) -> Result<bool, Full>;
+type Keeps<'a, L> = &'a dyn Fn(&State<L>, ManaCost<<L as Layout>::Mana>) -> Result<bool, Full>;
 
 /// Whether a payment by `player` offers outlets: in a game whose cards have priced mana
 /// abilities, where they control an outlet that could take a permanent now.
@@ -70,7 +70,9 @@ pub(super) fn is_outlet<L: Layout>(
 
 /// Whether the rest of the cost of the spell or ability being cast is payable in `after`: with
 /// its other costs too, for a spell that sacrifices a permanent as it is cast.
-fn casting_keeps<L: Layout>(t: &GameTable) -> impl Fn(&State<L>, ManaCost) -> Result<bool, Full> {
+fn casting_keeps<L: Layout>(
+    t: &GameTable,
+) -> impl Fn(&State<L>, ManaCost<L::Mana>) -> Result<bool, Full> {
     move |after, cost| {
         let entry = top(after);
         let paying = Paying::entry(after, t, entry);
@@ -95,7 +97,7 @@ pub(super) fn payable_through<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    cost: ManaCost,
+    cost: ManaCost<L::Mana>,
     paying: Paying<L>,
     keeps: Keeps<'_, L>,
 ) -> Result<bool, Full> {
@@ -112,7 +114,7 @@ fn step_options<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    cost: ManaCost,
+    cost: ManaCost<L::Mana>,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
     keeps: Keeps<'_, L>,
@@ -180,7 +182,7 @@ fn colors<L: Layout>(
     t: &GameTable,
     o: &Outlet<L>,
     paid: L::Slot,
-    cost: ManaCost,
+    cost: ManaCost<L::Mana>,
     keeps: Keeps<'_, L>,
 ) -> Result<u8, Full> {
     let mut out = 0;
@@ -201,7 +203,7 @@ fn takes<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     o: &Outlet<L>,
-    cost: ManaCost,
+    cost: ManaCost<L::Mana>,
     keeps: Keeps<'_, L>,
 ) -> Result<Bitboard<L::Slot>, Full> {
     let mut out = Bitboard::EMPTY;
@@ -244,7 +246,7 @@ pub(super) fn pay_mana<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     mut c: Casting<L>,
-    cost: ManaCost,
+    cost: ManaCost<L::Mana>,
     payment: Payment,
 ) -> Result<(), Full> {
     let greedy = payment == Payment::Greedy;
@@ -273,7 +275,7 @@ fn plan_options<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     c: &Casting<L>,
-    cost: ManaCost,
+    cost: ManaCost<L::Mana>,
 ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
     let entry = top(s);
     let plans = mana_payment::plans(s, t, sink, entry, cost, false)?;
@@ -303,9 +305,11 @@ pub(super) fn plan_decision<L: Layout>(
     sink: &mut Sink<L>,
     c: &Casting<L>,
 ) -> Result<Decision<L>, Full> {
-    let cost = total_cost(s, t, top(s), c);
+    let cost = total_cost(s, t, top(s), c)?;
     let list = plan_options(s, t, sink, c, cost)?;
-    let prompt = Prompt::new(Purpose::Mana).cost(cost).part(Part::Plan);
+    let prompt = Prompt::new(Purpose::Mana)
+        .cost(cost.map_generic(beryl_kernel::UnsignedNumber::to_u8_saturating))
+        .part(Part::Plan);
     Ok(Decision::options(
         c.player,
         DecisionKind::PaymentPlan,
@@ -324,7 +328,7 @@ pub(super) fn take<L: Layout>(
     greedy: bool,
 ) -> Result<(), Full> {
     let entry = top(s);
-    let cost = total_cost(s, t, entry, &c);
+    let cost = total_cost(s, t, entry, &c)?;
     let paying = Paying::entry(s, t, entry);
     if let Opt::Plan(i) = option {
         let plans = mana_payment::plans(s, t, sink, entry, cost, false)?;
@@ -356,10 +360,10 @@ pub(super) fn begin_outlet<L: Layout>(
     mut c: Casting<L>,
     slot: L::Slot,
     ability: ObjectAbility,
-    remaining: Option<ManaCost>,
+    remaining: Option<ManaCost<L::Mana>>,
     greedy: bool,
 ) -> Result<(), Full> {
-    let cost = remaining.unwrap_or_else(|| total_cost(s, t, top(s), &c));
+    let cost = remaining.map_or_else(|| total_cost(s, t, top(s), &c), Ok)?;
     let o = outlet(s, t, c.player, slot, ability, paid_with_itself(s, t));
     let able = takes(s, t, &o, cost, &casting_keeps(t))?;
     if greedy || able.count() == 1 {
@@ -389,10 +393,10 @@ fn choose_color<L: Layout>(
     slot: L::Slot,
     ability: ObjectAbility,
     paid: L::Slot,
-    remaining: Option<ManaCost>,
+    remaining: Option<ManaCost<L::Mana>>,
     greedy: bool,
 ) -> Result<(), Full> {
-    let cost = remaining.unwrap_or_else(|| total_cost(s, t, top(s), &c));
+    let cost = remaining.map_or_else(|| total_cost(s, t, top(s), &c), Ok)?;
     let o = outlet(s, t, c.player, slot, ability, paid_with_itself(s, t));
     let colors = colors(s, t, &o, paid, cost, &casting_keeps(t))?;
     debug_assert!(colors != 0, "a permanent offered keeps the cost payable");
@@ -422,7 +426,7 @@ fn activate<L: Layout>(
     ability: ObjectAbility,
     paid: L::Slot,
     color: ManaColor,
-    remaining: Option<ManaCost>,
+    remaining: Option<ManaCost<L::Mana>>,
 ) -> Result<(), Full> {
     mana::activate_outlet(s, t, sink, slot, ability, paid, color)?;
     match remaining {
@@ -444,9 +448,9 @@ pub(super) fn outlet_decision<L: Layout>(
     slot: L::Slot,
     ability: ObjectAbility,
     paid: Option<L::Slot>,
-    remaining: Option<ManaCost>,
+    remaining: Option<ManaCost<L::Mana>>,
 ) -> Result<Decision<L>, Full> {
-    let cost = remaining.unwrap_or_else(|| total_cost(s, t, top(s), c));
+    let cost = remaining.map_or_else(|| total_cost(s, t, top(s), c), Ok)?;
     let o = outlet(s, t, c.player, slot, ability, paid_with_itself(s, t));
     let keeps = casting_keeps(t);
     let about = Bitboard::single(slot);
@@ -498,7 +502,7 @@ pub(super) fn perform_outlet<L: Layout>(
     slot: L::Slot,
     ability: ObjectAbility,
     paid: Option<L::Slot>,
-    remaining: Option<ManaCost>,
+    remaining: Option<ManaCost<L::Mana>>,
     option: Option<Opt<L>>,
     object: Option<L::Slot>,
 ) -> Result<(), Full> {
@@ -523,7 +527,7 @@ pub(super) fn manual_options<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    remaining: ManaCost,
+    remaining: ManaCost<L::Mana>,
     paying: Paying<L>,
 ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
     let exclude = paid_with_itself(s, t);
@@ -536,7 +540,7 @@ fn manual_options_keeping<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    remaining: ManaCost,
+    remaining: ManaCost<L::Mana>,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
     keeps: Keeps<'_, L>,
@@ -576,10 +580,10 @@ pub(super) fn pay_resolving<L: Layout>(
     game: &mut Game<'_, L>,
     resolution: &mut Resolution<'_, L>,
     player: Seat,
-    cost: ManaCost,
+    cost: ManaCost<L::Mana>,
 ) -> crate::card::Flow {
     let t = game.table;
-    let keeps = move |after: &State<L>, cost: ManaCost| {
+    let keeps = move |after: &State<L>, cost: ManaCost<L::Mana>| {
         mana::payable(after, t, player, cost, Bitboard::EMPTY, Paying::NOTHING)
     };
     let paying = Paying::NOTHING;
@@ -595,7 +599,8 @@ pub(super) fn pay_resolving<L: Layout>(
             let none = Bitboard::EMPTY;
             let options =
                 manual_options_keeping(game.state, t, player, remaining, none, paying, &keeps)?;
-            let step = Prompt::new(Purpose::Mana).cost(remaining);
+            let step = Prompt::new(Purpose::Mana)
+                .cost(remaining.map_generic(beryl_kernel::UnsignedNumber::to_u8_saturating));
             crate::interpret::choices::pay(game, resolution, player, options.as_slice(), step)?
         } else {
             let none = Bitboard::EMPTY;
@@ -620,7 +625,9 @@ pub(super) fn pay_resolving<L: Layout>(
             if greedy {
                 options.as_slice()[0]
             } else {
-                let step = Prompt::new(Purpose::Mana).cost(cost).part(Part::Plan);
+                let step = Prompt::new(Purpose::Mana)
+                    .cost(cost.map_generic(beryl_kernel::UnsignedNumber::to_u8_saturating))
+                    .part(Part::Plan);
                 crate::interpret::choices::pay(game, resolution, player, options.as_slice(), step)?
             }
         };
@@ -663,7 +670,7 @@ pub(super) fn pay_resolving<L: Layout>(
             let owed = if payment == Payment::Manual {
                 remaining
             } else {
-                ManaCost::NONE
+                ManaCost::default()
             };
             sink.enter_action(player);
             let left = mana::manual_pay(s, t, sink, player, owed, option, paying);

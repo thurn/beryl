@@ -214,9 +214,10 @@ impl<L: Layout> State<L> {
     /// "If an effect causes a player to gain life or lose life, that player's life total is
     /// adjusted accordingly." [`Full`] if the life total would overflow [`Layout::Life`].
     #[inline]
-    pub fn gain_life(&mut self, player: Seat, amount: u8) -> Result<Event<L>, Full> {
+    pub fn gain_life(&mut self, player: Seat, amount: L::Life) -> Result<Event<L>, Full> {
+        debug_assert!(amount >= L::Life::ZERO);
         let life = &mut self.player_mut(player).life;
-        *life = life.checked_add(L::Life::from(amount)).ok_or(Full)?;
+        *life = life.checked_add(amount).ok_or(Full)?;
         self.life_changed();
         Ok(Event::LifeGain { player, amount })
     }
@@ -249,10 +250,10 @@ impl<L: Layout> State<L> {
     /// (see [CR 119.4](https://yawgatog.com/resources/magic-rules/#R1194)). [`Full`] if the life
     /// total would underflow [`Layout::Life`].
     #[inline]
-    pub fn lose_life(&mut self, player: Seat, amount: i16) -> Result<Event<L>, Full> {
-        debug_assert!(amount >= 0);
+    pub fn lose_life(&mut self, player: Seat, amount: L::Life) -> Result<Event<L>, Full> {
+        debug_assert!(amount >= L::Life::ZERO);
         let life = &mut self.player_mut(player).life;
-        *life = life.checked_sub(L::Life::from(amount)).ok_or(Full)?;
+        *life = life.checked_sub(amount).ok_or(Full)?;
         self.life_changed();
         Ok(Event::LifeLoss { player, amount })
     }
@@ -269,13 +270,15 @@ impl<L: Layout> State<L> {
         &mut self,
         source: ObjectRef<L>,
         player: Seat,
-        amount: u8,
+        amount: L::Count,
         combat: bool,
         loses_life: bool,
     ) -> Result<Event<L>, Full> {
         if loses_life {
             let life = &mut self.player_mut(player).life;
-            *life = life.checked_sub(L::Life::from(amount)).ok_or(Full)?;
+            *life = life
+                .checked_sub(amount.to_layout().ok_or(Full)?)
+                .ok_or(Full)?;
             self.life_changed();
         }
         Ok(Event::Damage {
@@ -314,9 +317,9 @@ impl<L: Layout> State<L> {
     /// be used to pay costs immediately, or it can stay in the player's mana pool as unspent
     /// mana."
     #[inline]
-    pub fn spend_mana(&mut self, player: Seat, color: ManaColor, amount: u8) {
+    pub fn spend_mana(&mut self, player: Seat, color: ManaColor, amount: L::Mana) {
         let pool = &mut self.player_mut(player).mana[color];
-        let take = L::Mana::from(amount);
+        let take = amount;
         debug_assert!(*pool >= take, "spending mana the pool lacks");
         *pool -= take;
     }

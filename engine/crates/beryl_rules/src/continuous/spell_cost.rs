@@ -25,8 +25,8 @@ pub(crate) fn spell_cost<L: Layout>(
     t: &GameTable,
     player: Seat,
     face: &Face,
-    cost: ManaCost,
-) -> ManaCost {
+    cost: ManaCost<u64>,
+) -> ManaCost<u64> {
     let of_kind = t.rules_of(RuleKind::SpellCost);
     if of_kind.is_empty() {
         return cost;
@@ -36,7 +36,7 @@ pub(crate) fn spell_cost<L: Layout>(
 
 /// Active spell-cost rule changes for one player in one state, cached once per decision.
 pub(crate) struct SpellCosts {
-    any: (u8, u8, u8),
+    any: (u64, u64, u8),
     active: [Option<RuleId>; 8],
     len: u8,
     overflow: bool,
@@ -48,7 +48,7 @@ impl SpellCosts {
     #[inline(never)]
     pub(crate) fn of<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Self {
         let rules = t.rules_of(RuleKind::SpellCost);
-        let (mut any, mut active, mut len) = ((0u8, 0u8, 0u8), [None; 8], 0usize);
+        let (mut any, mut active, mut len) = ((0u64, 0u64, 0u8), [None; 8], 0usize);
         if rules.is_empty() {
             return SpellCosts {
                 any,
@@ -103,13 +103,13 @@ impl SpellCosts {
         t: &GameTable,
         player: Seat,
         face: &Face,
-        cost: ManaCost,
-    ) -> ManaCost {
+        cost: ManaCost<u64>,
+    ) -> ManaCost<u64> {
         if self.overflow {
             return changed_cost(s, t, t.rules_of(RuleKind::SpellCost), player, face, cost);
         }
         let (mut more, mut less, mut floor) = self.any;
-        if self.len == 0 && (more | less | floor) == 0 {
+        if self.len == 0 && (more | less | u64::from(floor)) == 0 {
             return cost;
         }
         for id in self.active[..usize::from(self.len)].iter().flatten() {
@@ -125,23 +125,20 @@ impl SpellCosts {
 }
 
 #[inline]
-fn add_cost_change(change: SpellCost, more: &mut u8, less: &mut u8, floor: &mut u8) {
-    // Spell cost adjustments are bounded by `ManaCost`'s `u8` generic field.
+fn add_cost_change(change: SpellCost, more: &mut u64, less: &mut u64, floor: &mut u8) {
+    // At most one byte per rule per permanent, of which the slot pool has at most 512.
     match change {
-        SpellCost::More(n) => *more = more.saturating_add(n),
-        SpellCost::Less(n) => *less = less.saturating_add(n),
+        SpellCost::More(n) => *more += u64::from(n),
+        SpellCost::Less(n) => *less += u64::from(n),
         SpellCost::AtLeast(n) => *floor = (*floor).max(n),
     }
 }
 
 #[inline]
-fn apply_cost_changes(mut cost: ManaCost, more: u8, less: u8, floor: u8) -> ManaCost {
-    // Generic cost floors at 0 and stays within `ManaCost`'s `u8` vocabulary bound.
-    cost.generic = cost.generic.saturating_add(more).saturating_sub(less);
-    let short = u32::from(floor).saturating_sub(cost.total(0));
-    cost.generic = cost
-        .generic
-        .saturating_add(u8::try_from(short).unwrap_or(u8::MAX));
+fn apply_cost_changes(mut cost: ManaCost<u64>, more: u64, less: u64, floor: u8) -> ManaCost<u64> {
+    // Generic cost floors at zero. The minimum applies after all increases and reductions.
+    let floor = u64::from(floor).saturating_sub(u64::from(cost.symbol_count()));
+    cost.generic = (cost.generic + more).saturating_sub(less).max(floor);
     cost
 }
 
@@ -198,8 +195,8 @@ fn changed_cost<L: Layout>(
     rules: Rules,
     player: Seat,
     face: &Face,
-    cost: ManaCost,
-) -> ManaCost {
+    cost: ManaCost<u64>,
+) -> ManaCost<u64> {
     let mut matching = Rules::NONE;
     for id in rules.iter() {
         let Governed::SpellCosts { spells, .. } = t.rule(id).what else {
@@ -214,7 +211,7 @@ fn changed_cost<L: Layout>(
     }
     let merges = t.can(Capability::Merges);
     let lost = s.any_abilities_lost();
-    let (mut more, mut less, mut floor) = (0u8, 0u8, 0u8);
+    let (mut more, mut less, mut floor) = (0u64, 0u64, 0u8);
     for (slot, d) in s.permanents_with_derived() {
         let mut own = s.definition(slot).rules(t);
         if merges {

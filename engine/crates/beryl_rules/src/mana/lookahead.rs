@@ -16,7 +16,7 @@ use crate::table::{GameTable, ManaFace};
 
 use super::solver::{Plan, each_plan};
 use super::sources::{Sources, can_tap, controlled};
-use super::{CLASSES, Taps, units::Units};
+use super::{CLASSES, Taps, units::Supply};
 
 /// A cost the player might want to pay later: a card's mana cost, or an ability's
 /// activation cost and the permanent it taps.
@@ -406,7 +406,7 @@ struct Lookahead<'a, L: Layout> {
 impl<L: Layout> Lookahead<'_, L> {
     /// `units` less the mana of the permanent `l` taps for its cost, or none if the plan taps
     /// it: a permanent tapping for an ability cannot also make mana for it.
-    fn without(&self, units: Units, l: &Later<L>) -> Option<Units> {
+    fn without(&self, units: Supply<L>, l: &Later<L>) -> Option<Supply<L>> {
         let Some(slot) = l.taps else {
             return Some(units);
         };
@@ -423,14 +423,14 @@ impl<L: Layout> Lookahead<'_, L> {
             .iter()
             .find(|c| c.members.contains(slot))
         {
-            u.take(c.kinds, u16::from(c.amount));
+            u.take(c.kinds, c.amount.into());
         }
         Some(u)
     }
 
     fn pays_cost(
         &self,
-        units: Units,
+        units: Supply<L>,
         tapping: Bitboard<L::Slot>,
         bonus_land: Option<(u8, u8)>,
         cost: ManaCost,
@@ -450,7 +450,7 @@ impl<L: Layout> Lookahead<'_, L> {
                 &self.extra_used,
                 bonus_land,
                 cost,
-                Units::NONE,
+                Supply::<L>::NONE,
             );
         }
         let (without, without_extra) = tapping.fold(
@@ -477,12 +477,12 @@ impl<L: Layout> Lookahead<'_, L> {
             &without_extra,
             bonus_land,
             cost,
-            Units::NONE,
+            Supply::<L>::NONE,
         )
     }
 
     /// The outlook with `units` to pay with, and optional unplayed `bonus_land`.
-    fn outlook(&self, units: Units, bonus_land: Option<(u8, u8)>) -> Outlook {
+    fn outlook(&self, units: Supply<L>, bonus_land: Option<(u8, u8)>) -> Outlook {
         let mut out = Outlook::default();
         for l in self.later {
             let tapping = l.taps.map_or(Bitboard::EMPTY, Bitboard::single);
@@ -524,7 +524,7 @@ impl<L: Layout> Lookahead<'_, L> {
         &self,
         start: usize,
         sum: ManaCost,
-        units: Units,
+        units: Supply<L>,
         bonus_land: Option<(u8, u8)>,
         tapping: Bitboard<L::Slot>,
         used: &mut [u8],
@@ -552,7 +552,7 @@ impl<L: Layout> Lookahead<'_, L> {
             if !l.cost.hybrid.is_empty() {
                 next.hybrid = plus_hybrid(next.hybrid, l.cost.hybrid);
             }
-            if next.total(0) > u.total() + self.extra_max {
+            if u64::from(next.total(0)) > u.total() + u64::from(self.extra_max) {
                 continue;
             }
             if *checks == 0 {
@@ -621,7 +621,7 @@ fn outlook<L: Layout>(
     let mut best = look.outlook(units, None);
     for &(kinds, amount) in ahead.lands.iter() {
         let mut u = units;
-        u.add(kinds, u16::from(amount));
+        u.add(kinds, amount.into());
         best = best.max(look.outlook(u, Some((kinds, amount))));
     }
     // [`pay`] taps a class's other members before its creatures.
@@ -652,7 +652,7 @@ pub(super) fn looking_ahead<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    cost: ManaCost,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
     sources: &Sources<L>,
     kept: &mut [Plan<L>],
     mut accepted: impl FnMut(&Plan<L>) -> bool,
@@ -688,15 +688,10 @@ pub(super) fn looking_ahead<L: Layout>(
             }
         }
     };
-    each_plan(
-        cost,
-        s.player(player).mana().amounts_u8(),
-        sources,
-        &mut |p| {
-            consider(p);
-            true
-        },
-    )?;
+    each_plan(cost, s.player(player).mana().amounts(), sources, &mut |p| {
+        consider(p);
+        true
+    })?;
     if !sources.extras.is_empty() {
         super::rich::each_plan(s, player, cost, sources, false, &mut |p| {
             consider(&p);

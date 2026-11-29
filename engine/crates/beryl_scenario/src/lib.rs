@@ -152,7 +152,7 @@ fn is_main_game(depth: &usize) -> bool {
 pub struct DamageChoice {
     pub source: &'static str,
     pub recipient: &'static str,
-    pub remaining: u8,
+    pub remaining: u32,
     pub recipients: u32,
 }
 

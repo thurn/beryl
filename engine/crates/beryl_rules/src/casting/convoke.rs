@@ -138,7 +138,7 @@ pub(super) fn convoke_pays<L: Layout>(
     slot: L::Slot,
     face: FaceIx,
     index: u8,
-    cost: ManaCost,
+    cost: ManaCost<L::Mana>,
 ) -> bool {
     let objects = objects(s, t, player, slot, index);
     let paying = mana::Paying::casting(s, t, slot, face);
@@ -155,7 +155,7 @@ pub(super) fn entry_pays<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     c: &Casting<L>,
-    cost: ManaCost,
+    cost: ManaCost<L::Mana>,
 ) -> Result<bool, Full> {
     let entry = super::steps::top(s);
     let StackItem::Spell { card, face, .. } = entry.item else {
@@ -179,18 +179,19 @@ pub(super) fn improvises(action: CostAction, chosen: &Chosen) -> bool {
 
 /// How much of `cost`, what is left to pay, the part at `index` may pay with objects: its
 /// generic mana, and for convoke its colored symbols too. Never a colorless symbol ({C}).
-pub(super) fn payable_count(index: u8, cost: ManaCost) -> u8 {
-    let colored: u8 = cost.symbols[..5].iter().sum();
-    if index == CONVOKE_PART {
-        // Bounded by `ManaCost`'s `u8` generic and colored symbol fields.
-        cost.generic.saturating_add(colored)
+pub(super) fn payable_count(index: u8, cost: ManaCost<impl beryl_kernel::UnsignedNumber>) -> u8 {
+    let generic = cost.generic.to_u32();
+    let colored = if index == CONVOKE_PART {
+        cost.symbols[..5].iter().map(|&n| u32::from(n)).sum()
     } else {
-        cost.generic
-    }
+        0
+    };
+    // This is the number of choices the current step can hold.
+    u8::try_from(generic + colored).unwrap_or(u8::MAX)
 }
 
 /// The colors `cost` still has a symbol of, a bit per [`ManaColor`] from white to green.
-fn colors_left(cost: ManaCost) -> u8 {
+fn colors_left<N>(cost: &ManaCost<N>) -> u8 {
     (0..5)
         .filter(|&c| cost.symbols[c] > 0)
         .fold(0, |m, c| m | (1 << c))
@@ -216,7 +217,7 @@ pub(super) fn options<L: Layout>(
     t: &GameTable,
     c: &Casting<L>,
     entry: &StackEntry<L>,
-    cost: ManaCost,
+    cost: ManaCost<L::Mana>,
 ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
     let itself = entry.object().expect("a spell's card").slot;
@@ -224,8 +225,8 @@ pub(super) fn options<L: Layout>(
     let funds = Funds::of(s, t, c.player)?;
     let paying = mana::Paying::entry(s, t, entry);
     let kinds = |o: L::Slot| kinds(s, CONVOKE_PART, o);
-    let left = colors_left(cost);
-    let rest_pays = |slot: L::Slot, fewer: ManaCost| {
+    let left = colors_left(&cost);
+    let rest_pays = |slot: L::Slot, fewer: ManaCost<L::Mana>| {
         funds.pays_with_objects(s, t, fewer, Bitboard::single(slot), paying, able, kinds)
     };
     let mut picks: L::Queue<Opt<L>, OPTIONS> = Default::default();
@@ -234,10 +235,10 @@ pub(super) fn options<L: Layout>(
         if colors.count_ones() < 2 {
             let mut fewer = cost;
             if colors == 0 {
-                if fewer.generic == 0 {
+                if fewer.generic == L::Mana::default() {
                     return Ok(());
                 }
-                fewer.generic -= 1;
+                fewer.generic -= L::Mana::from(1);
             } else {
                 fewer.symbols[usize::try_from(colors.trailing_zeros()).expect("a color")] -= 1;
             }
@@ -283,8 +284,8 @@ pub(super) fn pay_with<L: Layout>(
 ) -> Result<(), Full> {
     let entry = super::steps::top(s);
     let spell = entry.spell();
-    let cost = super::costs::total_cost(s, t, entry, c);
-    let colors = kinds(s, CONVOKE_PART, slot) & colors_left(cost);
+    let cost = super::costs::total_cost(s, t, entry, c)?;
+    let colors = kinds(s, CONVOKE_PART, slot) & colors_left(&cost);
     let paid = color.map(ManaColor::index).or_else(|| {
         (colors != 0).then(|| usize::try_from(colors.trailing_zeros()).expect("a color"))
     });
@@ -324,6 +325,13 @@ pub(crate) fn card_pays<L: Layout>(
     };
     let funds = Funds::of(s, t, player)?;
     Ok(Some(convoke_pays(
-        s, t, &funds, player, slot, face, index, cost,
+        s,
+        t,
+        &funds,
+        player,
+        slot,
+        face,
+        index,
+        cost.map_generic(L::Mana::from),
     )))
 }

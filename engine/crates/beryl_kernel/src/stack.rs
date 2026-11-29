@@ -472,7 +472,7 @@ impl<L: Layout> StackEntry<L> {
 pub struct TriggerInfo<L: Layout = Small> {
     pub object: Option<ObjectRef<L>>,
     pub player: Seat,
-    pub amount: u8,
+    pub amount: L::Count,
 }
 
 /// An ability that has triggered and waits to be put on the stack.

@@ -3,56 +3,60 @@
 //!
 //! Implements: CR 107.4a, CR 107.4e
 
+use beryl_kernel::Number;
+
 use super::KINDS;
 use super::solver::Plan;
 use super::sources::Sources;
 use crate::card::ManaCost;
-use crate::layout::{Layout, Table};
+use crate::layout::{Layout, Table, UnsignedNumber};
 
 /// Mana available to pay with, counted by the set of kinds each unit can be: a floating
 /// {W} is one unit of `{W}`, an untapped Tundra one unit of `{W, U}`, a Mana Crypt two units
 /// of `{C}`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct Units {
-    by_kinds: [u16; 1 << KINDS],
+pub(crate) struct Units<N: Number = u16> {
+    by_kinds: [N; 1 << KINDS],
     /// A bit per set of kinds with a unit, so reading the units skips the empty sets.
     some: u64,
 }
 
-impl Default for Units {
+pub(super) type Supply<L> = Units<<L as Layout>::ManaSupply>;
+
+impl<N: Number> Default for Units<N> {
     fn default() -> Self {
         Units::NONE
     }
 }
 
-impl Units {
-    pub(super) const NONE: Units = Units {
-        by_kinds: [0; 1 << KINDS],
+impl<N: Number> Units<N> {
+    pub(super) const NONE: Self = Self {
+        by_kinds: [N::ZERO; 1 << KINDS],
         some: 0,
     };
 
-    pub(crate) fn add(&mut self, kinds: u8, n: u16) {
+    pub(crate) fn add(&mut self, kinds: u8, n: N) {
         let k = &mut self.by_kinds[usize::from(kinds)];
-        // A `ManaCost` sums to at most a few hundred, so saturating at `u16::MAX` never changes payability.
+        // Small can ask for at most a byte of generic mana plus the printed symbols.
+        // A saturated bucket in a payability bound still covers all such costs.
         *k = k.saturating_add(n);
-        if *k > 0 {
+        if !k.is_zero() {
             self.some |= 1 << kinds;
         }
     }
 
-    /// Takes back `n` units that [`Units::add`] added. Units never reach the cap that adding
-    /// saturates at: a player holds far fewer sources and floating mana.
-    pub(super) fn take(&mut self, kinds: u8, n: u16) {
+    /// Takes back `n` units that [`Units::add`] added. The caller counted the units being taken.
+    pub(super) fn take(&mut self, kinds: u8, n: N) {
         let k = &mut self.by_kinds[usize::from(kinds)];
-        debug_assert!(*k >= n && *k < u16::MAX, "units taken that were added");
+        debug_assert!(*k >= n, "units taken that were added");
         *k -= n;
-        if *k == 0 {
+        if k.is_zero() {
             self.some &= !(1 << kinds);
         }
     }
 
     /// The sets of kinds with units, and how many each has, in order of the sets.
-    pub(super) fn nonempty(&self) -> impl Iterator<Item = (u8, u16)> + '_ {
+    pub(super) fn nonempty(&self) -> impl Iterator<Item = (u8, N)> + '_ {
         let mut some = self.some;
         std::iter::from_fn(move || {
             if some == 0 {
@@ -64,31 +68,31 @@ impl Units {
         })
     }
 
-    pub(super) fn total(&self) -> u32 {
-        self.nonempty().map(|(_, n)| u32::from(n)).sum()
+    pub(super) fn total(&self) -> u64 {
+        self.nonempty()
+            .map(|(_, n)| n.to_i64().unsigned_abs())
+            .sum()
     }
 
     /// Whether these units can pay `cost` (X already announced): [`pays`].
-    pub(crate) fn pays(&self, cost: ManaCost) -> bool {
-        pays(cost, self.total(), |mask| {
-            self.nonempty()
-                .filter(|&(kinds, _)| kinds & mask != 0)
-                .map(|(_, n)| u32::from(n))
-                .sum()
+    pub(crate) fn pays(&self, cost: ManaCost<impl UnsignedNumber>) -> bool {
+        pays(cost, self.total(), |mask, need| {
+            covers(self.nonempty(), mask, need)
         })
     }
 
     /// The units grouped by their set of kinds, the form [`Units::pays`] checks.
-    pub(super) fn groups(&self) -> Groups {
+    pub(super) fn groups(&self) -> Groups<N> {
         let mut g = Groups {
-            total: self.total(),
+            total: 0,
             kinds: [0; 1 << KINDS],
-            units: [0; 1 << KINDS],
+            units: [N::ZERO; 1 << KINDS],
             len: 0,
         };
         for (kinds, n) in self.nonempty() {
             g.kinds[g.len] = kinds;
             g.units[g.len] = n;
+            g.total += n.to_i64().unsigned_abs();
             g.len += 1;
         }
         g
@@ -98,27 +102,43 @@ impl Units {
 /// Units grouped by their set of kinds, with their total: what [`Units::pays`] reads, kept by
 /// [`super::Funds`] for the many checks of one decision.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Groups {
-    total: u32,
+pub(super) struct Groups<N: Number> {
+    total: u64,
     /// The first `len` sets of kinds with units, and how many units each has.
     kinds: [u8; 1 << KINDS],
-    units: [u16; 1 << KINDS],
+    units: [N; 1 << KINDS],
     len: usize,
 }
 
-impl Groups {
+impl<N: Number> Groups<N> {
     /// [`Units::pays`].
-    pub(super) fn pays(&self, cost: ManaCost) -> bool {
-        pays(cost, self.total, |mask| {
-            (self.kinds[..self.len].iter().zip(&self.units[..self.len]))
-                .filter(|&(&kinds, _)| kinds & mask != 0)
-                .map(|(_, &n)| u32::from(n))
-                .sum()
+    pub(super) fn pays(&self, cost: ManaCost<impl UnsignedNumber>) -> bool {
+        pays(cost, self.total, |mask, need| {
+            let groups = self.kinds[..self.len]
+                .iter()
+                .copied()
+                .zip(self.units.iter().copied());
+            covers(groups, mask, need)
         })
     }
 }
 
-/// Whether units, `total` of them, of which `cover` gives how many can be one of a set of kinds,
+/// Enough eligible units to cover these symbols. Stop as soon as their need is met.
+#[inline]
+fn covers<N: Number>(groups: impl Iterator<Item = (u8, N)>, mask: u8, need: u32) -> bool {
+    let mut missing = i64::from(need);
+    for (kinds, n) in groups {
+        if kinds & mask != 0 {
+            missing -= n.to_i64();
+            if missing <= 0 {
+                return true;
+            }
+        }
+    }
+    missing == 0
+}
+
+/// Whether units, `total` of them, of which `cover` checks whether enough can be one of a set of kinds,
 /// pay `cost` (X already announced).
 ///
 /// Colored and colorless symbols need units of their kind
@@ -131,18 +151,18 @@ impl Groups {
 /// several mana of one kind it chooses counts as several independent units, which colorless
 /// rocks are.
 #[inline]
-fn pays(cost: ManaCost, total: u32, cover: impl Fn(u8) -> u32) -> bool {
+fn pays(cost: ManaCost<impl UnsignedNumber>, total: u64, cover: impl Fn(u8, u32) -> bool) -> bool {
     debug_assert_eq!(cost.x, 0, "X is announced before payment");
     if !cost.hybrid.is_empty() {
         return pays_hybrid(cost, total, cover);
     }
-    if total < cost.total(0) {
+    if total < u64::from(cost.total(0)) {
         return false;
     }
     let present = symbol_kinds(cost);
     let mut mask = present;
     while mask != 0 {
-        if cover(mask) < symbols_in(cost, mask) {
+        if !cover(mask, symbols_in(cost, mask)) {
             return false;
         }
         mask = (mask - 1) & present;
@@ -152,7 +172,7 @@ fn pays(cost: ManaCost, total: u32, cover: impl Fn(u8) -> u32) -> bool {
 
 /// The kinds `cost` has colored or colorless symbols of, a bit per kind.
 #[inline]
-pub(super) fn symbol_kinds(cost: ManaCost) -> u8 {
+pub(super) fn symbol_kinds(cost: ManaCost<impl UnsignedNumber>) -> u8 {
     (0..KINDS)
         .filter(|&k| cost.symbols[k] > 0)
         .fold(0u8, |m, k| m | (1 << k))
@@ -160,7 +180,7 @@ pub(super) fn symbol_kinds(cost: ManaCost) -> u8 {
 
 /// How many colored and colorless symbols of `cost` are of the kinds in `mask`.
 #[inline]
-fn symbols_in(cost: ManaCost, mask: u8) -> u32 {
+fn symbols_in(cost: ManaCost<impl UnsignedNumber>, mask: u8) -> u32 {
     (0..KINDS)
         .filter(|&k| mask & (1 << k) != 0)
         .map(|k| u32::from(cost.symbols[k]))
@@ -177,8 +197,12 @@ fn symbols_in(cost: ManaCost, mask: u8) -> u32 {
 /// [CR 107.4e]: https://yawgatog.com/resources/magic-rules/#R1074e
 #[cold]
 #[inline(never)]
-fn pays_hybrid(cost: ManaCost, total: u32, cover: impl Fn(u8) -> u32) -> bool {
-    if total < cost.total(0) {
+fn pays_hybrid(
+    cost: ManaCost<impl UnsignedNumber>,
+    total: u64,
+    cover: impl Fn(u8, u32) -> bool,
+) -> bool {
+    if total < u64::from(cost.total(0)) {
         return false;
     }
     let present = symbol_kinds(cost) | cost.hybrid.colors();
@@ -189,7 +213,7 @@ fn pays_hybrid(cost: ManaCost, total: u32, cover: impl Fn(u8) -> u32) -> bool {
                 .filter(|&(pair, _)| pair & !mask == 0)
                 .map(|(_, n)| u32::from(n))
                 .sum::<u32>();
-        if cover(mask) < need {
+        if !cover(mask, need) {
             return false;
         }
         mask = (mask - 1) & present;
@@ -202,7 +226,7 @@ fn pays_hybrid(cost: ManaCost, total: u32, cover: impl Fn(u8) -> u32) -> bool {
 /// non-hybrid costs without building a 136-byte [`Units`] table.
 #[inline]
 pub(super) fn exact_pays<L: Layout, const MEMORY: bool>(
-    cost: ManaCost,
+    cost: ManaCost<impl UnsignedNumber>,
     sources: &Sources<L>,
     plan: &Plan<L>,
 ) -> bool {
@@ -213,7 +237,7 @@ pub(super) fn exact_pays<L: Layout, const MEMORY: bool>(
             0 => return true,
             1 => {
                 let k = present.trailing_zeros() as usize;
-                let mut have = u32::from(plan.spend[k]);
+                let mut have = plan.spend[k].to_u32();
                 if MEMORY {
                     for (i, &(_, kind, _)) in sources.remembered().iter().enumerate() {
                         if plan.remembered & (1 << i) != 0 && usize::from(kind) == k {
@@ -234,8 +258,8 @@ pub(super) fn exact_pays<L: Layout, const MEMORY: bool>(
                 let b2 = present & !b1;
                 let k2 = b2.trailing_zeros() as usize;
                 let (need1, need2) = (u32::from(cost.symbols[k1]), u32::from(cost.symbols[k2]));
-                let mut have1 = u32::from(plan.spend[k1]);
-                let mut have2 = u32::from(plan.spend[k2]);
+                let mut have1 = plan.spend[k1].to_u32();
+                let mut have2 = plan.spend[k2].to_u32();
                 let mut have_both = have1 + have2;
                 if MEMORY {
                     for (i, &(_, kind, _)) in sources.remembered().iter().enumerate() {
@@ -268,22 +292,22 @@ pub(super) fn exact_pays<L: Layout, const MEMORY: bool>(
             _ => {}
         }
     }
-    let mut units = Units::NONE;
+    let mut units = Units::<L::ManaSupply>::NONE;
     for (k, &n) in plan.spend.iter().enumerate() {
-        if n > 0 {
-            units.add(1 << k, u16::from(n));
+        if !n.is_zero() {
+            units.add(1 << k, n.into());
         }
     }
     if MEMORY {
         for (i, &(_, kind, _)) in sources.remembered().iter().enumerate() {
             if plan.remembered & (1 << i) != 0 {
-                units.add(1 << kind, 1);
+                units.add(1 << kind, 1_u8.into());
             }
         }
     }
     for (c, &n) in classes.iter().zip(plan.taps.iter()) {
         if n > 0 {
-            units.add(c.kinds, u16::from(n));
+            units.add(c.kinds, n.into());
         }
     }
     units.pays(cost)

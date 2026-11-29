@@ -176,7 +176,7 @@ pub(super) fn entering<L: Layout>(
             }
             // CR 614.1c: "Effects that read '[This permanent] enters with . . . ,' ... are
             // replacement effects."
-            Rewrite::EntersWithCounters(kind, n) => entry.counters = Some((kind, n)),
+            Rewrite::EntersWithCounters(kind, n) => entry.counters = Some((kind, n.into())),
             Rewrite::Choose(kind) => {
                 let value = choose_value(s, t, sink, slot, controller, kind)?;
                 sink.chosen.push((slot, value))?;
@@ -198,7 +198,7 @@ pub(super) fn entering<L: Layout>(
     // Life is paid only to an ability that applied.
     entry.pay_life = pays_life;
     if let Some(loyalty) = face.loyalty {
-        entry.counters = Some((CounterKind::Loyalty, loyalty));
+        entry.counters = Some((CounterKind::Loyalty, loyalty.into()));
     }
     if t.can(Capability::Saga) {
         crate::saga::entering(s, t, slot, &mut entry, copied)?;
@@ -255,7 +255,7 @@ fn counters_entering<L: Layout>(
         let n = super::entering_counters(s, t, sink, proposal, entering)?;
         entry.counters = Some((kind, n));
     }
-    if entry.saga_lore > 0 {
+    if entry.saga_lore > L::Count::default() {
         let proposal = super::Counters {
             on: slot,
             kind: CounterKind::Lore,
@@ -474,7 +474,7 @@ pub(crate) fn pay_life_to_enter<L: Layout>(
         //
         // [CR 614.1c]: https://yawgatog.com/resources/magic-rules/#R6141c
         sink.enter_source(|| s.object_ref(slot));
-        let lost = life::lose(&mut Game::new(s, t, sink), player, i16::from(n));
+        let lost = life::lose(&mut Game::new(s, t, sink), player, L::Life::from(n));
         sink.leave();
         lost?;
     }

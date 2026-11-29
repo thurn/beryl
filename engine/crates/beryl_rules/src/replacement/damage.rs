@@ -28,7 +28,7 @@ use beryl_card::{Filter, Prompt, Words};
 pub(crate) struct Damage<L: Layout> {
     pub source: ObjectRef<L>,
     pub to: Recipient<L>,
-    pub amount: u8,
+    pub amount: L::Count,
     /// It is combat damage (see [CR 510.2]).
     ///
     /// [CR 510.2]: https://yawgatog.com/resources/magic-rules/#R5102
@@ -64,7 +64,7 @@ pub(crate) fn damage<L: Layout>(
     game: &mut Game<'_, L>,
     proposal: Damage<L>,
 ) -> Result<Damage<L>, Full> {
-    if game.table().can(Capability::Morph) && proposal.amount > 0 {
+    if game.table().can(Capability::Morph) && proposal.amount > L::Count::default() {
         turn_up_before_damage(game, &proposal)?;
     }
     let s = game.state();
@@ -172,18 +172,20 @@ type Candidates<L> = <L as Layout>::Queue<Option<Candidate<<L as Layout>::Slot>>
 #[inline(never)]
 fn replaced<L: Layout>(game: &mut Game<'_, L>, mut p: Damage<L>) -> Result<Damage<L>, Full> {
     let mut applied = L::Queue::<Option<Key<L::Slot>>, MOST>::default();
-    while p.amount > 0 {
+    while p.amount > L::Count::default() {
         let found = candidates(game.state(), game.table(), &p, applied.as_slice())?;
         let Some(c) = choose(game, &p, found.as_slice())? else {
             break;
         };
         applied.push(Some(c.key))?;
         p.amount = match c.change {
-            Change::PreventAll if matches!(c.key, Key::Protection) => 0,
+            Change::PreventAll if matches!(c.key, Key::Protection) => L::Count::default(),
             Change::PreventAll | Change::PreventSome => {
                 p.amount - game.state.prevent_with(c.at, p.amount)
             }
-            Change::Multiply(n) => p.amount.checked_mul(n).ok_or(Full)?,
+            Change::Multiply(n) => {
+                beryl_kernel::Number::checked_mul(p.amount, n.into()).ok_or(Full)?
+            }
         };
     }
     Ok(p)

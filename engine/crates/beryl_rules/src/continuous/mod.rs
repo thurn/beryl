@@ -167,7 +167,7 @@ pub(crate) fn instruction<L: Layout>(
                 use beryl_kernel::Number as _;
                 let scene = run.scene();
                 let number = |amount: &Amount| {
-                    L::Pt::try_from_i64(i64::from(scene.amount(*amount)?)).ok_or(Full)
+                    L::Pt::try_from_i64(scene.amount(*amount)?.to_i64()).ok_or(Full)
                 };
                 LayerChange::SetBasePt(number(power)?, number(toughness)?)
             }
@@ -206,7 +206,7 @@ pub(crate) fn instruction<L: Layout>(
             | Modification::Lend(_)) => {
                 // The definition check refuses "the chosen color" in a resolving effect.
                 let chosen = || unreachable!("a resolving effect with the chosen color");
-                match LayerChange::resolve(modification, you, &words, chosen) {
+                match LayerChange::resolve(modification, you, &words, chosen)? {
                     Some(change) => change,
                     None => no_primitive(&modification),
                 }

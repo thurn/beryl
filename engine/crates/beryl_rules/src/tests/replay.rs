@@ -163,7 +163,7 @@ impl CustomBody for ManaWithChoice {
             Prompt::new(Purpose::May),
             Bitboard::EMPTY,
         )? {
-            game::life::gain(game, player, 1)?;
+            game::life::gain(game, player, L::Life::from(1_u8))?;
         }
         let added = game
             .state

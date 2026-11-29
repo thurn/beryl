@@ -66,7 +66,7 @@ pub(super) fn delve_pays<L: Layout>(
     slot: L::Slot,
     face: FaceIx,
     costs: Castings,
-    cost: ManaCost,
+    cost: ManaCost<L::Mana>,
 ) -> bool {
     let cards = delve_candidates(s, t, player, slot);
     let most = delve_most(s.copiable(slot).turned(t, face).face(t), costs, cards);

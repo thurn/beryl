@@ -189,14 +189,22 @@ impl<L: Layout> State<L> {
     ///
     /// [CR 615.7]: https://yawgatog.com/resources/magic-rules/#R6157
     /// [CR 615.8]: https://yawgatog.com/resources/magic-rules/#R6158
-    pub fn prevent_with(&mut self, at: u8, amount: u8) -> u8 {
+    pub fn prevent_with(&mut self, at: u8, amount: L::Count) -> L::Count {
         let at = usize::from(at);
         let e = &mut self.effects.entries.as_mut_slice()[at];
         let Payload::Prevent(shield) = &mut e.payload else {
             panic!("no prevention shield at {at}");
         };
         let (prevented, left) = match shield.left {
-            Some(left) => (amount.min(left), left - amount.min(left)),
+            Some(left) => {
+                let prevented = amount.min(L::Count::from(left));
+                // The shield bounds the prevented amount by its byte-sized remainder.
+                (
+                    prevented,
+                    left - u8::try_from(crate::Number::to_i64(prevented))
+                        .expect("bounded by the shield"),
+                )
+            }
             None => (amount, 0),
         };
         if left > 0 {

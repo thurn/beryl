@@ -298,7 +298,7 @@ pub(super) fn pay_mana<L: Layout>(
     mut c: Casting<L>,
 ) -> Result<(), Full> {
     let entry = top(s);
-    let cost = total_cost(s, t, entry, &c);
+    let cost = total_cost(s, t, entry, &c)?;
     match s.profile().payment {
         Payment::Manual if !c.resolving() => {
             if cost.is_zero() {
@@ -477,14 +477,13 @@ pub(crate) fn targeted<L: Layout>(s: &mut State<L>, t: &GameTable) -> Result<(),
 /// cast, before its Cast event. Zero in a game that keeps no count of spells cast.
 ///
 /// [CR 702.40a]: https://yawgatog.com/resources/magic-rules/#R70240a
-pub(crate) fn cast_before<L: Layout>(s: &State<L>) -> Result<u8, Full> {
-    use beryl_kernel::UnsignedNumber as _;
-    let mut total: u8 = 0;
+pub(crate) fn cast_before<L: Layout>(s: &State<L>) -> Result<L::Count, Full> {
+    use beryl_kernel::Number as _;
+    let mut total = 0_i64;
     for p in s.players().in_seat_order() {
-        let count = u8::try_from(s.counted(Count::SpellsCast, p).to_u32()).map_err(|_| Full)?;
-        total = total.checked_add(count).ok_or(Full)?;
+        total += s.counted(Count::SpellsCast, p).to_i64();
     }
-    Ok(if total == 0 { 0 } else { total - 1 })
+    L::Count::try_from_i64((total - 1).max(0)).ok_or(Full)
 }
 
 /// The [`Event::Ability`] that says `entry`, an ability on the stack. It goes straight to the
@@ -533,7 +532,7 @@ fn x_options<L: Layout>(
         }
         let mut probe = entry.clone();
         probe.x = x;
-        let cost = total_cost(s, t, &probe, c);
+        let cost = total_cost(s, t, &probe, c)?;
         let available = match &other {
             Some(other) => other.payable(s, t, cost, paying)?,
             None => mana::payable(s, t, c.player, cost, exclude, paying)?,
@@ -599,19 +598,22 @@ pub(crate) fn decision<L: Layout>(
         }
         CastStep::Plan => {
             let entry = top(s);
-            let cost = total_cost(s, t, entry, c);
+            let cost = total_cost(s, t, entry, c)?;
             let plans = mana_payment::plans(s, t, sink, entry, cost, false)?;
             let mut list: L::Queue<Opt<L>, OPTIONS> = Default::default();
             for i in 0..plans.len() {
                 list.push(Opt::Plan(index::<L>(i)))?;
             }
-            let plan = Prompt::new(Purpose::Mana).cost(cost).part(Part::Plan);
+            let plan = Prompt::new(Purpose::Mana)
+                .cost(cost.map_generic(beryl_kernel::UnsignedNumber::to_u8_saturating))
+                .part(Part::Plan);
             options(DecisionKind::PaymentPlan, list, plan)
         }
         CastStep::Manual { remaining } => options(
             DecisionKind::ManaPayment,
             mana_payment::options(s, t, top(s), remaining)?,
-            Prompt::new(Purpose::Mana).cost(remaining),
+            Prompt::new(Purpose::Mana)
+                .cost(remaining.map_generic(beryl_kernel::UnsignedNumber::to_u8_saturating)),
         ),
         CastStep::Objects(_) => parts::decision(s, t, c)?,
         CastStep::Outlet {
@@ -701,7 +703,7 @@ pub(crate) fn perform<L: Layout>(
                 unreachable!("a payment plan");
             };
             let entry = top(s);
-            let cost = total_cost(s, t, entry, &c);
+            let cost = total_cost(s, t, entry, &c)?;
             let paying = mana::Paying::entry(s, t, entry);
             let exclude = spent_by_entry(t, entry);
             let plans = mana_payment::plans(s, t, sink, entry, cost, false)?;

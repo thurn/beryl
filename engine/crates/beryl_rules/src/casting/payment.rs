@@ -82,7 +82,12 @@ pub fn pay<L: Layout>(
 ) -> Flow {
     let (none, mana) = (Bitboard::EMPTY, Prompt::new(Purpose::Mana));
     if super::outlets::offered(game.state, game.table, player) {
-        return super::outlets::pay_resolving(game, resolution, player, cost);
+        return super::outlets::pay_resolving(
+            game,
+            resolution,
+            player,
+            cost.map_generic(L::Mana::from),
+        );
     }
     if game.state.profile().payment == Payment::Manual {
         let mut remaining = cost;
@@ -234,7 +239,7 @@ fn discards_of<L: Layout>(
 ) -> Result<Option<u8>, crate::fixed::Full> {
     Ok(match *effect {
         Effect::Discard { player: who, count } if run.one(who) == Some(player) => {
-            Some(run.scene().amount(count)?)
+            Some(run.scene().byte_amount(count)?)
         }
         Effect::Sequence(_)
         | Effect::If { .. }

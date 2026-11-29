@@ -89,7 +89,7 @@ pub(crate) fn add_product_instruction<L: Layout>(
                 chosen
             }
         };
-        let amount = run.scene().amount(term.amount)?;
+        let amount = run.scene().byte_amount(term.amount)?;
         for player in run.in_turn_order(players) {
             add(run.game(), player, source, kind, amount)?;
             added += u32::from(amount);
@@ -107,7 +107,10 @@ pub(crate) fn add_of_kind_instruction<L: Layout>(
     kind: ManaColor,
     amount: Amount,
 ) -> Result<Outcome<L>, Full> {
-    let (source, amount) = (run.resolution().entry.object(), run.scene().amount(amount)?);
+    let (source, amount) = (
+        run.resolution().entry.object(),
+        run.scene().byte_amount(amount)?,
+    );
     let mut added = 0;
     for player in run.in_turn_order(players) {
         add(run.game(), player, source, kind, amount)?;

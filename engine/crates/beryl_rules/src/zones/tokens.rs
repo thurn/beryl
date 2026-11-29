@@ -6,6 +6,8 @@
 
 use beryl_card::{Amount, ExceptIx, Objects, Players};
 
+use beryl_kernel::Number as _;
+
 use crate::PlayerSet;
 use crate::additions::Addition;
 use crate::bitboard::Bitboard;
@@ -61,7 +63,7 @@ pub fn create<L: Layout>(
     game: &mut Game<'_, L>,
     controller: Seat,
     what: Copiable<L>,
-    count: u8,
+    count: L::Count,
     how: TokenEntry,
 ) -> Result<Bitboard<L::Slot>, Full> {
     // Every caller (`create_instruction`, `create_attacking` and `create_copies_instruction`)
@@ -78,7 +80,7 @@ pub fn create<L: Layout>(
     let (s, t) = (&mut *game.state, game.table);
     let mut tokens = Bitboard::EMPTY;
     let mut free = L::Slot::pool().filter(|&slot| s.object(slot).zone() == Zone::Nowhere);
-    for _ in 0..count {
+    for _ in 0..beryl_kernel::UnsignedNumber::to_usize(count) {
         let slot = free.next().ok_or(Full)?;
         tokens.insert(slot);
     }
@@ -88,7 +90,7 @@ pub fn create<L: Layout>(
     // batch's order. They are the first `count` free slots of the pool, so the walk stops at
     // the last of them rather than looking at every slot of the pool.
     let made = L::Slot::pool().filter(|&slot| tokens.contains(slot));
-    for slot in made.take(usize::from(count)) {
+    for slot in made.take(beryl_kernel::UnsignedNumber::to_usize(count)) {
         face = s.make_token(t, slot, controller, what)?;
     }
     let entry = Entry {
@@ -128,7 +130,7 @@ pub fn create_attacking<L: Layout>(
     resolution: &mut Resolution<'_, L>,
     controller: Seat,
     what: Copiable<L>,
-    count: u8,
+    count: L::Count,
     defending: PlayerSet,
 ) -> Result<Bitboard<L::Slot>, Stop> {
     let s = &*game.state;
@@ -184,7 +186,7 @@ pub(crate) fn create_instruction<L: Layout>(
     count: Amount,
 ) -> Result<Outcome<L>, Full> {
     let count = run.scene().amount(count)?;
-    if count == 0 {
+    if count.is_zero() {
         return Ok(Outcome::NOTHING);
     }
     let mut tokens = Bitboard::EMPTY;
@@ -225,7 +227,7 @@ pub(crate) fn create_copies_instruction<L: Layout>(
         None => Ok(what),
     };
     let count = run.scene().amount(count)?;
-    if count == 0 {
+    if count.is_zero() {
         return Ok(Outcome::NOTHING);
     }
     let who = run.scene().players(players);
@@ -269,7 +271,7 @@ pub(crate) fn create_attacking_instruction<L: Layout>(
     attacking: Players,
 ) -> Result<Outcome<L>, Stop> {
     let count = run.scene().amount(count)?;
-    if count == 0 {
+    if count.is_zero() {
         return Ok(Outcome::NOTHING);
     }
     let defending = run.scene().players(attacking);

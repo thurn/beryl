@@ -415,13 +415,13 @@ impl<L: Layout> State<L> {
         &mut self,
         object: Current<ObjectRef<L>>,
         kind: CounterKind,
-        amount: u8,
+        amount: L::Count,
         layered: bool,
     ) -> Result<Event<L>, Full> {
         let object = object.reference();
         let n = self
             .counters_of(object.slot, kind)
-            .checked_add(L::Count::from(amount))
+            .checked_add(amount)
             .ok_or(Full)?;
         self.set_counters(object.slot, kind, n)?;
         if layered
@@ -446,11 +446,11 @@ impl<L: Layout> State<L> {
         &mut self,
         object: Current<ObjectRef<L>>,
         kind: CounterKind,
-        amount: u8,
+        amount: L::Count,
         layered: bool,
     ) -> Event<L> {
         let object = object.reference();
-        let take = L::Count::from(amount);
+        let take = amount;
         match self.object_mut(object.slot).counters.field_mut(kind) {
             Some(n) => *n -= take,
             None => self.take_row(object.slot, kind, take),

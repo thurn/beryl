@@ -3,6 +3,8 @@
 //!
 //! Implements: CR 107.3m, CR 603.2, CR 603.3, CR 603.4, CR 603.6a, CR 603.8, CR 603.10
 
+use beryl_kernel::Number as _;
+
 use crate::PlayerSet;
 use crate::bitboard::Bitboard;
 use crate::card::{Ability, AbilityIx, CastingKind, FaceIx, Subject, Trigger, TriggerEvent, Words};
@@ -272,13 +274,6 @@ fn times<L: Layout>(e: &Event<L>) -> u8 {
     }
 }
 
-/// A count of objects as the amount a trigger carries, which is a byte: past 255, which
-/// only a layout of more slots than [`crate::Small`] can count, it is 255 and never the
-/// count's low byte.
-fn counted(count: u32) -> u8 {
-    u8::try_from(count).unwrap_or(u8::MAX)
-}
-
 /// Whether a trigger of a source controlled by `you` fires on `e`, an event of the kind it
 /// listens to, and with what: the event's object if it is the trigger's subject, the
 /// event's player if the trigger is for them, and an amount.
@@ -295,7 +290,7 @@ fn fires<L: Layout>(
     you: Seat,
     e: &Event<L>,
 ) -> Result<Option<TriggerInfo<L>>, Full> {
-    let info = |object: Option<ObjectRef<L>>, player: Seat, amount: u8| TriggerInfo {
+    let info = |object: Option<ObjectRef<L>>, player: Seat, amount: L::Count| TriggerInfo {
         object,
         player,
         amount,
@@ -307,7 +302,7 @@ fn fires<L: Layout>(
         (TriggerEvent::ClassLevel(wanted), &Event::ClassLevel { object, level })
             if wanted == level && about(object) =>
         {
-            Some(info(Some(object), you, level))
+            Some(info(Some(object), you, level.into()))
         }
         // The amount is the X its spell was cast with
         // ([CR 107.3m](https://yawgatog.com/resources/magic-rules/#R1073m)): "If an object's
@@ -317,7 +312,7 @@ fn fires<L: Layout>(
         (event, &Event::ZoneChange { object, .. })
             if entered(s, event, object) && about(object) =>
         {
-            Some(info(Some(object), you, s.x_of(object.slot)))
+            Some(info(Some(object), you, s.x_of(object.slot).into()))
         }
         (TriggerEvent::Attacks, Event::Attack { attackers, .. })
             if this.is_some_and(|slot| attackers.contains(slot)) =>
@@ -325,12 +320,20 @@ fn fires<L: Layout>(
             Some(info(
                 Some(s.object_ref(this.expect("guarded above"))),
                 you,
-                0,
+                L::Count::ZERO,
             ))
         }
         (TriggerEvent::PlayerAttacks, &Event::Attack { player, attackers }) if whose(player) => {
             let attacking = how_many(s, t, &trigger.subject, this, attackers, you, &words());
-            (attacking > 0).then(|| info(None, player, counted(attacking)))
+            if attacking > 0 {
+                Some(info(
+                    None,
+                    player,
+                    L::Count::try_from_i64(attacking.into()).ok_or(Full)?,
+                ))
+            } else {
+                None
+            }
         }
         (
             TriggerEvent::DealsCombatDamageToPlayer,
@@ -345,7 +348,7 @@ fn fires<L: Layout>(
             Some(info(Some(source), you, amount))
         }
         (TriggerEvent::TurnedFaceUp, &Event::TurnedFaceUp { object }) if about(object) => {
-            Some(info(Some(object), you, 0))
+            Some(info(Some(object), you, L::Count::ZERO))
         }
         (event, &Event::StepBegins { step, active, .. })
             if begins(event, step, || s.current_step_is_first()) =>
@@ -356,13 +359,21 @@ fn fires<L: Layout>(
             } else {
                 whose(active)
             };
-            matches.then(|| info(None, active, 0))
+            matches.then(|| info(None, active, L::Count::ZERO))
         }
         (TriggerEvent::CreatesTokens, &Event::TokensCreated { controller, tokens })
             if whose(controller) =>
         {
             let matching = how_many(s, t, &trigger.subject, this, tokens, you, &words());
-            (matching > 0).then(|| info(None, controller, counted(matching)))
+            if matching > 0 {
+                Some(info(
+                    None,
+                    controller,
+                    L::Count::try_from_i64(matching.into()).ok_or(Full)?,
+                ))
+            } else {
+                None
+            }
         }
         (
             event,
@@ -387,10 +398,10 @@ fn fires<L: Layout>(
             let discarder = s.object(object.slot).owner();
             discarder
                 .filter(|&discarder| whose(discarder) && about(object))
-                .map(|discarder| info(Some(object), discarder, 0))
+                .map(|discarder| info(Some(object), discarder, L::Count::ZERO))
         }
         (TriggerEvent::Draws, &Event::Draw { player, .. }) if whose(player) => {
-            Some(info(None, player, 0))
+            Some(info(None, player, L::Count::ZERO))
         }
         (
             event @ (TriggerEvent::BecomesTarget | TriggerEvent::BecomesTargetOfSpell),
@@ -408,12 +419,12 @@ fn fires<L: Layout>(
             } else {
                 object
             };
-            Some(info(Some(subject), controller, 0))
+            Some(info(Some(subject), controller, L::Count::ZERO))
         }
         (TriggerEvent::Mutates, &Event::Mutated { object, controller })
             if whose(controller) && about(object) =>
         {
-            Some(info(Some(object), controller, 0))
+            Some(info(Some(object), controller, L::Count::ZERO))
         }
         _ => None,
     })
@@ -592,7 +603,7 @@ fn look_back<L: Layout>(
     let info = TriggerInfo {
         object: Some(left),
         player: s.controller(left.slot),
-        amount: 0,
+        amount: L::Count::ZERO,
     };
     enqueue(s, t, PendingTrigger { of, info })
 }

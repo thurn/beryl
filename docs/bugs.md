@@ -6,6 +6,16 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A game could stall again after widening when it doubled counters.** A
+  counter replacement still took a byte, so placing 432 counters returned `Full`
+  in both layouts. Combat damage and trigger amounts also lost precision, and
+  the mana solver read only the first 255 mana of each kind. Counter proposals,
+  numeric triggers, combat damage and mana payments now keep the layout's widths
+  from evaluation through application. The tests in
+  `beryl_rules/src/tests/widths.rs` check the resulting quantities on both
+  layouts. A seeded game attacks six times with Kalonian Hydra and Doubling
+  Season in `beryl_search/tests/all/outgrow.rs`.
+
 - **A paid attack offered a band its controller could not afford, and wide
   boards could stall while attackers were being chosen.** Joining a band skipped
   the target choice that checks the cost of attacking a player. The search for

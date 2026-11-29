@@ -3,12 +3,18 @@
 //! wrong.
 
 use crate::bitboard::Bitboard;
-use crate::card::{FaceIx, Subtype, Types};
+use crate::card::{Ability, Amount, Effect, FaceIx, Objects, Players, Stop, Subtype, Types};
 use crate::combat::damage;
+use crate::fixed::Full;
 use crate::game::Game;
 use crate::ids::{Seat, SlotId};
+use crate::interpret::Run;
 use crate::replacement::event::{self, Event, Reason, Recipient};
-use crate::state::{Continuous, CounterKind, Duration, LayerChange, Shield, Subject, Zone};
+use crate::resolution::Resolution;
+use crate::state::{
+    AbilityRef, Continuous, CounterKind, Duration, LayerChange, PendingTrigger, Shield, Subject,
+    TurnStep, Zone,
+};
 use crate::{
     GameTable, Large, Layout, Outcome, Replay, Scratch, StallReason, State, Step,
     continuous::layers, next, stack::trigger,
@@ -195,8 +201,6 @@ fn an_effect_on_the_301st_permanent_changes_it_and_no_other() {
 
 #[test]
 fn a_trigger_counting_three_hundred_objects_reads_no_wrapped_count() {
-    // The amount a trigger carries is a byte. 300 of anything is 255 there, not 300's low
-    // byte, 44.
     let (t, small, p) = game();
     let mut s: State<Large> = small.widen();
     put(&mut s, &t, p, "Test Adeline");
@@ -218,10 +222,10 @@ fn a_trigger_counting_three_hundred_objects_reads_no_wrapped_count() {
         tokens: bears,
     };
     trigger::match_event(&mut s, &t, &created).unwrap();
-    let amounts: Vec<u8> = (s.triggers()[waiting..].iter())
+    let amounts: Vec<u32> = (s.triggers()[waiting..].iter())
         .map(|trigger| trigger.info.amount)
         .collect();
-    assert_eq!(amounts, [255, 255]);
+    assert_eq!(amounts, [300, 300]);
 }
 
 #[test]
@@ -401,17 +405,21 @@ fn a_small_state_with_quantities_widens_to_the_large_one() {
         s.start_effect(card, change, Duration::EndOfTurn).unwrap();
         let object = s.current(s.object_ref(bear)).unwrap();
         let _ = s
-            .add_counters(object, CounterKind::PlusOne, 2, true)
+            .add_counters(object, CounterKind::PlusOne, 2.into(), true)
             .unwrap();
-        let _ = s.add_counters(object, CounterKind::Lore, 3, false).unwrap();
+        let _ = s
+            .add_counters(object, CounterKind::Lore, 3.into(), false)
+            .unwrap();
         refresh(&mut s, t);
         let perm = s.permanent_at(bear).unwrap();
-        let _ = s.mark_damage(s.object_ref(bear), perm, 1, false).unwrap();
+        let _ = s
+            .mark_damage(s.object_ref(bear), perm, 1.into(), false)
+            .unwrap();
         let _ = s
             .add_mana(p, None, crate::card::ManaColor::Blue, 4)
             .unwrap();
-        let _ = s.gain_life(p, 5).unwrap();
-        let _ = s.lose_life(s.next_player(p), 3).unwrap();
+        let _ = s.gain_life(p, L::Life::from(5_i16)).unwrap();
+        let _ = s.lose_life(s.next_player(p), L::Life::from(3_i16)).unwrap();
         refresh(&mut s, t);
         s
     }
@@ -452,4 +460,324 @@ fn a_large_state_with_200_power_does_not_narrow() {
     );
     assert!(err.to_string().contains("power"));
     assert!(err.to_string().contains("200"));
+}
+
+fn resolve<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    source: L::Slot,
+    instruction: &'static Effect,
+) -> Result<(), Stop> {
+    static ABILITY: Ability = Ability::spell();
+    let ability = PendingTrigger {
+        of: AbilityRef {
+            source: Some(s.object_ref(source)),
+            card: card_of(s, t, source),
+            controller: s.controller(source).into(),
+            ..AbilityRef::default()
+        },
+        ..PendingTrigger::default()
+    };
+    let mut resolution = Resolution::of_trigger(&ability, &ABILITY);
+    let mut scratch = Scratch::new();
+    let mut game = Game::new(s, t, &mut scratch.events);
+    Run::new(&mut game, &mut resolution).carry_out(instruction)
+}
+
+#[test]
+fn doubling_three_hundred_counters_places_three_hundred_more() {
+    static DOUBLE: Effect = Effect::DoubleCounters {
+        objects: Objects::This,
+        kind: CounterKind::Charge,
+    };
+    let (t, mut small, p) = game();
+    let bear = put(&mut small, &t, p, "Test Bear");
+    let current = small.current(small.object_ref(bear)).unwrap();
+    let _ = small
+        .add_counters(current, CounterKind::Charge, 200, false)
+        .unwrap();
+    let mut large = small.widen();
+    assert_eq!(resolve(&mut small, &t, bear, &DOUBLE), Err(Stop::Full));
+
+    let bear = bear.to().unwrap();
+    let current = large.current(large.object_ref(bear)).unwrap();
+    let _ = large
+        .add_counters(current, CounterKind::Charge, 100, false)
+        .unwrap();
+    resolve(&mut large, &t, bear, &DOUBLE).unwrap();
+    assert_eq!(large.counters_of(bear, CounterKind::Charge), 600);
+}
+
+#[test]
+fn removing_all_counters_clears_three_hundred_counters_of_one_kind() {
+    static REMOVE: Effect = Effect::RemoveAllCounters(Objects::This);
+    let (t, mut small, p) = game();
+    let bear = put(&mut small, &t, p, "Test Bear");
+    let current = small.current(small.object_ref(bear)).unwrap();
+    let _ = small
+        .add_counters(current, CounterKind::Charge, 200, false)
+        .unwrap();
+    let mut large = small.widen();
+    assert_eq!(
+        small.add_counters(current, CounterKind::Charge, 100, false),
+        Err(Full)
+    );
+    resolve(&mut small, &t, bear, &REMOVE).unwrap();
+    assert_eq!(small.counters_of(bear, CounterKind::Charge), 0);
+
+    let bear = bear.to().unwrap();
+    let current = large.current(large.object_ref(bear)).unwrap();
+    let _ = large
+        .add_counters(current, CounterKind::Charge, 100, false)
+        .unwrap();
+    resolve(&mut large, &t, bear, &REMOVE).unwrap();
+    assert_eq!(large.counters_of(bear, CounterKind::Charge), 0);
+}
+
+#[test]
+fn gaining_and_losing_three_hundred_life_is_exact_in_large() {
+    static AMOUNT: Amount = Amount::Fixed(100);
+    static GAIN: Effect = Effect::GainLife {
+        player: Players::You,
+        amount: Amount::Times(3, &AMOUNT),
+    };
+    static LOSE: Effect = Effect::LoseLife {
+        player: Players::You,
+        amount: Amount::Times(3, &AMOUNT),
+    };
+    let (t, mut small, p) = game();
+    let bear = put(&mut small, &t, p, "Test Bear");
+    let mut large = small.widen();
+    let mut small_for_loss = small;
+    assert_eq!(resolve(&mut small, &t, bear, &GAIN), Err(Stop::Full));
+    assert_eq!(
+        resolve(&mut small_for_loss, &t, bear, &LOSE),
+        Err(Stop::Full)
+    );
+
+    let bear = bear.to().unwrap();
+    resolve(&mut large, &t, bear, &GAIN).unwrap();
+    assert_eq!(large.player(p).life(), 320);
+    resolve(&mut large, &t, bear, &LOSE).unwrap();
+    assert_eq!(large.player(p).life(), 20);
+}
+
+#[test]
+fn losing_more_than_i16_max_life_is_exact_in_large() {
+    static AMOUNT: Amount = Amount::Fixed(200);
+    static LOSE: Effect = Effect::LoseLife {
+        player: Players::You,
+        amount: Amount::Times(200, &AMOUNT),
+    };
+    let (t, mut small, p) = game();
+    let bear = put(&mut small, &t, p, "Test Bear");
+    let mut large = small.widen();
+    assert_eq!(resolve(&mut small, &t, bear, &LOSE), Err(Stop::Full));
+    resolve(&mut large, &t, bear.to().unwrap(), &LOSE).unwrap();
+    assert_eq!(large.player(p).life(), -39_980);
+}
+
+#[test]
+fn three_hundred_combat_damage_just_kills_the_first_blocker() {
+    let (t, mut small, p) = game();
+    let q = small.next_player(p);
+    let attacker = put(&mut small, &t, p, "Test Bear");
+    let first = put(&mut small, &t, q, "Test Bear");
+    let card = card_of(&small, &t, first);
+    let second = tokens(&mut small, q, card, 1)[0];
+    let mut large = small.widen();
+
+    let bear = small.permanent_at(attacker).unwrap();
+    let card = card_of(&small, &t, attacker);
+    let pump = Continuous::Layer(bear, LayerChange::ModifyPt(100, 0));
+    for _ in 0..2 {
+        small.start_effect(card, pump, Duration::EndOfTurn).unwrap();
+    }
+    assert_eq!(
+        layers::refresh(&mut small, &t, &mut Scratch::new().events),
+        Err(Full)
+    );
+
+    for (slot, power, toughness) in [(attacker, 300, 2), (first, 0, 300), (second, 0, 1)] {
+        let slot = slot.to().unwrap();
+        let permanent = large.permanent_at(slot).unwrap();
+        let card = card_of(&large, &t, slot);
+        let change = Continuous::Layer(permanent, LayerChange::SetBasePt(power, toughness));
+        large
+            .start_effect(card, change, Duration::EndOfTurn)
+            .unwrap();
+    }
+    refresh(&mut large, &t);
+    let attacker = large.permanent_at(attacker.to().unwrap()).unwrap();
+    let first = large.permanent_at(first.to().unwrap()).unwrap();
+    let second = large.permanent_at(second.to().unwrap()).unwrap();
+    large.declare_attacker(attacker, q);
+    for blocker in [first, second] {
+        large.declare_blocker(blocker);
+        large.block(blocker, attacker).unwrap();
+    }
+    large.board().set_step(TurnStep::CombatDamage);
+    let sink = &mut Scratch::new().events;
+    crate::combat::begin_damage(&mut large, &t, sink).unwrap();
+    crate::combat::divide(&mut large, &t, sink, crate::Opt::Lethal(first.slot())).unwrap();
+    crate::combat::divide(&mut large, &t, sink, crate::Opt::Done).unwrap();
+    assert_eq!(large.object(first.slot()).damage(), 300);
+    assert_eq!(large.object(second.slot()).damage(), 0);
+    assert_eq!(large.player(q).life(), 20);
+}
+
+#[test]
+fn three_hundred_floating_mana_can_pay_two_hundred_eighty() {
+    use crate::card::{ManaColor, ManaCost};
+    use crate::mana::{self, Paying};
+
+    let (t, mut small, p) = game();
+    let color = ManaColor::Blue;
+    let _ = small.add_mana(p, None, color, 200).unwrap();
+    let mut large = small.widen();
+    assert_eq!(small.add_mana(p, None, color, 100), Err(Full));
+    let _ = large.add_mana(p, None, color, 100).unwrap();
+    let cost = ManaCost::new(250, [0, 30, 0, 0, 0, 0]);
+    let scratch = &mut Scratch::new();
+    let plans = mana::plans(
+        &large,
+        &t,
+        &mut scratch.events,
+        p,
+        cost,
+        Bitboard::EMPTY,
+        true,
+        Paying::NOTHING,
+    )
+    .unwrap();
+    let plan = plans.as_slice().first().unwrap();
+    let spent = mana::pay(
+        &mut large,
+        &t,
+        &mut scratch.events,
+        p,
+        cost,
+        Bitboard::EMPTY,
+        plan,
+        Paying::NOTHING,
+    )
+    .unwrap();
+    assert_eq!(spent[color.index()], 280);
+    assert_eq!(large.player(p).mana().amounts()[color.index()], 20);
+}
+
+#[test]
+fn a_calculated_amount_can_exceed_i32_max_without_losing_counters() {
+    static FIRST: Amount = Amount::Fixed(250);
+    static SECOND: Amount = Amount::Times(250, &FIRST);
+    static THIRD: Amount = Amount::Times(250, &SECOND);
+    static PUT: Effect = Effect::AddCounters {
+        objects: Objects::This,
+        kind: CounterKind::Charge,
+        count: Amount::Times(250, &THIRD),
+    };
+    let (t, mut small, p) = game();
+    let bear = put(&mut small, &t, p, "Test Bear");
+    let mut large = small.widen();
+    assert_eq!(resolve(&mut small, &t, bear, &PUT), Err(Stop::Full));
+    let bear = bear.to().unwrap();
+    resolve(&mut large, &t, bear, &PUT).unwrap();
+    assert_eq!(large.counters_of(bear, CounterKind::Charge), 250_u32.pow(4));
+}
+
+#[test]
+fn three_hundred_token_copies_can_enter_as_one_event_in_large() {
+    static HUNDRED: Amount = Amount::Fixed(100);
+    static COPY: Effect = Effect::CreateCopies {
+        player: Players::You,
+        of: Objects::This,
+        count: Amount::Times(3, &HUNDRED),
+        except: None,
+    };
+    let (t, mut small, p) = game();
+    let source = put(&mut small, &t, p, "Test Bear");
+    let mut large = small.widen();
+    assert_eq!(resolve(&mut small, &t, source, &COPY), Err(Stop::Full));
+    resolve(&mut large, &t, source.to().unwrap(), &COPY).unwrap();
+    assert_eq!(large.battlefield().len(), 301);
+}
+
+#[test]
+fn two_cost_increases_charge_two_hundred_eighty_generic_mana() {
+    use beryl_card::{CardDef, Face, ManaColor, RuleChange, SpellCost};
+    use beryl_kernel::format::Format;
+
+    static INCREASE: RuleChange = RuleChange::spell_costs(
+        Players::EachPlayer,
+        crate::filter::Filter::Any,
+        SpellCost::More(140),
+    );
+    static TAX: CardDef = CardDef {
+        name: "Test Large Tax",
+        shape: beryl_card::definition::Shape::Single,
+        faces: &[Face {
+            types: Types::ARTIFACT,
+            abilities: &[Ability::rule_change(&INCREASE)],
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    static SPELL: CardDef = CardDef {
+        name: "Test Free Spell",
+        shape: beryl_card::definition::Shape::Single,
+        faces: &[Face {
+            types: Types::INSTANT,
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    static CARDS: crate::CardTable = crate::CardTable::new(&[&TAX, &SPELL]);
+
+    let deck = &[(2, TAX.name), (1, SPELL.name)];
+    let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [deck, deck]).unwrap();
+    let p = Seat::P0;
+    let mut small = State::new(&t, 37, crate::Profile::EXACT).unwrap();
+    small.board().begin_at(1, p, TurnStep::PrecombatMain);
+    let tax = put(&mut small, &t, p, TAX.name);
+    let card = card_of(&small, &t, tax);
+    tokens(&mut small, p, card, 1);
+    let spell = find(&small, &t, p, SPELL.name);
+    small.board().place(spell, Zone::Hand).unwrap();
+    let color = ManaColor::Blue;
+    let _ = small.add_mana(p, None, color, 200).unwrap();
+    let mut large = small.widen();
+    let _ = large.add_mana(p, None, color, 100).unwrap();
+
+    assert_eq!(
+        next(&mut small, &t, &mut Scratch::new(), &mut Replay),
+        Step::Over(Outcome::Stalled(StallReason::Capacity))
+    );
+    let scratch = &mut Scratch::new();
+    let Step::Decide(d) = next(&mut large, &t, scratch, &mut Replay) else {
+        panic!("the spell should be offered in Large");
+    };
+    let spell = spell.to().unwrap();
+    let choice = (0..u16::try_from(d.len()).unwrap())
+        .map(crate::decision::Choice)
+        .find(|&c| matches!(d.candidates.option(c), Some(crate::Opt::Cast { slot, .. }) if slot == spell))
+        .expect("a cast costing two hundred eighty");
+    crate::apply(&mut large, &t, scratch, &mut Replay, choice);
+    assert_eq!(large.player(p).mana().amounts()[color.index()], 20);
+}
+
+#[test]
+fn a_fixed_base_power_above_i8_max_widens_instead_of_clamping() {
+    use beryl_card::{Colors, Modification, Words};
+
+    let change = Modification::SetBasePt(&Amount::Fixed(200), &Amount::Fixed(1));
+    let chosen = || Colors::NONE;
+    let words = &Words::NONE;
+    assert_eq!(
+        LayerChange::<crate::layout::Small>::resolve(change, Seat::P0, words, chosen),
+        Err(Full)
+    );
+    assert_eq!(
+        LayerChange::<Large>::resolve(change, Seat::P0, words, chosen),
+        Ok(Some(LayerChange::SetBasePt(200, 1)))
+    );
 }

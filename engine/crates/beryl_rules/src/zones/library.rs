@@ -451,7 +451,7 @@ pub(crate) fn put_back_instruction<L: Layout>(
     players: Players,
     count: Amount,
 ) -> Result<Outcome<L>, Stop> {
-    let count = run.scene().amount(count)?;
+    let count = run.scene().byte_amount(count)?;
     let mut put = Bitboard::EMPTY;
     for player in run.in_turn_order(players) {
         let (game, resolution) = run.resolving();
@@ -487,7 +487,7 @@ pub(crate) fn dig_instruction<L: Layout>(
     top: u8,
     rest: LibraryRest,
 ) -> Result<Outcome<L>, Stop> {
-    let look = run.scene().amount(look)?;
+    let look = run.scene().byte_amount(look)?;
     let mut taken = Bitboard::EMPTY;
     for player in run.in_turn_order(players) {
         let (game, resolution) = run.resolving();

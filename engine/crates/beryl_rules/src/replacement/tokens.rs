@@ -7,6 +7,7 @@
 
 use beryl_card::Prompt;
 use beryl_card::prompt::Purpose;
+use beryl_kernel::{Number, UnsignedNumber};
 
 use crate::card::{Ability, AbilityKind, ObjectAbility, Replaced, Replacement, Rewrite};
 use crate::decision::{Decision, DecisionKind, OPTIONS, Opt};
@@ -21,9 +22,9 @@ use crate::table::GameTable;
 /// Token creation proposed before the tokens are made: the proposal that replacement effects
 /// of token creation rewrite ([`tokens`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Tokens {
+pub(crate) struct Tokens<L: Layout> {
     pub controller: Seat,
-    pub count: u8,
+    pub count: L::Count,
     /// True when an effect creates the tokens ("If an effect would create one or more
     /// tokens...").
     pub by_effect: bool,
@@ -35,10 +36,13 @@ pub(crate) struct Tokens {
 /// Gated on [`ReplacementKind::Tokens`]: while no permanent on the battlefield replaces token
 /// creation, the proposal's count is returned after one test of [`State::replacing`].
 ///
-/// [`Full`] if the rewritten number does not fit in a `u8`, if the layout's scratch lists
+/// [`Full`] if the rewritten number does not fit in the layout, if the layout's scratch lists
 /// fill, or if a choice of order stops the run ([`super::answer`]).
 #[inline]
-pub(crate) fn tokens<L: Layout>(game: &mut Game<'_, L>, proposal: Tokens) -> Result<u8, Full> {
+pub(crate) fn tokens<L: Layout>(
+    game: &mut Game<'_, L>,
+    proposal: Tokens<L>,
+) -> Result<L::Count, Full> {
     if !game
         .state()
         .replacing()
@@ -46,7 +50,7 @@ pub(crate) fn tokens<L: Layout>(game: &mut Game<'_, L>, proposal: Tokens) -> Res
     {
         return Ok(proposal.count);
     }
-    if !proposal.by_effect || proposal.count == 0 {
+    if !proposal.by_effect || proposal.count.is_zero() {
         return Ok(proposal.count);
     }
     replaced(game, proposal)
@@ -62,11 +66,11 @@ pub(super) enum Change {
 }
 
 impl Change {
-    /// `n` rewritten, or [`Full`] when the result does not fit in a `u8`.
-    pub(super) fn apply(self, n: u8) -> Result<u8, Full> {
+    /// `n` rewritten, or [`Full`] when the result does not fit in the layout.
+    pub(super) fn apply<N: UnsignedNumber>(self, n: N) -> Result<N, Full> {
         match self {
-            Change::Multiply(m) => n.checked_mul(m).ok_or(Full),
-            Change::Plus(m) => n.checked_add(m).ok_or(Full),
+            Change::Multiply(m) => n.checked_mul(m.into()).ok_or(Full),
+            Change::Plus(m) => n.checked_add(m.into()).ok_or(Full),
         }
     }
 
@@ -134,9 +138,9 @@ pub(super) type Applied<L> =
 /// [CR 616.1f]: https://yawgatog.com/resources/magic-rules/#R6161f
 #[cold]
 #[inline(never)]
-fn replaced<L: Layout>(game: &mut Game<'_, L>, mut p: Tokens) -> Result<u8, Full> {
+fn replaced<L: Layout>(game: &mut Game<'_, L>, mut p: Tokens<L>) -> Result<L::Count, Full> {
     let mut applied = Applied::<L>::default();
-    while p.count > 0 {
+    while !p.count.is_zero() {
         let found = candidates(game.state(), game.table(), p, applied.as_slice())?;
         let Some(c) = choose(game.state, game.sink, p.controller, found.as_slice())? else {
             break;
@@ -152,7 +156,7 @@ fn replaced<L: Layout>(game: &mut Game<'_, L>, mut p: Tokens) -> Result<u8, Full
 fn candidates<L: Layout>(
     s: &State<L>,
     t: &GameTable,
-    p: Tokens,
+    p: Tokens<L>,
     applied: &[Option<(L::Slot, ObjectAbility)>],
 ) -> Result<Candidates<L>, Full> {
     let mut found = Candidates::<L>::default();

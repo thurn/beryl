@@ -88,7 +88,7 @@ pub(crate) fn instruction<L: Layout>(
     players: Players,
     count: Amount,
 ) -> Result<Outcome<L>, Stop> {
-    let count = run.scene().amount(count)?;
+    let count = run.scene().byte_amount(count)?;
     let mut looked = 0;
     for player in run.in_turn_order(players) {
         let (game, resolution) = run.resolving();

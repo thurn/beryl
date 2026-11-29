@@ -7,6 +7,8 @@
 
 use super::{banding, damage};
 use super::{blockers_of, has, in_combat_now};
+use beryl_kernel::{Number as _, UnsignedNumber as _};
+
 use crate::bitboard::Bitboard;
 use crate::card::{Keywords, Prompt, Purpose};
 use crate::continuous::rule_change;
@@ -70,9 +72,9 @@ pub(super) fn assigns_now<L: Layout>(s: &State<L>, slot: L::Slot) -> bool {
 /// this way don't assign combat damage at all."
 ///
 /// [CR 510.1a]: https://yawgatog.com/resources/magic-rules/#R5101a
-pub(super) fn power<L: Layout>(s: &State<L>, slot: L::Slot) -> u8 {
-    use beryl_kernel::Number as _;
-    u8::try_from(s.derived(slot).power.to_i64().max(0)).unwrap_or(u8::MAX)
+pub(super) fn power<L: Layout>(s: &State<L>, slot: L::Slot) -> L::Count {
+    L::Count::try_from_i64(s.derived(slot).power.to_i64().max(0))
+        .expect("positive power fits the layout's count")
 }
 
 /// The damage that would be lethal to a creature: its toughness less the damage already marked on
@@ -80,10 +82,9 @@ pub(super) fn power<L: Layout>(s: &State<L>, slot: L::Slot) -> u8 {
 /// toughness, that creature has been dealt lethal damage". At least 1.
 ///
 /// [CR 120.6]: https://yawgatog.com/resources/magic-rules/#R1206
-pub(super) fn lethal_damage<L: Layout>(s: &State<L>, slot: L::Slot) -> u8 {
-    use beryl_kernel::Number as _;
+pub(super) fn lethal_damage<L: Layout>(s: &State<L>, slot: L::Slot) -> L::Count {
     let left = s.derived(slot).toughness.to_i64() - s.object(slot).damage().to_i64();
-    u8::try_from(left.clamp(1, 255)).unwrap_or(1)
+    L::Count::try_from_i64(left.max(1)).expect("positive toughness fits the layout's count")
 }
 
 /// What an attacker attacks, as a recipient of its damage: nothing once a planeswalker it
@@ -120,7 +121,7 @@ fn next_attacker<L: Layout>(s: &State<L>, done: Bitboard<L::Slot>) -> Option<L::
         s.object(slot).is_blocked()
             && !done.contains(slot)
             && assigns_now(s, slot)
-            && power(s, slot) > 0
+            && !power(s, slot).is_zero()
             && blockers_of(s, slot).count() > 1
     })
 }
@@ -150,7 +151,7 @@ fn next_blocker<L: Layout>(s: &State<L>, done: Bitboard<L::Slot>) -> Option<L::S
         matches!(s.object(slot).combat(), CombatRole::Blocking { attackers, .. } if attackers.is_multiple())
             && !done.contains(slot)
             && assigns_now(s, slot)
-            && power(s, slot) > 0
+            && !power(s, slot).is_zero()
     })
 }
 
@@ -175,10 +176,10 @@ fn division<L: Layout>(
     s: &State<L>,
     source: L::Slot,
     lethal: &[LethalAssignment<L>],
-) -> (Bitboard<L::Slot>, Bitboard<L::Slot>, u32) {
+) -> (Bitboard<L::Slot>, Bitboard<L::Slot>, u64) {
     let killed = lethal_targets(source, lethal);
-    let spent: u32 = killed.sum(|slot| u32::from(lethal_damage(s, slot)));
-    let left = u32::from(power(s, source)) - spent;
+    let spent: u64 = killed.sum(|slot| u64::from(lethal_damage(s, slot).to_u32()));
+    let left = u64::from(power(s, source).to_u32()) - spent;
     (killed, recipients(s, source) & !killed, left)
 }
 
@@ -195,7 +196,7 @@ fn turn_up_assigners<L: Layout>(
 ) -> Result<(), Full> {
     let mut i = 0;
     while let Some(&slot) = s.battlefield().get(i) {
-        if assigns_now(s, slot) && power(s, slot) > 0 {
+        if assigns_now(s, slot) && !power(s, slot).is_zero() {
             crate::objects::face_down::before_use(s, t, sink, slot)?;
         }
         i += 1;
@@ -255,12 +256,12 @@ pub(crate) fn division_decision<L: Layout>(
     lethal_picks: &[LethalAssignment<L>],
 ) -> Result<Decision<L>, Full> {
     let (killed, unpicked, left) = division(s, source, lethal_picks);
-    let absorbable: u32 = unpicked.sum(|slot| u32::from(lethal_damage(s, slot)) - 1);
+    let absorbable: u64 = unpicked.sum(|slot| u64::from(lethal_damage(s, slot).to_u32()) - 1);
     let mut list: L::Queue<Opt<L>, OPTIONS> = Default::default();
     if !killed.is_empty() || left <= absorbable {
         list.push(Opt::Done)?;
     }
-    let more = unpicked.filter(|slot| u32::from(lethal_damage(s, slot)) <= left);
+    let more = unpicked.filter(|slot| u64::from(lethal_damage(s, slot).to_u32()) <= left);
     Candidates::<L>::extend_options(&mut list, collapse(s, more), |out, slot| {
         out.push(Opt::Lethal(slot))
     })?;
@@ -292,8 +293,8 @@ pub fn preferred_damage<L: Layout>(s: &State<L>, d: &Decision<L>) -> Option<(Cho
         return None;
     };
     let (_, unpicked, left) = division(s, *source, chosen.as_slice());
-    let cost: u32 = unpicked.sum(|slot| {
-        let cost = u32::from(lethal_damage(s, slot));
+    let cost: u64 = unpicked.sum(|slot| {
+        let cost = u64::from(lethal_damage(s, slot).to_u32());
         if cost <= left { cost } else { 0 }
     });
     let picks = options.iter().enumerate().filter_map(|(i, option)| {
@@ -353,7 +354,7 @@ pub(crate) fn divide<L: Layout>(
 struct Assignment<L: Layout = Small> {
     source: ObjectRef<L>,
     to: Option<Recipient<L>>,
-    amount: u8,
+    amount: L::Count,
 }
 
 /// Deals the combat damage assigned in this step.
@@ -388,12 +389,12 @@ fn assign<L: Layout>(
             continue;
         }
         let amount = power(s, slot);
-        if amount == 0 {
+        if amount.is_zero() {
             continue;
         }
         let o = s.object(slot);
         let source = s.object_ref(slot);
-        let mut push = |to: Recipient<L>, amount: u8| {
+        let mut push = |to: Recipient<L>, amount: L::Count| {
             assigned.push(Assignment {
                 source,
                 to: Some(to),
@@ -443,7 +444,7 @@ fn assign<L: Layout>(
                     excess
                 };
                 if let Some(to) = attacked(s, *target)
-                    && excess > 0
+                    && !excess.is_zero()
                 {
                     push(to, excess)?;
                 }
@@ -462,6 +463,8 @@ fn assign<L: Layout>(
     }
     Ok(assigned)
 }
+
+type Shares<L> = <L as Layout>::Queue<(<L as Layout>::Slot, <L as Layout>::Count), BATTLEFIELD>;
 
 /// Assigns lethal damage to the chosen creatures and distributes any remainder in battlefield
 /// order. Slots reflect the deal and shuffles, so ordering by slot would make the outcome depend
@@ -483,11 +486,11 @@ fn assign<L: Layout>(
 fn divide_among<L: Layout>(
     s: &State<L>,
     recipients: Bitboard<L::Slot>,
-    mut left: u8,
+    mut left: L::Count,
     trample: bool,
     killed: Bitboard<L::Slot>,
-) -> (L::Queue<(L::Slot, u8), BATTLEFIELD>, u8) {
-    let mut out: L::Queue<(L::Slot, u8), BATTLEFIELD> = Default::default();
+) -> (Shares<L>, L::Count) {
+    let mut out: Shares<L> = Default::default();
     let entered = |set: Bitboard<L::Slot>| {
         s.battlefield()
             .iter()
@@ -504,14 +507,14 @@ fn divide_among<L: Layout>(
     }
     if let Some(first) = out.as_mut_slice().first_mut() {
         first.1 += left;
-        return (out, 0);
+        return (out, L::Count::ZERO);
     }
     for b in entered(recipients & !killed) {
-        let n = (lethal_damage(s, b) - 1).min(left);
+        let n = (lethal_damage(s, b) - L::Count::ONE).min(left);
         left -= n;
-        if n > 0 {
+        if !n.is_zero() {
             out.push_bounded((b, n));
         }
     }
-    (out, 0)
+    (out, L::Count::ZERO)
 }

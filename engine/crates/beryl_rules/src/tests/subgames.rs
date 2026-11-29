@@ -28,11 +28,11 @@ impl CustomBody for PlaySubgame {
     };
 
     fn resolve<L: Layout>(game: &mut Game<'_, L>, resolution: &mut Resolution<'_, L>) -> Flow {
-        life::gain(game, resolution.controller(), 1)?;
+        life::gain(game, resolution.controller(), L::Life::from(1_u8))?;
         let result = resolution.play_subgame(game)?;
         for player in game.state().players().in_seat_order() {
             if result != Outcome::Win(player) {
-                life::lose(game, player, 4)?;
+                life::lose(game, player, L::Life::from(4_u8))?;
             }
         }
         Ok(())

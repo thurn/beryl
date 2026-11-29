@@ -13,8 +13,9 @@ use beryl_card::{
 };
 
 use crate::fit::{Misfit, fits_number};
+use crate::fixed::Full;
 use crate::ids::Seat;
-use crate::layout::{Layout, Number, SignedNumber, Small};
+use crate::layout::{Layout, Number, Small};
 use crate::relayout::number;
 
 /// A change to a permanent in a layer, with every word of the card that wrote it settled:
@@ -111,7 +112,8 @@ impl<L: Layout> LayerChange<L> {
     /// `chosen()`, the color chosen for the object with the ability, read only for a part
     /// that names it. None only for a part with an amount that is not a number, which a
     /// resolving effect settles as it begins and a static ability reads as its layer applies
-    /// ([`LayerChange::Read`]). Every caller that turns a part of an effect into a change
+    /// ([`LayerChange::Read`]). A fixed power or toughness that does not fit returns
+    /// [`Full`]. Every caller that turns a part of an effect into a change
     /// calls this, so that the layers, the reach into other zones and the order of
     /// permanents entering together never disagree about a part.
     #[inline]
@@ -120,8 +122,8 @@ impl<L: Layout> LayerChange<L> {
         you: Seat,
         words: &Words,
         chosen: impl FnOnce() -> Colors,
-    ) -> Option<LayerChange<L>> {
-        Some(match modification {
+    ) -> Result<Option<LayerChange<L>>, Full> {
+        Ok(Some(match modification {
             Modification::Control => LayerChange::Control(you),
             Modification::AddTypes(types) => LayerChange::AddTypes(types),
             Modification::RemoveTypes(types) => LayerChange::RemoveTypes(types),
@@ -141,8 +143,8 @@ impl<L: Layout> LayerChange<L> {
             Modification::LoseAbility(ability) => LayerChange::LoseAbility(ability),
             Modification::SetBasePt(&Amount::Fixed(power), &Amount::Fixed(toughness)) => {
                 LayerChange::SetBasePt(
-                    L::Pt::from_u8_saturating(power),
-                    L::Pt::from_u8_saturating(toughness),
+                    L::Pt::try_from_i64(power.into()).ok_or(Full)?,
+                    L::Pt::try_from_i64(toughness.into()).ok_or(Full)?,
                 )
             }
             Modification::AddChosenColor => LayerChange::AddColors(chosen()),
@@ -154,7 +156,7 @@ impl<L: Layout> LayerChange<L> {
             | Modification::SetPt(..)
             | Modification::SetBasePt(..)
             | Modification::Lend(_) => {
-                return None;
+                return Ok(None);
             }
             Modification::ModifyPt(power, toughness) => {
                 LayerChange::ModifyPt(L::Pt::from(power), L::Pt::from(toughness))
@@ -164,7 +166,7 @@ impl<L: Layout> LayerChange<L> {
                 LayerChange::AddProtection(colors.read(words))
             }
             Modification::GrantEscape => LayerChange::GrantEscape,
-        })
+        }))
     }
 
     /// The layer or sublayer it applies in

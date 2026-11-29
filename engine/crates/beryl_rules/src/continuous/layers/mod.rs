@@ -582,7 +582,7 @@ fn list_static<L: Layout>(
         // layer applies is named by the ability that says it. The card table refuses a
         // granted ability with one (`Unapplied::GrantedAmount`).
         changes[usize::from(part)] =
-            LayerChange::resolve(modification, you, &words, || s.chosen_color(slot))
+            LayerChange::resolve(modification, you, &words, || s.chosen_color(slot))?
                 .unwrap_or_else(|| {
                     debug_assert_eq!(on.order & GRANTED, 0);
                     let ability = AbilityIx::new(on.order & !merged::MERGED);

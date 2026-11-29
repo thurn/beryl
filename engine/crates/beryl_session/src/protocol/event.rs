@@ -110,7 +110,7 @@ fn counters_event<L: Layout>(e: &Event<L>) -> GameEvent {
         } => GameEvent::CountersAdded {
             slot: ObjectId(object.slot.num()),
             counter: kind.into(),
-            amount,
+            amount: beryl_engine::UnsignedNumber::to_u8_saturating(amount),
         },
         Event::CountersRemoved {
             object,
@@ -119,7 +119,7 @@ fn counters_event<L: Layout>(e: &Event<L>) -> GameEvent {
         } => GameEvent::CountersRemoved {
             slot: ObjectId(object.slot.num()),
             counter: kind.into(),
-            amount,
+            amount: beryl_engine::UnsignedNumber::to_u8_saturating(amount),
         },
         _ => unreachable!("a counters event"),
     }
@@ -340,7 +340,7 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
         } => GameEvent::Damage {
             source: ObjectId(source.slot.num()),
             to: recipient(obs, to),
-            amount,
+            amount: beryl_engine::UnsignedNumber::to_u8_saturating(amount),
             combat,
         },
         Event::Draw { .. }
@@ -372,11 +372,11 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
         },
         Event::LifeGain { player, amount } => GameEvent::LifeGain {
             player: side(player),
-            amount,
+            amount: u8::try_from(beryl_engine::Number::to_i64(amount)).unwrap_or(u8::MAX),
         },
         Event::LifeLoss { player, amount } => GameEvent::LifeLoss {
             player: side(player),
-            amount,
+            amount: beryl_engine::SignedNumber::to_i16_saturating(amount),
         },
         Event::CountersAdded { .. } | Event::CountersRemoved { .. } => counters_event(e),
         Event::Tap { object } => GameEvent::Tap {

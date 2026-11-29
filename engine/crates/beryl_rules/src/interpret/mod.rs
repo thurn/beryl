@@ -345,7 +345,7 @@ pub(crate) fn amount_of<L: Layout>(
 ) -> Result<u8, Full> {
     let (card, face) = s.definition(slot).record(t);
     let subject = ability_of(s, slot, card, face, TriggeredAbility::default());
-    without_resolution(s, t, &subject, |scene| scene.amount(amount))
+    without_resolution(s, t, &subject, |scene| scene.byte_amount(amount))
 }
 
 /// Whether `condition` holds for the permanent in `slot` as "this" and its controller as

@@ -85,8 +85,8 @@ fn with_permanent_of(card: &'static str) -> (GameTable, State) {
 }
 
 /// {`generic`}{U}.
-fn blue(generic: u8) -> ManaCost {
-    ManaCost::new(generic, [0, 1, 0, 0, 0, 0])
+fn blue(generic: u64) -> ManaCost<u64> {
+    ManaCost::new(0, [0, 1, 0, 0, 0, 0]).map_generic(|_| generic)
 }
 
 /// A reduction takes generic mana only, and never below none ([CR 601.2f]): "If the mana
@@ -122,7 +122,10 @@ fn an_increase_is_for_the_players_and_spells_it_names() {
 fn a_floor_makes_up_the_total_in_generic_mana() {
     let (t, s) = with_permanent_of("Test Floor");
     let cost = |player, cost| rule_change::spell_cost(&s, &t, player, &SORCERY, cost);
-    assert_eq!(cost(Seat::P1, ManaCost::NONE), ManaCost::generic(3));
+    assert_eq!(
+        cost(Seat::P1, ManaCost::default()),
+        ManaCost::generic(3).map_generic(u64::from)
+    );
     assert_eq!(cost(Seat::P0, blue(0)), blue(2));
     assert_eq!(cost(Seat::P0, blue(2)), blue(2));
     assert_eq!(cost(Seat::P0, blue(4)), blue(4));

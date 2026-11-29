@@ -14,7 +14,7 @@ use crate::table::GameTable;
 use super::super::CLASSES;
 use super::super::remembered::Paying;
 use super::super::sources::Sources;
-use super::super::units::Units;
+use super::super::units::Supply;
 use super::pays_from_state_with;
 
 /// The most objects that make mana [`pays_with_objects`] tries both as mana sources and as
@@ -48,7 +48,7 @@ pub(in crate::mana) fn pays_with_objects<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    cost: ManaCost,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
     objects: Bitboard<L::Slot>,
@@ -66,8 +66,8 @@ pub(in crate::mana) fn pays_with_objects<L: Layout>(
         .chain(all.extras.iter().map(|e| e.members))
         .fold(Bitboard::EMPTY, |m, members| m | members);
     let objects = objects & !exclude;
-    let spare = (objects & !makers).fold(Units::NONE, |mut u, slot| {
-        u.add(kinds(slot), 1);
+    let spare = (objects & !makers).fold(Supply::<L>::NONE, |mut u, slot| {
+        u.add(kinds(slot), 1_u8.into());
         u
     });
     let (both, len) = (objects & makers).fold(
@@ -82,14 +82,14 @@ pub(in crate::mana) fn pays_with_objects<L: Layout>(
         },
     );
     let both = &both[..len];
-    let pool = s.player(player).mana().amounts_u8();
+    let pool = s.player(player).mana().amounts();
     (0u32..1 << len).any(|tapped| {
         let mut out = exclude;
         let mut spare = spare;
         for (i, &slot) in both.iter().enumerate() {
             if tapped & (1 << i) != 0 {
                 out.insert(slot);
-                spare.add(kinds(slot), 1);
+                spare.add(kinds(slot), 1_u8.into());
             }
         }
         let fewer;

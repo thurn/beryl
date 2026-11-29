@@ -2,6 +2,8 @@
 //!
 //! Implements: none. Supports `pay::pay` and `pay::activate`: the manual choice of mana sources.
 
+use beryl_kernel::Number as _;
+
 use crate::bitboard::Bitboard;
 use crate::card::{ManaColor, ManaCost};
 use crate::decision::{OPTIONS, Opt};
@@ -24,11 +26,11 @@ use super::{CLASSES, KINDS, Taps};
 ///
 /// Floating mana of a kind is one option, whether it is unrestricted or mana that remembers
 /// the payment accepts: [`manual_pay`] spends the unrestricted first.
-pub(crate) fn manual_options<L: Layout>(
+pub(crate) fn manual_options<L: Layout, N: beryl_kernel::UnsignedNumber>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    remaining: ManaCost,
+    remaining: ManaCost<N>,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
 ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
@@ -42,28 +44,28 @@ pub(crate) fn manual_options<L: Layout>(
 /// (`casting::outlets`).
 #[cold]
 #[inline(never)]
-pub(crate) fn manual_candidates<L: Layout>(
+pub(crate) fn manual_candidates<L: Layout, N: beryl_kernel::UnsignedNumber>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    remaining: ManaCost,
+    remaining: ManaCost<N>,
     paying: Paying<L>,
 ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
     list(s, t, player, remaining, Bitboard::EMPTY, paying, false)
 }
 
 /// [`manual_options`], with the test that the rest stays payable if `filtered`.
-fn list<L: Layout>(
+fn list<L: Layout, N: beryl_kernel::UnsignedNumber>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    remaining: ManaCost,
+    remaining: ManaCost<N>,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
     filtered: bool,
 ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
     let sources = Sources::of(s, t, player, exclude, paying)?;
-    let pool = s.player(player).mana().amounts_u8();
+    let pool = s.player(player).mana().amounts();
     let rich =
         t.can_either(Capability::PricedMana, Capability::ManaChanges) && !sources.extras.is_empty();
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
@@ -75,8 +77,8 @@ fn list<L: Layout>(
         pay_unit(&mut rest, kind);
         let mut after = pool;
         let mut spent = 0;
-        if pool[kind] > 0 {
-            after[kind] -= 1;
+        if !pool[kind].is_zero() {
+            after[kind] -= L::Mana::ONE;
         } else if let Some(i) =
             (sources.remembered().iter()).position(|&(_, k, _)| usize::from(k) == kind)
         {
@@ -120,12 +122,12 @@ fn list<L: Layout>(
                 let mut rest = remaining;
                 pay_unit(&mut rest, kind);
                 let mut after = pool;
-                after[kind] = after[kind].checked_add(c.amount - 1).ok_or(Full)?;
+                after[kind] = after[kind].checked_add((c.amount - 1).into()).ok_or(Full)?;
                 ok = sources.units(after, &taps).pays(rest) || pays_rich(after, rest);
             }
             if !ok && !c.is_restricted() {
                 let mut after = pool;
-                after[kind] = after[kind].checked_add(c.amount).ok_or(Full)?;
+                after[kind] = after[kind].checked_add(c.amount.into()).ok_or(Full)?;
                 ok = pays_rich(after, remaining);
             }
             if !ok {
@@ -153,15 +155,15 @@ fn list<L: Layout>(
 /// Performs a manual payment option, returning what remains to pay and the kind of the mana
 /// it paid with, or `None` when the option only added mana to the pool (such as activating a
 /// priced mana source or floating mana for its price).
-pub(crate) fn manual_pay<L: Layout>(
+pub(crate) fn manual_pay<L: Layout, N: beryl_kernel::UnsignedNumber>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    mut remaining: ManaCost,
+    mut remaining: ManaCost<N>,
     option: Opt<L>,
     paying: Paying<L>,
-) -> Result<(ManaCost, Option<ManaColor>), Full> {
+) -> Result<(ManaCost<N>, Option<ManaColor>), Full> {
     let made = s.player(player).remembered_mana().len();
     let rich = t.can_either(Capability::PricedMana, Capability::ManaChanges);
     let color = match option {
@@ -235,7 +237,7 @@ pub(crate) fn manual_pay<L: Layout>(
         // A restricted ability made it: the mana that remembers, last in the pool.
         remembered::spend(s, t, player, pool - 1, paying)?;
     } else if !beryl_kernel::Number::is_zero(s.player(player).mana()[color]) {
-        s.spend_mana(player, color, 1);
+        s.spend_mana(player, color, L::Mana::ONE);
     } else {
         let accepted = remembered::accepted_entries(s, t, player, paying);
         let &(at, ..) = (accepted.iter())

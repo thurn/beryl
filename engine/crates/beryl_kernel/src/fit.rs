@@ -11,7 +11,7 @@ use crate::decision::{Candidates, Opt};
 use crate::ids::{CardId, Seat, SlotId, SlotPlace};
 use crate::layout::{Item, Layout, Number, Queue, Table};
 use crate::object::{Derived, Object};
-use crate::pending::{Pending, Resolving, hidden_pick_of};
+use crate::pending::{CastStep, Pending, Resolving, hidden_pick_of};
 use crate::player::Player;
 use crate::relayout::Relayout;
 use crate::stack::{SpentMana, StackEntry};
@@ -308,9 +308,15 @@ impl<L: Layout> State<L> {
                 entry.targets.len(),
                 capacity(|e: &StackEntry<M>| &e.targets),
             )?;
+            if let Some(info) = entry.info() {
+                fits_number::<M::Count>("trigger amount", info.amount.to_i64())?;
+            }
             if M::Spent::of(entry.spent_on_x()).is_none() {
                 return Err(Misfit::SpentOnX);
             }
+        }
+        for pending in triggers.iter().chain(delayed.iter()) {
+            fits_number::<M::Count>("trigger amount", pending.info.amount.to_i64())?;
         }
         for row in last_known.iter() {
             row.copiable.fits::<M>()?;
@@ -354,11 +360,33 @@ impl<L: Layout> State<L> {
                 lethal.len(),
                 <M::Queue<crate::pending::LethalAssignment<M>, 32> as Queue<_>>::CAPACITY,
             ),
-            Pending::ExactCombatDamage(dividing) => room(
-                "combat damage shares",
-                dividing.shares.len(),
-                <M::Queue<crate::pending::DamageShare<M>, 32> as Queue<_>>::CAPACITY,
-            ),
+            Pending::ExactCombatDamage(dividing) => {
+                room(
+                    "combat damage shares",
+                    dividing.shares.len(),
+                    <M::Queue<crate::pending::DamageShare<M>, 32> as Queue<_>>::CAPACITY,
+                )?;
+                fits_number::<M::Count>("remaining combat damage", dividing.remaining.to_i64())?;
+                for share in dividing.shares.iter() {
+                    fits_number::<M::Count>("assigned combat damage", share.amount.to_i64())?;
+                }
+                Ok(())
+            }
+            Pending::Casting(casting) => {
+                let remaining = match casting.step {
+                    CastStep::Manual { remaining } => Some(remaining),
+                    CastStep::Outlet { remaining, .. } => remaining,
+                    CastStep::X
+                    | CastStep::TargetCount
+                    | CastStep::Target { .. }
+                    | CastStep::Plan
+                    | CastStep::Objects(_) => None,
+                };
+                if let Some(cost) = remaining {
+                    fits_number::<M::Mana>("remaining mana cost", cost.generic.to_i64())?;
+                }
+                Ok(())
+            }
             Pending::None
             | Pending::PlayOrDraw { .. }
             | Pending::Mulligans
@@ -367,7 +395,6 @@ impl<L: Layout> State<L> {
             | Pending::EnterPayingLife { .. }
             | Pending::DeclareAttackers { .. }
             | Pending::DeclareBlockers { .. }
-            | Pending::Casting(_)
             | Pending::TurningFaceUp { .. }
             | Pending::OrderEntered { .. }
             | Pending::EnterChoosing { .. }

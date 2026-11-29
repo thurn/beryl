@@ -689,7 +689,7 @@ impl<L: Layout> Runner<L> {
         Some(crate::DamageChoice {
             source: self.name(dividing.source),
             recipient: self.name(recipient),
-            remaining: dividing.remaining,
+            remaining: beryl_engine::UnsignedNumber::to_u32(dividing.remaining),
             recipients: dividing.recipients.count(),
         })
     }

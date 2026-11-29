@@ -85,10 +85,7 @@ pub(crate) fn reference_outlets<L: Layout>(
     if permanents.len() > MOST_PERMANENTS {
         return None;
     }
-    let mut pool = Vec::new();
-    for (k, &n) in s.player(player).mana().amounts_u8().iter().enumerate() {
-        pool.extend(std::iter::repeat_n(1u8 << k, usize::from(n)));
-    }
+    let pool = pool_units(s, player)?;
     let status: Vec<u8> = (permanents.iter())
         .map(|p| u8::from(s.object(p.slot).is_tapped()))
         .collect();
@@ -101,6 +98,20 @@ pub(crate) fn reference_outlets<L: Layout>(
         seen: BTreeSet::new(),
     };
     search.search(&status, pool, Vec::new())
+}
+
+/// Unrestricted mana as individual units for the exhaustive references, which skip
+/// pools larger than their search can enumerate.
+pub(super) fn pool_units<L: Layout>(s: &State<L>, player: Seat) -> Option<Vec<u8>> {
+    let mut pool = Vec::new();
+    for (k, &n) in s.player(player).mana().amounts().iter().enumerate() {
+        let n = beryl_kernel::UnsignedNumber::to_usize(n);
+        if n > 512 {
+            return None;
+        }
+        pool.extend(std::iter::repeat_n(1u8 << k, n));
+    }
+    Some(pool)
 }
 
 /// The permanent in `slot` as the brute force reads it: `None` for a mana ability it does not

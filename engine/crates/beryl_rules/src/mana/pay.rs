@@ -2,6 +2,8 @@
 //!
 //! Implements: CR 605.3
 
+use beryl_kernel::{Number as _, UnsignedNumber};
+
 use crate::bitboard::Bitboard;
 use crate::card::{
     Ability, AbilityIx, CostAction, FaceAbility, FaceIx, Hybrid, INTRINSIC_MANA, ManaColor,
@@ -11,9 +13,7 @@ use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
 use crate::layout::{Layout, Queue, Table};
 use crate::replacement::event::{self, Sink};
-use crate::state::{
-    AbilityRef, ManaAmounts, PendingTrigger, State, TriggeredAbility, Zone, ZoneKey,
-};
+use crate::state::{AbilityRef, PendingTrigger, State, TriggeredAbility, Zone, ZoneKey};
 use crate::table::{Capability, GameTable, is_instant_mana, is_sacrificed, is_simple};
 use beryl_kernel::reference::Permanent;
 
@@ -40,11 +40,11 @@ pub(crate) fn pay<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    cost: ManaCost,
+    cost: ManaCost<impl UnsignedNumber>,
     exclude: Bitboard<L::Slot>,
     plan: &Plan<L>,
     paying: Paying<L>,
-) -> Result<ManaAmounts, Full> {
+) -> Result<[L::Mana; KINDS], Full> {
     sink.together();
     let paid = pay_whole(s, t, sink, player, cost, exclude, plan, paying);
     sink.apart();
@@ -53,9 +53,9 @@ pub(crate) fn pay<L: Layout>(
 
 /// One unit of a payment: `n` mana, all of one kind among `kinds`, from `from`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-struct Unit<S> {
+struct Unit<S, N> {
     kinds: u8,
-    n: u8,
+    n: N,
     from: From<S>,
 }
 
@@ -82,11 +82,11 @@ fn pay_whole<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    cost: ManaCost,
+    cost: ManaCost<impl UnsignedNumber>,
     exclude: Bitboard<L::Slot>,
     plan: &Plan<L>,
     paying: Paying<L>,
-) -> Result<ManaAmounts, Full> {
+) -> Result<[L::Mana; KINDS], Full> {
     if plan.sequence.is_some() {
         return super::rich::pay(s, t, sink, player, cost, exclude, plan, paying);
     }
@@ -107,11 +107,11 @@ fn pay_with_memory<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    cost: ManaCost,
+    cost: ManaCost<impl UnsignedNumber>,
     plan: &Plan<L>,
     paying: Paying<L>,
     sources: &Sources<L>,
-) -> Result<ManaAmounts, Full> {
+) -> Result<[L::Mana; KINDS], Full> {
     pay_units::<L, true>(s, t, sink, player, cost, plan, paying, sources)
 }
 
@@ -125,18 +125,18 @@ fn pay_units<L: Layout, const MEMORY: bool>(
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    cost: ManaCost,
+    cost: ManaCost<impl UnsignedNumber>,
     plan: &Plan<L>,
     paying: Paying<L>,
     sources: &Sources<L>,
-) -> Result<ManaAmounts, Full> {
+) -> Result<[L::Mana; KINDS], Full> {
     let total = cost.total(0);
     let remembered = if MEMORY {
         plan.remembered.count_ones()
     } else {
         0
     };
-    let must: u32 = plan.spend.iter().map(|&n| u32::from(n)).sum::<u32>()
+    let must: u32 = plan.spend.iter().map(|&n| n.to_u32()).sum::<u32>()
         + remembered
         + sources
             .classes()
@@ -147,22 +147,14 @@ fn pay_units<L: Layout, const MEMORY: bool>(
             .sum::<u32>();
     let fixed = fixed_units::<L, MEMORY>(sources, plan);
     let (spent, _) = spent_by_class(sources, plan, total - must, cost, fixed);
-    let mut units: L::Queue<Unit<L::Slot>, 64> = Default::default();
-    for (k, &n) in plan.spend.iter().enumerate() {
-        for _ in 0..n {
-            units.push(Unit {
-                kinds: 1 << k,
-                n: 1,
-                from: From::Pool,
-            })?;
-        }
-    }
+    let mut units: L::Queue<Unit<L::Slot, L::Mana>, 64> = Default::default();
+    push_pool::<L>(&mut units, plan.spend)?;
     if MEMORY {
         for (i, &(at, kind, _)) in sources.remembered().iter().enumerate() {
             if plan.remembered & (1 << i) != 0 {
                 units.push(Unit {
                     kinds: 1 << kind,
-                    n: 1,
+                    n: L::Mana::ONE,
                     from: From::Remembered(at),
                 })?;
             }
@@ -183,7 +175,11 @@ fn pay_units<L: Layout, const MEMORY: bool>(
         if c.amount == 1 {
             for &slot in tapped.iter() {
                 let (kinds, from) = (c.kinds, from(slot));
-                units.push(Unit { kinds, n: 1, from })?;
+                units.push(Unit {
+                    kinds,
+                    n: L::Mana::ONE,
+                    from,
+                })?;
             }
         } else {
             // Spread the spent units as `spent_by_class` counted them.
@@ -194,7 +190,11 @@ fn pay_units<L: Layout, const MEMORY: bool>(
                 let here = (rest - later).min(u32::from(c.amount));
                 let n = u8::try_from(here).unwrap_or(c.amount);
                 let (kinds, from) = (c.kinds, from(slot));
-                units.push(Unit { kinds, n, from })?;
+                units.push(Unit {
+                    kinds,
+                    n: n.into(),
+                    from,
+                })?;
                 rest -= here;
             }
         }
@@ -210,11 +210,11 @@ fn pay_units<L: Layout, const MEMORY: bool>(
             }
         }
     }
-    let mut spent = [0; KINDS];
+    let mut spent = [L::Mana::ZERO; KINDS];
     for (unit, &kind) in units.iter().zip(kinds.iter()) {
         let kind = kind.unwrap_or_else(|| lowest_kind(unit.kinds));
         let color = ManaColor::ALL[kind];
-        spent[kind] += unit.n;
+        spent[kind] = spent[kind].checked_add(unit.n).ok_or(Full)?;
         match unit.from {
             From::Remembered(_) => {}
             From::Restricted(slot) => {
@@ -230,8 +230,38 @@ fn pay_units<L: Layout, const MEMORY: bool>(
             From::Pool => s.spend_mana(player, color, unit.n),
         }
     }
-    debug_assert_eq!(s.player(player).mana().amounts_u8(), plan.left);
+    debug_assert_eq!(s.player(player).mana().amounts(), plan.left);
     Ok(spent)
+}
+
+/// For a wide payment, a pool bucket can be kept together because all of its mana is
+/// the same color. Small keeps its original unit order.
+#[inline]
+fn push_pool<L: Layout>(
+    units: &mut L::Queue<Unit<L::Slot, L::Mana>, 64>,
+    spend: [L::Mana; KINDS],
+) -> Result<(), Full> {
+    for (k, &n) in spend.iter().enumerate() {
+        if n.is_zero() {
+            continue;
+        }
+        if std::mem::size_of::<L::Mana>() == 1 {
+            for _ in 0..n.to_u32() {
+                units.push(Unit {
+                    kinds: 1 << k,
+                    n: L::Mana::ONE,
+                    from: From::Pool,
+                })?;
+            }
+        } else {
+            units.push(Unit {
+                kinds: 1 << k,
+                n,
+                from: From::Pool,
+            })?;
+        }
+    }
+    Ok(())
 }
 
 /// The source in `slot`, which a payment's plan or option names from the battlefield as it is.
@@ -261,11 +291,11 @@ pub(super) fn human_taps<L: Layout>(
 
 /// One augmenting-path step of [`assign`]: finds a unit slot for symbol `sym`, each symbol
 /// the kinds that may pay it.
-fn augment<S: SlotId>(
+fn augment<S: SlotId, N>(
     sym: usize,
     symbols: &[u8],
     slots: &[usize],
-    units: &[Unit<S>],
+    units: &[Unit<S, N>],
     owner: &mut [Option<usize>],
     seen: &mut [bool],
 ) -> bool {
@@ -293,8 +323,8 @@ fn augment<S: SlotId>(
 /// few symbols a cost has. `MEMORY` names [`pay_with_memory`]'s copy apart from
 /// [`pay_whole`]'s, so that each is inlined into its one caller.
 fn assign<L: Layout, const MEMORY: bool>(
-    cost: ManaCost,
-    units: &[Unit<L::Slot>],
+    cost: ManaCost<impl UnsignedNumber>,
+    units: &[Unit<L::Slot, L::Mana>],
     kinds: &mut L::Queue<Option<usize>, 64>,
 ) -> Result<(), Full> {
     // Each symbol as the kinds that may pay it.
@@ -310,7 +340,7 @@ fn assign<L: Layout, const MEMORY: bool>(
     // A unit of several mana pays as many symbols, all of one kind: split it into slots.
     let mut slots: L::Queue<usize, 64> = Default::default();
     for (u, unit) in units.iter().enumerate() {
-        for _ in 0..unit.n {
+        for _ in 0..unit.n.to_usize().min(symbols.len()) {
             slots.push(u)?;
         }
     }

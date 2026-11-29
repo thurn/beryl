@@ -233,7 +233,7 @@ fn due<L: Layout>(
     let info = TriggerInfo {
         object: None,
         player: of.controller.seat(),
-        amount: 0,
+        amount: L::Count::default(),
     };
     let pending = PendingTrigger { of, info };
     let holds = *answer.get_or_insert_with(|| crate::interpret::holds(s, t, &pending, condition));

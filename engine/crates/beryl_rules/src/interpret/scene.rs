@@ -8,11 +8,13 @@
 //!
 //! Implements: CR 107.1a, CR 107.1b, CR 109.5, CR 608.2h
 
-use beryl_card::{Amount, CastingKind, Condition, Objects, Players, SpecIx, Types, Words};
+mod amounts;
+
+use beryl_card::{CastingKind, Condition, Objects, Players, SpecIx, Words};
+use beryl_kernel::Number as _;
 use beryl_kernel::chosen::ChosenValue;
 use beryl_kernel::memos::LinkKind;
 use beryl_kernel::reference::Current;
-use beryl_kernel::{Number as _, SignedNumber as _, UnsignedNumber as _};
 
 use crate::PlayerSet;
 use crate::bitboard::Bitboard;
@@ -26,8 +28,8 @@ use crate::objects::linked;
 use crate::query::Copiable;
 use crate::stack::trigger::entered_with;
 use crate::state::{
-    AbilityRef, AbilityTarget, Count, CountersHeld, ObjectRef, PendingTrigger, State, TARGETS,
-    Target, TargetPlace, TargetPlaces, Tracker, Zone, ZoneKey, placed,
+    AbilityTarget, Count, CountersHeld, ObjectRef, PendingTrigger, State, TARGETS, Target,
+    TargetPlace, TargetPlaces, Tracker, Zone, ZoneKey, placed,
 };
 use crate::table::GameTable;
 
@@ -535,152 +537,20 @@ impl<L: Layout> Scene<'_, L> {
         }
     }
 
-    /// The total of `of` over the objects `objects` names, the targets the effect has moved
-    /// among them (CR 608.2h).
-    fn total(
-        &self,
-        objects: Objects,
-        of: impl Fn(&Self, L::Slot) -> i32,
-        known: impl Fn(&Known<L>) -> i32,
-    ) -> i32 {
-        let here: i32 = self.objects(objects).sum(|slot| of(self, slot));
-        here + self.moved(objects).map(known).sum::<i32>()
-    }
-
-    /// The value of `amount` read with `player` in the place of "you" ([`Amount::Most`]):
-    /// against this scene, as that player's.
-    fn value_for(&self, player: Seat, amount: Amount) -> i32 {
-        let subject = PendingTrigger {
-            of: AbilityRef {
-                controller: player.into(),
-                ..self.subject.of
-            },
-            ..*self.subject
-        };
-        let theirs = Scene {
-            s: self.s,
-            t: self.t,
-            subject: &subject,
-            costs: self.costs,
-            x: self.x,
-            targets: self.targets,
-            registers: self.registers,
-            words: self.words,
-        };
-        theirs.value(amount)
-    }
-
-    /// The value of `amount` before it is used, which may be below zero.
-    pub(crate) fn value(&self, amount: Amount) -> i32 {
-        match amount {
-            Amount::Fixed(n) => i32::from(n),
-            Amount::X => i32::from(self.x),
-            Amount::ThatMany => self.registers.outcome.number.to_i32_saturating(),
-            // CR 608.2h: settled once, as the effect that made the delayed ability was
-            // applied.
-            // What a delayed trigger carries, or what a "when you cast" ability kept as it
-            // triggered (`trigger::fires`), which the card table allows in no other ability.
-            Amount::Carried | Amount::SpellsCastBefore => i32::from(self.subject.info.amount),
-            // Of those the instruction acted on, the ones each of the players controlled
-            // as it set out to (CR 608.2h).
-            Amount::ThoseOf(players) => {
-                let (who, those) = (self.players(players), self.registers.outcome.objects);
-                let theirs = |player: Seat| self.registers.controlled[player.index()] & those;
-                let each = who.in_seat_order();
-                each.map(|player| theirs(player).count().cast_signed())
-                    .sum()
-            }
-            Amount::Count(objects) => self.objects(*objects).count().cast_signed(),
-            Amount::Times(n, amount) => i32::from(n) * self.value(*amount),
-            Amount::Plus(n, amount) => self.value(*amount) + i32::from(n),
-            Amount::Half { of, round_up } => round_half(self.value(*of), round_up),
-            // See CR 300.1: each card type once, among the cards: a token is none (see CR 108.2).
-            // A union of types, the same in any order the cards are read.
-            Amount::CardTypesAmong(objects) => {
-                let types = self
-                    .objects(*objects)
-                    .filter(|slot| !self.s.object(slot).is_token())
-                    .fold(Types::NONE, |types, slot| {
-                        types.union(self.s.types(self.t, slot))
-                    });
-                types.0.count_ones().cast_signed()
-            }
-            // See CR 119.1: a player's life total, which may be below zero.
-            Amount::Life(players) => {
-                let who = self.players(players);
-                let players = who.in_seat_order();
-                players.map(|p| self.s.player(p).life().to_i32()).sum()
-            }
-            // Counted for each player this turn, in a game with a card that reads the count
-            // (`beryl_kernel`'s `Capability::SpellsCast` and `Capability::CardsDrawn`).
-            Amount::SpellsCast(players) => self.counted(players, Count::SpellsCast),
-            Amount::CardsDrawn(players) => self.counted(players, Count::CardsDrawn),
-            Amount::Most(players, amount) => {
-                let who = self.players(players);
-                let each = who.in_seat_order();
-                each.map(|player| self.value_for(player, *amount))
-                    .max()
-                    .unwrap_or(0)
-            }
-            Amount::Power(objects) => self.total(
-                objects,
-                |scene, slot| scene.s.power(scene.t, slot).to_i32(),
-                |known| known.power.to_i32(),
-            ),
-            Amount::Toughness(objects) => self.total(
-                objects,
-                |scene, slot| scene.s.toughness(scene.t, slot).to_i32(),
-                |known| known.toughness.to_i32(),
-            ),
-            // See CR 608.2h: "if it’s no longer in that zone ... the effect uses the
-            // object’s last known information." The original spell's chosen face and X
-            // survive when an ability still needs them after it has left the stack.
-            Amount::ManaValue(Objects::This) if self.objects(Objects::This).is_empty() => self
-                .subject
-                .of
-                .source
-                .and_then(|source| self.s.departed_spell(source))
-                .map_or(0, |spell| {
-                    i32::from(beryl_kernel::query::spell_mana_value(self.t, &spell.entry))
-                }),
-            Amount::ManaValue(objects) => self.total(
-                objects,
-                |scene, slot| i32::from(scene.s.mana_value(scene.t, slot)),
-                |known| i32::from(known.mana_value),
-            ),
-            Amount::Counters(objects, kind) => self.total(
-                objects,
-                |scene, slot| scene.s.counters_of(slot, kind).to_i32_saturating(),
-                |known| known.counters.get(kind).to_i32_saturating(),
-            ),
-        }
-    }
-
-    /// The total of `count` this turn over the players `players` names.
-    fn counted(&self, players: Players, count: Count) -> i32 {
-        let who = self.players(players);
-        let each = who.in_seat_order();
-        each.map(|player| self.s.counted(count, player).to_i32_saturating())
-            .sum()
-    }
-
-    /// The value of `amount` as its instruction is reached (CR 608.2h), never less than zero
-    /// ([CR 107.1b](https://yawgatog.com/resources/magic-rules/#R1071b)): "If a calculation
-    /// that would determine the result of an effect yields a negative number, zero is used
-    /// instead".
-    pub(crate) fn amount(&self, amount: Amount) -> Result<u8, Full> {
-        u8::try_from(self.value(amount).max(0)).map_err(|_| Full)
-    }
-
     /// Whether `condition` holds.
     pub(crate) fn holds(&self, condition: &Condition) -> bool {
-        match *condition {
+        self.try_holds(condition).unwrap_or(false)
+    }
+
+    /// Reads a resolving condition, where an unrepresentable quantity stalls the layout.
+    pub(crate) fn try_holds(&self, condition: &Condition) -> Result<bool, Full> {
+        Ok(match *condition {
             // A coin flip did something when its player won it (`coins::instruction`).
             Condition::Did | Condition::WonFlip => self.registers.outcome.did,
             Condition::Paid(kind) => self.paid(kind),
             // Each side is never less than zero (CR 107.1b).
             Condition::Compare(left, comparison, right) => {
-                comparison.holds(self.value(left).max(0), self.value(right).max(0))
+                comparison.holds_wide(self.value(left)?.max(0), self.value(right)?.max(0))
             }
             Condition::Token(names) => self.is_a_token(names),
             // "If it's on the battlefield": of the ability's source, still the object it was
@@ -737,10 +607,24 @@ impl<L: Layout> Scene<'_, L> {
             // See CR 701.42a (`actions::meld`).
             Condition::MeldPair(partner) => self.meld_pair(partner).is_some(),
             Condition::HasChosenName(names) => self.has_chosen_name(names),
-            Condition::Not(condition) => !self.holds(condition),
-            Condition::All(conditions) => conditions.iter().all(|c| self.holds(c)),
-            Condition::Any(conditions) => conditions.iter().any(|c| self.holds(c)),
-        }
+            Condition::Not(condition) => !self.try_holds(condition)?,
+            Condition::All(conditions) => {
+                for condition in conditions {
+                    if !self.try_holds(condition)? {
+                        return Ok(false);
+                    }
+                }
+                true
+            }
+            Condition::Any(conditions) => {
+                for condition in conditions {
+                    if self.try_holds(condition)? {
+                        return Ok(true);
+                    }
+                }
+                false
+            }
+        })
     }
 
     /// Whether there is an object `names` names and every one is a token. The ability's own
@@ -780,13 +664,4 @@ impl<L: Layout> Scene<'_, L> {
         }
         kind != CastingKind::Overload && entered_with(self.s, self.subject, kind)
     }
-}
-
-/// Under [CR 107.1a], "If a spell or ability could generate a fractional number, the spell
-/// or ability will tell you whether to round up or down."
-///
-/// [CR 107.1a]: https://yawgatog.com/resources/magic-rules/#R1071a
-fn round_half(value: i32, round_up: bool) -> i32 {
-    let half = value.div_euclid(2);
-    half + i32::from(round_up && value.rem_euclid(2) != 0)
 }

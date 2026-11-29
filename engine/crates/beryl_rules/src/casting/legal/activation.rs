@@ -143,7 +143,16 @@ pub(super) fn activatable<L: Layout, const TARGETS: bool>(
         Some((_, action, chosen, most)) => {
             let objects = parts::candidates(s, t, player, slot, action, chosen);
             let nothing = mana::Paying::NOTHING;
-            parts::payable_with_substitutes(s, t, funds, cost, most, objects, spent, nothing)
+            parts::payable_with_substitutes(
+                s,
+                t,
+                funds,
+                cost.map_generic(L::Mana::from),
+                most,
+                objects,
+                spent,
+                nothing,
+            )
         }
         None => funds.pays_for(s, t, cost, spent, mana::Paying::NOTHING),
     });

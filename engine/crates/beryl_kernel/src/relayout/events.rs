@@ -7,7 +7,7 @@ use crate::event::{Event, LossCause, Recipient, Tagged};
 use crate::layout::{Layout, Queue};
 use crate::state::Target;
 
-use super::{Relayout, bits, card, queue, slot};
+use super::{Relayout, bits, card, number, queue, slot};
 
 impl<L: Layout> Relayout for Recipient<L> {
     type In<M: Layout> = Recipient<M>;
@@ -100,7 +100,7 @@ impl<L: Layout> Relayout for Event<L> {
             } => Event::Damage {
                 source: source.relayout(),
                 to: to.relayout(),
-                amount: *amount,
+                amount: number(*amount),
                 combat: *combat,
             },
             &Event::Draw { player, cards } => Event::Draw { player, cards },
@@ -138,8 +138,14 @@ impl<L: Layout> Relayout for Event<L> {
                 player,
                 slot: slot(shown),
             },
-            &Event::LifeGain { player, amount } => Event::LifeGain { player, amount },
-            &Event::LifeLoss { player, amount } => Event::LifeLoss { player, amount },
+            &Event::LifeGain { player, amount } => Event::LifeGain {
+                player,
+                amount: number(amount),
+            },
+            &Event::LifeLoss { player, amount } => Event::LifeLoss {
+                player,
+                amount: number(amount),
+            },
             &Event::CountersAdded {
                 object,
                 kind,
@@ -147,7 +153,7 @@ impl<L: Layout> Relayout for Event<L> {
             } => Event::CountersAdded {
                 object: object.relayout(),
                 kind,
-                amount,
+                amount: number(amount),
             },
             &Event::CountersRemoved {
                 object,
@@ -156,7 +162,7 @@ impl<L: Layout> Relayout for Event<L> {
             } => Event::CountersRemoved {
                 object: object.relayout(),
                 kind,
-                amount,
+                amount: number(amount),
             },
             Event::Tap { object } => Event::Tap {
                 object: object.relayout(),

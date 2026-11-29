@@ -10,6 +10,8 @@
 //!
 //! Implements: none. Enumerates non-wasteful payment sequences for `mana::rich`.
 
+use beryl_kernel::Number as _;
+
 use crate::bitboard::Bitboard;
 use crate::card::ManaCost;
 use crate::fixed::Full;
@@ -38,7 +40,12 @@ pub(in crate::mana) fn plans<L: Layout>(
     s: &State<L>,
     _t: &GameTable,
     _sink: &mut Sink<L>,
-    (player, cost, _exclude, _paying): (Seat, ManaCost, Bitboard<L::Slot>, Paying<L>),
+    (player, cost, _exclude, _paying): (
+        Seat,
+        ManaCost<impl beryl_kernel::UnsignedNumber>,
+        Bitboard<L::Slot>,
+        Paying<L>,
+    ),
     greedy: bool,
     accepted: &mut impl FnMut(&Plan<L>) -> bool,
     sources: &Sources<L>,
@@ -50,7 +57,7 @@ pub(in crate::mana) fn plans<L: Layout>(
     if greedy && !out.is_empty() {
         return Ok(());
     }
-    let init_pool = s.player(player).mana().amounts_u8();
+    let init_pool = s.player(player).mana().amounts();
     run_search(
         s,
         player,
@@ -92,12 +99,12 @@ pub(in crate::mana) fn plans<L: Layout>(
 pub(in crate::mana) fn each_plan<L: Layout>(
     s: &State<L>,
     player: Seat,
-    cost: ManaCost,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
     sources: &Sources<L>,
     _greedy: bool,
     on_plan: &mut impl FnMut(Plan<L>) -> bool,
 ) {
-    let init_pool = s.player(player).mana().amounts_u8();
+    let init_pool = s.player(player).mana().amounts();
     let _ = run_search(
         s,
         player,
@@ -124,7 +131,7 @@ pub(in crate::mana) fn each_plan<L: Layout>(
 fn run_search<L: Layout>(
     s: &State<L>,
     player: Seat,
-    cost: ManaCost,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
     sources: &Sources<L>,
     on_plan: &mut impl FnMut(Plan<L>, &[u8; CLASSES], &mut bool, &mut bool),
 ) -> Result<(), Full> {
@@ -151,8 +158,8 @@ fn run_search<L: Layout>(
     }
     let free = Free::of(sources)?;
     let mut ctx = PlanSearch {
-        init_pool: s.player(player).mana().amounts_u8(),
-        cost,
+        init_pool: s.player(player).mana().amounts(),
+        cost: cost.map_generic(beryl_kernel::UnsignedNumber::to_u32),
         sources,
         options,
         on_plan,
@@ -175,8 +182,8 @@ struct Priced {
 }
 
 struct PlanSearch<'a, L: Layout, F: FnMut(Plan<L>, &[u8; CLASSES], &mut bool, &mut bool)> {
-    init_pool: [u8; KINDS],
-    cost: ManaCost,
+    init_pool: [L::Mana; KINDS],
+    cost: ManaCost<u32>,
     sources: &'a Sources<L>,
     /// Every activation of every extra with a priced ability, for each thing it can make.
     options: Vec<Priced>,
@@ -228,13 +235,21 @@ impl<L: Layout, F: FnMut(Plan<L>, &[u8; CLASSES], &mut bool, &mut bool)> PlanSea
         let mut pool = self.init_pool;
         for &i in chosen {
             let option = self.options[i];
-            need = need.plus(option.price);
+            need.generic += u32::from(option.price.generic);
+            for (symbol, more) in need.symbols.iter_mut().zip(option.price.symbols) {
+                // Payment search checks the original price again in order.
+                *symbol = symbol.saturating_add(more);
+            }
+            need.hybrid = need.hybrid.plus(option.price.hybrid);
             for (p, (&m, &rm)) in pool
                 .iter_mut()
                 .zip(option.made.iter().zip(&option.restricted_made))
             {
                 // More mana of one kind than the layout holds: the game goes on in a larger one.
-                let Some(sum) = p.checked_add(m).and_then(|s| s.checked_add(rm)) else {
+                let Some(sum) = p
+                    .checked_add(m.into())
+                    .and_then(|s| s.checked_add(rm.into()))
+                else {
                     self.full = true;
                     return;
                 };
@@ -277,8 +292,8 @@ impl<L: Layout, F: FnMut(Plan<L>, &[u8; CLASSES], &mut bool, &mut bool)> PlanSea
         &mut self,
         ch: &Chosen<L>,
         order: &[usize],
-        pool: [u8; KINDS],
-        extra_restricted: [u8; KINDS],
+        pool: [L::Mana; KINDS],
+        extra_restricted: [u32; KINDS],
         steps: &mut Vec<Step>,
         paid: &mut bool,
     ) {
@@ -290,7 +305,7 @@ impl<L: Layout, F: FnMut(Plan<L>, &[u8; CLASSES], &mut bool, &mut bool)> PlanSea
         each_pool_payment(pool, option.price, &mut |price_spend, left| {
             let mut after = left;
             for (p, &m) in after.iter_mut().zip(&option.made) {
-                let Some(sum) = p.checked_add(m) else {
+                let Some(sum) = p.checked_add(m.into()) else {
                     self.full = true;
                     return false;
                 };
@@ -298,7 +313,7 @@ impl<L: Layout, F: FnMut(Plan<L>, &[u8; CLASSES], &mut bool, &mut bool)> PlanSea
             }
             let mut next_res = extra_restricted;
             for (r, &m) in next_res.iter_mut().zip(&option.restricted_made) {
-                let Some(sum) = r.checked_add(m) else {
+                let Some(sum) = r.checked_add(m.into()) else {
                     self.full = true;
                     return false;
                 };
@@ -320,19 +335,23 @@ impl<L: Layout, F: FnMut(Plan<L>, &[u8; CLASSES], &mut bool, &mut bool)> PlanSea
     fn pay_cost(
         &mut self,
         ch: &Chosen<L>,
-        pool: [u8; KINDS],
-        extra_restricted: [u8; KINDS],
+        pool: [L::Mana; KINDS],
+        extra_restricted: [u32; KINDS],
         steps: &[Step],
         paid: &mut bool,
     ) {
         let mut units = restricted_units(self.sources, ch);
         for (k, &n) in extra_restricted.iter().enumerate() {
             if n > 0 {
-                units.add(1 << k, u16::from(n));
+                let Some(n) = L::ManaSupply::try_from_i64(n.into()) else {
+                    self.full = true;
+                    return;
+                };
+                units.add(1 << k, n);
             }
         }
         for (k, &n) in pool.iter().enumerate() {
-            units.add(1 << k, u16::from(n));
+            units.add(1 << k, n.into());
         }
         if !units.pays(self.cost) {
             return;
@@ -345,10 +364,10 @@ impl<L: Layout, F: FnMut(Plan<L>, &[u8; CLASSES], &mut bool, &mut bool)> PlanSea
         *paid = true;
         let mut left = pool;
         for (l, &s) in left.iter_mut().zip(&final_spend) {
-            *l -= s;
+            *l -= L::Mana::try_from_i64(s.into()).expect("bounded by the pool");
         }
         let found = Plan {
-            spend: [0; KINDS],
+            spend: [L::Mana::ZERO; KINDS],
             taps: ch.taps.clone(),
             left,
             remembered: ch.rem_used,
@@ -390,12 +409,12 @@ fn plan_taps<L: Layout>(plan: &Plan<L>) -> usize {
 /// Whether `cost` could still be paid from `init_pool` with one fewer extra activation or one
 /// fewer plain tap than this plan used.
 fn is_wasteful<L: Layout>(
-    init_pool: [u8; KINDS],
+    init_pool: [L::Mana; KINDS],
     sources: &Sources<L>,
     plan_taps: &Taps<L>,
     extra_used: &[u8; CLASSES],
     rem_used: u8,
-    cost: ManaCost,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
 ) -> bool {
     let mut base_taps: Taps<L> = Table::filled(0);
     for (i, c) in sources.classes().iter().enumerate() {
@@ -439,10 +458,14 @@ fn is_wasteful<L: Layout>(
     false
 }
 
-fn exact_concrete_spend(avail: [u8; KINDS], cost: ManaCost) -> Option<[u8; KINDS]> {
-    let mut spend = [0u8; KINDS];
-    let mut left = avail;
+fn exact_concrete_spend(
+    avail: [impl beryl_kernel::UnsignedNumber; KINDS],
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
+) -> Option<[u32; KINDS]> {
+    let mut spend = [0u32; KINDS];
+    let mut left = avail.map(beryl_kernel::UnsignedNumber::to_u32);
     for (k, &need) in cost.symbols.iter().enumerate() {
+        let need = u32::from(need);
         if left[k] < need {
             return None;
         }
@@ -453,7 +476,7 @@ fn exact_concrete_spend(avail: [u8; KINDS], cost: ManaCost) -> Option<[u8; KINDS
     if !pay_hybrids(&hybrids, 0, &mut left, &mut spend) {
         return None;
     }
-    let mut generic = cost.generic;
+    let mut generic = beryl_kernel::UnsignedNumber::to_u32(cost.generic);
     for k in 0..KINDS {
         let take = left[k].min(generic);
         left[k] -= take;
@@ -466,14 +489,15 @@ fn exact_concrete_spend(avail: [u8; KINDS], cost: ManaCost) -> Option<[u8; KINDS
 fn pay_hybrids(
     hybrids: &[(u8, u8)],
     ix: usize,
-    left: &mut [u8; KINDS],
-    spend: &mut [u8; KINDS],
+    left: &mut [u32; KINDS],
+    spend: &mut [u32; KINDS],
 ) -> bool {
     let Some(&(pair, count)) = hybrids.get(ix) else {
         return true;
     };
     let a = pair.trailing_zeros() as usize;
     let b = (pair & !(1 << a)).trailing_zeros() as usize;
+    let count = u32::from(count);
     let max_a = left[a].min(count);
     for na in (0..=max_a).rev() {
         let nb = count - na;

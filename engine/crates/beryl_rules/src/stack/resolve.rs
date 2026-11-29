@@ -606,7 +606,7 @@ fn enter_battlefield<L: Layout>(
             how.paid = how.paid.with(kind);
         }
         if let CastingOption::Impending { counters, .. } = option {
-            how.counters = Some((CounterKind::Time, counters));
+            how.counters = Some((CounterKind::Time, counters.into()));
         }
     }
     event::move_batch(

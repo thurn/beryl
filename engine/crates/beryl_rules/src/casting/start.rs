@@ -26,8 +26,8 @@ use crate::layout::{Layout, Queue};
 use crate::replacement::event::{Cause, StackIx};
 use crate::resolution::Resolution;
 use crate::state::{
-    Continuous, CostChange, Duration, ManaAmounts, Memo, MoveReplacement, ObjectRef, Pending,
-    Permission, Permitted, State,
+    Continuous, CostChange, Duration, Memo, MoveReplacement, ObjectRef, Pending, Permission,
+    Permitted, State,
 };
 use crate::table::GameTable;
 
@@ -360,7 +360,7 @@ pub(crate) fn may_cast_instruction<L: Layout>(
 ) -> Result<Outcome<L>, Stop> {
     let mut cards = run.scene().objects(card);
     let below = free_below
-        .map(|amount| run.scene().amount(amount))
+        .map(|amount| run.scene().byte_amount(amount))
         .transpose()?;
     let Some(player) = run.one(player) else {
         return Ok(Outcome::NOTHING);
@@ -424,7 +424,7 @@ fn within_spent<L: Layout>(
     s: &State<L>,
     t: &crate::table::GameTable,
     cards: Bitboard<L::Slot>,
-    spent: ManaAmounts,
+    spent: crate::state::ManaAmounts,
 ) -> Bitboard<L::Slot> {
     cards.filter(|slot| {
         // A split card's mana cost is both halves' combined (see CR 709.4b).

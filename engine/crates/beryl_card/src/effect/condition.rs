@@ -225,6 +225,11 @@ impl Comparison {
     /// wide as any the game counts, a life total among them.
     #[inline]
     pub const fn holds(self, left: i32, right: i32) -> bool {
+        self.holds_wide(left as i64, right as i64)
+    }
+
+    /// Compares evaluated quantities that can exceed a signed 32-bit integer.
+    pub const fn holds_wide(self, left: i64, right: i64) -> bool {
         match self {
             Comparison::AtLeast => left >= right,
             Comparison::AtMost => left <= right,

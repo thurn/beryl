@@ -89,7 +89,7 @@ pub enum Event<L: Layout = Small> {
     Damage {
         source: ObjectRef<L>,
         to: Recipient<L>,
-        amount: u8,
+        amount: L::Count,
         combat: bool,
     },
     Draw {
@@ -143,21 +143,21 @@ pub enum Event<L: Layout = Small> {
     },
     LifeGain {
         player: Seat,
-        amount: u8,
+        amount: L::Life,
     },
     LifeLoss {
         player: Seat,
-        amount: i16,
+        amount: L::Life,
     },
     CountersAdded {
         object: ObjectRef<L>,
         kind: CounterKind,
-        amount: u8,
+        amount: L::Count,
     },
     CountersRemoved {
         object: ObjectRef<L>,
         kind: CounterKind,
-        amount: u8,
+        amount: L::Count,
     },
     Tap {
         object: ObjectRef<L>,

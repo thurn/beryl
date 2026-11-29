@@ -7,6 +7,8 @@ use beryl_card::{
     Amount, Filter, Keywords, Objects, Players, Prevention, Prompt, Recipients, Words,
 };
 
+use beryl_kernel::{Number as _, UnsignedNumber as _};
+
 use crate::bitboard::Bitboard;
 use crate::card::Stop;
 use crate::filter::Evaluate;
@@ -49,11 +51,11 @@ pub fn deal<L: Layout>(
     game: &mut Game<'_, L>,
     source: ObjectRef<L>,
     to: Recipient<L>,
-    amount: u8,
+    amount: L::Count,
     combat: bool,
-) -> Result<u8, Full> {
-    if amount == 0 {
-        return Ok(0);
+) -> Result<L::Count, Full> {
+    if amount.is_zero() {
+        return Ok(L::Count::ZERO);
     }
     let proposal = replacement::Damage {
         source,
@@ -69,8 +71,8 @@ pub fn deal<L: Layout>(
         combat,
         ..
     } = replacement::damage(game, proposal)?;
-    if amount == 0 {
-        return Ok(0);
+    if amount.is_zero() {
+        return Ok(L::Count::ZERO);
     }
     // Read before the damage: a player's lower life total may make a static ability's layer
     // results stale (`Inputs::LIFE`), and lifelink uses the source as it was when it dealt the
@@ -88,14 +90,14 @@ pub fn deal<L: Layout>(
         }
         Recipient::Permanent(r) => {
             let Some(permanent) = game.state.permanent(r) else {
-                return Ok(0);
+                return Ok(L::Count::ZERO);
             };
             game.state.mark_damage(source, permanent, amount, combat)?
         }
     };
     game.settle(e)?;
     if let Some(controller) = lifelink {
-        life::gain(game, controller, amount)?;
+        life::gain(game, controller, amount.to_layout().ok_or(Full)?)?;
     }
     Ok(amount)
 }
@@ -145,16 +147,11 @@ pub(crate) fn instruction<L: Layout>(
     let (players, permanents) = parts(to);
     let amount = run.scene().amount(amount)?;
     let source = run.resolution().source();
-    let (mut damaged, mut dealt) = (Bitboard::EMPTY, 0);
+    let (mut damaged, mut dealt) = (Bitboard::EMPTY, 0_u32);
     if let Some(players) = players {
         for player in run.in_turn_order(players) {
-            dealt += u32::from(deal(
-                run.game(),
-                source,
-                Recipient::Player(player),
-                amount,
-                false,
-            )?);
+            let damage = deal(run.game(), source, Recipient::Player(player), amount, false)?;
+            dealt = dealt.checked_add(damage.to_u32()).ok_or(Full)?;
         }
     }
     if let Some(objects) = permanents {
@@ -162,7 +159,8 @@ pub(crate) fn instruction<L: Layout>(
         damaged = left.slots();
         while let Some(permanent) = run.state().next_permanent(&mut left) {
             let to = Recipient::Permanent(permanent.into());
-            dealt += u32::from(deal(run.game(), source, to, amount, false)?);
+            let damage = deal(run.game(), source, to, amount, false)?;
+            dealt = dealt.checked_add(damage.to_u32()).ok_or(Full)?;
         }
     }
     Outcome::of(damaged, dealt)
@@ -199,13 +197,13 @@ fn divided_two<L: Layout>(
         .iter()
         .filter(|target| target.spec() == spec)
         .count();
-    let amount = if count == 1 { 2 } else { 1 };
+    let amount = L::Count::from(if count == 1 { 2 } else { 1 });
     let mut targets = [None; 2];
     for (place, target) in targets.iter_mut().zip(run.scene().legal_targets(spec)) {
         *place = Some(target);
     }
     let mut damaged = Bitboard::EMPTY;
-    let mut dealt = 0;
+    let mut dealt = 0_u32;
     for target in targets.into_iter().flatten() {
         let to = if let Some(player) = target.as_player() {
             Recipient::Player(player)
@@ -214,7 +212,8 @@ fn divided_two<L: Layout>(
             damaged.insert(object.slot);
             Recipient::Permanent(object)
         };
-        dealt += u32::from(deal(run.game(), source, to, amount, false)?);
+        let damage = deal(run.game(), source, to, amount, false)?;
+        dealt = dealt.checked_add(damage.to_u32()).ok_or(Full)?;
     }
     Outcome::of(damaged, dealt)
 }

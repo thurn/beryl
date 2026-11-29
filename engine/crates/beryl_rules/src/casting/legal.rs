@@ -96,8 +96,8 @@ impl<L: Layout, const TARGETS: bool> Situation<L, TARGETS> {
         s: &State<L>,
         t: &GameTable,
         face: &Face,
-        cost: ManaCost,
-    ) -> ManaCost {
+        cost: ManaCost<u64>,
+    ) -> ManaCost<u64> {
         if t.rules_of(RuleKind::SpellCost).is_empty() {
             return cost;
         }
@@ -151,7 +151,7 @@ fn pays_otherwise<L: Layout, const TARGETS: bool>(
     t: &GameTable,
     now: &Situation<L, TARGETS>,
     funds: &Funds<L>,
-    cost: ManaCost,
+    cost: ManaCost<L::Mana>,
     player: Seat,
     slot: L::Slot,
     face: FaceIx,
@@ -232,14 +232,27 @@ fn refused<L: Layout, const TARGETS: bool>(
     // [CR 118.3](https://yawgatog.com/resources/magic-rules/#R1183): "A player can't pay a
     // cost without having the necessary resources to pay it fully."
     let x = x_range_start(face, costs, free).unwrap_or(0);
-    let cost = now.apply_spell_cost(s, t, face, base_spell_cost(face, costs, x, increase, free));
-    if !now.funds(s, t).is_some_and(|f| {
-        f.pays(s, t, cost, Bitboard::EMPTY)
-            || (t.can_either(Capability::RemembersMana, Capability::PaysWithObjects)
-                && pays_otherwise(s, t, now, f, cost, player, slot, face_index, face, costs))
-            || (t.can_either(Capability::PricedMana, Capability::ManaChanges)
-                && f.pays_casting(s, t, cost, slot, face_index))
-    }) {
+    let cost = now.apply_spell_cost(
+        s,
+        t,
+        face,
+        base_spell_cost(face, costs, x, increase.into(), free),
+    );
+    let Ok(cost) = super::costs::fit_cost::<L>(cost) else {
+        now.full.set(true);
+        return Some(Refusal::Mana);
+    };
+    let Some(funds) = now.funds(s, t) else {
+        return Some(Refusal::Mana);
+    };
+    let pays = funds.pays(s, t, cost, Bitboard::EMPTY)
+        || (t.can_either(Capability::RemembersMana, Capability::PaysWithObjects)
+            && pays_otherwise(
+                s, t, now, funds, cost, player, slot, face_index, face, costs,
+            ))
+        || (t.can_either(Capability::PricedMana, Capability::ManaChanges)
+            && funds.pays_casting(s, t, cost, slot, face_index));
+    if !pays {
         return Some(Refusal::Mana);
     }
     // CR 601.2h: the player pays the total cost, including any parts funded by earlier parts.

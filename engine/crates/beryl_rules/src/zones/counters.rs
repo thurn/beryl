@@ -2,6 +2,8 @@
 //!
 //! Implements: CR 122.6, CR 701.10e
 
+use beryl_kernel::Number as _;
+
 use beryl_card::{Amount, Objects};
 use beryl_kernel::reference::{Permanent, Permanents};
 
@@ -22,14 +24,14 @@ pub fn add<L: Layout>(
     game: &mut Game<'_, L>,
     object: Permanent<L>,
     kind: CounterKind,
-    amount: u8,
+    amount: L::Count,
     by_effect: bool,
 ) -> Result<(), Full> {
     let Some(object) = game.state.current(ObjectRef::from(object)) else {
         return Ok(());
     };
     let slot = object.reference().slot;
-    if amount == 0 || !game.state.object(slot).on_battlefield() {
+    if amount.is_zero() || !game.state.object(slot).on_battlefield() {
         return Ok(());
     }
     let amount = replacement::counters(
@@ -57,7 +59,7 @@ pub fn add<L: Layout>(
 fn add_lore<L: Layout>(
     game: &mut Game<'_, L>,
     object: beryl_kernel::reference::Current<ObjectRef<L>>,
-    amount: u8,
+    amount: L::Count,
 ) -> Result<(), Full> {
     let slot = object.reference().slot;
     let kind = CounterKind::Lore;
@@ -78,7 +80,7 @@ pub fn remove<L: Layout>(
     game: &mut Game<'_, L>,
     object: Permanent<L>,
     kind: CounterKind,
-    amount: u8,
+    amount: L::Count,
 ) -> Result<(), Full> {
     let Some(object) = game.state.permanent(object.into()) else {
         return Ok(());
@@ -95,16 +97,14 @@ pub(crate) fn remove_from_object<L: Layout>(
     game: &mut Game<'_, L>,
     object: ObjectRef<L>,
     kind: CounterKind,
-    amount: u8,
+    amount: L::Count,
 ) -> Result<(), Full> {
     let Some(object) = game.state.current(object) else {
         return Ok(());
     };
     let slot = object.reference().slot;
-    let amount = amount.min(beryl_kernel::UnsignedNumber::to_u8_saturating(
-        game.state.counters_of(slot, kind),
-    ));
-    if amount == 0 {
+    let amount = amount.min(game.state.counters_of(slot, kind));
+    if amount.is_zero() {
         return Ok(());
     }
     let layered = game.state.layers_read_counters(game.table, slot, kind);
@@ -144,13 +144,14 @@ pub(crate) fn double<L: Layout>(
     let before = counters_on(run, permanents, Some(kind));
     let mut left = permanents;
     while let Some(object) = run.state().next_permanent(&mut left) {
-        use beryl_kernel::{Number as _, UnsignedNumber as _};
         let has = run.state().counters_of(object.slot(), kind);
-        has.checked_add(has).ok_or(Full)?;
-        add(run.game(), object, kind, has.to_u8_saturating(), true)?;
+        add(run.game(), object, kind, has, true)?;
     }
     let after = counters_on(run, permanents, Some(kind));
-    Outcome::of(permanents.slots(), after.abs_diff(before))
+    Outcome::of(
+        permanents.slots(),
+        u32::try_from(after.abs_diff(before)).map_err(|_| Full)?,
+    )
 }
 
 /// [`Effect::RemoveCounters`](beryl_card::Effect::RemoveCounters): "Remove [count] [kind]
@@ -178,11 +179,14 @@ pub(crate) fn remove_all_instruction<L: Layout>(
     while let Some(object) = run.state().next_permanent(&mut left) {
         // Each kind it has; `remove` takes as many as there are.
         for &kind in CounterKind::ALL {
-            remove(run.game(), object, kind, u8::MAX)?;
+            remove(run.game(), object, kind, L::Count::MAX)?;
         }
     }
     let after = counters_on(run, permanents, None);
-    Outcome::of(permanents.slots(), after.abs_diff(before))
+    Outcome::of(
+        permanents.slots(),
+        u32::try_from(after.abs_diff(before)).map_err(|_| Full)?,
+    )
 }
 
 /// Puts counters on each permanent `objects` names, or removes them, with `change`, in the
@@ -192,7 +196,7 @@ fn change<L: Layout>(
     objects: Objects,
     kind: CounterKind,
     count: Amount,
-    change: impl Fn(&mut Game<'_, L>, Permanent<L>, CounterKind, u8) -> Result<(), Full>,
+    change: impl Fn(&mut Game<'_, L>, Permanent<L>, CounterKind, L::Count) -> Result<(), Full>,
 ) -> Result<Outcome<L>, Full> {
     let count = run.scene().amount(count)?;
     let permanents = run.permanents(objects);
@@ -202,7 +206,10 @@ fn change<L: Layout>(
         change(run.game(), object, kind, count)?;
     }
     let after = counters_on(run, permanents, Some(kind));
-    Outcome::of(permanents.slots(), after.abs_diff(before))
+    Outcome::of(
+        permanents.slots(),
+        u32::try_from(after.abs_diff(before)).map_err(|_| Full)?,
+    )
 }
 
 /// The counters of `kind` on `permanents`, or of every kind with none.
@@ -210,11 +217,14 @@ fn counters_on<L: Layout>(
     run: &Run<'_, '_, L>,
     permanents: Permanents<L>,
     kind: Option<CounterKind>,
-) -> u32 {
-    use beryl_kernel::UnsignedNumber as _;
+) -> u64 {
     let s = run.state();
     permanents.slots().sum(|slot| match kind {
-        Some(kind) => s.counters_of(slot, kind).to_u32(),
-        None => s.counters(slot).iter().map(|(_, n)| n.to_u32()).sum(),
+        Some(kind) => s.counters_of(slot, kind).to_i64().unsigned_abs(),
+        None => s
+            .counters(slot)
+            .iter()
+            .map(|(_, n)| n.to_i64().unsigned_abs())
+            .sum(),
     })
 }
