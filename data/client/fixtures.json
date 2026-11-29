@@ -557,6 +557,11 @@
       "until": "game over"
     },
     {
+      "name": "game-over-library",
+      "board": "game-over-library",
+      "until": "game over"
+    },
+    {
       "name": "game-over-jace",
       "board": "game-over-jace",
       "until": "game over"

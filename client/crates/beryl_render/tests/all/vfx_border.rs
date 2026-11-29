@@ -232,7 +232,8 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
         | Vfx::MythicStackOutro
         | Vfx::Death
         | Vfx::Exile => Sweep::once(1, 1.0),
-        Vfx::CombatHit | Vfx::LifeUp | Vfx::Defeat => Sweep::once(3, 1.0),
+        Vfx::CombatHit | Vfx::LifeUp => Sweep::once(3, 1.0),
+        Vfx::Defeat => Sweep::once(2, 1.0),
         // The comet is long along its way, with its front a fifth of the quad from its leading
         // edge, as `game_play::light::streaks` draws it. Its tail joins the bolt's streak.
         Vfx::Bolt => Sweep::once(1, 1.0 / 3.0).open(&[Side::Left]),

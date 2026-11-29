@@ -133,9 +133,8 @@ pub enum Vfx {
     ChoiceFlash = 47,
     /// Cool haze and motes around a spell copy on the stack.
     StackCopy = 48,
-    /// A player's avatar bursting as they lose: a yellow-white flash, polar shock rings and
-    /// thrown sparks, in three looks chosen by the layer's style for a loss of life, of poison
-    /// and of an empty deck (`Bucket_Avatar.DeathVFX_*`).
+    /// A player's avatar bursting as they lose, with a blue style for an empty library
+    /// (`Bucket_Avatar.DeathVFX_*`).
     Defeat = 49,
 }
 

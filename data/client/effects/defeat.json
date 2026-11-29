@@ -11,7 +11,7 @@
       "clock": "elapsed",
       "vfx": "defeat",
       "style": 0,
-      "size": 2.4,
+      "size": 4.0,
       "tint": [
         255,
         255,
@@ -28,35 +28,12 @@
       "kind": "vfx",
       "enhanced_only": true,
       "for_amount": {
-        "min": 1,
-        "max": 1
+        "min": 1
       },
       "clock": "elapsed",
       "vfx": "defeat",
       "style": 1,
-      "size": 2.4,
-      "tint": [
-        255,
-        255,
-        255,
-        255
-      ],
-      "fade": {
-        "from": 0,
-        "by": 1,
-        "start": 0.9
-      }
-    },
-    {
-      "kind": "vfx",
-      "enhanced_only": true,
-      "for_amount": {
-        "min": 2
-      },
-      "clock": "elapsed",
-      "vfx": "defeat",
-      "style": 2,
-      "size": 2.4,
+      "size": 4.0,
       "tint": [
         255,
         255,
@@ -79,9 +56,9 @@
         },
         "tint": [
           255,
-          236,
-          140,
-          230
+          85,
+          52,
+          220
         ],
         "fade": {
           "rise": {
@@ -110,9 +87,9 @@
         },
         "tint": [
           255,
-          200,
-          80,
-          200
+          85,
+          52,
+          220
         ],
         "fade": {
           "rise": {

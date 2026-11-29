@@ -916,10 +916,8 @@ fn defeat_burst_stays_inside_its_quad_runs_its_cause_color_and_is_gone_by_its_en
         assert_eq!(life.at(x, y), [0, 0, 0], "corner ({x},{y}) stays dark");
     }
     let [r, _, b] = channel_sums(&life);
-    assert!(r > b, "a loss of life bursts yellow-white: {:?}", [r, b]);
-    let [r, g, b] = channel_sums(&shade(1, 0.3));
-    assert!(g > r && g > b, "poison runs green: {:?}", [r, g, b]);
-    let [r, _, b] = channel_sums(&shade(2, 0.3));
+    assert!(r > b, "a loss of life bursts red: {:?}", [r, b]);
+    let [r, _, b] = channel_sums(&shade(1, 0.3));
     assert!(b > r, "an empty library runs blue: {:?}", [r, b]);
     let late = channel_sums(&shade(0, 1.49)).iter().sum::<u64>();
     assert!(late * 10 < channel_sums(&life).iter().sum::<u64>());

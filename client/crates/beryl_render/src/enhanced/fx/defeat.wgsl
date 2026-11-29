@@ -1,16 +1,6 @@
-// Procedural Enhanced-tier defeat burst (`Vfx::Defeat`), the burst a player's avatar makes as they
-// lose the game. Arena plays one of three prefabs by the cause (`Bucket_Avatar.DeathVFX_*`:
-// `vfx_phase_ladder_defeat`, `_defeat_poison` and `_defeat_mill`, with
-// `Bucket_GameState.GameLossVFX_*` `_defeat_mill_deck` for an empty library). The effect data
-// turns the cause into `style`:
-//
-// - 0, life or any other cause: a yellow-white flash, a polar shock ring that runs out and a
-//   second behind it, and sparks thrown outward that arc and fade.
-// - 1, poison counters: the same burst in a sickly green, with slow rising spores.
-// - 2, an empty library: the same burst in a cold blue, with motes that fall.
-//
-// The quad is square, 2.4 card widths across, and `t` runs over 1.5 s: the flash is gone in
-// about 0.25 s, the rings by 0.8 s and the sparks by the end. Zero texture samples.
+// Procedural Enhanced-tier avatar burst. Generic losses flash red and scatter fragments;
+// a failed draw uses cold blue sparks, as indicated by Arena's empty-library prefabs.
+// The effect uses no texture samples and fades during the game-ending dwell.
 
 const VFX_DEFEAT: u32 = 49u;
 
@@ -40,14 +30,10 @@ fn shade_defeat(
     let edge = vfx_quad_edge(uv, 0.8);
 
     // The palette of each cause: flash, rings and sparks.
-    var flash_col = vec3<f32>(1.0, 0.93, 0.55);
-    var ring_col = vec3<f32>(1.0, 0.80, 0.30);
-    var spark_col = vec3<f32>(1.0, 0.95, 0.70);
+    var flash_col = vec3<f32>(1.0, 0.24, 0.12);
+    var ring_col = vec3<f32>(0.9, 0.12, 0.07);
+    var spark_col = vec3<f32>(0.8, 0.16, 0.08);
     if (style == 1u) {
-        flash_col = vec3<f32>(0.78, 1.0, 0.45);
-        ring_col = vec3<f32>(0.45, 0.85, 0.20);
-        spark_col = vec3<f32>(0.80, 1.0, 0.55);
-    } else if (style == 2u) {
         flash_col = vec3<f32>(0.75, 0.88, 1.0);
         ring_col = vec3<f32>(0.40, 0.60, 1.0);
         spark_col = vec3<f32>(0.80, 0.90, 1.0);
@@ -58,14 +44,14 @@ fn shade_defeat(
     let core = exp(-d * d / (2.0 * 0.05 * 0.05)) * flash_env;
     let glow = exp(-d * d / (2.0 * 0.17 * 0.17)) * flash_env;
 
-    // 2. Two polar shock rings, the second later and smaller.
-    let shocks = defeat_shock(d, t, 0.0, 0.7, 0.42, 0.022)
-        + 0.6 * defeat_shock(d, t, 0.12, 0.7, 0.34, 0.016);
+    // 2. The empty-library burst has a cool expanding ring.
+    let shocks = select(0.0, defeat_shock(d, t, 0.0, 0.7, 0.42, 0.022), style == 1u);
 
     // 3. Sparks: 24 thrown out at their own speeds. They come in bursts, flickering on and off
-    // (Arena's discontinuous sparks), and each pulls toward the poison's rise or the mill's fall.
+    // (Arena's discontinuous sparks), and the empty-library sparks fall.
     var sparks = 0.0;
-    let pull = select(select(0.0, -0.10, style == 2u), 0.12, style == 1u);
+    var fragments = 0.0;
+    let pull = select(0.0, -0.10, style == 1u);
     for (var i = 0u; i < 24u; i++) {
         let fi = f32(i);
         let h = vfx_hash(vec2<f32>(fi * 5.13 + seed * 31.0, fi * 1.97 + 0.4));
@@ -78,12 +64,22 @@ fn shade_defeat(
         let at = dir * reach + vec2<f32>(0.0, pull * age * age);
         let q = p - at;
         let flicker = step(0.35, fract(t * (9.0 + 8.0 * h) + h2 * 7.0));
-        sparks += exp(-dot(q, q) / (2.0 * 0.005 * 0.005)) * (1.0 - age) * step(t, life) * flicker;
+        sparks += exp(-dot(q, q) / (2.0 * 0.006 * 0.006)) * (1.0 - age) * step(t, life) * flicker;
+        // Irregular, rotating dark pieces are visible after the red flash on generic losses.
+        let angle = a + age * (2.0 + h * 4.0);
+        let rotated = vec2<f32>(dot(q, vec2<f32>(cos(angle), sin(angle))),
+            dot(q, vec2<f32>(-sin(angle), cos(angle))));
+        let shape = abs(rotated.x) / (0.009 + 0.012 * h)
+            + abs(rotated.y) / (0.012 + 0.016 * h2);
+        fragments = max(fragments, (1.0 - smoothstep(0.8, 1.0, shape))
+            * smoothstep(0.08, 0.2, t) * (1.0 - age) * step(t, life));
     }
 
     let add = flash_col * (glow * 0.8 + core * 1.4)
         + ring_col * shocks * 0.9
         + spark_col * min(sparks, 1.5);
-    let body_alpha = clamp(glow * 0.4 * edge, 0.0, 0.5) * tint.a;
-    return vec4<f32>(add * edge * tint.a * tint.rgb + flash_col * body_alpha * 0.2, body_alpha);
+    let debris = select(fragments, 0.0, style == 1u) * edge * tint.a;
+    let body_alpha = clamp(glow * 0.4 * edge * tint.a + debris * 0.8, 0.0, 0.8);
+    return vec4<f32>(add * edge * tint.a * tint.rgb + flash_col * glow * 0.08 * edge * tint.a
+        + vec3<f32>(0.09, 0.035, 0.02) * debris, body_alpha);
 }

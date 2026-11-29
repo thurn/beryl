@@ -33,6 +33,17 @@ pub(super) const COMBAT: &[Scenario] = &[
             // The one creature that may attack ends the declaration.
             choose(P1, DecisionKind::Attacker, BEZA_THE_BOUNDING_SPRING),
         ]),
+    // Jace draws from an empty library, causing his controller to lose the game.
+    Scenario::new("game-over-library")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .permanents(
+            P0,
+            &[Permanent::new(JACE_THE_MIND_SCULPTOR), ISLAND_, PLAINS_],
+        )
+        .library(P0, &[])
+        .permanents(P1, &[ISLAND_, PLAINS_])
+        .library(P1, LANDS)
+        .actions(&[Action::activate(P0, JACE_THE_MIND_SCULPTOR, 1)]),
     // Adeline, Resplendent Cathar and Overlord of the Mistmoors attack together, and each
     // has a trigger for it, which their controller orders: the longest names among the cards
     // whose triggers wait together.

@@ -1437,20 +1437,13 @@ says what a player may do; an effect says what just happened, and is gone.
   11:50.87–11:52.12); sacrifice overlaps the departure (WMK0KcVqdS8
   12:46.3–12:47.8). Baseline uses a burst. Drawn over its card. Beryl: 750 ms,
   linear.
-- **defeat.** As a player loses the game, their avatar bursts for about 1.5 s: a
-  yellow-white flash with a hot core and a wide glow that is gone in a quarter
-  of a second, two polar shock rings that run out from it, and 24 flickering
-  sparks thrown outward. A loss to poison counters is the same burst in green
-  with sparks that rise, and a loss to an empty library the same in cold blue
-  with sparks that fall. Any other cause, such as an effect or a concession,
-  bursts yellow. Poison is not yet told apart: the protocol has no poison loss
-  reason. In Baseline, a yellow burst and one ring. Drawn over its card. The
-  loser's avatar bursts in a yellow-white flash with sparks and a polar shock
-  (`Bucket_Avatar.DeathVFX_*`: `vfx_phase_ladder_defeat`, `_defeat_poison`,
-  `_defeat_mill`; `Bucket_GameState.GameLossVFX_*` `_defeat_mill_deck` for an
-  empty library), for about 1.5 s before the table stands still (UrGalw_f35w
-  38:07.0, UrGalw_f35w 58:26.5, UrGalw_f35w 1:19:16.5, IEXcjBn3BXk 38:37.0).
-  Beryl: 1500 ms, linear.
+- **defeat.** As a player loses the game, their avatar flashes red and scatters
+  fragments during the game-ending dwell. A loss from drawing from an empty
+  library uses blue sparks. Baseline uses a red burst and ring. Drawn over its
+  card. The avatar flashes red and throws fragments outward before the result
+  overlay. The empty-library avatar and library prefabs contain blue sparks;
+  their appearance in play has not been confirmed (UrGalw_f35w 38:03.7). Beryl:
+  1500 ms, linear.
 
 ## Marks
 
