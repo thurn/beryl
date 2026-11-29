@@ -152,6 +152,7 @@ crate::tables! {
         command_since: Option<String>,
         command_running: bool,
         state_since: Option<String>,
+        last_running_at: Option<String>,
     }
 
     Reservation = "reservations" {

@@ -3,6 +3,7 @@
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 
 use ignite_core::config::Os;
+use ignite_core::ids::TicketId;
 use ignite_core::protocol::hub::{Heartbeat, MachineRegister, Reservation};
 use ignite_core::time::Timestamp;
 
@@ -67,47 +68,53 @@ pub fn heartbeat(conn: &mut Connection, heartbeat: &Heartbeat, now: Timestamp) -
     if let Some(volumes) = &heartbeat.tree_volumes {
         super::fleet_settings::record_tree_volumes(&tx, machine, now, volumes)?;
     }
-    // A worker that reports the state it was in keeps the time it entered it.
-    let mut since: std::collections::HashMap<String, (String, String)> =
-        std::collections::HashMap::new();
-    {
-        let mut statement = tx.prepare(
-            "SELECT session, state, state_since FROM workers
-             WHERE machine = ?1 AND state_since IS NOT NULL",
-        )?;
-        let rows = statement.query_map([machine], |row| {
-            Ok((row.get::<_, String>(0)?, row.get(1)?, row.get(2)?))
-        })?;
-        for row in rows {
-            let (session, state, entered) = row?;
-            since.insert(session, (state, entered));
-        }
-    }
+    let previous: std::collections::HashMap<_, _> = workers(&tx, machine)?
+        .into_iter()
+        .map(|row| (row.session.clone(), row))
+        .collect();
+    let timestamp = now.to_string();
     tx.execute("DELETE FROM workers WHERE machine = ?1", [machine])?;
     for worker in &heartbeat.workers {
         let files =
             serde_json::to_string(&worker.files).map_err(|e| StoreError::Invalid(e.to_string()))?;
-        let entered = match since.get(worker.session.as_str()) {
-            Some((state, entered)) if *state == worker.state => entered.clone(),
-            _ => now.to_string(),
+        let previous = previous
+            .get(worker.session.as_str())
+            .filter(|row| row.state == worker.state);
+        let entered = previous
+            .and_then(|row| row.state_since.as_deref())
+            .unwrap_or(&timestamp);
+        let ticket = worker.ticket.as_ref().map(TicketId::as_str);
+        // A detached command can finish before its worker has a turn to collect the reply.
+        // Keep the last running heartbeat across that gap for the same working session and ticket.
+        let last_running_at = if worker.state == "working" && ticket.is_some() {
+            if worker.command_running {
+                Some(timestamp.as_str())
+            } else {
+                previous
+                    .filter(|row| row.ticket.as_deref() == ticket)
+                    .and_then(|row| row.last_running_at.as_deref())
+            }
+        } else {
+            None
         };
         tx.execute(
             "INSERT OR REPLACE INTO workers
                (machine, session, app, role, state, ticket, files, command, command_since,
-                command_running, state_since)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                command_running, state_since, last_running_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             params![
                 machine,
                 worker.session.as_str(),
                 worker.app,
                 "worker",
                 worker.state,
-                worker.ticket.as_ref().map(ToString::to_string),
+                ticket,
                 files,
                 worker.command,
                 worker.command_since.map(|since| since.to_string()),
                 worker.command_running,
                 entered,
+                last_running_at,
             ],
         )?;
     }
@@ -160,7 +167,7 @@ pub fn machines(conn: &Connection) -> Result<Vec<rows::Machine>> {
 pub fn workers(conn: &Connection, machine: &str) -> Result<Vec<rows::Worker>> {
     let mut statement = conn.prepare(
         "SELECT machine, session, app, role, state, ticket, files, command, command_since,
-                command_running, state_since
+                command_running, state_since, last_running_at
          FROM workers WHERE machine = ?1 ORDER BY session",
     )?;
     let workers = statement
@@ -177,6 +184,7 @@ pub fn workers(conn: &Connection, machine: &str) -> Result<Vec<rows::Worker>> {
                 command_since: row.get(8)?,
                 command_running: row.get(9)?,
                 state_since: row.get(10)?,
+                last_running_at: row.get(11)?,
             })
         })?
         .collect::<std::result::Result<_, _>>()?;

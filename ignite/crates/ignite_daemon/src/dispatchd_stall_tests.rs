@@ -216,7 +216,7 @@ fn report_run(rig: &super::tests::Rig, declared: Option<u64>, step: Option<&str>
         vec![RunningVerb {
             verb: "run".to_owned(),
             ticket: Some(ticket_id("T.1")),
-            handle: None,
+            handle: Some(Handle::new("R-1").unwrap()),
             started,
             step: step.map(|s| (s.to_owned(), now)),
             declared_s: declared,
@@ -225,20 +225,35 @@ fn report_run(rig: &super::tests::Rig, declared: Option<u64>, step: Option<&str>
 }
 
 #[test]
-fn a_run_with_a_hang_limit_that_keeps_reporting_progress_is_never_stuck() {
+fn a_detached_run_that_keeps_reporting_progress_appears_in_worker_heartbeats() {
     let (rig, fake) = waiting_on_run(Some(8 * 3600), Some("no progress reported yet"));
-    for game in 1..=12 {
+    let worker = session("cli-claude-00000001");
+    let started = rig.clock.now();
+    lock(&rig.host.commands).get_mut(&worker).unwrap().running = false;
+    rig.headless_dispatch.note_turn_end(&worker, true, started);
+    for game in 1..=15 {
         rig.clock.advance(STUCK_STEP_S - 60.0);
         report_run(
             &rig,
             Some(8 * 3600),
             Some(&format!("progress: game {game} of 2000")),
         );
-        fake.set_check(&session("cli-claude-00000001"), SessionCheck::Idle);
+        fake.set_check(&worker, SessionCheck::WaitingForVerb);
         tick(&rig);
+        let heartbeat = rig.headless_dispatch.view().unwrap();
+        assert_eq!(heartbeat[0].state, "working");
+        assert_eq!(heartbeat[0].command.as_deref(), Some("run R-1"));
+        assert_eq!(heartbeat[0].command_since, Some(started));
+        assert!(heartbeat[0].command_running);
     }
     assert!(fake.sent().is_empty(), "messaged: {:?}", fake.sent());
     assert!(lock(&rig.host.releases).is_empty());
+
+    lock(&rig.host.verbs).remove(&worker);
+    let heartbeat = rig.headless_dispatch.view().unwrap();
+    assert_eq!(heartbeat[0].state, "working");
+    assert_eq!(heartbeat[0].command.as_deref(), Some("wait R-1"));
+    assert!(!heartbeat[0].command_running);
 }
 
 #[test]
@@ -263,6 +278,9 @@ fn a_run_with_a_hang_limit_is_stuck_after_30_minutes_without_new_progress() {
         sent[0].text
     );
     assert!(!sent[0].text.contains("--hang-limit"), "{}", sent[0].text);
+    let heartbeat = rig.headless_dispatch.view().unwrap();
+    assert_eq!(heartbeat[0].state, "stalled");
+    assert!(heartbeat[0].command_running);
 }
 
 #[test]

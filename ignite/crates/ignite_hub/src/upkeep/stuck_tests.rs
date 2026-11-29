@@ -3,6 +3,8 @@
 
 use std::collections::BTreeSet;
 
+use ignite_core::config::Os;
+use ignite_core::protocol::hub::{Heartbeat, MachineRegister, WorkerRole, WorkerState};
 use ignite_core::protocol::tickets::{EdgeKind, Operation, Status, TicketType};
 use ignite_core::traits::Clock;
 use ignite_store::hub::{self, edges};
@@ -505,38 +507,75 @@ fn a_ticket_whose_session_still_runs_commands_waits_a_day() {
 }
 
 #[test]
-fn a_daemon_run_defers_escalation_until_the_worker_stalls_or_the_run_ends() {
-    for (state, running, same_ticket) in [
-        ("working", false, true),
-        ("stalled", true, true),
-        ("working", true, false),
-    ] {
+fn a_detached_run_keeps_its_claim_active_through_completion_and_then_expires() {
+    use super::stuck::{STOPPED_SECONDS, stuck_epics};
+
+    for outcome in ["finished", "stalled", "down", "reassigned", "silent"] {
         let clock = start();
         let mut conn = hub::open_in_memory().unwrap();
-        let mut upkeep = Upkeep::new(None).unwrap();
         let held = held_by_s1(&mut conn, clock.now());
-        set_worker(&conn, &held, "working", clock.now());
-        conn.execute(
-            "UPDATE workers SET command = 'run R-1', command_running = 1",
-            [],
-        )
-        .unwrap();
-        clock.advance(7.0 * 3_600.0);
-        assert!(filed(&mut upkeep, &mut conn, clock.now()).is_empty());
-
-        let worker_ticket = if same_ticket {
-            held.as_str()
-        } else {
-            "other-ticket"
+        let started = clock.now();
+        let machine = MachineRegister {
+            machine: "m-1".parse().unwrap(),
+            name: "test machine".to_owned(),
+            os: Os::Windows,
+            cores: 16,
+            memory_mb: 16_384,
+            families: Vec::new(),
+            version: "v".to_owned(),
         };
-        conn.execute(
-            "UPDATE workers SET ticket = ?1, state = ?2, command_running = ?3",
-            rusqlite::params![worker_ticket, state, running],
-        )
-        .unwrap();
-        let report = filed(&mut upkeep, &mut conn, clock.now());
-        assert_eq!(report.len(), 1, "{worker_ticket} {state} {running}");
-        assert!(ticket(&conn, &report[0]).title.contains(&held));
+        hub::fleet::register(&conn, &machine, started).unwrap();
+        let mut beat = Heartbeat {
+            machine: machine.machine,
+            version: machine.version,
+            workers: vec![WorkerState {
+                session: "s-1".parse().unwrap(),
+                app: "codex".to_owned(),
+                role: WorkerRole::Worker,
+                state: "working".to_owned(),
+                ticket: Some(held.parse().unwrap()),
+                files: Vec::new(),
+                command: Some("run R-1".to_owned()),
+                command_since: Some(started),
+                command_running: true,
+            }],
+            cli_apps: Vec::new(),
+            families: None,
+            sample: None,
+            capacity: None,
+            tree_volumes: None,
+        };
+        clock.advance(7.0 * 3_600.0);
+        hub::fleet::heartbeat(&mut conn, &beat, clock.now()).unwrap();
+        assert!(stuck_epics(&mut conn, clock.now()).unwrap().is_empty());
+
+        let worker = &mut beat.workers[0];
+        match outcome {
+            "finished" => {
+                // The worker ended its turn with the handle. The next heartbeat sees the
+                // earlier, completed client request while the worker waits for its next turn.
+                worker.command = Some("run --class".to_owned());
+                worker.command_running = false;
+                clock.advance(2.0 * 60.0);
+                hub::fleet::heartbeat(&mut conn, &beat, clock.now()).unwrap();
+                assert!(stuck_epics(&mut conn, clock.now()).unwrap().is_empty());
+                clock.advance(STOPPED_SECONDS);
+                hub::fleet::heartbeat(&mut conn, &beat, clock.now()).unwrap();
+            }
+            "silent" => clock.advance(STOPPED_SECONDS + 1.0),
+            _ => {
+                if outcome == "reassigned" {
+                    worker.ticket = Some("other-ticket".parse().unwrap());
+                    worker.command_running = false;
+                } else {
+                    worker.state = outcome.to_owned();
+                }
+                hub::fleet::heartbeat(&mut conn, &beat, clock.now()).unwrap();
+            }
+        }
+        let report = stuck_epics(&mut conn, clock.now()).unwrap();
+        assert_eq!(report.len(), 1, "{outcome}");
+        assert!(ticket(&conn, &report[0].ticket).title.contains(&held));
     }
 }
 

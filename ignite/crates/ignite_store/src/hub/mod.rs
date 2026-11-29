@@ -346,6 +346,11 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("action_runs.sql"),
         code: None,
     },
+    Migration {
+        version: 58,
+        sql: include_str!("workers_last_running.sql"),
+        code: None,
+    },
 ];
 
 /// Opens (creating if needed) and migrates the hub's database.

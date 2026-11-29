@@ -4,13 +4,14 @@
 //! is not active, for more than a day even while it is, or for more than 30 minutes by a session
 //! that has stopped (its title starts with ⛔) or been idle that long.
 //!
-//! A session is active when its worker is `working` and has a command running, or recorded one
-//! within the last 30 minutes. On a slow machine a card's landing gate alone can run for hours,
-//! and a justiciar that read a six-hour report on such a ticket released it while its landing
-//! gate was passing. The next worker then started again hours later, from nothing. An active
-//! session is left alone until the day-long limit, which still catches one that loops.
+//! A session is active when its worker is `working` and the hub saw it running a command or
+//! received a command record within the last 30 minutes. On a slow machine a card's landing
+//! gate alone can run for hours, and a justiciar that read a six-hour report on such a ticket
+//! released it while its landing gate was passing. The next worker then started again hours
+//! later, from nothing. An active session is left alone until the day-long limit, which still
+//! catches one that loops.
 
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::Value;
 
 use ignite_core::protocol::tickets::{Graph, Status, TicketFields, TicketType};
@@ -84,7 +85,14 @@ pub(super) fn find_held(conn: &Connection, graph: &Graph, now: Timestamp) -> Res
             Some(HeldFor::Long)
         } else if held > HELD_SECONDS {
             let active = match &session {
-                Some(session) => active(conn, session, ticket.id.as_str(), last_command)?,
+                Some(session) => active(
+                    conn,
+                    session,
+                    ticket.id.as_str(),
+                    claimed,
+                    now,
+                    last_command,
+                )?,
                 None => false,
             };
             (!active).then_some(HeldFor::Long)
@@ -112,29 +120,27 @@ pub(super) fn find_held(conn: &Connection, graph: &Graph, now: Timestamp) -> Res
     Ok(found)
 }
 
-/// Whether the worker holding `ticket` is working and either has a command running or
-/// recorded one within [`STOPPED_SECONDS`] (`last_command`, in minutes).
+/// Whether the worker holding `ticket` is working and had command activity within
+/// [`STOPPED_SECONDS`]. A daemon can finish a detached verb before its worker collects the
+/// result, and `ignite run` has no command record, so keep counting the last live heartbeat.
 fn active(
     conn: &Connection,
     session: &str,
     ticket: &str,
+    claimed: Timestamp,
+    now: Timestamp,
     last_command: Option<u64>,
 ) -> Result<bool> {
-    let running: Option<bool> = conn
-        .query_row(
-            "SELECT command_running FROM workers
-             WHERE session = ?1 AND ticket = ?2 AND state = 'working'
-             ORDER BY command_running DESC LIMIT 1",
-            [session, ticket],
-            |row| row.get(0),
-        )
-        .optional()?;
-    Ok(match running {
-        None => false,
-        Some(running) => {
-            running || last_command.is_some_and(|minutes| minutes as f64 * 60.0 <= STOPPED_SECONDS)
-        }
-    })
+    let cutoff = now.plus_seconds(-STOPPED_SECONDS).max(claimed);
+    let recorded_recently =
+        last_command.is_some_and(|minutes| minutes as f64 * 60.0 <= STOPPED_SECONDS);
+    Ok(conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM workers
+         WHERE session = ?1 AND ticket = ?2 AND state = 'working'
+           AND (last_running_at >= ?3 OR ?4))",
+        params![session, ticket, cutoff.to_string(), recorded_recently],
+        |row| row.get(0),
+    )?)
 }
 
 /// Minutes since `session` last recorded a command, counting only commands since `claimed`.
