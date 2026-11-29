@@ -85,6 +85,15 @@ pub(crate) struct Sequence<M> {
     pub(super) restricted_spend: [u32; KINDS],
 }
 
+impl<M: Clone> Sequence<M> {
+    /// Keeps copying and allocating the sequence out of the plain plan's clone.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn clone_boxed(&self) -> Box<Self> {
+        Box::new(self.clone())
+    }
+}
+
 /// Whether any extra source has a restricted mana ability with a rider.
 pub(super) fn has_rider<L: Layout>(extras: &[Extra<L>]) -> bool {
     extras.iter().any(|e| e.activations.iter().any(|a| a.rider))

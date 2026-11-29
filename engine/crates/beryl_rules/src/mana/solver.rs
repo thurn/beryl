@@ -25,7 +25,7 @@ use floating::floats_for_nothing;
 
 /// One way to pay a cost: the floating mana spent by kind, how many sources of each class
 /// are tapped, and the mana left floating afterwards.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Debug, PartialEq, Eq, Hash)]
 pub(crate) struct Plan<L: Layout = Small> {
     pub(super) spend: [L::Mana; KINDS],
     pub(super) taps: Taps<L>,
@@ -34,6 +34,22 @@ pub(crate) struct Plan<L: Layout = Small> {
     pub(super) remembered: u8,
     /// Priced or multi-term mana sequence (`mana::rich`), `None` for a plain plan.
     pub(super) sequence: Option<Box<super::rich::Sequence<L::Mana>>>,
+}
+
+impl<L: Layout> Clone for Plan<L> {
+    #[inline]
+    fn clone(&self) -> Self {
+        Self {
+            spend: self.spend,
+            taps: self.taps.clone(),
+            left: self.left,
+            remembered: self.remembered,
+            sequence: self
+                .sequence
+                .as_deref()
+                .map(super::rich::Sequence::clone_boxed),
+        }
+    }
 }
 
 impl<L: Layout> Default for Plan<L> {
