@@ -6,6 +6,12 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **Auto Tap stopped the client from building after it landed on staging.** The
+  fixed-cost planner still passed a bare plan to `outlook` after the shared
+  scorer changed to take a `PlanRef`. The planner now uses `PlanRef::plain` for
+  these payments. A compiler check on the combined staging revision catches the
+  mismatch. The earlier landing check ran before the two changes were combined.
+
 - **A text change made granted abilities disagree on which land type they
   named.** Mana payment used the grantor's wording, while triggers and
   activations used the text of the permanent that gained the ability.

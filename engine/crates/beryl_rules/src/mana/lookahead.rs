@@ -661,7 +661,13 @@ pub(super) fn fixed_plan(
     }
     let mut best = None;
     each_plan(cost, pool, sources, &mut |plan| {
-        let score = outlook(sources, plan, &ahead, creatures, &[0; CLASSES]);
+        let score = outlook(
+            sources,
+            PlanRef::plain(plan),
+            &ahead,
+            creatures,
+            &[0; CLASSES],
+        );
         if best.as_ref().is_none_or(|(old, _)| score > *old) {
             best = Some((score, plan.clone()));
         }
