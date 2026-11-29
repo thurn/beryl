@@ -272,22 +272,26 @@ fn anchored(data: &StackData, camera: &Camera, target: f32) -> (Cascade, Anchore
     )
 }
 
-/// The stack's steady clearance rectangle in logical points, from top left to bottom right.
-pub(super) fn reservation(layout: &Layout, camera: &Camera) -> Option<(Vec2, Vec2)> {
-    let data = match &layout.stack {
-        StackPlacement::Anchored(data) => data,
-        StackPlacement::Centred(column) => {
-            let half = column.height / 2.0;
-            return column.reserved.then(|| {
-                (
-                    Vec2::new(column.left, column.middle - half),
-                    Vec2::new(column.right, column.middle + half),
-                )
-            });
-        }
-    };
-    let (cascade, region, _) = anchored(data, camera, layout.target);
-    Some(to_screen_bounds(camera, cascade.reservation(region)))
+impl Layout {
+    /// The stack's clearance rectangle, even when it is empty, from top left to bottom right
+    /// in logical points. Layouts that place the stack over other content reserve no space.
+    #[must_use]
+    pub fn stack_reservation(&self, camera: &Camera) -> Option<(Vec2, Vec2)> {
+        let data = match &self.stack {
+            StackPlacement::Anchored(data) => data,
+            StackPlacement::Centred(column) => {
+                let half = column.height / 2.0;
+                return column.reserved.then(|| {
+                    (
+                        Vec2::new(column.left, column.middle - half),
+                        Vec2::new(column.right, column.middle + half),
+                    )
+                });
+            }
+        };
+        let (cascade, region, _) = anchored(data, camera, self.target);
+        Some(to_screen_bounds(camera, cascade.reservation(region)))
+    }
 }
 
 fn to_screen_bounds(camera: &Camera, (low, high): (Vec2, Vec2)) -> (Vec2, Vec2) {

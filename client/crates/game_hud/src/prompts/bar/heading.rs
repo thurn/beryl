@@ -9,7 +9,7 @@ use beryl_protocol::PlayerView;
 use beryl_protocol::prompt::{ButtonId, PromptButton, PromptView, Purpose, ShapeBody};
 use beryl_protocol::protocol::{Side, ZoneName};
 use beryl_protocol::script::Subject;
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 
 use super::Message;
 use super::view::{Controls, captioned_dock, dock_sized, subtitle, turn_action};
@@ -17,7 +17,7 @@ use crate::hud::HudIn;
 use crate::prompts::bar_buttons;
 use game_table::profiles::Profile;
 use kit_base::data::profiles::{Heading, SlotName};
-use kit_base::tokens::{color, gradient, shadow, type_style};
+use kit_base::tokens::{color, gradient, shadow, size, space, type_style};
 use kit_text::text::TypeStyle;
 use kit_ui::element::{Align, Anchor, Element, Justify, TextAlign, column, holder, text};
 use kit_ui::layout::{DOCK_BOTTOM, DOCK_RIGHT};
@@ -29,6 +29,23 @@ pub(super) fn hand_heading(prompt: &PromptView, input: &HudIn) -> Option<Heading
     let heading = input.profile.data().hud.heading?;
     let view = input.view?;
     picks_in_hand(prompt, view).then_some(heading)
+}
+
+/// The instruction for paying with permanents stands between the creature rows, as it does
+/// during crew in Arena (`RwKoGGUmw2k` at 23:07.5). The table's middle projects higher than
+/// the window's centre, so project it with the same camera that places the cards.
+pub(super) fn payment(prompt: &PromptView, asks: &str, input: &HudIn) -> Option<Element> {
+    let mut heading = input.profile.data().hud.heading?;
+    let window = input.window;
+    let layout = input.profile.layout();
+    let camera = layout.fit(window);
+    let middle = camera.to_screen(Vec3::ZERO);
+    let height = window.size.height - window.safe_area.top - window.safe_area.bottom;
+    heading.line = (middle.y - window.safe_area.top) / height;
+    let right = layout
+        .stack_reservation(&camera)
+        .map(|(left, _)| left.x - space::M);
+    Some(line(asks, prompt, input.profile, heading, right))
 }
 
 /// Whether every card `prompt` marks lies in the viewer's own hand, with at least one marked,
@@ -95,7 +112,7 @@ pub(super) fn bar(
     dock.anchor = Some(Anchor::Point(dock_corner(input.profile), Vec2::ONE));
     holder()
         .name("prompt")
-        .children((!asks.is_empty()).then(|| line(asks, prompt, input.profile, heading)))
+        .children((!asks.is_empty()).then(|| line(asks, prompt, input.profile, heading, None)))
         .child(dock)
 }
 
@@ -115,7 +132,13 @@ fn dock_corner(profile: Profile) -> Vec2 {
 /// The heading: what the prompt asks, `asks`, centred on the line across the middle of the
 /// table, over a soft dark band, with the prompt's subtitle under it where it has one. It lets
 /// the pointer through, so it never covers a card the prompt picks.
-fn line(asks: &str, prompt: &PromptView, profile: Profile, heading: Heading) -> Element {
+fn line(
+    asks: &str,
+    prompt: &PromptView,
+    profile: Profile,
+    heading: Heading,
+    right: Option<f32>,
+) -> Element {
     let window = profile.window();
     let left = window.safe_area.left;
     let top = window.safe_area.top;
@@ -125,7 +148,11 @@ fn line(asks: &str, prompt: &PromptView, profile: Profile, heading: Heading) -> 
         size: heading.text * height,
         ..type_style::TITLE
     };
-    let band_width = heading.width * width;
+    let right = right
+        .unwrap_or(left + width)
+        .clamp(left + size::BUTTON_WIDTH.min(width), left + width);
+    let band_width = (heading.width * width).min((right - left).max(0.0));
+    let centre = (left + width / 2.0).min(right - band_width / 2.0);
     let band_height = heading.band * height;
     let words = text(asks)
         .style(style)
@@ -148,7 +175,7 @@ fn line(asks: &str, prompt: &PromptView, profile: Profile, heading: Heading) -> 
         .children(below)
         .passes(true);
     band.anchor = Some(Anchor::Point(
-        Vec2::new(left + width / 2.0, top + heading.line * height),
+        Vec2::new(centre, top + heading.line * height),
         Vec2::splat(0.5),
     ));
     band

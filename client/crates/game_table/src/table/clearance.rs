@@ -7,7 +7,7 @@ use kit_base::geometry::Rect;
 use kit_base::tokens::size;
 use kit_scene::hit::CELL;
 
-use super::{Camera, Layout, RowArea, stack};
+use super::{Camera, Layout, RowArea};
 
 /// The area of the battlefield row `row` on `side`'s half of the table, and its height on the
 /// table. As the web interface ends the permanents' rows left of the stack (`ROOM.end` in
@@ -195,7 +195,7 @@ fn left_of_stack((layout, camera): (&Layout, &Camera), side: Side, row: RowName)
         Side::You => area.y,
         Side::Opponent => -area.y,
     };
-    let Some((stack_min, stack_max)) = stack::reservation(layout, camera) else {
+    let Some((stack_min, stack_max)) = layout.stack_reservation(camera) else {
         return (area, y);
     };
     // The band a tapped card of the row lies across, the narrower of its two.
