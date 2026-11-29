@@ -17,6 +17,7 @@ use kit_probe::agent::{Context, Fault, Judged, Rule, checks};
 pub fn check(frame: &Frame, context: &Context) -> Vec<Fault> {
     let mut faults = checks::check(frame, context);
     faults.extend(blank_cards(frame, context));
+    faults.extend(cards::opening_cards_on_screen(frame, context));
     faults.extend(row_overlaps(frame, context));
     faults
 }

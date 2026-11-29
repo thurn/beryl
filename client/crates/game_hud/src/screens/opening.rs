@@ -417,6 +417,28 @@ fn fan_hand(cards: &mut [Element], height: f32, fan: Fan) {
     }
 }
 
+/// The span of the tilted cards before scaling. Each card rotates about its bottom centre.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "an opening hand holds only a few cards"
+)]
+fn fan_width(metrics: SingleRow, shape: Card, count: usize) -> f32 {
+    let count = count.max(1);
+    let middle = (count - 1) as f32 / 2.0;
+    let height = metrics.card * shape.height / shape.width;
+    let turn = metrics.fan_turn.to_radians();
+    let right = (0..count)
+        .map(|index| {
+            let offset = index as f32 - middle;
+            let (sin, cos) = (offset * turn).sin_cos();
+            offset * (metrics.card + metrics.card_gap)
+                + cos.abs() * metrics.card / 2.0
+                + (sin * height).max(0.0)
+        })
+        .fold(0.0, f32::max);
+    2.0 * right
+}
+
 /// The play or draw buttons, `.opening-choice`: a row reversed so that the first button stands
 /// on the right, 40 points apart (so the children are laid out last to first), each at least
 /// `--button-width` wide, 40 points under what precedes them.
@@ -574,17 +596,33 @@ impl Sizes {
                 screen,
             )
         } else {
+            let window = profile.window();
+            let inset = window.safe_area;
+            // The chooser is centred in the window, so the larger inset sets the limit
+            // on both sides of the fan.
+            let safe_width = (window.size.width - 2.0 * inset.left.max(inset.right)).max(0.0);
             Self::single_row(
                 room.y,
                 opening.single_row.expect("validated single-row opening"),
                 profile.screen_projection(),
+                (shown.rows, profile.card()),
+                safe_width,
             )
         }
     }
 
-    /// The desktop's opening hand uses the same stage units as the reference screen.
-    fn single_row(top: f32, metrics: SingleRow, projection: ScreenProjection) -> Self {
+    /// Sizes the desktop fan to fit the safe width, including the tilted corners.
+    fn single_row(
+        top: f32,
+        metrics: SingleRow,
+        projection: ScreenProjection,
+        (count, shape): (usize, Card),
+        safe_width: f32,
+    ) -> Self {
         let scale = projection.scale;
+        // Use the whole hand's count so moving a card to a bottom slot keeps the card size.
+        let fan_width = fan_width(metrics, shape, count);
+        let hand_scale = scale.min(safe_width / (fan_width + 2.0 * metrics.card_gap));
         let text_style = |style: TypeStyle| TypeStyle {
             size: style.size * scale,
             letter_spacing: style.letter_spacing * scale,
@@ -594,7 +632,7 @@ impl Sizes {
             header_scale: Some(scale),
             fan: Some(Fan {
                 turn: metrics.fan_turn.to_radians(),
-                drop: metrics.fan_drop * scale,
+                drop: metrics.fan_drop * hand_scale,
             }),
             top: projection.origin.y + top * scale,
             coin_height: metrics.coin_height * scale,
@@ -605,10 +643,10 @@ impl Sizes {
             title: text_style(TITLE),
             title_gap: metrics.title_gap * scale,
             note: text_style(NOTE),
-            card: metrics.card * scale,
-            slot: metrics.slot * scale,
-            card_gap: metrics.card_gap * scale,
-            slot_gap: metrics.slot_gap * scale,
+            card: metrics.card * hand_scale,
+            slot: metrics.slot * hand_scale,
+            card_gap: metrics.card_gap * hand_scale,
+            slot_gap: metrics.slot_gap * hand_scale,
             slots_gap: metrics.slots_gap * scale,
             hand_columns: None,
             hand_height: None,
