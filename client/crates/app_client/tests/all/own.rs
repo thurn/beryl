@@ -444,7 +444,7 @@ fn enhanced_combat_emits_vfx_sparks_and_ambient_motion_and_steps_down_cleanly() 
         .iter()
         .copied()
         .enumerate()
-        .filter(|(_, draw)| draw.is_vfx())
+        .filter(|(_, draw)| combat_vfx(draw))
         .collect();
     assert_eq!(vfx_records.len(), 1);
     assert_eq!(unblocked.band(vfx_records[0].0), Some(Band::Glows));
@@ -467,7 +467,7 @@ fn enhanced_combat_emits_vfx_sparks_and_ambient_motion_and_steps_down_cleanly() 
         }),
         200 * MS,
     );
-    let blocked_vfx: Vec<Draw> = blocked.draws.iter().copied().filter(Draw::is_vfx).collect();
+    let blocked_vfx: Vec<Draw> = blocked.draws.iter().copied().filter(combat_vfx).collect();
     assert_eq!(blocked_vfx.len(), 1);
     assert_eq!(blocked_vfx[0].uv[0], Vfx::ChevronBlocked as u16);
     assert!(blocked.load.particles > 0 && blocked.load.particles < unblocked_sparks);
@@ -484,12 +484,7 @@ fn enhanced_combat_emits_vfx_sparks_and_ambient_motion_and_steps_down_cleanly() 
     );
     assert!(defender.ambient_motion);
     assert!(marks(&defender, sprites::CRESCENT).is_empty());
-    let shield_vfx: Vec<Draw> = defender
-        .draws
-        .iter()
-        .copied()
-        .filter(Draw::is_vfx)
-        .collect();
+    let shield_vfx: Vec<Draw> = defender.draws.iter().copied().filter(combat_vfx).collect();
     assert_eq!(shield_vfx.len(), 1);
     assert_eq!(shield_vfx[0].uv[0], Vfx::ShieldDome as u16);
 
@@ -499,6 +494,13 @@ fn enhanced_combat_emits_vfx_sparks_and_ambient_motion_and_steps_down_cleanly() 
     assert!(!stepped.ambient_motion);
     assert!(stepped.draws.iter().all(|draw| !draw.is_vfx()));
     assert_eq!(marks(&stepped, sprites::CRESCENT).len(), 1);
+}
+
+/// A procedural Enhanced record other than the table's ambient light and motes, which every
+/// Enhanced frame draws (`game_table::table::ambient`).
+fn combat_vfx(draw: &Draw) -> bool {
+    let ambient = [Vfx::Ambient as u16, Vfx::AmbientMote as u16];
+    draw.is_vfx() && !ambient.contains(&draw.uv[0])
 }
 
 fn relative_luminance([r, g, b, _]: [u8; 4]) -> f32 {

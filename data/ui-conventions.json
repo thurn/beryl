@@ -884,6 +884,24 @@
     },
     {
       "kind": "settled",
+      "name": "The table's ambient light",
+      "rule": "In the Enhanced tier the table always has slow ambient motion under the cards. Three soft warm light shafts fan in from past the window's top left corner, each swaying and brightening and dimming on its own 11 to 17 s period, with faint dust drifting outward along them. They are faint: where they are brightest they add about a quarter of a warm white to the cloth. Twelve small warm motes drift over the cloth at a third to four fifths of a card width a second. Each lives 5 to 8 s, fades in, twinkles twice, shrinks to half its size and fades out, and the next one appears somewhere else. Cards cover both the shafts and the motes. The Baseline tier draws none of this, so a Baseline table at rest needs no new frames. There is one default layer, not one per battlefield as in Arena.",
+      "arena": {
+        "does": "Each Arena battlefield is a lit 3D scene with slow ambient motion under the cards: light shafts slanting in from one corner, and particle systems of fireflies or dust motes (`Scene_Battlefield_FDN` keeps about 13 alive, each living 5 to 8 s; `Scene_Battlefield_DSK` about 10). The default scene, `Scene_Battlefield_Fallback`, has lights but no particles.",
+        "evidence": [
+          {
+            "recording": "IACoyoys7w8",
+            "time": "1:07.0"
+          },
+          {
+            "recording": "kvVLJ_cS_KE",
+            "time": "1:20.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "Tokens",
       "rule": "They appear at their slot; they do not fly out of their source.",
       "reports": [

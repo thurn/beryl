@@ -319,6 +319,23 @@ restore the old behavior.
   (`Bucket_Prefab.VictoryMatchEndDisplayPrefab`). The defeat display has the
   same shape in violet (UrGalw_f35w 51:13.0, UrGalw_f35w 1:03:20.0, UrGalw_f35w
   38:07.0).
+- **The table's ambient light.** In the Enhanced tier the table always has slow
+  ambient motion under the cards. Three soft warm light shafts fan in from past
+  the window's top left corner, each swaying and brightening and dimming on its
+  own 11 to 17 s period, with faint dust drifting outward along them. They are
+  faint: where they are brightest they add about a quarter of a warm white to
+  the cloth. Twelve small warm motes drift over the cloth at a third to four
+  fifths of a card width a second. Each lives 5 to 8 s, fades in, twinkles
+  twice, shrinks to half its size and fades out, and the next one appears
+  somewhere else. Cards cover both the shafts and the motes. The Baseline tier
+  draws none of this, so a Baseline table at rest needs no new frames. There is
+  one default layer, not one per battlefield as in Arena. Each Arena battlefield
+  is a lit 3D scene with slow ambient motion under the cards: light shafts
+  slanting in from one corner, and particle systems of fireflies or dust motes
+  (`Scene_Battlefield_FDN` keeps about 13 alive, each living 5 to 8 s;
+  `Scene_Battlefield_DSK` about 10). The default scene,
+  `Scene_Battlefield_Fallback`, has lights but no particles (IACoyoys7w8 1:07.0,
+  kvVLJ_cS_KE 1:20.0).
 - **Tokens.** They appear at their slot; they do not fly out of their source
   (by-kgc, by-81h). Arena's appears whole with a short glow, about 0.1 s after
   its ability leaves the stack; a batch appears as one group (UrGalw_f35w

@@ -197,6 +197,12 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
         case VFX_RESULT_BANNER: {
             return shade_result_banner(in.mesh_uv, time_s, seed, aspect, tint);
         }
+        case VFX_AMBIENT: {
+            return shade_ambient(in.mesh_uv, time_s, seed, aspect, tint);
+        }
+        case VFX_AMBIENT_MOTE: {
+            return shade_ambient_mote(in.mesh_uv, tint);
+        }
         default: {
             return vec4<f32>(0.0);
         }

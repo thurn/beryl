@@ -35,6 +35,22 @@
     "seed": [0.31, 0.4],
     "halo_reach": 1.5
   },
+  "ambient": {
+    "lift": 0.2,
+    "shaft_tint": [255, 226, 170, 60],
+    "seed": 0.17,
+    "motes": 12,
+    "mote_tint": [255, 214, 140, 210],
+    "life_s": [5.0, 3.0],
+    "speed": [0.35, 0.45],
+    "size": [0.16, 0.20],
+    "sway": [0.25, 1.5],
+    "twinkles": 2.0,
+    "twinkle_depth": 0.7,
+    "fade": [0.2, 0.33],
+    "shrink": 0.5,
+    "margin": 0.06
+  },
   "coin": {
     "size": 0.16,
     "at": [-0.34, -0.42]

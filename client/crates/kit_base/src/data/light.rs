@@ -225,6 +225,7 @@ pub struct Own {
     pub away: AwayHalo,
     pub mythic_stack: MythicStack,
     pub scry_glow: ScryTuning,
+    pub ambient: AmbientTuning,
     pub wedge: Wedge,
     pub crescent: Crescent,
     pub combat_fx: CombatFx,
@@ -253,6 +254,55 @@ pub struct ScryTuning {
     /// How far past the card's half size the Baseline halo reaches, as a multiple of it.
     #[serde(deserialize_with = "positive")]
     pub halo_reach: f32,
+}
+
+/// The Enhanced tier's slow ambient light over the table, drawn under the cards for as long as
+/// the table shows (`own.json`'s `ambient`): soft light shafts (`Vfx::Ambient`) and a few
+/// drifting motes. Arena's battlefield scenes keep a dozen or so motes alive at once, each living
+/// 5 to 8 s and drifting at about one card width a second (`Scene_Battlefield_FDN`'s fireflies).
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct AmbientTuning {
+    /// How far over the cloth the light and the motes lie, in millimetres. It must stay below the
+    /// cloth's depth under the cards so that every card covers them.
+    #[serde(deserialize_with = "positive")]
+    pub lift: f32,
+    /// The shafts' color, and in its alpha how much of it they add at their brightest.
+    pub shaft_tint: [u8; 4],
+    /// The shafts' phase seed.
+    pub seed: f32,
+    /// How many motes drift at once.
+    pub motes: u32,
+    /// The motes' color, and in its alpha their brightness.
+    pub mote_tint: [u8; 4],
+    /// The shortest life of a mote and how much longer one may live, in seconds.
+    #[serde(deserialize_with = "vector")]
+    pub life_s: Vec2,
+    /// The slowest speed of a mote and how much faster one may drift, in card widths a second.
+    #[serde(deserialize_with = "vector")]
+    pub speed: Vec2,
+    /// The smallest size of a mote and how much larger one may be, in card widths.
+    #[serde(deserialize_with = "vector")]
+    pub size: Vec2,
+    /// How far a mote sways across its path, in card widths, and how many sways it makes a life.
+    #[serde(deserialize_with = "vector")]
+    pub sway: Vec2,
+    /// How many times a mote twinkles in its life.
+    #[serde(deserialize_with = "positive")]
+    pub twinkles: f32,
+    /// How far a twinkle dims a mote, as a share of its brightness.
+    #[serde(deserialize_with = "fraction")]
+    pub twinkle_depth: f32,
+    /// The share of its life over which a mote fades in, and the share over which it fades out.
+    #[serde(deserialize_with = "vector")]
+    pub fade: Vec2,
+    /// How much of its size a mote has lost by the end of its life.
+    #[serde(deserialize_with = "fraction")]
+    pub shrink: f32,
+    /// How far from each edge of the window's part of the table no mote is born, as a share of
+    /// that part's width and height.
+    #[serde(deserialize_with = "fraction")]
+    pub margin: f32,
 }
 
 /// Enhanced-tier procedural combat visuals (`own.json`'s `combat_fx`).

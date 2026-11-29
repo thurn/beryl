@@ -188,7 +188,9 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
         // where the next segment carries on from it. The burning rim of a dying card follows its
         // `dissolve` channel across the card's own quad, so it reaches the card's edges as the
         // card burns away.
-        Vfx::LineRibbon | Vfx::DeathEdge => return None,
+        // The table's ambient shafts cover the whole window, so their quad's sides lie off
+        // screen.
+        Vfx::LineRibbon | Vfx::DeathEdge | Vfx::Ambient => return None,
         // The spearhead at the end of a line, 150 long, on the quad `kit_fx::effects::line_vfx`
         // pads round it. Its back joins the line's last ribbon segment.
         Vfx::LineHead => {
@@ -231,7 +233,8 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
         // edge, as `game_play::light::streaks` draws it. Its tail joins the bolt's streak.
         Vfx::Bolt => Sweep::once(1, 1.0 / 3.0).open(&[Side::Left]),
         Vfx::MythicStack => Sweep::looped(1, 1.6),
-        Vfx::Scry => Sweep::looped(1, 1.0),
+        // The scry glow, and one ambient mote: a round dot in a square quad.
+        Vfx::Scry | Vfx::AmbientMote => Sweep::looped(1, 1.0),
         // The life orb's glows, on the quads `data/client/hud.json` gives them; the turn glow's
         // style 1 adds the combat spikes.
         Vfx::TurnFrame => Sweep::looped(2, 0.5),
@@ -249,7 +252,7 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
 
 /// Every kind of `Vfx`, in the order of its discriminant. A new kind fails to compile in
 /// `sweep` until it is given a sweep there; add it here as well.
-const KINDS: [Vfx; 39] = [
+const KINDS: [Vfx; 41] = [
     Vfx::Chevron,
     Vfx::ChevronBlocked,
     Vfx::ShieldDome,
@@ -289,6 +292,8 @@ const KINDS: [Vfx; 39] = [
     Vfx::DeathEdge,
     Vfx::ResultBanner,
     Vfx::SelectBurst,
+    Vfx::Ambient,
+    Vfx::AmbientMote,
 ];
 
 /// How far an effect on `KNOWN` may change the table beyond what it did when listed, in levels

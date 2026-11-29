@@ -7,6 +7,7 @@
 //! origin in the plane z = 0 with its face toward +z, so a pose's scale of 1 is a card's real
 //! size.
 
+pub mod ambient;
 pub mod badges;
 mod clearance;
 mod drop_regions;

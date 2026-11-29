@@ -13,6 +13,7 @@ fn reference() -> Layout {
 #[path = "../../../../test_data.rs"]
 mod test_data;
 
+mod ambient;
 mod box_shadows;
 mod clearance;
 mod discs;

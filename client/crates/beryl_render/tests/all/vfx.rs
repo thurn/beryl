@@ -1090,3 +1090,76 @@ fn death_edge_glows_only_where_the_card_is_breaking_up() {
         "rim {middle} over the whole part {bottom}"
     );
 }
+
+#[test]
+fn ambient_shafts_add_warm_light_from_the_top_left_that_sways_and_never_darkens() {
+    let mut renderer = enhanced();
+    // A quad covering the whole picture, as the table's ambient layer covers the window.
+    let tf = Affine3A::from_scale_rotation_translation(
+        Vec3::new(400.0, 400.0, 1.0),
+        Quat::IDENTITY,
+        Vec3::new(0.0, 0.0, 1.0),
+    );
+    let warm = [255, 226, 170, 60];
+    let mut shade = |t| {
+        render_vfx(
+            &mut renderer,
+            Draw::vfx(tf, warm, Vfx::Ambient, [t, 1.0, 0.17, 1.0]),
+        )
+    };
+    let early = shade(2.0);
+    let [r, g, b] = channel_sums(&early);
+    assert!(
+        r > g && g > b && b > 0,
+        "the light runs warm: {:?}",
+        [r, g, b]
+    );
+    let quadrant = |picture: &Picture, x0: u32, y0: u32| {
+        let mut sum = 0_u64;
+        for y in y0..y0 + 100 {
+            for x in x0..x0 + 100 {
+                sum += picture.at(x, y).iter().map(|&c| u64::from(c)).sum::<u64>();
+            }
+        }
+        sum
+    };
+    // The shafts slant in from the top left, so the bottom left corner, beside the fan, stays
+    // darker than the middle they cross.
+    assert!(quadrant(&early, 50, 50) > quadrant(&early, 0, 100) * 2);
+    let late = shade(6.5);
+    assert_ne!(early.pixels, late.pixels, "the shafts move");
+    // The light is faint: no pixel comes near white.
+    assert!(early.pixels.iter().all(|&c| c < 200 || c == 255));
+}
+
+#[test]
+fn an_ambient_mote_is_a_warm_dot_that_fades_out_before_its_quad_edge() {
+    let mut renderer = enhanced();
+    let tf = Affine3A::from_scale_rotation_translation(
+        Vec3::new(120.0, 120.0, 1.0),
+        Quat::IDENTITY,
+        Vec3::new(0.0, 0.0, 1.0),
+    );
+    let mote = render_vfx(
+        &mut renderer,
+        Draw::vfx(
+            tf,
+            [255, 214, 140, 200],
+            Vfx::AmbientMote,
+            [0.3, 1.0, 0.5, 1.0],
+        ),
+    );
+    let [r, g, b] = mote.at(100, 100);
+    assert!(
+        r > g && g > b && r > 120,
+        "a warm hot core: {:?}",
+        [r, g, b]
+    );
+    for (x, y) in [(41, 100), (159, 100), (100, 41), (100, 159)] {
+        assert_eq!(
+            mote.at(x, y),
+            [0, 0, 0],
+            "({x},{y}) at the quad's edge stays dark"
+        );
+    }
+}

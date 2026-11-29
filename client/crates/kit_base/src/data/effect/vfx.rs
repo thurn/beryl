@@ -110,6 +110,13 @@ pub enum Vfx {
     /// The burst a picked card's gold outline begins with: a flash, a polar energy flash, 16 dust
     /// motes and three blue smoke wisps (`ALT_Card` `Highlight` `HighLightType=5`).
     SelectBurst = 38,
+    /// The table's slow ambient light: a fan of soft warm light shafts from the far left corner
+    /// that sway and breathe, with dust drifting along them, drawn under the cards (Arena's
+    /// battlefield scenes, such as `Scene_Battlefield_FDN`).
+    Ambient = 39,
+    /// One small warm mote drifting over the table under the cards, a soft hot core in a faint
+    /// halo, beside `Ambient` (Arena's battlefield fireflies and dust motes).
+    AmbientMote = 40,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

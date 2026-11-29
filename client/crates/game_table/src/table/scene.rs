@@ -467,6 +467,8 @@ impl Table {
             tabletop = tabletop.with_tabletop_shade(shade.centre, shade.radii);
         }
         builder.draw(Band::Opaque, tabletop);
+        let ambient = &self.data().own.ambient;
+        super::ambient::write(&self.camera, cloth.depth, ambient, dress.now, builder);
         self.write_tray_grids(builder);
     }
 

@@ -118,11 +118,11 @@
     },
     "vfx_highlight_shimmer": {
       "samples": 0,
-      "expressions": 438
+      "expressions": 442
     },
     "vfx_highlight_pop": {
       "samples": 0,
-      "expressions": 368
+      "expressions": 372
     },
     "vfx_mythic_arrival": {
       "samples": 0,
@@ -215,6 +215,14 @@
     "vfx_select_burst": {
       "samples": 0,
       "expressions": 900
+    },
+    "vfx_ambient": {
+      "samples": 0,
+      "expressions": 297
+    },
+    "vfx_ambient_mote": {
+      "samples": 0,
+      "expressions": 150
     }
   },
   "tests": {
