@@ -463,7 +463,10 @@ impl Table {
             glam::Quat::IDENTITY,
             Vec3::new(0.0, 0.0, -cloth.depth),
         );
-        let mut tabletop = Draw::tabletop(cloth_transform, [255; 4]);
+        let mut tabletop = dress.tabletop.map_or_else(
+            || Draw::tabletop(cloth_transform, [255; 4]),
+            |layer| Draw::tabletop_image(cloth_transform, layer),
+        );
         if let Some(shade) = self.layout.tabletop_shade {
             tabletop = tabletop.with_tabletop_shade(shade.centre, shade.radii);
         }

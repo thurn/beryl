@@ -18,4 +18,6 @@ pub struct Dress<'a> {
     /// Applies the pointer's changes to the card at the frame's time.
     pub pointer: &'a dyn Fn(usize, &Camera, &mut Look),
     pub now: u64,
+    /// The image layer chosen for the game, when the host supplies a seed.
+    pub tabletop: Option<u16>,
 }

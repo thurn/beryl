@@ -472,3 +472,34 @@ mod milestone_three {
         assert_eq!(screens::music(Screen::Gallery, Some(&view)), None);
     }
 }
+
+#[test]
+fn the_table_image_is_picked_for_the_session_and_stays_through_views() {
+    let mut client = Client::new(crate::test_data::data(), Config::LARGEST);
+    client.set_tabletop_seed(23);
+    let layer = |frame: &Frame| {
+        frame
+            .draws
+            .iter()
+            .find(|draw| draw.texture_array() == kit_frame::frame::TextureArray::TableImages)
+            .expect("the game draws a floor image")
+            .layer
+    };
+    let mut layers = std::collections::BTreeSet::new();
+    for session in 1..=16 {
+        use beryl_protocol::protocol::SessionId;
+        use beryl_protocol::testing::ViewBuilder;
+
+        let mut update = ViewBuilder::sample().update();
+        update.session = SessionId(session);
+        client.handle(Input::Update(Box::new(update.clone())));
+        let now = u64::from(session) * 2_000_000_000;
+        let chosen = layer(client.frame(now));
+        layers.insert(chosen);
+
+        update.view.turn.number += 1;
+        client.handle(Input::Update(Box::new(update)));
+        assert_eq!(layer(client.frame(now + 1_000_000_000)), chosen);
+    }
+    assert_eq!(layers, (0..kit_frame::frame::TABLE_IMAGES).collect());
+}

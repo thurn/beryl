@@ -82,6 +82,8 @@ pub struct Renderer {
     faces: [FaceArray; 2],
     /// The atlas of glyph pages and shapes.
     atlas: Atlas,
+    /// The floor textures, uploaded when the first game that uses them is drawn.
+    table_images: Option<wgpu::TextureView>,
     /// Faces that arrived during play, waiting to be uploaded (`hold`).
     waiting: Waiting,
     /// The format of the full-size array that `low_memory` freed, which the next full-size
@@ -147,7 +149,13 @@ impl Renderer {
         let faces = empty_arrays(&device, &queue);
         let atlas = Atlas::new(&device);
         let slots = Slots::new(&device, UNIFORM_BUFFER, RECORDS * RECORD, |uniforms| {
-            bind_groups(&device, &layout, uniforms, &sampler, &faces, &atlas)
+            bind_groups(
+                &device,
+                &layout,
+                uniforms,
+                &sampler,
+                [&faces[0].view, &faces[1].view, &atlas.view, &atlas.view],
+            )
         });
         let enhanced = Enhanced::new(&device, target_format, &layout, slots.uniforms(), lighting);
         let backdrop = Filter::new(&device, target_format);
@@ -169,6 +177,7 @@ impl Renderer {
             card,
             faces,
             atlas,
+            table_images: None,
             waiting: Waiting::default(),
             freed_full: None,
             depth: None,
@@ -345,9 +354,15 @@ impl Renderer {
 
     fn rebind(&mut self) {
         let (device, layout, sampler) = (&self.device, &self.layout, &self.sampler);
-        let (faces, atlas) = (&self.faces, &self.atlas);
+        let atlas = &self.atlas.view;
+        let arrays = [
+            &self.faces[0].view,
+            &self.faces[1].view,
+            atlas,
+            self.table_images.as_ref().unwrap_or(atlas),
+        ];
         self.slots
-            .rebind(|uniforms| bind_groups(device, layout, uniforms, sampler, faces, atlas));
+            .rebind(|uniforms| bind_groups(device, layout, uniforms, sampler, arrays));
     }
 
     /// Uploads a face's layer now, into the layer of the array its `AssetReady` names: for the
@@ -539,6 +554,16 @@ impl Renderer {
     /// no drawable the next frame could need. The slot is drawn by `encode_scene`, or given
     /// back with `Slots::skip` when the frame is not drawn.
     pub(crate) fn write_scene(&mut self, frame: &Frame, width: u32, height: u32) -> Option<u32> {
+        if self.table_images.is_none()
+            && frame
+                .draws
+                .iter()
+                .take(frame.opaque as usize)
+                .any(|draw| draw.texture_array() == TextureArray::TableImages)
+        {
+            self.table_images = Some(crate::table_images::upload(&self.device, &self.queue));
+            self.rebind();
+        }
         let lit = self.lit_by(frame);
         let mut uniforms = [0_u8; UNIFORM_BUFFER as usize];
         let written = write_uniforms(frame, width, height, lit.as_ref(), &mut uniforms);
@@ -734,16 +759,9 @@ fn bind_groups(
     layout: &wgpu::BindGroupLayout,
     uniforms: &wgpu::Buffer,
     sampler: &wgpu::Sampler,
-    faces: &[FaceArray; 2],
-    atlas: &Atlas,
-) -> [wgpu::BindGroup; 3] {
-    let arrays = [&faces[0].view, &faces[1].view, &atlas.view];
-    [
-        TextureArray::SmallFaces,
-        TextureArray::FullFaces,
-        TextureArray::Atlas,
-    ]
-    .map(|array| {
+    arrays: [&wgpu::TextureView; 4],
+) -> [wgpu::BindGroup; 4] {
+    arrays.map(|view| {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("pictures"),
             layout,
@@ -754,7 +772,7 @@ fn bind_groups(
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
-                    resource: wgpu::BindingResource::TextureView(arrays[array as usize]),
+                    resource: wgpu::BindingResource::TextureView(view),
                 },
                 wgpu::BindGroupEntry {
                     binding: 2,

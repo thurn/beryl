@@ -163,10 +163,17 @@ fn dropped(v: VertexIn) -> bool {
 // A clip-space position outside the view, past its right side.
 const OUTSIDE: vec4<f32> = vec4<f32>(2.0, 0.0, 0.5, 1.0);
 
+// The image covers the approved floor plan in table millimetres. Sampling in the plane lets
+// the camera foreshorten the art with the cards, including after a resize or a shake.
+fn table_image_uv(position: vec2<f32>) -> vec2<f32> {
+    return (position - vec2<f32>(-620.0, 370.0)) / vec2<f32>(1240.0, -730.0);
+}
+
 @vertex
 fn vs(v: VertexIn) -> VertexOut {
     let kept = taper(v);
-    var clip = u.view_projection * vec4<f32>(world(v, on_record(v, kept)), 1.0);
+    let position = world(v, on_record(v, kept));
+    var clip = u.view_projection * vec4<f32>(position, 1.0);
     if (v.edge > 0.0) {
         // The outer ring of the edge strip: one physical pixel outward on screen, along the
         // outline's outward direction as the camera sees it.
@@ -188,7 +195,10 @@ fn vs(v: VertexIn) -> VertexOut {
     out.rect = v.rect;
     // The clip is bits 4 to 7 of the flags, the high byte.
     out.masked_by = select(0u, (v.layer_material.y >> 12u) & 15u, u.masked.x != 0u);
-    if (out.material == CARD) {
+    if (out.material == TABLE && v.params.w < 0.0) {
+        out.uv = table_image_uv(position.xy);
+        out.layers = vec2<u32>(v.layer_material.x);
+    } else if (out.material == CARD) {
         // A card's face fills its layer; its back's layer is in the record's `uv[0]`.
         out.uv = v.uv;
         out.layers = vec2<u32>(v.layer_material.x, v.rect.x);
@@ -251,17 +261,24 @@ fn tabletop_shade_at(t: f32) -> f32 {
     return select(a, mix(0.32, 0.0, clamp((t - 0.8) / 0.2, 0.0, 1.0)), t > 0.8);
 }
 
-// The table's color is its tint at `params.z == 0` and its tinted cloth otherwise. Positive
-// `params.zw` give the radii of a shade centred at `params.xy`. The cloth spans the target and
-// moves with the table's shake. `fragment`, the shade centre and its radii use physical pixels.
-fn shade_table(tint: vec4<f32>, params: vec4<f32>, fragment: vec2<f32>) -> vec4<f32> {
+// The table is solid at `params.z == 0`, a screen-space cloth with nonnegative `params.w`,
+// or an image on its plane with negative `params.w`. Positive `params.z` adds the
+// ellipsoidal shade to either floor, with radii `params.z` and `abs(params.w)`.
+fn shade_table(tint: vec4<f32>, params: vec4<f32>, fragment: vec2<f32>, picture: vec4<f32>) -> vec4<f32> {
+    if (params.z == 0.0) {
+        return vec4<f32>(tint.rgb * tint.a, tint.a);
+    }
     let at = fragment - u.shake;
-    let from_middle = at / u.target_size * 2.0 - vec2<f32>(1.0);
-    let radii = max(params.zw, vec2<f32>(1e-3));
-    let shade = select(0.0, tabletop_shade_at(length((at - params.xy) / radii)), params.z > 0.0);
-    let painted = mix(tabletop_at(length(from_middle)) * GRAIN, TABLETOP_SHADE, shade);
-    let color = tint.rgb * select(vec3<f32>(1.0), painted, params.z != 0.0);
-    return vec4<f32>(color * tint.a, tint.a);
+    var surface = picture.rgb;
+    if (params.w >= 0.0) {
+        let from_middle = at / u.target_size * 2.0 - vec2<f32>(1.0);
+        surface = tabletop_at(length(from_middle)) * GRAIN;
+    }
+    if (params.z > 0.0) {
+        let radii = vec2<f32>(params.z, abs(params.w));
+        surface = mix(surface, TABLETOP_SHADE, tabletop_shade_at(length((at - params.xy) / radii)));
+    }
+    return vec4<f32>(surface * tint.rgb * tint.a, tint.a);
 }
 
 // A card's broken edge as it dissolves: the cells of a 24 by 34 grid over the card, each with
@@ -583,7 +600,7 @@ fn fs(in: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f3
     let mesh_pixel = fwidth(in.mesh_uv);
     var color = vec4<f32>(0.0);
     switch in.material {
-        case TABLE: { color = shade_table(in.tint, in.params, in.clip.xy); }
+        case TABLE: { color = shade_table(in.tint, in.params, in.clip.xy, picture); }
         case CARD: { color = shade_card(picture, in.mesh_uv, in.tint, in.params); }
         case CONTACT_SHADOW: { color = shade_contact_shadow(in.mesh_uv, in.tint, in.params); }
         case GLOW: { color = shade_glow(picture, in.tint, in.params); }

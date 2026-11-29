@@ -242,3 +242,34 @@ fn the_far_shade_darkens_the_cloth_by_the_webs_stops() {
         );
     }
 }
+
+#[test]
+fn each_floor_image_is_drawn_on_the_table_in_both_tiers() {
+    let mut renderer = enhanced();
+    let transform = Affine3A::from_scale_rotation_translation(
+        Vec3::new(4000.0 / crate::card().x, 4000.0 / crate::card().y, 1.0),
+        Quat::IDENTITY,
+        Vec3::new(0.0, 0.0, -0.5),
+    );
+    let side = super::render::rectangle(Vec2::new(-80.0, 60.0), Vec2::splat(24.0), 1.0, [3; 3]);
+    for tier in [Tier::Baseline, Tier::Enhanced] {
+        for (layer, want) in [[55, 59, 46], [74, 62, 52], [64, 63, 73]]
+            .into_iter()
+            .enumerate()
+        {
+            let cloth = Draw::tabletop_image(transform, layer as u16);
+            let (picture, _) = super::render::draw_in(
+                tier,
+                &mut renderer,
+                camera(),
+                (321, 181),
+                &[(Band::Opaque, side), (Band::Opaque, cloth)],
+            );
+            let found = picture.at(160, 90);
+            assert!(
+                super::enhanced::within(found, want, 3),
+                "{tier:?} floor {layer} shows {found:?}, expected {want:?}"
+            );
+        }
+    }
+}

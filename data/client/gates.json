@@ -46,7 +46,7 @@
     },
     "table": {
       "samples": 1,
-      "expressions": 142
+      "expressions": 148
     },
     "streak": {
       "samples": 1,
@@ -58,7 +58,7 @@
     },
     "table_lit": {
       "samples": 5,
-      "expressions": 424
+      "expressions": 430
     },
     "particle": {
       "samples": 5,

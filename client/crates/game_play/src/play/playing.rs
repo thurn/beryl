@@ -246,3 +246,38 @@ pub(super) fn turn_of(view: &PlayerView) -> Turn {
         step: view.turn.step,
     }
 }
+
+impl super::Show {
+    /// Gives this show the host's seed before the first session. Recordings can use a fixed
+    /// seed for repeatable previews.
+    pub fn set_tabletop_seed(&mut self, seed: u64) {
+        self.tabletop_seed = Some(seed);
+    }
+
+    /// The table shows the playing script's view at rest, if it does not already.
+    pub(super) fn show_playing(&mut self) {
+        if let Some(playing) = &mut self.playing
+            && let Some(update) = playing.update.take()
+        {
+            self.table.swap_objects(&mut playing.compiled.finals);
+            // A script the table takes at once shows its view's step as it starts.
+            if playing.compiled.immediate {
+                self.turn = Some(turn_of(&update.view));
+            }
+            if self
+                .shown
+                .as_ref()
+                .is_none_or(|shown| shown.session != update.session)
+            {
+                self.tabletop = self.tabletop_seed.map(|seed| {
+                    use std::hash::{DefaultHasher, Hash, Hasher};
+                    let mut hash = DefaultHasher::new();
+                    (seed, update.session.0).hash(&mut hash);
+                    (hash.finish() % u64::from(kit_frame::frame::TABLE_IMAGES)) as u16
+                });
+            }
+            self.shown = Some(update);
+            self.views_shown += 1;
+        }
+    }
+}

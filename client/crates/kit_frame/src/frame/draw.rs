@@ -9,6 +9,9 @@ use kit_base::atlas::FaceSize;
 use kit_base::paint::Geometry;
 use kit_base::paint::Shadow;
 
+mod table;
+pub use table::TABLE_IMAGES;
+
 /// One shape to draw. 80 bytes, laid out as the renderer's instance buffer expects.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -62,6 +65,8 @@ pub enum TextureArray {
     FullFaces = 1,
     /// Everything else: glyph pages, icons, and the shapes of shadows and glows.
     Atlas = 2,
+    /// The floor images for the table mesh.
+    TableImages = 3,
 }
 
 /// The mesh a record is drawn with.
@@ -278,53 +283,17 @@ pub mod sprites {
 }
 
 const ARRAY_COUNT: u8 = 3;
+/// The one batch key left after the regular mesh/array combinations. A floor image always uses
+/// the same mesh as the solid table, so it needs one key rather than another key per mesh.
+const TABLE_IMAGE_BATCH: u8 = Mesh::COUNT as u8 * ARRAY_COUNT;
 /// A card record's `uv[1]` when it draws only its edge strip (`Draw::edge`). The shaders read
 /// it as `rect.y`.
 const EDGE_ONLY: u16 = 1;
 const CLIP_SHIFT: u8 = 4;
 const BATCH_MASK: u8 = (1 << CLIP_SHIFT) - 1;
-const _: () = assert!(Mesh::COUNT * ARRAY_COUNT as usize <= 1 << CLIP_SHIFT);
+const _: () = assert!(TABLE_IMAGE_BATCH <= BATCH_MASK);
 
 impl Draw {
-    /// A solid shape of the table material, drawn in its tint. It reads no `uv` or `layer`, and
-    /// `params` is zero.
-    #[must_use]
-    pub fn table(transform: Affine3A, tint: [u8; 4]) -> Self {
-        Self::new(
-            transform,
-            tint,
-            Material::Table,
-            TextureArray::SmallFaces,
-            Mesh::Card,
-        )
-    }
-
-    /// The table's cloth, painted with the web interface's `--tabletop`: a radial gradient
-    /// spanning the window, from warm brown in the middle to near black in the corners, darkened
-    /// by its grain. The gradient lies on the screen, not on the cloth, as the web's lies on its
-    /// page, so the cloth's place and size do not move it. The gradient is multiplied by `tint`,
-    /// so white draws it as the web does. `params.z` is -1 for an unshaded tabletop.
-    #[must_use]
-    pub fn tabletop(transform: Affine3A, tint: [u8; 4]) -> Self {
-        let mut draw = Self::table(transform, tint);
-        draw.params = [0.0, 0.0, -1.0, 0.0];
-        draw
-    }
-
-    /// Darkens a tabletop with an ellipse given by its centre and radii in physical pixels
-    /// of the target. The shade is 80% opaque at the centre and fades out at the edge.
-    /// `params` becomes `[centre.x, centre.y, radii.x, radii.y]`.
-    #[must_use]
-    pub fn with_tabletop_shade(mut self, centre: Vec2, radii: Vec2) -> Self {
-        debug_assert!(
-            self.material == Material::Table as u8 && self.params[2] != 0.0,
-            "only the tabletop carries a shade"
-        );
-        debug_assert!(radii.x > 0.0 && radii.y > 0.0, "positive shade radii");
-        self.params = [centre.x, centre.y, radii.x, radii.y];
-        self
-    }
-
     /// A card showing `face` on its front and `back` on its back, both layers of the array for
     /// `size`. The back's layer goes in `uv[0]`, because a face fills its layer and needs no
     /// rectangle. `dissolve` is how far the card has broken up and `whiten` how far its face is
@@ -672,7 +641,11 @@ impl Draw {
     /// The mesh selected by the record.
     #[must_use]
     pub fn mesh(&self) -> Mesh {
-        match (self.flags & BATCH_MASK) / ARRAY_COUNT {
+        let batch = self.flags & BATCH_MASK;
+        if batch == TABLE_IMAGE_BATCH {
+            return Mesh::Card;
+        }
+        match batch / ARRAY_COUNT {
             0 => Mesh::Card,
             1 => Mesh::CardEdge,
             2 => Mesh::Quad,
@@ -685,7 +658,11 @@ impl Draw {
     /// The texture array selected by the record.
     #[must_use]
     pub fn texture_array(&self) -> TextureArray {
-        match (self.flags & BATCH_MASK) % ARRAY_COUNT {
+        let batch = self.flags & BATCH_MASK;
+        if batch == TABLE_IMAGE_BATCH {
+            return TextureArray::TableImages;
+        }
+        match batch % ARRAY_COUNT {
             0 => TextureArray::SmallFaces,
             1 => TextureArray::FullFaces,
             _ => TextureArray::Atlas,

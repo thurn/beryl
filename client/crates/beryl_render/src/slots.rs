@@ -33,7 +33,7 @@ pub(crate) struct Slot {
     pub(crate) uniforms: wgpu::Buffer,
     pub(crate) instances: wgpu::Buffer,
     /// One bind group per texture array, by `TextureArray` value.
-    pub(crate) bind_groups: [wgpu::BindGroup; 3],
+    pub(crate) bind_groups: [wgpu::BindGroup; 4],
     /// Which of the sets it is, counted from 0 in the order `Slots::uniforms` lists them.
     pub(crate) index: usize,
     /// The submission that last read the buffers, when they are being mapped again after it.
@@ -58,7 +58,7 @@ impl Slots {
         device: &wgpu::Device,
         uniforms: u64,
         instances: u64,
-        bind: impl Fn(&wgpu::Buffer) -> [wgpu::BindGroup; 3],
+        bind: impl Fn(&wgpu::Buffer) -> [wgpu::BindGroup; 4],
     ) -> Self {
         let mapped = device.features().contains(MAPPED);
         let (count, write) = if mapped {
@@ -101,7 +101,7 @@ impl Slots {
     }
 
     /// Makes every slot's bind groups again, after the texture arrays changed.
-    pub(crate) fn rebind(&mut self, bind: impl Fn(&wgpu::Buffer) -> [wgpu::BindGroup; 3]) {
+    pub(crate) fn rebind(&mut self, bind: impl Fn(&wgpu::Buffer) -> [wgpu::BindGroup; 4]) {
         for slot in &mut self.sets {
             slot.bind_groups = bind(&slot.uniforms);
         }

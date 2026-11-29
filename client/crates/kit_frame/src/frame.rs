@@ -34,7 +34,7 @@ pub use backdrop::{Backdrop, BackdropPanel};
 pub use builder::FrameBuilder;
 pub use draw::{
     Draw, Material, Mesh, RADIAL, SIDE_BOTTOM, SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, Sprite,
-    TextureArray, box_shadow_reach, fixed, gradient_reach, rows, sprites,
+    TABLE_IMAGES, TextureArray, box_shadow_reach, fixed, gradient_reach, rows, sprites,
 };
 pub use look::{EffectLook, EffectTarget, ElementLook, LookPaint, LookShadow, Looks};
 pub use paint::{GRADIENTS, GradientEntry, MaskEntry, PaintTable, Paints, ScreenClip};

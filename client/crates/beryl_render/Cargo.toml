@@ -19,7 +19,7 @@ bytemuck = { version = "1.25.2", features = ["derive"] }
 # The key light's matrix and directions, in the client core's own math types, in place of
 # hand-written matrix code.
 glam = "0.34.3"
-# Writes a rendered frame as a PNG picture, in place of a hand-written encoder.
+# Decodes table images and reads and writes rendered PNGs, in place of a hand-written codec.
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 # Blocks on wgpu's adapter and device requests, in place of an async runtime.
 pollster = "1.0.1"

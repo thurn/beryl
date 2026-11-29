@@ -185,7 +185,10 @@ pub struct FrameLoop<T> {
 }
 
 impl<T: Ticks> FrameLoop<T> {
-    pub fn new(client: Client, ticks: T) -> Self {
+    pub fn new(mut client: Client, ticks: T) -> Self {
+        use std::hash::{BuildHasher, RandomState};
+
+        client.set_tabletop_seed(RandomState::new().hash_one(()));
         Self {
             client,
             ticks,

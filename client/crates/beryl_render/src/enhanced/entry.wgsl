@@ -63,7 +63,10 @@ fn vs_lit(v: VertexIn) -> LitOut {
     out.params = v.params;
     out.edge = v.edge;
     out.rect = v.rect;
-    if (out.material == CARD) {
+    if (out.material == TABLE && v.params.w < 0.0) {
+        out.uv = table_image_uv(position.xy);
+        out.layers = vec2<u32>(v.layer_material.x);
+    } else if (out.material == CARD) {
         out.uv = v.uv;
         out.layers = vec2<u32>(v.layer_material.x, v.rect.x);
     } else {
@@ -93,7 +96,7 @@ fn fs_lit(in: LitOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     let view = normalize(lit.eye.xyz - in.world);
     var color = vec4<f32>(0.0);
     switch in.material {
-        case TABLE: { color = shade_table_lit(in.tint, in.params, in.clip.xy, normal, view, shadow); }
+        case TABLE: { color = shade_table_lit(in.tint, in.params, in.clip.xy, normal, face, shadow); }
         case CARD: { color = shade_card_lit(face, in.mesh_uv, in.tint, in.params, normal, view, shadow); }
         case CONTACT_SHADOW: { color = shade_contact_shadow(in.mesh_uv, in.tint, in.params); }
         case GLOW: { color = shade_glow(face, in.tint, in.params); }

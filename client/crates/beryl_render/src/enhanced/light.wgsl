@@ -43,9 +43,9 @@ fn shade_table_lit(
     params: vec4<f32>,
     fragment: vec2<f32>,
     normal: vec3<f32>,
-    view: vec3<f32>,
+    picture: vec4<f32>,
     shadow: f32,
 ) -> vec4<f32> {
-    let color = shade_table(tint, params, fragment);
+    let color = shade_table(tint, params, fragment, picture);
     return vec4<f32>(color.rgb * diffuse(normalize(normal)) * shadow, color.a);
 }

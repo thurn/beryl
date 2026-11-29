@@ -151,6 +151,11 @@ impl Client {
         }
     }
 
+    /// Gives the table a source of cosmetic randomness, independent of the rules engine.
+    pub fn set_tabletop_seed(&mut self, seed: u64) {
+        self.show.set_tabletop_seed(seed);
+    }
+
     /// The tuning data supplied by the host.
     pub fn data(&self) -> &Arc<Data> {
         self.show.table().data()

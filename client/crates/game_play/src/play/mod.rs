@@ -90,6 +90,9 @@ pub struct Show {
     faces: Faces,
     /// The view the table shows at rest.
     shown: Option<Rc<GameUpdate>>,
+    /// The host's cosmetic randomness and the image chosen for the displayed session.
+    tabletop_seed: Option<u64>,
+    tabletop: Option<u16>,
     /// How many views the table has shown at rest, counting `shown` (`views_shown`).
     views_shown: usize,
     playing: Option<Playing>,
@@ -162,6 +165,8 @@ impl Show {
             table,
             faces: Faces::default(),
             shown: None,
+            tabletop_seed: None,
+            tabletop: None,
             views_shown: 0,
             playing: None,
             waiting: VecDeque::new(),
@@ -622,16 +627,16 @@ impl Show {
                 .filter(|run| run.definition.on_card())
                 .cloned(),
         );
-        let data = self.table.data();
-        let (pointer, tuning) = (&self.pointer, &data.pointer);
+        let (data, pointer) = (self.table.data(), &self.pointer);
         let dress = Dress {
             effects: &self.card_effects,
             badges: &self.badges,
             marks: &|on, look| light::marks::look(&data.light, &self.lit, on, now, look),
             pointer: &|slot, camera, look| {
-                crate::pointer::look(pointer, slot, (now, camera), tuning, look);
+                crate::pointer::look(pointer, slot, (now, camera), &data.pointer, look);
             },
             now,
+            tabletop: self.tabletop,
         };
         let revealed = self.lit.open().iter().filter_map(|open| match open.span {
             light::Span::Revealed { slot, .. } if open.ends.is_none() => Some((slot, open.begins)),
@@ -687,21 +692,6 @@ impl Show {
         if let Some(shown) = &self.shown {
             self.counts.take_view(&shown.view);
             self.turn = Some(playing::turn_of(&shown.view));
-        }
-    }
-
-    /// The table shows the playing script's view at rest, if it does not already.
-    fn show_playing(&mut self) {
-        if let Some(playing) = &mut self.playing
-            && let Some(update) = playing.update.take()
-        {
-            self.table.swap_objects(&mut playing.compiled.finals);
-            // A script the table takes at once shows its view's step as it starts.
-            if playing.compiled.immediate {
-                self.turn = Some(playing::turn_of(&update.view));
-            }
-            self.shown = Some(update);
-            self.views_shown += 1;
         }
     }
 
