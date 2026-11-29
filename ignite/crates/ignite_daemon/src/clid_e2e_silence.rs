@@ -1,11 +1,64 @@
-//! End-to-end cases of a turn whose CLI stops writing to its stream while its process stays
-//! alive, as an `agy` turn did for eight hours after its provider refused requests for quota.
-//! The rig's host cannot list processes, so these turns end at the longer hang limit.
+//! End-to-end cases of a CLI that stops writing while its process stays alive. The rig's host
+//! cannot list processes, so a silent turn without a result reaches the longer hang limit.
 
 use super::*;
-use program::Step::{Init, Result as Done, Wait};
+use program::Step::{Init, Result as Done, Shell, Wait};
 
 use super::read::{HANG_ANYWAY_S, HANG_S};
+
+#[test]
+fn cli_e2e_a_turn_that_reports_success_but_stays_alive_releases_and_saves_its_ticket() {
+    use crate::claim::{StartVerb, fakes::ticket};
+    use crate::server::Verb;
+
+    let rig = Rig::new("result-with-live-child");
+    rig.script(1, &[Init, Done, Shell]);
+    let session = rig.begin();
+    rig.wait_started(1);
+
+    let world = World::new();
+    let ticket = ticket(TICKET, "Worker recovery", "");
+    let ticket_id = ticket.id.clone();
+    world.desk.add(ticket);
+    lock(&world.desk.reservations).insert(ticket_id.clone(), "c0de".to_owned());
+    let reply = StartVerb(world.claims.clone()).run(
+        &world.ctx,
+        &world.request(
+            "start",
+            &[TICKET, "--reservation", "c0de"],
+            "/repo",
+            session.as_str(),
+        ),
+    );
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    world.trees.touch("tree-01", "unfinished.rs");
+    let tree = world.trees.clone();
+    let desk = world.desk.clone();
+    *lock(&rig.host.claims) = Some(world);
+
+    rig.daemon.step().unwrap();
+    assert_eq!(rig.daemon.check(&session), SessionCheck::Running);
+    assert!(rig.releases().is_empty());
+
+    // The process tree remains alive even though the provider already printed its result.
+    // Ignite must recover before the one-hour fallback for a silent turn with live children.
+    rig.clock.advance(60.0);
+    rig.daemon.step().unwrap();
+    assert_eq!(rig.daemon.check(&session), SessionCheck::Gone);
+    rig.wait_gate_closed(1);
+    rig.wait_turn(&session, 1);
+
+    assert_eq!(rig.ends(), [TurnEnd::Interrupted]);
+    assert!(!rig.host.holders().contains_key(&session));
+    assert!(!lock(&desk.holders).contains_key(&ticket_id));
+    assert_eq!(lock(&tree.saved)[&ticket_id], ["unfinished.rs"]);
+    let releases = lock(&desk.releases);
+    assert!(matches!(releases.as_slice(), [release]
+        if release.cause == ReleaseCause::TakenBack
+            && release.saved.branch == format!("ignite/{TICKET}")
+            && release.note.contains("reported success")));
+    assert_eq!(rig.invocations(), 1);
+}
 
 /// Starts a ticket whose first turn prints its first line and then blocks, and has the daemon
 /// look at it once, so the silence is timed from now.

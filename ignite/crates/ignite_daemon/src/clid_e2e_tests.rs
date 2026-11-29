@@ -29,6 +29,7 @@ use ignite_store::local::rows::CheckSighting;
 use super::health::{Health, HealthEffects};
 use super::start::{TurnLauncher, find_run};
 use super::*;
+use crate::claim::fakes::World;
 use crate::dispatchd::{RunningVerb, SessionCommand};
 use crate::handles::{Handles, finish_in_row};
 use crate::server::Context;
@@ -99,6 +100,7 @@ struct E2eHost {
     holders: Mutex<BTreeMap<SessionId, TicketId>>,
     releases: Mutex<Vec<(ReleaseCause, String)>>,
     gate: Mutex<Option<Gate>>,
+    claims: Mutex<Option<World>>,
 }
 
 struct Gate {
@@ -160,10 +162,15 @@ impl Host for E2eHost {
     fn release(
         &self,
         session: &SessionId,
-        _ticket: &TicketId,
+        ticket: &TicketId,
         reason: &str,
         cause: ReleaseCause,
     ) -> Result<()> {
+        if let Some(world) = lock(&self.claims).as_ref() {
+            world
+                .claims
+                .release_session(&world.ctx, session, ticket, reason, cause)?;
+        }
         lock(&self.holders).remove(session);
         lock(&self.releases).push((cause, reason.to_owned()));
         Ok(())

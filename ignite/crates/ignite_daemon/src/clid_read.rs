@@ -20,6 +20,8 @@
 //!   turn whose provider refused requests for quota wrote nothing for eight hours while its
 //!   process lived. A provider's CLI hold does not excuse the silence, and the release frees
 //!   the slot instead of parking it with the ticket, so a hold never keeps a hung turn's ticket.
+//! - A CLI that reported success should exit promptly. After [`TURN_EXIT_GRACE_S`] without
+//!   output or an Ignite verb, the daemon ends its process even if it still has live children.
 
 use std::fs;
 use std::path::Path;
@@ -39,6 +41,8 @@ pub const HANG_S: f64 = 1800.0;
 /// hung even if the CLI program has live children. A foreground tool call is cut off by the CLI
 /// long before this, so a child silent this long is not doing the worker's work.
 pub const HANG_ANYWAY_S: f64 = 3600.0;
+/// Seconds a CLI has to exit after reporting a successful turn and falling quiet.
+const TURN_EXIT_GRACE_S: f64 = 60.0;
 
 /// `text` cut after its last newline: the lines the CLI has finished writing.
 pub fn whole_lines(text: &str) -> &str {
@@ -108,8 +112,24 @@ impl CliDaemon {
         }
         match recovery {
             Recovery::Running => {
-                if let Some(quiet_s) = self.hung(&session, slot.turn) {
-                    self.release_hung(row, &turn, &events, quiet_s)
+                let reported_success = events.result_seen && !events.result_error;
+                if let Some(quiet_s) = self.hung(&session, slot.turn, reported_success) {
+                    let note = if reported_success {
+                        format!(
+                            "The worker's {} turn reported success. Its process stayed alive \
+                             past the exit grace period without output or a running `ignite` \
+                             command, so Ignite ended it.",
+                            row.app,
+                        )
+                    } else {
+                        format!(
+                            "The worker's {} turn wrote nothing for {} minutes with no \
+                             `ignite` command running, so the turn was ended.",
+                            row.app,
+                            (quiet_s / 60.0).round(),
+                        )
+                    };
+                    self.release_hung(row, &turn, &events, &note)
                 } else {
                     Ok(())
                 }
@@ -166,19 +186,21 @@ impl CliDaemon {
         Ok(turn)
     }
 
-    /// How many seconds the session's running turn has been silent, if that makes it hung: its
-    /// log has not grown for [`HANG_S`] and the CLI program has no live child, or for
-    /// [`HANG_ANYWAY_S`] whatever its children are. A running `ignite` verb of the session, or
-    /// a command that ends its ticket, keeps the turn alive at any age.
-    fn hung(&self, session: &SessionId, turn: u32) -> Option<f64> {
+    /// How long a hung turn has been silent. A turn that reported success gets a short grace
+    /// period to exit. Otherwise, live or unknown children get the longer silence limit.
+    /// A running `ignite` verb or a command ending the ticket keeps the turn alive at any age.
+    fn hung(&self, session: &SessionId, turn: u32, reported_success: bool) -> Option<f64> {
         let quiet_s = self.now().seconds_since(self.turns.grew_at(session, turn)?);
-        if quiet_s < HANG_S
-            || !self.verbs_of(session).is_empty()
-            || self.host.ending_ticket(session)
+        let limit = if reported_success {
+            TURN_EXIT_GRACE_S
+        } else {
+            HANG_S
+        };
+        if quiet_s < limit || !self.verbs_of(session).is_empty() || self.host.ending_ticket(session)
         {
             return None;
         }
-        if quiet_s >= HANG_ANYWAY_S {
+        if reported_success || quiet_s >= HANG_ANYWAY_S {
             return Some(quiet_s);
         }
         // A process list that cannot be read counts as a live child until the longer limit.
@@ -195,26 +217,20 @@ impl CliDaemon {
         row: &CliSlot,
         turn: &CliTurn,
         events: &TurnEvents,
-        quiet_s: f64,
+        note: &str,
     ) -> Result<()> {
         let slot = slot_of(row);
         let Some(session) = slot.session.clone() else {
             return Ok(());
         };
         self.turns.end(&session, slot.turn)?;
-        let note = format!(
-            "The worker's {} turn wrote nothing for {} minutes with no `ignite` command \
-             running, so the turn was ended.",
-            row.app,
-            (quiet_s / 60.0).round()
-        );
-        self.effects.ended(&slot, &TurnEnd::Interrupted, events);
         if let Some(ticket) = &slot.ticket
             && self.host.holders().get(&session) == Some(ticket)
         {
             self.host
-                .release(&session, ticket, &note, ReleaseCause::TakenBack)?;
+                .release(&session, ticket, note, ReleaseCause::TakenBack)?;
         }
+        self.effects.ended(&slot, &TurnEnd::Interrupted, events);
         self.close(
             row,
             turn,

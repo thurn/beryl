@@ -30,7 +30,7 @@ mod parse;
 mod watch;
 
 #[cfg(test)]
-mod fakes;
+pub(crate) mod fakes;
 #[cfg(test)]
 mod off_checks_tests;
 #[cfg(test)]
