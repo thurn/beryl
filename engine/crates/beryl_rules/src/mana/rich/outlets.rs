@@ -208,7 +208,7 @@ impl<L: Layout> Search<'_, L> {
             self.exclude | used,
             self.paying,
         )?;
-        Ok(pays_from_units(pool, &sources, restricted, self.cost))
+        pays_from_units(pool, &sources, restricted, self.cost)
     }
 
     fn dfs(
@@ -258,7 +258,7 @@ impl<L: Layout> Search<'_, L> {
                     && !(o.taps_self && x == o.slot);
                 let mut starts = vec![(pool, restricted)];
                 if first {
-                    self.own_mana(x, pool, restricted, &mut starts);
+                    self.own_mana(x, pool, restricted, &mut starts)?;
                 }
                 for (p, r) in starts {
                     let mut found = false;
@@ -287,7 +287,7 @@ impl<L: Layout> Search<'_, L> {
         pool: Supply<L>,
         restricted: Supply<L>,
         out: &mut Vec<(Supply<L>, Supply<L>)>,
-    ) {
+    ) -> Result<(), Full> {
         if let Some(c) =
             (self.sources.classes().iter()).find(|c| !c.is_twin() && c.members.contains(slot))
         {
@@ -296,19 +296,20 @@ impl<L: Layout> Search<'_, L> {
                 p.add(c.kinds, c.amount.into());
                 out.push((p, restricted));
             }
-            return;
+            return Ok(());
         }
         let Some(extra) = (self.sources.extras.iter()).find(|e| e.members.contains(slot)) else {
-            return;
+            return Ok(());
         };
         for act in extra.activations.iter().filter(|a| !a.consumed) {
             each_units_payment(pool, act.price, &mut |left| {
                 act.each_units_split(left, restricted, &mut |p, r| {
                     out.push((p, r));
-                    true
+                    Ok(true)
                 })
-            });
+            })?;
         }
+        Ok(())
     }
 
     /// The pools after `o` adds its mana to `pool`: one for each kind it could add, where its

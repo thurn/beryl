@@ -395,8 +395,8 @@ pub(super) fn could_produce<L: Layout>(
 
 /// Appends non-zero entries of `extra` onto `terms` starting at `fixed_start`, merging into an
 /// existing non-uniform single-kind term in `terms[fixed_start..*count]` where present.
-pub(super) fn append_extra_mana(
-    terms: &mut [super::rich::EvaluatedTerm; 8],
+pub(super) fn append_extra_mana<M: beryl_kernel::UnsignedNumber>(
+    terms: &mut [super::rich::EvaluatedTerm<M>; 8],
     fixed_start: usize,
     count: &mut usize,
     extra: [u8; KINDS],
@@ -410,14 +410,14 @@ pub(super) fn append_extra_mana(
             .iter_mut()
             .find(|t| t.kinds == mask && !t.uniform)
         {
-            existing.amount = existing.amount.checked_add(n).ok_or(Full)?;
+            existing.amount = existing.amount.checked_add(n.into()).ok_or(Full)?;
         } else {
             if *count >= terms.len() {
                 return Err(Full);
             }
             terms[*count] = super::rich::EvaluatedTerm {
                 kinds: mask,
-                amount: n,
+                amount: n.into(),
                 uniform: false,
             };
             *count += 1;

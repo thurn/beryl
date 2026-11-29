@@ -23,7 +23,7 @@ mod plans;
 mod terms;
 mod walk;
 
-use beryl_kernel::Number;
+use beryl_kernel::{Number, UnsignedNumber};
 
 use std::collections::BTreeSet;
 
@@ -58,27 +58,27 @@ pub(crate) struct Extra<L: Layout = Small> {
     pub(super) members: Bitboard<L::Slot>,
     pub(super) count: u8,
     pub(super) least: crate::query::DefinitionKey<L::Card>,
-    pub(super) activations: Vec<RichActivation>,
+    pub(super) activations: Vec<RichActivation<L::Mana>>,
 }
 
 /// One activation in a rich plan's sequence.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(super) struct Step {
+pub(super) struct Step<M> {
     pub(super) extra: u8,
     pub(super) activation: u8,
     pub(super) price_spend: [u32; KINDS],
     /// Unrestricted mana added to the pool by this activation.
-    pub(super) made: [u8; KINDS],
+    pub(super) made: [M; KINDS],
     /// Restricted mana added to `remembered_mana` by this activation (zero unless restricted).
-    pub(super) restricted_made: [u8; KINDS],
+    pub(super) restricted_made: [M; KINDS],
 }
 
 /// The sequence of activations a rich [`Plan`] performs.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub(crate) struct Sequence {
+pub(crate) struct Sequence<M> {
     /// `(class_index, color_index)` for each plain source tapped before the sequence.
     pub(super) plain: Vec<(u8, u8)>,
-    pub(super) steps: Vec<Step>,
+    pub(super) steps: Vec<Step<M>>,
     /// Concrete unrestricted mana spent from the pool on the final cost.
     pub(super) final_spend: [u32; KINDS],
     /// Concrete restricted mana from `steps` spent on the final cost.
@@ -99,7 +99,7 @@ pub(super) fn rides<L: Layout>(extras: &[Extra<L>], plan: &Plan<L>) -> bool {
                     .restricted_made
                     .iter()
                     .zip(seq.restricted_spend)
-                    .any(|(&m, s)| m > 0 && s > 0)
+                    .any(|(&m, s)| !m.is_zero() && s > 0)
         })
     })
 }
@@ -139,7 +139,7 @@ pub(super) fn pays<L: Layout>(
         // More classes than Small holds: say it may be paid so the payment's own scan widens.
         return true;
     };
-    pays_with_sources(s, funds.player(), cost, &sources)
+    pays_with_sources(s, funds.player(), cost, &sources).unwrap_or(true)
         || (outlets == Outlets::Count
             && t.can(Capability::PricedMana)
             // Too many classes for Small, as above.
@@ -154,9 +154,9 @@ pub(super) fn pays_with_sources<L: Layout>(
     player: Seat,
     cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
     sources: &Sources<L>,
-) -> bool {
+) -> Result<bool, Full> {
     if sources.extras.is_empty() {
-        return false;
+        return Ok(false);
     }
     let pool = s.player(player).mana().amounts();
     pays_from_state(pool, sources, &Table::filled(0), 0, &[0; CLASSES], cost)
@@ -171,7 +171,7 @@ pub(super) fn pays_from_state<L: Layout>(
     rem_used: u8,
     extra_used: &[u8; CLASSES],
     cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
-) -> bool {
+) -> Result<bool, Full> {
     pays_from_state_with(
         pool,
         sources,
@@ -197,7 +197,7 @@ pub(super) fn pays_from_state_with<L: Layout>(
     bonus_land: Option<(u8, u8)>,
     cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
     spare: Supply<L>,
-) -> bool {
+) -> Result<bool, Full> {
     let mut base = Supply::<L>::NONE;
     for (k, &n) in pool.iter().enumerate() {
         base.add(1 << k, n.into());
@@ -215,7 +215,7 @@ pub(super) fn pays_from_units<L: Layout>(
     sources: &Sources<L>,
     spare: Supply<L>,
     cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
-) -> bool {
+) -> Result<bool, Full> {
     pays_from_units_with(
         base,
         sources,
@@ -236,7 +236,7 @@ fn pays_from_units_with<L: Layout>(
     extra_used: &[u8; CLASSES],
     cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
     spare: Supply<L>,
-) -> bool {
+) -> Result<bool, Full> {
     let mut restricted = spare;
     for (i, &(_, kind, _)) in sources.remembered().iter().enumerate() {
         if rem_used & (1 << i) == 0 {
@@ -298,8 +298,8 @@ fn pays_from_units_with<L: Layout>(
         for act in &extra.activations {
             act.each_units_split(Supply::<L>::NONE, Supply::<L>::NONE, &mut |u, r| {
                 outcomes.insert((u, r));
-                true
-            });
+                Ok(true)
+            })?;
         }
         for _ in 0..left {
             starts = starts
@@ -313,9 +313,12 @@ fn pays_from_units_with<L: Layout>(
         }
         used[i] = extra.count;
     }
-    starts.into_iter().any(|(start_u, start_r)| {
-        split_pays(start_u, start_r, &splits, used, &sources.extras, cost)
-    })
+    for (start_u, start_r) in starts {
+        if split_pays(start_u, start_r, &splits, used, &sources.extras, cost)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// The members of a class with a restricted twin class ([`super::sources::Class::twin`]): how
@@ -336,12 +339,12 @@ fn split_pays<L: Layout>(
     used: [u8; CLASSES],
     extras: &[Extra<L>],
     cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
-) -> bool {
+) -> Result<bool, Full> {
     let Some((split, rest)) = splits.split_first() else {
         let mut seen: BTreeSet<([u8; CLASSES], Supply<L>, Supply<L>)> = BTreeSet::new();
         return pays_dfs(base, restricted, used, extras, cost, &mut seen);
     };
-    (0..=split.avail).any(|n| {
+    for n in 0..=split.avail {
         let mut base = base;
         let mut restricted = restricted;
         base.add(
@@ -352,8 +355,11 @@ fn split_pays<L: Layout>(
             split.either.0,
             (u16::from(split.either.1) * u16::from(split.avail - n)).into(),
         );
-        split_pays(base, restricted, rest, used, extras, cost)
-    })
+        if split_pays(base, restricted, rest, used, extras, cost)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn add_units<N: Number>(mut a: Units<N>, b: Units<N>) -> Units<N> {
@@ -370,12 +376,12 @@ fn pays_dfs<L: Layout>(
     extras: &[Extra<L>],
     cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
     seen: &mut BTreeSet<([u8; CLASSES], Supply<L>, Supply<L>)>,
-) -> bool {
+) -> Result<bool, Full> {
     if add_units(pool, restricted).pays(cost) {
-        return true;
+        return Ok(true);
     }
     if !seen.insert((used, pool, restricted)) {
-        return false;
+        return Ok(false);
     }
     for (i, extra) in extras.iter().enumerate() {
         if used[i] >= extra.count {
@@ -387,29 +393,31 @@ fn pays_dfs<L: Layout>(
             if !act.price.is_zero() && !pool.pays(act.price) {
                 continue;
             }
-            let mut found = false;
-            each_units_payment(pool, act.price, &mut |left| {
+            let exhausted = each_units_payment(pool, act.price, &mut |left| {
                 act.each_units_split(left, restricted, &mut |next_pool, next_restricted| {
-                    if pays_dfs(next_pool, next_restricted, next_used, extras, cost, seen) {
-                        found = true;
-                        return false;
-                    }
-                    true
+                    Ok(!pays_dfs(
+                        next_pool,
+                        next_restricted,
+                        next_used,
+                        extras,
+                        cost,
+                        seen,
+                    )?)
                 })
-            });
-            if found {
-                return true;
+            })?;
+            if !exhausted {
+                return Ok(true);
             }
         }
     }
-    false
+    Ok(false)
 }
 
 fn each_units_payment<N: Number>(
     pool: Units<N>,
     price: ManaCost,
-    f: &mut impl FnMut(Units<N>) -> bool,
-) -> bool {
+    f: &mut impl FnMut(Units<N>) -> Result<bool, Full>,
+) -> Result<bool, Full> {
     let total = price.total(0);
     if total == 0 {
         return f(pool);
@@ -426,8 +434,8 @@ fn choose_units_payment<N: Number>(
     price: ManaCost,
     counts: &mut [N],
     pool: Units<N>,
-    f: &mut impl FnMut(Units<N>) -> bool,
-) -> bool {
+    f: &mut impl FnMut(Units<N>) -> Result<bool, Full>,
+) -> Result<bool, Full> {
     if left == 0 {
         let mut spent = Units::<N>::NONE;
         for (&(kinds, _), &n) in buckets.iter().zip(counts.iter()) {
@@ -436,7 +444,7 @@ fn choose_units_payment<N: Number>(
             }
         }
         if !spent.pays(price) {
-            return true;
+            return Ok(true);
         }
         let mut rem = pool;
         for (&(kinds, _), &n) in buckets.iter().zip(counts.iter()) {
@@ -447,19 +455,19 @@ fn choose_units_payment<N: Number>(
         return f(rem);
     }
     if at == buckets.len() {
-        return true;
+        return Ok(true);
     }
     let avail = buckets[at].1.to_i64().unsigned_abs();
     let max_take = u32::try_from(avail.min(left.into())).expect("bounded by the cost");
     for n in 0..=max_take {
         counts[at] = N::try_from_i64(n.into()).expect("bounded by the mana bucket");
-        if !choose_units_payment(buckets, at + 1, left - n, price, counts, pool, f) {
+        if !choose_units_payment(buckets, at + 1, left - n, price, counts, pool, f)? {
             counts[at] = N::ZERO;
-            return false;
+            return Ok(false);
         }
     }
     counts[at] = N::ZERO;
-    true
+    Ok(true)
 }
 
 /// Carries out a rich plan's sequence inside the payment's event group (`mana::pay`).
@@ -591,10 +599,10 @@ pub(super) fn activate_extra_step<L: Layout>(
     sink: &mut Sink<L>,
     player: Seat,
     slot: L::Slot,
-    act: &RichActivation,
+    act: &RichActivation<L::Mana>,
     price_spend: [u32; KINDS],
-    made: [u8; KINDS],
-    restricted_made: [u8; KINDS],
+    made: [L::Mana; KINDS],
+    restricted_made: [L::Mana; KINDS],
 ) -> Result<(), Full> {
     for (k, &n) in price_spend.iter().enumerate() {
         if n > 0 {
@@ -608,15 +616,10 @@ pub(super) fn activate_extra_step<L: Layout>(
     let permanent = tapped_source(s, slot);
     let has_changes =
         act.ability.is_none() && t.can(Capability::ManaChanges) && s.has_mana_changes();
-    let (multiplier, extra) = if has_changes {
-        let color_ix = act.terms()[0].kinds.trailing_zeros() as usize;
-        let changes = super::changes::matching(s, t, slot)?;
-        (
-            changes.multiplier,
-            changes.add_for_single_color(ManaColor::ALL[color_ix])?,
-        )
+    let changes = if has_changes {
+        super::changes::matching(s, t, slot)?
     } else {
-        (1, [0; KINDS])
+        super::changes::MatchingChanges::default()
     };
     event::set_tapped(s, t, sink, permanent, true)?;
     if act.consumed {
@@ -646,15 +649,28 @@ pub(super) fn activate_extra_step<L: Layout>(
                 },
                 ..PendingTrigger::default()
             };
-            if multiplier > 1 {
+            if changes.multiplier > 1 {
                 crate::interpret::mana_ability_multiplied(
-                    s, t, sink, activation, intrinsic, color, multiplier,
+                    s,
+                    t,
+                    sink,
+                    activation,
+                    intrinsic,
+                    color,
+                    changes.multiplier,
                 )?;
             } else {
                 crate::interpret::mana_ability(s, t, sink, activation, intrinsic, color)?;
             }
             if has_changes {
-                super::changes::add_extra(s, sink, permanent, player, extra)?;
+                if let Ok(extra) = changes.add_for_single_color(color) {
+                    super::changes::add_extra(s, sink, permanent, player, extra)?;
+                } else {
+                    // The fixed and type-produced additions can total more than one event holds.
+                    super::changes::add_extra(s, sink, permanent, player, changes.fixed)?;
+                    let added = s.add_mana(player, Some(source), color, changes.type_produced)?;
+                    sink.note_from(Some(source), added);
+                }
             }
             Ok(())
         }
@@ -667,15 +683,19 @@ pub(super) fn activate_extra_step<L: Layout>(
             crate::coverage::hit(ability);
             if act.restricted {
                 for (k, &n) in restricted_made.iter().enumerate() {
-                    for _ in 0..n {
+                    for _ in 0..n.to_u32() {
                         remembered::add(s, t, sink, permanent, ability, ManaColor::ALL[k])?;
                     }
                 }
             }
             for (k, &n) in made.iter().enumerate() {
-                if n > 0 {
-                    let added = s.add_mana(player, Some(source), ManaColor::ALL[k], n)?;
+                let mut left = n.to_u32();
+                // Mana events record at most a byte each, even in a large game.
+                while left > 0 {
+                    let amount = u8::try_from(left).unwrap_or(u8::MAX);
+                    let added = s.add_mana(player, Some(source), ManaColor::ALL[k], amount)?;
                     sink.note_from(Some(source), added);
+                    left -= u32::from(amount);
                 }
             }
             crate::continuous::layers::refresh(s, t, sink)
@@ -687,15 +707,14 @@ pub(super) fn activate_extra_step<L: Layout>(
 pub(super) fn each_pool_payment<N: beryl_kernel::UnsignedNumber>(
     pool: [N; KINDS],
     price: ManaCost,
-    f: &mut impl FnMut([u32; KINDS], [N; KINDS]) -> bool,
-) {
+    f: &mut impl FnMut([u32; KINDS], [N; KINDS]) -> Result<bool, Full>,
+) -> Result<bool, Full> {
     let total = price.total(0);
     if total == 0 {
-        f([0; KINDS], pool);
-        return;
+        return f([0; KINDS], pool);
     }
     let mut spend = [0u32; KINDS];
-    choose_pool_payment(pool, 0, total, price, &mut spend, f);
+    choose_pool_payment(pool, 0, total, price, &mut spend, f)
 }
 
 fn choose_pool_payment<N: beryl_kernel::UnsignedNumber>(
@@ -704,11 +723,11 @@ fn choose_pool_payment<N: beryl_kernel::UnsignedNumber>(
     left: u32,
     price: ManaCost,
     spend: &mut [u32; KINDS],
-    f: &mut impl FnMut([u32; KINDS], [N; KINDS]) -> bool,
-) -> bool {
+    f: &mut impl FnMut([u32; KINDS], [N; KINDS]) -> Result<bool, Full>,
+) -> Result<bool, Full> {
     if left == 0 {
         if !amounts_pay(*spend, price) {
-            return true;
+            return Ok(true);
         }
         let mut after = pool;
         for (a, &s) in after.iter_mut().zip(spend.iter()) {
@@ -717,16 +736,16 @@ fn choose_pool_payment<N: beryl_kernel::UnsignedNumber>(
         return f(*spend, after);
     }
     if k == KINDS {
-        return true;
+        return Ok(true);
     }
     let max_n = pool[k].to_u32().min(left);
     for n in (0..=max_n).rev() {
         spend[k] = n;
-        if !choose_pool_payment(pool, k + 1, left - n, price, spend, f) {
+        if !choose_pool_payment(pool, k + 1, left - n, price, spend, f)? {
             spend[k] = 0;
-            return false;
+            return Ok(false);
         }
     }
     spend[k] = 0;
-    true
+    Ok(true)
 }

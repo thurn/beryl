@@ -112,5 +112,6 @@ pub(in crate::mana) fn pays_with_objects<L: Layout>(
             cost,
             spare,
         )
+        .unwrap_or(true)
     })
 }

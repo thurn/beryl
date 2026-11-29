@@ -348,6 +348,18 @@ pub(crate) fn amount_of<L: Layout>(
     without_resolution(s, t, &subject, |scene| scene.byte_amount(amount))
 }
 
+/// Like [`amount_of`], with the layout's width for counted amounts.
+pub(crate) fn counted_amount_of<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    amount: beryl_card::Amount,
+) -> Result<L::Count, Full> {
+    let (card, face) = s.definition(slot).record(t);
+    let subject = ability_of(s, slot, card, face, TriggeredAbility::default());
+    without_resolution(s, t, &subject, |scene| scene.amount(amount))
+}
+
 /// Whether `condition` holds for the permanent in `slot` as "this" and its controller as
 /// "you", where that can be read of the permanent and its controller's own zones: what a
 /// scene would answer ([`Scene::holds`]), with none made. None for any other condition. A

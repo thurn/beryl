@@ -98,7 +98,7 @@ fn list<L: Layout, N: beryl_kernel::UnsignedNumber>(
                     spent,
                     &[0; CLASSES],
                     rest,
-                ));
+                )?);
         if ok {
             out.push(Opt::Pool(ManaColor::ALL[kind]))?;
         }
@@ -115,7 +115,11 @@ fn list<L: Layout, N: beryl_kernel::UnsignedNumber>(
                 continue;
             }
             let pays_rich = |p, cost| {
-                rich && super::rich::pays_from_state(p, &sources, &taps, 0, &[0; CLASSES], cost)
+                if rich {
+                    super::rich::pays_from_state(p, &sources, &taps, 0, &[0; CLASSES], cost)
+                } else {
+                    Ok(false)
+                }
             };
             let mut ok = !filtered && (helps(remaining, kind) || !c.is_restricted());
             if !ok && helps(remaining, kind) {
@@ -123,12 +127,12 @@ fn list<L: Layout, N: beryl_kernel::UnsignedNumber>(
                 pay_unit(&mut rest, kind);
                 let mut after = pool;
                 after[kind] = after[kind].checked_add((c.amount - 1).into()).ok_or(Full)?;
-                ok = sources.units(after, &taps).pays(rest) || pays_rich(after, rest);
+                ok = sources.units(after, &taps).pays(rest) || pays_rich(after, rest)?;
             }
             if !ok && !c.is_restricted() {
                 let mut after = pool;
                 after[kind] = after[kind].checked_add(c.amount.into()).ok_or(Full)?;
-                ok = pays_rich(after, remaining);
+                ok = pays_rich(after, remaining)?;
             }
             if !ok {
                 continue;

@@ -5,7 +5,7 @@ use super::LAND;
 use super::cast::{BEAR, Game, ISLAND, LIES, TREASURE, cast};
 use crate::bitboard::Bitboard;
 use crate::card::{Ability, CardDef, Cost, CostPart, Face, ManaColor, ManaCost, Types};
-use crate::ids::Slot;
+use crate::ids::{Slot, SlotId};
 use crate::mana::{self, Units};
 use crate::replacement::event::Sink;
 use crate::rng::SplitMix64;
@@ -2257,6 +2257,102 @@ static TEST_SKYCLOUD: CardDef = CardDef {
     }],
     tokens: &[],
 };
+
+/// A counted mana ability has to widen both when its product overflows and when triggered
+/// mana pushes an otherwise representable product over the limit.
+#[test]
+fn rich_mana_overflow_returns_full_and_pays_after_widening() {
+    static CARDS: CardTable = CardTable::new(&[
+        &TEST_SWAMP,
+        &TEST_COFFERS,
+        &TEST_SWAMP_COUNT_LAND,
+        &TEST_MANA_REFLECTION,
+        &TEST_FLARE_CREATURE,
+    ]);
+    let deck = &[
+        (32, "Test Swamp"),
+        (1, "Test Coffers"),
+        (1, "Test Swamp Count Land"),
+        (3, "Test Mana Reflection"),
+        (8, "Test Flare Creature"),
+    ];
+    let t = crate::GameTable::new(
+        beryl_kernel::format::Format::CONSTRUCTED,
+        &CARDS,
+        [deck, deck],
+    )
+    .unwrap();
+    for source in ["Test Coffers", "Test Swamp Count Land"] {
+        for swamps in [31, 32] {
+            let mut small = crate::State::new(&t, 1, Profile::EXACT).unwrap();
+            let p = small.turn().starting_player();
+            let mut exclude = Bitboard::EMPTY;
+            for _ in 0..swamps {
+                let slot = super::chosen::to_hand(&t, &mut small, p, "Test Swamp");
+                small.board().place(slot, Zone::Battlefield).unwrap();
+                exclude.insert(slot);
+            }
+            for name in [source]
+                .into_iter()
+                .chain(["Test Mana Reflection"; 3])
+                .chain(["Test Flare Creature"; 8])
+            {
+                let slot = super::chosen::to_hand(&t, &mut small, p, name);
+                small.board().place(slot, Zone::Battlefield).unwrap();
+            }
+            small.add_mana(p, None, ManaColor::Colorless, 2).unwrap();
+            let mut sink = Sink::off();
+            crate::continuous::layers::refresh(&mut small, &t, &mut sink).unwrap();
+
+            let cost = beryl_card::mana("{B}");
+            let paying = mana::Paying::NOTHING;
+            assert_eq!(
+                mana::payable(&small, &t, p, cost, exclude, paying),
+                Err(crate::fixed::Full),
+                "{source} with {swamps} Swamps"
+            );
+            assert!(
+                mana::Funds::of(&small, &t, p)
+                    .unwrap()
+                    .pays_for(&small, &t, cost, exclude, paying)
+            );
+            assert!(matches!(
+                mana::plans(&small, &t, &mut sink, p, cost, exclude, true, paying),
+                Err(crate::fixed::Full)
+            ));
+
+            let mut large = small.widen();
+            let mut sink = Sink::off();
+            let paying = mana::Paying::NOTHING;
+            let exclude = exclude
+                .sorted(|slot| slot)
+                .into_iter()
+                .map(|slot| slot.to().unwrap())
+                .collect();
+            assert_eq!(
+                mana::payable(&large, &t, p, cost, exclude, paying),
+                Ok(true)
+            );
+
+            let plans = mana::plans(&large, &t, &mut sink, p, cost, exclude, true, paying).unwrap();
+            mana::pay(
+                &mut large,
+                &t,
+                &mut sink,
+                p,
+                cost,
+                exclude,
+                &plans.as_slice()[0],
+                paying,
+            )
+            .unwrap();
+            assert_eq!(
+                large.player(p).mana().amounts()[ManaColor::Black.index()],
+                swamps * 8 + 8 - 1,
+            );
+        }
+    }
+}
 
 /// Overflowing a multiplier product past `u8::MAX` returns `Full` rather than saturating.
 #[test]

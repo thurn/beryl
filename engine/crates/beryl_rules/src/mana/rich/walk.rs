@@ -2,9 +2,10 @@
 //!
 //! Implements: none. Enumerates which sources a sequence plan of `mana::rich` taps.
 
-use beryl_kernel::{Number as _, UnsignedNumber as _};
+use beryl_kernel::{Number as _, UnsignedNumber};
 
 use crate::card::ManaCost;
+use crate::fixed::Full;
 use crate::layout::Layout;
 
 use super::super::sources::Sources;
@@ -20,36 +21,36 @@ use super::Step;
 /// tapped in order, so that two payments that differ only in which of two such sources they
 /// tap are one.
 /// `(unrestricted_made, restricted_made, rider)` for one outcome of a [`Free`] source.
-type FreeOutcome = ([u8; KINDS], [u8; KINDS], bool);
+type FreeOutcome<M> = ([M; KINDS], [M; KINDS], bool);
 
-pub(super) struct Free {
+pub(super) struct Free<M> {
     /// The extra's index in [`Sources::extras`] and the activation for each of `outcomes`.
     members: Vec<(u8, Vec<u8>)>,
-    outcomes: Vec<FreeOutcome>,
+    outcomes: Vec<FreeOutcome<M>>,
     /// The most mana one activation makes.
-    most: u32,
+    most: u64,
 }
 
-impl Free {
-    pub(super) fn of<L: Layout>(sources: &Sources<L>) -> Result<Vec<Free>, crate::fixed::Full> {
-        let mut free: Vec<Free> = Vec::new();
+impl<M: UnsignedNumber> Free<M> {
+    pub(super) fn of<L: Layout<Mana = M>>(sources: &Sources<L>) -> Result<Vec<Self>, Full> {
+        let mut free: Vec<Self> = Vec::new();
         for (ei, extra) in sources.extras.iter().enumerate() {
             if !is_free(sources, ei) {
                 continue;
             }
-            let mut made_by: Vec<(FreeOutcome, u8)> = Vec::new();
+            let mut made_by: Vec<(FreeOutcome<M>, u8)> = Vec::new();
             for (ai, act) in extra.activations.iter().enumerate() {
                 act.each_made_split(&mut |made, restricted_made| {
                     let key = (made, restricted_made, act.rider);
                     if !made_by.iter().any(|&(m, _)| m == key) {
                         made_by.push((key, u8::try_from(ai).expect("fits u8")));
                     }
-                    true
+                    Ok(true)
                 })?;
             }
             made_by.sort_unstable();
             let consumed = extra.activations.iter().any(|a| a.consumed);
-            let outcomes: Vec<FreeOutcome> = made_by.iter().map(|&(m, _)| m).collect();
+            let outcomes: Vec<FreeOutcome<M>> = made_by.iter().map(|&(m, _)| m).collect();
             let acts: Vec<u8> = made_by.iter().map(|&(_, a)| a).collect();
             let member = (u8::try_from(ei).expect("fits u8"), acts);
             if let Some(group) = free.iter_mut().find(|g| {
@@ -64,7 +65,7 @@ impl Free {
             }
             let most = outcomes
                 .iter()
-                .map(|&(m, r, _)| m.iter().chain(&r).map(|&n| u32::from(n)).sum())
+                .map(|&(m, r, _)| m.iter().chain(&r).map(|&n| u64::from(n.to_u32())).sum())
                 .max()
                 .unwrap_or(0);
             if most > 0 {
@@ -96,7 +97,7 @@ pub(super) struct Chosen<L: Layout> {
     pub(super) plain: Vec<(u8, u8)>,
     pub(super) extra_used: [u8; CLASSES],
     /// The activations of [`Free`] sources this payment makes.
-    pub(super) steps: Vec<Step>,
+    pub(super) steps: Vec<Step<L::Mana>>,
 }
 
 /// The ways to choose, beside all of `pool`, the remembered mana, the untapped members of each
@@ -108,7 +109,7 @@ pub(super) struct Walk<'a, L: Layout> {
     total: u32,
     pool: [L::Mana; KINDS],
     sources: &'a Sources<L>,
-    free: &'a [Free],
+    free: &'a [Free<L::Mana>],
 }
 
 impl<'a, L: Layout> Walk<'a, L> {
@@ -116,7 +117,7 @@ impl<'a, L: Layout> Walk<'a, L> {
         cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
         pool: [L::Mana; KINDS],
         sources: &'a Sources<L>,
-        free: &'a [Free],
+        free: &'a [Free<L::Mana>],
     ) -> Self {
         Walk {
             cost: cost.map_generic(beryl_kernel::UnsignedNumber::to_u32),
@@ -148,7 +149,7 @@ impl<'a, L: Layout> Walk<'a, L> {
             most += u64::from(avail_class(self.sources, &ch.taps, i)) * u64::from(c.amount);
         }
         for fr in self.free {
-            most += u64::from(self.free_avail(fr, &ch)) * u64::from(fr.most);
+            most += u64::from(self.free_avail(fr, &ch)) * fr.most;
         }
         if most < u64::from(self.total) {
             return;
@@ -156,7 +157,7 @@ impl<'a, L: Layout> Walk<'a, L> {
         self.walk(0, 0, pool_sum, true, &mut ch, f);
     }
 
-    fn free_avail(&self, fr: &Free, ch: &Chosen<L>) -> u8 {
+    fn free_avail(&self, fr: &Free<L::Mana>, ch: &Chosen<L>) -> u8 {
         fr.members
             .iter()
             .map(|&(e, _)| {
@@ -219,7 +220,7 @@ impl<'a, L: Layout> Walk<'a, L> {
                 self.walk(
                     pos + 1,
                     must + n,
-                    have_max + u64::from(n) * u64::from(fr.most),
+                    have_max + u64::from(n) * fr.most,
                     n > 0,
                     ch,
                     f,
@@ -295,7 +296,7 @@ pub(super) fn unrestricted<L: Layout>(
     }
     for step in &ch.steps {
         for (k, &n) in step.made.iter().enumerate() {
-            made[k] = made[k].checked_add(n.into())?;
+            made[k] = made[k].checked_add(n)?;
         }
     }
     Some(made)
@@ -318,7 +319,7 @@ pub(super) fn restricted_units<L: Layout>(sources: &Sources<L>, ch: &Chosen<L>) 
     }
     for step in &ch.steps {
         for (k, &n) in step.restricted_made.iter().enumerate() {
-            if n > 0 {
+            if !n.is_zero() {
                 units.add(1 << k, n.into());
             }
         }
@@ -351,7 +352,7 @@ pub(super) fn after_restricted<L: Layout>(
     let mut step_spend = [0u32; KINDS];
     for step in &ch.steps {
         for (k, &n) in step.restricted_made.iter().enumerate() {
-            for _ in 0..n {
+            for _ in 0..n.to_u32() {
                 if super::super::pool::helps(cost, k) {
                     super::super::pool::pay_unit(&mut cost, k);
                     step_spend[k] += 1;
@@ -416,7 +417,7 @@ fn choose_class_colors<L: Layout>(
 /// outcomes `from` onward, each tapping the first unused member, pushed onto `ch.steps`.
 fn choose_outcomes<L: Layout>(
     sources: &Sources<L>,
-    fr: &Free,
+    fr: &Free<L::Mana>,
     from: usize,
     left: u8,
     ch: &mut Chosen<L>,

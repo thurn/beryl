@@ -472,7 +472,7 @@ fn payable_counting<L: Layout>(
     {
         return Ok(true);
     }
-    Ok(super::rich::pays_with_sources(s, player, cost, &sources)
+    Ok(super::rich::pays_with_sources(s, player, cost, &sources)?
         || (outlets == Outlets::Count
             && t.can(Capability::PricedMana)
             && super::rich::pays_through_outlets(s, t, player, cost, exclude, paying)?))

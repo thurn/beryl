@@ -2,6 +2,8 @@
 //!
 //! Implements: none. Enumerates mana assignments for rich mana abilities.
 
+use beryl_kernel::{Number, UnsignedNumber};
+
 use crate::bitboard::Bitboard;
 use crate::card::{
     Ability, AbilityKind, Amount, CostAction, CostPart, ManaCost, ObjectAbility, Timing,
@@ -20,19 +22,19 @@ use super::Extra;
 
 /// One evaluated term of a mana ability's product: `amount` units of mana of `kinds`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub(in crate::mana) struct EvaluatedTerm {
+pub(in crate::mana) struct EvaluatedTerm<M> {
     pub(in crate::mana) kinds: u8,
-    pub(in crate::mana) amount: u8,
+    pub(in crate::mana) amount: M,
     pub(in crate::mana) uniform: bool,
 }
 
 /// One mana ability on an [`super::Extra`] permanent, with its terms evaluated for the board now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(in crate::mana) struct RichActivation {
+pub(in crate::mana) struct RichActivation<M> {
     /// `None` for the intrinsic mana ability of a basic land type (see CR 305.6).
     pub(super) ability: Option<ObjectAbility>,
     pub(super) price: ManaCost,
-    pub(super) terms: [EvaluatedTerm; 8],
+    pub(super) terms: [EvaluatedTerm<M>; 8],
     /// Leading terms produced by the tapped ability itself (`terms[..own_term_count]`);
     /// fixed additions from [`beryl_card::Added::Of`] follow in `terms[own_term_count..term_count]`.
     pub(super) own_term_count: u8,
@@ -48,143 +50,119 @@ pub(in crate::mana) struct RichActivation {
     pub(super) rider: bool,
 }
 
-impl RichActivation {
-    pub(super) fn terms(&self) -> &[EvaluatedTerm] {
+impl<M: UnsignedNumber> RichActivation<M> {
+    pub(super) fn terms(&self) -> &[EvaluatedTerm<M>] {
         &self.terms[..usize::from(self.term_count)]
     }
 
-    fn own_terms(&self) -> &[EvaluatedTerm] {
+    fn own_terms(&self) -> &[EvaluatedTerm<M>] {
         &self.terms[..usize::from(self.own_term_count)]
     }
 
-    fn extra_terms(&self) -> &[EvaluatedTerm] {
+    fn extra_terms(&self) -> &[EvaluatedTerm<M>] {
         &self.terms[usize::from(self.own_term_count)..usize::from(self.term_count)]
     }
 
-    pub(in crate::mana) fn total_mana(&self) -> u32 {
+    pub(in crate::mana) fn total_mana(&self) -> u64 {
         self.terms()
             .iter()
-            .map(|t| u32::from(t.amount))
-            .sum::<u32>()
-            + u32::from(self.type_produced)
+            .map(|t| u64::from(t.amount.to_u32()))
+            .sum::<u64>()
+            + u64::from(self.type_produced)
     }
 
-    /// Calls `f` with each concrete `[u8; KINDS]` color assignment this activation can produce.
-    pub(super) fn each_made(
+    /// Calls `f` with each concrete color assignment this activation can produce. A false
+    /// result stops enumeration, while an assignment that exceeds the layout returns `Full`.
+    fn each_made(
         &self,
-        f: &mut impl FnMut([u8; KINDS]) -> bool,
-    ) -> Result<bool, crate::fixed::Full> {
-        let mut made = [0u8; KINDS];
+        f: &mut impl FnMut([M; KINDS]) -> Result<bool, Full>,
+    ) -> Result<bool, Full> {
+        let mut made = [M::ZERO; KINDS];
         if self.type_produced == 0 {
             return assign_terms(self.terms(), 0, &mut made, f);
         }
-        assign_terms(self.own_terms(), 0, &mut made, &mut |own_made| {
-            let mut produced_mask = 0u8;
-            for (k, &n) in own_made.iter().enumerate() {
-                if n > 0 {
-                    produced_mask |= 1 << k;
-                }
-            }
-            let mut total = own_made;
-            for term in self.extra_terms() {
-                let k = term.kinds.trailing_zeros() as usize;
-                let Some(sum) = total[k].checked_add(term.amount) else {
-                    return false;
-                };
-                total[k] = sum;
-            }
-            if produced_mask == 0 {
-                return f(total);
-            }
-            assign_each_of(produced_mask, 0, self.type_produced, &mut total, &mut |m| {
-                Ok(f(*m))
-            })
-            .unwrap_or(false)
+        assign_terms(self.own_terms(), 0, &mut made, &mut |own| {
+            self.each_added(own, own, f)
         })
     }
 
-    /// Calls `f` with each `(unrestricted, restricted)` concrete color assignment this activation
-    /// can produce. When `self.restricted` is false, `restricted` is all zeros; when true,
-    /// `own_terms` are restricted and `extra_terms` + `type_produced` are unrestricted.
+    /// Calls `f` with each (unrestricted, restricted) concrete color assignment. The ability's
+    /// own terms are restricted when `self.restricted`; triggered mana is unrestricted.
     pub(super) fn each_made_split(
         &self,
-        f: &mut impl FnMut([u8; KINDS], [u8; KINDS]) -> bool,
+        f: &mut impl FnMut([M; KINDS], [M; KINDS]) -> Result<bool, Full>,
     ) -> Result<bool, Full> {
         if !self.restricted {
-            return self.each_made(&mut |made| f(made, [0; KINDS]));
+            return self.each_made(&mut |made| f(made, [M::ZERO; KINDS]));
         }
-        let mut own = [0u8; KINDS];
-        assign_terms(self.own_terms(), 0, &mut own, &mut |own_made| {
-            let mut produced_mask = 0u8;
-            for (k, &n) in own_made.iter().enumerate() {
-                if n > 0 {
-                    produced_mask |= 1 << k;
-                }
-            }
-            let mut extra = [0u8; KINDS];
-            for term in self.extra_terms() {
-                let k = term.kinds.trailing_zeros() as usize;
-                let Some(sum) = extra[k].checked_add(term.amount) else {
-                    return false;
-                };
-                extra[k] = sum;
-            }
-            if self.type_produced == 0 || produced_mask == 0 {
-                return f(extra, own_made);
-            }
-            assign_each_of(produced_mask, 0, self.type_produced, &mut extra, &mut |m| {
-                Ok(f(*m, own_made))
-            })
-            .unwrap_or(false)
+        let mut made = [M::ZERO; KINDS];
+        assign_terms(self.own_terms(), 0, &mut made, &mut |own| {
+            self.each_added(own, [M::ZERO; KINDS], &mut |added| f(added, own))
         })
     }
 
-    /// Calls `f` with each `Units` representation this activation can produce (branching only on
-    /// `uniform` multi-kind terms, or concrete outcomes when `type_produced > 0`).
-    pub(super) fn each_units<N: beryl_kernel::Number + From<u8>>(
+    /// Adds fixed bonus mana and then assigns each bonus unit of a type the ability produced.
+    fn each_added(
         &self,
-        base: Units<N>,
-        f: &mut impl FnMut(Units<N>) -> bool,
-    ) -> bool {
-        if self.type_produced == 0 {
-            return assign_term_units(self.terms(), 0, base, f);
+        own: [M; KINDS],
+        mut made: [M; KINDS],
+        f: &mut impl FnMut([M; KINDS]) -> Result<bool, Full>,
+    ) -> Result<bool, Full> {
+        for term in self.extra_terms() {
+            let k = term.kinds.trailing_zeros() as usize;
+            made[k] = made[k].checked_add(term.amount).ok_or(Full)?;
         }
-        self.each_made(&mut |made| {
-            let mut units = base;
-            for (k, &n) in made.iter().enumerate() {
-                if n > 0 {
-                    units.add(1 << k, n.into());
-                }
+        let mut produced = 0;
+        for (k, n) in own.into_iter().enumerate() {
+            if !n.is_zero() {
+                produced |= 1 << k;
             }
-            f(units)
-        })
-        .unwrap_or(false)
+        }
+        if produced == 0 {
+            return f(made);
+        }
+        assign_each_of(
+            produced,
+            0,
+            self.type_produced.into(),
+            &mut made,
+            &mut |m| f(*m),
+        )
     }
 
-    /// Calls `f` with each `(unrestricted, restricted)` `Units` pair this activation can produce.
-    pub(super) fn each_units_split<N: beryl_kernel::Number + From<u8>>(
+    /// Calls `f` with each (unrestricted, restricted) pair of mana supplies. An unrestricted
+    /// ability without a type-produced trigger needs concrete colors only for uniform terms.
+    pub(super) fn each_units_split<N: Number + From<M>>(
         &self,
         base: Units<N>,
         restricted: Units<N>,
-        f: &mut impl FnMut(Units<N>, Units<N>) -> bool,
-    ) -> bool {
-        if !self.restricted {
-            return self.each_units(base, &mut |u| f(u, restricted));
+        f: &mut impl FnMut(Units<N>, Units<N>) -> Result<bool, Full>,
+    ) -> Result<bool, Full> {
+        if !self.restricted && self.type_produced == 0 {
+            // Assigning every term that can make a kind to that kind gives its maximum.
+            let mut most = [M::ZERO; KINDS];
+            for term in self.terms() {
+                for (k, n) in most.iter_mut().enumerate() {
+                    if term.kinds & (1 << k) != 0 {
+                        *n = n.checked_add(term.amount).ok_or(Full)?;
+                    }
+                }
+            }
+            return assign_term_units(self.terms(), 0, base, &mut |u| f(u, restricted));
         }
         self.each_made_split(&mut |unres, res| {
             let mut u = base;
             let mut r = restricted;
-            for (k, (&nu, &nr)) in unres.iter().zip(&res).enumerate() {
-                if nu > 0 {
+            for (k, (nu, nr)) in unres.into_iter().zip(res).enumerate() {
+                if !nu.is_zero() {
                     u.add(1 << k, nu.into());
                 }
-                if nr > 0 {
+                if !nr.is_zero() {
                     r.add(1 << k, nr.into());
                 }
             }
             f(u, r)
         })
-        .unwrap_or(false)
     }
 }
 
@@ -238,7 +216,7 @@ fn collect_extra<L: Layout>(
             let mut terms = [EvaluatedTerm::default(); 8];
             terms[0] = EvaluatedTerm {
                 kinds: 1 << k,
-                amount: changes.multiplier,
+                amount: changes.multiplier.into(),
                 uniform: false,
             };
             let mut count = 1usize;
@@ -325,7 +303,7 @@ fn eval_activation<L: Layout>(
     changes: super::super::changes::MatchingChanges,
     restricted: bool,
     rider: bool,
-) -> Result<Option<RichActivation>, Full> {
+) -> Result<Option<RichActivation<L::Mana>>, Full> {
     let sacrificed = is_sacrificed(a);
     let tap_and_mana =
         a.cost().mana.x == 0 && matches!(a.cost().parts(), [CostPart::This(CostAction::Tap)]);
@@ -335,13 +313,13 @@ fn eval_activation<L: Layout>(
     let mut terms = [EvaluatedTerm::default(); 8];
     let mut count = 0usize;
     let tapped = a.cost().does(CostAction::Tap);
-    let multiplier = if tapped { changes.multiplier } else { 1 };
+    let multiplier = u32::from(if tapped { changes.multiplier } else { 1 });
     let words = s.words_of(slot);
     for term in a.product() {
         let amount = if let Amount::Fixed(n) = term.amount {
-            n
+            u32::from(n)
         } else {
-            crate::interpret::amount_of(s, t, slot, term.amount)?
+            crate::interpret::counted_amount_of(s, t, slot, term.amount)?.to_u32()
         };
         if amount == 0 {
             continue;
@@ -362,7 +340,7 @@ fn eval_activation<L: Layout>(
                 }
                 terms[count] = EvaluatedTerm {
                     kinds,
-                    amount: multiplier,
+                    amount: L::Mana::try_from_i64(multiplier.into()).ok_or(Full)?,
                     uniform: true,
                 };
                 count += 1;
@@ -375,7 +353,7 @@ fn eval_activation<L: Layout>(
             }
             terms[count] = EvaluatedTerm {
                 kinds,
-                amount: scaled,
+                amount: L::Mana::try_from_i64(scaled.into()).ok_or(Full)?,
                 uniform,
             };
             count += 1;
@@ -414,18 +392,18 @@ fn eval_activation<L: Layout>(
     }))
 }
 
-fn assign_terms(
-    terms: &[EvaluatedTerm],
+fn assign_terms<M: UnsignedNumber>(
+    terms: &[EvaluatedTerm<M>],
     ix: usize,
-    made: &mut [u8; KINDS],
-    f: &mut impl FnMut([u8; KINDS]) -> bool,
-) -> Result<bool, crate::fixed::Full> {
+    made: &mut [M; KINDS],
+    f: &mut impl FnMut([M; KINDS]) -> Result<bool, Full>,
+) -> Result<bool, Full> {
     let Some(&term) = terms.get(ix) else {
-        return Ok(f(*made));
+        return f(*made);
     };
     if term.kinds.is_power_of_two() {
         let k = term.kinds.trailing_zeros() as usize;
-        made[k] = made[k].checked_add(term.amount).ok_or(crate::fixed::Full)?;
+        made[k] = made[k].checked_add(term.amount).ok_or(Full)?;
         let cont = assign_terms(terms, ix + 1, made, f);
         made[k] -= term.amount;
         return cont;
@@ -433,7 +411,7 @@ fn assign_terms(
     if term.uniform {
         for k in 0..KINDS {
             if term.kinds & (1 << k) != 0 {
-                made[k] = made[k].checked_add(term.amount).ok_or(crate::fixed::Full)?;
+                made[k] = made[k].checked_add(term.amount).ok_or(Full)?;
                 let cont = assign_terms(terms, ix + 1, made, f);
                 made[k] -= term.amount;
                 if !cont? {
@@ -448,14 +426,14 @@ fn assign_terms(
     })
 }
 
-fn assign_each_of(
+fn assign_each_of<M: UnsignedNumber>(
     kinds: u8,
     from: usize,
-    left: u8,
-    made: &mut [u8; KINDS],
-    f: &mut impl FnMut(&mut [u8; KINDS]) -> Result<bool, crate::fixed::Full>,
-) -> Result<bool, crate::fixed::Full> {
-    if left == 0 {
+    left: M,
+    made: &mut [M; KINDS],
+    f: &mut impl FnMut(&mut [M; KINDS]) -> Result<bool, Full>,
+) -> Result<bool, Full> {
+    if left.is_zero() {
         return f(made);
     }
     for k in from..KINDS {
@@ -463,9 +441,10 @@ fn assign_each_of(
             continue;
         }
         let rest_mask = kinds & !((1u8 << (k + 1)).wrapping_sub(1));
-        let min_n = if rest_mask == 0 { left } else { 0 };
-        for n in (min_n..=left).rev() {
-            made[k] = made[k].checked_add(n).ok_or(crate::fixed::Full)?;
+        let min_n = if rest_mask == 0 { left.to_u32() } else { 0 };
+        for n in (min_n..=left.to_u32()).rev() {
+            let n = M::try_from_i64(n.into()).expect("bounded by the term");
+            made[k] = made[k].checked_add(n).ok_or(Full)?;
             let cont = assign_each_of(kinds, k + 1, left - n, made, f);
             made[k] -= n;
             if !cont? {
@@ -477,12 +456,12 @@ fn assign_each_of(
     Ok(true)
 }
 
-fn assign_term_units<N: beryl_kernel::Number + From<u8>>(
-    terms: &[EvaluatedTerm],
+fn assign_term_units<M: UnsignedNumber, N: Number + From<M>>(
+    terms: &[EvaluatedTerm<M>],
     ix: usize,
     mut units: Units<N>,
-    f: &mut impl FnMut(Units<N>) -> bool,
-) -> bool {
+    f: &mut impl FnMut(Units<N>) -> Result<bool, Full>,
+) -> Result<bool, Full> {
     let Some(&term) = terms.get(ix) else {
         return f(units);
     };
@@ -494,10 +473,10 @@ fn assign_term_units<N: beryl_kernel::Number + From<u8>>(
         if term.kinds & (1 << k) != 0 {
             let mut next = units;
             next.add(1 << k, term.amount.into());
-            if !assign_term_units(terms, ix + 1, next, f) {
-                return false;
+            if !assign_term_units(terms, ix + 1, next, f)? {
+                return Ok(false);
             }
         }
     }
-    true
+    Ok(true)
 }

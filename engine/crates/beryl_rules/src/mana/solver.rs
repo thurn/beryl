@@ -33,7 +33,7 @@ pub(crate) struct Plan<L: Layout = Small> {
     /// The mana that remembers it spends, a bit per entry of [`Sources::remembered`].
     pub(super) remembered: u8,
     /// Priced or multi-term mana sequence (`mana::rich`), `None` for a plain plan.
-    pub(super) sequence: Option<Box<super::rich::Sequence>>,
+    pub(super) sequence: Option<Box<super::rich::Sequence<L::Mana>>>,
 }
 
 impl<L: Layout> Default for Plan<L> {

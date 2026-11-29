@@ -143,7 +143,8 @@ pub(super) fn still_payable<L: Layout>(
                         plan.remembered,
                         &extra_used,
                         l.cost,
-                    ))
+                    )
+                    .unwrap_or(true))
         }
         Some(slot) => {
             if sources.taps_slot(&plan.taps, slot)
@@ -178,6 +179,7 @@ pub(super) fn still_payable<L: Layout>(
                 &without_extra,
                 l.cost,
             )
+            .unwrap_or(true)
         }
     });
     payable.fold((0, 0, 0), |(most, n, all), l| {
@@ -400,7 +402,7 @@ struct Lookahead<'a, L: Layout> {
     later: &'a [Later<L>],
     copies: &'a [u8],
     extra_used: [u8; CLASSES],
-    extra_max: u32,
+    extra_max: u64,
 }
 
 impl<L: Layout> Lookahead<'_, L> {
@@ -451,7 +453,8 @@ impl<L: Layout> Lookahead<'_, L> {
                 bonus_land,
                 cost,
                 Supply::<L>::NONE,
-            );
+            )
+            .unwrap_or(true);
         }
         let (without, without_extra) = tapping.fold(
             (self.plan.taps.clone(), self.extra_used),
@@ -479,6 +482,7 @@ impl<L: Layout> Lookahead<'_, L> {
             cost,
             Supply::<L>::NONE,
         )
+        .unwrap_or(true)
     }
 
     /// The outlook with `units` to pay with, and optional unplayed `bonus_land`.
@@ -552,7 +556,7 @@ impl<L: Layout> Lookahead<'_, L> {
             if !l.cost.hybrid.is_empty() {
                 next.hybrid = plus_hybrid(next.hybrid, l.cost.hybrid);
             }
-            if u64::from(next.total(0)) > u.total() + u64::from(self.extra_max) {
+            if u64::from(next.total(0)) > u.total() + self.extra_max {
                 continue;
             }
             if *checks == 0 {
@@ -594,19 +598,19 @@ fn outlook<L: Layout>(
     } else {
         plan_extra_used(plan)
     };
-    let extra_max: u32 = sources
+    let extra_max: u64 = sources
         .extras
         .iter()
         .enumerate()
         .map(|(i, e)| {
-            let avail = u32::from(e.count.saturating_sub(extra_used[i]));
+            let avail = u64::from(e.count.saturating_sub(extra_used[i]));
             let per = e
                 .activations
                 .iter()
                 .map(super::rich::RichActivation::total_mana)
                 .max()
                 .unwrap_or(0);
-            avail.saturating_mul(per)
+            avail * per
         })
         .sum();
     let look = Lookahead {
@@ -696,7 +700,7 @@ pub(super) fn looking_ahead<L: Layout>(
         super::rich::each_plan(s, player, cost, sources, false, &mut |p| {
             consider(&p);
             true
-        });
+        })?;
     }
     Ok(())
 }

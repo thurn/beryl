@@ -38,51 +38,34 @@ pub(in crate::mana) fn manual_extra_options<L: Layout, N: beryl_kernel::Unsigned
         extra_used[ei] = 1;
         for act in &extra.activations {
             let mut ok = !filtered && super::super::amounts_pay(pool, act.price);
-            let mut overflow = false;
             each_pool_payment(pool, act.price, &mut |_, pool_after_price| {
                 if ok {
-                    return false;
+                    return Ok(false);
                 }
-                if act
-                    .each_made_split(&mut |made, restricted_made| {
-                        let mut after = pool_after_price;
-                        for (a, &m) in after.iter_mut().zip(&made) {
-                            let Some(sum) = a.checked_add(m.into()) else {
-                                overflow = true;
-                                return false;
-                            };
-                            *a = sum;
+                act.each_made_split(&mut |made, restricted_made| {
+                    let mut after = pool_after_price;
+                    for (a, &m) in after.iter_mut().zip(&made) {
+                        *a = a.checked_add(m).ok_or(Full)?;
+                    }
+                    let mut spare = Supply::<L>::NONE;
+                    for (k, &n) in restricted_made.iter().enumerate() {
+                        if !n.is_zero() {
+                            spare.add(1 << k, n.into());
                         }
-                        let mut spare = Supply::<L>::NONE;
-                        for (k, &n) in restricted_made.iter().enumerate() {
-                            if n > 0 {
-                                spare.add(1 << k, n.into());
-                            }
-                        }
-                        if pays_from_state_with(
-                            after,
-                            sources,
-                            &Table::filled(0),
-                            0,
-                            &extra_used,
-                            None,
-                            remaining,
-                            spare,
-                        ) {
-                            ok = true;
-                            return false;
-                        }
-                        true
-                    })
-                    .is_err()
-                {
-                    overflow = true;
-                }
-                !ok && !overflow
-            });
-            if overflow {
-                return Err(Full);
-            }
+                    }
+                    ok = pays_from_state_with(
+                        after,
+                        sources,
+                        &Table::filled(0),
+                        0,
+                        &extra_used,
+                        None,
+                        remaining,
+                        spare,
+                    )?;
+                    Ok(!ok)
+                })
+            })?;
             if !ok {
                 continue;
             }
@@ -124,7 +107,7 @@ pub(in crate::mana) fn manual_can_spend_after<L: Layout, N: beryl_kernel::Unsign
     }
     pool[color.index()] -= L::Mana::ONE;
     Ok(sources.units(pool, &Table::filled(0)).pays(rest)
-        || pays_from_state(pool, &sources, &Table::filled(0), 0, &[0; CLASSES], rest))
+        || pays_from_state(pool, &sources, &Table::filled(0), 0, &[0; CLASSES], rest)?)
 }
 
 /// Performs an offered `Opt::Activate` of a priced or multi-term mana ability: pays its price
@@ -164,49 +147,35 @@ pub(in crate::mana) fn manual_pay_extra<L: Layout, N: beryl_kernel::UnsignedNumb
     // payable (`casting::outlets`), which the test below cannot see: there, any way to pay the
     // price is tried.
     let mut first = None;
-    let mut overflow = false;
     each_pool_payment(pool, act.price, &mut |price_spend, pool_after_price| {
-        if act
-            .each_made_split(&mut |made, restricted_made| {
-                first.get_or_insert((price_spend, made, restricted_made));
-                let mut after = pool_after_price;
-                for (a, &m) in after.iter_mut().zip(&made) {
-                    let Some(sum) = a.checked_add(m.into()) else {
-                        overflow = true;
-                        return false;
-                    };
-                    *a = sum;
+        act.each_made_split(&mut |made, restricted_made| {
+            first.get_or_insert((price_spend, made, restricted_made));
+            let mut after = pool_after_price;
+            for (a, &m) in after.iter_mut().zip(&made) {
+                *a = a.checked_add(m).ok_or(Full)?;
+            }
+            let mut spare = Supply::<L>::NONE;
+            for (k, &n) in restricted_made.iter().enumerate() {
+                if !n.is_zero() {
+                    spare.add(1 << k, n.into());
                 }
-                let mut spare = Supply::<L>::NONE;
-                for (k, &n) in restricted_made.iter().enumerate() {
-                    if n > 0 {
-                        spare.add(1 << k, n.into());
-                    }
-                }
-                if pays_from_state_with(
-                    after,
-                    &sources,
-                    &Table::filled(0),
-                    0,
-                    &extra_used,
-                    None,
-                    remaining,
-                    spare,
-                ) {
-                    chosen = Some((price_spend, made, restricted_made));
-                    return false;
-                }
-                true
-            })
-            .is_err()
-        {
-            overflow = true;
-        }
-        chosen.is_none() && !overflow
-    });
-    if overflow {
-        return Err(Full);
-    }
+            }
+            if pays_from_state_with(
+                after,
+                &sources,
+                &Table::filled(0),
+                0,
+                &extra_used,
+                None,
+                remaining,
+                spare,
+            )? {
+                chosen = Some((price_spend, made, restricted_made));
+                return Ok(false);
+            }
+            Ok(true)
+        })
+    })?;
     let (price_spend, made, restricted_made) =
         chosen.or(first).expect("a pool payment of the price");
     sink.together();
