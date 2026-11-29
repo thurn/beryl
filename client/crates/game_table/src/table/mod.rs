@@ -144,6 +144,8 @@ pub struct HandData {
     pub across: f32,
     /// The right edge the viewer's desktop hand must clear, in logical points.
     pub clear_right: Option<f32>,
+    /// How far down the window, in logical points, the desktop hand must clear the HUD.
+    pub slide_below: Option<f32>,
     /// The highest the inner edge of the hand's back row may stand, in normalized device
     /// coordinates. Cards that cannot keep a press square below the ceiling scroll into view.
     pub ceiling: f32,

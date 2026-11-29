@@ -5,6 +5,8 @@ use crate::table::{
     Across, HandData, Layout, PlayerAnchor, RegionFit, RowZoom, StackData, StackPlacement,
     TableShape, TraySpace,
 };
+use beryl_protocol::protocol::Side;
+use game_art::art::orb;
 use kit_base::data::Card;
 use kit_base::data::profiles::{Anchored, ProfileData, TrayTuning, anchored};
 use kit_base::geometry::Window;
@@ -108,6 +110,7 @@ fn hand(data: anchored::Hand) -> HandData {
         bias_degrees: data.bias_degrees,
         across: 0.0,
         clear_right: None,
+        slide_below: None,
         ceiling: f32::INFINITY,
         back_left: None,
     }
@@ -123,6 +126,15 @@ pub(super) fn hand_right(window: Window) -> f32 {
         - space::M
         - size::BUTTON_HEIGHT
         - space::M
+}
+
+/// The bottom of the viewer's life orb and its two rows of phase stops, plus a gap.
+pub(super) fn hand_top(window: Window, layout: &Layout) -> f32 {
+    let scale = layout.play.life.orb_scale;
+    let face = window.size.screen(layout.players[0].life).y + orb::face_offset(Side::You) * scale;
+    let orb = (orb::CORE_RY + orb::BEZEL) * scale;
+    let stops = size::STEP + size::STEP_ROW_GAP / 2.0;
+    face + orb.max(stops) + space::S
 }
 
 fn stack(data: anchored::Stack) -> StackData {

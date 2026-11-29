@@ -32,6 +32,7 @@ fn hand(camera: &Camera, target: f32, back_left: Option<f32>) -> Container {
             inverted: false,
             depth_step: 1.5,
             back_left: back_left.map(|left| (left - window.width / 2.0) * 2.0 / window.height),
+            slide_below: None,
         })),
         limits: Limits {
             press_points: target,

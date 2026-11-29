@@ -280,6 +280,7 @@ fn your_hand(
             .ndc(f32::midpoint(bands.left, bands.right), 0.0)
             .x,
         clear_right: None,
+        slide_below: None,
         ceiling: window.size.ndc(0.0, ceiling).y,
         back_left: back_left.filter(|_| data.hand.clear_piles),
     }
@@ -317,6 +318,7 @@ fn opponent_hand(window: Window, bands: &TableBands, data: Banded, card: Card) -
         bias_degrees: 0.0,
         across: window.size.ndc(right - fan / 2.0, 0.0).x,
         clear_right: None,
+        slide_below: None,
         ceiling: f32::INFINITY,
         back_left: None,
     }

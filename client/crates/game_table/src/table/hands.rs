@@ -145,6 +145,7 @@ fn fan_rests(
             bias: data.bias_degrees.to_radians(),
             inverted: !yours,
             depth_step: data.step_depth,
+            slide_below: data.slide_below,
             // The anchor stands at `data.across`, and the fan's units are halves of the
             // window's height.
             back_left: data.back_left.map(|left| {

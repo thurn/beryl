@@ -170,6 +170,14 @@ pub fn words(detail: usize) -> (&'static str, &'static str) {
 }
 
 impl Banner {
+    /// The table time at which the visible banner must be taken down.
+    #[must_use]
+    pub fn hide_at(&self, tuning: Hud) -> Option<u64> {
+        self.shown
+            .and(self.wanted)
+            .map(|(_, since)| since.saturating_add(tuning.banner_ns()))
+    }
+
     /// Whether the thinking indicator is currently shown and moving.
     #[must_use]
     pub fn thinking(&self) -> bool {

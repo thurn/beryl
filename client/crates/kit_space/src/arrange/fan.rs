@@ -31,6 +31,9 @@ pub struct CentredFan {
     /// lays every row about the anchor, the first items in the farthest row. Only an
     /// overlapping fan that wraps into rows uses it.
     pub back_left: Option<f32>,
+    /// A line in logical points from the top of the window. Slide the whole fan down when
+    /// a card would cross it, and test reachability at the shifted positions.
+    pub slide_below: Option<f32>,
 }
 
 pub(super) fn arrange(
@@ -405,7 +408,7 @@ impl Fit<'_> {
         let count = items.len();
         let measure = self.target > 0.0 && items.iter().any(|item| item.pressable);
         // Rows laid out of the items' order are put back in that order from the outlines.
-        let project = measure || !overlap || newest_behind;
+        let project = measure || !overlap || newest_behind || self.fan.slide_below.is_some();
         placed.clear();
         projected.clear();
         if project {
@@ -469,6 +472,9 @@ impl Fit<'_> {
                 }
             }
         }
+        if let Some(line) = self.fan.slide_below {
+            self.slide_below(projected, line);
+        }
         if !overlap && !Self::disjoint(projected) {
             return None;
         }
@@ -489,6 +495,24 @@ impl Fit<'_> {
             }));
         }
         Some(overlap && overlapped)
+    }
+
+    fn slide_below(&self, projected: &mut [Trial], line: f32) {
+        let top = projected
+            .iter()
+            .map(|trial| trial.bounds.min.y)
+            .fold(f32::INFINITY, f32::min);
+        let down = line - top;
+        if down > 0.0 {
+            let offset = Vec2::Y * down;
+            let ndc = down * 2.0 / self.camera.window.size.height;
+            for trial in projected {
+                trial.pose.ndc.y -= ndc;
+                trial.rectangle.centre += offset;
+                trial.bounds.min += offset;
+                trial.bounds.max += offset;
+            }
+        }
     }
 
     fn spacing(&self, columns: usize, overlap: bool, room: RowRoom) -> f32 {
