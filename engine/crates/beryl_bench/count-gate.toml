@@ -45,6 +45,9 @@ ratio = 1.25
 [family.grants]
 ratio = 1.25
 
+[family.swarm]
+ratio = 1.25
+
 [family.blank]
 ratio = 1.25
 
@@ -128,6 +131,7 @@ instructions = 436_580_889
 
 [profile.m-1d943bdd.limits.family]
 doubling = 1.25
+swarm = 1.25
 convoke = 1.25
 grants = 1.25
 blank = 1.25
@@ -171,6 +175,7 @@ instructions = 348_665_705
 
 [profile.m-cf83bfb6.limits.family]
 doubling = 1.25
+swarm = 1.25
 convoke = 1.25
 grants = 1.25
 blank = 1.25

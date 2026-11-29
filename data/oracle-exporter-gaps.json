@@ -145,6 +145,12 @@
   },
   {
     "oracle": "xmage",
+    "card": "Scute Swarm",
+    "scenario": "Two Scute Swarms count lands separately as their triggers resolve",
+    "gap": "XMage asks to order the two identical landfall triggers; Beryl elides that choice, so the exporter has no answer to send."
+  },
+  {
+    "oracle": "xmage",
     "card": "Knowledge Pool",
     "scenario": "Only the first Pool to resolve offers its own cards",
     "gap": "The exporter can place cards in exile but cannot seed the link between an exiled card and a specific permanent."

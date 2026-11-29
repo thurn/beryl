@@ -2482,6 +2482,64 @@
       ]
     }
   ],
+  "Monastery Mentor": [
+    {
+      "published_at": "2014-11-24",
+      "hash": "15db3e0d90a6",
+      "untestable": ""
+    },
+    {
+      "published_at": "2014-11-24",
+      "hash": "3bbcbb59389b",
+      "untestable": ""
+    },
+    {
+      "published_at": "2014-11-24",
+      "hash": "3ccddfda640d",
+      "scenario": [
+        "A noncreature spell pumps Monastery Mentor and makes a Monk"
+      ]
+    },
+    {
+      "published_at": "2014-11-24",
+      "hash": "6b4cf85bf15b",
+      "untestable": ""
+    },
+    {
+      "published_at": "2014-11-24",
+      "hash": "81a78f05ca00",
+      "untestable": ""
+    },
+    {
+      "published_at": "2014-11-24",
+      "hash": "dc2180d1cae9",
+      "scenario": [
+        "A noncreature spell pumps Monastery Mentor and makes a Monk"
+      ]
+    }
+  ],
+  "Monastery Swiftspear": [
+    {
+      "published_at": "2014-09-20",
+      "hash": "15db3e0d90a6",
+      "untestable": ""
+    },
+    {
+      "published_at": "2014-09-20",
+      "hash": "81a78f05ca00",
+      "untestable": ""
+    },
+    {
+      "published_at": "2014-09-20",
+      "hash": "6b4cf85bf15b",
+      "untestable": ""
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "cf122d1da9b0",
+      "untestable": ""
+    }
+  ],
   "Mother of Runes": [],
   "Muscle Sliver": [
     {
@@ -3244,6 +3302,44 @@
       "scenario": [
         "Mana Tithe cannot be paid by improvising another artifact"
       ]
+    }
+  ],
+  "Scute Swarm": [
+    {
+      "published_at": "2020-09-25",
+      "hash": "a34bf0ab5114",
+      "scenario": [
+        "A Scute Swarm that left is still copied"
+      ]
+    },
+    {
+      "published_at": "2020-09-25",
+      "hash": "d387dd03bddd",
+      "scenario": [
+        "A Scute Swarm copy triggers on the next land"
+      ]
+    },
+    {
+      "published_at": "2020-09-25",
+      "hash": "6ab238c4a1f5",
+      "untestable": ""
+    },
+    {
+      "published_at": "2025-07-25",
+      "hash": "13142a1c4160",
+      "untestable": ""
+    },
+    {
+      "published_at": "2025-07-25",
+      "hash": "4c755775b8e7",
+      "scenario": [
+        "Two Scute Swarms count lands separately as their triggers resolve"
+      ]
+    },
+    {
+      "published_at": "2025-07-25",
+      "hash": "7e5f9c02980a",
+      "untestable": ""
     }
   ],
   "Shahrazad": [
@@ -4330,6 +4426,13 @@
         "Worldgorger Dragon leaves an Aura in exile without a legal attachment",
         "A second creature card lets Animate Dead end the loop"
       ]
+    }
+  ],
+  "Young Pyromancer": [
+    {
+      "published_at": "2021-03-19",
+      "hash": "23502378c077",
+      "untestable": ""
     }
   ]
 }

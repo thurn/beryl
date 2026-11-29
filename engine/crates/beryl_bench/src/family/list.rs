@@ -30,6 +30,27 @@ pub const FAMILIES: &[Family] = &[
             (1, names::GOLD_MYR, names::WINDS_OF_ABANDON),
         ],
     },
+    // Forests and Mountains let the deck cast the green and red creatures.
+    Family {
+        name: "swarm",
+        board_groups: &[],
+        swaps: &[
+            (1, names::SCUTE_SWARM, names::JACE_VRYNS_PRODIGY),
+            (1, names::SCUTE_SWARM, names::TRINKET_MAGE),
+            (1, names::SCUTE_SWARM, names::ABHORRENT_OCULUS),
+            (1, names::SCUTE_SWARM, names::BEZA_THE_BOUNDING_SPRING),
+            (1, names::MONASTERY_MENTOR, names::SUBTLETY),
+            (1, names::MONASTERY_MENTOR, names::TEFERI_TIME_RAVELER),
+            (1, names::MONASTERY_MENTOR, names::THE_WANDERING_EMPEROR),
+            (1, names::MONASTERY_MENTOR, names::JACE_WIELDER_OF_MYSTERIES),
+            (1, names::YOUNG_PYROMANCER, names::JACE_THE_MIND_SCULPTOR),
+            (1, names::YOUNG_PYROMANCER, names::TEFERI_HERO_OF_DOMINARIA),
+            (1, names::YOUNG_PYROMANCER, names::FRACTURED_IDENTITY),
+            (1, names::YOUNG_PYROMANCER, names::STAFF_OF_THE_STORYTELLER),
+            (2, names::FOREST, names::ISLAND),
+            (2, names::MOUNTAIN, names::PLAINS),
+        ],
+    },
     // The Cauldron and Ooze lend abilities from creatures in exile and graveyards.
     Family {
         name: "lent-abilities",

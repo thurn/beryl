@@ -41,6 +41,87 @@ pub mod scenarios {
     const OVERLORD: &str = Card::OverlordOfTheMistmoors;
 
     pub const SCENARIOS: &[Scenario] = &[
+        // CR 707.9a makes the Image's copy exceptions part of its copiable values. Its
+        // landfall token keeps the Illusion subtype after the Image is sacrificed.
+        Scenario::new("A Scute Swarm copied by Phantasmal Image creates an Illusion")
+            .interaction(&[Card::PhantasmalImage, Card::LightningBolt])
+            .battlefield(P0, &[Card::Island, Card::Island, Card::Forest, Card::Forest, Card::Forest])
+            .battlefield(P1, &[SWARM, Card::Mountain])
+            .hand(P0, &[Card::PhantasmalImage, Card::Forest])
+            .hand(P1, &[Card::LightningBolt])
+            .actions(&[
+                ME.casts(Card::PhantasmalImage),
+                Resolve,
+                ME.picks_up_to(SWARM),
+                ME.plays(Card::Forest),
+                THEM.casts(Card::LightningBolt),
+                THEM.targets(SWARM),
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.has(Zone::Graveyard, Card::PhantasmalImage, 1),
+                ME.controls(SWARM, 1),
+                ME.has_subtype(SWARM, Subtype::Illusion, true),
+                ME.token_pt(SWARM, 1, 1),
+                ME.tapped(Card::Island, 2),
+                THEM.tapped(Card::Mountain, 1),
+            ]),
+        // CR 608.2h uses the object's last known information after it leaves its zone.
+        Scenario::new("A Scute Swarm that left is still copied")
+            .interaction(&[Card::LightningBolt])
+            .battlefield(P0, &[SWARM, Card::Forest, Card::Forest, Card::Forest, Card::Forest, Card::Forest])
+            .battlefield(P1, &[Card::Mountain])
+            .hand(P0, &[Card::Forest])
+            .hand(P1, &[Card::LightningBolt])
+            .actions(&[
+                ME.plays(Card::Forest),
+                THEM.casts(Card::LightningBolt),
+                THEM.targets(SWARM),
+                Resolve,
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.has(Zone::Graveyard, SWARM, 1),
+                ME.controls(SWARM, 1),
+                THEM.tapped(Card::Mountain, 1),
+            ]),
+        // CR 608.2h evaluates the instruction when each ability resolves, so the second
+        // trigger sees five lands after Strip Mine destroys one between the resolutions.
+        Scenario::new("Two Scute Swarms count lands separately as their triggers resolve")
+            .interaction(&[Card::StripMine])
+            .battlefield(P0, &[SWARM, SWARM, Card::Forest, Card::Forest, Card::Forest, Card::Forest, Card::Forest])
+            .battlefield(P1, &[Card::StripMine])
+            .hand(P0, &[Card::Forest])
+            .actions(&[
+                ME.plays(Card::Forest),
+                Resolve,
+                ME.controls(SWARM, 3),
+                ME.passes(),
+                THEM.activates(Card::StripMine, 1),
+                THEM.targets(Card::Forest),
+                Resolve,
+                advance_to(1, TurnStep::BeginningOfCombat),
+                THEM.has(Zone::Graveyard, Card::StripMine, 1),
+                ME.has(Zone::Graveyard, Card::Forest, 1),
+                ME.controls(INSECT_TOKEN, 1),
+                ME.controls(SWARM, 3),
+            ]),
+        // CR 707.2 copies the original's copiable values, including its landfall ability.
+        // Both the original and the copy therefore trigger when the next land enters.
+        Scenario::new("A Scute Swarm copy triggers on the next land")
+            .battlefield(P0, &[SWARM, Card::Forest, Card::Forest, Card::Forest, Card::Forest, Card::Forest])
+            .hand(P0, &[Card::Forest, Card::Forest])
+            .library(P0, &[Card::Forest; 10])
+            .library(P1, &[Card::Forest; 10])
+            .actions(&[
+                ME.plays(Card::Forest),
+                Resolve,
+                ME.controls(SWARM, 2),
+                ME.passes(),
+                ME.done_attacking(),
+                advance_to(3, TurnStep::PrecombatMain),
+                ME.plays(Card::Forest),
+                ME.chooses(DecisionKind::TriggerOrder, SWARM),
+                Resolve,
+                Resolve,
+                ME.controls(SWARM, 4),
+            ]),
         // With fewer than six lands, Landfall creates one 1/1 green Insect token for its
         // controller and none for the opponent.
         Scenario::new("Scute Swarm creates one Insect token with fewer than six lands")

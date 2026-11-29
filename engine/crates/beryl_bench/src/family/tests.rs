@@ -4,6 +4,37 @@ use beryl_engine::table::Capability;
 
 use crate::rollout::stable_hash;
 
+/// The swarm workload must include the landfall copy threshold and both token makers that
+/// trigger on noncreature spells, rather than measuring only their early casts.
+#[test]
+fn swarm_corpus_reaches_its_permanents() {
+    use beryl_engine::card::Types;
+
+    let w = FamilyWorkload::new("swarm");
+    let mut scute_with_six_lands = false;
+    let mut most_lands = 0;
+    let mut mentor = false;
+    let mut pyromancer = false;
+    for s in &w.positions {
+        for (slot, _) in s.permanents_with_derived() {
+            let name = s.definition_name(&w.table, slot);
+            if name == names::SCUTE_SWARM {
+                let controller = s.controller(slot);
+                let lands = s.permanents_with_derived().filter(|&(land, _)| {
+                    s.controller(land) == controller
+                        && s.types(&w.table, land).intersects(Types::LAND)
+                }).count();
+                most_lands = most_lands.max(lands);
+                scute_with_six_lands |= lands >= 6;
+            }
+            mentor |= name == names::MONASTERY_MENTOR;
+            pyromancer |= name == names::YOUNG_PYROMANCER;
+        }
+    }
+    assert!(scute_with_six_lands && mentor && pyromancer,
+        "most lands with Scute Swarm: {most_lands}; Mentor: {mentor}; Pyromancer: {pyromancer}");
+}
+
 /// The control takes every card of the family out of play and leaves the rest alone: each
 /// permanent of the family is its stand-in, under the same slot, and no effect of a card of the
 /// family is left.
