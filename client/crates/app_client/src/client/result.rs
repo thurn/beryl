@@ -16,10 +16,15 @@ pub(super) fn write(
     use beryl_protocol::protocol::Status;
     use kit_base::data::profiles::SlotName;
     let profile = show.table().profile();
-    let outcome = show.shown().and_then(|update| match &update.view.status {
-        Status::Over { outcome } => Some(outcome),
-        _ => None,
-    });
+    // The result screen waits for the game-ending script, including the loser's dwell. Its
+    // flare must wait with it, so that it neither covers the burst nor finishes before the title.
+    let outcome =
+        show.shown()
+            .filter(|_| show.settled())
+            .and_then(|update| match &update.view.status {
+                Status::Over { outcome } => Some(outcome),
+                _ => None,
+            });
     let Some(area) = profile.slot(SlotName::Result).map(|slot| slot.rect) else {
         return;
     };
