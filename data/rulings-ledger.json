@@ -1596,6 +1596,15 @@
       ]
     }
   ],
+  "Kalonian Hydra": [
+    {
+      "published_at": "2013-07-01",
+      "hash": "f18b238d1009",
+      "scenario": [
+        "Hardened Scales makes Hydra enter with five and attack with 11 counters"
+      ]
+    }
+  ],
   "Karn Liberated": [
     {
       "published_at": "2020-08-07",
@@ -2511,6 +2520,22 @@
       "published_at": "2006-09-25",
       "hash": "fb420d20422b",
       "covered": "Trigger::first_step"
+    }
+  ],
+  "Parallel Lives": [
+    {
+      "published_at": "2023-09-01",
+      "hash": "b1fb6e32d95a",
+      "scenario": [
+        "Two Parallel Lives make four tokens without asking"
+      ]
+    },
+    {
+      "published_at": "2023-09-01",
+      "hash": "4e8ad4a082ae",
+      "scenario": [
+        "Parallel Lives doubles a token created tapped and attacking"
+      ]
     }
   ],
   "Phantasmal Image": [

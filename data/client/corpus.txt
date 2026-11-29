@@ -1754,12 +1754,14 @@ the-wandering-emperor/flashed-in-during-combat-2-exiles-the-tapped-attacker-1
 the-wandering-emperor/flashed-in-during-combat-2-exiles-the-tapped-attacker-bounced-2
 the-wandering-emperor/flashed-in-during-combat-2-exiles-the-tapped-attacker-pass
 thespians-stage/ability-1
+thespians-stage/doubling-season-does-not-copy-counters-from-a-land
+thespians-stage/doubling-season-does-not-copy-counters-from-a-land-pass
 thespians-stage/it-copies-a-basic-land-and-can-copy-again
-thespians-stage/it-copies-a-basic-land-and-can-copy-again-pass
 thespians-stage/it-copies-an-opponents-dark-depths-for-marit-lage
 thespians-stage/it-copies-an-opponents-dark-depths-for-marit-lage-pass
 thespians-stage/it-copies-what-is-printed-on-a-land-blood-moon-made-a-mountain
 thespians-stage/it-taps-for-colorless-mana
+thespians-stage/lands-tapped
 thespians-stage/stops-main
 thespians-stage/stops-their-end
 thespians-stage/the-stage-stays-tapped-after-copying-an-untapped-land

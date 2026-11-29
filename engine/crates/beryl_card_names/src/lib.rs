@@ -162,6 +162,24 @@ pub mod decks {
     /// the cards of a family meet each other far more often than in decks drawn from every card.
     pub const KEYSTONE_FAMILIES: &[(&str, &[&str])] = &[
         (
+            "doubling",
+            &[
+                names::DOUBLING_SEASON,
+                names::PARALLEL_LIVES,
+                names::HARDENED_SCALES,
+                names::KALONIAN_HYDRA,
+                names::JACE_THE_MIND_SCULPTOR,
+                names::TEFERI_HERO_OF_DOMINARIA,
+                names::THE_ELDEST_REBORN,
+                names::DARK_DEPTHS,
+                names::VAMPIRE_HEXMAGE,
+                names::STUDENT_OF_WARFARE,
+                names::SCUTE_SWARM,
+                names::MONASTERY_MENTOR,
+                names::THESPIANS_STAGE,
+            ],
+        ),
+        (
             "convoke",
             &[
                 names::CHORD_OF_CALLING,

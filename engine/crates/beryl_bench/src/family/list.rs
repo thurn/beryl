@@ -7,6 +7,7 @@ pub const FAMILIES: &[Family] = &[
     // The Cauldron and Ooze lend abilities from creatures in exile and graveyards.
     Family {
         name: "lent-abilities",
+        board_groups: &[],
         swaps: &[
             (1, names::AGATHAS_SOUL_CAULDRON, names::CURRENCY_CONVERTER),
             (
@@ -31,10 +32,33 @@ pub const FAMILIES: &[Family] = &[
             (6, names::SWAMP, names::ISLAND),
         ],
     },
+    // Green sources let the replacement effects and Hydra be cast; Mentor makes tokens on spells.
+    Family {
+        name: "doubling",
+        board_groups: &[
+            &[names::DOUBLING_SEASON, names::HARDENED_SCALES],
+            &[names::KALONIAN_HYDRA, names::MONASTERY_MENTOR],
+        ],
+        swaps: &[
+            (1, names::DOUBLING_SEASON, names::COUNTERSPELL),
+            (1, names::PARALLEL_LIVES, names::REPRIEVE),
+            (1, names::HARDENED_SCALES, names::OUST),
+            (1, names::KALONIAN_HYDRA, names::FRACTURED_IDENTITY),
+            (1, names::MONASTERY_MENTOR, names::STOCK_UP),
+            (1, names::MONASTERY_MENTOR, names::THIRST_FOR_DISCOVERY),
+            (1, names::MONASTERY_MENTOR, names::WINDS_OF_ABANDON),
+            (1, names::HARDENED_SCALES, names::PORTABLE_HOLE),
+            (1, names::HARDENED_SCALES, names::NO_MORE_LIES),
+            (1, names::DOUBLING_SEASON, names::DAMN),
+            (1, names::DOUBLING_SEASON, names::CURRENCY_CONVERTER),
+            (5, names::FOREST, names::ISLAND),
+        ],
+    },
     // Cheap creatures give convoke spells bodies to tap. Forests and Mountains let the
     // green and red spells be cast alongside the white and blue cards in the deck.
     Family {
         name: "convoke",
+        board_groups: &[],
         swaps: &[
             (1, names::CHORD_OF_CALLING, names::COUNTERSPELL),
             (1, names::STOKE_THE_FLAMES, names::REPRIEVE),
@@ -53,12 +77,14 @@ pub const FAMILIES: &[Family] = &[
     // is the same card under another index and the family must measure 1.00.
     Family {
         name: "blank",
+        board_groups: &[],
         swaps: &[(1, names::TUNDRA, names::PLAINS)],
     },
     // The two cards whose static abilities the layers apply: an Aura that changes the
     // enchanted permanent's types and grants it crew, and an Equipment that gives +1/+1.
     Family {
         name: "attachments",
+        board_groups: &[],
         swaps: &[
             (1, names::SWIFT_RECONFIGURATION, names::STOCK_UP),
             (1, names::SWIFT_RECONFIGURATION, names::THIRST_FOR_DISCOVERY),
@@ -75,6 +101,7 @@ pub const FAMILIES: &[Family] = &[
     // can be cast.
     Family {
         name: "layers",
+        board_groups: &[],
         swaps: &[
             (1, names::BLOOD_MOON, names::REPRIEVE),
             (1, names::HUMILITY, names::OUST),
@@ -91,6 +118,7 @@ pub const FAMILIES: &[Family] = &[
     // Containment Priest (creatures that were not cast) and Furnace of Rath (damage doubled).
     Family {
         name: "replacement",
+        board_groups: &[],
         swaps: &[
             (1, names::REST_IN_PEACE, names::REPRIEVE),
             (1, names::CHAINS_OF_MEPHISTOPHELES, names::OUST),
@@ -104,6 +132,7 @@ pub const FAMILIES: &[Family] = &[
     // at every priority for every card in hand.
     Family {
         name: "costs",
+        board_groups: &[],
         swaps: &[
             (1, names::TRINISPHERE, names::CURRENCY_CONVERTER),
             (1, names::THALIA_GUARDIAN_OF_THRABEN, names::TRINKET_MAGE),
@@ -117,6 +146,7 @@ pub const FAMILIES: &[Family] = &[
     // an escape cost). Mountains stand in for Plains so Breach can be cast.
     Family {
         name: "zones-and-text",
+        board_groups: &[],
         swaps: &[
             (1, names::PAINTERS_SERVANT, names::CURRENCY_CONVERTER),
             (1, names::MIND_BEND, names::STAFF_OF_THE_STORYTELLER),
@@ -131,6 +161,7 @@ pub const FAMILIES: &[Family] = &[
     // permanents whose characteristics come from another object's through layer 1.
     Family {
         name: "copies",
+        board_groups: &[],
         swaps: &[
             (1, names::PHANTASMAL_IMAGE, names::REPRIEVE),
             (1, names::PHANTASMAL_IMAGE, names::OUST),
@@ -149,6 +180,7 @@ pub const FAMILIES: &[Family] = &[
     // family is merged with a permanent, since it cannot undo a merge (`control`).
     Family {
         name: "identity",
+        board_groups: &[],
         swaps: &[
             (1, names::ANIMATE_DEAD, names::REPRIEVE),
             (1, names::ANIMATE_DEAD, names::OUST),
@@ -166,6 +198,7 @@ pub const FAMILIES: &[Family] = &[
     // stand in for Plains so the red halves can be cast.
     Family {
         name: "two-faced",
+        board_groups: &[],
         swaps: &[
             (1, names::FIRE_ICE, names::REPRIEVE),
             (1, names::WEAR_TEAR, names::OUST),
@@ -181,6 +214,7 @@ pub const FAMILIES: &[Family] = &[
     // Plains so the red cards can be cast.
     Family {
         name: "levels",
+        board_groups: &[],
         swaps: &[
             (1, names::THE_ELDEST_REBORN, names::REPRIEVE),
             (1, names::WIZARD_CLASS, names::OUST),
@@ -195,6 +229,7 @@ pub const FAMILIES: &[Family] = &[
     // and their steps are not what the game costs.
     Family {
         name: "face-down",
+        board_groups: &[],
         swaps: &[
             (1, names::EXALTED_ANGEL, names::REPRIEVE),
             (1, names::GATHAN_RAIDERS, names::OUST),
@@ -204,6 +239,7 @@ pub const FAMILIES: &[Family] = &[
     // Dream-Den (a companion with a graveyard permission).
     Family {
         name: "outside",
+        board_groups: &[],
         swaps: &[
             (1, names::BURNING_WISH, names::STAFF_OF_THE_STORYTELLER),
             (
@@ -220,6 +256,7 @@ pub const FAMILIES: &[Family] = &[
     // turn, CR 614.10 and 500.7). Each changes the turn plan the step order reads.
     Family {
         name: "turn-structure",
+        board_groups: &[],
         swaps: &[
             (1, names::TIME_STOP, names::REPRIEVE),
             (1, names::PARADOX_HAZE, names::OUST),
@@ -232,6 +269,7 @@ pub const FAMILIES: &[Family] = &[
     // step before the restart; a step after it is in a game with no card of the family.
     Family {
         name: "restart",
+        board_groups: &[],
         swaps: &[
             (1, names::KARN_LIBERATED, names::CURRENCY_CONVERTER),
             (1, names::KARN_LIBERATED, names::STAFF_OF_THE_STORYTELLER),
@@ -245,6 +283,7 @@ pub const FAMILIES: &[Family] = &[
     // green cards can be cast.
     Family {
         name: "cast-in-resolution",
+        board_groups: &[],
         swaps: &[
             (1, names::BLOODBRAID_ELF, names::REPRIEVE),
             (1, names::KNOWLEDGE_POOL, names::OUST),
@@ -261,6 +300,7 @@ pub const FAMILIES: &[Family] = &[
     // Master of the Hunt can be cast.
     Family {
         name: "combat-assignment",
+        board_groups: &[],
         swaps: &[
             (1, names::BENALISH_HERO, names::CURRENCY_CONVERTER),
             (1, names::PALACE_GUARD, names::STAFF_OF_THE_STORYTELLER),

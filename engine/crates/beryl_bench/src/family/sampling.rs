@@ -38,8 +38,18 @@ pub(super) fn cut(t: &GameTable, family: &InTable, seed: u64, out: &mut Vec<Stat
             && lending
             && if family.hand {
                 hand::eligible(&s, t, family)
-            } else {
+            } else if family.board_groups.is_empty() {
                 family.in_play(&s)
+            } else {
+                s.permanents_with_derived().any(|(slot, _)| {
+                    let controller = s.controller(slot);
+                    family.board_groups.iter().all(|group| {
+                        s.permanents_with_derived().any(|(other, _)| {
+                            s.controller(other) == controller
+                                && group.contains(&s.copiable(other).name(t))
+                        })
+                    })
+                })
             }
         {
             out.push(s);

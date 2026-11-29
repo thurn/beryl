@@ -230,6 +230,12 @@ fn every_family_together() {
 
 #[test]
 #[ignore = "random games of one family: `just fuzz` plays them"]
+fn doubling() {
+    family("doubling");
+}
+
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
 fn convoke() {
     family("convoke");
 }

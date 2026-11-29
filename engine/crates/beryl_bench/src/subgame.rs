@@ -32,6 +32,7 @@ use crate::rollout::SEED;
 /// seeded game casts one often enough.
 pub const DECK: Family = Family {
     name: "subgame",
+    board_groups: &[],
     swaps: &[
         (1, names::SHAHRAZAD, names::REPRIEVE),
         (1, names::SHAHRAZAD, names::OUST),

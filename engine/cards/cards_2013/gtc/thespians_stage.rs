@@ -42,6 +42,26 @@ pub mod scenarios {
     const DEPTHS_ICED: &[Permanent] = &[Permanent::new(DEPTHS).counters(CounterKind::Ice, 10)];
 
     pub const SCENARIOS: &[Scenario] = &[
+        // CR 707.2: counters are not copied; copying does not put counters on the land.
+        Scenario::new("Doubling Season does not copy counters from a land")
+            .interaction(&[Card::DoublingSeason])
+            .battlefield(
+                P0,
+                &[STAGE, Card::DoublingSeason, Card::Island, Card::Island],
+            )
+            .permanents(
+                P1,
+                &[Permanent::new(Prop::NonbasicLand).counters(CounterKind::Ice, 3)],
+            )
+            .actions(&[
+                ME.activates(STAGE, 1),
+                ME.targets(Prop::NonbasicLand),
+                Resolve,
+                ME.tapped(Prop::NonbasicLand, 1),
+                ME.tapped(Card::Island, 2),
+                ME.counters(Prop::NonbasicLand, CounterKind::Ice, 0),
+                THEM.counters(Prop::NonbasicLand, CounterKind::Ice, 3),
+            ]),
         // P1's Dark Depths: no legend rule between permanents of two players. The copy became
         // one without entering, so it has no ice counters, and its state trigger triggers at
         // once. (Copying P0's own Dark Depths meets the legend rule, in which P0 may keep the

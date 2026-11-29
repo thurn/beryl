@@ -313,3 +313,54 @@ fn kalonian_hydra_with_doubling_season_grows_through_six_attacks() {
     }
     panic!("six attacks did not resolve");
 }
+
+const HYDRA_BATTLEFIELD: &[Permanent] = &[
+    Permanent::new(names::KALONIAN_HYDRA),
+    Permanent::new(PLAINS),
+];
+
+/// The Hydra's next attack doubles its 64 counters to 128, beyond `Small`'s power width.
+/// Holy Strength raises its power to 129, enough to win this turn; without it P0 loses on
+/// the next draw. Search must score the attack in `Large` to choose the winning spell.
+#[test]
+fn mcts_scores_a_hydra_attack_that_outgrows_small() {
+    let scenario = Scenario::new("Hydra attacks past Small power")
+        .at(5, P0, TurnStep::PrecombatMain)
+        .permanents(P0, HYDRA_BATTLEFIELD)
+        .hand(P0, &[names::HOLY_STRENGTH])
+        .library(P0, &[])
+        .life(P1, 129)
+        .library(P1, PLAINS_20);
+    let (t, mut s) = position(&CARDS, &scenario).unwrap();
+    let hydra = s
+        .battlefield()
+        .iter()
+        .copied()
+        .find(|&slot| s.copiable(slot).name(&t) == names::KALONIAN_HYDRA)
+        .unwrap();
+    let object = s.current(s.object_ref(hydra)).unwrap();
+    s.add_counters(object, CounterKind::PlusOne, 64, true)
+        .unwrap();
+    s.set_profile(Profile::SMART);
+    let Step::Decide(d) = next(&mut s, &t, &mut Scratch::new(), &mut Replay) else {
+        panic!("the game ended");
+    };
+    assert!(d.len() > 1, "search needs a choice to score");
+    let mut agent = Mcts::new(
+        &t,
+        Sight::Omniscient,
+        Budget {
+            iterations: 60,
+            trees: 1,
+            parallel: false,
+        },
+        3,
+    );
+    let mut x = Scratch::new();
+    let obs = observe(&s, &t, &mut x, P0);
+    let choice = agent.choose(obs, &d, AgentDecision(0));
+    assert!(
+        matches!(d.candidates.option(choice), Some(Opt::Cast { slot, .. })
+            if s.copiable(slot).name(&t) == names::HOLY_STRENGTH)
+    );
+}

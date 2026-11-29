@@ -26,6 +26,7 @@ use {
         ))
     )
 )]
+#[bench::doubling(FamilyWorkload::new("doubling"))]
 #[bench::convoke(FamilyWorkload::new("convoke"))]
 #[bench::lent_abilities(FamilyWorkload::new("lent-abilities"))]
 #[bench::blank(FamilyWorkload::new("blank"))]
@@ -56,6 +57,7 @@ fn present(w: FamilyWorkload) -> u64 {
         ))
     )
 )]
+#[bench::doubling(FamilyWorkload::new("doubling"))]
 #[bench::convoke(FamilyWorkload::new("convoke"))]
 #[bench::lent_abilities(FamilyWorkload::new("lent-abilities"))]
 #[bench::blank(FamilyWorkload::new("blank"))]

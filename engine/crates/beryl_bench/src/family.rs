@@ -54,6 +54,8 @@ pub struct Family {
     /// The name `just count-gate --family` takes and `count-gate.toml` keys its bar by.
     pub name: &'static str,
     pub swaps: &'static [(u8, &'static str, &'static str)],
+    /// Each group must have a permanent controlled by the same player in a position.
+    pub board_groups: &'static [&'static [&'static str]],
 }
 
 /// Every family with a corpus. Adding one: an entry here, its id on both benchmarks in
@@ -186,6 +188,7 @@ pub struct InTable {
     hand: bool,
     /// Keep lending positions only when an activated ability is actually lent.
     pub lent_abilities: bool,
+    board_groups: &'static [&'static [&'static str]],
 }
 
 impl InTable {
@@ -213,6 +216,7 @@ impl InTable {
                 identity: family.name == "identity",
                 hand: family.name == "convoke",
                 lent_abilities: family.name == "lent-abilities",
+                board_groups: family.board_groups,
             },
         )
     }
