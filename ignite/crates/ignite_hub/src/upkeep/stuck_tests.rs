@@ -354,12 +354,17 @@ fn set_title(conn: &rusqlite::Connection, title: &str, now: ignite_core::time::T
     hub::session_titles::record(conn, "s-1", title, now).unwrap();
 }
 
-fn set_worker(conn: &rusqlite::Connection, state: &str, since: ignite_core::time::Timestamp) {
+fn set_worker(
+    conn: &rusqlite::Connection,
+    ticket: &str,
+    state: &str,
+    since: ignite_core::time::Timestamp,
+) {
     conn.execute("DELETE FROM workers", []).unwrap();
     conn.execute(
-        "INSERT INTO workers (machine, session, app, role, state, state_since)
-         VALUES ('m', 's-1', 'claude', 'worker', ?1, ?2)",
-        rusqlite::params![state, since.to_string()],
+        "INSERT INTO workers (machine, session, app, role, ticket, state, state_since)
+         VALUES ('m', 's-1', 'claude', 'worker', ?1, ?2, ?3)",
+        rusqlite::params![ticket, state, since.to_string()],
     )
     .unwrap();
 }
@@ -404,9 +409,9 @@ fn a_ticket_held_by_an_idle_session_is_reported_after_thirty_minutes() {
     let clock = start();
     let mut conn = hub::open_in_memory().unwrap();
     let mut upkeep = Upkeep::new(None).unwrap();
-    held_by_s1(&mut conn, clock.now());
+    let held = held_by_s1(&mut conn, clock.now());
     set_title(&conn, "⚒️ [T1] working", clock.now());
-    set_worker(&conn, "idle", clock.now());
+    set_worker(&conn, &held, "idle", clock.now());
     clock.advance(20.0 * 60.0);
     assert!(
         upkeep
@@ -431,9 +436,9 @@ fn a_ticket_held_by_a_working_session_waits_six_hours() {
     let clock = start();
     let mut conn = hub::open_in_memory().unwrap();
     let mut upkeep = Upkeep::new(None).unwrap();
-    held_by_s1(&mut conn, clock.now());
+    let held = held_by_s1(&mut conn, clock.now());
     set_title(&conn, "⚒️ [T1] working", clock.now());
-    set_worker(&conn, "working", clock.now());
+    set_worker(&conn, &held, "working", clock.now());
     clock.advance(5.0 * 3_600.0);
     assert!(
         upkeep
@@ -480,9 +485,9 @@ fn a_ticket_whose_session_still_runs_commands_waits_a_day() {
     let clock = start();
     let mut conn = hub::open_in_memory().unwrap();
     let mut upkeep = Upkeep::new(None).unwrap();
-    held_by_s1(&mut conn, clock.now());
+    let held = held_by_s1(&mut conn, clock.now());
     set_title(&conn, "⚒️ [T1] working", clock.now());
-    set_worker(&conn, "working", clock.now());
+    set_worker(&conn, &held, "working", clock.now());
     for _ in 0..23 {
         clock.advance(3_600.0);
         record_command(&conn, clock.now());
@@ -500,16 +505,39 @@ fn a_ticket_whose_session_still_runs_commands_waits_a_day() {
 }
 
 #[test]
-fn a_ticket_whose_session_has_a_command_running_is_not_reported_at_six_hours() {
-    let clock = start();
-    let mut conn = hub::open_in_memory().unwrap();
-    let mut upkeep = Upkeep::new(None).unwrap();
-    held_by_s1(&mut conn, clock.now());
-    set_worker(&conn, "working", clock.now());
-    conn.execute("UPDATE workers SET command_running = 1", [])
+fn a_daemon_run_defers_escalation_until_the_worker_stalls_or_the_run_ends() {
+    for (state, running, same_ticket) in [
+        ("working", false, true),
+        ("stalled", true, true),
+        ("working", true, false),
+    ] {
+        let clock = start();
+        let mut conn = hub::open_in_memory().unwrap();
+        let mut upkeep = Upkeep::new(None).unwrap();
+        let held = held_by_s1(&mut conn, clock.now());
+        set_worker(&conn, &held, "working", clock.now());
+        conn.execute(
+            "UPDATE workers SET command = 'run R-1', command_running = 1",
+            [],
+        )
         .unwrap();
-    clock.advance(7.0 * 3_600.0);
-    assert!(filed(&mut upkeep, &mut conn, clock.now()).is_empty());
+        clock.advance(7.0 * 3_600.0);
+        assert!(filed(&mut upkeep, &mut conn, clock.now()).is_empty());
+
+        let worker_ticket = if same_ticket {
+            held.as_str()
+        } else {
+            "other-ticket"
+        };
+        conn.execute(
+            "UPDATE workers SET ticket = ?1, state = ?2, command_running = ?3",
+            rusqlite::params![worker_ticket, state, running],
+        )
+        .unwrap();
+        let report = filed(&mut upkeep, &mut conn, clock.now());
+        assert_eq!(report.len(), 1, "{worker_ticket} {state} {running}");
+        assert!(ticket(&conn, &report[0]).title.contains(&held));
+    }
 }
 
 /// A working session whose last command ended more than 30 minutes ago is reported at six
@@ -519,8 +547,8 @@ fn a_ticket_whose_session_stopped_running_commands_is_reported_at_six_hours() {
     let clock = start();
     let mut conn = hub::open_in_memory().unwrap();
     let mut upkeep = Upkeep::new(None).unwrap();
-    held_by_s1(&mut conn, clock.now());
-    set_worker(&conn, "working", clock.now());
+    let held = held_by_s1(&mut conn, clock.now());
+    set_worker(&conn, &held, "working", clock.now());
     clock.advance(6.0 * 3_600.0 - 40.0 * 60.0);
     record_command(&conn, clock.now());
     clock.advance(41.0 * 60.0);

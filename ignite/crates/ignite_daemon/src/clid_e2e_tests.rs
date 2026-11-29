@@ -138,6 +138,7 @@ impl Host for E2eHost {
             .filter(|gate| &gate.session == session)
             .map(|gate| RunningVerb {
                 verb: "check".to_owned(),
+                ticket: None,
                 handle: Some(gate.handle.clone()),
                 started: gate.started,
                 step: None,

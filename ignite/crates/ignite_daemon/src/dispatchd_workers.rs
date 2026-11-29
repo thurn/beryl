@@ -8,7 +8,7 @@ use ignite_core::protocol::machine_state::MachineSample;
 use ignite_core::time::Timestamp;
 use ignite_core::traits::Result;
 
-use super::{HeadlessDispatch, State, cli, shared};
+use super::{HeadlessDispatch, SessionCommand, State, cli, shared};
 use crate::pool::Member;
 use crate::sched::{Scheduler, Status};
 
@@ -61,7 +61,25 @@ impl HeadlessDispatch {
                 } else {
                     "reserved"
                 };
-                let command = self.host.command(&member.session);
+                // The request that started a verb can return a handle while the daemon
+                // still runs it. A wait on that handle can also return before the verb ends.
+                let command = held
+                    .and_then(|ticket| {
+                        self.host
+                            .running_verbs(&member.session)
+                            .into_iter()
+                            .filter(|verb| verb.ticket.as_ref() == Some(ticket))
+                            .filter_map(|verb| {
+                                let handle = verb.handle?;
+                                (!self.host.verb_finished(&handle)).then(|| SessionCommand {
+                                    command: format!("{} {handle}", verb.verb),
+                                    since: verb.started,
+                                    running: true,
+                                })
+                            })
+                            .max_by_key(|command| command.since)
+                    })
+                    .or_else(|| self.host.command(&member.session));
                 Some(WorkerState {
                     session: member.session.clone(),
                     app: member.app.clone(),

@@ -24,6 +24,7 @@ pub(super) struct FakeHost {
     pub(super) commands: Mutex<BTreeMap<SessionId, SessionCommand>>,
     pub(super) quiet: Mutex<BTreeMap<SessionId, Timestamp>>,
     pub(super) verbs: Mutex<BTreeMap<SessionId, Vec<RunningVerb>>>,
+    finished_verbs: Mutex<std::collections::BTreeSet<Handle>>,
     pub(super) worker_capacity: Mutex<(u32, bool, Option<u64>)>,
     pub(super) interrupts: Mutex<Vec<(SessionId, String)>>,
     pub(super) releases: Mutex<Vec<(SessionId, TicketId)>>,
@@ -99,6 +100,10 @@ impl Host for FakeHost {
 
     fn running_verbs(&self, session: &SessionId) -> Vec<RunningVerb> {
         lock(&self.verbs).get(session).cloned().unwrap_or_default()
+    }
+
+    fn verb_finished(&self, handle: &Handle) -> bool {
+        lock(&self.finished_verbs).contains(handle)
     }
 
     fn stop_verbs(&self, session: &SessionId) -> Vec<String> {
@@ -482,6 +487,50 @@ fn the_pool_shows_the_command_each_worker_runs() {
     let view: Vec<WorkerState> = serde_json::from_value(reply.json.unwrap()).unwrap();
     assert_eq!(view[0].command.as_deref(), Some("wait L-5521"));
     assert_eq!(view[0].command_since, Some(since));
+}
+
+#[test]
+fn worker_status_tracks_a_daemon_run_after_the_client_wait_ends() {
+    let worker = "cli-claude-00000001";
+    let rig = rig(&[worker]);
+    rig.hold(worker, "T.1");
+    let started = rig.clock.now();
+    let handle = Handle::new("R-1").unwrap();
+    let run = RunningVerb {
+        verb: "run".to_owned(),
+        ticket: Some(ticket_id("T.1")),
+        handle: Some(handle.clone()),
+        started,
+        step: None,
+        declared_s: Some(11 * 3600),
+    };
+    lock(&rig.host.verbs).insert(session(worker), vec![run]);
+    rig.clock.advance(60.0);
+    for running in [true, false] {
+        lock(&rig.host.commands).insert(
+            session(worker),
+            SessionCommand {
+                command: "wait R-1".to_owned(),
+                since: rig.clock.now(),
+                running,
+            },
+        );
+        let workers = rig.headless_dispatch.view().unwrap();
+        assert_eq!(workers[0].command.as_deref(), Some("run R-1"));
+        assert_eq!(workers[0].command_since, Some(started));
+        assert!(workers[0].command_running);
+    }
+
+    // The handle's reply can arrive before the activity leaves the live registry.
+    lock(&rig.host.finished_verbs).insert(handle);
+    let workers = rig.headless_dispatch.view().unwrap();
+    assert_eq!(workers[0].command.as_deref(), Some("wait R-1"));
+    assert!(!workers[0].command_running);
+
+    lock(&rig.host.finished_verbs).clear();
+    rig.hold(worker, "T.2");
+    let workers = rig.headless_dispatch.view().unwrap();
+    assert!(!workers[0].command_running);
 }
 
 #[test]

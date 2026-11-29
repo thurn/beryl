@@ -83,6 +83,7 @@ fn waiting_on_test(command: &str, step: Option<&str>) -> (super::tests::Rig, Arc
     );
     let verb = |name: &str| RunningVerb {
         verb: name.to_owned(),
+        ticket: Some(ticket_id("T.1")),
         handle: None,
         started: now,
         step: step.map(|s| (s.to_owned(), now)),
@@ -214,6 +215,7 @@ fn report_run(rig: &super::tests::Rig, declared: Option<u64>, step: Option<&str>
         session("cli-claude-00000001"),
         vec![RunningVerb {
             verb: "run".to_owned(),
+            ticket: Some(ticket_id("T.1")),
             handle: None,
             started,
             step: step.map(|s| (s.to_owned(), now)),

@@ -26,6 +26,8 @@ pub const STUCK_STEP_S: f64 = 1800.0;
 pub struct RunningVerb {
     /// The verb, such as `test`.
     pub verb: String,
+    /// The ticket the verb was started for, if known.
+    pub ticket: Option<TicketId>,
     /// The handle whose result outlives the client and daemon.
     pub handle: Option<Handle>,
     pub started: Timestamp,

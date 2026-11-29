@@ -492,11 +492,13 @@ impl Host for DaemonHost {
                 };
                 let (started, step) = activity.timing();
                 let handle = activity.handle();
+                let work = activity.work();
                 let declared_s = (verb == "run")
-                    .then(|| declared_run_limit(&server, handle.as_ref()?, &activity.work()))
+                    .then(|| declared_run_limit(&server, handle.as_ref()?, &work))
                     .flatten();
                 Some(RunningVerb {
                     verb: verb.clone(),
+                    ticket: work.ticket,
                     handle,
                     started,
                     step,

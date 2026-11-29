@@ -483,6 +483,7 @@ fn a_hung_turn_is_ended_and_its_ticket_released() {
     // A running verb of the session keeps the turn alive.
     let verb = RunningVerb {
         verb: "test".to_owned(),
+        ticket: None,
         handle: None,
         started: rig.clock.now(),
         step: None,

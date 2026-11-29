@@ -84,7 +84,7 @@ pub(super) fn find_held(conn: &Connection, graph: &Graph, now: Timestamp) -> Res
             Some(HeldFor::Long)
         } else if held > HELD_SECONDS {
             let active = match &session {
-                Some(session) => active(conn, session, last_command)?,
+                Some(session) => active(conn, session, ticket.id.as_str(), last_command)?,
                 None => false,
             };
             (!active).then_some(HeldFor::Long)
@@ -112,14 +112,20 @@ pub(super) fn find_held(conn: &Connection, graph: &Graph, now: Timestamp) -> Res
     Ok(found)
 }
 
-/// Whether `session` is working on its ticket now: its worker is `working` and either has a
-/// command running or recorded one within [`STOPPED_SECONDS`] (`last_command`, in minutes).
-fn active(conn: &Connection, session: &str, last_command: Option<u64>) -> Result<bool> {
+/// Whether the worker holding `ticket` is working and either has a command running or
+/// recorded one within [`STOPPED_SECONDS`] (`last_command`, in minutes).
+fn active(
+    conn: &Connection,
+    session: &str,
+    ticket: &str,
+    last_command: Option<u64>,
+) -> Result<bool> {
     let running: Option<bool> = conn
         .query_row(
-            "SELECT command_running FROM workers WHERE session = ?1 AND state = 'working'
+            "SELECT command_running FROM workers
+             WHERE session = ?1 AND ticket = ?2 AND state = 'working'
              ORDER BY command_running DESC LIMIT 1",
-            [session],
+            [session, ticket],
             |row| row.get(0),
         )
         .optional()?;
