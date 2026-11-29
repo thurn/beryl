@@ -812,6 +812,11 @@ def test_a_forced_attacker_is_exported() -> None:
 
 def test_a_block_target_among_multiple_attackers_is_exported() -> None:
     first, second, blocker = "Grizzly Bears", "Wetland Sambar", "Snapcaster Mage"
+    blocker_pick: card_facts.Json = {
+        "player": 1,
+        "kind": "Blocker",
+        "pick": {"pick": "Card", "card": blocker},
+    }
     target: card_facts.Json = {
         "player": 1,
         "kind": "BlockTarget",
@@ -819,10 +824,7 @@ def test_a_block_target_among_multiple_attackers_is_exported() -> None:
     }
     entry: card_facts.Json = {
         "setup": {"turn": 1, "active": 0, "step": "PrecombatMain"},
-        "actions": [
-            {"player": 1, "kind": "Blocker", "pick": {"pick": "Card", "card": blocker}},
-            target,
-        ],
+        "actions": [blocker_pick, target],
         "cards": {},
     }
     export = xmage_java.Export(card=first, scenario="blocks", method="blocks")
@@ -844,7 +846,7 @@ def test_a_block_target_among_multiple_attackers_is_exported() -> None:
     )
     writer.trace = [position, position]
     writer.combat.attackers[1] = [first, second]
-    writer.answer(entry["actions"][0], position)
+    writer.answer(blocker_pick, position)
     assert export.body == ['block(1, playerB, "Snapcaster Mage", "Wetland Sambar");']
     assert id(target) in writer.taken
 
