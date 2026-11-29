@@ -6,6 +6,15 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A spell could be ruled unpayable when one mana ability made more than 255
+  mana of a kind.** The rich mana solver treated overflow while combining the
+  ability's product and triggered mana as the end of enumeration. The solver now
+  returns `Full` and uses the layout's mana width for evaluated products and
+  payment plans. A regression in `beryl_rules/src/tests/payment.rs` checks
+  overflow from multiplication and from a triggered addition, then pays the cost
+  after widening.
+  [Fix](https://github.com/thurn/beryl/commit/085296531ca649f05b4c7653a459449842ced4f0).
+
 - **Wild Growth added mana when Reflecting Pool produced none.** The mana solver
   and priority activation counted fixed bonuses after a tap even when the
   activated ability made no mana. Both kinds of mana trigger now require
