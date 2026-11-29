@@ -193,8 +193,10 @@ omniscient twin) and the search anchored to the expert (`anchor+expert+guard`).
   happened, chooses the sensible course and goes on.
 - **Builds run ahead of matches.** A match takes 6 to 18 hours. Build tickets
   are in lanes of their own and are worked on the Mac while a match runs, since
-  an option that is off changes no move. Nothing else heavy runs on Cygnus
-  beside a match.
+  an option that is off changes no move. On Cygnus, the suite, screen and match
+  run at normal priority within their Ignite batch grants so checks and
+  measurements can share the machine. When run by hand, the recipes use low
+  priority.
 
 ### 4.2 A rung is two tickets
 
@@ -240,8 +242,8 @@ omniscient twin) and the search anchored to the expert (`anchor+expert+guard`).
 worker's command as stuck after 45 minutes and takes the ticket back 15 minutes
 later, unless the command was started with `--hang-limit`. Run each step as
 `ignite run --class batch --hang-limit <time> -- just ...` followed by
-`ignite wait`, with a limit well above the step's expected length: `8h` for the
-suite, `2h` for the screen and `24h` for a match of up to 2000 games.
+`ignite wait`, with a limit well above the step's expected length for the cores
+available. Use the timings of prior runs on Cygnus to set each limit.
 `just gate`, `just screen` and `just ladder` write a line of progress after each
 suite entry, game or pair to the file Ignite names, and a run counts as stuck
 only when that line has not changed for 30 minutes. A match that is stopped

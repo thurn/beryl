@@ -387,10 +387,9 @@ pub fn main(catalog: &'static Catalog, args: &[String]) -> Result<(), String> {
     let build = builder(&challenger)?;
     let screened = screen(catalog, &dir, &champion, build.as_ref(), limit)?;
     // The duels judge with the champion's search, or the Deep Searcher's for a champion that
-    // does not search as a long-think entrant, at the proxy budget on every core.
+    // does not search as a long-think entrant, at the proxy budget on the granted cores.
     let judge = entrant_settings(&champion).map_or(DEEP_SEARCHER, |s| s.family);
-    let threads = std::thread::available_parallelism()
-        .map_or(1, |n| u32::try_from(n.get()).unwrap_or(u32::MAX));
+    let threads = u32::try_from(crate::workers::cores()).unwrap_or(u32::MAX);
     let settings = Settings {
         family: judge,
         work,

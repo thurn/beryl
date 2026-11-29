@@ -244,13 +244,12 @@ pub fn run_seed(name: &str, k: u32) -> u64 {
 }
 
 /// The agent `name` for a run from `seed`: a registered agent, or a long-think entrant
-/// searching on every core.
+/// searching on the cores available to this command.
 pub fn build(t: &GameTable, name: &str, seed: u64) -> Result<Box<dyn Agent>, String> {
     if let Some(info) = beryl_search::find_agent(name)? {
         return Ok((info.new)(t, seed, Budget::DEFAULT));
     }
-    let threads = std::thread::available_parallelism()
-        .map_or(1, |n| u32::try_from(n.get()).unwrap_or(u32::MAX));
+    let threads = u32::try_from(crate::workers::cores()).unwrap_or(u32::MAX);
     let built =
         game::entrant(t, name, seed, threads).ok_or_else(|| format!("no agent {name:?}"))??;
     Ok(built)

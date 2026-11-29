@@ -26,6 +26,10 @@ by_anywhere := "uv run --quiet --project " + quote(justfile_directory() / "tools
 
 low := if os() == "windows" { by_anywhere + " low --" } else { "env BERYL_LOW_PRIORITY=1 taskpolicy -c utility" }
 
+# Ignite already schedules these measurements. An idle-priority process can be starved
+# even when Ignite has reserved cores for it.
+measure_priority := if env_var_or_default("IGNITE_CORES", "") == "" { low } else { "" }
+
 # Low priority, kept awake, for a blunder hunt that runs for hours.
 
 awake := if os() == "windows" { by_anywhere + " low --awake --" } else { "caffeinate -i env BERYL_LOW_PRIORITY=1 taskpolicy -c utility nice -n 10" }
@@ -260,11 +264,11 @@ review *args:
 tournament *args:
     RUSTFLAGS="{{ search_cpu }}" {{ low }} cargo run --quiet --profile search --manifest-path {{ quote(justfile_directory() / "engine" / "Cargo.toml") }} -p beryl_cli_main -- tournament "$@"
 
-# A paired match against the champion, at low priority (--vs NAME, --work 3M, --bar stronger|plausible|audit, --cap N, --seed N, --out DIR)
+# A paired match against the champion (--vs NAME, --work 3M, --bar stronger|plausible|audit, --cap N, --seed N, --out DIR)
 [group('agents')]
 [no-cd]
 ladder *args:
-    RUSTFLAGS="{{ search_cpu }}" {{ low }} cargo run --quiet --profile search --manifest-path {{ quote(justfile_directory() / "engine" / "Cargo.toml") }} -p beryl_cli_main -- ladder "$@"
+    RUSTFLAGS="{{ search_cpu }}" {{ measure_priority }} cargo run --quiet --profile search --manifest-path {{ quote(justfile_directory() / "engine" / "Cargo.toml") }} -p beryl_cli_main -- ladder "$@"
 
 # Play a campaign plan's stages unattended and write one report (<plan.json> [--hours N] [--smoke] [--accept-commit])
 [group('agents')]
@@ -291,11 +295,11 @@ value-test *args:
 positions *args:
     RUSTFLAGS="{{ search_cpu }}" {{ low }} cargo run --quiet --profile search --manifest-path {{ quote(justfile_directory() / "engine" / "Cargo.toml") }} -p beryl_cli_main -- positions "$@"
 
-# A challenger's differing moves over the champion's last match, re-searched, at low priority (<challenger> <match-dir> --vs NAME, --recheck N, --work 3M, --games N)
+# A challenger's differing moves over the champion's last match, re-searched (<challenger> <match-dir> --vs NAME, --recheck N, --work 3M, --games N)
 [group('agents')]
 [no-cd]
 screen *args:
-    RUSTFLAGS="{{ search_cpu }}" {{ low }} cargo run --quiet --profile search --manifest-path {{ quote(justfile_directory() / "engine" / "Cargo.toml") }} -p beryl_cli_main -- screen "$@"
+    RUSTFLAGS="{{ search_cpu }}" {{ measure_priority }} cargo run --quiet --profile search --manifest-path {{ quote(justfile_directory() / "engine" / "Cargo.toml") }} -p beryl_cli_main -- screen "$@"
 
 # The blunder suite against an agent, the champion by default, at low priority ([agent] --work 3M,30M, --seeds 5, --only NAME,..., --json FILE)
 [group('agents')]
@@ -313,7 +317,7 @@ why *args:
 [group('agents')]
 [no-cd]
 gate *args:
-    RUSTFLAGS="{{ search_cpu }}" {{ low }} cargo run --quiet --profile search --manifest-path {{ quote(justfile_directory() / "engine" / "Cargo.toml") }} -p beryl_cli_main -- gate "$@"
+    RUSTFLAGS="{{ search_cpu }}" {{ measure_priority }} cargo run --quiet --profile search --manifest-path {{ quote(justfile_directory() / "engine" / "Cargo.toml") }} -p beryl_cli_main -- gate "$@"
 
 # Discover candidate blunders for later LLM review; six hours by default (--hours 6, --out DIR, --seed N, --inspect CASE.json)
 [group('agents')]

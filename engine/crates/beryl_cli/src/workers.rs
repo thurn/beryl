@@ -6,6 +6,15 @@
 
 use std::thread::{self, Scope, ScopedJoinHandle};
 
+/// Search workers a command can use, within Ignite's grant when it runs under the daemon.
+pub(crate) fn cores() -> usize {
+    let available = thread::available_parallelism().map_or(1, usize::from);
+    std::env::var("IGNITE_CORES")
+        .ok()
+        .and_then(|value| value.parse::<std::num::NonZeroUsize>().ok())
+        .map_or(available, |grant| grant.get().min(available))
+}
+
 /// The stack of a searching thread: 256 MiB.
 pub const STACK: usize = 256 << 20;
 

@@ -68,11 +68,10 @@ mod sprt;
 pub use report::{Header, Match, Report, Runner, dropped_row};
 pub use sprt::{Bar, Pairs, Sprt, Verdict};
 
-/// Games played at once, one a hardware thread:
-/// 18 on an M5 Max, 20 on an i7-12700F, where 20 play 6% more games an hour than 18.
+/// Games played at once, one per granted core or hardware thread when run by hand.
 /// Games count in seed order, so how many run at once changes no result.
 pub fn games_at_once() -> usize {
-    thread::available_parallelism().map_or(1, usize::from)
+    crate::workers::cores()
 }
 
 /// The proxy budget, in engine steps a decision.
