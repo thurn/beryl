@@ -130,6 +130,21 @@ def test_xmage_cannot_start_the_main_phase_with_a_setup_trigger_pending() -> Non
     assert export.body == []
 
 
+def test_xmage_rejects_a_repeated_combat_in_the_same_turn() -> None:
+    entry = next(
+        e for e in json.loads(FIXTURE.read_text()) if e["card"] == "Mana Drain"
+    )
+    turn = entry["trace"][0]["turn"]
+    entry["trace"][0].update(turn=turn, step="PostcombatMain")
+    entry["trace"][1].update(turn=turn, step="BeginningOfCombat")
+    faces = xmage_java.Faces.load(card_store.STORE)
+
+    export = xmage_export.export_one(entry, 1, faces, XMAGE_CARDS)
+
+    assert export.unsupported == "a repeated phase in the same turn"
+    assert export.body == []
+
+
 def test_a_decision_answered_for_a_controlled_player_is_scripted_as_theirs() -> None:
     # While player 1 (playerA) controls player 0 (CR 724.5), the scenario names player 1 as
     # the one who casts Mana Drain, but XMage's test players act for themselves, so playerB
