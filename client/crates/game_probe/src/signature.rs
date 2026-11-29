@@ -230,7 +230,16 @@ impl Measure {
                 most,
                 picked,
                 warned,
-            } => json!([tray.len(), least, most, picked.len(), warned.len()]),
+                blocked,
+            } => {
+                let mut pick = json!([tray.len(), least, most, picked.len(), warned.len()]);
+                if !blocked.is_empty() {
+                    pick.as_array_mut()
+                        .expect("pick signature is an array")
+                        .push(json!(blocked.len()));
+                }
+                pick
+            }
             ShapeBody::Order { items } => json!(items.len()),
             ShapeBody::Split { piles } => json!(
                 piles

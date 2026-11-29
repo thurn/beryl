@@ -11,7 +11,8 @@ mod priority;
 mod untap;
 mod zone;
 
-use beryl_engine::card::{Part, Purpose};
+use beryl_card::DistinctTypes;
+use beryl_engine::card::{Part, Purpose, Types};
 use beryl_engine::{Layout, SlotId as _, target_takes};
 
 use self::damage::Damage;
@@ -119,6 +120,8 @@ pub(crate) struct Objects {
     eligible: Vec<Subject>,
     /// The cards laid out to pick from; empty when they are picked where they lie.
     tray: Vec<ObjectId>,
+    /// The card types of each pick in a choice that takes one card of each type.
+    type_picks: Vec<(ObjectId, Types)>,
     least: u8,
     most: u8,
     picked: Vec<Subject>,
@@ -258,6 +261,7 @@ impl Objects {
             title,
             eligible,
             tray,
+            type_picks: Vec::new(),
             least,
             most,
             picked: Vec::new(),
@@ -321,6 +325,7 @@ impl Objects {
             title: prompt.title.clone(),
             eligible,
             tray,
+            type_picks: Vec::new(),
             least: if ends { 0 } else { most },
             most,
             picked,
@@ -408,8 +413,30 @@ impl Objects {
         // An optional discard offers both Submit 0 and Decline.
         let optional_discard = self.purpose == Purpose::Discard && self.ends;
         let enough = (usize::from(self.least)..=usize::from(self.most)).contains(&picked)
-            && (picked > 0 || !self.declines() || self.submits_none() || optional_discard);
+            && (picked > 0
+                || !self.declines()
+                || self.submits_none()
+                || optional_discard
+                || self.purpose == Purpose::TakeByType);
         enough || self.alone()
+    }
+
+    /// Cards that cannot be assigned a type distinct from the cards already picked.
+    fn blocked_by_picks(&self, matching: DistinctTypes) -> impl Iterator<Item = ObjectId> + '_ {
+        self.type_picks.iter().filter_map(move |&(slot, types)| {
+            (!self.picked.contains(&card(slot)) && !matching.accepts(types)).then_some(slot)
+        })
+    }
+
+    fn matched_types(&self) -> DistinctTypes {
+        let mut matching = DistinctTypes::default();
+        for &(slot, types) in &self.type_picks {
+            if self.picked.contains(&card(slot)) {
+                let added = matching.try_add(types);
+                debug_assert!(added);
+            }
+        }
+        matching
     }
 
     fn pick(&mut self, on: Subject) -> Clicked {
@@ -419,6 +446,13 @@ impl Objects {
         if let Some(at) = self.picked.iter().position(|&p| p == on) {
             self.picked.remove(at);
             return Clicked::Changed;
+        }
+        if self.purpose == Purpose::TakeByType
+            && self
+                .blocked_by_picks(self.matched_types())
+                .any(|slot| card(slot) == on)
+        {
+            return Clicked::Same;
         }
         if self.most == 1 {
             // Another pick takes the place of the one made.
@@ -513,8 +547,12 @@ impl Objects {
             .clone_into(&mut view.title);
         // Past the most, a click picks nothing more; with one to pick, it picks another.
         let open = self.most == 1 || self.picked.len() < usize::from(self.most);
+        let blocked: Vec<_> = self.blocked_by_picks(self.matched_types()).collect();
         view.marks = (self.eligible.iter())
             .filter_map(|&on| {
+                if matches!(on, Subject::Object { slot } if blocked.contains(&slot)) {
+                    return None;
+                }
                 let mark = match (self.picked.contains(&on), &self.friendly) {
                     (true, None) => Mark::Selected,
                     (true, Some(friendly)) if friendly.contains(&on) => Mark::FriendlyTarget,
@@ -539,6 +577,7 @@ impl Objects {
             most: self.most,
             picked: self.picked.clone(),
             warned: self.warned.iter().map(|&(on, _)| on).collect(),
+            blocked,
         };
     }
 

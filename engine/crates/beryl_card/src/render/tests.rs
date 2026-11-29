@@ -16,7 +16,9 @@ use crate::effect::build::{
     may_cast_free, permanents, put_any_on_bottom, put_back, return_to_battlefield, sequence,
     target, this, those, you,
 };
-use crate::effect::{Amount, Comparison, Condition, Effect, LibraryOrder, Objects, Players, Taken};
+use crate::effect::{
+    Amount, Comparison, Condition, Effect, LibraryOrder, LibraryRest, Objects, Players, Taken,
+};
 use crate::filter::Filter;
 use crate::ids::TurnStep;
 use crate::mana::{ManaSet, mana};
@@ -198,6 +200,29 @@ fn a_dig_puts_both_piles_in_one_sentence() {
         render_ability(&Ability::spell().effect(&STOCK_UP)),
         "Look at the top five cards of your library. Put two of them into your hand and the \
          rest on the bottom of your library in any order."
+    );
+}
+
+#[test]
+fn a_dig_renders_revealing_then_taking_and_moving_the_rest() {
+    static BY_TYPE: Effect = dig(you(), 10, Taken::OneOfEachType, LibraryOrder::Random);
+    static PERMANENT: Effect = Effect::Dig {
+        player: you(),
+        look: Amount::Fixed(4),
+        take: Taken::MayTakeRevealed(Filter::Types(Types::PERMANENT)),
+        top: 0,
+        rest: LibraryRest::Graveyard,
+    };
+    assert_eq!(
+        render_ability(&Ability::spell().effect(&BY_TYPE)),
+        "Reveal the top ten cards of your library. For each card type, you may put a card of \
+         that type from among the revealed cards into your hand. Put the rest on the bottom of \
+         your library in a random order."
+    );
+    assert_eq!(
+        render_ability(&Ability::spell().effect(&PERMANENT)),
+        "Reveal the top four cards of your library. You may put a permanent card from among \
+         them into your hand. Put the rest into your graveyard."
     );
 }
 

@@ -284,6 +284,7 @@ impl Priority {
             most: 1,
             picked: Vec::new(),
             warned: Vec::new(),
+            blocked: Vec::new(),
         };
     }
 }

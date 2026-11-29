@@ -3,7 +3,7 @@
 //! Implements: CR 401
 
 use beryl_card::{
-    Amount, LibraryOrder, LibraryPosition, LibraryRest, Objects, Players, Taken, prompt,
+    Amount, Filter, LibraryOrder, LibraryPosition, LibraryRest, Objects, Players, Taken, prompt,
 };
 
 use crate::actions::reveal;
@@ -23,6 +23,8 @@ use crate::state::{ObjectRef, State, Zone, ZoneKey};
 use crate::zone::Place;
 use crate::zones;
 use beryl_kernel::reference::Library;
+
+mod revealed;
 
 /// The top `n` cards of a player's library, or all of it if it has fewer.
 /// Uses the same card order as a draw ([`State::library_cards_from_top`]).
@@ -226,6 +228,9 @@ fn move_hand_cards_in_order<L: Layout>(
 ///   ([`choices::may_pick`]). The card taken is revealed
 ///   (see [CR 701.20a](https://yawgatog.com/resources/magic-rules/#R70120a)): "To reveal a card,
 ///   show that card to all players for a brief time."
+/// - [`Taken::MayTakeRevealed`]: reveal all the cards, then the same optional pick.
+/// - [`Taken::OneOfEachType`]: reveal all the cards, then offer picks that can each count for
+///   a different card type, with an end available from the first pick.
 /// - `top_count > 0`: one pick for each card placed on top (from the top down), then all
 ///   chosen cards move to the top in that order ([CR 401.4]).
 /// - [`LibraryRest::Bottom`] with [`LibraryOrder::Any`]: one pick for each card of the rest at
@@ -236,6 +241,7 @@ fn move_hand_cards_in_order<L: Layout>(
 ///   ([`put_on_bottom_in_random_order`]).
 /// - [`LibraryRest::Top`]: one pick for each card of the rest at the second part of an
 ///   arrangement, from the top down ([CR 401.4]).
+/// - [`LibraryRest::Graveyard`]: put the remaining cards there together, without a pick.
 ///
 /// [CR 609.3]: https://yawgatog.com/resources/magic-rules/#R6093
 pub fn dig<L: Layout>(
@@ -252,6 +258,7 @@ pub fn dig<L: Layout>(
     let rest_place = match rest {
         LibraryRest::Bottom(_) => prompt::Place::Bottom,
         LibraryRest::Top => prompt::Place::Top,
+        LibraryRest::Graveyard => prompt::Place::Graveyard,
     };
     let arrange = Prompt::new(Purpose::Arrange).places(prompt::Place::Hand, rest_place);
     let cards = |cards: Bitboard<L::Slot>| u8::try_from(cards.count()).unwrap_or(u8::MAX);
@@ -280,21 +287,13 @@ pub fn dig<L: Layout>(
             zones::move_all_by(game, player, taken, Zone::Hand, Reason::Effect)?;
         }
         Taken::MayReveal(filter) => {
-            let words = resolution.words(game);
-            let accepted = filter.select(game.state, game.table, looked, player, &words);
-            let look = Prompt::new(Purpose::Look)
-                .count(n)
-                .most(1)
-                .places(prompt::Place::Hand, prompt::Place::None);
-            let picked = resolution.described_by(filter, |resolution| {
-                choices::may_pick(game, resolution, player, accepted, look)
-            })?;
-            if let Some(slot) = picked {
-                reveal::reveal(game, player, slot);
-                let card = game.state.object_ref(slot);
-                zones::move_to_by(game, player, card, Zone::Hand, Reason::Effect)?;
-                taken.insert(slot);
-            }
+            taken = may_take_from_look(game, resolution, player, looked, n, filter, true)?;
+        }
+        Taken::MayTakeRevealed(filter) => {
+            taken = revealed::take_one(game, resolution, player, looked, n, filter)?;
+        }
+        Taken::OneOfEachType => {
+            taken = revealed::take_by_type(game, resolution, player, looked)?;
         }
     }
     let mut left = looked & !taken;
@@ -342,8 +341,42 @@ pub fn dig<L: Layout>(
             };
             order_on_top(game, resolution, player, &mut left, top_arrange, None)?;
         }
+        LibraryRest::Graveyard => {
+            revealed::rest_to_graveyard(game, player, left)?;
+        }
     }
     Ok(taken)
+}
+
+/// Takes an optional card accepted by the filter. Reveal the pick if the other players
+/// have not already seen the entire set (see CR 701.20a).
+fn may_take_from_look<L: Layout>(
+    game: &mut Game<'_, L>,
+    resolution: &mut Resolution<'_, L>,
+    player: Seat,
+    looked: Bitboard<L::Slot>,
+    count: u8,
+    filter: Filter,
+    reveal_picked: bool,
+) -> Result<Bitboard<L::Slot>, Stop> {
+    let words = resolution.words(game);
+    let accepted = filter.select(game.state, game.table, looked, player, &words);
+    let look = Prompt::new(Purpose::Look)
+        .count(count)
+        .most(1)
+        .places(prompt::Place::Hand, prompt::Place::None);
+    let picked = resolution.described_by(filter, |resolution| {
+        choices::may_pick(game, resolution, player, accepted, look)
+    })?;
+    let Some(slot) = picked else {
+        return Ok(Bitboard::EMPTY);
+    };
+    if reveal_picked {
+        reveal::reveal(game, player, slot);
+    }
+    let card = game.state.object_ref(slot);
+    zones::move_to_by(game, player, card, Zone::Hand, Reason::Effect)?;
+    Ok(Bitboard::single(slot))
 }
 
 /// Picks `count` cards (or all of `left` when `count` is `None`) from `left` from the top

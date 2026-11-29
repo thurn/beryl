@@ -47,23 +47,19 @@ impl Ctx {
             });
             return vec![looks];
         }
-        let looks = self.clause(player, ("look", "looks"), |c| {
-            format!("at {}", c.top_cards(player, look))
-        });
-        let rest_place = |library: &str| match rest {
-            LibraryRest::Bottom(LibraryOrder::Any) => {
-                format!("on the bottom of {library} library in any order")
-            }
-            LibraryRest::Bottom(LibraryOrder::Random) => {
-                format!("on the bottom of {library} library in a random order")
-            }
-            LibraryRest::Top => format!("on top of {library} library in any order"),
+        let reveals = matches!(take, Taken::OneOfEachType | Taken::MayTakeRevealed(_));
+        let looks = if reveals {
+            self.clause(player, ("reveal", "reveals"), |c| c.top_cards(player, look))
+        } else {
+            self.clause(player, ("look", "looks"), |c| {
+                format!("at {}", c.top_cards(player, look))
+            })
         };
         let takes = match take {
             Taken::None => {
                 let puts = self.clause(player, ("put", "puts"), |c| {
                     let library = c.possessive(player);
-                    let tail = rest_place(&library);
+                    let tail = dig_rest_place(rest, &library);
                     if top > 0 {
                         format!(
                             "{} of them on top of {library} library and the rest {tail}",
@@ -77,37 +73,27 @@ impl Ctx {
             }
             // One sentence puts every pile.
             Taken::Put(n) => {
-                let both = self.clause(player, ("put", "puts"), |c| {
-                    let library = c.possessive(player);
-                    if top > 0 {
-                        if let Amount::Fixed(total) = look
-                            && matches!(rest, LibraryRest::Bottom(_))
-                            && u16::from(n) + u16::from(top) + 1 == u16::from(total)
-                        {
-                            format!(
-                                "{} of those cards into {library} hand, {} on top of {library} \
-                                 library, and one on the bottom of {library} library",
-                                number(n),
-                                number(top)
-                            )
-                        } else {
-                            let tail = rest_place(&library);
-                            format!(
-                                "{} of those cards into {library} hand, {} on top of {library} \
-                                 library, and the rest {tail}",
-                                number(n),
-                                number(top)
-                            )
-                        }
-                    } else {
-                        let tail = rest_place(&library);
-                        format!(
-                            "{} of them into {library} hand and the rest {tail}",
-                            number(n)
-                        )
-                    }
-                });
+                let both = self.dig_puts(player, look, n, top, rest);
                 return vec![looks, both];
+            }
+            Taken::OneOfEachType => {
+                self.may = true;
+                let pick = self.clause(player, ("put", "puts"), |c| {
+                    format!(
+                        "a card of that type from among the revealed cards into {} hand",
+                        c.possessive(player)
+                    )
+                });
+                format!("for each card type, {pick}")
+            }
+            Taken::MayTakeRevealed(filter) => {
+                self.may = true;
+                self.clause(player, ("put", "puts"), |c| {
+                    let card = c
+                        .noun(filter, Kind::Card(None))
+                        .indefinite(Kind::Card(None));
+                    format!("{card} from among them into {} hand", c.possessive(player))
+                })
             }
             Taken::MayReveal(filter) => {
                 self.may = true;
@@ -125,7 +111,7 @@ impl Ctx {
         };
         let rest_clause = self.clause(player, ("put", "puts"), |c| {
             let library = c.possessive(player);
-            let tail = rest_place(&library);
+            let tail = dig_rest_place(rest, &library);
             if top > 0 {
                 format!(
                     "{} of the rest on top of {library} library and the rest {tail}",
@@ -136,6 +122,47 @@ impl Ctx {
             }
         });
         vec![looks, takes, rest_clause]
+    }
+
+    /// The hand, top and rest piles of a dig with a fixed number of hand picks.
+    fn dig_puts(
+        &mut self,
+        player: Players,
+        look: Amount,
+        n: u8,
+        top: u8,
+        rest: LibraryRest,
+    ) -> String {
+        self.clause(player, ("put", "puts"), |c| {
+            let library = c.possessive(player);
+            if top > 0 {
+                if let Amount::Fixed(total) = look
+                    && matches!(rest, LibraryRest::Bottom(_))
+                    && u16::from(n) + u16::from(top) + 1 == u16::from(total)
+                {
+                    format!(
+                        "{} of those cards into {library} hand, {} on top of {library} \
+                                 library, and one on the bottom of {library} library",
+                        number(n),
+                        number(top)
+                    )
+                } else {
+                    let tail = dig_rest_place(rest, &library);
+                    format!(
+                        "{} of those cards into {library} hand, {} on top of {library} \
+                                 library, and the rest {tail}",
+                        number(n),
+                        number(top)
+                    )
+                }
+            } else {
+                let tail = dig_rest_place(rest, &library);
+                format!(
+                    "{} of them into {library} hand and the rest {tail}",
+                    number(n)
+                )
+            }
+        })
     }
 
     /// "Look at the top card of target player's library. You may put that card on the
@@ -425,5 +452,19 @@ pub(super) fn owners(plural: bool, zone: &str) -> String {
         format!("their owners' {zones}")
     } else {
         format!("its owner's {zone}")
+    }
+}
+
+/// The destination of cards left over from a dig.
+fn dig_rest_place(rest: LibraryRest, library: &str) -> String {
+    match rest {
+        LibraryRest::Bottom(LibraryOrder::Any) => {
+            format!("on the bottom of {library} library in any order")
+        }
+        LibraryRest::Bottom(LibraryOrder::Random) => {
+            format!("on the bottom of {library} library in a random order")
+        }
+        LibraryRest::Top => format!("on top of {library} library in any order"),
+        LibraryRest::Graveyard => format!("into {library} graveyard"),
     }
 }

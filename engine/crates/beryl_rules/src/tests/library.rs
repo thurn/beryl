@@ -23,6 +23,8 @@ use beryl_kernel::two_player::TwoPlayerSeat as _;
 
 use super::events::{CARDS, DECK, INSECT, PRODIGY_CARDS, find, game, put};
 
+mod dig;
+
 /// An ability that may ask, as data that asks says of itself.
 static ASKS: Ability = Ability::spell().effect(&scry(you(), 1));
 

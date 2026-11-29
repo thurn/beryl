@@ -53,7 +53,9 @@ pub use ability::{
     Ability, AbilityKind, Behavior, Custom, DeckCondition, Designation, Modal, Mode, ModePicks,
     Says, Timing,
 };
-pub use characteristics::{BasicLandTypes, Colors, Keywords, Subtype, Subtypes, Supertypes, Types};
+pub use characteristics::{
+    BasicLandTypes, Colors, DistinctTypes, Keywords, Subtype, Subtypes, Supertypes, Types,
+};
 pub use check::Malformed;
 pub use continuous::{
     Added, ChosenKind, Draws, Duration, Governed, Layer, LayerSpec, Lends, Lent, LentFrom,

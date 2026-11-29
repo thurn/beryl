@@ -145,6 +145,7 @@ fn target_prompt(sides: &[Side]) -> (Input, ObjectId) {
         most: 1,
         picked: Vec::new(),
         warned: Vec::new(),
+        blocked: Vec::new(),
     };
     decision.prompt.marks = sides
         .iter()

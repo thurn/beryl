@@ -250,7 +250,7 @@ pub fn pick_or_end<L: Layout>(
 /// The options of a pick that may end: the end first, then the objects of `candidates` in
 /// candidate order, interchangeable ones as one option (§7.2).
 #[inline]
-fn pick_or_end_options<L: Layout>(
+pub(crate) fn pick_or_end_options<L: Layout>(
     game: &Game<'_, L>,
     candidates: Bitboard<L::Slot>,
 ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {

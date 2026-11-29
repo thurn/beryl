@@ -105,6 +105,7 @@ fn search() -> Worked {
                 most: 2,
                 picked: vec![card(32)],
                 warned: Vec::new(),
+                blocked: Vec::new(),
             },
         ),
         "pick search: Search\n\

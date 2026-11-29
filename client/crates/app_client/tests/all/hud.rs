@@ -415,6 +415,7 @@ fn pass_on_brightens_only_while_hovered_and_still_sends_its_action() {
                 picked: Vec::new(),
                 tray: Vec::new(),
                 warned: Vec::new(),
+                blocked: Vec::new(),
             },
         );
         let Input::Update(mut update) = deciding(prompt) else {

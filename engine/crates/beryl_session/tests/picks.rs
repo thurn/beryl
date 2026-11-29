@@ -8,8 +8,9 @@
 use crate::play;
 
 use beryl_cards::names::{
-    COUNTERSPELL, CURRENCY_CONVERTER, FLOODFARM_VERGE, ISLAND, MANA_CRYPT, OUST, PLAINS, REPRIEVE,
-    SEACHROME_COAST, SPARAS_HEADQUARTERS, STOCK_UP, STRIP_MINE, TEFERI_HERO_OF_DOMINARIA, TUNDRA,
+    COUNTERSPELL, CURRENCY_CONVERTER, FLOODFARM_VERGE, ISLAND, MANA_CRYPT, ORNITHOPTER, OUST,
+    PLAINS, REPRIEVE, SEACHROME_COAST, SNAPCASTER_MAGE, SPARAS_HEADQUARTERS, STOCK_UP, STRIP_MINE,
+    TEFERI_HERO_OF_DOMINARIA, THUNDERTRAP_TRAINER, TUNDRA,
 };
 use beryl_engine::card::{Prompt, Purpose, Shape};
 use beryl_engine::{Bitboard, Decision, DecisionKind, Seat, SlotId as _, TurnStep, Zone, ZoneKey};
@@ -339,6 +340,92 @@ fn optional_discard_can_submit_zero_or_decline() {
         Clicked::Changed
     ));
     assert_eq!(held.view().buttons[0].label, "Submit 1");
+}
+
+/// The chooser keeps a now-illegal card in the tray, removes its eligible mark and rejects
+/// its click. Undoing a pick makes the card eligible again.
+#[test]
+fn taking_by_type_flags_the_cards_blocked_by_picks() {
+    use beryl_engine::{Layout, OPTIONS, Opt, Scratch, Small};
+
+    const REVEALED: Scenario = Scenario::new("take by type")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .library(
+            P0,
+            &[
+                SNAPCASTER_MAGE,
+                THUNDERTRAP_TRAINER,
+                ORNITHOPTER,
+                MANA_CRYPT,
+            ],
+        )
+        .library(P1, &[PLAINS; 6]);
+    let (table, mut state) = position(&REVEALED);
+    let library: Vec<_> = state.library_cards_from_top(Seat::P0).collect();
+    let mut scratch = Scratch::recording();
+    let mut candidates = <Small as Layout>::Queue::<Opt, OPTIONS>::default();
+    candidates.push(Opt::Done).unwrap();
+    for &slot in &library {
+        state.reveal(&mut scratch.events, Seat::P0, slot);
+        candidates.push(Opt::Object(slot)).unwrap();
+    }
+    let d = Decision::options(
+        Seat::P0,
+        DecisionKind::ChooseUpTo,
+        candidates,
+        Prompt::new(Purpose::TakeByType).count(4).most(2),
+    );
+    let view = asked(&table, &state, &d);
+    let mut held = Held::opening(&view, &state, &table, Some(&d)).unwrap();
+    let slot = |name| {
+        let slot = library
+            .iter()
+            .find(|&&slot| state.definition_name(&table, slot) == name)
+            .unwrap();
+        ObjectId(slot.num())
+    };
+    let creature = slot(SNAPCASTER_MAGE);
+    let other = slot(THUNDERTRAP_TRAINER);
+    let artifact_creature = slot(ORNITHOPTER);
+    let artifact = slot(MANA_CRYPT);
+    let click =
+        |held: &mut Held, slot| held.click(&state, &table, Some(&d), Click::On { on: card(slot) });
+    let blocked = |held: &Held| {
+        let ShapeBody::Pick { tray, blocked, .. } = &held.view().body else {
+            panic!("a choice of cards by type is a pick");
+        };
+        assert_eq!(tray.len(), 4);
+        blocked.clone()
+    };
+    assert_eq!(held.view().title, "Choose Up To 2");
+    assert_eq!(held.view().subtitle, "Choose up to one card of each type.");
+    for (id, label) in [
+        (ButtonId::Confirm, "Submit 0"),
+        (ButtonId::Decline, "Decline"),
+    ] {
+        assert!(
+            held.view()
+                .buttons
+                .iter()
+                .any(|b| b.id == id && b.label == label && b.enabled)
+        );
+    }
+    assert!(blocked(&held).is_empty());
+    assert!(matches!(click(&mut held, creature), Clicked::Changed));
+    assert_eq!(blocked(&held), [other]);
+    assert!(matches!(click(&mut held, other), Clicked::Same));
+    assert!(matches!(
+        click(&mut held, artifact_creature),
+        Clicked::Changed
+    ));
+    assert!(blocked(&held).contains(&artifact));
+    assert!(matches!(click(&mut held, creature), Clicked::Changed));
+    assert!(
+        blocked(&held).is_empty(),
+        "the artifact creature can still count for either type"
+    );
+    assert!(matches!(click(&mut held, artifact), Clicked::Changed));
+    assert!(blocked(&held).contains(&other));
 }
 
 /// The human's turn with Teferi, Hero of Dominaria to +1 and seven lands with different

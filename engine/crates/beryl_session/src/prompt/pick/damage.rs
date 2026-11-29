@@ -211,6 +211,7 @@ impl Damage {
                 .map(|&slot| Subject::Object { slot })
                 .collect(),
             warned: Vec::new(),
+            blocked: Vec::new(),
         };
     }
 }

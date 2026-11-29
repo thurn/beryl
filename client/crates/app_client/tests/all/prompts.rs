@@ -635,6 +635,7 @@ fn a_crowded_tray_scrolls_to_its_last_card_and_clips_the_first_row() {
             most: 1,
             picked: Vec::new(),
             warned: Vec::new(),
+            blocked: Vec::new(),
         },
     );
     let mut client = client();

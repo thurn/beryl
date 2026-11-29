@@ -456,11 +456,14 @@ fn leaf(effect: &Effect, shape: &Shape) -> Instruction {
                 Taken::None => Value::from(0),
                 Taken::Put(n) => Value::from(n),
                 Taken::MayReveal(_) => Value::from("MayReveal"),
+                Taken::MayTakeRevealed(_) => Value::from("MayTakeRevealed"),
+                Taken::OneOfEachType => Value::from("OneOfEachType"),
             });
             out.top = (top > 0).then_some(top);
             out.rest = Some(match rest {
                 beryl_card::LibraryRest::Bottom(order) => variant(&order),
                 beryl_card::LibraryRest::Top => "Top".to_owned(),
+                beryl_card::LibraryRest::Graveyard => "Graveyard".to_owned(),
             });
         }
         Effect::Search { found, .. } => out.rest = Some(variant(&found)),

@@ -251,6 +251,9 @@ pub enum ShapeBody {
         /// permanents a removal would target (UI Conventions, exception 7). A click on one
         /// picks it and puts the question; the confirm button then answers.
         warned: Vec<Subject>,
+        /// Cards still in the tray that the current picks prevent from being chosen.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        blocked: Vec<ObjectId>,
     },
     /// Things in an order the player changes, first to last: waiting triggered abilities as
     /// they will resolve. A waiting trigger is not on the stack yet, so each is named as an

@@ -270,7 +270,8 @@ pub enum Effect {
     /// ([CR 701.24d](https://yawgatog.com/resources/magic-rules/#R70124d)).
     ShuffleInto { player: Players, cards: Objects },
     /// "[Player] looks at the top [look] cards of their library", takes some of them into
-    /// their hand ([`Taken`]), puts `top` of them on top of their library in any order, and
+    /// their hand ([`Taken`], which also specifies any reveals), puts `top` of them on top
+    /// of their library in any order, and
     /// puts the rest where [`LibraryRest`] names. Looking at cards of a library is an
     /// exception to [CR 401.2](https://yawgatog.com/resources/magic-rules/#R4012): "Players
     /// can't look at or change the order of cards in a library." With fewer cards in the

@@ -169,7 +169,7 @@ pub enum CopyChange {
 /// Which of the cards a player looks at they take into their hand ([`Effect::Dig`]).
 #[derive(Clone, Copy, Debug)]
 pub enum Taken {
-    /// Take none into your hand: all cards looked at go back to the library.
+    /// Take none into your hand.
     None,
     /// "Put [n] of them into your hand": that many, of the player's choice, or all of them
     /// if there are no more (CR 609.3).
@@ -179,6 +179,11 @@ pub enum Taken {
     /// ([CR 701.20a](https://yawgatog.com/resources/magic-rules/#R70120a)): "To reveal a
     /// card, show that card to all players for a brief time."
     MayReveal(Filter),
+    /// Reveal all the cards, then optionally put one card the filter accepts into hand.
+    MayTakeRevealed(Filter),
+    /// Reveal all the cards, then for each card type, optionally put a card of that type
+    /// into hand. A card with multiple types can count for any one of them.
+    OneOfEachType,
 }
 
 /// The order cards put on the bottom of a library at the same time go there in
@@ -201,6 +206,8 @@ pub enum LibraryRest {
     Bottom(LibraryOrder),
     /// Back on top of their library in any order.
     Top,
+    /// Into their graveyard.
+    Graveyard,
 }
 
 /// Where the cards a search finds go ([`Effect::Search`]).

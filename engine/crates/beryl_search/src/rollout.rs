@@ -32,7 +32,7 @@ mod targets;
 
 use std::cell::Cell;
 
-use beryl_engine::card::Purpose;
+use beryl_engine::card::{Place, Purpose};
 use beryl_engine::layout::Queue;
 use beryl_engine::rng::SplitMix64;
 use beryl_engine::two_player::TwoPlayerSeat as _;
@@ -452,10 +452,10 @@ fn search_cast<L: Layout>(
 }
 
 /// A [`DecisionKind::ChooseUpTo`] candidate's score, or none when it is not worth taking.
-/// A search's finds are worth taking, the best first, as Winds of Abandon's basic. Other cards
-/// on top of a library are being chosen for the bottom, as a scry asks: only those not worth
-/// drawing go. Anything else, such as lands to untap, is worth taking by its value. With waste,
-/// decline to help an opponent's permanent.
+/// Take the best cards a search finds or a library choice offers for the hand. A scry
+/// sends cards to the bottom when they are not worth drawing. Other choices, such as
+/// lands to untap, rank candidates by their value. With waste, decline to help an
+/// opponent's permanent.
 fn up_to<L: Layout>(
     p: &Policy<'_, L>,
     obs: Observation<'_, L>,
@@ -466,7 +466,11 @@ fn up_to<L: Layout>(
     if d.prompt.purpose == Purpose::Search {
         Some(1 + p.in_hand(slot).max(0))
     } else if zone == Zone::Library {
-        Some(DRAW_MIN - p.in_hand(slot))
+        let value = p.in_hand(slot);
+        Some(match d.prompt.places[0] {
+            Place::Hand => 1 + value.max(0),
+            _ => DRAW_MIN - value,
+        })
     } else if p.rules.waste && zone == Zone::Battlefield && obs.controller(slot) != p.me {
         None
     } else if d.prompt.purpose == Purpose::Replace && zone == Zone::Battlefield {

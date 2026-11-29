@@ -148,6 +148,7 @@ fn the_discard_prompt_wraps_beside_a_crowded_hand() {
             most: 2,
             picked: Vec::new(),
             warned: Vec::new(),
+            blocked: Vec::new(),
         },
     )) else {
         unreachable!("the sample prompt is a game update");

@@ -5,8 +5,8 @@
 
 use std::collections::VecDeque;
 
-use beryl_engine::Layout;
 use beryl_engine::card::Purpose;
+use beryl_engine::{Layout, SlotId as _};
 
 use super::{Objects, Opens, card};
 use crate::prompt::held::{Table, offered};
@@ -97,11 +97,23 @@ impl Objects {
         let lone = matches!(purpose, Purpose::Look | Purpose::Search) && takes.len() == 1;
         let pile = (opens == Opens::Picks && purpose == Purpose::ExileCost && in_graveyard)
             .then(|| Pile::of(table, &cards));
+        let type_picks = if purpose == Purpose::TakeByType {
+            takes
+                .iter()
+                .filter_map(|&slot| {
+                    let object = L::Slot::from_num(slot.0)?;
+                    Some((slot, table.shown.types(table.t, object)))
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         Some(Objects {
             purpose,
             title: prompt.title.clone(),
             eligible: takes.iter().copied().map(card).collect(),
             tray,
+            type_picks,
             least: if ends || opens == Opens::Whether {
                 0
             } else {

@@ -147,6 +147,7 @@ impl Display for ShapeBody {
                 most,
                 picked,
                 warned,
+                blocked,
             } => {
                 if !tray.is_empty() {
                     writeln!(f, "tray{}", cards(tray))?;
@@ -161,11 +162,13 @@ impl Display for ShapeBody {
                     write!(f, ":{}", Each(picked.iter()))?;
                 }
                 f.write_str("\n")?;
-                if warned.is_empty() {
-                    Ok(())
-                } else {
-                    writeln!(f, "warned{}", Each(warned.iter()))
+                if !warned.is_empty() {
+                    writeln!(f, "warned{}", Each(warned.iter()))?;
                 }
+                if !blocked.is_empty() {
+                    writeln!(f, "blocked{}", cards(blocked))?;
+                }
+                Ok(())
             }
             ShapeBody::Order { items } => writeln!(f, "order{}", Each(items.iter())),
             ShapeBody::Split { piles } => piles.iter().try_for_each(|pile| write!(f, "{pile}")),

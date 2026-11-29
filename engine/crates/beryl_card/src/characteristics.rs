@@ -71,6 +71,42 @@ impl Types {
         .union(Types::PLANESWALKER);
 }
 
+/// Assigns one distinct card type to each card added to a choice.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DistinctTypes {
+    assigned: [Types; u16::BITS as usize],
+}
+
+impl DistinctTypes {
+    /// Adds a card if the assignment can include it. Earlier cards may change types.
+    pub fn try_add(&mut self, types: Types) -> bool {
+        let mut tried = Types::NONE;
+        self.assign(types, &mut tried)
+    }
+
+    /// Whether the assignment can include another card of these types.
+    pub fn accepts(mut self, types: Types) -> bool {
+        self.try_add(types)
+    }
+
+    fn assign(&mut self, types: Types, tried: &mut Types) -> bool {
+        loop {
+            let untried = types.minus(*tried);
+            if untried == Types::NONE {
+                return false;
+            }
+            let index = untried.0.trailing_zeros() as usize;
+            *tried = tried.union(Types(1 << index));
+            let previous = self.assigned[index];
+            // Free an occupied type by finding a new type for its current card.
+            if previous == Types::NONE || self.assign(previous, tried) {
+                self.assigned[index] = types;
+                return true;
+            }
+        }
+    }
+}
+
 bitset! {
     /// Supertypes ([CR 205.4a](https://yawgatog.com/resources/magic-rules/#R2054a)), those the
     /// pool's cards have, held to them as [`Types`] is.

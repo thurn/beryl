@@ -376,6 +376,8 @@ purposes! {
     PayCounters = "pay-counters" => YesNo,
     /// One of the spell's modes ([CR 601.2b](https://yawgatog.com/resources/magic-rules/#R6012b)).
     Modes = "modes" => Mode,
+    /// Cards from a reveal, up to one of each card type.
+    TakeByType = "take-by-type" => Pick,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

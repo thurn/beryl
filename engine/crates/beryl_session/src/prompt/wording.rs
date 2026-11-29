@@ -1,11 +1,7 @@
-//! The words of every prompt: one table keyed by purpose ([`wording`]), and the filling of
-//! its templates ([`Holes`]).
+//! Prompt wording by purpose ([`wording`]) and how its templates are filled ([`Holes`]).
 //!
-//! An entry is a prompt's title, the line under it where Arena draws one, and the labels of
-//! its buttons. The match on the purpose is
-//! exhaustive, so a purpose without words does not compile. Where one purpose is worded two
-//! ways, the entry turns on the rest of the record: the part asked, how many it takes, the
-//! place a card goes, the zone the cards lie in.
+//! Each purpose has a title, an optional subtitle and button labels. Its wording can also
+//! depend on the decision's part, count or zones.
 //!
 //! # Arena's words
 //!
@@ -318,6 +314,13 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
                 ..picks_named(named, of_them(to, asks))
             }
         }
+        // "Choose Up To 4" over "Choose up to one card of each type.", with Submit counting
+        // the picks (`krskVfn2v5Q 23:44.5`, `AhTcvQ-lQQQ 12:51.5`). The first also has Decline.
+        Purpose::TakeByType => Wording {
+            subtitle: "Choose up to one card of each type.",
+            decline: DECLINE,
+            ..picks("Choose Up To {most}")
+        },
         // "Search for a card." (`0VsYGs88NXA 26:43.0`, `TbrYIs2juCw 33:40.5`) is Arena's for
         // a search that finds any card; it names what a narrower one finds ("Search for an
         // artifact card with mana value 1 or less.", `SswBO8aOOgc 42:37.0`,
