@@ -270,6 +270,12 @@ impl Priority {
                 mark: Mark::Eligible,
             })
             .collect();
+        view.unmarked_clicks = self
+            .cards
+            .iter()
+            .filter(|card| !card.plays)
+            .map(|card| card.slot)
+            .collect();
         view.previews = self.previews(|_| true);
         view.buttons.clone_from(&self.buttons);
         view.body = ShapeBody::Pick {

@@ -185,6 +185,7 @@ pub fn prompt(
         about: Vec::new(),
         from: None,
         marks: Vec::new(),
+        unmarked_clicks: Vec::new(),
         previews: Vec::new(),
         buttons,
         body,

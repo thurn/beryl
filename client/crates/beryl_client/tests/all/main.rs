@@ -13,6 +13,7 @@ mod ffi;
 mod fixture;
 mod frame_log;
 mod live;
+mod mana_in_response;
 mod playground;
 mod session;
 mod settings;

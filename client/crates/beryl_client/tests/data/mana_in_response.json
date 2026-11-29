@@ -1,0 +1,174 @@
+{
+  "formatVersion": 15,
+  "seed": 2053505358320851736,
+  "sharedDeck": true,
+  "decks": [
+    [
+      [
+        10,
+        "Dandân"
+      ],
+      [
+        20,
+        "Island"
+      ],
+      [
+        8,
+        "Memory Lapse"
+      ],
+      [
+        4,
+        "Accumulated Knowledge"
+      ],
+      [
+        2,
+        "Magical Hack"
+      ],
+      [
+        2,
+        "Mystic Sanctuary"
+      ],
+      [
+        2,
+        "Brainstorm"
+      ],
+      [
+        2,
+        "Capture of Jingzhou"
+      ],
+      [
+        2,
+        "Chart a Course"
+      ],
+      [
+        2,
+        "Control Magic"
+      ],
+      [
+        2,
+        "Crystal Spray"
+      ],
+      [
+        2,
+        "Day's Undoing"
+      ],
+      [
+        2,
+        "Mental Note"
+      ],
+      [
+        2,
+        "Metamorphose"
+      ],
+      [
+        2,
+        "Predict"
+      ],
+      [
+        2,
+        "Telling Time"
+      ],
+      [
+        2,
+        "Unsubstantiate"
+      ],
+      [
+        2,
+        "Halimar Depths"
+      ],
+      [
+        2,
+        "Haunted Fengraf"
+      ],
+      [
+        2,
+        "Lonely Sandbar"
+      ],
+      [
+        2,
+        "Remote Isle"
+      ],
+      [
+        2,
+        "The Surgical Bay"
+      ],
+      [
+        2,
+        "Svyelunite Temple"
+      ]
+    ],
+    []
+  ],
+  "human": 0,
+  "opponent": "random",
+  "stops": {
+    "fullControl": false,
+    "yours": [
+      "precombatMain",
+      "declareAttackers",
+      "declareBlockers",
+      "postcombatMain"
+    ],
+    "theirs": [
+      "declareAttackers",
+      "declareBlockers",
+      "end"
+    ]
+  },
+  "chooser": 1,
+  "log": [
+    {"choice":{"index":0,"player":1,"turn":0,"step":"untap","kind":"playOrDraw","act":{"act":"play"}}},
+    {"reveal":{"player":1,"card":"Mental Note"}},
+    {"reveal":{"player":0,"card":"Island"}},
+    {"reveal":{"player":1,"card":"Accumulated Knowledge"}},
+    {"reveal":{"player":0,"card":"Halimar Depths"}},
+    {"reveal":{"player":1,"card":"Metamorphose"}},
+    {"reveal":{"player":0,"card":"Island"}},
+    {"reveal":{"player":1,"card":"Accumulated Knowledge"}},
+    {"reveal":{"player":0,"card":"Halimar Depths"}},
+    {"reveal":{"player":1,"card":"Island"}},
+    {"reveal":{"player":0,"card":"Mystic Sanctuary"}},
+    {"reveal":{"player":1,"card":"Svyelunite Temple"}},
+    {"reveal":{"player":0,"card":"Mental Note"}},
+    {"reveal":{"player":1,"card":"Lonely Sandbar"}},
+    {"reveal":{"player":0,"card":"Dandân"}},
+    {"choice":{"index":0,"player":1,"turn":0,"step":"untap","kind":"keepOrMulligan","act":{"act":"keep"}}},
+    {"choice":{"index":1,"player":0,"turn":0,"step":"untap","kind":"keepOrMulligan","act":{"act":"mulligan"}}},
+    {"reveal":{"player":0,"card":"Control Magic"}},
+    {"reveal":{"player":0,"card":"Island"}},
+    {"reveal":{"player":0,"card":"Dandân"}},
+    {"reveal":{"player":0,"card":"Memory Lapse"}},
+    {"reveal":{"player":0,"card":"Haunted Fengraf"}},
+    {"reveal":{"player":0,"card":"Island"}},
+    {"reveal":{"player":0,"card":"Magical Hack"}},
+    {"choice":{"index":0,"player":0,"turn":0,"step":"untap","kind":"keepOrMulligan","act":{"act":"keep"}}},
+    {"choice":{"index":0,"player":0,"turn":0,"step":"untap","kind":"chooseObject","act":{"act":"object","object":{"name":"Island","zone":"hand","controller":0}}}},
+    {"checkpoint":{"turn":1,"ordinal":2,"active":1,"players":[{"life":20,"hand":["Control Magic","Dandân","Haunted Fengraf","Island","Magical Hack","Memory Lapse"],"graveyard":[],"library":67,"known":[{"depth":66,"card":"Island","by":[0]}]},{"life":20,"hand":["Accumulated Knowledge","Accumulated Knowledge","Island","Lonely Sandbar","Mental Note","Metamorphose","Svyelunite Temple"],"graveyard":[],"library":67,"known":[{"depth":66,"card":"Island","by":[0]}]}],"battlefield":[]}},
+    {"choice":{"index":0,"player":1,"turn":1,"step":"precombatMain","ordinal":3,"kind":"priority","act":{"act":"pass"}}},
+    {"choice":{"index":3,"player":1,"turn":1,"step":"postcombatMain","ordinal":7,"kind":"priority","act":{"act":"playLand","card":{"name":"Island","zone":"hand","controller":1}}}},
+    {"choice":{"index":0,"player":1,"turn":1,"step":"postcombatMain","ordinal":7,"kind":"priority","act":{"act":"pass"}}},
+    {"checkpoint":{"turn":2,"ordinal":2,"active":0,"players":[{"life":20,"hand":["Control Magic","Dandân","Haunted Fengraf","Island","Magical Hack","Memory Lapse"],"graveyard":[],"library":67,"known":[{"depth":66,"card":"Island","by":[0]}]},{"life":20,"hand":["Accumulated Knowledge","Accumulated Knowledge","Lonely Sandbar","Mental Note","Metamorphose","Svyelunite Temple"],"graveyard":[],"library":67,"known":[{"depth":66,"card":"Island","by":[0]}]}],"battlefield":[{"card":"Island","owner":1,"controller":1,"sick":true}]}},
+    {"reveal":{"player":0,"card":"Accumulated Knowledge"}},
+    {"choice":{"index":2,"player":0,"turn":2,"step":"precombatMain","ordinal":4,"kind":"priority","act":{"act":"playLand","card":{"name":"Haunted Fengraf","zone":"hand","controller":0}}}},
+    {"choice":{"index":1,"player":1,"turn":2,"step":"end","ordinal":9,"kind":"priority","act":{"act":"cast","card":{"name":"Mental Note","zone":"hand","controller":1}}}},
+    {"reveal":{"player":1,"card":"Mystic Sanctuary"}},
+    {"reveal":{"player":1,"card":"Island"}},
+    {"reveal":{"player":1,"card":"Predict"}},
+    {"checkpoint":{"turn":3,"ordinal":2,"active":1,"players":[{"life":20,"hand":["Accumulated Knowledge","Control Magic","Dandân","Island","Magical Hack","Memory Lapse"],"graveyard":["Mental Note","Island","Mystic Sanctuary"],"library":63,"known":[{"depth":62,"card":"Island","by":[0]}]},{"life":20,"hand":["Accumulated Knowledge","Accumulated Knowledge","Lonely Sandbar","Metamorphose","Predict","Svyelunite Temple"],"graveyard":["Mental Note","Island","Mystic Sanctuary"],"library":63,"known":[{"depth":62,"card":"Island","by":[0]}]}],"battlefield":[{"card":"Island","owner":1,"controller":1},{"card":"Haunted Fengraf","owner":0,"controller":0,"sick":true}]}},
+    {"reveal":{"player":1,"card":"Island"}},
+    {"choice":{"index":2,"player":1,"turn":3,"step":"precombatMain","ordinal":4,"kind":"priority","act":{"act":"playLand","card":{"name":"Lonely Sandbar","zone":"hand","controller":1}}}},
+    {"checkpoint":{"turn":4,"ordinal":2,"active":0,"players":[{"life":20,"hand":["Accumulated Knowledge","Control Magic","Dandân","Island","Magical Hack","Memory Lapse"],"graveyard":["Mental Note","Island","Mystic Sanctuary"],"library":62,"known":[{"depth":61,"card":"Island","by":[0]}]},{"life":20,"hand":["Accumulated Knowledge","Accumulated Knowledge","Island","Metamorphose","Predict","Svyelunite Temple"],"graveyard":["Mental Note","Island","Mystic Sanctuary"],"library":62,"known":[{"depth":61,"card":"Island","by":[0]}]}],"battlefield":[{"card":"Island","owner":1,"controller":1},{"card":"Haunted Fengraf","owner":0,"controller":0},{"card":"Lonely Sandbar","owner":1,"controller":1,"tapped":true,"sick":true}]}},
+    {"reveal":{"player":0,"card":"Halimar Depths"}},
+    {"stops":{"fullControl":false,"yours":["precombatMain","declareAttackers","declareBlockers","postcombatMain"],"theirs":["upkeep","declareAttackers","declareBlockers","end"]}},
+    {"choice":{"index":1,"player":0,"turn":4,"step":"precombatMain","ordinal":4,"kind":"priority","act":{"act":"playLand","card":{"name":"Island","zone":"hand","controller":0}}}},
+    {"choice":{"index":0,"player":0,"turn":4,"step":"precombatMain","ordinal":4,"kind":"priority","act":{"act":"pass"}}},
+    {"choice":{"index":0,"player":0,"turn":4,"step":"postcombatMain","ordinal":8,"kind":"priority","act":{"act":"pass"}}},
+    {"checkpoint":{"turn":5,"ordinal":2,"active":1,"players":[{"life":20,"hand":["Accumulated Knowledge","Control Magic","Dandân","Halimar Depths","Magical Hack","Memory Lapse"],"graveyard":["Mental Note","Island","Mystic Sanctuary"],"library":61,"known":[{"depth":60,"card":"Island","by":[0]}]},{"life":20,"hand":["Accumulated Knowledge","Accumulated Knowledge","Island","Metamorphose","Predict","Svyelunite Temple"],"graveyard":["Mental Note","Island","Mystic Sanctuary"],"library":61,"known":[{"depth":60,"card":"Island","by":[0]}]}],"battlefield":[{"card":"Island","owner":1,"controller":1},{"card":"Haunted Fengraf","owner":0,"controller":0},{"card":"Lonely Sandbar","owner":1,"controller":1},{"card":"Island","owner":0,"controller":0,"sick":true}]}},
+    {"choice":{"index":0,"player":0,"turn":5,"step":"upkeep","ordinal":2,"kind":"priority","act":{"act":"pass"}}},
+    {"reveal":{"player":1,"card":"Island"}},
+    {"choice":{"index":2,"player":1,"turn":5,"step":"precombatMain","ordinal":4,"kind":"priority","act":{"act":"playLand","card":{"name":"Svyelunite Temple","zone":"hand","controller":1}}}},
+    {"choice":{"index":0,"player":1,"turn":5,"step":"precombatMain","ordinal":4,"kind":"priority","act":{"act":"pass"}}},
+    {"choice":{"index":3,"player":1,"turn":5,"step":"postcombatMain","ordinal":8,"kind":"priority","act":{"act":"cast","card":{"name":"Metamorphose","zone":"hand","controller":1}}}},
+    {"choice":{"index":0,"player":1,"turn":5,"step":"postcombatMain","ordinal":8,"kind":"target","act":{"act":"object","object":{"name":"Island","zone":"battlefield","controller":0}}}}
+  ]
+}

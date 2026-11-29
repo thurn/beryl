@@ -45,6 +45,9 @@ pub struct PromptView {
     /// The mark on each card, ability and player that has one, at most one each, in no
     /// order.
     pub marks: Vec<Marked>,
+    /// Cards a click can use without a visual mark, such as mana sources at priority.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unmarked_clicks: Vec<ObjectId>,
     /// For each card a click on would cast or play by paying mana, the permanents its
     /// default payment taps, which the table outlines while the card is carried out of the
     /// hand: Arena outlines them from the moment a spell is picked up until it is put back

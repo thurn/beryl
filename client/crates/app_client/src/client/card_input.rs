@@ -1,7 +1,7 @@
 //! Delivers released table cards to the manual table, prompt or inspector.
 
-use beryl_protocol::prompt::{Click, ShapeBody};
-use beryl_protocol::protocol::{DecisionId, ObjectId, Side, ZoneName};
+use beryl_protocol::prompt::{Click, Purpose, ShapeBody};
+use beryl_protocol::protocol::{Candidate, DecisionId, ObjectId, Side, ZoneName};
 use beryl_protocol::script::{OwnStep, Subject};
 use glam::Vec2;
 
@@ -271,7 +271,7 @@ impl Client {
         }
     }
 
-    /// Whether the open prompt can use the card in `slot`: it marks the card.
+    /// Whether a tap on this card should go to the open prompt.
     fn usable(&self, slot: usize) -> bool {
         let Some(prompt) = self
             .features
@@ -284,10 +284,18 @@ impl Client {
         let Ok(slot) = u16::try_from(slot) else {
             return false;
         };
-        let on = Subject::Object {
-            slot: ObjectId(slot),
-        };
+        let slot = ObjectId(slot);
+        let on = Subject::Object { slot };
         prompt.marks.iter().any(|marked| marked.on == on)
+            || prompt.unmarked_clicks.contains(&slot)
+            // Older recordings only describe unmarked mana sources in the decision.
+            || (prompt.is(Purpose::Priority)
+                && prompt.unmarked_clicks.is_empty()
+                && self.open_decision().is_some_and(|decision| {
+                    decision.candidates.iter().any(|candidate| {
+                        matches!(candidate.option, Candidate::Mana { slot: source, .. } if source == slot)
+                    })
+                }))
     }
 
     /// Whether a press may pick up the card in `slot`, resting at `place`: a card the open
