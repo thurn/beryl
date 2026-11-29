@@ -1,7 +1,7 @@
 //! A player game that outgrows the `Small` layout goes on in `Large` (architecture §4.1):
 //! it never ends stalled for a capacity, and plays on to its end. One game per kind of
 //! capacity: a queue of the state, the object slots, a queue nested in a value, a decision's
-//! options, and the mana solver's sources and classes of sources.
+//! options, numeric quantities, and the mana solver's sources and classes of sources.
 
 use std::collections::VecDeque;
 
@@ -9,22 +9,24 @@ use beryl_card::effect::build::{create_tokens, permit_cast, sequence, you};
 use beryl_card::{CastTerms, Duration, Effect};
 use beryl_cards::CARDS;
 use beryl_cards::names::{
-    COUNTERSPELL, ISLAND, OVERLORD_OF_THE_MISTMOORS, PLAINS, SNAPCASTER_MAGE, STRIP_MINE,
-    WINDS_OF_ABANDON,
+    COUNTERSPELL, DOUBLING_SEASON, ISLAND, KALONIAN_HYDRA, OVERLORD_OF_THE_MISTMOORS, PLAINS,
+    SNAPCASTER_MAGE, STRIP_MINE, WINDS_OF_ABANDON,
 };
 use beryl_cards::tokens::TREASURE;
 use beryl_engine::card::{
     Ability, CardDef, Castings, Colors, Face, FaceIx, ManaCost, Objects, Players, Trigger, Types,
 };
 use beryl_engine::filter::Filter;
-use beryl_engine::state::{EFFECTS, Pending};
+use beryl_engine::state::{CounterKind, EFFECTS, Pending};
 use beryl_engine::{
     CardTable, Choice, Decision, DecisionKind, GameTable, Large, Layout, Observation, Opt, State,
     TurnStep, Zone,
 };
 use beryl_scenario::{Action, P0, P1, Permanent, Scenario};
 use beryl_search::{Agent, AgentDecision, Budget, GameAgent};
-use beryl_session::protocol::{OutcomeView, PlayerView, Status};
+use beryl_session::protocol::{
+    Counter, GameEvent, LossReason, OutcomeView, PlayerView, Side, Status, TargetRef,
+};
 use beryl_session::{Game, Prepared, Seat, SessionId, StopsSetting};
 
 /// Casts each card its script names at its first priority to cast it. Otherwise it takes the
@@ -181,6 +183,81 @@ fn a_game_past_a_small_capacity_plays_on_in_large() {
         "the game ends in a win, not a stall: {outcome:?}"
     );
     assert_eq!(most_permissions, EFFECTS + 1, "every permission was kept");
+}
+
+/// Doubling Season triples the Hydra's counters each time it attacks. The first attack takes
+/// its power to 129, which forces promotion. The second attack adds 258 counters, which also
+/// exceeds the byte width of a `Small` counter proposal.
+#[test]
+fn combat_replays_wide_counter_replacements_after_promotion() {
+    const SCENARIO: Scenario = Scenario::new("Hydra attacks across the numeric limits")
+        .at(1, P0, TurnStep::PrecombatMain)
+        .permanents(
+            P0,
+            &[
+                Permanent::new(DOUBLING_SEASON),
+                Permanent::new(KALONIAN_HYDRA).counters(CounterKind::PlusOne, 43),
+            ],
+        )
+        .library(P0, &[PLAINS; 2])
+        .library(P1, &[PLAINS; 2])
+        .life(P1, 516);
+    let mut game = game(
+        &CARDS,
+        &SCENARIO,
+        |t| Script::new(t, &[], true),
+        |t| Script::new(t, &[], false),
+        StopsSetting::default(),
+    );
+    let mut counter_totals = Vec::new();
+    let mut life_after_damage = Vec::new();
+    let outcome = play(&mut game, |view, large| {
+        let hydra = view
+            .objects
+            .iter()
+            .find(|object| object.name.as_deref() == Some(KALONIAN_HYDRA))
+            .unwrap();
+        for event in &view.events {
+            match event {
+                GameEvent::CountersAdded {
+                    slot,
+                    counter: Counter::PlusOne,
+                    ..
+                } if *slot == hydra.slot => {
+                    assert!(large.is_some(), "the first attack promotes the game");
+                    let counters = hydra
+                        .counters
+                        .iter()
+                        .find(|counter| counter.kind == Counter::PlusOne)
+                        .unwrap();
+                    counter_totals.push(counters.count);
+                }
+                GameEvent::Damage {
+                    source,
+                    to:
+                        TargetRef::Player {
+                            player: Side::Opponent,
+                        },
+                    combat: true,
+                    ..
+                } if *source == hydra.slot => life_after_damage.push(view.players.opponent.life),
+                _ => {}
+            }
+        }
+    });
+    assert_eq!(counter_totals, [129, 387], "one counter event per attack");
+    assert_eq!(life_after_damage, [387, 0], "the full power dealt damage");
+    assert!(
+        matches!(
+            outcome,
+            OutcomeView::Win {
+                winner: Side::You,
+                reason: LossReason::Life,
+                ..
+            }
+        ),
+        "unexpected outcome: {outcome:?}"
+    );
 }
 
 /// Forty-five Overlords of the Mistmoors attack each turn, and each attack makes two Insect

@@ -70,7 +70,10 @@ fixed in the same session. Newest first.
   from evaluation through application. The tests in
   `beryl_rules/src/tests/widths.rs` check the resulting quantities on both
   layouts. A seeded game attacks six times with Kalonian Hydra and Doubling
-  Season in `beryl_search/tests/all/outgrow.rs`.
+  Season in `beryl_search/tests/all/outgrow.rs`. The session test
+  `combat_replays_wide_counter_replacements_after_promotion` starts in `Small`,
+  widens during the first attack trigger, and checks that each attack adds
+  counters once and deals its full damage.
 
 - **A paid attack offered a band its controller could not afford, and wide
   boards could stall while attackers were being chosen.** Joining a band skipped
