@@ -8,16 +8,21 @@
 //!   as in the web's `useBannerUp`.
 //! - The banner is a float (`floats::STEP_BANNER`), laid out ahead (`Prepare`), so that
 //!   the frame that shows or hides it lays nothing out and allocates nothing.
-//! - The spinner under the opponent's orb while the AI decides (`floats::THINKING`) lies where
-//!   the banner does, so it hides while the banner is up, during the opening, and at a manual
-//!   table. It is also laid out ahead (`Prepare`) and turns via `FloatLook::icon_progress` without allocating.
+//! - The thinking indicator beneath the opponent's orb lies in the banner's space, so it hides
+//!   while the banner is up, during the opening, and at a manual table. The prepared float
+//!   supplies the Baseline spinner. Enhanced draws orbiting comets at the same anchor.
 
 use crate::art::spinner;
 use beryl_protocol::protocol::{Combat, Kind, PlayerView, Side, Status, Step};
 use glam::Vec2;
 
-use game_table::table::HudAnchor;
+use game_table::table::{HudAnchor, Table};
+use kit_base::atlas::Tier;
+use kit_base::geometry::Rect;
+use kit_base::geometry::plane::ScreenPlane;
 use kit_base::{data::hud::Hud, tokens::size};
+use kit_frame::frame::{Band, Draw as FrameDraw, FrameBuilder, Vfx};
+use kit_fx::effects::vfx::loop_time_s;
 use kit_scene::{Context, Feature, StateUpdate};
 use kit_ui::element::{Element, FloatId, floats};
 use std::convert::Infallible;
@@ -47,9 +52,7 @@ pub struct Banner {
     wanted: Option<(usize, u64)>,
     /// The detail the banner float shows, if any.
     shown: Option<usize>,
-    /// Whether the thinking ring float is currently shown.
-    thinking: bool,
-    /// When the thinking ring began showing, on the frame clock.
+    /// When the thinking indicator began showing, on the frame clock, if it is visible.
     thinking_since: Option<u64>,
 }
 
@@ -167,10 +170,46 @@ pub fn words(detail: usize) -> (&'static str, &'static str) {
 }
 
 impl Banner {
-    /// Whether the thinking ring is currently shown and turning.
+    /// Whether the thinking indicator is currently shown and moving.
     #[must_use]
     pub fn thinking(&self) -> bool {
-        self.thinking
+        self.thinking_since.is_some()
+    }
+
+    /// Draws the Enhanced thinking indicator while its float is shown.
+    pub fn draw_thinking(
+        &self,
+        table: &Table,
+        plane: &ScreenPlane,
+        now: u64,
+        builder: &mut FrameBuilder<'_>,
+    ) {
+        let Some(since) = self
+            .thinking_since
+            .filter(|_| builder.tier() == Tier::Enhanced)
+        else {
+            return;
+        };
+        // The shader measures the orbit in these same artwork units.
+        let scale = table.layout().play.life.orb_scale;
+        let width = size::COMET_ORBIT_WIDTH * scale;
+        let height = size::COMET_ORBIT_HEIGHT * scale;
+        let centre = table.life_centre(Side::Opponent)
+            + Vec2::Y * thinking_offset(table.data().hud.thinking.gap, scale);
+        let quad = Rect {
+            x: centre.x - width / 2.0,
+            y: centre.y - height / 2.0,
+            width,
+            height,
+        };
+        let elapsed = loop_time_s(now.saturating_sub(since));
+        let draw = FrameDraw::vfx(
+            plane.layer_transform(quad),
+            [255; 4],
+            Vfx::CometOrbit,
+            [elapsed, 1.0, 0.0, height / width],
+        );
+        builder.draw_tier_only(Band::Glows, draw);
     }
 
     /// Whether the banner is up at `now`.
@@ -228,18 +267,15 @@ impl Banner {
             && !up
             && view.is_some_and(|view| matches!(view.status, Status::Thinking))
             && latest.is_some_and(|view| matches!(view.status, Status::Thinking));
-        if thinking != self.thinking {
+        if thinking != self.thinking() {
             layer.show_prepared(floats::THINKING, thinking.then_some(RING));
-            self.thinking = thinking;
             self.thinking_since = thinking.then_some(now);
         }
-        if thinking {
+        if let Some(since) = self.thinking_since {
             let style = tuning.thinking;
-            let elapsed = now.saturating_sub(self.thinking_since.unwrap_or(now)) as f32;
+            let elapsed = now.saturating_sub(since) as f32;
             let turns = (elapsed / style.turn_ns()).fract();
-            let offset_y =
-                (size::ORB_HEIGHT / 2.0 + size::ORB_BEZEL + style.gap + spinner::SIZE / 2.0)
-                    * orb_scale;
+            let offset_y = thinking_offset(style.gap, orb_scale);
             layer.anchor_float(
                 floats::THINKING,
                 HudAnchor::Life(Side::Opponent).at(
@@ -255,4 +291,9 @@ impl Banner {
             );
         }
     }
+}
+
+// The Baseline spinner and the comets are centred on the same point beneath the orb.
+fn thinking_offset(gap: f32, scale: f32) -> f32 {
+    (size::ORB_HEIGHT / 2.0 + size::ORB_BEZEL + gap + spinner::SIZE / 2.0) * scale
 }

@@ -35,10 +35,9 @@ pub(super) fn banner(detail: usize) -> Element {
     element
 }
 
-/// The spinner under the opponent's orb while the AI opponent decides. Its arcs turn with the
-/// float's `icon_progress`. It is a `holder`, with a clear panel and no border, because the top
-/// element of a float is otherwise drawn on the usual panel, whose metal rim showed as a faint
-/// rounded square around the spinner.
+/// The thinking indicator beneath the opponent's orb. The Baseline arcs turn with
+/// the float's `icon_progress`. A `holder` keeps the usual float panel's metal rim
+/// from showing as a faint rounded square around the indicator.
 pub(super) fn thinking_ring() -> Element {
     let mut element = holder()
         .name("Opponent thinking")

@@ -1114,6 +1114,14 @@
         "value": 2.6,
         "note": "The width of that ring: `.thinking-track`'s stroke."
       },
+      "COMET_ORBIT_WIDTH": {
+        "value": 116,
+        "note": "The width of the Enhanced thinking indicator's quad, including room for the sparks. Match `fx/comet_orbit.wgsl`."
+      },
+      "COMET_ORBIT_HEIGHT": {
+        "value": 67,
+        "note": "The height of the Enhanced thinking indicator's quad, including room for the glow. Match `fx/comet_orbit.wgsl`."
+      },
       "ENTRY_MIN_WIDTH": {
         "value": 260,
         "note": "The least width of a catalog entry: `.stage-entry`'s `min-width`."

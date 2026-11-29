@@ -14,8 +14,8 @@
 //! rays behind the orb of the player who must decide (the `BURST` sprite, no new texture
 //! sample), and no combat spikes: they would need a shape the light atlas does not hold.
 //!
-//! The opponent's thinking ring (UI exception 9) stays as it is, beneath their orb: the decision
-//! glow is drawn as well, as Arena draws it on an opponent who must act.
+//! The opponent's decision glow stays behind their orb while the AI thinking indicator
+//! is visible beneath it.
 
 use std::cell::Cell;
 

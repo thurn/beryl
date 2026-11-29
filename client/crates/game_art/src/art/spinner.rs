@@ -1,6 +1,6 @@
-//! The spinner under the opponent's orb while the AI decides: a faint ring with a dim arc and a
-//! bright arc on it. The arcs turn together through `IconLayer::rotation`, so the picture is
-//! rasterized once and only the angle changes from frame to frame.
+//! The Baseline spinner beneath the AI opponent's orb is a faint ring with two arcs.
+//! The arcs turn together through `IconLayer::rotation`, so the picture is rasterized once
+//! and only the angle changes from frame to frame.
 
 use std::f32::consts::TAU;
 
@@ -121,7 +121,7 @@ const fn layers() -> [IconLayer; PARTS.len()] {
             icon: cell(index).icon,
             view: cell(index).view,
             color: tint,
-            highlight: false,
+            highlight: true,
             rotation: part.rotation,
         };
         index += 1;
@@ -136,7 +136,7 @@ pub const fn artwork() -> LayeredIcon {
         layers: &LAYERS,
         origin: [-SIZE / 2.0; 2],
         scale: 1.0,
-        highlighted: false,
-        highlight_baseline_only: false,
+        highlighted: true,
+        highlight_baseline_only: true,
     }
 }

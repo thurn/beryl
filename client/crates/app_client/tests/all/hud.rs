@@ -7,7 +7,7 @@ use app_client::command::{Request, SessionCommand};
 use beryl_protocol::StopsSetting;
 use beryl_protocol::protocol::{CardType, GameEvent, SessionId, Side, Step, ZoneName};
 use beryl_protocol::testing::ViewBuilder;
-use kit_frame::frame::{Frame, Role, StateBits};
+use kit_frame::frame::{Frame, Role, StateBits, Vfx};
 use kit_ui::input::PointerPhase;
 
 use beryl_protocol::prompt::{ButtonId, Click, ClickRequest, Purpose, ShapeBody};
@@ -616,6 +616,34 @@ fn ai_thinking_indicator_shows_while_thinking_and_hides_otherwise() {
         compact_width < 25.0,
         "compact thinking spinner should scale with orb_scale, got width {compact_width}"
     );
+
+    // Switching tiers while the opponent is still thinking replaces the spinner's arcs with
+    // the comets without changing the indicator's visibility.
+    client.handle(Input::Device(kit_ui::input::Input::Tier(
+        kit_ui::input::Tier::Enhanced,
+    )));
+    let frame = client.frame(1_200_000_000);
+    assert!(has(frame, Role::Region, "Opponent thinking"));
+    assert!(tail(frame).is_empty());
+    let start = comet_time(frame).expect("the comets should be drawn in Enhanced");
+    let later = comet_time(client.frame(1_600_000_000)).expect("the opponent is still thinking");
+    assert!(
+        later > start,
+        "the comets should advance while the AI thinks"
+    );
+
+    client.handle(waiting());
+    let frame = client.frame(1_700_000_000);
+    assert!(!has(frame, Role::Region, "Opponent thinking"));
+    assert!(comet_time(frame).is_none());
+}
+
+fn comet_time(frame: &Frame) -> Option<f32> {
+    frame
+        .draws
+        .iter()
+        .find(|draw| draw.is_vfx() && draw.uv[0] == Vfx::CometOrbit as u16)
+        .map(|draw| draw.params[0])
 }
 
 /// Plays the capture story of a bug report in which the opponent-thinking spinner stood in a

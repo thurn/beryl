@@ -123,6 +123,8 @@ pub enum Vfx {
     SummoningSickness = 42,
     /// Rising pale violet wisps around a graveyard card in the viewer's hand fan.
     GraveyardWisps = 43,
+    /// Gold and blue comets orbit beneath the AI opponent's life orb while it decides.
+    CometOrbit = 44,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

@@ -15,6 +15,7 @@
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use kit_base::atlas::Tier;
+use kit_base::tokens::size::{COMET_ORBIT_HEIGHT, COMET_ORBIT_WIDTH};
 use kit_frame::frame::{Band, Draw, LineStyle, Vfx, vfx};
 
 use super::enhanced::enhanced;
@@ -240,6 +241,7 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
         // style 1 adds the combat spikes.
         Vfx::TurnFrame => Sweep::looped(2, 0.5),
         Vfx::DecisionGlow => Sweep::looped(1, 280.0 / 300.0),
+        Vfx::CometOrbit => Sweep::looped(1, COMET_ORBIT_HEIGHT / COMET_ORBIT_WIDTH),
         // The end-of-game banner's flare, on a clock in seconds since the banner appeared.
         Vfx::ResultBanner => Sweep::looped(1, 0.36),
         // A picked card's burst, round a card padded as `kit_fx::effects::vfx` pads it.
@@ -257,7 +259,7 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
 
 /// Every kind of `Vfx`, in the order of its discriminant. A new kind fails to compile in
 /// `sweep` until it is given a sweep there; add it here as well.
-const KINDS: [Vfx; 44] = [
+const KINDS: [Vfx; 45] = [
     Vfx::Chevron,
     Vfx::ChevronBlocked,
     Vfx::ShieldDome,
@@ -302,6 +304,7 @@ const KINDS: [Vfx; 44] = [
     Vfx::Exile,
     Vfx::SummoningSickness,
     Vfx::GraveyardWisps,
+    Vfx::CometOrbit,
 ];
 
 /// How far an effect on `KNOWN` may change the table beyond what it did when listed, in levels

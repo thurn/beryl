@@ -186,6 +186,9 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
         case VFX_DECISION_GLOW: {
             return shade_decision_glow(uv, time_s, seed, aspect, tint);
         }
+        case VFX_COMET_ORBIT: {
+            return shade_comet_orbit(uv, time_s, fade);
+        }
         case VFX_EXILE: {
             return shade_exile(uv, time_s, seed, aspect, tint);
         }
@@ -319,6 +322,9 @@ fn vfx_bloom_gain(kind: u32, style: u32) -> f32 {
         }
         case VFX_DECISION_GLOW: {
             return BLOOM_GAIN_DECISION_GLOW;
+        }
+        case VFX_COMET_ORBIT: {
+            return BLOOM_GAIN_COMET_ORBIT;
         }
         case VFX_EXILE: {
             return BLOOM_GAIN_EXILE;
