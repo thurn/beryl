@@ -431,14 +431,17 @@ pub(crate) fn surface_fixture_feed(
     fixture: Fixture,
     log_dir: PathBuf,
     display_hz: f32,
+    inbox: Inbox,
 ) -> Box<dyn Feed> {
+    let mut bugs = Bugs::new(beryl_session::bugs::dir());
+    bugs.attach(inbox);
     surface_app_feed(
         Source::Fixture(Box::new(fixture)),
         Some(name.to_owned()),
         None,
         log_dir,
         display_hz,
-        (Finish::AtFixtureEnd, Bugs::new(beryl_session::bugs::dir())),
+        (Finish::AtFixtureEnd, bugs),
     )
 }
 

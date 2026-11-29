@@ -163,8 +163,9 @@ impl BerylClient {
         let surface_host = match fixture {
             Some(name) => {
                 let replay = Fixture::read(&data_dir, &name)?;
-                let feed = surface_fixture_feed(&name, replay, data_dir, display_hz);
-                NativeSurface::new(client, display_hz, wake, |_| feed)
+                NativeSurface::new(client, display_hz, wake, |inbox| {
+                    surface_fixture_feed(&name, replay, data_dir, display_hz, inbox)
+                })
             }
             None => NativeSurface::new(client, display_hz, wake, |inbox| {
                 surface_live_feed(data_dir, stand_in, display_hz, inbox)

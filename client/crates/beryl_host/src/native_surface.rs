@@ -16,7 +16,7 @@ use app_client::command::Request;
 use app_client::settings::Graphics;
 #[cfg(feature = "headless")]
 use beryl_render::Target;
-use beryl_render::{Native, Presented, Renderer, Surface};
+use beryl_render::{Native, Presented, Readback, Renderer, Surface};
 use kit_frame::frame::{Frame, Wake};
 use kit_ui::input::{Insets, Key, Lifecycle, Pointer, Size, TextChange, Tier};
 
@@ -461,6 +461,16 @@ impl Draw for Screen {
                     presented: 0,
                 })
             }
+        }
+    }
+
+    fn capture(&mut self, frame: &Frame) -> Option<Readback> {
+        match &self.output {
+            Output::Surface(surface) => {
+                Some(self.renderer.read_back_frame(frame, surface.as_ref()?))
+            }
+            #[cfg(feature = "headless")]
+            Output::Target(target) => Some(self.renderer.read_back(target)),
         }
     }
 

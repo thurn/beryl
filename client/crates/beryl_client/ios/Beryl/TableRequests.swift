@@ -91,17 +91,6 @@ extension TableController {
                     request.text = $0
                     perform(request)
                 }
-            case "save-bug":
-                guard let folder = bugUploader.bugsFolder, saveSmokeReport(in: folder) else {
-                    logHostEvent("save-bug failed: no bugs folder")
-                    return
-                }
-                request.kind = UInt32(BERYL_REQUEST_BUGS_SAVED)
-                folder.path.withCString {
-                    request.text = $0
-                    perform(request)
-                }
-                logHostEvent("save-bug")
             default:
                 break
             }
@@ -110,53 +99,6 @@ extension TableController {
 }
 
 #if DEBUG
-    /// Writes a report as the library does, into a hidden folder renamed into place, with the
-    /// files a phone's report holds, for `just client ios-smoke --upload`. Returns whether it
-    /// was written.
-    private func saveSmokeReport(in folder: URL) -> Bool {
-        let format = DateFormatter()
-        format.locale = Locale(identifier: "en_US_POSIX")
-        format.timeZone = TimeZone(identifier: "UTC")
-        format.dateFormat = "yyyyMMdd-HHmmss"
-        let id = "\(format.string(from: Date()))-smoke-upload"
-        let staging = folder.appendingPathComponent(".tmp-\(id)", isDirectory: true)
-        let report = """
-            ---
-            id: \(id)
-            title: "Smoke upload"
-            kind: bug
-            status: open
-            ticket:
-            created: \(ISO8601DateFormatter().string(from: Date()))
-            client_run: 0123456789abcdef0123456789abcdef
-            ---
-
-            # Smoke upload
-
-            Saved by the iOS smoke test.
-
-            """
-        let files: [String: Data] = [
-            "report.md": Data(report.utf8),
-            "screenshot.png": Data("png".utf8),
-            "tree.txt": Data("tree".utf8),
-            "frames.jsonl": Data("{\"input\": {\"at_ms\": 1.0}}\n".utf8),
-        ]
-        do {
-            try FileManager.default.createDirectory(
-                at: staging, withIntermediateDirectories: true)
-            for (name, data) in files {
-                try data.write(to: staging.appendingPathComponent(name))
-            }
-            try FileManager.default.moveItem(
-                at: staging, to: folder.appendingPathComponent(id, isDirectory: true))
-            return true
-        } catch {
-            print("beryl: could not save the smoke report: \(error)")
-            return false
-        }
-    }
-
     private var documentsDirectory: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }

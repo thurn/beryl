@@ -239,7 +239,9 @@ def simulator_runtime() -> str | None:
     return str(matching[-1]["identifier"]) if matching else None
 
 
-def simulator() -> tuple[str, bool]:
+def simulator(
+    name: str = SIMULATOR, device_type: str = SIMULATOR_TYPE
+) -> tuple[str, bool]:
     """The UDID of the Beryl simulator, created if missing, and whether it was booted
     already."""
     runtime = simulator_runtime()
@@ -250,9 +252,9 @@ def simulator() -> tuple[str, bool]:
         runtime, []
     )
     for device in devices:
-        if device.get("name") == SIMULATOR and device.get("isAvailable"):
+        if device.get("name") == name and device.get("isAvailable"):
             return str(device["udid"]), device.get("state") == "Booted"
-    created = run("xcrun", "simctl", "create", SIMULATOR, SIMULATOR_TYPE, runtime)
+    created = run("xcrun", "simctl", "create", name, device_type, runtime)
     if created.returncode != 0:
         raise SystemExit(f"ios: simctl create failed: {created.stderr.strip()}")
     return created.stdout.strip(), False

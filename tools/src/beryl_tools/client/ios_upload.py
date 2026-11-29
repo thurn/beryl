@@ -2,12 +2,9 @@
 while nothing listens at its endpoint, and uploads it exactly once to `by bugs serve` when it
 next comes to the foreground.
 
-The app is launched as a player starts it, with no recording, so it saves reports in
-`Documents/bugs`, and with `BERYL_BUG_ENDPOINT` set to a loopback port, which a debug build
-accepts from its launch environment. The report is the one the debug host's `save-bug` hook
-writes and announces, as a save does. The receiver runs in this process on a temporary bugs
-folder, with a stand-in for `ignite` and a handler that stands in for Tailscale Serve by naming
-the allowed login on every request.
+The app replays a recording on a landscape iPad at scale 2. Debug notifications send
+touch and text inputs through the host to file the frozen table. The loopback receiver
+uses a stand-in for Ignite and supplies the allowed login as Tailscale Serve does.
 """
 
 from __future__ import annotations
@@ -17,6 +14,7 @@ import os
 import re
 import shutil
 import socket
+import struct
 import subprocess
 import tempfile
 import threading
@@ -24,14 +22,18 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from zipfile import ZipFile
 
 from .. import bug_receiver, bugs
 from .. import mobile_sdk as mobile
 from .. import paths as repo_paths, system
-from . import phone
+from . import app, phone
 from .ios_smoke import HOST_LOG, post_notification, read_if_present, simctl
+from .phone_log import lines, logged_inputs
 
 LOGIN: str = "smoke@example.com"
+IPAD: str = "com.apple.CoreSimulator.SimDeviceType.iPad-Air-11-inch-M4"
+IMAGES = ("screenshot.png", "window.png")
 # How long one step may take before it counts as hung. A failed try waits 5 seconds first.
 STEP_LIMIT_S: int = 90
 
@@ -90,36 +92,66 @@ def wait_for(
     raise RuntimeError(f"timed out waiting for {what}")
 
 
-def run_ios_upload() -> int:
+class CaptureReceiver(bug_receiver.Receiver):
+    """Keeps the ZIP so the test can compare all three copies of the capture."""
+
+    def __init__(self, run: Path) -> None:
+        super().__init__(run / "received", LOGIN)
+        self.archive: Path = run / "upload.zip"
+
+    def receive(self, body: Path, staging: Path) -> str:
+        shutil.copyfile(body, self.archive)
+        return super().receive(body, staging)
+
+
+def run_ios_upload(fixture: str) -> int:
     label = "ios-smoke --upload"
     bundle = phone.ios_app("iphonesimulator", release=False, sign=False)
-    port = free_port()
+    run = phone.out_dir("phone") / f"{phone.run_name()}-ios-upload"
+    run.mkdir()
+    recording = run / "capture.json"
+    if (
+        app.build()
+        or subprocess.run(
+            [str(app.BINARY), "--fixture", fixture, "--write-fixture", str(recording)],
+            check=False,
+        ).returncode
+    ):
+        return 1
     with system.file_lock(repo_paths.cache_root() / "ios-smoke.lock"):
-        udid, booted = mobile.simulator()
+        udid, booted = mobile.simulator("Beryl Capture iPad", IPAD)
         mobile.boot(udid)
+        faults: list[str] = []
         try:
             mobile.install(udid, bundle)
             container = Path(
                 simctl(udid, "get_app_container", phone.BUNDLE, "data").strip()
             )
-            faults = exercise(udid, container, port)
-        except RuntimeError as error:
-            faults = [str(error)]
+            for selection in ("crop", "whole"):
+                case = run / selection
+                case.mkdir()
+                faults.extend(exercise(udid, container, recording, case, selection))
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            faults.append(str(error))
         finally:
             mobile.run("xcrun", "simctl", "terminate", udid, phone.BUNDLE)
             if not booted:
                 mobile.run("xcrun", "simctl", "shutdown", udid)
+    print(f"{label}: evidence {run}")
     for fault in faults:
         print(f"{label}: FAILED: {fault}")
     if not faults:
-        print(f"{label}: the report was uploaded once and filed")
+        print(f"{label}: both reports captured, uploaded once and filed")
     return 1 if faults else 0
 
 
-def exercise(udid: str, container: Path, port: int) -> list[str]:
+def exercise(
+    udid: str, container: Path, recording: Path, case: Path, selection: str
+) -> list[str]:
     documents: Path = container / "Documents"
-    support: Path = container / "Library" / "Application Support"
-    receipts: Path = support / "bug-uploads" / "receipts"
+    support = container / "Library" / "Application Support"
+    receipts = support / "bug-uploads" / "receipts"
+    mobile.run("xcrun", "simctl", "terminate", udid, phone.BUNDLE)
     documents.mkdir(parents=True, exist_ok=True)
     for old in [
         *documents.glob("*.jsonl"),
@@ -127,9 +159,11 @@ def exercise(udid: str, container: Path, port: int) -> list[str]:
         documents / phone.ERRORS,
     ]:
         old.unlink(missing_ok=True)
-    for folder in (support / "bug-uploads", documents / "bugs"):
-        shutil.rmtree(folder, ignore_errors=True)
-    launched = simctl_launch(udid, port)
+    folder = documents / "capture-bugs"
+    shutil.rmtree(folder, ignore_errors=True)
+    shutil.copyfile(recording, documents / recording.name)
+    port = free_port()
+    launched = simctl_launch(udid, port, recording.stem, folder)
     pid: int = int(launched.rsplit(":", 1)[1])
 
     def alive() -> bool:
@@ -158,61 +192,88 @@ def exercise(udid: str, container: Path, port: int) -> list[str]:
             "Beryl to go to the background",
         )
 
-    # The library names the bugs folder after the first frame. The receiver is not up yet, so
-    # the report's first try fails.
+    def frames() -> list[dict[str, Any]]:
+        return [
+            item
+            for log in documents.glob("*.jsonl")
+            for item in lines(read_if_present(log))
+        ]
+
+    def at_rest() -> str | None:
+        return "settled" if any("summary" in item for item in frames()) else None
+
+    def landscape() -> str | None:
+        for surface in logged_inputs(frames(), "surface"):
+            if (surface["width"], surface["height"], surface["scale"]) == (
+                1180,
+                820,
+                2,
+            ):
+                return "landscape"
+        return None
+
     wait_for(line("(bug-upload idle)"), alive, "the uploader to learn the bugs folder")
-    post_notification(udid, "save-bug")
+    post_notification(udid, "bug-landscape")
+    wait_for(landscape, alive, "the reported iPad size and scale")
+    wait_for(at_rest, alive, "the fixture to come to rest")
+    post_notification(udid, "bug-open")
+    wait_for(
+        line("(bug-open ready)"), alive, "the bug report to finish freezing the table"
+    )
+    post_notification(udid, f"bug-{selection}")
+    wait_for(line("(begin-text-entry)"), alive, "the report's description field")
+    post_notification(udid, "bug-submit")
+
+    # The receiver is offline for the first attempt. Foregrounding the app retries it.
     key = wait_for(line(r"bug-upload failed: (\S+)"), alive, "the offline try to fail")
+    shutil.copytree(folder / key, case / "saved")
     background()
 
     tickets = Tickets()
     original = bugs.ignite_ticket
     # pyre-ignore[9]: a stand-in for the real command
     bugs.ignite_ticket = tickets
-    with tempfile.TemporaryDirectory(prefix="beryl-receiver-") as root:
-        receiver = bug_receiver.Receiver(Path(root), LOGIN)
-        receiver.start()
-        server = bug_receiver.Server(receiver, port, TailnetHandler)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        try:
-            seen = len(host())
-            simctl(udid, "launch", phone.BUNDLE)
-            wait_for(
-                line(rf"bug-upload uploaded: ({re.escape(key)})", seen),
-                alive,
-                "the upload",
-            )
-            if not receiver.wait_settled(STEP_LIMIT_S):
-                return ["the receiver did not file the report"]
-            background()
-            seen = len(host())
-            simctl(udid, "launch", phone.BUNDLE)
-            wait_for(line("(bug-upload idle)", seen), alive, "the second foreground")
-            stored = [
-                p.name for p in Path(root).iterdir() if not p.name.startswith(".")
-            ]
-        finally:
-            server.shutdown()
-            server.server_close()
-            receiver.stop()
-            bugs.ignite_ticket = original
-    return faults_of(tickets, stored, key, receipts, host())
+    receiver = CaptureReceiver(case)
+    receiver.start()
+    server = bug_receiver.Server(receiver, port, TailnetHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        seen = len(host())
+        simctl(udid, "launch", phone.BUNDLE)
+        wait_for(
+            line(rf"bug-upload uploaded: ({re.escape(key)})", seen),
+            alive,
+            "the upload",
+        )
+        if not receiver.wait_settled(STEP_LIMIT_S):
+            return ["the receiver did not file the report"]
+        background()
+        seen = len(host())
+        simctl(udid, "launch", phone.BUNDLE)
+        wait_for(line("(bug-upload idle)", seen), alive, "the second foreground")
+        stored = [p.name for p in receiver.root.iterdir() if not p.name.startswith(".")]
+    finally:
+        server.shutdown()
+        server.server_close()
+        receiver.stop()
+        bugs.ignite_ticket = original
+    (case / HOST_LOG).write_text("\n".join(host()) + "\n", encoding="utf-8")
+    (case / "attachments.json").write_text(
+        json.dumps(tickets.attached), encoding="utf-8"
+    )
+    faults = faults_of(tickets, stored, key, receipts, host())
+    if not faults:
+        faults.extend(capture_faults(case, key, selection))
+    return [f"{selection}: {fault}" for fault in faults]
 
 
-def simctl_launch(udid: str, port: int) -> str:
+def simctl_launch(udid: str, port: int, fixture: str, folder: Path) -> str:
     return subprocess.run(
-        [
-            *[
-                "xcrun",
-                "simctl",
-                "launch",
-                "--terminate-running-process",
-                udid,
-                phone.BUNDLE,
-            ]
-        ],
+        ["xcrun", "simctl", "launch", udid, phone.BUNDLE],
         env={
             **os.environ,
+            "SIMCTL_CHILD_BERYL_CLIENT_FIXTURE": fixture,
+            "SIMCTL_CHILD_BERYL_BUGS": str(folder),
             "SIMCTL_CHILD_BERYL_BUG_ENDPOINT": f"http://127.0.0.1:{port}/bug-reports",
         },
         capture_output=True,
@@ -238,10 +299,96 @@ def faults_of(
         faults.append(f"expected one child of {epics[0]['id']}, got {children}")
     else:
         attached = set(tickets.attached.get(children[0]["id"], []))
-        wanted = {"screenshot.png", "report.md", "tree.txt", "frames.jsonl.gz"}
+        wanted = {
+            *IMAGES,
+            "report.md",
+            "tree.txt",
+            "frames.jsonl.gz",
+            "fixture.json",
+            "ui.json",
+        }
         if not wanted <= attached:
             faults.append(f"the ticket lacks {sorted(wanted - attached)}")
     receipt = receipts / f"{key}.json"
     if not receipt.is_file() or json.loads(receipt.read_text())["status"] != "uploaded":
         faults.append(f"no receipt of the upload at {receipt}")
     return faults
+
+
+def capture_faults(case: Path, key: str, selection: str) -> list[str]:
+    saved = case / "saved"
+    ui = json.loads((saved / "ui.json").read_text())
+    page = ui["page"]
+    if (page["width"], page["height"], page["scale"]) != (1180, 820, 2):
+        return [f"expected the iPad surface at scale 2, got {page}"]
+    region = ui["region"]
+    bounds = tuple(
+        round(region[k] * page["scale"]) for k in ("x", "y", "width", "height")
+    )
+    intended = (466, 1232, 1491, 395) if selection == "crop" else (0, 0, 2360, 1640)
+    if bounds != intended:
+        return [f"selected {bounds}, expected {intended} in physical pixels"]
+    with ZipFile(case / "upload.zip") as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        if manifest["reports"] != [key]:
+            return [f"the upload manifest does not name just {key}"]
+        if (
+            archive.read(f"reports/{key}/report.md")
+            != (saved / "report.md").read_bytes()
+        ):
+            return ["the report text changed between the saved report and the ZIP"]
+        for name in (*IMAGES, "fixture.json", "tree.txt", "ui.json"):
+            original = (saved / name).read_bytes()
+            if archive.read(f"reports/{key}/{name}") != original:
+                return [f"{name} changed between the saved report and the ZIP"]
+            if (case / "received" / key / name).read_bytes() != original:
+                return [f"{name} changed between the saved report and the receiver"]
+
+    filed = (case / "received" / key / "report.md").read_text()
+    if "Native iPad capture smoke" not in filed:
+        return ["the filed report lost the submitted description"]
+    if 'region "bug report"' in (saved / "tree.txt").read_text():
+        return ["the picture includes the report sheet"]
+    with tempfile.TemporaryDirectory(prefix="beryl-bitmaps-") as directory:
+        temp = Path(directory)
+        full_size, full = decode_png(saved / "window.png", temp / "window.bmp")
+        shot_size, shot = decode_png(saved / "screenshot.png", temp / "screenshot.bmp")
+        x, y, width, height = intended
+        if full_size != (2360, 1640) or shot_size != (width, height):
+            return [
+                f"unexpected PNG dimensions, window {full_size}, screenshot {shot_size}"
+            ]
+        row = full_size[0] * 4
+        crop = b"".join(
+            full[py * row + x * 4 : py * row + (x + width) * 4]
+            for py in range(y, y + height)
+        )
+        if shot != crop:
+            return [
+                "the screenshot pixels differ from the selected region of the window"
+            ]
+    return []
+
+
+def decode_png(image: Path, target: Path) -> tuple[tuple[int, int], bytes]:
+    """Returns the dimensions and top-down pixel rows decoded by macOS ImageIO."""
+    result = subprocess.run(
+        ["sips", "-s", "format", "bmp", str(image), "--out", str(target)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode:
+        raise RuntimeError(f"could not decode {image}: {result.stderr.strip()}")
+    bitmap = target.read_bytes()
+    offset = struct.unpack_from("<I", bitmap, 10)[0]
+    width, height, _, depth = struct.unpack_from("<iiHH", bitmap, 18)
+    pixels = bitmap[offset:]
+    if depth != 32 or len(pixels) != width * abs(height) * 4:
+        raise RuntimeError(f"unexpected bitmap format decoding {image}")
+    if height > 0:
+        row = width * 4
+        pixels = b"".join(
+            pixels[i * row : (i + 1) * row] for i in reversed(range(height))
+        )
+    return (width, abs(height)), pixels

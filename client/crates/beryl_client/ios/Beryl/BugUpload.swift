@@ -84,11 +84,6 @@ final class BugUploader: NSObject, URLSessionTaskDelegate {
         queue.async { self.stop() }
     }
 
-    #if DEBUG
-        /// The bugs folder the library named, for the smoke test's report.
-        var bugsFolder: URL? { queue.sync { folder } }
-    #endif
-
     private func start() {
         guard endpoint != nil, folder != nil, !running else { return }
         running = true
