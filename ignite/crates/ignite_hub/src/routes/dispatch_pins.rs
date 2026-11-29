@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use rusqlite::Connection;
 
 use ignite_core::pins::Pins;
-use ignite_core::protocol::tickets::Ticket;
+use ignite_core::protocol::tickets::{REVERTED_KEY, Ticket};
 use ignite_core::time::Timestamp;
 use ignite_store::Result;
 use ignite_store::hub::{fleet, pins};
@@ -14,28 +14,38 @@ use ignite_store::hub::{fleet, pins};
 /// A blocker pinned to a machine can run elsewhere after half an hour of silence.
 const FALLBACK_SECONDS: f64 = 30.0 * 60.0;
 
-/// A blocker pinned by culprit affinity can run elsewhere after ten minutes ready and
-/// unclaimed, even while its machine still reports. A pinned machine with a free slot takes the
-/// ticket within one dispatch wait, so ten minutes unclaimed means its slots are busy with other
-/// work. The culprit's transcript saves a repair a few minutes of reading at most, which is less
-/// than what `master` loses while it waits longer.
+/// Give the original worker ten minutes to resume the transcript. The machine may still be
+/// reporting when no suitable worker can start, for example when the provider is on a usage hold.
 const BUSY_FALLBACK_SECONDS: f64 = 10.0 * 60.0;
 
-/// Resolve each inherited pin. Only the machine restriction can expire.
+/// Resolve inherited pins and the temporary routing to a culprit's transcript.
 pub(super) fn effective(
     conn: &Connection,
     ticket: &Ticket,
     heard: &HashSet<String>,
     now: Timestamp,
 ) -> Result<Pins> {
-    let mut pins = pins::of(conn, ticket.id.as_str())?;
     if let Some(affinity) = crate::upkeep::culprit_affinity::affinity(ticket)
         && ticket.labels.contains(&affinity.machine_label)
         && let Some(machine) = affinity.machine_label.strip_prefix("machine:")
     {
+        let reverted = ticket.metadata.contains_key(REVERTED_KEY);
+        let temporary_label =
+            (reverted && affinity.added_label).then_some(affinity.machine_label.as_str());
+        let mut pins = pins::of_excluding(conn, ticket.id.as_str(), temporary_label)?;
         let live = heard.contains(&machine.to_ascii_lowercase())
-            && !(ticket.fallback
-                && now.seconds_since(ready_since(conn, ticket)?) >= BUSY_FALLBACK_SECONDS);
+            && (!(ticket.fallback || reverted)
+                || now.seconds_since(ready_since(conn, ticket)?) < BUSY_FALLBACK_SECONDS);
+        if reverted {
+            if live
+                && pins.admits_machine(machine)
+                && pins.admits_provider(&affinity.landing.provider)
+            {
+                pins.machine = Some(machine.to_owned());
+                pins.provider = Some(affinity.landing.provider);
+            }
+            return Ok(pins);
+        }
         if live {
             pins.machine = Some(machine.to_owned());
             pins.provider = Some(affinity.landing.provider);
@@ -46,6 +56,7 @@ pub(super) fn effective(
         }
         return Ok(pins);
     }
+    let mut pins = pins::of(conn, ticket.id.as_str())?;
     if ticket.fallback
         && pins
             .machine
@@ -65,12 +76,14 @@ pub(super) fn add_inherited_model_labels(conn: &Connection, ticket: &mut Ticket)
     Ok(())
 }
 
-/// When the ticket last became claimable: its last release, or its creation if it was never
-/// released. A release clears `claimed_at`, and the history records that change.
+/// When the ticket was last released or reopened, or when it was created. Reopening a
+/// landing leaves its previous claim time in place, so look for the status change too.
 fn ready_since(conn: &Connection, ticket: &Ticket) -> Result<Timestamp> {
     let released: Option<String> = conn.query_row(
         "SELECT max(at) FROM history WHERE ticket = ?1 \
-         AND json_type(change, '$.claimed_at[1]') = 'null'",
+         AND (json_type(change, '$.claimed_at[1]') = 'null' \
+              OR (json_extract(change, '$.status[0]') = 'closed' \
+                  AND json_extract(change, '$.status[1]') = 'open'))",
         [ticket.id.as_str()],
         |row| row.get(0),
     )?;

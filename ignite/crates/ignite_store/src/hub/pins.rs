@@ -11,9 +11,18 @@ use crate::{Result, StoreError};
 
 /// Finds each pin on the ticket or its closest ancestor with a label of that kind.
 pub fn of(conn: &Connection, ticket: &str) -> Result<Pins> {
+    of_excluding(conn, ticket, None)
+}
+
+/// Finds the pins while ignoring one routing label on the ticket itself.
+pub fn of_excluding(conn: &Connection, ticket: &str, label: Option<&str>) -> Result<Pins> {
     let mut pins = Pins::default();
-    walk(conn, ticket, |labels| {
-        let own = from_labels(labels);
+    let mut label = label;
+    walk(conn, ticket, |mut labels| {
+        if let Some(label) = label.take() {
+            labels.retain(|value| value != label);
+        }
+        let own = from_labels(&labels);
         pins.machine = pins.machine.take().or(own.machine);
         pins.provider = pins.provider.take().or(own.provider);
         pins.machine.is_some() && pins.provider.is_some()
@@ -26,7 +35,7 @@ pub fn of(conn: &Connection, ticket: &str) -> Result<Pins> {
 pub fn model_labels(conn: &Connection, ticket: &str) -> Result<ModelLabels> {
     let mut found = ModelLabels::default();
     walk(conn, ticket, |labels| {
-        let own = ModelLabels::from_labels(labels);
+        let own = ModelLabels::from_labels(&labels);
         found.tier = found.tier.take().or(own.tier);
         found.effort = found.effort.take().or(own.effort);
         found.tier.is_some() && found.effort.is_some()
@@ -36,7 +45,7 @@ pub fn model_labels(conn: &Connection, ticket: &str) -> Result<ModelLabels> {
 
 /// Calls `visit` with the labels of the ticket and then of each ancestor, nearest first, until
 /// `visit` returns true, the chain ends, or it reaches a ticket it has already visited.
-fn walk(conn: &Connection, ticket: &str, mut visit: impl FnMut(&[String]) -> bool) -> Result<()> {
+fn walk(conn: &Connection, ticket: &str, mut visit: impl FnMut(Vec<String>) -> bool) -> Result<()> {
     let mut seen = HashSet::new();
     let mut current = Some(ticket.to_owned());
     let mut lookup = conn.prepare_cached("SELECT parent, labels FROM tickets WHERE id = ?1")?;
@@ -49,7 +58,7 @@ fn walk(conn: &Connection, ticket: &str, mut visit: impl FnMut(&[String]) -> boo
         };
         let labels: Vec<String> = serde_json::from_str(&labels)
             .map_err(|error| StoreError::Invalid(format!("labels on {id}: {error}")))?;
-        if visit(&labels) || !seen.insert(id) {
+        if visit(labels) || !seen.insert(id) {
             break;
         }
         current = parent;

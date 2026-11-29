@@ -1200,5 +1200,10 @@
     "label": "Ignite sends each ticket's gate, timed gate stages and baseline comparisons to the hub so delivery patrols can account for gate time without reconstructing it from old command replies.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Reverted landings can go to another eligible worker after ten minutes without a claim. On 2026-11-29 two reverted product tickets waited more than 29 hours combined while Ignite routed them only to the provider that held their transcripts.",
+    "metric": "bead.lead-minutes",
+    "expect": "down"
   }
 ]

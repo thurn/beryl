@@ -259,6 +259,82 @@ fn a_ticket_holding_master_leaves_a_busy_culprit_machine_after_ten_minutes() {
 }
 
 #[test]
+fn a_reverted_landing_can_leave_its_transcript_after_ten_minutes() {
+    use crate::upkeep::{filing::Author, reverted};
+    use ignite_core::protocol::hub::Reverted;
+    use ignite_core::tipround::CulpritSearch;
+
+    for inherit_machine in [false, true] {
+        let mut conn = two_machines();
+        let id = file(&mut conn, &[("product landing", &[], &[])]).remove(0);
+        let worker = "cli-claude-12345678";
+        let claim = super::tests::claim(id.as_str(), worker);
+        assert_eq!(post(&mut conn, "/claims", &claim, start()).0, 200);
+        let done = landed(id.as_str(), worker, "first landing");
+        assert_eq!(post(&mut conn, "/landed", &done, at(10.0)).0, 200);
+        if inherit_machine {
+            let epic = tickets::load(&conn, id.as_str())
+                .unwrap()
+                .unwrap()
+                .parent
+                .unwrap();
+            set(
+                &conn,
+                epic.as_str(),
+                "labels",
+                r#"["machine:jarvis","provider:codex"]"#,
+            );
+        }
+        let report = Reverted {
+            ticket: Some(id.clone()),
+            landed: vec!["3a9e4c1".parse().unwrap()],
+            revert: "c0dec01".parse().unwrap(),
+            checks: vec!["rust:a".parse().unwrap()],
+            output: "failed to build".to_owned(),
+            search: CulpritSearch::OneCandidate,
+            machine: "jarvis".to_owned(),
+        };
+        let author = Author {
+            actor: "m-1",
+            machine: "m-1",
+        };
+        reverted::file(&mut conn, author, &report, at(900.0)).unwrap();
+        let mut elsewhere = free("m-2", &["local_windows"]);
+        elsewhere["os"] = json!("windows");
+        let (_, early) = post(&mut conn, "/next", &elsewhere, at(1499.0));
+        assert_eq!(early, Value::Null, "the window starts at the revert");
+
+        if inherit_machine {
+            let (_, wrong_machine) = post(&mut conn, "/next", &elsewhere, at(1500.0));
+            assert_eq!(wrong_machine, Value::Null);
+            let (_, wrong_provider) = post(
+                &mut conn,
+                "/next",
+                &free("m-1", &["local_claude"]),
+                at(1500.0),
+            );
+            assert_eq!(wrong_provider, Value::Null);
+        } else {
+            let (_, wrong_provider_early) = post(
+                &mut conn,
+                "/next",
+                &free_app(&["local_codex"], "codex"),
+                at(1499.0),
+            );
+            assert_eq!(wrong_provider_early, Value::Null);
+        }
+        let mut replacement = free_app(&["local_codex"], "codex");
+        if !inherit_machine {
+            replacement["machine"] = json!("m-2");
+            replacement["os"] = json!("windows");
+        }
+        let (_, fresh) = post(&mut conn, "/next", &replacement, at(1500.0));
+        assert_eq!(fresh["ticket"], id.as_str());
+        assert_eq!(fresh["session"], "local_codex");
+    }
+}
+
+#[test]
 fn a_release_for_a_machine_replaces_the_machine_pin() {
     let mut conn = two_machines();
     let id = file(&mut conn, &[("needs cygnus", &[], &[])]).remove(0);
