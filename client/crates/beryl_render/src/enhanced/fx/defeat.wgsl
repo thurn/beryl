@@ -34,7 +34,7 @@ fn shade_defeat(
     var ring_col = vec3<f32>(0.9, 0.12, 0.07);
     var spark_col = vec3<f32>(0.8, 0.16, 0.08);
     if (style == 1u) {
-        flash_col = vec3<f32>(0.75, 0.88, 1.0);
+        flash_col = vec3<f32>(0.28, 0.34, 0.42);
         ring_col = vec3<f32>(0.40, 0.60, 1.0);
         spark_col = vec3<f32>(0.80, 0.90, 1.0);
     }

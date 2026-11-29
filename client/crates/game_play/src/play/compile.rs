@@ -623,7 +623,7 @@ fn effects_of(
             continue;
         };
         let subject = || {
-            (definition.target == Target::Subject)
+            (definition.target != Target::Named)
                 .then(|| lit_by(&step.act))
                 .flatten()
         };
@@ -640,10 +640,21 @@ fn effects_of(
         if end <= start {
             continue;
         }
+        let target = match (definition.target, on) {
+            (Target::PlayerLibrary, Subject::Player { player }) => {
+                kit_frame::frame::EffectTarget::Label(match player {
+                    beryl_protocol::protocol::Side::You => "your-library",
+                    beryl_protocol::protocol::Side::Opponent => "opponent-library",
+                })
+            }
+            (Target::PlayerLibrary, _) => continue,
+            _ => game_table::effect::target(on),
+        };
         runs.push(EffectRun {
             definition: Arc::clone(definition),
-            on: game_table::effect::target(on),
-            on_point: matches!(on, Subject::Player { .. }),
+            on: target,
+            on_point: definition.target != Target::PlayerLibrary
+                && matches!(on, Subject::Player { .. }),
             particle_seed: match on {
                 Subject::Object { slot } => Some(u32::from(slot.0)),
                 _ => None,

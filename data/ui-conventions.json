@@ -2787,6 +2787,11 @@
           "effect": "defeat",
           "when": "start",
           "case": "game's end"
+        },
+        {
+          "effect": "defeat-library",
+          "when": "start",
+          "case": "game's end"
         }
       ]
     },
@@ -3492,8 +3497,18 @@
       }
     },
     {
+      "name": "defeat-library",
+      "shows": "Blue sparks burst over the empty library when its player loses after a failed draw. Baseline uses a blue burst. The appearance is inferred from Arena’s empty-library prefab rather than confirmed in footage.",
+      "layer": "over",
+      "values": {
+        "duration": 1500,
+        "delay": null,
+        "curve": "linear"
+      }
+    },
+    {
       "name": "defeat",
-      "shows": "As a player loses the game, their avatar flashes red and scatters fragments during the game-ending dwell. A loss from drawing from an empty library uses blue sparks. Baseline uses a red burst and ring.",
+      "shows": "As a player loses the game, their avatar flashes red and scatters fragments during the game-ending dwell. A loss from drawing from an empty library uses blue sparks at the avatar and library. Baseline uses a red burst and ring at the avatar and a blue burst at the library.",
       "layer": "over",
       "arena": {
         "does": "The avatar flashes red and throws fragments outward before the result overlay. The empty-library avatar and library prefabs contain blue sparks; their appearance in play has not been confirmed.",
