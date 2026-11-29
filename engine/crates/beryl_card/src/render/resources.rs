@@ -42,6 +42,14 @@ impl Ctx {
         vec![clause]
     }
 
+    /// "Target player discards X cards at random".
+    pub(super) fn discard_at_random(&mut self, player: Players, count: Amount) -> Vec<String> {
+        let clause = self.cards(player, ("discard", "discards"), count);
+        self.discarded = Some(self.plural);
+        self.those_named = None;
+        vec![format!("{clause} at random")]
+    }
+
     /// "That player discards that card" when the choice named the hand's owner.
     pub(super) fn discard_named(&mut self, cards: Objects, player: Option<Players>) -> String {
         let plural = self.is_plural(cards);

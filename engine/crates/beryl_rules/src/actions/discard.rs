@@ -11,7 +11,7 @@ use crate::game::Game;
 use crate::ids::Seat;
 use crate::interpret::choices;
 use crate::interpret::{Outcome, Run};
-use crate::layout::Layout;
+use crate::layout::{Layout, Queue};
 use crate::replacement::event::{self, Entry, Reason};
 use crate::resolution::Resolution;
 use crate::state::{Zone, ZoneKey};
@@ -161,6 +161,46 @@ pub(crate) fn up_to_instruction<L: Layout>(
         chosen |= choices::pick_up_to(game, resolution, player, hand, 0, count, prompt)?;
     }
     discard_batch(run, chosen)
+}
+
+/// Discards an ordered sample of the player's hand without replacement
+/// ([CR 701.9b]): "Some effects, however, require a random discard or allow another
+/// player to choose which card is discarded." All selected cards move simultaneously
+/// (see [CR 608.2f]). If there are fewer cards than requested, all are discarded
+/// (see [CR 609.3]).
+///
+/// [CR 701.9b]: https://yawgatog.com/resources/magic-rules/#R7019b
+/// [CR 608.2f]: https://yawgatog.com/resources/magic-rules/#R6082f
+/// [CR 609.3]: https://yawgatog.com/resources/magic-rules/#R6093
+#[cold]
+#[inline(never)]
+pub(crate) fn at_random_instruction<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    players: Players,
+    count: Amount,
+) -> Result<Outcome<L>, Stop> {
+    let count = run.scene().value(count)?.max(0);
+    if count == 0 {
+        return Ok(Outcome::NOTHING);
+    }
+    let you = run.you();
+    let mut ordered = L::Queue::<L::Slot, 128>::default();
+    let mut discarded = Bitboard::EMPTY;
+    for player in run.in_turn_order(players) {
+        let game = run.game();
+        let mut hand = game.state.cards_in(player, Hand).slots();
+        for _ in 0..count.min(i64::from(hand.count())) {
+            let slot = crate::chance::pick_at_random(game.state, game.sink, hand);
+            hand.remove(slot);
+            ordered.push(slot)?;
+            discarded.insert(slot);
+        }
+    }
+    if !discarded.is_empty() {
+        let game = run.game();
+        event::discard_in_order(game.state, game.table, game.sink, you, ordered.as_slice())?;
+    }
+    Ok(Outcome::acted_on(discarded))
 }
 
 /// Moves the chosen hand cards as one discard (CR 701.9a). The shared-zone move records each

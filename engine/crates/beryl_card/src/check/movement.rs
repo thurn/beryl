@@ -56,6 +56,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::Draw { .. }
         | Effect::Discard { .. }
         | Effect::DiscardUpTo { .. }
+        | Effect::DiscardAtRandom { .. }
         | Effect::Mill { .. }
         | Effect::Scry { .. }
         | Effect::Explore(_)

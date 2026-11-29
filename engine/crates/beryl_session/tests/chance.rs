@@ -3,16 +3,21 @@
 //! not depend on the seed, and a record chance cannot reproduce stops the replay.
 
 use std::collections::BTreeSet;
+use std::sync::LazyLock;
 
+use beryl_card::effect::build::{discard_at_random, target_player};
+use beryl_card::{Ability, Amount, CardDef, Face, TargetSpec, Types};
 use beryl_cards::CARDS;
 use beryl_cards::decks::{VINTAGE_WU_CONTROL, WU_CONTROL};
-use beryl_engine::{Decklist, GameTable};
+use beryl_engine::{CardTable, Decklist, GameTable};
 use beryl_session::checkpoint::Checkpoint;
 use beryl_session::migrate;
+use beryl_session::protocol::{Candidate, GameEvent, Why, ZoneName};
 use beryl_session::replay::{Entry, FORMAT_VERSION};
 use beryl_session::save::{Act, Described};
 use beryl_session::{
-    Game, PlayerView, ReplayFile, Seat, SessionError, SessionId, StartGame, Status, StopsSetting,
+    CandidateIndex, Game, PlayerView, ReplayFile, Seat, SessionError, SessionId, StartGame, Status,
+    StopsSetting,
 };
 
 const SESSION: SessionId = SessionId(1);
@@ -404,6 +409,121 @@ fn a_random_pick_replays_to_the_same_card_under_another_seed() {
         assert_eq!(meaning(again.replay()), meaning(file));
         same_boards(again.table(), again.replay(), file);
         assert_eq!(again.replay().chooser, file.chooser);
+        assert_eq!(seen(&replayed), seen(&view));
+    }
+}
+
+static RANDOM_DISCARD: CardDef = beryl_card::definition::card(
+    "Test Random Discard",
+    &[Face::EMPTY
+        .types(Types::SORCERY)
+        .abilities(&[Ability::spell()
+            .target(&TargetSpec::opponent())
+            .effect(&discard_at_random(target_player(), Amount::Fixed(2)))])],
+);
+
+#[test]
+fn random_discard_flights_follow_the_pick_order_and_replay_from_a_save() {
+    static TEST_CARDS: &[&CardDef] = &[&RANDOM_DISCARD];
+    static CARDS_WITH_DISCARD: LazyLock<CardTable> =
+        LazyLock::new(|| CardTable::overriding(&CARDS, TEST_CARDS));
+    let start = StartGame {
+        format: beryl_session::Format::CONSTRUCTED,
+        seed: 9,
+        decks: [
+            owned(&[(60, RANDOM_DISCARD.name)]),
+            owned(&[(30, "Island"), (30, "Plains")]),
+        ],
+        human: Seat::P0,
+        opponent: "random".to_owned(),
+        stops: StopsSetting::EXACT,
+        sideboards: Default::default(),
+    };
+    let mut game = Game::new(&CARDS_WITH_DISCARD, &start, SESSION).unwrap();
+    let view = (0..160)
+        .find_map(|_| {
+            let view = game.next_view().expect("another view before the discard");
+            if view.events.iter().any(|event| {
+                matches!(
+                    event,
+                    GameEvent::ZoneChange {
+                        reason: Why::Discard,
+                        ..
+                    }
+                )
+            }) {
+                return Some(view);
+            }
+            if let Status::Deciding { decision } = &view.status {
+                let index = decision
+                    .candidates
+                    .iter()
+                    .position(|candidate| {
+                        matches!(
+                            candidate.option,
+                            Candidate::Cast { .. } | Candidate::Keep | Candidate::Play
+                        )
+                    })
+                    .unwrap_or(0);
+                let answer = game
+                    .open()
+                    .unwrap()
+                    .answer(decision.id, CandidateIndex(index.try_into().unwrap()))
+                    .unwrap();
+                game.choose(answer);
+            }
+            None
+        })
+        .expect("the seeded game reaches random discard");
+
+    let slots: Vec<_> = view
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            GameEvent::ZoneChange {
+                slot,
+                from: ZoneName::Hand,
+                to: ZoneName::Graveyard,
+                reason: Why::Discard,
+                ..
+            } => Some(*slot),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(slots.len(), 2);
+    let script = view.script.as_ref().unwrap();
+    let (flown, names): (Vec<_>, Vec<_>) = script
+        .beats
+        .iter()
+        .flatten()
+        .filter_map(|step| match &step.act {
+            beryl_session::script::Act::Fly {
+                from: ZoneName::Hand,
+                why: Why::Discard,
+                object,
+                ..
+            } => Some((object.slot, object.name.as_deref().unwrap())),
+            _ => None,
+        })
+        .unzip();
+    assert_eq!(flown, slots);
+    let picks: Vec<_> = game
+        .replay()
+        .log
+        .iter()
+        .filter_map(|entry| match entry {
+            Entry::Pick { player: 1, card } => Some(card.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(names, picks);
+
+    let mut file: ReplayFile =
+        serde_json::from_slice(&serde_json::to_vec(game.replay()).unwrap()).unwrap();
+    for seed in [start.seed, start.seed ^ 0x5eed_0000_0000] {
+        file.seed = seed;
+        let (again, replayed) = Game::from_replay(&CARDS_WITH_DISCARD, &file, SESSION).unwrap();
+        assert_eq!(meaning(again.replay()), meaning(&file));
         assert_eq!(seen(&replayed), seen(&view));
     }
 }

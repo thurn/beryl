@@ -396,6 +396,14 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                 &mut add,
             );
         }
+        Effect::DiscardAtRandom { player, count } => {
+            player_count(
+                player,
+                count,
+                |player, count| Effect::DiscardAtRandom { player, count },
+                &mut add,
+            );
+        }
         Effect::Discard { player, count } => {
             player_count(
                 player,

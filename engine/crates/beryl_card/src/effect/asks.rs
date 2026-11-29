@@ -70,6 +70,7 @@ impl Effect {
             Effect::PreventDamage { from, .. } => from.is_some(),
             Effect::Modify { modifications, .. } => Modification::any_asks(modifications),
             Effect::ChooseAtRandom(_)
+            | Effect::DiscardAtRandom { .. }
             | Effect::LookAt { .. }
             | Effect::Counter(_)
             | Effect::CounterInto { .. }
@@ -208,6 +209,7 @@ impl Effect {
             | Effect::Draw { .. }
             | Effect::Discard { .. }
             | Effect::DiscardUpTo { .. }
+            | Effect::DiscardAtRandom { .. }
             | Effect::Mill { .. }
             | Effect::Scry { .. }
             | Effect::Explore(_)

@@ -413,6 +413,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         | Effect::Discard { .. }
         | Effect::DiscardCards(_)
         | Effect::DiscardUpTo { .. }
+        | Effect::DiscardAtRandom { .. }
         | Effect::Mill { .. }
         | Effect::Scry { .. }
         | Effect::Explore(_)

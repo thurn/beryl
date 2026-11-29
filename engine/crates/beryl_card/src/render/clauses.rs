@@ -674,6 +674,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::Draw { player, .. }
         | Effect::Discard { player, .. }
         | Effect::DiscardUpTo { player, .. }
+        | Effect::DiscardAtRandom { player, .. }
         | Effect::Mill { player, .. }
         | Effect::Scry { player, .. }
         | Effect::GainLife { player, .. }

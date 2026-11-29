@@ -226,6 +226,11 @@ pub const fn discard_up_to(player: Players, count: u8) -> Effect {
     }
 }
 
+/// [`Effect::DiscardAtRandom`]: "[player] discards [count] cards at random".
+pub const fn discard_at_random(player: Players, count: Amount) -> Effect {
+    Effect::DiscardAtRandom { player, count }
+}
+
 /// [`Effect::Mill`]: "[player] mills [count] cards".
 pub const fn mill(player: Players, count: u8) -> Effect {
     Effect::Mill {

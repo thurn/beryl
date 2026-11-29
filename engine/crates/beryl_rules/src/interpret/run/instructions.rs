@@ -178,6 +178,9 @@ impl<L: Layout> Run<'_, '_, L> {
             Effect::DiscardUpTo { player, count } => {
                 discard::up_to_instruction(self, player, count)?
             }
+            Effect::DiscardAtRandom { player, count } => {
+                discard::at_random_instruction(self, player, count)?
+            }
             Effect::Mill { player, count } => mill::instruction(self, player, count)?,
             Effect::Scry { player, count } => scry::instruction(self, player, count)?,
             Effect::Explore(objects) => explore::instruction(self, objects)?,
@@ -337,6 +340,7 @@ pub(super) fn at_once(effect: &Effect) -> bool {
             | Effect::Discard { .. }
             | Effect::DiscardCards(_)
             | Effect::DiscardUpTo { .. }
+            | Effect::DiscardAtRandom { .. }
             | Effect::Mill { .. }
             | Effect::DealDamage { .. }
             | Effect::GainLife { .. }

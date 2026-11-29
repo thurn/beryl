@@ -76,6 +76,7 @@ impl Effect {
             | Effect::Discard { .. }
             | Effect::DiscardCards(_)
             | Effect::DiscardUpTo { .. }
+            | Effect::DiscardAtRandom { .. }
             | Effect::Mill { .. }
             | Effect::Scry { .. }
             | Effect::Explore(_)
@@ -202,6 +203,7 @@ impl Effect {
             | Effect::Discard { .. }
             | Effect::DiscardCards(_)
             | Effect::DiscardUpTo { .. }
+            | Effect::DiscardAtRandom { .. }
             | Effect::Mill { .. }
             | Effect::Scry { .. }
             | Effect::Explore(_)
@@ -358,6 +360,7 @@ impl Effect {
             | Effect::Discard { .. }
             | Effect::DiscardCards(_)
             | Effect::DiscardUpTo { .. }
+            | Effect::DiscardAtRandom { .. }
             | Effect::Mill { .. }
             | Effect::Scry { .. }
             | Effect::Explore(_)

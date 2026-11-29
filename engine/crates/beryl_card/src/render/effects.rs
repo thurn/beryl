@@ -175,6 +175,7 @@ impl Ctx {
             Effect::Discard { player, count } => self.discard(player, count),
             Effect::DiscardCards(cards) => vec![self.discard_named(cards, None)],
             Effect::DiscardUpTo { player, count } => self.discard_up_to(player, count),
+            Effect::DiscardAtRandom { player, count } => self.discard_at_random(player, count),
             Effect::Mill { player, count } => {
                 let clause = self.cards(player, ("mill", "mills"), count);
                 self.done_this_way = Some("milled");

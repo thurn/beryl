@@ -318,6 +318,7 @@ fn discards_of<L: Layout>(
         | Effect::Discard { .. }
         | Effect::DiscardCards(_)
         | Effect::DiscardUpTo { .. }
+        | Effect::DiscardAtRandom { .. }
         | Effect::Mill { .. }
         | Effect::Scry { .. }
         | Effect::Explore(_)

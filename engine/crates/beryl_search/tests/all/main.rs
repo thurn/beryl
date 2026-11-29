@@ -21,6 +21,7 @@ mod long;
 mod mcts;
 mod outgrow;
 mod overlay;
+mod random_discard;
 mod rollout;
 mod shared;
 mod shrink;

@@ -1470,18 +1470,20 @@ zone.
 - **A save records what chance produced, not the seed** (save format 3). The
   session lends the engine a `chance::Chance` through the sink of the calls that
   play its game on; search never does, and pays one branch per chokepoint. It
-  records each card a player first learns (§13), by its owner and name, and each
-  coin flip's winner, after the log entry they followed, and the play-first
-  flip's winner in the file. A replay hands chance the outcomes logged after
-  each entry as that entry plays out: each first-seen card is dealt the recorded
-  card, each flip falls as recorded, and the seed decides only what nobody has
-  seen. A shuffled library's order never matters until one of its cards is
-  revealed, and a random bottom order settles the same way. An outcome chance
-  cannot reproduce, one the game makes that the record lacks, or one the record
-  has that never happens stops the replay at its turn and step. Slot numbers are
-  random too (the deal and each shuffle choose them), so no tie the engine or
-  session breaks for a player may depend on them: a save must replay the same
-  under another seed.
+  records chance outcomes after the log entry they followed: each card a player
+  first learns (§13), each coin flip's winner, and each random pick's owner and
+  card. It stores the play-first flip's winner in the file header. As each entry
+  plays out, replay deals the recorded first-seen card, uses the recorded flip
+  result, and picks a candidate that matches the recorded card. A random discard
+  samples the affected hand without replacement, moves the cards together and
+  reports their moves in pick order. Search samples from its determinized hand
+  and learns each discarded card when it changes zones. A shuffled library's
+  order never matters until one of its cards is revealed, and a random bottom
+  order settles the same way. An outcome chance cannot reproduce, one the game
+  makes that the record lacks, or one the record has that never happens stops
+  the replay at its turn and step. Slot numbers are random too (the deal and
+  each shuffle choose them), so no tie the engine or session breaks for a player
+  may depend on them: a save must replay the same under another seed.
 - No `std::collections::HashMap` with `RandomState`, no wall clock, no statics
   with interior mutability, no thread-locals. A test greps the engine crates for
   the banned types, as Arcana does.

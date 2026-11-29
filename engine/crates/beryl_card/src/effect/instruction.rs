@@ -755,6 +755,8 @@ pub enum Effect {
         kind: CounterKind,
         count: u8,
     },
+    /// "[Player] discards [count] cards at random" (see CR 701.9b).
+    DiscardAtRandom { player: Players, count: Amount },
 }
 
 impl Effect {

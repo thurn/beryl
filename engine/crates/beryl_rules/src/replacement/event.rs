@@ -290,6 +290,32 @@ fn move_batch_with_reasons<L: Layout, const SHARED: bool>(
     move_ordered::<L, 128, SHARED>(s, t, sink, ordered.as_slice(), to, place, reasons, entry)
 }
 
+/// Runs one simultaneous discard batch with its events in the supplied order. Random discard
+/// supplies the order of its picks, which the session follows when scripting the flights.
+#[cold]
+#[inline(never)]
+pub(crate) fn discard_in_order<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    player: Seat,
+    ordered: &[L::Slot],
+) -> Result<(), Full> {
+    layers::refresh(s, t, sink)?;
+    let reasons = MoveReasons {
+        ordinary: Reason::Discard,
+        sacrifices: None,
+    };
+    let (to, place, entry) = (Zone::Graveyard, Place::Top, Entry::default());
+    if s.shares_zones() {
+        let before = sink.taker.replace(player);
+        let result = move_ordered::<L, 128, true>(s, t, sink, ordered, to, place, reasons, entry);
+        sink.taker = before;
+        return result;
+    }
+    move_ordered::<L, 128, false>(s, t, sink, ordered, to, place, reasons, entry)
+}
+
 /// Moves permanents simultaneously as state-based actions, preserving which were sacrificed.
 #[cold]
 #[inline(never)]
