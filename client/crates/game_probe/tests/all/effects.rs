@@ -158,6 +158,56 @@ fn a_timed_step_draws_an_effect_added_to_the_tuning() {
 }
 
 #[test]
+fn a_life_gain_draws_the_pulse_for_the_amount_gained() {
+    use beryl_protocol::script::{Act, Tally};
+    use beryl_protocol::testing::{ScriptBuilder, timing};
+    use kit_base::data::effect::Vfx;
+    use kit_frame::frame::FrameBuilder;
+    use kit_ui::input::Tier;
+
+    let (start, _) = before();
+    let life = start.view.players.you.life + 6;
+    let mut after = start.clone();
+    after.view.players.you.life = life;
+    after.view.script = Some(
+        ScriptBuilder::default()
+            .beat([Act::Count {
+                tally: Tally::Life {
+                    player: Side::You,
+                    life,
+                },
+            }])
+            .build(),
+    );
+    let mut show = show();
+    show.push(Box::new(start), Vec::new());
+    show.push(
+        Box::new(after),
+        vec![StepTiming {
+            effects: vec![effect("gain", Edge::Start)],
+            ..timing(400.0)
+        }],
+    );
+    let mut buffer = empty_frame();
+    frame(&mut show, &mut buffer, 0);
+
+    // The generic geometry checks cannot tell whether a count drew its Enhanced pulse.
+    let mut builder = FrameBuilder::new(
+        &mut buffer,
+        Tier::Enhanced,
+        crate::test_data::data().card.size(),
+    );
+    show.frame(200 * MS, &mut builder);
+    let pulse = builder
+        .finish()
+        .draws
+        .iter()
+        .find(|draw| draw.is_vfx() && draw.uv[0] == Vfx::LifeUp as u16)
+        .expect("a gain of six life draws a pulse");
+    assert_eq!(pulse.uv[3], 1, "six life uses the medium pulse");
+}
+
+#[test]
 fn a_run_is_listed_at_every_frame_of_its_span_and_at_none_after() {
     let (mut show, _) = started(vec![StepEffect {
         duration: Some(330.0),
