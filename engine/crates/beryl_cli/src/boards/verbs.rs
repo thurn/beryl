@@ -304,7 +304,9 @@ pub(super) const VERBS: &[Scenario] = &[
         ]),
     // A strike in each power band verbs-combat lacks: the first seat attacks an empty table
     // with Gold Myr (power 1), Ashen Rider (power 5) and Panglacial Wurm (power 9), each of
-    // which lunges at the opponent as its band's attack spline does in Arena.
+    // which lunges at the opponent as its band's attack spline does in Arena. Each seat holds
+    // three cards it cannot cast with one Island, so that the table's shake on each blow jolts
+    // the cards of both hands.
     Scenario::new("verbs-strike-power")
         .at(3, P0, TurnStep::PrecombatMain)
         .permanents(
@@ -316,8 +318,10 @@ pub(super) const VERBS: &[Scenario] = &[
                 ISLAND_,
             ],
         )
+        .hand(P0, &[STOCK_UP, THIRST_FOR_DISCOVERY, OUST])
         .library(P0, LANDS)
         .permanents(P1, &[ISLAND_])
+        .hand(P1, &[OUST, STOCK_UP, THIRST_FOR_DISCOVERY])
         .library(P1, LANDS)
         .actions(&[
             choose(P0, DecisionKind::Attacker, GOLD_MYR),

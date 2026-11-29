@@ -51,6 +51,32 @@ pub struct Shown {
     #[serde(deserialize_with = "positive")]
     pub depth: f32,
     pub opening: Opening,
+    pub jolt: Jolt,
+}
+
+/// How far a shake of the picture jolts each item of a fan: away from the fan's middle, down
+/// its own height toward the fan's foot, more near the middle, and tilted away from the middle.
+/// Each range is drawn from at random for each item and each shake.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Jolt {
+    /// The least and the most an item moves away from the middle, in item widths.
+    pub lateral: [f32; 2],
+    /// How far every item drops, in item heights.
+    #[serde(deserialize_with = "nonnegative")]
+    pub drop: f32,
+    /// How much further an item at the very middle drops, in item heights, falling to nothing
+    /// at `reach` from the middle.
+    #[serde(deserialize_with = "nonnegative")]
+    pub drop_middle: f32,
+    /// How far from the middle the extra drop reaches, in item widths.
+    #[serde(deserialize_with = "positive")]
+    pub reach: f32,
+    /// The least and the most an item tilts, in degrees.
+    pub roll_degrees: [f32; 2],
+    /// How near the middle an item must stand, in item widths, to go either way at random.
+    #[serde(deserialize_with = "nonnegative")]
+    pub middle: f32,
 }
 
 /// Durations for revealing, keeping and rearranging the opening hand.
