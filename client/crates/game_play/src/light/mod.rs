@@ -261,11 +261,11 @@ impl Lit {
         self.streaks.clear();
     }
 
-    /// Forgets the spans that finished going and the streaks that ended before `now`. Allocates
+    /// Forgets the spans that finished going and the streaks that ended by `now`. Allocates
     /// nothing.
     pub fn advance(&mut self, now: u64) {
         self.open
-            .retain(|open| open.ends.is_none_or(|ends| ends.to >= now));
-        self.streaks.retain(|run| run.over.to >= now);
+            .retain(|open| open.ends.is_none_or(|ends| ends.to > now));
+        self.streaks.retain(|run| run.over.to > now);
     }
 }
