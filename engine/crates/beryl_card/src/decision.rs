@@ -58,4 +58,6 @@ pub enum DecisionKind {
     /// One more object, as an `Opt::Object`, or `Opt::Done`: a resolving spell or
     /// ability's choice of up to a number of objects, one at a time.
     ChooseUpTo,
+    /// The printed index of a mode of a spell being cast (see CR 601.2b).
+    Mode,
 }

@@ -424,7 +424,8 @@ impl ChosenKind {
             | Purpose::PileOrder
             | Purpose::Replace
             | Purpose::Wish
-            | Purpose::Companion => None,
+            | Purpose::Companion
+            | Purpose::Modes => None,
         }
     }
 }

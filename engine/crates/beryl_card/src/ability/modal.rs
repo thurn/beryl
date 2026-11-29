@@ -1,0 +1,116 @@
+//! A spell ability with modes (CR 700.2).
+
+use crate::{Ability, Effect, ModeIx, SpecIx, TargetSpec};
+
+use super::Interface;
+
+/// The instructions for choosing from the bulleted modes of a spell.
+#[derive(Clone, Copy, Debug)]
+pub struct Modal {
+    pub choose: u8,
+    pub repeat: bool,
+    pub modes: &'static [Mode],
+}
+
+/// One bulleted instruction, with its own instances of the word "target".
+#[derive(Clone, Copy, Debug)]
+pub struct Mode {
+    pub effect: &'static Effect,
+    pub targets: &'static [TargetSpec],
+}
+
+impl Mode {
+    /// The same effect and targets in the form used to inspect a spell ability.
+    pub const fn ability(&self) -> Ability {
+        Ability::spell().targeting(self.targets).effect(self.effect)
+    }
+}
+
+impl Ability {
+    /// A spell ability that chooses which instructions it will follow as it is cast.
+    pub const fn modal(modal: &'static Modal) -> Ability {
+        Ability {
+            interface: Interface::Modal(modal),
+            ..Ability::spell()
+        }
+    }
+
+    /// The instructions and choices of a modal spell, if this is its spell ability.
+    #[inline]
+    pub const fn modes(&self) -> Option<&'static Modal> {
+        match self.interface {
+            Interface::Modal(modal) => Some(modal),
+            Interface::Targets(_) | Interface::Product { .. } => None,
+        }
+    }
+}
+
+/// The chosen modes, packed into four nibbles. Each nibble holds a mode's printed index
+/// plus one, or zero for an unused pick. Picks are stored in printed order.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct ModePicks([u8; 2]);
+
+impl ModePicks {
+    pub const MAX_MODES: usize = 8;
+    pub const MAX_PICKS: u8 = 4;
+
+    pub fn len(self) -> u8 {
+        let used = u16::BITS - u16::from_le_bytes(self.0).leading_zeros();
+        u8::try_from(used.div_ceil(4)).expect("the number of used nibbles in a u16")
+    }
+
+    pub const fn is_empty(self) -> bool {
+        u16::from_le_bytes(self.0) == 0
+    }
+
+    pub fn iter(self) -> impl Iterator<Item = ModeIx> {
+        let packed = u16::from_le_bytes(self.0);
+        (0..self.len()).map(move |at| {
+            let digit = ((packed >> (4 * at)) & 0xf) as u8;
+            ModeIx::new(digit - 1)
+        })
+    }
+
+    pub fn count(self, mode: ModeIx) -> u8 {
+        self.iter()
+            .fold(0, |count, picked| count + u8::from(picked == mode))
+    }
+
+    /// Adds one pick and keeps the picks in printed order.
+    #[must_use]
+    pub fn with(self, mode: ModeIx) -> Self {
+        assert!(self.len() < Self::MAX_PICKS && mode.index() < Self::MAX_MODES);
+        let at = self
+            .iter()
+            .take_while(|old| old.index() <= mode.index())
+            .count();
+        let shift = at * 4;
+        let lower = (1 << shift) - 1;
+        let digit = u16::from(mode.get()) + 1;
+        let packed = u16::from_le_bytes(self.0);
+        Self(((packed & lower) | (digit << shift) | ((packed & !lower) << 4)).to_le_bytes())
+    }
+}
+
+impl Modal {
+    /// The chosen modes, repeated as picked and in printed order.
+    pub fn chosen(&self, picks: ModePicks) -> impl Iterator<Item = &'static Mode> + use<> {
+        let modes = self.modes;
+        picks.iter().map(move |ix| &modes[ix.index()])
+    }
+
+    /// The mode occurrence and its local spec for a spec in the spell's combined target list.
+    pub fn target(&self, picks: ModePicks, spec: SpecIx) -> Option<(&'static Mode, SpecIx)> {
+        let mut index = spec.index();
+        for mode in self.chosen(picks) {
+            if index < mode.targets.len() {
+                return Some((
+                    mode,
+                    SpecIx::new(u8::try_from(index).expect("an index within the spell's specs")),
+                ));
+            }
+            index -= mode.targets.len();
+        }
+        None
+    }
+}

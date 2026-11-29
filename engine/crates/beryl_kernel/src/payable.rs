@@ -30,6 +30,8 @@ pub enum Unpayable {
     /// mana cost, which a creature's color might pay either half of. No card needs either
     /// yet. A Phyrexian symbol is refused already: a mana cost holds none.
     Substitutes,
+    /// A modal spell outside the limits of the casting steps and target list.
+    Modes,
 }
 
 /// Whether the engine pays this part of an activation cost: something done to the ability's
@@ -148,6 +150,9 @@ pub(crate) fn check(def: &CardDef) -> Result<(), Unpayable> {
         substitutes(face)?;
         for a in face.abilities.iter().chain(face.grants) {
             ability(a)?;
+            if let Some(modal) = a.modes() {
+                check_modes(face, a, modal)?;
+            }
         }
         let options = face.casting.iter().flat_map(|option| {
             if let beryl_card::CastingOption::Morph(cost) = option {
@@ -164,6 +169,48 @@ pub(crate) fn check(def: &CardDef) -> Result<(), Unpayable> {
         {
             return Err(Unpayable::Part(*part));
         }
+    }
+    Ok(())
+}
+
+/// A modal spell must fit the packed mode picks and the stack entry's target list.
+fn check_modes(
+    face: &beryl_card::Face,
+    ability: &Ability,
+    modal: &beryl_card::Modal,
+) -> Result<(), Unpayable> {
+    use beryl_card::ModePicks;
+    if !face.is_instant_or_sorcery()
+        || ability.kind() != AbilityKind::Spell
+        || !ability.targets().is_empty()
+        || !(2..=ModePicks::MAX_MODES).contains(&modal.modes.len())
+        || !(1..=ModePicks::MAX_PICKS).contains(&modal.choose)
+        || (!modal.repeat && usize::from(modal.choose) > modal.modes.len())
+    {
+        return Err(Unpayable::Modes);
+    }
+    let mut counts = [0; ModePicks::MAX_MODES];
+    for (mode, count) in modal.modes.iter().zip(&mut counts) {
+        // A target spec must have room for its choices. Forbidding empty specs also
+        // bounds the number of specs by the number of targets.
+        if mode.targets.iter().any(|spec| spec.count == 0) || mode.effect.starts().is_some() {
+            return Err(Unpayable::Modes);
+        }
+        *count = mode
+            .targets
+            .iter()
+            .map(|spec| usize::from(spec.count))
+            .sum();
+    }
+    counts.sort_unstable_by(|a, b| b.cmp(a));
+    let choose = usize::from(modal.choose);
+    let max_targets = if modal.repeat {
+        choose * counts[0]
+    } else {
+        counts[..choose].iter().sum()
+    };
+    if max_targets > crate::stack::TARGETS {
+        return Err(Unpayable::Modes);
     }
     Ok(())
 }

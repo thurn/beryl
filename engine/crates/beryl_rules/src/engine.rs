@@ -672,6 +672,7 @@ fn perform<L: Layout>(
         DecisionKind::BlockTarget => combat::block_attacker(s, t, object()),
         DecisionKind::DamageDivision => combat::divide(s, t, sink, option()),
         DecisionKind::X
+        | DecisionKind::Mode
         | DecisionKind::TargetCount
         | DecisionKind::Target
         | DecisionKind::PaymentPlan

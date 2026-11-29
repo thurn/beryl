@@ -5,12 +5,14 @@
 
 use crate::PlayerSet;
 use crate::bitboard::Bitboard;
-use crate::card::{Abilities, Ability, Takes, TargetKind, TargetSpec, Words};
+use crate::card::{Abilities, Ability, FaceIx, Takes, TargetKind, TargetSpec, Words};
 use crate::continuous::rule_change;
+use crate::decision::{Candidates, OPTIONS, Opt};
+use crate::engine::collapse;
 use crate::filter::{self, Evaluate, Filter};
 use crate::fixed::Full;
 use crate::ids::Seat;
-use crate::layout::{Layout, Queue, Small};
+use crate::layout::{Layout, Queue, Small, index};
 use crate::replacement::event::Sink;
 use crate::replacement::protection;
 use crate::state::{
@@ -19,7 +21,7 @@ use crate::state::{
 };
 use crate::table::{Capability, GameTable};
 
-use super::steps::{ability_event, advance, specs, top};
+use super::steps::{ability_event, advance, target_spec, top};
 
 /// The objects, players and abilities on the stack a target spec can choose. A spec of most
 /// kinds chooses only one of them, and the others are empty; "any target" chooses from
@@ -60,7 +62,7 @@ impl<L: Layout> Default for Itself<L> {
 
 impl<L: Layout> Itself<L> {
     /// What `entry`, the top of the stack, chooses targets for.
-    fn top(entry: &StackEntry<L>) -> Itself<L> {
+    pub(super) fn top(entry: &StackEntry<L>) -> Itself<L> {
         Itself {
             spell: entry.spell().map(|r| r.slot),
             on_stack: true,
@@ -278,7 +280,7 @@ fn domain<L: Layout>(
 /// Whether [`candidates_through`] holds at least `spec.count` targets, found without testing the
 /// filter on more objects than that takes.
 #[allow(clippy::too_many_arguments)]
-fn enough_candidates<L: Layout>(
+pub(super) fn enough_candidates<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     spec: &TargetSpec,
@@ -310,7 +312,11 @@ fn enough_candidates<L: Layout>(
 
 /// The text changes of the object the target spec is printed on: the ability's source, or
 /// the spell being cast ([`State::words_of`]).
-fn printed_on<L: Layout>(s: &State<L>, itself: Itself<L>, source: Option<L::Slot>) -> Words {
+pub(super) fn printed_on<L: Layout>(
+    s: &State<L>,
+    itself: Itself<L>,
+    source: Option<L::Slot>,
+) -> Words {
     source
         .or(itself.spell)
         .map_or(Words::NONE, |slot| s.words_of(slot))
@@ -350,8 +356,17 @@ pub(super) fn targetable<L: Layout>(
     x: u8,
     source: Option<L::Slot>,
 ) -> bool {
-    targetable_through(s, t, ability, you, itself, x, source, || {
-        printed_on(s, itself, source)
+    ability.is_none_or(|ability| match ability.targets_or_modes() {
+        Ok(specs) => specs.iter().all(|spec| {
+            (spec.optional && spec.minimum == 0)
+                || enough_candidates(s, t, spec, you, itself, x, source, || {
+                    printed_on(s, itself, source)
+                })
+        }),
+        Err(modal) => {
+            debug_assert!(t.can(Capability::ModalSpells));
+            super::modal::can_choose(s, t, modal, you, itself, x)
+        }
     })
 }
 
@@ -396,7 +411,22 @@ pub(crate) fn still_legal<L: Layout>(
     ability: &Ability,
     target: Target<L>,
 ) -> bool {
-    let spec = &ability.targets()[target.spec().index()];
+    still_legal_for_spec(
+        s,
+        t,
+        entry,
+        &ability.targets()[target.spec().index()],
+        target,
+    )
+}
+
+pub(crate) fn still_legal_for_spec<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    entry: &StackEntry<L>,
+    spec: &TargetSpec,
+    target: Target<L>,
+) -> bool {
     let you = entry.controller();
     let itself = Itself::resolving(entry);
     let Some(r) = target.as_object() else {
@@ -447,11 +477,10 @@ pub(crate) fn new_targets<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     entry: &StackEntry<L>,
-    ability: &Ability,
+    spec: &TargetSpec,
     place: TargetPlace,
 ) -> TargetSet<L> {
     let spec_ix = entry.targets.as_slice()[place.index()].spec();
-    let spec = &ability.targets()[spec_ix.index()];
     // Not yet on the stack, the copy is no candidate, and every entry there is below it.
     let itself = Itself::default();
     let mut set = candidates_through(
@@ -542,7 +571,7 @@ pub(super) fn target_options<L: Layout>(
     c: &Casting<L>,
 ) -> TargetSet<L> {
     let entry = top(s);
-    let spec = &specs(t, entry)[c.spec.index()];
+    let spec = target_spec(s, t, entry, c.spec).expect("the pending target spec");
     let itself = Itself::top(entry);
     let mut set = entry_candidates(s, t, entry, spec, itself);
     for &target in entry.targets.iter().filter(|x| x.spec() == c.spec) {
@@ -577,5 +606,84 @@ pub fn target_takes<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bo
         | Zone::Nowhere
         | Zone::Merged => return false,
     };
-    announcing && ability.is_some_and(|ability| ability.takes_target(c.spec, how))
+    announcing
+        && ability.is_some_and(|ability| {
+            if let Some(modal) = ability.modes() {
+                let entry = top(s);
+                let picks = s.spell_modes(entry.spell().expect("a modal spell").slot);
+                modal
+                    .target(picks, c.spec)
+                    .is_some_and(|(mode, spec)| mode.ability().takes_target(spec, how))
+            } else {
+                ability.takes_target(c.spec, how)
+            }
+        })
+}
+
+pub(super) fn target_candidates<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    c: &Casting<L>,
+) -> Result<Candidates<L>, Full> {
+    let TargetSet {
+        objects,
+        players,
+        abilities,
+    } = target_options(s, t, c);
+    let down = face_down_targets(s, t, objects);
+    if players.is_empty() && abilities == 0 && down.is_empty() {
+        return Ok(Candidates::Objects(collapse(s, objects)));
+    }
+    let mut list: L::Queue<Opt<L>, OPTIONS> = Default::default();
+    for player in players.in_seat_order() {
+        list.push(Opt::Player(player))?;
+    }
+    // Abilities on the stack, the top first, as the stack is read.
+    let mut unlisted = abilities;
+    while unlisted != 0 {
+        let place = usize::try_from(unlisted.ilog2()).expect("a bit in a u64");
+        unlisted &= !(1 << place);
+        list.push(Opt::Ability(index::<L>(place)))?;
+    }
+    Candidates::<L>::extend_options(&mut list, collapse(s, objects & !down), |out, slot| {
+        out.push(Opt::Object(slot))
+    })?;
+    if !down.is_empty() {
+        ordered_face_down_targets(s, down, &mut list)?;
+    }
+    Ok(Candidates::Options(list))
+}
+
+/// See [CR 708.6]: players distinguish face-down objects by "the order spells were cast"
+/// and "the order that face-down permanents entered the battlefield". Keep those orders
+/// in the targets so a slot's position never depends on the name on its hidden face.
+///
+/// [CR 708.6]: https://yawgatog.com/resources/magic-rules/#R7086
+fn face_down_targets<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    objects: Bitboard<L::Slot>,
+) -> Bitboard<L::Slot> {
+    if t.can(Capability::Morph) {
+        objects.filter(|slot| s.object(slot).face() == FaceIx::DOWN)
+    } else {
+        Bitboard::EMPTY
+    }
+}
+
+#[cold]
+fn ordered_face_down_targets<L: Layout>(
+    s: &State<L>,
+    down: Bitboard<L::Slot>,
+    list: &mut L::Queue<Opt<L>, OPTIONS>,
+) -> Result<(), Full> {
+    for &slot in s.battlefield().iter().filter(|&&slot| down.contains(slot)) {
+        list.push(Opt::Object(slot))?;
+    }
+    for spell in s.stack().iter().filter_map(StackEntry::spell) {
+        if down.contains(spell.slot) {
+            list.push(Opt::Object(spell.slot))?;
+        }
+    }
+    Ok(())
 }

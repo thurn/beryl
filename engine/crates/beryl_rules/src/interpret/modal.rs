@@ -1,0 +1,58 @@
+//! Following the chosen instructions of a modal spell.
+//!
+//! Implements: none. Follows the chosen modes in order.
+
+use beryl_card::{Modal, SpecIx};
+
+use crate::card::Flow;
+use crate::game::Game;
+use crate::layout::{Layout, Queue};
+use crate::resolution::Resolution;
+use crate::state::{TargetPlace, TargetPlaces, placed};
+
+/// See [CR 608.2c]: "The controller of the spell or ability follows its instructions in the
+/// order written." See CR 700.2d: "If a particular mode is chosen multiple times, the spell
+/// is treated as if that mode appeared that many times in sequence." Each occurrence reads
+/// the targets that were legal as the spell began resolving (see CR 608.2b).
+///
+/// [CR 608.2c]: https://yawgatog.com/resources/magic-rules/#R6082c
+#[cold]
+#[inline(never)]
+pub(super) fn resolve<'a, L: Layout>(
+    game: &mut Game<'a, L>,
+    resolution: &mut Resolution<'a, L>,
+    modal: &'static Modal,
+) -> Flow {
+    let spell = resolution.entry.spell().expect("a modal spell");
+    let picks = game.state.spell_modes(spell.slot);
+    let targets = std::mem::take(&mut resolution.entry.targets);
+    let legal = resolution.legal;
+    let mut from = 0;
+    for mode in modal.chosen(picks) {
+        let to = from + mode.targets.len();
+        resolution.entry.targets.clear();
+        resolution.legal = TargetPlaces::NONE;
+        resolution.mode_specs = Some(mode.targets);
+        for (place, target) in placed(targets.as_slice()) {
+            let spec = target.spec().index();
+            if (from..to).contains(&spec) {
+                if legal.contains(place) {
+                    let local = u8::try_from(resolution.entry.targets.len())
+                        .expect("targets of one mode fit in the entry's target list");
+                    resolution.legal.insert(TargetPlace::new(local));
+                }
+                let local = SpecIx::new(u8::try_from(spec - from).expect("a spec within one mode"));
+                // This is a subset of the original entry's targets.
+                resolution
+                    .entry
+                    .targets
+                    .push_bounded(target.with_spec(local));
+            }
+        }
+        if resolution.entry.targets.is_empty() || !resolution.legal.is_empty() {
+            super::data(game, resolution, mode.effect)?;
+        }
+        from = to;
+    }
+    Ok(())
+}

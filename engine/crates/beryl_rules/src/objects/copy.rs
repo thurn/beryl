@@ -16,9 +16,10 @@
 //! [CR 608.3f]: https://yawgatog.com/resources/magic-rules/#R6083f
 //! [CR 704.5e]: https://yawgatog.com/resources/magic-rules/#R7045e
 //!
-//! Implements: CR 707.10
+//! Implements: CR 700.2f, CR 700.2g, CR 707.10
 
-use beryl_card::{Amount, ExceptIx, Objects, Words};
+use beryl_card::{Amount, ExceptIx, ModePicks, Objects, Words};
+use beryl_kernel::memos::Memo;
 
 use crate::additions::Addition;
 use crate::bitboard::Bitboard;
@@ -109,10 +110,15 @@ pub(crate) fn instruction<L: Layout>(
             continue;
         };
         let what = run.state().copiable(slot);
-        copies.make(run, &original, what, &mut made)?;
+        let modes = if run.game().table.can(crate::table::Capability::ModalSpells) {
+            run.state().spell_modes(slot)
+        } else {
+            ModePicks::default()
+        };
+        copies.make(run, &original, what, modes, &mut made)?;
     }
     if let Some(row) = departed {
-        copies.make(run, &row.entry, row.copiable, &mut made)?;
+        copies.make(run, &row.entry, row.copiable, row.modes, &mut made)?;
     }
     Ok(Outcome::acted_on(made))
 }
@@ -136,6 +142,7 @@ impl<L: Layout> Copies<L> {
         run: &mut Run<'_, '_, L>,
         original: &StackEntry<L>,
         mut what: Copiable<L>,
+        modes: ModePicks,
         made: &mut Bitboard<L::Slot>,
     ) -> Result<(), Stop> {
         if let Some(addition) = self.addition {
@@ -145,9 +152,9 @@ impl<L: Layout> Copies<L> {
             let (game, resolution) = run.resolving();
             let mut copy = original.clone();
             if self.new_targets {
-                choose_new_targets(game, resolution, self.controller, &mut copy)?;
+                choose_new_targets(game, resolution, self.controller, &mut copy, modes)?;
             }
-            made.insert(put_copy(game, self.controller, what, copy)?);
+            made.insert(put_copy(game, self.controller, what, copy, modes)?);
         }
         Ok(())
     }
@@ -163,6 +170,7 @@ fn choose_new_targets<L: Layout>(
     resolution: &mut Resolution<'_, L>,
     controller: Seat,
     copy: &mut StackEntry<L>,
+    modes: ModePicks,
 ) -> Result<(), Stop> {
     copy.item = StackItem::Spell {
         object: ObjectRef::default(),
@@ -178,10 +186,16 @@ fn choose_new_targets<L: Layout>(
         let place =
             TargetPlace::new(u8::try_from(i).expect("a stack entry holds at most TARGETS targets"));
         let target = copy.targets.as_slice()[i];
-        let others = casting::new_targets(game.state, game.table, copy, ability, place);
+        let spec = target.spec();
+        let declaration = if let Some(modal) = ability.modes() {
+            let (mode, local) = modal.target(modes, spec).expect("a chosen mode's target");
+            &mode.targets[local.index()]
+        } else {
+            &ability.targets()[spec.index()]
+        };
+        let others = casting::new_targets(game.state, game.table, copy, declaration, place);
         let kept = option_of(target);
         let chosen = choices::retarget(game, resolution, controller, kept, others)?;
-        let spec = target.spec();
         copy.targets.as_mut_slice()[i] = match chosen {
             Opt::Player(player) => Target::player(spec, player),
             Opt::Ability(place) => Target::ability(spec, place.into()),
@@ -242,6 +256,7 @@ fn put_copy<L: Layout>(
     controller: Seat,
     what: Copiable<L>,
     mut copy: StackEntry<L>,
+    modes: ModePicks,
 ) -> Result<L::Slot, Full> {
     let (s, t) = (&mut *game.state, game.table);
     let slot = L::Slot::pool()
@@ -262,6 +277,11 @@ fn put_copy<L: Layout>(
         face,
         costs: copy.costs(),
     };
+    // CR 700.2f: "Changing a spell or ability’s target can’t change its mode."
+    // CR 700.2g: "A copy of a modal spell or ability copies the mode(s) chosen for it."
+    if !modes.is_empty() {
+        s.remember(slot, Memo::Modes(modes))?;
+    }
     s.put_on_stack(game.sink, copy)?;
     // See CR 707.10c: "the copy is put onto the stack with those targets."
     if t.listens_anywhere().hears(EventKind::Targeted) {

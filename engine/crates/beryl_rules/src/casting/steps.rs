@@ -7,10 +7,10 @@ use beryl_kernel::reference::Graveyard;
 
 use crate::bitboard::Bitboard;
 use crate::card::{
-    CastingIx, CastingOption, FaceIx, ObjectAbility, Part, Prompt, Purpose, TargetSpec,
+    CastingIx, CastingOption, FaceIx, ModeIx, ObjectAbility, Part, Prompt, Purpose, SpecIx,
+    TargetSpec,
 };
 use crate::decision::{Candidates, Decision, DecisionKind, OPTIONS, Opt};
-use crate::engine::collapse;
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::keywords::flashback;
@@ -33,7 +33,7 @@ use super::mana_payment::{self, SacrificeCost};
 use super::parts;
 use super::spent;
 use super::start;
-use super::targets::{TargetSet, target_options};
+use super::targets::{target_candidates, target_options};
 use super::timing::activated;
 
 /// Begins casting a spell: moves it to the stack and starts the machine.
@@ -127,7 +127,7 @@ pub(crate) fn begin_cast<L: Layout>(
     let step = if x_range_start(def_face, costs, free).is_some() {
         CastStep::X
     } else {
-        CastStep::TargetCount
+        super::modal::first(t, top(s))
     };
     let c = Casting {
         from,
@@ -213,8 +213,16 @@ pub(super) fn top<L: Layout>(s: &State<L>) -> &StackEntry<L> {
 }
 
 /// The target specs of the spell or ability being cast.
-pub(super) fn specs<L: Layout>(t: &GameTable, entry: &StackEntry<L>) -> &'static [TargetSpec] {
-    entry.ability_in(t).map_or(&[], |a| a.targets())
+pub(super) fn target_spec<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    entry: &StackEntry<L>,
+    spec: SpecIx,
+) -> Option<&'static TargetSpec> {
+    match entry.ability_in(t)?.targets_or_modes() {
+        Ok(specs) => specs.get(spec.index()),
+        Err(modal) => super::modal::target(s, modal, entry, spec),
+    }
 }
 
 /// Moves the machine on to its next question, or finishes.
@@ -227,6 +235,7 @@ pub(super) fn advance<L: Layout>(
     loop {
         match c.step {
             CastStep::X
+            | CastStep::Modes(_)
             | CastStep::Plan
             | CastStep::Manual { .. }
             | CastStep::Objects(_)
@@ -235,8 +244,7 @@ pub(super) fn advance<L: Layout>(
             }
             CastStep::TargetCount | CastStep::Target { .. } => {
                 let entry = top(s);
-                let specs = specs(t, entry);
-                let Some(spec) = specs.get(c.spec.index()) else {
+                let Some(spec) = target_spec(s, t, entry, c.spec) else {
                     if c.triggered() {
                         let event = ability_event(entry);
                         s.settle_question();
@@ -584,8 +592,9 @@ pub(crate) fn decision<L: Layout>(
             x_options(s, t, c)?,
             Prompt::new(Purpose::X),
         ),
+        CastStep::Modes(picks) => super::modal::decision(s, t, c, picks)?,
         CastStep::TargetCount => {
-            let spec = &specs(t, top(s))[c.spec.index()];
+            let spec = target_spec(s, t, top(s), c.spec).expect("the pending target spec");
             let most = u8::try_from(target_options(s, t, c).count())
                 .unwrap_or(u8::MAX)
                 .min(spec.count);
@@ -635,40 +644,6 @@ pub(crate) fn decision<L: Layout>(
     })
 }
 
-fn target_candidates<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    c: &Casting<L>,
-) -> Result<Candidates<L>, Full> {
-    let TargetSet {
-        objects,
-        players,
-        abilities,
-    } = target_options(s, t, c);
-    let down = face_down_targets(s, t, objects);
-    if players.is_empty() && abilities == 0 && down.is_empty() {
-        return Ok(Candidates::Objects(collapse(s, objects)));
-    }
-    let mut list: L::Queue<Opt<L>, OPTIONS> = Default::default();
-    for player in players.in_seat_order() {
-        list.push(Opt::Player(player))?;
-    }
-    // Abilities on the stack, the top first, as the stack is read.
-    let mut unlisted = abilities;
-    while unlisted != 0 {
-        let place = usize::try_from(unlisted.ilog2()).expect("a bit in a u64");
-        unlisted &= !(1 << place);
-        list.push(Opt::Ability(index::<L>(place)))?;
-    }
-    Candidates::<L>::extend_options(&mut list, collapse(s, objects & !down), |out, slot| {
-        out.push(Opt::Object(slot))
-    })?;
-    if !down.is_empty() {
-        ordered_face_down_targets(s, down, &mut list)?;
-    }
-    Ok(Candidates::Options(list))
-}
-
 /// Applies an answer to the machine's question: an option, or an object for a target.
 pub(crate) fn perform<L: Layout>(
     s: &mut State<L>,
@@ -684,7 +659,13 @@ pub(crate) fn perform<L: Layout>(
                 unreachable!("an X answer");
             };
             s.announce_x(x);
-            c.step = CastStep::TargetCount;
+            c.step = super::modal::first(t, top(s));
+        }
+        CastStep::Modes(picks) => {
+            let Some(Opt::Number(mode)) = option else {
+                unreachable!("a mode answer");
+            };
+            c.step = super::modal::pick(s, t, picks, ModeIx::new(mode))?;
         }
         CastStep::TargetCount => {
             let Some(Opt::Number(n)) = option else {
@@ -753,38 +734,4 @@ pub(crate) fn perform<L: Layout>(
         }
     }
     advance(s, t, sink, c)
-}
-
-/// See [CR 708.6]: players distinguish face-down objects by "the order spells were cast"
-/// and "the order that face-down permanents entered the battlefield". Keep those orders
-/// in the targets so a slot's position never depends on the name on its hidden face.
-///
-/// [CR 708.6]: https://yawgatog.com/resources/magic-rules/#R7086
-fn face_down_targets<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    objects: Bitboard<L::Slot>,
-) -> Bitboard<L::Slot> {
-    if t.can(Capability::Morph) {
-        objects.filter(|slot| s.object(slot).face() == FaceIx::DOWN)
-    } else {
-        Bitboard::EMPTY
-    }
-}
-
-#[cold]
-fn ordered_face_down_targets<L: Layout>(
-    s: &State<L>,
-    down: Bitboard<L::Slot>,
-    list: &mut L::Queue<Opt<L>, OPTIONS>,
-) -> Result<(), Full> {
-    for &slot in s.battlefield().iter().filter(|&&slot| down.contains(slot)) {
-        list.push(Opt::Object(slot))?;
-    }
-    for spell in s.stack().iter().filter_map(StackEntry::spell) {
-        if down.contains(spell.slot) {
-            list.push(Opt::Object(spell.slot))?;
-        }
-    }
-    Ok(())
 }

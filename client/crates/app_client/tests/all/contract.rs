@@ -371,7 +371,10 @@ mod milestone_three {
                 value: 0,
                 detail: None,
             },
-            ShapeBody::Mode { about: Vec::new() },
+            ShapeBody::Mode {
+                about: Vec::new(),
+                selection: None,
+            },
             ShapeBody::Catalog {
                 entries: vec!["Plains".to_owned()],
                 chosen: None,

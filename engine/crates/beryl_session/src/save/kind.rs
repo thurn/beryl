@@ -26,12 +26,13 @@ pub enum Kind {
     YesNo,
     ChooseObject,
     ChooseUpTo,
+    Mode,
 }
 
 impl Kind {
     /// Every kind, in order. A new kind goes here as well as in the match below, which the
     /// compiler holds to every [`DecisionKind`].
-    pub const ALL: [Kind; 18] = [
+    pub const ALL: [Kind; 19] = [
         Kind::Priority,
         Kind::PlayOrDraw,
         Kind::KeepOrMulligan,
@@ -50,6 +51,7 @@ impl Kind {
         Kind::YesNo,
         Kind::ChooseObject,
         Kind::ChooseUpTo,
+        Kind::Mode,
     ];
 }
 
@@ -75,6 +77,7 @@ impl From<DecisionKind> for Kind {
             DecisionKind::YesNo => Kind::YesNo,
             DecisionKind::ChooseObject => Kind::ChooseObject,
             DecisionKind::ChooseUpTo => Kind::ChooseUpTo,
+            DecisionKind::Mode => Kind::Mode,
         }
     }
 }

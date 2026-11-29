@@ -9,6 +9,7 @@
 
 pub(crate) mod catalog;
 pub mod choices;
+mod modal;
 mod named;
 mod run;
 mod scene;
@@ -43,6 +44,11 @@ pub(crate) fn resolve<'a, L: Layout>(
     game: &mut Game<'a, L>,
     resolution: &mut Resolution<'a, L>,
 ) -> Flow {
+    if game.table.can(crate::table::Capability::ModalSpells)
+        && let Some(modes) = resolution.ability.modes()
+    {
+        return modal::resolve(game, resolution, modes);
+    }
     match resolution.ability.body() {
         Behavior::Custom(custom) => {
             let bodies = custom.get::<Bodies>().expect("a body made by custom_body");

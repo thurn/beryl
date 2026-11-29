@@ -249,7 +249,7 @@ impl Measure {
                 values.len(),
                 detail.as_deref().map(|words| self.words.prompt(words))
             ]),
-            ShapeBody::Mode { about } => json!(about.len()),
+            ShapeBody::Mode { about, .. } => json!(about.len()),
             ShapeBody::Catalog { entries, chosen } => json!([entries.len(), chosen.is_some()]),
             ShapeBody::Divide {
                 total,

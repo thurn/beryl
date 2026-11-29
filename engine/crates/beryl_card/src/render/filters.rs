@@ -88,6 +88,19 @@ pub fn render_card_filter(filter: Filter, words: &crate::words::Words) -> String
     ctx.noun(filter, kind).indefinite(kind)
 }
 
+/// What a target prompt names, as "a creature" or "an activated ability".
+pub fn render_target_subject(spec: TargetSpec, words: &crate::Words) -> Option<String> {
+    if spec == TargetSpec::any_target() {
+        return None;
+    }
+    let mut ctx = Ctx {
+        words: *words,
+        ..Ctx::bare(crate::AbilityKind::Spell)
+    };
+    let noun = ctx.target_noun(spec);
+    Some(super::words::with_article(&noun))
+}
+
 impl Ctx {
     /// The noun phrase `filter` says of things of kind `kind`.
     pub(super) fn noun(&mut self, filter: Filter, kind: Kind) -> Noun {

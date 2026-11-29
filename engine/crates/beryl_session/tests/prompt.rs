@@ -250,7 +250,10 @@ fn play_or_draw() -> Worked {
             "Play or Draw?",
             Vec::new(),
             vec![primary(option(0), "Play"), button(option(1), "Draw")],
-            ShapeBody::Mode { about: Vec::new() },
+            ShapeBody::Mode {
+                about: Vec::new(),
+                selection: None,
+            },
         ),
         "mode play-or-draw: Play or Draw?\n\
          0[Play]* 1[Draw]\n",

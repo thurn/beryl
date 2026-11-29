@@ -19,6 +19,7 @@ use super::held::{Clicked, Run, Step, button};
 use super::{ButtonId, Click, PromptButton, PromptView, ShapeBody};
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, DecisionView};
+use beryl_protocol::prompt::ModeSelection;
 
 /// The state of a prompt of the mode shape.
 #[derive(Clone, Debug)]
@@ -29,6 +30,7 @@ pub(crate) struct Mode {
     /// The cards the choice is about.
     about: Vec<ObjectId>,
     buttons: Vec<PromptButton>,
+    selection: Option<ModeSelection>,
 }
 
 /// A way to use a card, on the choice among them.
@@ -86,10 +88,15 @@ impl Mode {
                 button(ButtonId::Option { index }, label, true, first == Some(i))
             })
             .collect();
+        let selection = match &decision.prompt.body {
+            ShapeBody::Mode { selection, .. } => selection.clone(),
+            _ => None,
+        };
         Mode {
             answers: purpose,
             about: decision.prompt.about.clone(),
             buttons,
+            selection,
         }
     }
 
@@ -109,6 +116,7 @@ impl Mode {
         Mode {
             answers: Purpose::Priority,
             about: vec![slot],
+            selection: None,
             buttons: (ways.iter().map(way))
                 .chain([button(ButtonId::Decline, cancel, true, false)])
                 .collect(),
@@ -145,6 +153,7 @@ impl Mode {
         view.buttons.clone_from(&self.buttons);
         view.body = ShapeBody::Mode {
             about: self.about.clone(),
+            selection: self.selection.clone(),
         };
     }
 }

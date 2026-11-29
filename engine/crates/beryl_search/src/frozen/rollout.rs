@@ -208,6 +208,7 @@ impl RolloutPolicy {
                     _ => None,
                 })
             }
+            DecisionKind::Mode => Choice(0),
             DecisionKind::X => best(d, |c| match c.option() {
                 Some(Opt::Number(n)) => Some(i32::from(n)),
                 _ => None,

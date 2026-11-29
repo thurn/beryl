@@ -398,10 +398,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
             count: i32::try_from(beryl_engine::UnsignedNumber::to_u32(count)).unwrap_or(i32::MAX),
         })
         .collect();
-    let changed = obs
-        .card(slot)
-        .and_then(|card| super::rules_text::changed(t, card, o.face(), &obs.words_of(slot)));
-    let (text, type_line) = changed.map_or((None, None), |(text, line)| (Some(text), Some(line)));
+    let (text, type_line) = super::rules_text::object_rules(t, obs, slot);
     let (owner, controller) = owner_and_controller(obs, slot);
     ObjectView {
         slot: ObjectId(slot.num()),

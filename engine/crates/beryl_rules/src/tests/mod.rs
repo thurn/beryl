@@ -38,6 +38,7 @@ mod lent;
 mod library;
 mod life_costs;
 mod many_layers;
+mod modal;
 mod mulligan;
 mod outlet_payment;
 mod payment;

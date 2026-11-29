@@ -21,7 +21,7 @@
 //!
 //! Implements: none. Stores facts about objects for their abilities to read later.
 
-use beryl_card::{CastingKind, CastingKinds};
+use beryl_card::{CastingKind, CastingKinds, ModePicks};
 
 use crate::bitboard::Bitboard;
 use crate::chosen::ChosenValue;
@@ -216,6 +216,8 @@ pub enum Memo<L: Layout = Small> {
     ///
     /// [CR 702.51a]: https://yawgatog.com/resources/magic-rules/#R70251a
     Convoked(Link<L>),
+    /// The modes chosen for a spell on the stack (see CR 601.2b).
+    Modes(ModePicks),
 }
 
 /// The kinds of memo among a store's entries: its index by kind, so that a reader of a kind
@@ -246,6 +248,7 @@ impl Kinds {
     const CAST_FROM_GRAVEYARD: u32 = 1 << 25;
     const CONTROLLED_BY: u32 = 1 << 26;
     const CONVOKED: u32 = 1 << 27;
+    const MODES: u32 = 1 << 28;
     /// The kinds whose memo names a slot ([`Memo::names`]).
     const NAMING: u32 = Kinds::EXILED_WITH
         | Kinds::EXILED_UNTIL
@@ -692,6 +695,21 @@ impl<L: Layout> State<L> {
                 .end(|e| !(matches!(e.memo, Memo::PhasedOutUnder(_)) && slots.contains(e.slot)));
             self.settle_ended(done);
         }
+    }
+
+    /// The modes a spell in `slot` was cast or copied with (see CR 601.2b and see CR 707.10).
+    pub fn spell_modes(&self, slot: L::Slot) -> ModePicks {
+        self.memos
+            .of(Kinds::MODES)
+            .iter()
+            .filter(|row| row.slot == slot)
+            .find_map(|row| {
+                let Memo::Modes(picks) = row.memo else {
+                    return None;
+                };
+                Some(picks)
+            })
+            .unwrap_or_default()
     }
 
     /// Everything the object in `slot` remembers: for [`State::signature`], tools, tests

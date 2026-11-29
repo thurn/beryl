@@ -8,7 +8,7 @@ mod decide;
 mod event;
 mod handling;
 mod outcome;
-mod rules_text;
+pub(crate) mod rules_text;
 
 pub use beryl_protocol::protocol::*;
 pub use build::*;

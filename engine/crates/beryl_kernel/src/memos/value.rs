@@ -29,6 +29,7 @@ impl<L: Layout> Memo<L> {
             Memo::CastFromGraveyard => Kinds::CAST_FROM_GRAVEYARD,
             Memo::ControlledBy(_) => Kinds::CONTROLLED_BY,
             Memo::Convoked(_) => Kinds::CONVOKED,
+            Memo::Modes(_) => Kinds::MODES,
         }
     }
 
@@ -56,6 +57,7 @@ impl<L: Layout> Memo<L> {
             | Memo::Convoked(_) => Zone::Battlefield,
             Memo::ExiledWith(_) | Memo::ExiledUntil(_) | Memo::ExiledFromPileOf(_) => Zone::Exile,
             Memo::PartOf(_) => Zone::Merged,
+            Memo::Modes(_) => Zone::Stack,
         }
     }
 
@@ -93,7 +95,8 @@ impl<L: Layout> Memo<L> {
             | Memo::Cast
             | Memo::ClassLevel(_)
             | Memo::CombatBand(_)
-            | Memo::Solved => None,
+            | Memo::Solved
+            | Memo::Modes(_) => None,
             Memo::Prepared(copy) => copy,
             Memo::ExiledWith(link)
             | Memo::PutOntoBattlefieldWith(link)
@@ -112,6 +115,7 @@ impl<L: Layout> Memo<L> {
             Memo::X(x) => x > 0,
             Memo::ClassLevel(level) => level > 1,
             Memo::Paid(paid) => !paid.is_empty(),
+            Memo::Modes(picks) => !picks.is_empty(),
             Memo::Chosen(value) => value.holds(),
             // A card exiled with an object stays exiled with it, and a permanent put onto the
             // battlefield with one stays linked to it, after the object has left its zone or,
@@ -167,6 +171,7 @@ impl<L: Layout> Memo<L> {
             Memo::Prepared(copy) => Memo::Prepared(copy.map(slot)),
             Memo::CastFromGraveyard => Memo::CastFromGraveyard,
             Memo::Convoked(link) => Memo::Convoked(link.relayout()),
+            Memo::Modes(picks) => Memo::Modes(picks),
         }
     }
 

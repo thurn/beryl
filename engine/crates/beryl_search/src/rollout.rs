@@ -387,6 +387,7 @@ impl RolloutPolicy {
                     _ => None,
                 })
             }
+            DecisionKind::Mode => pick.choose(d, |_| Some(0)),
             DecisionKind::X => pick.choose_fixed(d, |c| match c.option() {
                 Some(Opt::Number(n)) => Some(i32::from(n)),
                 _ => None,

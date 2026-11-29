@@ -13,15 +13,108 @@
 
 use beryl_card::render::{
     render_ability, render_ability_of, render_ability_of_read, render_ability_read,
-    render_casting_option, render_face_read,
+    render_casting_option, render_chosen_modes, render_face_read, render_mode,
 };
 use beryl_card_store::STORE;
 use beryl_engine::card::{CastingOption, FaceAbility, FaceIx, Words};
-use beryl_engine::{CardId, GameTable};
+use beryl_engine::state::{CastStep, Pending, StackEntry};
+use beryl_engine::{CardId, GameTable, Layout, Observation};
 use beryl_protocol::protocol::is_activated_ability_paragraph;
 
 use super::outcome::ability_ref;
 use super::{AbilityClass, AbilityRef};
+
+/// The modal spell currently being cast, with the modes selected so far.
+pub(crate) fn choosing_modes<'a, L: Layout>(
+    t: &GameTable,
+    obs: Observation<'a, L>,
+) -> Option<(
+    &'a StackEntry<L>,
+    &'static beryl_card::Modal,
+    beryl_card::ModePicks,
+)> {
+    let Pending::Casting(c) = *obs.shown().pending() else {
+        return None;
+    };
+    let CastStep::Modes(picks) = c.step else {
+        return None;
+    };
+    let entry = obs.stack().last()?;
+    Some((entry, entry.ability_in(t)?.modes()?, picks))
+}
+
+/// The current target and its one-based position among a spell's chosen mode targets.
+pub(crate) fn modal_target<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+) -> Option<(
+    &'static beryl_card::TargetSpec,
+    beryl_card::Words,
+    usize,
+    u8,
+)> {
+    use beryl_engine::layout::Queue;
+    let Pending::Casting(c) = *obs.shown().pending() else {
+        return None;
+    };
+    let entry = obs.stack().last()?;
+    let modal = entry.ability_in(t)?.modes()?;
+    let picks = obs.shown().spell_modes(entry.spell()?.slot);
+    let (mode, spec) = modal.target(picks, c.spec)?;
+    let total = modal
+        .chosen(picks)
+        .flat_map(|mode| mode.targets)
+        .try_fold(0, |total, spec| {
+            (!spec.optional).then(|| total + spec.count)
+        })
+        .unwrap_or(0);
+    Some((
+        &mode.targets[spec.index()],
+        obs.shown().entry_words(entry),
+        entry.targets.len() + 1,
+        total,
+    ))
+}
+
+/// The text of an offered mode, as the spell's current wording reads it.
+pub(super) fn mode_label<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    index: u8,
+) -> Option<String> {
+    let (entry, modal, _) = choosing_modes(t, obs)?;
+    let mode = modal.modes.get(usize::from(index))?;
+    Some(render_mode(
+        t.def(entry.card()),
+        entry.face(),
+        mode,
+        &obs.shown().entry_words(entry),
+    ))
+}
+
+/// What a modal spell on the stack will do, after its modes have been announced.
+fn chosen_modes<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    slot: L::Slot,
+) -> Option<String> {
+    let picks = obs.shown().spell_modes(slot);
+    if picks.is_empty() {
+        return None;
+    }
+    let entry = obs
+        .stack()
+        .iter()
+        .find(|e| e.spell().is_some_and(|spell| spell.slot == slot))?;
+    let modal = entry.ability_in(t)?.modes()?;
+    Some(render_chosen_modes(
+        t.def(entry.card()),
+        entry.face(),
+        modal,
+        picks,
+        &obs.shown().entry_words(entry),
+    ))
+}
 
 /// The rules text of ability `a` of face `face` of `card`, when the printed text the UI reads
 /// for that face has no paragraph for it; none when the UI should find the printed one.
@@ -89,13 +182,34 @@ pub(super) fn turn_face_up(t: &GameTable, card: impl CardId) -> Option<String> {
     render_casting_option(def, FaceIx::FRONT, morph)
 }
 
+/// Overrides of the printed text and type line that the viewer can see.
+pub(super) fn object_rules<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    slot: L::Slot,
+) -> (Option<String>, Option<String>) {
+    let object = obs.object(slot);
+    let changed = obs
+        .card(slot)
+        .and_then(|card| changed(t, card, object.face(), &obs.words_of(slot)));
+    let (mut text, type_line) =
+        changed.map_or((None, None), |(text, line)| (Some(text), Some(line)));
+    if object.zone() == beryl_engine::Zone::Stack
+        && t.can(beryl_engine::table::Capability::ModalSpells)
+        && let Some(modes) = chosen_modes(t, obs, slot)
+    {
+        text = Some(modes);
+    }
+    (text, type_line)
+}
+
 /// The rules text and type line of face `face` of `card` as `words` read them, when a text
 /// change makes them read otherwise than printed
 /// ([CR 612.1](https://yawgatog.com/resources/magic-rules/#R6121)): "This can apply to any
 /// words or symbols printed on that object, but generally affects only that object’s rules
 /// text (which appears in its text box) and/or the text that appears in its type line." The
 /// type line is the card store's with its subtypes read through the words.
-pub(super) fn changed(
+fn changed(
     t: &GameTable,
     card: impl CardId,
     face: FaceIx,

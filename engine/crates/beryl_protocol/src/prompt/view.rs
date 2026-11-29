@@ -279,6 +279,9 @@ pub enum ShapeBody {
     Mode {
         /// The cards the choice is about.
         about: Vec<ObjectId>,
+        /// Progress for a spell that asks which modes it will use.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        selection: Option<ModeSelection>,
     },
     /// One entry of a list.
     Catalog {
@@ -339,6 +342,18 @@ impl ShapeBody {
             ShapeBody::Candidates => return None,
         })
     }
+}
+
+/// A modal spell's choices, indexed by the modes' printed order.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModeSelection {
+    /// How many picks remain.
+    pub remaining: u8,
+    /// Whether an option can be chosen more than once.
+    pub repeat: bool,
+    /// How many times each mode in printed order was chosen, including zeroes.
+    pub picked: Vec<u8>,
 }
 
 /// One pile of a split.

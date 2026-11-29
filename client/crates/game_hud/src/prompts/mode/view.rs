@@ -122,7 +122,7 @@ pub(in crate::prompts) fn way_faces<'a>(
     input: &'a HudIn,
 ) -> impl Iterator<Item = Option<FaceId>> + 'a {
     let about = match &prompt.body {
-        ShapeBody::Mode { about } => about.first(),
+        ShapeBody::Mode { about, .. } => about.first(),
         _ => None,
     };
     let object = input

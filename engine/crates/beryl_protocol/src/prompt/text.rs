@@ -169,7 +169,7 @@ impl Display for ShapeBody {
             }
             ShapeBody::Order { items } => writeln!(f, "order{}", Each(items.iter())),
             ShapeBody::Split { piles } => piles.iter().try_for_each(|pile| write!(f, "{pile}")),
-            ShapeBody::YesNo { about, .. } | ShapeBody::Mode { about } => {
+            ShapeBody::YesNo { about, .. } | ShapeBody::Mode { about, .. } => {
                 if about.is_empty() {
                     Ok(())
                 } else {

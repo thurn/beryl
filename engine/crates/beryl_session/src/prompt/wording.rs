@@ -52,6 +52,9 @@ use beryl_engine::card::{Part, Place, Prompt, Purpose, Shape};
 
 use crate::protocol::Step;
 
+mod holes;
+pub(crate) use holes::Holes;
+
 /// A purpose's words: templates, each empty where the prompt has no such thing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Wording {
@@ -239,6 +242,16 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
         // `TbrYIs2juCw 26:58.5`), and so does the prompt: the count the rules announce first
         // (CR 601.2c) is the number picked, never a question of its own.
         Purpose::Target => picks("Choose a target."),
+        // Choose One, gIhJjyoJ0_M 25:26.5. Choose 3, iRr-GeSF0lI 1:04:35.5.
+        Purpose::Modes => Wording {
+            title: if prompt.count == 1 {
+                "Choose One"
+            } else {
+                "Choose {count}"
+            },
+            subtitle: mode_subtitle(false),
+            ..NONE
+        },
         // A browser's heading, over a line from the card: "Choose One" over "Put a card
         // exiled with Currency Converter into its owner's graveyard." (`5UHzpVvUkfI 25:17.0`,
         // `3sEoP_s4DQE 27:04.5`), "Choose Two" (`I3Te0m1bBFw 29:36.5`, `SN9QFe2kM4Y 27:05.0`),
@@ -662,6 +675,28 @@ pub(crate) const fn pass_words(
     }
 }
 
+/// iRr-GeSF0lI 1:04:37.5: "Target a creature. (1 of 2)".
+pub(crate) fn modal_target_title(subject: Option<&str>, pick: usize, total: u8) -> String {
+    let mut title = subject.map_or_else(
+        || "Choose any target.".to_owned(),
+        |s| format!("Target {s}."),
+    );
+    if total > 1 {
+        use std::fmt::Write as _;
+        write!(title, " ({pick} of {total})").expect("writing to a String");
+    }
+    title
+}
+
+/// `gIhJjyoJ0_M 25:26.5` and `iRr-GeSF0lI 1:04:35.5`.
+pub(crate) const fn mode_subtitle(repeat: bool) -> &'static str {
+    if repeat {
+        "You may choose the same option more than once, {most} options remaining"
+    } else {
+        "Choose options."
+    }
+}
+
 /// The button that takes a prompt back: "Cancel" under what a cast asks (`0VsYGs88NXA 20:46.0`,
 /// `3sEoP_s4DQE 39:01.5`) and under a browser of ways to use a card (`0VsYGs88NXA 18:50.0`),
 /// "Cancel Attacks" (`0VsYGs88NXA 27:29.5`, `3sEoP_s4DQE 26:21.0`) and "Cancel Blocks"
@@ -715,84 +750,6 @@ pub(crate) const fn end_words(prompt: &Prompt) -> Option<[&'static str; 2]> {
             Some(["Bottom", "Top"])
         }
         _ => None,
-    }
-}
-
-/// What fills a template's holes (the module comment lists them): the record's numbers and
-/// cost, and the names and places the view gives.
-#[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct Holes<'a> {
-    pub count: u8,
-    pub most: u8,
-    /// The record's mana cost, if it has one.
-    pub cost: Option<&'a str>,
-    pub source: Option<&'a str>,
-    pub name: Option<&'a str>,
-    /// One card the filter of the asking spell or ability describes, with its article.
-    pub what: Option<&'a str>,
-    /// The zone the card asked about lies in.
-    pub from: Option<Zone>,
-}
-
-/// Small numbers in words, as rules text writes them.
-const NUMBERS: [&str; 11] = [
-    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
-];
-
-impl Holes<'_> {
-    /// `template` with its holes filled, or None if it has a hole with nothing to fill it: a
-    /// card that has no name here, a cost of no mana.
-    pub(crate) fn fill(&self, template: &str) -> Option<String> {
-        let mut out = String::with_capacity(template.len());
-        let mut rest = template;
-        while let Some(open) = rest.find('{') {
-            let (before, hole) = rest.split_at(open);
-            out.push_str(before);
-            let close = hole.find('}')?;
-            let (name, after) = (&hole[1..close], &hole[close + 1..]);
-            match name {
-                "count" => out.push_str(&self.count.to_string()),
-                "most" => out.push_str(&self.most.to_string()),
-                "most:words" => match NUMBERS.get(usize::from(self.most)) {
-                    Some(word) => out.push_str(word),
-                    None => out.push_str(&self.most.to_string()),
-                },
-                "cost" => out.push_str(self.cost?),
-                "source" => out.push_str(self.source?),
-                "name" => out.push_str(self.name?),
-                "what" => out.push_str(self.what?),
-                "from" => {
-                    let zone = match self.from {
-                        Some(Zone::Graveyard) => " from your graveyard",
-                        Some(Zone::Hand) => " from your hand",
-                        Some(Zone::Library) => " from your library",
-                        Some(Zone::Exile) => " from your exile",
-                        Some(Zone::Stack) => " from your stack",
-                        Some(Zone::Battlefield | Zone::Nowhere | Zone::Merged) | None => "",
-                    };
-                    out.push_str(zone);
-                }
-                // The prompt's state, for whoever holds it; and a mana symbol, which is
-                // written in braces too.
-                _ => out.push_str(&hole[..=close]),
-            }
-            rest = after;
-        }
-        out.push_str(rest);
-        Some(out)
-    }
-
-    /// A button's label, empty if it has a hole with nothing to fill it.
-    pub(crate) fn label(&self, template: &str) -> String {
-        self.fill(template).unwrap_or_default()
-    }
-
-    /// The title of `wording`: its own, or the unnamed one where a hole of it has nothing to
-    /// fill it.
-    pub(crate) fn title(&self, wording: &Wording) -> String {
-        self.fill(wording.title)
-            .or_else(|| self.fill(wording.unnamed))
-            .unwrap_or_default()
     }
 }
 

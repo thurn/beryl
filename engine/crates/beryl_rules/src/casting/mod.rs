@@ -21,6 +21,7 @@ mod graveyard;
 pub(crate) mod land;
 mod legal;
 mod mana_payment;
+pub(crate) mod modal;
 mod outlets;
 pub(crate) mod parts;
 pub mod payment;
@@ -42,6 +43,7 @@ pub(crate) use start::search_cast_options;
 pub(crate) use steps::{begin_activate, begin_cast, cast_before, decision, perform, targeted};
 pub use targets::target_takes;
 pub(crate) use targets::{
-    TargetSet, new_targets, player_matches, spells, still_legal, target_trigger,
+    TargetSet, new_targets, player_matches, spells, still_legal, still_legal_for_spec,
+    target_trigger,
 };
 pub(crate) use timing::sorcery_timing;

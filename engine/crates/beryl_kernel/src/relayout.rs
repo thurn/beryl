@@ -156,6 +156,7 @@ impl<L: Layout> Relayout for DepartedSpell<L> {
             entry: self.entry.relayout(),
             copiable: self.copiable.relayout(),
             types: self.types,
+            modes: self.modes,
         }
     }
 }
@@ -471,6 +472,7 @@ impl<L: Layout> Relayout for Pending<L> {
                 kind: c.kind,
                 step: match c.step {
                     CastStep::X => CastStep::X,
+                    CastStep::Modes(picks) => CastStep::Modes(picks),
                     CastStep::TargetCount => CastStep::TargetCount,
                     CastStep::Target { left } => CastStep::Target { left },
                     CastStep::Plan => CastStep::Plan,

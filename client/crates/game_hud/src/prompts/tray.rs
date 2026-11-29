@@ -111,7 +111,7 @@ impl<'a> Piles<'a> {
         match &prompt.body {
             ShapeBody::Pick { tray, .. } if !tray.is_empty() => Some(one(tray)),
             ShapeBody::YesNo { about, .. } if !about.is_empty() => Some(one(about)),
-            ShapeBody::Mode { about } if !about.is_empty() && ways(prompt).next().is_none() => {
+            ShapeBody::Mode { about, .. } if !about.is_empty() && ways(prompt).next().is_none() => {
                 Some(one(about))
             }
             ShapeBody::Split { piles } => match &piles[..] {

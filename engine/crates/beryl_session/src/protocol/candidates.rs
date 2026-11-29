@@ -28,7 +28,7 @@ pub(crate) fn candidate_labels<L: Layout>(
             .map(|slot| name(t, obs, slot).unwrap_or("a hidden card").to_owned())
             .collect(),
         Candidates::Options(opts) => (opts.iter())
-            .map(|&o| catalog_label(t, d, o).unwrap_or_else(|| candidate(t, obs, o).label))
+            .map(|&o| catalog_label(t, obs, d, o).unwrap_or_else(|| candidate(t, obs, o).label))
             .collect(),
     }
 }
@@ -37,9 +37,15 @@ pub(crate) fn candidate_labels<L: Layout>(
 /// name ("Red", "Goblin", "Counterspell", "Another card") in place of its number.
 pub(crate) fn catalog_label<L: Layout>(
     t: &GameTable,
+    obs: Observation<'_, L>,
     d: &Decision<L>,
     o: Opt<L>,
 ) -> Option<String> {
+    if d.prompt.purpose == beryl_card::Purpose::Modes
+        && let Opt::Number(index) = o
+    {
+        return super::rules_text::mode_label(t, obs, index);
+    }
     if matches!(
         d.prompt.purpose,
         beryl_engine::card::Purpose::Wish | beryl_engine::card::Purpose::Companion

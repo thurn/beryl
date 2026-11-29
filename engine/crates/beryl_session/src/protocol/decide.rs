@@ -41,7 +41,7 @@ pub(super) fn decision_view<L: Layout>(
         Candidates::Options(opts) => (opts.iter())
             .map(|&o| {
                 let mut view = candidate(t, obs, o);
-                if let Some(label) = catalog_label(t, d, o) {
+                if let Some(label) = catalog_label(t, obs, d, o) {
                     view.label = label;
                 }
                 view

@@ -1,10 +1,13 @@
 //! A decision's prompt as its seat is sent it ([`PromptView`]): the record the decision
 //! carries ([`Prompt`]) by public slot and relative to the viewer, worded by the table.
 
-use beryl_engine::card::{ManaCost, Part, Prompt, Purpose};
+use beryl_engine::card::{ManaCost, ModeIx, Part, Prompt, Purpose};
 use beryl_engine::{Choice, Decision, GameTable, Layout, Observation, Opt, Zone};
+use beryl_protocol::prompt::ModeSelection;
 
-use super::wording::{Holes, cancel_word, end_words, pile_word, wording};
+use super::wording::{
+    Holes, cancel_word, end_words, modal_target_title, mode_subtitle, pile_word, wording,
+};
 use super::{Lies, PromptView, ShapeBody, Words};
 use crate::protocol::ObjectId;
 use crate::protocol::{mana_text, name, shown, side, slots};
@@ -60,7 +63,7 @@ pub(crate) fn prompt_view<L: Layout>(
         &holes,
     )
     .title;
-    PromptView {
+    let mut view = PromptView {
         title,
         about: slots(crate::protocol::slots_by_id(d.about)),
         from: shown_slot.zip(shown.as_ref()).map(|(slot, card)| Lies {
@@ -77,7 +80,30 @@ pub(crate) fn prompt_view<L: Layout>(
             zone: card.zone().into(),
         }),
         ..worded(&d.prompt, shown.map(|card| card.zone()), &holes)
+    };
+    if d.prompt.purpose == Purpose::Modes
+        && let Some((_, modal, picks)) = crate::protocol::rules_text::choosing_modes(t, obs)
+    {
+        view.subtitle = holes.label(mode_subtitle(modal.repeat));
+        view.body = ShapeBody::Mode {
+            about: view.about.clone(),
+            selection: Some(ModeSelection {
+                remaining: d.prompt.most,
+                repeat: modal.repeat,
+                picked: (0..modal.modes.len() as u8)
+                    .map(|index| picks.count(ModeIx::new(index)))
+                    .collect(),
+            }),
+        };
     }
+    if d.prompt.purpose == Purpose::Target
+        && d.prompt.part == Part::Pick
+        && let Some((spec, words, pick, total)) = crate::protocol::rules_text::modal_target(t, obs)
+    {
+        let subject = beryl_card::render::render_target_subject(*spec, &words);
+        view.title = modal_target_title(subject.as_deref(), pick, total);
+    }
+    view
 }
 
 /// The prompt of a halt ([`DecisionView::halt`](crate::protocol::DecisionView::halt)): a

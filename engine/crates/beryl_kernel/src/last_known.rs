@@ -92,6 +92,8 @@ pub struct DepartedSpell<L: Layout = Small> {
     pub copiable: Copiable<L>,
     /// The spell's card types, including continuous effects, if a cast trigger can read them.
     pub types: beryl_card::Types,
+    /// The modes announced as the spell was cast (see CR 707.10).
+    pub modes: beryl_card::ModePicks,
 }
 
 impl Copy for DepartedSpell<Small> {}
@@ -223,6 +225,11 @@ impl<L: Layout> State<L> {
         let row = DepartedSpell {
             entry: entry.clone(),
             copiable: self.copiable(spell.slot()),
+            modes: if t.can(Capability::ModalSpells) {
+                self.spell_modes(spell.slot())
+            } else {
+                beryl_card::ModePicks::default()
+            },
             types: if triggering {
                 self.types(t, spell.slot())
             } else {

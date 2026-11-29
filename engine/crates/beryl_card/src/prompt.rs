@@ -68,7 +68,7 @@ pub enum Shape {
     YesNo,
     /// A number, in one [`Part::Pick`].
     Number,
-    /// One of a few options, in one [`Part::Pick`].
+    /// One of a few options, in one [`Part::Pick`] per choice.
     Mode,
     /// One entry of a catalog: a color, a creature type, a card name. One [`Part::Pick`],
     /// whose candidates name the catalog's entries in the catalog's own order.
@@ -374,6 +374,8 @@ purposes! {
     Companion = "companion" => Catalog,
     /// An optional payment of counters already on the player (CR 118.12).
     PayCounters = "pay-counters" => YesNo,
+    /// One of the spell's modes ([CR 601.2b](https://yawgatog.com/resources/magic-rules/#R6012b)).
+    Modes = "modes" => Mode,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

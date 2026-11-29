@@ -241,10 +241,12 @@ pub enum Capability {
     KeywordCounters,
     /// A card gives, counts or spends a player's counters.
     PlayerCounters,
+    /// A spell has modes chosen as it is cast (see CR 601.2b).
+    ModalSpells,
 }
 
 // The game keeps its capabilities in a `u64`.
-const _: () = assert!((Capability::PlayerCounters as u32) < u64::BITS);
+const _: () = assert!((Capability::ModalSpells as u32) < u64::BITS);
 
 impl Capability {
     /// The capabilities of every face and subtype the game can contain.
@@ -379,6 +381,12 @@ impl Capability {
                 found |= Capability::DesignatedAbilities.bit();
             }
             found |= body_capabilities(a.body());
+            if let Some(modal) = a.modes() {
+                found |= Capability::ModalSpells.bit();
+                for mode in modal.modes {
+                    found |= body_capabilities(Behavior::Data(mode.effect));
+                }
+            }
             if a.cost().is_loyalty() {
                 found |= Capability::LoyaltyActivated.bit();
             }

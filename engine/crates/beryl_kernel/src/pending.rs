@@ -71,6 +71,8 @@ pub enum CastStep<L: Layout = Small> {
         paid: Option<L::Slot>,
         remaining: Option<ManaCost<L::Mana>>,
     },
+    /// Announcing the spell's modes (see CR 601.2b).
+    Modes(beryl_card::ModePicks),
 }
 
 /// The next payment decision before a special action can turn a permanent face up.

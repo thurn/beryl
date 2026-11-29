@@ -14,9 +14,9 @@ pub use beryl_card::{
     CastingIx, CastingKind, CastingKinds, CastingOption, Castings, Chosen, ChosenKind, Colors,
     Comparison, Condition, Cost, CostAction, CostPart, Custom, Designation, Effect, ExceptIx,
     FACE_DOWN, FACE_DOWN_COPY, Face, FaceAbility, FaceIx, FilterIx, GrantIx, Hybrid,
-    INTRINSIC_MANA, Keywords, Layer, LayerSpec, ManaColor, ManaCost, ManaSet, Measure,
-    Modification, ObjectAbility, Objects, Part, Place, Players, Prompt, Purpose, Recipients,
-    Replaced, Replacement, Rewrite, RuleChange, Says, Shape, SpecIx, Subject, Subtype,
+    INTRINSIC_MANA, Keywords, Layer, LayerSpec, ManaColor, ManaCost, ManaSet, Measure, Modal, Mode,
+    ModeIx, ModePicks, Modification, ObjectAbility, Objects, Part, Place, Players, Prompt, Purpose,
+    Recipients, Replaced, Replacement, Rewrite, RuleChange, Says, Shape, SpecIx, Subject, Subtype,
     SubtypeWords, Subtypes, Supertypes, Taken, Takes, TargetKind, TargetSpec, TextWord, Timing,
     Trigger, TriggerEvent, Types, Words, counter_kinds, mana,
 };

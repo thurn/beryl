@@ -112,7 +112,7 @@ index! {
     /// ([CR 700.2](https://yawgatog.com/resources/magic-rules/#R7002)): "A spell or ability
     /// is modal if it has two or more options in a bulleted list preceded by instructions for
     /// a player to choose a number of those options, such as 'Choose one --.' Each of those
-    /// options is a mode." No card of the pool is modal yet, so nothing carries one.
+    /// options is a mode."
     ModeIx
 }
 

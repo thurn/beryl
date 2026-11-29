@@ -173,6 +173,26 @@ pub fn render_ability_of_read(
     ctx.paragraph(ability)
 }
 
+/// One mode as it appears on the card when the player chooses it.
+pub fn render_mode(def: &CardDef, face: FaceIx, mode: &crate::Mode, words: &Words) -> String {
+    render_ability_of_read(def, face, &mode.ability(), words)
+}
+
+/// The rules text of a modal spell on the stack after its choices have been announced.
+pub fn render_chosen_modes(
+    def: &CardDef,
+    face: FaceIx,
+    modal: &crate::Modal,
+    picks: crate::ModePicks,
+    words: &Words,
+) -> String {
+    modal
+        .chosen(picks)
+        .map(|mode| render_mode(def, face, mode, words))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// The keyword line of casting option `option` of a face of `def`, as [`render_face`]
 /// writes it, as "Morph {2}{W}{W}" or "Morph—Discard a card.": for a special action the
 /// option allows later, as turning a face-down permanent face up for its morph cost, which
@@ -212,7 +232,8 @@ fn printed(ability: &Ability) -> bool {
     let delayed = ability.trigger().is_some_and(|trigger| trigger.delayed);
     let silent = ability.kind() == AbilityKind::Spell
         && says_nothing(ability.body())
-        && ability.targets().is_empty();
+        && ability.targets().is_empty()
+        && ability.modes().is_none();
     !(part_of_keyword(ability) || delayed || silent)
 }
 

@@ -160,3 +160,158 @@ fn a_checkpoint_restores_player_counters_from_the_save() {
         11
     );
 }
+
+#[test]
+#[allow(clippy::too_many_lines, reason = "plays a whole cast from each seat")]
+fn modal_spell_choices_and_stack_text_from_both_seats() {
+    use beryl_card::{
+        Ability, Amount, CardDef, Effect, Face, FaceIx, Modal, Mode, Players, Types,
+        definition::Shape,
+    };
+    use beryl_engine::card::Purpose;
+    use beryl_engine::two_player::TwoPlayerSeat as _;
+    use beryl_engine::{
+        CardTable, Choice, DecisionKind, Format, GameTable, Observation, Opt, Profile, Replay,
+        Scratch, Seat, State, Step, apply, next,
+    };
+    use beryl_protocol::prompt::{ModeSelection, ShapeBody};
+
+    use super::{DecisionId, Moment, ObjectId, Status, StopsSetting, player_view};
+
+    const MODES: &[Mode] = &[
+        Mode {
+            effect: &Effect::GainLife {
+                player: Players::You,
+                amount: Amount::Fixed(1),
+            },
+            targets: &[],
+        },
+        Mode {
+            effect: &Effect::Draw {
+                player: Players::You,
+                count: Amount::Fixed(1),
+            },
+            targets: &[],
+        },
+    ];
+    static SPELL: CardDef = CardDef {
+        name: "Test Modal Spell",
+        shape: Shape::Single,
+        faces: &[Face {
+            types: Types::INSTANT,
+            abilities: &[Ability::modal(&Modal {
+                choose: 3,
+                repeat: true,
+                modes: MODES,
+            })],
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    static TABLE: CardTable = CardTable::new(&[&SPELL]);
+    const DECK: &[(u8, &str)] = &[(40, SPELL.name)];
+
+    assert_eq!(
+        beryl_card::render::render_face(&SPELL, FaceIx::FRONT),
+        "Choose three. You may choose the same mode more than once.\n• You gain 1 life.\n• Draw a card."
+    );
+    let table = GameTable::new(Format::CONSTRUCTED, &TABLE, [DECK, DECK]).unwrap();
+    for caster in Seat::BOTH {
+        let mut state: State = State::new(&table, 7, Profile::EXACT).unwrap();
+        let mut scratch = Scratch::new();
+        loop {
+            let Step::Decide(d) = next(&mut state, &table, &mut scratch, &mut Replay) else {
+                panic!("the game ended in its opening");
+            };
+            if d.kind == DecisionKind::Priority {
+                break;
+            }
+            apply(&mut state, &table, &mut scratch, &mut Replay, Choice(0));
+        }
+        state.give_priority(caster);
+        let Step::Decide(d) = next(&mut state, &table, &mut scratch, &mut Replay) else {
+            panic!("the caster has priority");
+        };
+        let i = (0..d.len())
+            .map(|i| Choice(u16::try_from(i).unwrap()))
+            .find(|&c| matches!(d.candidates.option(c), Some(Opt::Cast { .. })))
+            .expect("a cast option");
+        apply(&mut state, &table, &mut scratch, &mut Replay, i);
+        let spell = state.stack().last().unwrap().spell().unwrap().slot;
+        let id = ObjectId::of(spell);
+        for (picked, remaining, mode) in [([0, 0], 3, 1), ([0, 1], 2, 0), ([1, 1], 1, 1)] {
+            let Step::Decide(d) = next(&mut state, &table, &mut scratch, &mut Replay) else {
+                panic!("the spell asks which mode to use");
+            };
+            assert_eq!((d.player, d.kind), (caster, DecisionKind::Mode));
+            let acting = player_view(
+                &table,
+                Observation::new(&state, caster),
+                Moment::Deciding(
+                    DecisionId {
+                        session: beryl_protocol::SessionId(1),
+                        seq: 1,
+                    },
+                    &d,
+                    None,
+                ),
+                StopsSetting::default(),
+                &[],
+            );
+            let Status::Deciding { decision } = &acting.status else {
+                panic!("the caster sees a decision");
+            };
+            assert_eq!(decision.prompt.purpose, Purpose::Modes);
+            assert_eq!(decision.prompt.title, "Choose 3");
+            assert_eq!(
+                decision.prompt.subtitle,
+                format!(
+                    "You may choose the same option more than once, {remaining} options remaining"
+                )
+            );
+            assert_eq!(decision.candidates[1].label, "Draw a card.");
+            let prompt = crate::prompt::Held::opening(&acting, &state, &table, Some(&d)).unwrap();
+            assert_eq!(
+                prompt.view().body,
+                ShapeBody::Mode {
+                    about: vec![id],
+                    selection: Some(ModeSelection {
+                        remaining,
+                        repeat: true,
+                        picked: picked.to_vec(),
+                    }),
+                }
+            );
+            let watching = player_view(
+                &table,
+                Observation::new(&state, caster.opponent()),
+                Moment::Thinking {
+                    resolving: None,
+                    decision: Some(&d),
+                },
+                StopsSetting::default(),
+                &[],
+            );
+            assert_eq!(watching.status, Status::Thinking);
+            apply(&mut state, &table, &mut scratch, &mut Replay, Choice(mode));
+        }
+        for viewer in [caster, caster.opponent()] {
+            let view = player_view(
+                &table,
+                Observation::new(&state, viewer),
+                Moment::Playing,
+                StopsSetting::default(),
+                &[],
+            );
+            let row = view
+                .objects
+                .iter()
+                .find(|object| object.slot == id)
+                .unwrap();
+            assert_eq!(
+                row.text.as_deref(),
+                Some("You gain 1 life.\nDraw a card.\nDraw a card.")
+            );
+        }
+    }
+}

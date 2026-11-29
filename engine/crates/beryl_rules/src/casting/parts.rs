@@ -106,6 +106,7 @@ fn step<L: Layout>(c: &Casting<L>) -> PayingObjects<L> {
     match c.step {
         CastStep::Objects(paying) => paying,
         CastStep::X
+        | CastStep::Modes(_)
         | CastStep::TargetCount
         | CastStep::Target { .. }
         | CastStep::Plan

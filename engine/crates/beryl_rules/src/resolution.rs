@@ -31,6 +31,8 @@ pub struct Resolution<'a, L: Layout = Small> {
     /// (see [CR 608.2b](https://yawgatog.com/resources/magic-rules/#R6082b)): "If the spell or
     /// ability specifies targets, it checks whether the targets are still legal."
     pub(crate) legal: TargetPlaces,
+    /// Target specs local to the mode whose instructions are running.
+    pub(crate) mode_specs: Option<&'static [beryl_card::TargetSpec]>,
     /// Where questions go: an inline source answers them, anything else pauses the
     /// resolution. The answers given so far, which a run takes first, are the sink's
     /// ([`beryl_kernel::asking`]): a replacement effect's choice below a body is answered from the
@@ -62,6 +64,7 @@ impl<'a, L: Layout> Resolution<'a, L> {
             entry,
             ability,
             legal,
+            mode_specs: None,
             answers,
             question: None,
             mana: ManaColor::Colorless,
@@ -153,7 +156,9 @@ impl<'a, L: Layout> Resolution<'a, L> {
     /// they're illegal."
     pub fn target(&self, game: &Game<'_, L>, place: TargetPlace) -> Option<Target<L>> {
         let target = *self.entry.targets.as_slice().get(place.index())?;
-        casting::still_legal(game.state, game.table, &self.entry, self.ability, target)
+        let spec =
+            &self.mode_specs.unwrap_or_else(|| self.ability.targets())[target.spec().index()];
+        casting::still_legal_for_spec(game.state, game.table, &self.entry, spec, target)
             .then_some(target)
     }
 

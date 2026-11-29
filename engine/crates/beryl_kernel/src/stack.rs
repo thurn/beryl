@@ -125,6 +125,12 @@ impl<L: Layout> Target<L> {
         self.spec
     }
 
+    /// The same target numbered in the target list of one mode.
+    #[must_use]
+    pub fn with_spec(self, spec: SpecIx) -> Self {
+        Self { spec, ..self }
+    }
+
     /// The targeted object, if it is one.
     #[inline]
     pub fn as_object(self) -> Option<ObjectRef<L>> {

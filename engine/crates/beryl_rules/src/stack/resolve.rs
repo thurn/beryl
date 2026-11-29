@@ -362,9 +362,40 @@ pub(crate) fn legal_targets<L: Layout>(
     entry: &StackEntry<L>,
     ability: &Ability,
 ) -> TargetPlaces {
+    if entry.targets.is_empty() {
+        return TargetPlaces::NONE;
+    }
+    if t.can(crate::table::Capability::ModalSpells)
+        && let Some(modal) = ability.modes()
+    {
+        return modal_legal_targets(s, t, entry, modal);
+    }
     let mut legal = TargetPlaces::NONE;
     for (place, target) in placed(entry.targets.as_slice()) {
         if casting::still_legal(s, t, entry, ability, target) {
+            legal.insert(place);
+        }
+    }
+    legal
+}
+
+/// The legal targets across all chosen modes (see CR 608.2b).
+#[cold]
+#[inline(never)]
+fn modal_legal_targets<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    entry: &StackEntry<L>,
+    modal: &beryl_card::Modal,
+) -> TargetPlaces {
+    let spell = entry.spell().expect("a modal spell");
+    let picks = s.spell_modes(spell.slot);
+    let mut legal = TargetPlaces::NONE;
+    for (place, target) in placed(entry.targets.as_slice()) {
+        let (mode, spec) = modal
+            .target(picks, target.spec())
+            .expect("a chosen mode's target");
+        if casting::still_legal_for_spec(s, t, entry, &mode.targets[spec.index()], target) {
             legal.insert(place);
         }
     }

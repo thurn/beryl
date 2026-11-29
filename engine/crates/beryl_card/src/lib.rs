@@ -50,7 +50,8 @@ mod walk;
 pub mod words;
 
 pub use ability::{
-    Ability, AbilityKind, Behavior, Custom, DeckCondition, Designation, Says, Timing,
+    Ability, AbilityKind, Behavior, Custom, DeckCondition, Designation, Modal, Mode, ModePicks,
+    Says, Timing,
 };
 pub use characteristics::{BasicLandTypes, Colors, Keywords, Subtype, Subtypes, Supertypes, Types};
 pub use check::Malformed;
@@ -103,10 +104,11 @@ pub mod prelude {
         CopyChange, CopyException, Cost, CostAction, CostPart, CounterKind, DeckCondition,
         Duration, Effect, ExceptIx, ExileMatch, Face, FaceIx, Filter, Found, Governed, GrantIx,
         Keywords, Kinds, LayerSpec, Lends, Lent, LentFrom, LibraryOrder, LibraryPosition,
-        LibraryRest, ManaChange, ManaColor, ManaCost, ManaRestriction, ManaSet, Modification,
-        Named, Objects, Place, PlayerRules, Players, Prevention, Prompt, Protection, Purpose,
-        PutOnto, Recipients, Replacement, Rewrite, RuleChange, SpellCost, Subtype, Subtypes,
-        Supertypes, Taken, Tapped, TargetKind, TargetSpec, Term, TextWord, TextWords, Trigger,
-        TriggerEvent, TurnPhase, TurnStep, Types, When, Zone, ZoneSet, card, card_with_shape, mana,
+        LibraryRest, ManaChange, ManaColor, ManaCost, ManaRestriction, ManaSet, Modal, Mode,
+        Modification, Named, Objects, Place, PlayerRules, Players, Prevention, Prompt, Protection,
+        Purpose, PutOnto, Recipients, Replacement, Rewrite, RuleChange, SpellCost, Subtype,
+        Subtypes, Supertypes, Taken, Tapped, TargetKind, TargetSpec, Term, TextWord, TextWords,
+        Trigger, TriggerEvent, TurnPhase, TurnStep, Types, When, Zone, ZoneSet, card,
+        card_with_shape, mana,
     };
 }

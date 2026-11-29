@@ -41,7 +41,7 @@ mirror! {
     Kind from DecisionKind {
         Priority, PlayOrDraw, KeepOrMulligan, TriggerOrder, Attacker, AttackTarget, Blocker,
         BlockTarget, DamageDivision, X, TargetCount, Target, PaymentPlan, ManaPayment, CastOffer,
-        YesNo, ChooseObject, ChooseUpTo,
+        YesNo, ChooseObject, ChooseUpTo, Mode,
     }
 }
 

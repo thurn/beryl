@@ -14,12 +14,14 @@ mod chapter;
 mod designation;
 mod keywords;
 mod leveler;
+mod modal;
 mod of_kind;
 mod zones;
 
 pub use behavior::{Behavior, Custom, Says};
 pub use designation::Designation;
 pub(crate) use keywords::{CASCADE, PROWESS_BONUS};
+pub use modal::{Modal, Mode, ModePicks};
 pub use of_kind::DeckCondition;
 use of_kind::OfKind;
 
@@ -139,6 +141,7 @@ static ADD_PRODUCT: Effect = Effect::AddProduct {
 #[derive(Clone, Copy, Debug)]
 enum Interface {
     Targets(&'static [TargetSpec]),
+    Modal(&'static Modal),
     /// A mana ability's terms, and the [`ManaSet`] that says the same where one does, which
     /// the mana solver reads of every source ([`Ability::produces`]).
     Product {
@@ -391,6 +394,10 @@ impl Ability {
     #[must_use]
     pub const fn targeting(self, targets: &'static [TargetSpec]) -> Ability {
         assert!(
+            self.modes().is_none(),
+            "a modal spell's targets belong to its modes"
+        );
+        assert!(
             self.resolves(),
             "only a spell, activated or triggered ability has targets"
         );
@@ -412,6 +419,10 @@ impl Ability {
     /// ([`Effect::ChangeRule`]) becomes the ability's ([`Ability::rule`]).
     #[must_use]
     pub const fn effect(self, effect: &'static Effect) -> Ability {
+        assert!(
+            self.modes().is_none(),
+            "a modal spell's effects belong to its modes"
+        );
         assert!(
             self.resolves() || matches!(self.kind, AbilityKind::Replacement),
             "a static ability has no effect to carry out, and a mana ability's is what it \
@@ -557,7 +568,17 @@ impl Ability {
     pub const fn targets(&self) -> &'static [TargetSpec] {
         match self.interface {
             Interface::Targets(targets) => targets,
-            Interface::Product { .. } => &[],
+            Interface::Product { .. } | Interface::Modal(_) => &[],
+        }
+    }
+
+    /// The ordinary target list or the modes that supply the targets as a spell is cast.
+    #[inline]
+    pub const fn targets_or_modes(&self) -> Result<&'static [TargetSpec], &'static Modal> {
+        match self.interface {
+            Interface::Targets(targets) => Ok(targets),
+            Interface::Product { .. } => Ok(&[]),
+            Interface::Modal(modal) => Err(modal),
         }
     }
 
@@ -568,7 +589,7 @@ impl Ability {
     pub const fn produces(&self) -> ManaSet {
         match self.interface {
             Interface::Product { set, .. } => set,
-            Interface::Targets(_) => ManaSet::NONE,
+            Interface::Targets(_) | Interface::Modal(_) => ManaSet::NONE,
         }
     }
 
@@ -579,7 +600,7 @@ impl Ability {
     pub const fn product(&self) -> &'static [Term] {
         match self.interface {
             Interface::Product { terms, .. } => terms,
-            Interface::Targets(_) => &[],
+            Interface::Targets(_) | Interface::Modal(_) => &[],
         }
     }
 
@@ -639,6 +660,16 @@ impl Ability {
     /// ([`Effect::asks`]), or for a Rust body, which nothing can read, what its registration
     /// says ([`Says::asks`]).
     pub const fn asks(&self) -> bool {
+        if let Some(modal) = self.modes() {
+            let mut i = 0;
+            while i < modal.modes.len() {
+                if modal.modes[i].effect.asks() {
+                    return true;
+                }
+                i += 1;
+            }
+            return false;
+        }
         match self.body {
             Behavior::Data(effect) => effect.asks(),
             Behavior::Custom(custom) => custom.says().asks,
@@ -649,6 +680,12 @@ impl Ability {
     /// resolving permanent spell: what its effect data says ([`Effect::may_enter_permanent`]),
     /// and always for a Rust body, which nothing can read.
     pub fn may_enter_permanent(&self) -> bool {
+        if let Some(modal) = self.modes() {
+            return modal
+                .modes
+                .iter()
+                .any(|mode| mode.effect.may_enter_permanent());
+        }
         match self.body {
             Behavior::Data(effect) => effect.may_enter_permanent(),
             Behavior::Custom(_) => true,
@@ -664,6 +701,16 @@ impl Ability {
 
     /// Whether this body can suspend resolution to play a new game.
     pub const fn starts_subgame(&self) -> bool {
+        if let Some(modal) = self.modes() {
+            let mut i = 0;
+            while i < modal.modes.len() {
+                if modal.modes[i].effect.starts_subgame() {
+                    return true;
+                }
+                i += 1;
+            }
+            return false;
+        }
         match self.body {
             Behavior::Custom(custom) => custom.says().starts_subgame,
             Behavior::Data(effect) => effect.starts_subgame(),
@@ -717,6 +764,16 @@ impl Ability {
     /// Whether its effect or its intervening "if" reads what its cost took
     /// ([`Objects::Paid`]). A Rust body names nothing of the vocabulary.
     pub const fn names_paid(&self) -> bool {
+        if let Some(modal) = self.modes() {
+            let mut i = 0;
+            while i < modal.modes.len() {
+                if modal.modes[i].effect.names_paid() {
+                    return true;
+                }
+                i += 1;
+            }
+            return false;
+        }
         let condition = match self.condition {
             Some(condition) => condition.names_paid(),
             None => false,

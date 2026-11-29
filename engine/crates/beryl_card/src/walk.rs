@@ -288,6 +288,14 @@ impl Ability {
         if let Behavior::Data(effect) = self.body() {
             effect.walk(visit);
         }
+        if let Some(modal) = self.modes() {
+            for mode in modal.modes {
+                for spec in mode.targets {
+                    spec.filter.walk(visit);
+                }
+                mode.effect.walk(visit);
+            }
+        }
     }
 }
 

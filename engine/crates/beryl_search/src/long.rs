@@ -1894,6 +1894,7 @@ fn answered_by_policy<L: Layout>(d: &Decision<L>) -> bool {
         | DecisionKind::TriggerOrder => true,
         DecisionKind::ChooseObject => d.prompt.purpose != Purpose::PutOnBottom,
         DecisionKind::Priority
+        | DecisionKind::Mode
         | DecisionKind::PlayOrDraw
         | DecisionKind::KeepOrMulligan
         | DecisionKind::Attacker
