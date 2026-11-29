@@ -34,6 +34,7 @@ use crate::state::{CastStep, Casting, Pending, State};
 use crate::table::{Capability, GameTable, is_outlet_mana, outlet_part};
 use beryl_kernel::chosen::ChosenValue;
 
+use super::activation_payment::{self, ActivationPayment};
 use super::costs::{spent_by_entry, total_cost};
 use super::mana_payment::{self, SacrificeCost};
 use super::steps::{after_mana, pay_mana as pay_again, top};
@@ -79,6 +80,9 @@ fn casting_keeps<L: Layout>(
         if let Some(other) = SacrificeCost::of_entry(t, entry) {
             return other.payable(after, t, cost, paying);
         }
+        if let Some(payment) = ActivationPayment::of_entry(t, entry, cost) {
+            return payment.payable(after, t, cost);
+        }
         let spent = spent_by_entry(t, entry);
         mana::payable(after, t, entry.controller(), cost, spent, paying)
     }
@@ -98,11 +102,12 @@ pub(super) fn payable_through<L: Layout>(
     t: &GameTable,
     player: Seat,
     cost: ManaCost<L::Mana>,
+    exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
     keeps: Keeps<'_, L>,
 ) -> Result<bool, Full> {
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
-    step_options(s, t, player, cost, Bitboard::EMPTY, paying, keeps, &mut out)?;
+    step_options(s, t, player, cost, exclude, paying, keeps, &mut out)?;
     Ok(!out.is_empty())
 }
 
@@ -153,7 +158,7 @@ fn step_options<L: Layout>(
 }
 
 /// `s` after `act`, with the layers brought up to date and nothing recorded.
-fn simulate<L: Layout>(
+pub(super) fn simulate<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     act: impl FnOnce(&mut State<L>, &mut Sink<L>) -> Result<(), Full>,
@@ -199,7 +204,7 @@ fn colors<L: Layout>(
 
 /// The permanents outlet `o` may take, one for each set of interchangeable ones, with `cost`
 /// still payable after.
-fn takes<L: Layout>(
+pub(super) fn takes<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     o: &Outlet<L>,
@@ -250,11 +255,12 @@ pub(super) fn pay_mana<L: Layout>(
     payment: Payment,
 ) -> Result<(), Full> {
     let greedy = payment == Payment::Greedy;
-    let plans = mana_payment::plans(s, t, sink, top(s), cost, greedy)?;
+    let mut matched = cost;
+    let plans = mana_payment::plans(s, t, sink, top(s), &mut matched, greedy)?;
     if greedy && let Some(plan) = plans.get(0) {
         let paying = Paying::entry(s, t, top(s));
         let exclude = paid_with_itself(s, t);
-        let spent = mana::pay(s, t, sink, c.player, cost, exclude, plan, paying)?;
+        let spent = mana::pay(s, t, sink, c.player, matched, exclude, plan, paying)?;
         spent::record(s, t, &c, spent)?;
         return after_mana(s, t, sink, c);
     }
@@ -278,7 +284,8 @@ fn plan_options<L: Layout>(
     cost: ManaCost<L::Mana>,
 ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
     let entry = top(s);
-    let plans = mana_payment::plans(s, t, sink, entry, cost, false)?;
+    let mut matched = cost;
+    let plans = mana_payment::plans(s, t, sink, entry, &mut matched, false)?;
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
     for i in 0..plans.len() {
         out.push(Opt::Plan(index::<L>(i)))?;
@@ -331,10 +338,11 @@ pub(super) fn take<L: Layout>(
     let cost = total_cost(s, t, entry, &c)?;
     let paying = Paying::entry(s, t, entry);
     if let Opt::Plan(i) = option {
-        let plans = mana_payment::plans(s, t, sink, entry, cost, false)?;
+        let mut matched = cost;
+        let plans = mana_payment::plans(s, t, sink, entry, &mut matched, false)?;
         let plan = plans.get(i.into()).expect("an offered plan");
         let exclude = paid_with_itself(s, t);
-        let spent = mana::pay(s, t, sink, c.player, cost, exclude, plan, paying)?;
+        let spent = mana::pay(s, t, sink, c.player, matched, exclude, plan, paying)?;
         spent::record(s, t, &c, spent)?;
         return after_mana(s, t, sink, c);
     }
@@ -345,6 +353,9 @@ pub(super) fn take<L: Layout>(
     }
     // A mana ability of a permanent an outlet could sacrifice: its mana floats.
     mana::manual_pay(s, t, sink, c.player, ManaCost::NONE, option, paying)?;
+    if ActivationPayment::of_entry(t, top(s), cost).is_some() {
+        crate::continuous::layers::refresh(s, t, sink)?;
+    }
     pay_again(s, t, sink, c)
 }
 
@@ -429,14 +440,15 @@ fn activate<L: Layout>(
     remaining: Option<ManaCost<L::Mana>>,
 ) -> Result<(), Full> {
     mana::activate_outlet(s, t, sink, slot, ability, paid, color)?;
-    match remaining {
-        Some(remaining) => {
-            c.step = CastStep::Manual { remaining };
-            s.ask(Pending::Casting(c));
-            Ok(())
-        }
-        None => pay_again(s, t, sink, c),
+    if let Some(remaining) = remaining {
+        c.step = CastStep::Manual { remaining };
+        s.ask(Pending::Casting(c));
+        return Ok(());
     }
+    if activation_payment::has_rule(t) {
+        crate::continuous::layers::refresh(s, t, sink)?;
+    }
+    pay_again(s, t, sink, c)
 }
 
 /// The question of [`CastStep::Outlet`]: which permanent the outlet takes while `paid` is

@@ -18,6 +18,7 @@ use crate::mana;
 use crate::state::{State, Tracker, Zone, ZoneKey};
 use crate::table::{Capability, GameTable};
 
+use super::super::activation_payment::{self, ActivationPayment};
 use super::super::parts;
 use super::super::targets::{Itself, targetable_through};
 use super::super::timing::{activated, sorcery_timing};
@@ -137,35 +138,8 @@ pub(super) fn activatable<L: Layout, const TARGETS: bool>(
     if !timely {
         return false;
     }
-    // The mana before the targets, which read the battlefield: both checks are pure.
-    let mut cost = a.cost().mana.with_x(0);
-    if rule_change::spends_as_any_color(s, t, player, slot) && o.on_battlefield() {
-        cost = cost.as_any_color();
-    }
-    let spent = spent_by_cost(slot, a);
-    let substitute = if a.cost().chooses() {
-        parts::substitute(a.cost().parts())
-    } else {
-        None
-    };
-    let paid = now.funds(s, t).is_some_and(|funds| match substitute {
-        Some((_, action, chosen, most)) => {
-            let words = s.ability_words(slot, ability);
-            let objects = parts::candidates_through(s, t, player, slot, action, chosen, words);
-            let nothing = mana::Paying::NOTHING;
-            parts::payable_with_substitutes(
-                s,
-                t,
-                funds,
-                cost.map_generic(L::Mana::from),
-                most,
-                objects,
-                spent,
-                nothing,
-            )
-        }
-        None => funds.pays_for(s, t, cost, spent, mana::Paying::NOTHING),
-    });
+    // Check the mana before finding targets.
+    let paid = activation_mana_payable(s, t, now, slot, ability, a);
     paid && (!TARGETS
         || targetable_through(
             s,
@@ -177,6 +151,61 @@ pub(super) fn activatable<L: Layout, const TARGETS: bool>(
             Some(slot),
             || s.ability_words(slot, ability),
         ))
+}
+
+/// Whether the activation can fund its mana and any part paid in place of generic mana.
+#[inline]
+fn activation_mana_payable<L: Layout, const TARGETS: bool>(
+    s: &State<L>,
+    t: &GameTable,
+    now: &Situation<L, TARGETS>,
+    slot: L::Slot,
+    ability: ObjectAbility,
+    a: &Ability,
+) -> bool {
+    let player = now.player;
+    let cost = a.cost().mana.with_x(0);
+    let color_rule = activation_payment::has_rule(t)
+        && s.object(slot).on_battlefield()
+        && activation_payment::has_colored_symbols(cost);
+    let spent = spent_by_cost(slot, a);
+    let substitute = if a.cost().chooses() {
+        parts::substitute(a.cost().parts())
+    } else {
+        None
+    };
+    now.funds(s, t).is_some_and(|funds| {
+        let payment = color_rule.then(|| ActivationPayment {
+            source: s.object_ref(slot),
+            player,
+            exclude: spent,
+            needs_source: activation_payment::needs_source(a.cost()),
+        });
+        if let Some((_, action, chosen, most)) = substitute {
+            let words = s.ability_words(slot, ability);
+            let objects = parts::candidates_through(s, t, player, slot, action, chosen, words);
+            let reduced = parts::after_free_substitutes(
+                s,
+                t,
+                funds,
+                cost.map_generic(L::Mana::from),
+                most,
+                objects,
+                spent,
+                mana::Paying::NOTHING,
+            );
+            reduced.map_or(true, |cost| match &payment {
+                Some(payment) => payment.payable(s, t, cost).unwrap_or(true),
+                None => funds.pays_for(s, t, cost, spent, mana::Paying::NOTHING),
+            })
+        } else if let Some(payment) = payment {
+            payment
+                .payable(s, t, cost.map_generic(L::Mana::from))
+                .unwrap_or(true)
+        } else {
+            funds.pays_for(s, t, cost, spent, mana::Paying::NOTHING)
+        }
+    })
 }
 
 /// Whether activating `ability` of the object in `slot` now would do nothing, as its effect

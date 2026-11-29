@@ -164,6 +164,30 @@ pub(crate) fn manual_pay<L: Layout, N: beryl_kernel::UnsignedNumber>(
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
+    remaining: ManaCost<N>,
+    option: Opt<L>,
+    paying: Paying<L>,
+) -> Result<(ManaCost<N>, Option<ManaColor>), Full> {
+    manual_step::<L, N, true>(s, t, sink, player, remaining, option, paying)
+}
+
+/// Activates the named source, keeping all of its mana in the pool until the cost is paid.
+pub(crate) fn manual_float<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    player: Seat,
+    option: Opt<L>,
+) -> Result<(), Full> {
+    manual_step::<L, u8, false>(s, t, sink, player, ManaCost::NONE, option, Paying::NOTHING)?;
+    Ok(())
+}
+
+fn manual_step<L: Layout, N: beryl_kernel::UnsignedNumber, const SPEND: bool>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    player: Seat,
     mut remaining: ManaCost<N>,
     option: Opt<L>,
     paying: Paying<L>,
@@ -177,7 +201,9 @@ pub(crate) fn manual_pay<L: Layout, N: beryl_kernel::UnsignedNumber>(
             let activated = activate(s, t, sink, tapped_source(s, slot), color);
             sink.apart();
             activated?;
-            if rich && !super::rich::manual_can_spend_after(s, t, player, remaining, color, paying)?
+            if !SPEND
+                || rich
+                    && !super::rich::manual_can_spend_after(s, t, player, remaining, color, paying)?
             {
                 return Ok((remaining, None));
             }
@@ -205,7 +231,9 @@ pub(crate) fn manual_pay<L: Layout, N: beryl_kernel::UnsignedNumber>(
             let activated = activate_consuming(s, t, sink, tapped_source(s, slot), color, true);
             sink.apart();
             activated?;
-            if rich && !super::rich::manual_can_spend_after(s, t, player, remaining, color, paying)?
+            if !SPEND
+                || rich
+                    && !super::rich::manual_can_spend_after(s, t, player, remaining, color, paying)?
             {
                 return Ok((remaining, None));
             }

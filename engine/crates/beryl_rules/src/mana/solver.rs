@@ -508,15 +508,16 @@ pub(crate) fn plans<L: Layout>(
     greedy: bool,
     paying: Paying<L>,
 ) -> Result<Plans<L>, Full> {
-    plans_accepting::<L, false>(s, t, sink, player, cost, exclude, greedy, paying, |_| {
+    plans_accepting::<L, false, false>(s, t, sink, player, cost, exclude, greedy, paying, |_| {
         Ok(true)
     })
 }
 
 /// Discards a plan that consumes permanents needed for the rest of the casting cost
-/// before scoring or deduplicating it. Plans that consume no sources need no such check.
+/// before scoring or deduplicating it. With `CHECK_ALL`, even plans that consume no sources
+/// can change the rules for spending the mana.
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
-pub(crate) fn plans_accepting<L: Layout, const CHECK: bool>(
+pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: bool>(
     s: &State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
@@ -531,7 +532,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool>(
     let sources = Sources::of(s, t, player, exclude, paying)?;
     let failed = Cell::new(false);
     let mut accepted = |p: PlanRef<'_, L>| {
-        if !CHECK || sources.sacrificed(&p) == 0 {
+        if !CHECK_ALL && (!CHECK || sources.sacrificed(&p) == 0) {
             return true;
         }
         if let Ok(allowed) = accept(p) {

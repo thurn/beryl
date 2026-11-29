@@ -28,6 +28,7 @@ use crate::state::{
 use crate::table::GameTable;
 use crate::zones::counters;
 
+use super::activation_payment::{self, ActivationPayment};
 use super::convoke;
 use super::costs::{graveyard_start, remember_cost_pick, total_cost};
 use super::delve::{DELVE, DELVE_PART, delve_candidates, delve_most, delves};
@@ -214,21 +215,46 @@ pub(super) fn payable_with_substitutes<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     funds: &Funds<L>,
-    mut cost: ManaCost<L::Mana>,
+    cost: ManaCost<L::Mana>,
     most: u8,
     objects: Bitboard<L::Slot>,
     exclude: Bitboard<L::Slot>,
     paying: mana::Paying<L>,
 ) -> bool {
-    let Ok(sources) = funds.sources_for(s, t, paying) else {
+    after_free_substitutes(s, t, funds, cost, most, objects, exclude, paying)
         // The payment scan will widen the game if it needs more restricted sources.
-        return true;
-    };
+        .map_or(true, |cost| funds.pays_for(s, t, cost, exclude, paying))
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn after_free_substitutes<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    funds: &Funds<L>,
+    mut cost: ManaCost<L::Mana>,
+    most: u8,
+    objects: Bitboard<L::Slot>,
+    exclude: Bitboard<L::Slot>,
+    paying: mana::Paying<L>,
+) -> Result<ManaCost<L::Mana>, Full> {
+    let sources = funds.sources_for(s, t, paying)?;
     let free = objects & !exclude & !sources;
     // None of these objects is a mana source. Only how many pay generic mana matters.
     let free = u8::try_from(free.count()).unwrap_or(u8::MAX);
     cost.generic -= L::Mana::from(most.min(free)).min(cost.generic);
-    funds.pays_for(s, t, cost, exclude, paying)
+    Ok(cost)
+}
+
+/// An ordinary activation cost can remove a spending permission. In a game with that
+/// rule, pay the mana of a colored activation first, as the order in [CR 601.2h] permits.
+///
+/// [CR 601.2h]: https://yawgatog.com/resources/magic-rules/#R6012h
+#[inline]
+pub(super) fn mana_before_parts<L: Layout>(s: &State<L>, t: &GameTable) -> bool {
+    activation_payment::has_rule(t)
+        && top(s)
+            .ability_in(t)
+            .is_some_and(|ability| activation_payment::mana_before_parts(ability.cost()))
 }
 
 /// Pays the parts of the cost from the part at `from` on, stopping at
@@ -256,10 +282,11 @@ pub(super) fn pay<L: Layout>(
     from: u8,
 ) -> Result<(), Full> {
     // Paying changes the state, so each read of the entry borrows it anew.
+    let mana_paid = c.kind != CastKind::Activation || mana_before_parts(s, t);
     let mut index = from;
     while let Some(part) = part_at(t, top(s), index) {
         match *part {
-            CostPart::This(action) if c.kind == CastKind::Activation && removes(action) => {}
+            CostPart::This(action) if !mana_paid && removes(action) => {}
             CostPart::This(action) => pay_with_source(s, t, sink, action)?,
             CostPart::Loyalty(n) => {
                 // CR 606.4: "The cost to activate a loyalty ability of a permanent is to put
@@ -303,9 +330,10 @@ pub(super) fn pay<L: Layout>(
         }
         index += 1;
     }
-    match c.kind {
-        CastKind::Activation => pay_substitutes(s, t, sink, c),
-        CastKind::Spell { .. } | CastKind::Trigger => finish(s, t, sink, c),
+    if mana_paid {
+        finish(s, t, sink, c)
+    } else {
+        pay_substitutes(s, t, sink, c)
     }
 }
 
@@ -368,6 +396,7 @@ fn substitute_options<L: Layout>(
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
     let entry = top(s);
     let cost = total_cost(s, t, entry, c)?;
+    let activation = ActivationPayment::of_entry(t, entry, cost);
     let mut objects: L::Queue<Opt<L>, OPTIONS> = Default::default();
     let paying_objects = step(c);
     let left = paying_objects.left;
@@ -416,7 +445,25 @@ fn substitute_options<L: Layout>(
                 None => able,
             };
             let paying = mana::Paying::entry(s, t, entry);
-            if payable_with_substitutes(s, t, &funds, fewer, left - 1, later, rest, paying) {
+            let keeps = if let Some(activation) = &activation {
+                let after = super::outlets::simulate(s, t, |after, sink| {
+                    pay_with(after, t, sink, action, slot)
+                })?;
+                let reduced = after_free_substitutes(
+                    &after,
+                    t,
+                    &funds,
+                    fewer,
+                    left - 1,
+                    later,
+                    activation.exclude | rest,
+                    paying,
+                )?;
+                activation.payable(&after, t, reduced)?
+            } else {
+                payable_with_substitutes(s, t, &funds, fewer, left - 1, later, rest, paying)
+            };
+            if keeps {
                 out.push(Opt::Object(slot))?;
             }
             Ok(())
@@ -434,14 +481,7 @@ fn substitute_options<L: Layout>(
     if objects.is_empty() && !manual_mana {
         return Ok(out);
     }
-    if mana::payable(
-        s,
-        t,
-        c.player,
-        cost,
-        Bitboard::EMPTY,
-        mana::Paying::entry(s, t, entry),
-    )? {
+    if substitute_mana_payable(s, t, entry, cost, activation.as_ref())? {
         out.push(Opt::Done)?;
     }
     for &o in objects.iter() {
@@ -455,6 +495,26 @@ fn substitute_options<L: Layout>(
         return Ok(Default::default());
     }
     Ok(out)
+}
+
+fn substitute_mana_payable<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    entry: &StackEntry<L>,
+    cost: ManaCost<L::Mana>,
+    activation: Option<&ActivationPayment<L>>,
+) -> Result<bool, Full> {
+    if let Some(activation) = activation {
+        return activation.payable(s, t, cost);
+    }
+    mana::payable(
+        s,
+        t,
+        entry.controller(),
+        cost,
+        Bitboard::EMPTY,
+        mana::Paying::entry(s, t, entry),
+    )
 }
 
 /// The objects the step may choose next, one of each set of interchangeable ones (§7.2).

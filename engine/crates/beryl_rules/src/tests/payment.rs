@@ -1694,6 +1694,8 @@ static WASTES: CardDef = CardDef {
     tokens: &[],
 };
 
+mod any_color;
+
 #[test]
 fn spend_as_any_color_covers_matching_activations_only() {
     use beryl_card::ObjectAbility;

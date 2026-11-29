@@ -1,0 +1,305 @@
+//! Mana payment for an activation when the game can grant a spending permission.
+//!
+//! Implements: CR 609.4b
+
+use beryl_kernel::Number as _;
+
+use crate::bitboard::Bitboard;
+use crate::card::{Cost, Hybrid, ManaColor, ManaCost, Measure};
+use crate::continuous::rule_change;
+use crate::decision::{OPTIONS, Opt};
+use crate::fixed::Full;
+use crate::ids::Seat;
+use crate::layout::{Layout, Queue};
+use crate::mana::{self, Paying, Plans};
+use crate::replacement::event::Sink;
+use crate::state::{ObjectRef, RuleKind, StackEntry, StackItem, State};
+use crate::table::{Capability, GameTable};
+
+use super::costs::spent_by_entry;
+use super::outlets::{self, simulate};
+
+/// The ability's source and the permanent reserved for an ordinary part of its cost.
+pub(super) struct ActivationPayment<L: Layout> {
+    pub source: ObjectRef<L>,
+    pub player: Seat,
+    pub exclude: Bitboard<L::Slot>,
+    pub needs_source: bool,
+}
+
+impl<L: Layout> ActivationPayment<L> {
+    #[allow(
+        clippy::inline_always,
+        reason = "Callgrind counted more than 100,000 instructions when the rollout called this guard out of line"
+    )]
+    #[inline(always)]
+    pub(super) fn of_entry(
+        t: &GameTable,
+        entry: &StackEntry<L>,
+        cost: ManaCost<L::Mana>,
+    ) -> Option<Self> {
+        let StackItem::Activated { of } = entry.item else {
+            return None;
+        };
+        if !has_rule(t) || !has_colored_symbols(cost) {
+            return None;
+        }
+        Some(Self::for_entry(t, entry, of.source?))
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn for_entry(t: &GameTable, entry: &StackEntry<L>, source: ObjectRef<L>) -> Self {
+        Self {
+            source,
+            player: entry.controller(),
+            exclude: spent_by_entry(t, entry),
+            needs_source: entry.ability_in(t).is_some_and(|a| needs_source(a.cost())),
+        }
+    }
+
+    /// Cost matching follows [CR 609.4b]: "this affects only how the player may pay a cost. It doesn't change
+    /// that cost, and it doesn't change what mana was actually spent to pay that cost."
+    ///
+    /// See [CR 611.3b]: "The effect applies at all times that the permanent generating it is
+    /// on the battlefield" and see [CR 601.2g]: "Mana abilities must be activated before costs
+    /// are paid." An outlet's sacrifice can therefore end the permission before spending.
+    ///
+    /// [CR 609.4b]: https://yawgatog.com/resources/magic-rules/#R6094b
+    /// [CR 611.3b]: https://yawgatog.com/resources/magic-rules/#R6113b
+    /// [CR 601.2g]: https://yawgatog.com/resources/magic-rules/#R6012g
+    fn permits(&self, s: &State<L>, t: &GameTable) -> bool {
+        s.permanent(self.source).is_some()
+            && rule_change::spends_as_any_color(s, t, self.player, self.source.slot)
+    }
+
+    fn matching_cost(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        cost: ManaCost<L::Mana>,
+    ) -> Result<ManaCost<L::Mana>, Full> {
+        if !self.permits(s, t) {
+            return Ok(cost);
+        }
+        let colored = i64::from(cost.symbol_count() - u32::from(cost.symbols[5]));
+        let generic = L::Mana::try_from_i64(cost.generic.to_i64() + colored).ok_or(Full)?;
+        Ok(ManaCost {
+            generic,
+            symbols: [0, 0, 0, 0, 0, cost.symbols[5]],
+            hybrid: Hybrid::NONE,
+            x: cost.x,
+        })
+    }
+
+    #[cold]
+    #[inline(never)]
+    pub(super) fn plans(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        sink: &mut Sink<L>,
+        cost: &mut ManaCost<L::Mana>,
+        greedy: bool,
+    ) -> Result<Plans<L>, Full> {
+        let printed = *cost;
+        let matched = self.matching_cost(s, t, printed)?;
+        let plans = self.plans_matching(s, t, sink, printed, matched, greedy)?;
+        if matched == printed || !plans.is_empty() {
+            *cost = matched;
+            return Ok(plans);
+        }
+        // A source that ends the permission might have been assigned an off-color by the
+        // relaxed matcher. Give it a chance to produce the printed color.
+        self.plans_matching(s, t, sink, printed, printed, greedy)
+    }
+
+    fn plans_matching(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        sink: &mut Sink<L>,
+        cost: ManaCost<L::Mana>,
+        matched: ManaCost<L::Mana>,
+        greedy: bool,
+    ) -> Result<Plans<L>, Full> {
+        let paying = Paying::NOTHING;
+        if matched == cost && !self.needs_source {
+            return mana::plans(s, t, sink, self.player, cost, self.exclude, greedy, paying);
+        }
+        mana::plans_accepting::<L, false, true>(
+            s,
+            t,
+            sink,
+            self.player,
+            matched,
+            self.exclude,
+            greedy,
+            paying,
+            |plan| {
+                let mut spent = [L::Mana::ZERO; 6];
+                let after = simulate(s, t, |after, sink| {
+                    spent = mana::pay(
+                        after,
+                        t,
+                        sink,
+                        self.player,
+                        matched,
+                        self.exclude,
+                        plan,
+                        paying,
+                    )?;
+                    Ok(())
+                })?;
+                Ok(self.source_available(&after)
+                    && (matched == cost
+                        || self.permits(&after, t)
+                        || mana::amounts_pay(spent, cost)))
+            },
+        )
+    }
+
+    fn source_available(&self, s: &State<L>) -> bool {
+        !self.needs_source || s.permanent(self.source).is_some()
+    }
+
+    #[cold]
+    #[inline(never)]
+    pub(super) fn payable(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        cost: ManaCost<L::Mana>,
+    ) -> Result<bool, Full> {
+        if !self.source_available(s) {
+            return Ok(false);
+        }
+        let mut matched = cost;
+        if !self
+            .plans(s, t, &mut Sink::off(), &mut matched, true)?
+            .is_empty()
+        {
+            return Ok(true);
+        }
+        if !t.can(Capability::PricedMana) {
+            return Ok(false);
+        }
+        let keeps = |after: &State<L>, cost| self.payable(after, t, cost);
+        outlets::payable_through(
+            s,
+            t,
+            self.player,
+            cost,
+            self.exclude,
+            Paying::NOTHING,
+            &keeps,
+        )
+    }
+
+    /// Ask for mana abilities until a whole payment is possible from the pool. Choosing
+    /// a pool unit commits to spending that mana before taking any further actions.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn manual_options(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        printed: ManaCost<L::Mana>,
+        remaining: ManaCost<L::Mana>,
+    ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
+        let funding = remaining == printed;
+        let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
+        let matched = self.manual_cost(s, t, printed, remaining)?;
+        let pool = s.player(self.player).mana().amounts();
+        for color in ManaColor::ALL {
+            let kind = color.index();
+            if pool[kind].is_zero() || !mana::helps(matched, kind) {
+                continue;
+            }
+            let mut after = pool;
+            after[kind] -= L::Mana::ONE;
+            let mut rest = matched;
+            mana::pay_unit(&mut rest, kind);
+            if mana::amounts_pay(after, rest) {
+                out.push(Opt::Pool(color))?;
+            }
+        }
+        if funding {
+            self.funding_options(s, t, printed, &mut out)?;
+        }
+        Ok(out)
+    }
+
+    fn funding_options(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        cost: ManaCost<L::Mana>,
+        out: &mut L::Queue<Opt<L>, OPTIONS>,
+    ) -> Result<(), Full> {
+        let candidates =
+            mana::manual_candidates(s, t, self.player, ManaCost::NONE, Paying::NOTHING)?;
+        for &option in candidates.iter() {
+            let (Opt::Mana { slot, .. } | Opt::Activate { slot, .. }) = option else {
+                continue;
+            };
+            if self.exclude.contains(slot) {
+                continue;
+            }
+            let after = simulate(s, t, |after, sink| {
+                mana::manual_float(after, t, sink, self.player, option)
+            })?;
+            if self.payable(&after, t, cost)? {
+                out.push(option)?;
+            }
+        }
+        if t.can(Capability::PricedMana) {
+            let keeps = |after: &State<L>, cost| self.payable(after, t, cost);
+            for outlet in &mana::outlets(s, t, self.player, self.exclude) {
+                if !outlets::takes(s, t, outlet, cost, &keeps)?.is_empty() {
+                    out.push(Opt::Activate {
+                        slot: outlet.slot,
+                        ability: outlet.ability,
+                    })?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Before spending starts the pending amount still has its printed symbols. After spending
+    /// one unit, it is the smaller, already matched cost and only pool payments are offered.
+    pub(super) fn manual_cost(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        printed: ManaCost<L::Mana>,
+        remaining: ManaCost<L::Mana>,
+    ) -> Result<ManaCost<L::Mana>, Full> {
+        if printed == remaining {
+            self.matching_cost(s, t, printed)
+        } else {
+            Ok(remaining)
+        }
+    }
+}
+
+#[inline]
+pub(super) fn has_rule(t: &GameTable) -> bool {
+    !t.rules_of(RuleKind::SpendAsAnyColor).is_empty()
+}
+
+pub(super) fn has_colored_symbols(cost: ManaCost<impl beryl_kernel::UnsignedNumber>) -> bool {
+    cost.color_bits() != 0
+}
+
+/// Chosen objects are selected first, before mana sources can tap them for other costs.
+pub(super) fn mana_before_parts(cost: &Cost) -> bool {
+    has_colored_symbols(cost.mana)
+        && (!cost.chooses() || matches!(cost.measure(), Some(Measure::ForGeneric(_))))
+}
+
+/// Removing or changing counters still needs the permanent after the mana is spent.
+pub(super) fn needs_source(cost: &Cost) -> bool {
+    mana_before_parts(cost) && (cost.is_loyalty() || cost.removes().is_some())
+}

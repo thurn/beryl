@@ -40,10 +40,10 @@ use crate::layout::Small;
 
 pub use add::add;
 pub(crate) use add::{add_instruction, add_of_kind_instruction, add_product_instruction};
-pub(crate) use manual::{manual_candidates, manual_options, manual_pay};
+pub(crate) use manual::{manual_candidates, manual_float, manual_options, manual_pay};
 pub(crate) use outlet::{activate_paid as activate_outlet, answer_outlet, outlet_decision};
 pub(crate) use pay::{activate, pay};
-pub(crate) use pool::{Funds, payable, payable_without_outlets};
+pub(crate) use pool::{Funds, helps, pay_unit, payable, payable_without_outlets};
 pub use printed::{FixedPayment, FixedSource, FixedTap, fixed_payment};
 pub(crate) use priority::{
     activate_chosen, begin_instant, instant_options, is_instant, is_standalone_activate,

@@ -25,6 +25,7 @@ use crate::state::{
 };
 use crate::table::{Capability, GameTable};
 
+use super::activation_payment::ActivationPayment;
 use super::convoke;
 use super::costs::{spent_by_entry, total_cost, x_range_start};
 use super::graveyard;
@@ -282,7 +283,11 @@ fn begin_payment<L: Layout>(
     c: Casting<L>,
 ) -> Result<(), Full> {
     if c.kind == CastKind::Activation {
-        return parts::pay(s, t, sink, c, 0);
+        return if parts::mana_before_parts(s, t) {
+            parts::pay_substitutes(s, t, sink, c)
+        } else {
+            parts::pay(s, t, sink, c, 0)
+        };
     }
     // A game whose cards have no delve, convoke or improvise pays a spell's mana alone.
     if t.can(Capability::PaysWithObjects) {
@@ -302,20 +307,22 @@ pub(super) fn pay_mana<L: Layout>(
 ) -> Result<(), Full> {
     let entry = top(s);
     let cost = total_cost(s, t, entry, &c)?;
+    if cost.is_zero() {
+        return after_mana(s, t, sink, c);
+    }
     match s.profile().payment {
         Payment::Manual if !c.resolving() => {
-            if cost.is_zero() {
-                return after_mana(s, t, sink, c);
-            }
             c.step = CastStep::Manual { remaining: cost };
             s.ask(Pending::Casting(c));
             Ok(())
         }
         payment @ (Payment::Manual | Payment::KeepMostPayable | Payment::Greedy) => {
-            if !cost.is_zero() && super::outlets::offered(s, t, c.player) {
+            if super::outlets::offered(s, t, c.player) {
                 return super::outlets::pay_mana(s, t, sink, c, cost, payment);
             }
-            let plans = mana_payment::plans(s, t, sink, entry, cost, payment == Payment::Greedy)?;
+            let mut matched = cost;
+            let plans =
+                mana_payment::plans(s, t, sink, entry, &mut matched, payment == Payment::Greedy)?;
             debug_assert!(!plans.is_empty(), "a spell offered is payable");
             if plans.len() > 1 {
                 c.step = CastStep::Plan;
@@ -323,9 +330,9 @@ pub(super) fn pay_mana<L: Layout>(
                 return Ok(());
             }
             if let Some(plan) = plans.get(0) {
-                let paying = mana::Paying::entry(s, t, top(s));
-                let exclude = spent_by_entry(t, top(s));
-                let spent = mana::pay(s, t, sink, c.player, cost, exclude, plan, paying)?;
+                let paying = mana::Paying::entry(s, t, entry);
+                let exclude = spent_by_entry(t, entry);
+                let spent = mana::pay(s, t, sink, c.player, matched, exclude, plan, paying)?;
                 spent::record(s, t, &c, spent)?;
             }
             after_mana(s, t, sink, c)
@@ -347,6 +354,7 @@ pub(super) fn after_mana<L: Layout>(
 ) -> Result<(), Full> {
     match c.kind {
         CastKind::Spell { .. } => parts::pay(s, t, sink, c, 0),
+        CastKind::Activation if parts::mana_before_parts(s, t) => parts::pay(s, t, sink, c, 0),
         CastKind::Activation => {
             parts::pay_removing_source(s, t, sink)?;
             finish(s, t, sink, c)
@@ -538,7 +546,10 @@ fn x_options<L: Layout>(
         let cost = total_cost(s, t, &probe, c)?;
         let available = match &other {
             Some(other) => other.payable(s, t, cost, paying)?,
-            None => mana::payable(s, t, c.player, cost, exclude, paying)?,
+            None => match ActivationPayment::of_entry(t, entry, cost) {
+                Some(payment) => payment.payable(s, t, cost)?,
+                None => mana::payable(s, t, c.player, cost, exclude, paying)?,
+            },
         };
         let available = available
             || (t.can(Capability::PaysWithObjects) && convoke::entry_pays(s, t, c, cost)?);
@@ -602,7 +613,8 @@ pub(crate) fn decision<L: Layout>(
         CastStep::Plan => {
             let entry = top(s);
             let cost = total_cost(s, t, entry, c)?;
-            let plans = mana_payment::plans(s, t, sink, entry, cost, false)?;
+            let mut matched = cost;
+            let plans = mana_payment::plans(s, t, sink, entry, &mut matched, false)?;
             let mut list: L::Queue<Opt<L>, OPTIONS> = Default::default();
             for i in 0..plans.len() {
                 list.push(Opt::Plan(index::<L>(i)))?;
@@ -612,12 +624,7 @@ pub(crate) fn decision<L: Layout>(
                 .part(Part::Plan);
             options(DecisionKind::PaymentPlan, list, plan)
         }
-        CastStep::Manual { remaining } => options(
-            DecisionKind::ManaPayment,
-            mana_payment::options(s, t, top(s), remaining)?,
-            Prompt::new(Purpose::Mana)
-                .cost(remaining.map_generic(beryl_kernel::UnsignedNumber::to_u8_saturating)),
-        ),
+        CastStep::Manual { remaining } => mana_payment::manual_decision(s, t, c, remaining)?,
         CastStep::Objects(_) => parts::decision(s, t, c)?,
         CastStep::Outlet {
             slot,
@@ -706,16 +713,16 @@ pub(crate) fn perform<L: Layout>(
                 unreachable!("a payment plan");
             };
             let entry = top(s);
-            let cost = total_cost(s, t, entry, &c)?;
+            let mut matched = total_cost(s, t, entry, &c)?;
             let paying = mana::Paying::entry(s, t, entry);
             let exclude = spent_by_entry(t, entry);
-            let plans = mana_payment::plans(s, t, sink, entry, cost, false)?;
+            let plans = mana_payment::plans(s, t, sink, entry, &mut matched, false)?;
             let spent = mana::pay(
                 s,
                 t,
                 sink,
                 c.player,
-                cost,
+                matched,
                 exclude,
                 plans.get(i.into()).expect("an offered plan"),
                 paying,
@@ -735,25 +742,14 @@ pub(crate) fn perform<L: Layout>(
             );
         }
         CastStep::Manual { remaining } => {
-            let option = option.expect("a manual payment");
-            if let Opt::Activate { slot, ability } = option
-                && super::outlets::is_outlet(s, t, slot, ability)
-            {
-                let remaining = Some(remaining);
-                return super::outlets::begin_outlet(
-                    s, t, sink, c, slot, ability, remaining, false,
-                );
-            }
-            let paying = mana::Paying::entry(s, t, top(s));
-            let (remaining, color) =
-                mana::manual_pay(s, t, sink, c.player, remaining, option, paying)?;
-            if let Some(color) = color {
-                spent::record_one(s, t, &c, color)?;
-            }
-            if remaining.is_zero() {
-                return after_mana(s, t, sink, c);
-            }
-            c.step = CastStep::Manual { remaining };
+            return mana_payment::perform_manual(
+                s,
+                t,
+                sink,
+                c,
+                remaining,
+                option.expect("a manual payment"),
+            );
         }
     }
     advance(s, t, sink, c)

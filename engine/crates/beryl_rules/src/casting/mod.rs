@@ -12,6 +12,7 @@
 //! Spells that cannot be paid for or targeted are never offered, and every step offers only
 //! answers that leave the rest completable, so the machine never has to rewind.
 
+mod activation_payment;
 mod adventure;
 mod convoke;
 mod costs;

@@ -483,7 +483,7 @@ fn payable_counting<L: Layout>(
 /// of the unit's own kind first is never worse, and a hybrid symbol before generic mana
 /// neither: generic mana takes any unit. Between two hybrid pairs that share the kind, it pays
 /// the first in [`crate::card::Hybrid::PAIRS`] order.
-pub(super) fn pay_unit<N: UnsignedNumber>(remaining: &mut ManaCost<N>, kind: usize) {
+pub(crate) fn pay_unit<N: UnsignedNumber>(remaining: &mut ManaCost<N>, kind: usize) {
     if remaining.symbols[kind] > 0 {
         remaining.symbols[kind] -= 1;
     } else if let Some(pair) = hybrid_pair(*remaining, kind) {
@@ -495,7 +495,7 @@ pub(super) fn pay_unit<N: UnsignedNumber>(remaining: &mut ManaCost<N>, kind: usi
 }
 
 /// Whether a unit of `kind` can pay part of `remaining`.
-pub(super) fn helps(remaining: ManaCost<impl UnsignedNumber>, kind: usize) -> bool {
+pub(crate) fn helps(remaining: ManaCost<impl UnsignedNumber>, kind: usize) -> bool {
     remaining.symbols[kind] > 0
         || !remaining.generic.is_zero()
         || hybrid_pair(remaining, kind).is_some()

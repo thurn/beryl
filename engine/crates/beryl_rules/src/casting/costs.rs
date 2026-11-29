@@ -234,15 +234,6 @@ pub(super) fn total_cost<L: Layout>(
             let mut cost =
                 printed.map_generic(|n| u64::from(n) + u64::from(printed.x) * u64::from(entry.x));
             cost.x = 0;
-            if a.zones().contains(crate::state::Zone::Battlefield)
-                && let Some(source) = source_of(entry)
-                && rule_change::spends_as_any_color(s, t, c.player, source)
-            {
-                let colored = cost.symbol_count() - u32::from(cost.symbols[5]);
-                cost.generic += u64::from(colored);
-                cost.symbols[..5].fill(0);
-                cost.hybrid = crate::card::Hybrid::NONE;
-            }
             cost.generic -= u64::from(c.substituted);
             fit_cost::<L>(cost)?
         }
