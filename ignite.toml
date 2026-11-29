@@ -330,8 +330,8 @@ os = "macos"
 oracle = 1
 bench-vm = 1
 
-# The MacBook Pro has no benchmark guests or Callgrind calibration. Jarvis and
-# Cygnus run the two instruction-count gates with their own calibrated guests.
+# The MacBook Pro has no native frame calibration, benchmark guests or Callgrind
+# calibration. Jarvis and Cygnus run the frame gates with their own profiles.
 [machine.multivac]
 os = "macos"
 families = [
@@ -341,7 +341,7 @@ families = [
   "allocations", "card-text", "script", "scale", "iroh", "fuzz", "exhaust",
   "oracle", "oracle-generated",
   "client-clippy", "client-validation", "client-test", "client-interface", "client-corpus",
-  "client-interface-frame-limits", "client-gate", "client-frame-trend",
+  "client-interface-frame-limits", "client-frame-trend",
 ]
 
 [machine.multivac.resources]
