@@ -6,6 +6,17 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A text change made granted abilities disagree on which land type they
+  named.** Mana payment used the grantor's wording, while triggers and
+  activations used the text of the permanent that gained the ability.
+  `State::ability_words` now reads the grantor's wording for permanent grants,
+  the wording captured when a resolved effect began for its grants, and the
+  original card's printed wording for lent abilities. Activated and triggered
+  abilities keep their wording for the stack. The regression in
+  `tests/grants.rs` changes the same word on the grantor and on the holder,
+  checks mana, targeting, and the static effect, and resolves a trigger after
+  its grantor leaves. [Fixing commit](https://github.com/thurn/beryl/commit/9955ca069fd692d12e2f2b77b1481a5435c8124d).
+
 - **A spell could be ruled unpayable when one mana ability made more than 255
   mana of a kind.** The rich mana solver treated overflow while combining the
   ability's product and triggered mana as the end of enumeration. The solver now
