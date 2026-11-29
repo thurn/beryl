@@ -4,6 +4,7 @@
 pub mod activity;
 pub mod builds;
 pub mod cli_slots;
+pub mod cli_verb_results;
 pub mod express_passes;
 pub mod gate_memory;
 pub mod grants;
@@ -169,6 +170,11 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 28,
         sql: include_str!("schema_28.sql"),
+        code: None,
+    },
+    Migration {
+        version: 29,
+        sql: include_str!("schema_29.sql"),
         code: None,
     },
 ];

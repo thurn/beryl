@@ -706,6 +706,8 @@ impl Turns for NoTurns {
 
 #[path = "clid_e2e_cases.rs"]
 mod cases;
+#[path = "clid_e2e_results.rs"]
+mod results;
 #[path = "clid_e2e_silence.rs"]
 mod silence;
 #[path = "clid_e2e_tell.rs"]

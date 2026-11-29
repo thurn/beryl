@@ -269,6 +269,13 @@ crate::tables! {
         handoff_note: Option<String>,
     }
 
+    /// An uncollected handle handed back to a CLI worker in its current turn.
+    CliVerbResult = "cli_verb_results" {
+        handle: String,
+        session: String,
+        turn: i64,
+    }
+
     /// One turn of a CLI session.
     CliTurn = "cli_turns" {
         session: String,

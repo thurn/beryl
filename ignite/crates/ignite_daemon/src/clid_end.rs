@@ -28,13 +28,13 @@
 //! it), so the slot starts the ticket again at once on a new transcript with its fallback
 //! prompt. The fresh turn still waits if the end puts its provider on a CLI hold.
 
-use ignite_core::cli::{Action, Facts, PreviousAnswer, SlotState, TurnEnd, TurnEvents};
-use ignite_core::ids::SessionId;
+use ignite_core::cli::{Action, Facts, PreviousAnswer, SlotState, TurnEnd, TurnEvents, Verb};
+use ignite_core::ids::{Handle, SessionId};
 use ignite_core::protocol::hub::ReleaseCause;
 use ignite_core::time::Timestamp;
 use ignite_core::traits::{Error, Result};
-use ignite_store::local::cli_slots as store;
 use ignite_store::local::rows::{CliSlot, CliTurn};
+use ignite_store::local::{cli_slots as store, cli_verb_results};
 
 use super::{CliDaemon, CliPool, slot_of};
 
@@ -133,10 +133,29 @@ impl CliDaemon {
         } else {
             PreviousAnswer::Other
         };
+        let mut running_verbs = self.verbs_of(&session);
+        let mut completed_verbs = Vec::new();
+        if ticket_held && *end == TurnEnd::Clean {
+            // A verb can finish before its activity is removed. Read the handoffs after the
+            // live snapshot so a verb that disappears before the snapshot still counts.
+            running_verbs.retain(|verb| {
+                verb.handle
+                    .as_ref()
+                    .is_none_or(|handle| !self.host.verb_finished(handle))
+            });
+            let results = self
+                .database(|conn| cli_verb_results::completed(conn, session.as_str(), turn.turn))?;
+            completed_verbs.extend(results.into_iter().filter_map(|(id, command)| {
+                let handle = Some(Handle::new(id).ok()?);
+                (!running_verbs.iter().any(|verb| verb.handle == handle))
+                    .then_some(Verb { command, handle })
+            }));
+        }
         Ok(Facts {
             now: self.now(),
             ticket_held,
-            running_verbs: self.verbs_of(&session),
+            running_verbs,
+            completed_verbs,
             ending_ticket: self.host.ending_ticket(&session),
             messages,
             interrupted_in_row,
@@ -167,7 +186,8 @@ impl CliDaemon {
         let block_sent = *end == TurnEnd::Clean
             && matches!(action, Action::Resume { .. })
             && facts.messages.is_empty()
-            && facts.running_verbs.is_empty();
+            && facts.running_verbs.is_empty()
+            && facts.completed_verbs.is_empty();
         let backed_off = matches!(action, Action::BackOff { .. });
         let counters = |r: &mut CliSlot| {
             r.interrupted_in_row = interrupted;
@@ -266,6 +286,7 @@ impl CliDaemon {
         self.database(|conn| {
             let transaction = conn.transaction()?;
             store::update_turn(&transaction, &turn)?;
+            cli_verb_results::end_turn(&transaction, &turn.session, turn.turn)?;
             if requeue {
                 store::requeue_messages(&transaction, &turn.session, turn.turn)?;
             }

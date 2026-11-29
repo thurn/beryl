@@ -292,7 +292,7 @@ pub struct ProbeFailure {
     pub message: String,
 }
 
-/// An `ignite` verb of the session that still runs.
+/// An `ignite` verb of the session.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Verb {
     /// The verb and its first argument, such as `land`.
@@ -324,6 +324,8 @@ pub struct Facts {
     pub ticket_held: bool,
     /// The session's `ignite` verbs that still run.
     pub running_verbs: Vec<Verb>,
+    /// Finished handles the current turn received and has yet to collect.
+    pub completed_verbs: Vec<Verb>,
     /// Whether a `land`, `release` or `close` of the session is running, from its start and
     /// not only once a landing has begun its push.
     pub ending_ticket: bool,

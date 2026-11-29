@@ -30,6 +30,7 @@ fn facts() -> Facts {
         now: NOW,
         ticket_held: true,
         running_verbs: Vec::new(),
+        completed_verbs: Vec::new(),
         ending_ticket: false,
         messages: Vec::new(),
         interrupted_in_row: 1,
@@ -124,6 +125,18 @@ fn every_rule_and_boundary_chooses_its_action() {
                 running_verbs: vec![verb("test", "T-12")],
                 messages: vec![message()],
                 previous: PreviousAnswer::BlockSent,
+                ..facts()
+            },
+            Is(wait_on("test", "T-12")),
+        ),
+        (
+            "clean end, a result is ready during a hold: keep its prompt waiting",
+            running.clone(),
+            TurnEnd::Clean,
+            Facts {
+                completed_verbs: vec![verb("test", "T-12")],
+                previous: PreviousAnswer::BlockSent,
+                hold: Some(on_hold()),
                 ..facts()
             },
             Is(wait_on("test", "T-12")),

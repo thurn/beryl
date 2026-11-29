@@ -4009,12 +4009,14 @@ What follows a turn's end:
 
 1. The ticket is no longer held (landed, released or closed): the slot is free.
 2. The turn ended normally with the ticket held. If an `ignite` verb of the
-   session still runs, the daemon resumes the worker when the verb ends. If
-   messages wait, it resumes with them. Otherwise it resumes once with the text
-   that `ignite turn-ended` blocks with, and a second such end releases the
-   ticket with the worker's last message as the note. Claude's `Stop` hook runs
-   in a headless turn too and gives the same block inside the process; this rule
-   covers Codex and a hook that fails.
+   session still runs, the daemon resumes the worker when the verb ends. The
+   resume prompt also names handles from this turn whose results were ready and
+   uncollected when the turn ended. If there is no work to wait for, the daemon
+   resumes immediately when it has a result or message to deliver. On an idle
+   end it resumes once with the text that `ignite turn-ended` blocks with. A
+   second idle end releases the ticket with the worker's last message as the
+   note. Claude's `Stop` hook runs in a headless turn too and gives the same
+   block inside the process. This rule covers Codex and a hook that fails.
 3. The turn was interrupted: it printed no result, because the process crashed,
    was killed, the machine rebooted, or the daemon ended a hung turn. The daemon
    resumes it at once and tells the worker its last tool call may not have

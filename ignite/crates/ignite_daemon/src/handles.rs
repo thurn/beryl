@@ -33,7 +33,7 @@ use ignite_core::ids::{Handle, SessionId, TreeId};
 use ignite_core::protocol::client::{Exit, Reply, Request};
 use ignite_core::time::Timestamp;
 use ignite_core::traits::{Clock, Error, Result};
-use ignite_store::local::{handles as store, rows};
+use ignite_store::local::{cli_verb_results, handles as store, rows};
 
 use crate::server::{Context, Verb, still_running_at};
 use crate::steps::Steps;
@@ -327,12 +327,15 @@ impl Handles {
 
     /// A verb process can write its reply before the daemon updates its activity and waiters.
     pub(crate) fn finished(&self, handle: &Handle) -> bool {
-        self.stored(handle)
-            .is_some_and(|row| row.state != "running")
-            || lock(&self.state)
+        let state = lock(&self.state);
+        !state.held.contains(handle)
+            && (state
                 .replies
                 .get(handle)
                 .is_some_and(|entry| entry.reply.is_some())
+                || self
+                    .stored(handle)
+                    .is_some_and(|row| row.state != "running"))
     }
 
     /// Whether `handle` is known and has not finished: a verb running on a thread of the daemon
@@ -522,6 +525,14 @@ impl Handles {
                 .0;
         };
         state.waiters.remove(&id);
+        if matches!(waited, Waited::Done(_))
+            && let Some(session) = session.filter(|s| s.is_cli())
+            && let Some(db) = &self.db
+            && let Err(error) =
+                cli_verb_results::collect(&lock(db), handle.as_str(), session.as_str())
+        {
+            eprintln!("ignite: cannot record that {session} collected {handle}: {error}");
+        }
         waited
     }
 
