@@ -715,14 +715,13 @@ fn carried_colors(act: &Act) -> Option<SubjectColors> {
 /// lights nothing.
 fn lit_by(act: &Act) -> Option<Subject> {
     match act {
-        Act::Affect { subject, .. } => Some(*subject),
+        Act::Affect { subject, .. } | Act::Dwell { subject, .. } => Some(*subject),
         Act::Count {
             tally: Tally::Life { player, .. },
         } => Some(Subject::Player { player: *player }),
         Act::Count { .. } => act
             .object()
             .map(|object| Subject::Object { slot: object.slot }),
-        Act::Dwell { subject, .. } => Some(*subject),
         _ => mover_of(act),
     }
 }
