@@ -37,8 +37,7 @@ use crate::static_ability::{self, Inputs};
 use crate::table::Capability;
 use crate::table::GameTable;
 use granted::{
-    GRANTED, Granted, GrantedTo, PASSES, granted_ability, granted_layer_effects, slice,
-    static_ability_of,
+    GRANTED, Granted, GrantedTo, PASSES, granted_layer_effects, slice, static_ability_of,
 };
 
 pub(crate) use apply::filter_reads;
@@ -421,20 +420,8 @@ fn apply_layers<L: Layout>(
             listed = listed.and(list_static(s, &mut list, on, ability, spec));
         }
     }
-    for &GrantedTo { at, row } in slice::<L>(granted) {
-        let grant = row.grant_ref();
-        let ability = granted_ability(t, grant);
-        let Some(spec) = ability.layer() else {
-            unreachable!("only granted abilities with a continuous effect are kept");
-        };
-        let on = Listed {
-            at: usize::from(at),
-            order: GRANTED | grant.grant.get(),
-            source: grant.card,
-            face: FaceIx::FRONT,
-            grant_source: Some(row.source),
-        };
-        listed = listed.and(list_static(s, &mut list, on, ability, spec));
+    if let Some(granted) = granted {
+        listed = listed.and(granted::list_static_effects(s, &mut list, t, granted));
     }
     if t.can(Capability::DesignatedAbilities) {
         match crate::objects::designation::withhold(s, t) {

@@ -340,13 +340,13 @@ fn a_resolved_grant_keeps_the_words_the_effect_started_with() {
         .to(TextWord::LandType(Subtype::Forest))
         .unwrap();
     let words = beryl_card::Words::NONE.changing(change);
-    let grant = LayerChange::resolve(Modification::grant(1), g.me, &words, || {
+    let effect = LayerChange::resolve(Modification::grant(1), g.me, &words, || {
         beryl_card::Colors::NONE
     })
     .unwrap();
     g.s.start_effect(
         card,
-        Continuous::Layer(g.s.permanent_at(grunt).unwrap(), grant),
+        Continuous::Layer(g.s.permanent_at(grunt).unwrap(), effect),
         Duration::Indefinite,
     )
     .unwrap();

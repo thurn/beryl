@@ -2,7 +2,7 @@
 //!
 //! Implements: CR 301.5c, CR 303.4d, CR 701.3, CR 702.5a, CR 702.5c, CR 702.16c, CR 702.16d
 
-use beryl_card::{AbilityKind, Objects, TargetKind, TargetSpec};
+use beryl_card::{AbilityKind, ObjectAbility, Objects, TargetKind, TargetSpec};
 use beryl_kernel::memos::LinkKind;
 
 use crate::card::{Subtype, Types};
@@ -37,7 +37,9 @@ pub(crate) fn may_enchant<L: Layout>(
     if aura == host || is_creature(s, aura) {
         return false;
     }
-    may_enchant_host(s, t, aura, |spec| enchantable(s, t, spec, aura, host))
+    may_enchant_host(s, t, aura, |ability, spec| {
+        enchantable(s, t, spec, aura, host, ability)
+    })
 }
 
 /// Whether the Aura in `aura` is also a creature, which can't enchant anything (CR 303.4d).
@@ -62,7 +64,7 @@ pub(crate) fn may_enchant_player<L: Layout>(
     s.players().contains(player)
         && !is_creature(s, aura)
         && !crate::continuous::rule_change::protected_from_everything(s, t, player)
-        && may_enchant_host(s, t, aura, |spec| {
+        && may_enchant_host(s, t, aura, |_, spec| {
             !spec.put_with_this && crate::casting::player_matches(spec, player, s.controller(aura))
         })
 }
@@ -71,18 +73,17 @@ fn may_enchant_host<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     aura: L::Slot,
-    allows: impl Fn(&TargetSpec) -> bool,
+    allows: impl Fn(ObjectAbility, &TargetSpec) -> bool,
 ) -> bool {
     if s.derived(aura).types.contains(Types::CREATURE) {
         return false;
     }
     s.abilities(t, aura)
         .filter(|(_, ability)| ability.kind() == AbilityKind::Spell)
-        .flat_map(|(_, ability)| {
-            crate::coverage::hit(ability);
-            ability.targets()
+        .all(|(ability, printed)| {
+            crate::coverage::hit(printed);
+            printed.targets().iter().all(|spec| allows(ability, spec))
         })
-        .all(allows)
 }
 
 /// Whether one enchant ability, the target spec of an Aura's spell ability, allows the Aura in
@@ -98,6 +99,7 @@ fn enchantable<L: Layout>(
     spec: &TargetSpec,
     aura: L::Slot,
     host: L::Slot,
+    ability: ObjectAbility,
 ) -> bool {
     let zone = s.object(host).zone();
     let in_zone = match spec.kind {
@@ -116,9 +118,14 @@ fn enchantable<L: Layout>(
         && (!spec.put_with_this
             || s.linked(LinkKind::PutOntoBattlefieldWith, s.object_ref(aura))
                 .contains(host))
-        && spec
-            .filter
-            .matches_x(s, t, host, s.controller(aura), &s.words_of(aura), 0)
+        && spec.filter.matches_x(
+            s,
+            t,
+            host,
+            s.controller(aura),
+            &s.ability_words(aura, ability),
+            0,
+        )
         && !protection::protected(s, t, host, aura)
 }
 

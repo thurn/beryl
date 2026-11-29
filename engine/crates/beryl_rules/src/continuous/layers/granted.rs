@@ -6,11 +6,13 @@
 
 use beryl_kernel::derive::Rederive;
 
-use crate::card::{Ability, GrantIx};
+use crate::card::{Ability, FaceIx, GrantIx};
 use crate::fixed::Full;
 use crate::layout::{Layout, Queue, index};
 use crate::state::{AbilityMask, GrantRef, GrantRow, GrantSource};
 use crate::table::GameTable;
+
+use super::{Applying, Listed, list_static};
 
 /// The most times one recompute runs the layers: once, and again for each time a static
 /// ability granted in layer 6 is found that the run before did not apply ([`Granted`]).
@@ -81,6 +83,33 @@ pub(super) fn granted_layer_effects<L: Layout>(
         }
     }
     Ok(found)
+}
+
+/// Lists the layer effects of the static abilities granted in the previous pass.
+#[cold]
+pub(super) fn list_static_effects<L: Layout>(
+    s: &Rederive<'_, L>,
+    list: &mut Option<Applying<L>>,
+    t: &GameTable,
+    granted: &<L as Layout>::Queue<GrantedTo<L>, 8>,
+) -> Result<(), Full> {
+    let mut listed = Ok(());
+    for &GrantedTo { at, row } in granted.as_slice() {
+        let grant = row.grant_ref();
+        let ability = granted_ability(t, grant);
+        let Some(spec) = ability.layer() else {
+            unreachable!("only granted abilities with a continuous effect are kept");
+        };
+        let on = Listed {
+            at: usize::from(at),
+            order: GRANTED | grant.grant.get(),
+            source: grant.card,
+            face: FaceIx::FRONT,
+            grant_source: Some(row.source),
+        };
+        listed = listed.and(list_static(s, list, on, ability, spec));
+    }
+    listed
 }
 
 /// The ability `grant` names: one of its card's front face's [`crate::card::Face::grants`].
