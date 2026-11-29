@@ -486,10 +486,9 @@ def test_a_source_of_restricted_mana_is_tapped_for_the_mana_beryl_made() -> None
         forge.taps(cast, actions, trace, 0, cards, set())
 
 
-def test_a_source_sacrificed_for_two_mana_is_left_to_forge() -> None:
+def test_forge_replays_the_tap_and_sacrifice_that_paid_for_a_spell() -> None:
     # A land like Svyelunite Temple has {T}: Add {U} and {T}, Sacrifice: Add {U}{U}.
-    # When the trace records amount=1, the harness replays the {T} ability; when amount=2,
-    # it leaves the sacrifice ability to Forge's AI instead of tapping for one mana.
+    # Both abilities produce blue mana. The amount identifies the sacrifice.
     tap: Json = {"parts": [{"action": "Tap", "of": "This"}]}
     sac: Json = {
         "parts": [
@@ -540,7 +539,15 @@ def test_a_source_sacrificed_for_two_mana_is_left_to_forge() -> None:
             ],
         },
     ]
-    assert forge.taps(cast, actions, trace_two, 0, cards, set()) == []
+    assert forge.taps(cast, actions, trace_two, 0, cards, set()) == [
+        {
+            "card": "Temple",
+            "color": "U",
+            "restricted": False,
+            "amount": 2,
+            "sacrifice": True,
+        }
+    ]
 
 
 def test_exact_mana_values_reach_the_harness_with_both_snapshot_references() -> None:

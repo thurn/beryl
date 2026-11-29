@@ -69,17 +69,8 @@ def taps(
             tapped.append(
                 {"card": name, "color": color, "restricted": made["restricted"]}
             )
-        elif (
-            cards.mana_choice(name)
-            and (made := recorded_tap(cards, name, mana)) is not None
-        ):
-            # A source with several mana abilities, as Svyelunite Temple, which can also be
-            # sacrificed for mana: left to Forge's AI it taps other lands than Beryl did, so
-            # the harness replays the tap ability the trace recorded.
-            color = SYMBOLS[cast(str, made["color"])].strip("{}")
-            tapped.append(
-                {"card": name, "color": color, "restricted": made["restricted"]}
-            )
+        elif cards.mana_choice(name) and (tap := recorded_tap(cards, name, mana)):
+            tapped.append(tap)
         elif cards.taps_for_one_mana(name) or (
             land_types_change
             and name in lands
@@ -90,11 +81,34 @@ def taps(
 
 
 def recorded_tap(cards: Cards, name: str, mana: list[JsonObject]) -> JsonObject | None:
-    """The trace's `mana` entry for `name` if it names a mana ability whose only cost is
-    `{T}`, removing it from `mana` so the harness can activate that ability."""
-    for i, m in enumerate(mana):
-        if m["source"] == name and cards.made_text(name, m) is not None:
-            return mana.pop(i)
+    """The recorded ability that tapped the source, with its sacrifice cost if it had one."""
+    index = next((i for i, made in enumerate(mana) if made["source"] == name), None)
+    if index is None:
+        return None
+    made = mana.pop(index)
+    color = SYMBOLS[cast(str, made["color"])].strip("{}")
+    tap = {"card": name, "color": color, "restricted": made["restricted"]}
+    if cards.made_text(name, made) is not None:
+        return tap
+    # Replay a tap that sacrificed its source before Forge pays the rest of the spell.
+    # If the only blue source has to make two mana, tapping the other lands alone
+    # can leave Forge's payment solver unable to cast the spell.
+    cost = {
+        "parts": [
+            {"action": "Tap", "of": "This"},
+            {"action": "Sacrifice", "of": "This"},
+        ]
+    }
+    amount = made.get("amount", 1)
+    produces = {"colors": [made["color"]], "amount": amount}
+    if name not in cards.modal_back and any(
+        a["kind"] == "Mana"
+        and a.get("cost") == cost
+        and a.get("produces") == produces
+        and bool(a.get("restricted")) == made["restricted"]
+        for a in cards.abilities(name)
+    ):
+        return {**tap, "amount": amount, "sacrifice": True}
     return None
 
 

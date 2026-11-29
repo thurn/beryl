@@ -34,6 +34,8 @@ import forge.game.combat.CombatUtil;
 import forge.game.cost.Cost;
 import forge.game.cost.CostExile;
 import forge.game.cost.CostPartWithList;
+import forge.game.cost.CostSacrifice;
+import forge.game.cost.CostTap;
 import forge.game.cost.PaymentDecision;
 import forge.game.keyword.Keyword;
 import forge.game.phase.PhaseHandler;
@@ -1441,8 +1443,8 @@ public final class BerylForgeHarness {
          * of that name this player controls, for mana in the pool. Left to the AI, the payment
          * could tap another source than Beryl did, as Winds of Abandon paid with the only Swamp
          * left no {B} for Drudge Skeletons' regeneration. A tap is a name, or for a source of
-         * restricted mana an object `{"card", "color", "restricted"}` that says which of its
-         * mana abilities made which color, as the trace recorded it. For the others the trace
+         * recorded mana an object naming the color and restriction, plus the amount when
+         * tapping also sacrificed the source. For the others the trace
          * does not say which color a source of several made, so sources of one color go first,
          * and each of several then makes a color the cost still needs, if any.
          */
@@ -1514,7 +1516,18 @@ public final class BerylForgeHarness {
             String color = made.get("color").getAsString();
             boolean restricted = made.get("restricted").getAsBoolean();
             for (Map.Entry<SpellAbility, String> option : options) {
-                forge.game.spellability.AbilityManaPart part = option.getKey().getManaPart();
+                SpellAbility ability = option.getKey();
+                forge.game.spellability.AbilityManaPart part = ability.getManaPart();
+                boolean sacrifice = ability.getPayCosts().getCostParts().stream()
+                        .anyMatch(cost -> cost instanceof CostSacrifice && cost.payCostFromSource());
+                if (sacrifice != made.has("sacrifice")) {
+                    continue;
+                }
+                if (sacrifice && (ability.getPayCosts().getCostParts().size() != 2
+                        || !ability.getPayCosts().hasSpecificCostType(CostTap.class)
+                        || !ability.getParamOrDefault("Amount", "1").equals(made.get("amount").getAsString()))) {
+                    continue;
+                }
                 boolean kind = part.getManaRestrictions().isEmpty() != restricted;
                 if (kind && (option.getValue().equals(color) || part.isAnyMana() && !color.equals("C"))) {
                     return Map.entry(option.getKey(), color);
