@@ -14,7 +14,9 @@ use self::cost::cost_value;
 use self::dynamic::{ChangedFace, CustomPlate};
 
 use beryl_protocol::card_records::{CardEntry, CardFace, CardRecords, PrintingIx};
-use beryl_protocol::protocol::{ObjectView, PlayerView, StackItem, ZoneName};
+use beryl_protocol::protocol::{
+    ObjectView, PlayerView, StackItem, ZoneName, is_activated_ability_paragraph,
+};
 
 use kit_ui::input::{AssetReady, FaceId, FaceSize};
 
@@ -470,23 +472,13 @@ pub fn name_hash(name: &str) -> u64 {
     hash
 }
 
-/// Whether `paragraph` of a face's rules text says a triggered ability (it begins "When",
-/// "Whenever" or "At", or its reminder text says one, as offspring's does) or an activated one:
-/// a cost and a colon before any reminder text, or a keyword whose reminder text has a colon
-/// outside quotes, as "Cycling {2} ({2}, Discard this card: Draw a card.)" does but a Treasure's
-/// quoted ability and a basic land's bare "({T}: Add {U}.)" do not. The session counts ability
-/// paragraphs the same way.
+/// Whether `paragraph` of a face's rules text supplies a triggered or activated ability plate.
+/// Triggered abilities begin "When", "Whenever" or "At", or appear in a keyword's reminder
+/// text, as offspring's trigger does.
 #[must_use]
 pub fn says_ability(paragraph: &str, triggered: bool) -> bool {
     if !triggered {
-        let (before, reminder) = paragraph.split_once('(').unwrap_or((paragraph, ""));
-        let unquoted = || {
-            reminder
-                .split(['"', '“', '”'])
-                .step_by(2)
-                .any(|p| p.contains(':'))
-        };
-        return before.contains(':') || (!before.trim().is_empty() && unquoted());
+        return is_activated_ability_paragraph(paragraph);
     }
     let begins = ["When", "Whenever", "At"].iter().any(|word| {
         paragraph

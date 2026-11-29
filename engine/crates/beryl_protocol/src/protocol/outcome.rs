@@ -77,3 +77,25 @@ pub enum AbilityClass {
     /// A static ability, one that creates a replacement effect included.
     Static,
 }
+
+/// Whether a printed paragraph supplies an activated ability for a protocol ability reference.
+/// The session uses this when deciding whether to send rendered rules text. The client uses
+/// it when building the ability plate that the reference identifies.
+///
+/// [CR 602.1] describes the format as "[Cost]: [Effect.] [Activation instructions (if any).]"
+/// A colon in a keyword's unquoted reminder text also counts, as in "Cycling {2} ({2}, Discard
+/// this card: Draw a card.)" ([CR 702.29a]). A bare parenthetical or a quoted activation inside
+/// reminder text supplies no plate.
+///
+/// [CR 602.1]: https://yawgatog.com/resources/magic-rules/#R6021
+/// [CR 702.29a]: https://yawgatog.com/resources/magic-rules/#R70229a
+#[must_use]
+pub fn is_activated_ability_paragraph(paragraph: &str) -> bool {
+    let (before, reminder) = paragraph.split_once('(').unwrap_or((paragraph, ""));
+    before.contains(':')
+        || (!before.trim().is_empty()
+            && reminder
+                .split(['"', '\u{201c}', '\u{201d}'])
+                .step_by(2)
+                .any(|part| part.contains(':')))
+}

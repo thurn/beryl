@@ -18,6 +18,7 @@ use beryl_card::render::{
 use beryl_card_store::STORE;
 use beryl_engine::card::{CastingOption, FaceAbility, FaceIx, Words};
 use beryl_engine::{CardId, GameTable};
+use beryl_protocol::protocol::is_activated_ability_paragraph;
 
 use super::outcome::ability_ref;
 use super::{AbilityClass, AbilityRef};
@@ -137,15 +138,16 @@ fn printed_text(name: &str) -> Option<String> {
         .and_then(|face| face.oracle_text)
 }
 
-/// How many paragraphs of `text` say an ability of `at`'s kind, as the UI counts them
-/// (`ui/src/game/faces.ts`, `abilityParagraph` and `paragraphOf`).
+/// How many printed paragraphs of `text` say an ability of `at`'s kind.
 fn paragraphs(text: &str, at: AbilityRef) -> usize {
     text.split('\n')
         .filter(|&p| match at.kind {
             AbilityClass::Triggered => says_triggered(p),
-            AbilityClass::Activated => says_activated(p),
+            AbilityClass::Activated => is_activated_ability_paragraph(p),
             AbilityClass::Static => {
-                (p.ends_with('.') || p.ends_with(".)")) && !says_triggered(p) && !says_activated(p)
+                (p.ends_with('.') || p.ends_with(".)"))
+                    && !says_triggered(p)
+                    && !is_activated_ability_paragraph(p)
             }
         })
         .count()
@@ -166,27 +168,6 @@ fn says_triggered(p: &str) -> bool {
             .any(|w| has_word(rest, w))
     });
     lead || reminder
-}
-
-/// Whether paragraph `p` says an activated ability
-/// ([CR 602.1](https://yawgatog.com/resources/magic-rules/#R6021)): "Activated abilities have
-/// a cost and an effect. They are written as '[Cost]: [Effect.] [Activation instructions (if
-/// any).]'", a colon outside reminder text. A keyword whose reminder text has a colon outside
-/// quotation marks counts too, as cycling's does
-/// ([CR 702.29a](https://yawgatog.com/resources/magic-rules/#R70229a): "Cycling is an
-/// activated ability that functions only while the card with cycling is in a player's hand.
-/// 'Cycling [cost]' means '[Cost], Discard this card: Draw a card.'"). A basic land's bare
-/// "({T}: Add {U}.)" and a Treasure's quoted ability do not. The client counts paragraphs the
-/// same way (`game_art::faces::says_ability`).
-fn says_activated(p: &str) -> bool {
-    let (before, reminder) = p.split_once('(').unwrap_or((p, ""));
-    let unquoted = || {
-        reminder
-            .split(['"', '\u{201c}', '\u{201d}'])
-            .step_by(2)
-            .any(|part| part.contains(':'))
-    };
-    before.contains(':') || (!before.trim().is_empty() && unquoted())
 }
 
 /// Whether `text` holds `word` as a whole word.
