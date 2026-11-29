@@ -1205,5 +1205,10 @@
     "label": "Reverted landings can go to another eligible worker after ten minutes without a claim. On 2026-11-29 two reverted product tickets waited more than 29 hours combined while Ignite routed them only to the provider that held their transcripts.",
     "metric": "bead.lead-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Ignite records stopped gates so delivery patrols can find lost time, and seven tuning checks that shared a stale effect fixture were switched off after a false revert cost 46 minutes.",
+    "metric": "bead.lead-minutes",
+    "expect": "down"
   }
 ]

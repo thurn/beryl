@@ -1547,8 +1547,9 @@ Rules for cores:
   to the innermost wait, so the causes add up to the time spent waiting. The
   causes are `cores`, `tree-copy`, `tree-cleanup`, `lease-build`, `build-slot`,
   `disk-space`, `build-queue`, `landing-tree`, `lock` and `other`
-  (`steps::waited::cause`). Before these records, a landing's waits were visible
-  only while they lasted, and its summary counted them as listing.
+  (`steps::waited::cause`). The host records actual waits while managing a
+  build. The verb process's mirrored “building” status is excluded from wait
+  totals so that time spent compiling does not appear under `other`.
 
 - A quick command starts at once on one core, without waiting for a grant: one
   whose last five or more runs each used under 2 CPU-seconds, that needs no
@@ -5258,6 +5259,12 @@ to the hub as they are made:
   have their own phases, such as `listing` and `planning`. Comparison checks at
   the landing's base have the phase `baseline`. These intervals overlap child
   commands and waits, so use their interval union to measure coverage.
+- The `verb-timing` source records when a ticket's `land`, `check`, `test`,
+  `run` or `sync` handle started and finished, even when a stop leaves no gate
+  summary. The JSON includes `handle`, `session`, `ticket`, `started`, `at`,
+  `wall_s` and whether a stop was requested. To measure time between commands,
+  take the union of these intervals with the gate and command intervals before
+  subtracting them from elapsed landing time.
 - These records replace the run log, the log of CPU leases, Enact's lock log and
   the CPU sampler as sources for `just efficiency`.
 - The model's tokens and dollars still come from each provider's session

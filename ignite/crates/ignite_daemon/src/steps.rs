@@ -210,13 +210,17 @@ impl Activity {
 
     /// Records the end of the work and wakes everyone waiting for it.
     pub fn finish(&self) {
-        if !self.is_finished() {
-            waited::finished(self);
-        }
         let mut state = lock(&self.state);
+        if state.finished {
+            return;
+        }
+        let timing = waited::finished(self, &mut state);
         state.finished = true;
         state.observers.clear();
         drop(state);
+        if let Some(timing) = timing {
+            waited::emit(timing);
+        }
         self.changed.notify_all();
     }
 

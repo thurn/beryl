@@ -127,7 +127,7 @@ impl Daemon {
                 base.machine.clone(),
                 base.clock.clone(),
             )
-            .wait_records(base.options.version.clone()),
+            .verb_records(base.options.version.clone()),
         );
         let ctx = Context {
             config: base.config.clone(),

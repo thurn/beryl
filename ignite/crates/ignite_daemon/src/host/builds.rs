@@ -22,12 +22,13 @@ use ignite_core::traits::{BuildFor, Builds, Error, Result};
 use super::{Host, Pending};
 use crate::handles::lock;
 use crate::server::Context;
+use crate::steps::waited::BUILDING_PREFIX;
 
 impl Host {
     pub(super) fn build(self: &Arc<Self>, ctx: &Context, call: Build) -> Result<BuildReply> {
         let handle = call.handle.clone();
         let id = call.request_id.clone();
-        let what = format!("building {} in {}", call.product, call.tree);
+        let what = format!("{BUILDING_PREFIX}{} in {}", call.product, call.tree);
         self.build_call(ctx, &handle, &id, what, move |builds| {
             let who = BuildFor::from(call.who);
             Ok(builds

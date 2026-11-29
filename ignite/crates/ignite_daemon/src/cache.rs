@@ -229,14 +229,15 @@ impl ResultCache {
         }
     }
 
-    /// What the daemon does with each finished verb's waits ([`crate::steps::waited`]): one
-    /// record per cause, verb `wait`, the cause as its family and the seconds as its wall time,
-    /// sent to the hub or queued like any other record.
-    pub fn wait_records(
+    /// Records elapsed time for ticket verbs, including interrupted gates, and preserves the
+    /// existing wait records. The full spans overlap builds and checks, so keep them outside
+    /// command-cost records.
+    pub fn verb_records(
         self,
         ignite: String,
-    ) -> Box<dyn Fn(crate::steps::waited::Waited) + Send + Sync> {
+    ) -> Box<dyn Fn(crate::steps::waited::FinishedVerb) + Send + Sync> {
         Box::new(move |waited| {
+            self.record_verb(&waited, &ignite);
             for (cause, seconds) in &waited.by {
                 self.record(&Record {
                     machine: self.machine.clone(),
@@ -262,6 +263,31 @@ impl ResultCache {
                 });
             }
         })
+    }
+
+    fn record_verb(&self, waited: &crate::steps::waited::FinishedVerb, ignite: &str) {
+        if let (Some(ticket), Some(handle)) = (&waited.work.ticket, &waited.handle)
+            && matches!(
+                waited.verb.as_str(),
+                "land" | "check" | "test" | "run" | "sync"
+            )
+        {
+            self.queue_metrics(
+                "verb-timing",
+                vec![serde_json::json!({
+                    "ticket": ticket,
+                    "handle": handle,
+                    "session": waited.work.session,
+                    "tree": waited.work.tree,
+                    "verb": waited.verb,
+                    "started": waited.started,
+                    "at": waited.at,
+                    "wall_s": waited.at.seconds_since(waited.started).max(0.0),
+                    "stop_requested": waited.stop_requested,
+                    "ignite": ignite,
+                })],
+            );
+        }
     }
 
     /// Reports a run's flakes together, or queues the batch if the hub cannot take it.
@@ -502,6 +528,47 @@ mod tests {
             MachineId::new("m-1").unwrap(),
             Arc::new(FakeClock::new(Timestamp::EPOCH)),
         )
+    }
+
+    #[test]
+    fn a_stopped_check_has_a_verb_span_even_without_a_wait_or_gate_summary() {
+        use ignite_core::ids::{Handle, TicketId};
+
+        use crate::steps::{Work, waited::FinishedVerb};
+
+        let hub = Arc::new(FakeHub::default());
+        let cache = cache(&hub);
+        let started = Timestamp::EPOCH.plus_seconds(10.0);
+        let at = started.plus_seconds(2700.0);
+        cache.record_verb(
+            &FinishedVerb {
+                verb: "check".to_owned(),
+                work: Work {
+                    ticket: Some(TicketId::new("t.1").unwrap()),
+                    ..Work::default()
+                },
+                handle: Some(Handle::new("C-1").unwrap()),
+                started,
+                at,
+                stop_requested: true,
+                by: Vec::new(),
+            },
+            "version",
+        );
+        outbox::flush(&cache.conn(), hub.as_ref()).unwrap();
+        let imports = hub.metrics_imports();
+        assert_eq!(imports.len(), 1);
+        let import = &imports[0];
+        assert_eq!(import.source, "verb-timing");
+        assert_eq!(import.rows.len(), 1);
+        let row = &import.rows[0];
+        assert_eq!(row["ticket"], "t.1");
+        assert_eq!(row["handle"], "C-1");
+        assert_eq!(row["verb"], "check");
+        assert_eq!(row["started"], started.to_string());
+        assert_eq!(row["at"], at.to_string());
+        assert_eq!(row["wall_s"], serde_json::json!(2700.0));
+        assert_eq!(row["stop_requested"], true);
     }
 
     #[test]

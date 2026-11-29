@@ -11,9 +11,14 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
+use ignite_core::ids::Handle;
 use ignite_core::time::Timestamp;
 
-use super::{Activity, Kind, Wait, Work, lock};
+use super::{Activity, Kind, State, Stop, Wait, Work, lock};
+
+/// The host's status reply while a managed build is in flight. The host records its
+/// actual waits separately. Time spent compiling must not count as waiting.
+pub(crate) const BUILDING_PREFIX: &str = "building ";
 
 /// The seconds a piece of work has spent in each cause of waiting so far.
 #[derive(Default)]
@@ -26,7 +31,9 @@ impl Tally {
     /// Charges the time since the last change to the innermost of `waits`, which are about to
     /// change. Call it before every change to an activity's waits.
     pub(super) fn charge(&mut self, waits: &[Wait], now: Timestamp) {
-        if let (Some(since), Some(innermost)) = (self.since, waits.last()) {
+        if let (Some(since), Some(innermost)) = (self.since, waits.last())
+            && !(innermost.mirrored && innermost.what.starts_with(BUILDING_PREFIX))
+        {
             *self
                 .by
                 .entry(cause(&innermost.what, innermost.cores))
@@ -64,46 +71,54 @@ pub fn cause(what: &str, cores: bool) -> &'static str {
     }
 }
 
-/// What a finished verb waited for.
+/// When a verb ran and what it waited for.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Waited {
+pub struct FinishedVerb {
     pub verb: String,
     pub work: Work,
+    pub handle: Option<Handle>,
+    pub started: Timestamp,
     pub at: Timestamp,
+    pub stop_requested: bool,
     /// Seconds by cause, each over zero, in name order.
     pub by: Vec<(&'static str, f64)>,
 }
 
-type Sink = Box<dyn Fn(Waited) + Send + Sync>;
+type Sink = Box<dyn Fn(FinishedVerb) + Send + Sync>;
 
 static SINK: OnceLock<Sink> = OnceLock::new();
 
-/// Sends every finished verb's waits to `sink`. The daemon sets it once, at start.
+/// Sends completed verb timing to `sink`. The daemon sets it once, at start.
 pub fn send_to(sink: Sink) {
     let _ = SINK.set(sink);
 }
 
-/// Hands a finished verb's waits to the sink, if there is one and the verb waited.
-pub(super) fn finished(activity: &Activity) {
+/// Takes the timing while the activity's state is locked, before ending it.
+pub(super) fn finished(activity: &Activity, state: &mut State) -> Option<FinishedVerb> {
     let Kind::Verb(verb) = &activity.kind else {
-        return;
+        return None;
     };
+    SINK.get()?;
     let now = activity.clock.now();
-    let (work, by) = {
-        let mut state = lock(&activity.state);
-        let state = &mut *state;
-        state.waited.charge(&state.waits, now);
-        let by = std::mem::take(&mut state.waited.by);
-        (state.work.clone(), by)
-    };
-    let by: Vec<_> = by.into_iter().filter(|(_, s)| *s >= 0.5).collect();
-    if let (Some(sink), false) = (SINK.get(), by.is_empty()) {
-        sink(Waited {
-            verb: verb.clone(),
-            work,
-            at: now,
-            by,
-        });
+    state.waited.charge(&state.waits, now);
+    let by = std::mem::take(&mut state.waited.by)
+        .into_iter()
+        .filter(|(_, s)| *s >= 0.5)
+        .collect();
+    Some(FinishedVerb {
+        verb: verb.clone(),
+        work: state.work.clone(),
+        handle: state.handle.clone(),
+        started: activity.started,
+        at: now,
+        stop_requested: state.stop == Stop::Asked,
+        by,
+    })
+}
+
+pub(super) fn emit(finished: FinishedVerb) {
+    if let Some(sink) = SINK.get() {
+        sink(finished);
     }
 }
 
@@ -227,5 +242,25 @@ mod tests {
             assert_eq!(cause(what, false), expected, "{what}");
         }
         assert_eq!(cause("anything", true), "cores");
+    }
+
+    #[test]
+    fn a_mirrored_build_only_charges_time_the_host_spent_waiting() {
+        let clock = Arc::new(FakeClock::new(Timestamp::from_millis(0)));
+        let steps = Steps::new(clock.clone());
+        let check = steps.begin(Kind::Verb("check".to_owned()), Work::default());
+        let _entered = check.enter();
+        let building = ["building client in tree-01".to_owned()];
+        check.report(None, &building, None, None);
+        clock.advance(30.0);
+        let queue = waiting("the build of cli in tree-01 to finish before building client");
+        check.report(None, &building, None, None);
+        clock.advance(20.0);
+        drop(queue);
+        clock.advance(60.0);
+        check.report(None, &[], None, None);
+        let by = &lock(&check.state).waited.by;
+        assert_eq!(by.len(), 1);
+        assert_eq!(by.get("build-queue"), Some(&20.0));
     }
 }
