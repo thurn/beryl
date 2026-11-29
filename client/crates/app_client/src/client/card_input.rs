@@ -1,8 +1,8 @@
 //! Delivers released table cards to the manual table, prompt or inspector.
 
 use beryl_protocol::prompt::{Click, ShapeBody};
-use beryl_protocol::protocol::{ObjectId, Side, ZoneName};
-use beryl_protocol::script::Subject;
+use beryl_protocol::protocol::{DecisionId, ObjectId, Side, ZoneName};
+use beryl_protocol::script::{OwnStep, Subject};
 use glam::Vec2;
 
 use super::{
@@ -16,6 +16,7 @@ use game_manual::features::table::Change;
 use game_play::pointer::rows::scroller_of;
 use game_table::table::Place;
 use game_table::table::Scroller;
+use kit_base::pose::Curve;
 use kit_frame::frame::Place as FramePlace;
 use kit_scene::input::{Direction, Target};
 use kit_ui::element::Action;
@@ -29,14 +30,26 @@ pub(super) enum Hold {
     Horizontal,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct Arrange {
+    version: (DecisionId, u32),
+    from: usize,
+}
+
 impl Client {
     /// Gives the captured card every move after pickup, wherever the pointer goes.
     pub(super) fn held_card_point(&mut self, point: &ScenePoint) -> bool {
-        let Control::Card(hold) = self.routes.control else {
+        let Control::Card(hold, arrange) = self.routes.control else {
             return false;
         };
         if !point.captured {
             return false;
+        }
+        if let Some(arrange) = arrange
+            && self.order_version() != Some(arrange.version)
+        {
+            self.cancel_gesture();
+            return true;
         }
         let pointer = point.pointer;
         if let Some(drag) = point.drag
@@ -53,11 +66,17 @@ impl Client {
                         Hold::Horizontal => drag.direction == Direction::Horizontal,
                     }))
         {
+            if arrange.is_some() && self.features.prompts.waiting_for_reply() {
+                self.cancel_gesture();
+                return true;
+            }
             let table_now = self.features.bug().table_time(self.now);
             self.show.carry_card(slot, pointer.position, table_now);
             self.routes.scrolling.cancel();
             self.layer.point_at(None, None);
-            if pointer.phase == PointerPhase::Move {
+            if let Some(arrange) = arrange {
+                self.arrange_card(point, slot, arrange);
+            } else if pointer.phase == PointerPhase::Move {
                 if self.features.screen == Screen::Table {
                     self.follow_landing(point);
                 }
@@ -71,6 +90,66 @@ impl Client {
             return true;
         }
         false
+    }
+
+    pub(super) fn order_version(&self) -> Option<(DecisionId, u32)> {
+        let prompt = self.features.prompts.current()?;
+        prompts::ordered_cards(prompt)?;
+        Some((self.features.prompts.decision()?, prompt.revision))
+    }
+
+    fn arrange_from(&self, slot: usize) -> Option<Arrange> {
+        let cards = prompts::ordered_cards(self.features.prompts.current()?)?;
+        let from = cards.iter().position(|card| usize::from(card.0) == slot)?;
+        Some(Arrange {
+            version: self.order_version()?,
+            from,
+        })
+    }
+
+    fn arrange_card(&mut self, point: &ScenePoint, slot: usize, arrange: Arrange) {
+        let pointer = point.pointer;
+        let target = (!point.on_screen())
+            .then(|| self.show.table().tray_order_slot(pointer.position))
+            .flatten();
+        self.preview_order(target.map(|to| (arrange.from, to)));
+        if pointer.phase != PointerPhase::Up {
+            return;
+        }
+        self.routes.control = Control::None;
+        self.release_card_motion(Some(pointer.position));
+        if let Some(to) = target.filter(|&to| to != arrange.from)
+            && let Ok(slot) = u16::try_from(slot)
+            // The protocol counts slots before taking the moving card out of the row.
+            && let Ok(at) = u16::try_from(to + usize::from(to > arrange.from))
+        {
+            self.click(Click::Drop {
+                on: Subject::Object {
+                    slot: ObjectId(slot),
+                },
+                pile: 1,
+                at,
+            });
+        }
+    }
+
+    /// Uses the tray's existing sort motion whenever the drag crosses into another slot.
+    pub(super) fn preview_order(&mut self, moving: Option<(usize, usize)>) {
+        let sort = OwnStep::TrayLifts { sorted: true };
+        let (length, curve) = self
+            .step_timings
+            .entries
+            .iter()
+            .find(|entry| entry.step == sort)
+            .map_or((0, Curve::EASE_OUT), |entry| {
+                (
+                    (entry.timing.duration * 1_000_000.0) as u64,
+                    game_play::named_curve(entry.timing.curve),
+                )
+            });
+        let now = self.features.bug().table_time(self.now);
+        self.show
+            .preview_tray_order(moving, (now, now.saturating_add(length)), curve);
     }
 
     pub(super) fn release_card_motion(&mut self, at: Option<Vec2>) {
@@ -114,8 +193,9 @@ impl Client {
                 (true, true) => Hold::Vertical,
                 (true, false) => Hold::Drag,
             };
-            self.routes.control = Control::Card(hold);
-        } else if matches!(self.routes.control, Control::Card(_))
+            let arrange = in_tray.then(|| self.arrange_from(slot)).flatten();
+            self.routes.control = Control::Card(hold, arrange);
+        } else if matches!(self.routes.control, Control::Card(_, None))
             && point.drag.is_none()
             && let Some(Target {
                 node: Node::Card(slot),

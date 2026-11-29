@@ -2,9 +2,32 @@
 
 use super::Client;
 use app_screens::screens::Screen;
+use beryl_protocol::{SessionError, prompt::ClickReply};
 use game_hud::hud::{counts, notices};
 
 impl Client {
+    pub(super) fn take_click_reply(&mut self, reply: Result<ClickReply, SessionError>) {
+        let order = self.order_version();
+        let Ok(reply) = reply else {
+            self.features.prompts.rejected(&mut self.show);
+            if order.is_some() {
+                self.preview_order(None);
+            }
+            return;
+        };
+        if self
+            .features
+            .prompts
+            .reply(reply, self.views, &mut self.show)
+        {
+            if order.is_some() && order == self.order_version() {
+                self.preview_order(None);
+            }
+            self.prepare_counts();
+            self.show_screen();
+        }
+    }
+
     /// Plays prompt-owned steps and tracks the pointer's aiming arrows.
     pub(super) fn advance_prompt(&mut self, table_now: u64) {
         let mouse = self.table_mouse();

@@ -35,6 +35,17 @@ impl Show {
         self.table.lift(held, poses, over, curve);
     }
 
+    /// Slides the other cards into the order proposed by a dragged card.
+    pub fn preview_tray_order(
+        &mut self,
+        moving: Option<(usize, usize)>,
+        over: (u64, u64),
+        curve: Curve,
+    ) {
+        self.table
+            .preview_tray_order(moving, self.pointer.held(), over, curve);
+    }
+
     /// Applies a scroll offset to the tray's grid.
     pub fn scroll_tray(&mut self, grid: usize, offset: f32) {
         self.table.scroll_tray(grid, offset);

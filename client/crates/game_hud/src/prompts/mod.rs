@@ -35,7 +35,7 @@ use beryl_protocol::protocol::{ObjectId, PlayerView, ZoneName};
 use beryl_protocol::script::{Arrow, Mark, OwnStep, OwnTimings, StepTiming, Subject, Verb};
 
 pub use bar::title as prompt_title;
-pub use tray::Piles;
+pub use tray::{Piles, ordered_cards};
 
 use crate::hud::HudIn;
 use game_play::light::{ArrowSpan, Lit, MarkSpan, Span};

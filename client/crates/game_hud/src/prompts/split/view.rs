@@ -21,7 +21,7 @@
 //! pointer through to the cards in it: the web's translucent fill would cover them.
 
 use crate::prompts::{Piles, tray};
-use beryl_protocol::prompt::{PlaceName, PromptView, ShapeBody};
+use beryl_protocol::prompt::{PromptView, ShapeBody};
 use glam::Vec2;
 
 use crate::hud::HudIn;
@@ -52,8 +52,7 @@ pub(super) fn view(prompt: &PromptView, input: &HudIn, bar: Element) -> Element 
     };
     let edged = !held.put_back();
     // The one pile left to order on the library (`Pile::cards`).
-    let ordered = matches!(&piles[..], [first, second] if first.closed && first.cards.is_empty()
-        && matches!(second.place, Some(PlaceName::Top | PlaceName::OnTop | PlaceName::Bottom)));
+    let ordered = tray::ordered_cards(prompt).is_some();
     let boxes = tray_boxes(&held.held(None), space, size);
     let ends = (boxes.first().filter(|_| ordered)).map(|area| {
         let at = Vec2::new(area.x, area.y + area.height + space.gap / per_point);

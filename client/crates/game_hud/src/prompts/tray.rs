@@ -33,6 +33,28 @@ pub struct Piles<'a> {
     kind: Kind,
 }
 
+/// The library row of an Order Cards prompt, in screen order from left to right.
+#[must_use]
+pub fn ordered_cards(prompt: &PromptView) -> Option<&[ObjectId]> {
+    let ShapeBody::Split { piles } = &prompt.body else {
+        return None;
+    };
+    match &piles[..] {
+        [first, second]
+            if first.closed
+                && first.cards.is_empty()
+                && !second.closed
+                && matches!(
+                    second.place,
+                    Some(PlaceName::Top | PlaceName::OnTop | PlaceName::Bottom)
+                ) =>
+        {
+            Some(&second.cards)
+        }
+        _ => None,
+    }
+}
+
 /// How a tray of piles is laid out (`TrayKind`), without a fan's order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {

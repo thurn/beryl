@@ -6,7 +6,7 @@ use beryl_protocol::protocol::{ObjectId, ZoneName};
 use glam::Vec2;
 
 use super::Client;
-use super::card_input::Hold;
+use super::card_input::{Arrange, Hold};
 use super::carry::Carry;
 use app_screens::screens::{Screen, Sheet, slider_level, slider_to};
 use game_hud::inspect::Viewed;
@@ -73,7 +73,7 @@ pub(super) enum Control {
     None,
     Slider(ElementId),
     Field(ElementId),
-    Card(Hold),
+    Card(Hold, Option<Arrange>),
     Order(Carry),
 }
 
@@ -378,7 +378,12 @@ impl Client {
         self.routes.action = None;
         match std::mem::take(&mut self.routes.control) {
             Control::Order(carry) if carry.lifted => self.put_item_down(),
-            Control::Card(_) => self.release_card_motion(None),
+            Control::Card(_, arrange) => {
+                if arrange.is_some() && self.show.pointer().held().is_some() {
+                    self.preview_order(None);
+                }
+                self.release_card_motion(None);
+            }
             Control::Field(_) => {
                 self.edit(Edit::Up);
             }

@@ -5,7 +5,7 @@
 use beryl_protocol::protocol::{ObjectId, PlayerView};
 
 use super::scene::SceneObject;
-use super::tray_layout::{Held, TrayArrangement, TrayPoses, tray_poses};
+use super::tray_layout::{Held, TrayArrangement, TrayKind, TrayPoses, tray_poses};
 use super::{Placement, Rest, Table};
 use kit_base::pose::between;
 use kit_base::pose::{Curve, Pose};
@@ -57,6 +57,8 @@ pub(crate) struct TrayMotion {
     curve: Curve,
     /// Whether the cards are going back out of the tray.
     leaving: bool,
+    /// The cards are sliding within the tray, above its shade.
+    pub(super) reordering: bool,
     /// The cards the tray let go that a script took over, which wait where the tray held them
     /// up until their own step carries them on (`Show::hand_over_tray`).
     handed: Vec<usize>,
@@ -87,6 +89,7 @@ impl TrayMotion {
             letting: Vec::with_capacity(OBJECTS),
             curve: Curve::EASE_OUT,
             leaving: false,
+            reordering: false,
             handed: Vec::with_capacity(OBJECTS),
             now: 0,
         }
@@ -227,10 +230,74 @@ impl Table {
         tray_poses(held, self.layout().tray, self.camera())
     }
 
+    /// Moves the other cards around a dragged card's proposed slot. The prompt's order
+    /// stays in `held` until its reply. Passing no move brings that order back.
+    pub fn preview_tray_order(
+        &mut self,
+        moving: Option<(usize, usize)>,
+        carried: Option<usize>,
+        over: (u64, u64),
+        curve: Curve,
+    ) {
+        let Some(held) = self
+            .held
+            .as_ref()
+            .filter(|held| held.kind == TrayKind::SingleBox)
+        else {
+            return;
+        };
+        let [cards] = held.piles.as_slice() else {
+            return;
+        };
+        let unchanged = if let Some((from, to)) = moving {
+            cards
+                .get(from)
+                .zip(self.tray.poses.get(to))
+                .is_some_and(|(card, pose)| *card == pose.0)
+        } else {
+            cards
+                .iter()
+                .copied()
+                .eq(self.tray.poses.iter().map(|(card, _)| *card))
+        };
+        if unchanged {
+            return;
+        }
+        let mut preview = held.clone();
+        if let Some((from, to)) = moving {
+            let cards = &mut preview.piles[0];
+            if from >= cards.len() || to >= cards.len() {
+                return;
+            }
+            let card = cards.remove(from);
+            cards.insert(to, card);
+        }
+        let poses = self.tray_poses(&preview);
+        self.move_tray(poses, over, curve, true, carried);
+    }
+
     /// Holds up the cards of `held`, each going from where it is drawn now to its place in
     /// `poses` (from `tray_poses`) over `over`, in nanoseconds since the client started, eased
     /// by `curve`. A put-back's library is drawn there at once. Allocates nothing.
     pub fn lift(&mut self, held: Held, poses: TrayPoses, over: (u64, u64), curve: Curve) {
+        // An accepted drop already has its destinations in the preview.
+        if !self.tray.reordering
+            || held.kind != TrayKind::SingleBox
+            || self.tray.poses != poses.cards
+        {
+            self.move_tray(poses, over, curve, false, None);
+        }
+        self.held = Some(held);
+    }
+
+    fn move_tray(
+        &mut self,
+        poses: TrayPoses,
+        over: (u64, u64),
+        curve: Curve,
+        reordering: bool,
+        carried: Option<usize>,
+    ) {
         let TrayPoses {
             cards: poses,
             library,
@@ -242,8 +309,13 @@ impl Table {
                 continue;
             };
             let drawn = self.tray_drawn(slot, object);
-            self.tray.starts(slot, drawn);
-            if let Some(zone) = self.tray.zone.get_mut(slot) {
+            // The pointer poses the card while it is held and after it is released.
+            if carried != Some(slot) && (!reordering || drawn != pose) {
+                self.tray.starts(slot, drawn);
+            }
+            if !self.in_tray(slot)
+                && let Some(zone) = self.tray.zone.get_mut(slot)
+            {
                 *zone = Some((object.pose, object.visible));
             }
             object.pose = pose;
@@ -251,7 +323,6 @@ impl Table {
             self.objects.cards[slot] = Some(object);
         }
         self.tray.movement += 1;
-        self.held = Some(held);
         self.tray.poses = poses;
         self.tray.library = library;
         self.tray.set_arrangement(arrangement);
@@ -259,6 +330,7 @@ impl Table {
         self.tray.waiting = None;
         self.tray.curve = curve;
         self.tray.leaving = false;
+        self.tray.reordering = reordering;
         self.tray.handed.clear();
     }
 
@@ -314,6 +386,7 @@ impl Table {
         self.tray.waiting = Some(Wait { length, script });
         self.tray.curve = curve;
         self.tray.leaving = true;
+        self.tray.reordering = false;
     }
 
     /// The number of the script whose start places the let-go of the tray's cards, while one

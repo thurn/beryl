@@ -55,6 +55,7 @@ mod manual_viewer;
 mod notices;
 mod object_states;
 mod orb;
+mod order_touch;
 mod own;
 mod piles;
 mod pointer;

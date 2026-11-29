@@ -43,7 +43,7 @@ fn client(update: GameUpdate) -> Client {
 }
 
 /// `client` in a window of `size` with the safe area `safe_area`.
-fn client_in(update: GameUpdate, size: Size, safe_area: Insets) -> Client {
+pub(super) fn client_in(update: GameUpdate, size: Size, safe_area: Insets) -> Client {
     let message = fixture_message(&[FixtureMessage::game_update(&update)], TokenMakers::NONE);
     let records = Recording(vec![message])
         .card_records()
@@ -97,7 +97,7 @@ fn object(slot: usize) -> Subject {
 }
 
 /// Finger `id` at `at`.
-fn finger(id: u8, phase: PointerPhase, at: Vec2) -> Input {
+pub(super) fn finger(id: u8, phase: PointerPhase, at: Vec2) -> Input {
     Input::Device(DeviceInput::Pointer(Pointer {
         id,
         kind: PointerKind::Touch,

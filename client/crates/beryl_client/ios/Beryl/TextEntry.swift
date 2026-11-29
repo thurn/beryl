@@ -5,12 +5,19 @@
 
 import UIKit
 
+/// The Metal view handles touches for the visible field and the table beneath it.
+private final class TextEntryView: UITextView {
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        false
+    }
+}
+
 /// An invisible text view that holds the edited field's contents while the keyboard is up. It
 /// hands the whole contents to the library after each change, as `beryl_client_text` takes
 /// them, and Return to it as the Enter key, so that the library's field decides whether Return
 /// starts a new line or submits.
 final class TextEntry: NSObject, UITextViewDelegate {
-    let view = UITextView(frame: .zero)
+    let view: UITextView = TextEntryView(frame: .zero)
     /// Called with the field's whole new contents.
     var onText: ((String) -> Void)?
     /// Called when Return is pressed.

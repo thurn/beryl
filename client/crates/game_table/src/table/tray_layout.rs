@@ -417,13 +417,17 @@ pub fn landing(
 }
 
 impl TrayArrangement {
-    pub fn landing(&self, held: &Held, point: Vec2, carried: ObjectId) -> Option<(usize, usize)> {
-        let pile = self.boxes.iter().position(|area| {
+    pub(super) fn pile_at(&self, point: Vec2) -> Option<usize> {
+        self.boxes.iter().position(|area| {
             area.width > 0.0
                 && area.height > 0.0
                 && (area.x..=area.x + area.width).contains(&point.x)
                 && (area.y..=area.y + area.height).contains(&point.y)
-        })?;
+        })
+    }
+
+    pub fn landing(&self, held: &Held, point: Vec2, carried: ObjectId) -> Option<(usize, usize)> {
+        let pile = self.pile_at(point)?;
         let view = &self.grids[pile].view;
         let viewport = view.region();
         if viewport.width <= 0.0 || viewport.height <= 0.0 {

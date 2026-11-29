@@ -432,7 +432,9 @@ impl Table {
                 continue;
             }
             let mut state = u32::from(under_way || paused) * StateBits::MOVING;
-            if layout_motion && !self.in_tray(slot) && boxed.is_none() {
+            if (layout_motion && !self.in_tray(slot) && boxed.is_none())
+                || (self.tray.reordering && self.tray_carries(slot, dress.now))
+            {
                 state |= StateBits::LAYOUT_MOTION;
             }
             // A permanent's marks wait until it rests in its slot: its zone is the battlefield from

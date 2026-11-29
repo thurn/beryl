@@ -53,6 +53,24 @@ impl Table {
         self.tray.arrangement.landing(held, point, carried)
     }
 
+    /// The nearest slot in the order tray, measured from its resting positions.
+    #[must_use]
+    pub fn tray_order_slot(&self, point: Vec2) -> Option<usize> {
+        let arrangement = &self.tray.arrangement;
+        let pile = arrangement.pile_at(point)?;
+        let grid = arrangement.grids.get(pile)?;
+        let distance = |pose| {
+            let area = self.grid_box(grid.view.pose(self.camera(), pose));
+            let center = Vec2::new(area.x + area.width / 2.0, area.y + area.height / 2.0);
+            point.distance_squared(center)
+        };
+        self.tray.poses[grid.cards.clone()]
+            .iter()
+            .enumerate()
+            .min_by(|(_, a), (_, b)| distance(a.1).total_cmp(&distance(b.1)))
+            .map(|(index, _)| index)
+    }
+
     /// The grid containing this card in the tray.
     #[must_use]
     pub fn tray_grid_index(&self, slot: usize) -> Option<usize> {
