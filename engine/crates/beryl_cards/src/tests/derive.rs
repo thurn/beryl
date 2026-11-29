@@ -67,6 +67,11 @@ const UNREACHED: &[(&str, &str)] = &[
          Adaptive Shimmerer",
     ),
     (
+        "Myr Retriever: ability 0 (Triggered)",
+        "its death trigger needs another artifact in its controller's graveyard, which the \
+         generated death scenario does not provide; the card's hand-written scenario does",
+    ),
+    (
         "Lure: ability 1 (Static)",
         "generated scenarios stop before combat, so they never declare blockers; the rules \
          library's combat::MUST_BLOCK scenarios exercise it",

@@ -22,6 +22,18 @@ pub mod scenarios {
 
     pub const SCENARIOS: &[Scenario] =
         &[
+            Scenario::new("A dying Retriever returns another artifact")
+                .interaction(&[Card::Damn])
+                .battlefield(P0, &[Card::Swamp, Card::Swamp, Card::MyrRetriever])
+                .hand(P0, &[Card::Damn])
+                .graveyard(P0, &[Prop::Equipment])
+                .actions(&[
+                    ME.casts(Card::Damn),
+                    Resolve,
+                    Resolve,
+                    ME.has(Zone::Hand, Prop::Equipment, 1),
+                    ME.has(Zone::Graveyard, Card::MyrRetriever, 1),
+                ]),
             Scenario::new("Exiling the Retriever does not return an artifact")
                 .battlefield(P0, &[Card::Plains])
                 .hand(P0, &[Prop::Artifact])
