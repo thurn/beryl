@@ -8,6 +8,7 @@ mod copied;
 mod dependency;
 pub(crate) mod entering;
 mod granted;
+mod keyword_counters;
 mod merged;
 mod other_zones;
 mod player_rules;
@@ -331,7 +332,12 @@ fn recompute<L: Layout>(s: &mut State<L>, t: &GameTable, trials: &mut u64) -> Re
     // permanent that lost its abilities keeps its inputs, which costs a recompute too many
     // while it stays so and saves reading the results.
     let inputs = if t.can(Capability::LayerInputs) {
-        (s.battlefield().iter()).fold(Inputs::NONE, |inputs, &slot| {
+        let counters = if t.can(Capability::KeywordCounters) {
+            Inputs::COUNTERS
+        } else {
+            Inputs::NONE
+        };
+        s.battlefield().iter().fold(counters, |inputs, &slot| {
             let inputs = inputs.union(s.definition(slot).layer_inputs(t));
             merged::inputs(&s, t, slot, inputs)
         })
@@ -439,6 +445,9 @@ fn apply_layers<L: Layout>(
         text::Changed::default()
     };
     listed = listed.and(resolved_effects(s, &mut list));
+    if t.can(Capability::KeywordCounters) {
+        listed = listed.and(keyword_counters::list(s, &mut list));
+    }
     let mut applied = Applied {
         removed: text.removed || omitted,
         land_types: text.land_types || merged,

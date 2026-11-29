@@ -1,7 +1,11 @@
 //! Timestamps ([CR 613.7]): "Within a layer or sublayer, determining which order effects are
 //! applied in is usually done using a timestamp system. An effect with an earlier timestamp is
 //! applied before an effect with a later timestamp." A permanent takes one as it enters, turns
-//! face up or becomes attached, and a resolved continuous effect as it begins.
+//! face up or becomes attached, and a resolved continuous effect as it begins. The layers
+//! also order keyword counters by timestamp ([CR 613.7c]): "Each counter receives a timestamp
+//! as it’s put on an object or player."
+//!
+//! [CR 613.7c]: https://yawgatog.com/resources/magic-rules/#R6137c
 //!
 //! Implements: CR 613.7
 //!
@@ -48,7 +52,7 @@ impl<L: Layout> State<L> {
     }
 
     /// Numbers the live timestamps 0, 1, 2 and on in the order they were given: those of
-    /// the permanents and of the continuous effects, the ones the layers compare. An object
+    /// the permanents, continuous effects and keyword counters the layers compare. An object
     /// off the battlefield keeps its stale timestamp, which nothing reads, and takes a new one
     /// as it enters. Out of line: a game comes here after some 65,000 timestamps, if ever.
     #[cold]
@@ -60,6 +64,7 @@ impl<L: Layout> State<L> {
             .map(|&slot| self.object(slot).timestamp)
             .collect();
         live.extend(self.effects.timestamps_mut().map(|t| *t));
+        live.extend(self.counters.timestamps_mut().map(|t| *t));
         live.sort_unstable();
         live.dedup();
         let rank = |timestamp: u16| {
@@ -72,6 +77,9 @@ impl<L: Layout> State<L> {
             o.timestamp = rank(o.timestamp);
         }
         for timestamp in self.effects.timestamps_mut() {
+            *timestamp = rank(*timestamp);
+        }
+        for timestamp in self.counters.timestamps_mut() {
             *timestamp = rank(*timestamp);
         }
         self.zones.next_timestamp =

@@ -47,7 +47,7 @@ const fn does_to(targets: &'static [TargetSpec], effect: &'static Effect) -> Abi
 
 /// Resolves `ability` as one of the object `source` names, with `targets`, answering its
 /// questions from `answers` in turn. Returns the question it stopped at, if it did.
-fn resolve(
+pub(super) fn resolve(
     t: &GameTable,
     s: &mut State,
     x: &mut Scratch,

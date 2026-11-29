@@ -5,18 +5,22 @@
 //!
 //! [CR 613.6]: https://yawgatog.com/resources/magic-rules/#R6136
 
-use beryl_card::effect::build::{modify, target};
-use beryl_card::{Amount, Colors, Keywords, Objects, Subtype, Subtypes, Supertypes, TargetSpec};
+use beryl_card::effect::build::{add_counters, modify, remove_counters, target};
+use beryl_card::{
+    Amount, Colors, CounterKind, Keywords, Objects, SpecIx, Subtype, Subtypes, Supertypes,
+    TargetSpec,
+};
 
 use crate::card::{Ability, CardDef, Face, LayerSpec, Modification, Types};
 use crate::filter::Filter;
 use crate::ids::{Seat, Slot};
-use crate::state::{Duration, LayerChange, TurnStep, Zone};
-use crate::{CardTable, GameTable, Profile, State, continuous::layers, reference};
+use crate::state::{Duration, LayerChange, Target, TurnStep, Zone};
+use crate::{CardTable, GameTable, Profile, Scratch, State, continuous::layers, reference};
 use beryl_kernel::format::Format;
 
 use super::LAND;
-use super::events::find;
+use super::effects::resolve;
+use super::events::{BEAR, find};
 
 static THREE: Amount = Amount::Fixed(3);
 
@@ -83,7 +87,7 @@ static BANNER: CardDef = CardDef {
     tokens: &[],
 };
 
-static CARDS: CardTable = CardTable::new(&[&LAND, &ELKIFY, &GOLEM, &BANNER]);
+static CARDS: CardTable = CardTable::new(&[&LAND, &ELKIFY, &GOLEM, &BANNER, &BEAR, &COUNTERS]);
 
 /// A game in the first player's main phase, each deck holding two of each card.
 fn game() -> (GameTable, State) {
@@ -196,6 +200,82 @@ fn equipment_attached_after_the_effect_grants_its_ability_and_before_it_only_its
     let d = s.derived(golem);
     assert_eq!((d.power, d.toughness), (4, 4));
     assert!(d.keywords.contains(Keywords::VIGILANCE));
+}
+
+static CREATURE: TargetSpec = TargetSpec::permanent(Filter::Types(Types::CREATURE));
+
+static GIVE_FLIGHT: Ability =
+    Ability::spell()
+        .target(&CREATURE)
+        .effect(&add_counters(target(), CounterKind::Flying, 1));
+
+static TAKE_FLIGHT: Ability =
+    Ability::spell()
+        .target(&CREATURE)
+        .effect(&remove_counters(target(), CounterKind::Flying, 1));
+
+static COUNTERS: CardDef = CardDef {
+    name: "Test Flight",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::SORCERY,
+        abilities: &[GIVE_FLIGHT],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+/// A flying counter grants flying in layer 6. Losing all abilities leaves the counter on
+/// the creature, and adding another counter of the same kind moves the grant later.
+#[test]
+fn keyword_counters_follow_layer_six_timestamps_and_combat_rules() {
+    let deck = [
+        (2, "Test Bear"),
+        (1, "Test Flight"),
+        (1, "Test Elkify"),
+        (8, "Test Land"),
+    ];
+    let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [&deck, &deck]).unwrap();
+    assert!(t.can(crate::table::Capability::KeywordCounters));
+    let mut s = State::new(&t, 3, Profile::EXACT).unwrap();
+    s.board().begin_at(1, Seat::P0, TurnStep::DeclareBlockers);
+    let attacker = enters(&t, &mut s, "Test Bear");
+    let blocker = find(&s, &t, Seat::P1, "Test Bear");
+    s.board().place(blocker, Zone::Battlefield).unwrap();
+    refresh(&t, &mut s);
+    s.declare_attacker(s.permanent_at(attacker).unwrap(), Seat::P1);
+    let spell = s.object_ref(find(&s, &t, Seat::P0, "Test Flight"));
+    let targets = [Target::object(SpecIx::new(0), s.object_ref(attacker))];
+    let mut scratch = Scratch::recording();
+    let cast = |s: &mut State, scratch: &mut Scratch, ability: &'static Ability| {
+        assert!(resolve(&t, s, scratch, spell, ability, &targets, &[]).is_none());
+        assert!(!s.is_derived_stale());
+    };
+    let flying = |s: &State| s.derived(attacker).keywords.contains(Keywords::FLYING);
+    let can_block = |s: &State| crate::combat::can_block(s, &t, blocker, attacker);
+    assert!(can_block(&s));
+
+    cast(&mut s, &mut scratch, &GIVE_FLIGHT);
+    assert!(flying(&s));
+    assert!(!can_block(&s));
+
+    elk(&t, &mut s, attacker);
+    assert_eq!(s.counters_of(attacker, CounterKind::Flying), 1);
+    assert!(!flying(&s));
+    assert!(can_block(&s));
+
+    cast(&mut s, &mut scratch, &GIVE_FLIGHT);
+    assert_eq!(s.counters_of(attacker, CounterKind::Flying), 2);
+    assert!(flying(&s));
+    assert!(!can_block(&s));
+
+    cast(&mut s, &mut scratch, &TAKE_FLIGHT);
+    assert_eq!(s.counters_of(attacker, CounterKind::Flying), 1);
+    assert!(flying(&s));
+
+    cast(&mut s, &mut scratch, &TAKE_FLIGHT);
+    assert!(!flying(&s));
+    assert!(can_block(&s));
 }
 
 /// Merging repeated `ModifyPt` effects from one source on one creature leaves layer results

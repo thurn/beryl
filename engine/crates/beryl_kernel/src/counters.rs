@@ -20,7 +20,7 @@
 //!
 //! Implements: CR 122.1, CR 122.2
 
-use beryl_card::{CounterKind, counter_kinds};
+use beryl_card::{CounterKind, Keywords, counter_kinds};
 
 use crate::bitboard::Bitboard;
 use crate::event::Event;
@@ -118,11 +118,26 @@ macro_rules! counter_fields {
 counter_kinds!(counter_fields);
 
 /// A row: the counters of one kind on the object now in a slot. Never 0 of them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Row<L: Layout = Small> {
     slot: L::Slot,
     kind: CounterKind,
     count: L::Count,
+    timestamp: u16,
+}
+
+/// Only keyword counters are ordered in their layer. Other kinds need no timestamp.
+const NO_TIMESTAMP: u16 = u16::MAX;
+
+impl<L: Layout> std::hash::Hash for Row<L> {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        self.slot.hash(h);
+        self.kind.hash(h);
+        self.count.hash(h);
+        if self.timestamp != NO_TIMESTAMP {
+            self.timestamp.hash(h);
+        }
+    }
 }
 
 impl<L: Layout> Default for Row<L> {
@@ -131,6 +146,7 @@ impl<L: Layout> Default for Row<L> {
             slot: L::Slot::default(),
             kind: CounterKind::ALL[0],
             count: L::Count::ZERO,
+            timestamp: NO_TIMESTAMP,
         }
     }
 }
@@ -144,9 +160,20 @@ pub struct CounterTable<L: Layout = Small> {
 
 impl Copy for CounterTable<Small> {}
 
-/// A row is 3 bytes in [`Small`] and the table at most 104: the state's room (the crate's
+/// A row is 6 bytes in [`Small`] and the table at most 200: the state's room (the crate's
 /// contract, "Stores") counts on it.
-const _: () = assert!(size_of::<Row<Small>>() == 3 && size_of::<CounterTable<Small>>() <= 104);
+const _: () = assert!(size_of::<Row<Small>>() == 6 && size_of::<CounterTable<Small>>() <= 200);
+
+impl<L: Layout> CounterTable<L> {
+    /// Live timestamps, for renumbering alongside those of other layer 6 changes.
+    pub(crate) fn timestamps_mut(&mut self) -> impl Iterator<Item = &mut u16> {
+        self.rows
+            .as_mut_slice()
+            .iter_mut()
+            .filter(|row| row.timestamp != NO_TIMESTAMP)
+            .map(|row| &mut row.timestamp)
+    }
+}
 
 impl<L: Layout> std::hash::Hash for CounterTable<L> {
     fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
@@ -224,13 +251,21 @@ impl<L: Layout> Store<L> for CounterTable<L> {
         Ok(())
     }
 
-    /// The counters on anything but a permanent: a checkpoint of the board records a
-    /// permanent's counters with the permanent, and nothing else's.
+    /// A board checkpoint records a permanent's counter counts. The replay log is needed
+    /// for counters on cards in other zones and for keyword counters' layer 6 timestamps.
     fn lingering(&self, s: &State<L>, _: &GameTable) -> Option<String> {
-        self.rows
-            .iter()
-            .find(|row| s.object(row.slot).zone != Zone::Battlefield)
-            .map(|row| format!("{} counters on a card off the battlefield", row.kind.name()))
+        self.rows.iter().find_map(|row| {
+            if s.object(row.slot).zone != Zone::Battlefield {
+                Some(format!(
+                    "{} counters on a card off the battlefield",
+                    row.kind.name()
+                ))
+            } else if row.timestamp != NO_TIMESTAMP {
+                Some(format!("the timestamp of {} counters", row.kind.name()))
+            } else {
+                None
+            }
+        })
     }
 }
 
@@ -243,6 +278,7 @@ impl<L: Layout> Relayout for CounterTable<L> {
                 slot: slot(row.slot),
                 kind: row.kind,
                 count: number(row.count),
+                timestamp: row.timestamp,
             }),
         }
     }
@@ -321,8 +357,8 @@ impl<L: Layout> CounterRows<'_, L> {
     }
 }
 
-/// Equal when the two objects have the same number of counters of every kind of the table,
-/// in whatever order the kinds were put on them.
+/// Equal when the two objects have the same number of counters of every kind of the table.
+/// Keyword counters must also apply at the same point among layer 6 effects.
 impl<L: Layout> PartialEq for CounterRows<'_, L> {
     #[inline]
     fn eq(&self, other: &Self) -> bool {
@@ -331,7 +367,12 @@ impl<L: Layout> PartialEq for CounterRows<'_, L> {
             return true;
         }
         self.iter().count() == other.iter().count()
-            && self.iter().all(|row| other.get(row.kind) == row.count)
+            && self.iter().all(|row| {
+                other.iter().any(|candidate| {
+                    (candidate.kind, candidate.count, candidate.timestamp)
+                        == (row.kind, row.count, row.timestamp)
+                })
+            })
     }
 }
 
@@ -368,6 +409,16 @@ impl<L: Layout> CountersHeld<L> {
 }
 
 impl<L: Layout> State<L> {
+    /// The keyword counters to apply in layer 6, each with the timestamp of its kind
+    /// on its object (see CR 613.7c).
+    pub fn keyword_counters(&self) -> impl Iterator<Item = (L::Slot, Keywords, u16)> + '_ {
+        self.counters
+            .rows
+            .iter()
+            .filter(|row| row.timestamp != NO_TIMESTAMP)
+            .map(|row| (row.slot, row.kind.keywords(), row.timestamp))
+    }
+
     /// How many counters of a kind are on the object in `slot`
     /// ([CR 122.1](https://yawgatog.com/resources/magic-rules/#R1221)). A kind the object
     /// keeps in a field is one read; any other, with nothing stored about the object, one
@@ -496,18 +547,37 @@ impl<L: Layout> State<L> {
         let found = rows
             .iter()
             .position(|row| row.slot == slot && row.kind == kind);
-        match (found, n.is_zero()) {
-            (None, true) => {}
+        let added = match (found, n.is_zero()) {
+            (None, true) => None,
             (None, false) => {
+                let i = rows.len();
                 rows.push(Row {
                     slot,
                     kind,
                     count: n,
+                    timestamp: NO_TIMESTAMP,
                 })?;
                 self.keyed.insert(slot);
+                Some(i)
             }
-            (Some(i), true) => self.end_row(i),
-            (Some(i), false) => rows.as_mut_slice()[i].count = n,
+            (Some(i), true) => {
+                self.end_row(i);
+                None
+            }
+            (Some(i), false) => {
+                let row = &mut rows.as_mut_slice()[i];
+                let increased = n > row.count;
+                row.count = n;
+                increased.then_some(i)
+            }
+        };
+        // See CR 613.7c: "If that object or player already has a counter of that kind on it,
+        // each counter of that kind receives a new timestamp identical to that of the new counter."
+        if let Some(i) = added
+            && kind.keywords() != Keywords::NONE
+        {
+            let timestamp = self.take_timestamp();
+            self.counters.rows.as_mut_slice()[i].timestamp = timestamp;
         }
         Ok(())
     }

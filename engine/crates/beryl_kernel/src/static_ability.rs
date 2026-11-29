@@ -209,11 +209,9 @@ impl<L: Layout> State<L> {
     /// a layer result, so that the counter mutators mark the results stale
     /// ([`State::add_counters`]). Only +1/+1 and -1/-1 counters modify power and toughness
     /// (see [CR 613.4c]): "Effects and counters that modify power and/or toughness ... are
-    /// applied". Any other kind matters only when a static ability on the battlefield filters
-    /// by counters ([`Inputs::ANY_COUNTERS`]), or to a static ability of its own permanent
-    /// whose "as long as" compares it while some permanent's ability compares counters
-    /// ([`Inputs::COUNTERS`]): loyalty, which planeswalkers gain and lose every turn, never
-    /// does otherwise.
+    /// applied". Keyword counters add abilities in layer 6 (see CR 613.1f). Other counters
+    /// matter when an ability filters by counters ([`Inputs::ANY_COUNTERS`]), or when their
+    /// own permanent has an "as long as" that compares their kind ([`Inputs::COUNTERS`]).
     ///
     /// A state trigger's condition that compares the kind counts as such an "as long as"
     /// ([`watched`]).
@@ -225,12 +223,14 @@ impl<L: Layout> State<L> {
             || !self.object(slot).on_battlefield()
             || self.layer_inputs.contains(Inputs::ANY_COUNTERS)
             || (self.layer_inputs.contains(Inputs::COUNTERS)
-                && self.definition(slot).face(t).abilities.iter().any(|a| {
-                    a.layer()
-                        .and_then(|spec| spec.condition.as_ref())
-                        .or_else(|| state_condition(a))
-                        .is_some_and(|condition| reads_counters(condition, kind))
-                }))
+                && ((t.can(crate::table::Capability::KeywordCounters)
+                    && kind.keywords() != beryl_card::Keywords::NONE)
+                    || self.definition(slot).face(t).abilities.iter().any(|a| {
+                        a.layer()
+                            .and_then(|spec| spec.condition.as_ref())
+                            .or_else(|| state_condition(a))
+                            .is_some_and(|condition| reads_counters(condition, kind))
+                    })))
     }
 
     /// Whether a card moving into or out of a graveyard can change a layer result: whether

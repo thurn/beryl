@@ -4,9 +4,9 @@
 
 use beryl_card::definition::Shape;
 use beryl_card::{
-    Ability, AbilityKind, Amount, Behavior, CardDef, Condition, CostAction, CostPart, Designation,
-    Draws, Effect, FACE_DOWN, Face, Filter, Keywords, Modification, Node, Objects, Replaced,
-    Replacement, Rewrite, Subtype, Words, Zone,
+    Ability, AbilityKind, Amount, Behavior, CardDef, Condition, CostAction, CostPart, CounterKind,
+    Designation, Draws, Effect, FACE_DOWN, Face, Filter, Keywords, Modification, Node, Objects,
+    Replaced, Replacement, Rewrite, Subtype, Words, Zone,
 };
 
 use crate::event::Listens;
@@ -237,10 +237,12 @@ pub enum Capability {
     CopiesPermanentSource,
     /// A face, token or ability can give an object deathtouch.
     Deathtouch,
+    /// A card can put a keyword counter on an object, so the layers apply its keyword.
+    KeywordCounters,
 }
 
 // The game keeps its capabilities in a `u64`.
-const _: () = assert!((Capability::Deathtouch as u32) < u64::BITS);
+const _: () = assert!((Capability::KeywordCounters as u32) < u64::BITS);
 
 impl Capability {
     /// The capabilities of every face and subtype the game can contain.
@@ -485,7 +487,21 @@ fn replacement_capabilities(replacement: &Replacement) -> u64 {
     ) {
         found |= Capability::ChoosesAsEnters.bit() | Capability::ChoosesAsSpellResolves.bit();
     }
+    if let Rewrite::EntersWithCounters(kind, _) = replacement.rewrite {
+        found |= counter_capabilities(kind);
+    }
     found
+}
+
+/// A counter can add a keyword that itself switches on a rules path, such as menace.
+fn counter_capabilities(kind: CounterKind) -> u64 {
+    let keywords = kind.keywords();
+    if keywords == Keywords::NONE {
+        return 0;
+    }
+    Capability::KeywordCounters.bit()
+        | Capability::LayerInputs.bit()
+        | keyword_capabilities(keywords)
 }
 
 /// The capabilities that come from a face's keyword abilities.
@@ -565,6 +581,12 @@ fn body_capabilities(body: Behavior) -> u64 {
     match body {
         Behavior::Data(effect) => {
             let mut found = 0;
+            if effect.any(&|instruction| {
+                matches!(instruction, Effect::AddCounters { kind, .. }
+                    if kind.keywords() != Keywords::NONE)
+            }) {
+                found |= Capability::KeywordCounters.bit() | Capability::LayerInputs.bit();
+            }
             if effect.any(&|instruction| {
                 matches!(
                     instruction,

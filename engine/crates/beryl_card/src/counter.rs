@@ -43,6 +43,27 @@ macro_rules! vocabulary {
 counter_kinds!(vocabulary);
 
 impl CounterKind {
+    /// The keyword a counter of this kind grants (see [CR 122.1b]). Only keywords the
+    /// engine implements have a bit here.
+    ///
+    /// [CR 122.1b]: https://yawgatog.com/resources/magic-rules/#R1221b
+    pub const fn keywords(self) -> crate::Keywords {
+        use crate::Keywords;
+        match self {
+            CounterKind::DoubleStrike => Keywords::DOUBLE_STRIKE,
+            CounterKind::FirstStrike => Keywords::FIRST_STRIKE,
+            CounterKind::Flying => Keywords::FLYING,
+            CounterKind::Haste => Keywords::HASTE,
+            CounterKind::Indestructible => Keywords::INDESTRUCTIBLE,
+            CounterKind::Lifelink => Keywords::LIFELINK,
+            CounterKind::Menace => Keywords::MENACE,
+            CounterKind::Reach => Keywords::REACH,
+            CounterKind::Trample => Keywords::TRAMPLE,
+            CounterKind::Vigilance => Keywords::VIGILANCE,
+            _ => Keywords::NONE,
+        }
+    }
+
     /// The kind the rules call `name`.
     pub fn named(name: &str) -> Option<CounterKind> {
         CounterKind::ALL.iter().copied().find(|k| k.name() == name)

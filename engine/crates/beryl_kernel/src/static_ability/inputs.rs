@@ -23,7 +23,8 @@ impl Inputs {
     /// Nothing.
     pub const NONE: Inputs = Inputs(0);
     /// The counters of some kind on the permanent with the ability, which an "as long as"
-    /// compares ([`super::reads_counters`] says which kinds).
+    /// compares ([`super::reads_counters`] says which kinds), or a keyword counter
+    /// that grants its ability in layer 6.
     pub const COUNTERS: Inputs = Inputs(1);
     /// The cards in graveyards, which an amount counts
     /// ([`beryl_card::Amount::CardTypesAmong`]) or a lending ability reads

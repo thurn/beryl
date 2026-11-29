@@ -6,6 +6,13 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A flying counter left a creature able to be blocked by a ground creature.**
+  Counter placement recorded the marker, but layer 6 never applied its ability.
+  Keyword counters now participate in layer 6 at their own timestamps. The
+  combat regression in `tests/many_layers.rs` checks blocking after placement,
+  ability removal, another placement of the same kind, and removal of the last
+  counter.
+
 - **A Scute Swarm landfall trigger lost Phantasmal Image's copy exceptions.**
   When the Image sacrificed itself before landfall resolved, the trigger copied
   the Swarm's printed definition. The engine now keeps the source's copiable
