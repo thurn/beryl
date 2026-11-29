@@ -180,12 +180,17 @@ impl<L: Layout> Default for Scopes<L> {
 }
 
 impl<L: Layout> Scopes<L> {
+    /// The innermost cause, or the rules themselves when there is no open scope.
+    pub(crate) fn cause(&self) -> Cause<L> {
+        self.open.last().copied().unwrap_or(Cause::Rules)
+    }
+
     /// The tag of the event being kept now.
     pub(crate) fn tag(&mut self) -> Tag<L> {
         let together = self.groups > 0 && self.begun;
         self.begun = true;
         Tag {
-            cause: self.open.last().copied().unwrap_or(Cause::Rules),
+            cause: self.cause(),
             together,
         }
     }

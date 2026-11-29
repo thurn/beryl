@@ -118,6 +118,17 @@ impl<L: Layout> Relayout for Event<L> {
                 player,
                 value: value.relayout(),
             },
+            &Event::PermanentAffected {
+                object,
+                controller,
+                source_controller,
+                impact,
+            } => Event::PermanentAffected {
+                object: object.relayout(),
+                controller,
+                source_controller,
+                impact,
+            },
             &Event::LibraryShuffled { player } => Event::LibraryShuffled { player },
             &Event::DrawCard { slot: drawn } => Event::DrawCard { slot: slot(drawn) },
             &Event::Reveal {

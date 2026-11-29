@@ -239,6 +239,7 @@ fn times<L: Layout>(e: &Event<L>) -> u8 {
         | Event::Scry { .. }
         | Event::TopOrBottom { .. }
         | Event::ValueChosen { .. }
+        | Event::PermanentAffected { .. }
         | Event::LibraryShuffled { .. }
         | Event::Reveal { .. }
         | Event::LifeGain { .. }

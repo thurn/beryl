@@ -367,6 +367,7 @@ impl Table {
             Act::Strike { object: None, .. }
             | Act::Streak { object: None, .. }
             | Act::Dwell { .. }
+            | Act::Affect { .. }
             | Act::Announce { .. }
             | Act::Point { .. }
             | Act::Mark { .. }

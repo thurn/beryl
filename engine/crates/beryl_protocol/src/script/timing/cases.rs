@@ -264,7 +264,7 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
         },
         // The session's lifts have no tray: only the web stage's own steps of the cards a
         // prompt holds up are cases of `lift`, and those are not timed here.
-        Act::Lift { .. } | Act::Flip { .. } | Act::Showcase { .. } => None,
+        Act::Lift { .. } | Act::Flip { .. } | Act::Showcase { .. } | Act::Affect { .. } => None,
     }
 }
 

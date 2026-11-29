@@ -83,6 +83,7 @@ use crate::game::Game;
 use crate::ids::Seat;
 use crate::interpret::{Outcome, Run};
 use crate::layout::{Layout, Queue};
+use crate::replacement::event::Event;
 use crate::resolution::{Resolution, picked};
 
 /// Asks `player` to take one of `opts`, as a question of `kind`.
@@ -661,6 +662,17 @@ pub(crate) fn choose_instruction<L: Layout>(
         }
     })?;
     Ok(chosen.map_or(Outcome::NOTHING, |slot| {
+        if game.sink.records_resolution()
+            && prompt.purpose == Purpose::Choose
+            && (candidates & !game.state.permanents().slots()).is_empty()
+        {
+            game.sink.note(Event::PermanentAffected {
+                object: game.state.object_ref(slot),
+                controller: game.state.controller(slot),
+                source_controller: resolution.entry.controller(),
+                impact: None,
+            });
+        }
         Outcome::acted_on(Bitboard::single(slot))
     }))
 }

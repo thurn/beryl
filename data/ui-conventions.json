@@ -1289,6 +1289,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "A resolved effect's script cue",
+      "rule": "An affect step identifies the permanent and the resolving spell or ability. The cue itself takes no time."
+    },
+    {
+      "kind": "not-seen",
       "name": "A spell that ends the turn",
       "rule": "When a resolving spell ends the turn, play goes on to the cleanup step with no banner of its own: the turn is cut short as any turn ends, and the spell goes to its owner's pile (a shared-deck game's shared exile pile) in the move it would make at any other time. Arena's recordings show no spell that ends the turn."
     },
@@ -2990,6 +2995,16 @@
           "stagger": 0,
           "curve": "ease-out"
         }
+      }
+    },
+    {
+      "name": "affect",
+      "shows": "A script identifies a permanent chosen or modified by a resolving spell or ability and gives the cue a helpful or harmful tone.",
+      "values": {
+        "duration": 0,
+        "delay": null,
+        "stagger": null,
+        "curve": "none"
       }
     }
   ],

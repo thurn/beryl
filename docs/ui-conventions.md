@@ -602,6 +602,8 @@ recordings do not show them.
 - **A permanent's chosen value.** A value chosen as a permanent entered (a
   color, a creature type, a card name) shows on the permanent on one line, as a
   manual card's note does. Its inspection panel says "Chosen:" and the value.
+- **A resolved effect's script cue.** An affect step identifies the permanent
+  and the resolving spell or ability. The cue itself takes no time.
 - **A spell that ends the turn.** When a resolving spell ends the turn, play
   goes on to the cleanup step with no banner of its own: the turn is cut short
   as any turn ends, and the spell goes to its owner's pile (a shared-deck game's
@@ -1216,6 +1218,9 @@ plays that timing. `just client check` checks the motion in a recording, and
   opponent scries come off their library face down at its size and lie beside it
   (IHPV6yRaFlk 52:54.6, qF4GF-vfc8Y 52:59.9). Beryl: 433 ms, 500 ms apart,
   ease-out.
+- **affect.** A script identifies a permanent chosen or modified by a resolving
+  spell or ability and gives the cue a helpful or harmful tone. Beryl: 0 ms, in
+  place.
 
 ## Effects
 

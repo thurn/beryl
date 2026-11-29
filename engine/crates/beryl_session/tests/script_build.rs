@@ -2,6 +2,8 @@
 //! both seats: small scripted positions played through the engine, each seat's views fed to
 //! its screen, the script between two of them read as text.
 
+mod affected;
+
 use crate::common;
 use crate::common::fixtures::{
     ADELINE_TOKEN, COUNTERSPELL, DAMN_SWEEPS_TOKENS, EMPEROR_EXILES_ATTACKER,

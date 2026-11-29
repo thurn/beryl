@@ -112,6 +112,11 @@ pub enum Act {
     Dwell {
         subject: Subject,
     },
+    /// A resolving spell or ability affected a permanent. The step's cause names the source.
+    Affect {
+        subject: Subject,
+        tone: AffectTone,
+    },
     Announce {
         notice: Notice,
     },
@@ -203,8 +208,17 @@ impl Act {
             Act::Point { .. } => Verb::Point,
             Act::Mark { .. } => Verb::Mark,
             Act::Lift { .. } => Verb::Lift,
+            Act::Affect { .. } => Verb::Affect,
         }
     }
+}
+
+/// The presentation tone of an effect on a permanent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AffectTone {
+    Helpful,
+    Harmful,
 }
 
 /// What a streak is made of.

@@ -108,6 +108,8 @@ names! {
         /// Cards the opponent is handling come away from their pile, face down, from when the look
         /// begins to when it ends (`IHPV6yRaFlk 52:54.6`, `qF4GF-vfc8Y 52:59.9`).
         Lift = "lift",
+        /// A cue on the permanent a resolving spell or ability chose or modified.
+        Affect = "affect",
     }
 }
 

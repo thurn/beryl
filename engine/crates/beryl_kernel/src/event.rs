@@ -23,48 +23,20 @@ use crate::relayout::Relayout;
 use crate::stack::{StackEntry, TARGETS, Target};
 
 mod kinds;
-pub use kinds::{EventKind, Listens, ReplacementKind, Replaces};
-
-/// Why an object changed zones. Triggers and replacement effects read it ("dies", "is put
-/// into a graveyard from anywhere", "is discarded").
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Reason {
-    /// Played as a land (see CR 305.1).
-    Play,
-    /// Drawn (see CR 121.1).
-    Draw,
-    /// Discarded (see CR 701.9a).
-    Discard,
-    /// Destroyed (see CR 701.8a).
-    Destroy,
-    /// Sacrificed (see CR 701.21a).
-    Sacrifice,
-    /// A state-based action (see CR 704).
-    StateBased,
-    /// Exiled by an effect (see CR 701.13a).
-    Exile,
-    /// A token created on the battlefield (see CR 111.1).
-    Created,
-    /// Returned when an "until" exile ends (see CR 610.3).
-    Return,
-    /// Any other effect that puts an object into a zone.
-    Effect,
-    /// Put on the stack as it is cast (see CR 601.2a).
-    Cast,
-    /// Countered (see [CR 701.6a]).
-    ///
-    /// [CR 701.6a]: https://yawgatog.com/resources/magic-rules/#R7016a
-    Counter,
-    /// A spell resolving or failing to: a permanent spell entering the battlefield, an
-    /// instant or sorcery put into its owner's graveyard (see CR 608.2n and see CR 608.3).
-    Resolve,
-}
+pub use kinds::{EventKind, Listens, Reason, ReplacementKind, Replaces};
 
 /// The player or permanent dealt damage.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Recipient<L: Layout = Small> {
     Player(Seat),
     Permanent(ObjectRef<L>),
+}
+
+/// How a resolving effect changed a permanent's effective power and toughness.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Impact {
+    Helpful,
+    Harmful,
 }
 
 /// Why a player lost the game (see [CR 104.3]): "There are several ways to lose the game."
@@ -148,6 +120,14 @@ pub enum Event<L: Layout = Small> {
     ValueChosen {
         player: Seat,
         value: ChosenValue<L>,
+    },
+    /// A resolving effect chose this permanent or changed its power or toughness.
+    /// Kept only for presentation. The tag names the resolving spell or ability.
+    PermanentAffected {
+        object: ObjectRef<L>,
+        controller: Seat,
+        source_controller: Seat,
+        impact: Option<Impact>,
     },
     LibraryShuffled {
         player: Seat,
@@ -661,6 +641,12 @@ impl<L: Layout> Sink<L> {
     #[inline]
     pub fn records(&self) -> bool {
         self.on
+    }
+
+    /// Whether a note would be recorded as the direct effect of a spell or ability on the stack.
+    #[inline]
+    pub fn records_resolution(&self) -> bool {
+        self.records() && matches!(self.scopes.cause(), Cause::Effect { .. })
     }
 
     /// Whether no scope or group is open, as between the engine's calls.

@@ -8,7 +8,42 @@ use beryl_card::Zone;
 
 use crate::layout::Layout;
 
-use super::{Event, Reason};
+use super::Event;
+
+/// Why an object changed zones. Triggers and replacement effects read it ("dies", "is put
+/// into a graveyard from anywhere", "is discarded").
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Reason {
+    /// Played as a land (see CR 305.1).
+    Play,
+    /// Drawn (see CR 121.1).
+    Draw,
+    /// Discarded (see CR 701.9a).
+    Discard,
+    /// Destroyed (see CR 701.8a).
+    Destroy,
+    /// Sacrificed (see CR 701.21a).
+    Sacrifice,
+    /// A state-based action (see CR 704).
+    StateBased,
+    /// Exiled by an effect (see CR 701.13a).
+    Exile,
+    /// A token created on the battlefield (see CR 111.1).
+    Created,
+    /// Returned when an "until" exile ends (see CR 610.3).
+    Return,
+    /// Any other effect that puts an object into a zone.
+    Effect,
+    /// Put on the stack as it is cast (see CR 601.2a).
+    Cast,
+    /// Countered (see [CR 701.6a]).
+    ///
+    /// [CR 701.6a]: https://yawgatog.com/resources/magic-rules/#R7016a
+    Counter,
+    /// A spell resolving or failing to: a permanent spell entering the battlefield, an
+    /// instant or sorcery put into its owner's graveyard (see CR 608.2n and see CR 608.3).
+    Resolve,
+}
 
 /// A kind of event a triggered ability can listen to (§6.4). A card's [`Listens`] has one
 /// bit for each, so there may be up to 64.
@@ -265,6 +300,7 @@ impl<L: Layout> Event<L> {
             | Event::Scry { .. }
             | Event::TopOrBottom { .. }
             | Event::ValueChosen { .. }
+            | Event::PermanentAffected { .. }
             | Event::LibraryShuffled { .. }
             | Event::Reveal { .. }
             | Event::LifeGain { .. }

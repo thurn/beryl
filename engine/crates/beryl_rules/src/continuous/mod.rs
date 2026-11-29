@@ -4,9 +4,11 @@
 //!
 //! Implements: CR 611.2a, CR 701.12a, CR 701.12b
 
+use std::cmp::Ordering::{Equal, Greater, Less};
+
 use beryl_card::{
     Amount, ChosenKind, ExceptIx, MODIFY_PARTS, Modification, Objects, Players, Protection,
-    RuleChange,
+    RuleChange, Types,
 };
 use beryl_kernel::chosen::ChosenValue;
 use beryl_kernel::reference::{Permanent, Permanents};
@@ -28,7 +30,7 @@ use crate::ids::Seat;
 use crate::interpret::choices;
 use crate::interpret::{Outcome, Run, no_primitive};
 use crate::layout::Layout;
-use crate::replacement::event::Event;
+use crate::replacement::event::{Event, Impact};
 use crate::resolution::Resolution;
 use crate::state::{Continuous, Duration, LayerChange, Subject};
 
@@ -216,9 +218,79 @@ pub(crate) fn instruction<L: Layout>(
     }
     if parts > 0 {
         let (game, resolution) = run.resolving();
-        start_on_set(game, resolution, permanents, &changes[..parts], duration)?;
+        let changes = &changes[..parts];
+        if game.sink.records_resolution()
+            && matches!(objects, Objects::All { .. } | Objects::InZoneOf { .. })
+            && !permanents.is_empty()
+            && changes
+                .iter()
+                .any(|change| matches!(change, LayerChange::ModifyPt(..)))
+        {
+            start_and_report_pt(game, resolution, permanents, changes, duration)?;
+        } else {
+            start_on_set(game, resolution, permanents, changes, duration)?;
+        }
     }
     Ok(Outcome::acted_on(permanents.slots()))
+}
+
+/// Records the layer results of a resolving group modifier in battlefield order.
+/// A power/toughness change elsewhere in the refresh is outside the selected set.
+///
+/// Only creatures have a power and toughness (see [CR 208.3]): "A noncreature permanent has no
+/// power or toughness".
+///
+/// [CR 208.3]: https://yawgatog.com/resources/magic-rules/#R2083
+#[cold]
+fn start_and_report_pt<L: Layout>(
+    game: &mut Game<'_, L>,
+    resolution: &Resolution<'_, L>,
+    permanents: Permanents<L>,
+    changes: &[LayerChange<L>],
+    duration: Duration,
+) -> Result<(), Full> {
+    let selected = permanents.slots();
+    let before: Vec<_> = game
+        .state
+        .battlefield()
+        .iter()
+        .copied()
+        .filter(|&slot| {
+            selected.contains(slot) && game.state.types(game.table, slot).contains(Types::CREATURE)
+        })
+        .map(|slot| {
+            (
+                game.state.object_ref(slot),
+                game.state.power(game.table, slot),
+                game.state.toughness(game.table, slot),
+            )
+        })
+        .collect();
+    start_on_set(game, resolution, permanents, changes, duration)?;
+    game.sink.together();
+    for (object, power, toughness) in before {
+        let slot = object.slot;
+        if !game.state.types(game.table, slot).contains(Types::CREATURE) {
+            continue;
+        }
+        let impact = match (
+            game.state.power(game.table, slot).cmp(&power),
+            game.state.toughness(game.table, slot).cmp(&toughness),
+        ) {
+            (Equal, Equal) => continue,
+            (Greater, Greater | Equal) | (Equal, Greater) => Some(Impact::Helpful),
+            (Less, Less | Equal) | (Equal, Less) => Some(Impact::Harmful),
+            (Greater, Less) | (Less, Greater) => None,
+        };
+        game.sink.note(Event::PermanentAffected {
+            object,
+            controller: game.state.controller(slot),
+            source_controller: resolution.entry.controller(),
+            impact,
+        });
+    }
+    game.sink.apart();
+    Ok(())
 }
 
 /// [`Effect::ExchangeControl`](beryl_card::Effect::ExchangeControl): "exchange control of

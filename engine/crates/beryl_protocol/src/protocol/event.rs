@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{Counter, Mana, ObjectId, Side, StackItem, Step, TargetRef, Why, ZoneName};
+use crate::script::AffectTone;
 
 /// One thing that happened (architecture §8.1), by public slot and relative to the viewer.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -46,6 +47,15 @@ pub enum GameEvent {
     ValueChosen {
         player: Side,
         value: String,
+    },
+    /// A resolving effect chose this permanent or changed its power or toughness.
+    PermanentAffected {
+        slot: ObjectId,
+        controller: Side,
+        #[serde(rename = "sourceController")]
+        source_controller: Side,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        impact: Option<AffectTone>,
     },
     /// In a shared-deck game `player` is whoever shuffles, and the library is the shared one.
     LibraryShuffled {

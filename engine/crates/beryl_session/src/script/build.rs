@@ -14,7 +14,9 @@ use super::moves::{counted, set_counters};
 use super::spans;
 use super::stack::Held;
 use super::staging::{self, Told};
-use super::{Act, Fact, Notice, Open, Reset, Script, Step, Stream, Subject, Tally, check};
+use super::{
+    Act, AffectTone, Fact, Notice, Open, Reset, Script, Step, Stream, Subject, Tally, check,
+};
 use crate::protocol::ObjectId;
 use crate::protocol::{
     CardType, Counter, GameEvent, ObjectView, PlayerView, Side, StackItem, Step as TurnStep,
@@ -415,6 +417,12 @@ impl<'a> Builder<'a> {
             } => self.block(blocker, attacker, cause),
             &GameEvent::StepBegins { step, active } => self.step_begins(i, step, active),
             &GameEvent::GainControl { slot, player } => self.gain_control(slot, player, cause),
+            &GameEvent::PermanentAffected {
+                slot,
+                controller,
+                source_controller,
+                impact,
+            } => self.affect(slot, impact, controller == source_controller, cause),
             GameEvent::CoinFlip { .. }
             | GameEvent::Scry { .. }
             | GameEvent::TopOrBottom { .. }
@@ -444,6 +452,27 @@ impl<'a> Builder<'a> {
             | GameEvent::Lose { .. }
             | GameEvent::Win { .. } => {}
         }
+    }
+
+    fn affect(
+        &mut self,
+        slot: ObjectId,
+        impact: Option<AffectTone>,
+        same_controller: bool,
+        cause: Option<Subject>,
+    ) {
+        let tone = impact.unwrap_or(if same_controller {
+            AffectTone::Helpful
+        } else {
+            AffectTone::Harmful
+        });
+        self.emit(
+            Act::Affect {
+                subject: Subject::Object { slot },
+                tone,
+            },
+            cause,
+        );
     }
 
     /// The spell in `slot` is announced: as its cast completed it, if the table has it another

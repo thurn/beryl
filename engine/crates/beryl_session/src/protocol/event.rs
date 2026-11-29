@@ -4,8 +4,8 @@ use super::{
     GameEvent, ObjectId, ObjectView, StackItem, TargetRef, ZoneName, side, slots, stack_item,
     stack_item_cast,
 };
-use crate::script::{Copied, Heard, Move, Said, Subject};
-use beryl_engine::event::{Event, Recipient};
+use crate::script::{AffectTone, Copied, Heard, Move, Said, Subject};
+use beryl_engine::event::{Event, Impact, Recipient};
 use beryl_engine::state::{self, StackEntry};
 use beryl_engine::{GameTable, Layout, Observation, SlotId, SlotPlace};
 
@@ -355,6 +355,20 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
         Event::ValueChosen { player, value } => GameEvent::ValueChosen {
             player: side(player),
             value: value.name(t),
+        },
+        Event::PermanentAffected {
+            object,
+            controller,
+            source_controller,
+            impact,
+        } => GameEvent::PermanentAffected {
+            slot: ObjectId(object.slot.num()),
+            controller: side(controller),
+            source_controller: side(source_controller),
+            impact: impact.map(|impact| match impact {
+                Impact::Helpful => AffectTone::Helpful,
+                Impact::Harmful => AffectTone::Harmful,
+            }),
         },
         Event::LifeGain { player, amount } => GameEvent::LifeGain {
             player: side(player),

@@ -333,6 +333,7 @@ impl Display for Act {
             Act::Count { tally } => write!(f, "{verb} {tally}"),
             Act::Set { fact } => write!(f, "{verb} {fact}"),
             Act::Dwell { subject } => write!(f, "{verb} {subject}"),
+            Act::Affect { subject, tone } => write!(f, "{verb} {subject} {}", wire(tone)),
             Act::Announce { notice } => write!(f, "{verb} {notice}"),
             Act::Point {
                 span,

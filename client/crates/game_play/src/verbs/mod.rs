@@ -1,5 +1,5 @@
 //! The verbs: each turns one step of a script into what the table shows for it
-//! (docs/beryl-3d.md, "Verbs"). Each of the 16 verbs is a file of this module with one function,
+//! (docs/beryl-3d.md, "Verbs"). Each animated verb has a file in this module with one function,
 //! `play`, which is given the step as a `StepIn` (where its subject is as the step begins, where
 //! it rests once the step is done, when the step plays) and writes what it shows into a
 //! `StepOut`: segments on scene objects, spans that begin or end, streaks and notices. Every
@@ -52,6 +52,7 @@ pub fn play(verb: Verb) -> fn(&StepIn<'_>, &mut StepOut<'_>) {
         Verb::Point => point::play,
         Verb::Mark => mark::play,
         Verb::Lift => lift::play,
+        Verb::Affect => |_, _| {},
     }
 }
 
@@ -75,6 +76,7 @@ pub const fn built(verb: Verb) -> bool {
         Verb::Point => point::BUILT,
         Verb::Mark => mark::BUILT,
         Verb::Lift => lift::BUILT,
+        Verb::Affect => false,
     }
 }
 

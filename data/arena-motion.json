@@ -3692,6 +3692,11 @@
         "start": null,
         "curve": "ease-out"
       }
+    },
+    {
+      "verb": "affect",
+      "unseen": "The script cue has no motion of its own.",
+      "not-seen": "A resolved effect's script cue"
     }
   ]
 }
