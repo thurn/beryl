@@ -91,7 +91,7 @@ impl<L: Layout> Scratch<L> {
 }
 
 /// Deterministic counts of the engine's logical operations, the stable performance signal CI
-/// gates on with tolerance bands (architecture §17.4), summed over every game the scratch
+/// gates on with upper limits (architecture §17.4), summed over every game the scratch
 /// serves.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Counts {

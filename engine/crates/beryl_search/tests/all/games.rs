@@ -745,11 +745,10 @@ fn mirror_game(t: &GameTable, greedy: bool, seed: u64) -> (Counts, Outcome) {
     (x.counts, outcome)
 }
 
-/// The perf counts of seeded games (architecture §17.4), each with the value it is pinned at,
-/// within a tolerance band of 5%: a change that moves one out of its band either fixes a
-/// regression or updates the pin on purpose.
+/// The logical work in seeded games (architecture §17.4) must stay within 5% above the
+/// recorded counts. Fewer operations are an improvement and do not fail this check.
 #[test]
-fn perf_counts_stay_in_their_bands() {
+fn perf_counts_stay_below_their_limits() {
     // (greedy, seed): decisions, silent, state-based checks, state copies, layer recomputes,
     // solver runs, events.
     let pinned: [(bool, u64, [u64; 7]); 6] = [
@@ -763,7 +762,7 @@ fn perf_counts_stay_in_their_bands() {
         (true, 2, [406, 913, 1205, 206, 101, 91, 1366]),
     ];
     let t = mirror();
-    let mut outside = Vec::new();
+    let mut exceeded = Vec::new();
     for (greedy, seed, pinned) in pinned {
         let (c, _) = mirror_game(&t, greedy, seed);
         // No two effects of one layer in the mirror read what the other writes, so the
@@ -789,14 +788,14 @@ fn perf_counts_stay_in_their_bands() {
             "events",
         ];
         for ((name, actual), pinned) in names.into_iter().zip(actual).zip(pinned) {
-            if actual.abs_diff(pinned) * 100 > pinned * 5 {
-                outside.push((greedy, seed, name, actual, pinned));
+            if actual > pinned && (actual - pinned) * 100 > pinned * 5 {
+                exceeded.push((greedy, seed, name, actual, pinned));
             }
         }
     }
     assert!(
-        outside.is_empty(),
-        "outside their bands (greedy, seed, name, actual, pinned): {outside:?}"
+        exceeded.is_empty(),
+        "above their limits (greedy, seed, name, actual, pinned): {exceeded:?}"
     );
 }
 

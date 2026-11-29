@@ -1879,7 +1879,7 @@ Rules code and vocabulary entries keep their citations.
 - **No allocation:** a counting allocator in tests asserts zero heap allocations
   across a random game.
 - **Perf counters:** deterministic logical-operation counts per random game
-  (state copies, layer recomputes, solver runs, events) with tolerance bands, in
+  (state copies, layer recomputes, solver runs, events) with upper limits, in
   the style of phase.rs, as the stable signal CI can gate on.
 
 ## 18. Performance discipline (D16, D22)

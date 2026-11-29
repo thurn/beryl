@@ -19,6 +19,52 @@ fn tapped(g: &Game, slot: Slot) -> bool {
 }
 
 #[test]
+fn zero_mana_activation_skips_the_payment_solver() {
+    static TAP_DRAW: CardDef = CardDef {
+        name: "Test Tap Draw",
+        shape: beryl_card::definition::Shape::Single,
+        faces: &[Face {
+            types: Types::ARTIFACT,
+            abilities: &[
+                Ability::activated(Cost::of_parts(&[CostPart::TAP])).effect(&DRAW_ONE_EFFECT)
+            ],
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    static CARDS: CardTable = CardTable::new(&[&TAP_DRAW, &ISLAND]);
+    let deck = &[(4, TAP_DRAW.name), (36, ISLAND.name)];
+    for payment in [Payment::Manual, Payment::KeepMostPayable, Payment::Greedy] {
+        let mut g = Game::with(
+            &CARDS,
+            deck,
+            Profile {
+                payment,
+                ..Profile::EXACT
+            },
+        );
+        let source = g.give(g.me, TAP_DRAW.name, Zone::Battlefield);
+        let option = Opt::Activate {
+            slot: source,
+            ability: beryl_card::ObjectAbility::Own(beryl_card::AbilityIx::new(0)),
+        };
+        let decision = g.decide();
+        let choice = super::cast::index_of(&decision, option).expect("activation offered");
+        let before = g.x.counts.solver_runs;
+        g.choose(choice);
+        assert_eq!(g.x.counts.solver_runs, before, "{payment:?}");
+        assert!(g.s.object(source).is_tapped());
+        assert_eq!(g.s.stack().len(), 1);
+        g.pass_both();
+        assert_eq!(
+            g.s.zone(crate::state::ZoneKey::Of(g.me, Zone::Hand))
+                .count(),
+            1
+        );
+    }
+}
+
+#[test]
 fn colored_symbols_need_units_of_their_color() {
     let mut duals = Units::default();
     duals.add(0b11, 2);
