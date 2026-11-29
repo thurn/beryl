@@ -203,6 +203,24 @@ fn each_case_of_the_data_is_found_on_one_act() {
     let announce = |notice| Act::Announce { notice };
     let cases: Vec<(&str, Act, &Table, Vec<&Act>)> = vec![
         (
+            "helpful",
+            Act::Affect {
+                subject: object(1),
+                tone: crate::script::AffectTone::Helpful,
+            },
+            &table,
+            vec![],
+        ),
+        (
+            "harmful",
+            Act::Affect {
+                subject: object(1),
+                tone: crate::script::AffectTone::Harmful,
+            },
+            &table,
+            vec![],
+        ),
+        (
             "land played",
             fly(
                 ZoneName::Hand,
