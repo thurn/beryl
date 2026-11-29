@@ -332,6 +332,7 @@ pub const FAMILIES: &[Family] = &[
     // Forests provide the green mana needed to cast Lure and Taunting Elf.
     Family {
         name: "combat-requirements",
+        board_groups: &[],
         swaps: &[
             (1, names::LURE, names::CURRENCY_CONVERTER),
             (1, names::LURE, names::REPRIEVE),
