@@ -3997,6 +3997,10 @@ A turn:
   end, so a fix to that logic reaches every worker at the next restart. Reading
   is repeatable: what a line causes is keyed by slot, turn and line number. A
   line that is not JSON, and an event of an unknown type, is skipped.
+- Codex workers use `ignite --detach` before a long `run`, `test`, `check` or
+  `land` to get a handle in the first tool call. A running reply exits with code
+  5\. The worker can end its turn and collect the result with
+  `ignite wait <handle>` when the daemon resumes it.
 
 What follows a turn's end:
 

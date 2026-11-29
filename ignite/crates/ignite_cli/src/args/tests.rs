@@ -69,6 +69,22 @@ fn land_needs_no_message() {
 }
 
 #[test]
+fn detach_before_run_keeps_the_child_arguments() {
+    let raw = ["ignite", "--detach", "run", "--", "command", "--detach"].map(str::to_owned);
+    let cli = Cli::try_parse_from(&raw).unwrap();
+    assert!(cli.detach);
+    let request = crate::client::request(cli.command.verb(), &raw, PathBuf::default(), None);
+    assert_eq!(request.args, ["--", "command", "--detach"]);
+
+    let raw = ["ignite", "--detach", "status"].map(str::to_owned);
+    let cli = Cli::try_parse_from(&raw).unwrap();
+    assert_eq!(
+        crate::answer(&cli, &raw).exit,
+        ignite_core::protocol::client::Exit::Usage
+    );
+}
+
+#[test]
 fn a_landings_only_declaration_passes_the_flag_to_the_daemon() {
     let raw = ["ignite", "emergency", "declare", "TJUS1", "--landings-only"].map(str::to_owned);
     let cli = Cli::try_parse_from(&raw).unwrap();

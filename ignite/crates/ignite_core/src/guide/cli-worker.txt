@@ -8,9 +8,14 @@ Rules, and why:
 - Start no background shell commands, and no monitor scripts. Your process, and
   everything it started, ends with the turn, so a background command is killed
   before it finishes. Ignite blocks a turn end that leaves one running.
-- Wait in the foreground. Run heavy work as ignite run -- <command> or ignite
-  test <names>, then ignite wait <handle>. These run under the daemon, which
-  outlives your turn, and ignite wait blocks until the operation finishes.
+- Run heavy work through ignite run -- <command> or ignite test <names>.
+  For short waits, ignite wait <handle> blocks in the foreground.
+- In Codex, use ignite --detach before a long run, test, check or land.
+  Exit code 5 gives you a handle. If blocked on its result, end the turn
+  and name the handle. Do not poll the shell tool or repeat status checks.
+  After Ignite resumes you, collect the result with ignite wait <handle>.
+  Use the original handle if the resume prompt omits it because the
+  operation finished just before your turn ended.
 - Pass --class batch on multi-minute ignite run commands (such as fuzzing) so
   they do not starve builds, and never launch a second ignite run of a command
   already running.

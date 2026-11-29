@@ -67,7 +67,8 @@ const DESKTOP_TITLE_RULE: &str = "\
 /// cli-worker`): its process ends with its turn and nobody can answer it.
 const CLI_TURN_RULE: &str = "\
 - You are a CLI worker: your process ends with your turn and nobody can answer it. Start no
-  background shell commands. Wait in the foreground with `ignite wait`. Never ask a person.
+  background shell commands. In Codex, use `ignite --detach` before `run`, `test`, `check`
+  or `land` for long operations, then end the turn when you have the handle. Never ask a person.
   End your turn only after `ignite land` or `ignite release`, or to wait on an `ignite` verb.
   Read `ignite guide cli-worker` now.
 ";
@@ -201,7 +202,8 @@ mod tests {
             flat.contains("Start no background shell commands"),
             "{text}"
         );
-        assert!(flat.contains("Wait in the foreground with `ignite wait`"));
+        assert!(flat.contains("use `ignite --detach`"));
+        assert!(flat.contains("end the turn when you have the handle"));
         assert!(flat.contains("Never ask a person"));
         assert!(flat.contains("only after `ignite land` or `ignite release`"));
         assert!(!flat.contains("The title shows the state"), "{text}");

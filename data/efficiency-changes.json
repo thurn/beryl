@@ -1190,5 +1190,10 @@
     "label": "Ignite reads large check-history replies within its protocol payload limit, so the tip budget can score an entire replay family instead of forcing tens of thousands of checks to run before master advances when the HTTP client drops their history",
     "metric": "ignite.master-lag-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Codex workers can end their turn after getting a handle from `ignite --detach` for a long command, avoiding repeated shell polls that reread 203 million input tokens on jarvis on 2026-11-29.",
+    "metric": "bead.dollars[provider=codex]",
+    "expect": "down"
   }
 ]

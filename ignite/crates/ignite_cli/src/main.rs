@@ -22,7 +22,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 
-use ignite_core::protocol::client::Reply;
+use ignite_core::protocol::client::{Exit, Reply};
 
 use crate::args::{Cli, Command, HubCommand, InternalCommand, PoolCommand};
 
@@ -73,6 +73,12 @@ fn with_shim_verb(mut raw: Vec<String>) -> Vec<String> {
 
 fn answer(cli: &Cli, raw: &[String]) -> Reply {
     let verb = cli.command.verb();
+    if cli.detach && !matches!(verb, "run" | "test" | "check" | "land") {
+        return Reply::text(
+            Exit::Usage,
+            "usage    ignite --detach <run|test|check|land> ...",
+        );
+    }
     if let Some(reply) = client::not_built(verb) {
         return reply;
     }
@@ -146,11 +152,25 @@ fn answer(cli: &Cli, raw: &[String]) -> Reply {
         _ => {
             let session = client::session_from_env(|name| std::env::var(name).ok())
                 .filter(|_| !client::UNRECORDED_VERBS.contains(&verb));
-            let request = client::request(verb, raw, current_dir(), session);
-            if !cli.json && client::SHOWS_STEPS.contains(&verb) {
+            let mut request = client::request(verb, raw, current_dir(), session);
+            if cli.detach {
+                request.wait_s = 0;
+            }
+            if !cli.detach && !cli.json && client::SHOWS_STEPS.contains(&verb) {
                 client::send_showing_steps(&request)
             } else {
-                client::send(&request)
+                let mut reply = client::send(&request);
+                if cli.detach
+                    && reply.exit == Exit::Running
+                    && request
+                        .session
+                        .is_some_and(|session| session.as_str().starts_with("cli-"))
+                {
+                    reply.text.push_str(
+                        "\nworker   End the turn if waiting. Ignite will resume you when this finishes.",
+                    );
+                }
+                reply
             }
         }
     }
