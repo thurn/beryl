@@ -20,10 +20,13 @@ fn swarm_corpus_reaches_its_permanents() {
             let name = s.definition_name(&w.table, slot);
             if name == names::SCUTE_SWARM {
                 let controller = s.controller(slot);
-                let lands = s.permanents_with_derived().filter(|&(land, _)| {
-                    s.controller(land) == controller
-                        && s.types(&w.table, land).intersects(Types::LAND)
-                }).count();
+                let lands = s
+                    .permanents_with_derived()
+                    .filter(|&(land, _)| {
+                        s.controller(land) == controller
+                            && s.types(&w.table, land).intersects(Types::LAND)
+                    })
+                    .count();
                 most_lands = most_lands.max(lands);
                 scute_with_six_lands |= lands >= 6;
             }
@@ -31,8 +34,10 @@ fn swarm_corpus_reaches_its_permanents() {
             pyromancer |= name == names::YOUNG_PYROMANCER;
         }
     }
-    assert!(scute_with_six_lands && mentor && pyromancer,
-        "most lands with Scute Swarm: {most_lands}; Mentor: {mentor}; Pyromancer: {pyromancer}");
+    assert!(
+        scute_with_six_lands && mentor && pyromancer,
+        "most lands with Scute Swarm: {most_lands}; Mentor: {mentor}; Pyromancer: {pyromancer}"
+    );
 }
 
 /// The control takes every card of the family out of play and leaves the rest alone: each

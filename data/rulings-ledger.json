@@ -2486,12 +2486,12 @@
     {
       "published_at": "2014-11-24",
       "hash": "15db3e0d90a6",
-      "untestable": ""
+      "covered": "Trigger::casts"
     },
     {
       "published_at": "2014-11-24",
       "hash": "3bbcbb59389b",
-      "untestable": ""
+      "covered": "Trigger::casts"
     },
     {
       "published_at": "2014-11-24",
@@ -2503,12 +2503,12 @@
     {
       "published_at": "2014-11-24",
       "hash": "6b4cf85bf15b",
-      "untestable": ""
+      "covered": "Trigger::casts"
     },
     {
       "published_at": "2014-11-24",
       "hash": "81a78f05ca00",
-      "untestable": ""
+      "covered": "Trigger::casts"
     },
     {
       "published_at": "2014-11-24",
@@ -2522,22 +2522,22 @@
     {
       "published_at": "2014-09-20",
       "hash": "15db3e0d90a6",
-      "untestable": ""
+      "covered": "Trigger::casts"
     },
     {
       "published_at": "2014-09-20",
       "hash": "81a78f05ca00",
-      "untestable": ""
+      "covered": "Trigger::casts"
     },
     {
       "published_at": "2014-09-20",
       "hash": "6b4cf85bf15b",
-      "untestable": ""
+      "covered": "Trigger::casts"
     },
     {
       "published_at": "2021-03-19",
       "hash": "cf122d1da9b0",
-      "untestable": ""
+      "covered": "Trigger::casts"
     }
   ],
   "Mother of Runes": [],
@@ -3322,12 +3322,12 @@
     {
       "published_at": "2020-09-25",
       "hash": "6ab238c4a1f5",
-      "untestable": ""
+      "covered": "Effect::CreateCopies"
     },
     {
       "published_at": "2025-07-25",
       "hash": "13142a1c4160",
-      "untestable": ""
+      "covered": "TriggerEvent::Enters"
     },
     {
       "published_at": "2025-07-25",
@@ -3339,7 +3339,7 @@
     {
       "published_at": "2025-07-25",
       "hash": "7e5f9c02980a",
-      "untestable": ""
+      "covered": "TriggerEvent::Enters"
     }
   ],
   "Shahrazad": [
@@ -3417,7 +3417,7 @@
       "published_at": "2025-01-24",
       "hash": "24efd1e86b84",
       "scenario": [
-        "Soul Warden sees both creatures returning alongside it"
+        "Soul Warden sees three creatures returning alongside it"
       ]
     }
   ],
@@ -4432,7 +4432,7 @@
     {
       "published_at": "2021-03-19",
       "hash": "23502378c077",
-      "untestable": ""
+      "covered": "Trigger::casts"
     }
   ]
 }

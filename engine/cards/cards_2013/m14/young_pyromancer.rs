@@ -16,3 +16,47 @@ pub static CARD: CardDef = Printed::YoungPyromancer
     ])
     .card()
     .creating(&[&ELEMENTAL]);
+
+#[cfg(feature = "scenarios")]
+pub mod scenarios {
+    use crate::prelude::*;
+
+    pub const SCENARIOS: &[Scenario] = &[
+        // CR 702.34a casts the card using flashback. CR 707.10 says a copy of a spell
+        // is not cast, so Fork itself triggers the Pyromancer but its copy does not.
+        Scenario::new("Flashback and Fork trigger Young Pyromancer only for cast spells")
+            .interaction(&[Card::SnapcasterMage, Card::LightningBolt, Card::Fork])
+            .battlefield(
+                P0,
+                &[
+                    Card::YoungPyromancer,
+                    Card::Island,
+                    Card::Island,
+                    Card::Mountain,
+                    Card::Mountain,
+                    Card::Mountain,
+                ],
+            )
+            .hand(P0, &[Card::SnapcasterMage, Card::Fork])
+            .graveyard(P0, &[Card::LightningBolt])
+            .actions(&[
+                ME.casts(Card::SnapcasterMage),
+                Resolve,
+                Resolve,
+                ME.casts(Card::LightningBolt),
+                ME.targets_player(THEM),
+                Resolve,
+                ME.controls("Elemental Token", 1),
+                ME.casts(Card::Fork),
+                Resolve,
+                ME.controls("Elemental Token", 2),
+                Resolve,
+                ME.targets_player(THEM),
+                Resolve,
+                Resolve,
+                ME.controls("Elemental Token", 2),
+                ME.has(Zone::Exile, Card::LightningBolt, 1),
+                THEM.life(14),
+            ]),
+    ];
+}

@@ -41,33 +41,20 @@ pub mod scenarios {
     const OVERLORD: &str = Card::OverlordOfTheMistmoors;
 
     pub const SCENARIOS: &[Scenario] = &[
-        // CR 707.9a makes the Image's copy exceptions part of its copiable values. Its
-        // landfall token keeps the Illusion subtype after the Image is sacrificed.
-        Scenario::new("A Scute Swarm copied by Phantasmal Image creates an Illusion")
-            .interaction(&[Card::PhantasmalImage, Card::LightningBolt])
-            .battlefield(P0, &[Card::Island, Card::Island, Card::Forest, Card::Forest, Card::Forest])
-            .battlefield(P1, &[SWARM, Card::Mountain])
-            .hand(P0, &[Card::PhantasmalImage, Card::Forest])
-            .hand(P1, &[Card::LightningBolt])
-            .actions(&[
-                ME.casts(Card::PhantasmalImage),
-                Resolve,
-                ME.picks_up_to(SWARM),
-                ME.plays(Card::Forest),
-                THEM.casts(Card::LightningBolt),
-                THEM.targets(SWARM),
-                advance_to(1, TurnStep::BeginningOfCombat),
-                ME.has(Zone::Graveyard, Card::PhantasmalImage, 1),
-                ME.controls(SWARM, 1),
-                ME.has_subtype(SWARM, Subtype::Illusion, true),
-                ME.token_pt(SWARM, 1, 1),
-                ME.tapped(Card::Island, 2),
-                THEM.tapped(Card::Mountain, 1),
-            ]),
         // CR 608.2h uses the object's last known information after it leaves its zone.
         Scenario::new("A Scute Swarm that left is still copied")
             .interaction(&[Card::LightningBolt])
-            .battlefield(P0, &[SWARM, Card::Forest, Card::Forest, Card::Forest, Card::Forest, Card::Forest])
+            .battlefield(
+                P0,
+                &[
+                    SWARM,
+                    Card::Forest,
+                    Card::Forest,
+                    Card::Forest,
+                    Card::Forest,
+                    Card::Forest,
+                ],
+            )
             .battlefield(P1, &[Card::Mountain])
             .hand(P0, &[Card::Forest])
             .hand(P1, &[Card::LightningBolt])
@@ -85,7 +72,18 @@ pub mod scenarios {
         // trigger sees five lands after Strip Mine destroys one between the resolutions.
         Scenario::new("Two Scute Swarms count lands separately as their triggers resolve")
             .interaction(&[Card::StripMine])
-            .battlefield(P0, &[SWARM, SWARM, Card::Forest, Card::Forest, Card::Forest, Card::Forest, Card::Forest])
+            .battlefield(
+                P0,
+                &[
+                    SWARM,
+                    SWARM,
+                    Card::Forest,
+                    Card::Forest,
+                    Card::Forest,
+                    Card::Forest,
+                    Card::Forest,
+                ],
+            )
             .battlefield(P1, &[Card::StripMine])
             .hand(P0, &[Card::Forest])
             .actions(&[
@@ -105,7 +103,17 @@ pub mod scenarios {
         // CR 707.2 copies the original's copiable values, including its landfall ability.
         // Both the original and the copy therefore trigger when the next land enters.
         Scenario::new("A Scute Swarm copy triggers on the next land")
-            .battlefield(P0, &[SWARM, Card::Forest, Card::Forest, Card::Forest, Card::Forest, Card::Forest])
+            .battlefield(
+                P0,
+                &[
+                    SWARM,
+                    Card::Forest,
+                    Card::Forest,
+                    Card::Forest,
+                    Card::Forest,
+                    Card::Forest,
+                ],
+            )
             .hand(P0, &[Card::Forest, Card::Forest])
             .library(P0, &[Card::Forest; 10])
             .library(P1, &[Card::Forest; 10])

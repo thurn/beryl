@@ -24,7 +24,10 @@ pub mod scenarios {
         // bonuses therefore end in cleanup, and a new trigger starts at the printed size.
         Scenario::new("Three prowess bonuses end before the next turn's trigger")
             .interaction(&[Card::LightningBolt])
-            .battlefield(P0, &[SWIFTSPEAR, Card::Mountain, Card::Mountain, Card::Mountain])
+            .battlefield(
+                P0,
+                &[SWIFTSPEAR, Card::Mountain, Card::Mountain, Card::Mountain],
+            )
             .library(P0, &[Card::Island; 10])
             .library(P1, &[Card::Island; 10])
             .hand(P0, &[Card::LightningBolt; 4])

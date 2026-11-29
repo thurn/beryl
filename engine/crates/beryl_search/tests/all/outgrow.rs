@@ -364,3 +364,87 @@ fn mcts_scores_a_hydra_attack_that_outgrows_small() {
             if s.copiable(slot).name(&t) == names::HOLY_STRENGTH)
     );
 }
+
+/// Playing a land creates enough Scute Swarm copies to outgrow the small layout. A search
+/// must still produce a value for that play by replaying its rollout in the large layout.
+#[test]
+fn mcts_values_landfall_that_outgrows_small() {
+    const fn battlefield() -> [&'static str; 51] {
+        let mut cards = [names::SCUTE_SWARM; 51];
+        let mut i = 45;
+        while i < 51 {
+            cards[i] = names::FOREST;
+            i += 1;
+        }
+        cards
+    }
+    const BOARD: &[&str] = &battlefield();
+    let scenario = Scenario::new("Scute Swarm outgrows Small")
+        .at(5, P0, TurnStep::PrecombatMain)
+        .battlefield(P0, BOARD)
+        .battlefield(P1, &[ISLAND; 59])
+        .hand(P0, &[names::FOREST])
+        .library(P0, &[ISLAND])
+        .library(P1, &[ISLAND]);
+    let (t, s, d) = arrange(&scenario);
+    let land = (0..u16::try_from(d.len()).unwrap())
+        .find(|&i| {
+            matches!(
+                d.candidates.option(beryl_engine::Choice(i)),
+                Some(Opt::PlayLand(_))
+            )
+        })
+        .expect("land play is offered");
+    let mut wide = s.widen();
+    let mut scratch = Scratch::new();
+    let Step::Decide(wide_decision) = next(&mut wide, &t, &mut scratch, &mut Replay) else {
+        panic!("the wide game ended before landfall");
+    };
+    let wide_land = (0..u16::try_from(wide_decision.len()).unwrap())
+        .map(beryl_engine::Choice)
+        .find(|&c| matches!(wide_decision.candidates.option(c), Some(Opt::PlayLand(_))))
+        .expect("land play is offered in Large");
+    beryl_engine::apply(&mut wide, &t, &mut scratch, &mut Replay, wide_land);
+    for _ in 0..1000 {
+        if wide.battlefield().len() > 128 {
+            break;
+        }
+        let Step::Decide(decision) = next(&mut wide, &t, &mut scratch, &mut Replay) else {
+            panic!("the wide game ended before landfall made 129 permanents");
+        };
+        if wide.battlefield().len() > 128 {
+            break;
+        }
+        let pass = (0..u16::try_from(decision.len()).unwrap())
+            .map(beryl_engine::Choice)
+            .find(|&c| decision.candidates.option(c) == Some(Opt::Pass))
+            .unwrap_or_else(|| {
+                assert_eq!(
+                    decision.kind,
+                    DecisionKind::TriggerOrder,
+                    "battlefield has {} permanents",
+                    wide.battlefield().len()
+                );
+                beryl_engine::Choice(0)
+            });
+        beryl_engine::apply(&mut wide, &t, &mut scratch, &mut Replay, pass);
+    }
+    assert!(wide.battlefield().len() > 128);
+    let mut agent = Mcts::new(
+        &t,
+        Sight::Omniscient,
+        Budget {
+            iterations: 4,
+            trees: 1,
+            parallel: false,
+        },
+        3,
+    );
+    let mut x = Scratch::new();
+    agent.choose(observe(&s, &t, &mut x, P0), &d, AgentDecision(0));
+    let search = agent.last_search().expect("a search ran");
+    assert!(
+        search.means[usize::from(land)].is_some(),
+        "landfall has a value"
+    );
+}
