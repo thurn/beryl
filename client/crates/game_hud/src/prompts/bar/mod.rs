@@ -54,6 +54,7 @@ impl Feature for PromptBar {
             turn: view.map(|view| (view.turn.active, view.turn.step)),
             in_hand: (view.zip(inputs.hud.prompt))
                 .is_some_and(|(view, prompt)| heading::picks_in_hand(prompt, view)),
+            stops_right: question::stops_right(inputs.hud.profile),
         };
         ViewKey::new(inputs, details)
     }

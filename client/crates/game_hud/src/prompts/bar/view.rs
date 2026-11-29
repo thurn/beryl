@@ -10,12 +10,11 @@ use beryl_protocol::protocol::{Side, Status};
 use glam::Vec2;
 
 use super::Message;
-use super::question::{fit_question_dock, question_title};
+use super::question::{bar_column, fit_question_dock, question_title};
 use crate::hud::HudIn;
 use crate::hud::phase::{clear_of_shared_piles, phase_box};
 use crate::hud::placement_scene::{Group, PlacementScene, inset, rect};
 use crate::prompts::{bar_buttons, covers_table, holds_up};
-use game_table::profiles::Profile;
 use kit_base::data::profiles::{FloatingPrompt, Piece};
 use kit_base::geometry::Rect;
 use kit_base::tokens::{color, shadow, size, space, type_style};
@@ -24,7 +23,6 @@ use kit_text::text::TypeStyle;
 use kit_ui::element::{
     Align, Anchor, Element, LayerDepth, Position, TextAlign, column, holder, row, text,
 };
-use kit_ui::layout::{DOCK_BOTTOM, DOCK_RIGHT};
 use kit_ui::widgets::{self, button, icon_button, icons, primary};
 
 mod pill;
@@ -172,23 +170,6 @@ pub fn captioned_dock() -> Element {
         .max_width(size::DOCK_MAX_WIDTH)
         .background([0; 4])
         .border(([0; 4], 0.0))
-}
-
-fn bar_column(profile: Profile) -> Element {
-    let mut dock = captioned_dock();
-    if let Some(slot) = profile.slot(SlotName::PromptBar) {
-        let bounds = slot.rect;
-        let window = profile.window();
-        let root_right = window.size.width - window.safe_area.right - DOCK_RIGHT;
-        let root_bottom = window.size.height - window.safe_area.bottom - DOCK_BOTTOM;
-        let left = bounds.x + bounds.width - root_right;
-        let top = bounds.y + bounds.height - root_bottom;
-        // Keep the column in the root's flex layout so its title wraps with the buttons.
-        dock = dock
-            .max_width(bounds.width)
-            .inset([Some(top), None, None, Some(left)]);
-    }
-    dock
 }
 
 /// `element`, a button of the dock, as wide as the dock (`.dock .button`: `min-width: 0;

@@ -57,6 +57,8 @@ pub(super) enum Details {
         /// Whether the prompt picks only cards in the viewer's hand, which the desktop writes
         /// across the middle of the table (`bar::heading`).
         in_hand: bool,
+        /// Right edge of the viewer's step stops, which the dock keeps clear.
+        stops_right: Option<f32>,
     },
     Ways(Vec<Option<FaceId>>),
     Order {
