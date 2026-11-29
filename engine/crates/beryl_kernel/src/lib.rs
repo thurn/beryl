@@ -231,7 +231,7 @@
 //! ([`state::Derived`] `granted`), which is 36 bytes in `Small`, asserted in its file. The
 //! four two-byte slots the mask replaced cost 512 bytes over the 128 layer results.
 //!
-//! `size_of::<State<Small>>()` is 19,680 bytes of the 20,480 that [`State`] asserts. A
+//! `size_of::<State<Small>>()` is 19,872 bytes of the 20,480 that [`State`] asserts. A
 //! change that grows it reports the new size when it lands. New card state goes to a store,
 //! so a mechanism that needs a field of its own must take bytes back first.
 //!

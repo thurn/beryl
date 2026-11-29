@@ -24,18 +24,22 @@ use super::KINDS;
 use super::solver::lowest_kind;
 
 /// The permanents `player` may choose to pay `a`'s outlet cost part: those
-/// [`crate::casting::parts::candidates`] accepts, excluding `slot` itself when the cost both
+/// [`crate::casting::parts::candidates_through`] accepts, excluding `slot` itself when the cost both
 /// taps the source (`{T}`) and taps a chosen permanent (a permanent cannot be tapped twice).
+#[allow(clippy::too_many_arguments)]
 pub(super) fn outlet_candidates<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
     slot: L::Slot,
+    ability: ObjectAbility,
     a: &Ability,
     action: CostAction,
     chosen: &Chosen,
 ) -> Bitboard<L::Slot> {
-    let mut able = crate::casting::parts::candidates(s, t, player, slot, action, chosen);
+    let words = s.ability_words(slot, ability);
+    let mut able =
+        crate::casting::parts::candidates_through(s, t, player, slot, action, chosen, words);
     if action == CostAction::Tap && a.cost().does(CostAction::Tap) {
         able.remove(slot);
     }
@@ -59,7 +63,7 @@ pub(super) fn begin_outlet<L: Layout>(
 ) -> Result<(), Full> {
     let slot = permanent.slot();
     let player = s.controller(slot);
-    let able = outlet_candidates(s, t, player, slot, printed, action, chosen);
+    let able = outlet_candidates(s, t, player, slot, ability, printed, action, chosen);
     let offered = crate::engine::collapse(s, able);
     if offered.count() == 1 {
         let paid = offered.min(|s| s).expect("one eligible permanent");
@@ -123,7 +127,7 @@ pub(crate) fn outlet_decision<L: Layout>(
         .map(|(_, a)| a)
         .expect("the outlet ability asked about");
     let (action, chosen) = outlet_part(printed).expect("an outlet mana ability");
-    let able = outlet_candidates(s, t, player, slot, printed, action, &chosen);
+    let able = outlet_candidates(s, t, player, slot, ability, printed, action, &chosen);
     let offered = crate::engine::collapse(s, able);
     let purpose = crate::casting::parts::purpose(action, &chosen);
     Ok(Decision {
@@ -231,6 +235,7 @@ fn activate_outlet_whole<L: Layout>(
     let slot = permanent.slot();
     let controller = s.controller(slot);
     let source = permanent.into();
+    let words = s.ability_words(slot, ability);
     let (card, face) = s.definition(slot).record(t);
     let (action, chosen) = outlet_part(printed).expect("an outlet mana ability");
     let tapped = printed.cost().does(CostAction::Tap);
@@ -281,7 +286,7 @@ fn activate_outlet_whole<L: Layout>(
         },
         ..PendingTrigger::default()
     };
-    crate::interpret::mana_ability(s, t, sink, activation, printed, color)?;
+    crate::interpret::mana_ability(s, t, sink, activation, printed, color, Some(words))?;
     if has_changes {
         super::changes::add_extra(s, sink, permanent, controller, extra)?;
     }

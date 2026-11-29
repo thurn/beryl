@@ -102,7 +102,15 @@ pub(crate) fn match_lore<L: Layout>(
                 amount: L::Count::default(),
             };
             let of = trigger::of_object(s, slot, card, face, ability);
-            trigger::enqueue(s, t, PendingTrigger { of, info })?;
+            trigger::enqueue(
+                s,
+                t,
+                PendingTrigger {
+                    of,
+                    info,
+                    words: None,
+                },
+            )?;
         }
     }
     Ok(())

@@ -203,7 +203,6 @@ fn collect_extra<L: Layout>(
     if !can_tap(s, player, slot, d) {
         return Ok(false);
     }
-    let words = s.words_of(slot);
     let changes = if s.has_mana_changes() {
         super::super::changes::matching(s, t, slot)?
     } else {
@@ -239,7 +238,7 @@ fn collect_extra<L: Layout>(
     for (obj_ability, a) in s.abilities(t, slot) {
         if a.kind() != AbilityKind::Mana
             || a.timing() == Timing::AsInstant
-            || !allowed(s, t, a, player, &words)
+            || !allowed(s, t, a, player, &s.ability_words(slot, obj_ability))
         {
             continue;
         }
@@ -314,12 +313,12 @@ fn eval_activation<L: Layout>(
     let mut count = 0usize;
     let tapped = a.cost().does(CostAction::Tap);
     let multiplier = u32::from(if tapped { changes.multiplier } else { 1 });
-    let words = s.words_of(slot);
+    let words = s.ability_words(slot, obj_ability);
     for term in a.product() {
         let amount = if let Amount::Fixed(n) = term.amount {
             u32::from(n)
         } else {
-            crate::interpret::counted_amount_of(s, t, slot, term.amount)?.to_u32()
+            crate::interpret::counted_amount_through(s, t, slot, term.amount, words)?.to_u32()
         };
         if amount == 0 {
             continue;

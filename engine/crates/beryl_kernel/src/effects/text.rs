@@ -19,10 +19,9 @@
 //! characteristics or controller of a permanent spell on the stack continue to apply to the
 //! permanent that spell becomes."
 //!
-//! An ability on the stack keeps the words its source had as it went there (see [CR 113.7a]):
-//! "Once activated or triggered, an ability exists on the stack independently of its
-//! source." The state keeps up to four such sets for the abilities on the stack, which a
-//! byte of each entry names ([`StackEntry::words`]), and empties them with the stack.
+//! An ability keeps its wording after it is activated or triggered (see [CR 113.7a]):
+//! "Once activated or triggered, an ability exists on the stack independently of its source."
+//! The state shares captured word maps between stack entries and waiting granted triggers.
 //!
 //! [CR 113.7a]: https://yawgatog.com/resources/magic-rules/#R1137a
 //! [CR 612.1]: https://yawgatog.com/resources/magic-rules/#R6121
@@ -118,7 +117,7 @@ impl<L: Layout> State<L> {
     }
 
     /// The words a spell or ability on the stack reads its text through: a spell's own, as
-    /// they are now, and an ability's source's as the ability went on the stack (see CR 113.7a).
+    /// they are now, and an ability's captured words (see CR 113.7a).
     #[inline]
     pub fn entry_words(&self, entry: &StackEntry<L>) -> Words {
         match entry.spell() {
@@ -170,14 +169,19 @@ impl<L: Layout> State<L> {
         let Some(source) = entry.source() else {
             return Ok(());
         };
-        entry.words = self.captured(self.words_of(source.slot))?;
+        entry.words = self.capture_ability_words(self.words_of(source.slot))?;
         Ok(())
     }
 
-    /// The number by which a stack entry names `words`, kept from here.
+    /// The index by which a stack entry or waiting trigger names `words`. Kept until
+    /// the stack is empty and no waiting trigger names a captured map.
+    ///
+    /// # Errors
+    ///
+    /// When the layout has no more room for distinct word maps.
     #[cold]
     #[inline(never)]
-    fn captured(&mut self, words: Words) -> Result<u8, Full> {
+    pub fn capture_ability_words(&mut self, words: Words) -> Result<u8, Full> {
         if words.is_none() {
             return Ok(AS_PRINTED);
         }
@@ -213,11 +217,16 @@ impl<L: Layout> State<L> {
         self.capture_words(entry)
     }
 
-    /// Empties the sets of text changes the stack's abilities kept, once the stack is
-    /// empty: no entry names one.
+    /// Clears captured text once neither the stack nor a waiting trigger can read it.
     #[inline]
     pub fn settle_captured_words(&mut self) {
-        if self.stack.is_empty() && !self.captured_words.is_empty() {
+        if !self.captured_words.is_empty()
+            && self.stack.is_empty()
+            && !self
+                .triggers
+                .iter()
+                .any(|tr| tr.words.is_some_and(|w| w != AS_PRINTED))
+        {
             self.captured_words.clear();
         }
     }

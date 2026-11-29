@@ -41,6 +41,8 @@ pub struct Resolution<'a, L: Layout = Small> {
     /// For a mana ability that can produce more than one kind of mana, the kind its
     /// activator chose.
     pub(crate) mana: ManaColor,
+    /// The wording chosen before an immediate mana activation pays its costs.
+    pub(crate) direct_words: Option<Words>,
     /// The filter of the ability that chose the candidates of the questions being asked, set
     /// by [`Resolution::described_by`] and given to the question that pauses the run
     /// ([`Decision::filter`]).
@@ -63,6 +65,7 @@ impl<'a, L: Layout> Resolution<'a, L> {
             answers,
             question: None,
             mana: ManaColor::Colorless,
+            direct_words: None,
             filter: None,
         }
     }
@@ -117,7 +120,8 @@ impl<'a, L: Layout> Resolution<'a, L> {
     /// the ability went on the stack. An emblem's ability has no source, and its words read
     /// as printed.
     pub fn words(&self, game: &Game<'_, L>) -> Words {
-        game.state.entry_words(&self.entry)
+        self.direct_words
+            .unwrap_or_else(|| game.state.entry_words(&self.entry))
     }
 
     /// The player who controls the spell or ability

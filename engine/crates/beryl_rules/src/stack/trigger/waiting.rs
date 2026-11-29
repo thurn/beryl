@@ -72,7 +72,7 @@ fn equivalent<L: Layout>(
 ) -> bool {
     if (a.of.card, a.of.face, a.of.ability, a.of.controller)
         != (b.of.card, b.of.face, b.of.ability, b.of.controller)
-        || (a.info.player, a.info.amount) != (b.info.player, b.info.amount)
+        || (a.info.player, a.info.amount, a.words) != (b.info.player, b.info.amount, b.words)
         || !same_last_known(s, a.info.object, b.info.object)
     {
         return false;
@@ -111,6 +111,7 @@ fn equivalent<L: Layout>(
             object: renamed(tr.info.object),
             ..tr.info
         },
+        words: tr.words,
     };
     // It is one renaming only if it makes each of the other: a creature that saw itself
     // enter is no twin of one that saw another.
@@ -188,7 +189,7 @@ pub(crate) fn put_on_stack<L: Layout>(
     let entering = (ability(t, &tr.of).trigger()).is_some_and(|trigger| {
         trigger.is_this(TriggerEvent::Enters) || trigger.is_this(TriggerEvent::EntersUntapped)
     });
-    s.put_on_stack(
+    s.put_on_stack_with_words(
         sink,
         StackEntry {
             x: if entering {
@@ -201,6 +202,7 @@ pub(crate) fn put_on_stack<L: Layout>(
                 info: tr.info,
             })
         },
+        tr.words,
     )?;
     crate::casting::target_trigger(s, t, sink)
 }

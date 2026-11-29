@@ -13,10 +13,9 @@ use beryl_kernel::derive::Rederive;
 use crate::card::{AbilityIx, BasicLandTypes, Face, Types, Words};
 use crate::fixed::Full;
 use crate::layout::Layout;
-use crate::state::{Flag, State};
+use crate::state::{Flag, GrantSource, State};
 use crate::table::{GameTable, is_simple};
 
-use super::granted::GRANTED;
 use super::{Apply, apply, position};
 
 /// What the text changes of a permanent changed of its layer 1 values.
@@ -47,21 +46,18 @@ pub(super) fn reader<L: Layout>(s: &Rederive<'_, L>, a: &Apply<L>) -> Option<app
         let i = position::<L>(from);
         apply::Reader {
             you: s.rows()[i].controller,
-            words: words_for(s, s.battlefield()[i], a.order),
+            words: words_for(s, s.battlefield()[i], a.grant_source),
         }
     })
 }
 
-/// The words a static ability of the permanent in `slot`, at [`super::Apply::order`]
-/// `order`, is read through. CR 612.3: "any abilities that are granted to an object can't be
-/// modified by text-changing effects that affect that object", so only the permanent's own
-/// ability is read through its words, and a granted one reads as its granter prints it.
-pub(super) fn words_for<L: Layout>(s: &State<L>, slot: L::Slot, order: u8) -> Words {
-    if order & GRANTED == 0 {
-        s.words_of(slot)
-    } else {
-        Words::NONE
-    }
+/// The wording of a static ability, using the effect that granted it when present.
+pub(super) fn words_for<L: Layout>(
+    s: &State<L>,
+    slot: L::Slot,
+    source: Option<GrantSource<L>>,
+) -> Words {
+    source.map_or_else(|| s.words_of(slot), |source| s.grant_source_words(source))
 }
 
 /// [`type_line`] for every permanent, with what they changed together and whether a mask of

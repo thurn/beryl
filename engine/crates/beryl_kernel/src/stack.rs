@@ -302,8 +302,8 @@ pub struct StackEntry<L: Layout = Small> {
     /// [CR 107.3a]: https://yawgatog.com/resources/magic-rules/#R1073a
     /// [CR 107.3m]: https://yawgatog.com/resources/magic-rules/#R1073m
     pub x: u8,
-    /// The text changes of an ability's source as the ability went on the stack, which its
-    /// words read through from then on ([`State::entry_words`]): [`AS_PRINTED`], [`READ_NOW`],
+    /// The text changes the ability's wording was read through when activated or triggered
+    /// ([`State::entry_words`]): [`AS_PRINTED`], [`READ_NOW`],
     /// or the number of one of the state's captured sets, from 1. A spell reads its own words
     /// as they are now, whatever this holds.
     pub words: u8,
@@ -476,11 +476,24 @@ pub struct TriggerInfo<L: Layout = Small> {
 }
 
 /// An ability that has triggered and waits to be put on the stack.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct PendingTrigger<L: Layout = Small> {
     /// The ability, among the face's own or, for one a copy exception gives, its grants.
     pub of: AbilityRef<L, TriggeredAbility>,
     pub info: TriggerInfo<L>,
+    /// The captured wording of a granted ability as it triggered, if it had one.
+    /// Uses the same indices as [`StackEntry::words`].
+    pub words: Option<u8>,
+}
+
+impl<L: Layout> std::hash::Hash for PendingTrigger<L> {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        self.of.hash(h);
+        self.info.hash(h);
+        if let Some(words) = self.words {
+            words.hash(h);
+        }
+    }
 }
 
 impl<L: Layout> PendingTrigger<L> {
@@ -534,10 +547,18 @@ impl<L: Layout> State<L> {
     /// in the stack zone already (see [CR 601.2a](https://yawgatog.com/resources/magic-rules/#R6012a)).
     #[allow(clippy::inline_always)]
     #[inline(always)]
-    pub fn put_on_stack(
+    pub fn put_on_stack(&mut self, sink: &mut Sink<L>, entry: StackEntry<L>) -> Result<(), Full> {
+        self.put_on_stack_with_words(sink, entry, None)
+    }
+
+    /// Puts an entry on the stack with its word map already captured, if provided.
+    #[allow(clippy::inline_always)]
+    #[inline(always)]
+    pub fn put_on_stack_with_words(
         &mut self,
         sink: &mut Sink<L>,
         mut entry: StackEntry<L>,
+        words: Option<u8>,
     ) -> Result<(), Full> {
         debug_assert!(
             entry
@@ -545,7 +566,9 @@ impl<L: Layout> State<L> {
                 .is_none_or(|spell| self.spell(spell).is_some()),
             "a spell's entry without its card on the stack"
         );
-        if self.keeps_words() {
+        if let Some(words) = words {
+            entry.words = words;
+        } else if self.keeps_words() {
             self.words_on_stack(&mut entry)?;
         }
         self.stack.push(entry)?;

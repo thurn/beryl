@@ -15,7 +15,7 @@ use crate::table::GameTable;
 /// Two effects that grant the same ability give the permanent two instances of it (see
 /// [CR 113.2c]): "If an object has multiple instances of the same ability, each
 /// instance functions independently." Activating one is activating the same ability as the other,
-/// so the two are one candidate, the first granted ([`first_instance`]).
+/// so the two are one candidate, the first granted with that wording ([`first_instance`]).
 ///
 /// [CR 702.140e]: https://yawgatog.com/resources/magic-rules/#R702140e
 /// [CR 113.2c]: https://yawgatog.com/resources/magic-rules/#R1132c
@@ -37,11 +37,18 @@ pub(super) fn granted<'a, L: Layout>(
 }
 
 /// Whether the object in `slot`'s `k`th granted ability is the first it was granted of the
-/// abilities the same card's same grant gives ([`granted`]).
+/// abilities the same card's same grant gives with the same wording ([`granted`]).
 #[inline(never)]
 fn first_instance<L: Layout>(s: &State<L>, slot: L::Slot, k: u8) -> bool {
-    let grant = s.granted_ability(slot, k);
-    (0..k).all(|j| s.granted_ability(slot, j) != grant)
+    let Some((_, grant)) = s.granted_row(slot, k) else {
+        return false;
+    };
+    (0..k).all(|j| {
+        let Some((_, previous)) = s.granted_row(slot, j) else {
+            return true;
+        };
+        previous.grant_ref() != grant.grant_ref() || s.grant_words(previous) != s.grant_words(grant)
+    })
 }
 
 /// Whether the object in `slot` has an ability other objects granted it, or one of a card

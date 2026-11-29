@@ -61,9 +61,8 @@ fn has_tap_multi_mana<L: Layout>(
     if !can_tap(s, player, slot, d) {
         return false;
     }
-    let words = s.words_of(slot);
     s.abilities(t, slot)
-        .any(|(_, a)| is_tap_multi_mana_now(s, t, player, a, &words))
+        .any(|(ability, a)| is_tap_multi_mana_now(s, t, player, a, &s.ability_words(slot, ability)))
 }
 
 /// Whether `a` is a mana-priced mana ability whose non-mana cost is `{T}` alone (such as
@@ -125,9 +124,17 @@ fn has_mana_priced<L: Layout>(
     if !can_tap(s, player, slot, d) {
         return false;
     }
-    let words = s.words_of(slot);
-    s.abilities(t, slot)
-        .any(|(_, a)| is_mana_priced_now(s, t, player, slot, a, &words, funds))
+    s.abilities(t, slot).any(|(ability, a)| {
+        is_mana_priced_now(
+            s,
+            t,
+            player,
+            slot,
+            a,
+            &s.ability_words(slot, ability),
+            funds,
+        )
+    })
 }
 
 /// The standalone mana activations offered at priority, under manual payment or to the player
@@ -208,8 +215,10 @@ fn list_instant_options<L: Layout>(
             }
             has_priced
                 && outlet_part(a).is_some_and(|(action, chosen)| {
-                    !super::outlet::outlet_candidates(s, t, player, slot, a, action, &chosen)
-                        .is_empty()
+                    !super::outlet::outlet_candidates(
+                        s, t, player, slot, ability, a, action, &chosen,
+                    )
+                    .is_empty()
                 })
         })
     };
@@ -254,7 +263,7 @@ pub(crate) fn begin_instant<L: Layout>(
         return begin_priced(s, t, sink, permanent, ability, printed);
     }
     if printed.produces() == ManaSet::NONE {
-        return activate_multi_mana(s, t, sink, permanent, printed);
+        return activate_multi_mana(s, t, sink, permanent, ability, printed);
     }
     let (kinds, consume) = (printed.produces().colors, is_sacrificed(printed));
     if kinds.is_power_of_two() {
@@ -319,7 +328,7 @@ fn finish_priced_mana<L: Layout>(
         });
         return Ok(());
     }
-    activate_multi_mana(s, t, sink, permanent, printed)
+    activate_multi_mana(s, t, sink, permanent, ability, printed)
 }
 
 /// The question of paying `remaining` of a mana-priced mana ability activated at priority: a
@@ -444,6 +453,7 @@ fn activate_multi_mana<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     permanent: Permanent<L>,
+    object_ability: ObjectAbility,
     ability: &'static Ability,
 ) -> Result<(), Full> {
     let slot = permanent.slot();
@@ -457,13 +467,13 @@ fn activate_multi_mana<L: Layout>(
     event::set_tapped(s, t, sink, permanent, true)?;
     crate::coverage::hit(ability);
     let source = Some(permanent.into());
-    let words = s.words_of(slot);
+    let words = s.ability_words(slot, object_ability);
     let mut produced_mask = 0u8;
     for term in ability.product() {
         let amount = if let Amount::Fixed(n) = term.amount {
             n
         } else {
-            crate::interpret::amount_of(s, t, slot, term.amount)?
+            crate::interpret::amount_through(s, t, slot, term.amount, Some(words))?
         };
         if amount == 0 {
             continue;
@@ -689,8 +699,8 @@ fn add_activations<L: Layout>(
             }
         }
         if rich && can_tap(s, player, slot, d) {
-            let words = s.words_of(slot);
             for (ability, a) in s.abilities(t, slot) {
+                let words = s.ability_words(slot, ability);
                 if is_tap_multi_mana_now(s, t, player, a, &words)
                     || (priced && is_mana_priced_now(s, t, player, slot, a, &words, &funds))
                 {

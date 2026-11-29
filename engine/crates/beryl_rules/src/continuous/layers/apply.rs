@@ -49,16 +49,16 @@ pub(super) fn apply_to_members<L: Layout>(
     source: L::Card,
     change: LayerChange<L>,
     by: Option<Reader>,
-    granter: GrantSource<L>,
+    granter: Option<GrantSource<L>>,
 ) -> Result<(), Full> {
     if members.is_empty() {
         return Ok(());
     }
-    if let LayerChange::Grant(index) = change {
+    if let LayerChange::Grant(index, _) = change {
         let row = GrantRow {
             card: source,
             grant: index,
-            source: granter,
+            source: granter.expect("a grant has an effect that supplied it"),
         };
         return grant(s, members, row);
     }
@@ -68,7 +68,7 @@ pub(super) fn apply_to_members<L: Layout>(
         part,
     } = change
     {
-        let GrantSource::Permanent(lender) = granter else {
+        let Some(GrantSource::Permanent(lender)) = granter else {
             unreachable!("a lending effect is a static ability of a permanent");
         };
         let lent_ix = super::granted::lent_index::<L>(t, source, face, ability, part);
@@ -166,7 +166,7 @@ pub(super) fn settle<L: Layout>(
         | LayerChange::AddSubtype(_)
         | LayerChange::SetLandTypes(_)
         | LayerChange::AddKeywords(_)
-        | LayerChange::Grant(_)
+        | LayerChange::Grant(..)
         | LayerChange::SetColors(_)
         | LayerChange::AddColors(_)
         | LayerChange::LoseAllAbilities
@@ -419,7 +419,7 @@ pub(super) fn apply<L: Layout>(
         | LayerChange::AddSubtype(_)
         | LayerChange::SetLandTypes(_)
         | LayerChange::AddKeywords(_)
-        | LayerChange::Grant(_)
+        | LayerChange::Grant(..)
         | LayerChange::SetColors(_)
         | LayerChange::AddColors(_)
         | LayerChange::LoseAllAbilities
@@ -515,7 +515,7 @@ fn modify<L: Layout>(
         // see CR 702.138a: escape "functions while the card with escape is in a player's
         // graveyard", so a permanent that has it gets nothing a rule reads.
         LayerChange::GrantEscape => {}
-        LayerChange::Grant(_) | LayerChange::Lend { .. } => {
+        LayerChange::Grant(..) | LayerChange::Lend { .. } => {
             unreachable!("applied by `apply_to_members`")
         }
         // CR 613.1e: "Layer 5: Color-changing effects are applied."
@@ -755,7 +755,7 @@ pub(super) fn amount_reads<L: Layout>(
         | LayerChange::AddSubtype(_)
         | LayerChange::SetLandTypes(_)
         | LayerChange::AddKeywords(_)
-        | LayerChange::Grant(_)
+        | LayerChange::Grant(..)
         | LayerChange::SetColors(_)
         | LayerChange::AddColors(_)
         | LayerChange::LoseAllAbilities

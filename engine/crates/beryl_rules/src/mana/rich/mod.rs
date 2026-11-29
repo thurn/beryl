@@ -667,9 +667,10 @@ pub(super) fn activate_extra_step<L: Layout>(
                     intrinsic,
                     color,
                     changes.multiplier,
+                    None,
                 )?;
             } else {
-                crate::interpret::mana_ability(s, t, sink, activation, intrinsic, color)?;
+                crate::interpret::mana_ability(s, t, sink, activation, intrinsic, color, None)?;
             }
             if has_changes {
                 if let Ok(extra) = changes.add_for_single_color(color) {

@@ -304,7 +304,7 @@ pub struct State<L: Layout = Small> {
 
 // Subgame storage occupies no space in Small.
 const _: () = {
-    assert!(size_of::<State<Small>>() == 19_680);
+    assert!(size_of::<State<Small>>() == 19_872);
     assert!(size_of::<<Small as Layout>::Outer>() == 0);
     assert!(size_of::<<Small as Layout>::SubgameTurns>() == 0);
 };
@@ -314,8 +314,8 @@ const _: () = {
 /// [`crate::Large`].
 pub const GRANTS: usize = 16;
 
-/// The most sets of text changes the abilities on the stack keep in a [`Small`] game. One past
-/// it stalls the game into [`crate::Large`].
+/// The most word maps held by stacked abilities and waiting triggers in a [`Small`] game.
+/// One past it stalls the game into [`crate::Large`].
 pub const CAPTURED_WORDS: usize = 4;
 
 /// Every field in the order the game is described in, whatever order they are laid out in,

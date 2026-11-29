@@ -264,7 +264,6 @@ fn read_source<L: Layout>(
     // of its own: tapping it rather than another making the same mana now can leave
     // different mana for later.
     let mut conditional = false;
-    let words = s.words_of(slot);
     if t.can_either(Capability::PricedMana, Capability::ManaChanges)
         && super::rich::has_extra_mana(s, t, slot)
     {
@@ -292,8 +291,9 @@ fn read_source<L: Layout>(
     }
     if kinds == 0 {
         // A Treasure: its one mana ability sacrifices it.
-        let (_, a) =
-            abilities.find(|(_, a)| is_sacrificed(a) && allowed(s, t, a, player, &words))?;
+        let (_, a) = abilities.find(|&(ability, a)| {
+            is_sacrificed(a) && allowed(s, t, a, player, &s.ability_words(slot, ability))
+        })?;
         debug_assert!(
             a.produces().amount == 1 || a.produces().colors.is_power_of_two(),
             "a source of several mana makes one kind"

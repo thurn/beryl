@@ -40,6 +40,7 @@ pub fn create<L: Layout>(
             object,
             ..TriggerInfo::default()
         },
+        words: None,
     };
     game.state.delay_trigger(delayed)
 }
@@ -142,6 +143,7 @@ pub(crate) fn reflexive<L: Layout>(
         let reflexive = PendingTrigger {
             of: source(resolution, ability),
             info: TriggerInfo::default(),
+            words: None,
         };
         game.state.queue_trigger(reflexive)?;
     }

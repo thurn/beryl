@@ -449,21 +449,26 @@ fn activate_as<L: Layout, const RESTRICTED: bool>(
     let find = |preferred: bool| {
         s.abilities(t, slot)
             .filter(move |&(_, a)| !preferred || is_sacrificed(a) == consume)
-            .find_map(|(ability, a)| match ability {
-                ObjectAbility::Own(i)
-                    if !restricted && makes_now(s, t, slot, ability, a, color) =>
-                {
-                    Some((card, face, TriggeredAbility::own(i), a))
-                }
-                ObjectAbility::Merged(..) if !restricted => merged_mana(s, t, slot, ability, color),
-                ObjectAbility::Granted(k) if !restricted => {
-                    granted_mana(s, t, slot, ability, k, a, color)
-                }
-                ObjectAbility::Lent(..) if !restricted => lent_mana(s, t, slot, ability, color),
-                ObjectAbility::Own(_)
-                | ObjectAbility::Granted(_)
-                | ObjectAbility::Merged(..)
-                | ObjectAbility::Lent(..) => None,
+            .find_map(|(ability, a)| {
+                let entry = match ability {
+                    ObjectAbility::Own(i)
+                        if !restricted && makes_now(s, t, slot, ability, a, color) =>
+                    {
+                        Some((card, face, TriggeredAbility::own(i), a))
+                    }
+                    ObjectAbility::Merged(..) if !restricted => {
+                        merged_mana(s, t, slot, ability, color)
+                    }
+                    ObjectAbility::Granted(k) if !restricted => {
+                        granted_mana(s, t, slot, ability, k, a, color)
+                    }
+                    ObjectAbility::Lent(..) if !restricted => lent_mana(s, t, slot, ability, color),
+                    ObjectAbility::Own(_)
+                    | ObjectAbility::Granted(_)
+                    | ObjectAbility::Merged(..)
+                    | ObjectAbility::Lent(..) => None,
+                };
+                entry.map(|entry| (entry, Some(ability)))
             })
     };
     // The ability `consume` names first, then any other: a Treasure has only the one that
@@ -499,15 +504,18 @@ fn activate_as<L: Layout, const RESTRICTED: bool>(
     // type "has the intrinsic ability “{T}: Add [mana symbol],” even if the text box doesn't
     // actually contain that text". It is no ability of the face, so its activation names
     // none: the ability adds its mana with no resolution that would read one.
-    let (card, face, trigger_ability, ability) = printed
+    let ((card, face, trigger_ability, ability), object_ability) = printed
         .or_else(|| {
             (s.intrinsic_mana(t, slot) & (1 << color.index()) != 0).then(|| {
                 let intrinsic = &INTRINSIC_MANA[color.index()];
                 (
-                    card,
-                    face,
-                    TriggeredAbility::own(AbilityIx::new(u8::MAX)),
-                    intrinsic,
+                    (
+                        card,
+                        face,
+                        TriggeredAbility::own(AbilityIx::new(u8::MAX)),
+                        intrinsic,
+                    ),
+                    None,
                 )
             })
         })
@@ -519,6 +527,9 @@ fn activate_as<L: Layout, const RESTRICTED: bool>(
     // see [CR 601.2h](https://yawgatog.com/resources/magic-rules/#R6012h): "The player pays the
     // total cost." The hand is discarded before the source is sacrificed: the player pays a
     // cost's parts in any order, and the order changes nothing here.
+    let words = object_ability
+        .filter(|ability| s.changes_text() || matches!(ability, ObjectAbility::Granted(_)))
+        .map(|ability| s.ability_words(slot, ability));
     let tapped = ability.cost().does(CostAction::Tap);
     let has_changes = tapped && t.can(Capability::ManaChanges) && s.has_mana_changes();
     let (multiplier, extra) = if has_changes {
@@ -553,10 +564,10 @@ fn activate_as<L: Layout, const RESTRICTED: bool>(
     };
     if multiplier > 1 {
         crate::interpret::mana_ability_multiplied(
-            s, t, sink, activation, ability, color, multiplier,
+            s, t, sink, activation, ability, color, multiplier, words,
         )?;
     } else {
-        crate::interpret::mana_ability(s, t, sink, activation, ability, color)?;
+        crate::interpret::mana_ability(s, t, sink, activation, ability, color, words)?;
     }
     if has_changes {
         super::changes::add_extra(s, sink, permanent, controller, extra)?;

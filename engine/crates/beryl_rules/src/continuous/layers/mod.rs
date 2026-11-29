@@ -1,7 +1,7 @@
 //! Derived characteristics: continuous effects applied in layers, recomputed from base when
 //! dirty (see CR 613).
 //!
-//! Implements: CR 611.3, CR 612.3, CR 613.1, CR 613.2a, CR 613.3, CR 613.6
+//! Implements: CR 611.3, CR 613.1, CR 613.2a, CR 613.3, CR 613.6
 
 mod apply;
 mod copied;
@@ -31,13 +31,14 @@ use crate::ids::CardId;
 use crate::layout::{Layout, Queue, index};
 use crate::replacement::event::{Listens, Replaces, Sink};
 use crate::state::{
-    AbilityMask, Derived, Flag, LayerChange, LockedIn, Permanents, Rules, State, Zone,
+    AbilityMask, Derived, Flag, GrantSource, LayerChange, LockedIn, Permanents, Rules, State, Zone,
 };
 use crate::static_ability::{self, Inputs};
 use crate::table::Capability;
 use crate::table::GameTable;
 use granted::{
-    GRANTED, Granted, GrantedTo, PASSES, granted_ability, granted_layer_effects, granter, slice,
+    GRANTED, Granted, GrantedTo, PASSES, granted_ability, granted_layer_effects, slice,
+    static_ability_of,
 };
 
 pub(crate) use apply::filter_reads;
@@ -87,6 +88,8 @@ struct Apply<L: Layout> {
     /// ([`Begun`]); none for a resolved spell's or ability's effect, which began as it
     /// resolved.
     from: Option<(L::Index, bool)>,
+    /// The effect that supplied a granted ability or supplies a resolving grant.
+    grant_source: Option<GrantSource<L>>,
     /// How many parts the effect has: a static ability with more than one carries the set
     /// it began on to its later parts.
     parts: u8,
@@ -124,6 +127,7 @@ impl<L: Layout> Default for Apply<L> {
                 <L::Pt as beryl_kernel::Number>::ZERO,
             ),
             from: None,
+            grant_source: None,
             parts: 1,
         }
     }
@@ -143,6 +147,7 @@ struct Begun<L: Layout> {
     from: u16,
     /// The ability's index on that permanent's face.
     order: u8,
+    grant_source: Option<GrantSource<L>>,
     members: Option<Bitboard<L::Slot>>,
 }
 
@@ -411,11 +416,13 @@ fn apply_layers<L: Layout>(
                 order: n,
                 source,
                 face,
+                grant_source: None,
             };
             listed = listed.and(list_static(s, &mut list, on, ability, spec));
         }
     }
-    for &GrantedTo { at, grant } in slice::<L>(granted) {
+    for &GrantedTo { at, row } in slice::<L>(granted) {
+        let grant = row.grant_ref();
         let ability = granted_ability(t, grant);
         let Some(spec) = ability.layer() else {
             unreachable!("only granted abilities with a continuous effect are kept");
@@ -425,6 +432,7 @@ fn apply_layers<L: Layout>(
             order: GRANTED | grant.grant.get(),
             source: grant.card,
             face: FaceIx::FRONT,
+            grant_source: Some(row.source),
         };
         listed = listed.and(list_static(s, &mut list, on, ability, spec));
     }
@@ -484,29 +492,7 @@ struct Listed<L: Layout> {
     order: u8,
     source: L::Card,
     face: FaceIx,
-}
-
-/// The static ability `a`, a part of whose effect it is: an ability of its permanent's face,
-/// one granted to the permanent ([`GRANTED`]), or one of a card under it ([`merged::MERGED`]).
-#[allow(
-    clippy::disallowed_methods,
-    reason = "a granted ability is printed on its granting card's front face"
-)]
-fn static_ability_of<L: Layout>(
-    s: &Rederive<'_, L>,
-    t: &GameTable,
-    from: L::Index,
-    a: &Apply<L>,
-) -> &'static Ability {
-    if a.order & GRANTED != 0 {
-        &t.def(a.source).front().grants[usize::from(a.order & !GRANTED)]
-    } else if a.order & merged::MERGED != 0 {
-        merged::ability(s, t, s.battlefield()[position::<L>(from)], a)
-    } else {
-        &s.definition(s.battlefield()[position::<L>(from)])
-            .face(t)
-            .abilities[usize::from(a.order)]
-    }
+    grant_source: Option<GrantSource<L>>,
 }
 
 /// Lists the static ability `on` names, of the permanent at its battlefield position, whose
@@ -571,7 +557,7 @@ fn list_static<L: Layout>(
         | Objects::Other(_) => Target::Static(index::<L>(i)),
     };
     let you = s.base_controller_at(i);
-    let words = text::words_for(s, slot, on.order);
+    let words = text::words_for(s, slot, on.grant_source);
     let parts = u8::try_from(spec.modifications.len())
         .expect("a layer spec has at most MODIFY_PARTS parts");
     let mut changes: [LayerChange<L>; MODIFY_PARTS] = [LayerChange::SwitchPt; MODIFY_PARTS];
@@ -605,6 +591,7 @@ fn list_static<L: Layout>(
             source: on.source,
             change,
             from: Some((index::<L>(i), usize::from(part) == first)),
+            grant_source: on.grant_source,
             parts,
         });
         listed = listed.and(pushed);
@@ -670,6 +657,7 @@ fn apply_one<L: Layout>(
         let carried = Begun {
             from: from.into(),
             order: a.order,
+            grant_source: a.grant_source,
             members,
         };
         applied = begun.get_or_insert_with(Default::default).push(carried);
@@ -678,9 +666,14 @@ fn apply_one<L: Layout>(
         return applied;
     };
     let by = reader(s, a);
-    let granter = granter(s, a.from, a.source);
     applied.and(apply::apply_to_members(
-        s, t, members, a.source, a.change, by, granter,
+        s,
+        t,
+        members,
+        a.source,
+        a.change,
+        by,
+        granted::granter(s, a),
     ))
 }
 
@@ -718,7 +711,7 @@ fn members<L: Layout>(
             let from: u16 = from.into();
             begun?
                 .iter()
-                .find(|b| (b.from, b.order) == (from, a.order))
+                .find(|b| (b.from, b.order, b.grant_source) == (from, a.order, a.grant_source))
                 .and_then(|b| b.members)
         }
         (None, Target::Static(_)) => unreachable!("a resolved effect names no ability"),
@@ -760,7 +753,7 @@ fn resolved_effects<L: Layout>(
     list: &mut Option<Applying<L>>,
 ) -> Result<(), Full> {
     let mut listed = Ok(());
-    for (e, on, change) in s.layer_effects() {
+    for (effect, (e, on, change)) in s.layer_effects().enumerate() {
         let target = match on {
             Permanents::One(object) => {
                 let slot = object.slot;
@@ -786,6 +779,8 @@ fn resolved_effects<L: Layout>(
             source: e.source,
             change,
             from: None,
+            grant_source: matches!(change, LayerChange::Grant(..))
+                .then(|| GrantSource::Effect(index::<L>(effect))),
             parts: 1,
         });
         listed = listed.and(pushed);

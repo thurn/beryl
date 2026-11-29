@@ -74,12 +74,8 @@ pub(crate) fn add_product_instruction<L: Layout>(
             }
             beryl_card::Kinds::CouldProduce(filter) => {
                 let controller = run.resolution().entry.controller();
-                let source_obj = run.resolution().entry.object();
+                let words = run.scene().words();
                 let g = run.game();
-                let words = source_obj
-                    .filter(|&o| g.state.is_current(o))
-                    .map(|o| g.state.words_of(o.slot))
-                    .unwrap_or_default();
                 let bits =
                     super::changes::could_produce(g.state, g.table, controller, filter, &words);
                 if bits == 0 {

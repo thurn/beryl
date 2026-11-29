@@ -44,6 +44,7 @@ struct OutletCost {
     taps_itself: bool,
     action: CostAction,
     chosen: Chosen,
+    words: crate::card::Words,
     kinds: u8,
     amount: u8,
 }
@@ -139,8 +140,8 @@ fn permanent<L: Layout>(
         taps.push((Activation::of(ManaCost::NONE, &terms), false));
     }
     let mut outlets = Vec::new();
-    let words = s.words_of(slot);
-    for (_, a) in s.abilities(t, slot) {
+    for (ability, a) in s.abilities(t, slot) {
+        let words = s.ability_words(slot, ability);
         if a.kind() != AbilityKind::Mana
             || a.timing() == Timing::AsInstant
             || !spendable(s, t, paying, slot, a)
@@ -149,12 +150,21 @@ fn permanent<L: Layout>(
             continue;
         }
         if is_outlet(a) {
-            outlets.push(outlet_cost(a)?);
+            outlets.push(outlet_cost(a, words)?);
             continue;
         }
         let sacrifices = (a.cost().parts().iter())
             .any(|part| matches!(part, CostPart::This(CostAction::Sacrifice)));
-        let activation = activation_on(s, t, slot, a, &extra_terms, type_produced, multiplier)?;
+        let activation = activation_on(
+            s,
+            t,
+            slot,
+            a,
+            &extra_terms,
+            type_produced,
+            multiplier,
+            words,
+        )?;
         taps.push((activation, sacrifices));
     }
     Some(Permanent {
@@ -167,7 +177,7 @@ fn permanent<L: Layout>(
 
 /// An outlet's cost: `None` for one with mana in its cost, a part besides {T} and one
 /// permanent chosen on the battlefield, or mana of several kinds at once.
-fn outlet_cost(a: &Ability) -> Option<OutletCost> {
+fn outlet_cost(a: &Ability, words: crate::card::Words) -> Option<OutletCost> {
     if !a.cost().mana.is_zero() {
         return None;
     }
@@ -193,6 +203,7 @@ fn outlet_cost(a: &Ability) -> Option<OutletCost> {
         taps_itself,
         action,
         chosen,
+        words,
         kinds: product.colors,
         amount: product.amount,
     })
@@ -299,8 +310,7 @@ impl<L: Layout> Brute<'_, L> {
 
     /// Whether `outlet`, of the permanent at place `i`, may take the permanent at place `j`.
     fn accepts(&self, outlet: &OutletCost, i: usize, j: usize, status: &[u8]) -> bool {
-        let (outlet_slot, slot) = (self.permanents[i].slot, self.permanents[j].slot);
-        let words = self.s.words_of(outlet_slot);
+        let slot = self.permanents[j].slot;
         status[j] != GONE
             && !(outlet.chosen.other && i == j)
             && !(outlet.action == CostAction::Tap
@@ -308,7 +318,7 @@ impl<L: Layout> Brute<'_, L> {
             && outlet
                 .chosen
                 .filter
-                .matches(self.s, self.t, slot, self.player, &words)
+                .matches(self.s, self.t, slot, self.player, &outlet.words)
     }
 }
 

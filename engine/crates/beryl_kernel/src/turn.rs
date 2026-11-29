@@ -261,6 +261,7 @@ impl<L: Layout> State<L> {
                     self.delay_trigger(PendingTrigger {
                         of,
                         info: TriggerInfo::default(),
+                        words: None,
                     })?;
                 }
             } else {

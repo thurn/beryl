@@ -91,7 +91,8 @@ pub(crate) fn outlets<L: Layout>(
             {
                 continue;
             }
-            let fodder = outlet_candidates(s, t, player, slot, a, action, &chosen) & !exclude;
+            let fodder =
+                outlet_candidates(s, t, player, slot, ability, a, action, &chosen) & !exclude;
             if fodder.is_empty() {
                 continue;
             }

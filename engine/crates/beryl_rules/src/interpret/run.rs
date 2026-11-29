@@ -47,6 +47,7 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
                 controller: entry.controller().into(),
             },
             info: entry.info().copied().unwrap_or_default(),
+            words: None,
         };
         Run {
             game,
@@ -131,6 +132,7 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
                 StackItem::Spell { .. } => crate::state::READ_NOW,
                 StackItem::Activated { .. } | StackItem::Triggered { .. } => entry.words,
             },
+            direct_words: self.resolving.direct_words,
         }
     }
 

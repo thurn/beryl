@@ -301,6 +301,7 @@ fn domain<L: Layout>(
 
 /// Whether [`candidates`] holds at least `spec.count` targets, found without testing the
 /// filter on more objects than that takes.
+#[allow(clippy::too_many_arguments)]
 fn enough_candidates<L: Layout>(
     s: &State<L>,
     t: &GameTable,
@@ -309,6 +310,7 @@ fn enough_candidates<L: Layout>(
     itself: Itself<L>,
     x: u8,
     source: Option<L::Slot>,
+    words: impl FnOnce() -> Words,
 ) -> bool {
     let TargetSet {
         objects,
@@ -321,7 +323,7 @@ fn enough_candidates<L: Layout>(
     else {
         return true;
     };
-    let words = printed_on(s, itself, source);
+    let words = words();
     let Some(x) = compared_with(s, t, spec, x, source) else {
         return false;
     };
@@ -372,10 +374,27 @@ pub(super) fn targetable<L: Layout>(
     x: u8,
     source: Option<L::Slot>,
 ) -> bool {
+    targetable_through(s, t, ability, you, itself, x, source, || {
+        printed_on(s, itself, source)
+    })
+}
+
+/// Checks required targets with the word map of the spell or ability being offered.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn targetable_through<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    ability: Option<&Ability>,
+    you: Seat,
+    itself: Itself<L>,
+    x: u8,
+    source: Option<L::Slot>,
+    words: impl Fn() -> Words,
+) -> bool {
     ability.is_none_or(|a| {
         a.targets().iter().all(|spec| {
             (spec.optional && spec.minimum == 0)
-                || enough_candidates(s, t, spec, you, itself, x, source)
+                || enough_candidates(s, t, spec, you, itself, x, source, &words)
         })
     })
 }
@@ -492,7 +511,7 @@ pub(crate) fn target_trigger<L: Layout>(
         sink.note(ability_event(entry));
         return Ok(());
     }
-    if !targetable(
+    if !targetable_through(
         s,
         t,
         Some(ability),
@@ -500,6 +519,7 @@ pub(crate) fn target_trigger<L: Layout>(
         Itself::top(entry),
         entry.x,
         source_of(entry),
+        || s.entry_words(entry),
     ) {
         s.take_top_of_stack();
         s.settle_captured_words();

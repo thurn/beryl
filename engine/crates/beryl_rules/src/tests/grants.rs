@@ -5,8 +5,11 @@
 //!
 //! [CR 613.1f]: https://yawgatog.com/resources/magic-rules/#R6131f
 
-use beryl_card::effect::build::{draw, you};
-use beryl_card::{Cost, Objects};
+use beryl_card::effect::build::{destroy, draw, target, you};
+use beryl_card::{
+    Cost, ManaColor, Objects, Subject, Subtype, SubtypeWords, Subtypes, TargetSpec, Term, TextWord,
+    Trigger, TriggerEvent,
+};
 
 use super::LAND;
 use super::cast::Game;
@@ -15,8 +18,8 @@ use crate::decision::{Choice, Decision};
 use crate::filter::Filter;
 use crate::fixed::Full;
 use crate::ids::{Slot, SlotId};
-use crate::replacement::event::Sink;
-use crate::state::Zone;
+use crate::replacement::event::{self, Reason, Sink};
+use crate::state::{Continuous, Duration, LayerChange, Zone};
 use crate::{CardTable, Decklist, Large, Layout, Opt, Profile, continuous::layers, reference};
 
 /// A vanilla 1/1 creature.
@@ -35,12 +38,14 @@ static GRUNT: CardDef = CardDef {
 /// "{T}: Draw a card."
 static TAP_TO_DRAW: [Ability; 1] = [Ability::activated(Cost::TAP).effect(&draw(you(), 1))];
 
+const CREATURES: Objects = Objects::All {
+    zone: Zone::Battlefield,
+    filter: Filter::Types(Types::CREATURE),
+};
+
 /// "Creatures have [the face's first grant]."
 static CREATURES_HAVE: [Ability; 1] = [Ability::static_ability(&LayerSpec {
-    affected: Objects::All {
-        zone: Zone::Battlefield,
-        filter: Filter::Types(Types::CREATURE),
-    },
+    affected: CREATURES,
     condition: None,
     modifications: &[Modification::grant(0)],
 })];
@@ -201,4 +206,158 @@ fn losing_all_abilities_removes_only_the_grants_before_it() {
     assert_ne!(pennant.card, g.s.grant_rows()[0].card);
     let d = g.decide();
     assert_eq!(offered(&d, grunt), [ObjectAbility::Granted(0)]);
+}
+
+const ISLAND: Filter = Filter::Subtype(Subtype::Island);
+const ISLANDS: Objects = Objects::All {
+    zone: Zone::Battlefield,
+    filter: ISLAND,
+};
+
+/// Gives creatures mana, activated, triggered, and static abilities that name Island.
+static WORD_BANNER: CardDef = CardDef {
+    name: "Test Word Banner",
+    faces: &[Face {
+        types: Types::ENCHANTMENT,
+        abilities: &[Ability::static_ability(&LayerSpec {
+            modifications: &[
+                Modification::grant(0),
+                Modification::grant(1),
+                Modification::grant(2),
+                Modification::grant(3),
+            ],
+            affected: CREATURES,
+            condition: None,
+        })],
+        grants: &[
+            Ability::mana_of(Cost::TAP, &[Term::could_produce(&ISLAND)]),
+            Ability::activated(Cost::NONE)
+                .targeting(&[TargetSpec::permanent(ISLAND)])
+                .effect(&destroy(target())),
+            Ability::triggered(&Trigger::of(TriggerEvent::Enters, Subject::A(ISLAND)))
+                .effect(&destroy(ISLANDS)),
+            Ability::static_ability(&LayerSpec {
+                affected: ISLANDS,
+                condition: None,
+                modifications: &[Modification::AddTypes(Types::ARTIFACT)],
+            }),
+        ],
+        ..Face::EMPTY
+    }],
+    ..BANNER
+};
+
+static GROVE: CardDef = CardDef {
+    name: "Test Grove",
+    faces: &[Face {
+        types: Types::LAND,
+        subtypes: SubtypeWords::new(Subtypes::of(&[Subtype::Forest])),
+        ..Face::EMPTY
+    }],
+    ..LAND
+};
+
+static WORD_CARDS: CardTable = CardTable::new(&[&LAND, &GRUNT, &WORD_BANNER, &GROVE]);
+const WORD_DECK: &Decklist = &[
+    (4, "Test Grunt"),
+    (4, "Test Word Banner"),
+    (8, "Test Grove"),
+    (20, "Test Land"),
+];
+
+#[test]
+fn granted_mana_activation_and_trigger_read_the_grantors_words() {
+    let mut g = Game::with(&WORD_CARDS, WORD_DECK, Profile::EXACT);
+    let grunt = g.give(g.me, "Test Grunt", Zone::Battlefield);
+    let banner = g.give(g.me, "Test Word Banner", Zone::Battlefield);
+    let grove = g.give(g.me, "Test Grove", Zone::Battlefield);
+    let incoming = g.give(g.me, "Test Grove", Zone::Hand);
+    let card = g.s.definition(banner).record(&g.t).0;
+    for (slot, to) in [(banner, Subtype::Forest), (grunt, Subtype::Mountain)] {
+        let change = TextWord::LandType(Subtype::Island)
+            .to(TextWord::LandType(to))
+            .unwrap();
+        let effect = Continuous::Text(g.s.object_ref(slot), change);
+        g.s.start_effect(card, effect, Duration::Indefinite)
+            .unwrap();
+    }
+    refresh(&mut g);
+
+    assert!(g.s.derived(grove).types.contains(Types::ARTIFACT));
+
+    // Green mana comes from the grant even though the Grunt's text reads "Mountain."
+    g.s.set_profile(Profile {
+        taps_mana: Some(g.me),
+        ..Profile::EXACT
+    });
+    g.pick(Opt::Mana {
+        slot: grunt,
+        color: ManaColor::Green,
+    });
+    assert_eq!(g.s.player(g.me).mana()[ManaColor::Green], 1);
+
+    // The activation is offered with only Forests available and can target one.
+    g.pick(Opt::Activate {
+        slot: grunt,
+        ability: ObjectAbility::Granted(1),
+    });
+    g.pick_object(grove);
+    g.pass_both();
+    assert_eq!(g.s.object(grove).zone(), Zone::Graveyard);
+
+    event::move_one(
+        &mut g.s,
+        &g.t,
+        &mut g.x.events,
+        incoming,
+        Zone::Battlefield,
+        Reason::Effect,
+    )
+    .unwrap();
+    assert_eq!(g.s.triggers().len(), 1);
+    // The trigger already has its wording when the grantor goes away before it reaches the stack.
+    event::move_one(
+        &mut g.s,
+        &g.t,
+        &mut g.x.events,
+        banner,
+        Zone::Graveyard,
+        Reason::Effect,
+    )
+    .unwrap();
+    g.decide();
+    g.pass_both();
+    assert_eq!(g.s.object(incoming).zone(), Zone::Graveyard);
+}
+
+#[test]
+fn a_resolved_grant_keeps_the_words_the_effect_started_with() {
+    let mut g = Game::with(&WORD_CARDS, WORD_DECK, Profile::EXACT);
+    let grunt = g.give(g.me, "Test Grunt", Zone::Battlefield);
+    let banner = g.give(g.me, "Test Word Banner", Zone::Graveyard);
+    let grove = g.give(g.me, "Test Grove", Zone::Battlefield);
+    let card = g.s.definition(banner).record(&g.t).0;
+    let change = TextWord::LandType(Subtype::Island)
+        .to(TextWord::LandType(Subtype::Forest))
+        .unwrap();
+    let words = beryl_card::Words::NONE.changing(change);
+    let grant = LayerChange::resolve(Modification::grant(1), g.me, &words, || {
+        beryl_card::Colors::NONE
+    })
+    .unwrap();
+    g.s.start_effect(
+        card,
+        Continuous::Layer(g.s.permanent_at(grunt).unwrap(), grant),
+        Duration::Indefinite,
+    )
+    .unwrap();
+    refresh(&mut g);
+
+    g.pick(Opt::Activate {
+        slot: grunt,
+        ability: ObjectAbility::Granted(0),
+    });
+    g.pick_object(grove);
+    g.pass_both();
+    assert_eq!(g.s.object(grove).zone(), Zone::Graveyard);
 }

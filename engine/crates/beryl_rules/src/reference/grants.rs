@@ -152,7 +152,7 @@ fn reference_grants<L: Layout>(
         }
     }
     for (e, on, change) in s.layer_effects() {
-        let LayerChange::Grant(grant) = change else {
+        let LayerChange::Grant(grant, _) = change else {
             continue;
         };
         let affects = match on {

@@ -5,7 +5,7 @@
 
 use crate::bitboard::Bitboard;
 use crate::card::{
-    Ability, AbilityKind, CostAction, CostPart, Keywords, ObjectAbility, Timing, Types,
+    Ability, AbilityKind, CostAction, CostPart, Keywords, ObjectAbility, Timing, Types, Words,
 };
 use crate::continuous::rule_change;
 use crate::decision::{Candidates, OPTIONS, Opt};
@@ -19,7 +19,7 @@ use crate::state::{State, Tracker, Zone, ZoneKey};
 use crate::table::{Capability, GameTable};
 
 use super::super::parts;
-use super::super::targets::{Itself, targetable};
+use super::super::targets::{Itself, targetable_through};
 use super::super::timing::{activated, sorcery_timing};
 use super::Situation;
 use super::others::{granted, has_others};
@@ -88,7 +88,16 @@ pub(super) fn activatable<L: Layout, const TARGETS: bool>(
     }
     // CR 118.3: "A player can't pay a cost without having the necessary resources to pay it
     // fully."
-    if a.cost().chooses() && !ability_payable(s, t, player, slot, a.cost().parts()) {
+    if a.cost().chooses()
+        && !ability_payable(
+            s,
+            t,
+            player,
+            slot,
+            a.cost().parts(),
+            s.ability_words(slot, ability),
+        )
+    {
         return false;
     }
     if a.cost().pays_life_or_chooses() && !life_payable(s, t, player, a.cost().parts()) {
@@ -141,7 +150,8 @@ pub(super) fn activatable<L: Layout, const TARGETS: bool>(
     };
     let paid = now.funds(s, t).is_some_and(|funds| match substitute {
         Some((_, action, chosen, most)) => {
-            let objects = parts::candidates(s, t, player, slot, action, chosen);
+            let words = s.ability_words(slot, ability);
+            let objects = parts::candidates_through(s, t, player, slot, action, chosen, words);
             let nothing = mana::Paying::NOTHING;
             parts::payable_with_substitutes(
                 s,
@@ -156,7 +166,17 @@ pub(super) fn activatable<L: Layout, const TARGETS: bool>(
         }
         None => funds.pays_for(s, t, cost, spent, mana::Paying::NOTHING),
     });
-    paid && (!TARGETS || targetable(s, t, Some(a), player, Itself::default(), 0, Some(slot)))
+    paid && (!TARGETS
+        || targetable_through(
+            s,
+            t,
+            Some(a),
+            player,
+            Itself::default(),
+            0,
+            Some(slot),
+            || s.ability_words(slot, ability),
+        ))
 }
 
 /// Whether activating `ability` of the object in `slot` now would do nothing, as its effect
@@ -176,8 +196,9 @@ pub fn pointless<L: Layout>(
     let Some((source, index)) = activated(s, t, slot, ability) else {
         return false;
     };
-    (source.face(t).ability(index).needs())
-        .is_some_and(|objects| crate::interpret::names_nothing(s, t, slot, objects))
+    (source.face(t).ability(index).needs()).is_some_and(|objects| {
+        crate::interpret::names_nothing(s, t, slot, objects, s.ability_words(slot, ability))
+    })
 }
 
 /// Appends the abilities `player` can activate now. see CR 117.1b: "A player may activate an
@@ -266,9 +287,12 @@ fn ability_payable<L: Layout>(
     player: Seat,
     slot: L::Slot,
     parts: &'static [CostPart],
+    words: Words,
 ) -> bool {
     parts.iter().all(|part| match part {
-        CostPart::Chosen(action, chosen) => parts::payable(s, t, player, slot, *action, chosen),
+        CostPart::Chosen(action, chosen) => {
+            parts::payable_through(s, t, player, slot, *action, chosen, words)
+        }
         CostPart::This(_)
         | CostPart::Loyalty(_)
         | CostPart::Life(_)

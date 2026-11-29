@@ -22,6 +22,10 @@ use beryl_card::{Added, Behavior, ManaChange, Tapped, Words};
 use super::{UNITS, controls, reference_pays, spendable};
 use crate::mana::Paying;
 
+mod production;
+
+use production::reference_could_produce;
+
 /// The most mana abilities with a price a position may have for the brute force to try every
 /// order of them: past it, the position is skipped and counted in [`SKIPPED`].
 const MOST_PRICED: usize = 10;
@@ -197,8 +201,8 @@ fn activations<L: Layout>(
                 Activation::of(ManaCost::NONE, &terms)
             })
             .collect();
-        let words = s.words_of(slot);
-        for (_, a) in s.abilities(t, slot) {
+        for (ability, a) in s.abilities(t, slot) {
+            let words = s.ability_words(slot, ability);
             if a.kind() != AbilityKind::Mana
                 || a.timing() == Timing::AsInstant
                 || super::outlets::is_outlet(a)
@@ -215,6 +219,7 @@ fn activations<L: Layout>(
                 &extra_terms,
                 type_produced,
                 multiplier,
+                words,
             )?);
         }
         if !options.is_empty() {
@@ -308,86 +313,9 @@ pub(super) fn live_mana_changes<L: Layout>(
     Some((terms, type_produced, multiplier))
 }
 
-/// Independent least-fixed-point computation of the mana types permanents matching `filter`
-/// could produce (see CR 106.7), sharing no code with `mana::changes::could_produce`.
-fn reference_could_produce<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    controller: Seat,
-    filter: &beryl_card::Filter,
-    words: &Words,
-) -> u8 {
-    let battlefield = s.battlefield();
-    let mut kinds = vec![0u8; battlefield.len()];
-    for (i, &slot) in battlefield.iter().enumerate() {
-        let mut mask = s.intrinsic_mana(t, slot);
-        for (_, a) in s.abilities(t, slot) {
-            if a.kind() != AbilityKind::Mana {
-                continue;
-            }
-            for term in a.product() {
-                let n = if let Amount::Fixed(n) = term.amount {
-                    n
-                } else {
-                    crate::interpret::amount_of(s, t, slot, term.amount).unwrap_or(1)
-                };
-                if n > 0
-                    && let beryl_card::Kinds::Fixed(bits) = term.kinds
-                {
-                    mask |= bits;
-                }
-            }
-        }
-        kinds[i] = mask;
-    }
-    for _ in 0..6 {
-        let mut changed = false;
-        for (i, &slot) in battlefield.iter().enumerate() {
-            let mut extra = 0u8;
-            let c = s.controller(slot);
-            let w = s.words_of(slot);
-            for (_, a) in s.abilities(t, slot) {
-                if a.kind() != AbilityKind::Mana {
-                    continue;
-                }
-                for term in a.product() {
-                    let beryl_card::Kinds::CouldProduce(sub) = term.kinds else {
-                        continue;
-                    };
-                    let n = if let Amount::Fixed(n) = term.amount {
-                        n
-                    } else {
-                        crate::interpret::amount_of(s, t, slot, term.amount).unwrap_or(1)
-                    };
-                    if n == 0 {
-                        continue;
-                    }
-                    for (j, &other) in battlefield.iter().enumerate() {
-                        if sub.matches(s, t, other, c, &w) {
-                            extra |= kinds[j];
-                        }
-                    }
-                }
-            }
-            if kinds[i] | extra != kinds[i] {
-                kinds[i] |= extra;
-                changed = true;
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
-    battlefield
-        .iter()
-        .enumerate()
-        .filter(|(_, slot)| filter.matches(s, t, **slot, controller, words))
-        .fold(0u8, |acc, (i, _)| acc | kinds[i])
-}
-
 /// The activation of a mana ability on `slot`, read from its cost and product: `None` for a cost
 /// with a part besides {T} and sacrificing its source.
-#[allow(clippy::too_many_lines)]
+#[allow(clippy::too_many_lines, clippy::too_many_arguments)]
 pub(super) fn activation_on<L: Layout>(
     s: &State<L>,
     t: &GameTable,
@@ -396,6 +324,7 @@ pub(super) fn activation_on<L: Layout>(
     extra_terms: &[(u8, u8, bool)],
     type_produced: u8,
     multiplier: u8,
+    words: Words,
 ) -> Option<Activation> {
     let tap_only = a.cost().does(CostAction::Tap)
         && a.cost().parts().iter().all(|part| {
@@ -408,12 +337,11 @@ pub(super) fn activation_on<L: Layout>(
         return None;
     }
     let mut own_terms = Vec::new();
-    let words = s.words_of(slot);
     for term in a.product() {
         let n = if let Amount::Fixed(n) = term.amount {
             n
         } else {
-            crate::interpret::amount_of(s, t, slot, term.amount).ok()?
+            crate::interpret::amount_through(s, t, slot, term.amount, Some(words)).ok()?
         };
         if n == 0 {
             continue;

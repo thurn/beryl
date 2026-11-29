@@ -110,7 +110,7 @@ impl<L: Layout> Default for GrantRow<L> {
         GrantRow {
             card: L::Card::FIRST,
             grant: GrantIx::new(0),
-            source: GrantSource::Effect(L::Card::FIRST),
+            source: GrantSource::Effect(L::Index::default()),
         }
     }
 }
@@ -121,8 +121,8 @@ pub enum GrantSource<L: Layout = Small> {
     /// A static ability of the permanent in this slot, or an exception of the copy effect
     /// that made its copiable values.
     Permanent(L::Slot),
-    /// The effect of a resolved spell or ability from this card ([`crate::state::ContinuousEffect::source`]).
-    Effect(L::Card),
+    /// The zero-based index of a resolved effect from [`crate::state::State::layer_effects`].
+    Effect(L::Index),
 }
 
 /// The fields in order, as a derived `Hash` would, but that a permanent granted nothing

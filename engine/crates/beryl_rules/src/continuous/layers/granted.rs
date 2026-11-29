@@ -8,9 +8,8 @@ use beryl_kernel::derive::Rederive;
 
 use crate::card::{Ability, GrantIx};
 use crate::fixed::Full;
-use crate::ids::CardId;
 use crate::layout::{Layout, Queue, index};
-use crate::state::{AbilityMask, GrantRef, GrantSource};
+use crate::state::{AbilityMask, GrantRef, GrantRow, GrantSource};
 use crate::table::GameTable;
 
 /// The most times one recompute runs the layers: once, and again for each time a static
@@ -33,7 +32,7 @@ pub(super) type Granted<L> = Option<<L as Layout>::Queue<GrantedTo<L>, 8>>;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) struct GrantedTo<L: Layout> {
     pub(super) at: u16,
-    pub(super) grant: GrantRef<L>,
+    pub(super) row: GrantRow<L>,
 }
 
 /// Filler for the list's unused places.
@@ -41,10 +40,7 @@ impl<L: Layout> Default for GrantedTo<L> {
     fn default() -> Self {
         GrantedTo {
             at: 0,
-            grant: GrantRef {
-                card: L::Card::FIRST,
-                grant: GrantIx::new(0),
-            },
+            row: GrantRow::default(),
         }
     }
 }
@@ -80,7 +76,7 @@ pub(super) fn granted_layer_effects<L: Layout>(
                 let at = index::<L>(i).into();
                 found
                     .get_or_insert_with(Default::default)
-                    .push(GrantedTo { at, grant })?;
+                    .push(GrantedTo { at, row: *row })?;
             }
         }
     }
@@ -105,20 +101,6 @@ pub(super) fn granted_ability<L: Layout>(t: &GameTable, grant: GrantRef<L>) -> &
 /// [CR 613.7a]: https://yawgatog.com/resources/magic-rules/#R6137a
 pub(super) const GRANTED: u8 = 0x80;
 
-/// Where the effect a layer change is a part of comes from, as a row of the table of grants
-/// records it: the permanent a static ability is on, at the battlefield position `from`, or
-/// `source`, the card a resolved spell or ability came from.
-pub(super) fn granter<L: Layout>(
-    s: &Rederive<'_, L>,
-    from: Option<(L::Index, bool)>,
-    source: L::Card,
-) -> GrantSource<L> {
-    match from {
-        Some((from, _)) => GrantSource::Permanent(s.battlefield()[Into::<usize>::into(from)]),
-        None => GrantSource::Effect(source),
-    }
-}
-
 /// Whether the permanent at battlefield position `at` has a row of the table of grants, of
 /// those written so far in this run of the layers, that grants it the static ability `a` is a
 /// part of ([`GRANTED`]).
@@ -130,7 +112,9 @@ pub(super) fn granted_so_far<L: Layout>(
     let grant = GrantIx::new(a.order & !GRANTED);
     let granted = s.rows()[at].granted;
     (s.grant_rows().iter().enumerate()).any(|(k, row)| {
-        granted.has_row(k) && !row.is_lent() && (row.card, row.grant) == (a.source, grant)
+        granted.has_row(k)
+            && !row.is_lent()
+            && (row.card, row.grant, Some(row.source)) == (a.source, grant, a.grant_source)
     })
 }
 
@@ -189,4 +173,38 @@ pub(super) fn lent_index<L: Layout>(
         }
     }
     unreachable!("a LayerChange::Lend names a Modification::Lend on its card")
+}
+
+/// Where the effect that supplies a grant comes from.
+pub(super) fn granter<L: Layout>(
+    s: &Rederive<'_, L>,
+    a: &super::Apply<L>,
+) -> Option<GrantSource<L>> {
+    a.grant_source.or_else(|| {
+        a.from
+            .map(|(from, _)| GrantSource::Permanent(s.battlefield()[super::position::<L>(from)]))
+    })
+}
+
+/// The static ability `a`, a part of whose effect it is: an ability of its permanent's face,
+/// one granted to the permanent ([`GRANTED`]), or one of a card under it ([`super::merged::MERGED`]).
+#[allow(
+    clippy::disallowed_methods,
+    reason = "a granted ability is printed on its granting card's front face"
+)]
+pub(super) fn static_ability_of<L: Layout>(
+    s: &Rederive<'_, L>,
+    t: &GameTable,
+    from: L::Index,
+    a: &super::Apply<L>,
+) -> &'static Ability {
+    if a.order & GRANTED != 0 {
+        &t.def(a.source).front().grants[usize::from(a.order & !GRANTED)]
+    } else if a.order & super::merged::MERGED != 0 {
+        super::merged::ability(s, t, s.battlefield()[super::position::<L>(from)], a)
+    } else {
+        &s.definition(s.battlefield()[super::position::<L>(from)])
+            .face(t)
+            .abilities[usize::from(a.order)]
+    }
 }

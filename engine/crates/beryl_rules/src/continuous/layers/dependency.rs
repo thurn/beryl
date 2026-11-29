@@ -186,7 +186,7 @@ fn depends<L: Layout>(
     let grants = s.grant_rows().len();
     if let Some(members) = members(s, t, b, begun) {
         let by = super::reader(s, b);
-        let granter = super::granter(s, b.from, b.source);
+        let granter = super::granted::granter(s, b);
         // A removal past a mask's width, or a grant past the table's room, changes the trial
         // no more than the game, which stalls once the effect applies for real.
         let _ = apply::apply_to_members(s, t, members, b.source, b.change, by, granter);
@@ -228,7 +228,9 @@ fn what_it_does<L: Layout>(
 /// [CR 613.6]: https://yawgatog.com/resources/magic-rules/#R6136
 fn same_effect<L: Layout>(a: &Apply<L>, b: &Apply<L>) -> bool {
     match (a.from, b.from) {
-        (Some((x, _)), Some((y, _))) => x == y && a.order == b.order,
+        (Some((x, _)), Some((y, _))) => {
+            x == y && (a.order, a.grant_source) == (b.order, b.grant_source)
+        }
         _ => false,
     }
 }

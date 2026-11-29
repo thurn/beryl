@@ -17,7 +17,7 @@ use beryl_card::{Amount, Condition, Effect, Objects, Players, Zone};
 use beryl_kernel::memos::LinkKind;
 
 use crate::bodies::Bodies;
-use crate::card::{Ability, Behavior, FaceIx, Flow, ManaColor, ObjectAbility, Stop};
+use crate::card::{Ability, Behavior, FaceIx, Flow, ManaColor, ObjectAbility, Stop, Words};
 use crate::continuous::layers;
 use crate::filter::Filter;
 use crate::fixed::Full;
@@ -115,6 +115,7 @@ pub(crate) fn mana_ability<L: Layout>(
     activation: impl FnOnce() -> PendingTrigger<L>,
     ability: &'static Ability,
     color: ManaColor,
+    words: Option<Words>,
 ) -> Result<(), Full> {
     crate::coverage::hit(ability);
     if let Behavior::Data(&Effect::AddMana {
@@ -133,6 +134,7 @@ pub(crate) fn mana_ability<L: Layout>(
     let activation = activation();
     let mut resolution = Resolution::of_trigger(&activation, ability);
     resolution.mana = color;
+    resolution.direct_words = words;
     if let Some(source) = activation.of.source {
         sink.enter_source(|| source);
     }
@@ -155,6 +157,7 @@ pub(crate) fn mana_ability<L: Layout>(
 /// Out of line: only called when a multiplier replacement effect applies to this tap.
 #[cold]
 #[inline(never)]
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn mana_ability_multiplied<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
@@ -163,6 +166,7 @@ pub(crate) fn mana_ability_multiplied<L: Layout>(
     ability: &'static Ability,
     color: ManaColor,
     multiplier: u8,
+    words: Option<Words>,
 ) -> Result<(), Full> {
     crate::coverage::hit(ability);
     if let Behavior::Data(&Effect::AddMana {
@@ -189,7 +193,7 @@ pub(crate) fn mana_ability_multiplied<L: Layout>(
             let amount = if let beryl_card::Amount::Fixed(n) = term.amount {
                 n
             } else if let Some(sl) = slot {
-                amount_of(s, t, sl, term.amount)?
+                amount_through(s, t, sl, term.amount, words)?
             } else {
                 0
             };
@@ -215,7 +219,7 @@ pub(crate) fn mana_ability_multiplied<L: Layout>(
         .amount
         .checked_mul(multiplier - 1)
         .ok_or(Full)?;
-    mana_ability(s, t, sink, || activation, ability, color)?;
+    mana_ability(s, t, sink, || activation, ability, color, words)?;
     if extra > 0 {
         let added = s.add_mana(player, source, color, extra)?;
         sink.note_from(source, added);
@@ -289,6 +293,7 @@ fn ability_of<L: Layout>(
             controller: s.controller(slot).into(),
         },
         info: TriggerInfo::default(),
+        words: None,
     }
 }
 
@@ -299,6 +304,7 @@ fn without_resolution<L: Layout, R>(
     s: &State<L>,
     t: &GameTable,
     subject: &PendingTrigger<L>,
+    direct_words: Option<Words>,
     read: impl FnOnce(&Scene<'_, L>) -> R,
 ) -> R {
     read(&Scene {
@@ -309,7 +315,8 @@ fn without_resolution<L: Layout, R>(
         x: 0,
         targets: &[],
         registers: &Registers::default(),
-        words: crate::state::READ_NOW,
+        words: subject.words.unwrap_or(crate::state::READ_NOW),
+        direct_words,
     })
 }
 
@@ -322,6 +329,7 @@ pub(crate) fn names_nothing<L: Layout>(
     t: &GameTable,
     slot: L::Slot,
     objects: Objects,
+    words: Words,
 ) -> bool {
     // See CR 607.2a: a linked ability finds only the cards exiled with its own source.
     if objects == Objects::ExiledWithThis {
@@ -331,33 +339,35 @@ pub(crate) fn names_nothing<L: Layout>(
     }
     let (card, face) = s.definition(slot).record(t);
     let subject = ability_of(s, slot, card, face, TriggeredAbility::default());
-    without_resolution(s, t, &subject, |scene| scene.objects(objects).is_empty())
+    without_resolution(s, t, &subject, Some(words), |scene| {
+        scene.objects(objects).is_empty()
+    })
 }
 
-/// The value of `amount`, read for the permanent in `slot` as "this" and its controller as
-/// "you", through the permanent's words ([`State::words_of`]).
-#[inline]
-pub(crate) fn amount_of<L: Layout>(
+/// Reads an amount through the word map of the ability being evaluated.
+pub(crate) fn amount_through<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     slot: L::Slot,
     amount: beryl_card::Amount,
+    words: Option<Words>,
 ) -> Result<u8, Full> {
     let (card, face) = s.definition(slot).record(t);
     let subject = ability_of(s, slot, card, face, TriggeredAbility::default());
-    without_resolution(s, t, &subject, |scene| scene.byte_amount(amount))
+    without_resolution(s, t, &subject, words, |scene| scene.byte_amount(amount))
 }
 
-/// Like [`amount_of`], with the layout's width for counted amounts.
-pub(crate) fn counted_amount_of<L: Layout>(
+/// Like [`amount_through`], with the layout's width for counted amounts.
+pub(crate) fn counted_amount_through<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     slot: L::Slot,
     amount: beryl_card::Amount,
+    words: Words,
 ) -> Result<L::Count, Full> {
     let (card, face) = s.definition(slot).record(t);
     let subject = ability_of(s, slot, card, face, TriggeredAbility::default());
-    without_resolution(s, t, &subject, |scene| scene.amount(amount))
+    without_resolution(s, t, &subject, Some(words), |scene| scene.amount(amount))
 }
 
 /// Whether `condition` holds for the permanent in `slot` as "this" and its controller as
@@ -451,6 +461,18 @@ pub(crate) fn condition_holds<L: Layout>(
     subject: &PendingTrigger<L>,
     ability: &Ability,
 ) -> bool {
+    condition_holds_through(s, t, subject, ability, None)
+}
+
+/// Reads an intervening condition with a grant's word map before it enters the queue.
+#[inline]
+pub(crate) fn condition_holds_through<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    subject: &PendingTrigger<L>,
+    ability: &Ability,
+    words: Option<Words>,
+) -> bool {
     ability.condition().is_none_or(|condition| {
         // see CR 720.3a: "if [condition] and this Case is not solved".
         let can_solve = ability.designation() != beryl_card::Designation::ToSolve
@@ -459,7 +481,7 @@ pub(crate) fn condition_holds<L: Layout>(
                 .source
                 .and_then(|source| s.permanent(source))
                 .is_some_and(|case| !s.is_solved(case.slot()));
-        can_solve && holds(s, t, subject, condition)
+        can_solve && without_resolution(s, t, subject, words, |scene| scene.holds(condition))
     })
 }
 
@@ -472,5 +494,5 @@ pub(crate) fn holds<L: Layout>(
     subject: &PendingTrigger<L>,
     condition: &Condition,
 ) -> bool {
-    without_resolution(s, t, subject, |scene| scene.holds(condition))
+    without_resolution(s, t, subject, None, |scene| scene.holds(condition))
 }

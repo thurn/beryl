@@ -215,7 +215,7 @@ impl<L: Layout> Relayout for GrantRow<L> {
             grant: self.grant,
             source: match self.source {
                 GrantSource::Permanent(s) => GrantSource::Permanent(slot(s)),
-                GrantSource::Effect(c) => GrantSource::Effect(card(c)),
+                GrantSource::Effect(i) => GrantSource::Effect(index::<M>(i.into())),
             },
         }
     }
@@ -284,6 +284,7 @@ impl<L: Layout> Relayout for PendingTrigger<L> {
         PendingTrigger {
             of: self.of.relayout(),
             info: self.info.relayout(),
+            words: self.words,
         }
     }
 }

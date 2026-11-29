@@ -7,7 +7,8 @@
 //! Implements: none. Matches triggers under the rules declared by its parent module.
 
 use super::{
-    ability, away, away_controllers, fire, keep_last_known, look_back, look_back_kinds, of_object,
+    ability, away, away_controllers, fire, fire_through, keep_last_known, look_back,
+    look_back_kinds, of_object,
 };
 use crate::card::{FaceAbility, FaceIx};
 use crate::fixed::Full;
@@ -121,7 +122,7 @@ pub(super) fn match_granted<L: Layout>(
             }
             let ability = TriggeredAbility::of(FaceAbility::Grant(row.grant));
             let of = of_object(s, slot, row.card, FaceIx::FRONT, ability);
-            fire(s, t, l.trigger, of, e)?;
+            fire_through(s, t, l.trigger, of, e, Some(s.grant_words(row)))?;
         }
     }
     Ok(())

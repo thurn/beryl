@@ -250,8 +250,8 @@ pub(super) fn standalone_kinds<L: Layout>(
         return 0;
     }
     let mut kinds = s.intrinsic_mana(t, slot);
-    let words = s.words_of(slot);
-    for (_, a) in s.abilities(t, slot) {
+    for (ability, a) in s.abilities(t, slot) {
+        let words = s.ability_words(slot, ability);
         if crate::table::is_simple(a) && super::sources::allowed(s, t, a, player, &words) {
             if is_could_produce(a) {
                 kinds |= could_produce_of(s, t, player, a, &words);
@@ -321,7 +321,7 @@ pub(super) fn could_produce<L: Layout>(
     let mut has_dynamic = false;
     for (i, &slot) in battlefield.iter().enumerate() {
         let mut kinds = s.intrinsic_mana(t, slot);
-        for (_, a) in s.abilities(t, slot) {
+        for (ability, a) in s.abilities(t, slot) {
             if a.kind() != AbilityKind::Mana {
                 continue;
             }
@@ -329,7 +329,14 @@ pub(super) fn could_produce<L: Layout>(
                 let amount = if let Amount::Fixed(n) = term.amount {
                     n
                 } else {
-                    crate::interpret::amount_of(s, t, slot, term.amount).unwrap_or(1)
+                    crate::interpret::amount_through(
+                        s,
+                        t,
+                        slot,
+                        term.amount,
+                        Some(s.ability_words(slot, ability)),
+                    )
+                    .unwrap_or(1)
                 };
                 if amount == 0 {
                     continue;
@@ -348,8 +355,7 @@ pub(super) fn could_produce<L: Layout>(
             for (i, &slot) in battlefield.iter().enumerate() {
                 let mut added = 0u8;
                 let slot_controller = s.controller(slot);
-                let slot_words = s.words_of(slot);
-                for (_, a) in s.abilities(t, slot) {
+                for (ability, a) in s.abilities(t, slot) {
                     if a.kind() != AbilityKind::Mana {
                         continue;
                     }
@@ -357,10 +363,18 @@ pub(super) fn could_produce<L: Layout>(
                         let Kinds::CouldProduce(sub_filter) = term.kinds else {
                             continue;
                         };
+                        let slot_words = s.ability_words(slot, ability);
                         let amount = if let Amount::Fixed(n) = term.amount {
                             n
                         } else {
-                            crate::interpret::amount_of(s, t, slot, term.amount).unwrap_or(1)
+                            crate::interpret::amount_through(
+                                s,
+                                t,
+                                slot,
+                                term.amount,
+                                Some(slot_words),
+                            )
+                            .unwrap_or(1)
                         };
                         if amount == 0 {
                             continue;

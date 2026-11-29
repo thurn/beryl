@@ -44,6 +44,7 @@ impl<L: Layout> Scene<'_, L> {
             targets: self.targets,
             registers: self.registers,
             words: self.words,
+            direct_words: self.direct_words,
         };
         theirs.value(amount)
     }

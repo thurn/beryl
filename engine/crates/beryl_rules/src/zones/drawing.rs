@@ -177,6 +177,7 @@ fn instructions<L: Layout>(
             controller: replacement.controller.into(),
         },
         info: TriggerInfo::default(),
+        words: None,
     };
     let answers: Option<&mut dyn Answers<L>> = if game.sink.asking.is_open() {
         None

@@ -218,10 +218,32 @@ fn fire<L: Layout>(
     of: AbilityRef<L, TriggeredAbility>,
     e: &Event<L>,
 ) -> Result<(), Full> {
-    let this = of.source.map(|source| source.slot);
-    if let Some(info) = fires(s, t, trigger, this, of.controller.seat(), e)? {
-        for _ in 0..times(e) {
-            enqueue(s, t, PendingTrigger { of, info })?;
+    fire_through(s, t, trigger, of, e, None)
+}
+
+/// Matches and queues a trigger, using the word map of its grant when one is supplied.
+fn fire_through<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    trigger: &Trigger,
+    of: AbilityRef<L, TriggeredAbility>,
+    e: &Event<L>,
+    words: Option<Words>,
+) -> Result<(), Full> {
+    if let Some(info) = fires(s, t, trigger, of, e, words)? {
+        let mut pending = PendingTrigger {
+            of,
+            info,
+            words: None,
+        };
+        let a = ability(t, &of);
+        if crate::interpret::condition_holds_through(s, t, &pending, a, words) {
+            if let Some(words) = words {
+                pending.words = Some(s.capture_ability_words(words)?);
+            }
+            for _ in 0..times(e) {
+                s.queue_trigger(pending)?;
+            }
         }
     }
     Ok(())
@@ -286,17 +308,19 @@ fn fires<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     trigger: &Trigger,
-    this: Option<L::Slot>,
-    you: Seat,
+    of: AbilityRef<L, TriggeredAbility>,
     e: &Event<L>,
+    words: Option<Words>,
 ) -> Result<Option<TriggerInfo<L>>, Full> {
+    let this = of.source.map(|r| r.slot);
+    let you = of.controller.seat();
     let info = |object: Option<ObjectRef<L>>, player: Seat, amount: L::Count| TriggerInfo {
         object,
         player,
         amount,
     };
     let whose = |player: Seat| is_for(&trigger.whose, player, you);
-    let words = || this.map_or(Words::NONE, |slot| s.words_of(slot));
+    let words = || words.unwrap_or_else(|| this.map_or(Words::NONE, |slot| s.words_of(slot)));
     let about = |object: ObjectRef<L>| about(s, t, &trigger.subject, this, you, words, object);
     Ok(match (trigger.event, e) {
         (TriggerEvent::ClassLevel(wanted), &Event::ClassLevel { object, level })
@@ -605,7 +629,15 @@ fn look_back<L: Layout>(
         player: s.controller(left.slot),
         amount: L::Count::ZERO,
     };
-    enqueue(s, t, PendingTrigger { of, info })
+    enqueue(
+        s,
+        t,
+        PendingTrigger {
+            of,
+            info,
+            words: None,
+        },
+    )
 }
 
 /// Keeps the last-known information of `left`, a permanent about to leave the battlefield, if

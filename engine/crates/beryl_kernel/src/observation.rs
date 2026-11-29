@@ -18,7 +18,7 @@ use crate::state::{
 };
 use crate::subgame::OuterGame;
 use crate::table::GameTable;
-use beryl_card::{Ability, Behavior, FaceIx, Objects, Words};
+use beryl_card::{Ability, Behavior, FaceIx, ObjectAbility, Objects, Words};
 
 /// The state as one player sees it. Slots are public handles; what is hidden is which card
 /// sits behind a slot the viewer has not seen. Agents, rollout policies and the UI read the
@@ -232,6 +232,19 @@ impl<'a, L: Layout> Observation<'a, L> {
     /// sees: a text-changing effect is public.
     pub fn words_of(&self, slot: L::Slot) -> Words {
         self.state.words_of(slot)
+    }
+
+    /// The public word map used by one of the object's abilities.
+    pub fn ability_words(&self, slot: L::Slot, ability: ObjectAbility) -> Words {
+        self.state.ability_words(slot, ability)
+    }
+
+    /// The public word map used by a waiting trigger.
+    pub fn trigger_words(&self, trigger: &PendingTrigger<L>) -> Words {
+        self.state.words_by(
+            trigger.of.source.map(|r| r.slot),
+            trigger.words.unwrap_or(crate::state::READ_NOW),
+        )
     }
 
     /// The text changes a spell or ability on the stack reads its text through

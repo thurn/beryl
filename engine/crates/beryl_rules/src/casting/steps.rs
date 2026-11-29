@@ -180,7 +180,9 @@ pub(crate) fn begin_activate<L: Layout>(
     {
         s.track(t, Tracker::LoyaltyActivated, permanent);
     }
-    s.put_on_stack(
+    let words = s.ability_words(slot, ability);
+    let captured = s.capture_ability_words(words)?;
+    s.put_on_stack_with_words(
         sink,
         StackEntry::new(StackItem::Activated {
             of: AbilityRef {
@@ -191,6 +193,7 @@ pub(crate) fn begin_activate<L: Layout>(
                 controller: player.into(),
             },
         }),
+        Some(captured),
     )?;
     let step = if a.cost().mana.x > 0 {
         CastStep::X

@@ -1,7 +1,7 @@
 //! The abilities an object has now: the one query every rules decision that reads an
 //! object's abilities asks ([`State::abilities`]).
 //!
-//! Implements: none. Reads the abilities supplied by copiable values and layer results.
+//! Implements: CR 612.3
 //!
 //! An object's abilities come from three places. Its face up has its own, which a permanent
 //! may have lost to an ability-removing effect, a merged permanent has those of the cards
@@ -23,7 +23,7 @@ use crate::copiable::defines_pt;
 use crate::filter::Evaluate;
 use crate::layout::{Layout, Queue};
 use crate::memos::LinkKind;
-use crate::object::{AbilityMask, Flag, GrantRef, GrantRow};
+use crate::object::{AbilityMask, Flag, GrantRef, GrantRow, GrantSource};
 use crate::query::Copiable;
 use crate::state::State;
 use crate::table::{Capability, GameTable};
@@ -257,17 +257,41 @@ impl<L: Layout> State<L> {
         self.granted_row(slot, k).map(|(_, row)| row.grant_ref())
     }
 
-    /// The text-change words to read `ability` of `slot` through: for a granted ability from a
-    /// permanent, that granting permanent's words; otherwise `slot`'s own words.
+    /// The text changes of the object that supplies the ability's wording. A text change on
+    /// the holder applies to its own and merged text (see CR 612.1). A grant reads the
+    /// wording of its grantor, and a lent ability reads the text of a card in exile or a
+    /// graveyard as printed ([CR 612.3]): "any abilities that are granted to an object
+    /// can't be modified by text-changing effects that affect that object."
+    ///
+    /// [CR 612.3]: https://yawgatog.com/resources/magic-rules/#R6123
     #[inline]
     pub fn ability_words(&self, slot: L::Slot, ability: ObjectAbility) -> beryl_card::Words {
-        if let ObjectAbility::Granted(k) = ability
-            && let Some((_, row)) = self.granted_row(slot, k)
-            && let crate::object::GrantSource::Permanent(grantor) = row.source
-        {
-            return self.words_of(grantor);
+        match ability {
+            ObjectAbility::Own(_) | ObjectAbility::Merged(..) => self.words_of(slot),
+            ObjectAbility::Granted(k) => self
+                .granted_row(slot, k)
+                .map_or(beryl_card::Words::NONE, |(_, row)| self.grant_words(row)),
+            ObjectAbility::Lent(..) => beryl_card::Words::NONE,
         }
-        self.words_of(slot)
+    }
+
+    /// [`State::ability_words`] for a grant whose row is already known.
+    pub fn grant_words(&self, row: GrantRow<L>) -> beryl_card::Words {
+        if row.is_lent() {
+            return beryl_card::Words::NONE;
+        }
+        self.grant_source_words(row.source)
+    }
+
+    /// The wording supplied by a continuous effect that grants an ability.
+    pub fn grant_source_words(&self, source: GrantSource<L>) -> beryl_card::Words {
+        match source {
+            GrantSource::Permanent(grantor) => self.words_of(grantor),
+            GrantSource::Effect(index) => match self.layer_effects().nth(index.into()) {
+                Some((_, _, crate::effects::LayerChange::Grant(_, words))) => words,
+                _ => beryl_card::Words::NONE,
+            },
+        }
     }
 }
 
@@ -305,6 +329,7 @@ fn lent_in_row<L: Layout>(
     let lender = row.lender()?;
     let lent = lent_spec(t, row)?;
     let you = s.controller(lender);
+    // The lender's own text determines which cards supply abilities.
     let words = s.words_of(lender);
     let (pool, filter) = match lent.from {
         LentFrom::ExiledWithThis(filter) => {

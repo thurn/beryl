@@ -221,7 +221,7 @@ fn apply(t: &GameTable, so_far: &mut SoFar, change: LayerChange) {
         LayerChange::Control(_)
         | LayerChange::SetLandTypes(_)
         | LayerChange::AddKeywords(_)
-        | LayerChange::Grant(_)
+        | LayerChange::Grant(..)
         | LayerChange::LoseAllAbilities
         | LayerChange::LoseAbility(_)
         | LayerChange::DefinedPower(_)

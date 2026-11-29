@@ -275,15 +275,12 @@ fn ability_text<L: Layout>(t: &GameTable, obs: Observation<'_, L>, o: Opt<L>) ->
     let (card, face, ability, words) = match o {
         Opt::TurnFaceUp(slot) => return super::rules_text::turn_face_up(t, obs.card(slot)?),
         Opt::Activate { slot, ability } => {
-            let (card, face, ability) = face_ability(t, obs, slot, ability)?;
-            (card, face, ability, obs.words_of(slot))
+            let (card, face, printed) = face_ability(t, obs, slot, ability)?;
+            (card, face, printed, obs.ability_words(slot, ability))
         }
         Opt::Trigger(index) => {
             let trigger = obs.triggers()[Into::<usize>::into(index)];
-            let words = trigger
-                .of
-                .source
-                .map_or(beryl_engine::card::Words::NONE, |r| obs.words_of(r.slot));
+            let words = obs.trigger_words(&trigger);
             (
                 trigger.of.card,
                 trigger.of.face,

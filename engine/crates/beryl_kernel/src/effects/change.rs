@@ -42,8 +42,8 @@ pub enum LayerChange<L: Layout = Small> {
     /// Layer 6: "gains [keywords]".
     AddKeywords(Keywords),
     /// Layer 6: "has [ability]", the ability at this index of the effect source's front
-    /// face's grants.
-    Grant(GrantIx),
+    /// face's grants, with the wording read when the effect began.
+    Grant(GrantIx, Words),
     /// Layer 5: "is [colors]", replacing its colors.
     SetColors(Colors),
     /// Layer 5: "is [colors] in addition to its other colors".
@@ -136,7 +136,7 @@ impl<L: Layout> LayerChange<L> {
             Modification::AddKeywords(keywords) => {
                 LayerChange::AddKeywords(words.landwalk(keywords))
             }
-            Modification::Grant(grant) => LayerChange::Grant(grant),
+            Modification::Grant(grant) => LayerChange::Grant(grant, *words),
             Modification::SetColorWords(colors) => LayerChange::SetColors(colors.read(words)),
             Modification::AddColorWords(colors) => LayerChange::AddColors(colors.read(words)),
             Modification::LoseAllAbilities => LayerChange::LoseAllAbilities,
@@ -185,7 +185,7 @@ impl<L: Layout> LayerChange<L> {
             LayerChange::SetColors(_) | LayerChange::AddColors(_) => Layer::Color,
             LayerChange::AddKeywords(_)
             | LayerChange::AddProtection(_)
-            | LayerChange::Grant(_)
+            | LayerChange::Grant(..)
             | LayerChange::GrantEscape
             | LayerChange::Lend { .. }
             | LayerChange::LoseAllAbilities
@@ -218,7 +218,7 @@ impl<L: Layout> LayerChange<L> {
             | LayerChange::SetSubtype(_)
             | LayerChange::SetLandTypes(_)
             | LayerChange::AddKeywords(_)
-            | LayerChange::Grant(_)
+            | LayerChange::Grant(..)
             | LayerChange::SetColors(_)
             | LayerChange::AddColors(_)
             | LayerChange::LoseAllAbilities
@@ -242,7 +242,7 @@ impl<L: Layout> LayerChange<L> {
             LayerChange::SetSubtype(s) => LayerChange::SetSubtype(s),
             LayerChange::SetLandTypes(t) => LayerChange::SetLandTypes(t),
             LayerChange::AddKeywords(k) => LayerChange::AddKeywords(k),
-            LayerChange::Grant(g) => LayerChange::Grant(g),
+            LayerChange::Grant(g, words) => LayerChange::Grant(g, words),
             LayerChange::SetColors(c) => LayerChange::SetColors(c),
             LayerChange::AddColors(c) => LayerChange::AddColors(c),
             LayerChange::LoseAllAbilities => LayerChange::LoseAllAbilities,
@@ -307,7 +307,7 @@ impl<L: Layout> LayerChange<L> {
                     | LayerChange::AddSubtype(_)
                     | LayerChange::AddKeywords(_)
                     | LayerChange::AddProtection(_)
-                    | LayerChange::Grant(_)
+                    | LayerChange::Grant(..)
                     | LayerChange::GrantEscape
                     | LayerChange::Lend { .. }
                     | LayerChange::AddColors(_)
@@ -345,7 +345,7 @@ impl<L: Layout> LayerChange<L> {
             LayerChange::SetColors(_) | LayerChange::AddColors(_) => Characteristics::COLORS,
             LayerChange::AddKeywords(_)
             | LayerChange::AddProtection(_)
-            | LayerChange::Grant(_)
+            | LayerChange::Grant(..)
             | LayerChange::GrantEscape
             | LayerChange::Lend { .. } => Characteristics::ADDS_ABILITIES,
             LayerChange::LoseAllAbilities | LayerChange::LoseAbility(_) => {

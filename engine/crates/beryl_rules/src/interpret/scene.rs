@@ -156,6 +156,7 @@ pub(crate) struct Scene<'s, L: Layout> {
     /// for an ability on the stack, its source's as it went there ([`State::words_by`]).
     /// Read only where a word is.
     pub(crate) words: u8,
+    pub(crate) direct_words: Option<Words>,
 }
 
 impl<L: Layout> Scene<'_, L> {
@@ -189,8 +190,11 @@ impl<L: Layout> Scene<'_, L> {
         self.s.current(object).map(Current::reference)
     }
 
-    fn words(&self) -> Words {
-        (self.s).words_by(self.subject.of.source.map(|source| source.slot), self.words)
+    pub(crate) fn words(&self) -> Words {
+        self.direct_words.unwrap_or_else(|| {
+            self.s
+                .words_by(self.subject.of.source.map(|source| source.slot), self.words)
+        })
     }
 
     /// The targets chosen for the `spec`th instance of the word "target" that were legal as

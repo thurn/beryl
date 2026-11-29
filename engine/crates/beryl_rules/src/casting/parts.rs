@@ -14,7 +14,6 @@ use crate::card::{
 };
 use crate::decision::{Candidates, Decision, DecisionKind, OPTIONS, Opt};
 use crate::engine::{collapse, collapse_in_order};
-use crate::filter::Evaluate;
 use crate::fixed::Full;
 use crate::game::Game;
 use crate::game::life;
@@ -24,7 +23,7 @@ use crate::mana::{self, Funds};
 use crate::replacement::event::{self, Sink};
 use crate::state::{
     CastKind, CastStep, Casting, CounterKind, PayingObjects, Pending, StackEntry, StackItem, State,
-    Zone, ZoneKey,
+    Zone,
 };
 use crate::table::GameTable;
 use crate::zones::counters;
@@ -34,8 +33,13 @@ use super::costs::{graveyard_start, remember_cost_pick, total_cost};
 use super::delve::{DELVE, DELVE_PART, delve_candidates, delve_most, delves};
 use super::steps::{finish, pay_mana, top};
 
+mod eligibility;
 mod moving;
 mod source;
+
+pub(in crate::casting) use eligibility::payable_through;
+use eligibility::power_of;
+pub(crate) use eligibility::{candidates, candidates_through, payable};
 
 pub(super) use source::pay_removing_source;
 use source::{pay_with_source, removes};
@@ -124,93 +128,6 @@ pub(super) fn substitute(
         | CostPart::OneOf(_)
         | CostPart::DiscardHand => None,
     })
-}
-
-/// The objects `player` may pay a part with: of those in the part's zone that are the
-/// player's, the ones its filter accepts, without `itself`, the object the cost is on, where
-/// the part says "other". A spell is never among them: its caster moves it to the stack
-/// before paying (CR 601.2a), so it can't pay for itself.
-///
-/// On the battlefield they are permanents the player controls, and untapped ones for a part
-/// that taps them ([CR 118.3](https://yawgatog.com/resources/magic-rules/#R1183): "a
-/// permanent that's already tapped can't be tapped to pay a cost"). Summoning sickness doesn't
-/// stop them: tapping them is a cost of this ability, not an ability of theirs with {T}
-/// (see CR 302.6). Elsewhere they are cards
-/// (see [CR 111.6](https://yawgatog.com/resources/magic-rules/#R1116): "A token isn't a card"): a
-/// sacrificed token remains in a graveyard until state-based actions are checked.
-pub(crate) fn candidates<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    player: Seat,
-    itself: L::Slot,
-    action: CostAction,
-    chosen: &Chosen,
-) -> Bitboard<L::Slot> {
-    let words = s.words_of(itself);
-    match chosen.zone {
-        Zone::Battlefield => s
-            .battlefield()
-            .iter()
-            .copied()
-            .filter(|&slot| {
-                !(chosen.other && slot == itself)
-                    && s.controller(slot) == player
-                    && chosen.filter.matches(s, t, slot, player, &words)
-                    && !(action == CostAction::Tap && s.object(slot).is_tapped())
-            })
-            .collect(),
-        zone @ (Zone::Library
-        | Zone::Hand
-        | Zone::Graveyard
-        | Zone::Exile
-        | Zone::Stack
-        | Zone::Nowhere
-        | Zone::Merged) => {
-            let mut cards = s.zone(ZoneKey::Of(player, zone));
-            cards.remove(itself);
-            cards.filter(|slot| {
-                s.card_behind(slot).is_some() && chosen.filter.matches(s, t, slot, player, &words)
-            })
-        }
-    }
-}
-
-/// A creature's power counted toward a total; less than 0 counts as 0.
-fn power_of<L: Layout>(s: &State<L>, slot: L::Slot) -> u64 {
-    use beryl_kernel::Number as _;
-    s.derived(slot).power.to_i64().max(0).unsigned_abs()
-}
-
-/// Whether `player` has the objects to pay a part with
-/// ([CR 118.3](https://yawgatog.com/resources/magic-rules/#R1183)): "A player can't pay a
-/// cost without having the necessary resources to pay it fully." A part paid rather than
-/// generic mana is always payable: its player may pay the mana.
-pub(crate) fn payable<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    player: Seat,
-    itself: L::Slot,
-    action: CostAction,
-    chosen: &Chosen,
-) -> bool {
-    match chosen.measure {
-        Measure::Count(n) if chosen.zone != Zone::Battlefield => {
-            let words = s.words_of(itself);
-            let mut cards = s.zone(ZoneKey::Of(player, chosen.zone));
-            cards.remove(itself);
-            cards.at_least(usize::from(n), |slot| {
-                s.card_behind(slot).is_some() && chosen.filter.matches(s, t, slot, player, &words)
-            })
-        }
-        Measure::Count(n) => {
-            candidates(s, t, player, itself, action, chosen).count() >= u32::from(n)
-        }
-        Measure::TotalPower(n) => {
-            candidates(s, t, player, itself, action, chosen).sum(|slot| power_of(s, slot))
-                >= u64::from(n)
-        }
-        Measure::ForGeneric(_) | Measure::ForMana => true,
-    }
 }
 
 /// Whether `player` has the objects to pay every part of the cost of casting `face` of the
@@ -459,8 +376,15 @@ fn substitute_options<L: Layout>(
         return convoke::options(s, t, c, entry, cost);
     }
     if left > 0 {
-        let able =
-            candidates(s, t, c.player, itself(entry), action, chosen) & !paying_objects.chosen;
+        let able = candidates_through(
+            s,
+            t,
+            c.player,
+            itself(entry),
+            action,
+            chosen,
+            s.entry_words(entry),
+        ) & !paying_objects.chosen;
         let mut fewer = cost;
         fewer.generic -= L::Mana::from(1);
         let funds = Funds::of(s, t, c.player)?;
@@ -551,7 +475,15 @@ fn choices<L: Layout>(
         left,
         ..
     } = paying;
-    let able = candidates(s, t, c.player, itself(entry), action, chosen) & !picked;
+    let able = candidates_through(
+        s,
+        t,
+        c.player,
+        itself(entry),
+        action,
+        chosen,
+        s.entry_words(entry),
+    ) & !picked;
     let completable = moving::completable_choices(s, t, entry, c.player, &paying, able)?;
     Ok(match (chosen.measure, chosen.zone) {
         (Measure::Count(_), Zone::Graveyard) => {
