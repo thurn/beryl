@@ -140,10 +140,12 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
     let subject = match (about, trigger.subject) {
         (About::Filtered, Subject::This) if cast_on_the_stack => Ok(()),
         (About::This | About::Either, Subject::This)
-        | (About::Filtered | About::Either, Subject::A(_))
+        | (About::Filtered | About::Either, Subject::A(_) | Subject::Another(_))
         | (About::Nothing, Subject::A(Filter::Any)) => Ok(()),
         (About::Filtered | About::Nothing, Subject::This)
-        | (About::This | About::Nothing, Subject::A(_)) => Err(Unmatched::Subject),
+        | (About::This | About::Nothing, Subject::A(_) | Subject::Another(_)) => {
+            Err(Unmatched::Subject)
+        }
     };
     let whose = match trigger.whose {
         Players::EachPlayer => Ok(()),

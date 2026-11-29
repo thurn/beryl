@@ -301,8 +301,8 @@ fn fires<L: Layout>(
         amount,
     };
     let whose = |player: Seat| is_for(&trigger.whose, player, you);
-    let words = this.map_or(Words::NONE, |slot| s.words_of(slot));
-    let about = |object: ObjectRef<L>| about(s, t, trigger.subject, this, you, &words, object);
+    let words = || this.map_or(Words::NONE, |slot| s.words_of(slot));
+    let about = |object: ObjectRef<L>| about(s, t, &trigger.subject, this, you, words, object);
     Ok(match (trigger.event, e) {
         (TriggerEvent::ClassLevel(wanted), &Event::ClassLevel { object, level })
             if wanted == level && about(object) =>
@@ -329,7 +329,7 @@ fn fires<L: Layout>(
             ))
         }
         (TriggerEvent::PlayerAttacks, &Event::Attack { player, attackers }) if whose(player) => {
-            let attacking = how_many(s, t, trigger.subject, attackers, you, &words);
+            let attacking = how_many(s, t, &trigger.subject, this, attackers, you, &words());
             (attacking > 0).then(|| info(None, player, counted(attacking)))
         }
         (
@@ -361,7 +361,7 @@ fn fires<L: Layout>(
         (TriggerEvent::CreatesTokens, &Event::TokensCreated { controller, tokens })
             if whose(controller) =>
         {
-            let matching = how_many(s, t, trigger.subject, tokens, you, &words);
+            let matching = how_many(s, t, &trigger.subject, this, tokens, you, &words());
             (matching > 0).then(|| info(None, controller, counted(matching)))
         }
         (
@@ -429,37 +429,53 @@ fn entered<L: Layout>(s: &State<L>, event: TriggerEvent, object: ObjectRef<L>) -
 }
 
 /// Whether `object`, which an event is about, is a trigger's subject: the object its
-/// ability is on, or one its filter accepts as it is now, read for the ability's controller
-/// through `words`, those of the object the ability is on.
+/// ability is on, or one its filter accepts as it is now. "Another" excludes the source
+/// before applying the filter. The filter is read for the ability's controller through `words`,
+/// those of the source.
 fn about<L: Layout>(
     s: &State<L>,
     t: &GameTable,
-    subject: Subject,
+    subject: &Subject,
     this: Option<L::Slot>,
     you: Seat,
-    words: &Words,
+    words: impl FnOnce() -> Words,
     object: ObjectRef<L>,
 ) -> bool {
-    match subject {
-        Subject::This => this == Some(object.slot) && s.is_current(object),
-        Subject::A(Filter::Any) => true,
-        Subject::A(filter) => s.is_current(object) && filter.matches(s, t, object.slot, you, words),
-    }
+    let filter = match subject {
+        Subject::This => return this == Some(object.slot) && s.is_current(object),
+        Subject::A(Filter::Any) => return true,
+        Subject::A(filter) => filter,
+        Subject::Another(filter) => {
+            if this == Some(object.slot) {
+                return false;
+            }
+            filter
+        }
+    };
+    s.is_current(object) && filter.matches(s, t, object.slot, you, &words())
 }
 
 /// How many of `objects`, the set an event is about, a trigger's subject accepts: those on
-/// the battlefield its filter accepts, read for the ability's controller through `words`, as
-/// [`about`] reads it. "One or more" triggers once, with the number.
+/// the battlefield its filter accepts, excluding the source for "other", as [`about`] reads it.
+/// "One or more" triggers once, with the number.
 fn how_many<L: Layout>(
     s: &State<L>,
     t: &GameTable,
-    subject: Subject,
-    objects: Bitboard<L::Slot>,
+    subject: &Subject,
+    this: Option<L::Slot>,
+    mut objects: Bitboard<L::Slot>,
     you: Seat,
     words: &Words,
 ) -> u32 {
-    let Subject::A(filter) = subject else {
-        unreachable!("the card table refuses a set of objects that is this one");
+    let filter = match subject {
+        Subject::A(filter) => filter,
+        Subject::Another(filter) => {
+            if let Some(slot) = this {
+                objects.remove(slot);
+            }
+            filter
+        }
+        Subject::This => unreachable!("the card table refuses a set of objects that is this one"),
     };
     (s.permanents_in(objects).slots())
         .filter(|slot| filter.matches(s, t, slot, you, words))
@@ -530,7 +546,7 @@ pub(crate) fn match_look_back<L: Layout>(
                         look_back(
                             s,
                             t,
-                            l.trigger.subject,
+                            &l.trigger.subject,
                             AbilityRef { ability, ..of },
                             &words,
                             object,
@@ -564,13 +580,13 @@ fn look_back_kinds(to: Zone) -> impl Iterator<Item = EventKind> {
 fn look_back<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
-    subject: Subject,
+    subject: &Subject,
     of: AbilityRef<L, TriggeredAbility>,
     words: &Words,
     left: ObjectRef<L>,
 ) -> Result<(), Full> {
     let this = of.source.map(|source| source.slot);
-    if !about(s, t, subject, this, of.controller.seat(), words, left) {
+    if !about(s, t, subject, this, of.controller.seat(), || *words, left) {
         return Ok(());
     }
     let info = TriggerInfo {

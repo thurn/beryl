@@ -109,6 +109,27 @@ listener!(
     .whose(Players::You)
 );
 
+/// A creature that triggers when its controller attacks with another creature.
+static CAPTAIN: CardDef = CardDef {
+    name: "Test Captain",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::CREATURE,
+        power: Some(2),
+        toughness: Some(2),
+        abilities: &[Ability::triggered(
+            &Trigger::of(
+                TriggerEvent::PlayerAttacks,
+                Subject::Another(Filter::Types(Types::CREATURE)),
+            )
+            .whose(Players::You),
+        )
+        .effect(&gain_life(you(), 1))],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
 // "When this leaves the battlefield".
 listener!(
     KEEPSAKE,
@@ -135,7 +156,7 @@ static MOURNER: CardDef = CardDef {
 
 static CARDS: CardTable = CardTable::new(&[
     &LAND, &BEAR, &KNIGHT, &HECKLER, &PURIST, &ARTIFACT, &METRONOME, &ARCHIVE, &MARSHAL, &KEEPSAKE,
-    &MOURNER,
+    &MOURNER, &CAPTAIN,
 ]);
 
 const DECK: &Decklist = &[
@@ -147,6 +168,7 @@ const DECK: &Decklist = &[
     (1, "Test Metronome"),
     (1, "Test Archive"),
     (1, "Test Marshal"),
+    (1, "Test Captain"),
     (1, "Test Keepsake"),
     (2, "Test Mourner"),
     (28, "Test Land"),
@@ -268,6 +290,26 @@ fn an_attack_trigger_counts_the_attackers_its_subject_accepts() {
     event::settle(&mut s, &t, &mut x.events, attack(all)).unwrap();
     assert_eq!(s.triggers().len(), 1, "once, however many");
     assert_eq!(s.triggers()[0].info.amount, 2, "the Knights, not the Bear");
+}
+
+#[test]
+fn an_attack_trigger_that_counts_other_attackers_excludes_its_source() {
+    let (t, mut s, p) = game();
+    let mut x = Scratch::new();
+    let captain = put(&t, &mut s, &mut x, p, "Test Captain");
+    let bear = put(&t, &mut s, &mut x, p, "Test Bear");
+    let attack = |attackers| Event::Attack {
+        player: p,
+        attackers,
+    };
+    let attacking_alone = attack(Bitboard::single(captain));
+    event::settle(&mut s, &t, &mut x.events, attacking_alone).unwrap();
+    assert!(s.triggers().is_empty());
+
+    let attacking_together = attack([captain, bear].into_iter().collect());
+    event::settle(&mut s, &t, &mut x.events, attacking_together).unwrap();
+    assert_eq!(s.triggers().len(), 1);
+    assert_eq!(s.triggers()[0].info.amount, 1);
 }
 
 /// Moves the permanents in `slots` to `to` together, as one event.

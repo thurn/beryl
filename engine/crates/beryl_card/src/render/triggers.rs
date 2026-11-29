@@ -36,39 +36,20 @@ impl Ctx {
             | TriggerEvent::Mutates
             | TriggerEvent::DealsDamage
             | TriggerEvent::TurnedFaceUp
-            | TriggerEvent::DealsCombatDamageToPlayer => {
-                let (word, subject) = match trigger.subject {
-                    Subject::This => (
-                        if matches!(
-                            trigger.event,
-                            TriggerEvent::Attacks
-                                | TriggerEvent::DealsCombatDamageToPlayer
-                                | TriggerEvent::DealsDamage
-                                | TriggerEvent::BecomesTargetOfSpell
-                                | TriggerEvent::Mutates
-                        ) {
-                            "whenever"
-                        } else {
-                            "when"
-                        },
-                        self.this.clone(),
-                    ),
-                    Subject::A(filter) => (
-                        "whenever",
-                        self.noun(filter, Kind::Permanent)
-                            .indefinite(Kind::Permanent),
-                    ),
-                };
-                format!("{word} {subject} {}", self.event_verb(trigger))
-            }
+            | TriggerEvent::DealsCombatDamageToPlayer => self.object_trigger_text(trigger),
             TriggerEvent::PlayerAttacks => match trigger.subject {
                 Subject::A(crate::Filter::Any) | Subject::This => {
                     format!("whenever {}", player_verb("attack"))
                 }
-                Subject::A(filter) => {
+                Subject::A(filter) | Subject::Another(filter) => {
                     let attackers = self.noun(filter, Kind::Permanent).plural(Kind::Permanent);
+                    let other = if matches!(trigger.subject, Subject::Another(_)) {
+                        "other "
+                    } else {
+                        ""
+                    };
                     format!(
-                        "whenever {} with one or more {attackers}",
+                        "whenever {} with one or more {other}{attackers}",
                         player_verb("attack")
                     )
                 }
@@ -88,9 +69,15 @@ impl Ctx {
             TriggerEvent::CreatesTokens => {
                 let tokens = match trigger.subject {
                     Subject::A(crate::Filter::Any) | Subject::This => "tokens".to_owned(),
-                    Subject::A(filter) => {
+                    Subject::Another(crate::Filter::Any) => "other tokens".to_owned(),
+                    Subject::A(filter) | Subject::Another(filter) => {
                         let noun = self.noun(filter, Kind::Permanent).singular(Kind::Permanent);
-                        format!("{noun} tokens")
+                        let other = if matches!(trigger.subject, Subject::Another(_)) {
+                            "other "
+                        } else {
+                            ""
+                        };
+                        format!("{other}{noun} tokens")
                     }
                 };
                 format!("whenever {} one or more {tokens}", player_verb("create"))
@@ -99,7 +86,16 @@ impl Ctx {
             TriggerEvent::CastsFrom(zone) => {
                 self.cast_trigger_text(trigger, &player_verb("cast"), Some(zone))
             }
-            TriggerEvent::Discards => format!("whenever {} a card", player_verb("discard")),
+            TriggerEvent::Discards => {
+                let card = match trigger.subject {
+                    Subject::Another(filter) => {
+                        let kind = Kind::Card(None);
+                        format!("another {}", self.noun(filter, kind).singular(kind))
+                    }
+                    Subject::This | Subject::A(_) => "a card".to_owned(),
+                };
+                format!("whenever {} {card}", player_verb("discard"))
+            }
             TriggerEvent::Draws => format!("whenever {} a card", player_verb("draw")),
             // "When Dark Depths has no ice counters on it": the object is the subject.
             TriggerEvent::State(&Condition::Compare(
@@ -111,6 +107,40 @@ impl Ctx {
             // Its condition is the instruction's that makes it trigger (`Ctx::reflexive`).
             TriggerEvent::Reflexive => "when you do".to_owned(),
         }
+    }
+
+    /// A trigger whose subject is the object the event happens to or the object that acts.
+    fn object_trigger_text(&mut self, trigger: &Trigger) -> String {
+        let (word, subject) = match trigger.subject {
+            Subject::This => (
+                if matches!(
+                    trigger.event,
+                    TriggerEvent::Attacks
+                        | TriggerEvent::DealsCombatDamageToPlayer
+                        | TriggerEvent::DealsDamage
+                        | TriggerEvent::BecomesTargetOfSpell
+                        | TriggerEvent::Mutates
+                ) {
+                    "whenever"
+                } else {
+                    "when"
+                },
+                self.this.clone(),
+            ),
+            Subject::A(filter) => (
+                "whenever",
+                self.noun(filter, Kind::Permanent)
+                    .indefinite(Kind::Permanent),
+            ),
+            Subject::Another(filter) => (
+                "whenever",
+                format!(
+                    "another {}",
+                    self.noun(filter, Kind::Permanent).singular(Kind::Permanent)
+                ),
+            ),
+        };
+        format!("{word} {subject} {}", self.event_verb(trigger))
     }
 
     /// What happens to the object: "enters", "dies", "leaves the battlefield", "attacks", "deals combat damage to a

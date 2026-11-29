@@ -68,7 +68,7 @@ fn on(event: Trigger, recipe: impl Fn(Seat) -> Recipe) -> Vec<Recipe> {
 fn trigger(event: Trigger) -> Vec<Recipe> {
     let filter = match event.subject {
         Subject::This => Filter::Any,
-        Subject::A(filter) => filter,
+        Subject::A(filter) | Subject::Another(filter) => filter,
     };
     match event.event {
         TriggerEvent::Enters
@@ -93,6 +93,9 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
             recipes.extend(on(event, |player| {
                 Recipe::Cast(player, filter, Zone::Battlefield, 1)
             }));
+            if matches!(event.subject, Subject::Another(_)) {
+                recipes.push(Recipe::PlaySource);
+            }
             recipes
         }
         TriggerEvent::Dies | TriggerEvent::Leaves if matches!(event.subject, Subject::This) => {

@@ -159,7 +159,7 @@ pub(super) fn look_back_merged<L: Layout>(
                     look_back(
                         s,
                         t,
-                        l.trigger.subject,
+                        &l.trigger.subject,
                         AbilityRef { ability, ..of },
                         &words,
                         object,
@@ -234,7 +234,7 @@ pub(super) fn look_back_away<L: Layout>(
                                 controller,
                                 ..of
                             };
-                            look_back(s, t, l.trigger.subject, of, &words, object)?;
+                            look_back(s, t, &l.trigger.subject, of, &words, object)?;
                         }
                     }
                 }

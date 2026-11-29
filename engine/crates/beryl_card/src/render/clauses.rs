@@ -158,6 +158,12 @@ impl Ctx {
 
         let spell = match trigger.subject {
             Subject::A(filter) => self.noun(filter, Kind::Spell).indefinite(Kind::Spell),
+            Subject::Another(filter) => {
+                format!(
+                    "another {}",
+                    self.noun(filter, Kind::Spell).singular(Kind::Spell)
+                )
+            }
             // Only the player who casts a spell controls its cast trigger, so Oracle text says
             // "When you cast this spell".
             Subject::This if from.is_none() => return "when you cast this spell".to_owned(),

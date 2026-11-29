@@ -194,7 +194,7 @@ impl Ability {
             term.amount.walk(visit);
         }
         if let Some(trigger) = self.trigger() {
-            if let Subject::A(filter) = &trigger.subject {
+            if let Subject::A(filter) | Subject::Another(filter) = &trigger.subject {
                 filter.walk(visit);
             }
             trigger.whose.walk(visit);

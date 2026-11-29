@@ -261,6 +261,7 @@ fn triggers(trigger: &Trigger) -> Vec<(&'static str, Kind, String, Trigger)> {
     let subject = match trigger.subject {
         Subject::This => Subject::A(Filter::Any),
         Subject::A(_) => Subject::This,
+        Subject::Another(filter) => Subject::A(filter),
     };
     let mut out = vec![
         (

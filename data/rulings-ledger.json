@@ -2793,6 +2793,15 @@
       ]
     }
   ],
+  "Soul Warden": [
+    {
+      "published_at": "2025-01-24",
+      "hash": "24efd1e86b84",
+      "scenario": [
+        "Soul Warden sees both creatures returning alongside it"
+      ]
+    }
+  ],
   "Spell Snare": [],
   "Stasis": [
     {

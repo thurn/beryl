@@ -272,6 +272,8 @@ pub enum Subject {
     /// control", "a noncreature spell". [`Filter::Any`] is any object, and what a trigger
     /// says of an event that is about none.
     A(Filter),
+    /// An object the filter accepts, excluding the object the ability is on: "another creature".
+    Another(Filter),
 }
 
 impl Trigger {
