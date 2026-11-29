@@ -1,0 +1,62 @@
+{
+  "name": "death",
+  "target": "subject",
+  "layers": [
+    {
+      "kind": "sprite",
+      "baseline_only": true,
+      "shape": "disc",
+      "quad": {
+        "scale": { "from": 1.1, "by": 0.6, "end": 0.36 },
+        "tint": [255, 246, 236, 200],
+        "fade": {
+          "rise": { "from": 1, "by": -1, "end": 0.04 },
+          "fall": { "from": 0, "by": 1, "start": 0.06, "end": 0.36 }
+        }
+      }
+    },
+    {
+      "kind": "burst",
+      "baseline_only": true,
+      "quad": {
+        "scale": { "from": 1.2, "by": 0.9, "end": 0.32 },
+        "tint": "subject_colors",
+        "fade": {
+          "rise": { "from": 1, "by": -1, "end": 0.04 },
+          "fall": { "from": 0, "by": 1, "start": 0.08, "end": 0.32 }
+        }
+      }
+    },
+    {
+      "kind": "ring",
+      "baseline_only": true,
+      "quad": {
+        "scale": { "from": 1.0, "by": 1.4, "start": 0.02, "end": 0.4 },
+        "tint": "subject_colors",
+        "fade": {
+          "rise": { "from": 1, "by": -1, "start": 0.02, "end": 0.08 },
+          "fall": { "from": 0, "by": 1, "start": 0.12, "end": 0.4 }
+        }
+      }
+    },
+    {
+      "kind": "vfx",
+      "enhanced_only": true,
+      "vfx": "death",
+      "size": 2.2,
+      "aspect": 1.0,
+      "tint": "subject_colors",
+      "fade": { "from": 0, "by": 1, "start": 0.92 }
+    },
+    {
+      "kind": "vfx",
+      "enhanced_only": true,
+      "start": 0.3,
+      "vfx": "death_edge",
+      "size": 1.0,
+      "aspect": 1.3968,
+      "tint": "subject_colors",
+      "fade": 0.0
+    }
+  ]
+}

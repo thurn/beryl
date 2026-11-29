@@ -2005,6 +2005,31 @@
           "case": "countered"
         },
         {
+          "effect": "death",
+          "when": "start",
+          "case": "countered"
+        },
+        {
+          "effect": "dissolve",
+          "when": "start",
+          "case": "destroyed"
+        },
+        {
+          "effect": "death",
+          "when": "start",
+          "case": "destroyed"
+        },
+        {
+          "effect": "dissolve",
+          "when": "start",
+          "case": "sacrificed"
+        },
+        {
+          "effect": "death",
+          "when": "start",
+          "case": "sacrificed"
+        },
+        {
           "effect": "dim",
           "when": "start",
           "case": "resolved instant or sorcery"
@@ -2048,6 +2073,11 @@
         },
         {
           "effect": "dissolve",
+          "when": "lands",
+          "case": "destroyed by spell"
+        },
+        {
+          "effect": "death",
           "when": "lands",
           "case": "destroyed by spell"
         }
@@ -2921,6 +2951,22 @@
       "layer": "over",
       "values": {
         "duration": 470,
+        "delay": null,
+        "curve": "linear"
+      }
+    },
+    {
+      "name": "death",
+      "shows": "Over a card that dissolves because it is destroyed, sacrificed or countered, for as long as its step: a white-hot flash with rays of energy is up at once and gone by about 0.25 s, two shockwave rings leave its outline, seven wisps in the card's colors curl round it over a dark blue-black flicker, and as it breaks up its edge burns with a char band and a hot rim in its colors while smoke, dark flakes and embers fly off it. In Baseline, a white flash, a burst and a ring in the card's colors.",
+      "layer": "over",
+      "arena": {
+        "does": "A destroyed card flashes white with rays, darkens and burns away in about 0.7 s along a noisy edge that glows as it eats in, while wisps in its colors curl round it and smoke, dark flakes and embers fly off (VFX_Death_Card_Remastered).",
+        "evidence": [
+          { "recording": "6aai5sMxV1o", "time": "17:24.0" }
+        ]
+      },
+      "values": {
+        "duration": null,
         "delay": null,
         "curve": "linear"
       }

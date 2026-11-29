@@ -407,6 +407,7 @@ fn a_card_flares_as_it_arrives_on_the_stack_and_puffs_as_it_leaves() {
         names(&countered),
         [
             ("dissolve".to_owned(), Edge::Start),
+            ("death".to_owned(), Edge::Start),
             ("stack-exit".to_owned(), Edge::Start),
         ]
     );
@@ -420,7 +421,13 @@ fn a_card_flares_as_it_arrives_on_the_stack_and_puffs_as_it_leaves() {
     );
     // A destroyed permanent never was on the stack.
     let destroyed = vanish(object(1), Why::Destroy, gone());
-    assert_eq!(names(&destroyed), [("dissolve".to_owned(), Edge::Start)]);
+    assert_eq!(
+        names(&destroyed),
+        [
+            ("dissolve".to_owned(), Edge::Start),
+            ("death".to_owned(), Edge::Start),
+        ]
+    );
 }
 
 /// Mana bursts out of its source as it leaves and flares on what it pays for as it lands, and
@@ -720,6 +727,7 @@ fn a_permanent_a_spell_destroys_is_struck_by_its_bolt_first() {
             ("bolt-birth", Some(spell), None, None),
             ("bolt-hit", None, Some(spell), Some(lands)),
             ("dissolve", None, None, Some(lands)),
+            ("death", None, None, Some(lands)),
         ]
     );
     let dissolve = &timing.effects[2];
@@ -728,6 +736,26 @@ fn a_permanent_a_spell_destroys_is_struck_by_its_bolt_first() {
         Some(timing.duration * (1.0 - lands)),
         "the permanent breaks up until the step ends"
     );
+}
+
+/// A card that is destroyed, sacrificed or countered burns away as it breaks up. A card that
+/// leaves for any other reason, such as one an effect puts into its owner's library, breaks up
+/// without the burst.
+#[test]
+fn only_a_card_that_dies_burns_away() {
+    let names = |act: &Act| -> Vec<String> { effects(act).into_iter().map(|e| e.0).collect() };
+    let gone = || Some(card(1, ZoneName::Graveyard, Side::You));
+    for why in [Why::Destroy, Why::StateBased, Why::Sacrifice, Why::Counter] {
+        let names = names(&vanish(object(1), why, gone()));
+        assert!(names.iter().any(|n| n == "dissolve"), "{why:?}: {names:?}");
+        assert!(names.iter().any(|n| n == "death"), "{why:?}: {names:?}");
+    }
+    let put_back = vanish(
+        object(1),
+        Why::Effect,
+        Some(card(1, ZoneName::Library, Side::You)),
+    );
+    assert_eq!(names(&put_back), ["dissolve"]);
 }
 
 /// No bolt strikes a permanent that the rules of the game destroy, one destroyed by something

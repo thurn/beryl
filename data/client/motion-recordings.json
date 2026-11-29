@@ -33,6 +33,7 @@
     "stack-exit": "verbs-zones",
     "bolt-birth": "verbs-zones",
     "bolt-hit": "verbs-zones",
+    "death": "verbs-zones",
     "beam": "verbs-piles",
     "pulse": "verbs-piles",
     "loss": "verbs-burn",

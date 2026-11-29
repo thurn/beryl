@@ -954,13 +954,16 @@ plays that timing. `just client check` checks the motion in a recording, and
   24:49.4, I3Te0m1bBFw 39:50.0, WQiYBv23buw 29:15.67, pE4XSNi-nZc 22:01.3,
   IHPV6yRaFlk 39:46.9, TbrYIs2juCw 20:07.67). Beryl: 395 ms, 260 ms after its
   cause, in place. Effects: dissolve as it begins, dissolve as it begins
-  (countered), dim as it begins (resolved instant or sorcery), blanch as it
-  begins (exiled), glow as it begins (bounced), bounce as it begins (bounced),
-  stack-exit as it begins (countered), stack-exit as it begins (resolved instant
-  or sorcery), bolt-birth as it begins (destroyed by spell) (on the spell or
-  ability it comes from), bolt-hit as its bolt lands (destroyed by spell) (in
-  the colors of the spell or ability it comes from), dissolve as its bolt lands
-  (destroyed by spell).
+  (countered), death as it begins (countered), dissolve as it begins
+  (destroyed), death as it begins (destroyed), dissolve as it begins
+  (sacrificed), death as it begins (sacrificed), dim as it begins (resolved
+  instant or sorcery), blanch as it begins (exiled), glow as it begins
+  (bounced), bounce as it begins (bounced), stack-exit as it begins (countered),
+  stack-exit as it begins (resolved instant or sorcery), bolt-birth as it begins
+  (destroyed by spell) (on the spell or ability it comes from), bolt-hit as its
+  bolt lands (destroyed by spell) (in the colors of the spell or ability it
+  comes from), dissolve as its bolt lands (destroyed by spell), death as its
+  bolt lands (destroyed by spell).
 - **emerge.** An ability lifts out of its source and goes on the stack: a small
   copy appears in the middle of its source and travels all but straight to the
   stack, sagging a little toward the middle of the table, and grows as it goes.
@@ -1182,6 +1185,17 @@ says what a player may do; an effect says what just happened, and is gone.
   diamond flare, smoldering edge residue, and dual expanding rings tinted by
   `subject_colors` (`VFX_ETB_Mythic_Tier2_LUT`, `AhTcvQ-lQQQ` 29:13.5,
   `UrGalw_f35w` 17:34). Drawn over its card. Beryl: 470 ms, linear.
+- **death.** Over a card that dissolves because it is destroyed, sacrificed or
+  countered, for as long as its step: a white-hot flash with rays of energy is
+  up at once and gone by about 0.25 s, two shockwave rings leave its outline,
+  seven wisps in the card's colors curl round it over a dark blue-black flicker,
+  and as it breaks up its edge burns with a char band and a hot rim in its
+  colors while smoke, dark flakes and embers fly off it. In Baseline, a white
+  flash, a burst and a ring in the card's colors. Drawn over its card. A
+  destroyed card flashes white with rays, darkens and burns away in about 0.7 s
+  along a noisy edge that glows as it eats in, while wisps in its colors curl
+  round it and smoke, dark flakes and embers fly off (VFX_Death_Card_Remastered)
+  (6aai5sMxV1o 17:24.0). Beryl: linear.
 - **dissolve.** A card darkens, holds dark, and then breaks up along a stippled
   edge from the top down, for as long as its step: it is destroyed, countered or
   sacrificed. Drawn over its card. Beryl: linear.

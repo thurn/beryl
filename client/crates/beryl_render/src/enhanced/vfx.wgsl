@@ -185,6 +185,12 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
         case VFX_DECISION_GLOW: {
             return shade_decision_glow(in.mesh_uv, time_s, seed, aspect, tint);
         }
+        case VFX_DEATH: {
+            return shade_death(in.mesh_uv, time_s, seed, aspect, tint);
+        }
+        case VFX_DEATH_EDGE: {
+            return shade_death_edge(in.mesh_uv, time_s, seed, aspect, tint);
+        }
         default: {
             return vec4<f32>(0.0);
         }
@@ -291,6 +297,12 @@ fn vfx_bloom_gain(kind: u32, style: u32) -> f32 {
         }
         case VFX_DECISION_GLOW: {
             return BLOOM_GAIN_DECISION_GLOW;
+        }
+        case VFX_DEATH: {
+            return BLOOM_GAIN_DEATH;
+        }
+        case VFX_DEATH_EDGE: {
+            return BLOOM_GAIN_DEATH_EDGE;
         }
         default: {
             return 0.0;

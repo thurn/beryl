@@ -975,3 +975,66 @@ fn decision_glow_fans_up_and_flares_as_it_comes_on() {
         "it flares as it comes on"
     );
 }
+
+#[test]
+fn death_burst_stays_inside_its_quad_flashes_first_and_is_gone_by_its_end() {
+    let mut renderer = enhanced();
+    // A quad 2.2 card widths across and square, as the effect file draws it.
+    let tf = Affine3A::from_scale_rotation_translation(
+        Vec3::new(180.0, 180.0, 1.0),
+        Quat::IDENTITY,
+        Vec3::new(0.0, 0.0, 1.0),
+    );
+    let violet = [154, 92, 214, 255];
+    let shade = |renderer: &mut beryl_render::Renderer, t| {
+        render_vfx(
+            renderer,
+            Draw::vfx(tf, violet, Vfx::Death, [t, 1.0, 1.0, 1.0]),
+        )
+    };
+    let flash = shade(&mut renderer, 0.04);
+    for (x, y) in [(0, 0), (199, 0), (0, 199), (199, 199)] {
+        assert_eq!(flash.at(x, y), [0, 0, 0], "corner ({x},{y}) stays dark");
+    }
+    let bright = channel_sums(&flash).iter().sum::<u64>();
+    let [r, g, b] = channel_sums(&shade(&mut renderer, 0.5));
+    assert!(
+        b > g && r > g,
+        "the wisps take the card's violet: {:?}",
+        [r, g, b]
+    );
+    assert!(r + g + b < bright, "the flash is the brightest part");
+    let late = channel_sums(&shade(&mut renderer, 0.99));
+    assert!(late.iter().sum::<u64>() * 10 < bright);
+}
+
+#[test]
+fn death_edge_glows_only_where_the_card_is_breaking_up() {
+    let mut renderer = enhanced();
+    // A quad the card's own size, 63 by 88.
+    let tf = Affine3A::from_scale_rotation_translation(
+        Vec3::new(126.0, 176.0, 1.0),
+        Quat::IDENTITY,
+        Vec3::new(0.0, 0.0, 1.0),
+    );
+    let violet = [154, 92, 214, 255];
+    let aspect = 88.0 / 63.0;
+    let pic = render_vfx(
+        &mut renderer,
+        Draw::vfx(tf, violet, Vfx::DeathEdge, [0.5, 1.0, 1.0, aspect]),
+    );
+    // Halfway, the card is gone above its middle and whole near its bottom; the rim lies
+    // between them.
+    // The quad runs from about pixel 12 to 188 down the picture, so these rows are a tenth, 0.62
+    // and 0.95 of the way down the card.
+    let row = |y: u32| (40..160).map(|x| u64::from(pic.at(x, y)[2])).sum::<u64>();
+    let (top, middle, bottom) = (row(30), row(121), row(179));
+    assert!(
+        middle > 4 * (top + 1),
+        "rim {middle} over the burned part {top}"
+    );
+    assert!(
+        middle > 4 * (bottom + 1),
+        "rim {middle} over the whole part {bottom}"
+    );
+}
