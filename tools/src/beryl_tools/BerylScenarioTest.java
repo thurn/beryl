@@ -43,6 +43,7 @@ import mage.abilities.keyword.LifelinkAbility;
 import mage.abilities.keyword.MenaceAbility;
 import mage.abilities.keyword.MountainwalkAbility;
 import mage.abilities.keyword.PlainswalkAbility;
+import mage.abilities.keyword.ProwessAbility;
 import mage.abilities.keyword.ReachAbility;
 import mage.abilities.keyword.SwampwalkAbility;
 import mage.abilities.keyword.TrampleAbility;
@@ -324,6 +325,25 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
                 return false;
             }
             return super.chooseTarget(outcome, cards, target, source, game);
+        }
+
+        /**
+         * Prowess triggers each boost their own source for the turn. Their order cannot change
+         * the resulting boosts, so Beryl does not ask for it when these are the only triggers.
+         * Preserve a queued choice that explicitly names one of them.
+         */
+        @Override
+        public TriggeredAbility chooseTriggeredAbility(List<TriggeredAbility> abilities, Game game) {
+            if (!abilities.isEmpty() && abilities.stream().allMatch(ProwessAbility.class::isInstance)) {
+                String choice = getChoices().isEmpty() ? "" : getChoices().get(0);
+                boolean namesTrigger = !choice.isEmpty() && abilities.stream().anyMatch(ability ->
+                        ability.toString().startsWith(choice)
+                                || ability.getSourceObject(game).getName().startsWith(choice));
+                if (!namesTrigger) {
+                    return abilities.get(0);
+                }
+            }
+            return super.chooseTriggeredAbility(abilities, game);
         }
 
         @Override
