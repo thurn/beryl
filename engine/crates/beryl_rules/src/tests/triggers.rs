@@ -1,6 +1,8 @@
 //! A trigger is an event, a subject and players (`beryl_card::Trigger`): the products no
 //! printed card of the pool says, each matched by the code that matches the pool's.
 
+mod combat;
+
 use beryl_card::effect::build::{gain_life, you};
 
 use super::begin;

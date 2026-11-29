@@ -78,6 +78,7 @@ pub enum EventKind {
     /// Lore added to the source of a chapter ability, matched by the lore placement procedure.
     Chapter,
     ClassLevel,
+    Block,
 }
 
 impl EventKind {
@@ -288,6 +289,7 @@ impl<L: Layout> Event<L> {
                 ..
             } => EventKind::Discard,
             Event::Attack { .. } => EventKind::Attack,
+            Event::Block { .. } => EventKind::Block,
             Event::Damage { .. } => EventKind::Damage,
             Event::StepBegins { .. } => EventKind::Step,
             Event::TokensCreated { .. } => EventKind::Tokens,
@@ -319,7 +321,6 @@ impl<L: Layout> Event<L> {
             | Event::StackArrival { .. }
             | Event::StackDeparture { .. }
             | Event::Ability { .. }
-            | Event::Block { .. }
             | Event::TurnPlanChanged(_)
             | Event::GainControl { .. }
             | Event::CoinFlip { .. }

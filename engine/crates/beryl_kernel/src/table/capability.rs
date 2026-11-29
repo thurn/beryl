@@ -249,10 +249,13 @@ pub enum Capability {
     Shroud,
     /// An ability has a damage division that can require announcing shares.
     DividesDamage,
+    /// After blockers are declared, banding may spread blocks after checking requirements,
+    /// or a "blocks" ability may trigger. Both share the same check in combat.
+    BlockDeclarationRules,
 }
 
 // The game keeps its capabilities in a `u64`.
-const _: () = assert!((Capability::DividesDamage as u32) < u64::BITS);
+const _: () = assert!((Capability::BlockDeclarationRules as u32) < u64::BITS);
 
 impl Capability {
     /// The capabilities of every face and subtype the game can contain.

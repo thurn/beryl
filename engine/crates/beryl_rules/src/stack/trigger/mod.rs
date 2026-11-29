@@ -3,13 +3,16 @@
 //!
 //! Implements: CR 107.3m, CR 603.2, CR 603.3, CR 603.4, CR 603.6a, CR 603.8, CR 603.10
 
+use beryl_card::CombatDamageRecipient;
 use beryl_kernel::Number as _;
 
 use crate::PlayerSet;
 use crate::bitboard::Bitboard;
-use crate::card::{Ability, AbilityIx, CastingKind, FaceIx, Subject, Trigger, TriggerEvent, Words};
+use crate::card::{
+    Ability, AbilityIx, CastingKind, FaceIx, Subject, Trigger, TriggerEvent, Types, Words,
+};
 use crate::continuous::layers;
-use crate::filter::{Evaluate, Filter, is_for};
+use crate::filter::is_for;
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
@@ -25,10 +28,12 @@ mod cast_number;
 mod other_zones;
 mod state;
 mod step;
+mod subject;
 mod waiting;
 
 pub(crate) use state::match_states;
 pub(super) use step::begins;
+use subject::MatchSubject;
 pub(crate) use waiting::{next_to_stack, put_on_stack, same_trigger_again, waiting_or_on_stack};
 
 /// The triggered ability a waiting trigger or stack entry names: one of its face's own, or one
@@ -301,7 +306,7 @@ fn times<L: Layout>(e: &Event<L>) -> u8 {
 /// event's player if the trigger is for them, and an amount.
 ///
 /// Each kind of event says what it is about, and the subject and the players are read the
-/// same way for every one ([`about`], [`how_many`], [`is_for`]). The card table has refused
+/// same way for every one ([`MatchSubject`], [`is_for`]). The card table has refused
 /// every trigger this would not match ([`beryl_kernel::listener::listens_to`]).
 #[allow(clippy::too_many_lines)]
 fn fires<L: Layout>(
@@ -321,10 +326,16 @@ fn fires<L: Layout>(
     };
     let whose = |player: Seat| is_for(&trigger.whose, player, you);
     let words = || words.unwrap_or_else(|| this.map_or(Words::NONE, |slot| s.words_of(slot)));
-    let about = |object: ObjectRef<L>| about(s, t, &trigger.subject, this, you, words, object);
+    let subject = MatchSubject {
+        state: s,
+        table: t,
+        subject: &trigger.subject,
+        source: this,
+        controller: you,
+    };
     Ok(match (trigger.event, e) {
         (TriggerEvent::ClassLevel(wanted), &Event::ClassLevel { object, level })
-            if wanted == level && about(object) =>
+            if wanted == level && subject.matches(object, words) =>
         {
             Some(info(Some(object), you, level.into()))
         }
@@ -334,21 +345,27 @@ fn fires<L: Layout>(
         // that object as it resolved had a value of X chosen for any of its costs, the value
         // of X for that ability is the same as the value of X for that spell".
         (event, &Event::ZoneChange { object, .. })
-            if entered(s, event, object) && about(object) =>
+            if entered(s, event, object) && subject.matches(object, words) =>
         {
             Some(info(Some(object), you, s.x_of(object.slot).into()))
         }
-        (TriggerEvent::Attacks, Event::Attack { attackers, .. })
-            if this.is_some_and(|slot| attackers.contains(slot)) =>
+        (TriggerEvent::Attacks, Event::Attack { attackers, .. }) => {
+            let subject = if matches!(trigger.subject, Subject::AttachedTo) {
+                subject.attached_host()
+            } else {
+                this
+            };
+            subject
+                .filter(|&slot| attackers.contains(slot))
+                .map(|slot| info(Some(s.object_ref(slot)), you, L::Count::ZERO))
+        }
+        (TriggerEvent::Blocks, &Event::Block { blocker, .. })
+            if subject.matches(blocker, words) =>
         {
-            Some(info(
-                Some(s.object_ref(this.expect("guarded above"))),
-                you,
-                L::Count::ZERO,
-            ))
+            Some(info(Some(blocker), you, L::Count::ZERO))
         }
         (TriggerEvent::PlayerAttacks, &Event::Attack { player, attackers }) if whose(player) => {
-            let attacking = how_many(s, t, &trigger.subject, this, attackers, you, &words());
+            let attacking = subject.count(attackers, &words());
             if attacking > 0 {
                 Some(info(
                     None,
@@ -360,18 +377,35 @@ fn fires<L: Layout>(
             }
         }
         (
-            TriggerEvent::DealsCombatDamageToPlayer,
+            TriggerEvent::DealsCombatDamageToPlayer(_),
             &Event::Damage {
                 source,
                 to: Recipient::Player(player),
                 amount,
                 combat: true,
             },
-        ) if whose(player) && about(source) => Some(info(Some(source), player, amount)),
-        (TriggerEvent::DealsDamage, &Event::Damage { source, amount, .. }) if about(source) => {
+        ) if whose(player) && subject.matches(source, words) => {
+            Some(info(Some(source), player, amount))
+        }
+        (
+            TriggerEvent::DealsCombatDamageToPlayer(CombatDamageRecipient::PlayerOrPlaneswalker),
+            &Event::Damage {
+                source,
+                to: Recipient::Permanent(object),
+                amount,
+                combat: true,
+            },
+        ) => planeswalker_controller(s, object)
+            .filter(|&player| whose(player) && subject.matches(source, words))
+            .map(|player| info(Some(source), player, amount)),
+        (TriggerEvent::DealsDamage, &Event::Damage { source, amount, .. })
+            if subject.matches(source, words) =>
+        {
             Some(info(Some(source), you, amount))
         }
-        (TriggerEvent::TurnedFaceUp, &Event::TurnedFaceUp { object }) if about(object) => {
+        (TriggerEvent::TurnedFaceUp, &Event::TurnedFaceUp { object })
+            if subject.matches(object, words) =>
+        {
             Some(info(Some(object), you, L::Count::ZERO))
         }
         (event, &Event::StepBegins { step, active, .. })
@@ -388,7 +422,7 @@ fn fires<L: Layout>(
         (TriggerEvent::CreatesTokens, &Event::TokensCreated { controller, tokens })
             if whose(controller) =>
         {
-            let matching = how_many(s, t, &trigger.subject, this, tokens, you, &words());
+            let matching = subject.count(tokens, &words());
             if matching > 0 {
                 Some(info(
                     None,
@@ -407,7 +441,10 @@ fn fires<L: Layout>(
                 from,
                 ..
             },
-        ) if event.matches_cast_from(from) && whose(controller) && about(spell) => {
+        ) if event.matches_cast_from(from)
+            && whose(controller)
+            && subject.matches(spell, words) =>
+        {
             if cast_number::matches(s, controller, trigger.cast_number) {
                 Some(info(
                     Some(spell),
@@ -421,7 +458,7 @@ fn fires<L: Layout>(
         (TriggerEvent::Discards, &Event::ZoneChange { object, .. }) => {
             let discarder = s.object(object.slot).owner();
             discarder
-                .filter(|&discarder| whose(discarder) && about(object))
+                .filter(|&discarder| whose(discarder) && subject.matches(object, words))
                 .map(|discarder| info(Some(object), discarder, L::Count::ZERO))
         }
         (TriggerEvent::Draws, &Event::Draw { player, .. }) if whose(player) => {
@@ -434,7 +471,7 @@ fn fires<L: Layout>(
                 controller,
                 spell,
             },
-        ) if whose(controller) && about(object) => {
+        ) if whose(controller) && subject.matches(object, words) => {
             let subject = if matches!(event, TriggerEvent::BecomesTargetOfSpell) {
                 let Some(spell) = spell else {
                     return Ok(None);
@@ -446,12 +483,25 @@ fn fires<L: Layout>(
             Some(info(Some(subject), controller, L::Count::ZERO))
         }
         (TriggerEvent::Mutates, &Event::Mutated { object, controller })
-            if whose(controller) && about(object) =>
+            if whose(controller) && subject.matches(object, words) =>
         {
             Some(info(Some(object), controller, L::Count::ZERO))
         }
         _ => None,
     })
+}
+
+/// The controller of a planeswalker dealt combat damage. Check the recipient's types
+/// after the event ([CR 603.10]): "continuous effects that exist at that time are used to
+/// determine what the trigger conditions are and what the objects involved in the event
+/// look like."
+///
+/// [CR 603.10]: https://yawgatog.com/resources/magic-rules/#R60310
+#[cold]
+#[inline(never)]
+fn planeswalker_controller<L: Layout>(s: &State<L>, object: ObjectRef<L>) -> Option<Seat> {
+    (s.permanent(object).is_some() && s.derived(object.slot).types.contains(Types::PLANESWALKER))
+        .then(|| s.controller(object.slot))
 }
 
 /// Whether an entering event, the move of `object` onto the battlefield, is what `event`
@@ -461,60 +511,6 @@ fn fires<L: Layout>(
 fn entered<L: Layout>(s: &State<L>, event: TriggerEvent, object: ObjectRef<L>) -> bool {
     matches!(event, TriggerEvent::Enters)
         || matches!(event, TriggerEvent::EntersUntapped) && !s.object(object.slot).is_tapped()
-}
-
-/// Whether `object`, which an event is about, is a trigger's subject: the object its
-/// ability is on, or one its filter accepts as it is now. "Another" excludes the source
-/// before applying the filter. The filter is read for the ability's controller through `words`,
-/// those of the source.
-fn about<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    subject: &Subject,
-    this: Option<L::Slot>,
-    you: Seat,
-    words: impl FnOnce() -> Words,
-    object: ObjectRef<L>,
-) -> bool {
-    let filter = match subject {
-        Subject::This => return this == Some(object.slot) && s.is_current(object),
-        Subject::A(Filter::Any) => return true,
-        Subject::A(filter) => filter,
-        Subject::Another(filter) => {
-            if this == Some(object.slot) {
-                return false;
-            }
-            filter
-        }
-    };
-    s.is_current(object) && filter.matches(s, t, object.slot, you, &words())
-}
-
-/// How many of `objects`, the set an event is about, a trigger's subject accepts: those on
-/// the battlefield its filter accepts, excluding the source for "other", as [`about`] reads it.
-/// "One or more" triggers once, with the number.
-fn how_many<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    subject: &Subject,
-    this: Option<L::Slot>,
-    mut objects: Bitboard<L::Slot>,
-    you: Seat,
-    words: &Words,
-) -> u32 {
-    let filter = match subject {
-        Subject::A(filter) => filter,
-        Subject::Another(filter) => {
-            if let Some(slot) = this {
-                objects.remove(slot);
-            }
-            filter
-        }
-        Subject::This => unreachable!("the card table refuses a set of objects that is this one"),
-    };
-    (s.permanents_in(objects).slots())
-        .filter(|slot| filter.matches(s, t, slot, you, words))
-        .count()
 }
 
 /// Matches abilities that look back in time and keeps the last-known information of
@@ -662,7 +658,7 @@ fn look_back_kinds(to: Zone) -> impl Iterator<Item = EventKind> {
 }
 
 /// Records the ability `of`, which looks back in time, if `left`, a permanent about to leave
-/// the battlefield, is its trigger's subject as it is now ([`about`]; see CR 603.10a). `words`
+/// the battlefield, is its trigger's subject as it is now ([`MatchSubject`]; see CR 603.10a). `words`
 /// are those of its source. The trigger carries the permanent and the player who controls it.
 fn look_back<L: Layout>(
     s: &mut State<L>,
@@ -672,8 +668,14 @@ fn look_back<L: Layout>(
     words: &Words,
     left: ObjectRef<L>,
 ) -> Result<(), Full> {
-    let this = of.source.map(|source| source.slot);
-    if !about(s, t, subject, this, of.controller.seat(), || *words, left) {
+    let subject = MatchSubject {
+        state: s,
+        table: t,
+        subject,
+        source: of.source.map(|source| source.slot),
+        controller: of.controller.seat(),
+    };
+    if !subject.matches(left, || *words) {
         return Ok(());
     }
     let info = TriggerInfo {

@@ -631,3 +631,55 @@ fn an_optional_discard_is_rendered_with_its_maximum_and_the_draw_uses_that_many(
         "You may discard up to two cards. If you do, draw that many cards."
     );
 }
+
+#[test]
+fn attachment_and_combat_triggers_render_as_oracle_sentences() {
+    use crate::{Subtype, Subtypes};
+
+    static DRAW: Effect = draw(you(), 1);
+    static EQUIPMENT: CardDef = one_face(
+        "Test Equipment",
+        &[Face::EMPTY
+            .types(Types::ARTIFACT)
+            .subtypes(Subtypes::of(&[Subtype::Equipment]))
+            .abilities(&[Ability::triggered(&Trigger::of(
+                TriggerEvent::Dies,
+                Subject::AttachedTo,
+            ))
+            .effect(&DRAW)])],
+    );
+    static VEHICLE: CardDef = one_face(
+        "Test Vehicle",
+        &[Face::EMPTY
+            .types(Types::ARTIFACT)
+            .subtypes(Subtypes::of(&[Subtype::Vehicle]))
+            .abilities(&[
+                Ability::triggered(&Trigger::ATTACKS).effect(&DRAW),
+                Ability::triggered(&Trigger::BLOCKS)
+                    .effect(&DRAW)
+                    .in_paragraph_before(),
+            ])],
+    );
+    static CREATURE: CardDef = one_face(
+        "Test Creature",
+        &[Face::EMPTY
+            .types(Types::CREATURE)
+            .abilities(&[Ability::triggered(
+                &Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER_OR_PLANESWALKER,
+            )
+            .effect(&DRAW)])],
+    );
+
+    assert_eq!(
+        render(&EQUIPMENT),
+        "Whenever equipped creature dies, draw a card."
+    );
+    assert_eq!(
+        render(&VEHICLE),
+        "Whenever this Vehicle attacks or blocks, draw a card."
+    );
+    assert_eq!(
+        render(&CREATURE),
+        "Whenever this creature deals combat damage to a player or planeswalker, draw a card."
+    );
+}

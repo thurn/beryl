@@ -6,7 +6,7 @@ use super::designations::roman;
 use super::filters::Kind;
 use super::words::step_name;
 use crate::effect::{Amount, Comparison, Condition, Objects, Players};
-use crate::trigger::{Subject, Trigger, TriggerEvent};
+use crate::trigger::{CombatDamageRecipient, Subject, Trigger, TriggerEvent};
 
 impl Ctx {
     /// When a triggered ability triggers: "when this creature enters", "whenever you cast a
@@ -31,14 +31,15 @@ impl Ctx {
             | TriggerEvent::Dies
             | TriggerEvent::Leaves
             | TriggerEvent::Attacks
+            | TriggerEvent::Blocks
             | TriggerEvent::BecomesTarget
             | TriggerEvent::BecomesTargetOfSpell
             | TriggerEvent::Mutates
             | TriggerEvent::DealsDamage
             | TriggerEvent::TurnedFaceUp
-            | TriggerEvent::DealsCombatDamageToPlayer => self.object_trigger_text(trigger),
+            | TriggerEvent::DealsCombatDamageToPlayer(_) => self.object_trigger_text(trigger),
             TriggerEvent::PlayerAttacks => match trigger.subject {
-                Subject::A(crate::Filter::Any) | Subject::This => {
+                Subject::A(crate::Filter::Any) | Subject::This | Subject::AttachedTo => {
                     format!("whenever {}", player_verb("attack"))
                 }
                 Subject::A(filter) | Subject::Another(filter) => {
@@ -68,7 +69,9 @@ impl Ctx {
             ),
             TriggerEvent::CreatesTokens => {
                 let tokens = match trigger.subject {
-                    Subject::A(crate::Filter::Any) | Subject::This => "tokens".to_owned(),
+                    Subject::A(crate::Filter::Any) | Subject::This | Subject::AttachedTo => {
+                        "tokens".to_owned()
+                    }
                     Subject::Another(crate::Filter::Any) => "other tokens".to_owned(),
                     Subject::A(filter) | Subject::Another(filter) => {
                         let noun = self.noun(filter, Kind::Permanent).singular(Kind::Permanent);
@@ -92,7 +95,7 @@ impl Ctx {
                         let kind = Kind::Card(None);
                         format!("another {}", self.noun(filter, kind).singular(kind))
                     }
-                    Subject::This | Subject::A(_) => "a card".to_owned(),
+                    Subject::This | Subject::AttachedTo | Subject::A(_) => "a card".to_owned(),
                 };
                 format!("whenever {} {card}", player_verb("discard"))
             }
@@ -116,7 +119,8 @@ impl Ctx {
                 if matches!(
                     trigger.event,
                     TriggerEvent::Attacks
-                        | TriggerEvent::DealsCombatDamageToPlayer
+                        | TriggerEvent::Blocks
+                        | TriggerEvent::DealsCombatDamageToPlayer(_)
                         | TriggerEvent::DealsDamage
                         | TriggerEvent::BecomesTargetOfSpell
                         | TriggerEvent::Mutates
@@ -127,6 +131,7 @@ impl Ctx {
                 },
                 self.this.clone(),
             ),
+            Subject::AttachedTo => ("whenever", self.attached_to()),
             Subject::A(filter) => (
                 "whenever",
                 self.noun(filter, Kind::Permanent)
@@ -152,25 +157,31 @@ impl Ctx {
             TriggerEvent::Dies => "dies".to_owned(),
             TriggerEvent::Leaves => "leaves the battlefield".to_owned(),
             TriggerEvent::Attacks => "attacks".to_owned(),
+            TriggerEvent::Blocks => "blocks".to_owned(),
             TriggerEvent::BecomesTarget => "becomes the target of a spell or ability".to_owned(),
             TriggerEvent::BecomesTargetOfSpell => "becomes the target of a spell".to_owned(),
             TriggerEvent::Mutates => "mutates".to_owned(),
             TriggerEvent::DealsDamage => "deals damage".to_owned(),
             TriggerEvent::TurnedFaceUp => "is turned face up".to_owned(),
-            TriggerEvent::DealsCombatDamageToPlayer => {
-                let whom = match trigger.whose {
-                    Players::EachPlayer => "a player".to_owned(),
-                    Players::EachOpponent => "an opponent".to_owned(),
-                    other @ (Players::You
-                    | Players::Target(_)
-                    | Players::ControllerOf(_)
-                    | Players::OwnerOf(_)
-                    | Players::Enchanted
-                    | Players::ThatPlayer
-                    | Players::SubgameNonwinners
-                    | Players::EachOther(_)) => self.player(other),
+            TriggerEvent::DealsCombatDamageToPlayer(recipient) => {
+                let (whom, _) = self.trigger_player(trigger.whose);
+                let planeswalker = match recipient {
+                    CombatDamageRecipient::Player => "",
+                    CombatDamageRecipient::PlayerOrPlaneswalker
+                        if trigger.whose == Players::EachPlayer =>
+                    {
+                        " or planeswalker"
+                    }
+                    CombatDamageRecipient::PlayerOrPlaneswalker
+                        if trigger.whose == Players::You =>
+                    {
+                        " or a planeswalker you control"
+                    }
+                    CombatDamageRecipient::PlayerOrPlaneswalker => {
+                        " or a planeswalker they control"
+                    }
                 };
-                format!("deals combat damage to {whom}")
+                format!("deals combat damage to {whom}{planeswalker}")
             }
             TriggerEvent::PlayerAttacks
             | TriggerEvent::Step(_)

@@ -48,6 +48,19 @@ impl Indexed {
     }
 }
 
+/// The capability for departures from the ordinary block declaration. A single test in
+/// combat enables either the deferred banding pass or trigger matching for blocks.
+pub(super) fn block_declaration_rules(capabilities: u64, listens: Listens) -> u64 {
+    use super::Capability;
+
+    let deferred_banding = Capability::Banding.bit() | Capability::CombatRequirements.bit();
+    if capabilities & deferred_banding == deferred_banding || listens.hears(EventKind::Block) {
+        Capability::BlockDeclarationRules.bit()
+    } else {
+        0
+    }
+}
+
 impl GameTable {
     /// The event kinds any card of this game listens to.
     #[inline]

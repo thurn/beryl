@@ -50,6 +50,13 @@ pub enum CastNumber {
     ByCaster(u8),
 }
 
+/// The recipients a combat damage trigger accepts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CombatDamageRecipient {
+    Player,
+    PlayerOrPlaneswalker,
+}
+
 /// The event of a trigger: one of the kinds of event the engine raises. An entry names what
 /// happens and never which object or player it happens to ([`Subject`], [`Players`]).
 ///
@@ -83,8 +90,9 @@ pub enum TriggerEvent {
     /// one or more creatures that player controls are declared as attackers." The subject is
     /// the attackers it counts: "whenever you attack with one or more [subject]".
     PlayerAttacks,
-    /// "Whenever [subject] deals combat damage to [whose]": to a player, the one dealt it.
-    DealsCombatDamageToPlayer,
+    /// "Whenever [subject] deals combat damage to [whose]": the player dealt it, or the
+    /// controller of the planeswalker dealt it when the trigger also accepts planeswalkers.
+    DealsCombatDamageToPlayer(CombatDamageRecipient),
     /// "At the beginning of [whose] [step]"
     /// ([CR 500.6](https://yawgatog.com/resources/magic-rules/#R5006)): "When a phase or
     /// step begins, any abilities that trigger 'at the beginning of' that phase or step
@@ -169,6 +177,9 @@ pub enum TriggerEvent {
     ///
     /// [CR 603.12]: https://yawgatog.com/resources/magic-rules/#R60312
     Reflexive,
+    /// "Whenever [subject] blocks": once for each creature declared as a blocker, even if
+    /// it blocks several attackers (see CR 509.3a).
+    Blocks,
 }
 
 impl TriggerEvent {
@@ -190,10 +201,14 @@ impl TriggerEvent {
 }
 
 impl PartialEq for TriggerEvent {
+    #[inline]
     fn eq(&self, other: &TriggerEvent) -> bool {
         match self {
             TriggerEvent::Chapter { first, last } => {
                 matches!(other, TriggerEvent::Chapter { first: a, last: b } if first == a && last == b)
+            }
+            TriggerEvent::DealsCombatDamageToPlayer(a) => {
+                matches!(other, TriggerEvent::DealsCombatDamageToPlayer(b) if a == b)
             }
             TriggerEvent::CastsFrom(a) => matches!(other, TriggerEvent::CastsFrom(b) if a == b),
             TriggerEvent::FirstStep(a) => matches!(other, TriggerEvent::FirstStep(b) if a == b),
@@ -207,8 +222,8 @@ impl PartialEq for TriggerEvent {
             | TriggerEvent::Dies
             | TriggerEvent::Leaves
             | TriggerEvent::Attacks
+            | TriggerEvent::Blocks
             | TriggerEvent::PlayerAttacks
-            | TriggerEvent::DealsCombatDamageToPlayer
             | TriggerEvent::MainPhase
             | TriggerEvent::CreatesTokens
             | TriggerEvent::Casts
@@ -235,6 +250,7 @@ impl std::hash::Hash for TriggerEvent {
         std::mem::discriminant(self).hash(h);
         match self {
             TriggerEvent::Step(step) | TriggerEvent::FirstStep(step) => step.hash(h),
+            TriggerEvent::DealsCombatDamageToPlayer(recipient) => recipient.hash(h),
             TriggerEvent::ClassLevel(level) => level.hash(h),
             TriggerEvent::CastsFrom(zone) => zone.hash(h),
             TriggerEvent::Chapter { first, last } => (first, last).hash(h),
@@ -243,8 +259,8 @@ impl std::hash::Hash for TriggerEvent {
             | TriggerEvent::Dies
             | TriggerEvent::Leaves
             | TriggerEvent::Attacks
+            | TriggerEvent::Blocks
             | TriggerEvent::PlayerAttacks
-            | TriggerEvent::DealsCombatDamageToPlayer
             | TriggerEvent::MainPhase
             | TriggerEvent::CreatesTokens
             | TriggerEvent::Casts
@@ -274,6 +290,9 @@ pub enum Subject {
     A(Filter),
     /// An object the filter accepts, excluding the object the ability is on: "another creature".
     Another(Filter),
+    /// The permanent the source is attached to: "equipped creature" or "enchanted permanent".
+    /// A trigger that looks back sees the attachment just before the event (see CR 603.10a).
+    AttachedTo,
 }
 
 impl Trigger {
@@ -289,6 +308,8 @@ impl Trigger {
     pub const LEAVES: Trigger = Trigger::of(TriggerEvent::Leaves, Subject::This);
     /// "Whenever this attacks."
     pub const ATTACKS: Trigger = Trigger::of(TriggerEvent::Attacks, Subject::This);
+    /// "Whenever this blocks."
+    pub const BLOCKS: Trigger = Trigger::of(TriggerEvent::Blocks, Subject::This);
     /// "When this becomes the target of a spell or ability."
     pub const BECOMES_TARGET: Trigger = Trigger::of(TriggerEvent::BecomesTarget, Subject::This);
     /// "Whenever this becomes the target of a spell."
@@ -296,12 +317,20 @@ impl Trigger {
         Trigger::of(TriggerEvent::BecomesTargetOfSpell, Subject::This);
     /// "Whenever this creature mutates."
     pub const MUTATES: Trigger = Trigger::of(TriggerEvent::Mutates, Subject::This);
-    /// "Whenever this deals combat damage to a player."
+    /// "Whenever this deals damage."
     pub const DEALS_DAMAGE: Trigger = Trigger::of(TriggerEvent::DealsDamage, Subject::This);
     pub const TURNED_FACE_UP: Trigger = Trigger::of(TriggerEvent::TurnedFaceUp, Subject::This);
 
-    pub const DEALS_COMBAT_DAMAGE_TO_A_PLAYER: Trigger =
-        Trigger::of(TriggerEvent::DealsCombatDamageToPlayer, Subject::This);
+    /// "Whenever this deals combat damage to a player."
+    pub const DEALS_COMBAT_DAMAGE_TO_A_PLAYER: Trigger = Trigger::of(
+        TriggerEvent::DealsCombatDamageToPlayer(CombatDamageRecipient::Player),
+        Subject::This,
+    );
+    /// "Whenever this deals combat damage to a player or planeswalker."
+    pub const DEALS_COMBAT_DAMAGE_TO_A_PLAYER_OR_PLANESWALKER: Trigger = Trigger::of(
+        TriggerEvent::DealsCombatDamageToPlayer(CombatDamageRecipient::PlayerOrPlaneswalker),
+        Subject::This,
+    );
 
     /// The trigger of a reflexive triggered ability, "when [something happens] this way",
     /// which an [`crate::Effect::Reflexive`] of its face names and makes trigger (CR 603.12).
@@ -416,7 +445,8 @@ impl Trigger {
 
     /// Whether this is `event` happening to the object the ability is on, as
     /// [`Trigger::ENTERS`] is of [`TriggerEvent::Enters`].
+    #[inline]
     pub fn is_this(&self, event: TriggerEvent) -> bool {
-        self.event == event && matches!(self.subject, Subject::This)
+        matches!(self.subject, Subject::This) && self.event == event
     }
 }

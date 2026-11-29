@@ -67,7 +67,7 @@ fn on(event: Trigger, recipe: impl Fn(Seat) -> Recipe) -> Vec<Recipe> {
 /// Exhaustive so a new trigger event must say how to produce it.
 fn trigger(event: Trigger) -> Vec<Recipe> {
     let filter = match event.subject {
-        Subject::This => Filter::Any,
+        Subject::This | Subject::AttachedTo => Filter::Any,
         Subject::A(filter) | Subject::Another(filter) => filter,
     };
     match event.event {
@@ -105,8 +105,9 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
             Recipe::Destroy(if player == P0 { P1 } else { P0 })
         }),
         TriggerEvent::Attacks | TriggerEvent::PlayerAttacks => on(event, Recipe::Attack),
+        TriggerEvent::Blocks => vec![Recipe::Attack(P1)],
         // For combat damage the trigger's player is the recipient.
-        TriggerEvent::DealsCombatDamageToPlayer => on(event, |recipient| {
+        TriggerEvent::DealsCombatDamageToPlayer(_) => on(event, |recipient| {
             Recipe::Attack(if recipient == P0 { P1 } else { P0 })
         }),
         TriggerEvent::Step(step) | TriggerEvent::FirstStep(step) => {
@@ -359,8 +360,10 @@ mod tests {
             TriggerEvent::Dies,
             TriggerEvent::Leaves,
             TriggerEvent::Attacks,
+            TriggerEvent::Blocks,
             TriggerEvent::PlayerAttacks,
-            TriggerEvent::DealsCombatDamageToPlayer,
+            Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER.event,
+            Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER_OR_PLANESWALKER.event,
             TriggerEvent::Step(TurnStep::Upkeep),
             TriggerEvent::MainPhase,
             TriggerEvent::CreatesTokens,

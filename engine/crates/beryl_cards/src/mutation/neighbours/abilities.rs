@@ -226,13 +226,17 @@ fn triggers(trigger: &Trigger) -> Vec<(&'static str, Kind, String, Trigger)> {
         // Without "untapped", a permanent that enters tapped triggers it too.
         Event::EntersUntapped => Event::Enters,
         Event::Leaves | Event::BecomesTarget | Event::Attacks => Event::Dies,
+        Event::Blocks => Event::Attacks,
         Event::PlayerAttacks | Event::CreatesTokens | Event::Discards | Event::CastsFrom(_) => {
             Event::Casts
         }
         Event::Casts if matches!(trigger.subject, Subject::This) => Event::BecomesTarget,
         Event::Casts => Event::Discards,
+        Event::DealsCombatDamageToPlayer(
+            beryl_card::CombatDamageRecipient::PlayerOrPlaneswalker,
+        ) => Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER.event,
         Event::BecomesTargetOfSpell
-        | Event::DealsCombatDamageToPlayer
+        | Event::DealsCombatDamageToPlayer(_)
         | Event::DealsDamage
         | Event::Mutates
         | Event::TurnedFaceUp => Event::BecomesTarget,
@@ -260,7 +264,7 @@ fn triggers(trigger: &Trigger) -> Vec<(&'static str, Kind, String, Trigger)> {
     };
     let subject = match trigger.subject {
         Subject::This => Subject::A(Filter::Any),
-        Subject::A(_) => Subject::This,
+        Subject::A(_) | Subject::AttachedTo => Subject::This,
         Subject::Another(filter) => Subject::A(filter),
     };
     let mut out = vec![

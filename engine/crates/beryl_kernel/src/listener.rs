@@ -105,10 +105,11 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         TriggerEvent::Dies => (EventKind::Dies, About::Either, false),
         TriggerEvent::Leaves => (EventKind::Leaves, About::Either, false),
         TriggerEvent::Attacks => (EventKind::Attack, About::This, false),
+        TriggerEvent::Blocks => (EventKind::Block, About::This, false),
         TriggerEvent::PlayerAttacks => (EventKind::Attack, About::Filtered, true),
         TriggerEvent::DealsDamage => (EventKind::Damage, About::This, false),
         TriggerEvent::TurnedFaceUp => (EventKind::TurnedFaceUp, About::Either, false),
-        TriggerEvent::DealsCombatDamageToPlayer => (EventKind::Damage, About::This, true),
+        TriggerEvent::DealsCombatDamageToPlayer(_) => (EventKind::Damage, About::This, true),
         TriggerEvent::Step(_) | TriggerEvent::FirstStep(_) | TriggerEvent::MainPhase => {
             (EventKind::Step, About::Nothing, true)
         }
@@ -136,16 +137,23 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
     if !AWAY.union(ZoneSet::BATTLEFIELD).includes(zones) {
         return Err(Unmatched::Zone);
     }
+    if matches!(trigger.subject, Subject::AttachedTo) && zones != ZoneSet::BATTLEFIELD {
+        return Err(Unmatched::Zone);
+    }
     let cast_on_the_stack = trigger.event.is_cast() && zones.contains(Zone::Stack);
     let subject = match (about, trigger.subject) {
         (About::Filtered, Subject::This) if cast_on_the_stack => Ok(()),
+        (About::This | About::Either, Subject::AttachedTo)
+            if !matches!(kind, EventKind::Chapter | EventKind::ClassLevel) =>
+        {
+            Ok(())
+        }
         (About::This | About::Either, Subject::This)
         | (About::Filtered | About::Either, Subject::A(_) | Subject::Another(_))
         | (About::Nothing, Subject::A(Filter::Any)) => Ok(()),
         (About::Filtered | About::Nothing, Subject::This)
-        | (About::This | About::Nothing, Subject::A(_) | Subject::Another(_)) => {
-            Err(Unmatched::Subject)
-        }
+        | (About::This | About::Nothing, Subject::A(_) | Subject::Another(_))
+        | (_, Subject::AttachedTo) => Err(Unmatched::Subject),
     };
     let whose = match trigger.whose {
         Players::EachPlayer => Ok(()),
@@ -286,6 +294,7 @@ pub fn granted_kind(ability: &Ability) -> Option<EventKind> {
         Ok(Some(
             kind @ (EventKind::Enters
             | EventKind::Attack
+            | EventKind::Block
             | EventKind::Damage
             | EventKind::Step
             | EventKind::Tokens
@@ -430,7 +439,10 @@ mod tests {
         for trigger in [
             // Another object attacking or dealing damage.
             Trigger::of(TriggerEvent::Attacks, creature),
-            Trigger::of(TriggerEvent::DealsCombatDamageToPlayer, creature),
+            Trigger {
+                subject: creature,
+                ..Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER
+            },
             // The object itself where the event is matched by a filter.
             Trigger::of(TriggerEvent::Casts, Subject::This),
             Trigger::of(TriggerEvent::Discards, Subject::This),

@@ -85,7 +85,7 @@ pub use mana::{
 };
 pub use prompt::{Part, Place, Prompt, Purpose, Shape};
 pub use target::{Abilities, Takes, TargetKind, TargetSpec};
-pub use trigger::{CastNumber, Subject, Trigger, TriggerEvent};
+pub use trigger::{CastNumber, CombatDamageRecipient, Subject, Trigger, TriggerEvent};
 pub use walk::{FilterIx, Node};
 pub use words::{
     ColorChanges, ColorWords, LandChanges, LandTypeWords, SubtypeWord, SubtypeWords, TextChange,

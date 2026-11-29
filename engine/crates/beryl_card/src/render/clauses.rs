@@ -168,6 +168,7 @@ impl Ctx {
             // "When you cast this spell".
             Subject::This if from.is_none() => return "when you cast this spell".to_owned(),
             Subject::This => self.this.clone(),
+            Subject::AttachedTo => self.attached_to(),
         };
         if let Some(zone) = from {
             let name = super::filters::zone_name(zone);

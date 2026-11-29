@@ -28,8 +28,9 @@ pub(in crate::stack) fn begins(
         | TriggerEvent::Dies
         | TriggerEvent::Leaves
         | TriggerEvent::Attacks
+        | TriggerEvent::Blocks
         | TriggerEvent::PlayerAttacks
-        | TriggerEvent::DealsCombatDamageToPlayer
+        | TriggerEvent::DealsCombatDamageToPlayer(_)
         | TriggerEvent::CreatesTokens
         | TriggerEvent::Casts
         | TriggerEvent::CastsFrom(_)

@@ -352,6 +352,7 @@ impl GameTable {
         let (names, additional_face_names) = names::card_names(&defs);
         let restrictions = mana_memory::number(&defs);
         let mut capabilities = Capability::of_game(&defs, &subtypes);
+        capabilities |= listeners::block_declaration_rules(capabilities, listens_anywhere);
         if listens_anywhere.intersects(Listens::LEAVING) {
             capabilities |= Capability::LooksBackOnLeaving.bit();
         }

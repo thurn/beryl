@@ -5,7 +5,7 @@
 //! [`Pending`]; every candidate offered is legal, so a declaration never has to be undone
 //! (CR 508.1, 509.1 return the game to before an illegal one).
 //!
-//! Implements: CR 506.2, CR 506.4, CR 508.1, CR 508.3a, CR 509.1, CR 702.9b, CR 702.10b, CR 702.14c
+//! Implements: CR 506.2, CR 506.4, CR 508.1, CR 508.3a, CR 509.1, CR 509.3a, CR 702.9b, CR 702.10b, CR 702.14c
 
 use crate::bitboard::Bitboard;
 use crate::card::{Keywords, Part, Prompt, Purpose, Types};
@@ -15,8 +15,9 @@ use crate::engine::{collapse, interchangeable};
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
-use crate::replacement::event::{Event, Sink};
+use crate::replacement::event::{Event, EventKind, Sink};
 use crate::replacement::protection;
+use crate::stack::trigger;
 use crate::state::{AttackTarget, CombatRole, Count, Pending, State, Tracker, TurnStep};
 use crate::table::{Capability, GameTable};
 use beryl_kernel::reference::Permanent;
@@ -595,9 +596,9 @@ pub(crate) fn block_attacker<L: Layout>(
 
 /// Finishes the block declaration, and says what was declared: each blocker and the creature it
 /// blocks, in the order the blockers entered the battlefield, as one group ([CR 509.1]: "First, the
-/// defending player declares blockers. This turn-based action doesn't use the stack."). Only a
-/// recording sink is told: no card yet reads a block, so the declaration goes through no trigger
-/// matching, and a search pays one branch for it.
+/// defending player declares blockers. This turn-based action doesn't use the stack."). Once
+/// the declaration is complete ([CR 509.1i]), "Any abilities that trigger on blockers being
+/// declared trigger." Only games with a listener for blocks look for those triggers.
 ///
 /// When [`Capability::CombatRequirements`] is set, banding spreads declared blocks to other band
 /// members here (see [CR 702.22h]), after the declaration has been checked against requirements
@@ -606,18 +607,54 @@ pub(crate) fn block_attacker<L: Layout>(
 /// [CR 509.1]: https://yawgatog.com/resources/magic-rules/#R5091
 /// [CR 509.1b]: https://yawgatog.com/resources/magic-rules/#R5091b
 /// [CR 509.1c]: https://yawgatog.com/resources/magic-rules/#R5091c
+/// [CR 509.1i]: https://yawgatog.com/resources/magic-rules/#R5091i
 /// [CR 702.22h]: https://yawgatog.com/resources/magic-rules/#R70222h
 pub(crate) fn finish_blocks<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
 ) -> Result<(), Full> {
+    s.settle_question();
+    if t.can(Capability::BlockDeclarationRules) {
+        block_declaration_rules(s, t)?;
+    }
+    if sink.records() {
+        note_blocks(s, sink);
+    }
+    Ok(())
+}
+
+/// Runs the optional steps after the declaration, spreading blocks before matching triggers.
+#[cold]
+#[inline(never)]
+fn block_declaration_rules<L: Layout>(s: &mut State<L>, t: &GameTable) -> Result<(), Full> {
     if t.can(Capability::Banding) && t.can(Capability::CombatRequirements) {
         banding::spread_blocks(s)?;
     }
-    s.settle_question();
-    if sink.records() {
-        note_blocks(s, sink);
+    if t.listens_anywhere().hears(EventKind::Block) {
+        match_blocks(s, t)?;
+    }
+    Ok(())
+}
+
+/// Sends one pair per blocking creature to the trigger matcher. Per [CR 509.3a], a
+/// "blocks" ability "generally triggers only once each combat for that creature, even
+/// if it blocks multiple creatures." The sink still records every declared pair.
+///
+/// [CR 509.3a]: https://yawgatog.com/resources/magic-rules/#R5093a
+#[cold]
+#[inline(never)]
+fn match_blocks<L: Layout>(s: &mut State<L>, t: &GameTable) -> Result<(), Full> {
+    for i in 0..s.battlefield().len() {
+        let slot = s.battlefield()[i];
+        if let Some(attacker) = s.object(slot).blocked_attackers().iter().next() {
+            let event = Event::Block {
+                player: s.controller(slot),
+                blocker: s.object_ref(slot),
+                attacker: s.object_ref(attacker),
+            };
+            trigger::match_event(s, t, &event)?;
+        }
     }
     Ok(())
 }

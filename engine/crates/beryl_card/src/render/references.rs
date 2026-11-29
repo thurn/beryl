@@ -425,11 +425,12 @@ impl Ctx {
             | TriggerEvent::EntersUntapped
             | TriggerEvent::Dies
             | TriggerEvent::Attacks
+            | TriggerEvent::Blocks
             | TriggerEvent::Mutates
             | TriggerEvent::PlayerAttacks
             | TriggerEvent::DealsDamage
             | TriggerEvent::TurnedFaceUp
-            | TriggerEvent::DealsCombatDamageToPlayer => "that creature",
+            | TriggerEvent::DealsCombatDamageToPlayer(_) => "that creature",
             TriggerEvent::Step(_)
             | TriggerEvent::FirstStep(_)
             | TriggerEvent::MainPhase
