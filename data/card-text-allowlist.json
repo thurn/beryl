@@ -197,6 +197,13 @@
       "Sphinx of False Conclusions: when ~ dies , if it isn't a token , create a token that's a copy of [-it-] {+~+} ."
     ]
   },
+  "Springleaf Drum": {
+    "reason": "wording",
+    "note": "A chosen battlefield cost selects a permanent its payer controls, and a tap cost can only tap an untapped permanent. The renderer omits those constraints.",
+    "diff": [
+      "Springleaf Drum: {T} , Tap [-an untapped-] {+a+} creature [-you control-] : add one mana of any color ."
+    ]
+  },
   "Swift Reconfiguration": {
     "reason": "wording",
     "note": "The Aura's one Oracle sentence is three static abilities in the definition (set types to artifact, add Vehicle, grant crew 5), each rendered as its own sentence.",

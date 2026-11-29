@@ -1,0 +1,39 @@
+// Generated from the card store by `just card header`: notes go below the end marker.
+//! Myr Retriever {2}
+//! Artifact Creature — Myr, 1/1
+//!
+//! When this creature dies, return another target artifact card from your graveyard to your hand.
+// End of the generated card header.
+
+use crate::prelude::*;
+
+pub static CARD: CardDef = Printed::MyrRetriever
+    .abilities(&[Ability::triggered(&Trigger::DIES)
+        .target(
+            &TargetSpec::graveyard_card(Filter::All(&[Filter::Types(Types::ARTIFACT), yours()]))
+                .other(),
+        )
+        .effect(&return_to_hand(target()))])
+    .card();
+
+#[cfg(feature = "scenarios")]
+pub mod scenarios {
+    use crate::prelude::*;
+
+    pub const SCENARIOS: &[Scenario] =
+        &[
+            Scenario::new("Exiling the Retriever does not return an artifact")
+                .battlefield(P0, &[Card::Plains])
+                .hand(P0, &[Prop::Artifact])
+                .battlefield(P1, &[Card::MyrRetriever])
+                .graveyard(P1, &[Prop::Equipment])
+                .actions(&[
+                    ME.casts(Prop::Artifact),
+                    Resolve,
+                    Resolve,
+                    THEM.has(Zone::Exile, Card::MyrRetriever, 1),
+                    THEM.has(Zone::Graveyard, Prop::Equipment, 1),
+                    THEM.has(Zone::Hand, Prop::Equipment, 0),
+                ]),
+        ];
+}
