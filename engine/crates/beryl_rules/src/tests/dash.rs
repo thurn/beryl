@@ -138,7 +138,7 @@ fn dash_does_not_return_a_permanent_that_left_and_came_back() {
 fn dash_does_not_return_a_phased_out_permanent() {
     let (mut g, slot) = setup();
     cast_and_resolve(&mut g, slot, DASH);
-    g.s.phase_out(g.s.permanents_in(Bitboard::single(slot)))
+    g.s.phase_out(&g.t, g.s.permanents_in(Bitboard::single(slot)))
         .unwrap();
     to_next_turn(&mut g);
     assert!(g.s.delayed().is_empty());
