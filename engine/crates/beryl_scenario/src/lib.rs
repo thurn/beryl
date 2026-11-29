@@ -94,6 +94,12 @@ pub struct Position {
     /// effect's.
     #[serde(serialize_with = "json::optional_purpose")]
     pub purpose: Option<Purpose>,
+    /// The color picked when a convoking creature could pay more than one color.
+    #[serde(
+        serialize_with = "json::optional_variant",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub convoke_color: Option<ManaColor>,
     /// Whether the open decision chooses objects that pay a spell or ability cost.
     pub paying_objects: bool,
     /// The current exact combat damage assignment, when there is a choice of amounts.
@@ -183,6 +189,12 @@ pub struct Forced {
     pub step: TurnStep,
     #[serde(serialize_with = "json::purpose")]
     pub purpose: Purpose,
+    /// The color picked when a convoking creature could pay more than one color.
+    #[serde(
+        serialize_with = "json::optional_variant",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub convoke_color: Option<ManaColor>,
     /// Whether the forced answer declines an entry copy with no candidates.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub enter_as_copy: bool,

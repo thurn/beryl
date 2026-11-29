@@ -193,8 +193,10 @@ pub mod scenarios {
                 ME.has(Zone::Hand, Card::Island, 3),
             ]),
         // The cost is {3}{U}{U} and only two Islands make mana. Three artifacts pay the generic
-        // {3} through improvise, so the spell can be cast and draws three cards.
+        // {3} through improvise, so the spell can be cast and draws three cards. One of
+        // those cards is the land that pays for Mana Tithe on the opponent's turn.
         Scenario::new("improvise pays the generic part of the cost")
+            .interaction(&[Card::ManaTithe])
             .battlefield(
                 P0,
                 &[
@@ -205,14 +207,21 @@ pub mod scenarios {
                     Prop::ColorlessCreature,
                 ],
             )
-            .hand(P0, &[ENGINEER])
-            .library(P0, &[Card::Island, Card::Island, Card::Island])
+            .battlefield(P1, &[Card::Island, Card::Island, Card::Island])
+            .hand(P0, &[ENGINEER, Card::ManaTithe])
+            .hand(P1, &[Prop::UntargetedSpell])
+            .library(P0, &[Card::Island, Card::Island, Card::Plains])
             .actions(&[
                 ME.casts(ENGINEER),
                 ME.tapped(Prop::ColorlessCreature, 3),
                 ME.tapped(Card::Island, 2),
                 Resolve,
-                ME.has(Zone::Hand, Card::Island, 3),
+                ME.has(Zone::Hand, Card::Island, 2),
+                ME.plays(Card::Plains),
+                advance_to(2, TurnStep::PrecombatMain),
+                THEM.casts(Prop::UntargetedSpell),
+                ME.casts(Card::ManaTithe),
+                THEM.has(Zone::Graveyard, Prop::UntargetedSpell, 1),
             ]),
     ];
 }

@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -17,11 +18,14 @@ import java.util.stream.Stream;
 
 import mage.MageItem;
 import mage.MageObject;
+import mage.Mana;
 import mage.ObjectColor;
 import mage.abilities.Ability;
+import mage.abilities.SpellAbility;
 import mage.abilities.TriggeredAbility;
 import mage.abilities.common.SagaAbility;
 import mage.abilities.common.SimpleStaticAbility;
+import mage.abilities.costs.mana.ManaCost;
 import mage.abilities.effects.ContinuousRuleModifyingEffectImpl;
 import mage.abilities.keyword.ChangelingAbility;
 import mage.abilities.keyword.ConvokeAbility;
@@ -47,7 +51,9 @@ import mage.abilities.mana.ActivatedManaAbilityImpl;
 import mage.cards.Card;
 import mage.cards.Cards;
 import mage.choices.Choice;
+import mage.constants.AbilityType;
 import mage.constants.Duration;
+import mage.constants.EmptyNames;
 import mage.constants.ManaType;
 import mage.constants.Outcome;
 import mage.constants.PhaseStep;
@@ -91,13 +97,71 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
     private static final String TAP = "beryl:tap:";
     private static final String NORMAL_COST = "Cast with no";
 
-    /** The answer to an alternative-cost menu belongs to the cast that can open it. */
-    private static final class CastWithCost extends PlayerAction {
+    /** A cast's alternative-cost answer and manual payment belong to its command. */
+    private static final class CastCommand extends PlayerAction {
         private final String cost;
+        private final CastPayment payment;
 
-        CastWithCost(PlayerAction cast, String cost) {
+        CastCommand(PlayerAction cast, String cost, CastPayment payment) {
             super(cast.getActionName(), cast.getTurnNum(), cast.getStep(), cast.getAction());
             this.cost = cost;
+            this.payment = payment;
+        }
+    }
+
+    protected static final class ManaTap {
+        private final String name;
+        private final String ability;
+        private final String color;
+        private final int amount;
+
+        ManaTap(String name, String ability, String color, int amount) {
+            this.name = name;
+            this.ability = ability;
+            this.color = color;
+            this.amount = amount;
+        }
+    }
+
+    protected static final class ObjectTap {
+        private final String name;
+        private final String color;
+
+        ObjectTap(String name, String color) {
+            this.name = name;
+            this.color = color;
+        }
+    }
+
+    private static final class CastPayment {
+        private final String method;
+        private final ManaTap[] sources;
+        private final ObjectTap[] objects;
+
+        CastPayment(String method, ManaTap[] sources, ObjectTap[] objects) {
+            this.method = method;
+            this.sources = sources;
+            this.objects = objects;
+        }
+    }
+
+    /** Mutable payment state for one attempt to cast a spell. */
+    private static final class PaymentReplay {
+        private final CastPayment script;
+        private final Map<ManaType, Integer> mana = new EnumMap<>(ManaType.class);
+        private boolean activated;
+        private int nextObject;
+        private int improviseMana;
+        private ObjectTap convoker;
+        private int choosingObjects;
+
+        PaymentReplay(CastPayment script) {
+            this.script = script;
+        }
+
+        boolean finished() {
+            return (activated || script.sources.length == 0)
+                    && nextObject == script.objects.length && improviseMana == 0;
         }
     }
 
@@ -114,6 +178,7 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
 
     private static final class BerylTestPlayer extends TestPlayer {
         private String castCost;
+        private PaymentReplay payment;
         private final Map<String, Integer> startingLore = new HashMap<>();
 
         BerylTestPlayer(TestComputerPlayer computerPlayer) {
@@ -227,6 +292,26 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
                     () -> super.choose(outcome, cards, target, source, game));
         }
 
+        @Override
+        public boolean chooseTarget(Outcome outcome, Target target, Ability source, Game game) {
+            if (payment != null && payment.choosingObjects > 0 && source != null
+                    && source.getAbilityType() == AbilityType.SPECIAL_MANA_PAYMENT) {
+                for (int i = target.getTargets().size(); i < payment.choosingObjects; i++) {
+                    String name = payment.script.objects[payment.nextObject + i].name;
+                    UUID selected = target.possibleTargets(getId(), source, game).stream()
+                            .filter(id -> !target.contains(id) && paymentTarget(game.getPermanent(id), name))
+                            .findFirst().orElseThrow(() -> new AssertionError("no eligible " + name + " for " + payment.script.method));
+                    target.addTarget(selected, source, game);
+                }
+                return true;
+            }
+            return super.chooseTarget(outcome, target, source, game);
+        }
+
+        private boolean paymentTarget(Permanent permanent, String name) {
+            return hasObjectTargetNameOrAlias(permanent, EmptyNames.replaceTestCommandByObjectName(name));
+        }
+
         /**
          * XMage's `TargetCardInLibrary.choose` still prompts `chooseTarget` when the library has
          * no matching cards (including when it is empty), where Beryl asks nothing.
@@ -242,6 +327,14 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
 
         @Override
         public boolean choose(Outcome outcome, Choice choice, Game game) {
+            if (payment != null && payment.convoker != null
+                    && choice.getMessage().startsWith("Choose mana color to reduce from ")) {
+                String color = payment.convoker.color;
+                Assert.assertTrue("no recorded convoke color among " + choice.getChoices(),
+                        color != null && choice.getChoices().contains(color));
+                choice.setChoice(color, false);
+                return true;
+            }
             if (castCost != null && choice.isKeyChoice()
                     && (choice.getMessage().equals("You may choose an alternative cost")
                         || choice.getMessage().equals("Choose an alternative cost"))) {
@@ -328,28 +421,99 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
                     () -> super.announceX(min, max, message, game, source, isManaPay));
         }
 
+        @Override
+        public boolean playMana(Ability ability, ManaCost unpaid, String promptText, Game game) {
+            if (payment == null) {
+                return super.playMana(ability, unpaid, promptText, game);
+            }
+            if (!payment.activated) {
+                payment.activated = true;
+                for (ManaTap source : payment.script.sources) {
+                    int choices = getChoices().size();
+                    if (source.ability.endsWith("any color")) {
+                        getChoices().add(0, source.color);
+                    }
+                    Assert.assertTrue("could not activate recorded mana source " + source.name,
+                            tap(source.name, source.ability, game));
+                    Assert.assertEquals("mana source choice for " + source.name, choices, getChoices().size());
+                    payment.mana.merge(ManaType.findByName(source.color), source.amount, Integer::sum);
+                }
+                getManaPool().lockManaType();
+            }
+            Mana remaining = unpaid.getMana();
+            int objects = payment.script.objects.length - payment.nextObject;
+            // Use the same outstanding colored symbols to choose a convoke color as Beryl did.
+            if (objects > 0 && payment.script.method.equals("Convoke")) {
+                payment.convoker = payment.script.objects[payment.nextObject];
+                return payWithObjects(1, ability, unpaid, promptText, game);
+            }
+            if (objects > 0 && remaining.getGeneric() == objects && remaining.count() == objects) {
+                // XMage unlocks one unit per prompt, even when improvise adds several.
+                payment.improviseMana = objects - 1;
+                return payWithObjects(objects, ability, unpaid, promptText, game);
+            }
+            if (payment.improviseMana > 0) {
+                payment.improviseMana--;
+                getManaPool().unlockManaType(ManaType.COLORLESS);
+                return true;
+            }
+            ManaType color = payment.mana.entrySet().stream()
+                    .filter(e -> e.getValue() > 0 && (e.getKey() == ManaType.COLORLESS
+                            ? remaining.getColorless() : remaining.get(e.getKey())) > 0)
+                    .map(Map.Entry::getKey).findFirst().orElse(null);
+            if (color == null && remaining.getGeneric() > objects) {
+                color = payment.mana.entrySet().stream().filter(e -> e.getValue() > 0)
+                        .map(Map.Entry::getKey).findFirst().orElse(null);
+            }
+            Assert.assertNotNull("no recorded mana to pay " + unpaid.getText(), color);
+            Assert.assertTrue("no " + color + " in pool to pay " + unpaid.getText(), getManaPool().get(color) > 0);
+            payment.mana.merge(color, -1, Integer::sum);
+            getManaPool().unlockManaType(color);
+            return true;
+        }
+
+        private boolean payWithObjects(int count, Ability ability, ManaCost unpaid, String promptText, Game game) {
+            // XMage can select the only eligible permanent without calling chooseTarget.
+            List<UUID> untapped = game.getBattlefield().getAllActivePermanents(getId()).stream()
+                    .filter(p -> !p.isTapped()).map(Permanent::getId).collect(Collectors.toList());
+            payment.choosingObjects = count;
+            getChoices().add(0, payment.script.method);
+            try {
+                Assert.assertTrue(super.playMana(ability, unpaid, promptText, game));
+                List<Permanent> tapped = untapped.stream().map(game::getPermanent)
+                        .filter(p -> p != null && p.isTapped()).collect(Collectors.toList());
+                for (int i = 0; i < count; i++) {
+                    String name = payment.script.objects[payment.nextObject++].name;
+                    Permanent selected = tapped.stream().filter(p -> paymentTarget(p, name)).findFirst()
+                            .orElseThrow(() -> new AssertionError("XMage did not tap " + name + " for " + payment.script.method));
+                    tapped.remove(selected);
+                }
+                Assert.assertTrue("XMage tapped extra permanents for " + payment.script.method, tapped.isEmpty());
+                return true;
+            } finally {
+                payment.choosingObjects = 0;
+                payment.convoker = null;
+            }
+        }
+
         /**
-         * Activates the mana ability whose text starts with the text after the tab in
-         * `command`, of an untapped permanent this player controls named before it. XMage's own
-         * `activateManaAbility` takes the first permanent with an ability of that text, which
-         * may be another card than Beryl tapped, as a Seachrome Coast for "{T}: Add {W}" where
-         * Beryl tapped a Plains.
+         * Activates the mana ability starting with `text` of the untapped permanent `name`.
+         * XMage's own `activateManaAbility` would pick a Seachrome Coast for "{T}: Add {W}"
+         * where Beryl tapped a Plains.
          */
-        private void tap(String command, Game game) {
-            String[] parts = command.split("\t", 2);
+        private boolean tap(String name, String text, Game game) {
             for (Permanent permanent : game.getBattlefield().getAllActivePermanents(getId())) {
-                if (permanent.isTapped() || !permanent.getName().equals(parts[0])) {
+                if (permanent.isTapped() || !permanent.getName().equals(name)) {
                     continue;
                 }
                 for (ActivatedManaAbilityImpl ability : permanent.getAbilities(game)
                         .getAvailableActivatedManaAbilities(Zone.BATTLEFIELD, getId(), game)) {
-                    if (ability.toString().startsWith(parts[1])) {
-                        activateAbility(ability.copy(), game);
-                        return;
+                    if (ability.toString().startsWith(text)) {
+                        return activateAbility(ability.copy(), game);
                     }
                 }
             }
-            Assert.fail("no untapped " + parts[0] + " of " + getName() + " has " + parts[1]);
+            throw new AssertionError("no untapped " + name + " of " + getName() + " has " + text);
         }
 
         @Override
@@ -393,8 +557,10 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
                     pass(game);
                     return false;
                 }
-                if (action.getAction().equals(RESOLVE)) {
-                    if (!game.getStack().isEmpty()) {
+                if (action.getAction().startsWith(RESOLVE)) {
+                    StackObject top = game.getStack().getFirstOrNull();
+                    if (top != null && (action.getAction().equals(RESOLVE)
+                            || hasObjectTargetNameOrAlias(top, action.getAction().substring(RESOLVE.length() + 1)))) {
                         getActions().remove(action);
                     }
                     pass(game);
@@ -402,26 +568,69 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
                 }
                 if (action.getAction().startsWith(TAP)) {
                     getActions().remove(action);
-                    tap(action.getAction().substring(TAP.length()), game);
+                    String[] parts = action.getAction().substring(TAP.length()).split("\t", 2);
+                    tap(parts[0], parts[1], game);
                     return true;
                 }
-                if (action instanceof CastWithCost) {
-                    CastWithCost cast = (CastWithCost) action;
+                if (action instanceof CastCommand) {
+                    CastCommand cast = (CastCommand) action;
                     castCost = cast.cost;
+                    boolean automatic = getManaPool().isAutoPayment();
+                    if (cast.payment != null) {
+                        payment = new PaymentReplay(cast.payment);
+                        getManaPool().setAutoPayment(false);
+                    }
                     try {
-                        boolean result = super.priority(game);
+                        boolean result = tryUnlistedImproviseCast(cast, game) || super.priority(game);
                         if (!getActions().contains(cast)) {
                             Assert.assertTrue("XMage did not offer " + castCost,
                                     castCost == null || NORMAL_COST.equals(castCost));
+                            Assert.assertTrue("XMage did not finish the recorded payment",
+                                    payment == null || payment.finished());
                         }
                         return result;
                     } finally {
                         castCost = null;
+                        if (payment != null) {
+                            getManaPool().setAutoPayment(automatic);
+                            payment = null;
+                        }
                     }
                 }
                 break;
             }
             return super.priority(game);
+        }
+
+        private boolean tryUnlistedImproviseCast(CastCommand cast, Game game) {
+            String command = cast.getAction();
+            if (payment == null || !payment.script.method.equals("Improvise")
+                    || !game.getStack().isEmpty() || !command.startsWith(ACTIVATE_CAST) || command.contains("$")) {
+                return false;
+            }
+            // XMage's playable calculation caps improvise at the printed generic cost.
+            // Let the real cast check legality and pay the trace when a cost increase
+            // made the ordinary test command overlook a spell we can pay for.
+            String name = command.substring(ACTIVATE_CAST.length());
+            for (Card card : getHand().getCards(game)) {
+                if (!hasObjectTargetNameOrAlias(card, name)) {
+                    continue;
+                }
+                SpellAbility ability = card.getSpellAbility();
+                if (ability == null || !ability.getTargets().isEmpty()
+                        || getPlayable(game, true).stream().anyMatch(a -> a.getId().equals(ability.getId()))) {
+                    return false;
+                }
+                List<PlayerAction> actions = getActions();
+                actions.subList(0, actions.indexOf(cast)).removeIf(wait ->
+                        wait.getTurnNum() == cast.getTurnNum() && wait.getStep() == cast.getStep()
+                                && wait.getAction().startsWith("waitStackResolved"));
+                Assert.assertTrue("could not cast " + name + " with the recorded improvise payment",
+                        activateAbility(ability.copy(), game));
+                actions.remove(cast);
+                return true;
+            }
+            return false;
         }
     }
 
@@ -444,6 +653,11 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
         player.addAction(new PlayerAction("resolve the top object", turn, step, RESOLVE));
     }
 
+    /** Passes until the named spell is on top, then passes to let it resolve. */
+    protected void resolveSpell(int turn, PhaseStep step, TestPlayer player, String spell) {
+        player.addAction(new PlayerAction("resolve " + spell, turn, step, RESOLVE + "\t" + spell));
+    }
+
     /**
      * `player` activates the mana ability whose text starts with `text` of an untapped
      * permanent named `card` that it controls, at its first priority in this turn and step.
@@ -461,7 +675,16 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
     protected void setCastCost(TestPlayer player, String cost) {
         List<PlayerAction> actions = player.getActions();
         int last = actions.size() - 1;
-        actions.set(last, new CastWithCost(actions.get(last), cost));
+        actions.set(last, new CastCommand(actions.get(last), cost, null));
+    }
+
+    /** Replays the last scheduled cast's mana abilities and convoke or improvise picks. */
+    protected void setCastPayment(TestPlayer player, String method, ManaTap[] sources, ObjectTap[] objects) {
+        List<PlayerAction> actions = player.getActions();
+        int last = actions.size() - 1;
+        PlayerAction action = actions.get(last);
+        String cost = action instanceof CastCommand ? ((CastCommand) action).cost : null;
+        actions.set(last, new CastCommand(action, cost, new CastPayment(method, sources, objects)));
     }
 
     /** Sets a setup permanent's lore before the first turn begins. */

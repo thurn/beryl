@@ -38,6 +38,7 @@ from .xmage_trace import (
     FORCED_CHOICES,
     FORCED_COSTS,
     FORCED_TARGETS,
+    ObjectPayment,
     Position,
     cast_targets,
     meld_partner,
@@ -199,6 +200,8 @@ class Exporter:
                 self.end_scry()
             p.check_simultaneous_emblem_triggers()
             self.act(action, p)
+            if action.get("kind") == "Target" and i + 1 < len(trace):
+                self.resolve_targeted_spell(p, trace[i + 1])
             kept = action["action"] == "Answer" and p.kept is not None
             if not p.stack or not (kept or action["action"] in ("Assert", "Resolve")):
                 self.retargeted = None
@@ -206,6 +209,22 @@ class Exporter:
         if self.take_pending is not None:
             raise Unsupported(f"{self.take_pending} putting cards into a hand unasked")
         self.stop()
+
+    def resolve_targeted_spell(self, before: Position, after: Position) -> None:
+        """Pass to let a targeted response resolve if Beryl is already back at the
+        underlying stack. XMage must see the response on top before passing.
+        """
+        if (
+            before.kept is None
+            and (before.turn, before.step) == (after.turn, after.step)
+            and after.kind == "Priority"
+            and after.stack
+            and before.stack[:-1] == after.stack
+            and before.spell_on_top() is not None
+        ):
+            who = self.player(after.decider)
+            name = java_string(cast(str, before.spell_on_top()))
+            self.emit(f"resolveSpell({self.at(after)}, {who}, {name});")
 
     def unasked(self, p: Position) -> None:
         """For each `Cards.unless_pays` counterspell that left the stack without Beryl asking its
@@ -219,6 +238,8 @@ class Exporter:
     def forced(self, answer: Json, p: Position) -> None:
         """A question with one answer that Beryl answered silently: queued like a scripted
         answer where XMage asks it too, optional where it may not."""
+        if id(answer) in self.taken:
+            return
         if answer.get("enter_as_copy"):
             self.answer(answer, p, enter_as_copy=True)
             return
@@ -402,18 +423,24 @@ class Exporter:
             payment = self.payment()
             paid = None if payment is None else list(payment.taps)
             self.cards.delve_reachable(self.setup, action["player"], paid)
-        if Position.taps_objects_next(self.trace, self.index):
-            # XMage can script special mana payments with auto-payment disabled, but this
-            # exporter does not yet queue every mana payment and convoke or improvise target
-            # that manual mode requires. With auto-payment on, XMage chooses the objects.
-            raise Unsupported(
-                "tapping creatures for convoke or artifacts for improvise"
-            )
+        objects = ObjectPayment.after_cast(self.actions, self.trace, self.index)
         if face == 0 and name == card and card in p.flashback:
+            if objects is not None:
+                raise Unsupported("flashback with convoke or improvise")
             self.flashback(action, p)
             return
         self.prepare(who, p, starts=True)
-        self.pay(who, p, None)
+        if objects is None:
+            self.pay(who, p, None)
+        else:
+            cost = self.faces.mana_cost.get(card, "")
+            if (
+                face != 0
+                or action["costs"]
+                or any(s in cost for s in ("/", "{S}", "{C}"))
+            ):
+                raise Unsupported("convoke or improvise with a nonstandard mana cost")
+            self.taken.update(map(id, objects.answers))
         # XMage's stack clause asks for a spell anywhere on the stack, so a cast in response to
         # an ability above a spell (a storm trigger above its spell) waits for that spell too.
         spell = p.topmost_spell()
@@ -455,6 +482,8 @@ class Exporter:
             )
             self.taken.update(map(id, answers))
         self.lines.extend(cast_choices(self.cards, who, card, chosen.costs, cost_face))
+        if objects is not None:
+            self.emit(self.payments.for_cast(who, objects))
         if self.cards.unless_pays(card, chosen.face):
             self.unless_pays[chosen.name] = self.target_controller(
                 action["player"], card

@@ -633,6 +633,107 @@ def test_what_pays_a_cost_is_told_by_the_prompts_purpose() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("spell", "purpose", "color"),
+    [
+        ("Chord of Calling", "convoke", "Green"),
+        ("Reverse Engineer", "improvise", None),
+    ],
+)
+def test_object_payment_attaches_scripted_and_forced_picks_to_one_cast(
+    spell: str, purpose: str, color: str | None
+) -> None:
+    entry: card_facts.Json = {
+        "setup": {"turn": 1, "active": 0, "step": "PrecombatMain"},
+        "actions": [],
+        "cards": {
+            "Gold Myr": {
+                "faces": [
+                    {
+                        "name": "Gold Myr",
+                        "abilities": [
+                            {
+                                "index": "Own 0",
+                                "kind": "Mana",
+                                "cost": {"parts": [{"action": "Tap", "of": "This"}]},
+                                "produces": {"colors": ["White"], "amount": 1},
+                            }
+                        ],
+                    }
+                ]
+            }
+        },
+    }
+    export = xmage_java.Export(card=spell, scenario="object payment", method="payment")
+    faces = xmage_java.Faces.load(card_store.STORE, [spell, "Gold Myr"])
+    writer = xmage.Exporter(entry, faces, export)
+    cast_spell: card_facts.Json = {
+        "action": "Cast",
+        "player": 0,
+        "card": spell,
+        "face": 0,
+        "costs": 0,
+    }
+    first: card_facts.Json = {
+        "action": "Answer",
+        "player": 0,
+        "kind": "ManaPayment",
+        "pick": {"pick": "Card", "card": "Gold Myr"},
+    }
+    second = {**first, "pick": {"pick": "Card", "card": "Watchwolf"}}
+    last = {**first, "purpose": purpose}
+    paid: card_facts.Json = {
+        "source": "Gold Myr",
+        "color": "White",
+        "amount": 1,
+        "restricted": False,
+    }
+    before = xmage.Position(
+        turn=1,
+        step="PrecombatMain",
+        decider=0,
+        kind="Priority",
+        purpose="priority",
+        stack=[],
+        flips=[],
+        taps=[],
+        forced=[],
+        flashback=[],
+        face_down=[],
+        creatures=[3, 0],
+    )
+    picking = replace(before, kind="ManaPayment", purpose=purpose, paying_objects=True)
+    after = replace(
+        before, taps=["Watchwolf", "Gold Myr", "Gold Myr"], forced=[last], mana=[paid]
+    )
+    writer.actions = [cast_spell, first, second, {"action": "Resolve"}]
+    writer.trace = [
+        before,
+        picking,
+        replace(picking, taps=["Gold Myr"], convoke_color=color),
+        after,
+    ]
+
+    writer.cast(cast_spell, before)
+    writer.answer(first, picking)
+    writer.answer(second, writer.trace[2])
+    writer.forced(last, after)
+
+    mana = 'new ManaTap("Gold Myr", "{T}: Add {W}", "White", 1)'
+    answer = xmage_java.java_string(color) if color else "null"
+    assert export.body[-2:] == [
+        f'castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{spell}");',
+        f'setCastPayment(playerA, "{purpose.capitalize()}", new ManaTap[] {{{mana}}}, '
+        f'new ObjectTap[] {{new ObjectTap("Gold Myr", null), new ObjectTap("Watchwolf", {answer}), '
+        'new ObjectTap("Gold Myr", null)});',
+    ]
+
+    # A third Gold Myr made mana. The trace must distinguish that source from both picks.
+    after.mana.clear()
+    with pytest.raises(card_facts.Unsupported, match="records no mana"):
+        writer.cast(cast_spell, before)
+
+
 def test_a_blocked_trampler_queues_lethal_damage_for_its_lone_blocker() -> None:
     # XMage asks how Colossal Dreadmaw divides its damage even with one blocker; Beryl gives
     # the 2/1 lethal damage and the rest to the player, so playerA answers 1.

@@ -14,7 +14,7 @@ from .xmage_java import (
     java_string,
     offered_cast_choices,
 )
-from .xmage_trace import Position
+from .xmage_trace import Position, TAPPED_FOR_A_SPELL
 
 if TYPE_CHECKING:
     from .xmage import Exporter
@@ -32,6 +32,8 @@ def queue_answer(
     longer holds it, as for a forced answer of a spell that has since resolved."""
     if id(action) in exporter.taken:
         return
+    if action.get("purpose", p.purpose) in TAPPED_FOR_A_SPELL:
+        raise Unsupported("convoke or improvise outside a scripted priority cast")
     who = exporter.player(action["player"])
     kind = cast(str, action["kind"])
     pick = cast(Json, action["pick"])

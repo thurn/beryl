@@ -8,7 +8,7 @@ from typing import cast
 from .card_facts import Cards, Json, Unsupported, made_by
 from .mana_symbols import has_priced_mana, priced_mana_text
 from .xmage_java import java_string
-from .xmage_trace import Position
+from .xmage_trace import ObjectPayment, Position
 
 
 class Payments:
@@ -29,6 +29,40 @@ class Payments:
         self.as_made = False
         # Where to float mana for a cast offered by this resolution.
         self.resolve_at: tuple[int, str, int] | None = None
+
+    def for_cast(self, who: str, payment: ObjectPayment) -> str:
+        """Attach exact source activations and object picks to the preceding cast."""
+        if who in self.left_to_xmage:
+            raise Unsupported("convoke or improvise after XMage chose the mana sources")
+        if self.cards.change_land_types() and payment.taps:
+            raise Unsupported("convoke or improvise with changed land types")
+        mana = list(payment.mana)
+        sources: list[str] = []
+        for name in payment.taps:
+            made = made_by(name, mana)
+            text = self.cards.made_text(name, made)
+            if text is None or made["restricted"]:
+                raise Unsupported(
+                    f"convoke or improvise with an unreplayable tap of {name}"
+                )
+            color = java_string(cast(str, made["color"]))
+            amount = cast(int, made["amount"])
+            sources.append(
+                f"new ManaTap({java_string(name)}, {java_string(text)}, {color}, {amount})"
+            )
+        if mana:
+            raise Unsupported(
+                "convoke or improvise with mana from outside the recorded taps"
+            )
+        objects = [
+            f"new ObjectTap({java_string(name)}, {java_string(color) if color else 'null'})"
+            for name, color in payment.objects
+        ]
+        self.as_made = True
+        return (
+            f"setCastPayment({who}, {java_string(payment.purpose.capitalize())}, "
+            f"new ManaTap[] {{{', '.join(sources)}}}, new ObjectTap[] {{{', '.join(objects)}}});"
+        )
 
     def float_for_offer(
         self,

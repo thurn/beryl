@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 # targets (with none to choose too) and X, whose limit XMage leaves to the payment; by what the
 # prompt is for (the trace's `purpose`), the permanents to tap or cards to exile for a cost.
 FORCED_ASKED = ("Target", "TargetCount", "X")
-FORCED_COSTS = ("crew", "waterbend", "exile-cost", "delve")
+FORCED_COSTS = ("crew", "waterbend", "exile-cost", "delve", "convoke", "improvise")
 # Others XMage asks when the one answer stands for several identical cards.
 FORCED_CHOICES = ("ChooseObject", "ChooseUpTo")
 # What the prompts are for whose cards XMage asks as targets even when they are identical, as
@@ -58,6 +58,8 @@ class Position:
     morphed: list[str] = field(default_factory=list)
 
     damage_choice: Json | None = None
+    convoke_color: str | None = None
+    paying_objects: bool = False
 
     def supported_castings(self, action: Json) -> int:
         """The casting options, if XMage can offer the cast before payment."""
@@ -131,18 +133,6 @@ class Position:
         return "stack ability ("
 
     @staticmethod
-    def taps_objects_next(trace: list[Position], index: int) -> bool:
-        """Whether the cast at `trace[index]` taps creatures for convoke or artifacts for
-        improvise before the next priority, asked or chosen by Beryl unasked."""
-        for after in trace[index + 1 :]:
-            purposes = [after.purpose, *(f.get("purpose") for f in after.forced)]
-            if any(p in TAPPED_FOR_A_SPELL for p in purposes):
-                return True
-            if after.kind == "Priority":
-                return False
-        return False
-
-    @staticmethod
     def delves_next(trace: list[Position], index: int) -> bool:
         """Whether the position after `trace[index]` is a choice of the cards delve exiles, or
         Beryl made those choices unasked."""
@@ -158,6 +148,8 @@ class Position:
         for another who they control is the other's (`as_their_own`)."""
         return Position(
             damage_choice=cast(Json | None, t.get("damage_choice")),
+            convoke_color=cast(str | None, t.get("convoke_color")),
+            paying_objects=cast(bool, t.get("paying_objects", False)),
             turn=cast(int, t["turn"]),
             step=cast(str, t["step"]),
             decider=cast("int | None", t.get("decides_for", t["decider"])),
@@ -179,6 +171,83 @@ class Position:
             enter_as_copy=cast(bool, t.get("enter_as_copy", False)),
             morphed=cast(list[str], t.get("morphed", [])),
         )
+
+
+@dataclass
+class ObjectPayment:
+    """The trace of a spell's convoke or improvise, including its ordinary mana.
+
+    A scripted pick precedes the taps it causes. Forced picks travel with the taps
+    they caused, including at the next priority. Some taps are visible before
+    the final pick, so the first tap in the trace does not end this payment.
+    """
+
+    purpose: str
+    answers: list[Json]
+    objects: list[tuple[str, str | None]]
+    taps: list[str]
+    mana: list[Json]
+
+    @staticmethod
+    def after_cast(
+        actions: Sequence[Json], trace: Sequence[Position], index: int
+    ) -> ObjectPayment | None:
+        purposes: set[str] = set()
+        answers: list[Json] = []
+        objects: list[tuple[str, str | None]] = []
+        taps: list[str] = []
+        mana: list[Json] = []
+
+        def record(p: Position, answer: Json, purpose: str, color: str | None) -> None:
+            purposes.add(purpose)
+            answers.append(answer)
+            pick = cast(Json, answer["pick"])
+            if pick["pick"] == "Card":
+                name = cast(str, pick["card"])
+                objects.append((p.object_name(name), color))
+                picked_names.append(name)
+            elif pick["pick"] != "Done":
+                raise Unsupported(f"a {purpose} pick that does not name a permanent")
+
+        picked_names: list[str] = []
+        for i in range(index + 1, len(trace)):
+            p = trace[i]
+            taps.extend(p.taps)
+            mana.extend(p.mana)
+            for forced in p.forced:
+                purpose = cast(str, forced.get("purpose"))
+                if purpose in TAPPED_FOR_A_SPELL:
+                    record(
+                        p,
+                        forced,
+                        purpose,
+                        cast(str | None, forced.get("convoke_color")),
+                    )
+            if i >= len(actions):
+                break
+            action = actions[i]
+            purpose = p.purpose
+            if purpose is not None and purpose in TAPPED_FOR_A_SPELL:
+                if action["action"] == "Answer":
+                    record(p, action, purpose, p.convoke_color)
+                continue
+            if not p.paying_objects and p.kind not in (
+                "X",
+                "Target",
+                "TargetCount",
+                "PaymentPlan",
+            ):
+                break
+
+        if not purposes:
+            return None
+        if len(purposes) != 1:
+            raise Unsupported("a cast combining convoke and improvise")
+        for name in picked_names:
+            if name not in taps:
+                raise Unsupported(f"a payment that did not record the tap of {name}")
+            taps.remove(name)
+        return ObjectPayment(purposes.pop(), answers, objects, taps, mana)
 
 
 def meld_partner(export: Exporter, p: Position) -> None:

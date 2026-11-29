@@ -1,6 +1,6 @@
 //! The strict runner: plays a scenario through the public engine API (architecture §17.1).
 
-use beryl_engine::card::{FaceIx, Types};
+use beryl_engine::card::{FaceIx, ManaColor, Purpose, Types};
 use beryl_engine::event::{Event, Tag};
 use beryl_engine::state::{CastStep, ObjectRef, Pending};
 use beryl_engine::{
@@ -239,11 +239,26 @@ fn walk<L: Layout>(
             visit(&runner.t, &runner.s, d);
         }
         watch(&runner.s, runner.x.events.events(), runner.x.events.tags());
-        positions.push(runner.describe_position(&step));
+        let mut position = runner.describe_position(&step);
+        if let Step::Decide(d) = &step
+            && d.prompt.purpose == Purpose::Convoke
+            && let Action::Answer { pick, .. } = action
+            && let Some(choice) = pick_in(&runner.t, &runner.s, d, pick)
+        {
+            position.convoke_color = convoke_color(d, choice);
+        }
+        positions.push(position);
         runner.act(action).map_err(|m| fail(Some(i), m))?;
     }
     watch(&runner.s, runner.x.events.events(), runner.x.events.tags());
     Ok(positions)
+}
+
+fn convoke_color<L: Layout>(d: &Decision<L>, choice: Choice) -> Option<ManaColor> {
+    match d.candidates.option(choice) {
+        Some(Opt::Mana { color, .. }) if d.prompt.purpose == Purpose::Convoke => Some(color),
+        _ => None,
+    }
 }
 
 /// The first of `actions` that is not an assertion: the one whose kind decides where the
@@ -386,6 +401,7 @@ impl<L: Layout> Runner<L> {
                             turn: turn.number(),
                             step: turn.step(),
                             purpose: d.prompt.purpose,
+                            convoke_color: convoke_color(&d, Choice(0)),
                             enter_as_copy: self.enter_as_copy,
                             decides_for: (d.player != d.decider).then_some(d.player),
                             answer: Action::answer(d.decider, d.kind, pick),
@@ -663,6 +679,7 @@ impl<L: Layout> Runner<L> {
             decides_for,
             kind,
             purpose,
+            convoke_color: None,
             paying_objects: matches!(shown_pending, Pending::Casting(cast) if matches!(cast.step, CastStep::Objects(_))),
             graveyard_cards: Seat::BOTH.map(|player| {
                 self.s
