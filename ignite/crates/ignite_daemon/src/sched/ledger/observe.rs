@@ -99,4 +99,22 @@ impl Ledger {
     pub fn observe_swap(&mut self, now: Timestamp, used_mb: u64) {
         self.pressure.record_swap(now, used_mb);
     }
+
+    /// Records OS pressure. If the reading fails, free memory and swap still drive admission.
+    pub(in crate::sched) fn observe_memory_pressure(&mut self, active: Option<bool>) {
+        self.active_memory_pressure = active;
+    }
+
+    /// Combines current host readings with the scheduler's swap history.
+    pub(in crate::sched) fn memory_pressed(
+        &self,
+        free_memory_mb: Option<u64>,
+        active_memory_pressure: Option<bool>,
+    ) -> bool {
+        active_memory_pressure == Some(true) || self.pressure.pressed(free_memory_mb)
+    }
+
+    pub(super) fn sampled_memory_pressure(&self) -> bool {
+        self.memory_pressed(self.free_memory_mb, self.active_memory_pressure)
+    }
 }

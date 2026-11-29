@@ -28,7 +28,8 @@
 //! - A grant whose command has used well below its cores for [`LEND_WINDOW_SECONDS`] lends the
 //!   idle ones to waiting requests, and counts them again within [`RECENT_SECONDS`] of its use
 //!   rising; `idle` work is stopped first when the machine is then over.
-//! - While swap grows fast or free memory runs out, nothing new starts and no grant grows.
+//! - While OS memory pressure is active, swap grows fast or free memory runs out, existing
+//!   grants drain before more work starts.
 //! - `idle` work starts only while the machine is under 70% busy, and is the first thing stopped
 //!   when a higher class waits for cores or for a resource the idle work holds. Stopping ends
 //!   the command, so idle work must be safe to restart.
@@ -486,9 +487,8 @@ impl Scheduler {
         }
     }
 
-    /// Reads the CPU each watched grant's command has used, the machine's CPU use, free memory
-    /// and swap, and starts or stops what that changes. A failed reading keeps the previous one;
-    /// a grant whose use cannot be read keeps all its cores counted.
+    /// Reads command and host CPU use, free memory, swap and OS memory pressure, then starts or
+    /// stops work in response. A grant whose use cannot be read keeps all its cores counted.
     pub fn sample(&self) {
         let groups: Vec<(u64, PathBuf)> = self
             .lock()
@@ -521,6 +521,7 @@ impl Scheduler {
         let busy = self.host.busy().ok();
         let memory = self.host.free_memory_mb().ok();
         let swap = self.host.swap_used_mb().ok();
+        let pressure = self.active_memory_pressure();
         let now = self.clock.now();
         let mut state = self.lock();
         for (id, cpu_s) in used {
@@ -529,6 +530,7 @@ impl Scheduler {
         if let Some(swap) = swap {
             state.ledger.observe_swap(now, swap);
         }
+        state.ledger.observe_memory_pressure(pressure);
         state.ledger.observe_trees(now, trees.as_deref());
         if busy.is_some() {
             state.cpu_sample_at = Some(now);

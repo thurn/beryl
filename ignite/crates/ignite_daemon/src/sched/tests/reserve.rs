@@ -31,6 +31,31 @@ fn tip_build(cores: u32) -> GrantRequest {
 }
 
 #[test]
+fn command_admission_waits_for_os_memory_pressure_to_clear_or_grants_to_drain() {
+    let host = Arc::new(FakeHost::default());
+    let scheduler = Scheduler::new(with_reserve(), Arc::new(FakeClock::new(T0)), host.clone());
+    let agent = ask(Class::Agent, 4);
+    let tip = tip_build(4);
+    let held = scheduler.try_acquire(&agent).unwrap();
+    *host.free_memory_mb.lock().unwrap() = Some(8_000);
+    *host.active_memory_pressure.lock().unwrap() = Some(true);
+    scheduler.sample();
+    assert!(scheduler.status().memory_pressed);
+    assert!(scheduler.try_acquire(&agent).is_none());
+    assert!(scheduler.try_acquire(&tip).is_none());
+
+    scheduler.release(&held);
+    let held = scheduler.try_acquire(&tip).unwrap();
+    assert!(scheduler.try_acquire(&agent).is_none());
+
+    *host.active_memory_pressure.lock().unwrap() = Some(false);
+    scheduler.sample();
+    assert!(!scheduler.status().memory_pressed);
+    assert!(scheduler.try_acquire(&agent).is_some());
+    scheduler.release(&held);
+}
+
+#[test]
 fn the_tip_reserve_is_left_out_of_the_cores_handed_out() {
     let limits = derived_limits(Os::Macos, 18, 18);
     assert_eq!(

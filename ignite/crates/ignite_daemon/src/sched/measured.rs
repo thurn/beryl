@@ -152,7 +152,7 @@ impl Pressure {
 }
 
 impl Scheduler {
-    /// Reads current OS pressure for the heartbeat and worker admission.
+    /// Reads current OS pressure for the heartbeat and admission.
     pub(crate) fn active_memory_pressure(&self) -> Option<bool> {
         self.host.active_memory_pressure().ok()
     }
@@ -167,8 +167,8 @@ impl Scheduler {
     /// When the OS pressure reading is unavailable, the scheduler's memory readings still apply.
     pub fn worker_memory(&self) -> (bool, Option<u64>) {
         let free = self.host.free_memory_mb().ok();
-        let pressed =
-            self.active_memory_pressure() == Some(true) || self.lock().ledger.memory_pressed(free);
+        let active = self.active_memory_pressure();
+        let pressed = self.lock().ledger.memory_pressed(free, active);
         (pressed, free)
     }
 }

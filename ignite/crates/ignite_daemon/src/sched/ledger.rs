@@ -123,6 +123,8 @@ pub struct Ledger {
     cpu_percent: Option<u32>,
     /// Free memory at the last reading; `None` until one succeeds.
     free_memory_mb: Option<u64>,
+    /// The current OS pressure reading, when the host provides one.
+    active_memory_pressure: Option<bool>,
     /// Swap use over the last minute, to stop admitting work while the machine pages.
     pressure: Pressure,
     next_id: u64,
@@ -140,11 +142,6 @@ pub struct Ledger {
 }
 
 impl Ledger {
-    /// Applies the scheduler's swap history to a current free-memory reading.
-    pub(super) fn memory_pressed(&self, free_memory_mb: Option<u64>) -> bool {
-        self.pressure.pressed(free_memory_mb)
-    }
-
     pub fn new(limits: Limits) -> Self {
         Self {
             limits,
@@ -152,6 +149,7 @@ impl Ledger {
             untracked: 0.0,
             cpu_percent: None,
             free_memory_mb: None,
+            active_memory_pressure: None,
             pressure: Pressure::default(),
             next_id: 1,
             waiting: Vec::new(),
@@ -278,10 +276,9 @@ impl Ledger {
             .cores
             .saturating_sub(self.outside_cores())
             .saturating_sub(self.committed_cores());
-        // While the machine pages or runs out of memory, nothing new starts and no grant grows,
-        // unless Ignite holds nothing, so that a reading that never recovers cannot stop all
-        // work.
-        let pressed = self.pressure.pressed(self.free_memory_mb) && !self.held.is_empty();
+        // Give commands time to drain when the OS reports pressure or the machine starts paging.
+        // If nothing holds a grant, let work advance even if the reading never recovers.
+        let pressed = self.sampled_memory_pressure() && !self.held.is_empty();
         // Cores each waiter on the tip reserve takes from it if it starts now,
         // beyond what its class gives it of the shared cores.
         let from_reserve = self.reserve_parts(pressed);
