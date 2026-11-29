@@ -46,6 +46,8 @@ pub struct Pointer {
     phase: Option<PointerPhase>,
     /// The slot of the card under the pointer, as of the last frame.
     hovered: Option<usize>,
+    /// The time the card in `hovered` became the hovered one.
+    hovered_since: u64,
     /// The index (`PileShown::index`) of the pile under the pointer, as of the last frame.
     pile: Option<usize>,
     /// The hand cards out of their place in the fan: rising, raised or falling.
@@ -113,6 +115,7 @@ impl Default for Pointer {
             at: None,
             phase: None,
             hovered: None,
+            hovered_since: 0,
             pile: None,
             lifts: Vec::with_capacity(LIFTS),
             ..Self::EMPTY
@@ -127,6 +130,7 @@ impl Pointer {
         at: None,
         phase: None,
         hovered: None,
+        hovered_since: 0,
         pile: None,
         lifts: Vec::new(),
         held: None,
@@ -303,6 +307,12 @@ impl Pointer {
         self.hovered
     }
 
+    /// The card under the pointer and the time it became the hovered one.
+    #[must_use]
+    pub fn hovered_since(&self) -> Option<(usize, u64)> {
+        self.hovered.map(|slot| (slot, self.hovered_since))
+    }
+
     /// The index (`PileShown::index`) of the pile under the pointer, as of the last frame.
     #[must_use]
     pub fn hovered_pile(&self) -> Option<usize> {
@@ -364,6 +374,7 @@ impl Pointer {
             self.ease(left, 0.0, Rise::Hand, now, tuning);
         }
         self.hovered = slot;
+        self.hovered_since = now;
         if let Some(slot) = slot
             && let Some(rise) = rise
         {

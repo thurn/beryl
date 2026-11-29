@@ -16,7 +16,7 @@
 
 use std::f32::consts::FRAC_PI_2;
 
-use beryl_protocol::protocol::Side;
+use beryl_protocol::protocol::{ObjectId, Side};
 use beryl_protocol::script::{Mark, Subject};
 use glam::{Affine3A, Quat, Vec2, Vec3};
 
@@ -151,7 +151,12 @@ fn lifted_position(pose: &Pose, band: Band, light: &Light, layer: f32) -> Vec3 {
 /// card or ability are both drawn over the same box, as the web's are. A mark on an object
 /// shares its paint band,
 /// so it follows the object in flight, in a screen preview, or under the pointer.
-pub fn write(lit: &Lit, now: u64, scene: &Scene<'_>, builder: &mut FrameBuilder<'_>) {
+pub fn write(
+    lit: &Lit,
+    (now, hover): (u64, Option<(usize, u64)>),
+    scene: &Scene<'_>,
+    builder: &mut FrameBuilder<'_>,
+) {
     let light = &scene.table().data().light;
     let open = lit.open();
     for (index, mark_open) in open.iter().enumerate() {
@@ -237,6 +242,68 @@ pub fn write(lit: &Lit, now: u64, scene: &Scene<'_>, builder: &mut FrameBuilder<
         });
         builder.draw(band, outline.with_clip(clip));
     }
+    if let Some((slot, since)) = hover {
+        write_hover(lit, (now, slot, since), scene, builder);
+    }
+}
+
+/// Draws the cyan-blue hover highlight over the card in `slot` that the mouse pointer has
+/// pointed at since `since`, when that card wears the eligible mark (Arena's highlight type
+/// Hover, seen at `IEXcjBn3BXk` 17:59). It is the eligible shimmer and appear pop in the hover
+/// palette, so it shows in the Enhanced tier only: Baseline keeps the eligible outline.
+fn write_hover(
+    lit: &Lit,
+    (now, slot, since): (u64, usize, u64),
+    scene: &Scene<'_>,
+    builder: &mut FrameBuilder<'_>,
+) {
+    let Ok(id) = u16::try_from(slot) else {
+        return;
+    };
+    let on = Subject::Object { slot: ObjectId(id) };
+    let eligible = lit.open().iter().find(|open| {
+        matches!(open.span, Span::Mark(MarkSpan { mark: Mark::Eligible, on: marked }) if marked == on)
+            && stands(open, now)
+    });
+    let Some(eligible) = eligible else {
+        return;
+    };
+    let shown = shown(eligible, now);
+    let Some(target) = scene.light_target(on, builder) else {
+        return;
+    };
+    let light = &scene.table().data().light;
+    let pose = target.reach.pose;
+    let band = target.band.records(band(light, on, &pose));
+    let position = lifted_position(&pose, band, light, scene.table().camera().data.card.layer);
+    let clip = target
+        .element
+        .and_then(|(_, element)| element.clip)
+        .and_then(|rect| {
+            builder.scissor(kit_base::geometry::zoom_rect(
+                rect,
+                (Vec2::ZERO, scene.table().camera().window.scale),
+            ))
+        })
+        .unwrap_or(0);
+    let scale = pose.scale.max(f32::EPSILON);
+    let size = 2.0 * (target.reach.half / scale);
+    write_highlight(
+        builder,
+        &HighlightVfx {
+            style: HighlightStyle::Hover,
+            band,
+            pop_band: pop_band(band),
+            clip,
+            seed: subject_seed(on),
+            now,
+            age_ns: now.saturating_sub(since),
+            base_size: size,
+            tint: faded(color::MARK_HOVER, shown),
+            reduced_motion: false,
+        },
+        |quad: Vec2| pose.frame((quad * scale).extend(1.0), position),
+    );
 }
 
 /// One layer of a mark's outline as `ui/src/stage/stage.css` writes it, centred on the box:

@@ -97,6 +97,8 @@ pub mod color {
     /// The outline of what may be picked: the `--tone` of `.stage-mark-eligible` in
     /// `ui/src/stage/stage.css`.
     pub const MARK_ELIGIBLE: [u8; 4] = [51, 220, 254, 255];
+    /// The hover highlight's cyan-blue, the eligible cyan shifted toward blue.
+    pub const MARK_HOVER: [u8; 4] = [90, 175, 255, 255];
     /// The outline of what has been picked: the `--tone` of `.stage-mark-selected`.
     pub const MARK_SELECTED: [u8; 4] = [255, 205, 96, 255];
     /// The ring round what the offered default would use: the border of `.stage-mark-suggested`,

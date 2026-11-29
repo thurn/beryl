@@ -1359,10 +1359,14 @@ not a mark.
   with an ability, a legal target, an attacker or blocker to declare, an option.
   A cyan outline that shimmers with a slow scrolling flare and pops outward once
   over 0.4 s when it first appears (Enhanced procedural shimmer and pop;
-  Baseline animated outline tint). Arena outlines all of these in one shimmering
-  cyan-mint outline with a one-shot 0.4 s outward pop on appear, and neither
-  dims nor outlines what cannot be picked (IEXcjBn3BXk 17:59.5, IEXcjBn3BXk
-  19:43.5, UrGalw_f35w 26:55.0, IEXcjBn3BXk 22:20.5, UrGalw_f35w 19:51.0).
+  Baseline animated outline tint). Under a desktop mouse pointer the card it
+  points at plays the same pop again, with the shimmer in cyan-blue (Enhanced
+  only; Baseline keeps the outline). Arena outlines all of these in one
+  shimmering cyan-mint outline with a one-shot 0.4 s outward pop on appear, and
+  neither dims nor outlines what cannot be picked. Pointing at one of them plays
+  the highlight's pop again with a cyan-blue palette (highlight type Hover;
+  IEXcjBn3BXk 17:59) (IEXcjBn3BXk 17:59.5, IEXcjBn3BXk 19:43.5, UrGalw_f35w
+  26:55.0, IEXcjBn3BXk 22:20.5, UrGalw_f35w 19:51.0).
 - **selected.** The player has picked it in the open prompt. A gold outline. A
   clicked attacker and a chosen blocker turn gold (SswBO8aOOgc 33:30.5,
   UrGalw_f35w 42:50.0).

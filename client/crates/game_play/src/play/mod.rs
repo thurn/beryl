@@ -655,7 +655,12 @@ impl Show {
         // tray, and the table's arrows are not drawn over that shade.
         let covered = self.table.prompt_covers() || self.table.held().is_some();
         light::arrows::write(&self.lit, now, prompt, covered, &scene, builder);
-        light::marks::write(&self.lit, now, &scene, builder);
+        light::marks::write(
+            &self.lit,
+            (now, self.pointer.hovered_since()),
+            &scene,
+            builder,
+        );
         builder.clear_owner();
         light::streaks::write(&self.lit, now, &scene, builder);
         let camera = self.table.camera();
