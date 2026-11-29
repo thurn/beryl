@@ -166,7 +166,19 @@ fn the_reference_and_window_layouts_read_the_supplied_geometry() {
 
     assert_eq!(reference.camera.pitch_degrees.to_bits(), 29.0_f32.to_bits());
     assert_eq!(reference.hand.depth.to_bits(), 306.0_f32.to_bits());
-    assert_eq!(layout, reference);
+    assert_eq!(layout.camera.pitch_degrees.to_bits(), 29.0_f32.to_bits());
+    assert_eq!(layout.hand.depth.to_bits(), 306.0_f32.to_bits());
+
+    // The fitted hand clears the turn controls, which move with the window's right edge.
+    let mut wider = window;
+    wider.size.width += 100.0;
+    let wider_layout = Profile::for_window(&profiles, wider).layout();
+    let right = layout.hand.clear_right.expect("desktop hand clearance");
+    let wider_right = wider_layout
+        .hand
+        .clear_right
+        .expect("desktop hand clearance");
+    assert_eq!((wider_right - right).to_bits(), 100.0_f32.to_bits());
 }
 
 #[test]
