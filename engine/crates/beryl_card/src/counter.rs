@@ -47,6 +47,10 @@ impl CounterKind {
     /// engine implements have a bit here.
     ///
     /// [CR 122.1b]: https://yawgatog.com/resources/magic-rules/#R1221b
+    #[allow(
+        clippy::wildcard_enum_match_arm,
+        reason = "adding an ordinary counter to the generated catalog grants no keyword"
+    )]
     pub const fn keywords(self) -> crate::Keywords {
         use crate::Keywords;
         match self {
