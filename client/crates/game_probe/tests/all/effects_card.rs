@@ -294,3 +294,27 @@ fn a_shake_swings_twice_and_ends_still() {
     );
     assert!(at(0.375).x < 0.0, "it swings back to the left between");
 }
+
+#[test]
+fn a_shake_jolts_the_hands_at_once_and_lets_them_back_as_it_ends() {
+    let runs = [run("shake")];
+    let at = |share: f64| {
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a time"
+        )]
+        let now = 1_000 * MS + (share * 1e9) as u64;
+        shake::jostle(&runs, now, Tier::Baseline)
+    };
+    let start = at(0.0).expect("a jolt as the shake begins");
+    assert!((start.strength - 1.0).abs() < 1e-3, "{}", start.strength);
+    let half = at(0.5).expect("a jolt half way").strength;
+    assert!((half - 0.5).abs() < 0.05, "{half}");
+    assert_eq!(at(1.0), None, "the run is over");
+    // Each card draws its own numbers, the same in every frame of one jolt.
+    let first = start.random(1, 0);
+    assert!((0.0..1.0).contains(&first));
+    assert!((first - at(0.5).expect("a jolt").random(1, 0)).abs() < 1e-6);
+    assert!((first - start.random(2, 0)).abs() > 1e-6);
+}

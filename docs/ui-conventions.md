@@ -1307,8 +1307,13 @@ says what a player may do; an effect says what just happened, and is gone.
   Arena picks a no, low or high damage hit from the attacker's power (0 or less,
   1 to 5, 6 or more) (IEXcjBn3BXk 22:25.4). Beryl: 1000 ms, linear.
 - **shake.** The whole table jolts side to side and a little up and down, twice,
-  each swing smaller than the last, as a creature's blow lands. Drawn over its
-  card. Beryl: 170 ms, linear.
+  each swing smaller than the last, as a creature's blow lands. The cards in
+  both hands jolt too, each on its own: at once each card moves a little away
+  from the middle of its hand, drops toward the window's edge, more at the
+  middle of the fan, and tilts a few degrees away from the middle, then slides
+  straight back as the shake ends. Seen in Arena recording 2VW6ZzmS8U4 at about
+  33:48.8. The same in Baseline and Enhanced. Drawn over its card. Beryl: 170
+  ms, linear.
 - **trail.** A streak of energy behind a creature as it dashes at what it
   strikes: a wide amber glow, a paler gold streak inside it and a thin white-hot
   core inside that, widest at the card and thinning behind it, trailing about as

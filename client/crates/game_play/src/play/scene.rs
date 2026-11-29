@@ -39,6 +39,7 @@ impl Show {
             pointer: &|slot, camera, look| {
                 crate::pointer::look(&self.pointer, slot, (now, camera), &data.pointer, look);
             },
+            jostle: shake::jostle(&self.active_effects, now, builder.tier()),
             now,
             tabletop: self.tabletop,
         };

@@ -2,6 +2,7 @@
 
 use beryl_protocol::protocol::{ObjectView, Side, ZoneName};
 use glam::{Quat, Vec2};
+use kit_base::data::presentation::Jolt;
 use kit_base::data::verbs::Lift;
 use kit_base::pose::Pose;
 use kit_space::arrange::{
@@ -221,4 +222,86 @@ pub(super) fn hand_top(camera: &Camera, rests: impl Iterator<Item = (Place, Pose
         }
     }
     top
+}
+
+/// Jolts `look`, the card in `slot` at `place`, by `jostle` when it rests in a hand, as MTG
+/// Arena's hand holders (`BaseHandCardHolder`) jolt theirs when a creature's blow lands: each
+/// card moves away from the middle of its hand by a random amount, drops toward the window's
+/// edge, more toward the middle of the fan, and tilts away from the middle, by the sizes in
+/// `jolt` (matched to Arena recording 2VW6ZzmS8U4 at about 33:48.8). A card on its way
+/// somewhere, or held by the pointer, is not jolted, and the viewer's card drops no further
+/// than leaves its press strip and press target inside the window's safe area. The middle of each fan is where
+/// `fan_rests` anchors it in `layout` for `camera`. Allocates nothing.
+pub(super) fn jostle(
+    look: &mut kit_fx::effects::card::Look,
+    (slot, place): (usize, Place),
+    (jostle, jolt): (Option<kit_fx::effects::shake::Jostle>, &Jolt),
+    (layout, camera): (&Layout, &Camera),
+) {
+    use kit_frame::frame::StateBits;
+    let (
+        Some(jostle),
+        Place::Card {
+            zone: ZoneName::Hand,
+            side,
+            ..
+        },
+    ) = (jostle, place)
+    else {
+        return;
+    };
+    if jostle.strength <= 0.0 || look.state & (StateBits::MOVING | StateBits::HELD) != 0 {
+        return;
+    }
+    let data = if side == Side::You {
+        layout.hand
+    } else {
+        layout.opponent_hand
+    };
+    let middle = camera
+        .screen_pose(
+            Vec2::new(data.across, data.edge),
+            data.depth,
+            Quat::IDENTITY,
+            0.5,
+        )
+        .position;
+    let pose = &mut look.pose;
+    let card = camera.data.card;
+    let (width, height) = (card.width * pose.scale, card.height * pose.scale);
+    let [right, _, _] = camera.axes();
+    let across = (pose.position - middle).dot(right);
+    // A card at the very middle goes whichever way its own random number says.
+    let outward = if across.abs() > width * jolt.middle {
+        across.signum()
+    } else if jostle.random(slot, 0) < 0.5 {
+        -1.0
+    } else {
+        1.0
+    };
+    let centred = (1.0 - across.abs() / (width * jolt.reach)).max(0.0);
+    let between = |[least, most]: [f32; 2], k| least + (most - least) * jostle.random(slot, k);
+    let lateral = between(jolt.lateral, 1) * width * outward;
+    let drop = (jolt.drop + jolt.drop_middle * centred) * height;
+    let roll = between(jolt.roll_degrees, 2).to_radians() * -outward;
+    let s = jostle.strength;
+    // A card's own up points away from its edge of the window in either hand, as the
+    // opponent's fan is turned half way round.
+    let up = pose.rotation * glam::Vec3::Y;
+    pose.position += right * lateral * s;
+    pose.rotation *= Quat::from_rotation_z(roll * s);
+    let mut drop = drop * s;
+    // The viewer's card keeps its press strip, and a square of the press target's size, inside
+    // the window's safe area, which on the phone leaves it little room to drop.
+    if side == Side::You {
+        let top = (camera.card_box(pose).0.iter()).fold(f32::INFINITY, |top, c| top.min(c.y));
+        let window = camera.window;
+        let bottom = window.size.height - window.safe_area.bottom;
+        let room = (bottom - top - layout.strip.max(layout.target)).max(0.0);
+        let per_mm = camera.points_per_millimetre(pose.position);
+        if per_mm > 0.0 {
+            drop = drop.min(room / per_mm);
+        }
+    }
+    pose.position -= up * drop;
 }

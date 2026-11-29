@@ -5,5 +5,13 @@
     "kept_ms": 130,
     "cross_ms": 250,
     "shift_ms": 170
+  },
+  "jolt": {
+    "lateral": [0.02, 0.1],
+    "drop": 0.08,
+    "drop_middle": 0.17,
+    "reach": 3,
+    "roll_degrees": [1, 4],
+    "middle": 0.05
   }
 }

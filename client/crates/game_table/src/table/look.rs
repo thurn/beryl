@@ -5,9 +5,10 @@ use beryl_protocol::script::Subject;
 use super::{Camera, badges::Badges};
 use kit_fx::effects::EffectRun;
 pub use kit_fx::effects::card::Look;
+use kit_fx::effects::shake::Jostle;
 
 /// What changes how the cards are drawn in a frame, beside their poses: the effects playing,
-/// the marks shown, the pointer, and the time.
+/// the marks shown, the pointer, a shake's jolt, and the time.
 #[derive(Clone, Copy)]
 pub struct Dress<'a> {
     pub effects: &'a [EffectRun],
@@ -17,6 +18,8 @@ pub struct Dress<'a> {
     pub marks: &'a dyn Fn(Subject, &mut Look),
     /// Applies the pointer's changes to the card at the frame's time.
     pub pointer: &'a dyn Fn(usize, &Camera, &mut Look),
+    /// How hard a shake of the table jolts the cards in the hands, if one plays.
+    pub jostle: Option<Jostle>,
     pub now: u64,
     /// The image layer chosen for the game, when the host supplies a seed.
     pub tabletop: Option<u16>,

@@ -119,7 +119,7 @@ impl Seeds {
 
 /// A 32-bit integer hash that changes about half the bits of its result for each bit of `x`
 /// (Chris Wellons's `lowbias32`).
-fn mix(mut x: u32) -> u32 {
+pub(super) fn mix(mut x: u32) -> u32 {
     x ^= x >> 16;
     x = x.wrapping_mul(0x7feb_352d);
     x ^= x >> 15;

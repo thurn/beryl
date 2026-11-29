@@ -670,6 +670,11 @@ impl Table {
         );
         (dress.marks)(on, &mut look);
         (dress.pointer)(slot, &self.camera, &mut look);
+        let (jolt, at) = (
+            (dress.jostle, &self.data.shown.jolt),
+            (&self.layout, &self.camera),
+        );
+        super::hands::jostle(&mut look, (slot, object.place), jolt, at);
         let held = held_at.map_or(look, |pose| Look { pose, ..look });
         let at = self.write_look(
             name,

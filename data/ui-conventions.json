@@ -3168,7 +3168,7 @@
     },
     {
       "name": "shake",
-      "shows": "The whole table jolts side to side and a little up and down, twice, each swing smaller than the last, as a creature's blow lands.",
+      "shows": "The whole table jolts side to side and a little up and down, twice, each swing smaller than the last, as a creature's blow lands. The cards in both hands jolt too, each on its own: at once each card moves a little away from the middle of its hand, drops toward the window's edge, more at the middle of the fan, and tilts a few degrees away from the middle, then slides straight back as the shake ends. Seen in Arena recording 2VW6ZzmS8U4 at about 33:48.8. The same in Baseline and Enhanced.",
       "layer": "over",
       "values": {
         "duration": 170,
