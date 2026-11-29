@@ -1,12 +1,21 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use beryl_card::definition::Shape;
-use beryl_card::{Colors, FaceIx, ManaCost, Subtype, Subtypes, Supertypes, Types, Words, mana};
-use beryl_card_store::{Face, STORE};
-use beryl_cards::{CARDS, names, tokens};
-use beryl_session::card_records::{
-    CARD_BACK_ID, CardRecordsRequest, NAMELESS_TOKEN_ID, card_records, card_records_among,
+use beryl_card::{
+    Castings, Colors, FaceIx, ManaCost, Subtype, Subtypes, Supertypes, Types, Words, mana,
 };
+use beryl_card_store::STORE;
+use beryl_cards::{CARDS, names, tokens};
+use beryl_engine::{Observation, Seat};
+use beryl_scenario::prelude::ME;
+use beryl_scenario::{Action, Live, P0, Scenario};
+use beryl_session::card_records::{
+    CARD_BACK_ID, CardRecords, CardRecordsRequest, NAMELESS_TOKEN_ID, card_records,
+    card_records_among, fixture_message, token_printing_key, token_record_key,
+};
+use beryl_session::ipc::FixtureMessage;
+use beryl_session::protocol::{Keyword, Moment, StopsSetting, player_view};
+use beryl_session::{GameUpdate, SessionId};
 
 /// Every name the engine gives a face, token or emblem: the names the UI asks for.
 fn engine_names() -> Vec<&'static str> {
@@ -117,85 +126,135 @@ fn compiled_faces_have_their_printed_characteristics() {
     assert_eq!((face.power, face.toughness), (Some(1), Some(1)));
 }
 
-/// Many tokens share a name: a card's is the one its record links, whichever the store lists
-/// first.
+/// A view and its recording distinguish the 1/1 green Insect from the 2/1 white flying
+/// Insects on the same battlefield.
 #[test]
 fn a_token_is_the_printing_its_card_makes() {
-    let names = ["Insect Token", "Human Token", "Spirit Token", "Map Token"];
-    let found = card_records(
-        &CardRecordsRequest {
-            names: names.map(str::to_owned).into(),
+    const SWARM: &str = names::SCUTE_SWARM;
+    const OVERLORD: &str = names::OVERLORD_OF_THE_MISTMOORS;
+    const FOREST: &str = names::FOREST;
+    let scenario = Scenario::new("two kinds of Insect token")
+        .battlefield(
+            P0,
+            &[
+                SWARM,
+                names::PLAINS,
+                names::PLAINS,
+                names::PLAINS,
+                names::PLAINS,
+            ],
+        )
+        .hand(P0, &[OVERLORD, FOREST]);
+    let mut game = Live::new(&CARDS, &scenario).unwrap();
+    for action in [
+        Action::Cast {
+            player: P0,
+            card: OVERLORD,
+            face: FaceIx::FRONT,
+            costs: Castings::only(0),
         },
-        &CARDS,
-    );
-    let shown = |name: &str| {
-        let face = &found.tokens[name].faces[0];
-        (
-            face.power.clone(),
-            face.toughness.clone(),
-            face.colors.join(""),
-        )
-    };
-    let stats = |power: &str, toughness: &str, colors: &str| {
-        (
-            Some(power.to_owned()),
-            Some(toughness.to_owned()),
-            colors.to_owned(),
-        )
-    };
-    // Overlord of the Mistmoors' Insects, Adeline's Humans, Staff of the Storyteller's Spirit.
-    assert_eq!(shown("Insect Token"), stats("2", "1", "W"));
-    assert_eq!(shown("Human Token"), stats("1", "1", "W"));
-    assert_eq!(shown("Spirit Token"), stats("1", "1", "W"));
-    for (name, maker) in [
-        ("Insect Token", "Overlord of the Mistmoors"),
-        ("Map Token", "Get Lost"),
+        Action::Resolve,
+        Action::Resolve,
+        ME.plays(FOREST),
+        Action::Resolve,
     ] {
-        let linked = STORE.card(maker).unwrap().tokens;
-        assert_eq!(found.tokens[name].scryfall_id, linked[0].scryfall_id);
+        game.act(action).unwrap();
+    }
+
+    let name = tokens::INSECT_TOKEN;
+    for viewer in [Seat::P0, Seat::P1] {
+        let view = player_view(
+            game.table(),
+            Observation::new(game.state(), viewer),
+            Moment::Playing,
+            StopsSetting::SMART,
+            &[],
+        );
+        let insects: Vec<_> = view
+            .objects
+            .iter()
+            .filter(|object| object.token && object.name.as_deref() == Some(name))
+            .collect();
+        assert_eq!(insects.len(), 3);
+        let keys: Vec<_> = insects
+            .iter()
+            .map(|object| {
+                object
+                    .token_printing
+                    .as_deref()
+                    .expect("the Insect has a printing")
+            })
+            .collect();
+        let message = FixtureMessage::game_update(&GameUpdate {
+            session: SessionId(1),
+            view: view.clone(),
+        });
+        let FixtureMessage::Response { value, .. } = fixture_message(&[message], &CARDS) else {
+            panic!("the recording has no card records");
+        };
+        let recorded: CardRecords = serde_json::from_value(value).unwrap();
+        let requested = card_records(
+            &CardRecordsRequest {
+                names: keys.iter().map(|key| (*key).to_owned()).collect(),
+            },
+            &CARDS,
+        );
+
+        for (insect, key) in insects.iter().zip(keys) {
+            let flying = insect.keywords.contains(&Keyword::Flying);
+            let (maker, power, color, rules) = if flying {
+                (OVERLORD, "2", "W", "Flying")
+            } else {
+                (SWARM, "1", "G", "")
+            };
+            let link = STORE
+                .card(maker)
+                .unwrap()
+                .tokens
+                .into_iter()
+                .find(|link| link.name == name)
+                .unwrap();
+            let entry = &requested.tokens[key];
+            let face = &entry.faces[0];
+            assert_eq!(entry.scryfall_id, link.scryfall_id);
+            assert_eq!(face.power.as_deref(), Some(power));
+            assert_eq!(face.toughness.as_deref(), Some("1"));
+            assert_eq!(face.colors, [color]);
+            assert_eq!(face.oracle_text.as_deref().unwrap_or_default(), rules);
+            assert_eq!(recorded.tokens[key], *entry);
+        }
+        assert_eq!(requested.tokens.len(), 2);
     }
 }
 
-/// A view names a token and not the card that made it, so one name can show only one token.
-/// Two printings of one token differ in art alone (two cards' Treasures) and either serves.
-/// When this fails, two implemented cards make different tokens of one name: the view must
-/// then say which card made a token, and the UI ask by maker, before the second card lands.
+/// Every linked printing of an implemented token can be requested by its exact key.
 #[test]
-fn implemented_cards_make_one_token_of_each_name() {
-    let mut made: BTreeMap<String, Vec<(&str, Vec<Face>)>> = BTreeMap::new();
-    for card in CARDS.cards() {
-        let Some(maker) = card.face_ixs().next().map(|f| card.face_name(f)) else {
-            continue;
-        };
-        let names: BTreeSet<&str> = card
-            .tokens
-            .iter()
-            .flat_map(|t| t.face_ixs().map(|f| t.face_name(f)))
-            .collect();
-        for link in STORE.card(maker).map(|r| r.tokens).unwrap_or_default() {
-            if !names.contains(link.name.as_str()) {
+fn implemented_token_printings_are_in_the_card_store() {
+    let mut keys = BTreeSet::new();
+    for maker in CARDS.cards() {
+        for &token in maker.tokens {
+            let Some(record) = STORE.card(maker.face_name(FaceIx::FRONT)) else {
                 continue;
+            };
+            if let Some(link) = record.tokens.iter().find(|link| link.name == token.name) {
+                assert!(
+                    token_record_key(&CARDS, token).is_some(),
+                    "{} by {}",
+                    token.name,
+                    maker.name
+                );
+                keys.insert(token_printing_key(&link.name, &link.scryfall_id));
             }
-            let token = STORE
-                .tokens(&link.name)
-                .into_iter()
-                .find(|t| t.scryfall_id == link.scryfall_id)
-                .unwrap_or_else(|| panic!("{maker} links a {} the store lacks", link.name));
-            made.entry(link.name)
-                .or_default()
-                .push((maker, token.faces));
         }
     }
-    assert!(made.len() > 5, "few token names found: {:?}", made.keys());
-    for (name, makers) in made {
-        let (first, faces) = &makers[0];
-        for (other, theirs) in &makers[1..] {
-            assert_eq!(
-                faces, theirs,
-                "{first} and {other} make different tokens named {name}"
-            );
-        }
-    }
+    let found = card_records(
+        &CardRecordsRequest {
+            names: keys.iter().cloned().collect(),
+        },
+        &CARDS,
+    );
+    assert!(keys.len() > 5, "few linked token printings: {keys:?}");
+    assert_eq!(found.tokens.into_keys().collect::<BTreeSet<_>>(), keys);
 }
 
 #[test]

@@ -56,6 +56,44 @@ fn an_object_with_a_printing_finds_that_printings_face_and_others_find_the_card(
 }
 
 #[test]
+fn a_token_uses_its_own_frame_while_its_printing_loads() {
+    use beryl_card_records::{record, token_printing_key};
+    use beryl_protocol::protocol::{ObjectId, ObjectView, Side, ZoneName};
+    use game_table::faces::Faces;
+    use kit_ui::input::FaceSize;
+
+    let name = "Insect Token";
+    let makers = [(name, "Overlord of the Mistmoors")];
+    let makers = TokenMakers::new(&makers);
+    let white = record(name, true, makers).unwrap();
+    let green = record(name, true, TokenMakers::new(&[(name, "Scute Swarm")])).unwrap();
+    assert_ne!(white.scryfall_id, green.scryfall_id);
+    let key = token_printing_key(name, &green.scryfall_id);
+    let records = card_records_among([name, &key], makers);
+    let list = FaceList::from_records(&records);
+    let ordinary = list.find(name).unwrap();
+    let mut object = ObjectView::card(
+        ObjectId(1),
+        name,
+        ZoneName::Battlefield,
+        Side::You,
+        Side::You,
+    );
+    object.token = true;
+    object.token_printing = Some(key.into_boxed_str());
+    let exact = list.find_object(&object).unwrap();
+    assert_ne!(ordinary, exact);
+
+    let mut faces = Faces::new(list);
+    faces.arrived(ordinary, FaceSize::Board, 1);
+    let (frame, layer) = faces.listed_board_of(&object, name);
+    assert_eq!(frame.unwrap().colors, ["G"]);
+    assert_eq!(layer, None);
+    faces.arrived(exact, FaceSize::Board, 2);
+    assert_eq!(faces.listed_board_of(&object, name).1, Some(2));
+}
+
+#[test]
 fn an_activated_ability_is_found_by_its_colon_outside_quotes_and_bare_reminder_text() {
     use game_table::faces::says_ability;
     let activated = |paragraph| says_ability(paragraph, false);

@@ -674,25 +674,26 @@ impl Faces {
         self.listed_board_at(self.list.printing(ix))
     }
 
-    /// The listed face and board-size layer that draw `shown`, whose name is `name`: its card
-    /// printing's once that art is resident, else its token printing's, else its name's. A
-    /// face that is listed but not yet resident still supplies its placeholder.
+    /// The listed face and board-size layer that draw `shown`. A known token printing
+    /// supplies its own frame while its image is loading.
     pub fn listed_board_of(
         &self,
         shown: &ObjectView,
         name: &str,
     ) -> (Option<&ListedFace>, Option<u16>) {
-        let by_printing = shown.printing.map(|ix| self.listed_board_printing(ix));
-        let (printed, layer) = match by_printing {
-            Some((listed, Some(layer))) => (listed, Some(layer)),
-            _ => (shown.token_printing.as_deref())
-                .map_or((None, None), |printing| self.listed_board(printing)),
-        };
-        if printed.is_some() && layer.is_some() {
-            return (printed, layer);
+        if let Some(ix) = shown.printing {
+            let printed = self.listed_board_printing(ix);
+            if printed.1.is_some() {
+                return printed;
+            }
         }
-        let (listed, face) = self.listed_board(name);
-        (printed.or(listed), layer.or(face))
+        if let Some(key) = shown.token_printing.as_deref() {
+            let token = self.listed_board(key);
+            if token.0.is_some() {
+                return token;
+            }
+        }
+        self.listed_board(name)
     }
 
     /// The listed face and its board-size layer, if resident, from one name lookup.

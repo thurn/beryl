@@ -34,7 +34,9 @@ use beryl_protocol::ipc::{
 };
 use beryl_session::ai::AgentMove;
 use beryl_session::bugs::PlaygroundExample;
-use beryl_session::card_records::{CardRecords, CardRecordsRequest, card_records};
+use beryl_session::card_records::{
+    CardRecords, CardRecordsRequest, card_records, token_record_key,
+};
 use beryl_session::{SessionId, Sessions, StartGame};
 use beryl_shell::Dirs;
 use beryl_table_session::TableEvent;
@@ -401,12 +403,16 @@ pub fn decklist_records(decks: &[Vec<(u8, String)>]) -> CardRecords {
         let Some(card) = beryl_cards::CARDS.get(name) else {
             continue;
         };
-        for token in card.tokens {
-            names.extend(
-                token
-                    .face_ixs()
-                    .map(|face| token.face_name(face).to_owned()),
-            );
+        for &token in card.tokens {
+            if let Some(key) = token_record_key(&beryl_cards::CARDS, token) {
+                names.insert(key.into_string());
+            } else {
+                names.extend(
+                    token
+                        .face_ixs()
+                        .map(|face| token.face_name(face).to_owned()),
+                );
+            }
         }
     }
     card_records(

@@ -499,7 +499,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         text,
         type_line,
         custom_colors: None,
-        token_printing: None,
+        token_printing: crate::card_records::shown_token_printing(t, obs, slot, &o),
         combat: match o.combat() {
             CombatRole::Attacking {
                 target, blocked, ..

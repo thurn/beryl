@@ -30,7 +30,8 @@ pub struct PrintingIx(pub u32);
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CardRecordsRequest {
-    /// Card, face, token and emblem names, as the engine gives them.
+    /// Card, face, token and emblem names, as the engine gives them. Also accepts the exact
+    /// token printing keys in [`ObjectView::token_printing`](crate::protocol::ObjectView).
     pub names: Vec<String>,
 }
 
@@ -44,7 +45,8 @@ pub struct CardRecords {
     pub nameless_token: String,
     /// The cards named so, or with a face so named.
     pub cards: BTreeMap<String, CardEntry>,
-    /// The tokens and emblems named so: of each, the printing the card that makes it links.
+    /// The tokens and emblems by name or exact printing key. Name-only requests use a
+    /// fallback printing.
     pub tokens: BTreeMap<String, CardEntry>,
     /// The printings that `ObjectView::printing` can name in the game these records are for,
     /// each with the card as printed there. Empty for a game whose decks have no printings.

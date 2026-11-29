@@ -7,11 +7,9 @@ use crate::faces::Faces;
 /// The board-size layer of the face of the card `shown` records, if it has one. A card's
 /// printing, or a token's, which tells apart tokens that share a name, is found first.
 pub(in crate::table) fn face_of(faces: &Faces, shown: &ObjectView) -> Option<u16> {
-    (shown.printing.and_then(|ix| faces.printing_layer(ix)))
-        .or_else(|| {
-            (shown.token_printing.as_deref()).and_then(|printing| faces.board_layer(printing))
-        })
-        .or_else(|| faces.board_layer(shown.name.as_deref().unwrap_or("")))
+    faces
+        .listed_board_of(shown, shown.name.as_deref().unwrap_or(""))
+        .1
 }
 
 /// The card's record before the script, `earlier`, where its face is the one to draw: where
