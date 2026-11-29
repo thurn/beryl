@@ -420,3 +420,9 @@ fn a_dragon_exiling_more_than_small_holds_plays_on_in_large() {
     assert_ne!(played.outcome, Outcome::Stalled(StallReason::Capacity));
     assert_eq!(played.filled, Some("the memos"), "{:?}", played.outcome);
 }
+
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
+fn lent_abilities() {
+    family("lent-abilities");
+}

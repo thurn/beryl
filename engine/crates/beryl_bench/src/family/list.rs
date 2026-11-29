@@ -4,6 +4,33 @@ use super::Family;
 use beryl_cards::names;
 
 pub const FAMILIES: &[Family] = &[
+    // The Cauldron and Ooze lend abilities from creatures in exile and graveyards.
+    Family {
+        name: "lent-abilities",
+        swaps: &[
+            (1, names::AGATHAS_SOUL_CAULDRON, names::CURRENCY_CONVERTER),
+            (
+                1,
+                names::AGATHAS_SOUL_CAULDRON,
+                names::STAFF_OF_THE_STORYTELLER,
+            ),
+            (1, names::AGATHAS_SOUL_CAULDRON, names::PORTABLE_HOLE),
+            (1, names::AGATHAS_SOUL_CAULDRON, names::FRACTURED_IDENTITY),
+            (1, names::NECROTIC_OOZE, names::REPRIEVE),
+            (1, names::NECROTIC_OOZE, names::OUST),
+            (1, names::NECROTIC_OOZE, names::COUNTERSPELL),
+            (1, names::NECROTIC_OOZE, names::NO_MORE_LIES),
+            (1, names::DRUDGE_SKELETONS, names::THIRST_FOR_DISCOVERY),
+            (1, names::DRUDGE_SKELETONS, names::STOCK_UP),
+            (1, names::DRUDGE_SKELETONS, names::DAMN),
+            (1, names::DRUDGE_SKELETONS, names::WINDS_OF_ABANDON),
+            (1, names::GOLD_MYR, names::JACE_WIELDER_OF_MYSTERIES),
+            (1, names::GOLD_MYR, names::TEFERI_HERO_OF_DOMINARIA),
+            (1, names::MOTHER_OF_RUNES, names::JACE_THE_MIND_SCULPTOR),
+            (1, names::STUDENT_OF_WARFARE, names::TEFERI_TIME_RAVELER),
+            (6, names::SWAMP, names::ISLAND),
+        ],
+    },
     // Cheap creatures give convoke spells bodies to tap. Forests and Mountains let the
     // green and red spells be cast alongside the white and blue cards in the deck.
     Family {

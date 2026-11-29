@@ -186,6 +186,25 @@ pub mod decks {
             ],
         ),
         (
+            "lent-abilities",
+            &[
+                names::AGATHAS_SOUL_CAULDRON,
+                names::NECROTIC_OOZE,
+                names::MOTHER_OF_RUNES,
+                names::GRISELBRAND,
+                names::GOLD_MYR,
+                names::STUDENT_OF_WARFARE,
+                names::DRUDGE_SKELETONS,
+                names::REST_IN_PEACE,
+                names::HUMILITY,
+                names::PITHING_NEEDLE,
+                names::PHANTASMAL_IMAGE,
+                names::VAMPIRE_HEXMAGE,
+                names::FLICKERWISP,
+                names::BOJUKA_BOG,
+            ],
+        ),
+        (
             "designations",
             &[
                 names::WIZARD_CLASS,

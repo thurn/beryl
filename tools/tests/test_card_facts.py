@@ -276,3 +276,11 @@ def test_two_triggers_on_one_event_are_told_apart_by_the_written_ones_text() -> 
     assert Cards({"Gadget": card(written)}, {}).first_trigger_text("Gadget") is None
     with pytest.raises(Unsupported):
         Cards({"Gadget": card(written, written)}, {}).first_trigger_text("Gadget")
+
+
+def test_setup_with_linked_exile_is_not_exported_as_plain_cards() -> None:
+    setup: Json = {
+        "players": [{"battlefield": [{"card": "Gadget", "exiled_with": ["Other"]}]}]
+    }
+    with pytest.raises(Unsupported, match="cards exiled with a permanent in setup"):
+        gadget().refuse_unplaceable_setup(setup)

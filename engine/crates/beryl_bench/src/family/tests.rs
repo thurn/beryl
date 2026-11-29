@@ -137,3 +137,29 @@ fn convoke_controls_remove_the_keywords_from_spells_in_hand() {
         }
     }
 }
+
+/// The workload must reach both lending effects with an ability to list.
+#[test]
+fn lent_abilities_corpus_exercises_both_lenders() {
+    use beryl_engine::card::ObjectAbility;
+    let w = FamilyWorkload::new("lent-abilities");
+    let mut ooze = false;
+    let mut cauldron = false;
+    for s in &w.positions {
+        for (slot, _) in s.permanents_with_derived() {
+            for (ability, _) in s.abilities(&w.table, slot) {
+                let ObjectAbility::Lent(row, _) = ability else {
+                    continue;
+                };
+                let lender = s.grant_rows()[usize::from(row)]
+                    .lender()
+                    .expect("a lending row has a source");
+                let name = s.definition_name(&w.table, lender);
+                ooze |= name == names::NECROTIC_OOZE && lender == slot;
+                cauldron |= name == names::AGATHAS_SOUL_CAULDRON && lender != slot;
+            }
+        }
+    }
+    assert!(ooze, "no Ooze lists a lent ability");
+    assert!(cauldron, "no Cauldron borrower lists a lent ability");
+}

@@ -109,6 +109,25 @@
       ]
     }
   ],
+  "Agatha's Soul Cauldron": [
+    {
+      "published_at": "2023-09-01",
+      "hash": "d49a6ffad46c",
+      "scenario": [
+        "A creature you control with a +1/+1 counter gains exiled activated abilities"
+      ]
+    },
+    {
+      "published_at": "2023-09-01",
+      "hash": "5bc4af34b03b",
+      "covered": "Lends::Activated"
+    },
+    {
+      "published_at": "2023-09-01",
+      "hash": "29fd34317fdf",
+      "covered": "Lends::Activated"
+    }
+  ],
   "Animate Dead": [
     {
       "published_at": "2016-06-08",
@@ -2194,6 +2213,25 @@
       "published_at": "2019-10-04",
       "hash": "c57dcf11bc4a",
       "untestable": "It needs an effect that puts several lands onto the battlefield at once, as Scapeshift does, and no implemented card has one."
+    }
+  ],
+  "Necrotic Ooze": [
+    {
+      "published_at": "2011-01-01",
+      "hash": "e2acd6e7bd56",
+      "covered": "Lends::Activated"
+    },
+    {
+      "published_at": "2011-01-01",
+      "hash": "9ebd4a99d445",
+      "scenario": [
+        "Necrotic Ooze gains activated abilities of creature cards in graveyards"
+      ]
+    },
+    {
+      "published_at": "2011-01-01",
+      "hash": "819d090fa69e",
+      "covered": "Lends::Activated"
     }
   ],
   "Notion Thief": [

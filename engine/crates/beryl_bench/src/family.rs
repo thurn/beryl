@@ -34,7 +34,9 @@ use std::hint::black_box;
 
 use beryl_cards::CARDS;
 use beryl_cards::decks::WU_CONTROL;
-use beryl_engine::card::{Ability, AbilityIx, AbilityKind, CardDef, CastingOption, Face, Keywords};
+use beryl_engine::card::{
+    Ability, AbilityIx, AbilityKind, CardDef, CastingOption, Face, Keywords, ObjectAbility,
+};
 use beryl_engine::state::{Affects, Payload};
 use beryl_engine::{
     CardIx, Choice, Decision, Format, GameTable, Observation, Outcome, Profile, Replay, Scratch,
@@ -182,6 +184,8 @@ pub struct InTable {
     /// Whether merged and phased-out permanents make a position (the identity family).
     pub identity: bool,
     hand: bool,
+    /// Keep lending positions only when an activated ability is actually lent.
+    pub lent_abilities: bool,
 }
 
 impl InTable {
@@ -208,6 +212,7 @@ impl InTable {
                 pairs,
                 identity: family.name == "identity",
                 hand: family.name == "convoke",
+                lent_abilities: family.name == "lent-abilities",
             },
         )
     }
@@ -338,35 +343,7 @@ pub fn control(s: &State, t: &GameTable, tc: &GameTable, family: &InTable) -> Op
     Some(c)
 }
 
-/// One game's positions: plays greedy agents with `family`'s deck under smart stops and keeps
-/// the state at the first decision with a card of the family in play, then at the first
-/// decision of every [`EVERY`]th turn after while one is, [`PER_GAME`] at most.
-fn cut(t: &GameTable, family: &InTable, seed: u64, out: &mut Vec<State>) {
-    let mut s = State::new(t, seed, Profile::SMART).expect("decks that fit Small");
-    let mut x = Scratch::new();
-    let mut agents = [GreedyAgent::new(t), GreedyAgent::new(t)];
-    let mut asked = [AgentDecision(0); 2];
-    let (mut kept, mut next_turn) = (0, 0);
-    while kept < PER_GAME {
-        let Step::Decide(d) = next(&mut s, t, &mut x, &mut Replay) else {
-            return;
-        };
-        if s.turn().number() >= next_turn
-            && if family.hand {
-                hand::eligible(&s, t, family)
-            } else {
-                family.in_play(&s)
-            }
-        {
-            out.push(s);
-            kept += 1;
-            next_turn = s.turn().number() + EVERY;
-        }
-        let i = d.decider.index();
-        let c = agents[i].choose(observe(&s, t, &mut x, d.decider), &d, asked[i].take());
-        apply(&mut s, t, &mut x, &mut Replay, c);
-    }
-}
+mod sampling;
 
 /// A family's table, positions and rollout starts, built before measuring.
 pub struct FamilyWorkload {
@@ -388,12 +365,12 @@ impl FamilyWorkload {
         let (table, in_table) = InTable::table(family);
         let mut positions = Vec::new();
         for game in 0..MAX_GAMES {
-            if positions.len() >= POSITIONS {
+            if positions.len() >= POSITIONS && !in_table.lent_abilities {
                 break;
             }
-            cut(&table, &in_table, SEED ^ (game << 1), &mut positions);
+            sampling::cut(&table, &in_table, SEED ^ (game << 1), &mut positions);
         }
-        positions.truncate(POSITIONS);
+        sampling::select(&mut positions, &table, &in_table);
         let mut starts = Vec::new();
         for (i, position) in positions.iter().enumerate() {
             for r in 0..ROLLOUTS {
