@@ -520,8 +520,20 @@ def export(
                     answer = as_their_own(forced, forced.get("decides_for"))
                     if record_escape_payment(escape_cast, answer, purpose):
                         continue
-                    if forced["kind"] in ("Target", "X", "DamageDivision") or (
-                        purpose in ("legend-rule", "convoke", "improvise")
+                    pick = cast(JsonObject, forced["pick"]).get("pick")
+                    # Forge already attacks the opponent by default. An AttackTarget can
+                    # also belong to a token entering attacking, outside declaration.
+                    if forced["kind"] == "AttackTarget" and pick == "DefendingPlayer":
+                        continue
+                    combat_pick = (
+                        forced["kind"]
+                        in ("Attacker", "Blocker", "AttackTarget", "BlockTarget")
+                        and pick != "Done"
+                    )
+                    if (
+                        forced["kind"] in ("Target", "X", "DamageDivision")
+                        or combat_pick
+                        or (purpose in ("legend-rule", "convoke", "improvise"))
                     ):
                         steps.append(cast(JsonObject, step(answer, described, purpose)))
                 if position.get("kind") == "Priority":

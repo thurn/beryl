@@ -775,6 +775,82 @@ def test_a_blocked_trampler_queues_lethal_damage_for_its_lone_blocker() -> None:
     ]
 
 
+def test_a_forced_attacker_is_exported() -> None:
+    attacker = "Wetland Sambar"
+    entry: card_facts.Json = {
+        "setup": {"turn": 1, "active": 0, "step": "PrecombatMain"},
+        "actions": [],
+        "cards": {},
+    }
+    export = xmage_java.Export(card=attacker, scenario="forced", method="forced")
+    faces = xmage_java.Faces.load(card_store.STORE, [attacker])
+    writer = xmage.Exporter(entry, faces, export)
+    forced: card_facts.Json = {
+        "player": 0,
+        "turn": 1,
+        "step": "DeclareAttackers",
+        "kind": "Attacker",
+        "pick": {"pick": "Card", "card": attacker},
+    }
+    position = xmage.Position(
+        turn=1,
+        step="CombatDamage",
+        decider=0,
+        kind=None,
+        purpose=None,
+        stack=[],
+        flips=[],
+        taps=[],
+        forced=[forced],
+        flashback=[],
+        face_down=[],
+        creatures=[1, 1],
+    )
+    writer.forced(forced, position)
+    assert export.body == ['attack(1, playerA, "Wetland Sambar", playerB);']
+
+
+def test_a_block_target_among_multiple_attackers_is_exported() -> None:
+    first, second, blocker = "Grizzly Bears", "Wetland Sambar", "Snapcaster Mage"
+    blocker_pick: card_facts.Json = {
+        "player": 1,
+        "kind": "Blocker",
+        "pick": {"pick": "Card", "card": blocker},
+    }
+    target: card_facts.Json = {
+        "player": 1,
+        "kind": "BlockTarget",
+        "pick": {"pick": "Card", "card": second},
+    }
+    entry: card_facts.Json = {
+        "setup": {"turn": 1, "active": 0, "step": "PrecombatMain"},
+        "actions": [blocker_pick, target],
+        "cards": {},
+    }
+    export = xmage_java.Export(card=first, scenario="blocks", method="blocks")
+    faces = xmage_java.Faces.load(card_store.STORE, [first, second, blocker])
+    writer = xmage.Exporter(entry, faces, export)
+    position = xmage.Position(
+        turn=1,
+        step="DeclareBlockers",
+        decider=1,
+        kind="Blocker",
+        purpose="block",
+        stack=[],
+        flips=[],
+        taps=[],
+        forced=[],
+        flashback=[],
+        face_down=[],
+        creatures=[2, 1],
+    )
+    writer.trace = [position, position]
+    writer.combat.attackers[1] = [first, second]
+    writer.answer(blocker_pick, position)
+    assert export.body == ['block(1, playerB, "Snapcaster Mage", "Wetland Sambar");']
+    assert id(target) in writer.taken
+
+
 @pytest.mark.parametrize(
     ("pick", "expected"),
     [

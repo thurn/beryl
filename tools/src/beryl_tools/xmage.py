@@ -27,6 +27,7 @@ trace is what places each Beryl action as XMage commands:
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import cast
 
 from . import xmage_answer
@@ -245,6 +246,15 @@ class Exporter:
             return
         kind = answer["kind"]
         scrying = self.scry is not None and kind == "ChooseObject"
+        # An unasked attacker still needs an XMage attack declaration.
+        if kind == "Attacker":
+            self.answer(
+                answer,
+                replace(
+                    p, turn=cast(int, answer["turn"]), step=cast(str, answer["step"])
+                ),
+            )
+            return
         asked = kind in FORCED_ASKED or answer.get("purpose") in FORCED_COSTS
         # Each player's hidden pick, which XMage asks of every player as Beryl does. A forced
         # answer belongs to the position after it, where the spell may have resolved and what

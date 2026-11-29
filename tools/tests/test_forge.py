@@ -192,6 +192,40 @@ def test_a_decision_answered_for_a_controlled_player_is_scripted_as_theirs() -> 
     assert steps(scenarios[0])[0]["player"] == 0
 
 
+def test_a_forced_attacker_is_scripted_before_the_next_step() -> None:
+    entry = dumped()[0]
+    attacker = {
+        "action": "Answer",
+        "kind": "Attacker",
+        "player": 0,
+        "pick": {"pick": "Card", "card": "Wetland Sambar"},
+    }
+    entry["actions"] = [{"action": "AdvanceTo", "turn": 1, "step": "DeclareAttackers"}]
+    entry["trace"] = [
+        {"kind": "Priority", "stack": [], "flips": [], "forced": [attacker]}
+    ]
+    scenarios, skipped = forge.export([entry], card_store.STORE)
+    assert skipped == []
+    assert steps(scenarios[0])[0]["pick"] == attacker["pick"]
+
+
+def test_a_forced_defending_player_is_not_scripted_as_a_declaration() -> None:
+    entry = dumped()[0]
+    target = {
+        "action": "Answer",
+        "kind": "AttackTarget",
+        "player": 0,
+        "pick": {"pick": "DefendingPlayer"},
+    }
+    entry["actions"] = [{"action": "AdvanceTo", "turn": 1, "step": "DeclareAttackers"}]
+    entry["trace"] = [
+        {"kind": "Priority", "stack": [], "flips": [], "forced": [target]}
+    ]
+    scenarios, skipped = forge.export([entry], card_store.STORE)
+    assert skipped == []
+    assert all(step.get("kind") != "AttackTarget" for step in steps(scenarios[0]))
+
+
 def test_legend_rule_pick_precedes_the_trigger_target() -> None:
     entry = dumped()[0]
     legend = {

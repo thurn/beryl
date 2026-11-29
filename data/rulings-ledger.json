@@ -140,6 +140,7 @@
       "covered": "Lends::Activated"
     }
   ],
+  "Alley Strangler": [],
   "Animate Dead": [
     {
       "published_at": "2016-06-08",
@@ -411,6 +412,15 @@
       "scenario": [
         "Declining the cast puts the matching card on the bottom",
         "Cascade bottoms the whole library when no card qualifies"
+      ]
+    }
+  ],
+  "Bloodrock Cyclops": [
+    {
+      "published_at": "2004-10-04",
+      "hash": "8bebe862aa9e",
+      "scenario": [
+        "a tapped creature that must attack need not attack"
       ]
     }
   ],
@@ -1107,6 +1117,17 @@
       "untestable": "The vocabulary only grants flash timing to spells. Land plays have no permission for Scout's Warning or Teferi, Mage of Zhalfir to change their timing."
     }
   ],
+  "Emergent Growth": [
+    {
+      "published_at": "2017-09-29",
+      "hash": "075a5ba84b35",
+      "scenario": [
+        "Emergent Growth forces a block and its +5/+5 ends with the turn",
+        "Emergent Growth cannot force one blocker against menace",
+        "Emergent Growth permits additional blockers"
+      ]
+    }
+  ],
   "Erayo, Soratami Ascendant // Erayo's Essence": [
     {
       "published_at": "2005-06-01",
@@ -1421,6 +1442,7 @@
     }
   ],
   "Glorious Anthem": [],
+  "Gold Myr": [],
   "Griselbrand": [
     {
       "published_at": "2012-05-01",
@@ -1646,6 +1668,18 @@
       "scenario": [
         "A creature with morph cast with Illusionary Mask turns up for its morph cost"
       ]
+    }
+  ],
+  "Jace, the Mind Sculptor": [
+    {
+      "published_at": "2020-08-07",
+      "hash": "fcdd6d34e1c8",
+      "covered": "Effect::Sequence"
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "7bac4855fe89",
+      "covered": "Effect::ShuffleInto"
     }
   ],
   "Kalonian Hydra": [
@@ -1880,6 +1914,20 @@
     }
   ],
   "Lord of Atlantis": [],
+  "Lure": [
+    {
+      "published_at": "2017-11-17",
+      "hash": "63c872aaa22e",
+      "untestable": "Costs to block are not implemented; the tapped and unable blockers are covered by the Lure rules-library scenarios."
+    },
+    {
+      "published_at": "2017-11-17",
+      "hash": "fb252df2db43",
+      "scenario": [
+        "a tapped creature and a ground creature need not block a Lured flier"
+      ]
+    }
+  ],
   "Lurrus of the Dream-Den": [
     {
       "published_at": "2020-04-17",
@@ -2263,6 +2311,42 @@
     }
   ],
   "Mister Immortal": [],
+  "Mogg Flunkies": [
+    {
+      "published_at": "2018-03-16",
+      "hash": "98f1948ea1f0",
+      "scenario": [
+        "Mogg Flunkies attacks a player while another attacks a planeswalker",
+        "Mogg Flunkies and another blocker can block different attackers"
+      ]
+    },
+    {
+      "published_at": "2018-03-16",
+      "hash": "a563620af734",
+      "scenario": [
+        "Lure makes Mogg Flunkies block with another creature"
+      ]
+    },
+    {
+      "published_at": "2018-03-16",
+      "hash": "d634be076679",
+      "scenario": [
+        "Mogg Flunkies keeps attacking after its companion leaves"
+      ]
+    },
+    {
+      "published_at": "2018-03-16",
+      "hash": "6f3678373665",
+      "untestable": "Beryl plays only two-player games, so no teammate can attack or block."
+    },
+    {
+      "published_at": "2018-03-16",
+      "hash": "23e55e8b71a2",
+      "scenario": [
+        "two Mogg Flunkies can attack together"
+      ]
+    }
+  ],
   "Mother of Runes": [],
   "Muscle Sliver": [
     {
@@ -3049,6 +3133,7 @@
       ]
     }
   ],
+  "Silent Arbiter": [],
   "Soul Warden": [
     {
       "published_at": "2025-01-24",
@@ -3246,6 +3331,7 @@
       ]
     }
   ],
+  "Taunting Elf": [],
   "Teferi's Protection": [
     {
       "published_at": "2017-08-25",
@@ -3900,6 +3986,7 @@
       ]
     }
   ],
+  "Vigilance": [],
   "Wear // Tear": [
     {
       "published_at": "2013-04-15",
