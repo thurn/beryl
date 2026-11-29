@@ -301,7 +301,6 @@ fn granted_mana_activation_and_trigger_read_the_grantors_words() {
         slot: grunt,
         ability: ObjectAbility::Granted(1),
     });
-    g.pick_object(grove);
     g.pass_both();
     assert_eq!(g.s.object(grove).zone(), Zone::Graveyard);
 
@@ -357,7 +356,6 @@ fn a_resolved_grant_keeps_the_words_the_effect_started_with() {
         slot: grunt,
         ability: ObjectAbility::Granted(0),
     });
-    g.pick_object(grove);
     g.pass_both();
     assert_eq!(g.s.object(grove).zone(), Zone::Graveyard);
 }

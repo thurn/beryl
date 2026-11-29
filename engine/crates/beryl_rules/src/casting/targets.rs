@@ -154,32 +154,8 @@ pub(crate) fn spells<L: Layout>(s: &State<L>) -> Bitboard<L::Slot> {
         .collect()
 }
 
-/// The objects, players or abilities a target spec can choose now, for a spell or ability
-/// controlled by `you`, which is `itself`. `x` is the value of X of the spell or ability.
-/// `source` is an ability's source, which "another target" can't choose.
-pub(super) fn candidates<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    spec: &TargetSpec,
-    you: Seat,
-    itself: Itself<L>,
-    x: u8,
-    source: Option<L::Slot>,
-) -> TargetSet<L> {
-    candidates_through(
-        s,
-        t,
-        spec,
-        you,
-        itself,
-        x,
-        source,
-        printed_on(s, itself, source),
-    )
-}
-
-/// [`candidates`] with the spec's words read through `words`: for a spell or ability on the
-/// stack, those it reads its text through ([`State::entry_words`]).
+/// The targets a spec can choose with the supplied word map. An ability's source, which
+/// "another target" excludes, is the permanent with the ability.
 #[allow(clippy::too_many_arguments)]
 fn candidates_through<L: Layout>(
     s: &State<L>,
@@ -299,7 +275,7 @@ fn domain<L: Layout>(
     }
 }
 
-/// Whether [`candidates`] holds at least `spec.count` targets, found without testing the
+/// Whether [`candidates_through`] holds at least `spec.count` targets, found without testing the
 /// filter on more objects than that takes.
 #[allow(clippy::too_many_arguments)]
 fn enough_candidates<L: Layout>(
@@ -433,8 +409,8 @@ pub(crate) fn still_legal<L: Layout>(
     if !s.is_current(r) {
         return false;
     }
-    let words = s.entry_words(entry);
-    (candidates_through(s, t, spec, you, itself, entry.x, source_of(entry), words).objects)
+    entry_candidates(s, t, entry, spec, itself)
+        .objects
         .contains(r.slot)
 }
 
@@ -452,8 +428,7 @@ fn ability_still_legal<L: Layout>(
         return false;
     };
     let itself = Itself::resolving(entry);
-    let you = entry.controller();
-    let set = candidates(s, t, spec, you, itself, entry.x, source_of(entry));
+    let set = entry_candidates(s, t, entry, spec, itself);
     place < 64 && set.abilities & (1 << place) != 0
 }
 
@@ -479,7 +454,16 @@ pub(crate) fn new_targets<L: Layout>(
     let spec = &ability.targets()[spec_ix.index()];
     // Not yet on the stack, the copy is no candidate, and every entry there is below it.
     let itself = Itself::default();
-    let mut set = candidates(s, t, spec, entry.controller(), itself, entry.x, None);
+    let mut set = candidates_through(
+        s,
+        t,
+        spec,
+        entry.controller(),
+        itself,
+        entry.x,
+        None,
+        Words::NONE,
+    );
     for (other, target) in placed(entry.targets.as_slice()) {
         if other != place && target.spec() == spec_ix {
             set.remove(target);
@@ -530,6 +514,26 @@ pub(crate) fn target_trigger<L: Layout>(
     advance(s, t, sink, c)
 }
 
+/// The targets a stack entry can choose through its captured wording.
+fn entry_candidates<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    entry: &StackEntry<L>,
+    spec: &TargetSpec,
+    itself: Itself<L>,
+) -> TargetSet<L> {
+    candidates_through(
+        s,
+        t,
+        spec,
+        entry.controller(),
+        itself,
+        entry.x,
+        source_of(entry),
+        s.entry_words(entry),
+    )
+}
+
 /// The objects or players the current target spec can still choose: not one already chosen
 /// for it.
 pub(super) fn target_options<L: Layout>(
@@ -540,7 +544,7 @@ pub(super) fn target_options<L: Layout>(
     let entry = top(s);
     let spec = &specs(t, entry)[c.spec.index()];
     let itself = Itself::top(entry);
-    let mut set = candidates(s, t, spec, c.player, itself, entry.x, source_of(entry));
+    let mut set = entry_candidates(s, t, entry, spec, itself);
     for &target in entry.targets.iter().filter(|x| x.spec() == c.spec) {
         set.remove(target);
     }

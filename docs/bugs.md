@@ -15,7 +15,8 @@ fixed in the same session. Newest first.
   abilities keep their wording for the stack. The regression in
   `tests/grants.rs` changes the same word on the grantor and on the holder,
   checks mana, targeting, and the static effect, and resolves a trigger after
-  its grantor leaves. [Fixing commit](https://github.com/thurn/beryl/commit/9955ca069fd692d12e2f2b77b1481a5435c8124d).
+  its grantor leaves.
+  [Fixing commit](https://github.com/thurn/beryl/commit/9955ca069fd692d12e2f2b77b1481a5435c8124d).
 
 - **A spell could be ruled unpayable when one mana ability made more than 255
   mana of a kind.** The rich mana solver treated overflow while combining the
