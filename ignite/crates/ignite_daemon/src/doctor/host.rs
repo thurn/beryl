@@ -103,3 +103,33 @@ impl Host for NativeHost {
         path.exists()
     }
 }
+
+/// Reports the volume that holds the daemon's state independently of the build trees.
+pub(super) fn state_disk_finding(host: &dyn Host, home: &Path) -> super::Finding {
+    let Some(space) = host.disk_space(home) else {
+        return super::Finding::warning(
+            "state disk",
+            format!(
+                "cannot read available space and capacity for {}.",
+                home.display()
+            ),
+            "check that the volume holding Ignite's home is mounted and accessible",
+        );
+    };
+    let gib = ignite_core::capacity::BYTES_PER_GIB as f64;
+    let text = format!(
+        "{:.1} GiB available of {:.1} GiB ({}).",
+        space.available as f64 / gib,
+        space.total as f64 / gib,
+        home.display()
+    );
+    if space.total == 0 || u128::from(space.available) * 10 < u128::from(space.total) {
+        super::Finding::warning(
+            "state disk",
+            text,
+            "free space on the volume holding Ignite's home",
+        )
+    } else {
+        super::Finding::ok("state disk", text)
+    }
+}

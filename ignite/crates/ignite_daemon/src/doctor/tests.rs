@@ -9,6 +9,7 @@ use super::*;
 struct FakeHost {
     existing: Vec<PathBuf>,
     free_gb: u64,
+    state_space: Option<ignite_os::system::DiskSpace>,
     tools: Vec<&'static str>,
 }
 
@@ -25,7 +26,10 @@ impl Host for FakeHost {
     fn disk_free_gb(&self, _path: &Path) -> Option<u64> {
         Some(self.free_gb)
     }
-    fn disk_space(&self, _path: &Path) -> Option<ignite_os::system::DiskSpace> {
+    fn disk_space(&self, path: &Path) -> Option<ignite_os::system::DiskSpace> {
+        if path == Path::new("/state") {
+            return self.state_space;
+        }
         let gb = ignite_core::capacity::BYTES_PER_GB;
         Some(ignite_os::system::DiskSpace {
             total: 1000 * gb,
@@ -113,6 +117,10 @@ fn healthy_host() -> FakeHost {
         .map(PathBuf::from)
         .to_vec(),
         free_gb: 500,
+        state_space: Some(ignite_os::system::DiskSpace {
+            total: 1000 * ignite_core::capacity::BYTES_PER_GIB,
+            available: 500 * ignite_core::capacity::BYTES_PER_GIB,
+        }),
 
         tools: vec!["git", "cargo"],
     }
@@ -122,6 +130,7 @@ fn diagnose_with(host: &FakeHost, hub: &FakeHub, trees: &FakeTrees) -> Vec<Findi
     diagnose(&DoctorInput {
         config: &config(),
         repo: Path::new("/repo"),
+        state_home: Path::new("/state"),
         host,
         trees,
         hub,
@@ -156,6 +165,7 @@ fn diagnose_with_probe(probe: &dyn listener::WriteProbe) -> Vec<Finding> {
     diagnose(&DoctorInput {
         config: &config(),
         repo: Path::new("/repo"),
+        state_home: Path::new("/state"),
         host: &healthy_host(),
         trees: &all_trees(),
         hub: &FakeHub::default(),
@@ -219,6 +229,7 @@ fn doctor_does_not_probe_a_hub_it_cannot_reach() {
     let findings = diagnose(&DoctorInput {
         config: &config(),
         repo: Path::new("/repo"),
+        state_home: Path::new("/state"),
         host: &healthy_host(),
         trees: &all_trees(),
         hub: &hub,
@@ -272,6 +283,7 @@ fn doctor_warns_when_a_configured_provider_has_no_model_tiers() {
     let findings = diagnose(&DoctorInput {
         config: &config,
         repo: Path::new("/repo"),
+        state_home: Path::new("/state"),
         host: &healthy_host(),
         trees: &all_trees(),
         hub: &FakeHub::default(),
@@ -305,6 +317,7 @@ fn doctor_warns_when_a_configured_cli_program_is_missing_from_the_path() {
     let findings = diagnose(&DoctorInput {
         config: &config,
         repo: Path::new("/repo"),
+        state_home: Path::new("/state"),
         host: &healthy_host(),
         trees: &all_trees(),
         hub: &FakeHub::default(),
@@ -385,6 +398,7 @@ fn doctor_counts_present_trees() {
     let findings = diagnose(&DoctorInput {
         config: &config,
         repo: Path::new("/repo"),
+        state_home: Path::new("/state"),
         host: &host,
         trees: &trees,
         hub: &FakeHub::default(),
@@ -615,6 +629,7 @@ fn doctor_warns_about_directories_under_the_trees_folder_it_does_not_own() {
     let findings = diagnose(&DoctorInput {
         config: &config(),
         repo: Path::new("/repo"),
+        state_home: Path::new("/state"),
         host: &healthy_host(),
         trees: &source,
         hub: &FakeHub::default(),
@@ -755,4 +770,38 @@ fn doctor_warns_when_a_new_program_waits_for_a_security_scan() {
 fn the_scanning_probe_reports_a_finding_on_macos() {
     let finding = scanning::finding().expect("cc builds the probe");
     assert_eq!(finding.label, "scanning");
+}
+
+#[test]
+fn state_disk_is_measured_independently_of_the_tree_disk() {
+    let mut host = healthy_host();
+    let gib = ignite_core::capacity::BYTES_PER_GIB;
+    host.state_space = Some(ignite_os::system::DiskSpace {
+        total: 75 * gib,
+        available: 21 * gib / 10,
+    });
+    let findings = diagnose_with(&host, &FakeHub::default(), &all_trees());
+    let state = findings.iter().find(|f| f.label == "state disk").unwrap();
+    assert!(
+        state.warning && state.text.contains("2.1 GiB available of 75.0 GiB"),
+        "{state:?}"
+    );
+    let tree = findings.iter().find(|f| f.label == "disk").unwrap();
+    assert!(tree.ok && tree.text.contains("500 GB free"), "{tree:?}");
+
+    host.state_space = Some(ignite_os::system::DiskSpace {
+        total: 10 * gib,
+        available: gib,
+    });
+    let findings = diagnose_with(&host, &FakeHub::default(), &all_trees());
+    let state = findings.iter().find(|f| f.label == "state disk").unwrap();
+    assert!(state.ok && !state.warning, "{state:?}");
+
+    host.state_space = None;
+    let findings = diagnose_with(&host, &FakeHub::default(), &all_trees());
+    let state = findings.iter().find(|f| f.label == "state disk").unwrap();
+    assert!(
+        state.warning && state.text.contains("cannot read"),
+        "{state:?}"
+    );
 }

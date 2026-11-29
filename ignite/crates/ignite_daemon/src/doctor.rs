@@ -384,6 +384,7 @@ impl Finding {
 pub struct DoctorInput<'a> {
     pub config: &'a Config,
     pub repo: &'a Path,
+    pub state_home: &'a Path,
     pub host: &'a dyn Host,
     pub trees: &'a dyn TreeSource,
     pub hub: &'a dyn ignite_core::traits::Hub,
@@ -496,6 +497,7 @@ pub fn diagnose(input: &DoctorInput) -> Vec<Finding> {
     ));
 
     trees::findings(input, derived.landing_trees, &mut findings);
+    findings.push(host::state_disk_finding(input.host, input.state_home));
     family_findings(input, machine, &mut findings);
     findings
 }
@@ -679,9 +681,11 @@ impl Verb for DoctorVerb {
             dir,
             own: self.own_trees.clone(),
         };
+        let state_home = crate::update::Home::from_env().root;
         let input = DoctorInput {
             config: &ctx.config,
             repo: &ctx.repo,
+            state_home: &state_home,
             host: &NativeHost,
             trees: &trees,
             hub: ctx.hub.as_ref(),
