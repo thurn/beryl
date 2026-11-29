@@ -137,8 +137,11 @@ impl Host for TestHost {
     fn ticket_work_wait(&self) -> f64 {
         0.0
     }
-    fn holders(&self) -> BTreeMap<SessionId, TicketId> {
-        lock(&self.holders).clone()
+    fn ticket_holders(&self) -> Vec<(SessionId, TicketId)> {
+        lock(&self.holders).clone().into_iter().collect()
+    }
+    fn stop_ticket_work(&self, _session: &SessionId, _ticket: &TicketId) -> Result<()> {
+        Ok(())
     }
     fn command(&self, _session: &SessionId) -> Option<SessionCommand> {
         None

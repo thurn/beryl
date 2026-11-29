@@ -9,7 +9,7 @@ use ignite_core::time::Timestamp;
 
 use super::cli_tests::cli;
 use super::tests::{Rig, lock, rig, session, ticket_id};
-use super::{SessionCommand, shed::AUTOMATIC};
+use super::{Host, RunningVerb, SessionCommand, shed::AUTOMATIC};
 use crate::server::Verb as _;
 
 fn worker(n: usize) -> String {
@@ -199,6 +199,58 @@ fn a_worker_blocked_in_wait_is_shed_without_its_help() {
             .iter()
             .any(|(s, text)| *s == blocked && text.contains("shed")),
         "its `ignite wait` ended: {interrupts:?}"
+    );
+}
+
+#[test]
+fn shedding_one_desktop_ticket_leaves_its_sessions_other_tree_and_landing_alone() {
+    let rig = rig(&[]);
+    let pool = cli(&rig, 8);
+    let desktop = session("local_desktop");
+    let newest = ticket_id("T.1");
+    let landing = ticket_id("T.2");
+    let holdings = BuildHoldings {
+        limit: 1,
+        tickets: [&newest, &landing]
+            .into_iter()
+            .map(|ticket| {
+                rig.hold(desktop.as_str(), ticket.as_str());
+                HeldBuild {
+                    ticket: ticket.clone(),
+                    session: Some(desktop.clone()),
+                    since: None,
+                    master_blocker: false,
+                }
+            })
+            .collect(),
+    };
+    lock(&rig.host.verbs).insert(
+        desktop.clone(),
+        vec![RunningVerb {
+            verb: "land".to_owned(),
+            ticket: Some(landing.clone()),
+            handle: None,
+            started: Timestamp::from_millis(super::tests::START),
+            step: None,
+            declared_s: None,
+        }],
+    );
+    rig.headless_dispatch
+        .heard_builds(&rig.ctx, &reply(Some(holdings), None));
+
+    let reply = rig.pool(&["shed"], None);
+
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    assert_eq!(released(&rig), std::slice::from_ref(&newest));
+    assert_eq!(rig.host.ticket_holders(), [(desktop.clone(), landing)]);
+    assert_eq!(*lock(&rig.host.stopped_tickets), [(desktop, newest)]);
+    assert!(lock(&rig.host.stopped).is_empty());
+    assert!(lock(&rig.host.interrupts).is_empty());
+    assert!(lock(&rig.host.unsaved).is_empty());
+    assert!(pool.retired().is_empty());
+    assert_eq!(
+        rig.headless_dispatch.build_line().as_deref(),
+        Some("held 1 of limit 1 build tickets")
     );
 }
 

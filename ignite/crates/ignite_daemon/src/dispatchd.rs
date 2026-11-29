@@ -119,8 +119,12 @@ pub trait Host: Send + Sync {
     ) -> Option<ignite_core::dispatch_pressure::DispatchPressure> {
         None
     }
-    /// The ticket each session holds a build tree for.
-    fn holders(&self) -> BTreeMap<SessionId, TicketId>;
+    /// Every ticket with a local tree lease. A desktop session can hold multiple trees.
+    fn ticket_holders(&self) -> Vec<(SessionId, TicketId)>;
+    /// One ticket per session for worker tracking. Use `ticket_holders` to act on tree leases.
+    fn holders(&self) -> BTreeMap<SessionId, TicketId> {
+        self.ticket_holders().into_iter().collect()
+    }
     fn command(&self, session: &SessionId) -> Option<SessionCommand>;
     /// When a session that holds a ticket tree last ran a command, from a clock that is saved
     /// across daemon restarts. [`Host::command`] comes from memory, so it knows nothing of a
@@ -133,11 +137,12 @@ pub trait Host: Send + Sync {
     fn verb_finished(&self, _handle: &Handle) -> bool {
         false
     }
-    /// Asks every verb the session started that is still running to stop, and waits a short
-    /// while for them to finish. Returns a line for each verb, for the daemon log.
+    /// Asks each running verb in the session to stop and waits briefly for it to finish.
     fn stop_verbs(&self, _session: &SessionId) -> Vec<String> {
         Vec::new()
     }
+    /// Stops work in the selected tree before saving it. The session's other leases stay live.
+    fn stop_ticket_work(&self, session: &SessionId, ticket: &TicketId) -> Result<()>;
     /// Ends the session's `ignite wait` at once with `reply`. Returns whether it was waiting.
     fn interrupt(&self, session: &SessionId, reply: Reply) -> bool;
     /// Gives back the ticket of a session that is gone or idle, keeping its work.
@@ -204,6 +209,17 @@ pub trait Host: Send + Sync {
     fn ending_ticket(&self, session: &SessionId) -> bool {
         self.command(session)
             .is_some_and(|command| command.running && ends_ticket(&command.command))
+    }
+
+    /// A CLI turn can have one ticket. A desktop session can finish one ticket while the
+    /// daemon takes back another, so check the running verbs for the selected lease.
+    fn ending_lease(&self, session: &SessionId, ticket: &TicketId) -> bool {
+        if session.is_cli() {
+            return self.ending_ticket(session);
+        }
+        self.running_verbs(session)
+            .iter()
+            .any(|verb| verb.ticket.as_ref() == Some(ticket) && ends_ticket(&verb.verb))
     }
 }
 
@@ -295,6 +311,8 @@ pub struct HeadlessDispatch {
     cli: OnceLock<cli::CliMode>,
     /// One batch at a time may admit starts against local worker room.
     cli_calls_running: Mutex<()>,
+    /// Serializes local stop and shed requests when both name the same tree lease.
+    take_back_running: Mutex<()>,
 }
 
 /// The exit code for an error from the hub or the store.
@@ -329,6 +347,7 @@ impl HeadlessDispatch {
             saved: Mutex::default(),
             cli: OnceLock::new(),
             cli_calls_running: Mutex::default(),
+            take_back_running: Mutex::default(),
         }
     }
 

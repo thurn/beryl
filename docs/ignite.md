@@ -5010,25 +5010,24 @@ has held more than twice its limit for 5 minutes sheds down to the limit by
 itself. `ignite pool shed [--machine <name>] [--to <n>]`, for the operator,
 incident commanders and justiciars, sheds at once: on this machine, or on the
 named one at its next heartbeat. Shedding takes back the newest claims first and
-keeps tickets that are landing or hold master back. For each ticket, the daemon
-ends the worker's turn, stops its verbs, saves the tree's work on the remote,
-releases the ticket with a comment that says who shed it and why, and frees the
-worker's slot. The worker never has to cooperate, and a shed release does not
-count against the ticket. Each shed appears in the fleet's recent changes.
+keeps tickets that are landing or hold master back. The daemon stops the work,
+saves the tree on the remote, and releases the ticket with a comment that says
+who shed it and why. For a CLI worker, the daemon ends its turn and frees its
+slot. A desktop session can keep working in any other tree it holds. The worker
+never has to cooperate, and a shed release does not count against the ticket.
+Each shed appears in the fleet's recent changes.
 
 `ignite pool stop <ticket | session> -m <reason> [--discard] [--park]`, for the
 same people, ends one worker without its help: one that started on the wrong
-model, say, where `ignite tell` would rely on the worker to comply. The daemon
-that holds the worker's tree does what a shed does for one ticket: it ends the
-turn and frees the slot, stops the worker's verbs, ends any `ignite wait`, saves
-the tree's work on the remote, and releases the ticket with a comment that says
-who stopped the worker and why. When the worker runs on another machine, the hub
-keeps the order for the machine that holds the ticket and its next heartbeat
-reply carries it. `--discard` releases the tree without saving its work, and
-`--park` first sets the ticket's allocation to zero so that the pool does not
-hand it straight back out. A stop is refused while the worker is landing,
-releasing or closing its ticket, is not counted against the ticket, and appears
-in the fleet's recent changes.
+model, say, where `ignite tell` would rely on the worker to comply. It takes
+back one ticket as a shed would, and interrupts a CLI worker's `ignite wait`.
+Pass a ticket ID when a desktop session holds several tickets. When the tree is
+on another machine, the hub keeps the order for that machine and its next
+heartbeat reply carries it. `--discard` releases the selected tree without
+saving its work, and `--park` first sets the ticket's allocation to zero so that
+the pool does not hand it straight back out. A stop is refused while the worker
+is landing, releasing or closing its ticket, is not counted against the ticket,
+and appears in the fleet's recent changes.
 
 The hub stores versioned settings and an audit log. Each change records the
 actor, time, summary and resulting policy. A new database seeds the machines and

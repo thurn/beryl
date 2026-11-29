@@ -126,7 +126,7 @@ impl Trees {
     /// Asks each verb or prebuild still running from `tree` to stop, except the caller's own, and waits for
     /// each to end. A verb that refuses, or that has not ended within the wait, is an error, and
     /// the tree must not be freed: the next ticket would share it with that verb.
-    pub(super) fn stop_work(&self, tree: &TreeId) -> Result<()> {
+    pub(crate) fn stop_work(&self, tree: &TreeId) -> Result<()> {
         let own = crate::steps::current();
         let running: Vec<_> = self
             .inner

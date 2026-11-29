@@ -10,6 +10,8 @@
 //! releases the ticket with [`super::ReleaseCause::Stopped`], which the hub does not count
 //! against the ticket. The release comment says who stopped the worker and why, and the stop
 //! goes into the fleet's recent changes through `POST /shed/done`.
+//! For a desktop session the daemon stops work in the selected tree, and the session can
+//! continue in any other tree it holds.
 //!
 //! When the worker runs on another machine, `POST /stop` gives the order to the hub, which keeps
 //! it for the machine that holds the ticket until that machine's next heartbeat, whose reply
@@ -34,8 +36,8 @@ pub struct StopOrder {
 }
 
 impl StopOrder {
-    /// The release comment, which records on the ticket who stopped its worker and why. A
-    /// release that saves the work adds the saved branch after it.
+    /// The release comment records who stopped the work and why. A release that saves the
+    /// work adds the saved branch after it.
     #[must_use]
     pub fn comment(&self) -> String {
         let work = if self.discard {
@@ -49,9 +51,17 @@ impl StopOrder {
         } else {
             "."
         };
+        let action = if self.session.is_cli() {
+            format!("The worker {} was ended", self.session)
+        } else {
+            format!(
+                "The work on {} in session {} was stopped",
+                self.ticket, self.session
+            )
+        };
         format!(
-            "Stopped by {}: {reason}{stop} The worker {} was ended with `ignite pool stop`.{work}",
-            self.by, self.session
+            "Stopped by {}: {reason}{stop} {action} with `ignite pool stop`.{work}",
+            self.by
         )
     }
 }

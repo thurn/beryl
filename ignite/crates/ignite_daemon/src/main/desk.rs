@@ -448,7 +448,7 @@ impl Host for DaemonHost {
         Some(pressure)
     }
 
-    fn holders(&self) -> BTreeMap<SessionId, TicketId> {
+    fn ticket_holders(&self) -> Vec<(SessionId, TicketId)> {
         self.ticket_trees()
             .into_iter()
             .filter(|tree| tree.state == "leased")
@@ -542,6 +542,17 @@ impl Host for DaemonHost {
                 }
             })
             .collect()
+    }
+
+    fn stop_ticket_work(&self, session: &SessionId, ticket: &TicketId) -> Result<()> {
+        let lease = self.ticket_trees().into_iter().find(|tree| {
+            tree.state == "leased"
+                && tree.session.as_deref() == Some(session.as_str())
+                && tree.ticket.as_deref() == Some(ticket.as_str())
+        });
+        let lease = lease
+            .ok_or_else(|| Error::NotFound(format!("{session} holds no tree for {ticket}")))?;
+        self.trees.stop_work(&lease.tree)
     }
 
     fn verb_finished(&self, handle: &Handle) -> bool {

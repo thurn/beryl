@@ -2,11 +2,10 @@
 //! `ignite_core::protocol::hub::stop`).
 //!
 //! The daemon the command reaches finds the worker. When this machine holds the worker's tree,
-//! it ends the worker at once, as a shed does: the turn ends and the slot is freed, the verbs
-//! it started stop, an `ignite wait` it is blocked in ends, the tree's work is saved (unless
-//! discarded) and the ticket is released with [`ReleaseCause::Stopped`], which the hub does not
-//! count against the ticket. Otherwise it gives the order to the hub, and the machine that holds
-//! the ticket carries it out when its next heartbeat's reply carries it.
+//! it returns the ticket as a shed does, ending the CLI turn or stopping only the selected
+//! desktop ticket's commands. The tree's work is saved unless discarded, and the ticket is
+//! released with [`ReleaseCause::Stopped`], which the hub does not count against the ticket.
+//! Otherwise the hub sends the order to the machine holding the ticket on its next heartbeat.
 
 use ignite_core::ids::{MachineId, SessionId, TicketId};
 use ignite_core::protocol::hub::shed::ShedDone;
@@ -51,15 +50,19 @@ impl HeadlessDispatch {
     /// Finds the worker that `target` names: a session, or the ticket a session holds. A worker
     /// on this machine is found without the hub.
     pub fn stop_target(&self, ctx: &Context, target: &str) -> Result<StopTarget> {
-        let here = self
-            .host
-            .holders()
-            .into_iter()
-            .find(|(session, ticket)| session.as_str() == target || ticket.as_str() == target);
+        let holders = self.host.ticket_holders();
+        let by_ticket = holders.iter().find(|(_, ticket)| ticket.as_str() == target);
+        let mut by_session = holders
+            .iter()
+            .filter(|(session, _)| session.as_str() == target);
+        let here = by_ticket.or_else(|| by_session.next());
         if let Some((session, ticket)) = here {
+            if by_ticket.is_none() && by_session.next().is_some() {
+                return Err(ambiguous_session(target));
+            }
             return Ok(StopTarget {
-                ticket,
-                session,
+                ticket: ticket.clone(),
+                session: session.clone(),
                 elsewhere: None,
             });
         }
@@ -90,17 +93,6 @@ impl HeadlessDispatch {
     /// left alone, because its ticket is about to end anyway.
     pub fn stop_worker(&self, ctx: &Context, order: &StopOrder) -> Result<Vec<String>> {
         let (ticket, session) = (&order.ticket, &order.session);
-        if self.host.holders().get(session) != Some(ticket) {
-            return Err(Error::NotFound(format!(
-                "{session} holds no tree for {ticket} on this machine"
-            )));
-        }
-        if self.host.ending_ticket(session) {
-            return Err(Error::Conflict(format!(
-                "{session} is landing, releasing or closing {ticket} now, so it was left to \
-                 finish"
-            )));
-        }
         let reason = order.comment();
         let back = TakeBack {
             told: format!("refused  you were stopped: {reason}"),
@@ -116,6 +108,11 @@ impl HeadlessDispatch {
         } else {
             "its work is saved"
         };
+        let stopped = if session.is_cli() {
+            "its turn ended"
+        } else {
+            "its ticket commands ended"
+        };
         let done = ShedDone {
             machine: ctx.machine.clone(),
             summary: format!(
@@ -130,7 +127,7 @@ impl HeadlessDispatch {
             ));
         }
         let mut lines = vec![format!(
-            "stopped  {session}: its turn ended, {work} and {ticket} is open"
+            "stopped  {session} on {ticket}: {stopped}, {work} and the ticket is open"
         )];
         lines.extend(notes);
         Ok(lines)
@@ -178,19 +175,26 @@ fn held_at_hub(ctx: &Context, target: &str) -> Result<Ticket> {
         assignee: Some(target.to_owned()),
         ..TicketQuery::default()
     };
-    ctx.hub
-        .tickets(&query)?
-        .into_iter()
-        .find(|ticket| {
-            ticket
-                .session
-                .as_ref()
-                .is_some_and(|s| s.as_str() == target)
-        })
-        .ok_or_else(|| {
-            Error::NotFound(format!(
-                "no worker holds a ticket or session named {target}; `ignite pool list` shows \
+    let mut held = ctx.hub.tickets(&query)?.into_iter().filter(|ticket| {
+        ticket
+            .session
+            .as_ref()
+            .is_some_and(|s| s.as_str() == target)
+    });
+    let ticket = held.next().ok_or_else(|| {
+        Error::NotFound(format!(
+            "no worker holds a ticket or session named {target}; `ignite pool list` shows \
                  this machine's workers"
-            ))
-        })
+        ))
+    })?;
+    if held.next().is_some() {
+        return Err(ambiguous_session(target));
+    }
+    Ok(ticket)
+}
+
+fn ambiguous_session(target: &str) -> Error {
+    Error::Conflict(format!(
+        "{target} holds multiple tickets. Pass the ticket ID to stop."
+    ))
 }

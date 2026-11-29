@@ -355,6 +355,22 @@ fn take(
     now: Timestamp,
 ) -> Result<TicketBrief, Response> {
     let id = claim.ticket.as_str();
+    // A CLI slot can resume only its one ticket. Desktop sessions can work from several trees.
+    if claim.session.is_cli()
+        && tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM tickets
+                 WHERE status = 'in_progress' AND assignee = ?1 AND id != ?2)",
+                params![claim.session.as_str(), id],
+                |row| row.get::<_, bool>(0),
+            )
+            .map_err(sql_failure)?
+    {
+        return Err(conflict(
+            "This CLI session already holds another ticket",
+            None,
+        ));
+    }
     set_columns(
         tx,
         id,

@@ -6,11 +6,13 @@
 //! machine has held more than twice its limit for five minutes, the daemon sheds down to the
 //! limit by itself, and `ignite pool shed` sheds at once. For each ticket shed, newest claim
 //! first, the daemon does on the worker's behalf what `ignite release` does: it ends the
-//! worker's turn, stops the verbs it started, ends any `ignite wait` it is blocked in, saves the
-//! tree's work on the remote, releases the tree and returns the ticket to open with a comment
-//! that says who shed it and why. The worker's slot is freed, so the session ends. Nothing
+//! CLI turn and its waits, or stops only the selected ticket's commands for a desktop session.
+//! It saves the tree's work on the remote, releases the tree and returns the ticket to open
+//! with a comment that says who shed it and why. The CLI worker's slot is freed. Nothing
 //! waits for the worker, which is what failed when an incident commander had to tell each
 //! worker to release its ticket and several could not read the order.
+
+use std::sync::PoisonError;
 
 use ignite_core::ids::{SessionId, TicketId};
 use ignite_core::protocol::client::{Exit, Reply};
@@ -125,13 +127,12 @@ impl HeadlessDispatch {
             ));
         };
         let to = to.unwrap_or(holdings.limit);
-        let holders = self.host.holders();
-        // A ticket this machine holds no tree for cannot be shed here, and one whose worker is
-        // landing, releasing or closing it is about to end anyway.
+        let holders = self.host.ticket_holders();
         let picked: Vec<(TicketId, SessionId)> = holdings
             .to_shed(to, |held| {
                 held.session.as_ref().is_none_or(|session| {
-                    holders.get(session) != Some(&held.ticket) || self.host.ending_ticket(session)
+                    self.check_take_back(&holders, session, &held.ticket)
+                        .is_err()
                 })
             })
             .into_iter()
@@ -182,10 +183,32 @@ impl HeadlessDispatch {
         self.take_back(session, ticket, &back, notes)
     }
 
-    /// Takes one ticket back without the worker's help, for a shed or `ignite pool stop`. The
-    /// turn ends first and the slot is freed, so the worker cannot start another command
-    /// meanwhile. Then the verbs it started stop, an `ignite wait` it is blocked in ends with
-    /// `back.told`, and the ticket is released with `back.reason` as its comment.
+    fn check_take_back(
+        &self,
+        holders: &[(SessionId, TicketId)],
+        session: &SessionId,
+        ticket: &TicketId,
+    ) -> Result<()> {
+        if !holders.iter().any(|(s, t)| s == session && t == ticket) {
+            return Err(Error::NotFound(format!(
+                "{session} holds no tree for {ticket} on this machine"
+            )));
+        }
+        if session.is_cli() && holders.iter().any(|(s, t)| s == session && t != ticket) {
+            return Err(Error::Conflict(format!(
+                "{session} holds another ticket and must continue it, so its turn was left running"
+            )));
+        }
+        if self.host.ending_lease(session, ticket) {
+            return Err(Error::Conflict(format!(
+                "{session} is landing, releasing or closing {ticket} now, so it was left to finish"
+            )));
+        }
+        Ok(())
+    }
+
+    /// Takes one ticket back. A CLI worker's turn and waits end first. A desktop session
+    /// continues using its other trees, and waits on verbs here get those verbs' replies.
     pub(super) fn take_back(
         &self,
         session: &SessionId,
@@ -193,14 +216,21 @@ impl HeadlessDispatch {
         back: &TakeBack<'_>,
         notes: &mut Vec<String>,
     ) -> Result<()> {
-        if let Some(cli) = self.cli.get()
-            && let Err(error) = cli.pool.retire(session)
-        {
-            notes.push(format!("warning  {session}'s turn was not ended: {error}"));
+        let _running = self
+            .take_back_running
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        self.check_take_back(&self.host.ticket_holders(), session, ticket)?;
+        if session.is_cli() {
+            if let Some(cli) = self.cli.get() {
+                cli.pool.retire(session)?;
+            }
+            notes.extend(self.host.stop_verbs(session));
+            self.host
+                .interrupt(session, Reply::text(Exit::Conflict, back.told.clone()));
+        } else {
+            self.host.stop_ticket_work(session, ticket)?;
         }
-        notes.extend(self.host.stop_verbs(session));
-        self.host
-            .interrupt(session, Reply::text(Exit::Conflict, back.told.clone()));
         if back.discard {
             self.host
                 .release_unsaved(session, ticket, back.reason, back.cause)
@@ -214,9 +244,11 @@ impl HeadlessDispatch {
     pub(super) fn forget_taken(&self, released: &[(TicketId, SessionId)]) {
         let mut state = self.state();
         for (ticket, session) in released {
-            state.held.remove(session);
-            state.stalls.remove(session);
-            state.waiting.remove(session);
+            if state.held.get(session) == Some(ticket) {
+                state.held.remove(session);
+                state.stalls.remove(session);
+                state.waiting.remove(session);
+            }
             if let Some(builds) = state.builds.as_mut() {
                 builds.tickets.retain(|held| &held.ticket != ticket);
             }

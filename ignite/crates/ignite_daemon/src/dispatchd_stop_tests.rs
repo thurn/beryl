@@ -7,9 +7,9 @@ use ignite_core::protocol::hub::{HeartbeatReply, ReleaseCause};
 use ignite_core::protocol::tickets::Operation;
 use ignite_core::time::Timestamp;
 
-use super::SessionCommand;
 use super::cli_tests::cli;
 use super::tests::{Rig, detail, lock, rig, session, ticket_id};
+use super::{Host, SessionCommand};
 use crate::server::Verb as _;
 
 const WORKER: &str = "cli-claude-00000001";
@@ -122,6 +122,52 @@ fn discarding_releases_without_saving_and_park_sets_the_allocation_to_zero() {
         })
     });
     assert!(parked, "{:?}", rig.hub.batches());
+}
+
+#[test]
+fn stopping_a_desktop_ticket_by_id_preserves_the_other_trees_work() {
+    let rig = rig(&[]);
+    let pool = cli(&rig, 8);
+    let desktop = "local_desktop";
+    rig.hold(desktop, "T.1");
+    rig.hold(desktop, "T.2");
+
+    let ambiguous = rig.pool(&["stop", desktop, "-m", "wrong ticket"], None);
+    assert_eq!(ambiguous.exit, Exit::Conflict, "{}", ambiguous.text);
+    assert!(ambiguous.text.contains("Pass the ticket ID"));
+    assert!(released(&rig).is_empty());
+
+    let reply = rig.pool(&["stop", "T.1", "--discard", "-m", "wrong ticket"], None);
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    assert!(reply.text.contains("its ticket commands ended"));
+    assert_eq!(released(&rig), [ticket_id("T.1")]);
+    assert_eq!(*lock(&rig.host.unsaved), [ticket_id("T.1")]);
+    assert_eq!(
+        rig.host.ticket_holders(),
+        [(session(desktop), ticket_id("T.2"))]
+    );
+    assert_eq!(
+        *lock(&rig.host.stopped_tickets),
+        [(session(desktop), ticket_id("T.1"))]
+    );
+    assert!(lock(&rig.host.stopped).is_empty());
+    assert!(lock(&rig.host.interrupts).is_empty());
+    assert!(pool.retired().is_empty());
+}
+
+#[test]
+fn a_cli_turn_with_two_legacy_claims_is_left_running() {
+    let rig = rig(&[]);
+    let pool = cli(&rig, 8);
+    rig.hold(WORKER, "T.1");
+    rig.hold(WORKER, "T.2");
+
+    let reply = rig.pool(&["stop", "T.1", "-m", "wrong ticket"], None);
+
+    assert_eq!(reply.exit, Exit::Conflict, "{}", reply.text);
+    assert!(reply.text.contains("holds another ticket"));
+    assert!(released(&rig).is_empty());
+    assert!(pool.retired().is_empty());
 }
 
 #[test]

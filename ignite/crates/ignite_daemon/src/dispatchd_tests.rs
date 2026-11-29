@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use ignite_core::config::Config;
@@ -20,7 +21,7 @@ pub(super) struct FakeHost {
     admit: Mutex<f64>,
     pub(super) waited: Mutex<f64>,
     pub(super) cpu_percent: Mutex<Option<u32>>,
-    holders: Mutex<BTreeMap<SessionId, TicketId>>,
+    holders: Mutex<BTreeSet<(SessionId, TicketId)>>,
     pub(super) commands: Mutex<BTreeMap<SessionId, SessionCommand>>,
     pub(super) quiet: Mutex<BTreeMap<SessionId, Timestamp>>,
     pub(super) verbs: Mutex<BTreeMap<SessionId, Vec<RunningVerb>>>,
@@ -35,6 +36,7 @@ pub(super) struct FakeHost {
     pub(super) unsaved: Mutex<Vec<TicketId>>,
     /// Each session whose running verbs were told to stop.
     pub(super) stopped: Mutex<Vec<SessionId>>,
+    pub(super) stopped_tickets: Mutex<Vec<(SessionId, TicketId)>>,
     /// Every release fails, as one at the hub does when the hub is unreachable.
     pub(super) fail_release: Mutex<bool>,
     /// Each session's title in the desktop app; a session missing here has none that can be read.
@@ -86,8 +88,8 @@ impl Host for FakeHost {
         *lock(&self.worker_capacity)
     }
 
-    fn holders(&self) -> BTreeMap<SessionId, TicketId> {
-        lock(&self.holders).clone()
+    fn ticket_holders(&self) -> Vec<(SessionId, TicketId)> {
+        lock(&self.holders).iter().cloned().collect()
     }
 
     fn command(&self, session: &SessionId) -> Option<SessionCommand> {
@@ -109,6 +111,11 @@ impl Host for FakeHost {
     fn stop_verbs(&self, session: &SessionId) -> Vec<String> {
         lock(&self.stopped).push(session.clone());
         Vec::new()
+    }
+
+    fn stop_ticket_work(&self, session: &SessionId, ticket: &TicketId) -> Result<()> {
+        lock(&self.stopped_tickets).push((session.clone(), ticket.clone()));
+        Ok(())
     }
 
     fn interrupt(&self, session: &SessionId, reply: Reply) -> bool {
@@ -139,8 +146,8 @@ impl Host for FakeHost {
 
     /// Saving frees the session's tree, as the real one does.
     fn free_lost(&self, session: &SessionId, ticket: &TicketId) -> Result<Option<String>> {
-        let held = lock(&self.holders).remove(session);
-        Ok((held.as_ref() == Some(ticket)).then(|| format!("saved/{ticket}")))
+        let held = lock(&self.holders).remove(&(session.clone(), ticket.clone()));
+        Ok(held.then(|| format!("saved/{ticket}")))
     }
 
     /// Releasing frees the session's tree, as the real release does.
@@ -155,7 +162,7 @@ impl Host for FakeHost {
             return Err(Error::Unreachable("the hub is away".to_owned()));
         }
         lock(&self.release_reasons).push((reason.to_owned(), cause));
-        lock(&self.holders).remove(session);
+        lock(&self.holders).remove(&(session.clone(), ticket.clone()));
         lock(&self.releases).push((session.clone(), ticket.clone()));
         Ok(())
     }
@@ -325,11 +332,11 @@ impl Rig {
     }
 
     pub(super) fn hold(&self, worker: &str, ticket: &str) {
-        lock(&self.host.holders).insert(session(worker), ticket_id(ticket));
+        lock(&self.host.holders).insert((session(worker), ticket_id(ticket)));
     }
 
     pub(super) fn finish(&self, worker: &str) {
-        lock(&self.host.holders).remove(&session(worker));
+        lock(&self.host.holders).retain(|(holder, _)| holder.as_str() != worker);
     }
 
     pub(super) fn state_of(&self, worker: &str) -> String {

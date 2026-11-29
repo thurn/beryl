@@ -10,8 +10,8 @@
 //! Each heartbeat reply that answers a machine sample carries the machine's [`BuildHoldings`].
 //! The daemon sheds down to the limit by itself once it has held more than [`AUTO_SHED_FACTOR`]
 //! times its limit for [`AUTO_SHED_AFTER_S`] seconds, and `ignite pool shed` sheds at once.
-//! Shedding a ticket stops the worker's running commands, saves its tree's work on the remote,
-//! releases the ticket with [`super::ReleaseCause::Shed`] and ends the worker's session, so the
+//! Shedding a ticket stops its running commands, saves its tree's work on the remote,
+//! releases the ticket with [`super::ReleaseCause::Shed`] and ends a CLI worker's session, so the
 //! worker never has to cooperate.
 
 use serde::{Deserialize, Serialize};
