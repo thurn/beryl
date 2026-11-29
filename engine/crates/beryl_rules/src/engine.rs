@@ -105,7 +105,7 @@ fn replay_paused<'a, L: Layout>(
         | Pending::EnterChoosing { .. }
         | Pending::ManaColor { .. }
         | Pending::Outlet { .. }
-        | Pending::ManaType { .. }
+        | Pending::ManaType(_)
         | Pending::ManaPrice { .. }
         | Pending::Companion { .. }
         | Pending::CompanionPayment { .. }

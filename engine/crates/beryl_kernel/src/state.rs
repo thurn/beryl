@@ -21,7 +21,8 @@ pub use crate::object::{
 };
 pub use crate::pending::{
     CastKind, CastStep, Casting, DamageDivision, DamageShare, FaceUpPayment, LethalAssignment,
-    PayingObjects, Pending, Resolving, hidden_pick_answer, hidden_pick_of,
+    ManaProduction, ManaType, PayingObjects, Pending, Resolving, hidden_pick_answer,
+    hidden_pick_of,
 };
 pub use crate::player::{ManaPool, MulliganStatus, Player};
 pub use crate::stack::{

@@ -2970,6 +2970,142 @@ static TEST_U_SPELL: CardDef = CardDef {
     tokens: &[],
 };
 
+const WHITE_OR_BLUE: u8 = (1 << ManaColor::White.index()) | (1 << ManaColor::Blue.index());
+
+static TEST_FILTER_LAND: CardDef = CardDef {
+    name: "Test Filter Land",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::LAND,
+        abilities: &[
+            Ability::tap_for_mana(beryl_card::ManaSet::one(ManaColor::Colorless)),
+            Ability::mana_of(
+                Cost::of(beryl_card::mana("{W/U}"), &[CostPart::TAP]),
+                &[beryl_card::Term::each_of(WHITE_OR_BLUE, 2)],
+            ),
+        ],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+#[test]
+fn filter_land_offers_plain_mana_and_each_kind_of_priced_mana_at_priority() {
+    static CARDS: CardTable = CardTable::new(&[&LAND, &TEST_FILTER_LAND]);
+    let mut g = Game::with(
+        &CARDS,
+        &[(36, LAND.name), (4, TEST_FILTER_LAND.name)],
+        Profile::EXACT,
+    );
+    let land = g.give(g.me, TEST_FILTER_LAND.name, Zone::Battlefield);
+    g.s.set_profile(Profile {
+        full_control: Some(g.me),
+        ..tapping(&g)
+    });
+    let plain = Opt::Activate {
+        slot: land,
+        ability: beryl_card::ObjectAbility::Own(beryl_card::AbilityIx::new(0)),
+    };
+    let priced = Opt::Activate {
+        slot: land,
+        ability: beryl_card::ObjectAbility::Own(beryl_card::AbilityIx::new(1)),
+    };
+    let initial = g.s;
+    assert!(!priority_options(&mut g).contains(&priced));
+    g.pick(plain);
+    assert!(tapped(&g, land));
+    assert_eq!(g.s.player(g.me).mana().amounts(), [0, 0, 0, 0, 0, 1]);
+
+    // White pays the price from the pool. Both payment profiles then ask for each unit.
+    for payment in [Payment::KeepMostPayable, Payment::Manual] {
+        for (first, second, expected) in [(0, 0, [2, 0]), (0, 1, [1, 1]), (1, 1, [0, 2])] {
+            g.s = initial;
+            g.s.set_profile(Profile {
+                payment,
+                ..g.s.profile()
+            });
+            g.s.add_mana(g.me, None, ManaColor::White, 1).unwrap();
+            g.pick(priced);
+            assert!(tapped(&g, land));
+            for n in [first, second] {
+                let d = g.current();
+                assert_eq!(d.kind, DecisionKind::ChooseObject);
+                assert_eq!(d.len(), 2);
+                g.pick(Opt::Number(n));
+            }
+            let [white, blue, ..] = g.s.player(g.me).mana().amounts();
+            assert_eq!([white, blue], expected);
+            assert_eq!(g.current().kind, DecisionKind::Priority);
+            assert_eq!(g.s.turn().priority(), g.me);
+        }
+    }
+}
+
+static TEST_UNIFORM_LAND: CardDef = CardDef {
+    name: "Test Uniform Land",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::LAND,
+        abilities: &[Ability::mana_of(
+            Cost::TAP,
+            &[
+                beryl_card::Term {
+                    uniform: true,
+                    ..beryl_card::Term::each_of(WHITE_OR_BLUE, 2)
+                },
+                beryl_card::Term::one(ManaColor::Green),
+            ],
+        )],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+#[test]
+fn uniform_priority_mana_continues_to_later_terms_and_triggered_mana() {
+    static CARDS: CardTable = CardTable::new(&[
+        &LAND,
+        &TEST_UNIFORM_LAND,
+        &TEST_MANA_REFLECTION,
+        &TEST_FLARE_CREATURE,
+    ]);
+    let mut g = Game::with(
+        &CARDS,
+        &[
+            (28, LAND.name),
+            (4, TEST_UNIFORM_LAND.name),
+            (4, TEST_MANA_REFLECTION.name),
+            (4, TEST_FLARE_CREATURE.name),
+        ],
+        Profile::EXACT,
+    );
+    let land = g.give(g.me, TEST_UNIFORM_LAND.name, Zone::Battlefield);
+    g.give(g.me, TEST_FLARE_CREATURE.name, Zone::Battlefield);
+    g.give(g.me, TEST_MANA_REFLECTION.name, Zone::Battlefield);
+    g.s.set_profile(Profile {
+        full_control: Some(g.me),
+        ..tapping(&g)
+    });
+    g.pick(Opt::Activate {
+        slot: land,
+        ability: beryl_card::ObjectAbility::Own(beryl_card::AbilityIx::new(0)),
+    });
+    let d = g.current();
+    assert_eq!(d.kind, DecisionKind::ChooseObject);
+    assert_eq!(d.len(), 2);
+    g.pick(Opt::Number(1)); // Choose blue once for both units.
+    assert_eq!(g.s.player(g.me).mana().amounts(), [0, 4, 0, 0, 2, 0]);
+
+    // The triggered ability offers only the two produced kinds and adds an undoubled unit.
+    let d = g.current();
+    assert_eq!(d.kind, DecisionKind::ChooseObject);
+    assert_eq!(d.len(), 2);
+    assert_eq!(d.candidates.option(crate::Choice(0)), Some(Opt::Number(1)));
+    g.pick(Opt::Number(4));
+    assert_eq!(g.s.player(g.me).mana().amounts(), [0, 4, 0, 0, 3, 0]);
+    assert_eq!(g.current().kind, DecisionKind::Priority);
+}
+
 /// `{U}, {T}: Add {W}{G}.`
 static TEST_U_TO_WG_SIGNET: CardDef = CardDef {
     name: "Test U-to-WG Signet",

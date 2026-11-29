@@ -13,6 +13,32 @@ use crate::ids::{Seat, SlotId};
 use crate::layout::{Layout, Queue, Small};
 use crate::state::State;
 
+/// The mana still to add from a tap for mana at priority.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ManaProduction {
+    pub ability: beryl_card::ObjectAbility,
+    pub terms: &'static [beryl_card::Term],
+    pub multiplier: u8,
+    pub fixed: [u8; 6],
+    pub type_produced: u8,
+    pub produced: u8,
+}
+
+/// A choice among the mana kinds an activated or triggered mana ability can add.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ManaType<L: Layout> {
+    pub slot: L::Slot,
+    pub player: Seat,
+    /// The offered kinds, a bit per mana color index.
+    pub kinds: u8,
+    /// The number of choices left for this term or for triggered additions.
+    pub remaining: u8,
+    /// The units of the chosen kind added by each answer.
+    pub per_choice: u8,
+    /// The rest of the activated ability, when this choice contributes to its product.
+    pub production: Option<ManaProduction>,
+}
+
 /// The step a spell's casting or an ability's activation has reached
 /// (see CR 601.2 and see CR 602.2). The spell or ability is already on top of the stack.
 /// Each step carries the data it needs.
@@ -445,15 +471,8 @@ pub enum Pending<L: Layout = Small> {
     ///
     /// [CR 731.3a]: https://yawgatog.com/resources/magic-rules/#R7313a
     ArrangePiles { group: Bitboard<L::Slot> },
-    /// A triggered mana ability ([`beryl_card::Added::TypeProduced`]) triggered on tapping `slot`
-    /// for mana that produced more than one type (`kinds`, bitmask of [`beryl_card::ManaColor`]
-    /// indices), so `player` chooses one of those types `remaining` times (see CR 605.1b).
-    ManaType {
-        slot: L::Slot,
-        player: Seat,
-        kinds: u8,
-        remaining: u8,
-    },
+    /// A mana ability that is resolving asks which kind of mana to add.
+    ManaType(ManaType<L>),
     /// The attackers are declared and tapped, and the active player pays `remaining`, what is
     /// left of the total cost to attack (see [CR 508.1h], see [CR 508.1i]), one plan or one
     /// source at a time. The attack is announced once it is all paid: this is the last step
@@ -523,12 +542,7 @@ impl<L: Layout> std::hash::Hash for Pending<L> {
                 (20_isize, player, remaining).hash(state);
             }
             Self::ArrangePiles { group } => (21_isize, group).hash(state),
-            Self::ManaType {
-                slot,
-                player,
-                kinds,
-                remaining,
-            } => (22_isize, slot, player, kinds, remaining).hash(state),
+            Self::ManaType(choice) => (22_isize, choice).hash(state),
             Self::PayingToAttack { remaining } => (23_isize, remaining).hash(state),
             Self::ManaPrice {
                 slot,
@@ -568,7 +582,7 @@ impl<L: Layout> Pending<L> {
             | Pending::EnterChoosing { .. }
             | Pending::ManaColor { .. }
             | Pending::Outlet { .. }
-            | Pending::ManaType { .. }
+            | Pending::ManaType(_)
             | Pending::ManaPrice { .. }
             | Pending::Companion { .. }
             | Pending::CompanionPayment { .. }

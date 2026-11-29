@@ -4,7 +4,7 @@
 
 use crate::bitboard::Bitboard;
 use crate::card::{
-    Ability, AbilityKind, Amount, ChosenKind, CostAction, CostPart, ManaColor, ManaCost, ManaSet,
+    Ability, AbilityKind, ChosenKind, CostAction, CostPart, ManaColor, ManaCost, ManaSet,
     ObjectAbility, Part, Prompt, Purpose, Timing,
 };
 use crate::decision::{Candidates, Decision, DecisionKind, OPTIONS, Opt};
@@ -12,10 +12,11 @@ use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue, index};
 use crate::profile::Payment;
-use crate::replacement::event::{self, Sink};
+use crate::replacement::event::Sink;
 use crate::state::{Pending, State};
 use crate::table::{
-    Capability, GameTable, is_instant_mana, is_outlet_mana, is_sacrificed, outlet_part,
+    Capability, GameTable, is_could_produce, is_instant_mana, is_outlet_mana, is_priced,
+    is_sacrificed, is_simple, outlet_part,
 };
 use beryl_kernel::chosen::ChosenValue;
 use beryl_kernel::reference::Permanent;
@@ -23,35 +24,27 @@ use beryl_kernel::reference::Permanent;
 use super::KINDS;
 use super::pay::{activate, activate_consuming};
 use super::pool::Funds;
+use super::production::activate_product;
 use super::remembered::{self, Paying};
 use super::solver::lowest_kind;
 use super::sources::{allowed, alternative_ability, can_tap, controlled, is_alternative, source};
 
-/// Whether `a` is a `{T}`-only multi-term or counted mana ability (`Ability::mana_of`), offered
-/// as `Opt::Activate` at priority when manual tapping is active.
-fn is_tap_multi_mana(a: &Ability) -> bool {
-    a.kind() == AbilityKind::Mana
-        && a.produces() == ManaSet::NONE
-        && a.timing() != Timing::AsInstant
-        && a.spend().is_none()
-        && a.cost().mana.is_zero()
-        && matches!(a.cost().parts(), [CostPart::This(CostAction::Tap)])
+/// A source with a priced ability or a dynamic choice of kinds offers its tap abilities
+/// individually. The solver's aggregate of plain mana can omit or conflate these abilities.
+#[cold]
+#[inline(never)]
+fn needs_ability_options<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
+    s.abilities(t, slot)
+        .any(|(_, a)| is_priced(a) || is_could_produce(a))
 }
 
-fn is_tap_multi_mana_now<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    player: Seat,
-    a: &Ability,
-    words: &crate::card::Words,
-) -> bool {
-    is_tap_multi_mana(a)
-        && allowed(s, t, a, player, words)
-        && (!crate::table::is_could_produce(a)
-            || super::changes::could_produce_of(s, t, player, a, words) == 0)
+/// An unrestricted tap ability offered by ability index because it has a product the
+/// plain mana options cannot express, or shares a source that needs individual options.
+fn is_tap_product(a: &Ability, individual: bool) -> bool {
+    is_simple(a) && a.timing() != Timing::AsInstant && (individual || a.produces() == ManaSet::NONE)
 }
 
-fn has_tap_multi_mana<L: Layout>(
+fn has_tap_product<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
@@ -61,8 +54,10 @@ fn has_tap_multi_mana<L: Layout>(
     if !can_tap(s, player, slot, d) {
         return false;
     }
-    s.abilities(t, slot)
-        .any(|(ability, a)| is_tap_multi_mana_now(s, t, player, a, &s.ability_words(slot, ability)))
+    let individual = needs_ability_options(s, t, slot);
+    s.abilities(t, slot).any(|(ability, a)| {
+        is_tap_product(a, individual) && allowed(s, t, a, player, &s.ability_words(slot, ability))
+    })
 }
 
 /// Whether `a` is a mana-priced mana ability whose non-mana cost is `{T}` alone (such as
@@ -161,13 +156,13 @@ pub(crate) fn standalone_options<L: Layout>(
         .filter(|&(slot, d)| {
             source(s, t, player, slot, d).is_some()
                 || (mana_changes && super::changes::standalone_kinds(s, t, player, slot, d) != 0)
-                || (rich && has_tap_multi_mana(s, t, player, slot, d))
+                || (rich && has_tap_product(s, t, player, slot, d))
                 || (priced && has_mana_priced(s, t, player, slot, d, &funds))
         })
         .map(|(slot, _)| slot)
         .collect();
     let sources = crate::engine::collapse(s, sources);
-    add_activations(s, t, player, out, sources);
+    add_activations::<L, true>(s, t, player, out, sources);
 }
 
 /// The mana abilities `player` may activate only while they have priority
@@ -233,11 +228,9 @@ fn list_instant_options<L: Layout>(
     })
 }
 
-/// Activates the mana ability `ability` of `permanent`, one activated only as an
-/// instant ([`is_instant_mana`]): at once if it makes one kind of mana, or once its
-/// controller has chosen the color of "any one color" ([`Pending::ManaColor`]). That color
-/// is chosen as the ability resolves, after its costs are paid, but here it is asked before
-/// anything is paid: what paying shows changes none of the colors the player may choose.
+/// Activates `ability` of `permanent` on its own at priority. An instant-only ability
+/// ([`is_instant_mana`]) that adds mana of any one color asks before paying its costs:
+/// what paying shows changes none of the colors the player may choose.
 pub(crate) fn begin_instant<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
@@ -262,8 +255,8 @@ pub(crate) fn begin_instant<L: Layout>(
     if t.can(Capability::PricedMana) && is_mana_priced(printed) {
         return begin_priced(s, t, sink, permanent, ability, printed);
     }
-    if printed.produces() == ManaSet::NONE {
-        return activate_multi_mana(s, t, sink, permanent, ability, printed);
+    if is_tap_product(printed, true) {
+        return activate_product(s, t, sink, permanent, ability, printed);
     }
     let (kinds, consume) = (printed.produces().colors, is_sacrificed(printed));
     if kinds.is_power_of_two() {
@@ -299,7 +292,7 @@ fn begin_priced<L: Layout>(
         );
         if let Some(plan) = plans.only() {
             super::pay(s, t, sink, player, price, exclude, plan, Paying::NOTHING)?;
-            return finish_priced_mana(s, t, sink, permanent, ability, printed);
+            return activate_product(s, t, sink, permanent, ability, printed);
         }
     }
     s.ask(Pending::ManaPrice {
@@ -308,27 +301,6 @@ fn begin_priced<L: Layout>(
         remaining: price,
     });
     Ok(())
-}
-
-/// Finishes activating a mana-priced mana ability whose price has already been paid.
-#[cold]
-#[inline(never)]
-fn finish_priced_mana<L: Layout>(
-    s: &mut State<L>,
-    t: &GameTable,
-    sink: &mut Sink<L>,
-    permanent: Permanent<L>,
-    ability: ObjectAbility,
-    printed: &'static Ability,
-) -> Result<(), Full> {
-    if printed.produces() != ManaSet::NONE && !printed.produces().colors.is_power_of_two() {
-        s.ask(Pending::ManaColor {
-            slot: permanent.slot(),
-            ability,
-        });
-        return Ok(());
-    }
-    activate_multi_mana(s, t, sink, permanent, ability, printed)
 }
 
 /// The question of paying `remaining` of a mana-priced mana ability activated at priority: a
@@ -432,7 +404,7 @@ pub(crate) fn pay_mana_price<L: Layout>(
             .find(|&(a, _)| a == ability)
             .map(|(_, a)| a)
             .expect("the mana ability being activated");
-        finish_priced_mana(s, t, sink, permanent, ability, printed)
+        activate_product(s, t, sink, permanent, ability, printed)
     } else {
         s.ask(Pending::ManaPrice {
             slot,
@@ -443,113 +415,6 @@ pub(crate) fn pay_mana_price<L: Layout>(
     }
 }
 
-/// Activates a `{T}`-only multi-term mana ability (`Ability::mana_of`) at priority, applying
-/// any live mana changes and asking `Pending::ManaType` if `Added::TypeProduced` triggered on a
-/// tap that produced more than one type of mana.
-#[cold]
-#[inline(never)]
-fn activate_multi_mana<L: Layout>(
-    s: &mut State<L>,
-    t: &GameTable,
-    sink: &mut Sink<L>,
-    permanent: Permanent<L>,
-    object_ability: ObjectAbility,
-    ability: &'static Ability,
-) -> Result<(), Full> {
-    let slot = permanent.slot();
-    let player = s.controller(slot);
-    let has_changes = t.can(Capability::ManaChanges) && s.has_mana_changes();
-    let changes = if has_changes {
-        super::changes::matching(s, t, slot)?
-    } else {
-        super::changes::MatchingChanges::default()
-    };
-    event::set_tapped(s, t, sink, permanent, true)?;
-    crate::coverage::hit(ability);
-    let source = Some(permanent.into());
-    let words = s.ability_words(slot, object_ability);
-    let mut produced_mask = 0u8;
-    for term in ability.product() {
-        let amount = if let Amount::Fixed(n) = term.amount {
-            n
-        } else {
-            crate::interpret::amount_through(s, t, slot, term.amount, Some(words))?
-        };
-        if amount == 0 {
-            continue;
-        }
-        let kinds = match term.kinds {
-            beryl_card::Kinds::Fixed(bits) => bits,
-            beryl_card::Kinds::CouldProduce(filter) => {
-                super::changes::could_produce(s, t, player, filter, &words)
-            }
-        };
-        if kinds == 0 {
-            continue;
-        }
-        let scaled = amount.checked_mul(changes.multiplier).ok_or(Full)?;
-        let kind = ManaColor::ALL[lowest_kind(kinds)];
-        produced_mask |= 1 << kind.index();
-        let added = s.add_mana(player, source, kind, scaled)?;
-        sink.note_from(source, added);
-    }
-    // Both kinds of triggered additions require the ability to produce mana (see CR 106.12a).
-    if has_changes && produced_mask != 0 {
-        super::changes::add_extra(s, sink, permanent, player, changes.fixed)?;
-        if changes.type_produced > 0 {
-            if produced_mask.is_power_of_two() {
-                let kind = ManaColor::ALL[lowest_kind(produced_mask)];
-                let added = s.add_mana(player, source, kind, changes.type_produced)?;
-                sink.note_from(source, added);
-            } else {
-                s.ask(Pending::ManaType {
-                    slot,
-                    player,
-                    kinds: produced_mask,
-                    remaining: changes.type_produced,
-                });
-            }
-        }
-    }
-    crate::continuous::layers::refresh(s, t, sink)
-}
-
-/// Adds one mana of the type chosen in answer to [`Pending::ManaType`], and asks again if more
-/// `Added::TypeProduced` triggers remain.
-pub(crate) fn choose_mana_type<L: Layout>(
-    s: &mut State<L>,
-    sink: &mut Sink<L>,
-    slot: L::Slot,
-    player: Seat,
-    kinds: u8,
-    remaining: u8,
-    opt: Option<Opt<L>>,
-) -> Result<(), Full> {
-    let color = match opt {
-        Some(Opt::Mana { color, .. }) => color,
-        other => {
-            let ChosenValue::Color(colors) =
-                crate::interpret::catalog::value(ChosenKind::Color, other)
-            else {
-                unreachable!("a mana type among the produced types");
-            };
-            ManaColor::ALL[lowest_kind(colors.0)]
-        }
-    };
-    let source = s.permanent_at(slot).map(Into::into);
-    let added = s.add_mana(player, source, color, 1)?;
-    sink.note_from(source, added);
-    if remaining > 1 {
-        s.ask(Pending::ManaType {
-            slot,
-            player,
-            kinds,
-            remaining: remaining - 1,
-        });
-    }
-    Ok(())
-}
-
 /// Activates the mana ability [`Pending::ManaColor`] asked about, of `permanent`, for the
 /// color the answer `opt` names.
 pub(crate) fn activate_chosen<L: Layout>(
@@ -557,7 +422,6 @@ pub(crate) fn activate_chosen<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     permanent: Permanent<L>,
-    ability: ObjectAbility,
     opt: Option<Opt<L>>,
 ) -> Result<(), Full> {
     let ChosenValue::Color(colors) = crate::interpret::catalog::value(ChosenKind::Color, opt)
@@ -565,36 +429,6 @@ pub(crate) fn activate_chosen<L: Layout>(
         unreachable!("a color among a color's candidates");
     };
     let color = ManaColor::ALL[lowest_kind(colors.0)];
-    if t.can(Capability::PricedMana) {
-        let slot = permanent.slot();
-        if let Some((_, printed)) = s
-            .abilities(t, slot)
-            .find(|&(a, printed)| a == ability && is_mana_priced(printed))
-        {
-            let player = s.controller(slot);
-            let has_changes = t.can(Capability::ManaChanges) && s.has_mana_changes();
-            let (multiplier, extra) = if has_changes {
-                let changes = super::changes::matching(s, t, slot)?;
-                (changes.multiplier, changes.add_for_single_color(color)?)
-            } else {
-                (1, [0; KINDS])
-            };
-            event::set_tapped(s, t, sink, permanent, true)?;
-            crate::coverage::hit(printed);
-            let scaled = printed
-                .produces()
-                .amount
-                .checked_mul(multiplier)
-                .ok_or(Full)?;
-            let source = Some(permanent.into());
-            let added = s.add_mana(player, source, color, scaled)?;
-            sink.note_from(source, added);
-            if has_changes {
-                super::changes::add_extra(s, sink, permanent, player, extra)?;
-            }
-            return crate::continuous::layers::refresh(s, t, sink);
-        }
-    }
     activate(s, t, sink, permanent, color)
 }
 
@@ -610,7 +444,13 @@ pub(crate) fn is_standalone_activate<L: Layout>(
     is_alternative(s, t, slot, ability)
         || (t.can_either(Capability::PricedMana, Capability::ManaChanges)
             && s.abilities(t, slot).any(|(a, printed)| {
-                a == ability && (is_tap_multi_mana(printed) || is_mana_priced(printed))
+                a == ability
+                    && (is_mana_priced(printed)
+                        || is_tap_product(
+                            printed,
+                            printed.produces() != ManaSet::NONE
+                                && needs_ability_options(s, t, slot),
+                        ))
             }))
 }
 
@@ -618,7 +458,22 @@ pub(crate) fn is_standalone_activate<L: Layout>(
 /// option of its own, which [`begin_instant`] activates rather than the casting steps: one
 /// activated only as an instant, a `{T}`-only multi-term or mana-priced mana ability, or one
 /// that sacrifices a source that also makes mana for {T} alone ([`is_alternative`]).
+#[inline]
 pub(crate) fn is_instant<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    ability: ObjectAbility,
+) -> bool {
+    (t.can_either(Capability::InstantMana, Capability::PricedMana)
+        || t.can_either(Capability::SacrificeAlternative, Capability::ManaChanges))
+        && is_priority_mana(s, t, slot, ability)
+}
+
+/// Checks the ability only in games that can offer one of these mana activations.
+#[cold]
+#[inline(never)]
+fn is_priority_mana<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     slot: L::Slot,
@@ -643,7 +498,7 @@ pub(crate) fn waterbend_mana_options<L: Layout>(
     out: &mut L::Queue<Opt<L>, OPTIONS>,
 ) {
     let sources = controlled(s, player).map(|(slot, _)| slot).collect();
-    add_activations(s, t, player, out, sources);
+    add_activations::<L, false>(s, t, player, out, sources);
 }
 
 /// Whether the untapped source `player` controls in `slot` makes mana for {T} alone and also
@@ -659,7 +514,7 @@ fn is_alternative_source<L: Layout>(
         && alternative_ability(s, t, slot).is_some()
 }
 
-fn add_activations<L: Layout>(
+fn add_activations<L: Layout, const AT_PRIORITY: bool>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
@@ -681,15 +536,26 @@ fn add_activations<L: Layout>(
         } else {
             0
         };
-        let extra_kinds = if mana_changes {
-            super::changes::standalone_kinds(s, t, player, slot, d)
+        let individual = AT_PRIORITY && rich && needs_ability_options(s, t, slot);
+        let plain = source(s, t, player, slot, d);
+        let kinds = if individual {
+            s.intrinsic_mana(t, slot)
+                | plain
+                    .filter(|&(.., consumed)| consumed)
+                    .map_or(0, |(kinds, ..)| kinds)
         } else {
-            0
-        };
-        if let Some(kinds) = source(s, t, player, slot, d)
-            .map(|(kinds, ..)| kinds | more)
-            .or(((more | extra_kinds) != 0).then_some(more | extra_kinds))
-        {
+            plain.map_or_else(
+                || {
+                    if mana_changes {
+                        super::changes::standalone_kinds(s, t, player, slot, d)
+                    } else {
+                        0
+                    }
+                },
+                |(kinds, ..)| kinds,
+            )
+        } | more;
+        if kinds != 0 && can_tap(s, player, slot, d) {
             for kind in (0..KINDS).filter(|&k| kinds & (1 << k) != 0) {
                 let option = Opt::Mana {
                     slot,
@@ -700,8 +566,16 @@ fn add_activations<L: Layout>(
         }
         if rich && can_tap(s, player, slot, d) {
             for (ability, a) in s.abilities(t, slot) {
+                if a.kind() != AbilityKind::Mana {
+                    continue;
+                }
                 let words = s.ability_words(slot, ability);
-                if is_tap_multi_mana_now(s, t, player, a, &words)
+                let tap_product = is_tap_product(a, individual)
+                    && allowed(s, t, a, player, &words)
+                    && (AT_PRIORITY
+                        || !is_could_produce(a)
+                        || super::changes::could_produce_of(s, t, player, a, &words) == 0);
+                if tap_product
                     || (priced && is_mana_priced_now(s, t, player, slot, a, &words, &funds))
                 {
                     out.push(Opt::Activate { slot, ability })?;

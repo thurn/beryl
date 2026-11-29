@@ -25,6 +25,7 @@ mod pay;
 mod pool;
 mod printed;
 mod priority;
+mod production;
 mod remembered;
 mod rich;
 mod solver;
@@ -45,10 +46,10 @@ pub(crate) use pay::{activate, pay};
 pub(crate) use pool::{Funds, payable, payable_without_outlets};
 pub use printed::{FixedPayment, FixedSource, FixedTap, fixed_payment};
 pub(crate) use priority::{
-    activate_chosen, begin_instant, choose_mana_type, instant_options, is_instant,
-    is_standalone_activate, mana_price_decision, pay_mana_price, standalone_options,
-    waterbend_mana_options,
+    activate_chosen, begin_instant, instant_options, is_instant, is_standalone_activate,
+    mana_price_decision, pay_mana_price, standalone_options, waterbend_mana_options,
 };
+pub(crate) use production::choose_mana_type;
 pub(crate) use remembered::{Paying, RESTRICTED, Restricted, restricted_sources};
 pub(crate) use rich::{Outlet, outlets};
 pub(crate) use solver::{PlanRef, Plans, plans, plans_accepting};

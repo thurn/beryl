@@ -417,17 +417,14 @@ impl<L: Layout> Relayout for Pending<L> {
                 ability,
                 paid: paid.map(slot),
             },
-            &Pending::ManaType {
-                slot: s,
-                player,
-                kinds,
-                remaining,
-            } => Pending::ManaType {
-                slot: slot(s),
-                player,
-                kinds,
-                remaining,
-            },
+            Pending::ManaType(choice) => Pending::ManaType(crate::state::ManaType {
+                slot: slot(choice.slot),
+                player: choice.player,
+                kinds: choice.kinds,
+                remaining: choice.remaining,
+                per_choice: choice.per_choice,
+                production: choice.production,
+            }),
             &Pending::ManaPrice {
                 slot: s,
                 ability,

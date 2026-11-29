@@ -35,6 +35,16 @@ fixed in the same session. Newest first.
   controller can cast a spell that costs `{G}`. The priority activation test in
   `beryl_rules/src/tests/payment.rs` checks the mana pool after the tap.
 
+- **Players could not choose which mana a filter land produced at priority.**
+  The standalone activation took the first kind from each product term. The
+  priority list also dropped a filter land's unpriced tap ability because the
+  plain solver skips sources with priced abilities. Each tap ability is now
+  offered separately on those sources, and the existing mana-choice prompt
+  carries the rest of the product through each answer. The priority payment
+  tests cover every split, single choices for uniform products, and the
+  triggered mana that follows. The Reflecting Pool rules-library scenario
+  verifies that a player can choose blue beside an Island and a Plains.
+
 - **A game could stall again after widening when it doubled counters.** A
   counter replacement still took a byte, so placing 432 counters returned `Full`
   in both layouts. Combat damage and trigger amounts also lost precision, and

@@ -112,12 +112,12 @@ pub(crate) fn decision<L: Layout>(
             ability,
             paid,
         } => mana::outlet_decision(s, t, slot, ability, paid),
-        Pending::ManaType {
+        Pending::ManaType(crate::state::ManaType {
             slot,
             player,
             kinds,
             ..
-        } => {
+        }) => {
             if kinds & (1 << crate::card::ManaColor::Colorless.index()) == 0 {
                 catalog::decision_among(
                     t,
@@ -418,12 +418,11 @@ pub(super) fn perform_machine<L: Layout>(
             x.events.leave();
             done
         }
-        Pending::ManaColor { slot, ability } => {
+        Pending::ManaColor { slot, .. } => {
             s.settle_question();
             act(s, &mut x.events, d.player, None);
             let source = s.permanent_at(slot).expect("the mana source asked about");
-            let done =
-                mana::activate_chosen(s, t, &mut x.events, source, ability, d.candidates.option(c));
+            let done = mana::activate_chosen(s, t, &mut x.events, source, d.candidates.option(c));
             x.events.leave();
             done
         }
@@ -459,23 +458,11 @@ pub(super) fn perform_machine<L: Layout>(
             x.events.leave();
             done
         }
-        Pending::ManaType {
-            slot,
-            player,
-            kinds,
-            remaining,
-        } => {
+        Pending::ManaType(choice) => {
             s.settle_question();
             act(s, &mut x.events, d.player, None);
-            let chosen = mana::choose_mana_type(
-                s,
-                &mut x.events,
-                slot,
-                player,
-                kinds,
-                remaining,
-                d.candidates.option(c),
-            );
+            let chosen =
+                mana::choose_mana_type(s, t, &mut x.events, choice, d.candidates.option(c));
             x.events.leave();
             chosen
         }

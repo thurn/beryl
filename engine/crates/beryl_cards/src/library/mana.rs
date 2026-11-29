@@ -457,6 +457,14 @@ pub const REFLECTING_POOL: &[Scenario] = &[
             ME.controls(props::VANILLA.card, 1),
             ME.tapped(names::REFLECTING_POOL, 3),
         ]),
+    Scenario::new("Reflecting Pool can float blue beside an Island and a Plains")
+        .battlefield(P0, &[names::REFLECTING_POOL, names::ISLAND, names::PLAINS])
+        .actions(&[
+            ME.activates(names::REFLECTING_POOL, 0),
+            ME.chooses_named("Blue"),
+            ME.mana(ManaColor::Blue, 1),
+            ME.mana(ManaColor::White, 0),
+        ]),
     Scenario::new("Two Reflecting Pools alone make nothing and may still be tapped")
         .battlefield(P0, &[names::REFLECTING_POOL, names::REFLECTING_POOL])
         .actions(&[
