@@ -1,8 +1,10 @@
 import argparse
 import base64
 import json
+import re
 import subprocess
 import tarfile
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -307,7 +309,28 @@ def test_the_gate_file_gives_each_family_a_bar() -> None:
     bars = count_gate.load_families(
         (bench.paths.REPO / count_gate.GATE_FILE).read_text()
     )
-    assert [b.name for b in bars][:2] == ["blank", "attachments"]
+    family_dir = bench.paths.REPO / "engine/crates/beryl_bench"
+    families = re.findall(
+        r'^\s*name: "([\w-]+)",',
+        (family_dir / "src/family/list.rs").read_text(),
+        re.MULTILINE,
+    )
+    names = {b.name for b in bars}
+    assert names and names == set(families) and len(families) == len(names)
+    present, rest = (
+        (family_dir / "benches/family_counts.rs").read_text().split("fn present(", 1)
+    )
+    control, _ = rest.split("fn control(", 1)
+    expected = Counter((name.replace("-", "_"), name) for name in names)
+    for side in (present, control):
+        assert (
+            Counter(
+                re.findall(
+                    r'#\[bench::(\w+)\(FamilyWorkload::new\("([\w-]+)"\)\)\]', side
+                )
+            )
+            == expected
+        )
     assert all(1.0 <= b.ratio <= 2.0 for b in bars)
 
 

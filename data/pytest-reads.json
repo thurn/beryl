@@ -203,6 +203,8 @@
       "tools/src/beryl_tools/BerylScenarioTest.java"
     ],
     "tools/tests/test_bench.py": [
+      "engine/crates/beryl_bench/benches/family_counts.rs",
+      "engine/crates/beryl_bench/src/family/list.rs",
       "engine/crates/beryl_bench/count-gate.toml"
     ],
     "tools/tests/test_client_camera.py": [
