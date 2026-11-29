@@ -2038,10 +2038,3 @@ worldgorger-dragon/leaves-before-it-can-exile-anything
 worldgorger-dragon/permanents-with-static-abilities-come-back-together
 worldgorger-dragon/permanents-with-static-abilities-come-back-together-ask-2
 worldgorger-dragon/returns-an-aura-attached-to-a-creature-already-there
-young-pyromancer/generated-1-cast-from-hand
-young-pyromancer/generated-2-cast-a-sorcery-on-the-battlefield
-young-pyromancer/generated-3-cast-a-sorcery-on-the-battlefield
-young-pyromancer/generated-4-cast-a-sorcery-on-the-battlefield
-young-pyromancer/generated-5-cast-a-matching-spell-on-the-battlefield
-young-pyromancer/generated-6-cast-a-matching-spell-on-the-battlefield
-young-pyromancer/generated-7-cast-a-matching-spell-on-the-battlefield
