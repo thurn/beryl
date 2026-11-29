@@ -56,6 +56,7 @@ pub(super) fn option_sets(face: &Face, alternative: bool) -> impl Iterator<Item 
                 | CastingOption::Impending { .. }
                 | CastingOption::Overload { .. }
                 | CastingOption::Evoke { .. }
+                | CastingOption::Dash(_)
                 | CastingOption::Alternative { .. }
                 | CastingOption::Escape { .. }
                 | CastingOption::Mutate { .. } => {}
@@ -86,6 +87,7 @@ pub(super) fn x_range_start(face: &Face, costs: Castings, free: bool) -> Option<
                 | CastingOption::Impending { .. }
                 | CastingOption::Overload { .. }
                 | CastingOption::Evoke { .. }
+                | CastingOption::Dash(_)
                 | CastingOption::Alternative { .. }
                 | CastingOption::Escape { .. }
                 | CastingOption::Mutate { .. }

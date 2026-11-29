@@ -223,6 +223,8 @@ pub enum Capability {
     ///
     /// [CR 702.51a]: https://yawgatog.com/resources/magic-rules/#R70251a
     ReadsConvokers,
+    /// A spell cast for its dash cost can schedule a return as it resolves.
+    Dash,
     /// A card grants another permanent a triggered ability
     /// ([`crate::listener::granted_kind`]), so trigger matching also reads, for each
     /// permanent, the rows of the table of grants it has (`beryl_rules`' `trigger`), for the
@@ -586,6 +588,7 @@ fn casting_capabilities(face: &Face) -> u64 {
             | match option {
                 CastingOption::Mutate { .. } => Capability::Merges.bit(),
                 CastingOption::Morph(_) => Capability::Morph.bit(),
+                CastingOption::Dash(_) => Capability::Dash.bit(),
                 CastingOption::Kicker { .. }
                 | CastingOption::Offspring(_)
                 | CastingOption::Impending { .. }

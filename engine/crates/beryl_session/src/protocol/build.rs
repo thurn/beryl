@@ -660,6 +660,7 @@ fn paid_costs<L: Layout>(t: &GameTable, e: &StackEntry<L>, flashback: bool) -> V
             // tagged nothing either, as no tag of the views says escape, and a mutating
             // spell shows its target instead.
             CastingOption::Alternative { .. }
+            | CastingOption::Dash(_)
             | CastingOption::Escape { .. }
             | CastingOption::Mutate { .. }
             | CastingOption::Morph(_)
@@ -720,11 +721,11 @@ pub(super) fn stack_item_cast<L: Layout>(
         },
         Some(ability) => {
             let face = t.def(e.card()).face(e.face());
-            let (list, index) = match ability {
-                FaceAbility::Own(i) => (face.abilities, i.get()),
-                FaceAbility::Grant(i) => (face.grants, i.get()),
+            let (index, (kind, nth)) = match ability {
+                FaceAbility::Own(i) => (i.get(), ability_order(face.abilities, i.get())),
+                FaceAbility::Grant(i) => (i.get(), ability_order(face.grants, i.get())),
+                FaceAbility::DashReturn => (ability.number(), (true, 0)),
             };
-            let (kind, nth) = ability_order(list, index);
             StackItem::Ability {
                 source,
                 ability: index,

@@ -1,9 +1,51 @@
 //! The decision types: what the viewer is asked and what they may answer.
 
+use beryl_card::CastingOption;
 use serde::{Deserialize, Serialize};
 
 use super::{DecisionId, Kind, Mana, ObjectId, Side, StackItem, Step, TargetRef};
 use crate::prompt::PromptView;
+
+/// A casting option ([`CastingOption`]) by its keyword.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CastingName {
+    Kicker,
+    Offspring,
+    Impending,
+    Overload,
+    Evoke,
+    Dash,
+    Alternative,
+    /// The escape an effect grants a card in a graveyard ([`Castings::ESCAPE`]).
+    ///
+    /// [`Castings::ESCAPE`]: beryl_engine::card::Castings::ESCAPE
+    Escape,
+    Mutate,
+    Morph,
+    Fuse,
+    Prototype,
+    Flashback,
+}
+
+impl From<CastingOption> for CastingName {
+    fn from(option: CastingOption) -> CastingName {
+        match option {
+            CastingOption::Kicker { .. } => CastingName::Kicker,
+            CastingOption::Offspring(_) => CastingName::Offspring,
+            CastingOption::Impending { .. } => CastingName::Impending,
+            CastingOption::Overload { .. } => CastingName::Overload,
+            CastingOption::Evoke { .. } => CastingName::Evoke,
+            CastingOption::Dash(_) => CastingName::Dash,
+            CastingOption::Alternative { .. } => CastingName::Alternative,
+            CastingOption::Escape { .. } => CastingName::Escape,
+            CastingOption::Mutate { .. } => CastingName::Mutate,
+            CastingOption::Morph(_) => CastingName::Morph,
+            CastingOption::Fuse => CastingName::Fuse,
+            CastingOption::Prototype { .. } => CastingName::Prototype,
+        }
+    }
+}
 
 /// The viewer's decision, its candidates in the order a [`CandidateIndex`] counts them.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -223,6 +265,9 @@ pub enum Candidate {
         slot: ObjectId,
         face: u8,
         costs: Vec<u8>,
+        /// Named casting options for the chooser, including a permission's flashback cost.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        casting_kinds: Vec<CastingName>,
     },
     /// The ability at index `ability` among the object's own, when `granted` among those
     /// other objects grant it, or, with `merged`, among those of the face of the card at

@@ -152,7 +152,7 @@ impl<L: Layout> Policy<'_, L> {
         let spec = a.targets().first()?;
         let index = match e.ability() {
             Some(FaceAbility::Own(i)) => i.get(),
-            Some(FaceAbility::Grant(_)) => u8::MAX,
+            Some(FaceAbility::Grant(_) | FaceAbility::DashReturn) => u8::MAX,
             None => index_of(face, a),
         };
         let friendly = self.values.get(e.card()).friendly(index)

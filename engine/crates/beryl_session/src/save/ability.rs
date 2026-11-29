@@ -82,6 +82,11 @@ impl AbilityRef {
         };
         match entry.item {
             StackItem::Triggered { of, .. } => match of.ability.get() {
+                FaceAbility::DashReturn => AbilityRef {
+                    granted: false,
+                    n: FaceAbility::DashReturn.number(),
+                    merged: None,
+                },
                 FaceAbility::Own(i) => AbilityRef {
                     granted: false,
                     n: place(of.card, of.face, i.index(), &[AbilityKind::Triggered]),
@@ -94,6 +99,7 @@ impl AbilityRef {
                 },
             },
             StackItem::Activated { of } => match of.ability {
+                FaceAbility::DashReturn => unreachable!("dash return is triggered"),
                 FaceAbility::Own(i) => AbilityRef {
                     granted: false,
                     n: place(

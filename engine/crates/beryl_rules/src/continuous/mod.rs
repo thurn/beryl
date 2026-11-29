@@ -467,7 +467,7 @@ pub(crate) fn change_mana_instruction<L: Layout>(
     let printed = game.table.def(card).face(face);
     let ability = match resolution.entry.ability() {
         Some(beryl_card::FaceAbility::Own(ix)) => ix,
-        Some(beryl_card::FaceAbility::Grant(_)) => {
+        Some(beryl_card::FaceAbility::Grant(_) | beryl_card::FaceAbility::DashReturn) => {
             unreachable!("granted ChangeMana is not supported")
         }
         None => {

@@ -92,6 +92,11 @@ pub enum CastingOption {
         power: i8,
         toughness: i8,
     },
+    /// Dash ([CR 702.109a]): "You may cast this card by paying [cost] rather than its
+    /// mana cost". The face lists [`crate::Ability::dash`] for the permanent's haste.
+    ///
+    /// [CR 702.109a]: https://yawgatog.com/resources/magic-rules/#R702109a
+    Dash(ManaCost),
 }
 
 /// The part of a granted escape cost that is not mana ([`CastingOption::Escape`]): "exile
@@ -124,38 +129,51 @@ pub enum CastingKind {
     /// [CR 702.138b]: https://yawgatog.com/resources/magic-rules/#R702138b
     Escape,
     Mutate,
+    Dash,
 }
 
 impl CastingKind {
-    /// This kind's bit position in [`CastingKinds`].
-    pub(crate) const fn index(self) -> usize {
-        self as usize
+    /// This kind's position in the list of remembered casting costs.
+    pub(crate) const fn index(self) -> u8 {
+        self as u8
     }
 }
 
-/// A set of [`CastingKind`]s: the keywords whose costs were paid for one spell, as the
-/// permanent it becomes remembers them. A bit for each kind of the list.
+/// The kinds of cost paid for one spell, as the permanent it becomes remembers them.
+/// Two bits record the additional kinds. The remaining bits encode which one alternative
+/// was paid, if any (see CR 118.9a): "Only one alternative cost can be applied to any one
+/// spell as it's being cast."
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct CastingKinds(u8);
 
 impl CastingKinds {
     pub const NONE: CastingKinds = CastingKinds(0);
 
-    /// The set with `kind` in it too.
+    const ADDITIONAL_MASK: u8 = 0b11;
+    const ALTERNATIVE_SHIFT: u8 = 2;
+
+    /// Records an additional cost or the single alternative cost.
     #[inline]
     #[must_use]
     pub const fn with(self, kind: CastingKind) -> CastingKinds {
         let index = kind.index();
-        assert!(
-            index < u8::BITS as usize,
-            "more kinds than the set has bits"
-        );
-        CastingKinds(self.0 | 1 << index)
+        if index < Self::ALTERNATIVE_SHIFT {
+            CastingKinds(self.0 | (1 << index))
+        } else {
+            let alternative = (index - 1) << Self::ALTERNATIVE_SHIFT;
+            debug_assert!(self.alternative() == 0 || self.alternative() == index - 1);
+            CastingKinds((self.0 & Self::ADDITIONAL_MASK) | alternative)
+        }
     }
 
     #[inline]
     pub const fn contains(self, kind: CastingKind) -> bool {
-        self.0 & CastingKinds::NONE.with(kind).0 != 0
+        let index = kind.index();
+        if index < Self::ALTERNATIVE_SHIFT {
+            self.0 & (1 << index) != 0
+        } else {
+            self.alternative() == index - 1
+        }
     }
 
     #[inline]
@@ -163,10 +181,20 @@ impl CastingKinds {
         self.0 == 0
     }
 
-    /// The set as a bitmask, a bit for each kind in the order of the list.
+    const fn alternative(self) -> u8 {
+        self.0 >> Self::ALTERNATIVE_SHIFT
+    }
+
+    /// A bit for each kind in the order of the list, as a memo store indexes it.
     #[inline]
-    pub const fn bits(self) -> u8 {
-        self.0
+    pub const fn bits(self) -> u16 {
+        let additional = (self.0 & Self::ADDITIONAL_MASK) as u16;
+        let alternative = self.alternative();
+        if alternative == 0 {
+            additional
+        } else {
+            additional | (1 << (alternative + 1))
+        }
     }
 }
 
@@ -200,6 +228,7 @@ impl CastingOption {
             | CastingOption::Offspring(_)
             | CastingOption::Impending { .. }
             | CastingOption::Evoke { .. }
+            | CastingOption::Dash(_)
             | CastingOption::Alternative { .. }
             | CastingOption::Escape { .. }
             | CastingOption::Morph(_)
@@ -217,6 +246,7 @@ impl CastingOption {
             CastingOption::Impending { .. } => CastingKind::Impending,
             CastingOption::Overload { .. } => CastingKind::Overload,
             CastingOption::Evoke { .. } => CastingKind::Evoke,
+            CastingOption::Dash(_) => CastingKind::Dash,
             CastingOption::Alternative { .. } => CastingKind::Alternative,
             CastingOption::Escape { .. } => CastingKind::Escape,
             CastingOption::Mutate { .. } => CastingKind::Mutate,
@@ -235,6 +265,7 @@ impl CastingOption {
             CastingOption::Impending { .. }
                 | CastingOption::Overload { .. }
                 | CastingOption::Evoke { .. }
+                | CastingOption::Dash(_)
                 | CastingOption::Alternative { .. }
                 | CastingOption::Escape { .. }
                 | CastingOption::Mutate { .. }
@@ -250,6 +281,7 @@ impl CastingOption {
             | CastingOption::Impending { cost, .. }
             | CastingOption::Overload { cost, .. }
             | CastingOption::Evoke { cost, .. }
+            | CastingOption::Dash(cost)
             | CastingOption::Alternative { cost, .. }
             | CastingOption::Escape { cost, .. }
             | CastingOption::Mutate { cost, .. } => cost,
@@ -269,6 +301,7 @@ impl CastingOption {
             | CastingOption::Offspring(_)
             | CastingOption::Impending { .. }
             | CastingOption::Overload { .. }
+            | CastingOption::Dash(_)
             | CastingOption::Mutate { .. }
             | CastingOption::Morph(_)
             | CastingOption::Fuse

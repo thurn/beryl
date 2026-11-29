@@ -268,7 +268,13 @@ impl Kinds {
     /// The bits of the kinds of cost in `paid`.
     #[inline]
     fn paid(paid: CastingKinds) -> u32 {
-        u32::from(paid.bits()) << 1
+        // Cost kinds added after the first eight use the mask's four remaining bits.
+        let [low, high] = paid.bits().to_le_bytes();
+        debug_assert!(
+            high < 16,
+            "the memo index has room for twelve casting kinds"
+        );
+        (u32::from(low) << 1) | (u32::from(high) << 28)
     }
 }
 

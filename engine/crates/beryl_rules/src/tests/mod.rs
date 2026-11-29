@@ -20,6 +20,7 @@ mod combat;
 mod companion;
 mod convoke;
 mod counter_replacements;
+mod dash;
 mod delayed;
 mod discard;
 mod effects;

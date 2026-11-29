@@ -1,11 +1,11 @@
 //! Keyword abilities that are a fixed ability of their own: cycling, crew, equip,
-//! offspring, storm, cascade, impending and evoke.
+//! offspring, storm, cascade, impending, evoke and dash.
 
-use crate::characteristics::Types;
+use crate::characteristics::{Keywords, Types};
 use crate::continuous::{Duration, LayerSpec, Modification};
 use crate::cost::{CastingKind, Cost, CostPart};
 use crate::counter::CounterKind;
-use crate::effect::build::{create_copy_except, noncreature};
+use crate::effect::build::{create_copy_except, if_then, noncreature, return_to_hand};
 use crate::effect::{
     Amount, Comparison, Condition, Effect, ExileMatch, LibraryPosition, Objects, Players,
 };
@@ -196,6 +196,31 @@ impl Ability {
                 count: Amount::Fixed(1),
             })
     }
+
+    /// Dash's battlefield ability ([CR 702.109a]): "As long as this permanent's dash cost
+    /// was paid, it has haste." The face also lists [`crate::CastingOption::Dash`].
+    ///
+    /// [CR 702.109a]: https://yawgatog.com/resources/magic-rules/#R702109a
+    pub const fn dash() -> Ability {
+        Ability::static_ability(&LayerSpec {
+            affected: Objects::This,
+            condition: Some(Condition::Paid(CastingKind::Dash)),
+            modifications: &[Modification::AddKeywords(Keywords::HASTE)],
+        })
+    }
+
+    /// The delayed ability that a spell cast for its dash cost creates as it resolves.
+    /// The return checks the battlefield as the trigger resolves. A phased-out permanent
+    /// "can't affect or be affected by anything else in the game" ([CR 702.26b]).
+    ///
+    /// [CR 702.26b]: https://yawgatog.com/resources/magic-rules/#R70226b
+    pub(crate) const DASH_RETURN: Ability = Ability::triggered(
+        &Trigger::step(TurnStep::End, Players::EachPlayer).next(),
+    )
+    .effect(&if_then(
+        Condition::OnBattlefield(Objects::TriggeredOn),
+        &return_to_hand(Objects::TriggeredOn),
+    ));
 
     /// Evoke's triggered ability
     /// ([CR 702.74a](https://yawgatog.com/resources/magic-rules/#R70274a)): "When this

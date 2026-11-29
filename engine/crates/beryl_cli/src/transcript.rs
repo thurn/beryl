@@ -405,6 +405,7 @@ fn option(t: &GameTable, s: &State, o: Opt) -> String {
                     CastingOption::Impending { .. } => " for impending",
                     CastingOption::Overload { .. } => " overloaded",
                     CastingOption::Evoke { .. } => " for evoke",
+                    CastingOption::Dash(_) => " for dash",
                     CastingOption::Alternative { .. } => " for its alternative cost",
                     CastingOption::Escape { .. } => " with escape",
                     CastingOption::Mutate { .. } => " for mutate",

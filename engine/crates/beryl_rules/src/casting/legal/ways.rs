@@ -117,6 +117,12 @@ impl Ways {
         }
     }
 
+    /// A card in hand can be cast for dash through its own alternative cost
+    /// (see [CR 702.109a]): "You may cast this card by paying [cost] rather than its mana
+    /// cost". Dash supplies no permission to cast from another zone.
+    ///
+    /// [CR 702.109a]: https://yawgatog.com/resources/magic-rules/#R702109a
+    ///
     /// The sets of casting options of `face` these ways allow: each set the face's own
     /// options allow, and with escape, each of those that pays none of the face's own
     /// alternative costs, with [`Castings::ESCAPE`].

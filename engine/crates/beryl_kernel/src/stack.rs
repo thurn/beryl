@@ -218,8 +218,8 @@ pub struct AbilityRef<L: Layout = Small, A = FaceAbility> {
 
 /// A triggered ability's [`FaceAbility`] in one byte, as the stack and the waiting triggers
 /// keep it: an own ability's index, or 128 more than a grant's ([`FaceAbility::number`]). A
-/// face has at most 64 abilities and a handful of grants. Two bytes in each of them cost a
-/// [`Small`] state 312 bytes.
+/// face has at most 64 abilities and a handful of grants. Dash has a reserved value.
+/// Two bytes in each of them cost a [`Small`] state 312 bytes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct TriggeredAbility(u8);
 
@@ -251,6 +251,8 @@ impl TriggeredAbility {
     pub const fn get(self) -> FaceAbility {
         if self.0 & 128 == 0 {
             FaceAbility::Own(AbilityIx::new(self.0))
+        } else if self.0 == FaceAbility::DashReturn.number() {
+            FaceAbility::DashReturn
         } else {
             FaceAbility::Grant(GrantIx::new(self.0 & 127))
         }

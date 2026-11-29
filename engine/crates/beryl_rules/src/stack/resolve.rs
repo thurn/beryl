@@ -11,12 +11,14 @@
 //! and it runs again from the start. An inline answer source runs every body once on the
 //! state itself.
 //!
-//! Implements: CR 608.2b, CR 608.2m, CR 608.2n, CR 608.3, CR 702.102d
+//! Implements: CR 608.2b, CR 608.2m, CR 608.2n, CR 608.3, CR 702.102d, CR 702.109
 
 use crate::bitboard::Bitboard;
 use beryl_card::definition::Shape;
 
-use crate::card::{Ability, AbilityKind, CastingOption, Face, FaceIx, Stop};
+use crate::card::{
+    Ability, AbilityKind, CastingKind, CastingOption, Face, FaceAbility, FaceIx, Stop,
+};
 use crate::casting;
 use crate::chance;
 use crate::decision::{Answers, Choice, Decision, Outcome, StallReason};
@@ -29,8 +31,8 @@ use crate::resolution::Resolution;
 use crate::scratch::Scratch;
 use crate::stack::trigger;
 use crate::state::{
-    CounterKind, Pending, PendingTrigger, StackEntry, StackItem, State, TargetPlaces, Zone,
-    hidden_pick_answer, placed,
+    AbilityRef, CounterKind, ObjectRef, Pending, PendingTrigger, StackEntry, StackItem, State,
+    TargetPlaces, TriggerInfo, TriggeredAbility, Zone, hidden_pick_answer, placed,
 };
 use crate::table::{Capability, GameTable};
 use crate::{interpret, replacement};
@@ -595,7 +597,7 @@ fn body<L: Layout>(
 ///
 /// [CR 702.140a]: https://yawgatog.com/resources/magic-rules/#R702140a
 fn mutating<L: Layout>(face: &Face, entry: &StackEntry<L>) -> bool {
-    !face.casting.is_empty()
+    !entry.costs().is_empty()
         && (entry.costs().paid(face)).any(|o| matches!(o, CastingOption::Mutate { .. }))
 }
 
@@ -641,12 +643,14 @@ fn enter_battlefield<L: Layout>(
         },
         ..Entry::default()
     };
-    for option in entry.costs().paid(face) {
-        if let Some(kind) = option.kind() {
-            how.paid = how.paid.with(kind);
-        }
-        if let CastingOption::Impending { counters, .. } = option {
-            how.counters = Some((CounterKind::Time, counters.into()));
+    if !entry.costs().is_empty() {
+        for option in entry.costs().paid(face) {
+            if let Some(kind) = option.kind() {
+                how.paid = how.paid.with(kind);
+            }
+            if let CastingOption::Impending { counters, .. } = option {
+                how.counters = Some((CounterKind::Time, counters.into()));
+            }
         }
     }
     event::move_batch(
@@ -663,8 +667,63 @@ fn enter_battlefield<L: Layout>(
     {
         s.carry_spell_shields(spell, permanent);
     }
-    if t.can(Capability::ReadsConvokers) && s.permanent_at(spell.slot).is_some() {
-        s.repoint_convoked(spell, s.object_ref(spell.slot));
+    if t.can_either(Capability::ReadsConvokers, Capability::Dash) {
+        settle_cast_memories(s, t, entry, how.paid)?;
     }
     Ok(())
+}
+
+/// Updates the records that refer to a spell after it becomes a permanent.
+#[cold]
+#[inline(never)]
+fn settle_cast_memories<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    entry: &StackEntry<L>,
+    paid: beryl_card::CastingKinds,
+) -> Result<(), Full> {
+    let spell = entry.spell().expect("a resolving permanent spell");
+    let Some(permanent) = s.permanent_at(spell.slot) else {
+        return Ok(());
+    };
+    if t.can(Capability::ReadsConvokers) {
+        s.repoint_convoked(spell, permanent.into());
+    }
+    if paid.contains(CastingKind::Dash) {
+        schedule_dash_return(s, entry, spell, permanent.into())?;
+    }
+    Ok(())
+}
+
+/// A spell cast for dash creates a delayed trigger as it becomes a permanent
+/// ([CR 608.3g]): "that delayed triggered ability is created as that permanent is put
+/// onto the battlefield". The trigger returns "the permanent this spell becomes"
+/// ([CR 702.109a]), so it carries the new battlefield object's reference.
+///
+/// [CR 608.3g]: https://yawgatog.com/resources/magic-rules/#R6083g
+/// [CR 702.109a]: https://yawgatog.com/resources/magic-rules/#R702109a
+#[cold]
+#[inline(never)]
+fn schedule_dash_return<L: Layout>(
+    s: &mut State<L>,
+    entry: &StackEntry<L>,
+    spell: ObjectRef<L>,
+    permanent: ObjectRef<L>,
+) -> Result<(), Full> {
+    // See CR 603.7d: "If a spell creates a delayed triggered ability, the source of that
+    // delayed triggered ability is that spell."
+    s.delay_trigger(PendingTrigger {
+        of: AbilityRef {
+            source: Some(spell),
+            card: entry.card(),
+            face: entry.face(),
+            ability: TriggeredAbility::of(FaceAbility::DashReturn),
+            controller: entry.controller().into(),
+        },
+        info: TriggerInfo {
+            object: Some(permanent),
+            ..TriggerInfo::default()
+        },
+        words: None,
+    })
 }

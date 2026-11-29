@@ -566,7 +566,10 @@ pub(super) fn part_of_keyword(ability: &Ability) -> bool {
             matches!(
                 c,
                 Condition::Paid(
-                    CastingKind::Impending | CastingKind::Offspring | CastingKind::Evoke
+                    CastingKind::Impending
+                        | CastingKind::Offspring
+                        | CastingKind::Evoke
+                        | CastingKind::Dash
                 )
             )
         })

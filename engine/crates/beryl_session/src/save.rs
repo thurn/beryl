@@ -5,7 +5,9 @@
 //! candidate that does the same ([`Chosen::find`]); the index it had is kept as a hint, which
 //! only breaks ties between candidates that do the same and shows drift.
 
-use beryl_engine::card::{AbilityKind, CastingOption, ChosenKind, FaceAbility, ManaColor};
+pub use beryl_protocol::protocol::CastingName;
+
+use beryl_engine::card::{AbilityKind, ChosenKind, FaceAbility, ManaColor};
 use beryl_engine::chosen::ChosenValue;
 use beryl_engine::state::StackItem;
 use beryl_engine::{Choice, Decision, GameTable, Layout, Opt, Seat, State, TurnStep, Zone};
@@ -697,44 +699,6 @@ impl Act {
             Opt::Object(slot) => Act::Object { object: obj(slot) },
             Opt::TurnFaceUp(slot) => Act::TurnFaceUp { card: obj(slot) },
             Opt::Companion => Act::Companion,
-        }
-    }
-}
-
-/// A casting option ([`CastingOption`]) by its keyword.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum CastingName {
-    Kicker,
-    Offspring,
-    Impending,
-    Overload,
-    Evoke,
-    Alternative,
-    /// The escape an effect grants a card in a graveyard ([`Castings::ESCAPE`]).
-    ///
-    /// [`Castings::ESCAPE`]: beryl_engine::card::Castings::ESCAPE
-    Escape,
-    Mutate,
-    Morph,
-    Fuse,
-    Prototype,
-}
-
-impl From<CastingOption> for CastingName {
-    fn from(option: CastingOption) -> CastingName {
-        match option {
-            CastingOption::Kicker { .. } => CastingName::Kicker,
-            CastingOption::Offspring(_) => CastingName::Offspring,
-            CastingOption::Impending { .. } => CastingName::Impending,
-            CastingOption::Overload { .. } => CastingName::Overload,
-            CastingOption::Evoke { .. } => CastingName::Evoke,
-            CastingOption::Alternative { .. } => CastingName::Alternative,
-            CastingOption::Escape { .. } => CastingName::Escape,
-            CastingOption::Mutate { .. } => CastingName::Mutate,
-            CastingOption::Morph(_) => CastingName::Morph,
-            CastingOption::Fuse => CastingName::Fuse,
-            CastingOption::Prototype { .. } => CastingName::Prototype,
         }
     }
 }

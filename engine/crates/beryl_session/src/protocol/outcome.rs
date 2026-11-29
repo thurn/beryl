@@ -74,6 +74,12 @@ pub(super) fn ability_ref(face: &Face, a: FaceAbility) -> AbilityRef {
     let (list, index) = match a {
         FaceAbility::Own(i) => (face.abilities, i.index()),
         FaceAbility::Grant(i) => (face.grants, i.index()),
+        FaceAbility::DashReturn => {
+            return AbilityRef {
+                kind: AbilityClass::Triggered,
+                nth: 0,
+            };
+        }
     };
     let class = |a: &Ability| match a.kind() {
         AbilityKind::Triggered | AbilityKind::ManaChange => Some(AbilityClass::Triggered),

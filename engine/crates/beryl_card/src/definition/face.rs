@@ -249,6 +249,12 @@ impl Face {
     /// spell: what the spell targets and does as it resolves. An ability that only a spell
     /// cast with one of its options has ([`CastingOption::ability`]) is not it.
     pub fn spell_ability(&self) -> Option<&'static Ability> {
+        if self.casting.is_empty() {
+            return self
+                .abilities
+                .iter()
+                .find(|a| a.kind() == AbilityKind::Spell);
+        }
         let optional = |index: usize| {
             self.casting
                 .iter()
@@ -263,10 +269,20 @@ impl Face {
     /// its overload cost is paid ([`CastingOption::Overload`]), its mutating one when its
     /// mutate cost is ([`CastingOption::Mutate`]), else [`Face::spell_ability`].
     pub fn spell_ability_with(&self, costs: Castings) -> Option<&'static Ability> {
+        if !costs.is_empty()
+            && let Some(ability) = self.casting_option_ability(costs)
+        {
+            return Some(ability);
+        }
+        self.spell_ability()
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn casting_option_ability(&self, costs: Castings) -> Option<&'static Ability> {
         costs
             .paid(self)
             .find_map(|o| o.ability().map(|ability| &self.abilities[ability.index()]))
-            .or_else(|| self.spell_ability())
     }
 
     /// The parts that are not mana of the cost of casting this face with the options
@@ -444,6 +460,7 @@ impl Face {
         match ability {
             FaceAbility::Own(i) => &self.abilities[i.index()],
             FaceAbility::Grant(i) => &self.grants[i.index()],
+            FaceAbility::DashReturn => &Ability::DASH_RETURN,
         }
     }
 }
@@ -455,6 +472,8 @@ impl Face {
 pub enum FaceAbility {
     Own(AbilityIx),
     Grant(GrantIx),
+    /// The delayed return a spell cast for its dash cost creates.
+    DashReturn,
 }
 
 impl FaceAbility {
@@ -466,11 +485,15 @@ impl FaceAbility {
 
 impl FaceAbility {
     /// A byte that tells the abilities of one face apart, for a record that names an ability
-    /// by a number: an own ability's index, or 128 more than a grant's.
+    /// by a number: an own ability's index, 128 more than a grant's, or 255 for dash.
     pub const fn number(self) -> u8 {
         match self {
             FaceAbility::Own(i) => i.get(),
-            FaceAbility::Grant(i) => 128 | i.get(),
+            FaceAbility::Grant(i) => {
+                assert!(i.get() < 127, "grant index cannot be encoded");
+                128 | i.get()
+            }
+            FaceAbility::DashReturn => u8::MAX,
         }
     }
 }

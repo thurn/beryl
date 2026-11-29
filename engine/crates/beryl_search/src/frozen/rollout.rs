@@ -387,7 +387,10 @@ impl Policy<'_> {
                 CastingOption::Morph(_) | CastingOption::Fuse | CastingOption::Prototype { .. } => {
                     0
                 }
-                CastingOption::Impending { .. } | CastingOption::Overload { .. } => -10,
+                // Dash trades a lasting blocker for an immediate attacker and keeps the card.
+                CastingOption::Impending { .. }
+                | CastingOption::Overload { .. }
+                | CastingOption::Dash(_) => -10,
                 // A card from hand and the permanent itself, for its enters ability alone.
                 CastingOption::Evoke { .. } => -30,
                 // What it costs besides mana, as a card from hand.
@@ -586,7 +589,7 @@ impl Policy<'_> {
         let spec = a.targets().first()?;
         let index = match e.ability() {
             Some(FaceAbility::Own(i)) => i.get(),
-            Some(FaceAbility::Grant(_)) => u8::MAX,
+            Some(FaceAbility::Grant(_) | FaceAbility::DashReturn) => u8::MAX,
             None => index_of(face, a),
         };
         let friendly = self.values.get(e.card()).friendly(index)

@@ -302,6 +302,15 @@ fn casting_line(ctx: &mut Ctx, option: CastingOption, first: bool) -> Option<Str
             };
             (false, line)
         }
+        CastingOption::Dash(cost) => (
+            false,
+            format!(
+                "Dash {} (You may cast this spell for its dash cost. If you do, it gains haste, \
+                 and it's returned from the battlefield to its owner's hand at the beginning \
+                 of the next end step.)",
+                mana_text(cost)
+            ),
+        ),
         CastingOption::Evoke { cost, parts } => {
             let line = if parts.is_empty() {
                 format!("Evoke {}", mana_text(cost))

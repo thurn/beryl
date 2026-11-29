@@ -14,7 +14,9 @@ use beryl_engine::{
 };
 
 use super::ObjectId;
-use super::{Candidate, CandidateView, Mana, Side, ability_order, face_name, name, side};
+use super::{
+    Candidate, CandidateView, CastingName, Mana, Side, ability_order, face_name, name, side,
+};
 
 /// What each candidate of `d` is called, to the seat `obs` sees for: as the UI names the
 /// human's, for the agent's decisions in a report ([`crate::ai`]).
@@ -407,10 +409,27 @@ fn cast_candidate<L: Layout>(
         },
     )
     .unwrap_or("a hidden card");
+    let mut casting_kinds = Vec::new();
     let options = if face == FaceIx::DOWN {
+        casting_kinds.push(CastingName::Morph);
         " face down".to_owned()
+    } else if let Some(card) = obs.card(slot) {
+        let options = costs.paid(t.def(card).face(face));
+        // A flashback permission refers to this incarnation of the card. Escape uses
+        // its own cost instead even when a flashback permission also exists.
+        let flashback = !costs.escapes()
+            && obs.cast_permissions().any(|p| {
+                p.card.slot == slot && p.terms.player == obs.viewer() && p.terms.is_flashback()
+            });
+        if flashback {
+            casting_kinds.push(CastingName::Flashback);
+            casting_kinds.extend(options.map(CastingName::from));
+            " with flashback".to_owned()
+        } else {
+            casting_options(options.inspect(|&option| casting_kinds.push(option.into())))
+        }
     } else {
-        casting_options(t, obs, slot, face, costs)
+        String::new()
     };
     (
         format!("Cast {spell}{options}"),
@@ -418,6 +437,7 @@ fn cast_candidate<L: Layout>(
             slot: ObjectId::of(slot),
             face: face.get(),
             costs: costs.indices().map(CastingIx::get).collect(),
+            casting_kinds,
         },
     )
 }
@@ -427,31 +447,12 @@ fn cast_candidate<L: Layout>(
 /// ([CR 601.2b](https://yawgatog.com/resources/magic-rules/#R6012b): "If the spell has
 /// alternative or additional costs that will be paid as it's being cast ... the player
 /// announces their intentions to pay any or all of those costs").
-fn casting_options<L: Layout>(
-    t: &GameTable,
-    obs: Observation<'_, L>,
-    slot: L::Slot,
-    face: FaceIx,
-    costs: Castings,
-) -> String {
-    let Some(card) = obs.card(slot) else {
-        return String::new();
-    };
-    // CR 702.34a: a flashback cost is an alternative cost, so no other is paid with it. A
-    // permission names its card's current object: one whose card has since changed zones,
-    // as when Timetwister draws it again, has ended. A cast for escape is under none.
-    if !costs.escapes()
-        && obs.cast_permissions().any(|p| {
-            p.card.slot == slot && p.terms.player == obs.viewer() && p.terms.is_flashback()
-        })
-    {
-        return " with flashback".to_owned();
-    }
-    costs
-        .paid(t.def(card).face(face))
+fn casting_options(options: impl Iterator<Item = CastingOption>) -> String {
+    options
         .map(|option| match option {
             CastingOption::Kicker { cost, .. } => format!(" with kicker {}", mana_text(cost)),
             CastingOption::Offspring(cost) => format!(" with offspring {}", mana_text(cost)),
+            CastingOption::Dash(cost) => format!(" with dash {}", mana_text(cost)),
             CastingOption::Impending { cost, counters } => {
                 format!(" with impending {counters}, {}", mana_text(cost))
             }
