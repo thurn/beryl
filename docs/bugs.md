@@ -2002,8 +2002,13 @@ fixed in the same session. Newest first.
   of an owner must say what "its owner" means for such a card.
   `State::base_controller_at` takes a battlefield position, where every object
   has a controller. Its compile-fail doctest rejects a library card's slot.
-  `State::controller` still accepts any slot and returns the placeholder for an
-  ownerless card.
+  `State::controller_or_owner` returns `None` for an unclaimed shared card,
+  which the kernel's power query, effect resolution and off-battlefield triggers
+  handle according to their rules. The trigger matcher constructs each
+  off-battlefield ability with the player it is checking as its controller.
+  `beryl_kernel/tests/queries.rs` checks that the optional query reports
+  `Seat::P1` after a claim and no player again on return to the shared
+  graveyard.
 
 - **`without_floating` panicked on a source that can sacrifice itself for
   mana.** `beryl_session::game::playing::without_floating` asserts that every

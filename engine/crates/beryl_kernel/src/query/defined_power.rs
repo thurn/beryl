@@ -55,7 +55,7 @@ impl<L: Layout> State<L> {
         // see CR 108.4a: "If anything asks for the controller of a card that doesn't have one
         // (because it's not a permanent or spell), use its owner instead." A card in a shared
         // library or graveyard has no owner, so any count that depends on "you" is zero.
-        let you = self.has_owner(slot).then(|| self.controller(slot));
+        let you = self.controller_or_owner(slot);
         let words = self.words_of(slot);
         let number = |amount| i8::try_from(self.defined(t, amount, you, &words)).unwrap_or(i8::MAX);
         for ability in values.face(t).abilities {

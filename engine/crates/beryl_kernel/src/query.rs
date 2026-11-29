@@ -433,8 +433,8 @@ impl<L: Layout> State<L> {
     /// One read off the battlefield: the zone move gives an object back to its owner, and
     /// only becoming a spell or entering the battlefield names another controller
     /// ([`State::become_spell`], [`State::arrive`]). An unclaimed card in a shared zone
-    /// has no owner and this query returns the stored `Seat::P0`. Callers that might read
-    /// such a card must check [`State::has_owner`] and choose the player for the instruction.
+    /// has no owner and this query returns the stored `Seat::P0`. Use
+    /// [`State::controller_or_owner`] when a query may reach such a card.
     ///
     /// # Panics
     ///
@@ -451,6 +451,23 @@ impl<L: Layout> State<L> {
             self.derived(slot).controller
         } else {
             o.base_controller
+        }
+    }
+
+    /// The effective controller of a permanent or spell, or the owner of a card elsewhere
+    /// (see [`State::controller`]). Returns `None` for a card with no owner in a shared
+    /// library or graveyard, or for an empty slot.
+    ///
+    /// # Panics
+    ///
+    /// In debug builds, for a permanent while the layer results are stale.
+    #[inline]
+    pub fn controller_or_owner(&self, slot: L::Slot) -> Option<Seat> {
+        let object = self.object(slot);
+        if object.on_battlefield() {
+            Some(self.derived(slot).controller)
+        } else {
+            object.owner().map(|_| object.base_controller)
         }
     }
 

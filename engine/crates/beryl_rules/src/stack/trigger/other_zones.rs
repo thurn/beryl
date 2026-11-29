@@ -8,7 +8,7 @@
 
 use super::{
     ability, away, away_controllers, fire, fire_through, keep_last_known, look_back,
-    look_back_kinds, of_object,
+    look_back_kinds, of_permanent,
 };
 use crate::card::{FaceAbility, FaceIx};
 use crate::fixed::Full;
@@ -57,7 +57,7 @@ pub(super) fn match_given<L: Layout>(
         let values = s.copiable(slot);
         for (card, face, grant) in values.given_abilities(t) {
             let given = TriggeredAbility::of(FaceAbility::Grant(grant));
-            let of = of_object(s, slot, card, face, given);
+            let of = of_permanent(s, slot, card, face, given);
             let a = ability(t, &of);
             let Some(trigger) = a.trigger() else {
                 continue;
@@ -68,7 +68,7 @@ pub(super) fn match_given<L: Layout>(
             }
         }
         for (card, face) in values.merged_faces(t) {
-            let of = of_object(s, slot, card, face, TriggeredAbility::default());
+            let of = of_permanent(s, slot, card, face, TriggeredAbility::default());
             for l in t.listeners(card, face, k) {
                 let ability_def = &t.def(card).face(face).abilities[l.ability.index()];
                 if crate::objects::designation::available(s, slot, ability_def) {
@@ -121,7 +121,7 @@ pub(super) fn match_granted<L: Layout>(
                 continue;
             }
             let ability = TriggeredAbility::of(FaceAbility::Grant(row.grant));
-            let of = of_object(s, slot, row.card, FaceIx::FRONT, ability);
+            let of = of_permanent(s, slot, row.card, FaceIx::FRONT, ability);
             fire_through(s, t, l.trigger, of, e, Some(s.grant_words(row)))?;
         }
     }
@@ -153,7 +153,7 @@ pub(super) fn look_back_merged<L: Layout>(
         let values = s.copiable(slot);
         let words = s.words_of(slot);
         for (card, face) in values.merged_faces(t) {
-            let of = of_object(s, slot, card, face, TriggeredAbility::default());
+            let of = of_permanent(s, slot, card, face, TriggeredAbility::default());
             for kind in look_back_kinds(to) {
                 for l in t.listeners(card, face, kind) {
                     let ability = TriggeredAbility::own(l.ability);
@@ -186,16 +186,18 @@ pub(super) fn match_away<L: Layout>(
     for &slot in s.in_game_order(t, away(s, t))?.iter() {
         let zone = s.object(slot).zone();
         let (card, face) = s.definition(slot).record(t);
-        let of = of_object(s, slot, card, face, TriggeredAbility::default());
+        let source = Some(s.object_ref(slot));
         for controller in away_controllers(s, slot).in_seat_order() {
             let controller = controller.into();
             for l in t.away_listeners(card, face, k) {
                 if l.zones.contains(zone) && s.has_ability(slot, l.ability) {
                     let ability = TriggeredAbility::own(l.ability);
                     let of = AbilityRef {
+                        source,
+                        card,
+                        face,
                         ability,
                         controller,
-                        ..of
                     };
                     fire(s, t, l.trigger, of, e)?;
                 }
@@ -223,7 +225,7 @@ pub(super) fn look_back_away<L: Layout>(
             let zone = s.object(slot).zone();
             let words = s.words_of(slot);
             let (card, face) = s.definition(slot).record(t);
-            let of = of_object(s, slot, card, face, TriggeredAbility::default());
+            let source = Some(s.object_ref(slot));
             for controller in away_controllers(s, slot).in_seat_order() {
                 let controller = controller.into();
                 for kind in look_back_kinds(to) {
@@ -231,9 +233,11 @@ pub(super) fn look_back_away<L: Layout>(
                         if l.zones.contains(zone) && s.has_ability(slot, l.ability) {
                             let ability = TriggeredAbility::own(l.ability);
                             let of = AbilityRef {
+                                source,
+                                card,
+                                face,
                                 ability,
                                 controller,
-                                ..of
                             };
                             look_back(s, t, &l.trigger.subject, of, &words, object)?;
                         }

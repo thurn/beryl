@@ -1329,6 +1329,8 @@ below say how the engine carries it.
   returns `None` and `State::has_owner` is false. The stored base controller is
   `Seat::P0`, so equal positions hash equal. `State::base_controller_at` reads
   only battlefield positions, which always have a controller.
+  `State::controller_or_owner` returns the controller of a permanent or spell,
+  the owner of another card, or `None` for an unclaimed shared card.
   `State::claim(slot, player)` gives a card to the player who is about to take
   it, `State::disown` undoes a claim for a move that did not happen, and
   `State::draw` claims what it draws. `State::move_object` resets both fields as

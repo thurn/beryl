@@ -5,7 +5,7 @@
 use super::{
     AbilityController, AbilityIx, AbilityRef, Capability, EventKind, FaceIx, Full, GameTable,
     Layout, PendingTrigger, Queue, State, Trigger, TriggerEvent, TriggerInfo, TriggeredAbility,
-    Words, away, away_controllers, enqueue, of_object, waiting_or_on_stack,
+    Words, away, away_controllers, enqueue, of_permanent, waiting_or_on_stack,
 };
 
 /// Triggers each state-triggered ability whose condition holds now and that is neither waiting to
@@ -72,13 +72,17 @@ fn match_states_out_of_line<L: Layout>(s: &mut State<L>, t: &GameTable) -> Resul
         for &slot in s.in_game_order(t, away(s, t))?.iter() {
             let zone = s.object(slot).zone();
             let (card, face) = s.definition(slot).record(t);
+            let source = Some(s.object_ref(slot));
             for controller in away_controllers(s, slot).in_seat_order() {
                 for l in t.away_listeners(card, face, kind) {
                     if l.zones.contains(zone) && s.has_ability(slot, l.ability) {
                         let ability = TriggeredAbility::own(l.ability);
                         let of = AbilityRef {
+                            source,
+                            card,
+                            face,
+                            ability,
                             controller: controller.into(),
-                            ..of_object(s, slot, card, face, ability)
                         };
                         state_trigger_of(s, t, of, l.trigger, None)?;
                     }
@@ -104,7 +108,7 @@ fn none_would_trigger<L: Layout>(s: &State<L>, t: &GameTable) {
         let (card, face) = what.record(t);
         for l in t.listeners(card, face, kind) {
             if s.has_ability(slot, l.ability) {
-                let of = of_object(s, slot, card, face, TriggeredAbility::own(l.ability));
+                let of = of_permanent(s, slot, card, face, TriggeredAbility::own(l.ability));
                 assert!(
                     matches!(due(s, t, of, l.trigger, &mut None), Due::No),
                     "a state trigger began to hold with nothing marking the layer results stale"
@@ -153,7 +157,7 @@ fn state_trigger<L: Layout>(
     ability: AbilityIx,
     trigger: &Trigger,
 ) -> Result<bool, Full> {
-    let of = of_object(s, slot, card, face, TriggeredAbility::own(ability));
+    let of = of_permanent(s, slot, card, face, TriggeredAbility::own(ability));
     let TriggerEvent::State(condition) = trigger.event else {
         unreachable!("a listener of state triggers is a state trigger");
     };

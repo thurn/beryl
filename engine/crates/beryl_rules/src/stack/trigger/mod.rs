@@ -45,10 +45,13 @@ pub(crate) fn ability<L: Layout>(
     of.ability.of_face(t.def(of.card).face(of.face))
 }
 
-/// The triggered ability `ability` of the face `face` of `card`, as the object in `slot` has it
-/// now: that object is its source, and the object's controller controls it.
+/// The triggered ability `ability` of the face `face` of `card`, as the permanent in `slot`
+/// has it now. Its controller comes from the layer results (see [CR 110.2]):
+/// "Every permanent has a controller."
+///
+/// [CR 110.2]: https://yawgatog.com/resources/magic-rules/#R1102
 #[inline]
-pub(crate) fn of_object<L: Layout>(
+fn of_permanent<L: Layout>(
     s: &State<L>,
     slot: L::Slot,
     card: L::Card,
@@ -60,29 +63,25 @@ pub(crate) fn of_object<L: Layout>(
         card,
         face,
         ability,
-        controller: s.controller(slot).into(),
+        controller: s.derived(slot).controller.into(),
     }
 }
 
 /// The players who control the triggered abilities of the object in `slot`, outside the
-/// battlefield, that work where it is ([`away`]): its controller, or for a card in a shared
-/// graveyard or library, every player. Such a card has no owner ([`State::has_owner`]) and is
+/// battlefield, that work where it is ([`away`]): its controller or owner, or for an unclaimed
+/// card in a shared graveyard or library, every player. Such a card has no owner and is
 /// in each player's graveyard or library (the shared-deck format: "Anything referring to
 /// 'your' graveyard or library is referencing the shared zone"), so its ability is matched
 /// once for each player, with that player as its controller and its "you". The rule for a
 /// card with no owner is the format's (see [CR 113.8]): "The controller of a triggered ability
 /// on the stack ... is the player who controlled the ability's source when it triggered, or,
 /// if it had no controller, the player who owned the ability's source when it triggered."
-/// [`of_object`] reads [`State::controller`], which is [`Seat::P0`] for such a card.
 ///
 /// [CR 113.8]: https://yawgatog.com/resources/magic-rules/#R1138
 #[inline]
 pub(crate) fn away_controllers<L: Layout>(s: &State<L>, slot: L::Slot) -> PlayerSet {
-    if s.has_owner(slot) {
-        PlayerSet::only(s.controller(slot))
-    } else {
-        s.players()
-    }
+    s.controller_or_owner(slot)
+        .map_or_else(|| s.players(), PlayerSet::only)
 }
 
 /// The objects outside the battlefield with a triggered ability that works where they are: the
@@ -160,7 +159,7 @@ pub(crate) fn match_event<L: Layout>(
                     continue;
                 }
                 let (card, face) = what.record(t);
-                let of = of_object(s, slot, card, face, TriggeredAbility::default());
+                let of = of_permanent(s, slot, card, face, TriggeredAbility::default());
                 for l in t.listeners(card, face, k) {
                     // see CR 613.1f: a permanent that lost the ability has no trigger to match.
                     if s.has_ability(slot, l.ability) {
@@ -589,7 +588,7 @@ fn match_leaving_triggers<L: Layout>(
             }
             let words = s.words_of(slot);
             let (card, face) = what.record(t);
-            let of = of_object(s, slot, card, face, TriggeredAbility::default());
+            let of = of_permanent(s, slot, card, face, TriggeredAbility::default());
             for kind in look_back_kinds(to).filter(|&kind| listens.hears(kind)) {
                 for l in t.listeners(card, face, kind) {
                     // CR 603.10: the game looks back to whether the ability existed just

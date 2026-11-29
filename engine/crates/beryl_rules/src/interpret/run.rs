@@ -253,14 +253,7 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
         let s = &*self.game.state;
         let taker = self.taker();
         self.registers.controlled = Table::from_fn(|player| {
-            leaving.filter(|slot| {
-                let controller = if s.has_owner(slot) {
-                    s.controller(slot)
-                } else {
-                    taker
-                };
-                controller.index() == player
-            })
+            leaving.filter(|slot| s.controller_or_owner(slot).unwrap_or(taker).index() == player)
         });
         for (place, target) in placed(self.resolving.entry.targets.as_slice()) {
             let Some(object) = target.as_object().and_then(|object| s.current(object)) else {

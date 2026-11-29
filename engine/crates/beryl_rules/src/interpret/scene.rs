@@ -169,11 +169,9 @@ impl<L: Layout> Scene<'_, L> {
     }
 
     fn controller_now(&self, slot: L::Slot) -> Seat {
-        if self.s.has_owner(slot) {
-            self.s.controller(slot)
-        } else {
-            self.taker()
-        }
+        self.s
+            .controller_or_owner(slot)
+            .unwrap_or_else(|| self.taker())
     }
 
     /// The ability's source if it is still the object it was (see CR 400.7): a source that

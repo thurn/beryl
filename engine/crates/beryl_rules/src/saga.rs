@@ -101,7 +101,13 @@ pub(crate) fn match_lore<L: Layout>(
                 player: controller,
                 amount: L::Count::default(),
             };
-            let of = trigger::of_object(s, slot, card, face, ability);
+            let of = AbilityRef {
+                source,
+                card,
+                face,
+                ability,
+                controller: controller.into(),
+            };
             trigger::enqueue(
                 s,
                 t,

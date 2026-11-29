@@ -455,34 +455,51 @@ fn a_controller_is_a_permanents_a_spells_or_else_the_owner() {
     let (t, mut s) = game();
     // CR 108.4a: a card that is no permanent or spell has no controller; its owner is used.
     let in_library = s.library(Seat::P1)[0];
-    assert_eq!(s.controller(in_library), Seat::P1);
+    assert_eq!(s.controller_or_owner(in_library), Some(Seat::P1));
 
     // A permanent's is the layers' result.
     let bear = put(&t, &mut s, Seat::P0, "Test Bear", Battlefield);
     s.board().set_controller(bear, Seat::P1);
     derive(&t, &mut s, 0);
-    assert_eq!(s.controller(bear), Seat::P1);
+    assert_eq!(s.controller_or_owner(bear), Some(Seat::P1));
     assert_eq!(s.object(bear).owner(), Some(Seat::P0));
 
     // CR 111.2: a token's creator owns it, and controls it as it enters.
     let copy = copy_of(&t, &mut s, Seat::P1, bear, false);
     derive(&t, &mut s, 0);
-    assert_eq!(s.controller(copy), Seat::P1);
+    assert_eq!(s.controller_or_owner(copy), Some(Seat::P1));
 
     // CR 601.2a: a spell's is the player who cast it, whoever owns the card.
     let blast = put(&t, &mut s, Seat::P0, "Test Blast", Stack);
-    assert_eq!(s.controller(blast), Seat::P0);
+    assert_eq!(s.controller_or_owner(blast), Some(Seat::P0));
     s.become_spell(
         s.spell(s.object_ref(blast)).unwrap(),
         FaceIx::FRONT,
         Seat::P1,
     );
-    assert_eq!(s.controller(blast), Seat::P1);
+    assert_eq!(s.controller_or_owner(blast), Some(Seat::P1));
     // And once it has left the stack, its owner again.
     s.board().place(blast, Graveyard).unwrap();
-    assert_eq!(s.controller(blast), Seat::P0);
+    assert_eq!(s.controller_or_owner(blast), Some(Seat::P0));
     s.board().place(bear, Graveyard).unwrap();
-    assert_eq!(s.controller(bear), Seat::P0);
+    assert_eq!(s.controller_or_owner(bear), Some(Seat::P0));
+}
+
+#[test]
+fn a_shared_card_has_no_controller_or_owner_until_claimed() {
+    let t = GameTable::new(Format::SHARED_DECK, &CARDS, [&[(2, "Test Bear")], &[]]).unwrap();
+    let mut s = State::new(&t, 7, Profile::EXACT).unwrap();
+    let card = s.library(Seat::P0)[0];
+    let mut sink = Sink::off();
+
+    assert_eq!(s.controller_or_owner(card), None);
+    s.claim(card, Seat::P1);
+    assert_eq!(s.controller_or_owner(card), Some(Seat::P1));
+    s.move_object(&mut sink, card, Hand, Place::Top).unwrap();
+    assert_eq!(s.controller_or_owner(card), Some(Seat::P1));
+    s.move_object(&mut sink, card, Graveyard, Place::Top)
+        .unwrap();
+    assert_eq!(s.controller_or_owner(card), None);
 }
 
 #[test]
