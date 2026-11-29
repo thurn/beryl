@@ -273,3 +273,43 @@ fn each_floor_image_is_drawn_on_the_table_in_both_tiers() {
         }
     }
 }
+
+// Generic layout checks cannot see texture colors, so inspect the rendered pixels here.
+#[test]
+fn floor_image_has_no_streaks_beyond_its_edges() {
+    let mut renderer = enhanced();
+    let transform = Affine3A::from_scale_rotation_translation(
+        Vec3::new(4000.0 / crate::card().x, 4000.0 / crate::card().y, 1.0),
+        Quat::IDENTITY,
+        Vec3::new(0.0, 0.0, -0.5),
+    );
+    let camera = directx::orthographic(-1000.0, 1000.0, -1000.0, 1000.0, 0.0, 2000.0)
+        * look_at_mat4(Vec3::new(0.0, 0.0, 1000.0), Vec3::ZERO, Vec3::Y);
+    for tier in [Tier::Baseline, Tier::Enhanced] {
+        for layer in 0..3 {
+            let (picture, _) = super::render::draw_in(
+                tier,
+                &mut renderer,
+                camera,
+                (1000, 1000),
+                &[(Band::Opaque, Draw::tabletop_image(transform, layer))],
+            );
+            // The outside bands must be flat across each edge, including their corners.
+            let reference = picture.at(50, 50);
+            for (x, y) in [
+                (250, 50),
+                (500, 50),
+                (750, 50),
+                (950, 500),
+                (500, 950),
+                (50, 500),
+            ] {
+                let found = picture.at(x, y);
+                assert!(
+                    super::enhanced::within(found, reference, 3),
+                    "{tier:?} floor {layer}: outside at ({x}, {y}) is {found:?}, expected {reference:?}"
+                );
+            }
+        }
+    }
+}
