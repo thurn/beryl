@@ -551,8 +551,11 @@ elite-spellbinder/spellbinders-card-costs-its-owner-2-more
 elite-spellbinder/spellbinders-card-costs-its-owner-2-more-0
 elite-spellbinder/spellbinders-card-costs-its-owner-2-more-no-1
 emblems
+emergent-growth/a-blocker-chooses-between-emergent-growth-and-lure
+emergent-growth/a-blocker-chooses-between-emergent-growth-and-lure-0
+emergent-growth/cannot-force-one-blocker-against-menace
 emergent-growth/forces-a-block-and-its-55-ends-with-the-turn
-emergent-growth/forces-a-block-and-its-55-ends-with-the-turn-0
+emergent-growth/requires-two-blockers-for-menace
 erayo-soratami-ascendant/a-flipped-erayo-returned-to-hand-can-be-recast-unflipped
 erayo-soratami-ascendant/a-token-copy-of-a-flipped-erayo-is-an-unflipped-erayo
 erayo-soratami-ascendant/the-fourth-spell-flips-erayo-and-essence-counters-only-a-new-first-spell
