@@ -168,32 +168,25 @@ pub fn choose(
     let started = Instant::now();
     let enhanced_available = renderer.enhanced_available();
     let interval = Duration::from_secs_f64(1.0 / f64::from(opening.display_hz.max(1.0)));
-    let (wanted, measurement) = match graphics {
-        Graphics::Baseline => (Tier::Baseline, None),
-        Graphics::Enhanced => (Tier::Enhanced, None),
-        Graphics::Automatic => {
-            let size = Size {
-                width: opening.width as f32 / opening.scale,
-                height: opening.height as f32 / opening.scale,
-            };
-            let probe = probe(renderer, size, opening.scale, opening.display_hz, data);
-            let chosen = match verdict {
-                Some(Verdict::Pass) => Tier::Enhanced,
-                Some(Verdict::Fail) => Tier::Baseline,
-                None => probe.chosen,
-            };
-            (chosen, Some(probe))
-        }
-    };
-    let tier = if wanted == Tier::Enhanced && !enhanced_available {
+    let measurement = (graphics == Graphics::Automatic).then(|| {
+        let size = Size {
+            width: opening.width as f32 / opening.scale,
+            height: opening.height as f32 / opening.scale,
+        };
+        probe(renderer, size, opening.scale, opening.display_hz, data)
+    });
+    let automatic = measurement.map_or(Tier::Baseline, |probe| match verdict {
+        Some(Verdict::Pass) => Tier::Enhanced,
+        Some(Verdict::Fail) => Tier::Baseline,
+        None => probe.chosen,
+    });
+    let chosen = Chosen::new(graphics, enhanced_available, automatic);
+    if !enhanced_available && (graphics == Graphics::Enhanced || automatic == Tier::Enhanced) {
         eprintln!(
             "beryl: the Enhanced tier was chosen, but this GPU cannot draw it (no four-sample \
              multisampling, or a downlevel device), so the tier is Baseline"
         );
-        Tier::Baseline
-    } else {
-        wanted
-    };
+    }
     let tiered = Tiered {
         setting: word(graphics).to_owned(),
         slowest_ms: measurement
@@ -205,16 +198,11 @@ pub fn choose(
         took_ms: started.elapsed().as_secs_f64() * 1e3,
         probe_frames: measurement.map(|probe| probe.frames),
         interval_ms: interval.as_secs_f64() * 1e3,
-        tier: match tier {
+        tier: match chosen.tier() {
             Tier::Baseline => "baseline",
             Tier::Enhanced => "enhanced",
         }
         .to_owned(),
-    };
-    let chosen = Chosen {
-        graphics,
-        tier,
-        enhanced_available,
     };
     (chosen, tiered)
 }

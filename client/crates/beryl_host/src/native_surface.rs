@@ -13,7 +13,6 @@ use std::time::Instant;
 use app_client::Client;
 use app_client::Input;
 use app_client::command::Request;
-use app_client::settings::Graphics;
 #[cfg(feature = "headless")]
 use beryl_render::Target;
 use beryl_render::{Native, Presented, Readback, Renderer, Surface};
@@ -216,18 +215,11 @@ impl NativeSurface {
         });
         crate::threads::interactive_thread();
         // Phones skip the startup probe, so Automatic starts in Baseline.
-        let graphics = client.graphics_setting();
-        let enhanced_available = renderer.enhanced_available();
-        let tier = if graphics == Graphics::Enhanced && enhanced_available {
-            Tier::Enhanced
-        } else {
-            Tier::Baseline
-        };
-        let chosen = Chosen {
-            graphics,
-            tier,
-            enhanced_available,
-        };
+        let chosen = Chosen::new(
+            client.graphics_setting(),
+            renderer.enhanced_available(),
+            Tier::Baseline,
+        );
         let mut frames = FrameLoop::new(client, Platform::default())
             .with_feed(feed)
             .with_assets(Assets::live({
@@ -236,8 +228,7 @@ impl NativeSurface {
                     inbox.send(Input::Nudge);
                 }
             }))
-            .paced(self.display_hz, chosen.tier_can_drop())
-            .with_tier(chosen);
+            .paced(self.display_hz, chosen);
         frames.handle(size);
         self.state = State::Running(Box::new(Running {
             frames,

@@ -7,7 +7,7 @@
 use app_client::Input;
 use app_client::{Client, Config};
 use beryl_host::native_surface::{Platform, due};
-use beryl_host::{Draw, FrameLoop, NativeSurface, NoFeed, Shown};
+use beryl_host::{Chosen, Draw, FrameLoop, NativeSurface, NoFeed, Shown};
 use glam::Vec2;
 use kit_frame::frame::{Frame, Wake};
 use kit_ui::input::Input as DeviceInput;
@@ -74,7 +74,7 @@ fn frames_that_keep_missing_120_hz_step_the_display_to_60_hz() {
             name_bytes: 1024,
         },
     );
-    let mut frames = FrameLoop::new(client, Platform::default()).paced(120.0, false);
+    let mut frames = FrameLoop::new(client, Platform::default()).paced(120.0, Chosen::BASELINE);
     assert!((frames.ticks_ref().hz() - 120.0).abs() < 1e-3);
     // Each frame comes three 120 Hz intervals after the last: late at 120 Hz, on time at 60.
     // The rule settles for `settle_frames`, then needs `misses` explained misses.

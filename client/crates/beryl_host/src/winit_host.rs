@@ -298,14 +298,13 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
             .with_assets(assets)
             .paused_at(self.options.pause_at);
         let frames = if fixed {
-            frames.fixed_at(display_hz, chosen.tier_can_drop())
+            frames.fixed_at(display_hz, chosen)
         } else if let Some(hz) = self.options.fixed_hz {
             // `fixed_at` asks the link for `hz` and never steps away from it.
-            frames.fixed_at(hz, chosen.tier_can_drop())
+            frames.fixed_at(hz, chosen)
         } else {
-            frames.paced(display_hz, chosen.tier_can_drop())
-        }
-        .with_tier(chosen);
+            frames.paced(display_hz, chosen)
+        };
         #[cfg(feature = "drive")]
         let frames = frames.driven(self.drive.take());
         let mut frames = frames;

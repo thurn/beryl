@@ -124,8 +124,7 @@ impl Windowless {
             .with_feed(feed)
             .with_assets(assets)
             .paused_at(options.pause_at)
-            .paced(options.hz, chosen.tier_can_drop())
-            .with_tier(chosen);
+            .paced(options.hz, chosen);
         #[cfg(feature = "drive")]
         let frames = frames.driven(self.drive);
         let mut frames = frames;

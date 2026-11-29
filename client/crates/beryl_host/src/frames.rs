@@ -109,28 +109,47 @@ pub struct Opening {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Chosen {
     /// How the player asked for the tier to be chosen.
-    pub graphics: Graphics,
+    graphics: Graphics,
     /// The tier the client starts in.
-    pub tier: Tier,
+    tier: Tier,
     /// Whether the renderer can draw the Enhanced tier (`Renderer::enhanced_available`).
-    pub enhanced_available: bool,
+    enhanced_available: bool,
 }
 
 impl Chosen {
     /// The Baseline tier, chosen automatically on a renderer without Enhanced: what a host
     /// whose app chose nothing starts in.
-    pub const BASELINE: Self = Self {
-        graphics: Graphics::Automatic,
-        tier: Tier::Baseline,
-        enhanced_available: false,
-    };
+    pub const BASELINE: Self = Self::new(Graphics::Automatic, false, Tier::Baseline);
 
-    /// Whether the rate rule may drop the tier to Baseline: it is Enhanced and chosen
-    /// automatically.
+    /// Resolves the graphics preference against the renderer's capability. `automatic` is
+    /// the tier the host's startup policy selects when the player leaves the choice to it.
     #[must_use]
-    pub fn tier_can_drop(self) -> bool {
-        self.graphics == Graphics::Automatic && self.tier == Tier::Enhanced
+    pub const fn new(graphics: Graphics, enhanced_available: bool, automatic: Tier) -> Self {
+        let requested = match graphics {
+            Graphics::Automatic => automatic,
+            Graphics::Baseline => Tier::Baseline,
+            Graphics::Enhanced => Tier::Enhanced,
+        };
+        Self {
+            graphics,
+            tier: if enhanced_available {
+                requested
+            } else {
+                Tier::Baseline
+            },
+            enhanced_available,
+        }
     }
+
+    /// The tier the client will start in.
+    #[must_use]
+    pub const fn tier(self) -> Tier {
+        self.tier
+    }
+}
+
+fn may_drop_tier(graphics: Graphics, tier: Tier) -> bool {
+    graphics == Graphics::Automatic && tier == Tier::Enhanced
 }
 
 /// How long the event loop may sleep before it must check the client again.
@@ -226,40 +245,30 @@ impl<T: Ticks> FrameLoop<T> {
         }
     }
 
-    /// The same loop asking for `display_hz`, the display's highest rate, and stepping down
-    /// and up by the rule in `crate::rate` with its thresholds from the data. `tier_can_drop`
-    /// says whether the tier is Enhanced and chosen automatically, so that it drops first.
+    /// Starts the loop with `chosen` at `display_hz`, the display's highest rate. The rate
+    /// rule may step down and back up, and drops an automatically chosen Enhanced tier first.
     #[must_use]
-    pub fn paced(self, display_hz: f32, tier_can_drop: bool) -> Self {
+    pub fn paced(self, display_hz: f32, chosen: Chosen) -> Self {
         let thresholds = self.client.data().frame_rate;
-        self.paced_by(RateRule::new(display_hz, tier_can_drop, thresholds))
+        self.paced_by(display_hz, chosen, thresholds)
     }
 
-    /// The same loop stepping by `rule`.
-    fn paced_by(mut self, rule: RateRule) -> Self {
-        self.hz = rule.hz();
-        self.ticks.set_rate(rule.hz());
-        self.rate = Some(rule);
-        self
-    }
-
-    /// The same loop counting frames against `hz`, for a host whose ticks come at a fixed rate
-    /// (winit's redraw requests, which cannot ask for a lower one). Its rule still drops the
-    /// tier when `tier_can_drop`, but never steps the rate: its lowest rate is `hz` itself.
+    /// Starts the loop with `chosen` on a fixed-rate display. The rule can still drop an
+    /// automatically chosen Enhanced tier. The rate stays at `hz`.
     #[must_use]
-    pub fn fixed_at(self, hz: f32, tier_can_drop: bool) -> Self {
+    pub fn fixed_at(self, hz: f32, chosen: Chosen) -> Self {
         let thresholds = Thresholds {
             lowest_hz: hz.round() as usize,
             ..self.client.data().frame_rate
         };
-        self.paced_by(RateRule::new(hz, tier_can_drop, thresholds))
+        self.paced_by(hz, chosen, thresholds)
     }
 
-    /// The same loop starting the client in `chosen`'s tier, and remembering how it was chosen
-    /// so that a change of the setting during play is carried out (`next_request`). The rule's
-    /// drop is the host's to set, through `paced` or `fixed_at` with `chosen.tier_can_drop()`.
-    #[must_use]
-    pub fn with_tier(mut self, chosen: Chosen) -> Self {
+    fn paced_by(mut self, hz: f32, chosen: Chosen, thresholds: Thresholds) -> Self {
+        let rule = RateRule::new(hz, may_drop_tier(chosen.graphics, chosen.tier), thresholds);
+        self.hz = rule.hz();
+        self.ticks.set_rate(rule.hz());
+        self.rate = Some(rule);
         self.graphics = chosen.graphics;
         self.enhanced_available = chosen.enhanced_available;
         self.client
@@ -546,9 +555,8 @@ impl<T: Ticks> FrameLoop<T> {
             }
             Graphics::Enhanced | Graphics::Automatic => {}
         }
-        let tier_can_drop = graphics == Graphics::Automatic && self.client.tier() == Tier::Enhanced;
         if let Some(rule) = &mut self.rate {
-            rule.set_tier_can_drop(tier_can_drop);
+            rule.set_tier_can_drop(may_drop_tier(graphics, self.client.tier()));
         }
         if previous != self.client.tier() {
             self.note_change(self.hz, previous, None);

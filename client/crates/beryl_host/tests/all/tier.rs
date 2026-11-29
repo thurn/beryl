@@ -41,11 +41,7 @@ const ON_TIME: u64 = 16_666_667;
 /// misses.
 const LATE: u64 = 2 * ON_TIME;
 
-const ENHANCED: Chosen = Chosen {
-    graphics: Graphics::Automatic,
-    tier: Tier::Enhanced,
-    enhanced_available: true,
-};
+const ENHANCED: Chosen = Chosen::new(Graphics::Automatic, true, Tier::Enhanced);
 
 fn client() -> Client {
     Client::new(
@@ -97,9 +93,7 @@ fn steps(frames: &mut FrameLoop<AnyTicks>, late_frames: usize) -> Vec<(usize, St
 
 #[test]
 fn an_automatic_enhanced_tier_drops_to_baseline_before_the_rate_steps() {
-    let mut frames = FrameLoop::new(client(), AnyTicks)
-        .paced(60.0, ENHANCED.tier_can_drop())
-        .with_tier(ENHANCED);
+    let mut frames = FrameLoop::new(client(), AnyTicks).paced(60.0, ENHANCED);
     assert_eq!(frames.client().tier(), Tier::Enhanced);
     let steps = steps(&mut frames, 120);
     let (at, first) = steps[0];
@@ -124,14 +118,8 @@ fn an_automatic_enhanced_tier_drops_to_baseline_before_the_rate_steps() {
 
 #[test]
 fn a_tier_that_may_not_drop_stays_enhanced_while_the_rate_steps() {
-    let chosen = Chosen {
-        graphics: Graphics::Enhanced,
-        ..ENHANCED
-    };
-    assert!(!chosen.tier_can_drop());
-    let mut frames = FrameLoop::new(client(), AnyTicks)
-        .paced(60.0, chosen.tier_can_drop())
-        .with_tier(chosen);
+    let chosen = Chosen::new(Graphics::Enhanced, true, Tier::Baseline);
+    let mut frames = FrameLoop::new(client(), AnyTicks).paced(60.0, chosen);
     let steps = steps(&mut frames, 120);
     assert!(!steps.is_empty(), "late frames step the rate");
     assert!(
@@ -143,9 +131,7 @@ fn a_tier_that_may_not_drop_stays_enhanced_while_the_rate_steps() {
 
 #[test]
 fn a_fixed_rate_still_drops_the_tier_and_never_steps_the_rate() {
-    let mut frames = FrameLoop::new(client(), AnyTicks)
-        .fixed_at(60.0, ENHANCED.tier_can_drop())
-        .with_tier(ENHANCED);
+    let mut frames = FrameLoop::new(client(), AnyTicks).fixed_at(60.0, ENHANCED);
     let steps = steps(&mut frames, 120);
     assert_eq!(steps.len(), 1, "{steps:?}");
     assert_eq!(steps[0].1, Step::Baseline);
@@ -165,9 +151,7 @@ fn set(frames: &mut FrameLoop<AnyTicks>, graphics: Graphics) {
 
 #[test]
 fn the_setting_changed_during_play_changes_the_tier_and_its_drop() {
-    let mut frames = FrameLoop::new(client(), AnyTicks)
-        .paced(60.0, ENHANCED.tier_can_drop())
-        .with_tier(ENHANCED);
+    let mut frames = FrameLoop::new(client(), AnyTicks).paced(60.0, ENHANCED);
     // Fixed to Enhanced: the tier stays Enhanced however late the frames.
     set(&mut frames, Graphics::Enhanced);
     let fixed = steps(&mut frames, 60);
@@ -187,14 +171,10 @@ fn the_setting_changed_during_play_changes_the_tier_and_its_drop() {
 
 #[test]
 fn enhanced_on_a_renderer_without_it_stays_baseline() {
-    let chosen = Chosen {
-        tier: Tier::Baseline,
-        enhanced_available: false,
-        ..ENHANCED
-    };
-    let mut frames = FrameLoop::new(client(), AnyTicks)
-        .paced(60.0, chosen.tier_can_drop())
-        .with_tier(chosen);
+    let chosen = Chosen::new(Graphics::Enhanced, false, Tier::Baseline);
+    let mut frames = FrameLoop::new(client(), AnyTicks).paced(60.0, chosen);
+    assert_eq!(frames.client().tier(), Tier::Baseline);
+    set(&mut frames, Graphics::Baseline);
     set(&mut frames, Graphics::Enhanced);
     assert_eq!(frames.client().tier(), Tier::Baseline);
 }
