@@ -214,17 +214,20 @@ pub(super) fn verbs() -> Vec<Entry> {
     Verb::ALL
         .iter()
         .map(|&verb| {
+            let path = crate_path(&format!(
+                "game_play/src/verbs/{}.rs",
+                verb.name().replace('-', "_")
+            ));
+            let built = game_play::verbs::built(verb);
+            let path = if !built && !recordings::root().join(&path).exists() {
+                crate_path("game_play/src/verbs/mod.rs")
+            } else {
+                path
+            };
             Entry::new(
                 verb.name(),
-                crate_path(&format!(
-                    "game_play/src/verbs/{}.rs",
-                    verb.name().replace('-', "_")
-                )),
-                if game_play::verbs::built(verb) {
-                    "motion"
-                } else {
-                    "instant change"
-                },
+                path,
+                if built { "motion" } else { "instant change" },
             )
         })
         .collect()

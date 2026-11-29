@@ -156,6 +156,19 @@ fn inventories_cover_their_owning_registries() {
 }
 
 #[test]
+fn map_finds_inline_verbs_in_the_dispatcher() {
+    let verbs = inventory("verbs");
+    let affect = verbs
+        .iter()
+        .find(|entry| entry["name"] == "affect")
+        .unwrap();
+    if !game_play::verbs::built(Verb::Affect) {
+        assert_eq!(affect["detail"], "instant change");
+        assert_eq!(affect["path"], "client/crates/game_play/src/verbs/mod.rs");
+    }
+}
+
+#[test]
 fn feature_map_covers_every_route_and_the_directly_composed_hud() {
     let features = inventory("features");
     let names_at = |placement: &str| -> BTreeSet<&str> {
