@@ -517,6 +517,30 @@ fn how_many<L: Layout>(
         .count()
 }
 
+/// Matches abilities that look back in time and keeps the last-known information of
+/// departing permanents their effects read.
+pub(crate) fn match_look_back<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    leaving: impl Iterator<Item = (L::Slot, Zone)> + Clone,
+) -> Result<(), Full> {
+    if !s.delayed().is_empty() {
+        crate::stack::delayed_triggers::fire_on_leaving(s, t, leaving.clone())?;
+    }
+    if t.can_either(
+        Capability::LooksBackOnLeaving,
+        Capability::CopiesPermanentSource,
+    ) {
+        if t.can(Capability::LooksBackOnLeaving) {
+            match_leaving_triggers(s, t, leaving.clone())?;
+        }
+        if t.can(Capability::CopiesPermanentSource) {
+            keep_copy_sources(s, t, leaving)?;
+        }
+    }
+    Ok(())
+}
+
 /// Matches the abilities that look back in time against the permanents of one event that are
 /// about to leave the battlefield, each with the zone it goes to ([CR 603.10a]): "Some zone-change
 /// triggers look back in time. These are leaves-the-battlefield abilities". For those
@@ -536,18 +560,12 @@ fn how_many<L: Layout>(
 /// [CR 603.10a]: https://yawgatog.com/resources/magic-rules/#R60310a
 /// [CR 603.10]: https://yawgatog.com/resources/magic-rules/#R60310
 /// [CR 700.4]: https://yawgatog.com/resources/magic-rules/#R7004
-pub(crate) fn match_look_back<L: Layout>(
+fn match_leaving_triggers<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     leaving: impl Iterator<Item = (L::Slot, Zone)> + Clone,
 ) -> Result<(), Full> {
-    if !s.delayed().is_empty() {
-        crate::stack::delayed_triggers::fire_on_leaving(s, t, leaving.clone())?;
-    }
-    let mask = Listens::event(EventKind::Dies) | Listens::event(EventKind::Leaves);
-    if !t.listens_anywhere().intersects(mask) {
-        return Ok(());
-    }
+    let mask = Listens::LEAVING;
     if t.listens_away().intersects(mask) {
         other_zones::look_back_away(s, t, leaving.clone())?;
     }
@@ -594,6 +612,40 @@ pub(crate) fn match_look_back<L: Layout>(
             other_zones::look_back_merged(s, t, left, to)?;
         }
         keep_last_known(s, object, waiting)?;
+    }
+    Ok(())
+}
+
+/// Keeps the departing source of an ability that can make a token copy of it. The row is
+/// taken after matching leaves triggers, while all permanents in the batch are still
+/// present (see [CR 608.2h]): "the effect uses the object's last known information."
+///
+/// [CR 608.2h]: https://yawgatog.com/resources/magic-rules/#R6082h
+#[cold]
+#[inline(never)]
+fn keep_copy_sources<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    leaving: impl Iterator<Item = (L::Slot, Zone)>,
+) -> Result<(), Full> {
+    for (slot, _) in leaving {
+        let Some(permanent) = s.permanent_at(slot) else {
+            continue;
+        };
+        let source = Some(permanent.into());
+        let waiting = s.triggers().iter().chain(s.delayed()).any(|pending| {
+            pending.of.source == source && ability(t, &pending.of).copies_permanent_source()
+        });
+        if waiting
+            || s.stack().iter().any(|entry| {
+                entry.source() == source
+                    && entry
+                        .ability_in(t)
+                        .is_some_and(Ability::copies_permanent_source)
+            })
+        {
+            s.record_last_known(permanent)?;
+        }
     }
     Ok(())
 }

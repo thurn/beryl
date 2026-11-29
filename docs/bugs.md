@@ -6,6 +6,13 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A Scute Swarm landfall trigger lost Phantasmal Image's copy exceptions.**
+  When the Image sacrificed itself before landfall resolved, the trigger copied
+  the Swarm's printed definition. The engine now keeps the source's copiable
+  values when it leaves with a copy ability pending. The Scute Swarm interaction
+  scenario checks that the token is an Insect Illusion and sacrifices itself
+  when targeted.
+
 - **A colored activation could panic after losing permission to spend any
   color.** The engine converted its mana requirement to generic before the
   player chose mana abilities. An outlet could then sacrifice the only

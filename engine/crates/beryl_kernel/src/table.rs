@@ -351,7 +351,10 @@ impl GameTable {
         let face_subtypes = subtypes.of_cards(&defs);
         let (names, additional_face_names) = names::card_names(&defs);
         let restrictions = mana_memory::number(&defs);
-        let capabilities = Capability::of_game(&defs, &subtypes);
+        let mut capabilities = Capability::of_game(&defs, &subtypes);
+        if listens_anywhere.intersects(Listens::LEAVING) {
+            capabilities |= Capability::LooksBackOnLeaving.bit();
+        }
         Ok(Self {
             format,
             cards,

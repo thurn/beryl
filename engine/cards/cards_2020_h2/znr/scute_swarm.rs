@@ -55,6 +55,57 @@ pub mod scenarios {
                 THEM.controls(INSECT_TOKEN, 0),
                 ME.controls(SWARM, 1),
             ]),
+        // Landfall copies an Image that sacrificed itself in response to the trigger.
+        // P1's Mother of Runes protects the original Swarm from Lightning Bolt.
+        // After landfall, P0's Mother makes the token sacrifice itself by targeting it.
+        Scenario::new("Scute Swarm landfall copies a departed Image's exceptions")
+            .interaction(&[
+                Card::PhantasmalImage,
+                Card::LightningBolt,
+                Card::MotherOfRunes,
+            ])
+            .battlefield(
+                P0,
+                &[
+                    Card::Island,
+                    Card::Island,
+                    Card::Forest,
+                    Card::Forest,
+                    Card::Forest,
+                    Card::MotherOfRunes,
+                ],
+            )
+            .hand(P0, &[Card::PhantasmalImage, Card::Forest])
+            .battlefield(P1, &[SWARM, Card::MotherOfRunes, Card::Mountain])
+            .hand(P1, &[Card::LightningBolt])
+            .actions(&[
+                ME.casts(Card::PhantasmalImage),
+                Resolve,
+                ME.picks_up_to(SWARM),
+                ME.passes(),
+                THEM.activates(Card::MotherOfRunes, 0),
+                THEM.targets(SWARM),
+                Resolve,
+                THEM.chooses_color(Colors::RED),
+                ME.plays(Card::Forest),
+                ME.passes(),
+                THEM.casts(Card::LightningBolt),
+                THEM.targets(SWARM),
+                Resolve,
+                ME.has(Zone::Graveyard, Card::PhantasmalImage, 1),
+                Resolve,
+                Resolve,
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.controls(SWARM, 1),
+                ME.token_pt(SWARM, 1, 1),
+                ME.has_subtype(SWARM, Subtype::Insect, true),
+                ME.has_subtype(SWARM, Subtype::Illusion, true),
+                ME.activates(Card::MotherOfRunes, 0),
+                ME.targets(SWARM),
+                Resolve,
+                ME.controls(SWARM, 0),
+                THEM.controls(SWARM, 1),
+            ]),
         // Each player sees Scute Swarm's green Insect beside the Overlord's two white
         // flying Insects after landfall resolves.
         Scenario::new("Scute Swarm beside the Overlord's Insect tokens")

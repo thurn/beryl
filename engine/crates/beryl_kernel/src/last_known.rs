@@ -9,9 +9,9 @@
 //!
 //! The rows are a table of the state, keyed by the [`ObjectRef`] of the object that left,
 //! which is no longer current: the object's new incarnation is a new object (see [CR 400.7]).
-//! A row is written only when an ability that looks back matched the object
-//! ([`State::record_last_known`]), so a game whose permanents never die with such an ability
-//! never writes one. A waiting trigger, a stack entry or a delayed trigger reads its row by
+//! A row is written when an ability that looks back matched the object or an unresolved
+//! ability can copy its departing source ([`State::record_last_known`]).
+//! A waiting trigger, a stack entry or a delayed trigger reads its row by
 //! the object it names ([`State::last_known`]), and the rows no record names are forgotten
 //! between priorities ([`State::forget_last_known`]).
 //!
@@ -94,8 +94,8 @@ pub struct DepartedSpell<L: Layout = Small> {
 impl Copy for DepartedSpell<Small> {}
 
 impl<L: Layout> State<L> {
-    /// The last-known information of `object`, a permanent that left the battlefield, if an
-    /// ability that looks back at it kept it.
+    /// The last-known information of `object`, a permanent that left the battlefield, if
+    /// an ability kept it.
     #[inline]
     pub fn last_known(&self, object: ObjectRef<L>) -> Option<&LastKnown<L>> {
         self.last_known.iter().find(|row| row.object == object)

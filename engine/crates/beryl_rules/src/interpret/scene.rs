@@ -183,6 +183,15 @@ impl<L: Layout> Scene<'_, L> {
         self.s.current(source).map(Current::reference)
     }
 
+    /// The copiable values of the source that has left the battlefield
+    /// ([CR 608.2h](https://yawgatog.com/resources/magic-rules/#R6082h)): "if it's no longer
+    /// in that zone ... the effect uses the object's last known information."
+    pub(crate) fn departed_source_copiable(&self) -> Option<Copiable<L>> {
+        self.s
+            .last_known(self.subject.of.source?)
+            .map(|row| row.copiable)
+    }
+
     /// What the ability triggered on, or the object a delayed ability carries, if it is still
     /// the object it was (see CR 400.7).
     fn triggered_on(&self) -> Option<ObjectRef<L>> {

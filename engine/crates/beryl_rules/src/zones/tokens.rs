@@ -200,10 +200,9 @@ pub(crate) fn create_instruction<L: Layout>(
 
 /// [`Effect::CreateCopies`](beryl_card::Effect::CreateCopies): "[Player] creates [count] tokens
 /// that are copies of [object]" (see [CR 707.2]): "the copy acquires the copiable values of the
-/// original object's characteristics". Those of the ability's own source are its card's once it has
-/// left (see CR 608.2h), as offspring's "a copy of it" (see CR 702.175a), and those of a target the effect
-/// has moved are its last known ones (see CR 608.2h): an exiled token has ceased to exist ([CR 111.7])
-/// and is copied all the same. The outcome is the tokens.
+/// original object's characteristics". Once the ability's source leaves or the effect
+/// moves a target, the copy uses last-known information (see CR 608.2h). An exiled token
+/// has ceased to exist ([CR 111.7]) and is copied all the same. The outcome is the tokens.
 ///
 /// [CR 707.2]: https://yawgatog.com/resources/magic-rules/#R7072
 /// [CR 111.7]: https://yawgatog.com/resources/magic-rules/#R1117
@@ -242,8 +241,11 @@ pub(crate) fn create_copies_instruction<L: Layout>(
     };
     let mut originals = run.permanents(of);
     if originals.is_empty() && matches!(of, Objects::This) {
-        let card = run.resolution().entry.card();
-        copy(run.game(), Copiable::of_card(card))?;
+        let what = run
+            .scene()
+            .departed_source_copiable()
+            .unwrap_or_else(|| Copiable::of_card(run.resolution().entry.card()));
+        copy(run.game(), what)?;
     }
     while let Some(object) = run.state().next_permanent(&mut originals) {
         let what = run.state().copiable(object.slot());

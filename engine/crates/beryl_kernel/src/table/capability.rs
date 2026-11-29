@@ -228,10 +228,17 @@ pub enum Capability {
     /// permanent, the rows of the table of grants it has (`beryl_rules`' `trigger`), for the
     /// kinds those abilities listen to ([`super::GameTable::listens_granted`]).
     GrantsTriggers,
+    /// A card has a dies or leaves-the-battlefield trigger, which is matched before
+    /// the permanents move (see CR 603.10a).
+    LooksBackOnLeaving,
+    /// An ability can create a token copy of its own source, so a departing source
+    /// keeps its copiable values while that ability is waiting or on the stack
+    /// ([`crate::State::record_last_known`]).
+    CopiesPermanentSource,
 }
 
 // The game keeps its capabilities in a `u64`.
-const _: () = assert!((Capability::GrantsTriggers as u32) < u64::BITS);
+const _: () = assert!((Capability::CopiesPermanentSource as u32) < u64::BITS);
 
 impl Capability {
     /// The capabilities of every face and subtype the game can contain.
@@ -593,6 +600,9 @@ fn body_capabilities(body: Behavior) -> u64 {
 /// The facts an ability reads, whether they appear in its body or in its conditions.
 fn facts_read_by(ability: &Ability) -> u64 {
     let mut found = 0;
+    if ability.copies_permanent_source() {
+        found |= Capability::CopiesPermanentSource.bit();
+    }
     if ability
         .trigger()
         .is_some_and(|trigger| trigger.cast_number.is_some())

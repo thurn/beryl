@@ -95,6 +95,8 @@ pub struct Listens(u64);
 
 impl Listens {
     pub const NONE: Listens = Listens(0);
+    /// The kinds of event matched before a permanent leaves the battlefield.
+    pub const LEAVING: Listens = Listens(EventKind::Dies.bit() | EventKind::Leaves.bit());
 
     /// The mask of one kind of event.
     #[inline]
