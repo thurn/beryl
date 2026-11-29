@@ -20,32 +20,31 @@ pub static CARD: CardDef = Printed::MyrRetriever
 pub mod scenarios {
     use crate::prelude::*;
 
-    pub const SCENARIOS: &[Scenario] =
-        &[
-            Scenario::new("A dying Retriever returns another artifact")
-                .interaction(&[Card::Damn])
-                .battlefield(P0, &[Card::Swamp, Card::Swamp, Card::MyrRetriever])
-                .hand(P0, &[Card::Damn])
-                .graveyard(P0, &[Prop::Equipment])
-                .actions(&[
-                    ME.casts(Card::Damn),
-                    Resolve,
-                    Resolve,
-                    ME.has(Zone::Hand, Prop::Equipment, 1),
-                    ME.has(Zone::Graveyard, Card::MyrRetriever, 1),
-                ]),
-            Scenario::new("Exiling the Retriever does not return an artifact")
-                .battlefield(P0, &[Card::Plains])
-                .hand(P0, &[Prop::Artifact])
-                .battlefield(P1, &[Card::MyrRetriever])
-                .graveyard(P1, &[Prop::Equipment])
-                .actions(&[
-                    ME.casts(Prop::Artifact),
-                    Resolve,
-                    Resolve,
-                    THEM.has(Zone::Exile, Card::MyrRetriever, 1),
-                    THEM.has(Zone::Graveyard, Prop::Equipment, 1),
-                    THEM.has(Zone::Hand, Prop::Equipment, 0),
-                ]),
-        ];
+    pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("A dying Retriever returns another artifact")
+            .interaction(&[Card::Damn])
+            .battlefield(P0, &[Card::Swamp, Card::Swamp, Card::MyrRetriever])
+            .hand(P0, &[Card::Damn])
+            .graveyard(P0, &[Prop::Equipment])
+            .actions(&[
+                ME.casts(Card::Damn),
+                Resolve,
+                Resolve,
+                ME.has(Zone::Hand, Prop::Equipment, 1),
+                ME.has(Zone::Graveyard, Card::MyrRetriever, 1),
+            ]),
+        Scenario::new("Exiling the Retriever does not return an artifact")
+            .battlefield(P0, &[Card::Plains])
+            .hand(P0, &[Prop::Artifact])
+            .battlefield(P1, &[Card::MyrRetriever])
+            .graveyard(P1, &[Prop::Equipment])
+            .actions(&[
+                ME.casts(Prop::Artifact),
+                Resolve,
+                Resolve,
+                THEM.has(Zone::Exile, Card::MyrRetriever, 1),
+                THEM.has(Zone::Graveyard, Prop::Equipment, 1),
+                THEM.has(Zone::Hand, Prop::Equipment, 0),
+            ]),
+    ];
 }
