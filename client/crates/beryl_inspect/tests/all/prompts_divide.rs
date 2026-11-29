@@ -50,16 +50,15 @@ fn share(page: &mut Page, slot: u16) -> String {
 }
 
 #[test]
-fn a_share_control_stands_over_each_recipient() {
+fn a_share_control_stands_centred_over_each_recipient() {
     let mut page = at_divide();
     for slot in RECIPIENTS {
-        let control = page.find(&format!("region \"share {slot}\"")).rect;
-        let card = page.find(&format!("card #{slot}")).rect;
+        let control = centre(page.find(&format!("region \"share {slot}\"")).rect);
+        let card = centre(page.find(&format!("card #{slot}")).rect);
         assert!(
-            control.x >= card.x && control.x + control.width <= card.x + card.width,
-            "the share over #{slot} stays within the card's width: {control:?}, {card:?}"
+            (control.0 - card.0).abs() < 1.0 && (control.1 - card.1).abs() < 1.0,
+            "the share over #{slot} is centred on it: {control:?}, not {card:?}"
         );
-        assert!((centre(control).1 - centre(card).1).abs() < 1.0);
         assert_eq!(share(&mut page, slot), "1", "the least share on #{slot}");
     }
 }

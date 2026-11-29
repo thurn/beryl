@@ -1928,10 +1928,6 @@
         "value": 0.0475,
         "note": "The mode chooser's hover ring rounds by this share of its card's width."
       },
-      "DIVIDE_SHARE_ANCHOR_X": {
-        "value": 0.25,
-        "note": "The point across a divide control that aligns with the target card's centre, leaving the card pressable on the left."
-      },
       "PASS_ON_GLYPH_ASPECT": {
         "value": 0.6667,
         "note": "The pass-on glyph's height over its width: its artwork's view box is 24 by 16, so the web's 22-point-wide `svg` is 14.7 points tall."

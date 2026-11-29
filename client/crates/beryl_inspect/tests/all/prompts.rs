@@ -48,16 +48,34 @@ fn marked(page: &Page, mark: Mark) -> Vec<u16> {
     slots
 }
 
+/// The prompt bar's words in `page`'s tree.
+fn asks(page: &mut Page) -> String {
+    let tree = page.tree();
+    let line = tree
+        .lines()
+        .skip_while(|line| !line.contains("region \"prompt\""))
+        .nth(1)
+        .unwrap_or_else(|| panic!("no prompt bar:\n{tree}"));
+    line.trim().to_owned()
+}
+
 #[test]
 fn a_payment_says_what_is_left_to_pay_unless_a_mana_payment_has_paid_nothing() {
     // The title of a mana payment names the whole cost, so nothing more is said before a pick.
-    at("pay-default", 2, SETTLE_MS).find("text \"Pay {1}{W}.\"");
+    // The element's id (`#<n>`) counts the elements made before it, and its position follows the
+    // dock's layout, so both change whenever a screen does and are left out.
+    let words = asks(&mut at("pay-default", 2, SETTLE_MS));
+    assert!(words.starts_with("text \"Pay {1}{W}.\" #"), "{words}");
     // A waterbend cost keeps its amount beside the title, as mana symbols.
-    at("shape-pay", 10, SETTLE_MS).find("text \"Tap permanents to Waterbend ({3})\"");
-    // And a crew cost as its power.
-    at("shape-pay", 8, SETTLE_MS).find(
-        "text \"Tap any number of other creatures you control with total power 5 or more. (5)\"",
+    let mut page = at("shape-pay", 10, SETTLE_MS);
+    let words = asks(&mut page);
+    assert!(
+        words.starts_with("text \"Tap permanents to Waterbend ({3})\""),
+        "{words}"
     );
+    // And a crew cost as its power.
+    let words = asks(&mut at("shape-pay", 8, SETTLE_MS));
+    assert!(words.contains("power 5 or more. (5)\""), "{words}");
 }
 
 #[test]
@@ -127,7 +145,8 @@ fn clicking_an_eligible_permanent_picks_it_to_pay() {
     page.step(Duration::from_millis(SETTLE_MS));
     assert_eq!(marked(&page, Mark::Paying), [11]);
     assert!(!marked(&page, Mark::Eligible).contains(&11));
-    page.find("text \"Tap permanents to Waterbend ({2})\"");
+    let words = asks(&mut page);
+    assert!(words.contains("({2})"), "{words}");
 }
 
 #[test]

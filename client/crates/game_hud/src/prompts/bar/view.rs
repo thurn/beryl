@@ -84,12 +84,9 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
     if let Some(heading) = super::heading::hand_heading(prompt, input) {
         return super::heading::bar(prompt, &asks, input, controls, heading);
     }
-    let payment_heading = (!asks.is_empty() && matches!(prompt.body, ShapeBody::Pay { .. }))
-        .then(|| super::heading::payment(prompt, &asks, input))
-        .flatten();
     // A discard title shares the button's width so the dock stays beside the hand.
     let fitted_dock = question || prompt.is(Purpose::Discard);
-    let title = (!asks.is_empty() && payment_heading.is_none()).then(|| {
+    let title = (!asks.is_empty()).then(|| {
         if fitted_dock {
             question_title(&asks, prompt.title.encode_utf16().count())
         } else {
@@ -98,10 +95,7 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
                 .text_align(TextAlign::Center)
         }
     });
-    let subtitle = payment_heading
-        .is_none()
-        .then(|| subtitle(prompt, type_style::BODY.size))
-        .flatten();
+    let subtitle = subtitle(prompt, type_style::BODY.size);
     let buttons: Vec<&PromptButton> = bar_buttons(prompt).collect();
     let forward = buttons
         .iter()
@@ -125,7 +119,6 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
     let dock = bar_column(input.profile)
         .children(title)
         .children(subtitle)
-        .children(payment_heading)
         .children(others)
         .children(controls.map(|controls| controls.element))
         .children(forward.map(|forward| {

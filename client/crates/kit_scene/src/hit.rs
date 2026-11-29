@@ -447,16 +447,7 @@ pub fn intersection(a: Rect, b: Rect) -> Option<Rect> {
 /// Whether a press inside `element` lands on it, ignoring what covers it. One the pointer goes
 /// through (`StateBits::PASSES`) never does.
 fn catches_anywhere(element: &Resolved) -> bool {
-    // Live pointer routing goes through an empty layout region. Its children can still take
-    // presses, so ignore the region's own box when picking from a resolved frame.
-    let layout_only = element.role == Role::Region
-        && element.place == Place::Layer
-        && !element.interactive
-        && !element.state.has(StateBits::PAINTED);
-    !layout_only
-        && !never_catches(element.role)
-        && element.opacity > 0.0
-        && !element.state.has(StateBits::PASSES)
+    !never_catches(element.role) && element.opacity > 0.0 && !element.state.has(StateBits::PASSES)
 }
 
 /// Whether an element of `role` never catches a press: a decoration.

@@ -22,7 +22,7 @@ use glam::Vec2;
 use crate::hud::HudIn;
 use crate::hud::placement_scene::{Group, PlacementScene, inset, rect};
 use crate::prompts::feature::Details;
-use kit_base::tokens::{color, ratio, size, space, type_style};
+use kit_base::tokens::{color, size, space, type_style};
 use kit_frame::frame::ElementId;
 use kit_scene::{
     Slot,
@@ -55,9 +55,11 @@ pub(super) fn view(prompt: &PromptView, input: &HudIn, bar: Element) -> Element 
     bar.children(controls.flatten())
 }
 
-/// The control over a recipient that is an object: a column of the button that gives it one
-/// more, its share, and the button that takes one away. The column sits just right of the
-/// card's centre so that even on a narrow table there is room to press the card on its left.
+/// The control over a recipient that is an object: a column centred on it of the button that
+/// gives it one more, its share, and the button that takes one away, named "share" and the
+/// recipient's slot. Its buttons are narrower than an icon button's, so that the card under
+/// them keeps a strip on either side where a press reaches it (the "reachable" check). A player
+/// is given no control, as the web's is not.
 fn share_control(share: Share, left: u8) -> Option<Vec<Element>> {
     let Subject::Object { slot } = share.on else {
         return None;
@@ -70,10 +72,7 @@ fn share_control(share: Share, left: u8) -> Option<Vec<Element>> {
         .child(more)
         .child(amount(share.amount))
         .child(less);
-    control.anchor = Some(Anchor::Object(
-        anchor_target(share.on),
-        Vec2::new(ratio::DIVIDE_SHARE_ANCHOR_X, 0.5),
-    ));
+    control.anchor = Some(Anchor::Object(anchor_target(share.on), Vec2::splat(0.5)));
     Some(vec![control])
 }
 
