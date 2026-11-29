@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use beryl_protocol::protocol::{Mana, PlayerView, StackItem};
+use beryl_protocol::protocol::{LossReason, Mana, PlayerView, StackItem};
 use beryl_protocol::script::{
     Act, Edge, Script, Step, StepTiming, Stream, Subject, Table as Played, Tally, Verb, mover_of,
     replay,
@@ -661,11 +661,19 @@ fn effects_of(
 
 /// The number `act` carries for its effects' layers with a `for_amount` range: the damage a
 /// creature's blow deals (Arena's `ALT_Combat` `VFXHit` picks its no, low and high damage hit
-/// from it), the damage a streak of damage deals, or the life a player's total gains (Arena's
+/// from it), the damage a streak of damage deals, why the player at a game's end lost (Arena's
+/// `Bucket_Avatar.DeathVFX_*`: 0 for life or any other cause, 1 for poison, which the protocol
+/// has no loss reason for yet, and 2 for an empty deck), or the life a player's total gains (Arena's
 /// `ALT_LifeChange` `LifeGainVfx` sizes the effect by it; `played` still shows the total before
 /// the step). Mana carries none.
 fn carried_amount(act: &Act, played: Option<&Played>) -> Option<u32> {
     match act {
+        Act::Dwell {
+            loss: Some(reason), ..
+        } => Some(match reason {
+            LossReason::Library => 2,
+            LossReason::Life | LossReason::Effect | LossReason::Concede => 0,
+        }),
         Act::Count {
             tally: Tally::Life { player, life },
         } => {
@@ -717,6 +725,7 @@ fn lit_by(act: &Act) -> Option<Subject> {
         Act::Count { .. } => act
             .object()
             .map(|object| Subject::Object { slot: object.slot }),
+        Act::Dwell { subject, .. } => Some(*subject),
         _ => mover_of(act),
     }
 }

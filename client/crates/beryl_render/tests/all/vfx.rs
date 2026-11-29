@@ -898,6 +898,33 @@ fn pick_burst_stays_inside_its_quad_runs_gold_and_is_gone_by_its_end() {
     assert!(late * 10 < [r, g, b].iter().sum::<u64>(), "gone by its end");
 }
 
+#[test]
+fn defeat_burst_stays_inside_its_quad_runs_its_cause_color_and_is_gone_by_its_end() {
+    let mut renderer = enhanced();
+    let tf = Affine3A::from_scale_rotation_translation(
+        Vec3::new(180.0, 180.0, 1.0),
+        Quat::IDENTITY,
+        Vec3::new(0.0, 0.0, 1.0),
+    );
+    let mut shade = |style, t| {
+        let mut draw = Draw::vfx(tf, [255, 255, 255, 255], Vfx::Defeat, [t, 1.0, 0.3, 1.0]);
+        draw.uv[3] = style;
+        render_vfx(&mut renderer, draw)
+    };
+    let life = shade(0, 0.1);
+    for (x, y) in [(0, 0), (199, 0), (0, 199), (199, 199)] {
+        assert_eq!(life.at(x, y), [0, 0, 0], "corner ({x},{y}) stays dark");
+    }
+    let [r, _, b] = channel_sums(&life);
+    assert!(r > b, "a loss of life bursts yellow-white: {:?}", [r, b]);
+    let [r, g, b] = channel_sums(&shade(1, 0.3));
+    assert!(g > r && g > b, "poison runs green: {:?}", [r, g, b]);
+    let [r, _, b] = channel_sums(&shade(2, 0.3));
+    assert!(b > r, "an empty library runs blue: {:?}", [r, b]);
+    let late = channel_sums(&shade(0, 1.49)).iter().sum::<u64>();
+    assert!(late * 10 < channel_sums(&life).iter().sum::<u64>());
+}
+
 /// The lowest row with a lit pixel in columns `from..to` of a 200 by 200 picture.
 fn lowest_lit_row(picture: &Picture, from: usize, to: usize) -> Option<usize> {
     (0..200).rev().find(|&row| {

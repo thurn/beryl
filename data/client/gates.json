@@ -251,6 +251,10 @@
     "vfx_choice_flash": {
       "samples": 0,
       "expressions": 230
+    },
+    "vfx_defeat": {
+      "samples": 0,
+      "expressions": 900
     }
   },
   "tests": {

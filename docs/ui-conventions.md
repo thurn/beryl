@@ -646,12 +646,6 @@ recordings do not show them.
   cards one at a time, the bottom one first, in the ordinary pick prompt:
   "Choose the bottom card." The last card left goes on top. The recordings show
   no such move.
-- **Auto Tap on a manual table.** When Auto Tap is on, holding a single spell
-  from your hand over your battlefield or the stack gives its payment sources
-  the suggested mark. The casting player sees these marks until the spell is
-  released, the drag is canceled, or the pointer leaves the cast area. On
-  release the spell flies to the stack and both players see the selected sources
-  tap and send their mana into it.
 - **Banding.** When an attacker can start or join a band, the choice uses the
   existing option buttons. Attacking bands carry no extra mark on the table.
   Assign Damage uses the number control to assign a share to each creature in
@@ -1154,7 +1148,7 @@ plays that timing. `just client check` checks the motion in a recording, and
   before it resolves. After the play that ends a game the table stays in view
   about 3 s, the loser's avatar bursting for the first half of it, before the
   result covers it (pE4XSNi-nZc 22:00.4, pE4XSNi-nZc 23:22.5, IEXcjBn3BXk
-  38:37.0). Beryl: 800 ms, in place.
+  38:37.0). Beryl: 800 ms, in place. Effects: defeat as it begins (game's end).
 - **announce.** A notice passes over the table: the turn banner, the pill that
   says what a scry did, the pill beside a library that names the end of it the
   opponent chose for a card, a coin tossed. Play goes on under the banner and
@@ -1443,6 +1437,20 @@ says what a player may do; an effect says what just happened, and is gone.
   11:50.87–11:52.12); sacrifice overlaps the departure (WMK0KcVqdS8
   12:46.3–12:47.8). Baseline uses a burst. Drawn over its card. Beryl: 750 ms,
   linear.
+- **defeat.** As a player loses the game, their avatar bursts for about 1.5 s: a
+  yellow-white flash with a hot core and a wide glow that is gone in a quarter
+  of a second, two polar shock rings that run out from it, and 24 flickering
+  sparks thrown outward. A loss to poison counters is the same burst in green
+  with sparks that rise, and a loss to an empty library the same in cold blue
+  with sparks that fall. Any other cause, such as an effect or a concession,
+  bursts yellow. Poison is not yet told apart: the protocol has no poison loss
+  reason. In Baseline, a yellow burst and one ring. Drawn over its card. The
+  loser's avatar bursts in a yellow-white flash with sparks and a polar shock
+  (`Bucket_Avatar.DeathVFX_*`: `vfx_phase_ladder_defeat`, `_defeat_poison`,
+  `_defeat_mill`; `Bucket_GameState.GameLossVFX_*` `_defeat_mill_deck` for an
+  empty library), for about 1.5 s before the table stands still (UrGalw_f35w
+  38:07.0, UrGalw_f35w 58:26.5, UrGalw_f35w 1:19:16.5, IEXcjBn3BXk 38:37.0).
+  Beryl: 1500 ms, linear.
 
 ## Marks
 

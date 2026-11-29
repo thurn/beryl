@@ -449,6 +449,7 @@ fn a_spell_left_to_be_read_is_focused_for_its_step() {
         .expect("a spell on the stack");
     let read = Act::Dwell {
         subject: Subject::Object { slot: spell },
+        loss: None,
     };
     let (mut client, steps) = client(scripted(vec![vec![read]], |_| {}));
     let (from, to) = steps[0];

@@ -11,7 +11,7 @@ use crate::light::{Span, SpanChange};
 pub const BUILT: bool = true;
 
 pub fn play(step: &StepIn<'_>, out: &mut StepOut<'_>) {
-    let Act::Dwell { subject } = *step.act else {
+    let Act::Dwell { subject, .. } = *step.act else {
         return;
     };
     let own = step.own;

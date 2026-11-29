@@ -25,6 +25,7 @@ pub const SHADER: &str = concat!(
     include_str!("fx/choice.wgsl"),
     include_str!("fx/loyalty.wgsl"),
     include_str!("fx/combat_hit.wgsl"),
+    include_str!("fx/defeat.wgsl"),
     include_str!("fx/settle.wgsl"),
     include_str!("fx/highlight.wgsl"),
     include_str!("fx/mythic_arrival.wgsl"),
