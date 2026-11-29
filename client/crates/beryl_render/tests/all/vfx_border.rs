@@ -210,6 +210,7 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
         | Vfx::CounterRemove
         | Vfx::ShieldAdd
         | Vfx::ShieldRemove
+        | Vfx::ChoiceFlash
         | Vfx::PtPlump
         | Vfx::LoyaltyUp
         | Vfx::LoyaltyDown
@@ -231,8 +232,8 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
         | Vfx::MythicStackOutro
         | Vfx::Death
         | Vfx::Exile => Sweep::once(1, 1.0),
-        Vfx::Defeat => Sweep::once(2, 1.0),
         Vfx::CombatHit | Vfx::LifeUp => Sweep::once(3, 1.0),
+        Vfx::Defeat => Sweep::once(2, 1.0),
         // The comet is long along its way, with its front a fifth of the quad from its leading
         // edge, as `game_play::light::streaks` draws it. Its tail joins the bolt's streak.
         Vfx::Bolt => Sweep::once(1, 1.0 / 3.0).open(&[Side::Left]),
@@ -255,6 +256,10 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
             let pad = 2.0 * vfx::GRAVEYARD_WISPS_PAD * 63.0;
             Sweep::looped(1, (88.0 + pad) / (63.0 + pad))
         }
+        Vfx::StackCopy => {
+            let pad = 2.0 * vfx::STACK_COPY_PAD * 63.0;
+            Sweep::looped(1, (88.0 + pad) / (63.0 + pad))
+        }
         Vfx::ExileCastWisps => {
             let pad = 2.0 * vfx::EXILE_CAST_WISPS_PAD * 63.0;
             Sweep::looped(1, (88.0 + pad) / (63.0 + pad))
@@ -265,7 +270,7 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
 
 /// Every kind of `Vfx`, in the order of its discriminant. A new kind fails to compile in
 /// `sweep` until it is given a sweep there; add it here as well.
-const KINDS: [Vfx; 48] = [
+const KINDS: [Vfx; 50] = [
     Vfx::Chevron,
     Vfx::ChevronBlocked,
     Vfx::ShieldDome,
@@ -313,6 +318,8 @@ const KINDS: [Vfx; 48] = [
     Vfx::CometOrbit,
     Vfx::TransformFlare,
     Vfx::ExileCastWisps,
+    Vfx::ChoiceFlash,
+    Vfx::StackCopy,
     Vfx::Defeat,
 ];
 
