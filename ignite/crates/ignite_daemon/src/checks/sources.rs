@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use ignite_core::ids::{Commit, TreeId};
 use ignite_core::inputs::CrateGraph;
-use ignite_core::protocol::hub::{CheckFix, CheckStatsReply};
+use ignite_core::protocol::hub::{CheckFix, CheckStatsReply, MAX_BODY_BYTES};
 use ignite_core::traits::{Error, Result};
 use ignite_git::changed::{self, WorktreeChanges};
 
@@ -111,7 +111,13 @@ pub(crate) fn stats_of<'a>(
             .into_iter()
             .filter_map(|thread| {
                 let (family, reply) = thread.join().ok()?;
-                Some((family.to_owned(), reply.ok()?))
+                match reply {
+                    Ok(reply) => Some((family.to_owned(), reply)),
+                    Err(error) => {
+                        eprintln!("ignite: no check history for {family}: {error}");
+                        None
+                    }
+                }
             })
             .collect()
     })
@@ -184,10 +190,65 @@ impl HubHistory {
             .header("Authorization", &format!("Bearer {}", self.token))
             .call()
             .map_err(|e| Error::Unreachable(e.to_string()))?;
-        let text = response
+        // A large family's per-area history can exceed ureq's default body limit. Apply
+        // Ignite's payload limit so an ordinary stats response can still inform the tip budget.
+        let bytes = response
             .body_mut()
-            .read_to_string()
+            .with_config()
+            .limit(MAX_BODY_BYTES)
+            .read_to_vec()
             .map_err(|e| Error::Unreachable(e.to_string()))?;
-        serde_json::from_str(&text).map_err(|e| Error::Invalid(e.to_string()))
+        serde_json::from_slice(&bytes).map_err(|e| Error::Invalid(e.to_string()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ignite_core::protocol::hub::{AreaStats, CheckState, CheckStats};
+
+    use super::*;
+    use crate::hubclient::tests::FakeHttpHub;
+
+    #[test]
+    fn scoring_reads_the_history_of_a_large_family() {
+        let counts = (0..8)
+            .map(|i| AreaStats {
+                area: format!("package_{i}"),
+                runs: 20,
+                failures: 1,
+            })
+            .collect::<Vec<_>>();
+        let reply = CheckStatsReply {
+            family: "replay".to_owned(),
+            family_rate: 0.05,
+            runs: Some(4_800_000),
+            checks: (0..30_000)
+                .map(|i| CheckStats {
+                    check: format!("replay:scenario-{i}/answer/you/852x393@3")
+                        .parse()
+                        .unwrap(),
+                    family: "replay".to_owned(),
+                    state: CheckState::On,
+                    areas: counts.clone(),
+                    median_cost: Some(1.0),
+                    unit: "instructions".to_owned(),
+                })
+                .collect(),
+            startup_billions: None,
+            startup_cpu_s: None,
+        };
+        let body = serde_json::to_string(&reply).unwrap();
+        assert!(body.len() > 10 * 1024 * 1024);
+        let hub = FakeHttpHub::start(move |_, _, _| (200, body.clone()));
+        let history = HubHistory {
+            base: format!("http://127.0.0.1:{}/test/api", hub.port),
+            token: "secret".to_owned(),
+        };
+        let areas = counts
+            .into_iter()
+            .map(|count| count.area)
+            .collect::<Vec<_>>();
+        let scored = stats_of(&history, ["replay"].into_iter(), &areas);
+        assert_eq!(scored.get("replay"), Some(&reply));
     }
 }

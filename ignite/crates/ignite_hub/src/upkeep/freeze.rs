@@ -113,10 +113,7 @@ pub fn pass(conn: &mut Connection, now: Timestamp) -> Result<FreezeReport> {
     if let Some(freeze) = state(conn)? {
         // The freeze, whether upkeep still holds it or a session adopted it. A record written
         // before emergencies carried their end condition is recognized by its declarer.
-        let ours = in_force.as_ref().filter(|e| {
-            e.until_master_holds == Some(freeze.since)
-                || (e.session == session && e.ticket == freeze.ticket)
-        });
+        let ours = in_force.as_ref().filter(|e| belongs_to(e, &freeze));
         if caught_up(conn, freeze.since, now)? {
             if ours.is_some() {
                 emergency::clear(conn)?;
@@ -181,6 +178,19 @@ pub fn pass(conn: &mut Connection, now: Timestamp) -> Result<FreezeReport> {
 
 fn session() -> SessionId {
     SessionId::new(FREEZE_SESSION).expect("the freeze session is a valid session ID")
+}
+
+fn belongs_to(emergency: &Emergency, freeze: &Freeze) -> bool {
+    emergency.until_master_holds == Some(freeze.since)
+        || (emergency.session == session() && emergency.ticket == freeze.ticket)
+}
+
+/// The freeze's justiciar already owns recovery while this emergency is in force.
+pub(super) fn covers_master_lag(conn: &Connection, now: Timestamp) -> Result<bool> {
+    let Some(freeze) = state(conn)? else {
+        return Ok(false);
+    };
+    Ok(emergency::in_force(conn, now)?.is_some_and(|emergency| belongs_to(&emergency, &freeze)))
 }
 
 fn machine() -> MachineId {

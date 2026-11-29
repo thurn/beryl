@@ -103,7 +103,7 @@ struct Regression {
 }
 
 pub(super) fn open(conn: &Connection, now: Timestamp) -> Result<BTreeMap<String, Option<Stall>>> {
-    observe(conn, now, None, passed)
+    observe(conn, now, None, false, passed)
 }
 
 /// A repair can proceed normally if the regression is waiting for a claim or has resumed
@@ -113,7 +113,7 @@ pub(super) fn can_prioritize_repair(
     ticket: &str,
     now: Timestamp,
 ) -> Result<bool> {
-    let stalls = observe(conn, now, Some(ticket), passed)?;
+    let stalls = observe(conn, now, Some(ticket), false, passed)?;
     Ok(matches!(
         stalls.get(ticket),
         Some(None | Some(Stall::Unclaimed(_)))
@@ -133,13 +133,15 @@ pub(super) fn open_with(
     now: Timestamp,
     passed: impl Fn(&Connection, &str) -> Result<bool>,
 ) -> Result<BTreeMap<String, Option<Stall>>> {
-    observe(conn, now, None, passed)
+    // The historical replay reconstructs ticket state without check state transitions.
+    observe(conn, now, None, true, passed)
 }
 
 fn observe(
     conn: &Connection,
     now: Timestamp,
     ticket: Option<&str>,
+    include_off: bool,
     passed: impl Fn(&Connection, &str) -> Result<bool>,
 ) -> Result<BTreeMap<String, Option<Stall>>> {
     let settings = fleet_settings::settings(conn)?;
@@ -153,7 +155,9 @@ fn observe(
         "WITH open_tickets AS (
              SELECT DISTINCT r.ticket
              FROM regressions r JOIN tickets t ON t.id = r.ticket
+             LEFT JOIN checks c ON c.name = r.check_name
              WHERE r.state != ?1 AND t.status != 'closed' AND (?4 IS NULL OR t.id = ?4)
+             AND (?5 OR coalesce(c.state, 'on') != 'off')
          )
          SELECT t.id, t.created_at, t.status, coalesce(t.session, t.assignee), t.claimed_at,
                 (SELECT max(h.at) FROM history h WHERE h.ticket = t.id
@@ -168,7 +172,13 @@ fn observe(
     )?;
     let added_key = format!("$.{}", regressions::ADDED_KEY);
     let handoff_key = format!("$.{CULPRIT_HANDOFF_KEY}");
-    let mut rows = select.query(params![tips::FIXED, added_key, handoff_key, ticket])?;
+    let mut rows = select.query(params![
+        tips::FIXED,
+        added_key,
+        handoff_key,
+        ticket,
+        include_off
+    ])?;
     let mut regressions = Vec::new();
     let last_pass_seen: Option<String> = conn.query_row(
         "SELECT max(seen) FROM tips WHERE state = 'verified' AND verified <= ?1",
@@ -192,7 +202,9 @@ fn observe(
         }
         // A regression whose failing checks all belong to currently deferred/unavailable platforms
         // does not hold `master` back, so it must not silence `master_lag`.
-        if !unavailable.is_empty() && on_unavailable_platforms_only(conn, &id, &unavailable)? {
+        if !unavailable.is_empty()
+            && on_unavailable_platforms_only(conn, &id, &unavailable, include_off)?
+        {
             continue;
         }
         // A regression can reuse its old ticket after a passing tip. The new failure gets
@@ -309,16 +321,19 @@ impl Regression {
     }
 }
 
-/// Whether every unfixed regression row for `ticket` belongs to a platform in `unavailable`.
+/// Whether every unfixed check for `ticket` that can hold the tip belongs to an unavailable platform.
 fn on_unavailable_platforms_only(
     conn: &Connection,
     ticket: &str,
     unavailable: &BTreeSet<Os>,
+    include_off: bool,
 ) -> Result<bool> {
-    let mut stmt =
-        conn.prepare_cached("SELECT platform FROM regressions WHERE ticket = ?1 AND state != ?2")?;
+    let mut stmt = conn.prepare_cached(
+        "SELECT r.platform FROM regressions r LEFT JOIN checks c ON c.name = r.check_name
+         WHERE r.ticket = ?1 AND r.state != ?2 AND (?3 OR coalesce(c.state, 'on') != 'off')",
+    )?;
     let platforms: Vec<Option<String>> = stmt
-        .query_map(params![ticket, tips::FIXED], |row| row.get(0))?
+        .query_map(params![ticket, tips::FIXED, include_off], |row| row.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     if platforms.is_empty() {
         return Ok(false);

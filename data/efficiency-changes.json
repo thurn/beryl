@@ -1185,5 +1185,10 @@
     "label": "A tree's build-output cleanup no longer waits for processes that only wait on Ignite (an ignite client in the tree, its ancestors and its command line's process group), and a lease's or idle tree's guessed build stops when a command in the tree needs another product. On 2026-11-28 a one-test change spent about ten minutes of a 31-minute landing waiting for its own `ignite wait | tail` shell, and both its test run and its landing waited behind lease builds of products it never used",
     "metric": "ignite.gate-wait-seconds",
     "expect": "down"
+  },
+  {
+    "label": "Ignite reads large check-history replies within its protocol payload limit, so the tip budget can score an entire replay family instead of forcing tens of thousands of checks to run before master advances when the HTTP client drops their history",
+    "metric": "ignite.master-lag-minutes",
+    "expect": "down"
   }
 ]

@@ -501,7 +501,9 @@ pub fn master_lag(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
         filed.extend(tell_regressions(conn, &progressing, &ticket, &text, now)?);
         return Ok(filed);
     }
-    if recently_closed_for(conn, &ticket, now)? || regression_fix_awaiting_verification(conn, now)?
+    if super::freeze::covers_master_lag(conn, now)?
+        || recently_closed_for(conn, &ticket, now)?
+        || regression_fix_awaiting_verification(conn, now)?
     {
         return Ok(Vec::new());
     }

@@ -5,6 +5,7 @@ use rusqlite::{Connection, params};
 use ignite_core::fakes::FakeClock;
 use ignite_core::ids::TicketId;
 use ignite_core::protocol::emergency::{EMERGENCY_LASTS_S, Emergency, EmergencyScope};
+use ignite_core::protocol::hub::CheckState;
 use ignite_core::protocol::tickets::{Operation, Status, TicketType};
 use ignite_core::traits::Clock;
 use ignite_store::hub::{self, emergency};
@@ -129,6 +130,51 @@ fn six_hours_of_lag_freezes_landings_except_for_fixes() {
     assert!(frozen.allows(&frozen.ticket, "land"));
     let ordinary = landing(&mut conn, &clock);
     assert!(!frozen.allows(&id(&ordinary), "land"));
+}
+
+#[test]
+fn a_master_lag_freeze_owns_recovery_until_it_ends() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    landing(&mut conn, &clock);
+    clock.advance(FREEZE_SECONDS);
+    assert!(freeze::pass(&mut conn, clock.now()).unwrap().frozen);
+    assert!(
+        super::justiciar::master_lag(&mut conn, clock.now())
+            .unwrap()
+            .is_empty()
+    );
+
+    // Ending the emergency early restores ordinary lag escalation for the same stall.
+    emergency::clear(&conn).unwrap();
+    assert!(!freeze::pass(&mut conn, clock.now()).unwrap().frozen);
+    assert_eq!(
+        super::justiciar::master_lag(&mut conn, clock.now())
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn a_switched_off_regression_cannot_explain_master_lag() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    landing(&mut conn, &clock);
+    clock.advance(super::justiciar::MASTER_LAG_SECONDS);
+    let regression = labelled(&mut conn, &clock, "regression");
+    conn.execute(
+        "INSERT INTO regressions (check_name, ticket, first_bad, last_good, state)
+         VALUES ('unit:broken', ?1, 'bbbbbbb', 'aaaaaaa', 'open')",
+        [&regression],
+    )
+    .unwrap();
+    hub::checks::set_state(&conn, "unit:broken", CheckState::Off).unwrap();
+
+    let filed = super::justiciar::master_lag(&mut conn, clock.now()).unwrap();
+    assert_eq!(filed.len(), 1);
+    assert_ne!(filed[0].ticket, regression);
+    assert_eq!(comment_count(&conn, &regression), 0);
 }
 
 #[test]
