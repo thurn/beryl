@@ -367,6 +367,33 @@ def test_parallel_gate_body_builds_once_and_runs_both_sides_in_parallel() -> Non
     assert '"$steps_bin" --bench blank two-faced' in body
 
 
+def test_parallel_gate_reports_cargo_compiler_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    message = json.dumps(
+        {"reason": "compiler-message", "message": {"rendered": "error: broken build\n"}}
+    )
+    monkeypatch.setattr(
+        count_gate,
+        "parallel_gate_build",
+        lambda *_: ["python3", "-c", f"print({message!r}); exit(1)"],
+    )
+    result = subprocess.run(
+        [
+            "bash",
+            "-euo",
+            "pipefail",
+            "-c",
+            count_gate.parallel_gate_body(None, ["blank"], 1),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert "error: broken build" in result.stderr
+
+
 def test_streamed_runs_share_owner_across_worktrees(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

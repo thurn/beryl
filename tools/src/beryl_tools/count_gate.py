@@ -299,6 +299,8 @@ def parallel_gate_body(rollout: Gate | None, families: list[str], jobs: int) -> 
         "for line in sys.stdin:",
         '  if not line.startswith("{"): continue',
         "  msg = json.loads(line)",
+        '  if msg.get("reason") == "compiler-message":',
+        '    sys.stderr.write(msg.get("message", {}).get("rendered") or "")',
         '  if msg.get("reason") == "compiler-artifact" and msg.get("executable"):',
         '    print(msg["target"]["name"], msg["executable"])',
         "'",
