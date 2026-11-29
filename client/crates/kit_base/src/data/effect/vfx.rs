@@ -129,6 +129,8 @@ pub enum Vfx {
     TransformFlare = 45,
     /// Dark wisps around a visible card the viewer may cast from exile.
     ExileCastWisps = 46,
+    /// A flash and curling wisps on a permanent affected by a resolving effect.
+    ChoiceFlash = 47,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

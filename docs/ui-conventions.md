@@ -635,6 +635,10 @@ recordings do not show them.
   row, as a permanent changing sides does (Coveted Jewel, 0VsYGs88NXA 27:39.5).
   When the Aura leaves, the creature slides back the same way, after the spell
   that removed the Aura has gone.
+- **An independent non-targeted choice mark.** The open sacrifice prompt in
+  SswBO8aOOgc 46:22–46:37 shows eligibility outlines, but does not distinguish
+  an independent looping choice mark from ordinary selection feedback. Beryl
+  keeps its chooser marks.
 - **Arranging a melded or merged permanent's cards.** When a melded or merged
   permanent is put into its owner's graveyard or library, the owner picks its
   cards one at a time, the bottom one first, in the ordinary pick prompt:
@@ -1230,7 +1234,8 @@ plays that timing. `just client check` checks the motion in a recording, and
   ease-out.
 - **affect.** A script identifies a permanent chosen or modified by a resolving
   spell or ability and gives the cue a helpful or harmful tone. Beryl: 0 ms, in
-  place.
+  place. Effects: choice-helpful as it begins (helpful), choice-harmful as it
+  begins (harmful).
 
 ## Effects
 
@@ -1419,6 +1424,16 @@ says what a player may do; an effect says what just happened, and is gone.
 - **shield-remove.** Ice-white crackle across a deep steel-blue shield emblem on
   the badge that splits into three flying shards and bits when a shield counter
   is removed (VFX_SNC_Shield_Counter_Break). Drawn over its card. Beryl: 600 ms,
+  linear.
+- **choice-helpful.** A blue-white flash and curling wisps mark each permanent
+  affected by a resolving effect. The group flashes together (FGsR_FGChOU
+  11:50.87–11:52.12); sacrifice overlaps the departure (WMK0KcVqdS8
+  12:46.3–12:47.8). Baseline uses a burst. Drawn over its card. Beryl: 750 ms,
+  linear.
+- **choice-harmful.** A red flash and curling wisps mark each permanent affected
+  by a resolving effect. The group flashes together (FGsR_FGChOU
+  11:50.87–11:52.12); sacrifice overlaps the departure (WMK0KcVqdS8
+  12:46.3–12:47.8). Baseline uses a burst. Drawn over its card. Beryl: 750 ms,
   linear.
 
 ## Marks

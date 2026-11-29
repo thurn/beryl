@@ -1,0 +1,44 @@
+{
+  "name": "choice-harmful",
+  "target": "subject",
+  "layers": [
+    {
+      "kind": "burst",
+      "baseline_only": true,
+      "quad": {
+        "scale": {
+          "from": 0.9,
+          "by": 0.7
+        },
+        "tint": [
+          255,
+          85,
+          75,
+          255
+        ],
+        "fade": {
+          "from": 0,
+          "by": 1
+        }
+      }
+    },
+    {
+      "kind": "vfx",
+      "enhanced_only": true,
+      "vfx": "choice_flash",
+      "size": 1.8,
+      "aspect": 1.4,
+      "tint": [
+        255,
+        85,
+        75,
+        255
+      ],
+      "fade": {
+        "from": 0,
+        "by": 1,
+        "start": 0.8
+      }
+    }
+  ]
+}
