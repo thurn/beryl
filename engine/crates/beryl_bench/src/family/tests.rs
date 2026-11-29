@@ -115,6 +115,13 @@ fn the_control_table_lacks_the_family_capabilities() {
     }
 }
 
+/// The control retains Reflecting Pool's mana ability and must use the payment path it needs.
+#[test]
+fn the_control_table_keeps_capabilities_of_retained_mana_abilities() {
+    let (table, in_table) = InTable::table(family("mana-changes").expect("a family"));
+    assert!(control_table(&table, &in_table).can(Capability::ManaChanges));
+}
+
 /// Every convoke position has the requested board and a spell in hand. The
 /// control removes the keyword from that same card, so it cannot use creatures.
 #[test]

@@ -22,7 +22,8 @@
 //!
 //! The control runs on a table of its own ([`control_table`]): the same cards under the same
 //! indices, with the capabilities ([`beryl_engine::table::Capability`]) the game would have if
-//! no card of the family, no stand-in and no token only they make were in it. The engine
+//! no card of the family, no stand-in and no token only they make were in it, except that
+//! stand-ins with complex mana abilities retain their capabilities. The engine
 //! switches a path on for every game whose cards can use it (banding's combat, a turn plan, a
 //! split card's characteristics), so a control on the present table would pay for every path
 //! the family switches on, and the ratio would see only what its permanents' abilities do.
@@ -277,11 +278,28 @@ impl InTable {
 
 /// The control's table: `t` with the capabilities it would have if the cards of `family`,
 /// their stand-ins and every token or emblem that only they make were in no deck. A stand-in
-/// counts as out because it keeps its card's spell and activated abilities (Time Stop's
-/// stand-in still ends the turn), so leaving it in would keep the capability the family is
-/// measured for.
+/// normally counts as out because it keeps its card's spell and activated abilities (Time
+/// Stop's stand-in still ends the turn). A stand-in with a complex mana ability stays in the
+/// capability scan because the control can still activate that ability.
 pub fn control_table(t: &GameTable, family: &InTable) -> GameTable {
-    let mut without: Vec<CardIx> = family.pairs.iter().flat_map(|&(c, s)| [c, s]).collect();
+    // A stand-in keeps its mana abilities. A complex one still needs the capability that
+    // selects the rich payment path, even after its original card has been removed.
+    let mut without: Vec<CardIx> = family
+        .pairs
+        .iter()
+        .flat_map(|&(card, stand_in)| {
+            let needs_mana = t.def(stand_in).faces.iter().any(|face| {
+                face.abilities.iter().any(|ability| {
+                    ability.kind() == AbilityKind::Mana
+                        && (beryl_engine::table::is_priced(ability)
+                            || ability.produces() == beryl_engine::card::ManaSet::NONE)
+                })
+            });
+            [Some(card), (!needs_mana).then_some(stand_in)]
+                .into_iter()
+                .flatten()
+        })
+        .collect();
     let made_by = |cards: &mut dyn Iterator<Item = CardIx>| {
         let mut made = Vec::new();
         for card in cards {
@@ -479,6 +497,11 @@ fn pair(
     a: &mut Inline<'_>,
 ) -> bool {
     if w.in_table.hand && hand::casting(s, &w.table, &w.in_table, d, c) {
+        return false;
+    }
+    // A spell already being cast may have been offered using a mana change that the
+    // control removed. Its later target or mode decision cannot safely finish that cast.
+    if s.has_mana_changes() && matches!(s.pending(), beryl_engine::state::Pending::Casting(_)) {
         return false;
     }
     let tc = &w.control_table;
