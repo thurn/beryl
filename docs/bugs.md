@@ -16,7 +16,7 @@ fixed in the same session. Newest first.
   `tests/grants.rs` changes the same word on the grantor and on the holder,
   checks mana, targeting, and the static effect, and resolves a trigger after
   its grantor leaves.
-  [Fixing commit](https://github.com/thurn/beryl/commit/978c0f62230d9e539241b9c3a6fb3018bfa9894f).
+  [Fixing commit](https://github.com/thurn/beryl/commit/bb270c2368175433d90033773c4df3cb9c6f6728).
 
 - **A spell could be ruled unpayable when one mana ability made more than 255
   mana of a kind.** The rich mana solver treated overflow while combining the
