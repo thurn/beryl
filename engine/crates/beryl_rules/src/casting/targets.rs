@@ -1,11 +1,11 @@
 //! Choosing targets (CR 601.2c), what the target being announced is chosen for, and whether
 //! targets are still legal (CR 115.3, see CR 608.2b).
 //!
-//! Implements: CR 115.3, CR 115.5
+//! Implements: CR 115.3, CR 115.5, CR 702.18
 
 use crate::PlayerSet;
 use crate::bitboard::Bitboard;
-use crate::card::{Abilities, Ability, FaceIx, Takes, TargetKind, TargetSpec, Words};
+use crate::card::{Abilities, Ability, FaceIx, Keywords, Takes, TargetKind, TargetSpec, Words};
 use crate::continuous::rule_change;
 use crate::decision::{Candidates, OPTIONS, Opt};
 use crate::engine::collapse;
@@ -221,8 +221,8 @@ fn source_power<L: Layout>(s: &State<L>, t: &GameTable, source: Option<L::Slot>)
 }
 
 /// What [`candidates`] chooses from: the players and abilities a spec can choose, and the
-/// objects its filter is still to pass on. A permanent with protection from the spell, or from
-/// the ability's source, is none of them ([`protection::targetable_by`]).
+/// objects its filter is still to pass on. This excludes permanents with shroud or protection
+/// from the spell or the ability's source ([`targetable_objects`]).
 ///
 /// A resolving spell's object stays in the stack zone while its entry is held separately
 /// (see [CR 608.2n]): "As the final part of an instant or sorcery spell's resolution, the
@@ -270,10 +270,37 @@ fn domain<L: Layout>(
     if let Some(source) = source.filter(|_| spec.other) {
         within.remove(source);
     }
+    if s.may_protect() || t.can(Capability::Shroud) {
+        within = targetable_objects(s, t, within, source.or(itself.spell));
+    }
     TargetSet {
-        objects: protection::targetable_by(s, t, within, source.or(itself.spell)),
+        objects: within,
         players,
         abilities: 0,
+    }
+}
+
+/// Removes permanents with protection from the source (see CR 702.16b) or with shroud
+/// ([CR 702.18a]): “This permanent or player can’t be the target of spells or abilities.”
+///
+/// Shroud applies even when the spell or ability's source is unavailable.
+///
+/// [CR 702.18a]: https://yawgatog.com/resources/magic-rules/#R70218a
+#[cold]
+#[inline(never)]
+fn targetable_objects<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    objects: Bitboard<L::Slot>,
+    source: Option<L::Slot>,
+) -> Bitboard<L::Slot> {
+    let objects = protection::targetable_by(s, t, objects, source);
+    if t.can(Capability::Shroud) {
+        objects.filter(|slot| {
+            s.permanent_at(slot).is_none() || !s.keywords(t, slot).contains(Keywords::SHROUD)
+        })
+    } else {
+        objects
     }
 }
 

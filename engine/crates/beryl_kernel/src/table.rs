@@ -292,7 +292,7 @@ impl GameTable {
                 card: def.name,
                 unpayable,
             })?;
-            capability::check_mana_changes(def)?;
+            mana_abilities::check_mana_changes(def)?;
         }
         let mut here = Indexed::default();
         let mut away = Indexed::default();

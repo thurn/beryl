@@ -1,9 +1,10 @@
 //! What the mana solver reads of a mana ability: whether it taps for mana alone, sacrifices its
 //! source, or has a price, and whether a face has another ability that tapping it would cost.
+//! Also validates which mana-changing effects the game table supports.
 //!
 //! Implements: none. Classifies mana abilities for the mana solver.
 
-use beryl_card::{Ability, AbilityKind, CostAction, CostPart, Face};
+use beryl_card::{Ability, AbilityKind, Behavior, CardDef, CostAction, CostPart, Effect, Face};
 
 /// Whether a face has an ability other than those the solver taps for, which tapping it for
 /// mana would cost. Abilities that work only from a hand, such as cycling, don't count.
@@ -86,4 +87,47 @@ pub fn is_sacrificed(a: &Ability) -> bool {
                 CostPart::This(CostAction::Tap)
             ]
         )
+}
+
+/// Refuses any [`beryl_card::ManaChange`] variant that the engine does not implement yet.
+pub(super) fn check_mana_changes(def: &CardDef) -> Result<(), super::TableError> {
+    use beryl_card::{Added, ManaChange, Tapped};
+    let supported_added = |added: Added| match added {
+        Added::Of(mana) => mana.amount > 0 && mana.colors.is_power_of_two(),
+        Added::TypeProduced => true,
+    };
+    for face in def.faces {
+        for ability in face.abilities.iter().chain(face.grants) {
+            if let Some(change) = ability.changes_mana() {
+                let ok = matches!(
+                    *change,
+                    ManaChange::Adds {
+                        tapped: Tapped::A(_) | Tapped::AttachedTo,
+                        added,
+                    } if supported_added(added)
+                ) || matches!(*change, ManaChange::Multiplies { by, .. } if by >= 2);
+                if !ok {
+                    return Err(super::TableError::ManaChange { card: def.name });
+                }
+            }
+            if let Behavior::Data(effect) = ability.body()
+                && effect.any(&|instruction| {
+                    matches!(
+                        instruction,
+                        Effect::ChangeMana { change, .. }
+                            if !(matches!(
+                                **change,
+                                ManaChange::Adds {
+                                    tapped: Tapped::A(_),
+                                    added,
+                                } if supported_added(added)
+                            ) || matches!(**change, ManaChange::Multiplies { by, .. } if by >= 2))
+                    )
+                })
+            {
+                return Err(super::TableError::ManaChange { card: def.name });
+            }
+        }
+    }
+    Ok(())
 }

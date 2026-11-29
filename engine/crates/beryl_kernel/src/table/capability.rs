@@ -243,10 +243,12 @@ pub enum Capability {
     PlayerCounters,
     /// A spell has modes chosen as it is cast (see CR 601.2b).
     ModalSpells,
+    /// A face, token or ability can give a permanent shroud.
+    Shroud,
 }
 
 // The game keeps its capabilities in a `u64`.
-const _: () = assert!((Capability::ModalSpells as u32) < u64::BITS);
+const _: () = assert!((Capability::Shroud as u32) < u64::BITS);
 
 impl Capability {
     /// The capabilities of every face and subtype the game can contain.
@@ -538,6 +540,9 @@ fn granted_keyword_capabilities(keywords: Keywords) -> u64 {
     if keywords.contains(Keywords::DEATHTOUCH) {
         found |= Capability::Deathtouch.bit();
     }
+    if keywords.contains(Keywords::SHROUD) {
+        found |= Capability::Shroud.bit();
+    }
     found
 }
 
@@ -661,7 +666,11 @@ fn body_capabilities(body: Behavior) -> u64 {
             }) {
                 found |= Capability::CombatRequirements.bit();
             }
-            for capability in [Capability::CombatRequirements, Capability::Deathtouch] {
+            for capability in [
+                Capability::CombatRequirements,
+                Capability::Deathtouch,
+                Capability::Shroud,
+            ] {
                 if effect.any(&|instruction| {
                     matches!(instruction, Effect::Modify { modifications, .. }
                         if keyword_grants(modifications) & capability.bit() != 0)
@@ -753,47 +762,4 @@ pub(super) fn merged_listen_away(capabilities: u64, away: Listens, here: Listens
     } else {
         away | here
     }
-}
-
-/// Refuses any [`beryl_card::ManaChange`] variant that the engine does not implement yet.
-pub(super) fn check_mana_changes(def: &CardDef) -> Result<(), super::TableError> {
-    use beryl_card::{Added, ManaChange, Tapped};
-    let supported_added = |added: Added| match added {
-        Added::Of(mana) => mana.amount > 0 && mana.colors.is_power_of_two(),
-        Added::TypeProduced => true,
-    };
-    for face in def.faces {
-        for ability in face.abilities.iter().chain(face.grants) {
-            if let Some(change) = ability.changes_mana() {
-                let ok = matches!(
-                    *change,
-                    ManaChange::Adds {
-                        tapped: Tapped::A(_) | Tapped::AttachedTo,
-                        added,
-                    } if supported_added(added)
-                ) || matches!(*change, ManaChange::Multiplies { by, .. } if by >= 2);
-                if !ok {
-                    return Err(super::TableError::ManaChange { card: def.name });
-                }
-            }
-            if let Behavior::Data(effect) = ability.body()
-                && effect.any(&|instruction| {
-                    matches!(
-                        instruction,
-                        Effect::ChangeMana { change, .. }
-                            if !(matches!(
-                                **change,
-                                ManaChange::Adds {
-                                    tapped: Tapped::A(_),
-                                    added,
-                                } if supported_added(added)
-                            ) || matches!(**change, ManaChange::Multiplies { by, .. } if by >= 2))
-                    )
-                })
-            {
-                return Err(super::TableError::ManaChange { card: def.name });
-            }
-        }
-    }
-    Ok(())
 }

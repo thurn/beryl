@@ -53,6 +53,7 @@ mod replay;
 mod rules;
 mod saga;
 mod shared_zones;
+mod shroud;
 mod spell_costs;
 mod static_abilities;
 mod subgames;

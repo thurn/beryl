@@ -212,6 +212,9 @@ bitset! {
         SWAMP_MANA = 26,
         MOUNTAIN_MANA = 27,
         FOREST_MANA = 28,
+        /// [CR 702.18a](https://yawgatog.com/resources/magic-rules/#R70218a): “This permanent
+        /// or player can’t be the target of spells or abilities.”
+        SHROUD = 29,
     }
 }
 

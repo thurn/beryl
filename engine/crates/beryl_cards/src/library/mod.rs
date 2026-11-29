@@ -256,6 +256,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::lifelink::SCENARIOS,
     ),
     (
+        "keywords::shroud",
+        names::HUMBLE_BUDOKA,
+        keywords::shroud::SCENARIOS,
+    ),
+    (
         "keywords::trample",
         keywords::trample::TRAMPLER,
         keywords::trample::SCENARIOS,
