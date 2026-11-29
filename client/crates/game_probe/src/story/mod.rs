@@ -30,6 +30,7 @@ pub struct SettingsStory {
     pub muted: Option<bool>,
     pub full_control: Option<bool>,
     pub graphics: Option<String>,
+    pub enhanced_available: Option<bool>,
     pub fps_monitor: Option<bool>,
 }
 
@@ -319,6 +320,7 @@ impl SettingsStory {
             ("muted", self.muted),
             ("full-control", self.full_control),
             ("fps-monitor", self.fps_monitor),
+            ("enhanced-available", self.enhanced_available),
         ] {
             if let Some(value) = value {
                 let _ = writeln!(text, "{key} {value}");
@@ -384,6 +386,7 @@ impl SettingsStory {
             "muted" => self.muted = Some(boolean()?),
             "full-control" => self.full_control = Some(boolean()?),
             "fps-monitor" => self.fps_monitor = Some(boolean()?),
+            "enhanced-available" => self.enhanced_available = Some(boolean()?),
             "graphics" if matches!(value, "automatic" | "baseline" | "enhanced") => {
                 self.graphics = Some(value.to_owned());
             }

@@ -9,6 +9,41 @@ use beryl_inspect::scene::Scene;
 use beryl_protocol::protocol::Side;
 use kit_ui::input::Size;
 
+/// The generic checks can locate the FPS monitor, but cannot tell whether its text
+/// agrees with the tier used to draw the reported iPad game.
+#[test]
+fn the_tablet_fps_monitor_names_the_tier_being_drawn() {
+    use app_client::Input;
+    use kit_scene::SizeClass;
+    use kit_ui::input::{Input as DeviceInput, Tier};
+
+    let scene = Scene::open(
+        "story/game_table/tablet-fps-monitor",
+        Side::You,
+        Some(SizeClass::Regular),
+        Size {
+            width: 1180.0,
+            height: 820.0,
+        },
+        2.0,
+    )
+    .expect("open the captured iPad game");
+    let Scene::Recording(mut page) = scene else {
+        panic!("the iPad capture plays as a recording");
+    };
+    for (tier, shown, absent) in [
+        (Tier::Baseline, "Baseline", "Enhanced"),
+        (Tier::Enhanced, "Enhanced", "Baseline"),
+        (Tier::Baseline, "Baseline", "Enhanced"),
+    ] {
+        page.give_input(Input::Device(DeviceInput::Tier(tier)));
+        assert_eq!(page.frame().tier, tier);
+        let label = |text| format!("region \"FPS monitor\" > text \"{text}\"");
+        assert!(page.try_find(&label(shown)).is_ok(), "{}", page.tree());
+        assert!(page.try_find(&label(absent)).is_err(), "{}", page.tree());
+    }
+}
+
 /// Day's Undoing late in a game shuffled 58 cards from hands and graveyards into libraries in
 /// one beat, one card every 0.33 s, about 19 s before its draws began. The capture's script
 /// keeps the session's timings, so the test times its acts again as the session now does: the

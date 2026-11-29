@@ -75,6 +75,10 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std"
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSObject", "NSRunLoop"] }
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "CABase", "CADisplayLink", "CAFrameRateRange"] }
 
+# Exercises the phone host's Metal surface on Apple silicon without opening a window.
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dev-dependencies]
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["CALayer", "CAMetalLayer"] }
+
 # Each thread's scheduling class (pthread_set_qos_class_self_np on Apple platforms,
 # SetThreadPriority on Windows; src/threads.rs), in place of hand-written declarations of the C
 # functions.

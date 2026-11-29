@@ -6,7 +6,7 @@
 
 use super::{Inputs, Message, State};
 use crate::screens::Screen;
-use crate::settings::{Graphics, ScreenSettings, Setting};
+use crate::settings::{Graphics, Setting};
 use kit_base::tokens::{color, size, space, type_style};
 use kit_scene::SizeClass;
 use kit_ui::element::{Action, Align, Element, Justify, Overflow, Position, column, row, text};
@@ -89,7 +89,7 @@ pub(super) fn settings(state: &State, input: Inputs) -> Element {
                 .child(mute)
                 .child(levels),
         )
-        .child(graphics(settings, layout.size_class))
+        .child(graphics(state, input))
         .child(
             row()
                 .gap(space::L)
@@ -151,7 +151,9 @@ pub(super) fn settings(state: &State, input: Inputs) -> Element {
 /// one shown as the primary button and marked selected. Neither the web interface nor Arena has
 /// this setting, so it is built from the sheet's own buttons. In a compact window the buttons
 /// stand one to a line to keep their text readable.
-fn graphics(settings: ScreenSettings, size_class: SizeClass) -> Element {
+fn graphics(state: &State, input: Inputs) -> Element {
+    let settings = input.settings;
+    let enhanced_available = !state.enhanced_unavailable;
     let chosen = settings.graphics;
     let choice = |label: &str, graphics: Graphics| {
         let element = if graphics == chosen {
@@ -167,9 +169,9 @@ fn graphics(settings: ScreenSettings, size_class: SizeClass) -> Element {
     let choices = [
         choice("Automatic", Graphics::Automatic),
         choice("Baseline", Graphics::Baseline),
-        choice("Enhanced", Graphics::Enhanced),
+        choice("Enhanced", Graphics::Enhanced).enabled(enhanced_available),
     ];
-    let tier = if size_class == SizeClass::Compact {
+    let tier = if input.layout.size_class == SizeClass::Compact {
         column().gap(space::S).align_items(Align::Stretch)
     } else {
         row().gap(space::M).align_items(Align::Center)
@@ -181,6 +183,7 @@ fn graphics(settings: ScreenSettings, size_class: SizeClass) -> Element {
                 .child(text("Graphics"))
                 .children(choices),
         )
+        .children((!enhanced_available).then(|| text("Enhanced unavailable")))
         .child(fps_monitor(settings.fps_monitor))
 }
 

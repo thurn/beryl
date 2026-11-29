@@ -687,7 +687,8 @@ recordings do not show them.
   native client. It reports current FPS, the lowest frame rate implied by a
   frame gap in the last minute, the app’s target, the display link’s rate when
   available, and the graphics tier being drawn, Enhanced or Baseline, in the
-  settings sheet’s words.
+  settings sheet’s words. When the renderer cannot draw Enhanced, Settings
+  disables the choice and shows "Enhanced unavailable".
 - **Hand cards put on the bottom.** The split prompt is headed "Put cards on the
   bottom." The player orders any cards they put on the bottom and can press Done
   with all their cards in hand. The opponent resolves the spell and draws cards.

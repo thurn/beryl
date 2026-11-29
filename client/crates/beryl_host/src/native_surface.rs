@@ -13,11 +13,12 @@ use std::time::Instant;
 use app_client::Client;
 use app_client::Input;
 use app_client::command::Request;
+use app_client::settings::Graphics;
 #[cfg(feature = "headless")]
 use beryl_render::Target;
 use beryl_render::{Native, Presented, Renderer, Surface};
 use kit_frame::frame::{Frame, Wake};
-use kit_ui::input::{Insets, Key, Lifecycle, Pointer, Size, TextChange};
+use kit_ui::input::{Insets, Key, Lifecycle, Pointer, Size, TextChange, Tier};
 
 use crate::assets::Assets;
 use crate::frames::{Chosen, Draw, Feed, FrameLoop, Opened, Shown, Ticks};
@@ -214,9 +215,19 @@ impl NativeSurface {
             adapter: renderer.adapter().to_owned(),
         });
         crate::threads::interactive_thread();
-        // The rule starts at the display's highest rate and steps as frames miss or keep it.
-        // A phone's app measures nothing at startup, so the tier is Baseline and cannot drop.
-        let chosen = Chosen::BASELINE;
+        // Phones skip the startup probe, so Automatic starts in Baseline.
+        let graphics = client.graphics_setting();
+        let enhanced_available = renderer.enhanced_available();
+        let tier = if graphics == Graphics::Enhanced && enhanced_available {
+            Tier::Enhanced
+        } else {
+            Tier::Baseline
+        };
+        let chosen = Chosen {
+            graphics,
+            tier,
+            enhanced_available,
+        };
         let mut frames = FrameLoop::new(client, Platform::default())
             .with_feed(feed)
             .with_assets(Assets::live({
@@ -287,12 +298,16 @@ impl NativeSurface {
     /// The next thing the client asks of the platform, or `None`, as always before the first
     /// surface.
     pub fn next_request(&mut self) -> Option<Request> {
-        match &mut self.state {
-            // Through the frame loop, as the desktop host drains them, so that the feed sees
-            // each request first (it saves a bug report) and can add its own.
-            State::Running(running) => running.frames.next_request(),
-            _ => None,
+        let State::Running(running) = &mut self.state else {
+            return None;
+        };
+        let previous = running.frames.client().tier();
+        let request = running.frames.next_request();
+        if running.frames.client().tier() != previous {
+            // The platform already has the last frame's wake, which may tell it to pause.
+            self.inbox.send(Input::Nudge);
         }
+        request
     }
 
     /// Hands `input` to the frame loop, once there is one.

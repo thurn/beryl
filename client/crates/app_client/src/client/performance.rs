@@ -1,19 +1,34 @@
 //! The host's frame rate readout floats over the current screen.
 
 use app_screens::performance::MonitorView;
-use app_screens::screens::{Screen, settings::GEAR_INSET};
+use app_screens::screens::{
+    Screen,
+    settings::{GEAR_INSET, Message as SettingsMessage},
+};
 use glam::Vec2;
 use kit_base::data::profiles::SlotName;
 use kit_base::geometry::Window;
 use kit_base::tokens::{size, space};
 use kit_scene::SizeClass;
-use kit_ui::element::floats;
+use kit_ui::element::{Action, floats};
 use kit_ui::layout::FloatLook;
 
 use super::Client;
 use crate::FrameRates;
+use crate::settings::Graphics;
 
 impl Client {
+    /// The graphics preference the player selected.
+    #[must_use]
+    pub fn graphics_setting(&self) -> Graphics {
+        self.settings.graphics
+    }
+
+    /// Lets the settings sheet show whether the host's renderer can draw Enhanced.
+    pub fn set_enhanced_available(&mut self, available: bool) {
+        self.dispatch(&Action::new(SettingsMessage::EnhancedAvailable(available)));
+    }
+
     /// Whether the host should measure frame delivery.
     #[must_use]
     pub fn fps_monitor_enabled(&self) -> bool {

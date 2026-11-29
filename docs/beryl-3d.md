@@ -370,8 +370,10 @@ draw in 30 reflects the load, not the GPU, and a wrong choice of Enhanced
 corrects itself when the rate rule drops the tier. The warmup draw is excluded
 because it creates resources and first uses the pipelines. The result is logged
 with the median and the slowest draw. Repeated late animation frames step down
-to Baseline for the rest of the run. Choosing Baseline or Enhanced explicitly
-fixes the tier.
+to Baseline for the rest of the run. The iOS and Android hosts skip the probe
+and start Automatic in Baseline. Choosing Baseline or Enhanced explicitly fixes
+the tier when the renderer supports it. Settings disables Enhanced when the
+renderer cannot draw it, and the FPS monitor reports Baseline.
 
 ## Card faces
 

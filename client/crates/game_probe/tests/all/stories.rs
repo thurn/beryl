@@ -91,7 +91,7 @@ script {script}
 
 #[test]
 fn a_settings_story_round_trips_editable_feature_inputs() {
-    let source = "story feature 393x759 phone\nfeature settings\nscreen game\nconfirm-concede true\ngame-over false\nmusic 19\nmuted true\ngraphics enhanced\n";
+    let source = "story feature 393x759 phone\nfeature settings\nscreen game\nconfirm-concede true\ngame-over false\nmusic 19\nmuted true\ngraphics enhanced\nenhanced-available false\n";
     let story = Story::parse(source).unwrap();
     let Body::Settings(settings) = &story.body else {
         panic!("expected settings");
@@ -104,6 +104,7 @@ fn a_settings_story_round_trips_editable_feature_inputs() {
             music: Some(19),
             muted: Some(true),
             graphics: Some("enhanced".to_owned()),
+            enhanced_available: Some(false),
             ..SettingsStory::default()
         }
     );

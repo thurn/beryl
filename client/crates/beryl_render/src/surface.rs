@@ -62,7 +62,7 @@ impl Surface {
     }
 }
 
-/// The limits a desktop window's device asks for on an adapter with `adapter`'s limits: wgpu's
+/// The limits a surface's device asks for on an adapter with `adapter`'s limits: wgpu's
 /// default limits when the adapter has them, which the Enhanced tier requires, and wgpu's limits
 /// for OpenGL ES 3.0 otherwise, as on the floor's 2013 integrated GPUs.
 #[must_use]
@@ -88,9 +88,8 @@ impl Renderer {
     /// A renderer on the GPU adapter that can present to `window`, and the window's surface,
     /// `width` by `height` physical pixels. The device asks for the limits [`window_limits`]
     /// chooses from the adapter's, with the adapter's own texture size: wgpu's default limits,
-    /// which the Enhanced tier needs, wherever the adapter has them. The floor's limits are
-    /// still exercised by the phones' hosts and by the native surface test host, which asks for
-    /// `Limits::Downlevel`. `lighting` is as for [`Renderer::new`].
+    /// which the Enhanced tier needs, wherever the adapter has them. `lighting` is as for
+    /// [`Renderer::new`].
     pub fn for_window<W>(
         window: W,
         width: u32,
@@ -104,13 +103,12 @@ impl Renderer {
         let surface = instance
             .create_surface(window)
             .map_err(|error| format!("no surface for the window: {error}"))?;
-        Self::on_surface(instance, surface, width, height, window_limits, lighting)
+        Self::on_surface(instance, surface, width, height, lighting)
     }
 
     /// A renderer on the GPU adapter that can present to a phone's `native` surface, and that
-    /// surface, `width` by `height` physical pixels. The device is created with wgpu's limits
-    /// for OpenGL ES 3.0, the floor's, so that the same device works on Metal, Vulkan and
-    /// OpenGL ES. `lighting` is as for [`Renderer::new`].
+    /// surface, `width` by `height` physical pixels. The device uses the same adapter-based
+    /// limits as a desktop window. `lighting` is as for [`Renderer::new`].
     ///
     /// # Safety
     ///
@@ -133,14 +131,7 @@ impl Renderer {
         let instance = wgpu::Instance::new(descriptor);
         // SAFETY: the caller's promise, passed on.
         let surface = unsafe { create_native(&instance, native) }?;
-        Self::on_surface(
-            instance,
-            surface,
-            width,
-            height,
-            |_| wgpu::Limits::downlevel_webgl2_defaults(),
-            lighting,
-        )
+        Self::on_surface(instance, surface, width, height, lighting)
     }
 
     /// A new surface on this renderer's GPU, for the native surface a phone host supplies after
@@ -165,14 +156,12 @@ impl Renderer {
         configure(&self.device, adapter, surface, width, height)
     }
 
-    /// A renderer on the GPU adapter that can present to `surface`, with the limits `limits`
-    /// chooses from the adapter's own, lit by `lighting`.
+    /// A renderer on the GPU adapter that can present to `surface`, lit by `lighting`.
     fn on_surface(
         instance: wgpu::Instance,
         surface: wgpu::Surface<'static>,
         width: u32,
         height: u32,
-        limits: fn(&wgpu::Limits) -> wgpu::Limits,
         lighting: Lighting,
     ) -> Result<(Self, Surface), String> {
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
@@ -192,7 +181,7 @@ impl Renderer {
                 } else {
                     wgpu::Features::empty()
                 },
-            required_limits: limits(&adapter.limits()).using_resolution(adapter.limits()),
+            required_limits: window_limits(&adapter.limits()).using_resolution(adapter.limits()),
             ..Default::default()
         }))
         .map_err(|error| format!("no GPU device: {error}"))?;

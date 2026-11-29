@@ -260,6 +260,8 @@ impl<T: Ticks> FrameLoop<T> {
         self.graphics = chosen.graphics;
         self.enhanced_available = chosen.enhanced_available;
         self.client
+            .set_enhanced_available(chosen.enhanced_available);
+        self.client
             .handle(Input::Device(DeviceInput::Tier(chosen.tier)));
         self
     }

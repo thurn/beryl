@@ -179,6 +179,27 @@ fn choosing_baseline_saves_it() {
 }
 
 #[test]
+fn a_renderer_without_enhanced_disables_the_choice() {
+    let mut client = in_game();
+    client.set_enhanced_available(false);
+    click(&mut client, Role::Button, "Settings");
+    let frame = client.frame(1);
+    assert!(
+        frame.resolved[find(frame, Role::Button, "Enhanced")]
+            .state
+            .has(StateBits::DISABLED)
+    );
+    find(frame, Role::Text, "Enhanced unavailable");
+    click(&mut client, Role::Button, "Enhanced");
+    assert!(saved(&mut client).is_none());
+    click(&mut client, Role::Button, "Baseline");
+    assert_eq!(
+        saved(&mut client).unwrap().graphics,
+        app_client::settings::Graphics::Baseline,
+    );
+}
+
+#[test]
 fn the_fps_setting_shows_a_passive_readout_and_saves_both_states() {
     let mut client = in_game();
     let monitor = |client: &mut Client| {

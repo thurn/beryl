@@ -187,6 +187,7 @@ mod playback {
         SettingsSheet::view(
             &settings::State {
                 confirm_concede: input.confirm_concede,
+                enhanced_unavailable: input.enhanced_available == Some(false),
             },
             settings::Inputs {
                 window,

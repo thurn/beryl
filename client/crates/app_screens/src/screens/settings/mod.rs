@@ -18,6 +18,8 @@ pub struct SettingsSheet;
 #[derive(Debug, Default)]
 pub struct State {
     pub confirm_concede: bool,
+    /// Whether the host's renderer cannot draw Enhanced.
+    pub enhanced_unavailable: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,6 +27,7 @@ pub enum Message {
     Open,
     Close,
     Change(Setting),
+    EnhancedAvailable(bool),
     Concede,
     ShowLog,
     ReportBug,
@@ -95,6 +98,11 @@ impl Feature for SettingsSheet {
             Message::Open => context.request(Request::Open),
             Message::Close => context.request(Request::Close),
             Message::Change(setting) => context.request(Request::Change(setting)),
+            Message::EnhancedAvailable(available) => {
+                let unavailable = !available;
+                return std::mem::replace(&mut state.enhanced_unavailable, unavailable)
+                    != unavailable;
+            }
             Message::Concede if state.confirm_concede => {
                 context.request(Request::Close);
                 context.command(Command::Concede);

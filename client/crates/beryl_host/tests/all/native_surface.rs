@@ -102,3 +102,75 @@ fn low_memory_before_a_surface_is_ignored() {
     host.surface_lost();
     assert_eq!(host.frame(0), Wake::Never);
 }
+
+/// Using the same `CAMetalLayer` entry point as iOS catches a reduced device request or a host
+/// that forgets to pass the renderer's capability to the frame loop.
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+#[test]
+#[allow(unsafe_code)]
+fn native_metal_honors_explicit_graphics_settings() {
+    use std::cell::{Cell, RefCell};
+    use std::ptr::NonNull;
+    use std::rc::Rc;
+
+    use app_client::command::Request;
+    use app_client::settings::{Graphics, Setting};
+    use app_screens::screens::settings::Message;
+    use beryl_host::Feed;
+    use beryl_render::Native;
+    use kit_ui::element::Action;
+    use kit_ui::input::{Insets, Tier};
+    use objc2::rc::Retained;
+    use objc2_quartz_core::CAMetalLayer;
+
+    #[derive(Clone, Default)]
+    struct SettingsFeed {
+        requested: Rc<Cell<Option<Graphics>>>,
+        seen: Rc<RefCell<Vec<(Graphics, Tier)>>>,
+    }
+
+    impl Feed for SettingsFeed {
+        fn before(&mut self, client: &mut Client, _: u64) {
+            self.seen
+                .borrow_mut()
+                .push((client.graphics_setting(), client.tier()));
+            if let Some(graphics) = self.requested.take() {
+                client.dispatch(&Action::new(Message::Change(Setting::Graphics(graphics))));
+            }
+        }
+    }
+
+    let layer = CAMetalLayer::new();
+    let native =
+        Native::MetalLayer(NonNull::new(Retained::as_ptr(&layer).cast_mut().cast()).unwrap());
+    let feed = SettingsFeed::default();
+    let mut host = NativeSurface::new(
+        Client::new(crate::test_data::data(), Config::LARGEST),
+        60.0,
+        None,
+        |_| Box::new(feed.clone()),
+    );
+    // SAFETY: the layer outlives the host and stays valid until its surface is dropped.
+    unsafe { host.surface(native, 800, 600, 2.0, Insets::default()) }.expect("native Metal");
+
+    for (index, graphics) in [Graphics::Enhanced, Graphics::Baseline]
+        .into_iter()
+        .enumerate()
+    {
+        feed.requested.set(Some(graphics));
+        let _ = host.frame(index as u64 * INTERVAL_120 * 2);
+        let saved = std::iter::from_fn(|| host.next_request()).any(|request| {
+            matches!(request, Request::SaveSettings(settings) if settings.graphics == graphics)
+        });
+        assert!(saved, "expected the client to save {graphics:?}");
+    }
+    let _ = host.frame(4 * INTERVAL_120);
+    assert_eq!(
+        *feed.seen.borrow(),
+        [
+            (Graphics::Automatic, Tier::Baseline),
+            (Graphics::Enhanced, Tier::Enhanced),
+            (Graphics::Baseline, Tier::Baseline),
+        ],
+    );
+}

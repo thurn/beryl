@@ -259,10 +259,11 @@ impl Client {
         use crate::settings::Graphics;
 
         let settings = self.settings.screen();
+        let sheet = self.features.settings_state();
         game_probe::story::SettingsStory {
             scale: Some(self.window.scale),
             screen: Some(self.features.screen.name().to_owned()),
-            confirm_concede: self.features.settings_state().confirm_concede,
+            confirm_concede: sheet.confirm_concede,
             game_over: self
                 .show
                 .latest()
@@ -272,6 +273,7 @@ impl Client {
             muted: Some(settings.muted),
             full_control: Some(settings.full_control),
             fps_monitor: Some(settings.fps_monitor),
+            enhanced_available: Some(!sheet.enhanced_unavailable),
             graphics: Some(
                 match settings.graphics {
                     Graphics::Automatic => "automatic",
