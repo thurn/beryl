@@ -109,6 +109,37 @@ fn graveyard_wisps_mark_only_the_eligible_card_and_can_freeze() {
     assert!(phases(&show(&mut client, &view(false), 2_000 * MS)).is_empty());
 }
 
+// Interface checks cannot inspect the shader kind or its clock on an individual card.
+#[test]
+fn stack_copy_aura_follows_the_copy_and_freezes() {
+    let view = |zone| {
+        let mut view = ViewBuilder::new();
+        view.card(ZoneName::Stack, Side::Opponent, "Lightning Bolt");
+        view.card(zone, Side::You, "Lightning Bolt").token = true;
+        view
+    };
+    let phases = |frame: &Frame| {
+        frame
+            .draws
+            .iter()
+            .filter(|draw| draw.is_vfx() && draw.uv[0] == Vfx::StackCopy as u16)
+            .map(|draw| draw.params[0].to_bits())
+            .collect::<Vec<_>>()
+    };
+    let mut client = client();
+    client.handle(Input::Device(DeviceInput::Tier(Tier::Enhanced)));
+    let first = phases(&show(&mut client, &view(ZoneName::Stack), 250 * MS));
+    let later = phases(client.frame(750 * MS));
+    assert_eq!(first.len(), 1);
+    assert_eq!(later.len(), 1);
+    assert_ne!(first, later);
+    client.set_reduced_motion(true);
+    let still = phases(client.frame(1_000 * MS));
+    assert_eq!(still.len(), 1);
+    assert_eq!(still, phases(client.frame(1_500 * MS)));
+    assert!(phases(&show(&mut client, &view(ZoneName::Graveyard), 2_000 * MS)).is_empty());
+}
+
 // The generic interface checks cover placement, but cannot inspect shader kinds or permission changes.
 #[test]
 fn exile_cast_wisps_follow_visible_permission() {

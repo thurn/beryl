@@ -37,7 +37,7 @@ use super::Look;
 use kit_base::atlas::Tier;
 use kit_base::data::light::Own;
 use kit_base::tokens::color;
-use kit_frame::frame::vfx::{EXILE_CAST_WISPS_PAD, GRAVEYARD_WISPS_PAD};
+use kit_frame::frame::vfx::{EXILE_CAST_WISPS_PAD, GRAVEYARD_WISPS_PAD, STACK_COPY_PAD};
 use kit_frame::frame::{Band, Draw, FrameBuilder, PaintBand, Sprite, Vfx, sprites};
 use kit_fx::effects::edge::{Edge, past_edge, with_opacity, write_away_halo, write_halo};
 use kit_fx::effects::vfx::{
@@ -165,8 +165,48 @@ pub(super) fn write_any(
             from_graveyard(slot, (look, own), (now, band), builder);
         }
     }
+    if record.token && mythic.on_stack {
+        stack_copy(slot, (look, own), (now, band), builder);
+    }
     if mythic.mythic {
         mythic_stack(slot, mythic, (look, own), (now, band), builder);
+    }
+}
+
+/// Rings a copied spell while it is on the stack, following its current pose.
+fn stack_copy(
+    slot: usize,
+    (look, own): (&Look, &Own),
+    (now, band): (u64, PaintBand),
+    builder: &mut FrameBuilder,
+) {
+    let opacity = look.pose.opacity.clamp(0.0, 1.0);
+    let pose = look.pose.upward();
+    let glows = band.records(Band::Glows);
+    let reduced_motion = builder.reduced_motion();
+    if builder.tier() == Tier::Enhanced {
+        let card = builder.card();
+        let size = card + Vec2::splat(2.0 * STACK_COPY_PAD * card.x);
+        let transform = pose
+            * Affine3A::from_scale_rotation_translation(
+                size.extend(1.0),
+                Quat::IDENTITY,
+                Vec3::Z * own.lift,
+            );
+        write_state_loop(
+            builder,
+            transform,
+            &StateLoop {
+                kind: Vfx::StackCopy,
+                band: glows,
+                seed: unit_hash(slot, 0),
+                now,
+                aspect: size.y / size.x,
+                tint: [u8::MAX; 4],
+                opacity,
+                reduced_motion,
+            },
+        );
     }
 }
 

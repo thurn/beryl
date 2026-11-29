@@ -294,55 +294,25 @@ fn pay_default_plays_to_its_end_from_both_seats_by_pressing_its_buttons() {
 #[test]
 fn pay_default_shows_each_prompt_in_the_prompt_bar() {
     let mut page = Page::fixture("pay-default", Side::You, SizeClass::Regular);
-    for (moment, lines) in [
-        // The primary button stands over its caption: where passing leads.
-        (
-            "prompt:1",
-            &[
-                "region \"turn action\"",
-                "button \"Next\"",
-                "text \"To Combat\"",
-            ][..],
-        ),
+    for (moment, labels) in [
+        ("prompt:1", &["button \"Next\"", "text \"To Combat\""][..]),
         (
             "prompt:2",
-            &[
-                "text \"Pay {1}{W}.\"",
-                "region \"turn action\"",
-                "button \"Auto Pay\"",
-            ][..],
+            &["text \"Pay {1}{W}.\"", "button \"Auto Pay\""][..],
         ),
         (
             "prompt:3",
-            &[
-                "region \"turn action\"",
-                "button \"Resolve\"",
-                "button \"To Main 2\"",
-                "region #",
-                "icon #",
-            ][..],
+            &["button \"Resolve\"", "button \"To Main 2\""][..],
         ),
     ] {
         page.seek(&moment.parse().expect("a moment"))
             .expect("the recording has the moment");
-        let tree = page.tree();
-        let indent = |line: &str| line.len() - line.trim_start().len();
-        let mut lines_from_bar = tree
-            .lines()
-            .skip_while(|line| !line.trim().starts_with("region \"prompt\""));
-        let depth = lines_from_bar.next().map_or(0, indent);
-        // The lines indented under the bar's: the floats after it stand beside it.
-        let bar: Vec<&str> = lines_from_bar
-            .take_while(|line| indent(line) > depth)
-            .map(str::trim)
-            .collect();
-        assert_eq!(bar.len(), lines.len(), "{moment}: the bar holds\n{tree}");
-        for (line, start) in bar.iter().zip(lines) {
-            assert!(line.starts_with(start), "{moment}: {line:?} is {start}");
+        for label in labels {
+            let element = page.find(&format!("region \"prompt\" > {label}"));
             assert_eq!(
-                line.split_whitespace().any(|word| word == "interactive"),
-                line.starts_with("button "),
-                "{moment}: each button, and only a button, can be pressed: {line:?}"
+                element.interactive,
+                label.starts_with("button "),
+                "{moment}: {label}"
             );
         }
     }

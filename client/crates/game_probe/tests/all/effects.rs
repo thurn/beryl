@@ -264,3 +264,50 @@ fn a_reset_clears_every_effect() {
     frame(&mut show, &mut buffer, 700 * MS);
     assert!(show.effects().is_empty());
 }
+
+#[test]
+fn affect_flashes_only_its_subjects_at_the_same_time() {
+    use beryl_protocol::script::{Act, AffectTone};
+    use beryl_protocol::testing::{ScriptBuilder, timing};
+
+    let (start, cards) = before();
+    let acts = [
+        Act::Affect {
+            subject: Subject::Object { slot: cards.angel },
+            tone: AffectTone::Helpful,
+        },
+        Act::Affect {
+            subject: Subject::Object { slot: cards.island },
+            tone: AffectTone::Harmful,
+        },
+    ];
+    let timings = ["choice-helpful", "choice-harmful"]
+        .into_iter()
+        .map(|name| StepTiming {
+            effects: vec![StepEffect {
+                duration: Some(750.0),
+                ..effect(name, Edge::Start)
+            }],
+            ..timing(0.0)
+        })
+        .collect();
+    let mut after = start.clone();
+    after.view.script = Some(ScriptBuilder::default().beat(acts).build());
+    let mut show = show();
+    show.push(Box::new(start), Vec::new());
+    show.push(Box::new(after), timings);
+    frame(&mut show, &mut empty_frame(), 0);
+    let runs = show.effects();
+    assert_eq!(runs.len(), 2);
+    assert_eq!(
+        runs[0].on,
+        game_table::effect::target(Subject::Object { slot: cards.angel })
+    );
+    assert_eq!(
+        runs[1].on,
+        game_table::effect::target(Subject::Object { slot: cards.island })
+    );
+    assert_eq!(runs[0].start, runs[1].start);
+    assert_eq!(runs[0].definition.name.as_ref(), "choice-helpful");
+    assert_eq!(runs[1].definition.name.as_ref(), "choice-harmful");
+}

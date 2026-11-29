@@ -5,7 +5,9 @@ use std::ptr;
 
 use super::{draws, draws_to_read};
 use crate::protocol::{Counter, Side, StackItem, Step as TurnStep, Why, ZoneName};
-use crate::script::{Act, Arrow, Fact, Mark, Notice, Span, Stream, Subject, Table, Tally};
+use crate::script::{
+    Act, AffectTone, Arrow, Fact, Mark, Notice, Span, Stream, Subject, Table, Tally,
+};
 
 /// Arena's name for the case the step `act` is of (`data/arena-motion.json`'s `case`): none
 /// for a case Arena's instances do not have, which is played with its verb's values. `found`
@@ -14,6 +16,10 @@ use crate::script::{Act, Arrow, Fact, Mark, Notice, Span, Stream, Subject, Table
 #[allow(clippy::too_many_lines)] // One branch for each verb.
 pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str> {
     match act {
+        Act::Affect { tone, .. } => Some(match tone {
+            AffectTone::Helpful => "helpful",
+            AffectTone::Harmful => "harmful",
+        }),
         Act::Tap { object } => Some(if object.tapped { "tap" } else { "untap" }),
         Act::Strike { to, .. } => Some(if matches!(to, Subject::Player { .. }) {
             "unblocked attacker"
@@ -264,7 +270,7 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
         },
         // The session's lifts have no tray: only the web stage's own steps of the cards a
         // prompt holds up are cases of `lift`, and those are not timed here.
-        Act::Lift { .. } | Act::Flip { .. } | Act::Showcase { .. } | Act::Affect { .. } => None,
+        Act::Lift { .. } | Act::Flip { .. } | Act::Showcase { .. } => None,
     }
 }
 

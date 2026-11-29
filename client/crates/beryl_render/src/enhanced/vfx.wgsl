@@ -153,6 +153,9 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
         case VFX_MYTHIC_STACK_OUTRO: {
             return shade_mythic_stack_outro(uv, time_s, seed, aspect, tint);
         }
+        case VFX_CHOICE_FLASH: {
+            return shade_choice_flash(uv, time_s, seed, aspect, tint);
+        }
         case VFX_PT_PLUMP: {
             return shade_pt_plump(uv, time_s, seed, aspect, tint);
         }
@@ -215,6 +218,9 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
         }
         case VFX_SUMMONING_SICKNESS: {
             return shade_summoning_sickness(uv, time_s, seed, tint);
+        }
+        case VFX_STACK_COPY: {
+            return shade_stack_copy(uv, time_s, seed, aspect, tint);
         }
         case VFX_GRAVEYARD_WISPS: {
             return shade_graveyard_wisps(uv, time_s, seed, aspect, tint);
@@ -296,6 +302,9 @@ fn vfx_bloom_gain(kind: u32, style: u32) -> f32 {
         case VFX_MYTHIC_STACK_OUTRO: {
             return BLOOM_GAIN_MYTHIC_STACK_OUTRO;
         }
+        case VFX_CHOICE_FLASH: {
+            return BLOOM_GAIN_CHOICE_FLASH;
+        }
         case VFX_PT_PLUMP: {
             return BLOOM_GAIN_PT_PLUMP;
         }
@@ -349,6 +358,9 @@ fn vfx_bloom_gain(kind: u32, style: u32) -> f32 {
         }
         case VFX_RESULT_BANNER: {
             return BLOOM_GAIN_RESULT_BANNER;
+        }
+        case VFX_STACK_COPY: {
+            return BLOOM_GAIN_STACK_COPY;
         }
         case VFX_GRAVEYARD_WISPS: {
             return BLOOM_GAIN_GRAVEYARD_WISPS;
