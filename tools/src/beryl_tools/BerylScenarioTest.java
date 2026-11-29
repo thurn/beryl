@@ -95,6 +95,7 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
     private static final String RESOLVE = "beryl:resolve";
     private static final String OPTIONAL = "beryl:optional:";
     private static final String TAP = "beryl:tap:";
+    private static final String TAP_CHANGED_MANA = "beryl:tapChangedMana:";
     private static final String NORMAL_COST = "Cast with no";
 
     /** A cast's alternative-cost answer and manual payment belong to its command. */
@@ -516,6 +517,35 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
             throw new AssertionError("no untapped " + name + " of " + getName() + " has " + text);
         }
 
+        /** Replays mana when a land type change and a grant may both affect the source. */
+        private boolean tapChangedMana(String name, String symbol, String color, String priced, Game game) {
+            for (Permanent permanent : game.getBattlefield().getAllActivePermanents(getId())) {
+                if (permanent.isTapped() || !permanent.getName().equals(name)) {
+                    continue;
+                }
+                for (ActivatedManaAbilityImpl ability : permanent.getAbilities(game)
+                        .getAvailableActivatedManaAbilities(Zone.BATTLEFIELD, getId(), game)) {
+                    if (ability.toString().startsWith("{T}: Add one mana of any color")) {
+                        getChoices().add(0, color);
+                        return activateAbility(ability.copy(), game);
+                    }
+                }
+                for (ActivatedManaAbilityImpl ability : permanent.getAbilities(game)
+                        .getAvailableActivatedManaAbilities(Zone.BATTLEFIELD, getId(), game)) {
+                    if (ability.toString().startsWith("{T}: Add " + symbol)) {
+                        return activateAbility(ability.copy(), game);
+                    }
+                }
+                for (ActivatedManaAbilityImpl ability : permanent.getAbilities(game)
+                        .getAvailableActivatedManaAbilities(Zone.BATTLEFIELD, getId(), game)) {
+                    if (!priced.isEmpty() && ability.toString().startsWith(priced)) {
+                        return activateAbility(ability.copy(), game);
+                    }
+                }
+            }
+            throw new AssertionError("no untapped " + name + " of " + getName() + " makes " + color);
+        }
+
         @Override
         public void beginTurn(Game game) {
             // XMage cheats setup cards onto the battlefield before the first beginTurn.
@@ -565,6 +595,12 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
                     }
                     pass(game);
                     return false;
+                }
+                if (action.getAction().startsWith(TAP_CHANGED_MANA)) {
+                    getActions().remove(action);
+                    String[] parts = action.getAction().substring(TAP_CHANGED_MANA.length()).split("\t", -1);
+                    tapChangedMana(parts[0], parts[1], parts[2], parts[3], game);
+                    return true;
                 }
                 if (action.getAction().startsWith(TAP)) {
                     getActions().remove(action);
@@ -664,6 +700,12 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
      */
     protected void tapSource(int turn, PhaseStep step, TestPlayer player, String card, String text) {
         player.addAction(new PlayerAction("tap " + card, turn, step, TAP + card + "\t" + text));
+    }
+
+    /** Taps a source for its recorded color, selecting an ability present in this game. */
+    protected void tapChangedMana(int turn, PhaseStep step, TestPlayer player, String card, String symbol, String color, String priced) {
+        player.addAction(new PlayerAction("tap " + card, turn, step,
+                TAP_CHANGED_MANA + card + "\t" + symbol + "\t" + color + "\t" + priced));
     }
 
     /** `choice` answers `player`'s next question, if it comes by the end of `step`. */

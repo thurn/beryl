@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import cast
 
 from .card_facts import Cards, Json, Unsupported, made_by
-from .mana_symbols import has_priced_mana, priced_mana_text
+from .mana_symbols import SYMBOLS, has_priced_mana, priced_mana_text
 from .xmage_java import java_string
 from .xmage_trace import ObjectPayment, Position
 
@@ -233,6 +233,17 @@ class Payments:
                 text = "{T}: Add one mana of any type"
             if text is None:
                 raise Unsupported(f"tapping {name} for mana no ability text names")
+            if self.cards.change_land_types() and text.endswith("any color"):
+                color = cast(str, made["color"])
+                priced = priced_mana_text(
+                    self.cards.abilities(name), self.cards.paragraphs(name)
+                )
+                lines.append(
+                    f"tapChangedMana({at}, {who}, {java_string(name)}, "
+                    f"{java_string(SYMBOLS[color])}, {java_string(color)}, "
+                    f"{java_string(priced or '')});"
+                )
+                continue
             lines.append(self.cards.tap_source(at, who, name, text))
             if text.endswith("any color") or (
                 text.endswith("any type")
