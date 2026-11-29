@@ -63,6 +63,7 @@ pub mod sources;
 mod spent;
 mod split;
 mod time_lines;
+pub(crate) use time_lines::Stopwatch;
 mod units;
 mod unstarted;
 mod verdict;
@@ -233,8 +234,8 @@ pub struct CheckRun {
     /// For each check a run gave a verdict, the hub's ID for that run's record, when the hub
     /// took it.
     pub records: Vec<(CheckName, ignite_core::ids::RecordId)>,
-    /// The command's stages, which run one after another, with their seconds (the `took` line).
-    pub stages: Vec<(String, f64)>,
+    /// The command's sequential stages, with their time spans (the `took` line).
+    pub(crate) stages: Vec<time_lines::Stage>,
     /// Steps of at least a second inside the stages, with their seconds (the `slow` line).
     pub slow_steps: Vec<(String, f64)>,
 }

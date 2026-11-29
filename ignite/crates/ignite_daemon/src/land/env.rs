@@ -14,7 +14,7 @@ use ignite_core::time::Timestamp;
 use ignite_core::traits::{Error, Result};
 use ignite_git::{push, refs, save};
 
-use crate::checks::{Carried, CheckRun, Checks, Excused, Failure, GateRun, RunOptions};
+use crate::checks::{Carried, CheckRun, Checks, Excused, Failure, GateRun, RunOptions, Stopwatch};
 use crate::server::Context;
 use crate::trees::{self, Trees};
 
@@ -374,7 +374,10 @@ impl LandGate for ChecksGate {
         checks: &[CheckName],
         options: &RunOptions,
     ) -> Vec<CheckVerdict> {
+        let started = Stopwatch::start(ctx);
         let Ok((runner, open)) = self.checks.open(ctx, &tree.tree) else {
+            self.checks
+                .record_baseline(ctx, &tree.tree, options, started);
             return Vec::new();
         };
         let mut families: Vec<&str> = checks.iter().map(CheckName::family).collect();
@@ -392,7 +395,8 @@ impl LandGate for ChecksGate {
             }
         }
         runner.run_prepared(ctx, &open, prepared, options, &mut run);
-        run.outcomes
+        let verdicts = run
+            .outcomes
             .iter()
             .map(|(check, outcome)| {
                 let (platform, inputs) = keyed_checks.remove(check).unwrap_or_default();
@@ -409,7 +413,9 @@ impl LandGate for ChecksGate {
                         .unwrap_or_default(),
                 }
             })
-            .collect()
+            .collect();
+        runner.record_baseline(ctx, &tree.tree, options, started);
+        verdicts
     }
 
     fn run_family(

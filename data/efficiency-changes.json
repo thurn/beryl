@@ -1195,5 +1195,10 @@
     "label": "Codex workers can end their turn after getting a handle from `ignite --detach` for a long command, avoiding repeated shell polls that reread 203 million input tokens on jarvis on 2026-11-29.",
     "metric": "bead.dollars[provider=codex]",
     "expect": "down"
+  },
+  {
+    "label": "Ignite sends each ticket's gate, timed gate stages and baseline comparisons to the hub so delivery patrols can account for gate time without reconstructing it from old command replies.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

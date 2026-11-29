@@ -10,10 +10,11 @@
 
 use std::collections::BTreeMap;
 
-use ignite_core::ids::RecordId;
+use ignite_core::ids::{RecordId, TreeId};
 use ignite_core::protocol::hub::{CompileUnit, Record};
 use ignite_core::protocol::{Outcome, Usage};
 use ignite_core::time::Timestamp;
+use serde_json::json;
 
 use super::{Built, CheckRun, Checks, ListingTime, OpenTree, RunOptions, plan};
 use crate::server::Context;
@@ -37,6 +38,21 @@ impl Stopwatch {
     pub(crate) fn seconds(self, ctx: &Context) -> f64 {
         ctx.clock.now().seconds_since(self.0).max(0.0)
     }
+
+    pub(super) fn ended(self, name: &'static str, at: Timestamp) -> Stage {
+        Stage {
+            name,
+            seconds: at.seconds_since(self.0).max(0.0),
+            at,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Stage {
+    name: &'static str,
+    pub(super) seconds: f64,
+    at: Timestamp,
 }
 
 impl Checks {
@@ -76,13 +92,86 @@ impl Checks {
         };
         self.cache.record(&record)
     }
+
+    /// Records the gate's wall time separately from its stages and their child commands.
+    /// A check's ticket comes from the activity because the gate options reserve their ticket
+    /// for landing-only check selection.
+    pub(super) fn record_gate(
+        &self,
+        tree: &TreeId,
+        options: &RunOptions,
+        gate: &Stage,
+        run: &CheckRun,
+    ) {
+        let outcome = if run.passed() {
+            Outcome::Pass
+        } else if run.count(Outcome::Fail) > 0 {
+            Outcome::Fail
+        } else {
+            Outcome::Incomplete
+        };
+        self.record_gate_spans(tree, options, Some((gate, outcome)), &run.stages);
+    }
+
+    pub(crate) fn record_baseline(
+        &self,
+        ctx: &Context,
+        tree: &TreeId,
+        options: &RunOptions,
+        started: Stopwatch,
+    ) {
+        let stage = started.ended("baseline", ctx.clock.now());
+        self.record_gate_spans(tree, options, None, &[stage]);
+    }
+
+    fn record_gate_spans(
+        &self,
+        tree: &TreeId,
+        options: &RunOptions,
+        gate: Option<(&Stage, Outcome)>,
+        stages: &[Stage],
+    ) {
+        if !matches!(options.verb.as_str(), "land" | "check") {
+            return;
+        }
+        let ticket = options
+            .ticket
+            .clone()
+            .or_else(|| crate::steps::current()?.work().ticket);
+        let Some(ticket) = ticket else { return };
+        let overall = gate.map(|(stage, outcome)| (stage, Some(outcome)));
+        let phases = stages
+            .iter()
+            .filter(|stage| stage.seconds >= KEPT_S)
+            .map(|stage| (stage, None));
+        let rows = overall
+            .into_iter()
+            .chain(phases)
+            .map(|(stage, outcome)| {
+                json!({
+                    "ticket": ticket,
+                    "session": options.session,
+                    "tree": tree,
+                    "verb": options.verb,
+                    "phase": stage.name,
+                    "outcome": outcome,
+                    "wall_s": stage.seconds,
+                    "at": stage.at,
+                    "ignite": self.settings.ignite,
+                })
+            })
+            .collect();
+        // These spans contain commands. Posting them as command records would count their
+        // wall time again and mistake time spent waiting for cores for machine speed.
+        self.cache.queue_metrics("gate-timing", rows);
+    }
 }
 
 impl CheckRun {
     /// Records one of the command's stages, which run one after another, as having taken the
     /// seconds since `started`.
-    pub(crate) fn stage(&mut self, ctx: &Context, what: &str, started: Stopwatch) {
-        self.stages.push((what.to_owned(), started.seconds(ctx)));
+    pub(crate) fn stage(&mut self, ctx: &Context, what: &'static str, started: Stopwatch) {
+        self.stages.push(started.ended(what, ctx.clock.now()));
     }
 
     /// Records a step inside a stage as having taken the seconds since `started`, if it took at
@@ -158,10 +247,10 @@ pub(crate) fn took_line(run: &CheckRun, total: f64) -> Option<(String, String)> 
     let mut parts: Vec<String> = run
         .stages
         .iter()
-        .filter(|(_, seconds)| *seconds >= KEPT_S)
-        .map(|(what, seconds)| format!("{what} {seconds:.0} s"))
+        .filter(|stage| stage.seconds >= KEPT_S)
+        .map(|Stage { name, seconds, .. }| format!("{name} {seconds:.0} s"))
         .collect();
-    let covered: f64 = run.stages.iter().map(|(_, seconds)| seconds).sum();
+    let covered: f64 = run.stages.iter().map(|stage| stage.seconds).sum();
     let other = total - covered;
     if other >= KEPT_S {
         parts.push(format!("other {other:.0} s"));
@@ -426,12 +515,19 @@ mod tests {
     #[test]
     fn the_took_line_splits_the_time_into_stages_and_names_the_rest_other() {
         let run = CheckRun {
-            stages: vec![
-                ("opening the tree".to_owned(), 0.4),
-                ("finding families".to_owned(), 14.2),
-                ("listing".to_owned(), 130.0),
-                ("running".to_owned(), 150.0),
-            ],
+            stages: [
+                ("opening the tree", 0.4),
+                ("finding families", 14.2),
+                ("listing", 130.0),
+                ("running", 150.0),
+            ]
+            .into_iter()
+            .map(|(name, seconds)| Stage {
+                name,
+                seconds,
+                at: Timestamp::EPOCH,
+            })
+            .collect(),
             ..CheckRun::default()
         };
         assert_eq!(

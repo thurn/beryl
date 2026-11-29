@@ -217,6 +217,18 @@ impl ResultCache {
         None
     }
 
+    /// Queues measurements for the sender so recording them does not add a hub request.
+    pub(crate) fn queue_metrics(&self, source: &str, rows: Vec<serde_json::Value>) {
+        if !rows.is_empty() {
+            let import = ignite_core::protocol::hub::MetricsImport {
+                machine: self.machine.clone(),
+                source: source.to_owned(),
+                rows,
+            };
+            let _ = outbox::push_metrics(&self.conn(), &import, self.clock.now());
+        }
+    }
+
     /// What the daemon does with each finished verb's waits ([`crate::steps::waited`]): one
     /// record per cause, verb `wait`, the cause as its family and the seconds as its wall time,
     /// sent to the hub or queued like any other record.

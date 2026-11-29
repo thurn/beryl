@@ -1,10 +1,11 @@
 //! `ignite check` stores a verdict for the tree when its gate passes with nothing incomplete,
 //! and [`crate::verdicts`] finds it again by the tree's files, base and gate settings.
 
+use ignite_core::ids::TicketId;
 use ignite_core::protocol::hub::Verdict;
 
 use super::*;
-use crate::verdicts;
+use crate::{outbox, steps, verdicts};
 
 /// One family the gate always runs, which reads `src`.
 const ALWAYS: &str = r#"
@@ -110,6 +111,53 @@ fn a_failing_gate_stores_no_verdict() {
     assert!(!reply.text.contains("verdict"), "{}", reply.text);
     assert!(world.hub.stored_verdicts().is_empty());
     assert_eq!(found(&world, &world.ctx), None);
+}
+
+#[test]
+fn a_failing_check_queues_its_gate_and_stage_times_under_the_ticket() {
+    let world = always_world();
+    world
+        .launcher
+        .script("unit:a", &[Some("fail"), Some("fail")]);
+    let clock = Arc::new(FakeClock::new(Timestamp::EPOCH));
+    let ctx = Context {
+        clock: clock.clone(),
+        ..world.ctx.clone()
+    };
+    let at = Timestamp::EPOCH.plus_seconds(32.0);
+    *world.launcher.on_run.lock().unwrap() = Some(Box::new(move || clock.set(at)));
+    let ticket = TicketId::new("t.1").unwrap();
+    let steps = steps::Steps::new(ctx.clock.clone());
+    let activity = steps.begin(
+        steps::Kind::Verb("check".to_owned()),
+        steps::Work {
+            ticket: Some(ticket.clone()),
+            ..steps::Work::default()
+        },
+    );
+    let _entered = activity.enter();
+
+    let reply = check_with(&world, &ctx);
+    assert_eq!(reply.exit, Exit::CheckFailed, "{}", reply.text);
+    assert!(world.hub.stored_verdicts().is_empty());
+    outbox::flush(&world.checks.cache.conn(), world.hub.as_ref()).unwrap();
+    let imports = world.hub.metrics_imports();
+    let [import] = imports.as_slice() else {
+        panic!("expected one timing import, got {imports:?}");
+    };
+    assert_eq!(import.source, "gate-timing");
+    for (phase, outcome) in [("gate", Some(Outcome::Fail)), ("running", None)] {
+        let row = import
+            .rows
+            .iter()
+            .find(|row| row["phase"] == phase)
+            .unwrap();
+        assert_eq!(row["ticket"], ticket.as_str());
+        assert_eq!(row["verb"], "check");
+        assert_eq!(row["at"], at.to_string());
+        assert_eq!(row["wall_s"], serde_json::json!(32.0));
+        assert_eq!(row["outcome"], serde_json::json!(outcome));
+    }
 }
 
 #[test]

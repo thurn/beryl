@@ -168,7 +168,9 @@ impl Checks {
     ) -> GateRun {
         let started = Stopwatch::start(ctx);
         let mut gated = self.gate_stages(ctx, tree, options, carried, excused);
-        gated.seconds = started.seconds(ctx);
+        let gate = started.ended("gate", ctx.clock.now());
+        gated.seconds = gate.seconds;
+        self.record_gate(&tree.id, options, &gate, &gated.run);
         gated
     }
 
@@ -405,12 +407,12 @@ impl GateRun {
     /// Counts the seconds since `opening`, when the gate began opening its tree, as the gate's
     /// first stage and in its total.
     pub(crate) fn opened(&mut self, ctx: &Context, opening: Stopwatch) {
-        let total = opening.seconds(ctx);
-        let opened = (total - self.seconds).max(0.0);
+        let now = ctx.clock.now();
+        let at = now.plus_seconds(-self.seconds);
         self.run
             .stages
-            .insert(0, ("opening the tree".to_owned(), opened));
-        self.seconds = total;
+            .insert(0, opening.ended("opening the tree", at));
+        self.seconds = opening.ended("gate", now).seconds;
     }
 }
 

@@ -5246,6 +5246,13 @@ to the hub as they are made:
 
 - Check outcomes and per-crate compile costs are records too, keyed to the
   command that produced them.
+- The hub's `metrics` table records gate timing under the source `gate-timing`.
+  Each row's JSON `data` gives the ticket, verb (`check` or `land`), phase, end
+  time (`at`) and duration (`wall_s`). Every completed main gate, including a
+  retry, has an outcome and the phase `gate`. The stages of at least one second
+  have their own phases, such as `listing` and `planning`. Comparison checks at
+  the landing's base have the phase `baseline`. These intervals overlap child
+  commands and waits, so use their interval union to measure coverage.
 - These records replace the run log, the log of CPU leases, Enact's lock log and
   the CPU sampler as sources for `just efficiency`.
 - The model's tokens and dollars still come from each provider's session
