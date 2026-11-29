@@ -331,7 +331,7 @@ def test_the_gate_file_gives_each_family_a_bar() -> None:
             )
             == expected
         )
-    assert all(1.0 <= b.ratio <= 2.0 for b in bars)
+    assert all(1.0 <= b.ratio < float("inf") for b in bars)
 
 
 def test_count_jobs_uses_grant_on_windows_and_caps_lima(

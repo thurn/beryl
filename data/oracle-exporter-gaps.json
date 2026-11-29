@@ -376,5 +376,23 @@
     "card": "Silent Arbiter",
     "scenario": "one of two required attackers attacks under Silent Arbiter",
     "gap": "The strict-choose harness reports a missing action in declare attackers when two same-named creatures must attack under a one-attacker limit."
+  },
+  {
+    "oracle": "forge",
+    "card": "Mana Flare",
+    "scenario": "Mana Flare adds one mana for a land that makes two of one type",
+    "gap": "Forge's AI does not sacrifice a land for mana to pay for a spell, and the harness replays only mana abilities whose cost is {T}, so the Svyelunite Temple is tapped for one mana and the spell is not cast."
+  },
+  {
+    "oracle": "forge",
+    "card": "Wild Growth",
+    "scenario": "Wild Growth goes to the graveyard when its land leaves the battlefield",
+    "gap": "Forge's AI does not sacrifice a land for mana to pay for a spell, and the harness replays only mana abilities whose cost is {T}, so the Svyelunite Temple is tapped for one mana and the spell is not cast."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Reflecting Pool",
+    "scenario": "Reflecting Pool makes unrestricted mana of a type Cavern of Souls makes",
+    "gap": "a choice Beryl leaves out because no answer changes anything, which the oracle asks anyway: the creature type Cavern of Souls enters with, when no spell in the scenario is a creature"
   }
 ]

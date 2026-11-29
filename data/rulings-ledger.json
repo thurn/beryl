@@ -1558,6 +1558,22 @@
       "covered": "Two granting Slivers make a third Sliver's enters trigger fire twice"
     }
   ],
+  "High Tide": [
+    {
+      "published_at": "2022-12-08",
+      "hash": "e2aaa9888980",
+      "scenario": [
+        "High Tide adds {U} for an Island that entered after it resolved"
+      ]
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "12d0817ad21c",
+      "scenario": [
+        "Tundra tapped for {W} under High Tide adds an additional {U}"
+      ]
+    }
+  ],
   "Humility": [
     {
       "published_at": "2006-02-01",
@@ -2140,6 +2156,57 @@
       "hash": "05016333d9f7",
       "scenario": [
         "Crystal Spray makes a spell's chosen target illegal"
+      ]
+    }
+  ],
+  "Mana Flare": [
+    {
+      "published_at": "2023-09-01",
+      "hash": "beb8d4a43935",
+      "scenario": [
+        "Cavern of Souls under Mana Flare makes two mana for the chosen type"
+      ]
+    },
+    {
+      "published_at": "2023-09-01",
+      "hash": "dd4914f62ad4",
+      "untestable": "The six types of mana are a definition and not a behavior: the scenarios that make {W}, {U}, {B}, {R}, {G} and {C} show each of them."
+    },
+    {
+      "published_at": "2023-09-01",
+      "hash": "d61c8ea38c64",
+      "scenario": [
+        "Under Mana Flare, a land tapped for two types adds one of the chosen type"
+      ]
+    }
+  ],
+  "Mana Reflection": [
+    {
+      "published_at": "2020-08-07",
+      "hash": "b982641cc6fa",
+      "scenario": [
+        "Mana Reflection with High Tide makes three blue from an Island, not four"
+      ]
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "95541d7b33d4",
+      "scenario": [
+        "Two Mana Reflections quadruple an Island"
+      ]
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "f0fcc128fa65",
+      "scenario": [
+        "Mana Reflection doubles Cavern of Souls' restricted mana"
+      ]
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "e4ca565782ad",
+      "scenario": [
+        "Mana Reflection does not double mana made without tapping"
       ]
     }
   ],
@@ -2951,6 +3018,42 @@
       "hash": "fbf17eb54d64",
       "scenario": [
         "the Gargantuan copies Tarmogoyf as a 7/7"
+      ]
+    }
+  ],
+  "Reflecting Pool": [
+    {
+      "published_at": "2025-07-25",
+      "hash": "c03849c3fe1c",
+      "scenario": [
+        "Reflecting Pool makes unrestricted mana of a type Cavern of Souls makes"
+      ]
+    },
+    {
+      "published_at": "2025-07-25",
+      "hash": "902580112cdb",
+      "scenario": [
+        "Reflecting Pool ignores the restriction on a land's mana ability",
+        "Reflecting Pool reads a land's ability whose cost cannot be paid"
+      ]
+    },
+    {
+      "published_at": "2025-07-25",
+      "hash": "dd4914f62ad4",
+      "untestable": "The six types of mana are a definition and not a behavior: the scenarios that make {W}, {U}, {B}, {R}, {G} and {C} show each of them."
+    },
+    {
+      "published_at": "2025-07-25",
+      "hash": "d90e3529fd6e",
+      "scenario": [
+        "Reflecting Pool under Blood Moon is a Mountain"
+      ]
+    },
+    {
+      "published_at": "2025-07-25",
+      "hash": "f660b3cb50ad",
+      "scenario": [
+        "Two Reflecting Pools alone make nothing and may still be tapped"
       ]
     }
   ],
@@ -4057,6 +4160,15 @@
       "published_at": "2013-04-15",
       "hash": "937eecf8e93b",
       "untestable": "Wear and Tear are both monocolored. This ruling describes split cards such as Catch // Release with two multicolored halves."
+    }
+  ],
+  "Wild Growth": [
+    {
+      "published_at": "2004-10-04",
+      "hash": "bdfcb0dc5e92",
+      "scenario": [
+        "Reflecting Pool cannot make the {G} that Wild Growth adds"
+      ]
     }
   ],
   "Wizard Class": [

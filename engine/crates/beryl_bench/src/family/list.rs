@@ -351,4 +351,20 @@ pub const FAMILIES: &[Family] = &[
             (4, names::FOREST, names::ISLAND),
         ],
     },
+    // High Tide and Mana Flare change mana production during payment; the other cards
+    // exercise an Aura, a multiplier, and a land that reads other lands' mana types.
+    Family {
+        name: "mana-changes",
+        board_groups: &[],
+        swaps: &[
+            (1, names::HIGH_TIDE, names::REPRIEVE),
+            (1, names::HIGH_TIDE, names::OUST),
+            (1, names::MANA_FLARE, names::PORTABLE_HOLE),
+            (1, names::WILD_GROWTH, names::NO_MORE_LIES),
+            (1, names::MANA_REFLECTION, names::CURRENCY_CONVERTER),
+            (1, names::REFLECTING_POOL, names::PLAINS),
+            (2, names::MOUNTAIN, names::PLAINS),
+            (2, names::FOREST, names::PLAINS),
+        ],
+    },
 ];

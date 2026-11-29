@@ -449,6 +449,16 @@ pub mod decks {
         ),
         ("sagas", &[names::THE_ELDEST_REBORN]),
         (
+            "mana-changes",
+            &[
+                names::HIGH_TIDE,
+                names::MANA_FLARE,
+                names::WILD_GROWTH,
+                names::MANA_REFLECTION,
+                names::REFLECTING_POOL,
+            ],
+        ),
+        (
             "decisions",
             &[names::SHOW_AND_TELL, names::GRISELBRAND, names::MINDSLAVER],
         ),

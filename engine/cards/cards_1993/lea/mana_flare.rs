@@ -142,5 +142,32 @@ pub mod scenarios {
                 Resolve,
                 ME.controls(Card::Flickerwisp, 1),
             ]),
+        // Mana Flare adds one mana of a type the land produced, not one for each mana: the
+        // Temple's {U}{U} from sacrificing itself and Flare's {U} make three.
+        Scenario::new("Mana Flare adds one mana for a land that makes two of one type")
+            .interaction(&[Card::SvyeluniteTemple])
+            .battlefield(P0, &[Card::ManaFlare, Card::SvyeluniteTemple])
+            .battlefield(P1, &[Prop::Vanilla])
+            .hand(P0, &[Prop::Removal])
+            .actions(&[
+                ME.casts(Prop::Removal),
+                Resolve,
+                THEM.has(Zone::Hand, Prop::Vanilla, 1),
+                ME.has(Zone::Graveyard, Card::SvyeluniteTemple, 1),
+                ME.mana(ManaColor::Blue, 0),
+            ]),
+        // Mana Reflection doubles what the Island produces, {U}{U} (CR 106.12b), and Mana Flare
+        // then adds one {U} for what it produced: three, with two left after the Equipment.
+        Scenario::new("Mana Flare and Mana Reflection make an Island produce three mana")
+            .interaction(&[Card::ManaReflection])
+            .battlefield(P0, &[Card::ManaFlare, Card::ManaReflection, Card::Island])
+            .hand(P0, &[Prop::Equipment])
+            .actions(&[
+                ME.casts(Prop::Equipment),
+                ME.mana(ManaColor::Blue, 2),
+                Resolve,
+                ME.controls(Prop::Equipment, 1),
+                ME.tapped(Card::Island, 1),
+            ]),
     ];
 }

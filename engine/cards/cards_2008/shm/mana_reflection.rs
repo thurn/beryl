@@ -52,5 +52,42 @@ pub mod scenarios {
             .hand(P0, &[Card::Island])
             .library(P0, &[Card::Island; 7])
             .actions(&[ME.plays(Card::Island), ME.controls(Card::Island, 3)]),
+        // Mana Reflection doubles Cavern of Souls' restricted mana, and the restriction and
+        // rider apply to all of it: both {W} of {W}{W} pay for the Elemental Flickerwisp, which
+        // then can't be countered.
+        Scenario::new("Mana Reflection doubles Cavern of Souls' restricted mana")
+            .interaction(&[Card::CavernOfSouls, Card::Flickerwisp])
+            .battlefield(P0, &[Card::ManaReflection, Card::Island])
+            .hand(P0, &[Card::CavernOfSouls, Card::Flickerwisp])
+            .battlefield(P1, &[Card::Island, Card::Island])
+            .hand(P1, &[Card::Counterspell])
+            .library(P0, &[Card::Island; 7])
+            .library(P1, &[Card::Island; 7])
+            .actions(&[
+                ME.plays(Card::CavernOfSouls),
+                ME.chooses_named("Elemental"),
+                ME.casts(Card::Flickerwisp),
+                THEM.casts(Card::Counterspell),
+                Resolve,
+                Resolve,
+                ME.controls(Card::Flickerwisp, 1),
+            ]),
+        // An ability that doesn't tap its source for mana isn't doubled (CR 106.12b reads "If a
+        // player taps a permanent for mana"): the Ironworks' {C}{C} stays {C}{C}.
+        Scenario::new("Mana Reflection does not double mana made without tapping")
+            .interaction(&[Card::KrarkClanIronworks])
+            .battlefield(
+                P0,
+                &[
+                    Card::ManaReflection,
+                    Card::KrarkClanIronworks,
+                    Prop::ColorlessCreature,
+                ],
+            )
+            .actions(&[
+                ME.activates(Card::KrarkClanIronworks, 0),
+                ME.picks(Prop::ColorlessCreature),
+                ME.mana(ManaColor::Colorless, 2),
+            ]),
     ];
 }
