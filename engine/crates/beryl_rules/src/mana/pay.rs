@@ -19,7 +19,7 @@ use beryl_kernel::reference::Permanent;
 
 use super::KINDS;
 use super::remembered::{self, Paying};
-use super::solver::{Plan, fixed_units, lowest_kind, spent_by_class};
+use super::solver::{Plan, PlanRef, fixed_units, lowest_kind, spent_by_class};
 use super::sources::{Sources, allowed};
 
 /// Pays `cost` by `plan`: taps its sources for the mana it needs, sacrificing those whose
@@ -42,7 +42,7 @@ pub(crate) fn pay<L: Layout>(
     player: Seat,
     cost: ManaCost<impl UnsignedNumber>,
     exclude: Bitboard<L::Slot>,
-    plan: &Plan<L>,
+    plan: PlanRef<'_, L>,
     paying: Paying<L>,
 ) -> Result<[L::Mana; KINDS], Full> {
     sink.together();
@@ -84,12 +84,13 @@ fn pay_whole<L: Layout>(
     player: Seat,
     cost: ManaCost<impl UnsignedNumber>,
     exclude: Bitboard<L::Slot>,
-    plan: &Plan<L>,
+    plan: PlanRef<'_, L>,
     paying: Paying<L>,
 ) -> Result<[L::Mana; KINDS], Full> {
-    if plan.sequence.is_some() {
-        return super::rich::pay(s, t, sink, player, cost, exclude, plan, paying);
+    if let Some(sequence) = plan.sequence {
+        return super::rich::pay(s, t, sink, player, exclude, plan.plan, sequence, paying);
     }
+    let plan = plan.plan;
     let sources = Sources::of(s, t, player, exclude, paying)?;
     if sources.has_memory() {
         return pay_with_memory(s, t, sink, player, cost, plan, paying, &sources);

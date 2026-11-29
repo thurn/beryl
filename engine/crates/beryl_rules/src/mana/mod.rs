@@ -49,7 +49,7 @@ pub(crate) use priority::{
 };
 pub(crate) use remembered::{Paying, RESTRICTED, Restricted, restricted_sources};
 pub(crate) use rich::{Outlet, outlets};
-pub(crate) use solver::{Plan, plans, plans_accepting};
+pub(crate) use solver::{PlanRef, Plans, plans, plans_accepting};
 pub use sources::mana_contribution;
 #[cfg(test)]
 pub(crate) use units::Units;

@@ -85,23 +85,14 @@ pub(crate) struct Sequence<M> {
     pub(super) restricted_spend: [u32; KINDS],
 }
 
-impl<M: Clone> Sequence<M> {
-    /// Keeps copying and allocating the sequence out of the plain plan's clone.
-    #[cold]
-    #[inline(never)]
-    pub(super) fn clone_boxed(&self) -> Box<Self> {
-        Box::new(self.clone())
-    }
-}
-
 /// Whether any extra source has a restricted mana ability with a rider.
 pub(super) fn has_rider<L: Layout>(extras: &[Extra<L>]) -> bool {
     extras.iter().any(|e| e.activations.iter().any(|a| a.rider))
 }
 
 /// Whether `plan`'s rich sequence spends restricted mana from an activation with a rider.
-pub(super) fn rides<L: Layout>(extras: &[Extra<L>], plan: &Plan<L>) -> bool {
-    plan.sequence.as_deref().is_some_and(|seq| {
+pub(super) fn rides<L: Layout>(extras: &[Extra<L>], sequence: Option<&Sequence<L::Mana>>) -> bool {
+    sequence.is_some_and(|seq| {
         seq.steps.iter().any(|st| {
             extras[usize::from(st.extra)].activations[usize::from(st.activation)].rider
                 && st
@@ -488,15 +479,11 @@ pub(super) fn pay<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    _cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
     exclude: Bitboard<L::Slot>,
     plan: &Plan<L>,
+    seq: &Sequence<L::Mana>,
     paying: Paying<L>,
 ) -> Result<[L::Mana; KINDS], Full> {
-    let seq = plan
-        .sequence
-        .as_deref()
-        .expect("a rich plan has a sequence");
     let sources = Sources::of(s, t, player, exclude, paying)?;
     let mut spent = seq.final_spend;
     if plan.remembered != 0 {

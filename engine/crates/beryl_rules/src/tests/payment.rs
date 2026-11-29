@@ -6,6 +6,7 @@ use super::cast::{BEAR, Game, ISLAND, LIES, TREASURE, cast};
 use crate::bitboard::Bitboard;
 use crate::card::{Ability, CardDef, Cost, CostPart, Face, ManaColor, ManaCost, Types};
 use crate::ids::{Slot, SlotId};
+use crate::layout::Small;
 use crate::mana::{self, Units};
 use crate::replacement::event::Sink;
 use crate::rng::SplitMix64;
@@ -52,7 +53,7 @@ fn offering_payments_with_a_full_pool_does_not_wrap_remaining_mana() {
 
     // Enumerating all plans considers tapping Test Crypt, which would overflow Small's u8 pool
     // instead of wrapping or saturating.
-    assert_eq!(
+    assert!(matches!(
         mana::plans(
             &g.s,
             &g.t,
@@ -64,7 +65,7 @@ fn offering_payments_with_a_full_pool_does_not_wrap_remaining_mana() {
             mana::Paying::NOTHING,
         ),
         Err(crate::fixed::Full)
-    );
+    ));
 
     let greedy = mana::plans(
         &g.s,
@@ -383,7 +384,7 @@ fn pay_and_check(
     slots: &[Slot],
     names: &[&str],
     cost: ManaCost,
-    plan: &mana::Plan,
+    plan: mana::PlanRef<'_, Small>,
     context: &str,
 ) -> ([u8; 6], usize) {
     let pool = g.s.player(g.me).mana().amounts();
@@ -495,7 +496,7 @@ fn the_solver_pays_exactly_the_costs_brute_force_can_pay() {
             .unwrap();
             assert_eq!(!plans.is_empty(), payable, "{context}");
             let mut outcomes = Vec::new();
-            for plan in &plans {
+            for plan in plans.iter() {
                 let outcome = pay_and_check(g, slots, names, cost, plan, &context);
                 assert!(
                     !outcomes.contains(&outcome),
@@ -1098,7 +1099,7 @@ fn rich_pays_and_plans_agree_with_reference_sequences_on_generated_boards() {
                 assert!(plans.len() <= 1, "greedy returned >1 plan: {ctx}");
             }
             let mut seen_outcomes = Vec::new();
-            for plan in &plans {
+            for plan in plans.iter() {
                 let mut paid_state = s;
                 let mut sink = Sink::off();
                 mana::pay(
@@ -1249,7 +1250,7 @@ fn counted_mana_ability_reads_the_board() {
         p,
         b6,
         Bitboard::EMPTY,
-        &plans.as_slice()[0],
+        plans.get(0).unwrap(),
         mana::Paying::NOTHING,
     )
     .unwrap();
@@ -1471,7 +1472,7 @@ fn reference_agrees_with_mana_changes_on_200_seeded_boards() {
             if greedy {
                 assert!(plans.len() <= 1, "greedy returned >1 plan: {ctx}");
             }
-            for plan in &plans {
+            for plan in plans.iter() {
                 let mut paid = s;
                 mana::pay(
                     &mut paid,
@@ -2120,7 +2121,7 @@ fn reference_agrees_with_permanent_mana_changes_on_200_seeded_boards() {
                 expected,
                 "plans mismatch board={board_ix} greedy={greedy} cost={cost:?}"
             );
-            for plan in plans.as_slice() {
+            for plan in plans.iter() {
                 let mut paid = s;
                 mana::pay(
                     &mut paid,
@@ -2342,7 +2343,7 @@ fn rich_mana_overflow_returns_full_and_pays_after_widening() {
                 p,
                 cost,
                 exclude,
-                &plans.as_slice()[0],
+                plans.get(0).unwrap(),
                 paying,
             )
             .unwrap();
@@ -2550,7 +2551,7 @@ fn mana_reflection_and_reflecting_pool_agree_with_reference_on_200_seeded_boards
                 expected,
                 "plans mismatch board={board_ix} greedy={greedy} cost={cost:?}"
             );
-            for plan in plans.as_slice() {
+            for plan in plans.iter() {
                 let mut paid = s;
                 mana::pay(
                     &mut paid,
@@ -2867,7 +2868,7 @@ fn reference_agrees_with_granted_mana_on_200_seeded_boards() {
                 expected,
                 "plans board={board_ix} greedy={greedy} cost={cost:?}"
             );
-            for plan in plans.as_slice() {
+            for plan in plans.iter() {
                 let mut paid = s;
                 mana::pay(
                     &mut paid,

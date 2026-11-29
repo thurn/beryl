@@ -7,7 +7,7 @@ use beryl_kernel::UnsignedNumber as _;
 use crate::card::ManaCost;
 use crate::layout::{Layout, Table};
 
-use super::{KINDS, Plan, Sources, Supply};
+use super::{KINDS, Plan, PlanRef, Sources, Supply};
 
 /// Whether plan `p` taps sources only to leave mana floating that they would make as well
 /// left untapped, as plan `q` leaves them: `q` taps some of what `p` taps, sacrifices no more,
@@ -32,7 +32,8 @@ pub(super) fn floats_for_nothing<L: Layout>(
         || q.left.iter().zip(&p.left).any(|(a, b)| a > b)
         || sources.sacrificed(q) > sources.sacrificed(p)
         || (sources.has_memory()
-            && (p.remembered != q.remembered || sources.rides(p) != sources.rides(q)))
+            && (p.remembered != q.remembered
+                || sources.rides(PlanRef::plain(p)) != sources.rides(PlanRef::plain(q))))
     {
         return false;
     }

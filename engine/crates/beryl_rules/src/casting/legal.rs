@@ -142,7 +142,8 @@ fn in_time<L: Layout, const TARGETS: bool>(
     }
 }
 
-/// Whether `cost` is paid with restricted mana or with objects (see CR 702.66a, see CR 702.51a).
+/// Whether `cost` can be paid with restricted mana, objects (see CR 702.66a, see CR 702.51a),
+/// or mana from abilities the ordinary source classes cannot express.
 #[cold]
 #[inline(never)]
 #[allow(clippy::too_many_arguments)]
@@ -180,12 +181,17 @@ fn pays_otherwise<L: Layout, const TARGETS: bool>(
             }
         }
     }
-    t.can(Capability::PaysWithObjects)
+    if t.can(Capability::PaysWithObjects)
         && ((delve::delves(face_ref)
             && delve::delve_pays(s, t, funds, player, slot, face, costs, cost))
             || convoke::part_of(face_ref).is_some_and(|index| {
                 convoke::convoke_pays(s, t, funds, player, slot, face, index, cost)
             }))
+    {
+        return true;
+    }
+    t.can_either(Capability::PricedMana, Capability::ManaChanges)
+        && funds.pays_casting(s, t, cost, slot, face)
 }
 
 /// Why `player` may not cast the card in `slot` with this face and these casting options:
@@ -245,13 +251,13 @@ fn refused<L: Layout, const TARGETS: bool>(
     let Some(funds) = now.funds(s, t) else {
         return Some(Refusal::Mana);
     };
+    // The capability tests read the same mask, so evaluate them together.
     let pays = funds.pays(s, t, cost, Bitboard::EMPTY)
-        || (t.can_either(Capability::RemembersMana, Capability::PaysWithObjects)
+        || ((t.can_either(Capability::RemembersMana, Capability::PaysWithObjects)
+            | t.can_either(Capability::PricedMana, Capability::ManaChanges))
             && pays_otherwise(
                 s, t, now, funds, cost, player, slot, face_index, face, costs,
-            ))
-        || (t.can_either(Capability::PricedMana, Capability::ManaChanges)
-            && funds.pays_casting(s, t, cost, slot, face_index));
+            ));
     if !pays {
         return Some(Refusal::Mana);
     }

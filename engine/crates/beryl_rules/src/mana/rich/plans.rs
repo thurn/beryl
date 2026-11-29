@@ -16,13 +16,13 @@ use crate::bitboard::Bitboard;
 use crate::card::ManaCost;
 use crate::fixed::Full;
 use crate::ids::Seat;
-use crate::layout::{Layout, Queue, Table};
+use crate::layout::{Layout, Table};
 use crate::replacement::event::Sink;
 use crate::state::State;
 use crate::table::GameTable;
 
 use super::super::remembered::Paying;
-use super::super::solver::Plan;
+use super::super::solver::{Plan, PlanRef, Plans};
 use super::super::sources::Sources;
 use super::super::{CLASSES, KINDS, Taps};
 use super::walk::{Chosen, Free, Walk, after_restricted, is_free, restricted_units, unrestricted};
@@ -47,9 +47,9 @@ pub(in crate::mana) fn plans<L: Layout>(
         Paying<L>,
     ),
     greedy: bool,
-    accepted: &mut impl FnMut(&Plan<L>) -> bool,
+    accepted: &mut impl FnMut(PlanRef<'_, L>) -> bool,
     sources: &Sources<L>,
-    out: &mut L::Queue<Plan<L>, 64>,
+    out: &mut Plans<L>,
 ) -> Result<(), Full> {
     if sources.extras.is_empty() {
         return Ok(());
@@ -63,30 +63,36 @@ pub(in crate::mana) fn plans<L: Layout>(
         player,
         cost,
         sources,
-        &mut |plan, extra_used, full, stop| {
+        &mut |entry, sequence, extra_used, full, stop| {
             // Whether the plan is wasteful costs far more to ask than the rest, so it is asked last.
-            let outcome = sources.outcome(&plan);
+            let candidate = PlanRef {
+                plan: &entry,
+                sequence: Some(&sequence),
+            };
+            let outcome = sources.outcome(candidate);
             let same = out.iter().position(|q| sources.outcome(q) == outcome);
-            if same.is_some_and(|pos| plan_taps(&plan) >= plan_taps(&out.as_slice()[pos])) {
+            if same.is_some_and(|pos| {
+                plan_taps(candidate) >= plan_taps(out.get(pos).expect("a matching plan"))
+            }) {
                 return;
             }
             let Ok(wasteful) = is_wasteful(
                 init_pool,
                 sources,
-                &plan.taps,
+                &entry.taps,
                 extra_used,
-                plan.remembered,
+                entry.remembered,
                 cost,
             ) else {
                 *full = true;
                 return;
             };
-            if wasteful || !accepted(&plan) {
+            if wasteful || !accepted(candidate) {
                 return;
             }
             if let Some(pos) = same {
-                out.as_mut_slice()[pos] = plan;
-            } else if out.push(plan).is_err() {
+                out.replace(pos, entry, Some(sequence));
+            } else if out.push_rich(entry, sequence).is_err() {
                 *full = true;
             } else if greedy {
                 *stop = true;
@@ -105,7 +111,7 @@ pub(in crate::mana) fn each_plan<L: Layout>(
     cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
     sources: &Sources<L>,
     _greedy: bool,
-    on_plan: &mut impl FnMut(Plan<L>) -> bool,
+    on_plan: &mut impl FnMut(Plan<L>, Sequence<L::Mana>) -> bool,
 ) -> Result<(), Full> {
     let init_pool = s.player(player).mana().amounts();
     run_search(
@@ -113,19 +119,19 @@ pub(in crate::mana) fn each_plan<L: Layout>(
         player,
         cost,
         sources,
-        &mut |plan, extra_used, full, stop| {
+        &mut |entry, sequence, extra_used, full, stop| {
             let Ok(wasteful) = is_wasteful(
                 init_pool,
                 sources,
-                &plan.taps,
+                &entry.taps,
                 extra_used,
-                plan.remembered,
+                entry.remembered,
                 cost,
             ) else {
                 *full = true;
                 return;
             };
-            if !wasteful && !on_plan(plan) {
+            if !wasteful && !on_plan(entry, sequence) {
                 *stop = true;
             }
         },
@@ -137,7 +143,7 @@ fn run_search<L: Layout>(
     player: Seat,
     cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
     sources: &Sources<L>,
-    on_plan: &mut impl FnMut(Plan<L>, &[u8; CLASSES], &mut bool, &mut bool),
+    on_plan: &mut impl FnMut(Plan<L>, Sequence<L::Mana>, &[u8; CLASSES], &mut bool, &mut bool),
 ) -> Result<(), Full> {
     if sources.extras.is_empty() || !pays_with_sources(s, player, cost, sources)? {
         return Ok(());
@@ -185,7 +191,11 @@ struct Priced<M> {
     restricted_made: [M; KINDS],
 }
 
-struct PlanSearch<'a, L: Layout, F: FnMut(Plan<L>, &[u8; CLASSES], &mut bool, &mut bool)> {
+struct PlanSearch<
+    'a,
+    L: Layout,
+    F: FnMut(Plan<L>, Sequence<L::Mana>, &[u8; CLASSES], &mut bool, &mut bool),
+> {
     init_pool: [L::Mana; KINDS],
     cost: ManaCost<u32>,
     sources: &'a Sources<L>,
@@ -196,7 +206,9 @@ struct PlanSearch<'a, L: Layout, F: FnMut(Plan<L>, &[u8; CLASSES], &mut bool, &m
     stop: bool,
 }
 
-impl<L: Layout, F: FnMut(Plan<L>, &[u8; CLASSES], &mut bool, &mut bool)> PlanSearch<'_, L, F> {
+impl<L: Layout, F: FnMut(Plan<L>, Sequence<L::Mana>, &[u8; CLASSES], &mut bool, &mut bool)>
+    PlanSearch<'_, L, F>
+{
     fn done(&self) -> bool {
         self.stop || self.full
     }
@@ -368,15 +380,22 @@ impl<L: Layout, F: FnMut(Plan<L>, &[u8; CLASSES], &mut bool, &mut bool)> PlanSea
             taps: ch.taps.clone(),
             left,
             remembered: ch.rem_used,
-            sequence: Some(Box::new(Sequence {
-                plain: ch.plain.clone(),
-                steps: steps.to_vec(),
-                final_spend,
-                restricted_spend,
-            })),
+            sequence: None,
+        };
+        let sequence = Sequence {
+            plain: ch.plain.clone(),
+            steps: steps.to_vec(),
+            final_spend,
+            restricted_spend,
         };
         // The walk began from the members the priced activations use.
-        (self.on_plan)(found, &ch.extra_used, &mut self.full, &mut self.stop);
+        (self.on_plan)(
+            found,
+            sequence,
+            &ch.extra_used,
+            &mut self.full,
+            &mut self.stop,
+        );
     }
 }
 
@@ -397,9 +416,9 @@ fn next_permutation(order: &mut [usize]) -> bool {
 }
 
 /// Total number of sources a plan taps (plain sources plus rich steps).
-fn plan_taps<L: Layout>(plan: &Plan<L>) -> usize {
+fn plan_taps<L: Layout>(plan: PlanRef<'_, L>) -> usize {
     let base: usize = plan.taps.as_slice().iter().map(|&n| usize::from(n)).sum();
-    let extra = plan.sequence.as_deref().map_or(0, |seq| seq.steps.len());
+    let extra = plan.sequence.map_or(0, |seq| seq.steps.len());
     base + extra
 }
 

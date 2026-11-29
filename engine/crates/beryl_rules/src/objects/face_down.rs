@@ -182,7 +182,7 @@ fn begin_payment<L: Layout>(
         let greedy = s.profile().payment == Payment::Greedy;
         let plans = plans(s, t, sink, player, remaining, greedy)?;
         debug_assert!(!plans.is_empty(), "a cost offered is payable");
-        if let [plan] = plans.as_slice() {
+        if let Some(plan) = plans.only() {
             pay_plan(s, t, sink, player, remaining, plan)?;
             return pay_other_parts(s, t, sink, permanent, cost, 0);
         }
@@ -351,7 +351,7 @@ pub(crate) fn plans<L: Layout>(
     player: Seat,
     remaining: ManaCost,
     greedy: bool,
-) -> Result<L::Queue<mana::Plan<L>, 64>, Full> {
+) -> Result<mana::Plans<L>, Full> {
     mana::plans(
         s,
         t,
@@ -370,7 +370,7 @@ pub(crate) fn pay_plan<L: Layout>(
     sink: &mut Sink<L>,
     player: Seat,
     remaining: ManaCost,
-    plan: &mana::Plan<L>,
+    plan: mana::PlanRef<'_, L>,
 ) -> Result<(), Full> {
     mana::pay(
         s,
@@ -411,7 +411,7 @@ pub(crate) fn pay_mana<L: Layout>(
                 sink,
                 player,
                 remaining,
-                &plans.as_slice()[Into::<usize>::into(i)],
+                plans.get(i.into()).expect("an offered plan"),
             )?;
             ManaCost::NONE
         }

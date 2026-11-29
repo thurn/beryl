@@ -148,7 +148,7 @@ pub(crate) fn begin<L: Layout>(
         let greedy = s.profile().payment == Payment::Greedy;
         let plans = face_down::plans(s, t, sink, player, COST, greedy)?;
         debug_assert!(!plans.is_empty(), "the action is offered only when payable");
-        if let [plan] = plans.as_slice() {
+        if let Some(plan) = plans.only() {
             face_down::pay_plan(s, t, sink, player, COST, plan)?;
             return put_into_hand(s, t, sink, player);
         }

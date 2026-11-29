@@ -322,7 +322,7 @@ pub(super) fn pay_mana<L: Layout>(
                 s.ask(Pending::Casting(c));
                 return Ok(());
             }
-            if let Some(plan) = plans.as_slice().first() {
+            if let Some(plan) = plans.get(0) {
                 let paying = mana::Paying::entry(s, t, top(s));
                 let exclude = spent_by_entry(t, top(s));
                 let spent = mana::pay(s, t, sink, c.player, cost, exclude, plan, paying)?;
@@ -717,7 +717,7 @@ pub(crate) fn perform<L: Layout>(
                 c.player,
                 cost,
                 exclude,
-                &plans.as_slice()[Into::<usize>::into(i)],
+                plans.get(i.into()).expect("an offered plan"),
                 paying,
             )?;
             spent::record(s, t, &c, spent)?;

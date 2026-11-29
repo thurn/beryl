@@ -650,7 +650,7 @@ fn three_hundred_floating_mana_can_pay_two_hundred_eighty() {
         Paying::NOTHING,
     )
     .unwrap();
-    let plan = plans.as_slice().first().unwrap();
+    let plan = plans.get(0).unwrap();
     let spent = mana::pay(
         &mut large,
         &t,

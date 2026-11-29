@@ -2,6 +2,7 @@
 //!
 //! Implements: none. Enumerates mana payments for the engine to offer.
 
+mod choice;
 mod floating;
 
 use beryl_kernel::{Number as _, UnsignedNumber};
@@ -12,7 +13,7 @@ use crate::bitboard::Bitboard;
 use crate::card::ManaCost;
 use crate::fixed::Full;
 use crate::ids::Seat;
-use crate::layout::{Layout, Queue, Small, Table};
+use crate::layout::{Layout, Queue, Table};
 use crate::replacement::event::Sink;
 use crate::state::State;
 use crate::table::{Capability, GameTable};
@@ -21,48 +22,8 @@ use super::lookahead::{Later, later_costs, looking_ahead, still_payable};
 use super::remembered::Paying;
 use super::sources::{Class, Sources};
 use super::{CLASSES, KINDS, Taps, units::Supply};
+pub(crate) use choice::{Plan, PlanRef, Plans};
 use floating::floats_for_nothing;
-
-/// One way to pay a cost: the floating mana spent by kind, how many sources of each class
-/// are tapped, and the mana left floating afterwards.
-#[derive(Debug, PartialEq, Eq, Hash)]
-pub(crate) struct Plan<L: Layout = Small> {
-    pub(super) spend: [L::Mana; KINDS],
-    pub(super) taps: Taps<L>,
-    pub(crate) left: [L::Mana; KINDS],
-    /// The mana that remembers it spends, a bit per entry of [`Sources::remembered`].
-    pub(super) remembered: u8,
-    /// Priced or multi-term mana sequence (`mana::rich`), `None` for a plain plan.
-    pub(super) sequence: Option<Box<super::rich::Sequence<L::Mana>>>,
-}
-
-impl<L: Layout> Clone for Plan<L> {
-    #[inline]
-    fn clone(&self) -> Self {
-        Self {
-            spend: self.spend,
-            taps: self.taps.clone(),
-            left: self.left,
-            remembered: self.remembered,
-            sequence: self
-                .sequence
-                .as_deref()
-                .map(super::rich::Sequence::clone_boxed),
-        }
-    }
-}
-
-impl<L: Layout> Default for Plan<L> {
-    fn default() -> Self {
-        Plan {
-            spend: [L::Mana::ZERO; KINDS],
-            taps: Table::filled(0),
-            left: [L::Mana::ZERO; KINDS],
-            remembered: 0,
-            sequence: None,
-        }
-    }
-}
 
 /// Calls `f` with every plan that pays `cost` exactly with no source tapped in vain, in
 /// greedy order: the most floating mana first, then the least flexible sources. `f`
@@ -479,11 +440,15 @@ fn offer<L: Layout, const MEMORY: bool>(
     out: &mut L::Queue<Plan<L>, 64>,
     outcomes: &mut L::Queue<(u8, bool), 64>,
     scores: &mut L::Queue<Scored, 64>,
-    score: &mut impl FnMut(&Plan<L>) -> (Score, usize),
+    score: &mut impl FnMut(PlanRef<'_, L>) -> (Score, usize),
     p: &Plan<L>,
 ) -> bool {
     let sacrificed = sources.sacrificed(p);
-    let rides = if MEMORY { sources.rides(p) } else { false };
+    let rides = if MEMORY {
+        sources.rides(PlanRef::plain(p))
+    } else {
+        false
+    };
     let found = if MEMORY {
         (out.iter().zip(outcomes.iter())).position(|(q, &(q_sac, q_rides))| {
             q.left == p.left
@@ -501,13 +466,13 @@ fn offer<L: Layout, const MEMORY: bool>(
         Some(i) => {
             let q = &out.as_slice()[i];
             let (first, saturated) = *scores.as_mut_slice()[i].get_or_insert_with(|| {
-                let (sc, n) = score(q);
+                let (sc, n) = score(PlanRef::plain(q));
                 (sc, sc.1 == n)
             });
             if saturated {
                 return false;
             }
-            let (this, n) = score(p);
+            let (this, n) = score(PlanRef::plain(p));
             if this > first {
                 out.as_mut_slice()[i] = p.clone();
                 scores.as_mut_slice()[i] = Some((this, this.1 == n));
@@ -542,7 +507,7 @@ pub(crate) fn plans<L: Layout>(
     exclude: Bitboard<L::Slot>,
     greedy: bool,
     paying: Paying<L>,
-) -> Result<L::Queue<Plan<L>, 64>, Full> {
+) -> Result<Plans<L>, Full> {
     plans_accepting::<L, false>(s, t, sink, player, cost, exclude, greedy, paying, |_| {
         Ok(true)
     })
@@ -560,13 +525,13 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool>(
     exclude: Bitboard<L::Slot>,
     greedy: bool,
     paying: Paying<L>,
-    mut accept: impl FnMut(&Plan<L>) -> Result<bool, Full>,
-) -> Result<L::Queue<Plan<L>, 64>, Full> {
+    mut accept: impl FnMut(PlanRef<'_, L>) -> Result<bool, Full>,
+) -> Result<Plans<L>, Full> {
     sink.work.solver_runs += 1;
     let sources = Sources::of(s, t, player, exclude, paying)?;
     let failed = Cell::new(false);
-    let mut accepted = |p: &Plan<L>| {
-        if !CHECK || sources.sacrificed(p) == 0 {
+    let mut accepted = |p: PlanRef<'_, L>| {
+        if !CHECK || sources.sacrificed(&p) == 0 {
             return true;
         }
         if let Ok(allowed) = accept(p) {
@@ -577,12 +542,12 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool>(
         }
     };
     let pool = s.player(player).mana().amounts();
-    let mut out: L::Queue<Plan<L>, 64> = Default::default();
+    let mut out = Plans::<L>::default();
     let rich = t.can_either(Capability::PricedMana, Capability::ManaChanges);
     if greedy {
         let mut best: Option<(u8, Plan<L>)> = None;
         each_plan(cost, pool, &sources, &mut |p| {
-            if !accepted(p) {
+            if !accepted(PlanRef::plain(p)) {
                 return true;
             }
             let sacrificed = sources.sacrificed(p);
@@ -595,7 +560,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool>(
             return Err(Full);
         }
         if let Some((_, p)) = best {
-            out.push(p)?;
+            out.entries.push(p)?;
         } else if rich {
             super::rich::plans(
                 s,
@@ -636,7 +601,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool>(
     });
     // Scores decide only between plans of one remainder and number sacrificed.
     let mut later: Option<L::Queue<Later<L>, 32>> = None;
-    let mut score = |p: &Plan<L>| {
+    let mut score = |p: PlanRef<'_, L>| {
         let later = later.get_or_insert_with(|| {
             let mut l = later_costs(s, t, player);
             if let Some(rem) = rem_mana {
@@ -653,10 +618,10 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool>(
     // Two searches: a payment that can spend no mana that remembers skips testing for it.
     if sources.has_memory() {
         each_plan(cost, pool, &sources, &mut |p| {
-            if accepted(p) {
+            if accepted(PlanRef::plain(p)) {
                 full |= offer::<L, true>(
                     &sources,
-                    &mut out,
+                    &mut out.entries,
                     &mut outcomes,
                     &mut scores,
                     &mut score,
@@ -665,7 +630,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool>(
                 if max_outcomes == Some(out.len()) {
                     let all_sat = scores.as_mut_slice().iter_mut().enumerate().all(|(i, sc)| {
                         let (_, sat) = *sc.get_or_insert_with(|| {
-                            let (v, n) = score(&out.as_slice()[i]);
+                            let (v, n) = score(PlanRef::plain(&out.entries.as_slice()[i]));
                             (v, v.1 == n)
                         });
                         sat
@@ -679,10 +644,10 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool>(
         })?;
     } else {
         each_plan(cost, pool, &sources, &mut |p| {
-            if accepted(p) {
+            if accepted(PlanRef::plain(p)) {
                 full |= offer::<L, false>(
                     &sources,
-                    &mut out,
+                    &mut out.entries,
                     &mut outcomes,
                     &mut scores,
                     &mut score,
@@ -691,7 +656,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool>(
                 if max_outcomes == Some(out.len()) {
                     let all_sat = scores.as_mut_slice().iter_mut().enumerate().all(|(i, sc)| {
                         let (_, sat) = *sc.get_or_insert_with(|| {
-                            let (v, n) = score(&out.as_slice()[i]);
+                            let (v, n) = score(PlanRef::plain(&out.entries.as_slice()[i]));
                             (v, v.1 == n)
                         });
                         sat
@@ -726,8 +691,12 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool>(
         }
     }
     // A plan is dominated only by one sacrificing fewer.
-    let fewest = out.iter().map(|p| sources.sacrificed(p)).min();
-    if out.iter().any(|p| Some(sources.sacrificed(p)) != fewest) {
+    let fewest = out.entries.iter().map(|p| sources.sacrificed(p)).min();
+    if out
+        .entries
+        .iter()
+        .any(|p| Some(sources.sacrificed(p)) != fewest)
+    {
         for (p, sc) in out.iter().zip(scores.as_mut_slice()) {
             sc.get_or_insert_with(|| {
                 let (s, n) = score(p);
@@ -736,28 +705,30 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool>(
         }
         let mut dominated: L::Queue<bool, 64> = Default::default();
         for (p, &sc) in out.iter().zip(scores.iter()) {
-            let sacrificed = sources.sacrificed(p);
+            let sacrificed = sources.sacrificed(&p);
             let sc = sc.expect("scored").0;
             dominated.push(out.iter().zip(scores.iter()).any(|(q, &other)| {
-                sources.sacrificed(q) < sacrificed && other.expect("scored").0 >= sc
+                sources.sacrificed(&q) < sacrificed && other.expect("scored").0 >= sc
             }))?;
         }
         let mut keep = dominated.iter();
-        out.retain(|_| !*keep.next().expect("scored"));
+        out.entries.retain(|_| !*keep.next().expect("scored"));
     }
     let mut kept = out;
     // Only a pool can leave mana floating that a source would make again: a source's own
     // leftover mana is `wasteful`'s.
     if kept.len() > 1 && pool.iter().any(|n| !n.is_zero()) {
-        let all = kept.clone();
-        kept.retain(|p| !all.iter().any(|q| floats_for_nothing(&sources, p, q)));
+        let all = kept.entries.clone();
+        kept.entries
+            .retain(|p| !all.iter().any(|q| floats_for_nothing(&sources, p, q)));
     }
     let floating = |p: &Plan<L>| p.left.iter().map(|&n| u64::from(n.to_u32())).sum::<u64>();
     if sources.has_memory() {
         // A rider first among plans alike but for it: the spell gets it at no cost but the
         // restricted mana.
-        kept.as_mut_slice().sort_by_key(|p| {
-            let rides = !sources.rides(p);
+        let sequences = &kept.sequences;
+        kept.entries.as_mut_slice().sort_by_key(|p| {
+            let rides = !sources.rides(PlanRef::resolve(p, sequences));
             (
                 sources.sacrificed(p),
                 floating(p),
@@ -767,11 +738,12 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool>(
             )
         });
     } else {
-        kept.as_mut_slice()
+        kept.entries
+            .as_mut_slice()
             .sort_by_key(|p| (sources.sacrificed(p), floating(p), p.left));
     }
     if s.profile().taps_mana == Some(player) {
-        looking_ahead(s, t, player, cost, &sources, kept.as_mut_slice(), accepted)?;
+        looking_ahead(s, t, player, cost, &sources, &mut kept, accepted)?;
         if failed.get() {
             return Err(Full);
         }

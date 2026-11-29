@@ -8,7 +8,7 @@ use crate::decision::{OPTIONS, Opt};
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
-use crate::mana::{self, Paying, Plan};
+use crate::mana::{self, Paying, Plans};
 use crate::replacement::event::Sink;
 use crate::state::{StackEntry, StackItem, State};
 use crate::table::{Capability, GameTable};
@@ -106,7 +106,7 @@ impl<L: Layout> SacrificeCost<L> {
         cost: ManaCost<L::Mana>,
         greedy: bool,
         paying: Paying<L>,
-    ) -> Result<L::Queue<Plan<L>, 64>, Full> {
+    ) -> Result<Plans<L>, Full> {
         mana::plans_accepting::<L, true>(
             s,
             t,
@@ -169,7 +169,7 @@ pub(super) fn plans<L: Layout>(
     entry: &StackEntry<L>,
     cost: ManaCost<L::Mana>,
     greedy: bool,
-) -> Result<L::Queue<Plan<L>, 64>, Full> {
+) -> Result<Plans<L>, Full> {
     let paying = Paying::entry(s, t, entry);
     match SacrificeCost::of_entry(t, entry) {
         Some(other) => other.plans(s, t, sink, cost, greedy, paying),

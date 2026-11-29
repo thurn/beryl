@@ -16,7 +16,7 @@ use crate::table::{Capability, GameTable, ManaFace, has_other_ability, is_sacrif
 
 use super::remembered::{self, Paying};
 use super::rich::Extra;
-use super::solver::Plan;
+use super::solver::{Plan, PlanRef};
 use super::{CLASSES, KINDS, Taps, units::Supply};
 
 /// Interchangeable sources: the same mana, and nothing else to do with them.
@@ -598,7 +598,7 @@ impl<L: Layout> Sources<L> {
     /// Whether a plan spends restricted mana whose restriction has a rider: a plan that does
     /// has a different outcome from one that doesn't (see CR 106.6).
     #[inline]
-    pub(super) fn rides(&self, plan: &Plan<L>) -> bool {
+    pub(super) fn rides(&self, plan: PlanRef<'_, L>) -> bool {
         if !self.memory {
             return false;
         }
@@ -621,15 +621,15 @@ impl<L: Layout> Sources<L> {
         {
             return true;
         }
-        super::rich::rides(&self.extras, plan)
+        super::rich::rides(&self.extras, plan.sequence)
     }
 
     /// What a plan does but which sources it taps: the mana it leaves floating, the sources
     /// it sacrifices, the mana that remembers it spends and whether it gives the spell a
     /// rider. Plans of one outcome are one choice (§10).
     #[inline]
-    pub(super) fn outcome(&self, p: &Plan<L>) -> ([L::Mana; KINDS], u8, u8, bool) {
-        (p.left, self.sacrificed(p), p.remembered, self.rides(p))
+    pub(super) fn outcome(&self, p: PlanRef<'_, L>) -> ([L::Mana; KINDS], u8, u8, bool) {
+        (p.left, self.sacrificed(&p), p.remembered, self.rides(p))
     }
 
     pub(super) fn classes(&self) -> &[Class<L>] {

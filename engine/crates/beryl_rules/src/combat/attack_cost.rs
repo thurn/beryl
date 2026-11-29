@@ -271,7 +271,7 @@ fn begin_payment<L: Layout>(
         let greedy = s.profile().payment == Payment::Greedy;
         let plans = face_down::plans(s, t, sink, player, owed, greedy)?;
         debug_assert!(!plans.is_empty(), "an attack offered is paid for");
-        if let [plan] = plans.as_slice() {
+        if let Some(plan) = plans.only() {
             face_down::pay_plan(s, t, sink, player, owed, plan)?;
             return Ok(true);
         }

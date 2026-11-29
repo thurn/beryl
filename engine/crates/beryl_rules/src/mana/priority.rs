@@ -297,7 +297,7 @@ fn begin_priced<L: Layout>(
             !plans.is_empty(),
             "a mana-priced ability offered has a payable price"
         );
-        if let [plan] = plans.as_slice() {
+        if let Some(plan) = plans.only() {
             super::pay(s, t, sink, player, price, exclude, plan, Paying::NOTHING)?;
             return finish_priced_mana(s, t, sink, permanent, ability, printed);
         }
@@ -409,7 +409,7 @@ pub(crate) fn pay_mana_price<L: Layout>(
             false,
             Paying::NOTHING,
         )?;
-        let plan = &plans.as_slice()[Into::<usize>::into(i)];
+        let plan = plans.get(i.into()).expect("an offered plan");
         super::pay(
             s,
             t,

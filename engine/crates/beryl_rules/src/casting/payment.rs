@@ -131,7 +131,7 @@ pub fn pay<L: Layout>(
     let Opt::Plan(i) = choices::pay(game, resolution, player, opts.as_slice(), plan)? else {
         unreachable!("a plan");
     };
-    let plan = &plans.as_slice()[Into::<usize>::into(i)];
+    let plan = plans.get(i.into()).expect("an offered plan");
     let (s, t, sink) = (&mut *game.state, game.table, &mut *game.sink);
     sink.enter_action(player);
     let paid = mana::pay(s, t, sink, player, cost, none, plan, mana::Paying::NOTHING);

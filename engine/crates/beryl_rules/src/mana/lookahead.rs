@@ -14,7 +14,8 @@ use crate::replacement::{controls_at_least, few_other_lands};
 use crate::state::{State, TurnStep};
 use crate::table::{GameTable, ManaFace};
 
-use super::solver::{Plan, each_plan};
+use super::rich::Sequence;
+use super::solver::{Plan, PlanRef, Plans, each_plan};
 use super::sources::{Sources, can_tap, controlled};
 use super::{CLASSES, Taps, units::Supply};
 
@@ -89,9 +90,9 @@ fn activations<'s, L: Layout>(
 }
 
 /// How many activations of each `Sources::extras` class `plan` uses.
-fn plan_extra_used<L: Layout>(plan: &Plan<L>) -> [u8; CLASSES] {
+fn plan_extra_used<M>(sequence: Option<&Sequence<M>>) -> [u8; CLASSES] {
     let mut used = [0u8; CLASSES];
-    if let Some(seq) = &plan.sequence {
+    if let Some(seq) = sequence {
         for step in &seq.steps {
             used[usize::from(step.extra)] += 1;
         }
@@ -119,7 +120,7 @@ fn extra_taps_slot<L: Layout>(
 /// colors is the one a careless payment strands; a generic one is paid from whatever is left.
 pub(super) fn still_payable<L: Layout>(
     sources: &Sources<L>,
-    plan: &Plan<L>,
+    plan: PlanRef<'_, L>,
     later: &[Later<L>],
 ) -> (u32, usize, u32) {
     if later.is_empty() {
@@ -127,7 +128,7 @@ pub(super) fn still_payable<L: Layout>(
     }
     let has_extras = !sources.extras.is_empty();
     let extra_used = if has_extras {
-        plan_extra_used(plan)
+        plan_extra_used(plan.sequence)
     } else {
         [0; CLASSES]
     };
@@ -588,7 +589,7 @@ fn plus_hybrid(a: Hybrid, b: Hybrid) -> Hybrid {
 /// that of the best land the player may still play.
 fn outlook<L: Layout>(
     sources: &Sources<L>,
-    plan: &Plan<L>,
+    plan: PlanRef<'_, L>,
     ahead: &Ahead<L>,
     creatures: &Taps<L>,
     extra_creatures: &[u8; CLASSES],
@@ -596,7 +597,7 @@ fn outlook<L: Layout>(
     let extra_used = if sources.extras.is_empty() {
         [0; CLASSES]
     } else {
-        plan_extra_used(plan)
+        plan_extra_used(plan.sequence)
     };
     let extra_max: u64 = sources
         .extras
@@ -615,7 +616,7 @@ fn outlook<L: Layout>(
         .sum();
     let look = Lookahead {
         sources,
-        plan,
+        plan: plan.plan,
         later: ahead.later.as_slice(),
         copies: ahead.copies.as_slice(),
         extra_used,
@@ -658,8 +659,8 @@ pub(super) fn looking_ahead<L: Layout>(
     player: Seat,
     cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
     sources: &Sources<L>,
-    kept: &mut [Plan<L>],
-    mut accepted: impl FnMut(&Plan<L>) -> bool,
+    kept: &mut Plans<L>,
+    mut accepted: impl FnMut(PlanRef<'_, L>) -> bool,
 ) -> Result<(), Full> {
     let ahead = ahead(s, t, player);
     let mut creatures: Taps<L> = Table::filled(0);
@@ -680,25 +681,30 @@ pub(super) fn looking_ahead<L: Layout>(
     for k in kept.iter() {
         best.push(outlook(sources, k, &ahead, &creatures, &extra_creatures))?;
     }
-    let mut consider = |p: &Plan<L>| {
+    let mut consider = |plan: &Plan<L>, sequence: Option<Sequence<L::Mana>>| {
+        let p = PlanRef {
+            plan,
+            sequence: sequence.as_ref(),
+        };
         let outcome = sources.outcome(p);
-        if let Some(i) =
-            (kept.iter()).position(|k| k.left == p.left && sources.outcome(k) == outcome)
-        {
+        let same = kept
+            .iter()
+            .position(|k| k.left == p.left && sources.outcome(k) == outcome);
+        if let Some(i) = same {
             let o = outlook(sources, p, &ahead, &creatures, &extra_creatures);
             if o > best.as_slice()[i] && accepted(p) {
                 best.as_mut_slice()[i] = o;
-                kept[i] = p.clone();
+                kept.replace(i, plan.clone(), sequence);
             }
         }
     };
     each_plan(cost, s.player(player).mana().amounts(), sources, &mut |p| {
-        consider(p);
+        consider(p, None);
         true
     })?;
     if !sources.extras.is_empty() {
-        super::rich::each_plan(s, player, cost, sources, false, &mut |p| {
-            consider(&p);
+        super::rich::each_plan(s, player, cost, sources, false, &mut |plan, sequence| {
+            consider(&plan, Some(sequence));
             true
         })?;
     }

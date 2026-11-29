@@ -26,7 +26,7 @@ use crate::game::Game;
 use crate::ids::Seat;
 use crate::interpret::catalog;
 use crate::layout::{Layout, Queue, index};
-use crate::mana::{self, Outlet, Paying};
+use crate::mana::{self, Outlet, Paying, Plans};
 use crate::profile::Payment;
 use crate::replacement::event::Sink;
 use crate::resolution::Resolution;
@@ -251,7 +251,7 @@ pub(super) fn pay_mana<L: Layout>(
 ) -> Result<(), Full> {
     let greedy = payment == Payment::Greedy;
     let plans = mana_payment::plans(s, t, sink, top(s), cost, greedy)?;
-    if greedy && let Some(plan) = plans.as_slice().first() {
+    if greedy && let Some(plan) = plans.get(0) {
         let paying = Paying::entry(s, t, top(s));
         let exclude = paid_with_itself(s, t);
         let spent = mana::pay(s, t, sink, c.player, cost, exclude, plan, paying)?;
@@ -332,7 +332,7 @@ pub(super) fn take<L: Layout>(
     let paying = Paying::entry(s, t, entry);
     if let Opt::Plan(i) = option {
         let plans = mana_payment::plans(s, t, sink, entry, cost, false)?;
-        let plan = &plans.as_slice()[Into::<usize>::into(i)];
+        let plan = plans.get(i.into()).expect("an offered plan");
         let exclude = paid_with_itself(s, t);
         let spent = mana::pay(s, t, sink, c.player, cost, exclude, plan, paying)?;
         spent::record(s, t, &c, spent)?;
@@ -591,7 +591,7 @@ pub(super) fn pay_resolving<L: Layout>(
     let greedy = payment == Payment::Greedy;
     let mut remaining = cost;
     loop {
-        let mut plans = Default::default();
+        let mut plans = Plans::default();
         let option = if payment == Payment::Manual {
             if remaining.is_zero() {
                 return Ok(());
@@ -633,7 +633,7 @@ pub(super) fn pay_resolving<L: Layout>(
         };
         let (s, sink) = (&mut *game.state, &mut *game.sink);
         if let Opt::Plan(i) = option {
-            let plan = &plans.as_slice()[Into::<usize>::into(i)];
+            let plan = plans.get(i.into()).expect("an offered plan");
             sink.enter_action(player);
             let paid = mana::pay(s, t, sink, player, cost, Bitboard::EMPTY, plan, paying);
             sink.leave();
