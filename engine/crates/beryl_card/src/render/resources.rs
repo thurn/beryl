@@ -205,6 +205,14 @@ impl Ctx {
                 };
                 return format!("{count} mana of any type that {what} could produce");
             }
+            crate::mana::Kinds::ColorsOfExiledWithThis => {
+                let count = if let Amount::Fixed(n) = term.amount {
+                    number(n)
+                } else {
+                    self.amount(term.amount)
+                };
+                return format!("{count} mana of any of the exiled card's colors");
+            }
         };
         let kinds: Vec<ManaColor> = ManaColor::ALL
             .into_iter()

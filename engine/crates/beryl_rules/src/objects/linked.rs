@@ -1,7 +1,7 @@
 //! Linked abilities (see [CR 607](https://yawgatog.com/resources/magic-rules/#R607)): the cards
 //! one ability of an object exiles, which another of its abilities refers to.
 //!
-//! Implements: CR 607.2a
+//! Implements: CR 106.5, CR 607.2a, CR 607.3
 
 use beryl_card::{Objects, Types};
 
@@ -16,6 +16,21 @@ use crate::layout::{Layout, Queue};
 use crate::state::{Memo, ObjectRef, State, Zone};
 use crate::table::GameTable;
 use beryl_kernel::memos::LinkKind;
+
+/// The mana kinds named by the colors of cards exiled with `source` ([CR 607.3]):
+/// "If that ability asks for any information about the exiled card, such as a characteristic
+/// or mana value, it gets multiple answers." The union is empty if there are no colored cards
+/// ([CR 106.5]): "If an ability would produce one or more mana of an undefined type, it
+/// produces no mana instead."
+///
+/// [CR 607.3]: https://yawgatog.com/resources/magic-rules/#R6073
+/// [CR 106.5]: https://yawgatog.com/resources/magic-rules/#R1065
+#[cold]
+#[inline(never)]
+pub(crate) fn exiled_colors<L: Layout>(s: &State<L>, t: &GameTable, source: ObjectRef<L>) -> u8 {
+    s.linked(LinkKind::ExiledWith, source)
+        .fold(0, |colors, slot| colors | s.colors(t, slot).0)
+}
 
 /// Exiles a card, linked to `source`, the object whose ability exiles it, so that the
 /// source's other abilities can find it among the cards "exiled with" it

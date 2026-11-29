@@ -1741,6 +1741,7 @@ static WASTES: CardDef = CardDef {
 };
 
 mod any_color;
+mod linked_exile;
 
 #[test]
 fn spend_as_any_color_covers_matching_activations_only() {

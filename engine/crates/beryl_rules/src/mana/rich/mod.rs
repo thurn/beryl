@@ -135,7 +135,7 @@ pub(super) fn has_rich_ability<L: Layout>(s: &State<L>, t: &GameTable, slot: L::
         is_priced(a)
             || (a.kind() == AbilityKind::Mana
                 && a.produces() == ManaSet::NONE
-                && !crate::table::is_could_produce(a))
+                && !crate::table::has_dynamic_kinds(a))
     })
 }
 

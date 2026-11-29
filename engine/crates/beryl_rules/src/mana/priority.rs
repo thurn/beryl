@@ -15,7 +15,7 @@ use crate::profile::Payment;
 use crate::replacement::event::Sink;
 use crate::state::{Pending, State};
 use crate::table::{
-    Capability, GameTable, is_could_produce, is_instant_mana, is_outlet_mana, is_priced,
+    Capability, GameTable, has_dynamic_kinds, is_instant_mana, is_outlet_mana, is_priced,
     is_sacrificed, is_simple, outlet_part,
 };
 use beryl_kernel::chosen::ChosenValue;
@@ -35,7 +35,7 @@ use super::sources::{allowed, alternative_ability, can_tap, controlled, is_alter
 #[inline(never)]
 fn needs_ability_options<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
     s.abilities(t, slot)
-        .any(|(_, a)| is_priced(a) || is_could_produce(a))
+        .any(|(_, a)| is_priced(a) || has_dynamic_kinds(a))
 }
 
 /// An unrestricted tap ability offered by ability index because it has a product the
@@ -573,8 +573,8 @@ fn add_activations<L: Layout, const AT_PRIORITY: bool>(
                 let tap_product = is_tap_product(a, individual)
                     && allowed(s, t, a, player, &words)
                     && (AT_PRIORITY
-                        || !is_could_produce(a)
-                        || super::changes::could_produce_of(s, t, player, a, &words) == 0);
+                        || !has_dynamic_kinds(a)
+                        || super::changes::dynamic_kinds(s, t, slot, a, &words) == 0);
                 if tap_product
                     || (priced && is_mana_priced_now(s, t, player, slot, a, &words, &funds))
                 {

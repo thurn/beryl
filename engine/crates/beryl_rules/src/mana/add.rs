@@ -84,6 +84,17 @@ pub(crate) fn add_product_instruction<L: Layout>(
                 debug_assert!(bits & (1 << chosen.index()) != 0);
                 chosen
             }
+            beryl_card::Kinds::ColorsOfExiledWithThis => {
+                let g = run.game();
+                let bits = source.map_or(0, |source| {
+                    crate::objects::linked::exiled_colors(g.state, g.table, source)
+                });
+                if bits == 0 {
+                    continue;
+                }
+                debug_assert!(bits & (1 << chosen.index()) != 0);
+                chosen
+            }
         };
         let amount = run.scene().byte_amount(term.amount)?;
         for player in run.in_turn_order(players) {

@@ -11,6 +11,7 @@ use crate::card::{
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::Layout;
+use crate::objects::linked::exiled_colors;
 use crate::state::{Derived, State};
 use crate::table::{GameTable, is_sacrificed};
 
@@ -365,6 +366,7 @@ fn eval_activation<L: Layout>(
             beryl_card::Kinds::CouldProduce(filter) => {
                 super::super::changes::could_produce(s, t, s.controller(slot), filter, &words)
             }
+            beryl_card::Kinds::ColorsOfExiledWithThis => exiled_colors(s, t, s.object_ref(slot)),
         };
         if kinds == 0 {
             continue;

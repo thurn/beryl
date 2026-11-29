@@ -22,15 +22,15 @@ pub fn is_simple(a: &Ability) -> bool {
     is_tap_for_mana(a) && a.spend().is_none()
 }
 
-/// Whether `a` is a `{T}`-only unrestricted mana ability whose product is a single
-/// [`beryl_card::Kinds::CouldProduce`] term of fixed amount 1 (such as Reflecting Pool).
+/// Whether `a` taps for one unrestricted mana with kinds read from the game state.
 #[inline]
-pub fn is_could_produce(a: &Ability) -> bool {
+pub fn has_dynamic_kinds(a: &Ability) -> bool {
     is_simple(a)
         && matches!(
             a.product(),
             [beryl_card::Term {
-                kinds: beryl_card::Kinds::CouldProduce(_),
+                kinds: beryl_card::Kinds::CouldProduce(_)
+                    | beryl_card::Kinds::ColorsOfExiledWithThis,
                 amount: beryl_card::Amount::Fixed(1),
                 ..
             }]

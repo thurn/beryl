@@ -7,6 +7,7 @@ use crate::decision::Opt;
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::Layout;
+use crate::objects::linked::exiled_colors;
 use crate::replacement::event::{self, Sink};
 use crate::state::{ManaProduction, ManaType, Pending, State};
 use crate::table::{Capability, GameTable};
@@ -80,6 +81,7 @@ fn continue_product<L: Layout>(
         let kinds = match term.kinds {
             Kinds::Fixed(bits) => bits,
             Kinds::CouldProduce(filter) => changes::could_produce(s, t, player, filter, &words),
+            Kinds::ColorsOfExiledWithThis => exiled_colors(s, t, permanent.into()),
         };
         if kinds == 0 {
             continue;

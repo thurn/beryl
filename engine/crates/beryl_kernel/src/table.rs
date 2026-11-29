@@ -33,7 +33,7 @@ pub use crate::payable::{ANY_COLOR, is_instant_mana, is_outlet_mana, outlet_part
 pub use capability::Capability;
 pub use cards::CardTable;
 pub use mana_abilities::{
-    has_other_ability, is_could_produce, is_priced, is_sacrificed, is_simple, is_tap_for_mana,
+    has_dynamic_kinds, has_other_ability, is_priced, is_sacrificed, is_simple, is_tap_for_mana,
 };
 
 /// A decklist: how many of each card, by name.
@@ -733,7 +733,7 @@ impl ManaFace {
             is_priced(a)
                 || (a.kind() == AbilityKind::Mana
                     && a.produces() == beryl_card::ManaSet::NONE
-                    && !is_could_produce(a))
+                    && !has_dynamic_kinds(a))
         }) {
             return ManaFace::Priced;
         }
@@ -749,7 +749,7 @@ impl ManaFace {
         }
         let other = has_other_ability(face);
         if (intrinsic == 0 && simple().next().is_none())
-            || simple().any(|a| a.only_if_you_control().is_some() || is_could_produce(a))
+            || simple().any(|a| a.only_if_you_control().is_some() || has_dynamic_kinds(a))
         {
             return ManaFace::Read { other };
         }

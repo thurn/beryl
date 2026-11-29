@@ -457,8 +457,7 @@ impl ManaSet {
 /// kind, `uniform` says nothing, and the builders set it false.
 ///
 /// [CR 106.1b]: https://yawgatog.com/resources/magic-rules/#R1061b
-/// The kinds of mana a [`Term`] can produce: either a fixed set of mana types or any type
-/// that a permanent matching a filter could produce ([CR 106.7]).
+/// The kinds of mana a [`Term`] can produce, fixed or read from the game state.
 ///
 /// [CR 106.7]: https://yawgatog.com/resources/magic-rules/#R1067
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -472,6 +471,8 @@ pub enum Kinds {
     /// resolve at that time, taking into account any applicable replacement effects in any
     /// possible order."
     CouldProduce(&'static Filter),
+    /// The colors of the cards exiled with the source by a linked ability.
+    ColorsOfExiledWithThis,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -523,6 +524,15 @@ impl Term {
     pub const fn could_produce(filter: &'static Filter) -> Term {
         Term {
             kinds: Kinds::CouldProduce(filter),
+            amount: Amount::Fixed(1),
+            uniform: false,
+        }
+    }
+
+    /// One mana of any of the colors of the cards exiled with this permanent.
+    pub const fn colors_of_exiled_with_this() -> Term {
+        Term {
+            kinds: Kinds::ColorsOfExiledWithThis,
             amount: Amount::Fixed(1),
             uniform: false,
         }

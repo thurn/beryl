@@ -2,12 +2,22 @@
 //!
 //! Implements: none. Checks the mana rules against the engine.
 
+use beryl_card::Kinds;
+
 use crate::card::{AbilityKind, Amount, Words};
 use crate::filter::Evaluate;
 use crate::ids::Seat;
 use crate::layout::Layout;
-use crate::state::State;
+use crate::state::{State, Zone};
 use crate::table::GameTable;
+
+/// Reads the colors of the cards in exile that remember this permanent as their source
+/// (see CR 607.2a), independently of the solver's linked-exile query.
+pub(super) fn reference_exiled_colors<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> u8 {
+    s.in_zone(Zone::Exile)
+        .filter(|card| s.memos(card).exiled_with() == Some(slot))
+        .fold(0, |mask, card| mask | s.colors(t, card).0)
+}
 
 /// Independent least-fixed-point computation of the mana types permanents matching `filter`
 /// could produce (see CR 106.7), sharing no code with `mana::changes::could_produce`.
@@ -39,11 +49,14 @@ pub(super) fn reference_could_produce<L: Layout>(
                     )
                     .unwrap_or(1)
                 };
-                if n > 0
-                    && let beryl_card::Kinds::Fixed(bits) = term.kinds
-                {
-                    mask |= bits;
+                if n == 0 {
+                    continue;
                 }
+                mask |= match term.kinds {
+                    Kinds::Fixed(bits) => bits,
+                    Kinds::ColorsOfExiledWithThis => reference_exiled_colors(s, t, slot),
+                    Kinds::CouldProduce(_) => 0,
+                };
             }
         }
         kinds[i] = mask;
@@ -58,7 +71,7 @@ pub(super) fn reference_could_produce<L: Layout>(
                     continue;
                 }
                 for term in a.product() {
-                    let beryl_card::Kinds::CouldProduce(sub) = term.kinds else {
+                    let Kinds::CouldProduce(sub) = term.kinds else {
                         continue;
                     };
                     let w = s.ability_words(slot, ability);

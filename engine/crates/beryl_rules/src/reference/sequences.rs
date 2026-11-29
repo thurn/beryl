@@ -24,7 +24,7 @@ use crate::mana::Paying;
 
 mod production;
 
-use production::reference_could_produce;
+use production::{reference_could_produce, reference_exiled_colors};
 
 /// The most mana abilities with a price a position may have for the brute force to try every
 /// order of them: past it, the position is skipped and counted in [`SKIPPED`].
@@ -351,6 +351,7 @@ pub(super) fn activation_on<L: Layout>(
             beryl_card::Kinds::CouldProduce(filter) => {
                 reference_could_produce(s, t, s.controller(slot), filter, &words)
             }
+            beryl_card::Kinds::ColorsOfExiledWithThis => reference_exiled_colors(s, t, slot),
         };
         if kinds == 0 {
             continue;

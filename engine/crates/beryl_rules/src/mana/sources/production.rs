@@ -127,17 +127,20 @@ fn read_source<L: Layout>(
     }
     let mut abilities = s.abilities(t, slot);
     for (ability, a) in abilities.clone().filter(|(_, a)| is_simple(a)) {
-        let dynamic = crate::table::is_could_produce(a);
-        conditional |= dynamic || a.only_if_you_control().is_some();
-        let w = s.ability_words(slot, ability);
-        if !allowed(s, t, a, player, &w) {
-            continue;
+        let words = || s.ability_words(slot, ability);
+        if a.only_if_you_control().is_some() {
+            conditional = true;
+            if !allowed(s, t, a, player, &words()) {
+                continue;
+            }
         }
-        let (k, n) = if dynamic {
-            let cp = changes::could_produce_of(s, t, player, a, &w);
-            (cp, u8::from(cp != 0))
+        let made = a.produces();
+        let (k, n) = if made == crate::card::ManaSet::NONE && crate::table::has_dynamic_kinds(a) {
+            conditional = true;
+            let kinds = changes::dynamic_kinds(s, t, slot, a, &words());
+            (kinds, u8::from(kinds != 0))
         } else {
-            (a.produces().colors, a.produces().amount)
+            (made.colors, made.amount)
         };
         if n > 0 {
             kinds |= k;

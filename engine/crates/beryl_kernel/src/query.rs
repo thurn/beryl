@@ -248,7 +248,9 @@ impl<L: Layout> State<L> {
     }
 
     /// Whether the permanent in `slot` makes the mana its card table's facts say
-    /// ([`crate::table::FaceFacts::mana`]): it has every ability of its face, no intrinsic
+    /// ([`crate::table::FaceFacts::mana`]). A [`crate::table::ManaFace::Read`] still reads the
+    /// current game state for kinds that depend on linked exile or other permanents.
+    /// The permanent has every ability of its face, no intrinsic
     /// mana ability of a basic land type but its face's (see [CR 305.7]), no granted mana
     /// ability (see [CR 613.1f]), and it is no merged permanent with the abilities of cards
     /// under its top card ([`crate::query::Copiable::merged_faces`]). Mana multipliers and

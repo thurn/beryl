@@ -11,12 +11,13 @@ use crate::filter::Evaluate;
 use crate::fixed::Full;
 use crate::ids::{CardId, Seat};
 use crate::layout::Layout;
+use crate::objects::linked::exiled_colors;
 use crate::replacement::event::Sink;
 use crate::state::{ManaEffect, State};
-use crate::table::{Capability, GameTable, is_could_produce};
+use crate::table::{Capability, GameTable, has_dynamic_kinds};
 use beryl_card::{
     Ability, AbilityKind, Added, Amount, Behavior, Filter, Kinds, ManaChange, ManaColor, Tapped,
-    Term, Words,
+    Words,
 };
 use beryl_kernel::event::Replaces;
 use beryl_kernel::reference::Permanent;
@@ -277,8 +278,8 @@ pub(super) fn standalone_kinds<L: Layout>(
     for (ability, a) in s.abilities(t, slot) {
         let words = s.ability_words(slot, ability);
         if crate::table::is_simple(a) && super::sources::allowed(s, t, a, player, &words) {
-            if is_could_produce(a) {
-                kinds |= could_produce_of(s, t, player, a, &words);
+            if has_dynamic_kinds(a) {
+                kinds |= dynamic_kinds(s, t, slot, a, &words);
             } else {
                 kinds |= a.produces().colors;
             }
@@ -304,23 +305,23 @@ pub(super) fn allowed<L: Layout>(
     })
 }
 
-/// Evaluates the [`Kinds::CouldProduce`] filter of a single-term ability `a` ([`is_could_produce`]).
-#[inline]
-pub(super) fn could_produce_of<L: Layout>(
+/// The current kinds of a single-term mana ability with dynamic kinds ([`has_dynamic_kinds`]).
+#[cold]
+#[inline(never)]
+pub(super) fn dynamic_kinds<L: Layout>(
     s: &State<L>,
     t: &GameTable,
-    controller: Seat,
+    slot: L::Slot,
     a: &Ability,
     words: &Words,
 ) -> u8 {
-    match a.product() {
-        [
-            Term {
-                kinds: Kinds::CouldProduce(filter),
-                ..
-            },
-        ] => could_produce(s, t, controller, filter, words),
-        _ => 0,
+    let [term] = a.product() else {
+        return 0;
+    };
+    match term.kinds {
+        Kinds::CouldProduce(filter) => could_produce(s, t, s.controller(slot), filter, words),
+        Kinds::ColorsOfExiledWithThis => exiled_colors(s, t, s.object_ref(slot)),
+        Kinds::Fixed(_) => 0,
     }
 }
 
@@ -367,6 +368,9 @@ pub(super) fn could_produce<L: Layout>(
                 }
                 match term.kinds {
                     Kinds::Fixed(bits) => kinds |= bits,
+                    Kinds::ColorsOfExiledWithThis => {
+                        kinds |= exiled_colors(s, t, s.object_ref(slot));
+                    }
                     Kinds::CouldProduce(_) => has_dynamic = true,
                 }
             }

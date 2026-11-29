@@ -662,13 +662,15 @@ fn makes_now<L: Layout>(
     a: &Ability,
     color: ManaColor,
 ) -> bool {
-    let player = s.controller(slot);
-    let words = s.ability_words(slot, ability);
-    let makes_color = a.produces().includes(color)
-        || (crate::table::is_could_produce(a)
-            && super::changes::could_produce_of(s, t, player, a, &words) & (1 << color.index())
-                != 0);
-    (is_simple(a) || is_sacrificed(a) || is_instant_mana(a))
-        && makes_color
-        && allowed(s, t, a, player, &words)
+    if !(is_simple(a) || is_sacrificed(a) || is_instant_mana(a)) {
+        return false;
+    }
+    let made = a.produces();
+    let words = || s.ability_words(slot, ability);
+    let makes_color = made.includes(color)
+        || (made == crate::card::ManaSet::NONE
+            && crate::table::has_dynamic_kinds(a)
+            && super::changes::dynamic_kinds(s, t, slot, a, &words()) & (1 << color.index()) != 0);
+    makes_color
+        && (a.only_if_you_control().is_none() || allowed(s, t, a, s.controller(slot), &words()))
 }

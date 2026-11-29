@@ -211,7 +211,9 @@ pub(crate) fn mana_ability_multiplied<L: Layout>(
                 beryl_card::Kinds::Fixed(bits) if bits.is_power_of_two() => {
                     ManaColor::ALL[bits.trailing_zeros() as usize]
                 }
-                beryl_card::Kinds::Fixed(_) | beryl_card::Kinds::CouldProduce(_) => color,
+                beryl_card::Kinds::Fixed(_)
+                | beryl_card::Kinds::CouldProduce(_)
+                | beryl_card::Kinds::ColorsOfExiledWithThis => color,
             };
             let added = s.add_mana(player, source, kind, scaled)?;
             sink.note_from(source, added);
