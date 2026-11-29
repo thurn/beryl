@@ -7,6 +7,7 @@ version.workspace = true
 
 [dependencies]
 ignite_core.workspace = true
+ignite_os.workspace = true # Reuses the daemon's platform-specific disk space probes.
 ignite_store.workspace = true
 rusqlite.workspace = true
 serde.workspace = true

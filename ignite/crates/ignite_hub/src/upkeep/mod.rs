@@ -116,6 +116,7 @@ use rusqlite::Connection;
 use ignite_core::config::Rules;
 use ignite_core::time::Timestamp;
 use ignite_core::traits::Clock;
+use ignite_os::system::{DiskSpace, disk_space};
 use ignite_store::hub::fleet;
 use ignite_store::{Result, StoreError};
 
@@ -201,6 +202,15 @@ impl Upkeep {
     /// One pass. A step that fails does not stop the steps after it; the first error is
     /// returned after all have run.
     pub fn pass(&mut self, conn: &mut Connection, now: Timestamp) -> Result<UpkeepReport> {
+        self.pass_with_backup_space(conn, now, &disk_space)
+    }
+
+    fn pass_with_backup_space(
+        &mut self,
+        conn: &mut Connection,
+        now: Timestamp,
+        measure: &impl Fn(&Path) -> std::io::Result<DiskSpace>,
+    ) -> Result<UpkeepReport> {
         let mut report = UpkeepReport::default();
         let mut first_error: Option<StoreError> = None;
         let mut keep = |result: Result<()>| {
@@ -271,8 +281,13 @@ impl Upkeep {
         keep(ignite_store::hub::machine_speeds::refresh(conn, now).map(|_| ()));
         keep(ignite_store::hub::transcripts::delete_expired(conn, now).map(|_| ()));
         if let Some(dir) = self.backups.clone() {
-            keep(backup::compress_existing(&dir));
-            keep(self.backups_due(conn, &dir, now, &mut report));
+            match backup::remove_abandoned(&dir) {
+                Ok(()) => {
+                    keep(self.backups_due(conn, &dir, now, &mut report, measure));
+                    keep(backup::compress_existing(&dir, measure));
+                }
+                Err(error) => keep(Err(error)),
+            }
         }
         match first_error {
             Some(error) => Err(error),
@@ -286,12 +301,13 @@ impl Upkeep {
         dir: &Path,
         now: Timestamp,
         report: &mut UpkeepReport,
+        measure: &impl Fn(&Path) -> std::io::Result<DiskSpace>,
     ) -> Result<()> {
         if self
             .last_snapshot
             .is_none_or(|last| now.seconds_since(last) >= BACKUP_SECONDS)
         {
-            report.snapshot = Some(backup::snapshot(conn, dir, now)?);
+            report.snapshot = Some(backup::snapshot_with_space(conn, dir, now, measure)?);
             self.last_snapshot = Some(now);
         }
         if self.last_export_day.as_deref() != Some(now.day().as_str()) {
