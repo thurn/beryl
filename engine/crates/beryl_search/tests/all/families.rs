@@ -242,12 +242,6 @@ fn convoke() {
 
 #[test]
 #[ignore = "random games of one family: `just fuzz` plays them"]
-fn combat_requirements() {
-    family("combat-requirements");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
 fn attachments() {
     family("attachments");
 }

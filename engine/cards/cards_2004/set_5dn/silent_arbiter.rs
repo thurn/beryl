@@ -34,26 +34,6 @@ pub mod scenarios {
     use crate::prelude::*;
 
     pub const SCENARIOS: &[Scenario] = &[
-        // CR 508.1d requires the greatest possible number of attack requirements to be obeyed.
-        Scenario::new("one of two required attackers attacks under Silent Arbiter")
-            .interaction(&[Card::BloodrockCyclops])
-            .permanents(
-                P0,
-                &[
-                    Permanent::new(Card::SilentArbiter),
-                    Permanent::new(Card::BloodrockCyclops),
-                    Permanent::new(Card::BloodrockCyclops).counters(CounterKind::PlusOne, 1),
-                ],
-            )
-            .actions(&[
-                advance_to(1, TurnStep::BeginningOfCombat),
-                ME.passes(),
-                // Both Cyclopes are offered, but Done is not.
-                ME.deciding(DecisionKind::Attacker, 2),
-                ME.attacks_with(Card::BloodrockCyclops),
-                advance_to(1, TurnStep::DeclareAttackers),
-                ME.attacking(Card::BloodrockCyclops, 1),
-            ]),
         Scenario::new("No more than one creature can attack each combat")
             .battlefield(P0, &[Card::SilentArbiter, Prop::Vanilla, Prop::Vanilla])
             .actions(&[

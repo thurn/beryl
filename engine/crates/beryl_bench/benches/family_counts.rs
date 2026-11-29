@@ -46,7 +46,6 @@ use {
 #[bench::restart(FamilyWorkload::new("restart"))]
 #[bench::cast_in_resolution(FamilyWorkload::new("cast-in-resolution"))]
 #[bench::combat_assignment(FamilyWorkload::new("combat-assignment"))]
-#[bench::combat_requirements(FamilyWorkload::new("combat-requirements"))]
 fn present(w: FamilyWorkload) -> u64 {
     black_box(family::roll_paired(black_box(&w)).paired)
 }
@@ -79,7 +78,6 @@ fn present(w: FamilyWorkload) -> u64 {
 #[bench::restart(FamilyWorkload::new("restart"))]
 #[bench::cast_in_resolution(FamilyWorkload::new("cast-in-resolution"))]
 #[bench::combat_assignment(FamilyWorkload::new("combat-assignment"))]
-#[bench::combat_requirements(FamilyWorkload::new("combat-requirements"))]
 fn control(w: FamilyWorkload) -> u64 {
     black_box(family::roll_paired(black_box(&w)).paired)
 }

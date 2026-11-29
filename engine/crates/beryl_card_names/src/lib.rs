@@ -264,25 +264,6 @@ pub mod decks {
             ],
         ),
         (
-            "combat-requirements",
-            &[
-                names::LURE,
-                names::PROPAGANDA,
-                names::TAUNTING_ELF,
-                names::EMERGENT_GROWTH,
-                names::SILENT_ARBITER,
-                names::MOGG_FLUNKIES,
-                names::BLOODROCK_CYCLOPS,
-                names::ALLEY_STRANGLER,
-                names::PALACE_GUARD,
-                names::JACE_THE_MIND_SCULPTOR,
-                names::GOLD_MYR,
-                names::VIGILANCE,
-                names::MOTHER_OF_RUNES,
-                names::HUMILITY,
-            ],
-        ),
-        (
             "split",
             &[
                 names::FIRE_ICE,

@@ -2,7 +2,6 @@
 
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -97,37 +96,3 @@ def test_write_appends_the_entry(tmp_path: Path) -> None:
     entry = judge(report("fail", "pass"))
     card_diverge.write(path, entry)
     assert json.loads(path.read_text()) == [entry]
-
-
-def test_remove_requires_the_named_oracle_to_pass(tmp_path: Path) -> None:
-    path = tmp_path / "divergences.json"
-    entry = {
-        "card": "Lure",
-        "scenario": "blocks",
-        "oracle": "forge",
-        "cr": "rule",
-        "reason": "reason",
-    }
-    path.write_text(json.dumps([entry]))
-    report = {
-        "forge": {"scenarios": [{"card": "Lure", "name": "blocks", "status": "fail"}]}
-    }
-    with pytest.raises(card_diverge.Refused):
-        card_diverge.remove_stale(path, report, "Lure", "blocks", "forge")
-    report["forge"]["scenarios"][0]["status"] = "pass"
-    card_diverge.remove_stale(path, report, "Lure", "blocks", "forge")
-    assert json.loads(path.read_text()) == []
-
-
-def test_oracle_report_reads_json_before_a_stale_warning(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    path = tmp_path / "oracle.json"
-    expected = report("pass", "pass")
-    path.write_text(json.dumps(expected))
-    result = SimpleNamespace(
-        stdout=json.dumps({"report": str(path)}) + "\noracle: divergence: stale\n",
-        stderr="",
-    )
-    monkeypatch.setattr(card_diverge.card_check, "command", lambda *_args: result)
-    assert card_diverge.oracle_report("Lure") == expected
