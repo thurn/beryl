@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use app_client::driver::{Duration, Mode, TICK};
 use beryl_inspect::cli::{Options, Spec, open};
 use beryl_inspect::scene::Scene;
+use beryl_protocol::protocol::{Side, ZoneName};
 use beryl_protocol::script::Verb;
 use kit_base::pose::Pose;
 use kit_frame::frame::{Frame, Material, Role, StateBits, Vfx, sprites};
@@ -46,6 +47,12 @@ struct Hover {
 struct Drawn {
     vfx: BTreeSet<(u16, u16)>,
     trail_colors: usize,
+    defeat_anchors: Option<DefeatAnchors>,
+}
+
+struct DefeatAnchors {
+    positions: [[f32; 3]; 2],
+    seen: [bool; 2],
 }
 
 impl Drawn {
@@ -55,6 +62,21 @@ impl Drawn {
         for draw in frame.draws.iter().filter(|draw| draw.tint[3] > 0) {
             if draw.is_vfx() {
                 self.vfx.insert((draw.uv[0], draw.uv[3]));
+                if draw.uv[0] == Vfx::Defeat as u16
+                    && draw.uv[3] == 1
+                    && let Some(anchors) = &mut self.defeat_anchors
+                {
+                    let position = [draw.model[3], draw.model[7], draw.model[11]];
+                    for (anchor, seen) in anchors.positions.iter().zip(&mut anchors.seen) {
+                        let distance_squared: f32 = position
+                            .iter()
+                            .zip(anchor)
+                            .map(|(a, b)| (a - b).powi(2))
+                            .sum();
+                        // The effect is lifted slightly above its target to avoid z-fighting.
+                        *seen |= distance_squared < 100.0;
+                    }
+                }
             }
             if draw.material == Material::Streak as u8 && draw.uv == sprites::COMET.rect {
                 let [r, g, b, _] = draw.tint;
@@ -169,6 +191,22 @@ fn enhanced_effect_fixtures_pass_every_tick() {
         let options = check_options(scene);
         let mut replay = open(&options).unwrap_or_else(|why| panic!("{scene}: {why}"));
         let mut drawn = Drawn::default();
+        if scene.as_str() == "game-over-library" {
+            let Scene::Recording(page) = &replay else {
+                panic!("game-over-library must be a recording");
+            };
+            let table = page.table();
+            drawn.defeat_anchors = Some(DefeatAnchors {
+                positions: [
+                    table.player_pose(Side::You).position.to_array(),
+                    table
+                        .pile_top_pose(Some(Side::You), ZoneName::Library, 0)
+                        .position
+                        .to_array(),
+                ],
+                seen: [false; 2],
+            });
+        }
         let mut jolt = witnesses
             .iter()
             .any(|(_, witness)| matches!(witness.motion, Some(Motion::HandJostle)))
@@ -209,6 +247,15 @@ fn enhanced_effect_fixtures_pass_every_tick() {
                 ));
                 unverified.insert(effect);
             }
+        }
+        if let Some(anchors) = &drawn.defeat_anchors
+            && anchors.seen != [true, true]
+        {
+            failures.push(format!(
+                "{scene}: style-1 defeat bursts at avatar and library: {:?}",
+                anchors.seen
+            ));
+            unverified.extend(witnesses.iter().map(|(effect, _)| *effect));
         }
     }
     let total = file.enhanced.len();
