@@ -64,7 +64,7 @@
       "clock": "elapsed",
       "vfx": "life_up",
       "style": 0,
-      "size": 1.3,
+      "size": 2.6,
       "tint": [
         127,
         224,
@@ -87,7 +87,7 @@
       "clock": "elapsed",
       "vfx": "life_up",
       "style": 1,
-      "size": 1.6,
+      "size": 3.0,
       "tint": [
         127,
         224,
@@ -109,7 +109,7 @@
       "clock": "elapsed",
       "vfx": "life_up",
       "style": 2,
-      "size": 1.9,
+      "size": 3.4,
       "tint": [
         127,
         224,

@@ -403,18 +403,29 @@ fn the_cause_of_a_loss_picks_the_look_of_the_defeat_burst() {
 }
 
 #[test]
-fn the_life_gained_picks_the_size_of_the_rising_ring() {
+fn the_life_gained_picks_the_size_of_the_pulse() {
     // Arena's `ALT_LifeChange` `LifeGainVfx`: a small, a medium and a large look by the gain.
     let gain = include_str!("../../../../../data/client/effects/gain.json");
+    let mut widths = [0.0; 3];
     for (amount, style) in [(1, 0), (4, 0), (5, 1), (9, 1), (10, 2), (30, 2)] {
         let draws = effect_draws("gain", gain, Tier::Enhanced, Some(amount));
         let vfx: Vec<_> = draws.iter().filter(|draw| draw.is_vfx()).collect();
         assert_eq!(vfx.len(), 1, "one life-up look for a gain of {amount}");
         assert_eq!(vfx[0].uv[0], Vfx::LifeUp as u16);
         assert_eq!(vfx[0].uv[3], style, "the size of a gain of {amount}");
+        widths[usize::from(style)] = vfx[0].model[0];
         let baseline = effect_draws("gain", gain, Tier::Baseline, Some(amount));
+        assert_eq!(
+            baseline.len(),
+            1,
+            "Baseline draws a ring for a gain of {amount}"
+        );
         assert!(baseline.iter().all(|draw| !draw.is_vfx()));
     }
+    assert!(
+        widths[0] > 0.0 && widths[0] < widths[1] && widths[1] < widths[2],
+        "the life-gain quads widen with the gain: {widths:?}"
+    );
 }
 
 #[test]
