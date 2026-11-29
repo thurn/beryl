@@ -313,6 +313,7 @@ outputs = ["engine/target"]
 build = "cargo build --locked --quiet --profile test --workspace --exclude beryl_link_iroh --lib --bin beryl_scenario"
 dir = "engine"
 inputs = [
+  "crate:beryl_cards", # Owns the dump binary and supplies the card and rules-library scenarios.
   "crate:beryl_scenario",
   "crate:beryl_protocol",
   "crate:beryl_workspace_hack",
