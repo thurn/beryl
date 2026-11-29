@@ -1,5 +1,5 @@
 use super::{Action, SeenObject, Selection, Target};
-use crate::state::Zone;
+use crate::state::{Seat, Zone};
 
 impl<Id> Action<Id> {
     /// Translates object references, including selections, targets and nested batches.
@@ -10,9 +10,17 @@ impl<Id> Action<Id> {
     )]
     pub fn try_map_objects<Mapped, Error>(
         self,
+        by: Seat,
         resolve: &mut impl FnMut(Id, Zone) -> Result<Mapped, Error>,
     ) -> Result<Action<Mapped>, Error> {
         Ok(match self {
+            Self::AutoTap { spell } => Action::AutoTap {
+                spell: resolve(spell, Zone::Hand(by))?,
+            },
+            Self::PaidCast { spell, payment } => Action::PaidCast {
+                spell: spell.try_map(resolve)?,
+                payment,
+            },
             Self::Move {
                 selection,
                 to,
@@ -204,7 +212,7 @@ impl<Id> Action<Id> {
             Self::Batch { actions } => Action::Batch {
                 actions: actions
                     .into_iter()
-                    .map(|action| action.try_map_objects(resolve))
+                    .map(|action| action.try_map_objects(by, resolve))
                     .collect::<Result<_, _>>()?,
             },
         })

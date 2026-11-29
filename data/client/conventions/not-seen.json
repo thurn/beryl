@@ -1,5 +1,13 @@
 {
   "entries": {
+    "Auto Tap on a manual table": {
+      "recording": "table-auto-tap-preview",
+      "at": "end",
+      "shows": "mark \"suggested\" battlefield.yours.lands",
+      "do": [
+        "hold card \"Teferi, Time Raveler\" over card \"Plains\""
+      ]
+    },
     "Notes on manual cards": {
       "recording": "screen/table",
       "at": "end",

@@ -213,6 +213,8 @@ fn describe(action: &Action, summary: &Summary, names: &Cards<'_>) -> String {
             face,
             ..
         } => movement(selection, *to, *position, *face, summary, names),
+        Action::PaidCast { spell, .. } => format!("Cast {}", names.object(spell.id)),
+        Action::AutoTap { .. } => "Requested a mana payment".into(),
         Action::Reorder { selection, .. } => {
             format!("Reordered {} in {}", cards(selection), pile(selection.zone))
         }

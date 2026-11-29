@@ -245,6 +245,7 @@ fn the_assists_turn_on_and_off() {
     changes(&mut client);
     press(&mut client, Role::Toggle, "Turn upkeep");
     press(&mut client, Role::Toggle, "Combat");
+    press(&mut client, Role::Toggle, "Auto Tap");
     let changes: Vec<serde_json::Value> = (changes(&mut client).iter())
         .map(|change| serde_json::to_value(change).unwrap())
         .collect();
@@ -253,6 +254,7 @@ fn the_assists_turn_on_and_off() {
         [
             serde_json::json!({ "kind": "set_assist", "assist": "turn_upkeep", "on": false }),
             serde_json::json!({ "kind": "set_assist", "assist": "combat", "on": true }),
+            serde_json::json!({ "kind": "set_assist", "assist": "auto_tap", "on": true }),
         ]
     );
 }

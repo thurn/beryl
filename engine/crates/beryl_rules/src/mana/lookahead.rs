@@ -646,6 +646,30 @@ fn outlook<L: Layout>(
     best
 }
 
+/// Chooses among payments using the human player's lookahead, with the caller's
+/// remaining spell costs and no hypothetical land plays or activated abilities.
+pub(super) fn fixed_plan(
+    cost: ManaCost,
+    pool: [u32; super::KINDS],
+    sources: &Sources<crate::layout::Large>,
+    later: &[ManaCost],
+    creatures: &Taps<crate::layout::Large>,
+) -> Result<Option<Plan<crate::layout::Large>>, Full> {
+    let mut ahead = Ahead::default();
+    for &cost in later {
+        ahead.add(cost, None);
+    }
+    let mut best = None;
+    each_plan(cost, pool, sources, &mut |plan| {
+        let score = outlook(sources, plan, &ahead, creatures, &[0; CLASSES]);
+        if best.as_ref().is_none_or(|(old, _)| score > *old) {
+            best = Some((score, plan.clone()));
+        }
+        true
+    })?;
+    Ok(best.map(|(_, plan)| plan))
+}
+
 /// The human's payment ([`crate::Profile::taps_mana`]): each of the plans `kept` offers, as
 /// another player's, replaced by the way to pay `cost` leaving the same remainder and
 /// sacrificing as many sources whose [`Outlook`] over the rest of the turn is best. Which

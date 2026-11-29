@@ -239,7 +239,7 @@ pub fn enters_tapped(face: &Face) -> bool {
 }
 
 /// Returns lowercase Oracle text with parenthesized reminder text removed.
-fn without_reminder_text(text: &str) -> String {
+pub fn without_reminder_text(text: &str) -> String {
     let mut depth = 0_usize;
     let mut rules = String::new();
     for character in text.chars() {

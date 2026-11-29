@@ -49,6 +49,14 @@ pub struct Destination {
     pub on: Option<ObjectId>,
 }
 
+impl Destination {
+    /// Whether a spell dropped here can use its Auto Tap preview.
+    #[must_use]
+    pub fn casts(&self) -> bool {
+        self.area == Area::Stack || (matches!(self.area, Area::Row(_)) && self.side == Side::You)
+    }
+}
+
 /// The name of the outline of the place a held card would land.
 pub const TARGET: &str = "drop-target";
 

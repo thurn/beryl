@@ -317,6 +317,7 @@ fn redact_object_edit(
             }
         }
         ObjectEdit::Controller(_)
+        | ObjectEdit::ControlledSince(_)
         | ObjectEdit::Face(_)
         | ObjectEdit::Tapped(_)
         | ObjectEdit::Stats(_)
@@ -414,7 +415,9 @@ fn redact_action(
             }
         }
         Action::StackUntil { query, .. } => names.redact_text(query),
-        Action::Move { .. }
+        Action::AutoTap { .. }
+        | Action::PaidCast { .. }
+        | Action::Move { .. }
         | Action::Reorder { .. }
         | Action::Pin { .. }
         | Action::Give { .. }

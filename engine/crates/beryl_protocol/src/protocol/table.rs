@@ -187,6 +187,8 @@ pub struct AssistsView {
     pub state_nudges: bool,
     pub library_flows: bool,
     pub ability_menus: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub auto_tap: bool,
 }
 
 /// Destinations shown by a manual sorting tray.
@@ -410,4 +412,7 @@ pub struct TableView {
     // Marks to restore when a viewer opens the latest view without the earlier scripts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proposal_marks: Option<Vec<ObjectId>>,
+    /// The mana sources that would pay each eligible spell in the viewer's hand.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub auto_tap: BTreeMap<ObjectId, Vec<ObjectId>>,
 }

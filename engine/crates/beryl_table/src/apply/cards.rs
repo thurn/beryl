@@ -307,6 +307,12 @@ fn update_card(
         changes.extend(Change::clear_reveal(card));
     }
     let mut set = |edit| changes.push(Change::SetObject { id: card.id, edit });
+    if to == Zone::Battlefield
+        && card.zone != to
+        && let Some(edit) = since(table, card)
+    {
+        set(edit);
+    }
     if face != card.face {
         set(ObjectEdit::Face(Edit {
             before: card.face,
@@ -483,9 +489,25 @@ pub(super) fn give(table: &Table, selection: &Selection, to: Seat) -> Changes {
     if table.players.len() < 2 || usize::from(to.0) >= table.players.len() {
         return Err(Refusal::INVALID);
     }
-    set_cards(table, selection, |card| {
-        edit(card.controller, to, ObjectEdit::Controller)
-    })
+    let mut changes = Vec::new();
+    for card in selected_cards(table, selection)? {
+        if let Some(controller) = edit(card.controller, to, ObjectEdit::Controller) {
+            changes.push(Change::SetObject {
+                id: card.id,
+                edit: controller,
+            });
+            changes.extend(since(table, card).map(|edit| Change::SetObject { id: card.id, edit }));
+        }
+    }
+    Ok(changes)
+}
+
+fn since(table: &Table, card: &Object) -> Option<ObjectEdit> {
+    edit(
+        card.controlled_since,
+        table.turn,
+        ObjectEdit::ControlledSince,
+    )
 }
 
 pub(super) fn face(table: &Table, selection: &Selection, face: Face) -> Changes {
@@ -642,6 +664,7 @@ fn create_token(
     record: Option<&Record>,
 ) -> Change {
     object.token = true;
+    object.controlled_since = table.turn;
     if object.face != Face::Down {
         object.known_to = table.seats().collect();
     }

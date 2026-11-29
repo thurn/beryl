@@ -34,7 +34,7 @@ impl<'a> Targets<'a> {
         let entry = self.live[index];
         (matches!(
             entry.action,
-            Action::Batch { .. } | Action::FlowResult { .. }
+            Action::Batch { .. } | Action::FlowResult { .. } | Action::PaidCast { .. }
         ) || own_draw(entry, by))
         .then_some(entry)
     }
@@ -54,7 +54,7 @@ impl<'a> Targets<'a> {
     pub(crate) fn batch_control(&self, by: Seat, entry: &Entry) -> Option<UndoControl> {
         if !matches!(
             entry.action,
-            Action::Batch { .. } | Action::FlowResult { .. }
+            Action::Batch { .. } | Action::FlowResult { .. } | Action::PaidCast { .. }
         ) {
             return None;
         }

@@ -31,6 +31,7 @@ fn assisted_view() -> PlayerView {
         combat: true,
         state_nudges: true,
         library_flows: true,
+        auto_tap: false,
         ability_menus: true,
     };
     view.table = Some(table);

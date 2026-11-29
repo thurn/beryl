@@ -283,6 +283,7 @@ pub fn table(view: &PlayerView) -> TableView {
         orders,
         acting: Vec::new(),
         object_actions,
+        auto_tap: std::collections::BTreeMap::new(),
         card_commands: std::collections::BTreeMap::new(),
         top_revealed: false,
         top_known: false,

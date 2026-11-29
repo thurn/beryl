@@ -1622,6 +1622,8 @@ sylvan-scrying/generated-1-cast-from-hand-0
 sylvan-scrying/generated-2-cast-from-hand
 sylvan-scrying/generated-4-cast-from-hand-with-filter-partners
 sylvan-scrying/generated-5-cast-from-hand-with-filter-partners
+table-auto-tap
+table-auto-tap-preview
 table-board
 table-crowded
 table-drawn

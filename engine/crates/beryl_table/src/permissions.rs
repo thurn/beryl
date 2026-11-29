@@ -181,6 +181,7 @@ fn target_reference(target: Target) -> Reference {
 )]
 fn action_references(action: &Action, references: &mut Vec<Reference>) {
     match action {
+        Action::PaidCast { spell, .. } => references.push(Reference::Card(*spell)),
         Action::Move { selection, to, .. } => {
             selection_references(references, selection, Reference::Card);
             if let Destination::Zone(zone) = *to {
@@ -272,7 +273,8 @@ fn action_references(action: &Action, references: &mut Vec<Reference>) {
             .for_each(|action| action_references(action, references)),
         // Concession, assists and the undo key refer to the acting seat.
         // Which log entries may be undone depends on the log, not the table.
-        Action::CloseLook {}
+        Action::AutoTap { .. }
+        | Action::CloseLook {}
         | Action::Phase { .. }
         | Action::NextTurn {}
         | Action::Roll { .. }

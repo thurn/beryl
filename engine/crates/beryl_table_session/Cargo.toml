@@ -13,6 +13,10 @@ workspace = true
 iroh = ["dep:beryl_link_iroh"]
 
 [dependencies]
+# Parses printed fixed costs and names the colors produced by tap abilities.
+beryl_card = { path = "../beryl_card" }
+# Plans a payment from the manual table's eligible mana sources and hand costs.
+beryl_rules = { path = "../beryl_rules" }
 # Supplies printed records and exact token printing keys for manual views.
 beryl_card_records = { path = "../beryl_card_records" }
 # Supplies printed characteristics without asking the engine to interpret a card.

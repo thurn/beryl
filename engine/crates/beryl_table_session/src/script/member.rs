@@ -1,10 +1,10 @@
 use std::collections::BTreeSet;
 
 use beryl_protocol::protocol::{
-    Counter, ObjectId as Slot, ObjectView, Side, StackItem, Why, ZoneName, ZoneRef,
+    Counter, Mana, ObjectId as Slot, ObjectView, Side, StackItem, Why, ZoneName, ZoneRef,
 };
-use beryl_protocol::script::{Act, Fact, Notice, Step, Subject, Tally};
-use beryl_table::change::{ObjectEdit, TableEdit};
+use beryl_protocol::script::{Act, Fact, Notice, Step, Stream, Subject, Tally};
+use beryl_table::change::{Location, ObjectEdit, TableEdit};
 use beryl_table::redact::AnimationEvent;
 use beryl_table::state::{ObjectId, Zone};
 use beryl_table::{Change, Refusal, Table};
@@ -37,6 +37,10 @@ impl Builder {
             viewer,
             slots,
             previous: &previous,
+            paid_spell: events.iter().find_map(|event| match event {
+                AnimationEvent::PaidCast { spell, .. } => Some(*spell),
+                _ => None,
+            }),
             draw: events
                 .iter()
                 .any(|event| matches!(event, AnimationEvent::Draw)),
@@ -79,18 +83,7 @@ impl Builder {
         for event in events {
             match event {
                 AnimationEvent::Move { id, from, to } => {
-                    let (zone, side) = member.zone_ref(to.zone);
-                    let len = if zone == ZoneName::Stack {
-                        self.stage.stack.len()
-                    } else {
-                        self.stage.order(zone, side).map_or(0, Vec::len)
-                    };
-                    let at = if reversed(to.zone) {
-                        len.checked_sub(usize::from(from.zone == to.zone) + to.index)
-                    } else {
-                        Some(to.index)
-                    };
-                    self.fly_to(&mut beat, member, *id, from.zone, at, None);
+                    self.move_card(&mut beat, member, *id, *from, *to);
                 }
                 AnimationEvent::HandMove {
                     from,
@@ -147,6 +140,9 @@ impl Builder {
                         self.emit(&mut beat, visual);
                     }
                 }
+                AnimationEvent::PaidCast { by, spell, payment } => {
+                    self.paid_cast(&mut beat, member, *by, *spell, payment);
+                }
                 AnimationEvent::Change(change) => {
                     self.change(&mut beat, member, change, &arrivals);
                 }
@@ -160,6 +156,78 @@ impl Builder {
         self.set_turn(&mut beat, member, events);
         self.set_library_top(&mut beat, member, events);
         beat
+    }
+
+    fn move_card(
+        &mut self,
+        beat: &mut Vec<Step>,
+        member: &Member<'_>,
+        id: ObjectId,
+        from: Location,
+        to: Location,
+    ) {
+        let (zone, side) = member.zone_ref(to.zone);
+        let len = if zone == ZoneName::Stack {
+            self.stage.stack.len()
+        } else {
+            self.stage.order(zone, side).map_or(0, Vec::len)
+        };
+        let at = if reversed(to.zone) {
+            len.checked_sub(usize::from(from.zone == to.zone) + to.index)
+        } else {
+            Some(to.index)
+        };
+        self.fly_to(beat, member, id, from.zone, at, None);
+        if member.paid_spell == Some(id) {
+            // The spell lands before the sources turn and send their mana.
+            self.finish(std::mem::take(beat));
+        }
+    }
+
+    fn paid_cast(
+        &mut self,
+        beat: &mut Vec<Step>,
+        member: &Member<'_>,
+        by: beryl_table::Seat,
+        spell: ObjectId,
+        payment: &beryl_table::payment::RecordedPayment,
+    ) {
+        let Some(slot) = member.slots.get(spell) else {
+            return;
+        };
+        let to = Subject::Object { slot };
+        let mut streak = |from, color, amount| {
+            self.emit(
+                beat,
+                Act::Streak {
+                    from: Some(from),
+                    to,
+                    stream: Stream::Mana { color },
+                    amount,
+                    object: None,
+                },
+            );
+        };
+        let colors = beryl_card::mana::ManaColor::ALL.map(Mana::from);
+        for tap in &payment.taps {
+            if let Some(slot) = member.slots.get(tap.source) {
+                streak(
+                    Subject::Object { slot },
+                    colors[usize::from(tap.color)],
+                    tap.spent,
+                );
+            }
+        }
+        let player = member.viewer.side(by);
+        for (color, amount) in colors.into_iter().zip(payment.floating_spent) {
+            if amount > 0 {
+                streak(
+                    Subject::Player { player },
+                    color,
+                    u8::try_from(amount).unwrap_or(u8::MAX),
+                );
+            }
+        }
     }
 
     fn finish_peek(&mut self, beat: &mut Vec<Step>, member: &Member<'_>, peek: &[ObjectId]) {
@@ -299,7 +367,9 @@ impl Builder {
         if let Some(object) = member.object(id) {
             let from = zone(from).0;
             let item = (object.zone == ZoneName::Stack).then(|| StackItem::spell(object.slot));
-            let why = if from == ZoneName::Library && member.draw {
+            let why = if member.paid_spell == Some(id) {
+                Why::Cast
+            } else if from == ZoneName::Library && member.draw {
                 Why::Draw
             } else {
                 Why::Effect
@@ -561,6 +631,7 @@ struct Member<'a> {
     viewer: Viewer,
     slots: &'a Slots,
     previous: &'a Slots,
+    paid_spell: Option<ObjectId>,
     draw: bool,
     returning_hand: bool,
 }
@@ -593,6 +664,7 @@ impl Member<'_> {
 
 fn object_edit(edit: &ObjectEdit, was: &ObjectView, object: ObjectView) -> Option<Act> {
     Some(match edit {
+        ObjectEdit::ControlledSince(_) => return None,
         ObjectEdit::Tapped(_) => Act::Tap { object },
         ObjectEdit::Face(_) => Act::Flip { object },
         ObjectEdit::Stats(_) => Act::Count {

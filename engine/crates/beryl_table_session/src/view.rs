@@ -90,6 +90,7 @@ pub(super) fn project(
         acting: acting(table, viewer),
         object_actions: refs.actions().to_vec(),
         card_commands,
+        auto_tap: BTreeMap::new(),
         top_revealed: projected.always_reveal_top.contains(&seat),
         top_known: projected.always_look_at_top.contains(&seat),
         manual_stats: projected
@@ -262,6 +263,7 @@ fn assists(table: &Table, seat: Seat) -> AssistsView {
         state_nudges: on(Assist::StateNudges),
         library_flows: on(Assist::LibraryFlows),
         ability_menus: on(Assist::AbilityMenus),
+        auto_tap: on(Assist::AutoTap),
     }
 }
 

@@ -90,6 +90,8 @@ impl<'a> Context<'a> {
 pub enum Sent {
     Token(TokenChoice),
     History,
+    /// The spell stays at the drop point while the host takes the published payment.
+    AutoTap(ObjectId),
     Look(viewers::Look),
     Other,
 }

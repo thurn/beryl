@@ -48,6 +48,7 @@ mod inspect;
 mod lobby;
 mod manual;
 mod manual_assists;
+mod manual_auto_tap;
 mod manual_controls;
 mod manual_drop;
 mod manual_start;

@@ -19,6 +19,16 @@ pub struct Linked {
 
 impl Linked {
     pub fn new(path: &Path, guest_card: &str, copies: u16) -> Self {
+        Self::with_decks(
+            path,
+            [
+                vec![("Island".into(), copies)],
+                vec![(guest_card.into(), copies)],
+            ],
+        )
+    }
+
+    pub fn with_decks(path: &Path, decks: [Vec<(String, u16)>; 2]) -> Self {
         let (host_emit, host_views) = channel();
         let (guest_emit, guest_views) = channel();
         let host = TableSessions::with_data_dir(SessionIds::default(), path, move |update| {
@@ -57,14 +67,14 @@ impl Linked {
             guest_views,
         };
         game.updates();
-        for (session, seat, name) in [
-            (&game.host, HOST, "Island"),
-            (&game.guest, GUEST, guest_card),
-        ] {
+        for ((session, seat), main) in [(&game.host, HOST), (&game.guest, GUEST)]
+            .into_iter()
+            .zip(decks)
+        {
             session
                 .act(Action::LoadDeck {
                     seat,
-                    main: vec![(name.into(), copies)],
+                    main,
                     side: vec![],
                 })
                 .unwrap();

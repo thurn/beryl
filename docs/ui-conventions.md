@@ -646,6 +646,12 @@ recordings do not show them.
   cards one at a time, the bottom one first, in the ordinary pick prompt:
   "Choose the bottom card." The last card left goes on top. The recordings show
   no such move.
+- **Auto Tap on a manual table.** When Auto Tap is on, holding a single spell
+  from your hand over your battlefield or the stack gives its payment sources
+  the suggested mark. The casting player sees these marks until the spell is
+  released, the drag is canceled, or the pointer leaves the cast area. On
+  release the spell flies to the stack and both players see the selected sources
+  tap and send their mana into it.
 - **Banding.** When an attacker can start or join a band, the choice uses the
   existing option buttons. Attacking bands carry no extra mark on the table.
   Assign Damage uses the number control to assign a share to each creature in

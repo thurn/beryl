@@ -82,6 +82,8 @@ pub(super) struct Routes {
     router: Router<SceneTarget>,
     pub scrolling: ScrollGesture<super::scrolling::Target>,
     pub control: Control,
+    pub auto_tap: Option<beryl_protocol::protocol::TableObjectRef>,
+    pub auto_tap_marks: Vec<ObjectId>,
     action: Option<Action>,
     /// The row the keys scroll: the last one pressed, until another press or screen.
     pub row_focus: Option<Scroller>,
@@ -376,6 +378,7 @@ impl Client {
 
     pub(super) fn end_control(&mut self) {
         self.routes.action = None;
+        self.routes.auto_tap = None;
         match std::mem::take(&mut self.routes.control) {
             Control::Order(carry) if carry.lifted => self.put_item_down(),
             Control::Card(_, arrange) => {

@@ -583,16 +583,28 @@ pub struct ManaRestriction {
 /// On anything else, monocolored hybrid, Phyrexian and snow symbols included: in a `const` or
 /// `static`, at compile time.
 pub const fn mana(notation: &str) -> ManaCost {
+    match parse_mana(notation) {
+        Ok(cost) => cost,
+        Err(why) => panic!("{}", why),
+    }
+}
+
+/// Parses a printed mana cost supplied at runtime.
+///
+/// # Errors
+///
+/// The notation contains a symbol this cost cannot represent.
+pub const fn parse_mana(notation: &str) -> Result<ManaCost, &'static str> {
     match crate::mana_notation::read(notation) {
         // The notation's symbols are in the order W, U, B, R, G, C, as `ManaColor` indexes
         // them.
-        Ok(read) => ManaCost {
+        Ok(read) => Ok(ManaCost {
             generic: read.generic,
             symbols: read.symbols,
             x: read.x,
             hybrid: Hybrid(read.hybrid.to_le_bytes()),
-        },
-        Err(why) => panic!("{}", why),
+        }),
+        Err(why) => Err(why),
     }
 }
 

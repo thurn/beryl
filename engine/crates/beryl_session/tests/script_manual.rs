@@ -174,6 +174,7 @@ fn manual_view_with_ordered_zones() -> PlayerView {
         arrows: vec![],
         acting: vec![],
         object_actions: vec![],
+        auto_tap: std::collections::BTreeMap::new(),
         card_commands: BTreeMap::new(),
         top_revealed: false,
         top_known: false,

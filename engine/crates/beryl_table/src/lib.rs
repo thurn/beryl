@@ -11,6 +11,7 @@ pub mod change;
 pub mod deck;
 pub mod helpers;
 pub mod log;
+pub mod payment;
 pub mod permissions;
 pub mod redact;
 pub mod save;

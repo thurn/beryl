@@ -9,6 +9,7 @@ use crate::{Action, Chance, Change, Seat, Table, permissions};
 mod cards;
 mod game;
 mod library;
+mod payment;
 mod players;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,6 +72,10 @@ pub(crate) enum Presentation {
         library: Zone,
     },
     Phase(Phase),
+    PaidCast {
+        spell: ObjectId,
+        payment: crate::payment::RecordedPayment,
+    },
     Reset,
     GameReset,
     LobbyReset,
@@ -471,6 +476,7 @@ fn plan_action(
     reveals: RevealRules,
 ) -> Result<AppliedChanges, Refusal> {
     let changes = match action {
+        Action::PaidCast { spell, payment } => return payment::cast(table, by, *spell, payment),
         Action::Move {
             selection,
             to,
@@ -607,7 +613,8 @@ fn plan_action(
         Action::CloseLook {} | Action::Keep {} => Ok(Vec::new()),
         Action::SetAssist { assist, on } => Ok(game::set_assist(table, by, *assist, *on)),
         Action::Flow { seat, count, .. } => library::flow(table, by, *seat, *count),
-        Action::Undo { .. }
+        Action::AutoTap { .. }
+        | Action::Undo { .. }
         | Action::Rewind { .. }
         | Action::Batch { .. }
         | Action::FlowResult { .. } => Err(Refusal::INVALID),

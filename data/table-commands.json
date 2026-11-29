@@ -2735,6 +2735,15 @@
     "group": "Assists"
   },
   {
+    "id": "assist.auto_tap",
+    "label": "Auto Tap",
+    "applies_to": "table",
+    "scope": "table",
+    "asks": "none",
+    "action": { "set_assist": { "assist": "auto_tap", "on": "$on" } },
+    "group": "Assists"
+  },
+  {
     "id": "card.damage",
     "label": "Set damage…",
     "applies_to": "permanent",

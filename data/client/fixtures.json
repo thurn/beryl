@@ -344,6 +344,27 @@
       }
     },
     {
+      "name": "table-auto-tap",
+      "table": {
+        "deck": "2026-10-23-parley-wu-control.txt",
+        "actions": [
+          { "set_assist": { "assist": "auto_tap", "on": true } },
+          { "move": { "objects": [53, 54, 56], "to": "battlefield", "in": { "hand": 0 } } },
+          { "auto_tap": { "spell": 52 } }
+        ]
+      }
+    },
+    {
+      "name": "table-auto-tap-preview",
+      "table": {
+        "deck": "2026-10-23-parley-wu-control.txt",
+        "actions": [
+          { "set_assist": { "assist": "auto_tap", "on": true } },
+          { "move": { "objects": [53, 54, 56], "to": "battlefield", "in": { "hand": 0 } } }
+        ]
+      }
+    },
+    {
       "name": "table-piles",
       "table": {
         "deck": "2025-11-18-17lands-cb8d5d5f-wu-control.txt",

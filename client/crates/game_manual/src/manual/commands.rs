@@ -63,6 +63,7 @@ pub enum Assist {
     Combat,
     StateNudges,
     LibraryFlows,
+    AutoTap,
     AbilityMenus,
 }
 
@@ -231,6 +232,7 @@ pub(crate) fn assist_on(view: &PlayerView, assist: Assist) -> bool {
         Assist::Combat => assists.combat,
         Assist::StateNudges => assists.state_nudges,
         Assist::LibraryFlows => assists.library_flows,
+        Assist::AutoTap => assists.auto_tap,
         Assist::AbilityMenus => assists.ability_menus,
     }
 }
@@ -319,6 +321,7 @@ fn checked(command: &Command, view: &PlayerView, target: Target, cards: &[Card])
         "combat" => Some(Assist::Combat),
         "state_nudges" => Some(Assist::StateNudges),
         "library_flows" => Some(Assist::LibraryFlows),
+        "auto_tap" => Some(Assist::AutoTap),
         "ability_menus" => Some(Assist::AbilityMenus),
         _ => None,
     };

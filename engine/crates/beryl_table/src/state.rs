@@ -87,6 +87,9 @@ pub struct Object {
     pub zone: Zone,
     pub face: Face,
     pub tapped: bool,
+    /// The turn when this permanent entered or last changed controller.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub controlled_since: u32,
     pub token: bool,
     /// Labels are table state independent of the other cards in play.
     pub counters: Vec<(String, i32)>,
@@ -103,6 +106,14 @@ pub struct Object {
     pub(crate) revealed_to: Vec<Seat>,
 }
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
+fn is_zero(value: &u32) -> bool {
+    *value == 0
+}
+
 impl Object {
     pub fn new(id: ObjectId, card: Card, owner: Seat, zone: Zone) -> Self {
         Self {
@@ -113,6 +124,7 @@ impl Object {
             zone,
             face: Face::Front,
             tapped: false,
+            controlled_since: 0,
             token: false,
             counters: Vec::new(),
             stats: None,
@@ -271,6 +283,7 @@ pub enum Assist {
     StateNudges,
     LibraryFlows,
     AbilityMenus,
+    AutoTap,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -3,6 +3,8 @@
 //!
 //! Implements: CR 302.6, CR 702.10c
 
+mod fixed;
+
 use crate::bitboard::Bitboard;
 use crate::card::AbilityKind;
 #[cfg(doc)]
@@ -101,10 +103,8 @@ pub(crate) struct Sources<L: Layout = Small> {
     classes: L::Queue<Class<L>, CLASSES>,
     /// The mana that remembers in the pool that the payment's restriction accepts: each
     /// entry's place in the pool, its kind as a [`ManaColor`] index and whether its
-    /// restriction has a rider. A plan
-    /// spends some of them ([`Plan::remembered`]).
+    /// restriction has a rider. A plan spends some of them ([`Plan::remembered`]).
     remembered: L::Queue<(u8, u8, bool), 4>,
-    /// Whether a class is restricted.
     restricted: bool,
     /// Whether any class is consumed when tapped.
     has_consumed: bool,

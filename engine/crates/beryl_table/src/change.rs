@@ -33,6 +33,7 @@ impl<T: Clone> Edit<T> {
 #[serde(rename_all = "snake_case")]
 pub enum ObjectEdit {
     Controller(Edit<Seat>),
+    ControlledSince(Edit<u32>),
     Face(Edit<Face>),
     Tapped(Edit<bool>),
     Counters(Edit<Vec<(String, i32)>>),
@@ -48,6 +49,7 @@ impl ObjectEdit {
     fn perform(&self, object: &mut Object) {
         match self {
             Self::Controller(edit) => object.controller = edit.after,
+            Self::ControlledSince(edit) => object.controlled_since = edit.after,
             Self::Face(edit) => object.face = edit.after,
             Self::Tapped(edit) => object.tapped = edit.after,
             Self::Counters(edit) => object.counters.clone_from(&edit.after),
@@ -63,6 +65,7 @@ impl ObjectEdit {
     fn inverse(&self) -> Self {
         match self {
             Self::Controller(edit) => Self::Controller(edit.inverse()),
+            Self::ControlledSince(edit) => Self::ControlledSince(edit.inverse()),
             Self::Face(edit) => Self::Face(edit.inverse()),
             Self::Tapped(edit) => Self::Tapped(edit.inverse()),
             Self::Counters(edit) => Self::Counters(edit.inverse()),

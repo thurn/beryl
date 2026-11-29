@@ -2,6 +2,7 @@
 
 mod ai;
 mod assists;
+mod auto_tap;
 pub mod connections;
 pub mod decks;
 mod guest;

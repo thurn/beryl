@@ -374,6 +374,27 @@ fn assign<L: Layout, const MEMORY: bool>(
     Ok(())
 }
 
+/// Assigns the mana spent by a fixed plan using the same symbols as in-game payment.
+pub(super) fn assign_fixed(
+    cost: ManaCost,
+    units: impl Iterator<Item = (u8, u32)>,
+) -> Result<Vec<usize>, Full> {
+    let units: Vec<Unit<<crate::layout::Large as Layout>::Slot, u32>> = units
+        .map(|(kinds, n)| Unit {
+            kinds,
+            n,
+            from: From::Pool,
+        })
+        .collect();
+    let mut colors = Vec::new();
+    assign::<crate::layout::Large, false>(cost, &units, &mut colors)?;
+    Ok(units
+        .iter()
+        .zip(colors)
+        .map(|(unit, color)| color.unwrap_or_else(|| lowest_kind(unit.kinds)))
+        .collect())
+}
+
 /// Pushes each hybrid symbol of a cost onto [`assign`]'s symbols, as the kinds of both its
 /// halves. Out of line: a cost with none reads only that it has none.
 #[cold]

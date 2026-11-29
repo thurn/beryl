@@ -195,6 +195,9 @@ impl Client {
             };
             let arrange = in_tray.then(|| self.arrange_from(slot)).flatten();
             self.routes.control = Control::Card(hold, arrange);
+            if self.features.screen == Screen::Table {
+                self.routes.auto_tap = self.table_payment(slot).cloned();
+            }
         } else if matches!(self.routes.control, Control::Card(_, None))
             && point.drag.is_none()
             && let Some(Target {

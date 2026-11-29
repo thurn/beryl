@@ -128,7 +128,9 @@ impl TableActionRefs {
     fn resolve_action(&self, staged: &Table, mut action: TableAction) -> Result<Action, Refusal> {
         if matches!(
             action,
-            Action::Flow { .. }
+            Action::AutoTap { .. }
+                | Action::PaidCast { .. }
+                | Action::Flow { .. }
                 | Action::FlowResult { .. }
                 | Action::ChooseFirst { .. }
                 | Action::Keep {}
@@ -161,7 +163,7 @@ impl TableActionRefs {
             }
             selection.zone = destination.expect("selection contains a moved reference");
         }
-        action.try_map_objects(&mut |reference, zone| {
+        action.try_map_objects(self.seat, &mut |reference, zone| {
             let (id, published) = self.issued(staged, &reference)?;
             if reference.after_move == Some(true)
                 || (zone != published && !zone.is_public())

@@ -78,6 +78,11 @@ pub enum AnimationEvent {
     MulliganReturn,
     Peek(Vec<ObjectId>),
     Phase(Phase),
+    PaidCast {
+        by: Seat,
+        spell: ObjectId,
+        payment: crate::payment::RecordedPayment,
+    },
     /// Redacted edits, creations, removals and public rolls.
     Change(Change),
 }
@@ -128,6 +133,10 @@ pub fn visit_animation(
     );
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "The animation projection keeps visibility rules beside the changes they redact."
+)]
 fn member_events(
     changes: &[Change],
     presentation: Option<&Presentation>,
@@ -213,6 +222,11 @@ fn member_events(
             .collect()
     };
     match presentation {
+        Some(Presentation::PaidCast { spell, payment }) => events.push(AnimationEvent::PaidCast {
+            by: entry.by,
+            spell: *spell,
+            payment: payment.clone(),
+        }),
         Some(Presentation::Draw) => events.push(AnimationEvent::Draw),
         Some(Presentation::MulliganReturn) => events.push(AnimationEvent::MulliganReturn),
         Some(Presentation::Peek { ids }) => events.push(AnimationEvent::Peek(ids.clone())),

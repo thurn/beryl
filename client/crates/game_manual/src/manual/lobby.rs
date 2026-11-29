@@ -26,13 +26,14 @@ pub enum DeckPanel {
     Paste,
 }
 
-/// The five assists and their switches' labels, in the web's order (`AssistSwitches.tsx`).
-pub const ASSISTS: [(Assist, &str); 5] = [
+/// The lobby's assist switches and their labels.
+pub const ASSISTS: [(Assist, &str); 6] = [
     (Assist::TurnUpkeep, "Turn upkeep"),
     (Assist::Combat, "Combat"),
     (Assist::StateNudges, "State nudges"),
     (Assist::LibraryFlows, "Library flows"),
     (Assist::AbilityMenus, "Ability menus"),
+    (Assist::AutoTap, "Auto Tap"),
 ];
 
 /// What went wrong with the last lobby change, if anything; the name of the deck the viewer loaded,

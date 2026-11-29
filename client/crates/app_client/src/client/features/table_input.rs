@@ -3,7 +3,8 @@
 //! clicking what a command acts toward (`manual::arrows`), and the marks and arrow these draw on
 //! each frame.
 
-use beryl_protocol::protocol::{ObjectId, Side, ZoneName};
+use beryl_protocol::protocol::{ObjectId, Side, TableObjectRef, ZoneName};
+use beryl_protocol::script::{Mark, Subject};
 use game_hud::inspect::Viewed;
 
 use super::super::{
@@ -17,6 +18,8 @@ use game_manual::manual::arrows::{self, Pick};
 use game_manual::manual::drop::{self, Area, End};
 use game_manual::manual::selection;
 use game_manual::manual::{Target, target_from_hit};
+use game_play::light::{MarkSpan, Span};
+use game_play::verbs::Interval;
 use game_table::table::Place;
 use kit_frame::frame::{Place as FramePlace, Role};
 use kit_ui::input::{Button, PointerPhase};
@@ -197,6 +200,22 @@ impl Client {
         }
     }
 
+    /// The reference issued with the preview when the drag began.
+    pub(in crate::client) fn table_payment(&self, slot: usize) -> Option<&TableObjectRef> {
+        let slot = ObjectId(u16::try_from(slot).ok()?);
+        let table = self.show.latest()?.view.table.as_ref()?;
+        let selection = &self.features.table().selection;
+        if (selection.len() > 1 && selection.contains(&slot)) || !table.auto_tap.contains_key(&slot)
+        {
+            return None;
+        }
+        table
+            .object_actions
+            .iter()
+            .find(|action| action.subject == Subject::Object { slot })
+            .map(|action| &action.reference)
+    }
+
     /// While a card is held on the table, outlines where it would land under `pointer`, and
     /// stops once the press ends.
     pub(in crate::client) fn follow_landing(&mut self, point: &ScenePoint) {
@@ -240,6 +259,13 @@ impl Client {
         let Ok(card) = u16::try_from(slot).map(ObjectId) else {
             return;
         };
+        if to.casts()
+            && let Some(spell) = self.routes.auto_tap.take()
+        {
+            self.send_auto_tap(card, spell);
+            self.show_screen();
+            return;
+        }
         let cards = self.carried_cards(card);
         if to.area == Area::Pile(ZoneName::Library) && to.end == Some(End::Top) && cards.len() > 1 {
             self.order_library(to.side, cards);
@@ -268,6 +294,10 @@ impl Client {
     pub(in crate::client) fn table_escape(&mut self) -> bool {
         if !self.at_table() || self.features.viewer().open().is_some() {
             return false;
+        }
+        if self.show.pointer().held().is_some() {
+            self.cancel_gesture();
+            return true;
         }
         if self.features.table().picking.is_some() {
             self.features.update_table(Change::Pick(None));
@@ -330,6 +360,7 @@ impl Client {
             return;
         }
         selection::mark(self.show.lit_mut(), &self.features.table().selection, now);
+        self.mark_payment(now);
         // The summary follows the highest selected permanent as the table last drew it, and
         // the screen is built again only when that permanent changes.
         let over = selection::highest(&self.frame, &self.features.table().selection);
@@ -339,6 +370,67 @@ impl Client {
         }
         if let (Some(pick), Some(mouse)) = (self.features.table().picking, self.table_mouse()) {
             self.show.lit_mut().set_aims([arrows::aim(pick, mouse)]);
+        }
+    }
+    /// Clears only the outlines opened by this drag. Proposals use the same mark
+    /// and their scripts remain responsible for those outlines.
+    fn mark_payment(&mut self, now: u64) {
+        let preview = self
+            .show
+            .pointer()
+            .held()
+            .filter(|&slot| {
+                self.features.table().landing.is_some_and(|to| to.casts())
+                    && self
+                        .routes
+                        .auto_tap
+                        .as_ref()
+                        .is_some_and(|reference| self.table_payment(slot) == Some(reference))
+            })
+            .and_then(|slot| u16::try_from(slot).ok().map(ObjectId));
+        let local = &mut self.routes.auto_tap_marks;
+        if local.is_empty() && preview.is_none() {
+            return;
+        }
+        let (view, lit) = self.show.latest_and_lit_mut();
+        let Some(table) = view.and_then(|view| view.table.as_ref()) else {
+            local.clear();
+            return;
+        };
+        let sources = preview
+            .and_then(|slot| table.auto_tap.get(&slot))
+            .map_or(&[][..], Vec::as_slice);
+        let proposals = table.proposal_marks.as_deref().unwrap_or_default();
+        let at = Interval { from: now, to: now };
+        let outline = |slot| {
+            Span::Mark(MarkSpan {
+                mark: Mark::Suggested,
+                on: Subject::Object { slot },
+            })
+        };
+        local.retain(|&slot| {
+            if proposals.contains(&slot) {
+                return false;
+            }
+            if sources.contains(&slot) {
+                return true;
+            }
+            lit.end(&outline(slot), at);
+            false
+        });
+        for &slot in sources {
+            let span = outline(slot);
+            if lit
+                .open()
+                .iter()
+                .any(|open| open.span == span && open.ends.is_none())
+            {
+                continue;
+            }
+            lit.begin(span, at);
+            if !local.contains(&slot) {
+                local.push(slot);
+            }
         }
     }
 }

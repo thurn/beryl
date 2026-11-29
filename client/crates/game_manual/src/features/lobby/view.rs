@@ -488,7 +488,7 @@ fn sideboard(lobby: &Lobby, view: &LobbyView, fit: Fit) -> Option<Element> {
     )
 }
 
-/// The five assists' switches (`AssistSwitches.tsx`): on the desktop in two columns of equal
+/// The assist switches (`AssistSwitches.tsx`): on the desktop in two columns of equal
 /// width (`.lobby-assists`), and on a phone one above the other.
 fn assists(view: &LobbyView, fit: Fit) -> Element {
     let mut boxes = match fit {

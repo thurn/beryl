@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::payment::RecordedPayment;
 use crate::state::{Assist, Card, Face, LobbySettings, ObjectId, Phase, Row, Seat, Zone};
 
 mod references;
@@ -94,6 +95,15 @@ pub enum Flow {
 #[serde(rename_all = "snake_case")]
 #[serde(bound(deserialize = "Id: Deserialize<'de>"))]
 pub enum Action<Id = ObjectId> {
+    /// A viewer requests the payment preview it received for this hand card.
+    AutoTap {
+        spell: Id,
+    },
+    /// The host records the chosen payment along with the cast.
+    PaidCast {
+        spell: SeenObject<Id>,
+        payment: RecordedPayment,
+    },
     Move {
         #[serde(flatten)]
         selection: Selection<Id>,

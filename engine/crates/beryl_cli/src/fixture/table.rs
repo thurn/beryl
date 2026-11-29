@@ -98,7 +98,7 @@ fn act(sessions: &TableSessions, update: &GameUpdate, action: Action<usize>) -> 
         .table
         .as_ref()
         .ok_or("expected a manual table view")?;
-    let action = action.try_map_objects(&mut |handle, zone| {
+    let action = action.try_map_objects(beryl_table::Seat(0), &mut |handle, zone| {
         table
             .object_actions
             .get(handle)

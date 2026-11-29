@@ -315,6 +315,20 @@ impl Client {
         }
     }
 
+    pub(super) fn send_auto_tap(
+        &mut self,
+        card: ObjectId,
+        spell: beryl_protocol::protocol::TableObjectRef,
+    ) {
+        self.show.begin_hand_play(card);
+        self.remember(Pending {
+            sent: Sent::AutoTap(card),
+            from: Some(ActionSource::Card(card)),
+        });
+        self.commands
+            .push_back(SessionCommand::TableAct(TableAction::AutoTap { spell }));
+    }
+
     /// Sends `answer` to the table's prompt or assist. Its reply comes back as a table action's
     /// does, so it waits in the same queue, asking nothing of the reply but the refusal sound.
     pub(super) fn send_answer(&mut self, answer: Answer) {
@@ -381,6 +395,7 @@ impl Client {
             None => {}
         }
         match (sent, reply) {
+            (Sent::AutoTap(slot), _) => self.show.cancel_hand_play(slot),
             (Sent::Token(_), TableActReply::Ok { .. }) => {}
             (Sent::Look(look), TableActReply::Ok { .. }) => {
                 self.open_look(look);
