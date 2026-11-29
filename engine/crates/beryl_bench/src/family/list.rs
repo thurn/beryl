@@ -328,4 +328,18 @@ pub const FAMILIES: &[Family] = &[
             (2, names::FOREST, names::ISLAND),
         ],
     },
+    // Cheap creatures give Lure and Silent Arbiter combat declarations to constrain.
+    // Forests provide the green mana needed to cast Lure and Taunting Elf.
+    Family {
+        name: "combat-requirements",
+        swaps: &[
+            (1, names::LURE, names::CURRENCY_CONVERTER),
+            (1, names::SILENT_ARBITER, names::STAFF_OF_THE_STORYTELLER),
+            (1, names::PROPAGANDA, names::THIRST_FOR_DISCOVERY),
+            (1, names::TAUNTING_ELF, names::WINDS_OF_ABANDON),
+            (1, names::PALACE_GUARD, names::STOCK_UP),
+            (1, names::GOLD_MYR, names::OUST),
+            (2, names::FOREST, names::ISLAND),
+        ],
+    },
 ];
