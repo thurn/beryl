@@ -281,10 +281,9 @@ impl<'a> Motion<'a> {
         let mut changed = |slot, before: Option<&Rest>, after: Option<&Rest>| {
             let counts = (copies(before), copies(after));
             if counts.0 != counts.1 && !lifting.iter().any(|id| usize::from(id.0) == slot) {
-                // An appearing card fades in at its resting pose. If that pose is
-                // beneath a pile's top card, it shares the plaque from its first frame.
-                let covered_on_arrival =
-                    verb == Verb::Appear && subject == Some(slot) && counts.1 == 0;
+                // An appearing card can cover another card at its resting pose as soon as
+                // it fades in. Cards beneath the pile's top stop taking presses then.
+                let covered_on_arrival = verb == Verb::Appear && counts.1 == 0;
                 self.written.pile_counts.push(game_table::table::PileCount {
                     slot,
                     at: if still || covered_on_arrival {
