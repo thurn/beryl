@@ -1243,8 +1243,9 @@ says what a player may do; an effect says what just happened, and is gone.
   sacrificed. Drawn over its card. Beryl: linear.
 - **dim.** A card darkens whole and fades where it lies, for as long as its
   step: a spell that has resolved is done. Drawn over its card. Beryl: linear.
-- **blanch.** A card is lost in white light, for as long as its step: it is
-  going to exile. Drawn over its card. Beryl: linear.
+- **blanch.** A card going to exile fades amid blue motes and pale wisps around
+  a spinning blue-black wave, ending in a small ring and flash where it
+  disappears (Arena 0VsYGs88NXA 19:45.3). Drawn over its card. Beryl: linear.
 - **cover.** A veil of light closes over a card, hides it while it changes, and
   clears from what it now is, for as long as its step. Drawn over its card.
   Beryl: linear.

@@ -117,6 +117,8 @@ pub enum Vfx {
     /// One small warm mote drifting over the table under the cards, a soft hot core in a faint
     /// halo, beside `Ambient` (Arena's battlefield fireflies and dust motes).
     AmbientMote = 40,
+    /// Pale spiraling wisps and a flash as a subject vanishes.
+    Exile = 41,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

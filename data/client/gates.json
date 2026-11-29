@@ -118,11 +118,11 @@
     },
     "vfx_highlight_shimmer": {
       "samples": 0,
-      "expressions": 442
+      "expressions": 444
     },
     "vfx_highlight_pop": {
       "samples": 0,
-      "expressions": 372
+      "expressions": 374
     },
     "vfx_mythic_arrival": {
       "samples": 0,
@@ -200,9 +200,13 @@
       "samples": 0,
       "expressions": 415
     },
+    "vfx_exile": {
+      "samples": 0,
+      "expressions": 330
+    },
     "vfx_death": {
       "samples": 0,
-      "expressions": 945
+      "expressions": 947
     },
     "vfx_death_edge": {
       "samples": 0,
@@ -218,11 +222,11 @@
     },
     "vfx_ambient": {
       "samples": 0,
-      "expressions": 297
+      "expressions": 299
     },
     "vfx_ambient_mote": {
       "samples": 0,
-      "expressions": 150
+      "expressions": 152
     }
   },
   "tests": {

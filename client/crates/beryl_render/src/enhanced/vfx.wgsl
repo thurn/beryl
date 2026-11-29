@@ -185,6 +185,9 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
         case VFX_DECISION_GLOW: {
             return shade_decision_glow(in.mesh_uv, time_s, seed, aspect, tint);
         }
+        case VFX_EXILE: {
+            return shade_exile(in.mesh_uv, time_s, seed, aspect, tint);
+        }
         case VFX_DEATH: {
             return shade_death(in.mesh_uv, time_s, seed, aspect, tint);
         }
@@ -309,6 +312,9 @@ fn vfx_bloom_gain(kind: u32, style: u32) -> f32 {
         }
         case VFX_DECISION_GLOW: {
             return BLOOM_GAIN_DECISION_GLOW;
+        }
+        case VFX_EXILE: {
+            return BLOOM_GAIN_EXILE;
         }
         case VFX_DEATH: {
             return BLOOM_GAIN_DEATH;

@@ -155,7 +155,7 @@ fn baseline_writes_no_particles() {
 #[test]
 fn a_destroyed_card_falls_to_ash_after_it_darkens_and_an_exiled_one_to_a_vortex() {
     const DARKENED: f32 = 0.3;
-    for (why, effect, most) in [(Why::Destroy, "dissolve", 96), (Why::Exile, "blanch", 128)] {
+    for (why, effect, most) in [(Why::Destroy, "dissolve", 96), (Why::Exile, "blanch", 152)] {
         let (start, vanished) = angel_leaves(why);
         let (from, duration) = run_of(&start, &vanished, effect);
         #[expect(

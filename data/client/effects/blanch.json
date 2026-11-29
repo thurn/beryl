@@ -5,7 +5,7 @@
     {
       "kind": "surface",
       "surface": { "channel": "whiten" },
-      "amount": { "from": 0, "by": 1, "end": 0.5 },
+      "amount": { "from": 0, "by": 0.35, "end": 0.5 },
       "record": true
     },
     {
@@ -22,8 +22,43 @@
         "life": 0.5,
         "size": { "from": 1, "by": 1 },
         "turns": 1.5,
-        "tint": [255, 246, 222, 255]
+        "tint": [160, 200, 255, 255]
       }
+    },
+    {
+      "kind": "ring",
+      "baseline_only": true,
+      "quad": {
+        "scale": { "from": 0.6, "by": 1.0, "start": 0.65 },
+        "tint": [163, 198, 255, 170],
+        "fade": {
+          "rise": { "from": 1, "by": -1, "start": 0.65, "end": 0.75 },
+          "fall": { "from": 0, "by": 1, "start": 0.76 }
+        }
+      }
+    },
+    {
+      "kind": "particles",
+      "enhanced_only": true,
+      "emitter": {
+        "count": 24,
+        "sweep": { "from": 0.05, "by": 0.55 },
+        "life": 0.35,
+        "size": { "from": 0.8, "by": 0.8 },
+        "fall": 12.0,
+        "drift": 8.0,
+        "travel": { "from": 0.0, "by": 1.0, "ease": "out_quad" },
+        "tint": [150, 200, 255, 200]
+      }
+    },
+    {
+      "kind": "vfx",
+      "enhanced_only": true,
+      "vfx": "exile",
+      "size": 2.2,
+      "aspect": 1.0,
+      "tint": [255, 255, 255, 255],
+      "fade": { "from": 0, "by": 1, "start": 0.92 }
     }
   ]
 }

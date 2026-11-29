@@ -37,6 +37,7 @@ pub const SHADER: &str = concat!(
     include_str!("fx/loss.wgsl"),
     include_str!("fx/avatar.wgsl"),
     include_str!("fx/death.wgsl"),
+    include_str!("fx/exile.wgsl"),
     include_str!("fx/result.wgsl"),
     include_str!("fx/ambient.wgsl"),
 );
