@@ -6,6 +6,14 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **Wild Growth added mana when Reflecting Pool produced none.** The mana solver
+  and priority activation counted fixed bonuses after a tap even when the
+  activated ability made no mana. Both kinds of mana trigger now require
+  production under CR 106.12a, and the independent payment reference checks the
+  same rule. Wild Growth's rules-library scenario checks whether the Pool's
+  controller can cast a spell that costs `{G}`. The priority activation test in
+  `beryl_rules/src/tests/payment.rs` checks the mana pool after the tap.
+
 - **A game could stall again after widening when it doubled counters.** A
   counter replacement still took a byte, so placing 432 counters returned `Full`
   in both layouts. Combat damage and trigger amounts also lost precision, and

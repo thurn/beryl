@@ -2309,6 +2309,31 @@ fn mana_reflection_overflow_returns_full() {
     );
 }
 
+/// A tap for mana that produces nothing leaves the pool empty even under a fixed mana trigger.
+#[test]
+fn zero_output_mana_activation_adds_no_extra_mana() {
+    static CARDS: CardTable = CardTable::new(&[&TEST_REFLECTING_POOL, &TEST_WILD_GROWTH_AURA]);
+    let deck = &[(36, "Test Reflecting Pool"), (4, "Test Wild Growth")];
+    let mut g = Game::with(&CARDS, deck, Profile::EXACT);
+    let land = g.give(g.me, TEST_REFLECTING_POOL.name, Zone::Battlefield);
+    let aura = g.give(g.me, TEST_WILD_GROWTH_AURA.name, Zone::Battlefield);
+    g.s.attach(
+        g.s.permanent_at(aura).unwrap(),
+        g.s.permanent_at(land).unwrap(),
+    );
+    g.s.set_profile(Profile {
+        taps_mana: Some(g.me),
+        full_control: Some(g.me),
+        ..Profile::EXACT
+    });
+    g.pick(Opt::Activate {
+        slot: land,
+        ability: beryl_card::ObjectAbility::Own(beryl_card::AbilityIx::new(0)),
+    });
+    assert!(tapped(&g, land));
+    assert_eq!(g.s.player(g.me).mana()[ManaColor::Green], 0);
+}
+
 /// 200 seeded boards mixing Mana Reflection, Reflecting Pool, Mana Crypt, Skycloud Expanse,
 /// Tundra, Island, Mana Flare, and tapped/opponent lands agree between `Funds`, `mana::plans`,
 /// `mana::pay`, `manual_options`/`manual_pay`, and `reference_sequences`.

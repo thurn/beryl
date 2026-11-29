@@ -441,6 +441,10 @@ pub(super) fn activation_on<L: Layout>(
     if super::reference_spends_as_any_color(s, t, s.controller(slot), slot) {
         price = price.as_any_color();
     }
+    // A mana ability that produces nothing triggers no additions (see CR 106.12a).
+    if own_terms.is_empty() {
+        return Some(Activation::of(price, &[]));
+    }
     let restricted = a.spend().is_some();
     if type_produced == 0 {
         return Some(Activation::of_split(
@@ -496,12 +500,10 @@ pub(super) fn activation_on<L: Layout>(
         for &(kinds, amount, _) in extra_terms {
             unres.extend(std::iter::repeat_n(kinds, usize::from(amount)));
         }
-        if produced_mask != 0 {
-            unres.extend(std::iter::repeat_n(
-                produced_mask,
-                usize::from(type_produced),
-            ));
-        }
+        unres.extend(std::iter::repeat_n(
+            produced_mask,
+            usize::from(type_produced),
+        ));
         let pair = (unres, res);
         if !result_makes.contains(&pair) {
             result_makes.push(pair);

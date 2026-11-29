@@ -483,9 +483,10 @@ fn activate_multi_mana<L: Layout>(
         let added = s.add_mana(player, source, kind, scaled)?;
         sink.note_from(source, added);
     }
-    if has_changes {
+    // Both kinds of triggered additions require the ability to produce mana (see CR 106.12a).
+    if has_changes && produced_mask != 0 {
         super::changes::add_extra(s, sink, permanent, player, changes.fixed)?;
-        if changes.type_produced > 0 && produced_mask != 0 {
+        if changes.type_produced > 0 {
             if produced_mask.is_power_of_two() {
                 let kind = ManaColor::ALL[lowest_kind(produced_mask)];
                 let added = s.add_mana(player, source, kind, changes.type_produced)?;

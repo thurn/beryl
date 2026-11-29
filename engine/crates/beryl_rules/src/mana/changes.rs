@@ -153,8 +153,11 @@ pub(super) fn matches_any<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot)
 /// all live mana-changing effects and permanent abilities when `slot` is tapped for mana
 /// ([CR 106.12]): "To 'tap [a permanent] for mana' is to activate a mana ability of that
 /// permanent that includes the {T} symbol in its activation cost."
+/// Under [CR 106.12a], a matching ability "triggers whenever such a mana ability resolves and
+/// produces mana or the specified type of mana."
 ///
 /// [CR 106.12]: https://yawgatog.com/resources/magic-rules/#R10612
+/// [CR 106.12a]: https://yawgatog.com/resources/magic-rules/#R10612a
 #[cold]
 #[inline(never)]
 pub(super) fn matching<L: Layout>(

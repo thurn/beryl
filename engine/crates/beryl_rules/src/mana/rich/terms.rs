@@ -62,14 +62,11 @@ impl RichActivation {
     }
 
     pub(in crate::mana) fn total_mana(&self) -> u32 {
-        let own: u32 = self.own_terms().iter().map(|t| u32::from(t.amount)).sum();
-        let extra: u32 = self.extra_terms().iter().map(|t| u32::from(t.amount)).sum();
-        own + extra
-            + if own > 0 {
-                u32::from(self.type_produced)
-            } else {
-                0
-            }
+        self.terms()
+            .iter()
+            .map(|t| u32::from(t.amount))
+            .sum::<u32>()
+            + u32::from(self.type_produced)
     }
 
     /// Calls `f` with each concrete `[u8; KINDS]` color assignment this activation can produce.
@@ -286,10 +283,8 @@ fn collect_extra<L: Layout>(
         else {
             continue;
         };
-        if act.total_mana() > 0 {
-            has_restricted |= restricted;
-            activations.push(act);
-        }
+        has_restricted |= restricted;
+        activations.push(act);
     }
     if activations.is_empty() {
         return Ok(false);
@@ -385,6 +380,10 @@ fn eval_activation<L: Layout>(
             };
             count += 1;
         }
+    }
+    // An activation that makes no mana contributes no triggered additions (see CR 106.12a).
+    if count == 0 {
+        return Ok(None);
     }
     let own_term_count = count;
     let type_produced = if tapped {

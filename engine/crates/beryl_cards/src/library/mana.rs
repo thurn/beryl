@@ -344,6 +344,23 @@ pub const WILD_GROWTH: &[Scenario] = &[
             THEM.controls(props::VANILLA.card, 1),
             THEM.tapped(names::ISLAND, 1),
         ]),
+    Scenario::new("A lone Reflecting Pool enchanted by Wild Growth cannot pay {G}")
+        .interaction(&[names::REFLECTING_POOL])
+        .battlefield(P0, &[names::FOREST])
+        .hand(P0, &[names::WILD_GROWTH])
+        .battlefield(P1, &[names::REFLECTING_POOL])
+        .hand(P1, &[names::WILD_GROWTH])
+        .actions(&[
+            ME.casts(names::WILD_GROWTH),
+            ME.targets(names::REFLECTING_POOL),
+            Resolve,
+            advance_to(2, TurnStep::PrecombatMain),
+            // The Pool's controller can pass or play the Island they drew.
+            THEM.deciding(DecisionKind::Priority, 2),
+            THEM.has(Zone::Hand, names::WILD_GROWTH, 1),
+            THEM.tapped(names::REFLECTING_POOL, 0),
+            THEM.mana(ManaColor::Green, 0),
+        ]),
 ];
 
 /// Mana-multiplying replacement effects (CR 106.12b): Mana Reflection multiplies the tapped
