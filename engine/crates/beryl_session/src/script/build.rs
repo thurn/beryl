@@ -533,13 +533,7 @@ impl<'a> Builder<'a> {
         let stays = self.after.stack.iter().any(|e| e.subject() == subject);
         if controller == Side::Opponent && !stays {
             self.open = false;
-            self.emit(
-                Act::Dwell {
-                    subject,
-                    loss: None,
-                },
-                None,
-            );
+            self.emit(Act::Dwell { subject }, None);
             self.open = false;
         }
     }

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::{Arrow, Mark, Span, Subject, Verb};
 use crate::protocol::ObjectId;
 use crate::protocol::{
-    CardHandling, Counter, LossReason, Mana, ManaPool, NamedCounter, ObjectView, Side, StackItem,
+    CardHandling, Counter, Mana, ManaPool, NamedCounter, ObjectView, Side, StackItem,
     Step as TurnStep, TablePhase, Why, ZoneName, ZoneRef,
 };
 
@@ -108,13 +108,9 @@ pub enum Act {
     Showcase {
         object: ObjectView,
     },
-    /// The spell or ability is left to be read, or the table, as a game ends, with the player
-    /// who lost as its subject and the reason they lost where there is one (Arena's
-    /// `Bucket_Avatar.DeathVFX_*` differ by it).
+    /// The spell or ability is left to be read.
     Dwell {
         subject: Subject,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        loss: Option<LossReason>,
     },
     /// A resolving spell or ability affected a permanent. The step's cause names the source.
     Affect {

@@ -449,7 +449,6 @@ fn a_spell_left_to_be_read_is_focused_for_its_step() {
         .expect("a spell on the stack");
     let read = Act::Dwell {
         subject: Subject::Object { slot: spell },
-        loss: None,
     };
     let (mut client, steps) = client(scripted(vec![vec![read]], |_| {}));
     let (from, to) = steps[0];
@@ -464,60 +463,6 @@ fn a_spell_left_to_be_read_is_focused_for_its_step() {
     assert!(focused(client.frame(from)), "from its step's start");
     assert!(focused(client.frame(to - 1)), "until its end");
     assert!(!focused(client.frame(to)), "and no longer");
-}
-
-#[test]
-fn the_result_flare_waits_for_the_game_ending_dwell() {
-    use beryl_protocol::protocol::{LossReason, OutcomeView, Status};
-    use kit_base::data::effect::Vfx;
-    use kit_ui::input::Tier;
-
-    let dwell = Act::Dwell {
-        subject: Subject::Player { player: Side::You },
-        loss: Some(LossReason::Life),
-    };
-    let [start, after] = scripted(vec![vec![dwell]], |update| {
-        update.view.status = Status::Over {
-            outcome: OutcomeView::Win {
-                winner: Side::Opponent,
-                reason: LossReason::Life,
-                by: None,
-            },
-        };
-    });
-    let mut messages = vec![
-        FixtureMessage::game_update(&start),
-        FixtureMessage::game_update(&after),
-    ];
-    messages.insert(0, fixture_message(&messages, TokenMakers::NONE));
-    let mut page = Page::new(
-        crate::test_data::data(),
-        Recording(messages).into(),
-        Side::You,
-        Size {
-            width: WIDTH,
-            height: HEIGHT,
-        },
-    )
-    .unwrap()
-    .with_tier(Tier::Enhanced);
-    let dwell = page.steps().pop().expect("the game-ending dwell");
-    // Generic interface checks do not distinguish a result flare from other visible effects.
-    page.seek(&Moment::At(Duration(dwell.middle))).unwrap();
-    assert!(
-        !page
-            .frame()
-            .draws
-            .iter()
-            .any(|draw| draw.is_vfx() && draw.uv[0] == Vfx::ResultBanner as u16)
-    );
-    page.seek(&Moment::At(Duration(dwell.to + MS))).unwrap();
-    assert!(
-        page.frame()
-            .draws
-            .iter()
-            .any(|draw| draw.is_vfx() && draw.uv[0] == Vfx::ResultBanner as u16)
-    );
 }
 
 /// Each kind of notice fades as the web stage's does (`.stage-notice` in

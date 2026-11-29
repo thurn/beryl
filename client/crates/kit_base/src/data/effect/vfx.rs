@@ -133,9 +133,6 @@ pub enum Vfx {
     ChoiceFlash = 47,
     /// Cool haze and motes around a spell copy on the stack.
     StackCopy = 48,
-    /// A player's avatar bursting as they lose, with a blue style for an empty library
-    /// (`Bucket_Avatar.DeathVFX_*`).
-    Defeat = 49,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

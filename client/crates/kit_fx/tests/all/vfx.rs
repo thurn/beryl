@@ -387,22 +387,6 @@ fn effect_draws(name: &str, json: &str, tier: Tier, amount: Option<u32>) -> Vec<
 }
 
 #[test]
-fn the_cause_of_a_loss_picks_the_look_of_the_defeat_burst() {
-    // The loss reason selects the generic or empty-library burst.
-    let defeat = include_str!("../../../../../data/client/effects/defeat.json");
-    for (amount, style) in [(0, 0), (1, 1)] {
-        let draws = effect_draws("defeat", defeat, Tier::Enhanced, Some(amount));
-        let vfx: Vec<_> = draws.iter().filter(|draw| draw.is_vfx()).collect();
-        assert_eq!(vfx.len(), 1, "one defeat burst for cause {amount}");
-        assert_eq!(vfx[0].uv[0], Vfx::Defeat as u16);
-        assert_eq!(vfx[0].uv[3], style, "the look for cause {amount}");
-        let baseline = effect_draws("defeat", defeat, Tier::Baseline, Some(amount));
-        assert!(!baseline.is_empty(), "Baseline bursts for cause {amount}");
-        assert!(baseline.iter().all(|draw| !draw.is_vfx()));
-    }
-}
-
-#[test]
 fn the_life_gained_picks_the_size_of_the_rising_ring() {
     // Arena's `ALT_LifeChange` `LifeGainVfx`: a small, a medium and a large look by the gain.
     let gain = include_str!("../../../../../data/client/effects/gain.json");

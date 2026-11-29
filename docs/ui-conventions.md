@@ -1154,8 +1154,7 @@ plays that timing. `just client check` checks the motion in a recording, and
   before it resolves. After the play that ends a game the table stays in view
   about 3 s, the loser's avatar bursting for the first half of it, before the
   result covers it (pE4XSNi-nZc 22:00.4, pE4XSNi-nZc 23:22.5, IEXcjBn3BXk
-  38:37.0). Beryl: 800 ms, in place. Effects: defeat as it begins (game's end),
-  defeat-library as it begins (game's end).
+  38:37.0). Beryl: 800 ms, in place.
 - **announce.** A notice passes over the table: the turn banner, the pill that
   says what a scry did, the pill beside a library that names the end of it the
   opponent chose for a card, a coin tossed. Play goes on under the banner and
@@ -1444,18 +1443,6 @@ says what a player may do; an effect says what just happened, and is gone.
   11:50.87–11:52.12); sacrifice overlaps the departure (WMK0KcVqdS8
   12:46.3–12:47.8). Baseline uses a burst. Drawn over its card. Beryl: 750 ms,
   linear.
-- **defeat-library.** Blue sparks burst over the empty library when its player
-  loses after a failed draw. Baseline uses a blue burst. The appearance is
-  inferred from Arena’s empty-library prefab rather than confirmed in footage.
-  Drawn over its card. Beryl: 1500 ms, linear.
-- **defeat.** As a player loses the game, their avatar flashes red and scatters
-  fragments during the game-ending dwell. A loss from drawing from an empty
-  library uses blue sparks at the avatar and library. Baseline uses a red burst
-  and ring at the avatar and a blue burst at the library. Drawn over its card.
-  The avatar flashes red and throws fragments outward before the result overlay.
-  The empty-library avatar and library prefabs contain blue sparks; their
-  appearance in play has not been confirmed (UrGalw_f35w 38:03.7). Beryl: 1500
-  ms, linear.
 
 ## Marks
 

@@ -83,23 +83,6 @@ impl Scene<'_> {
     /// colors and player-anchor sizing resolved at `ago == 0`.
     #[must_use]
     pub fn effect_reach(&self, target: kit_frame::frame::EffectTarget, ago: u64) -> Option<Reach> {
-        let side = match target {
-            kit_frame::frame::EffectTarget::Label("your-library") => Some(Side::You),
-            kit_frame::frame::EffectTarget::Label("opponent-library") => Some(Side::Opponent),
-            _ => None,
-        };
-        if let Some(side) = side {
-            let table = self.table();
-            let side = (!table.layout().shape.is_shared()).then_some(side);
-            let pose = table.pile_top_pose(side, beryl_protocol::protocol::ZoneName::Library, 0);
-            return Some(Reach {
-                pose,
-                half: table.camera().data.card.size() * 0.5 * pose.scale,
-                colors: kit_base::data::effect::SubjectColors::NONE,
-                settle: kit_base::data::effect::SettleKind::Small,
-                mythic: false,
-            });
-        }
         let subject = game_table::effect::subject(target)?;
         let mut reach = self.reach_before(subject, ago)?;
         if ago == 0 {

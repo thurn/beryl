@@ -538,13 +538,7 @@ fn the_table_sets_and_the_stage_dwells_and_announces() {
         }),
         "set a3 at #6"
     );
-    assert_eq!(
-        line(Act::Dwell {
-            subject: object(7),
-            loss: None
-        }),
-        "dwell #7"
-    );
+    assert_eq!(line(Act::Dwell { subject: object(7) }), "dwell #7");
     let announce = |notice| line(Act::Announce { notice });
     assert_eq!(
         announce(Notice::Turn {

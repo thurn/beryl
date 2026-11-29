@@ -522,13 +522,9 @@ fn a_land_played_is_quick_and_lands_with_no_flash() {
 /// card's record changing is no case.
 #[test]
 fn the_end_of_a_game_is_left_longer_than_a_spell_to_be_read() {
-    let read = alone(&Act::Dwell {
-        subject: object(1),
-        loss: None,
-    });
+    let read = alone(&Act::Dwell { subject: object(1) });
     let ended = alone(&Act::Dwell {
         subject: player(Side::You),
-        loss: None,
     });
     assert!(read.duration > 0.0);
     assert!(ended.duration > read.duration);
