@@ -240,6 +240,10 @@ impl Ctx {
             ));
             return clauses;
         }
+        if let Some(mut clauses) = self.revealed_hand_discard(effects) {
+            clauses.extend(self.sequence(&effects[3..]));
+            return clauses;
+        }
         if let Some(clause) = self.chosen_sacrifice(effects) {
             return vec![clause];
         }
@@ -330,6 +334,49 @@ impl Ctx {
                 super::filters::zone_name(zone)
             )
         }))
+    }
+
+    /// A player reveals their hand, then someone chooses a card from it for them to discard.
+    fn revealed_hand_discard(&mut self, effects: &[Effect]) -> Option<Vec<String>> {
+        let [
+            Effect::Reveal(Objects::InZoneOf {
+                zone: Zone::Hand,
+                players,
+                filter: crate::Filter::Any,
+            }),
+            Effect::Choose {
+                player,
+                among:
+                    Objects::InZoneOf {
+                        zone: Zone::Hand,
+                        players: from,
+                        filter,
+                    },
+                optional,
+                hidden: false,
+                ..
+            },
+            Effect::DiscardCards(Objects::Those),
+            ..,
+        ] = effects
+        else {
+            return None;
+        };
+        if players != from {
+            return None;
+        }
+        let reveal = self.clause(**players, ("reveal", "reveals"), |c| {
+            format!("{} hand", c.possessive(**players))
+        });
+        self.may |= optional;
+        let choose = self.stated(*player, ("choose", "chooses"), |c| {
+            let kind = Kind::Card(Some(Zone::Hand));
+            format!("{} from it", c.noun(*filter, kind).indefinite(kind))
+        });
+        self.plural = false;
+        self.those_named = None;
+        let discard = self.discard_named(Objects::Those, Some(**players));
+        Some(vec![reveal, choose, discard])
     }
 
     /// A player chooses a card from their own hand to exile.
@@ -617,6 +664,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::Search { player, .. }
         | Effect::Draw { player, .. }
         | Effect::Discard { player, .. }
+        | Effect::DiscardUpTo { player, .. }
         | Effect::Mill { player, .. }
         | Effect::Scry { player, .. }
         | Effect::GainLife { player, .. }
@@ -665,6 +713,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::Meld(_)
         | Effect::Flip(_)
         | Effect::Reveal(_)
+        | Effect::DiscardCards(_)
         | Effect::PutIntoLibrary { .. }
         | Effect::Explore(_)
         | Effect::Mutate(_)

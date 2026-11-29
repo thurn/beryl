@@ -405,8 +405,10 @@ impl Objects {
     /// Whether what is picked answers the prompt.
     fn ready(&self) -> bool {
         let picked = self.picked.len();
+        // An optional discard offers both Submit 0 and Decline.
+        let optional_discard = self.purpose == Purpose::Discard && self.ends;
         let enough = (usize::from(self.least)..=usize::from(self.most)).contains(&picked)
-            && (picked > 0 || !self.declines() || self.submits_none());
+            && (picked > 0 || !self.declines() || self.submits_none() || optional_discard);
         enough || self.alone()
     }
 

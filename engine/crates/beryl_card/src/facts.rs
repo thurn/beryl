@@ -146,6 +146,8 @@ impl Effect {
             | Effect::Search { .. }
             | Effect::Draw { .. }
             | Effect::Discard { .. }
+            | Effect::DiscardCards(_)
+            | Effect::DiscardUpTo { .. }
             | Effect::Mill { .. }
             | Effect::Scry { .. }
             | Effect::Explore(_)

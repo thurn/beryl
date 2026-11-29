@@ -560,3 +560,49 @@ fn a_changed_land_type_says_its_own_plural() {
         "When you control no Swamps, sacrifice this creature."
     );
 }
+
+#[test]
+fn a_revealed_hand_choice_and_discard_render_as_separate_sentences() {
+    use crate::Zone;
+    use crate::effect::build::{
+        cards_in, choose, discard_cards, hand_of, nonland, reveal, target_player,
+    };
+    use crate::prompt::{Prompt, Purpose};
+
+    static EFFECT: Effect = sequence(&[
+        reveal(hand_of(&target_player())),
+        choose(
+            you(),
+            cards_in(Zone::Hand, &target_player(), nonland()),
+            Prompt::new(Purpose::Choose).most(1),
+        ),
+        discard_cards(those()),
+    ]);
+    static SPELL: Ability = Ability::spell()
+        .target(&TargetSpec::opponent())
+        .effect(&EFFECT);
+    assert_eq!(
+        render_ability(&SPELL),
+        "Target opponent reveals their hand. You choose a nonland card from it. That player discards that card."
+    );
+}
+
+#[test]
+fn an_optional_discard_is_rendered_with_its_maximum_and_the_draw_uses_that_many() {
+    use crate::effect::build::{discard_up_to, if_you_do, that_many};
+
+    static EFFECT: Effect = sequence(&[
+        discard_up_to(you(), 2),
+        if_then(
+            if_you_do(),
+            &Effect::Draw {
+                player: you(),
+                count: that_many(),
+            },
+        ),
+    ]);
+    assert_eq!(
+        render_ability(&Ability::spell().effect(&EFFECT)),
+        "You may discard up to two cards. If you do, draw that many cards."
+    );
+}

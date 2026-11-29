@@ -213,6 +213,19 @@ pub const fn discard(player: Players, count: u8) -> Effect {
     }
 }
 
+/// [`Effect::DiscardCards`]: the owners of the chosen cards discard them.
+pub const fn discard_cards(cards: Objects) -> Effect {
+    Effect::DiscardCards(cards)
+}
+
+/// [`Effect::DiscardUpTo`]: "[player] may discard up to [count] cards".
+pub const fn discard_up_to(player: Players, count: u8) -> Effect {
+    Effect::DiscardUpTo {
+        player,
+        count: Amount::Fixed(count),
+    }
+}
+
 /// [`Effect::Mill`]: "[player] mills [count] cards".
 pub const fn mill(player: Players, count: u8) -> Effect {
     Effect::Mill {

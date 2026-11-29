@@ -2,7 +2,7 @@
 //!
 //! Implements: CR 701.9
 
-use beryl_card::{Amount, Players};
+use beryl_card::{Amount, Objects, Players};
 
 use crate::bitboard::Bitboard;
 use crate::card::{Prompt, Purpose, Stop};
@@ -126,4 +126,52 @@ pub(crate) fn instruction<L: Layout>(
         discarded |= discard_cards(game, resolution, player, count)?;
     }
     Ok(Outcome::acted_on(discarded))
+}
+
+/// The owners discard the named cards from their hands (CR 701.9a).
+#[cold]
+#[inline(never)]
+pub(crate) fn named_instruction<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    cards: Objects,
+) -> Result<Outcome<L>, Stop> {
+    let state = run.state();
+    let cards = run.scene().objects(cards) & state.in_zone(Zone::Hand);
+    let discarded = cards.filter(|slot| state.card_in(state.object_ref(slot), Hand).is_some());
+    discard_batch(run, discarded)
+}
+
+/// The player may discard up to the given number of cards of their choice (CR 701.9b).
+/// Each pick can end the selection. The chosen cards are discarded together (CR 701.9a).
+#[cold]
+#[inline(never)]
+pub(crate) fn up_to_instruction<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    players: Players,
+    count: Amount,
+) -> Result<Outcome<L>, Stop> {
+    let count = run.scene().byte_amount(count)?;
+    let prompt = Prompt::new(Purpose::Discard).count(count).most(count);
+    let mut chosen = Bitboard::EMPTY;
+    // See CR 101.4: the players make their choices in turn order, then "the actions happen
+    // simultaneously."
+    for player in run.in_turn_order(players) {
+        let (game, resolution) = run.resolving();
+        let hand = game.state.cards_in(player, Hand).slots();
+        chosen |= choices::pick_up_to(game, resolution, player, hand, 0, count, prompt)?;
+    }
+    discard_batch(run, chosen)
+}
+
+/// Moves the chosen hand cards as one discard (CR 701.9a). The shared-zone move records each
+/// card's own discarder before it enters the shared graveyard.
+fn discard_batch<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    cards: Bitboard<L::Slot>,
+) -> Result<Outcome<L>, Stop> {
+    if !cards.is_empty() {
+        let you = run.you();
+        zones::move_all_by(run.game(), you, cards, Zone::Graveyard, Reason::Discard)?;
+    }
+    Ok(Outcome::acted_on(cards))
 }

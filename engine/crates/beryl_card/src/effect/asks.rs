@@ -16,6 +16,7 @@ impl Effect {
             Effect::May { .. }
             | Effect::Unless { .. }
             | Effect::Discard { .. }
+            | Effect::DiscardUpTo { .. }
             | Effect::Scry { .. }
             | Effect::Explore(_)
             // Over or under is chosen as it resolves.
@@ -78,6 +79,7 @@ impl Effect {
             | Effect::PhaseOut(_)
             | Effect::SetPrepared { .. }
             | Effect::Exile(_)
+            | Effect::DiscardCards(_)
             | Effect::ExileUntilThisLeaves(_)
             | Effect::ExileLinked(_)
             | Effect::Sacrifice(_)
@@ -178,6 +180,7 @@ impl Effect {
             | Effect::PhaseOut(_)
             | Effect::SetPrepared { .. }
             | Effect::Exile(_)
+            | Effect::DiscardCards(_)
             | Effect::ExileUntilThisLeaves(_)
             | Effect::ExileLinked(_)
             | Effect::Sacrifice(_)
@@ -201,6 +204,7 @@ impl Effect {
             | Effect::Search { .. }
             | Effect::Draw { .. }
             | Effect::Discard { .. }
+            | Effect::DiscardUpTo { .. }
             | Effect::Mill { .. }
             | Effect::Scry { .. }
             | Effect::Explore(_)

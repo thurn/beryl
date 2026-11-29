@@ -735,6 +735,12 @@ pub enum Effect {
     Wish { filter: Filter },
     /// Makes the selected permanents prepared or unprepared (see CR 723.3a–b).
     SetPrepared { objects: Objects, prepared: bool },
+    /// The owners of the named cards discard them if they are still in their hands
+    /// ([CR 701.9a](https://yawgatog.com/resources/magic-rules/#R7019a)): "To discard a card,
+    /// move it from its owner's hand to that player's graveyard."
+    DiscardCards(Objects),
+    /// "[Player] may discard up to [count] cards", of that player's choice (see CR 701.9b).
+    DiscardUpTo { player: Players, count: Amount },
 }
 
 impl Effect {

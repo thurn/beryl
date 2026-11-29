@@ -248,19 +248,22 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
             2 => "Choose Two",
             _ => "Choose {most}",
         }),
-        // "Discard a card." (`3sEoP_s4DQE 39:01.5`, `0VsYGs88NXA 45:18.0`), "Discard two
-        // cards." (`5UHzpVvUkfI 27:36.5`, `SswBO8aOOgc 36:37.0`). One card in place of them
-        // all is two screens in Arena, "Discard a basic land card?" with Decline
-        // (`UrGalw_f35w 21:13.5`, 26:44.5) and then the cards: Beryl folds them (UI
-        // Conventions, exception 3), and words the one prompt from both.
+        // "Discard up to two cards?" with "Decline" and "Submit 0" (`GMOLhMTuijg 6:26.0`).
+        Purpose::Discard if prompt.count != 0 => Wording {
+            decline: DECLINE,
+            ..picks(match most {
+                1 => "Discard up to one card?",
+                _ => "Discard up to {most:words} cards?",
+            })
+        },
+        // Exact (`3sEoP_s4DQE 39:01.5`); basic land (`UrGalw_f35w 21:13.5`, UI exception 3).
         Purpose::Discard => picks(match (part, most) {
             (Part::Instead, _) => "Discard a basic land card or {most:words} cards.",
             (_, 0 | 1) => "Discard a card.",
             _ => "Discard {most:words} cards.",
         }),
-        // Composed: no discard to hand size is in the recordings. A number the game works
-        // out is written in figures ("Discard 2 cards.", `WCknTZNbraE 24:09.0`; "Discard 3
-        // cards.", `sMpAJ0HKDdg 36:38.5`).
+        // Composed: no cleanup discard is recorded. Arena uses figures for calculated counts
+        // ("Discard 2 cards.", `WCknTZNbraE 24:09.0`; "Discard 3 cards.", `sMpAJ0HKDdg 36:38.5`).
         Purpose::Cleanup => picks(match most {
             0 | 1 => "Discard a card.",
             _ => "Discard {most} cards.",

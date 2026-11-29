@@ -15,6 +15,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         }
         | Effect::Destroy { objects, .. }
         | Effect::Exile(objects)
+        | Effect::DiscardCards(objects)
         | Effect::ExileUntilThisLeaves(objects)
         | Effect::ExileLinked(objects)
         | Effect::Sacrifice(objects)
@@ -54,6 +55,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::Search { .. }
         | Effect::Draw { .. }
         | Effect::Discard { .. }
+        | Effect::DiscardUpTo { .. }
         | Effect::Mill { .. }
         | Effect::Scry { .. }
         | Effect::Explore(_)

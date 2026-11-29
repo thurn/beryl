@@ -99,6 +99,8 @@ impl Effect {
             | Effect::Wish { .. }
             | Effect::Draw { .. }
             | Effect::Discard { .. }
+            | Effect::DiscardCards(_)
+            | Effect::DiscardUpTo { .. }
             | Effect::Mill { .. }
             | Effect::Scry { .. }
             | Effect::Explore(_)

@@ -174,6 +174,10 @@ impl<L: Layout> Run<'_, '_, L> {
             Effect::Wish { filter } => zones::outside::wish(self, filter)?,
             Effect::Draw { player, count } => drawing::instruction(self, player, count)?,
             Effect::Discard { player, count } => discard::instruction(self, player, count)?,
+            Effect::DiscardCards(cards) => discard::named_instruction(self, cards)?,
+            Effect::DiscardUpTo { player, count } => {
+                discard::up_to_instruction(self, player, count)?
+            }
             Effect::Mill { player, count } => mill::instruction(self, player, count)?,
             Effect::Scry { player, count } => scry::instruction(self, player, count)?,
             Effect::Explore(objects) => explore::instruction(self, objects)?,
@@ -321,6 +325,8 @@ pub(super) fn at_once(effect: &Effect) -> bool {
             | Effect::PutIntoLibrary { .. }
             | Effect::ShuffleInto { .. }
             | Effect::Discard { .. }
+            | Effect::DiscardCards(_)
+            | Effect::DiscardUpTo { .. }
             | Effect::Mill { .. }
             | Effect::DealDamage { .. }
             | Effect::GainLife { .. }

@@ -21,6 +21,7 @@ mod companion;
 mod convoke;
 mod counter_replacements;
 mod delayed;
+mod discard;
 mod effects;
 mod entering;
 mod entering_together;

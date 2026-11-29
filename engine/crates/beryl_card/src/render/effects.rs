@@ -173,6 +173,8 @@ impl Ctx {
             // What a player gets, loses or counts out.
             Effect::Draw { player, count } => vec![self.cards(player, ("draw", "draws"), count)],
             Effect::Discard { player, count } => self.discard(player, count),
+            Effect::DiscardCards(cards) => vec![self.discard_named(cards, None)],
+            Effect::DiscardUpTo { player, count } => self.discard_up_to(player, count),
             Effect::Mill { player, count } => {
                 let clause = self.cards(player, ("mill", "mills"), count);
                 self.done_this_way = Some("milled");

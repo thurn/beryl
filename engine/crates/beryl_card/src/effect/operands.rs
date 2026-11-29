@@ -170,6 +170,7 @@ impl Effect {
             | Effect::PhaseOut(objects)
             | Effect::SetPrepared { objects, .. }
             | Effect::Exile(objects)
+            | Effect::DiscardCards(objects)
             | Effect::ExileUntilThisLeaves(objects)
             | Effect::ExileLinked(objects)
             | Effect::Sacrifice(objects)
@@ -205,6 +206,7 @@ impl Effect {
             },
             Effect::Draw { player, count }
             | Effect::Discard { player, count }
+            | Effect::DiscardUpTo { player, count }
             | Effect::Mill { player, count }
             | Effect::Scry { player, count }
             | Effect::PutBack { player, count }

@@ -205,6 +205,7 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
         Effect::PhaseOut(o) => objects_of(o, Effect::PhaseOut, &mut add),
         Effect::SetPrepared { objects, prepared } => preparation(objects, prepared, &mut add),
         Effect::Exile(o) => objects_of(o, Effect::Exile, &mut add),
+        Effect::DiscardCards(o) => objects_of(o, Effect::DiscardCards, &mut add),
         Effect::ExileUntilThisLeaves(o) => objects_of(o, Effect::ExileUntilThisLeaves, &mut add),
         Effect::Sacrifice(o) => objects_of(o, Effect::Sacrifice, &mut add),
         Effect::ReturnToHand(o) => objects_of(o, Effect::ReturnToHand, &mut add),
@@ -383,6 +384,14 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                 player,
                 count,
                 |player, count| Effect::Draw { player, count },
+                &mut add,
+            );
+        }
+        Effect::DiscardUpTo { player, count } => {
+            player_count(
+                player,
+                count,
+                |player, count| Effect::DiscardUpTo { player, count },
                 &mut add,
             );
         }

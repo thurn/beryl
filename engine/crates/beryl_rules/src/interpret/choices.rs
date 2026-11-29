@@ -468,6 +468,9 @@ pub(crate) fn may_instruction<L: Layout>(
     player: Players,
     effect: &'static Effect,
 ) -> Flow {
+    let Some(player) = run.one(player) else {
+        return run.carry_out_or_nothing(None);
+    };
     // A search's question names what it finds ("Search your library for an artifact card
     // with mana value 1 or less?").
     let mut described = Filter::Any;
@@ -527,6 +530,8 @@ pub(crate) fn may_instruction<L: Layout>(
         | Effect::Fateseal { .. }
         | Effect::Draw { .. }
         | Effect::Discard { .. }
+        | Effect::DiscardCards(_)
+        | Effect::DiscardUpTo { .. }
         | Effect::Mill { .. }
         | Effect::Scry { .. }
         | Effect::Explore(_)
@@ -572,16 +577,15 @@ pub(crate) fn may_instruction<L: Layout>(
         | Effect::ExtraTurn(..)
         | Effect::Wish { .. } => (MAY, Bitboard::EMPTY),
     };
-    let agreed = match run.one(player) {
-        Some(player) => {
-            let (game, resolution) = run.resolving();
-            resolution.described_by(described, |resolution| {
-                yes_no(game, resolution, player, prompt, about)
-            })?
-        }
-        None => false,
-    };
-    run.carry_out_or_nothing(agreed.then_some(effect))
+    let (game, resolution) = run.resolving();
+    let agreed = resolution.described_by(described, |resolution| {
+        yes_no(game, resolution, player, prompt, about)
+    })?;
+    if agreed {
+        run.carry_out(effect)
+    } else {
+        run.carry_out_or_nothing(None)
+    }
 }
 
 /// Asks `player` for one of `candidates`, cards of a hidden zone of theirs, or for none

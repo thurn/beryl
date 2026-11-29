@@ -1,0 +1,170 @@
+//! Discarding a card chosen by another player, and choosing how many to discard.
+
+use beryl_card::effect::build::{
+    cards_in, choose, discard_cards, discard_up_to, each_player, gain_life, hand_of, if_then,
+    if_you_do, nonland, reveal, sequence, target_player, that_many, those, you,
+};
+
+use super::cast::{Game, cast, index_of};
+use super::{LAND, SPELL_A, SPELL_B};
+use crate::card::{Ability, CardDef, Effect, Face, Prompt, Purpose, TargetSpec, Trigger, Types};
+use crate::state::Zone;
+use crate::{CardTable, Choice, DecisionKind, Decklist, Opt, Profile};
+
+static HAND_ATTACK: CardDef = beryl_card::definition::card(
+    "Test Hand Attack",
+    &[Face::EMPTY
+        .types(Types::SORCERY)
+        .abilities(&[Ability::spell()
+            .target(&TargetSpec::opponent())
+            .effect(&sequence(&[
+                reveal(hand_of(&target_player())),
+                choose(
+                    you(),
+                    cards_in(Zone::Hand, &target_player(), nonland()),
+                    Prompt::new(Purpose::Choose).most(1),
+                ),
+                discard_cards(those()),
+                gain_life(you(), 1),
+            ]))])],
+);
+
+static LOOT: CardDef = beryl_card::definition::card(
+    "Test Optional Discard",
+    &[Face::EMPTY
+        .types(Types::SORCERY)
+        .abilities(&[Ability::spell().effect(&sequence(&[
+            discard_up_to(you(), 2),
+            if_then(
+                if_you_do(),
+                &sequence(&[
+                    Effect::Draw {
+                        player: you(),
+                        count: that_many(),
+                    },
+                    gain_life(you(), 1),
+                ]),
+            ),
+        ]))])],
+);
+
+static WATCHER: CardDef = beryl_card::definition::card(
+    "Test Discard Watcher",
+    &[Face::EMPTY
+        .types(Types::ENCHANTMENT)
+        .abilities(&[
+            Ability::triggered(&Trigger::discards(each_player())).effect(&gain_life(you(), 2))
+        ])],
+);
+
+static CARDS: CardTable =
+    CardTable::new(&[&LAND, &SPELL_A, &SPELL_B, &HAND_ATTACK, &LOOT, &WATCHER]);
+const DECK: &Decklist = &[
+    (12, LAND.name),
+    (1, SPELL_A.name),
+    (1, SPELL_B.name),
+    (1, HAND_ATTACK.name),
+    (1, LOOT.name),
+    (1, WATCHER.name),
+];
+
+#[test]
+fn a_card_the_other_player_chooses_is_discarded_by_its_owner() {
+    let mut game = Game::with(&CARDS, DECK, Profile::EXACT);
+    let (me, them) = (game.me, game.them);
+    game.give(me, WATCHER.name, Zone::Battlefield);
+    let spell = game.give(me, HAND_ATTACK.name, Zone::Hand);
+    let chosen = game.give(them, SPELL_A.name, Zone::Hand);
+    let other = game.give(them, SPELL_B.name, Zone::Hand);
+    let land = game.give(them, LAND.name, Zone::Hand);
+
+    game.pick(cast(spell));
+    game.pass_both();
+    let decision = game.current();
+    assert_eq!(decision.kind, DecisionKind::ChooseObject);
+    assert_eq!(decision.player, me);
+    assert_eq!(decision.len(), 2);
+    game.pick_object(chosen);
+
+    assert_eq!(game.s.object(chosen).zone(), Zone::Graveyard);
+    assert_eq!(game.s.object(other).zone(), Zone::Hand);
+    assert_eq!(game.s.object(land).zone(), Zone::Hand);
+    assert_eq!(game.s.player(me).life(), 21);
+
+    let [trigger] = game.s.stack() else {
+        panic!("expected one discard trigger");
+    };
+    let info = trigger.info().unwrap();
+    assert_eq!(info.player, them);
+    assert_eq!(info.object.unwrap().slot, chosen);
+}
+
+#[test]
+fn no_eligible_card_means_no_discard_and_the_effect_continues() {
+    let mut game = Game::with(&CARDS, DECK, Profile::EXACT);
+    let (me, them) = (game.me, game.them);
+    game.give(me, WATCHER.name, Zone::Battlefield);
+    let spell = game.give(me, HAND_ATTACK.name, Zone::Hand);
+    let land = game.give(them, LAND.name, Zone::Hand);
+    game.pick(cast(spell));
+    game.pass_both();
+    assert!(!game.is_paused());
+    assert!(game.s.stack().is_empty());
+    assert_eq!(game.s.object(land).zone(), Zone::Hand);
+    assert_eq!(game.s.player(me).life(), 21);
+}
+
+#[test]
+fn discarding_up_to_two_draws_the_number_discarded_and_triggers_for_each() {
+    for n in 0..=2 {
+        let mut game = Game::with(&CARDS, DECK, Profile::EXACT);
+        let me = game.me;
+        game.give(me, WATCHER.name, Zone::Battlefield);
+        let spell = game.give(me, LOOT.name, Zone::Hand);
+        let candidates =
+            [SPELL_A.name, SPELL_B.name, LAND.name].map(|name| game.give(me, name, Zone::Hand));
+        let draws: Vec<_> = game.s.library(me).iter().rev().copied().take(2).collect();
+
+        game.pick(cast(spell));
+        game.pass_both();
+        for &card in &candidates[..n] {
+            let decision = game.current();
+            assert_eq!(decision.kind, DecisionKind::ChooseUpTo);
+            assert_eq!(decision.prompt.purpose, Purpose::Discard);
+            assert_eq!(decision.prompt.count, 2);
+            assert!(index_of(&decision, Opt::Done).is_some());
+            game.pick(Opt::Object(card));
+            if game.is_paused() {
+                assert_eq!(game.s.object(card).zone(), Zone::Hand);
+            }
+        }
+        if n < 2 {
+            game.pick(Opt::Done);
+        }
+
+        for (index, card) in candidates.into_iter().enumerate() {
+            let expected = if index < n {
+                Zone::Graveyard
+            } else {
+                Zone::Hand
+            };
+            assert_eq!(game.s.object(card).zone(), expected);
+        }
+        for (index, card) in draws.into_iter().enumerate() {
+            let expected = if index < n { Zone::Hand } else { Zone::Library };
+            assert_eq!(game.s.object(card).zone(), expected);
+        }
+        assert_eq!(game.s.player(me).life(), if n == 0 { 20 } else { 21 });
+        if n == 2 {
+            assert_eq!(game.current().kind, DecisionKind::TriggerOrder);
+            game.choose(Choice(0));
+        }
+        assert_eq!(game.s.stack().len(), n);
+        for &card in &candidates[..n] {
+            assert!(game.s.stack().iter().any(|entry| {
+                let info = entry.info().unwrap();
+                info.player == me && info.object.unwrap().slot == card
+            }));
+        }
+    }
+}

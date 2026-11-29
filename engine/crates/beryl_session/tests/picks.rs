@@ -275,6 +275,72 @@ fn a_pick_of_cards_for_any_purpose_is_answered_by_clicks() {
     }
 }
 
+#[test]
+fn optional_discard_can_submit_zero_or_decline() {
+    use beryl_engine::layout::Queue as _;
+    use beryl_engine::{Layout, OPTIONS, Opt, Slot, Small};
+
+    const HAND: Scenario = Scenario::new("optional discard")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .hand(P0, &[PLAINS, ISLAND])
+        .library(P0, &[PLAINS; 6])
+        .library(P1, &[PLAINS; 6]);
+    let (table, state) = position(&HAND);
+    let hand = state.zone(ZoneKey::Of(Seat::P0, Zone::Hand));
+    let cards: Vec<_> = Slot::all().filter(|&slot| hand.contains(slot)).collect();
+    let mut options = <Small as Layout>::Queue::<Opt, OPTIONS>::default();
+    options.push_bounded(Opt::Done);
+    for &slot in &cards {
+        options.push_bounded(Opt::Object(slot));
+    }
+    let decision = Decision::options(
+        Seat::P0,
+        DecisionKind::ChooseUpTo,
+        options,
+        Prompt::new(Purpose::Discard).count(2).most(2),
+    );
+    let view = asked(&table, &state, &decision);
+    let held = Held::opening(&view, &state, &table, Some(&decision)).unwrap();
+    let prompt = held.view();
+    assert_eq!(prompt.title, "Discard up to two cards?");
+    let ShapeBody::Pick {
+        tray, least, most, ..
+    } = &prompt.body
+    else {
+        panic!("expected a pick");
+    };
+    assert!(tray.is_empty());
+    assert_eq!((*least, *most), (0, 2));
+    for (id, label) in [
+        (ButtonId::Confirm, "Submit 0"),
+        (ButtonId::Decline, "Decline"),
+    ] {
+        let button = prompt
+            .buttons
+            .iter()
+            .find(|button| button.id == id)
+            .unwrap();
+        assert_eq!(button.label, label);
+        assert!(button.enabled);
+        assert!(matches!(
+            held.clone().click(
+                &state,
+                &table,
+                Some(&decision),
+                Click::Button { button: id }
+            ),
+            Clicked::Answers(_)
+        ));
+    }
+    let mut held = held;
+    let on = card(ObjectId(cards[0].num()));
+    assert!(matches!(
+        held.click(&state, &table, Some(&decision), Click::On { on }),
+        Clicked::Changed
+    ));
+    assert_eq!(held.view().buttons[0].label, "Submit 1");
+}
+
 /// The human's turn with Teferi, Hero of Dominaria to +1 and seven lands with different
 /// names, all tapped: more than the five cards a choice in a graveyard or exile picks where
 /// they lie. (The engine offers interchangeable lands with one name once.)

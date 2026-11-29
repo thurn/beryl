@@ -162,7 +162,8 @@ purposes! {
     /// ([CR 701.9b](https://yawgatog.com/resources/magic-rules/#R7019b)): "By default,
     /// effects that cause a player to discard a card allow the affected player to choose
     /// which card to discard." With a [`Part::Instead`], one card of the object set is
-    /// discarded in place of them all.
+    /// discarded in place of them all. With a nonzero [`Prompt::count`], the player may
+    /// discard up to that many cards.
     Discard = "discard" => Pick,
     /// Cards to discard in the cleanup step
     /// ([CR 514.1](https://yawgatog.com/resources/magic-rules/#R5141)): "if the active

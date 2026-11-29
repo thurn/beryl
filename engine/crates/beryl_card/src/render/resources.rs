@@ -25,6 +25,42 @@ impl Ctx {
         vec![clause]
     }
 
+    /// "You may discard up to two cards".
+    pub(super) fn discard_up_to(&mut self, player: Players, count: Amount) -> Vec<String> {
+        self.may = true;
+        let clause = self.clause(player, ("discard", "discards"), |c| {
+            let cards = if count == Amount::Fixed(1) {
+                "one card".to_owned()
+            } else {
+                c.count_of(count, "card", "cards")
+            };
+            format!("up to {cards}")
+        });
+        self.plural = count != Amount::Fixed(1);
+        self.discarded = Some(self.plural);
+        self.those_named = None;
+        vec![clause]
+    }
+
+    /// "That player discards that card" when the choice named the hand's owner.
+    pub(super) fn discard_named(&mut self, cards: Objects, player: Option<Players>) -> String {
+        let plural = self.is_plural(cards);
+        let object = match (cards, self.those_named, plural) {
+            (Objects::Those, None, false) => "that card".to_owned(),
+            (Objects::Those, None, true) => "those cards".to_owned(),
+            _ => self.objects(cards),
+        };
+        let clause = match player {
+            Some(player) => self.clause(player, ("discard", "discards"), |_| object),
+            None if plural => format!("the owners of {object} discard them"),
+            None => format!("the owner of {object} discards it"),
+        };
+        self.plural = plural;
+        self.discarded = Some(plural);
+        self.those_named = None;
+        clause
+    }
+
     /// "Create a 1/1 white Soldier creature token that's tapped and attacking that player or
     /// a planeswalker they control".
     pub(super) fn create_attacking_tokens(

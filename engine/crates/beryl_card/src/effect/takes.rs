@@ -61,6 +61,8 @@ impl Effect {
             | Effect::PreventDamage { .. }
             | Effect::Draw { .. }
             | Effect::Discard { .. }
+            | Effect::DiscardCards(_)
+            | Effect::DiscardUpTo { .. }
             | Effect::Mill { .. }
             | Effect::Scry { .. }
             | Effect::PutBack { .. }
