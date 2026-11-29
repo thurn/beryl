@@ -43,6 +43,11 @@ pub const HIGHLIGHT_SHIMMER_PAD: f32 = 0.14;
 /// Quad padding ratio (fraction of base width added to each side) around a highlight appear pop
 /// (`Vfx::HighlightPop`). Must match `fx/highlight.wgsl`.
 pub const HIGHLIGHT_POP_PAD: f32 = 0.19;
+/// Quad padding ratio around a picked card's burst (`Vfx::SelectBurst`), which throws dust and
+/// smoke farther out than the pop. Must match `fx/highlight.wgsl`.
+pub const SELECT_BURST_PAD: f32 = 0.32;
+/// Duration of a picked card's burst, in nanoseconds (1.1 s).
+pub const SELECT_BURST_NS: u64 = 1_100_000_000;
 /// Duration of the one-shot highlight appear pop, in nanoseconds (400 ms).
 pub const HIGHLIGHT_POP_NS: u64 = 400_000_000;
 

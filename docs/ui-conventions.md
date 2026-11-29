@@ -1381,9 +1381,12 @@ not a mark.
   the highlight's pop again with a cyan-blue palette (highlight type Hover;
   IEXcjBn3BXk 17:59) (IEXcjBn3BXk 17:59.5, IEXcjBn3BXk 19:43.5, UrGalw_f35w
   26:55.0, IEXcjBn3BXk 22:20.5, UrGalw_f35w 19:51.0).
-- **selected.** The player has picked it in the open prompt. A gold outline. A
-  clicked attacker and a chosen blocker turn gold (SswBO8aOOgc 33:30.5,
-  UrGalw_f35w 42:50.0).
+- **selected.** The player has picked it in the open prompt. A gold outline, the
+  brightest frame on the table, that shimmers like the eligible one. When it
+  first appears it throws a flash, 16 dust motes and three blue smoke wisps over
+  1.1 s (Enhanced procedural burst; Baseline animated outline tint). A clicked
+  attacker and a chosen blocker turn gold, with a burst of dust motes and blue
+  smoke wisps as they are picked (SswBO8aOOgc 33:30.5, UrGalw_f35w 42:50.0).
 - **suggested.** The offered default would use it: a permanent Auto Pay would
   tap, the blocker the session would deal lethal damage to next. An ember ring.
   Not seen in Arena.

@@ -107,6 +107,9 @@ pub enum Vfx {
     /// victory and violet for a defeat (Arena's `VictoryMatchEndDisplayPrefab`). Its time is the
     /// seconds since the banner appeared.
     ResultBanner = 37,
+    /// The burst a picked card's gold outline begins with: a flash, a polar energy flash, 16 dust
+    /// motes and three blue smoke wisps (`ALT_Card` `Highlight` `HighLightType=5`).
+    SelectBurst = 38,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

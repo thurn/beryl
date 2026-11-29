@@ -380,11 +380,8 @@ fn subject_seed(on: Subject) -> f32 {
 const fn highlight_style(mark: Mark) -> Option<HighlightStyle> {
     match mark {
         Mark::Eligible => Some(HighlightStyle::Eligible),
-        Mark::Selected
-        | Mark::Suggested
-        | Mark::Paying
-        | Mark::FriendlyTarget
-        | Mark::HostileTarget => None,
+        Mark::Selected => Some(HighlightStyle::Selected),
+        Mark::Suggested | Mark::Paying | Mark::FriendlyTarget | Mark::HostileTarget => None,
     }
 }
 

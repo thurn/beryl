@@ -150,6 +150,26 @@ pub fn write_highlight(
             .with_clip(fx.clip),
         );
     }
+    if fx.style == HighlightStyle::Selected && fx.age_ns < vfx::SELECT_BURST_NS {
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "age_ns is strictly below 1_100_000_000 ns"
+        )]
+        let burst_t = fx.age_ns as f32 / vfx::SELECT_BURST_NS as f32;
+        let burst_size = fx.base_size + Vec2::splat(2.0 * vfx::SELECT_BURST_PAD * fx.base_size.x);
+        let burst_aspect = burst_size.y / burst_size.x.max(f32::EPSILON);
+        builder.draw(
+            fx.pop_band,
+            Draw::vfx_styled(
+                place(burst_size),
+                fx.tint,
+                Vfx::SelectBurst,
+                fx.style as u8,
+                [burst_t, 1.0, fx.seed, burst_aspect],
+            )
+            .with_clip(fx.clip),
+        );
+    }
     true
 }
 

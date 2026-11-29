@@ -191,6 +191,9 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
         case VFX_DEATH_EDGE: {
             return shade_death_edge(in.mesh_uv, time_s, seed, aspect, tint);
         }
+        case VFX_SELECT_BURST: {
+            return shade_select_burst(in.mesh_uv, time_s, seed, aspect, tint);
+        }
         case VFX_RESULT_BANNER: {
             return shade_result_banner(in.mesh_uv, time_s, seed, aspect, tint);
         }
@@ -306,6 +309,9 @@ fn vfx_bloom_gain(kind: u32, style: u32) -> f32 {
         }
         case VFX_DEATH_EDGE: {
             return BLOOM_GAIN_DEATH_EDGE;
+        }
+        case VFX_SELECT_BURST: {
+            return BLOOM_GAIN_SELECT_BURST;
         }
         case VFX_RESULT_BANNER: {
             return BLOOM_GAIN_RESULT_BANNER;

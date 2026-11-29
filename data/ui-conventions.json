@@ -3390,9 +3390,9 @@
     {
       "name": "selected",
       "means": "The player has picked it in the open prompt.",
-      "look": "A gold outline.",
+      "look": "A gold outline, the brightest frame on the table, that shimmers like the eligible one. When it first appears it throws a flash, 16 dust motes and three blue smoke wisps over 1.1 s (Enhanced procedural burst; Baseline animated outline tint).",
       "arena": {
-        "does": "A clicked attacker and a chosen blocker turn gold.",
+        "does": "A clicked attacker and a chosen blocker turn gold, with a burst of dust motes and blue smoke wisps as they are picked.",
         "evidence": [
           {
             "recording": "SswBO8aOOgc",

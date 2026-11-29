@@ -14,6 +14,13 @@ const BLOOM_GAIN_HIGHLIGHT_POP: f32 = 0.14;
 const HIGHLIGHT_SHIMMER_PAD: f32 = 0.14;
 const HIGHLIGHT_POP_PAD: f32 = 0.19;
 const HIGHLIGHT_CORNER_R: f32 = 0.05;
+// Arena's picked-highlight orange-gold (255, 149, 0).
+const HIGHLIGHT_GOLD: vec3<f32> = vec3<f32>(1.0, 0.584, 0.0);
+
+const VFX_SELECT_BURST: u32 = 38u;
+const BLOOM_GAIN_SELECT_BURST: f32 = 0.2;
+const SELECT_BURST_PAD: f32 = 0.32;
+const SELECT_MOTES: i32 = 16;
 
 // Signed distance to an axis-aligned rounded rectangle with half-extents `b` and corner radius `r`.
 fn highlight_sd_box(p: vec2<f32>, b: vec2<f32>, r: f32) -> f32 {
@@ -47,13 +54,15 @@ fn shade_highlight_shimmer(
 
     // Palette: saturated Arena Cold cyan-mint (128, 236, 213) blended with mark cyan and subtle
     // seafoam (117, 193, 97) outer crest for Eligible; other styles inherit their mark tint.
-    let base_col = select(
+    let picked = style == 1u;
+    var base_col = select(
         tint.rgb,
         mix(tint.rgb, vec3<f32>(0.38, 0.92, 0.86), 0.45),
         style == 0u,
     );
+    base_col = select(base_col, mix(tint.rgb, HIGHLIGHT_GOLD, 0.55), picked);
     let accent_col = select(
-        mix(tint.rgb, vec3<f32>(1.0), 0.20),
+        select(mix(tint.rgb, vec3<f32>(1.0), 0.20), vec3<f32>(1.0, 0.84, 0.46), picked),
         vec3<f32>(0.459, 0.757, 0.380),
         style == 0u,
     );
@@ -86,11 +95,14 @@ fn shade_highlight_shimmer(
     let thin_d = d - 0.005;
     let thin_rim = exp(-(thin_d * thin_d) / (2.0 * 0.0075 * 0.0075)) * breath;
 
-    let body_alpha = clamp((frame_band * 0.74 + halo_band * 0.34) * edge, 0.0, 0.82) * tint.a;
+    // A picked card's outline is the brightest frame on the table.
+    let gain = select(1.0, 1.45, picked);
+    let body_alpha = clamp((frame_band * 0.74 + halo_band * 0.34) * gain * edge, 0.0, 0.92) * tint.a;
     let body_col = mix(base_col, accent_col, clamp(halo_band * 0.24, 0.0, 0.24));
     let body_rgb = body_col * body_alpha;
     let add_rgb = (core_col * thin_rim * 0.46
         + base_col * (halo_band * 0.26 + frame_rim * 0.28 * glint))
+        * gain
         * edge
         * tint.a;
 
@@ -125,11 +137,12 @@ fn shade_highlight_pop(
     let burst_d = d_warp - wave_d * 0.72;
     let burst = exp(-(burst_d * burst_d) / (2.0 * 0.042 * 0.042)) * smoothstep(-0.022, 0.012, d_warp);
 
-    let base_col = select(
+    var base_col = select(
         tint.rgb,
         mix(tint.rgb, vec3<f32>(0.42, 0.92, 0.84), 0.50),
         style == 0u,
     );
+    base_col = select(base_col, mix(tint.rgb, HIGHLIGHT_GOLD, 0.55), style == 1u);
     let outer_col = select(
         tint.rgb,
         vec3<f32>(0.459, 0.757, 0.380),
@@ -142,4 +155,75 @@ fn shade_highlight_pop(
     let add_rgb = (core_col * crest * 0.52 + base_col * burst * 0.28) * env * edge * tint.a;
 
     return vec4<f32>(body_rgb + add_rgb, body_alpha);
+}
+
+// One-shot 1.1 s burst when a card is picked (`Vfx::SelectBurst`): a gold frame flash, a polar
+// energy flash that spreads round the card, 16 dust motes thrown outward that drift and fade, and
+// three blue smoke wisps that curl away from the edge. `t` is progress in `[0, 1]`.
+fn shade_select_burst(
+    uv: vec2<f32>,
+    t: f32,
+    seed: f32,
+    aspect: f32,
+    tint: vec4<f32>,
+) -> vec4<f32> {
+    let u = clamp(t, 0.0, 1.0);
+    let frame = highlight_frame(uv, aspect, SELECT_BURST_PAD);
+    let p = frame.xy;
+    let half = frame.zw;
+    let d = highlight_sd_box(p, half, HIGHLIGHT_CORNER_R);
+    let edge = vfx_quad_edge(uv, 0.86);
+    let gold = mix(tint.rgb, HIGHLIGHT_GOLD, 0.5);
+
+    // Frame flash: a bright rim that decays fast.
+    let flash_env = (1.0 - smoothstep(0.0, 0.32, u)) * smoothstep(0.0, 0.03, u);
+    let flash = exp(-(d * d) / (2.0 * 0.02 * 0.02)) * flash_env;
+
+    // Polar energy flash: a ring of light travelling outward from the edge with angular streaks.
+    let ang = atan2(p.y, p.x);
+    let streak = 0.55 + 0.45 * vfx_noise(vec2<f32>(ang * 3.0 + seed * 9.0, u * 2.0));
+    let ring_d = d - mix(0.01, 0.16, 1.0 - pow(1.0 - u, 2.0));
+    let ring = exp(-(ring_d * ring_d) / (2.0 * 0.03 * 0.03)) * streak
+        * (1.0 - smoothstep(0.1, 0.6, u)) * smoothstep(0.0, 0.05, u);
+
+    // Dust motes: each starts on the card's edge at its own angle and drifts outward.
+    var motes = 0.0;
+    for (var i = 0; i < SELECT_MOTES; i++) {
+        let k = f32(i);
+        let h1 = vfx_hash(vec2<f32>(k * 1.7 + seed * 5.0, 3.1));
+        let h2 = vfx_hash(vec2<f32>(k * 2.3, seed * 7.0 + 1.9));
+        let a = (k + h1) * (6.2831853 / f32(SELECT_MOTES));
+        let dir = vec2<f32>(cos(a), sin(a));
+        let travel = (0.04 + 0.2 * h2) * (1.0 - pow(1.0 - u, 2.0));
+        let start = half * dir * 0.9;
+        let pos = start + dir * travel + vec2<f32>(0.0, -0.05 * u * u);
+        let r = 0.006 + 0.008 * h1;
+        let life = (1.0 - smoothstep(0.35 + 0.4 * h2, 1.0, u)) * smoothstep(0.0, 0.06, u);
+        motes += exp(-dot(p - pos, p - pos) / (2.0 * r * r)) * life;
+    }
+    motes = min(motes, 1.0);
+
+    // Three blue smoke wisps leaving the top, left and right edges.
+    var smoke = 0.0;
+    for (var j = 0; j < 3; j++) {
+        let k = f32(j);
+        let a = 1.5708 + (k - 1.0) * 1.15 + (vfx_hash(vec2<f32>(k, seed * 3.0)) - 0.5) * 0.4;
+        let dir = vec2<f32>(cos(a), sin(a));
+        let grow = 1.0 - pow(1.0 - u, 1.8);
+        let tip = half * dir * 0.95 + dir * (0.03 + 0.13 * grow);
+        let curl = vec2<f32>(-dir.y, dir.x) * (0.03 * sin(u * 5.0 + k * 2.0));
+        let w = vfx_segment(p, half * dir * 0.95, tip + curl);
+        let n = vfx_noise(p * 9.0 + vec2<f32>(k * 5.0, -u * 2.0));
+        let width = 0.012 + 0.016 * u;
+        smoke += exp(-(w * w) / (2.0 * width * width)) * (0.5 + 0.5 * n)
+            * smoothstep(0.04, 0.2, u) * (1.0 - smoothstep(0.45, 1.0, u));
+    }
+    smoke = min(smoke, 1.0);
+
+    let smoke_col = vec3<f32>(0.42, 0.62, 0.95);
+    let hot = mix(gold, vec3<f32>(1.0, 0.95, 0.75), 0.5);
+    let alpha = clamp(smoke * 0.28 + motes * 0.35, 0.0, 0.6) * edge * tint.a;
+    let rgb = smoke_col * smoke * 0.28 * edge * tint.a
+        + hot * (flash * 0.9 + ring * 0.55 + motes * 0.85) * edge * tint.a;
+    return vec4<f32>(rgb, alpha);
 }
