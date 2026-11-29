@@ -754,7 +754,7 @@ fn affect_cues_choose_a_tone_without_delaying_the_next_step() {
         let table = Table::empty(20);
         let timing = timing_of(&act, &table, None, &[]);
         let effects = super::effects_of(&act, &table, None);
-        assert_eq!(timing.duration, 0.0);
+        assert!(timing.duration.abs() < f64::EPSILON);
         assert_eq!(effects.len(), 1);
         assert_eq!(effects[0].name, expected);
         assert_eq!(effects[0].duration, Some(750.0));
