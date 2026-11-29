@@ -273,6 +273,7 @@ mod tests {
                     last_used: None,
                     state: "leased".to_owned(),
                     owner: None,
+                    landing_refused_by_freeze: false,
                 },
             )
             .unwrap();

@@ -98,6 +98,9 @@ impl Snapshot {
         if ticket.labels.iter().any(|label| label == NEEDS_PERSON) {
             return Some("set aside for a person (needs:person)");
         }
+        if super::super::releasing::landing_retry_blocked(ticket, self.landing_freeze.as_ref()) {
+            return Some("its saved landing is paused by the landings freeze");
+        }
         let regression = self.requirements.is_regression(ticket.id.as_str());
         if regression
             || self.tip_blockers.contains(ticket.id.as_str())

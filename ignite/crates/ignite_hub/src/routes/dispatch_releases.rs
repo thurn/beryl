@@ -11,6 +11,10 @@
 //! it back, and the next worker meets no obstacle once the deferral ends. The same holds for a
 //! ticket with an open dependency: its worker found the work cannot start until the blocking
 //! ticket closes, so a later worker meets no obstacle once it does.
+//! A release after a landings-only emergency refused the landing carries its own cause. The
+//! saved work waits for an allowance to land or for the freeze to end.
+
+use std::collections::BTreeMap;
 
 use rusqlite::{Connection, TransactionBehavior, params};
 use serde_json::Value;
@@ -19,18 +23,36 @@ use ignite_core::config::Os;
 
 use ignite_core::dispatch::JUSTICIAR;
 use ignite_core::pins::machine_label;
-use ignite_core::protocol::hub::Release;
+use ignite_core::protocol::emergency::{Emergency, EmergencyScope};
+use ignite_core::protocol::hub::{Release, ReleaseCause};
 use ignite_core::protocol::tickets::{Operation, Status, Ticket, TicketFields};
 use ignite_core::time::Timestamp;
 use ignite_store::StoreError;
 use ignite_store::hub::releases::{self, Releases};
-use ignite_store::hub::tickets;
+use ignite_store::hub::{emergency, tickets};
 
 use super::{
     Answer, SAVED_BRANCH, apply_in, done, failure, free_worker, holds, load, set_columns,
     sql_failure, store_failure,
 };
 use crate::upkeep::regressions;
+
+/// The ticket's saved work was released after the daemon refused its landing.
+pub(super) const LANDING_RETRY: &str = "landing_retry";
+
+pub(super) fn landing_freeze(
+    conn: &Connection,
+    now: Timestamp,
+) -> Result<Option<Emergency>, StoreError> {
+    Ok(emergency::in_force(conn, now)?.filter(|e| e.scope == EmergencyScope::Landings))
+}
+
+pub(super) fn landing_retry_blocked(ticket: &Ticket, freeze: Option<&Emergency>) -> bool {
+    freeze.is_some_and(|e| {
+        ticket.metadata.get(LANDING_RETRY) == Some(&Value::Bool(true))
+            && !e.allows(&ticket.id, "land")
+    })
+}
 
 /// Gives a ticket back to the queue with the note as a comment, records the branch its work was
 /// saved to and, with `needs`, records what it needs: `person` labels it `needs:person`, which
@@ -101,11 +123,7 @@ pub(super) fn release(conn: &mut Connection, release: &Release, now: Timestamp) 
             }
         }
     }
-    let set_meta = release
-        .branch
-        .iter()
-        .map(|branch| (SAVED_BRANCH.to_owned(), Value::from(branch.as_str())))
-        .collect();
+    let (set_meta, unset_meta) = saved_work_metadata(&ticket, release);
     let ops = vec![
         Operation::Update {
             id: id.to_owned(),
@@ -113,7 +131,7 @@ pub(super) fn release(conn: &mut Connection, release: &Release, now: Timestamp) 
             add_labels,
             remove_labels,
             set_meta,
-            unset_meta: Vec::new(),
+            unset_meta,
         },
         Operation::Comment {
             id: id.to_owned(),
@@ -141,6 +159,25 @@ pub(super) fn release(conn: &mut Connection, release: &Release, now: Timestamp) 
     Ok(done())
 }
 
+/// Records the saved branch and whether its worker tried to land during a freeze.
+fn saved_work_metadata(
+    ticket: &Ticket,
+    release: &Release,
+) -> (BTreeMap<String, Value>, Vec<String>) {
+    let mut set_meta: BTreeMap<_, _> = release
+        .branch
+        .iter()
+        .map(|branch| (SAVED_BRANCH.to_owned(), Value::from(branch.as_str())))
+        .collect();
+    let mut unset_meta = Vec::new();
+    if release.cause == ReleaseCause::LandingFreeze && release.branch.is_some() {
+        set_meta.insert(LANDING_RETRY.to_owned(), Value::Bool(true));
+    } else if ticket.metadata.contains_key(LANDING_RETRY) {
+        unset_meta.push(LANDING_RETRY.to_owned());
+    }
+    (set_meta, unset_meta)
+}
+
 /// Records the release in the release's transaction when it counts, and returns the ticket's
 /// releases when it is now held back, for [`file_after`] once the transaction commits.
 fn count(
@@ -149,6 +186,9 @@ fn count(
     release: &Release,
     now: Timestamp,
 ) -> Result<Option<Releases>, StoreError> {
+    if !release.cause.counts() {
+        return Ok(None);
+    }
     let waiting = ticket.defer_until.is_some_and(|until| until > now);
     // Rule 1 is the ticket's own state, which is in progress while it is released, so only the
     // later rules (a dependency that has not closed) mean it is waiting on another ticket.
@@ -156,8 +196,7 @@ fn count(
         .remove(0)
         .iter()
         .any(|blocker| blocker.rule != 1);
-    let counted = release.cause.counts()
-        && release.needs.is_none()
+    let counted = release.needs.is_none()
         && !waiting
         && !blocked
         && !ticket.labels.iter().any(|label| label == JUSTICIAR);

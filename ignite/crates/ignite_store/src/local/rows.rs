@@ -16,6 +16,8 @@ crate::tables! {
         /// The handle of the verb that leased a landing tree, such as `L-6`; `None` for a
         /// holder without a handle and for every other state.
         owner: Option<String>,
+        /// Whether the lease's last landing attempt was refused by a landings-only emergency.
+        landing_refused_by_freeze: bool,
     }
 
     Grant = "grants" {

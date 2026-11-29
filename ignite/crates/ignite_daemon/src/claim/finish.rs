@@ -138,6 +138,18 @@ impl Claims {
         cause: ReleaseCause,
     ) -> Result<ReleaseRequest> {
         let saved = self.trees.save(&held.tree, &held.ticket)?;
+        let row = tree_rows::get(&lock(&self.db), held.tree.as_str())
+            .map_err(|e| Error::Io(e.to_string()))?;
+        let cause = if row.is_some_and(|row| {
+            row.landing_refused_by_freeze
+                && row.state == tree_rows::State::Leased.as_str()
+                && row.ticket.as_deref() == Some(held.ticket.as_str())
+                && row.session.as_deref() == Some(held.session.as_str())
+        }) {
+            ReleaseCause::LandingFreeze
+        } else {
+            cause
+        };
         Ok(ReleaseRequest {
             ticket: held.ticket.clone(),
             machine: ctx.machine.clone(),

@@ -180,6 +180,7 @@ fn record_lease(conn: &rusqlite::Connection) {
             leased_at: None,
             last_used: None,
             owner: None,
+            landing_refused_by_freeze: false,
             state: tree_rows::State::Leased.as_str().to_owned(),
         },
     )
@@ -388,6 +389,7 @@ fn releasing_an_unclaimed_placeholder_frees_its_tree() {
             leased_at: None,
             last_used: None,
             owner: None,
+            landing_refused_by_freeze: false,
             state: tree_rows::State::Leased.as_str().to_owned(),
         },
     )

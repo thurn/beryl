@@ -43,7 +43,7 @@ fn heavy_verbs_refuse_with_their_own_exit_code_and_reading_verbs_do_not() {
     assert!(emergencies.refusal("test", Some(&worker), None).is_none());
 
     emergencies.heard(Some(emergency(Timestamp::EPOCH)));
-    let refused = emergencies.refusal("test", Some(&worker), None).unwrap();
+    let refused = refusal_reply(&emergencies.refusal("test", Some(&worker), None).unwrap());
     assert_eq!(refused.exit, Exit::Paused);
     assert!(refused.text.contains("TJUS1"), "{}", refused.text);
     assert!(
@@ -207,6 +207,92 @@ impl Verb for Heavy {
     fn run(&self, _ctx: &Context, _req: &Request) -> Reply {
         Reply::text(Exit::Success, "ran")
     }
+}
+
+#[test]
+fn a_landing_freeze_refusal_is_carried_into_the_release_until_land_can_run() {
+    use crate::claim::{ReleaseVerb, StartVerb, fakes::World};
+    use ignite_core::protocol::hub::ReleaseCause;
+    use ignite_store::local::{self, rows};
+
+    const WORKER: &str = "local_worker";
+    let path = ignite_core::test_files::temp_dir().join(format!(
+        "ignite-claim-landing-freeze-{}.db",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&path);
+    let world = World::with_db(local::open(&path).unwrap());
+    let db = Arc::new(Mutex::new(local::open(&path).unwrap()));
+    let emergencies = Arc::new(Emergencies::new(world.clock.clone(), None));
+    let freeze = Emergency {
+        ticket: ticket("TJUS1"),
+        session: session("local_j"),
+        machine: MachineId::new("m-2").unwrap(),
+        declared_at: world.ctx.clock.now(),
+        renewed_at: world.ctx.clock.now(),
+        scope: EmergencyScope::Landings,
+        allowed: Vec::new(),
+        until_master_holds: None,
+    };
+    let mut registry = Registry::default();
+    registry.register(Box::new(Heavy("land")));
+    registry.register(Box::new(StartVerb(world.claims.clone())));
+    registry.register(Box::new(ReleaseVerb(world.claims.clone())));
+    let mut server = Server::new(world.ctx.clone(), registry, Some(db.clone())).unwrap();
+    server.enforce_emergency(emergencies.clone());
+    let work = "Tq.48";
+    world
+        .desk
+        .add(crate::claim::fakes::ticket(work, "Ready to land", ""));
+    for (retry, cause) in [
+        (false, ReleaseCause::LandingFreeze),
+        (true, ReleaseCause::GaveUp),
+    ] {
+        let start = world.request("start", &[work], "/repo", WORKER);
+        let started = server.handle(&start);
+        assert_eq!(started.exit, Exit::Success, "{}", started.text);
+        let tree = lock(&world.desk.claims).last().unwrap().tree.to_string();
+        let cwd = format!("/trees/{tree}");
+        trees::upsert(
+            &lock(&db),
+            &rows::Tree {
+                id: tree.clone(),
+                path: cwd.clone(),
+                kind: "ticket".to_owned(),
+                state: trees::State::Leased.as_str().to_owned(),
+                ticket: Some(work.to_owned()),
+                session: Some(WORKER.to_owned()),
+                branch: None,
+                leased_at: None,
+                built_commit: None,
+                last_used: None,
+                owner: None,
+                landing_refused_by_freeze: false,
+            },
+        )
+        .unwrap();
+        emergencies.heard(Some(freeze.clone()));
+        let land = world.request("land", &[], &cwd, WORKER);
+        assert_eq!(server.handle(&land).exit, Exit::Paused);
+        if retry {
+            let mut allowed = freeze.clone();
+            allowed.allowed.push(Allowance {
+                ticket: ticket(work),
+                verb: Some("land".to_owned()),
+            });
+            emergencies.heard(Some(allowed));
+            assert_eq!(server.handle(&land).exit, Exit::Success);
+        }
+        let release = world.request("release", &["-m", "Work saved."], &cwd, WORKER);
+        let reply = server.handle(&release);
+        assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+        assert_eq!(lock(&world.desk.releases).last().unwrap().cause, cause);
+        trees::release(&lock(&db), &tree, None, "t").unwrap();
+    }
+    drop(server);
+    drop(db);
+    drop(world);
+    std::fs::remove_file(&path).unwrap();
 }
 
 fn context(hub: Arc<FakeHub>) -> Context {

@@ -35,7 +35,7 @@ impl State {
 }
 
 const COLUMNS: &str = "id, path, kind, state, ticket, session, branch, built_commit, leased_at, \
-                       last_used, owner";
+                       last_used, owner, landing_refused_by_freeze";
 
 fn tree(row: &Row) -> rusqlite::Result<rows::Tree> {
     Ok(rows::Tree {
@@ -50,6 +50,7 @@ fn tree(row: &Row) -> rusqlite::Result<rows::Tree> {
         leased_at: row.get(8)?,
         last_used: row.get(9)?,
         owner: row.get(10)?,
+        landing_refused_by_freeze: row.get(11)?,
     })
 }
 
@@ -76,7 +77,7 @@ pub fn upsert(conn: &Connection, tree: &rows::Tree) -> Result<()> {
     conn.execute(
         &format!(
             "INSERT OR REPLACE INTO trees ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, \
-             ?10, ?11)"
+             ?10, ?11, ?12)"
         ),
         params![
             tree.id,
@@ -90,6 +91,7 @@ pub fn upsert(conn: &Connection, tree: &rows::Tree) -> Result<()> {
             tree.leased_at,
             tree.last_used,
             tree.owner,
+            tree.landing_refused_by_freeze,
         ],
     )?;
     Ok(())
@@ -113,7 +115,7 @@ pub fn lease(
     }
     let changed = conn.execute(
         "UPDATE trees SET state = ?2, ticket = ?3, session = ?4, branch = ?5, leased_at = ?6, \
-         last_used = ?6 WHERE id = ?1 AND state = 'free'",
+         last_used = ?6, landing_refused_by_freeze = 0 WHERE id = ?1 AND state = 'free'",
         params![id, to.as_str(), ticket, session, branch, now],
     )?;
     Ok(changed == 1)
@@ -128,6 +130,23 @@ pub fn set_ticket(conn: &Connection, id: &str, ticket: &str) -> Result<bool> {
         params![id, ticket],
     )?;
     Ok(changed == 1)
+}
+
+/// Records whether a landing attempt was refused by a landings-only freeze, for this lease.
+pub fn set_landing_refused_by_freeze(
+    conn: &Connection,
+    id: &str,
+    session: &str,
+    ticket: &str,
+    refused: bool,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE trees SET landing_refused_by_freeze = ?4
+         WHERE id = ?1 AND session = ?2 AND ticket = ?3 AND state = 'leased'
+           AND landing_refused_by_freeze != ?4",
+        params![id, session, ticket, refused],
+    )?;
+    Ok(())
 }
 
 /// Records the handle of the verb that holds a landing tree, so that a restarted daemon that
@@ -191,8 +210,8 @@ pub fn set_state(conn: &Connection, id: &str, state: State, now: &str) -> Result
 pub fn release(conn: &Connection, id: &str, built_commit: Option<&str>, now: &str) -> Result<bool> {
     let changed = conn.execute(
         "UPDATE trees SET state = 'free', ticket = NULL, session = NULL, branch = NULL, \
-         leased_at = NULL, owner = NULL, built_commit = COALESCE(?2, built_commit), last_used = ?3 \
-         WHERE id = ?1",
+         leased_at = NULL, owner = NULL, built_commit = COALESCE(?2, built_commit), last_used = ?3, \
+         landing_refused_by_freeze = 0 WHERE id = ?1",
         params![id, built_commit, now],
     )?;
     Ok(changed == 1)
@@ -226,6 +245,7 @@ mod tests {
             leased_at: None,
             last_used: None,
             owner: None,
+            landing_refused_by_freeze: false,
         }
     }
 

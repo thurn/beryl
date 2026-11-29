@@ -8,7 +8,9 @@ use ignite_core::protocol::emergency::EMERGENCY_LASTS_S;
 use ignite_core::protocol::tickets::Status;
 use ignite_store::hub;
 
-use super::tests::{Parent, at, claim, file_under, free, landed, open, post, register};
+use super::tests::{
+    Parent, at, claim, claim_reserved, file_under, free, landed, open, post, register, release,
+};
 
 fn declare(ticket: &str, session: &str) -> Value {
     json!({"change": "declare", "ticket": ticket, "session": session, "machine": "m-1"})
@@ -255,6 +257,104 @@ fn worker_hand_offs_resume_when_a_full_emergency_becomes_landings_only() {
     let (_, heartbeat) = post(&mut conn, "/machines/heartbeat", &beat(), at(9.0));
     assert_eq!(heartbeat["emergency"]["scope"], "landings", "{heartbeat}");
     assert_eq!(heartbeat["paused_everywhere"], true, "{heartbeat}");
+}
+
+#[test]
+fn a_saved_landing_retry_waits_for_the_freeze_to_end_or_allow_it() {
+    for resume in ["end", "lapse", "allow"] {
+        let mut conn = open();
+        register(&mut conn);
+        let (_, ids) = file_under(
+            &mut conn,
+            Parent::Loose,
+            &[
+                ("Incident", &["incident"], &[]),
+                ("Ready to land", &[], &[]),
+                ("Implementation in progress", &[], &[]),
+            ],
+        );
+        let (incident, landing, work) = (ids[0].as_str(), ids[1].as_str(), ids[2].as_str());
+        for (id, session) in [
+            (incident, "local_i"),
+            (landing, "local_l"),
+            (work, "local_w"),
+        ] {
+            let (status, reply) = post(&mut conn, "/claims", &claim(id, session), at(1.0));
+            assert_eq!(status, 200, "{reply}");
+        }
+        let mut declaration = declare(incident, "local_i");
+        declaration["scope"] = json!("landings");
+        assert_eq!(post(&mut conn, "/emergency", &declaration, at(2.0)).0, 200);
+
+        let mut paused = release(landing, "local_l");
+        paused["reason"] = json!("Work saved.");
+        paused["branch"] = json!("ignite/saved-landing");
+        paused["cause"] = json!("landing-freeze");
+        let (status, reply) = post(&mut conn, "/release", &paused, at(3.0));
+        assert_eq!(status, 200, "{reply}");
+        assert!(
+            hub::releases::of(&conn, landing)
+                .unwrap()
+                .releases
+                .is_empty()
+        );
+
+        let mut ordinary = release(work, "local_w");
+        ordinary["reason"] = json!("Landings are paused and implementation is in progress.");
+        ordinary["branch"] = json!("ignite/unfinished");
+        let (status, reply) = post(&mut conn, "/release", &ordinary, at(4.0));
+        assert_eq!(status, 200, "{reply}");
+
+        let allow = |verb: &str| {
+            json!({"change": "allow", "session": "local_i",
+                   "allowance": {"ticket": landing, "verb": verb}})
+        };
+        assert_eq!(
+            post(&mut conn, "/emergency", &allow("test"), at(5.0)).0,
+            200
+        );
+        let (status, reply) = post(&mut conn, "/next", &free("m-1", &["local_a"]), at(6.0));
+        assert_eq!(status, 200, "{reply}");
+        assert_eq!(reply["ticket"], work, "{reply}");
+        let (status, brief) = post(
+            &mut conn,
+            "/claims",
+            &claim_reserved(&reply, "local_a"),
+            at(6.0),
+        );
+        assert_eq!(status, 200, "{brief}");
+        let idle = free("m-1", &["local_b"]);
+        let (status, reply) = post(&mut conn, "/next", &idle, at(7.0));
+        assert_eq!(status, 200, "{reply}");
+        assert!(reply.is_null(), "{reply}");
+
+        let resumed = match resume {
+            "end" => {
+                let end = end(&json!("local_i"), &Value::Null);
+                assert_eq!(post(&mut conn, "/emergency", &end, at(8.0)).0, 200);
+                at(9.0)
+            }
+            "allow" => {
+                assert_eq!(
+                    post(&mut conn, "/emergency", &allow("land"), at(8.0)).0,
+                    200
+                );
+                at(9.0)
+            }
+            _ => at(EMERGENCY_LASTS_S + 2.0),
+        };
+        let (status, reply) = post(&mut conn, "/next", &idle, resumed);
+        assert_eq!(status, 200, "{reply}");
+        assert_eq!(reply["ticket"], landing, "{resume}: {reply}");
+        let (status, brief) = post(
+            &mut conn,
+            "/claims",
+            &claim_reserved(&reply, "local_b"),
+            resumed,
+        );
+        assert_eq!(status, 200, "{brief}");
+        assert_eq!(brief["saved_branch"], "ignite/saved-landing", "{brief}");
+    }
 }
 
 #[test]

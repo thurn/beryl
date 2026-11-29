@@ -465,17 +465,12 @@ impl Server {
         {
             return refusal;
         }
-        if let Some(emergencies) = &self.emergency {
-            if req.verb == "wait" && req.args == ["emergency"] {
-                return emergencies
-                    .wait(req.wait_s, &|| caller.as_ref().is_some_and(|gone| gone()));
-            }
-            let ticket = crate::emergency::caller_ticket(self.db.as_ref(), &ctx, req);
-            if let Some(refusal) =
-                emergencies.refusal(&req.verb, req.session.as_ref(), ticket.as_ref())
-            {
-                return refusal;
-            }
+        if let Some(emergencies) = &self.emergency
+            && let Some(reply) = emergencies.before_verb(self.db.as_ref(), &ctx, req, &|| {
+                caller.as_ref().is_some_and(|gone| gone())
+            })
+        {
+            return reply;
         }
         if let Some(refusal) = crate::supervise::duplicate_run_reply(&self.handles, &ctx, req) {
             return refusal;

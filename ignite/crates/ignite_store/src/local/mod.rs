@@ -166,6 +166,11 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("schema_27.sql"),
         code: None,
     },
+    Migration {
+        version: 28,
+        sql: include_str!("schema_28.sql"),
+        code: None,
+    },
 ];
 
 pub fn open(path: &Path) -> Result<Connection> {

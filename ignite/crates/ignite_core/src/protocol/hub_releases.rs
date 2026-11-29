@@ -58,6 +58,8 @@ pub enum ReleaseCause {
     Offline,
     /// An emergency pause ended the work.
     Emergency,
+    /// A landings-only emergency refused the landing. Dispatch waits until the ticket can land.
+    LandingFreeze,
     /// The machine held more build tickets than its limit, and `ignite pool shed` or the
     /// daemon's automatic shedding took this one back (see `ignite_core::protocol::hub::shed`).
     Shed,
@@ -87,6 +89,7 @@ impl ReleaseCause {
             ReleaseCause::CliHold => "cli-hold",
             ReleaseCause::Offline => "offline",
             ReleaseCause::Emergency => "emergency",
+            ReleaseCause::LandingFreeze => "landing-freeze",
             ReleaseCause::Shed => "shed",
             ReleaseCause::Stopped => "stopped",
             ReleaseCause::Unknown => "unknown",
@@ -107,6 +110,7 @@ mod tests {
             ReleaseCause::CliHold,
             ReleaseCause::Offline,
             ReleaseCause::Emergency,
+            ReleaseCause::LandingFreeze,
             ReleaseCause::Shed,
             ReleaseCause::Stopped,
             ReleaseCause::Unknown,
@@ -122,6 +126,7 @@ mod tests {
         for cause in [
             ReleaseCause::PlanLimit,
             ReleaseCause::TakenBack,
+            ReleaseCause::LandingFreeze,
             ReleaseCause::Stopped,
         ] {
             let text = serde_json::to_string(&cause).unwrap();

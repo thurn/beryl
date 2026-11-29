@@ -88,7 +88,7 @@ pub fn next(
         return Ok(Err(reason.to_owned().into()));
     }
     if free.room.is_none()
-        && let Some(reservation) = held::retry_reservation(conn, free, paused)?
+        && let Some(reservation) = held::retry_reservation(conn, free, paused, now)?
     {
         return Ok(Ok(reservation));
     }
@@ -442,6 +442,7 @@ struct Snapshot {
     requirements: Requirements,
     tip_blockers: HashSet<String>,
     ready: Vec<TicketId>,
+    landing_freeze: Option<ignite_core::protocol::emergency::Emergency>,
     /// The names, in lower case, of machines heard from within the fallback interval.
     heard: HashSet<String>,
 }
@@ -507,8 +508,8 @@ impl Snapshot {
             dependents,
             requirements: Requirements::load(conn)?,
             tip_blockers: held::tip_blockers(conn)?,
-            // A ticket released by two sessions waits for a justiciar (see `releases`).
             ready: releases::offerable(conn, tickets::ready(conn, now)?)?,
+            landing_freeze: super::releasing::landing_freeze(conn, now)?,
             heard,
         })
     }

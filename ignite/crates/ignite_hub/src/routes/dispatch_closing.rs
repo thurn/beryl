@@ -66,7 +66,7 @@ fn forgetting(ticket: &Ticket) -> Vec<Operation> {
     let mut ops = Vec::new();
     // A landing applies the work again after a tip round reverted it, so `reverted` is done.
     let reverted = ticket.metadata.contains_key(REVERTED_KEY);
-    let stale: Vec<String> = [SAVED_BRANCH, REVERTED_KEY]
+    let stale: Vec<String> = [SAVED_BRANCH, REVERTED_KEY, super::releasing::LANDING_RETRY]
         .into_iter()
         .chain(reverted.then_some(CULPRIT_AFFINITY_KEY))
         .filter(|key| ticket.metadata.contains_key(*key))

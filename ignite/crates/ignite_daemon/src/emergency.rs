@@ -135,14 +135,49 @@ impl Emergencies {
         Some(lifted)
     }
 
-    /// The refusal of `verb` from `session`, whose ticket is `ticket`, while an emergency is in
-    /// force; `None` when the verb may run.
-    pub fn refusal(
+    /// Gives a waiting caller the all-clear or refuses a verb covered by the emergency.
+    pub fn before_verb(
+        &self,
+        db: Option<&Arc<Mutex<Connection>>>,
+        ctx: &Context,
+        req: &Request,
+        left: &dyn Fn() -> bool,
+    ) -> Option<Reply> {
+        if req.verb == "wait" && req.args == ["emergency"] {
+            return Some(self.wait(req.wait_s, left));
+        }
+        if !HEAVY_VERBS.contains(&req.verb.as_str()) {
+            return None;
+        }
+        let ticket = caller_ticket(db, ctx, req);
+        let refusal = self.refusal(&req.verb, req.session.as_ref(), ticket.as_ref());
+        if req.verb == "land"
+            && let (Some(db), Some(tree), Some(session), Some(ticket)) =
+                (db, &ctx.tree, &ctx.session, ticket)
+        {
+            let frozen = refusal
+                .as_ref()
+                .is_some_and(|e| e.scope == EmergencyScope::Landings);
+            if let Err(error) = trees::set_landing_refused_by_freeze(
+                &lock(db),
+                tree.as_str(),
+                session.as_str(),
+                ticket.as_str(),
+                frozen,
+            ) {
+                eprintln!("ignite: the landing attempt for {ticket} was not recorded: {error}");
+            }
+        }
+        refusal.as_ref().map(refusal_reply)
+    }
+
+    /// The emergency that refuses this verb from this session and ticket, if any.
+    fn refusal(
         &self,
         verb: &str,
         session: Option<&SessionId>,
         ticket: Option<&TicketId>,
-    ) -> Option<Reply> {
+    ) -> Option<Emergency> {
         if !HEAVY_VERBS.contains(&verb) {
             return None;
         }
@@ -153,16 +188,7 @@ impl Emergencies {
         {
             return None;
         }
-        Some(Reply::text(
-            Exit::Paused,
-            format!(
-                "paused   emergency {} (declared by {}) pauses {}. `ignite wait \
-                 emergency` returns when it ends. Commands already running continue.",
-                emergency.ticket,
-                emergency.session,
-                paused_work(emergency.scope)
-            ),
-        ))
+        Some(emergency)
     }
 
     /// Waits up to `wait_s` seconds for the emergency to end, or until the caller has `left`.
@@ -239,6 +265,19 @@ impl Emergencies {
     }
 }
 
+fn refusal_reply(emergency: &Emergency) -> Reply {
+    Reply::text(
+        Exit::Paused,
+        format!(
+            "paused   emergency {} (declared by {}) pauses {}. `ignite wait \
+             emergency` returns when it ends. Commands already running continue.",
+            emergency.ticket,
+            emergency.session,
+            paused_work(emergency.scope)
+        ),
+    )
+}
+
 fn paused_work(scope: EmergencyScope) -> &'static str {
     match scope {
         EmergencyScope::All => "heavy verbs and worker hand-offs",
@@ -265,7 +304,7 @@ fn span(seconds: f64) -> String {
 
 /// The ticket the request works on, for the exemptions: the one `start` names, or the one the
 /// tree it comes from holds.
-pub fn caller_ticket(
+fn caller_ticket(
     db: Option<&Arc<Mutex<Connection>>>,
     ctx: &Context,
     req: &Request,

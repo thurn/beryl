@@ -249,6 +249,7 @@ fn interrupted(row: &rows::Tree) -> rows::Tree {
         session: None,
         branch: None,
         owner: None,
+        landing_refused_by_freeze: false,
         ..row.clone()
     }
 }
@@ -266,6 +267,7 @@ pub(super) fn resetting_tree(path: &Path, id: &TreeId, kind: Kind) -> rows::Tree
         leased_at: None,
         last_used: None,
         owner: None,
+        landing_refused_by_freeze: false,
     }
 }
 

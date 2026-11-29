@@ -15,6 +15,7 @@ use ignite_core::time::Timestamp;
 use ignite_store::Result;
 use ignite_store::hub::{capacity, fleet, provider_usage, tickets};
 
+use super::super::releasing::{landing_freeze, landing_retry_blocked};
 use crate::routes::dispatch::mix as dispatch_mix;
 use crate::upkeep::filing::BLOCKED_TIPS_KEY;
 use crate::upkeep::{justiciar, regressions};
@@ -249,8 +250,10 @@ pub(super) fn retry_reservation(
     conn: &Connection,
     free: &MachineFree,
     paused: Paused,
+    now: Timestamp,
 ) -> Result<Option<Reservation>> {
     let machine = free.machine.as_str();
+    let freeze = landing_freeze(conn, now)?;
     for worker in &free.idle_workers {
         let Some(mut reservation) =
             fleet::reservation_for_worker(conn, machine, worker.session.as_str())?
@@ -258,7 +261,8 @@ pub(super) fn retry_reservation(
             continue;
         };
         if let Some(ticket) = tickets::load(conn, reservation.ticket.as_str())?
-            && regressions::passing(conn, &ticket)?.is_some()
+            && (landing_retry_blocked(&ticket, freeze.as_ref())
+                || regressions::passing(conn, &ticket)?.is_some())
         {
             fleet::release_reservation(conn, reservation.ticket.as_str())?;
             continue;

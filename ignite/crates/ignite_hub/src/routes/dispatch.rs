@@ -52,7 +52,7 @@ mod placement;
 mod speed;
 
 #[path = "dispatch_releases.rs"]
-mod counting;
+mod releasing;
 
 #[path = "dispatch_closing.rs"]
 mod closing;
@@ -186,7 +186,7 @@ fn route(
             let mut parsed: Release = body(request)?;
             same_machine(request, &parsed.machine)?;
             parsed.ticket = canonical(conn, &parsed.ticket)?;
-            counting::release(conn, &parsed, now)
+            releasing::release(conn, &parsed, now)
         }
         "/close" => {
             let mut parsed: Close = body(request)?;
