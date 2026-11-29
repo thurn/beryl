@@ -223,22 +223,8 @@ impl<L: Layout> Relayout for Event<L> {
                 flashback: *flashback,
                 from: *from,
             },
-            Event::Ability {
-                source,
-                controller,
-                card: c,
-                face,
-                ability,
-                targets,
-                x,
-            } => Event::Ability {
-                source: source.map(|r| r.relayout()),
-                controller: *controller,
-                card: card(*c),
-                face: *face,
-                ability: *ability,
-                targets: queue(targets.as_slice(), Target::relayout),
-                x: *x,
+            Event::Ability { entry } => Event::Ability {
+                entry: entry.relayout(),
             },
             &Event::Attack { player, attackers } => Event::Attack {
                 player,

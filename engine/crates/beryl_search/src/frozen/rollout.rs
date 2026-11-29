@@ -582,15 +582,12 @@ impl Policy<'_> {
         let e: &StackEntry = self.obs.stack().last()?;
         let def: &'static CardDef = self.t.def(e.card());
         let face: &'static Face = def.face(e.face());
-        let a = match e.ability() {
-            Some(ability) => face.ability(ability),
-            None => face.spell_ability_with(e.costs())?,
-        };
+        let a = e.ability_in(self.t)?;
         let spec = a.targets().first()?;
         let index = match e.ability() {
             Some(FaceAbility::Own(i)) => i.get(),
-            Some(FaceAbility::Grant(_) | FaceAbility::DashReturn) => u8::MAX,
-            None => index_of(face, a),
+            None if e.spell().is_some() => index_of(face, a),
+            Some(FaceAbility::Grant(_)) | None => u8::MAX,
         };
         let friendly = self.values.get(e.card()).friendly(index)
             || matches!(whose(&spec.filter), Some(Players::You));

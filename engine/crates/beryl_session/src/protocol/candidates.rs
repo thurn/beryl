@@ -268,7 +268,7 @@ fn ability_nth<L: Layout>(t: &GameTable, obs: Observation<'_, L>, o: Opt<L>) -> 
         } => (t.def(obs.card(slot)?).face(obs.object(slot).face()), i),
         Opt::Trigger(index) => {
             let trigger = obs.triggers()[Into::<usize>::into(index)];
-            let FaceAbility::Own(i) = trigger.of.ability.get() else {
+            let Some(FaceAbility::Own(i)) = trigger.of.ability.face_ability() else {
                 return None;
             };
             (t.def(trigger.of.card).face(trigger.of.face), i)
@@ -289,12 +289,14 @@ fn ability_text<L: Layout>(t: &GameTable, obs: Observation<'_, L>, o: Opt<L>) ->
         Opt::Trigger(index) => {
             let trigger = obs.triggers()[Into::<usize>::into(index)];
             let words = obs.trigger_words(&trigger);
-            (
-                trigger.of.card,
-                trigger.of.face,
-                trigger.of.ability.get(),
-                words,
-            )
+            let Some(ability) = trigger.of.ability.face_ability() else {
+                let face = t.def(trigger.of.card).face(trigger.of.face);
+                return Some(beryl_card::render::render_ability_read(
+                    trigger.of.ability.of_face(face),
+                    &words,
+                ));
+            };
+            (trigger.of.card, trigger.of.face, ability, words)
         }
         _ => return None,
     };
@@ -614,7 +616,7 @@ pub(super) fn trigger<L: Layout>(
         Candidate::Trigger {
             index: index.into(),
             source: trigger.of.source.map(|r| ObjectId::of(r.slot)),
-            ability: trigger.of.ability.get().number(),
+            ability: trigger.of.ability.number(),
         },
     )
 }

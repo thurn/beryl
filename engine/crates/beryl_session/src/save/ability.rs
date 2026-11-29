@@ -81,25 +81,24 @@ impl AbilityRef {
             u8::try_from(before).expect("a face's abilities number under 256")
         };
         match entry.item {
-            StackItem::Triggered { of, .. } => match of.ability.get() {
-                FaceAbility::DashReturn => AbilityRef {
+            StackItem::Triggered { of, .. } => match of.ability.face_ability() {
+                None => AbilityRef {
                     granted: false,
-                    n: FaceAbility::DashReturn.number(),
+                    n: of.ability.number(),
                     merged: None,
                 },
-                FaceAbility::Own(i) => AbilityRef {
+                Some(FaceAbility::Own(i)) => AbilityRef {
                     granted: false,
                     n: place(of.card, of.face, i.index(), &[AbilityKind::Triggered]),
                     merged: None,
                 },
-                FaceAbility::Grant(i) => AbilityRef {
+                Some(FaceAbility::Grant(i)) => AbilityRef {
                     granted: true,
                     n: u8::try_from(i.index()).expect("a face's grants number under 256"),
                     merged: None,
                 },
             },
             StackItem::Activated { of } => match of.ability {
-                FaceAbility::DashReturn => unreachable!("dash return is triggered"),
                 FaceAbility::Own(i) => AbilityRef {
                     granted: false,
                     n: place(

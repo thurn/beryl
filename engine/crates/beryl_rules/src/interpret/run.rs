@@ -43,7 +43,11 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
                 source: entry.object(),
                 card: entry.card(),
                 face: entry.face(),
-                ability: TriggeredAbility::of(entry.ability().unwrap_or_default()),
+                ability: match entry.item {
+                    StackItem::Triggered { of, .. } => of.ability,
+                    StackItem::Activated { of } => TriggeredAbility::of(of.ability),
+                    StackItem::Spell { .. } => TriggeredAbility::default(),
+                },
                 controller: entry.controller().into(),
             },
             info: entry.info().copied().unwrap_or_default(),

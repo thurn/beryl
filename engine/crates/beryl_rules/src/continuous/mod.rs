@@ -465,12 +465,9 @@ pub(crate) fn change_mana_instruction<L: Layout>(
     let card = resolution.entry.card();
     let face = resolution.entry.face();
     let printed = game.table.def(card).face(face);
-    let ability = match resolution.entry.ability() {
-        Some(beryl_card::FaceAbility::Own(ix)) => ix,
-        Some(beryl_card::FaceAbility::Grant(_) | beryl_card::FaceAbility::DashReturn) => {
-            unreachable!("granted ChangeMana is not supported")
-        }
-        None => {
+    let ability = match (resolution.entry.item, resolution.entry.ability()) {
+        (_, Some(beryl_card::FaceAbility::Own(ix))) => ix,
+        (crate::state::StackItem::Spell { .. }, _) => {
             let ix = printed
                 .abilities
                 .iter()
@@ -478,6 +475,7 @@ pub(crate) fn change_mana_instruction<L: Layout>(
                 .expect("resolving spell has a spell ability");
             beryl_card::AbilityIx::new(u8::try_from(ix).expect("ability index fits u8"))
         }
+        _ => unreachable!("ChangeMana needs its instruction on the card face"),
     };
     let beryl_card::Behavior::Data(root) = printed.abilities[ability.index()].body() else {
         unreachable!("ChangeMana comes from a data body");

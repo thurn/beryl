@@ -509,13 +509,7 @@ pub(crate) fn cast_before<L: Layout>(s: &State<L>) -> Result<L::Count, Full> {
 /// sink: no trigger listens to it and it changes nothing.
 pub(super) fn ability_event<L: Layout>(entry: &StackEntry<L>) -> Event<L> {
     Event::Ability {
-        source: entry.object(),
-        controller: entry.controller(),
-        card: entry.card(),
-        face: entry.face(),
-        ability: entry.ability().expect("an ability's entry"),
-        targets: entry.targets.clone(),
-        x: entry.x,
+        entry: entry.clone(),
     }
 }
 

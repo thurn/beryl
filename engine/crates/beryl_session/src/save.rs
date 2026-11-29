@@ -583,12 +583,12 @@ impl Act {
     }
 
     /// The ability of the waiting trigger at `index`, as [`Act::Trigger`] names it: an own
-    /// ability by its place among the face's triggered ones; one a copy exception gives by 128
-    /// more than its place among the face's grants.
+    /// ability by its place among the face's triggered ones. Other triggers keep the
+    /// engine's reserved number for a grant or casting option.
     fn trigger_ability<L: Layout>(t: &GameTable, s: &State<L>, index: usize) -> Option<u8> {
         s.triggers().get(index).map(|tr| {
-            let FaceAbility::Own(own) = tr.of.ability.get() else {
-                return tr.of.ability.get().number();
+            let Some(FaceAbility::Own(own)) = tr.of.ability.face_ability() else {
+                return tr.of.ability.number();
             };
             let triggered = t.def(tr.of.card).face(tr.of.face).abilities[..own.index()]
                 .iter()

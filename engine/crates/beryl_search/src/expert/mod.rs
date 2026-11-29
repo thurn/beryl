@@ -2593,11 +2593,7 @@ impl<L: Layout> Expert<'_, L> {
         let words = e.object().map_or(beryl_engine::card::Words::NONE, |o| {
             self.obs().words_of(o.slot)
         });
-        let face = self.p.t.def(e.card()).face(e.face());
-        let a = match e.ability() {
-            Some(ability) => face.ability(ability),
-            None => face.spell_ability_with(e.costs())?,
-        };
+        let a = e.ability_in(self.p.t)?;
         a.targets().first().map(|spec| (spec, words))
     }
 

@@ -1,14 +1,11 @@
 //! Building a [`PlayerView`] from one player's [`Observation`].
 
 use beryl_engine::card::{
-    Ability, AbilityKind, CastingOption, Designation, FaceAbility, FaceIx, Keywords, Measure, Part,
-    Purpose, Types,
+    Ability, AbilityKind, Designation, FaceIx, Keywords, Part, Purpose, Types,
 };
 use beryl_engine::event::{Event, LossCause};
 use beryl_engine::layout::Queue;
-use beryl_engine::state::{
-    AbilityTarget, AttackTarget, CombatRole, Memo, ObjectRef, Pending, StackEntry,
-};
+use beryl_engine::state::{AttackTarget, CombatRole, Memo, ObjectRef, Pending, StackEntry};
 use beryl_engine::two_player::TwoPlayerSeat as _;
 use beryl_engine::{
     Decision, GameTable, Layout, Observation, Outcome, Seat, SlotId, Small, State, Zone, ZoneKey,
@@ -16,9 +13,9 @@ use beryl_engine::{
 
 use super::{
     CardType, Combat, CounterView, DecisionId, DesignationView, Facing, Keyword, ObjectId,
-    ObjectView, PaidCost, PlayerView, Players, PowerToughness, SHARED_PILE_SIDE, SharedPiles, Side,
-    StackItem, Status, StopsSetting, TargetRef, TurnView, decision_view, game_events, halt_view,
-    outcome_view, own_number,
+    ObjectView, PlayerView, Players, PowerToughness, SHARED_PILE_SIDE, SharedPiles, Side,
+    StackItem, Status, StopsSetting, TurnView, decision_view, game_events, halt_view, outcome_view,
+    own_number, stack_item,
 };
 
 mod players;
@@ -638,118 +635,4 @@ pub(super) fn paragraphs_before(
         .get(index)
         .is_some_and(|a| of_kind(a) && a.shares_paragraph());
     u8::try_from(before - usize::from(shares)).expect("a face has fewer than 256 abilities")
-}
-
-/// The costs the spell `e` was cast with: a flashback cost, which is an alternative cost
-/// ([CR 702.34a](https://yawgatog.com/resources/magic-rules/#R70234a)), or else the options of
-/// its face that were paid.
-fn paid_costs<L: Layout>(t: &GameTable, e: &StackEntry<L>, flashback: bool) -> Vec<PaidCost> {
-    if flashback {
-        return vec![PaidCost::Flashback];
-    }
-    e.costs()
-        .paid(t.def(e.card()).face(e.face()))
-        .filter_map(|option| match option {
-            CastingOption::Kicker { .. } => Some(PaidCost::Kicker),
-            CastingOption::Offspring(_) => Some(PaidCost::Offspring),
-            CastingOption::Impending { .. } => Some(PaidCost::Impending),
-            CastingOption::Overload { .. } => Some(PaidCost::Overload),
-            CastingOption::Evoke { .. } => Some(PaidCost::Evoke),
-            // No keyword names it, so Arena tags nothing: Force of Will cast for its
-            // alternative cost is a plain Force of Will on the stack. An escaped spell is
-            // tagged nothing either, as no tag of the views says escape, and a mutating
-            // spell shows its target instead.
-            CastingOption::Alternative { .. }
-            | CastingOption::Dash(_)
-            | CastingOption::Escape { .. }
-            | CastingOption::Mutate { .. }
-            | CastingOption::Morph(_)
-            | CastingOption::Fuse
-            | CastingOption::Prototype { .. } => None,
-        })
-        .collect()
-}
-
-/// A spell or ability on the stack as the viewer of `obs` sees it. Whether a flashback
-/// cost was paid for a spell is the game's to say while the spell is on the stack.
-pub(super) fn stack_item<L: Layout>(
-    t: &GameTable,
-    obs: Observation<'_, L>,
-    e: &StackEntry<L>,
-) -> StackItem {
-    let flashback = e
-        .spell()
-        .is_some_and(|spell| beryl_engine::flashback_paid(obs.shown(), spell));
-    stack_item_cast(t, obs, e, flashback)
-}
-
-/// [`stack_item`] for a spell known to have been cast for a flashback cost or not, as its
-/// cast said.
-pub(super) fn stack_item_cast<L: Layout>(
-    t: &GameTable,
-    obs: Observation<'_, L>,
-    e: &StackEntry<L>,
-    flashback: bool,
-) -> StackItem {
-    // An ability target whose ability has left the stack names nothing to show.
-    let targets = e
-        .targets
-        .iter()
-        .filter_map(
-            |target| match (target.as_player(), target.as_object(), target.as_ability()) {
-                (Some(player), _, _) => Some(TargetRef::Player {
-                    player: side(obs, player),
-                }),
-                (None, Some(o), _) => Some(TargetRef::Object {
-                    slot: ObjectId(o.slot.num()),
-                }),
-                (None, None, Some(AbilityTarget::At(place))) => Some(TargetRef::Ability {
-                    place: u16::try_from(place).expect("a stack place fits"),
-                }),
-                (None, None, Some(AbilityTarget::Gone)) => None,
-                (None, None, None) => unreachable!("a target is a player, an object or an ability"),
-            },
-        )
-        .collect();
-    let source = e.object().map(|r| ObjectId(r.slot.num()));
-    match e.ability() {
-        None => StackItem::Spell {
-            slot: source.expect("a spell's card"),
-            targets,
-            x: e.x,
-            paid: paid_costs(t, e, flashback),
-        },
-        Some(ability) => {
-            let face = t.def(e.card()).face(e.face());
-            let (index, (kind, nth)) = match ability {
-                FaceAbility::Own(i) => (i.get(), ability_order(face.abilities, i.get())),
-                FaceAbility::Grant(i) => (i.get(), ability_order(face.grants, i.get())),
-                FaceAbility::DashReturn => (ability.number(), (true, 0)),
-            };
-            StackItem::Ability {
-                source,
-                ability: index,
-                granted: matches!(ability, FaceAbility::Grant(_)),
-                name: t.def(e.card()).face_name(e.face()).to_owned(),
-                triggered: kind,
-                taps_to_pay: matches!(
-                    face.ability(ability).cost().measure(),
-                    Some(Measure::ForGeneric(_))
-                )
-                .then_some(true),
-                nth,
-                text: super::rules_text::unprinted_read(
-                    t,
-                    e.card(),
-                    e.face(),
-                    ability,
-                    &obs.entry_words(e),
-                ),
-                controller: side(obs, e.controller()),
-                manual: None,
-                targets,
-                x: e.x,
-            }
-        }
-    }
 }

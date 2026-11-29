@@ -2433,11 +2433,7 @@ impl Expert<'_> {
     /// The target spec of the bounce being cast or activated.
     fn bounce_spec(&self) -> Option<&'static beryl_engine::card::TargetSpec> {
         let e = self.obs().stack().last()?;
-        let face = self.p.t.def(e.card()).face(e.face());
-        let a = match e.ability() {
-            Some(ability) => face.ability(ability),
-            None => face.spell_ability_with(e.costs())?,
-        };
+        let a = e.ability_in(self.p.t)?;
         a.targets().first()
     }
 

@@ -1,6 +1,7 @@
 //! The ways a spell may be cast besides paying its mana cost: alternative and additional
 //! costs, and which of them a cast paid.
 
+use crate::Ability;
 use crate::cost::{Chosen, Cost, CostAction, CostPart, Measure};
 use crate::definition::Face;
 use crate::filter::Filter;
@@ -199,6 +200,28 @@ impl CastingKinds {
 }
 
 impl CastingOption {
+    /// The delayed ability the paid option creates when its spell becomes a permanent
+    /// (see [CR 608.3g]). The ability receives the new permanent as
+    /// [`crate::Objects::TriggeredOn`].
+    ///
+    /// [CR 608.3g]: https://yawgatog.com/resources/magic-rules/#R6083g
+    pub const fn resolution_trigger(self) -> Option<&'static Ability> {
+        match self {
+            CastingOption::Dash(_) => Some(&Ability::DASH_RETURN),
+            CastingOption::Kicker { .. }
+            | CastingOption::Offspring(_)
+            | CastingOption::Impending { .. }
+            | CastingOption::Overload { .. }
+            | CastingOption::Evoke { .. }
+            | CastingOption::Alternative { .. }
+            | CastingOption::Escape { .. }
+            | CastingOption::Mutate { .. }
+            | CastingOption::Morph(_)
+            | CastingOption::Fuse
+            | CastingOption::Prototype { .. } => None,
+        }
+    }
+
     /// "Overload [cost]", whose changed text is the face's ability at `ability`, counting
     /// from 0: [`CastingOption::Overload`], as a card file writes it.
     pub const fn overload(cost: ManaCost, ability: u8) -> CastingOption {

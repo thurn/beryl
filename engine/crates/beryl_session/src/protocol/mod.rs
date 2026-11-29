@@ -9,6 +9,7 @@ mod event;
 mod handling;
 mod outcome;
 pub(crate) mod rules_text;
+mod stack;
 
 pub use beryl_protocol::protocol::*;
 pub use build::*;
@@ -17,6 +18,7 @@ pub(crate) use decide::*;
 pub use event::*;
 pub(crate) use handling::shown;
 use outcome::outcome_view;
+use stack::{stack_item, stack_item_cast};
 
 #[cfg(test)]
 mod tests;

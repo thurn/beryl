@@ -23,41 +23,12 @@ pub(super) fn recipient<L: Layout>(obs: Observation<'_, L>, to: Recipient<L>) ->
 
 /// An [`Event::Ability`] as the viewer of `obs` is told it: as the stack showed it.
 fn ability_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -> GameEvent {
-    let Event::Ability {
-        source,
-        controller,
-        card,
-        face,
-        ability,
-        targets,
-        x,
-    } = e.clone()
-    else {
+    let Event::Ability { entry } = e else {
         unreachable!("an ability's event");
     };
-    let entry = StackEntry {
-        item: state::StackItem::Activated {
-            of: state::AbilityRef {
-                source,
-                card,
-                face,
-                ability,
-                controller: controller.into(),
-            },
-        },
-        targets,
-        x,
-        words: state::AS_PRINTED,
-        spent: Default::default(),
-    };
     GameEvent::Ability {
-        item: stack_item(t, obs, &entry),
-        loyalty: t
-            .def(card)
-            .face(face)
-            .ability(ability)
-            .cost()
-            .loyalty_change(),
+        item: stack_item(t, obs, entry),
+        loyalty: entry.ability_in(t).and_then(|a| a.cost().loyalty_change()),
     }
 }
 

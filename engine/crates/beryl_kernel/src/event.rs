@@ -258,13 +258,7 @@ pub enum Event<L: Layout = Small> {
     /// [CR 602.2b]: https://yawgatog.com/resources/magic-rules/#R6022b
     /// [CR 603.3d]: https://yawgatog.com/resources/magic-rules/#R6033d
     Ability {
-        source: Option<ObjectRef<L>>,
-        controller: Seat,
-        card: L::Card,
-        face: FaceIx,
-        ability: FaceAbility,
-        targets: L::Queue<Target<L>, TARGETS>,
-        x: u8,
+        entry: StackEntry<L>,
     },
     /// A player declared attackers (see [CR 508.1]).
     ///

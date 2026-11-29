@@ -16,9 +16,7 @@
 use crate::bitboard::Bitboard;
 use beryl_card::definition::Shape;
 
-use crate::card::{
-    Ability, AbilityKind, CastingKind, CastingOption, Face, FaceAbility, FaceIx, Stop,
-};
+use crate::card::{Ability, AbilityKind, CastingOption, Face, FaceIx, Stop};
 use crate::casting;
 use crate::chance;
 use crate::decision::{Answers, Choice, Decision, Outcome, StallReason};
@@ -31,8 +29,8 @@ use crate::resolution::Resolution;
 use crate::scratch::Scratch;
 use crate::stack::trigger;
 use crate::state::{
-    AbilityRef, CounterKind, ObjectRef, Pending, PendingTrigger, StackEntry, StackItem, State,
-    TargetPlaces, TriggerInfo, TriggeredAbility, Zone, hidden_pick_answer, placed,
+    AbilityRef, CounterKind, Pending, PendingTrigger, StackEntry, StackItem, State, TargetPlaces,
+    TriggerInfo, TriggeredAbility, Zone, hidden_pick_answer, placed,
 };
 use crate::table::{Capability, GameTable};
 use crate::{interpret, replacement};
@@ -667,20 +665,29 @@ fn enter_battlefield<L: Layout>(
     {
         s.carry_spell_shields(spell, permanent);
     }
-    if t.can_either(Capability::ReadsConvokers, Capability::Dash) {
-        settle_cast_memories(s, t, entry, how.paid)?;
+    if t.can_either(
+        Capability::ReadsConvokers,
+        Capability::CastResolutionTriggers,
+    ) {
+        settle_cast_memories(s, t, face, entry)?;
     }
     Ok(())
 }
 
-/// Updates the records that refer to a spell after it becomes a permanent.
+/// Updates records that refer to a spell and schedules paid casting options' delayed
+/// abilities as it becomes a permanent ([CR 608.3g]): "that delayed triggered ability is
+/// created as that permanent is put onto the battlefield". Dash refers to "the permanent
+/// this spell becomes" ([CR 702.109a]), so the ability carries the new object's reference.
+///
+/// [CR 608.3g]: https://yawgatog.com/resources/magic-rules/#R6083g
+/// [CR 702.109a]: https://yawgatog.com/resources/magic-rules/#R702109a
 #[cold]
 #[inline(never)]
 fn settle_cast_memories<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
+    face: &Face,
     entry: &StackEntry<L>,
-    paid: beryl_card::CastingKinds,
 ) -> Result<(), Full> {
     let spell = entry.spell().expect("a resolving permanent spell");
     let Some(permanent) = s.permanent_at(spell.slot) else {
@@ -689,41 +696,27 @@ fn settle_cast_memories<L: Layout>(
     if t.can(Capability::ReadsConvokers) {
         s.repoint_convoked(spell, permanent.into());
     }
-    if paid.contains(CastingKind::Dash) {
-        schedule_dash_return(s, entry, spell, permanent.into())?;
+    if t.can(Capability::CastResolutionTriggers) {
+        for index in entry.costs().indices() {
+            if face.casting[index.index()].resolution_trigger().is_some() {
+                // See CR 603.7d: "If a spell creates a delayed triggered ability, the source of that
+                // delayed triggered ability is that spell."
+                s.delay_trigger(PendingTrigger {
+                    of: AbilityRef {
+                        source: Some(spell),
+                        card: entry.card(),
+                        face: entry.face(),
+                        ability: TriggeredAbility::from_casting(index),
+                        controller: entry.controller().into(),
+                    },
+                    info: TriggerInfo {
+                        object: Some(permanent.into()),
+                        ..TriggerInfo::default()
+                    },
+                    words: None,
+                })?;
+            }
+        }
     }
     Ok(())
-}
-
-/// A spell cast for dash creates a delayed trigger as it becomes a permanent
-/// ([CR 608.3g]): "that delayed triggered ability is created as that permanent is put
-/// onto the battlefield". The trigger returns "the permanent this spell becomes"
-/// ([CR 702.109a]), so it carries the new battlefield object's reference.
-///
-/// [CR 608.3g]: https://yawgatog.com/resources/magic-rules/#R6083g
-/// [CR 702.109a]: https://yawgatog.com/resources/magic-rules/#R702109a
-#[cold]
-#[inline(never)]
-fn schedule_dash_return<L: Layout>(
-    s: &mut State<L>,
-    entry: &StackEntry<L>,
-    spell: ObjectRef<L>,
-    permanent: ObjectRef<L>,
-) -> Result<(), Full> {
-    // See CR 603.7d: "If a spell creates a delayed triggered ability, the source of that
-    // delayed triggered ability is that spell."
-    s.delay_trigger(PendingTrigger {
-        of: AbilityRef {
-            source: Some(spell),
-            card: entry.card(),
-            face: entry.face(),
-            ability: TriggeredAbility::of(FaceAbility::DashReturn),
-            controller: entry.controller().into(),
-        },
-        info: TriggerInfo {
-            object: Some(permanent),
-            ..TriggerInfo::default()
-        },
-        words: None,
-    })
 }

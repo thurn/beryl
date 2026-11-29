@@ -1,0 +1,134 @@
+//! Spells and abilities as they appear on the stack, including their paid costs.
+
+use beryl_engine::card::{CastingOption, FaceAbility, Measure};
+use beryl_engine::layout::Queue;
+use beryl_engine::state::{AbilityTarget, StackEntry};
+use beryl_engine::{GameTable, Layout, Observation, SlotId};
+
+use super::build::ability_order;
+use super::{ObjectId, PaidCost, StackItem, TargetRef, side};
+
+/// The costs the spell `e` was cast with: a flashback cost, which is an alternative cost
+/// ([CR 702.34a](https://yawgatog.com/resources/magic-rules/#R70234a)), or else the options of
+/// its face that were paid.
+fn paid_costs<L: Layout>(t: &GameTable, e: &StackEntry<L>, flashback: bool) -> Vec<PaidCost> {
+    if flashback {
+        return vec![PaidCost::Flashback];
+    }
+    e.costs()
+        .paid(t.def(e.card()).face(e.face()))
+        .filter_map(|option| match option {
+            CastingOption::Kicker { .. } => Some(PaidCost::Kicker),
+            CastingOption::Offspring(_) => Some(PaidCost::Offspring),
+            CastingOption::Impending { .. } => Some(PaidCost::Impending),
+            CastingOption::Overload { .. } => Some(PaidCost::Overload),
+            CastingOption::Evoke { .. } => Some(PaidCost::Evoke),
+            // No keyword names it, so Arena tags nothing: Force of Will cast for its
+            // alternative cost is a plain Force of Will on the stack. An escaped spell is
+            // tagged nothing either, as no tag of the views says escape, and a mutating
+            // spell shows its target instead.
+            CastingOption::Alternative { .. }
+            | CastingOption::Dash(_)
+            | CastingOption::Escape { .. }
+            | CastingOption::Mutate { .. }
+            | CastingOption::Morph(_)
+            | CastingOption::Fuse
+            | CastingOption::Prototype { .. } => None,
+        })
+        .collect()
+}
+
+/// A spell or ability on the stack as the viewer of `obs` sees it. Whether a flashback
+/// cost was paid for a spell is the game's to say while the spell is on the stack.
+pub(super) fn stack_item<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    e: &StackEntry<L>,
+) -> StackItem {
+    let flashback = e
+        .spell()
+        .is_some_and(|spell| beryl_engine::flashback_paid(obs.shown(), spell));
+    stack_item_cast(t, obs, e, flashback)
+}
+
+/// [`stack_item`] for a spell known to have been cast for a flashback cost or not, as its
+/// cast said.
+pub(super) fn stack_item_cast<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    e: &StackEntry<L>,
+    flashback: bool,
+) -> StackItem {
+    // An ability target whose ability has left the stack names nothing to show.
+    let targets = e
+        .targets
+        .iter()
+        .filter_map(
+            |target| match (target.as_player(), target.as_object(), target.as_ability()) {
+                (Some(player), _, _) => Some(TargetRef::Player {
+                    player: side(obs, player),
+                }),
+                (None, Some(o), _) => Some(TargetRef::Object {
+                    slot: ObjectId(o.slot.num()),
+                }),
+                (None, None, Some(AbilityTarget::At(place))) => Some(TargetRef::Ability {
+                    place: u16::try_from(place).expect("a stack place fits"),
+                }),
+                (None, None, Some(AbilityTarget::Gone)) => None,
+                (None, None, None) => unreachable!("a target is a player, an object or an ability"),
+            },
+        )
+        .collect();
+    let source = e.object().map(|r| ObjectId(r.slot.num()));
+    if e.spell().is_some() {
+        return StackItem::Spell {
+            slot: source.expect("a spell's card"),
+            targets,
+            x: e.x,
+            paid: paid_costs(t, e, flashback),
+        };
+    }
+    let def = t.def(e.card());
+    let face = def.face(e.face());
+    let words = obs.entry_words(e);
+    let (index, granted, (triggered, nth), text, ability) = if let Some(id) = e.ability() {
+        let (index, list, granted) = match id {
+            FaceAbility::Own(i) => (i.get(), face.abilities, false),
+            FaceAbility::Grant(i) => (i.get(), face.grants, true),
+        };
+        (
+            index,
+            granted,
+            ability_order(list, index),
+            super::rules_text::unprinted_read(t, e.card(), e.face(), id, &words),
+            face.ability(id),
+        )
+    } else {
+        let beryl_engine::state::StackItem::Triggered { of, .. } = e.item else {
+            unreachable!("a casting option creates a triggered ability")
+        };
+        let ability = of.ability.of_face(face);
+        (
+            of.ability.number(),
+            false,
+            (true, 0),
+            Some(beryl_card::render::render_ability_read(ability, &words)),
+            ability,
+        )
+    };
+    StackItem::Ability {
+        source,
+        ability: index,
+        granted,
+        name: def.face_name(e.face()).to_owned(),
+        triggered,
+        taps_to_pay: matches!(ability.cost().measure(), Some(Measure::ForGeneric(_)))
+            .then_some(true),
+        nth,
+        text,
+        controller: side(obs, e.controller()),
+        manual: None,
+        targets,
+        x: e.x,
+    }
+}

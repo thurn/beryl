@@ -9,7 +9,7 @@
 //! mutators keep. The entry goes on once the object is there and comes off before the object
 //! leaves; the invariants hold a state to it ([`crate::invariants`]).
 
-use beryl_card::{AbilityIx, Castings, FaceAbility, FaceIx, GrantIx, SpecIx};
+use beryl_card::{AbilityIx, CastingIx, Castings, FaceAbility, FaceIx, GrantIx, SpecIx};
 
 use crate::reference::Spell;
 
@@ -196,7 +196,8 @@ impl<L: Layout> Target<L> {
 ///
 /// `A` says which abilities it can be: a [`FaceAbility`] for an activated ability, which may
 /// be one another object grants, or a [`TriggeredAbility`] for a triggered ability, one of the
-/// face's own or one a copy exception gives ([`beryl_card::CopyChange::Has`]).
+/// face's own, one a copy exception gives ([`beryl_card::CopyChange::Has`]), or one a casting
+/// option creates.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct AbilityRef<L: Layout = Small, A = FaceAbility> {
     /// The object with the ability; an emblem's ability has none.
@@ -216,14 +217,28 @@ pub struct AbilityRef<L: Layout = Small, A = FaceAbility> {
     pub controller: AbilityController,
 }
 
-/// A triggered ability's [`FaceAbility`] in one byte, as the stack and the waiting triggers
-/// keep it: an own ability's index, or 128 more than a grant's ([`FaceAbility::number`]). A
-/// face has at most 64 abilities and a handful of grants. Dash has a reserved value.
-/// Two bytes in each of them cost a [`Small`] state 312 bytes.
+/// A triggered ability's identity in one byte, as the stack and waiting triggers store it.
+/// The face's own abilities occupy 0 through 63. Grants start at 128, as in
+/// [`FaceAbility::number`]. The space between them holds delayed abilities from casting
+/// options, by index in the face's casting options.
+/// Two bytes in each record would cost a [`Small`] state 312 bytes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct TriggeredAbility(u8);
 
 impl TriggeredAbility {
+    const CASTING_START: u8 = 64;
+
+    /// The delayed ability the face's casting option creates on resolution.
+    pub const fn from_casting(option: CastingIx) -> TriggeredAbility {
+        assert!((option.get() as usize) < Castings::MOST);
+        TriggeredAbility(Self::CASTING_START + option.get())
+    }
+
+    /// The identifier used by the stack view and trigger-order decisions.
+    pub const fn number(self) -> u8 {
+        self.0
+    }
+
     /// `ability` in one byte.
     #[inline]
     pub const fn of(ability: FaceAbility) -> TriggeredAbility {
@@ -236,25 +251,35 @@ impl TriggeredAbility {
         TriggeredAbility::of(FaceAbility::Own(index))
     }
 
-    /// The ability it names on `face`: an own one by its index, a grant out of line.
+    /// The triggered ability the reference names on `face`.
     #[inline]
     pub fn of_face(self, face: &'static beryl_card::Face) -> &'static beryl_card::Ability {
-        if self.0 & 128 == 0 {
+        if self.0 < Self::CASTING_START {
             &face.abilities[usize::from(self.0)]
+        } else if self.0 & 128 != 0 {
+            &face.grants[usize::from(self.0 & 127)]
         } else {
-            face.ability(self.get())
+            self.casting_trigger(face)
         }
     }
 
-    /// The ability it names.
+    #[cold]
+    #[inline(never)]
+    fn casting_trigger(self, face: &'static beryl_card::Face) -> &'static beryl_card::Ability {
+        face.casting[usize::from(self.0 - Self::CASTING_START)]
+            .resolution_trigger()
+            .expect("the casting option creates the delayed ability")
+    }
+
+    /// The ability on the face, if this reference names an own or granted ability.
     #[inline]
-    pub const fn get(self) -> FaceAbility {
-        if self.0 & 128 == 0 {
-            FaceAbility::Own(AbilityIx::new(self.0))
-        } else if self.0 == FaceAbility::DashReturn.number() {
-            FaceAbility::DashReturn
+    pub const fn face_ability(self) -> Option<FaceAbility> {
+        if self.0 < Self::CASTING_START {
+            Some(FaceAbility::Own(AbilityIx::new(self.0)))
+        } else if self.0 & 128 != 0 {
+            Some(FaceAbility::Grant(GrantIx::new(self.0 & 127)))
         } else {
-            FaceAbility::Grant(GrantIx::new(self.0 & 127))
+            None
         }
     }
 }
@@ -417,13 +442,14 @@ impl<L: Layout> StackEntry<L> {
         }
     }
 
-    /// The ability of the card's face, or `None` for a spell.
+    /// The card face's own or granted ability. Spells and triggers from casting options
+    /// have no such ability.
     #[inline]
     pub fn ability(&self) -> Option<FaceAbility> {
         match self.item {
             StackItem::Spell { .. } => None,
             StackItem::Activated { of } => Some(of.ability),
-            StackItem::Triggered { of, .. } => Some(of.ability.get()),
+            StackItem::Triggered { of, .. } => of.ability.face_ability(),
         }
     }
 

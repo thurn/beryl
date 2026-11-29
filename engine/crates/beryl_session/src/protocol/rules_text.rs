@@ -126,7 +126,7 @@ pub(super) fn unprinted(
 ) -> Option<String> {
     let def = t.def(card);
     let ability = def.face(face).ability(a);
-    if matches!(a, FaceAbility::Grant(_) | FaceAbility::DashReturn) {
+    if matches!(a, FaceAbility::Grant(_)) {
         // The granting card prints the ability in quotation marks inside its own paragraph,
         // and the object that has it prints nothing for it.
         return Some(render_ability(ability));
@@ -161,7 +161,7 @@ pub(super) fn unprinted_read(
     }
     let def = t.def(card);
     let ability = def.face(face).ability(a);
-    if matches!(a, FaceAbility::Grant(_) | FaceAbility::DashReturn) {
+    if matches!(a, FaceAbility::Grant(_)) {
         return Some(render_ability_read(ability, words));
     }
     Some(render_ability_of_read(def, face, ability, words))
