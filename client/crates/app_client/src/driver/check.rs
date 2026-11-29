@@ -202,6 +202,11 @@ impl Page {
     /// Runs every interface check over the whole recording, as it plays with no action taken,
     /// on the frames `mode` names, and returns the faults and how many frames were evaluated.
     pub fn check_all(&mut self, mode: Mode) -> Checked {
+        self.check_observing(mode, |_| {})
+    }
+
+    /// Runs the same audit and lets an inspector observe each checked frame.
+    pub fn check_observing(&mut self, mode: Mode, mut observe: impl FnMut(&Frame)) -> Checked {
         let (played, end) = self.played();
         let schedule = self.check_schedule(&played, end, mode);
         let visibility_only_frames = match mode {
@@ -237,6 +242,7 @@ impl Page {
             let size = page.size;
             let frame = page.frame();
             if checked.contains(&t) {
+                observe(frame);
                 faults.extend(game_probe::agent::check(frame, &context));
                 tally.frame(frame, &context);
                 game_probe::agent::count_frame(&mut tally, frame);

@@ -111,12 +111,22 @@ mod playback {
         /// Checks only the instant a captured table story exposes.
         #[cfg(feature = "stories")]
         pub fn check_story(&mut self) -> Option<Checked> {
+            self.check_story_observing(|_| {})
+        }
+
+        /// Checks the captured instant and lets an inspector observe its frame.
+        #[cfg(feature = "stories")]
+        pub fn check_story_observing(
+            &mut self,
+            observe: impl FnOnce(&kit_frame::frame::Frame),
+        ) -> Option<Checked> {
             let moment = Moment::At(Duration(self.story_moment?));
             self.set_looking(true);
             self.seek(&moment).ok()?;
             let context = self.context();
             let at_rest = self.client.wake() == kit_frame::frame::Wake::Never;
             let frame = self.frame();
+            observe(frame);
             let mut judged = Judged::default();
             judged.frame(frame, &context);
             game_probe::agent::count_frame(&mut judged, frame);

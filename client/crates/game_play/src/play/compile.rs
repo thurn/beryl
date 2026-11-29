@@ -479,6 +479,16 @@ impl<'a> Compiling<'a> {
                     &laid,
                 )
             });
+            // A life gain effect needs the total before the count step applies its new total.
+            effects_of(
+                number,
+                step,
+                timing,
+                &laid,
+                self.motion.as_ref().map(|motion| &motion.played),
+                &table.data().effects,
+                &mut out.effects,
+            );
             if let Some(motion) = self.motion.as_mut() {
                 if index == 0 {
                     motion.begin_beat();
@@ -489,16 +499,6 @@ impl<'a> Compiling<'a> {
                     motion.closings_into(first, &mut out.closes[first..]);
                 }
             }
-            let definitions = &table.data().effects;
-            effects_of(
-                number,
-                step,
-                timing,
-                &laid,
-                self.motion.as_ref().map(|motion| &motion.played),
-                definitions,
-                &mut out.effects,
-            );
             if self.records {
                 out.steps.push(StepRecord {
                     view: 0,

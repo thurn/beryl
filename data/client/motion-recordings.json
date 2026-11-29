@@ -46,5 +46,54 @@
     "paying": "pay-other",
     "friendly-target": "target-own",
     "hostile-target": "arrow-spell"
+  },
+  "enhanced": {
+    "permanent landing dust": [{"scene": "verbs-zones", "vfx": "settle"}],
+    "death burn-away and debris": [{"scene": "verbs-zones", "vfx": "death"}, {"scene": "verbs-zones", "vfx": "death_edge"}],
+    "exile swirl and flash": [{"scene": "verbs-zones", "vfx": "exile"}],
+    "transformation border flare": [{"scene": "delver-of-secrets/transforming-keeps-the-counter-and-aura", "vfx": "transform_flare"}],
+    "summoning sickness swirl": [{"scene": "marks", "vfx": "summoning_sickness"}],
+    "castable graveyard wisps": [{"scene": "flashback", "vfx": "graveyard_wisps"}],
+    "non-targeted choice flash": [
+      {"scene": "story/kit_fx/choice-helpful", "vfx": "choice_flash"},
+      {"scene": "story/kit_fx/choice-harmful", "vfx": "choice_flash"}
+    ],
+    "mythic arrival": [{"scene": "cast-oculus", "vfx": "mythic_arrival"}],
+    "mana tap and hit": [{"scene": "verbs-zones", "vfx": "mana_birth"}, {"scene": "verbs-zones", "vfx": "mana_hit"}],
+    "stack enter and exit flares": [{"scene": "verbs-zones", "vfx": "stack_enter"}, {"scene": "verbs-zones", "vfx": "stack_exit"}],
+    "mythic stack aura and outro": [
+      {"scene": "cast-oculus", "vfx": "mythic_stack"},
+      {"scene": "cast-oculus", "vfx": "mythic_stack_outro"}
+    ],
+    "removal bolt": [{"scene": "verbs-zones", "vfx": "bolt_birth"}, {"scene": "verbs-zones", "vfx": "bolt"}, {"scene": "verbs-zones", "vfx": "bolt_hit"}],
+    "return-to-hand burst": [{"scene": "exile-cast", "vfx": "bounce"}],
+    "counter bursts": [{"scene": "story/kit_fx/counter-add", "vfx": "counter_add"}, {"scene": "story/kit_fx/counter-remove", "vfx": "counter_remove"}],
+    "loyalty rays": [{"scene": "story/kit_fx/loyalty-up", "vfx": "loyalty_up"}, {"scene": "story/kit_fx/loyalty-down", "vfx": "loyalty_down"}],
+    "power and toughness plump": [{"scene": "story/kit_fx/pt-plump", "vfx": "pt_plump"}],
+    "scry and surveil glow": [{"scene": "verbs-scry", "vfx": "scry"}, {"scene": "verbs-scry", "vfx": "scry_end"}],
+    "combat impact": [{"scene": "story/kit_fx/impact-none", "vfx": "combat_hit", "style": 0}, {"scene": "story/kit_fx/impact", "vfx": "combat_hit", "style": 1}, {"scene": "story/kit_fx/impact-high", "vfx": "combat_hit", "style": 2}],
+    "attack dash trail": [{"scene": "verbs-strike-power", "motion": "trail"}],
+    "power-scaled strike": [{"scene": "verbs-strike-power", "motion": "strike"}],
+    "attacker card-edge glow": [{"scene": "verbs-combat", "vfx": "chevron"}, {"scene": "verbs-combat", "vfx": "chevron_blocked"}],
+    "blocker crescent shield": [{"scene": "verbs-combat", "vfx": "shield_dome"}],
+    "targeting arrow": [{"scene": "arrow-spell", "vfx": "line_ribbon"}, {"scene": "arrow-spell", "vfx": "line_head"}],
+    "life loss flare": [{"scene": "verbs-combat", "vfx": "life_loss"}],
+    "life gain ring": [{"scene": "verbs-combat", "vfx": "life_up", "style": 0}],
+    "avatar turn and decision glows": [{"scene": "marks", "vfx": "turn_frame"}, {"scene": "marks", "vfx": "decision_glow"}],
+    "player defeat burst": [{"scene": "game-over", "vfx": "defeat", "style": 0}, {"scene": "game-over-library", "vfx": "defeat", "style": 1}],
+    "victory and defeat banner": [
+      {"scene": "game-over", "vfx": "result_banner"},
+      {"scene": "client:game-over/opponent/375x647", "vfx": "result_banner"}
+    ],
+    "eligible highlight": [{"scene": "marks", "vfx": "highlight_shimmer", "style": 0}, {"scene": "marks", "vfx": "highlight_pop", "style": 0}],
+    "selected highlight": [
+      {"scene": "verbs-combat", "vfx": "select_burst"},
+      {"scene": "verbs-combat", "vfx": "highlight_shimmer", "style": 1}
+    ],
+    "hover highlight": [{"scene": "shape-pick", "vfx": "highlight_shimmer", "style": 2, "hover": {"at": "prompt:1", "view": 1, "card": "card #7"}}],
+    "hand jostle": [{"scene": "verbs-strike-power", "motion": "hand_jostle"}],
+    "battlefield ambience": [{"scene": "marks", "vfx": "ambient"}, {"scene": "marks", "vfx": "ambient_mote"}],
+    "spell copy haze": [{"scene": "stack-copy", "vfx": "stack_copy"}],
+    "castable exile wisps": [{"scene": "exile-cast", "vfx": "exile_cast_wisps"}]
   }
 }

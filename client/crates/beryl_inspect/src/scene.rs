@@ -76,9 +76,25 @@ impl Scene {
         size: Size,
         scale: f32,
     ) -> Result<Self, String> {
+        Self::open_in_tier(name, seat, size_class, size, scale, Tier::Baseline)
+    }
+
+    /// Opens a scene in the requested visual tier before playing any story actions.
+    ///
+    /// # Errors
+    ///
+    /// When the scene cannot be opened in the given seat.
+    pub fn open_in_tier(
+        name: &str,
+        seat: Side,
+        size_class: Option<SizeClass>,
+        size: Size,
+        scale: f32,
+        tier: Tier,
+    ) -> Result<Self, String> {
         if !stories::is_story(name) {
             return pages::page_with_profile(name, seat, size, scale, size_class, None)
-                .map(|page| Self::Recording(Box::new(page)));
+                .map(|page| Self::Recording(Box::new(page.with_tier(tier))));
         }
         if seat != Side::You {
             return Err(format!("story {name:?} has one view; use --seat you"));
@@ -102,7 +118,7 @@ impl Scene {
                     let recording = pages::story_recording(&story.body)
                         .expect("table and feature stories have replay inputs");
                     return pages::page_with_messages(name, recording, seat, data, window, None)
-                        .map(|page| Self::Recording(Box::new(page)));
+                        .map(|page| Self::Recording(Box::new(page.with_tier(tier))));
                 }
                 Body::Table(table) => {
                     let mut page = pages::page_with_messages(
@@ -112,7 +128,8 @@ impl Scene {
                         Arc::clone(&data),
                         window,
                         None,
-                    )?;
+                    )?
+                    .with_tier(tier);
                     page.story_actions(&table.actions)?;
                     if let Some(id) = table.feature.as_deref() {
                         feature_preview(&mut page, id)?
@@ -136,7 +153,8 @@ impl Scene {
                         window,
                         capture.story_catalog.clone(),
                     )?
-                    .with_catch_up(capture.catch_up);
+                    .with_catch_up(capture.catch_up)
+                    .with_tier(tier);
                     let moment = Moment::At(Duration(capture.at));
                     page.seek(&moment).map_err(|error| error.to_string())?;
                     page.story_actions(&capture.actions)?;
@@ -153,6 +171,7 @@ impl Scene {
             .player(window, data)
             .map_err(|error| format!("{name}: {error}"))?;
         player.stub_atlas();
+        player.set_tier(tier);
         let audit = player.data().audit;
         Ok(Self::Story(Box::new(StoryScene {
             name: name.to_owned(),
@@ -167,7 +186,7 @@ impl Scene {
                 at: 0,
             },
             scale,
-            tier: Tier::Baseline,
+            tier,
         })))
     }
 
@@ -331,9 +350,20 @@ impl Scene {
     }
 
     pub fn check_all(&mut self, mode: Mode) -> Checked {
+        self.check_observing(mode, |_| {})
+    }
+
+    /// Runs the interface audit and lets an inspector observe each checked frame.
+    pub fn check_observing(&mut self, mode: Mode, mut observe: impl FnMut(&Frame)) -> Checked {
         match self {
-            Self::Recording(page) => page.check_story().unwrap_or_else(|| page.check_all(mode)),
-            Self::Story(story) => story.check(mode),
+            Self::Recording(page) => page
+                .check_story_observing(&mut observe)
+                .unwrap_or_else(|| page.check_observing(mode, observe)),
+            Self::Story(story) => story.player.check_observing(
+                times(story.player.end(), mode),
+                &story.context,
+                observe,
+            ),
         }
     }
 
@@ -466,13 +496,6 @@ impl Scene {
             Self::Recording(page) => page.give_glyphs(ready),
             Self::Story(story) => story.player.give(ready),
         }
-    }
-}
-
-impl StoryScene {
-    fn check(&mut self, mode: Mode) -> Checked {
-        self.player
-            .check(times(self.player.end(), mode), &self.context)
     }
 }
 

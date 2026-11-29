@@ -584,12 +584,13 @@ fn help(command: &Command) -> String {
 /// The recording `options` names, in the window, seat and scale they give, at its start.
 pub fn open(options: &Options) -> Result<Scene, Usage> {
     if stories::is_story(options.name()) && !stories::is_recording_story(options.name()) {
-        Scene::open(
+        Scene::open_in_tier(
             options.name(),
             options.seat,
             options.size_class_override,
             options.size,
             options.scale,
+            options.tier,
         )
         .map_err(Usage)
     } else {
@@ -623,7 +624,9 @@ fn open_recording(options: &Options) -> Result<Page, Usage> {
         profile,
     )
     .map_err(Usage)?;
-    Ok(page.with_catch_up(options.pace == options::Pace::CatchUp))
+    Ok(page
+        .with_catch_up(options.pace == options::Pace::CatchUp)
+        .with_tier(options.tier))
 }
 
 /// The time of `moment` in `page`'s recording, in nanoseconds since its start.
