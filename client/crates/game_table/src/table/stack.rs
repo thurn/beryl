@@ -246,30 +246,29 @@ impl Table {
     }
 }
 
-/// Fit the camera-facing region in units of half the window height, with its front
-/// card anchored at the right and enough extra room on the left to wrap a tall stack.
+/// Fit the camera-facing region in units of half the window height. A long stack
+/// scrolls within its reserved column so its wrapped cards leave the battlefield reachable.
 fn anchored(data: &StackData, camera: &Camera, target: f32) -> (Cascade, AnchoredCascade, f32) {
     let window = camera.window;
     let units = 2.0 / window.size.height;
     let aspect = window.size.width / window.size.height;
     let size = Vec2::new(camera.data.card.width / camera.data.card.height, 1.0) * data.height * 2.0;
     let target = target * units;
-    (
-        Cascade {
-            direction: Vec2::new(-data.lean, 1.0),
-            step: data.step,
-        },
-        AnchoredCascade {
-            foot: Vec2::new(aspect - data.right - size.x / 2.0, data.foot),
-            ceiling: data.top,
-            left: -aspect + window.safe_area.left * units,
-            size,
-            reach: data.reach,
-            pitch: target * data.spare,
-            least_scale: data.least_scale,
-        },
-        target,
-    )
+    let cascade = Cascade {
+        direction: Vec2::new(-data.lean, 1.0),
+        step: data.step,
+    };
+    let mut region = AnchoredCascade {
+        foot: Vec2::new(aspect - data.right - size.x / 2.0, data.foot),
+        ceiling: data.top,
+        left: -aspect + window.safe_area.left * units,
+        size,
+        reach: data.reach,
+        pitch: target * data.spare,
+        least_scale: data.least_scale,
+    };
+    region.left = region.left.max(cascade.reservation(region).0.x);
+    (cascade, region, target)
 }
 
 impl Layout {
