@@ -7,8 +7,9 @@ use beryl_protocol::protocol::{PlayerView, ZoneName};
 use kit_base::data::effect::SubjectColors;
 
 use super::motion::Motion;
-use super::{SceneObject, Table, own};
+use super::{SceneObject, Table};
 use crate::faces::{Faces, ListedFace};
+use crate::table::own;
 
 impl Table {
     /// Where the card in `slot` stands toward the stack at the moment drawn: whether it is on
