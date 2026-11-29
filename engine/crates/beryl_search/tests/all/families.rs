@@ -260,6 +260,12 @@ fn mana_changes() {
 
 #[test]
 #[ignore = "random games of one family: `just fuzz` plays them"]
+fn swarm() {
+    family("swarm");
+}
+
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
 fn attachments() {
     family("attachments");
 }

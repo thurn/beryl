@@ -201,6 +201,24 @@ pub mod decks {
             ],
         ),
         (
+            "swarm",
+            &[
+                names::SCUTE_SWARM,
+                names::MONASTERY_MENTOR,
+                names::MONASTERY_SWIFTSPEAR,
+                names::YOUNG_PYROMANCER,
+                names::SOUL_WARDEN,
+                names::BLOOD_ARTIST,
+                names::TWISTED_IMAGE,
+                names::DIMINISH,
+                names::LIGHTNING_BOLT,
+                names::BRAINSTORM,
+                names::PHANTASMAL_IMAGE,
+                names::SNAPCASTER_MAGE,
+                names::FORK,
+            ],
+        ),
+        (
             "convoke",
             &[
                 names::CHORD_OF_CALLING,
