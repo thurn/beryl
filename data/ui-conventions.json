@@ -723,6 +723,20 @@
     },
     {
       "kind": "settled",
+      "name": "Summoning sickness on the battlefield",
+      "rule": "From the moment a summoning-sick creature lands on the battlefield, a slate-blue effect orbits over its art. Enhanced draws two tapered strokes of mist. Baseline draws a softly shaded oval ring. The effect follows the card when it taps and disappears when the creature loses summoning sickness.",
+      "arena": {
+        "does": "The opponent's Magus of the Moon has dark smoke circling over its art after it lands. The smoke continues after the turn passes to the other player.",
+        "evidence": [
+          {
+            "recording": "AhTcvQ-lQQQ",
+            "time": "15:35.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "Targeting a spell",
       "rule": "With one spell on the stack, a spell that targets a spell takes it with no prompt and no Confirm. With more, a \"Choose One\" browser of the stack, \"Target a spell.\", opens with nothing preselected, Submit and Cancel.",
       "reports": [

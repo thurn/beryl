@@ -219,8 +219,7 @@ pub struct Own {
     pub lift: f32,
     #[serde(deserialize_with = "positive")]
     pub fade_ms: f32,
-    pub moon: OwnIcon,
-    pub moon_badge: MoonBadge,
+    pub sickness: SicknessTuning,
     pub coin: OwnIcon,
     pub away: AwayHalo,
     pub mythic_stack: MythicStack,
@@ -379,7 +378,28 @@ pub struct BlockerFx {
     pub height_edge_max: f32,
 }
 
-/// A summoning-sickness moon or token coin: its size and middle, in card widths and heights.
+/// The card-art effect on a summoning-sick creature (`own.json`'s `sickness`).
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct SicknessTuning {
+    /// The centre as shares of the card's width and height.
+    #[serde(deserialize_with = "vector")]
+    pub at: Vec2,
+    /// The side of the Enhanced quad as a share of the card's width.
+    #[serde(deserialize_with = "positive")]
+    pub enhanced_size: f32,
+    /// The Baseline oval's width and height as shares of the card's width.
+    #[serde(deserialize_with = "vector")]
+    pub baseline_size: Vec2,
+    /// The Baseline ring's maximum opacity.
+    #[serde(deserialize_with = "interior")]
+    pub baseline_opacity: f32,
+    /// Seconds per rotation. Matches the clock in `fx/summoning_sickness.wgsl`.
+    #[serde(deserialize_with = "positive")]
+    pub period_s: f32,
+}
+
+/// A token coin's size and middle, in card widths and heights.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct OwnIcon {
@@ -433,17 +453,6 @@ pub struct MythicStack {
     /// 1 (white).
     #[serde(deserialize_with = "interior")]
     pub halo_core: f32,
-}
-
-/// The dark round badge behind the summoning-sickness moon, as shares of its diameter.
-/// The web's `.card-sick-moon` is 1.7 em wide, with a 0.1 em border and a 1.15 em icon.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
-#[serde(deny_unknown_fields)]
-pub struct MoonBadge {
-    #[serde(deserialize_with = "interior")]
-    pub border: f32,
-    #[serde(deserialize_with = "interior")]
-    pub icon: f32,
 }
 
 /// The attacker's chevron.

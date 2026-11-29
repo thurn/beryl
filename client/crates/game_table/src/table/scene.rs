@@ -437,10 +437,9 @@ impl Table {
             {
                 state |= StateBits::LAYOUT_MOTION;
             }
-            // A permanent's marks wait until it rests in its slot: its zone is the battlefield from
-            // the moment the spell resolves, but the script still holds it large at the stack's
-            // place and flies it over (`Track::settled`).
-            let landed = track.is_none_or(|(track, time)| track.settled(time));
+            let landed = object.place.on_battlefield()
+                && drawn.objects[object.view_index as usize].summoning_sick
+                && self.landed(slot, motion);
             let left = self.toward_stack(slot, (view, drawn), &object, motion);
             self.write_card(
                 slot,
@@ -684,10 +683,9 @@ impl Table {
         effects::card::write(effects, dress.effects, target, dress.now, &held, builder);
         self.write_shadow((Some(slot), object.place), &look.pose, under_way, builder);
         let band = builder.node_band(at);
-        let on_battlefield = landed && object.place.on_battlefield();
         let mythic = self.mythic(name, listed, left_stack, faces);
         own::write_any(
-            (slot, shown, on_battlefield, mythic),
+            (slot, shown, landed, mythic),
             (&look, &self.data.own),
             &self.fights,
             (dress.now, band),

@@ -235,7 +235,7 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
         Vfx::Bolt => Sweep::once(1, 1.0 / 3.0).open(&[Side::Left]),
         Vfx::MythicStack => Sweep::looped(1, 1.6),
         // The scry glow, and one ambient mote: a round dot in a square quad.
-        Vfx::Scry | Vfx::AmbientMote => Sweep::looped(1, 1.0),
+        Vfx::Scry | Vfx::AmbientMote | Vfx::SummoningSickness => Sweep::looped(1, 1.0),
         // The life orb's glows, on the quads `data/client/hud.json` gives them; the turn glow's
         // style 1 adds the combat spikes.
         Vfx::TurnFrame => Sweep::looped(2, 0.5),
@@ -253,7 +253,7 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
 
 /// Every kind of `Vfx`, in the order of its discriminant. A new kind fails to compile in
 /// `sweep` until it is given a sweep there; add it here as well.
-const KINDS: [Vfx; 42] = [
+const KINDS: [Vfx; 43] = [
     Vfx::Chevron,
     Vfx::ChevronBlocked,
     Vfx::ShieldDome,
@@ -296,6 +296,7 @@ const KINDS: [Vfx; 42] = [
     Vfx::Ambient,
     Vfx::AmbientMote,
     Vfx::Exile,
+    Vfx::SummoningSickness,
 ];
 
 /// How far an effect on `KNOWN` may change the table beyond what it did when listed, in levels

@@ -39,7 +39,7 @@ use game_play::verbs::Interval;
 use game_table::table::Place;
 use game_table::table::Table;
 use glam::Vec2;
-use kit_frame::frame::{Frame, FrameBuilder, Material, Role, StateBits};
+use kit_frame::frame::{Frame, FrameBuilder, Material, Role, StateBits, Vfx, sprites};
 use kit_ui::element::{Anchor, floats, row, text};
 use kit_ui::input::{
     AssetReady, Button, GlyphCell, Insets, Modifiers, Pointer, PointerKind, PointerPhase, Size,
@@ -364,10 +364,10 @@ fn a_frame_of_255_attackers_allocates_nothing() {
     );
 }
 
-/// A frame of a table of 255 creatures, each with its power and toughness and two kinds of
-/// counters, allocates nothing.
-fn a_badged_table_allocates_nothing() {
+/// A frame of 255 summoning-sick creatures with stats and counters allocates nothing.
+fn a_badged_table_allocates_nothing(tier: Tier) {
     let mut client = Client::new(crate::test_data::data(), Config::LARGEST);
+    client.handle(Input::Device(DeviceInput::Tier(tier)));
     client.handle(Input::Device(DeviceInput::Surface {
         size: Size {
             width: 1440.0,
@@ -390,6 +390,7 @@ fn a_badged_table_allocates_nothing() {
             toughness: 3,
         });
         creature.damage = index % 2;
+        creature.summoning_sick = true;
         creature.counters = ["time", "ice"]
             .into_iter()
             .map(|name| CounterView {
@@ -428,6 +429,18 @@ fn a_badged_table_allocates_nothing() {
         .count();
     assert!(cards > 10, "the frame draws the rows' cards: {cards}");
     assert_eq!(panels, 3 * cards, "three badges on each card drawn");
+    let sickness = frame
+        .draws
+        .iter()
+        .filter(|draw| match tier {
+            Tier::Baseline => {
+                draw.material == Material::Icon as u8 && draw.uv == sprites::RING.rect
+            }
+            Tier::Enhanced => draw.is_vfx() && draw.uv[0] == Vfx::SummoningSickness as u16,
+        })
+        .count();
+    assert_eq!(sickness, cards, "one sickness effect on each card drawn");
+
     assert_eq!(
         after - before,
         0,
@@ -437,7 +450,9 @@ fn a_badged_table_allocates_nothing() {
 
 /// A badged table, a hand card rising under the mouse and a row sliding as it scrolls.
 fn tables_allocate_nothing() {
-    a_badged_table_allocates_nothing();
+    for tier in [Tier::Baseline, Tier::Enhanced] {
+        a_badged_table_allocates_nothing(tier);
+    }
     a_viewer_frame_allocates_nothing();
     a_rising_hand_card_allocates_nothing();
     a_scrolling_row_allocates_nothing();

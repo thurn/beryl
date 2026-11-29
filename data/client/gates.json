@@ -227,6 +227,10 @@
     "vfx_ambient_mote": {
       "samples": 0,
       "expressions": 152
+    },
+    "vfx_summoning_sickness": {
+      "samples": 0,
+      "expressions": 200
     }
   },
   "tests": {

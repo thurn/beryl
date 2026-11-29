@@ -165,6 +165,11 @@ impl<'a> FrameBuilder<'a> {
         PARTICLES.saturating_sub(self.frame.load.particles as usize)
     }
 
+    /// Requests live display frames for ambient motion even when the script is idle.
+    pub fn animate_ambient(&mut self) {
+        self.frame.ambient_motion = true;
+    }
+
     /// Adds a record to `band`. Within the flat layer's band, records are drawn in the order
     /// they are pushed, which is the order of its tree.
     pub fn draw(&mut self, band: Band, draw: Draw) {
@@ -200,7 +205,7 @@ impl<'a> FrameBuilder<'a> {
         );
         self.frame.load.particles += u32::from(particle);
         if vfx {
-            self.frame.ambient_motion = true;
+            self.animate_ambient();
         }
         let band = if band == Band::Layer {
             self.layer_band

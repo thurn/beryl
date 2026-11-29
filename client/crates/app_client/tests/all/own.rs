@@ -87,87 +87,101 @@ fn card(frame: &Frame) -> Draw {
     *cards[0]
 }
 
-/// The draw of the dark circular backdrop on a summoning-sickness badge.
-fn moon_backdrops(frame: &Frame) -> impl Iterator<Item = (usize, &Draw)> {
-    frame.draws.iter().enumerate().filter(|(index, draw)| {
-        frame.band(*index) == Some(Band::TableMarks)
-            && draw.material == Material::Panel as u8
-            && draw.tint == badge::COUNTER
-    })
+/// The one card-space draw that shows summoning sickness in either tier.
+fn is_sickness(draw: &Draw) -> bool {
+    (draw.is_vfx() && draw.uv[0] == Vfx::SummoningSickness as u16)
+        || (draw.material == Material::Icon as u8 && draw.uv == sprites::RING.rect)
 }
 
 #[test]
-fn the_sickness_badge_follows_the_card_over_its_text_box() {
-    for (side, tapped) in [(Side::You, false), (Side::Opponent, true)] {
-        let mut client = client();
-        let sick = show(
-            &mut client,
-            &creature(side, |card| {
-                card.tapped = tapped;
-                card.summoning_sick = true;
-            }),
-            0,
-        );
-        let moons = marks(&sick, sprites::MOON);
-        let backdrops: Vec<_> = moon_backdrops(&sick).collect();
-        assert_eq!(moons.len(), 1, "one crescent");
-        assert_eq!(backdrops.len(), 1, "one contrast backdrop");
-        let (moon_index, moon) = moons[0];
-        let (backdrop_index, backdrop) = backdrops[0];
-        assert!(
-            backdrop_index < moon_index,
-            "the crescent draws over its backdrop"
-        );
-        assert_eq!(moon.tint, color::MOON);
+fn the_sickness_effect_orbits_over_the_art_and_clears_with_the_state() {
+    for tier in [Tier::Baseline, Tier::Enhanced] {
+        for (side, tapped) in [(Side::You, false), (Side::Opponent, true)] {
+            let mut client = client();
+            client.handle(Input::Device(DeviceInput::Tier(tier)));
+            let sick = show(
+                &mut client,
+                &creature(side, |card| {
+                    card.tapped = tapped;
+                    card.summoning_sick = true;
+                }),
+                0,
+            );
+            let mut effects = sick
+                .draws
+                .iter()
+                .enumerate()
+                .filter(|(_, draw)| is_sickness(draw));
+            let (index, effect) = effects.next().expect("a creature in play has the effect");
+            assert!(effects.next().is_none(), "one draw per creature");
+            assert_eq!(sick.band(index), Some(Band::TableMarks));
+            assert!(sick.ambient_motion);
+            assert_ne!(client.display_wake(), client.wake());
 
-        let to_card = transform(&card(&sick)).inverse();
-        let backdrop_on_card = to_card * transform(backdrop);
-        let moon_on_card = to_card * transform(&moon);
-        let card_size = &crate::test_data::data().card;
-        let center = backdrop_on_card.translation;
-        let diameter = backdrop_on_card.matrix3.x_axis.length();
-        let width_share = diameter / card_size.width;
-        assert!((0.28..0.30).contains(&width_share), "{width_share}");
-        let from_top = 0.5 - center.y / card_size.height;
-        assert!((0.76..0.80).contains(&from_top), "{from_top}");
-        assert!(center.x.abs() < 0.01, "centered on the card: {center}");
-        assert!(backdrop_on_card.matrix3.x_axis.y.abs() < 0.01);
-        let moon_offset = moon_on_card.translation - center;
-        assert!(Vec3::from(moon_offset).truncate().length() < 0.01);
-        assert!(moon_offset.z > 0.0, "the crescent lies above its backdrop");
+            let on_card = transform(&card(&sick)).inverse() * transform(effect);
+            let card_size = crate::test_data::data().card;
+            let center = on_card.translation;
+            let width_share = on_card.matrix3.x_axis.length() / card_size.width;
+            let from_top = 0.5 - center.y / card_size.height;
+            let width = match tier {
+                Tier::Baseline => 0.39..0.41,
+                Tier::Enhanced => 0.57..0.59,
+            };
+            assert!(width.contains(&width_share), "{width_share}");
+            assert!((0.33..0.34).contains(&from_top), "{from_top}");
+            assert!(center.x.abs() < 0.01 && center.z > 0.0, "{center}");
 
-        let well = show(
-            &mut client,
-            &creature(side, |card| card.tapped = tapped),
-            MS,
-        );
-        assert!(marks(&well, sprites::MOON).is_empty());
-        assert_eq!(moon_backdrops(&well).count(), 0);
+            let moved = client
+                .frame(600 * MS)
+                .draws
+                .iter()
+                .find(|draw| is_sickness(draw))
+                .unwrap();
+            if tier == Tier::Enhanced {
+                assert!(moved.params[0] > effect.params[0]);
+                assert_eq!(moved.params[2].to_bits(), effect.params[2].to_bits());
+            } else {
+                let before = transform(effect).matrix3.x_axis.normalize();
+                let after = transform(moved).matrix3.x_axis.normalize();
+                assert!(before.dot(after) < 0.99, "the oval rotates");
+            }
+
+            let well = show(
+                &mut client,
+                &creature(side, |card| card.tapped = tapped),
+                700 * MS,
+            );
+            assert!(!well.draws.iter().any(is_sickness));
+            if tier == Tier::Baseline {
+                assert!(!well.ambient_motion);
+            }
+        }
     }
 }
 
 #[test]
-fn a_creature_spell_on_the_stack_has_no_sickness_badge() {
-    let mut client = client();
-    let mut view = ViewBuilder::new();
-    let card = view.card(ZoneName::Stack, Side::You, "Serra Angel");
-    card.types = vec![CardType::Creature];
-    card.summoning_sick = true;
-    let frame = show(&mut client, &view, 0);
-    assert!(marks(&frame, sprites::MOON).is_empty());
-    assert_eq!(moon_backdrops(&frame).count(), 0);
+fn a_creature_spell_on_the_stack_has_no_sickness_effect() {
+    for tier in [Tier::Baseline, Tier::Enhanced] {
+        let mut client = client();
+        client.handle(Input::Device(DeviceInput::Tier(tier)));
+        let mut view = ViewBuilder::new();
+        let spell = view.card(ZoneName::Stack, Side::You, "Serra Angel");
+        spell.types = vec![CardType::Creature];
+        spell.summoning_sick = true;
+        let frame = show(&mut client, &view, 0);
+        assert!(!frame.draws.iter().any(is_sickness));
+    }
 }
 
-/// A creature spell that resolves: it leaves the stack and flies to the battlefield. Its zone is
-/// the battlefield from the first frame of the flight, but it is drawn large and moving until it
-/// lands, and a sickness badge there reads as a permanent the player could attack with.
+/// A creature spell that resolves has the battlefield zone from the first frame of its flight.
+/// The effect begins when the card reaches its battlefield slot and follows it as it taps.
 #[test]
-fn a_resolving_creature_spell_has_no_sickness_badge_until_it_lands() {
+fn a_resolving_creature_spell_has_no_sickness_effect_until_it_lands() {
     use app_client::driver::Duration;
     use beryl_protocol::GameUpdate;
     use beryl_protocol::ipc::FixtureMessage;
     use beryl_protocol::protocol::{StackItem, Why};
-    use beryl_protocol::script::Act;
+    use beryl_protocol::script::{Act, Subject};
     use beryl_protocol::testing::timing;
 
     let mut cast = ViewBuilder::new();
@@ -188,6 +202,8 @@ fn a_resolving_creature_spell_has_no_sickness_badge_until_it_lands() {
         .expect("the spell is in the view");
     landed.zone = ZoneName::Battlefield;
     let object = landed.clone();
+    landed.tapped = true;
+    let tapped = landed.clone();
     view.script = Some(
         ScriptBuilder::default()
             .beat([Act::Fly {
@@ -198,9 +214,14 @@ fn a_resolving_creature_spell_has_no_sickness_badge_until_it_lands() {
                 item: None,
                 origin: None,
             }])
+            .beat([Act::Dwell {
+                subject: Subject::Object { slot },
+            }])
+            .beat([Act::Tap { object: tapped }])
             .build(),
     );
-    view.script.as_mut().expect("a script").timing = vec![timing(420.0)];
+    view.script.as_mut().expect("a script").timing =
+        vec![timing(420.0), timing(200.0), timing(260.0)];
     let after = GameUpdate {
         session: before.session,
         view,
@@ -219,8 +240,9 @@ fn a_resolving_creature_spell_has_no_sickness_badge_until_it_lands() {
         },
     )
     .expect("the views can be read");
-    let mut moving = 0;
-    let mut badges = 0;
+    let mut flying = 0;
+    let mut tapping = 0;
+    let mut landed = false;
     for _ in 0..300 {
         page.step(Duration::from_millis(10));
         let frame = page.frame().clone();
@@ -228,19 +250,20 @@ fn a_resolving_creature_spell_has_no_sickness_badge_until_it_lands() {
             .resolved
             .iter()
             .any(|element| element.state.has(kit_frame::frame::StateBits::MOVING));
-        let moon = !marks(&frame, sprites::MOON).is_empty();
+        let has_effect = frame.draws.iter().any(is_sickness);
         if !resting {
-            moving += 1;
-            assert!(
-                !moon,
-                "a badge is drawn at {} ms, before the card lands",
-                page.now() / MS
-            );
+            assert_eq!(has_effect, landed, "at {} ms", page.now() / MS);
+            if landed {
+                tapping += 1;
+            } else {
+                flying += 1;
+            }
         }
-        badges += usize::from(moon);
+        landed |= has_effect;
     }
-    assert!(moving > 0, "the card flies");
-    assert!(badges > 0, "the badge appears once the card has landed");
+    assert!(flying > 0, "the card flies");
+    assert!(landed, "the effect appears once the card has landed");
+    assert!(tapping > 0, "the effect follows the card through its tap");
 }
 
 #[test]

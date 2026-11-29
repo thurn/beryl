@@ -79,6 +79,7 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
     let seed = in.params.z;
     let aspect = in.params.w;
     let tint = vec4<f32>(in.tint.rgb, fade);
+    let uv = in.mesh_uv;
     switch in.kind {
         case VFX_CHEVRON: {
             return shade_attacker_chevron(in.mesh_uv, fade, time_s, seed, aspect, false);
@@ -201,10 +202,13 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
             return shade_result_banner(in.mesh_uv, time_s, seed, aspect, tint);
         }
         case VFX_AMBIENT: {
-            return shade_ambient(in.mesh_uv, time_s, seed, aspect, tint);
+            return shade_ambient(uv, time_s, seed, aspect, tint);
         }
         case VFX_AMBIENT_MOTE: {
-            return shade_ambient_mote(in.mesh_uv, tint);
+            return shade_ambient_mote(uv, tint);
+        }
+        case VFX_SUMMONING_SICKNESS: {
+            return shade_summoning_sickness(uv, time_s, seed, tint);
         }
         default: {
             return vec4<f32>(0.0);

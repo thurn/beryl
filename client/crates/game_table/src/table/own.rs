@@ -3,8 +3,7 @@
 //! record says, so they need no span and no step: each is drawn while the record the table
 //! draws the card from says so, and changes as the step that carries a new record begins.
 //!
-//! - Summoning sickness: a cyan crescent on a dark badge, like the web's `.card-sick-moon`.
-//!   The badge sits over the rules text box, clear of the art, and only on the battlefield.
+//! - Summoning sickness: slate mist orbits over the art while the creature is on the battlefield.
 //! - A token: a coin at the bottom left, where the web's `.card-counters` row puts its label.
 //! - A permanent its owner does not control gets no mark. MTG Arena draws none: a Coveted Jewel
 //!   the player has taken shows nothing when tapped and only the pale "playable" outline the
@@ -31,7 +30,7 @@
 //! in `data/client/own.json` with the sizes and offsets, which are shares of a card.
 
 use std::cell::Cell;
-use std::f32::consts::PI;
+use std::f32::consts::{PI, TAU};
 
 use beryl_protocol::protocol::{Combat, ObjectView, Side, ZoneName};
 use glam::{Affine3A, Quat, Vec2, Vec3};
@@ -39,11 +38,11 @@ use glam::{Affine3A, Quat, Vec2, Vec3};
 use super::Look;
 use kit_base::atlas::Tier;
 use kit_base::data::light::Own;
-use kit_base::tokens::{badge, color};
+use kit_base::tokens::color;
 use kit_frame::frame::{Band, Draw, FrameBuilder, PaintBand, Sprite, Vfx, sprites};
 use kit_fx::effects::edge::{Edge, past_edge, with_opacity, write_away_halo, write_halo};
 use kit_fx::effects::vfx::{
-    FighterKind, FighterVfx, StateLoop, unit_hash, write_fighter, write_state_loop,
+    FighterKind, FighterVfx, StateLoop, loop_time_s, unit_hash, write_fighter, write_state_loop,
 };
 
 /// How a creature fights, as its record says.
@@ -140,7 +139,7 @@ pub(super) struct StackAura {
 /// permanent's marks (`write`), the halo of a card the hand shows from its graveyard, and the
 /// aura of a mythic rare spell on the stack or the burst it leaves as it goes.
 pub(super) fn write_any(
-    (slot, record, on_battlefield, mythic): (usize, &ObjectView, bool, StackAura),
+    (slot, record, show_sickness, mythic): (usize, &ObjectView, bool, StackAura),
     (look, own): (&Look, &Own),
     fights: &Fights,
     (now, band): (u64, PaintBand),
@@ -148,7 +147,7 @@ pub(super) fn write_any(
 ) {
     if record.zone == ZoneName::Battlefield {
         write(
-            (slot, record, on_battlefield),
+            (slot, record, show_sickness),
             (look, own),
             fights,
             (now, band),
@@ -256,7 +255,7 @@ fn mix_white(tint: [u8; 4], by: f32) -> [u8; 4] {
 
 /// Writes the marks of `record`, the permanent in `slot` drawn as `look`, at `now`.
 fn write(
-    (slot, record, on_battlefield): (usize, &ObjectView, bool),
+    (slot, record, show_sickness): (usize, &ObjectView, bool),
     (look, own): (&Look, &Own),
     fights: &Fights,
     (now, band): (u64, PaintBand),
@@ -269,10 +268,9 @@ fn write(
     }
     let card = builder.card();
     let mut marks = Marks::on(look, own, band, builder);
-    // The badge belongs to a permanent in play. A creature spell still on the stack, or leaving
-    // it as it resolves, is not yet a permanent the player can attack with.
-    if record.summoning_sick && on_battlefield {
-        marks.moon(own.moon.at * card, own.moon.size * card.x);
+    // The effect begins when a resolving creature reaches its battlefield slot.
+    if show_sickness {
+        marks.sickness(slot, now, card);
     }
     if record.token {
         let size = Vec2::splat(own.coin.size * card.x);
@@ -356,24 +354,34 @@ impl<'b, 'f> Marks<'b, 'f> {
         past_edge(self.card, self.own.lift, edge, out, size, turn)
     }
 
-    fn moon(&mut self, at: Vec2, diameter: f32) {
-        let badge_shares = self.own.moon_badge;
-        let size = Vec2::splat(diameter);
-        // Keep the backdrop between the card face and the crescent in the depth sort.
-        let mut panel = self.place(at, size, 0.0);
-        panel.translation -= self.card.matrix3.z_axis * (self.own.lift * 0.5);
-        self.builder.draw(
-            self.band,
-            Draw::panel(
-                panel,
-                with_opacity(badge::COUNTER, self.opacity),
-                with_opacity(color::METAL_BRIGHT, self.opacity),
-                size,
-                diameter / 2.0,
-                diameter * badge_shares.border,
-            ),
-        );
-        self.icon(sprites::MOON, at, size * badge_shares.icon, color::MOON);
+    fn sickness(&mut self, slot: usize, now: u64, card: Vec2) {
+        let seed = unit_hash(slot, 11);
+        let tuning = self.own.sickness;
+        let at = tuning.at * card;
+        if self.builder.tier() == Tier::Enhanced {
+            let size = Vec2::splat(tuning.enhanced_size * card.x);
+            let fx = StateLoop {
+                kind: Vfx::SummoningSickness,
+                band: self.band,
+                seed,
+                now,
+                aspect: 1.0,
+                tint: color::SICKNESS,
+                opacity: self.opacity,
+                reduced_motion: false,
+            };
+            write_state_loop(self.builder, self.place(at, size, 0.0), &fx);
+        } else {
+            // The oval makes rotation visible and limits blended area on crowded boards.
+            let angle = -TAU * (loop_time_s(now) / tuning.period_s + seed);
+            let draw = Draw::icon(
+                self.place(at, tuning.baseline_size * card.x, angle),
+                with_opacity(color::SICKNESS, self.opacity * tuning.baseline_opacity),
+                sprites::RING,
+            );
+            self.builder.draw_tier_only(self.band, draw);
+            self.builder.animate_ambient();
+        }
     }
 
     fn icon(&mut self, sprite: Sprite, at: Vec2, size: Vec2, tint: [u8; 4]) {

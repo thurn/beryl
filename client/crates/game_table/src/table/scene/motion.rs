@@ -113,6 +113,32 @@ impl Motion<'_> {
 }
 
 impl super::Table {
+    /// An arriving creature's effect waits for the zone change's motion to finish. A tap or
+    /// another motion on the battlefield keeps the effect attached to the creature.
+    pub(super) fn landed(&self, slot: usize, motion: Option<Motion<'_>>) -> bool {
+        let Some(motion) = motion else {
+            return true;
+        };
+        let (_, arrival) = motion.zone_changes(slot);
+        let Some(arrival) = arrival else {
+            return self
+                .objects
+                .cards
+                .get(slot)
+                .copied()
+                .flatten()
+                .is_some_and(|rest| rest.place.on_battlefield());
+        };
+        arrival.zone == Some(ZoneName::Battlefield)
+            && motion.tracks.get(slot).is_none_or(|track| {
+                track.segments().iter().all(|segment| {
+                    segment.end() <= motion.t
+                        || segment.step.is_none_or(|step| step.number != arrival.step)
+                        || !segment.shifts()
+                })
+            })
+    }
+
     /// The table transitions contributing to one card's drawn pose at this moment.
     pub fn transitions_for_probe(&self, slot: usize, now: u64) -> Vec<&'static str> {
         let Some(mut object) = self.objects.cards.get(slot).copied().flatten() else {

@@ -263,6 +263,13 @@ restore the old behavior.
   s; the spell then goes to its graveyard. The row closes up after the permanent
   is gone (RwKoGGUmw2k 27:36.4, bJQDi6NIrZA 51:46, TbrYIs2juCw 30:37,
   5UHzpVvUkfI 58:17.0, 3sEoP_s4DQE 24:49.6).
+- **Summoning sickness on the battlefield.** From the moment a summoning-sick
+  creature lands on the battlefield, a slate-blue effect orbits over its art.
+  Enhanced draws two tapered strokes of mist. Baseline draws a softly shaded
+  oval ring. The effect follows the card when it taps and disappears when the
+  creature loses summoning sickness. The opponent's Magus of the Moon has dark
+  smoke circling over its art after it lands. The smoke continues after the turn
+  passes to the other player (AhTcvQ-lQQQ 15:35.0).
 - **Targeting a spell.** With one spell on the stack, a spell that targets a
   spell takes it with no prompt and no Confirm. With more, a "Choose One"
   browser of the stack, "Target a spell.", opens with nothing preselected,

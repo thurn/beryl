@@ -119,6 +119,8 @@ pub enum Vfx {
     AmbientMote = 40,
     /// Pale spiraling wisps and a flash as a subject vanishes.
     Exile = 41,
+    /// Two orbiting strokes of slate mist on a summoning-sick creature's art.
+    SummoningSickness = 42,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

@@ -1,7 +1,7 @@
 //! Checks that no mark or badge of a covered card is drawn over a card in front of it.
 //!
 //! Cards on the table and in motion write the depth buffer, and their marks (power/toughness
-//! plaques, counter discs, summoning-sickness badges, outlines, notes) are depth-tested against
+//! plaques, counter discs, summoning-sickness effects, outlines, notes) are depth-tested against
 //! it; cards in `Band::LayerCards` and `Band::Dragged` paint in draw-list order without a depth
 //! buffer. If a back card's mark is lifted past a covering front card or placed in a later pass,
 //! it shows through the front card.
@@ -13,7 +13,7 @@ use glam::{Vec2, Vec3};
 use super::checks::{fault, subject};
 use super::fault::{Context, Fault, Rule};
 use kit_frame::frame::picking::Area;
-use kit_frame::frame::{Band, Draw, Frame, Material, PaintBand, Resolved, Role, StateBits};
+use kit_frame::frame::{Band, Draw, Frame, Material, PaintBand, Resolved, Role, StateBits, Vfx};
 
 /// Minimum NDC depth gap for one card to count as strictly in front of another at a screen point.
 const DEPTH_EPS: f32 = 1e-6;
@@ -136,7 +136,7 @@ fn is_card_mark(draw: &Draw) -> bool {
             || m == Material::BoxShadow as u8
             || m == Material::Glow as u8
             || m == Material::Gradient as u8
-    )
+    ) || (draw.is_vfx() && draw.uv[0] == Vfx::SummoningSickness as u16)
 }
 
 fn project_origin(frame: &Frame, draw: &Draw, context: &Context) -> Option<(Vec2, f32)> {

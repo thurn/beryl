@@ -1,13 +1,12 @@
 {
   "lift": 0.1,
   "fade_ms": 40,
-  "moon": {
-    "size": 0.289,
-    "at": [0, -0.275]
-  },
-  "moon_badge": {
-    "border": 0.0588,
-    "icon": 0.6765
+  "sickness": {
+    "at": [0, 0.165],
+    "enhanced_size": 0.58,
+    "baseline_size": [0.4, 0.29],
+    "baseline_opacity": 0.65,
+    "period_s": 8
   },
   "away": {
     "reach": 0.92,
