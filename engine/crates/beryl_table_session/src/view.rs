@@ -71,6 +71,7 @@ pub(super) fn project(
     view.turn.own_number = turn.own_number;
     view.handling = handling(&projected, viewer);
     view.table = Some(TableView {
+        ai: None,
         log: Vec::new(),
         proposals: Vec::new(),
         proposal_marks: None,

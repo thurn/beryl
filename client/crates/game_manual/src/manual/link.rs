@@ -48,7 +48,8 @@ pub fn banner(
     let title = match table.link {
         LinkState::Left => format!("{peer} left the table"),
         LinkState::Reconnecting => format!("{peer} is reconnecting"),
-        LinkState::Alone | LinkState::Connected { .. } => return None,
+        LinkState::Alone => table.ai.as_ref()?.error.clone()?,
+        LinkState::Connected { .. } => return None,
     };
     let width = metrics.width.min(window.width - 2.0 * space::M);
     let notice = step_banner(&title, None)

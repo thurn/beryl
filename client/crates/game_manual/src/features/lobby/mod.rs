@@ -22,6 +22,7 @@ pub enum Message {
     Entry(EntryMessage),
     /// Open the deck picker on the saved decks ('Change').
     Change,
+    ChooseOpponent,
     /// Open the deck picker on the field a decklist is pasted into ('Paste decklist').
     Paste,
     /// Load the saved deck at this index of the deck picker's list.
@@ -93,26 +94,21 @@ impl Feature for LobbyScreen {
         let lobby = &mut state.lobby;
         match message {
             Message::Entry(message) => return entries::update(state, message, effects),
-            Message::Change | Message::Paste => {
-                let saved = matches!(message, Message::Change);
-                lobby.picker = Some(if saved {
-                    DeckPanel::Saved
-                } else {
-                    DeckPanel::Paste
-                });
+            Message::Change | Message::ChooseOpponent | Message::Paste => {
+                let panel = match message {
+                    Message::ChooseOpponent => DeckPanel::Opponent,
+                    Message::Paste => DeckPanel::Paste,
+                    _ => DeckPanel::Saved,
+                };
+                lobby.picker = Some(panel);
                 lobby.deck_error = None;
-                if saved {
+                if panel != DeckPanel::Paste {
                     lobby.saved.clear();
                     effects.command(Command::SavedDecks);
                 }
             }
             Message::ClosePicker => lobby.picker = None,
-            Message::Pick(at) => {
-                let Some(saved) = lobby.saved.get(usize::from(*at)) else {
-                    return false;
-                };
-                load_deck(lobby, effects, saved.deck.clone());
-            }
+            Message::Pick(at) => return pick_deck(lobby, effects, *at),
             Message::Import { name, text }
                 if !name.is_empty() && !text.trim().is_empty() && !lobby.importing =>
             {
@@ -161,10 +157,14 @@ impl Feature for LobbyScreen {
             }
             Message::LinkError(error) => lobby.link_error.clone_from(error),
             Message::Refused => lobby.error = Some("Could not update the lobby."),
-            Message::SavedDecks(saved) if lobby.picker == Some(DeckPanel::Saved) => match saved {
-                Ok(saved) => lobby.saved.clone_from(saved),
-                Err(error) => lobby.deck_error = Some(lobby::deck_error(error)),
-            },
+            Message::SavedDecks(saved)
+                if matches!(lobby.picker, Some(DeckPanel::Saved | DeckPanel::Opponent)) =>
+            {
+                match saved {
+                    Ok(saved) => lobby.saved.clone_from(saved),
+                    Err(error) => lobby.deck_error = Some(lobby::deck_error(error)),
+                }
+            }
             Message::ImportedDeck(imported) if lobby.importing => match imported {
                 Ok(deck) => load_deck(lobby, effects, deck.clone()),
                 Err(error) => {
@@ -195,6 +195,22 @@ impl Feature for LobbyScreen {
 fn send(lobby: &mut Lobby, effects: &mut Effects<'_>, change: LobbyChange) {
     lobby.error = None;
     effects.command(Command::Change(change));
+}
+
+fn pick_deck(lobby: &mut Lobby, effects: &mut Effects<'_>, at: u16) -> bool {
+    let Some(saved) = lobby.saved.get(usize::from(at)) else {
+        return false;
+    };
+    match lobby.picker {
+        Some(DeckPanel::Opponent) => {
+            let name = saved.deck.name.clone();
+            lobby.picker = None;
+            send(lobby, effects, LobbyChange::AiDeck { name });
+        }
+        Some(DeckPanel::Saved) => load_deck(lobby, effects, saved.deck.clone()),
+        _ => return false,
+    }
+    true
 }
 
 fn load_deck(lobby: &mut Lobby, effects: &mut Effects<'_>, deck: DeckImportReply) {

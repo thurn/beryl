@@ -22,6 +22,7 @@ pub const DECKLIST: &str = "decklist";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DeckPanel {
     Saved,
+    Opponent,
     Paste,
 }
 

@@ -47,6 +47,10 @@ pub(super) fn render(view: &LobbyView, fit: Fit) -> Option<Element> {
                 .color(color::TYPE),
         );
     }
+    if view.ai {
+        match_section = match_section
+            .child(fit.action(button("Choose opponent deck").on_press(Message::ChooseOpponent)));
+    }
     let score: Vec<String> = view
         .seats
         .iter()

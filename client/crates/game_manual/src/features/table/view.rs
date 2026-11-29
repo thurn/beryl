@@ -165,7 +165,7 @@ fn controls(input: &HudIn, frozen: bool, covered: bool, next_slot: Option<Rect>)
     let profile = input.profile;
     let next = (input.view.and_then(|view| view.table.as_ref()))
         .filter(|_| !covered && !frozen)
-        .map(|table| turn::next(table.phase, input.window, next_slot));
+        .map(|table| turn::next(table, input.window, next_slot));
     let pools = input
         .view
         .map(|view| pools::pools(view, input.window, profile));

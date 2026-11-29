@@ -110,6 +110,8 @@ pub struct LobbyView {
     pub last_winner: Option<Seat>,
     pub invite: Option<String>,
     pub can_start: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ai: bool,
 }
 
 /// A null view means the current table has started playing.
@@ -149,6 +151,10 @@ pub enum TableRequest {
 pub enum LobbyChange {
     View,
     Solo,
+    Ai,
+    AiDeck {
+        name: String,
+    },
     LoadDeck {
         main: Vec<(String, u16)>,
         side: Vec<(String, u16)>,

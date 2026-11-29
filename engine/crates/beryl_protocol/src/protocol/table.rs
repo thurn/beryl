@@ -259,6 +259,13 @@ pub enum Answer {
         id: u32,
         revision: u32,
     },
+    /// Advance a local AI table from the revision shown to the player.
+    AdvanceAi {
+        revision: u32,
+        session: super::SessionId,
+        pass: bool,
+        with_action: bool,
+    },
     ApplyLabel {
         id: u32,
     },
@@ -343,10 +350,20 @@ impl LinkState {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AiTableView {
+    pub session: super::SessionId,
+    pub revision: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
 /// What the viewer can see or use on a manual table in addition to the shared game view.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TableView {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ai: Option<AiTableView>,
     pub log: Vec<LogLine>,
     pub proposals: Vec<ProposalView>,
     pub labels: Vec<LabelView>,

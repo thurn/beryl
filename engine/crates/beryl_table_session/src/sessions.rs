@@ -25,9 +25,13 @@ use crate::guest::GuestSession;
 use crate::prompt::PromptState;
 use crate::publication::PublishedTable;
 use crate::saves::{self, HostSettings, Save};
-use crate::{host::HostSession, lobby};
+use crate::{ai, host::HostSession};
 
-const SOLO: Seat = Seat(0);
+#[path = "local.rs"]
+mod local;
+use local::{Local, LocalMode, read_local_header};
+
+const LOCAL: Seat = Seat(0);
 
 pub(super) type Emit = Arc<dyn Fn(GameUpdate) + Send + Sync>;
 pub(super) type EmitEvent = Arc<dyn Fn(TableEvent) + Send + Sync>;
@@ -64,7 +68,7 @@ pub struct TableSessions {
 }
 
 enum Current {
-    Solo(Box<Solo>),
+    Local(Box<Local>),
     Hosted(HostSession),
     Joined(GuestSession),
 }
@@ -77,18 +81,11 @@ enum Departure {
 impl Current {
     fn stop(&self) -> Option<Departure> {
         match self {
-            Self::Solo(_) => None,
+            Self::Local(_) => None,
             Self::Hosted(host) => host.stop().map(Departure::Host),
             Self::Joined(guest) => guest.stop().map(Departure::Guest),
         }
     }
-}
-
-struct Solo {
-    table: PublishedTable,
-    session: SessionId,
-    seed: u64,
-    deck_name: Option<String>,
 }
 
 /// One seat's deck at a manual table, for bug reports and card preparation.
@@ -108,24 +105,6 @@ pub struct TableReportSnapshot {
     pub decks: Vec<TableDeckSnapshot>,
     pub save: Option<Vec<u8>>,
     pub reopenable: bool,
-}
-
-impl Solo {
-    fn lobby(&self) -> LobbyUpdate {
-        lobby::project(self.table.table(), SOLO, &[Some("You".into())], None, false)
-    }
-
-    fn update(&self) -> GameUpdate {
-        GameUpdate {
-            session: self.session,
-            view: self
-                .table
-                .publication(SOLO)
-                .expect("solo seat")
-                .view()
-                .clone(),
-        }
-    }
 }
 
 impl TableSessions {
@@ -168,49 +147,94 @@ impl TableSessions {
 
     /// Start a solo table with a repeatable shuffle for a recorded run.
     pub fn solo_seeded(&self, deck: Deck, seed: u64) -> Result<SessionId, Refusal> {
-        self.open_solo(Some(deck), seed)
+        self.open_local(Some(deck), seed, LocalMode::Solo)
     }
 
     pub(super) fn solo_lobby(&self) -> Result<SessionId, Refusal> {
-        self.open_solo(None, RandomState::new().hash_one(0_u8))
+        self.open_local(None, RandomState::new().hash_one(0_u8), LocalMode::Solo)
     }
 
-    fn open_solo(&self, deck: Option<Deck>, seed: u64) -> Result<SessionId, Refusal> {
+    pub(super) fn ai_lobby(&self) -> Result<SessionId, Refusal> {
+        self.ai_lobby_seeded(RandomState::new().hash_one(0_u8))
+    }
+
+    /// Start a two-seat AI lobby with repeatable opening rolls and shuffles.
+    pub fn ai_lobby_seeded(&self, seed: u64) -> Result<SessionId, Refusal> {
+        self.open_local(None, seed, LocalMode::Ai { deck_name: None })
+    }
+
+    /// Load the opponent's saved deck. It uses the same main deck in each game.
+    pub fn load_ai_deck(&self, deck: Deck) -> Result<(), Refusal> {
+        let mut current = self.lock();
+        let Some(Current::Local(local)) = current.as_mut() else {
+            return Err(Refusal::Permission);
+        };
+        let LocalMode::Ai { deck_name } = &mut local.mode else {
+            return Err(Refusal::Permission);
+        };
+        if local.table.choosing_first() {
+            return Err(Refusal::INVALID);
+        }
+        local.table.apply_host(
+            ai::AI,
+            &Action::LoadDeck {
+                seat: ai::AI,
+                main: deck.main,
+                side: deck.side,
+            },
+        )?;
+        *deck_name = Some(deck.name);
+        (self.emit)(local.update());
+        (self.emit_event)(TableEvent::Lobby(local.lobby()));
+        Ok(())
+    }
+
+    fn open_local(
+        &self,
+        deck: Option<Deck>,
+        seed: u64,
+        mode: LocalMode,
+    ) -> Result<SessionId, Refusal> {
         let mut current = self.lock();
         let deck_name = deck
             .as_ref()
             .map(|d| d.name.trim().to_owned())
             .filter(|n| !n.is_empty());
-        let table = Table::new(1);
+        let table = Table::new(mode.seats());
         let log = Log::new(&table);
         let mut table = PublishedTable::new(table, log, Chance::fresh(seed))?;
         if let Some(deck) = deck {
             table.apply_host(
-                SOLO,
+                LOCAL,
                 &Action::LoadDeck {
-                    seat: SOLO,
+                    seat: LOCAL,
                     main: deck.main,
                     side: deck.side,
                 },
             )?;
             table.apply_host(
-                SOLO,
+                LOCAL,
                 &Action::Start {
-                    first: SOLO,
+                    first: LOCAL,
                     opening: false,
                 },
             )?;
         }
+        if mode.is_ai() {
+            table.set_names(vec![None, Some("AI".into())]);
+        }
         let session = self.ids.allocate();
-        let solo = Solo {
+        let local = Local {
             table,
             session,
             seed,
             deck_name,
+            mode,
+            ai_error: None,
         };
-        let update = solo.update();
-        let lobby = solo.lobby();
-        let previous = replace(&mut current, Current::Solo(Box::new(solo)));
+        let update = local.update();
+        let lobby = local.lobby();
+        let previous = replace(&mut current, Current::Local(Box::new(local)));
         (self.emit)(update);
         (self.emit_event)(TableEvent::Lobby(lobby));
         drop(current);
@@ -218,29 +242,33 @@ impl TableSessions {
         Ok(session)
     }
 
-    /// Reopens a solo manual table from a `beryl_table::save` file (`table.jsonl`), replacing
-    /// any active table.
-    pub fn resume_solo_file(&self, path: &std::path::Path) -> Result<SessionId, SaveError> {
+    /// Reopens a local manual table from its recorded actions, replacing the active table.
+    pub fn resume_local_file(&self, path: &std::path::Path) -> Result<SessionId, SaveError> {
         let file = std::fs::File::open(path)?;
         let mut reader = io::BufReader::new(file);
         let (table, log, chance) = beryl_table::save::open_with_chance(&mut reader)?;
-        if table.players.len() != 1 {
+        let (seed, deck_name, mode) = read_local_header(path);
+        if table.players.len() != usize::from(mode.seats()) {
             return Err(SaveError::InvalidEntry(0));
         }
-        let (seed, deck_name) = read_solo_header(path);
         let published = PublishedTable::new(table, log, chance)
             .map_err(|refusal| SaveError::Replay { entry: 0, refusal })?;
         let mut current = self.lock();
         let session = self.ids.allocate();
-        let solo = Solo {
+        let mut local = Local {
             table: published,
             session,
             seed,
             deck_name,
+            mode,
+            ai_error: None,
         };
-        let update = solo.update();
-        let lobby = solo.lobby();
-        let previous = replace(&mut current, Current::Solo(Box::new(solo)));
+        if local.mode.is_ai() {
+            local.table.set_names(vec![None, Some("AI".into())]);
+        }
+        let update = local.update();
+        let lobby = local.lobby();
+        let previous = replace(&mut current, Current::Local(Box::new(local)));
         (self.emit)(update);
         (self.emit_event)(TableEvent::Lobby(lobby));
         drop(current);
@@ -460,7 +488,7 @@ impl TableSessions {
     ) -> Result<(), Refusal> {
         let mut current = self.lock();
         match current.as_mut().ok_or(Refusal::Stale)? {
-            Current::Solo(solo) => {
+            Current::Local(solo) => {
                 let state = build(solo.table.table())?;
                 solo.table.open_prompt(seat, state, on_done, |_| Ok(()))?;
                 (self.emit)(solo.update());
@@ -474,32 +502,7 @@ impl TableSessions {
     fn send(&self, request: TableRequest) -> Result<(), Refusal> {
         let mut current = self.lock();
         match current.as_mut().ok_or(Refusal::Stale)? {
-            Current::Solo(solo) => {
-                let was_playing = solo.table.table().game_match.in_game;
-                match request {
-                    TableRequest::Action(action) => {
-                        solo.table.dispatch_action(SOLO, action, |_| Ok(()))?;
-                    }
-                    TableRequest::Lobby(request) => {
-                        if matches!(
-                            request.change,
-                            beryl_protocol::ipc::LobbyChange::LoadDeck { .. }
-                        ) {
-                            solo.deck_name = None;
-                        }
-                        solo.table
-                            .apply_lobby_checked(SOLO, request.change, |_| Ok(()))?;
-                    }
-                    TableRequest::Answer(request) => {
-                        solo.table.answer(SOLO, request.answer, |_| Ok(()))?;
-                    }
-                }
-                (self.emit)(solo.update());
-                if !was_playing || !solo.table.table().game_match.in_game {
-                    (self.emit_event)(TableEvent::Lobby(solo.lobby()));
-                }
-                Ok(())
-            }
+            Current::Local(local) => local.send(request, &self.emit, &self.emit_event),
             Current::Hosted(host) => {
                 let apply = host.local_action();
                 drop(current);
@@ -515,19 +518,19 @@ impl TableSessions {
 
     pub(super) fn lobby(&self) -> Option<LobbyUpdate> {
         match self.lock().as_ref()? {
-            Current::Solo(solo) => Some(solo.lobby()),
+            Current::Local(solo) => Some(solo.lobby()),
             Current::Hosted(host) => Some(host.lobby()),
             Current::Joined(guest) => guest.lobby(),
         }
     }
 
-    pub(super) fn change_lobby(&self, request: TableLobbyRequest) -> Result<(), Refusal> {
+    pub fn change_lobby(&self, request: TableLobbyRequest) -> Result<(), Refusal> {
         self.send(TableRequest::Lobby(request))
     }
 
     pub fn current(&self) -> Option<GameUpdate> {
         self.lock().as_ref().and_then(|current| match current {
-            Current::Solo(solo) => Some(solo.update()),
+            Current::Local(solo) => Some(solo.update()),
             Current::Hosted(host) => Some(host.current()),
             Current::Joined(guest) => guest.current(),
         })
@@ -537,28 +540,7 @@ impl TableSessions {
     /// `beryl_table::save` bytes when the local session owns the table.
     pub fn current_report(&self) -> Option<TableReportSnapshot> {
         self.lock().as_ref().map(|current| match current {
-            Current::Solo(solo) => {
-                let seat = solo.table.table().game_match.seats.first();
-                let decks = seat
-                    .map(|seat| {
-                        vec![TableDeckSnapshot {
-                            seat: 0,
-                            name: solo.deck_name.clone(),
-                            main: seat.deck.clone(),
-                            side: seat.sideboard.clone(),
-                        }]
-                    })
-                    .unwrap_or_default();
-                let save = solo_save_bytes(solo);
-                let reopenable = save.is_some();
-                TableReportSnapshot {
-                    kind: "solo",
-                    update: Some(solo.update()),
-                    decks,
-                    save,
-                    reopenable,
-                }
-            }
+            Current::Local(local) => local.report(),
             Current::Hosted(host) => {
                 let (update, decks, save) = host.report_snapshot();
                 TableReportSnapshot {
@@ -616,42 +598,6 @@ impl TableSessions {
     fn lock(&self) -> MutexGuard<'_, Option<Current>> {
         self.current.lock().unwrap_or_else(PoisonError::into_inner)
     }
-}
-
-fn solo_save_bytes(solo: &Solo) -> Option<Vec<u8>> {
-    let mut bytes = Vec::new();
-    let initial = Table::new(1);
-    let metadata = match &solo.deck_name {
-        Some(name) => serde_json::json!({ "kind": "solo", "deck": name }),
-        None => serde_json::json!({ "kind": "solo" }),
-    };
-    beryl_table::save::write_header_with_metadata(&mut bytes, &initial, solo.seed, Some(metadata))
-        .ok()?;
-    for entry in solo.table.log().entries() {
-        beryl_table::save::append(&mut bytes, entry).ok()?;
-    }
-    Some(bytes)
-}
-
-fn read_solo_header(path: &std::path::Path) -> (u64, Option<String>) {
-    use std::io::BufRead as _;
-    let Ok(file) = std::fs::File::open(path) else {
-        return (0, None);
-    };
-    let mut line = String::new();
-    if io::BufReader::new(file).read_line(&mut line).is_err() {
-        return (0, None);
-    }
-    let Ok(header) = serde_json::from_str::<Value>(&line) else {
-        return (0, None);
-    };
-    let seed = header.get("seed").and_then(Value::as_u64).unwrap_or(0);
-    let deck = header
-        .get("metadata")
-        .and_then(|meta| meta.get("deck"))
-        .and_then(Value::as_str)
-        .map(str::to_owned);
-    (seed, deck)
 }
 
 fn dial_guest<L: Link + 'static>(

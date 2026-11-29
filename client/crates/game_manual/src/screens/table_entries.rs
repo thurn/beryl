@@ -108,6 +108,16 @@ pub fn entries(
         .child(action(
             button("Solo table").on_press(Message::Entry(EntryMessage::Solo)),
         ));
+    let ai = action(button("Play against AI").on_press(Message::Entry(EntryMessage::Ai)));
+    let buttons = if layout.is_some() {
+        buttons.child(ai)
+    } else {
+        column()
+            .gap(space::S)
+            .align_items(Align::Center)
+            .child(buttons)
+            .child(ai)
+    };
     let mut shown = vec![buttons];
     shown.extend(
         entries

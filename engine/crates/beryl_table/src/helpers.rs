@@ -23,7 +23,7 @@ pub(crate) fn untap_targets(table: &Table, seat: Seat) -> impl Iterator<Item = &
         .filter(move |card| card.controller == seat && card.tapped && !card.doesnt_untap)
 }
 
-pub(crate) fn card_record(card: &Card) -> Option<Record> {
+pub fn card_record(card: &Card) -> Option<Record> {
     match card {
         Card::Named(name) => STORE
             .card_ignoring_case(name)

@@ -152,6 +152,7 @@ fn manual_view_with_ordered_zones() -> PlayerView {
         ordered_card(5, ZoneName::Sideboard),
     ];
     before.table = Some(TableView {
+        ai: None,
         log: vec![],
         proposals: vec![],
         proposal_marks: None,

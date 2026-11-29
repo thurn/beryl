@@ -367,19 +367,23 @@ fn deck(lobby: &Lobby, view: &LobbyView, fit: Fit) -> Element {
 /// save the deck under, the decklist, and 'Import'. Then why the last deck could not be read,
 /// if it could not, and 'Close'.
 fn picker(lobby: &Lobby, panel: DeckPanel, input: &LobbyIn, fit: Fit) -> Element {
-    let mut picker = fit.section("Choose a deck");
+    let mut picker = fit.section(if panel == DeckPanel::Opponent {
+        "Choose opponent deck"
+    } else {
+        "Choose a deck"
+    });
     picker = match panel {
-        DeckPanel::Saved => picker
+        DeckPanel::Saved | DeckPanel::Opponent => picker
             .children(
                 (0u16..)
                     .zip(&lobby.saved)
                     .map(|(at, saved)| saved_deck(at, saved, fit)),
             )
-            .child(
+            .children((panel == DeckPanel::Saved).then(|| {
                 (fit.group("picker actions"))
                     .gap(space::M)
-                    .child(fit.action(button("Paste decklist").on_press(Message::Paste))),
-            ),
+                    .child(fit.action(button("Paste decklist").on_press(Message::Paste)))
+            })),
         DeckPanel::Paste => {
             let name = input.fields.get(DECK_NAME);
             let mut list = input.fields.get(DECKLIST);

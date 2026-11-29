@@ -261,7 +261,7 @@ pub fn usage(tools: bool) -> String {
             "  --replay <replay.json>                           resume that file's game, saving none",
         );
         lines.push(
-            "  --table <table.jsonl>                            reopen that file's solo manual table",
+            "  --table <table.jsonl>                            reopen that file's local manual table",
         );
         lines.push("  --watch                                          reload tuning files when they change");
         lines.push("  --pause-at <moment>                              stop the clock there");

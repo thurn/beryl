@@ -290,7 +290,7 @@ impl Live {
         self
     }
 
-    /// The same sessions, which reopen the solo manual table in `path` on `begin`.
+    /// The same sessions, which reopen the local manual table in `path` on `begin`.
     #[must_use]
     pub fn resuming_table(mut self, path: PathBuf) -> Self {
         self.resume_table = Some(path);
@@ -474,7 +474,7 @@ impl Session for Live {
                 eprintln!("beryl: {} does not resume: {error}", path.display());
             }
         } else if let Some(path) = &self.resume_table {
-            if let Err(error) = self.tables.resume_solo_file(path) {
+            if let Err(error) = self.tables.resume_local_file(path) {
                 eprintln!(
                     "beryl: {} does not reopen: {}",
                     path.display(),

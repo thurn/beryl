@@ -431,7 +431,10 @@ restore the old behavior.
   decks are loaded and the guest is ready. The gear menu opens the lobby as
   read-only information and lets either player record a result or confirm a
   concession. Both players return to the lobby with their decks ready for
-  sideboarding.
+  sideboarding. Play against AI opens a local two-seat lobby. Choose opponent
+  deck offers the same saved lists as the player’s deck picker. During the game,
+  the manual table’s Next and arrow controls let the player confirm attackers
+  and block the AI before automatic combat damage.
 - **Manual counters and untap flags.** Named counters use the existing counter
   badges with shortened names. Add counter offers six common names above the
   text field. Player counters appear beside the mana pool. A permanent marked as

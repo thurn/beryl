@@ -386,3 +386,73 @@ fn the_sideboard_swap_moves_one_copy_each_way() {
         "Move Negate to main deck"
     ));
 }
+
+#[test]
+fn play_against_ai_reuses_the_saved_picker_for_each_seat() {
+    let mut client = client_on_start();
+    press(&mut client, Role::Button, "Play against AI");
+    assert_eq!(changes(&mut client), [LobbyChange::Ai]);
+    let mut update = lobby(false);
+    let view = update.view.as_mut().unwrap();
+    let mut ai = view.seats[0].clone();
+    ai.seat.0 = 1;
+    ai.name = Some("AI".into());
+    view.seats.push(ai);
+    view.ai = true;
+    client.handle(Input::Lobby(Box::new(update)));
+
+    press(&mut client, Role::Button, "Choose opponent deck");
+    assert_eq!(commands(&mut client), [SessionCommand::DeckList]);
+    client.handle(Input::Reply(Reply::DeckList(Ok(vec![saved("Opponent")]))));
+    press(&mut client, Role::Button, "Opponent");
+    assert_eq!(
+        changes(&mut client),
+        [LobbyChange::AiDeck {
+            name: "Opponent".into()
+        }]
+    );
+
+    press(&mut client, Role::Button, "Change");
+    assert_eq!(commands(&mut client), [SessionCommand::DeckList]);
+    client.handle(Input::Reply(Reply::DeckList(Ok(vec![saved("Mine")]))));
+    press(&mut client, Role::Button, "Mine");
+    assert!(matches!(
+        changes(&mut client).as_slice(),
+        [LobbyChange::LoadDeck { .. }]
+    ));
+}
+
+#[test]
+fn next_at_an_ai_combat_pause_sends_the_revision_on_screen() {
+    use beryl_protocol::protocol::{AiTableView, Answer, TablePhase};
+
+    let mut client = client_on_start();
+    press(&mut client, Role::Button, "Play against AI");
+    commands(&mut client);
+    let Input::Update(mut update) = table_update() else {
+        unreachable!()
+    };
+    let manual = update.view.table.as_mut().unwrap();
+    manual.phase = TablePhase::DeclareBlockers;
+    manual.ai = Some(AiTableView {
+        session: update.session,
+        revision: 17,
+        error: None,
+    });
+    client.handle(Input::Update(update));
+    client.handle(Input::Lobby(Box::new(LobbyUpdate {
+        view: None,
+        game: None,
+    })));
+    assert!(reads(&frame(&mut client), "To Damage"));
+    press(&mut client, Role::Button, "Next");
+    assert_eq!(
+        commands(&mut client),
+        [SessionCommand::TableAnswer(Answer::AdvanceAi {
+            session: beryl_protocol::SessionId(1),
+            revision: 17,
+            pass: false,
+            with_action: false,
+        })]
+    );
+}

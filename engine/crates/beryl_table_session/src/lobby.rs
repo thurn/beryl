@@ -87,6 +87,7 @@ fn view(table: &Table, you: Seat, names: &[Option<String>], invite: Option<&str>
         last_winner: table.game_match.last_winner,
         invite: invite.filter(|_| you == HOST).map(str::to_owned),
         can_start: can_start(table, you),
+        ai: false,
     }
 }
 
@@ -113,6 +114,8 @@ pub(super) fn action(
         LobbyChange::Settings { settings } if seat == HOST => Action::GameSettings { settings },
         LobbyChange::Start if seat == HOST => return Err(Refusal::INVALID),
         LobbyChange::Start | LobbyChange::Settings { .. } => return Err(Refusal::Permission),
-        LobbyChange::View | LobbyChange::Solo => return Err(Refusal::INVALID),
+        LobbyChange::View | LobbyChange::Solo | LobbyChange::Ai | LobbyChange::AiDeck { .. } => {
+            return Err(Refusal::INVALID);
+        }
     })
 }

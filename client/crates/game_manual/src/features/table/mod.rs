@@ -24,6 +24,10 @@ pub enum Message {
     Step { at: u8, active: bool },
     /// The Next button, which advances to the next phase.
     Next,
+    AdvanceAi {
+        session: beryl_protocol::SessionId,
+        revision: u32,
+    },
     /// The counter at `at` of `side`'s row of mana and player counters, which adds one
     /// (`pools`).
     Counter { side: Side, at: u8 },
@@ -314,6 +318,15 @@ impl Feature for TableScreen {
             Message::Shortcut(index, shift) => Request::Shortcut(index, shift),
             Message::Step { at, active } => Request::Step { at, active },
             Message::Next => Request::Next,
+            Message::AdvanceAi { session, revision } => {
+                context.command(Answer::AdvanceAi {
+                    session,
+                    revision,
+                    pass: false,
+                    with_action: false,
+                });
+                return false;
+            }
             Message::Counter { side, at } => Request::Counter {
                 side,
                 at,

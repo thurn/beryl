@@ -199,3 +199,6 @@ fn a_refusal_preserves_blocking_entry_numbers_in_the_reply() {
     );
     assert!(updates.try_recv().is_err());
 }
+
+#[path = "local_ai/mod.rs"]
+mod local_ai;

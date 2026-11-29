@@ -271,6 +271,7 @@ pub fn table(view: &PlayerView) -> TableView {
         })
         .collect();
     TableView {
+        ai: None,
         log: Vec::new(),
         proposals: Vec::new(),
         labels: Vec::new(),

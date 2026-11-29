@@ -9,6 +9,7 @@ use beryl_protocol::ipc::{LobbyChange, SavedTable, TableLink};
 pub enum EntryMessage {
     /// Open a solo table's lobby, from the start screen.
     Solo,
+    Ai,
     /// Open the start screen's form for hosting a table.
     Host,
     /// Toggle localhost hosting in the host form.
@@ -69,6 +70,7 @@ pub(super) fn update(state: &mut State, message: &EntryMessage, effects: &mut Ef
             open(state, effects, Command::Resume(id));
         }
         EntryMessage::Solo => open(state, effects, Command::Change(LobbyChange::Solo)),
+        EntryMessage::Ai => open(state, effects, Command::Change(LobbyChange::Ai)),
         EntryMessage::StartVisible(visible) => {
             if *visible && !entries.asked {
                 effects.command(Command::SavedTables);

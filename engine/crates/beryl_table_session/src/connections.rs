@@ -92,10 +92,20 @@ impl TableConnections {
     pub fn lobby(&self, request: TableLobbyRequest) -> Result<Option<LobbyUpdate>, TableRefused> {
         match request.change {
             LobbyChange::View => return Ok(self.tables.lobby()),
-            LobbyChange::Solo => {
+            LobbyChange::Solo | LobbyChange::Ai => {
                 let mut listener = self.listener.lock().unwrap_or_else(PoisonError::into_inner);
-                self.tables.solo_lobby()?;
+                if request.change == LobbyChange::Ai {
+                    self.tables.ai_lobby()?;
+                } else {
+                    self.tables.solo_lobby()?;
+                }
                 *listener = None;
+            }
+            LobbyChange::AiDeck { name } => {
+                let deck = crate::decks::Decks::new(self.data_dir.join("decks"))
+                    .load(&name)
+                    .map_err(|_| beryl_table::Refusal::INVALID)?;
+                self.tables.load_ai_deck(deck)?;
             }
             _ => self.tables.change_lobby(request)?,
         }
@@ -135,8 +145,8 @@ impl TableConnections {
         self.tables.current_report()
     }
 
-    pub fn resume_solo_file(&self, path: &Path) -> Result<SessionId, TableConnectionError> {
-        self.tables.resume_solo_file(path).map_err(error)
+    pub fn resume_local_file(&self, path: &Path) -> Result<SessionId, TableConnectionError> {
+        self.tables.resume_local_file(path).map_err(error)
     }
 
     pub fn leave(&self) -> Result<(), TableConnectionError> {

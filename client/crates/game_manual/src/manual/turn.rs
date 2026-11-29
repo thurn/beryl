@@ -9,7 +9,7 @@
 //! - The Next button in the lower right (`next`) names the phase after the table's, and
 //!   advances to it with the Next phase command, wrapping from the end step to Untap.
 
-use beryl_protocol::protocol::{PlayerView, Side, TableAction, TablePhase};
+use beryl_protocol::protocol::{Answer, PlayerView, Side, TableAction, TablePhase, TableView};
 use glam::Vec2;
 use kit_base::data::profiles::SlotName;
 
@@ -139,6 +139,32 @@ pub fn advance(view: &PlayerView, with_action: bool) -> Vec<TableAction> {
     }
 }
 
+/// Next, the keyboard shortcut and the command list all confirm the same
+/// revision. Direct phase controls can also confirm a combat step.
+pub(super) fn ai_answer(view: &PlayerView, command: &str) -> Option<Answer> {
+    let table = view.table.as_ref()?;
+    let ai = table.ai.as_ref()?;
+    let advance = match command {
+        "phase.next" | "phase.next_with_action" | "phase.next_turn" => true,
+        "phase.declare_blockers" => table.phase == TablePhase::DeclareAttackers,
+        "phase.combat_damage" => matches!(
+            table.phase,
+            TablePhase::DeclareAttackers | TablePhase::DeclareBlockers
+        ),
+        "phase.end_of_combat" => matches!(
+            table.phase,
+            TablePhase::DeclareBlockers | TablePhase::CombatDamage
+        ),
+        _ => false,
+    };
+    advance.then_some(Answer::AdvanceAi {
+        session: ai.session,
+        revision: ai.revision,
+        pass: command == "phase.next_turn",
+        with_action: command == "phase.next_with_action",
+    })
+}
+
 /// The compact slot for Next, after clearing the table's resting cards.
 #[must_use]
 pub fn next_slot(hud: &HudIn<'_>) -> Option<Rect> {
@@ -154,11 +180,24 @@ pub fn next_slot(hud: &HudIn<'_>) -> Option<Rect> {
 /// Next advances to the phase named in its caption. Compact layouts put both labels
 /// inside one touch target. Desktop keeps the caption below the dock's button.
 #[must_use]
-pub fn next(phase: TablePhase, window: Window, slot: Option<Rect>) -> Element {
+pub fn next(table: &TableView, window: Window, slot: Option<Rect>) -> Element {
     use game_hud::prompts::bar::{captioned_dock, dock_sized, turn_action};
     use kit_ui::layout::{DOCK_BOTTOM, DOCK_RIGHT};
-    let button = primary("Next").on_press(TableMessage::Next);
-    let caption = caption(next_phase(phase));
+    let press = table
+        .ai
+        .as_ref()
+        .map_or(TableMessage::Next, |ai| TableMessage::AdvanceAi {
+            session: ai.session,
+            revision: ai.revision,
+        });
+    let button = primary("Next").on_press(press);
+    let caption = match table.phase {
+        TablePhase::End if table.ai.is_some() => "Pass turn",
+        TablePhase::DeclareAttackers | TablePhase::DeclareBlockers if table.ai.is_some() => {
+            "To Damage"
+        }
+        phase => caption(next_phase(phase)),
+    };
     if let Some(slot) = slot {
         let phase_style = type_style::SCREEN_BODY;
         let phase_height = phase_style.size * phase_style.line_height;

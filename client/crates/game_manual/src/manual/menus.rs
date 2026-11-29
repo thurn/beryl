@@ -54,6 +54,9 @@ pub fn act(
     context: &Context,
     shift: bool,
 ) -> Act {
+    if let Some(answer) = super::turn::ai_answer(view, command.id) {
+        return Act::Answer(answer);
+    }
     match command.client {
         Some("leave_table") => return Act::Leave,
         Some("open_command_list") => return Act::Palette,

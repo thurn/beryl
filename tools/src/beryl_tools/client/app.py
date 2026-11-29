@@ -260,7 +260,7 @@ def app_arguments(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--table",
-        help="reopen the solo manual table of this save file (a bug report's table.jsonl)",
+        help="reopen the local manual table of this save file (a bug report's table.jsonl)",
     )
     parser.add_argument("--pause-at", help="stop the clock at this moment (1500ms)")
     parser.add_argument(

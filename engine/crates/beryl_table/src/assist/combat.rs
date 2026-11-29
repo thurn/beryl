@@ -451,6 +451,65 @@ pub fn proposal(table: &Table) -> Option<Proposal> {
     if combat.attacks.is_empty() {
         return None;
     }
+    Some(Proposal {
+        assist: Assist::Combat,
+        lines: damage_lines(&mut combat),
+    })
+}
+
+/// The table has attacks or arrows from face-down combatants whose type is unknown.
+#[must_use]
+pub fn has_declarations(table: &Table) -> bool {
+    table
+        .arrows
+        .iter()
+        .any(|arrow| arrow.kind == ArrowKind::Attack || unknown_combat_arrow(table, arrow))
+}
+
+fn unknown_combat_arrow(table: &Table, arrow: &crate::state::Arrow) -> bool {
+    // An arrow from a face-down card has no known type and cannot be
+    // classified as an attack or block by the manual table.
+    arrow.kind == ArrowKind::HostileTarget
+        && table
+            .objects
+            .get(&arrow.from)
+            .is_some_and(|card| card.zone == Zone::Battlefield && card.face == Face::Down)
+}
+
+/// Resolves all current combat arrows or leaves the entire damage step to the
+/// players when a combatant or attack target cannot be evaluated.
+#[must_use]
+pub fn damage_actions(table: &Table) -> Option<Vec<Action>> {
+    let mut combat = Combat::new(table);
+    for arrow in &table.arrows {
+        match arrow.kind {
+            ArrowKind::Attack
+                if !combat.creatures.contains_key(&arrow.from)
+                    || !valid_target(table, arrow.to) =>
+            {
+                return None;
+            }
+            ArrowKind::Block
+                if !combat.attacks.iter().any(|attack| {
+                    arrow.to == ArrowTarget::Object(attack.attacker)
+                        && attack.blockers.contains(&arrow.from)
+                }) =>
+            {
+                return None;
+            }
+            _ if unknown_combat_arrow(table, arrow) => return None,
+            _ => {}
+        }
+    }
+    Some(
+        damage_lines(&mut combat)
+            .into_iter()
+            .flat_map(|line| line.actions)
+            .collect(),
+    )
+}
+
+fn damage_lines(combat: &mut Combat<'_>) -> Vec<Line> {
     if combat
         .creatures
         .values()
@@ -459,11 +518,7 @@ pub fn proposal(table: &Table) -> Option<Proposal> {
         combat.round(true);
     }
     combat.round(false);
-
-    Some(Proposal {
-        assist: Assist::Combat,
-        lines: combat.lines(),
-    })
+    combat.lines()
 }
 
 #[cfg(test)]
