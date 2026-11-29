@@ -1,5 +1,6 @@
 //! The Windows half of `hostcpu`: the system's idle, kernel and user times from
-//! `GetSystemTimes`, and its available physical memory from `GlobalMemoryStatusEx`.
+//! `GetSystemTimes`, available physical memory from `GlobalMemoryStatusEx`, and CPU time
+//! for supervised commands from their job objects.
 
 use std::io;
 use std::sync::Mutex;
@@ -14,6 +15,7 @@ use windows_sys::Win32::System::Threading::GetSystemTimes;
 
 use super::{HostCpu, NATIVE_WINDOW, no_reading};
 use crate::Native;
+use crate::proc::windows::{JOB_OBJECT_QUERY, Job};
 
 /// A CPU reader that remembers its own previous reading: the times at the previous call to
 /// `busy`. Each meter has its own, so two meters never take each other's baseline.
@@ -49,6 +51,10 @@ impl HostCpu for HostMeter {
 
     fn free_memory_mb(&self) -> io::Result<u64> {
         Native.free_memory_mb()
+    }
+
+    fn tree_cpu_seconds(&self, group: u64) -> io::Result<f64> {
+        Native.tree_cpu_seconds(group)
     }
 }
 
@@ -89,6 +95,14 @@ impl HostCpu for Native {
         // Available memory counts the standby list, which Windows takes back without paging
         // out anything in use, like the inactive pages counted on macOS.
         Ok(status.ullAvailPhys / (1024 * 1024))
+    }
+
+    /// Reads CPU time held by the named job, including descendants that already exited.
+    /// A missing job is an unavailable sample, so the scheduler keeps its grant counted.
+    fn tree_cpu_seconds(&self, group: u64) -> io::Result<f64> {
+        let job = Job::open(group, JOB_OBJECT_QUERY)?
+            .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+        job.cpu_seconds()
     }
 }
 

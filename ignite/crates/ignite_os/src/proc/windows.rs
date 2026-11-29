@@ -151,8 +151,15 @@ impl Job {
     }
 
     /// The job's totals so far: every process it held, including those that have exited.
-    pub(crate) fn accounting(&self) -> io::Result<JOBOBJECT_BASIC_ACCOUNTING_INFORMATION> {
+    fn accounting(&self) -> io::Result<JOBOBJECT_BASIC_ACCOUNTING_INFORMATION> {
         self.query(JobObjectBasicAccountingInformation)
+    }
+
+    /// CPU time of every process the job held. Windows counts time in 100-nanosecond units.
+    pub(crate) fn cpu_seconds(&self) -> io::Result<f64> {
+        let totals = self.accounting()?;
+        let units = totals.TotalUserTime.max(0) + totals.TotalKernelTime.max(0);
+        Ok(units as f64 / 1e7)
     }
 
     /// The process IDs now in the job.

@@ -28,7 +28,7 @@ impl UsageReader for Native {
         // A process that leads a group is read with the rest of its job; any other alone.
         if let Some(job) = Job::open(u64::from(pid), JOB_OBJECT_QUERY)? {
             return Ok(ProcessUsage {
-                cpu_s: job_cpu_s(&job)?,
+                cpu_s: job.cpu_seconds()?,
                 instructions: None,
                 peak_bytes: held_bytes(&job)?,
             });
@@ -90,7 +90,7 @@ impl TreeMeter {
         let cpu_s = self
             .job
             .as_ref()
-            .and_then(|job| job_cpu_s(job).ok())
+            .and_then(|job| job.cpu_seconds().ok())
             .map_or(leader.cpu_s, |total| total.max(leader.cpu_s));
         ProcessUsage {
             cpu_s,
@@ -167,13 +167,6 @@ fn memory(process: HANDLE) -> io::Result<PROCESS_MEMORY_COUNTERS> {
     Ok(counters)
 }
 
-/// The CPU time of every process the job ever held.
-fn job_cpu_s(job: &Job) -> io::Result<f64> {
-    let totals = job.accounting()?;
-    let units = totals.TotalUserTime.max(0) + totals.TotalKernelTime.max(0);
-    Ok(seconds(units as u64))
-}
-
 /// The working sets of the processes in the job now. A process that exits between the listing
 /// and the reading is skipped.
 fn held_bytes(job: &Job) -> io::Result<u64> {
@@ -202,6 +195,7 @@ mod tests {
     use std::process::{Command, Stdio};
 
     use super::*;
+    use crate::hostcpu::{HostCpu, HostMeter};
     use crate::proc::Processes;
 
     /// The variable that tells [`helper`] what to do.
@@ -293,6 +287,9 @@ mod tests {
         drop(stdin);
         let (status, leader) = Native.reap(&mut group.child).unwrap();
         assert!(status.success());
+
+        let scheduled = HostMeter::new().tree_cpu_seconds(group.id).unwrap();
+        assert!(scheduled > leader.cpu_s, "{scheduled} {leader:?}");
 
         let total = meter.finish(leader);
         assert!(total.cpu_s > leader.cpu_s, "{total:?} {leader:?}");
