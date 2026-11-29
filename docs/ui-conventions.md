@@ -1264,9 +1264,12 @@ says what a player may do; an effect says what just happened, and is gone.
 - **blanch.** A card going to exile fades amid blue motes and pale wisps around
   a spinning blue-black wave, ending in a small ring and flash where it
   disappears (Arena 0VsYGs88NXA 19:45.3). Drawn over its card. Beryl: linear.
-- **cover.** A veil of light closes over a card, hides it while it changes, and
-  clears from what it now is, for as long as its step. Drawn over its card.
-  Beryl: linear.
+- **cover.** A dark cover lights up along warm cracks as a card changes faces.
+  An orange border flares, a blue-violet ring expands, and sparks scatter as the
+  cover clears. Baseline uses a light veil, a warm burst, and a violet ring.
+  Drawn over its card. A dark red, cracked cover brightens to orange over
+  Concealing Curtains and clears to reveal Revealing Eye in about one second
+  (WCknTZNbraE 35:49.2). Beryl: linear.
 - **impact.** Where a creature's blow or a streak of damage lands, on a card or
   a player's life total, a flash that is bigger the more damage it deals, gone
   in about a second. With no damage, a pale warm glow, faint shock rings and a

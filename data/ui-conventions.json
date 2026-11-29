@@ -3077,12 +3077,21 @@
     },
     {
       "name": "cover",
-      "shows": "A veil of light closes over a card, hides it while it changes, and clears from what it now is, for as long as its step.",
+      "shows": "A dark cover lights up along warm cracks as a card changes faces. An orange border flares, a blue-violet ring expands, and sparks scatter as the cover clears. Baseline uses a light veil, a warm burst, and a violet ring.",
       "layer": "over",
       "values": {
         "duration": null,
         "delay": null,
         "curve": "linear"
+      },
+      "arena": {
+        "does": "A dark red, cracked cover brightens to orange over Concealing Curtains and clears to reveal Revealing Eye in about one second.",
+        "evidence": [
+          {
+            "recording": "WCknTZNbraE",
+            "time": "35:49.2"
+          }
+        ]
       }
     },
     {

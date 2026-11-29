@@ -166,7 +166,13 @@ impl Builder<'_> {
                 None,
             );
         }
-        if now.facing != next.facing || now.name.is_some() != next.name.is_some() {
+        // A transforming permanent stays face up while its two known face names swap.
+        let transformed = now.zone == ZoneName::Battlefield
+            && now.name.is_some()
+            && now.other_face.is_some()
+            && now.name == next.other_face
+            && now.other_face == next.name;
+        if now.facing != next.facing || now.name.is_some() != next.name.is_some() || transformed {
             now.facing = next.facing;
             now.name.clone_from(&next.name);
             now.other_face.clone_from(&next.other_face);

@@ -156,6 +156,9 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
         case VFX_PT_PLUMP: {
             return shade_pt_plump(uv, time_s, seed, aspect, tint);
         }
+        case VFX_TRANSFORM_FLARE: {
+            return shade_transform_flare(uv, time_s, seed, aspect, tint);
+        }
         case VFX_BOUNCE: {
             return shade_bounce(uv, time_s, seed, aspect, tint);
         }
@@ -292,6 +295,9 @@ fn vfx_bloom_gain(kind: u32, style: u32) -> f32 {
         }
         case VFX_PT_PLUMP: {
             return BLOOM_GAIN_PT_PLUMP;
+        }
+        case VFX_TRANSFORM_FLARE: {
+            return BLOOM_GAIN_TRANSFORM_FLARE;
         }
         case VFX_BOUNCE: {
             return BLOOM_GAIN_BOUNCE;

@@ -242,6 +242,9 @@ pub struct Definition {
     /// The effect can be tried in stories before it has shared script timing.
     #[serde(default)]
     pub preview: bool,
+    /// Light over a keyed subject is drawn only while that subject appears in the frame.
+    #[serde(default)]
+    pub requires_visible_subject: bool,
     pub layers: Vec<Layer>,
 }
 

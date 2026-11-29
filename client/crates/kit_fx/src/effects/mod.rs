@@ -16,7 +16,7 @@ pub use player::{NumberLook, TextLook, text};
 use std::sync::Arc;
 
 use glam::{Vec2, Vec3};
-use kit_frame::frame::{EffectTarget, ElementId, FrameBuilder};
+use kit_frame::frame::{EffectTarget, FrameBuilder};
 
 use kit_base::data::effect::{Definition, Effects, SettleKind, SubjectColors};
 use kit_base::pose::{Curve, Pose};
@@ -96,7 +96,7 @@ impl EffectRun {
     fn preview(definition: Arc<Definition>, duration: u64) -> Self {
         Self {
             definition,
-            on: EffectTarget::Key(ElementId(0)),
+            on: EffectTarget::Label("preview"),
             on_point: false,
             particle_seed: Some(0),
             colors: None,

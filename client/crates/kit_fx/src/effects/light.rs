@@ -5,7 +5,7 @@ use glam::{Affine3A, Vec2, Vec3};
 use super::{EffectRun, Reach, player};
 use kit_base::data::effect::Effects;
 use kit_base::pose::Pose;
-use kit_frame::frame::{Draw, EffectTarget, FrameBuilder, Sprite, sprites};
+use kit_frame::frame::{Draw, EffectTarget, FrameBuilder, NodeRef, Sprite, sprites};
 
 /// Writes the table-space light layers. `reach_at` supplies the subject's current pose or
 /// its pose a given number of nanoseconds earlier.
@@ -18,6 +18,15 @@ pub fn write(
     builder: &mut FrameBuilder<'_>,
 ) {
     for run in runs {
+        // A hidden card can still have a pose where its row places other cards.
+        if run.definition.requires_visible_subject
+            && let EffectTarget::Key(id) = run.on
+            && builder
+                .anchor_element(&NodeRef::Id(id))
+                .is_none_or(|(_, subject)| subject.opacity <= 0.0)
+        {
+            continue;
+        }
         // A run drawn in another's colors takes them from where that is now.
         let colors = run
             .colors

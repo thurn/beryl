@@ -125,6 +125,8 @@ pub enum Vfx {
     GraveyardWisps = 43,
     /// Gold and blue comets orbit beneath the AI opponent's life orb while it decides.
     CometOrbit = 44,
+    /// A cracked cover, warm border and violet ring while a permanent transforms.
+    TransformFlare = 45,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

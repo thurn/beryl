@@ -150,13 +150,13 @@ fn blanch_washes_white_then_fades() {
 }
 
 #[test]
-fn cover_washes_white_while_the_face_changes_at_half_its_run() {
+fn cover_lightens_the_card_while_its_face_changes_at_half_its_run() {
     check(
         "cover",
         &[
             (0.0, 0.0, 0.0, 255, 1.0),
-            (0.4, 0.0, 1.0, 255, 1.0),
-            (0.6, 0.0, 1.0, 255, 1.0),
+            (0.4, 0.0, 0.4, 255, 1.0),
+            (0.6, 0.0, 0.4, 255, 1.0),
             (0.999, 0.0, 0.0, 255, 1.0),
         ],
     );

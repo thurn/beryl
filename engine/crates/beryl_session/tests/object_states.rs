@@ -7,6 +7,7 @@ use crate::common::fixtures::{
 };
 use beryl_cards::names;
 use beryl_engine::TurnStep;
+use beryl_scenario::prelude::{ME, Resolve, advance_to};
 use beryl_scenario::{P0, P1, Permanent, Scenario};
 use beryl_session::protocol::{Facing, ObjectView, PlayerView, Side, ZoneName};
 
@@ -60,6 +61,27 @@ fn the_other_face_is_sent_only_for_known_cards() {
         };
         assert_eq!(back.facing, Facing::Up);
         assert_eq!(back.other_face.as_deref(), Some(JACE));
+    }
+}
+
+/// Both players see a transforming permanent change its face, even though it stays face up.
+#[test]
+fn transforming_a_permanent_emits_a_flip_for_both_seats() {
+    const SCENARIO: Scenario = Scenario::new("a transforming permanent's flip")
+        .at(2, P1, TurnStep::End)
+        .battlefield(P0, &[names::DELVER_OF_SECRETS])
+        .library(P0, &[names::LIGHTNING_BOLT, names::ISLAND])
+        .actions(&[advance_to(3, TurnStep::Upkeep), Resolve, ME.yes()]);
+    let scripts = common::scripts(&SCENARIO);
+    for seat in 0..2 {
+        assert!(
+            scripts.iter().any(|views| {
+                views[seat]
+                    .lines()
+                    .any(|line| line.contains("flip ") && line.contains("Insectile Aberration"))
+            }),
+            "seat {seat} did not see the transformation: {scripts:?}"
+        );
     }
 }
 

@@ -199,11 +199,19 @@ fn remaining_records(effect: &str, on: Subject, moving: bool, data: &Effects) ->
 
 #[test]
 fn remaining_effects_keep_the_original_draw_records() {
+    check_surface_records(&[
+        "settle", "dim", "blanch", "impact", "shake", "trail", "flash", "beam", "pulse", "gain",
+    ]);
+}
+
+#[test]
+fn cover_keeps_the_same_surface_in_both_tiers() {
+    check_surface_records(&["cover"]);
+}
+
+fn check_surface_records(effects: &[&str]) {
     let data = crate::test_data::data();
-    for effect in [
-        "settle", "dim", "blanch", "cover", "impact", "shake", "trail", "flash", "beam", "pulse",
-        "gain",
-    ] {
+    for &effect in effects {
         let object = Subject::Object { slot: ObjectId(7) };
         let player = Subject::Player { player: Side::You };
         let target = if effect == "gain" { player } else { object };

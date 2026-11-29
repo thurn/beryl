@@ -118,6 +118,18 @@ fn subject_colors_resolves_mono_red_two_color_and_colorless_from_palette() {
     assert!(!baseline.ambient_motion);
 }
 
+/// The recording's geometry checks cannot see paint emitted for a subject absent from its tree.
+#[test]
+fn light_that_requires_a_visible_subject_ignores_an_undrawn_pose() {
+    let effect = PROBE_EFFECT.replace(
+        r#""target": "subject","#,
+        r#""target": "subject", "requires_visible_subject": true,"#,
+    );
+    let effects = Effects::parse([("probe-ring", effect.as_str())]).expect("probe effect parses");
+    let drawn = run_probe(&effects, Tier::Enhanced, SubjectColors::RED, 6_000);
+    assert!(glows(&drawn).is_empty());
+}
+
 #[test]
 fn state_loop_animates_in_enhanced_and_freezes_under_reduced_motion() {
     let seed = unit_hash(3, 0);

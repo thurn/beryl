@@ -235,6 +235,10 @@
     "vfx_graveyard_wisps": {
       "samples": 0,
       "expressions": 350
+    },
+    "vfx_transform_flare": {
+      "samples": 0,
+      "expressions": 477
     }
   },
   "tests": {

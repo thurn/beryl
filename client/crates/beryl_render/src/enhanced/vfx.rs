@@ -32,6 +32,7 @@ pub const SHADER: &str = concat!(
     include_str!("fx/stack.wgsl"),
     include_str!("fx/bolt.wgsl"),
     include_str!("fx/bounce.wgsl"),
+    include_str!("fx/transform.wgsl"),
     include_str!("fx/scry.wgsl"),
     include_str!("fx/life.wgsl"),
     include_str!("fx/loss.wgsl"),

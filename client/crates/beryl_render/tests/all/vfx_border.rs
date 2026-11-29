@@ -225,6 +225,7 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
         | Vfx::BoltBirth
         | Vfx::BoltHit
         | Vfx::Bounce
+        | Vfx::TransformFlare
         | Vfx::ScryEnd
         | Vfx::LifeLoss
         | Vfx::MythicStackOutro
@@ -259,7 +260,7 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
 
 /// Every kind of `Vfx`, in the order of its discriminant. A new kind fails to compile in
 /// `sweep` until it is given a sweep there; add it here as well.
-const KINDS: [Vfx; 45] = [
+const KINDS: [Vfx; 46] = [
     Vfx::Chevron,
     Vfx::ChevronBlocked,
     Vfx::ShieldDome,
@@ -305,6 +306,7 @@ const KINDS: [Vfx; 45] = [
     Vfx::SummoningSickness,
     Vfx::GraveyardWisps,
     Vfx::CometOrbit,
+    Vfx::TransformFlare,
 ];
 
 /// How far an effect on `KNOWN` may change the table beyond what it did when listed, in levels

@@ -41,7 +41,7 @@ const ENHANCED_MATERIALS: [(&str, &str); 3] = [
     ("shade_particle", "particle"),
 ];
 /// The procedural Enhanced VFX functions, each with the name its counts go under.
-const VFX_MATERIALS: [(&str, &str); 43] = [
+const VFX_MATERIALS: [(&str, &str); 44] = [
     ("shade_attacker_chevron", "vfx_chevron"),
     ("shade_blocker_shield", "vfx_shield"),
     ("shade_line_ribbon", "vfx_line_ribbon"),
@@ -68,6 +68,7 @@ const VFX_MATERIALS: [(&str, &str); 43] = [
     ("shade_bolt", "vfx_bolt"),
     ("shade_bolt_hit", "vfx_bolt_hit"),
     ("shade_bounce", "vfx_bounce"),
+    ("shade_transform_flare", "vfx_transform_flare"),
     ("shade_loyalty_up", "vfx_loyalty_up"),
     ("shade_loyalty_down", "vfx_loyalty_down"),
     ("shade_scry", "vfx_scry"),

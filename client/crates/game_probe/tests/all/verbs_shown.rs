@@ -210,6 +210,52 @@ fn a_flipped_card_turns_over_at_the_middle_of_its_step_and_ends_at_its_place() {
     );
 }
 
+/// The motion checks do not inspect the card record drawn before a flip begins.
+#[test]
+fn a_transform_keeps_the_old_face_until_the_flip_midpoint() {
+    let mut builder = ViewBuilder::new();
+    let front = builder.card(ZoneName::Battlefield, Side::You, "Delver of Secrets");
+    front.other_face = Some("Insectile Aberration".to_owned());
+    let slot = front.slot;
+    let land = builder
+        .card(ZoneName::Battlefield, Side::You, "Island")
+        .slot;
+    builder.script(ScriptBuilder::reset().build());
+    let start = builder.update();
+    let mut back = record(&start, slot);
+    std::mem::swap(&mut back.name, &mut back.other_face);
+    let mut tapped = record(&start, land);
+    tapped.tapped = true;
+    let mut view = replaced(&start, &back);
+    let final_land = view
+        .objects
+        .iter_mut()
+        .find(|object| object.slot == land)
+        .expect("the Island is on the battlefield");
+    final_land.tapped = true;
+    let after = scripted(
+        &start,
+        &view,
+        vec![Act::Tap { object: tapped }, Act::Flip { object: back }],
+    );
+
+    let mut show = show();
+    let mut buffer = empty_frame();
+    show.push(Box::new(start), Vec::new());
+    frame(&mut show, &mut buffer, 0);
+    show.push(Box::new(after), vec![timing(200.0), timing(1000.0)]);
+    frame(&mut show, &mut buffer, 1);
+    for (at, name) in [
+        (100, "Delver of Secrets"),
+        (699, "Delver of Secrets"),
+        (701, "Insectile Aberration"),
+    ] {
+        let drawn = frame(&mut show, &mut buffer, at * MS);
+        let card = card(&drawn, u32::from(slot.0)).expect("the card is drawn");
+        assert_eq!(drawn.name(card.name), name, "at {at} ms");
+    }
+}
+
 /// A view with three cards in the viewer's hand, and the update in which each is held up to be
 /// read, one beat each.
 fn revealed() -> (GameUpdate, GameUpdate, Vec<ObjectId>) {

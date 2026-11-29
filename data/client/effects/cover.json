@@ -1,13 +1,14 @@
 {
   "name": "cover",
   "target": "subject",
+  "requires_visible_subject": true,
   "layers": [
     {
       "kind": "surface",
       "surface": { "channel": "whiten" },
       "amount": {
-        "rise": { "from": 0, "by": 1, "end": 0.4 },
-        "fall": { "from": 1, "by": -1, "start": 0.6 }
+        "rise": { "from": 0, "by": 0.4, "end": 0.4 },
+        "fall": { "from": 0.4, "by": -0.4, "start": 0.6 }
       },
       "record": true
     },
@@ -15,6 +16,39 @@
       "kind": "surface",
       "surface": { "channel": "previous_face" },
       "amount": { "from": 1, "by": -1, "start": 0.5, "end": 0.5 }
+    },
+    {
+      "kind": "ring",
+      "baseline_only": true,
+      "quad": {
+        "scale": { "from": 1.1, "by": 0.5 },
+        "tint": [115, 100, 255, 150],
+        "fade": {
+          "rise": { "from": 1, "by": -1, "end": 0.25 },
+          "fall": { "from": 0, "by": 1, "start": 0.4, "end": 0.9 }
+        }
+      }
+    },
+    {
+      "kind": "burst",
+      "baseline_only": true,
+      "quad": {
+        "scale": { "from": 1.1, "by": 0.2 },
+        "tint": [255, 128, 40, 170],
+        "fade": {
+          "rise": { "from": 1, "by": -1, "end": 0.4 },
+          "fall": { "from": 0, "by": 1, "start": 0.55, "end": 0.95 }
+        }
+      }
+    },
+    {
+      "kind": "vfx",
+      "enhanced_only": true,
+      "vfx": "transform_flare",
+      "size": 2.4,
+      "aspect": 1.0,
+      "tint": [255, 255, 255, 255],
+      "fade": { "from": 0, "by": 1, "start": 0.95 }
     }
   ]
 }
