@@ -786,6 +786,9 @@ pub(super) fn counters<L: Layout>(s: &mut Rederive<'_, L>) -> Result<(), Full> {
     use beryl_kernel::Number as _;
     for i in 0..s.battlefield().len() {
         let c = s.object(s.battlefield()[i]).counters();
+        if c.plus_one == c.minus_one {
+            continue;
+        }
         let d = &mut s.results()[i];
         let delta = c.plus_one.to_i64() - c.minus_one.to_i64();
         let adjust = |v: L::Pt| v.to_i64().checked_add(delta).and_then(L::Pt::try_from_i64);
