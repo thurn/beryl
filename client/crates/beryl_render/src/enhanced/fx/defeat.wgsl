@@ -2,7 +2,7 @@
 // a failed draw uses cold blue sparks, as indicated by Arena's empty-library prefabs.
 // The effect uses no texture samples and fades during the game-ending dwell.
 
-const VFX_DEFEAT: u32 = 49u;
+const VFX_DEFEAT: u32 = 47u;
 
 // One avatar bursts at a time, but its flash is wide and white: this keeps it short of clipping.
 const BLOOM_GAIN_DEFEAT: f32 = 0.30;

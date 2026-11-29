@@ -129,13 +129,8 @@ pub enum Vfx {
     TransformFlare = 45,
     /// Dark wisps around a visible card the viewer may cast from exile.
     ExileCastWisps = 46,
-    /// A flash and curling wisps on a permanent affected by a resolving effect.
-    ChoiceFlash = 47,
-    /// Cool haze and motes around a spell copy on the stack.
-    StackCopy = 48,
-    /// A player's avatar bursting as they lose, with a blue style for an empty library
-    /// (`Bucket_Avatar.DeathVFX_*`).
-    Defeat = 49,
+    /// A player avatar bursts as they lose, with blue sparks for an empty library.
+    Defeat = 47,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and
