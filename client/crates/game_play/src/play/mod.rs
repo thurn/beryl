@@ -644,16 +644,19 @@ impl Show {
         let prompt = self.settled()
             && matches!(&shown.status, Status::Deciding { decision }
                 if decision.kind != Kind::Priority);
-        self.write_light_and_effects(now, prompt, builder);
+        // The result of a finished game dims the table under a scrim, so no arrow is drawn then.
+        let over = matches!(&shown.status, Status::Over { .. });
+        self.write_light_and_effects(now, prompt, over, builder);
     }
 
     /// Draws the script's arrows, marks and effects over the written table.
-    fn write_light_and_effects(&self, now: u64, prompt: bool, builder: &mut FrameBuilder) {
+    fn write_light_and_effects(&self, now: u64, prompt: bool, over: bool, b: &mut FrameBuilder) {
+        let builder = b;
         let scene = Scene::new(self, now);
         scene.register_light_targets(builder);
         // A prompt shades the table when it lists its choices over it or holds cards up in its
         // tray, and the table's arrows are not drawn over that shade.
-        let covered = self.table.prompt_covers() || self.table.held().is_some();
+        let covered = over || self.table.prompt_covers() || self.table.held().is_some();
         light::arrows::write(&self.lit, now, prompt, covered, &scene, builder);
         let hover = self.pointer.hovered_since();
         light::marks::write(&self.lit, (now, hover), &scene, builder);
