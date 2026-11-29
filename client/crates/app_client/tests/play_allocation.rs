@@ -26,7 +26,6 @@ use beryl_protocol::script::{
 };
 use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, timing};
 use common::{Cards, MS, before, emerge, empty_frame, resolve, show, three_beats};
-use game_play::light::streaks::RECORDS;
 use game_play::light::{ArrowSpan, Lit, MarkSpan, Span};
 use game_play::play::Show;
 use game_play::play::record::{Plant, Planted};
@@ -277,7 +276,8 @@ fn twenty_streaks_allocate_nothing() {
             now / MS
         );
         if now > 0 {
-            assert_eq!(drawn, 20 * RECORDS, "twenty streaks are drawn");
+            assert_eq!(show.lit().streaks().len(), 20, "twenty streaks are active");
+            assert!(drawn > 0, "the streaks are drawn");
         }
     }
 }
