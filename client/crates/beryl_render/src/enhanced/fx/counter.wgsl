@@ -221,7 +221,7 @@ fn shade_counter_remove(
 }
 
 // Shield counter added (`VFX_SNC_Shield_Counter_Add`):
-// diamond star flash, teal-cyan energy shockwave, 8 sparks, glowing shield emblem, and card rim.
+// A card-centered flash, expanding cyan ring, sparks, and a glowing shield emblem.
 fn shade_shield_add(
     uv: vec2<f32>,
     t: f32,
@@ -230,7 +230,7 @@ fn shade_shield_add(
     tint: vec4<f32>,
 ) -> vec4<f32> {
     let p = (uv - vec2<f32>(0.5)) * vec2<f32>(1.0, max(aspect, 0.1));
-    let q = p - COUNTER_BADGE_POS;
+    let q = p * 0.32;
     let dist = length(q);
     let edge = vfx_quad_edge(uv, 0.80);
 
@@ -239,29 +239,24 @@ fn shade_shield_add(
     let flash = counter_flare(q, 0.14, 0.013, 0.14, 0.013) * flash_env;
 
     // 2. Teal-cyan shockwave ring.
-    let ring_r = mix(0.02, 0.40, pow(clamp(t / 0.65, 0.0, 1.0), 0.62));
+    let ring_r = mix(0.02, 0.15, pow(clamp(t / 0.65, 0.0, 1.0), 0.62));
     let ring_env = 1.0 - smoothstep(0.22, 0.68, t);
     let ring = counter_ring(dist, ring_r, 0.016) * ring_env;
 
     // 3. 8 cyan sparks.
     let sparks = counter_sparks(q, t, seed, 8, 0.32);
 
-    // 4. Glowing SDF shield emblem on the badge.
+    // 4. Glowing shield emblem over the card.
     let emblem_env = smoothstep(0.04, 0.20, t) * (1.0 - smoothstep(0.50, 1.0, t));
     let sd = shield_emblem_sdf(q, mix(0.052, 0.068, smoothstep(0.0, 0.35, t)));
     let emblem_fill = (1.0 - smoothstep(-0.004, 0.006, sd)) * emblem_env;
     let emblem_rim = exp(-(sd * sd) / (2.0 * 0.007 * 0.007)) * emblem_env;
 
-    // 5. Subtle teal card-rim pulse.
-    let box_d = max(abs(p.x) - 0.275, abs(p.y) - 0.385);
-    let card_rim = exp(-(box_d * box_d) / (2.0 * 0.014 * 0.014))
-        * smoothstep(0.10, 0.30, t) * (1.0 - smoothstep(0.45, 0.95, t));
-
-    let body_alpha = clamp((emblem_fill * 0.45 + ring * 0.35 + card_rim * 0.30) * edge, 0.0, 0.85) * tint.a;
+    let body_alpha = clamp((emblem_fill * 0.45 + ring * 0.35) * edge, 0.0, 0.85) * tint.a;
     let body_rgb = tint.rgb * body_alpha;
     let hot_col = mix(tint.rgb, vec3<f32>(1.0), 0.72);
     let add_rgb = (hot_col * (flash * 1.15 + emblem_rim * 0.90 + sparks * 0.70)
-        + tint.rgb * (ring * 0.85 + card_rim * 0.55)) * edge * tint.a;
+        + tint.rgb * ring * 0.85) * edge * tint.a;
 
     return vec4<f32>(body_rgb + add_rgb, body_alpha);
 }
@@ -276,7 +271,7 @@ fn shade_shield_remove(
     tint: vec4<f32>,
 ) -> vec4<f32> {
     let p = (uv - vec2<f32>(0.5)) * vec2<f32>(1.0, max(aspect, 0.1));
-    let q = p - COUNTER_BADGE_POS;
+    let q = p * 0.32;
     let edge = vfx_quad_edge(uv, 0.80);
 
     // 1. Intact emblem + ice-white crackle in early phase (t < 0.42).
