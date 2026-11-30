@@ -1455,17 +1455,17 @@ says what a player may do; an effect says what just happened, and is gone.
   12:46.3–12:47.8). Baseline uses a burst. Drawn over its card. Beryl: 750 ms,
   linear.
 - **defeat-library.** Blue sparks burst over the empty library when its player
-  loses after a failed draw. Baseline uses a blue burst. The appearance is
-  inferred from Arena’s empty-library prefab rather than confirmed in footage.
-  Drawn over its card. Beryl: 1500 ms, linear.
+  loses after a failed draw. Baseline uses a blue burst. Drawn over its card. A
+  blue-white glow remains over the emptied library as its player loses on the
+  draw step (IT6nwh6HtYk 15:08.0). Beryl: 1500 ms, linear.
 - **defeat.** As a player loses the game, their avatar flashes red and scatters
   fragments during the game-ending dwell. A loss from drawing from an empty
-  library uses blue sparks at the avatar and library. Baseline uses a red burst
-  and ring at the avatar and a blue burst at the library. Drawn over its card.
-  The avatar flashes red and throws fragments outward before the result overlay.
-  The empty-library avatar and library prefabs contain blue sparks; their
-  appearance in play has not been confirmed (UrGalw_f35w 38:03.7). Beryl: 1500
-  ms, linear.
+  library flashes white and blue at the avatar, scatters fragments and sends
+  blue sparks over the library. Baseline uses a red burst and ring at the avatar
+  and a blue burst at the library. Drawn over its card. The avatar flashes red
+  and throws fragments outward before the result overlay. After a failed draw,
+  it flashes white and blue and scatters dark fragments instead (UrGalw_f35w
+  38:03.7, IT6nwh6HtYk 15:08.25). Beryl: 1500 ms, linear.
 
 ## Marks
 

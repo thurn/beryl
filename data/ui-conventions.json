@@ -3507,8 +3507,17 @@
     },
     {
       "name": "defeat-library",
-      "shows": "Blue sparks burst over the empty library when its player loses after a failed draw. Baseline uses a blue burst. The appearance is inferred from Arena’s empty-library prefab rather than confirmed in footage.",
+      "shows": "Blue sparks burst over the empty library when its player loses after a failed draw. Baseline uses a blue burst.",
       "layer": "over",
+      "arena": {
+        "does": "A blue-white glow remains over the emptied library as its player loses on the draw step.",
+        "evidence": [
+          {
+            "recording": "IT6nwh6HtYk",
+            "time": "15:08.0"
+          }
+        ]
+      },
       "values": {
         "duration": 1500,
         "delay": null,
@@ -3517,14 +3526,18 @@
     },
     {
       "name": "defeat",
-      "shows": "As a player loses the game, their avatar flashes red and scatters fragments during the game-ending dwell. A loss from drawing from an empty library uses blue sparks at the avatar and library. Baseline uses a red burst and ring at the avatar and a blue burst at the library.",
+      "shows": "As a player loses the game, their avatar flashes red and scatters fragments during the game-ending dwell. A loss from drawing from an empty library flashes white and blue at the avatar, scatters fragments and sends blue sparks over the library. Baseline uses a red burst and ring at the avatar and a blue burst at the library.",
       "layer": "over",
       "arena": {
-        "does": "The avatar flashes red and throws fragments outward before the result overlay. The empty-library avatar and library prefabs contain blue sparks; their appearance in play has not been confirmed.",
+        "does": "The avatar flashes red and throws fragments outward before the result overlay. After a failed draw, it flashes white and blue and scatters dark fragments instead.",
         "evidence": [
           {
             "recording": "UrGalw_f35w",
             "time": "38:03.7"
+          },
+          {
+            "recording": "IT6nwh6HtYk",
+            "time": "15:08.25"
           }
         ]
       },
