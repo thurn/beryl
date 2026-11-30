@@ -52,13 +52,36 @@ fn the_floor_keeps_its_texture_at_the_captured_perspective_edges() {
 }
 
 #[test]
+fn cedar_fills_the_captured_landscape_png() {
+    let scratch = Scratch::new("cedar-landscape-png");
+    let story = cedar_story(&scratch);
+    let (path, size) = written(&render(&[
+        "png",
+        story.to_str().unwrap(),
+        "--seat",
+        "you",
+        "--layout",
+        "phone",
+        "--size",
+        "852x393",
+        "--scale",
+        "3",
+        "--floor",
+        "cedar",
+        "--at",
+        "end",
+    ]));
+    assert_eq!(size, (2556, 1179));
+    let image = image::open(path)
+        .expect("the landscape capture")
+        .into_rgb8();
+    assert_cedar_edges(&image);
+}
+
+#[test]
 fn cedar_fills_the_view_after_rotation() {
     let scratch = Scratch::new("cedar-rotation");
-    let name = "cedar-landscape-edge.story";
-    let text = beryl_test_files::read(format!("client/crates/game_table/stories/{name}"))
-        .expect("the reported table moment");
-    let story = scratch.0.join(name);
-    std::fs::write(&story, text).expect("a copy of the story");
+    let story = cedar_story(&scratch);
     let portrait = Size {
         width: 393.0,
         height: 852.0,
@@ -89,22 +112,36 @@ fn cedar_fills_the_view_after_rotation() {
             height: 393.0,
         };
         let image = render_cedar(&mut renderer, client, now, size, landscape_safe);
-        // Sample the whole window's sides and the edges of the safe area. These bands used
-        // to contain the same outer texel across many columns of the landscape view.
-        for x in [0, 59 * 3, image.width() - 59 * 3 - 64, image.width() - 64] {
-            let crop = image::imageops::crop_imm(&image, x, 320, 64, 240).to_image();
-            let (horizontal, vertical, samples) = pixel_differences(&crop);
-            assert!(
-                horizontal > 2 * samples && vertical > 2 * samples,
-                "width {width} at x={x}: stone detail {horizontal}, {vertical} over {samples} samples"
-            );
-        }
+        assert_cedar_edges(&image);
     }
     let upright_again = render_cedar(&mut renderer, client, now, portrait, portrait_safe);
     assert!(
         upright_again == upright,
         "rotating back restores the portrait floor"
     );
+}
+
+fn cedar_story(scratch: &Scratch) -> std::path::PathBuf {
+    let name = "cedar-landscape-edge.story";
+    let text = beryl_test_files::read(format!("client/crates/game_table/stories/{name}"))
+        .expect("the reported table moment");
+    let story = scratch.0.join(name);
+    std::fs::write(&story, text).expect("a copy of the story");
+    story
+}
+
+fn assert_cedar_edges(image: &RgbImage) {
+    // Both the window's edges and the safe area's edges should show stone detail.
+    // The original capture repeated the same outer texel across many of these columns.
+    for x in [0, 59 * 3, image.width() - 59 * 3 - 64, image.width() - 64] {
+        let crop = image::imageops::crop_imm(image, x, 320, 64, 240).to_image();
+        let (horizontal, vertical, samples) = pixel_differences(&crop);
+        assert!(
+            horizontal > 2 * samples && vertical > 2 * samples,
+            "width {} px at x={x}: stone detail {horizontal}, {vertical} over {samples} samples",
+            image.width()
+        );
+    }
 }
 
 fn render_cedar(

@@ -223,9 +223,12 @@ pub(crate) fn scene_window(
     } else {
         let data = crate::data::checkout()?;
         let selected = data.profiles.for_size(size);
-        if let Some(requested) = size_class.map(|class| data.profiles.for_size_class(class))
-            && requested.name != selected.name
+        // A layout override chooses a size class. Keep the orientation-specific
+        // profile when the window already selects that class.
+        if let Some(class) = size_class
+            && class != selected.size_class
         {
+            let requested = data.profiles.for_size_class(class);
             let mut data = data.as_ref().clone();
             data.profiles = data
                 .profiles
