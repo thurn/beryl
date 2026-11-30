@@ -390,6 +390,7 @@ impl Objects {
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::Carried
+            | Objects::CarriedYouControl
             | Objects::ExiledWithThis
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked => {}

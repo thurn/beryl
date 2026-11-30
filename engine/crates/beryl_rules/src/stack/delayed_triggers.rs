@@ -7,6 +7,7 @@
 
 use beryl_card::{Amount, Condition, Objects};
 
+use crate::bitboard::Bitboard;
 use crate::card::{AbilityIx, TriggerEvent};
 use crate::continuous::layers;
 use crate::filter::is_for;
@@ -14,7 +15,7 @@ use crate::fixed::Full;
 use crate::game::Game;
 use crate::ids::Seat;
 use crate::interpret::{Outcome, Run};
-use crate::layout::{Layout, Queue};
+use crate::layout::Layout;
 use crate::resolution::Resolution;
 use crate::stack::trigger;
 use crate::state::{
@@ -80,12 +81,14 @@ pub(crate) fn end_turn<L: Layout>(s: &mut State<L>, t: &GameTable) {
 /// abilities are created during the resolution of spells or abilities". The number it
 /// carries is settled now
 /// (see [CR 608.2h](https://yawgatog.com/resources/magic-rules/#R6082h)): "the answer is
-/// determined only once, when the effect is applied." So is the object it carries: the
-/// first of those `object` names, in the order the game lists them, as it is now. When that
-/// is what an instruction before moved, it is the new object it became
+/// determined only once, when the effect is applied." So are the
+/// objects the expression names, as they are now. An object an instruction before moved
+/// is the new object it became
 /// (see [CR 400.7](https://yawgatog.com/resources/magic-rules/#R4007)): "An object that moves
 /// from one zone to another becomes a new object". It acts on nothing, so its outcome is
 /// nothing.
+#[cold]
+#[inline(never)]
 pub(crate) fn instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
     ability: AbilityIx,
@@ -95,16 +98,22 @@ pub(crate) fn instruction<L: Layout>(
     let amount = carrying.map_or(Ok(L::Count::default()), |carrying| {
         run.scene().amount(carrying)
     })?;
-    let object = if let Some(objects) = object {
-        run.in_game_order(run.scene().objects(objects))?
-            .as_slice()
-            .first()
-            .map(|&slot| run.state().object_ref(slot))
-    } else {
-        None
-    };
+    let objects = object.map_or(Bitboard::EMPTY, |objects| run.scene().objects(objects));
     let (game, resolution) = run.resolving();
-    create(game, resolution, ability, amount, object)?;
+    if objects.count() > 1 {
+        let trigger = PendingTrigger {
+            of: source(resolution, ability),
+            info: TriggerInfo {
+                amount,
+                ..TriggerInfo::default()
+            },
+            words: None,
+        };
+        game.state.delay_carrying_objects(trigger, objects)?;
+    } else {
+        let object = objects.sole().map(|slot| game.state.object_ref(slot));
+        create(game, resolution, ability, amount, object)?;
+    }
     Ok(Outcome::NOTHING)
 }
 

@@ -204,6 +204,32 @@ impl<L: Layout> Scene<'_, L> {
         })
     }
 
+    /// The objects a delayed ability carried that still have the same incarnation.
+    /// See CR 603.7c: "if that object is no longer in the zone it's expected to be in at
+    /// the time the delayed triggered ability resolves, the ability won't affect it."
+    /// The cards a merged or melded permanent became in exile are found together
+    /// (see CR 713.8c).
+    #[cold]
+    #[inline(never)]
+    fn carried_objects(&self, only_yours: bool) -> Bitboard<L::Slot> {
+        let s = self.s;
+        let info = self.subject.info;
+        let carried = if info.carries_group() {
+            s.carried_group(info)
+        } else {
+            self.triggered_on()
+                .map_or(Bitboard::EMPTY, |object| s.exiled_together(object.slot))
+        };
+        if only_yours {
+            carried.filter(|slot| {
+                matches!(s.object(slot).zone(), Zone::Battlefield | Zone::Stack)
+                    && s.controller_or_owner(slot) == Some(self.you())
+            })
+        } else {
+            carried
+        }
+    }
+
     /// The targets chosen for the `spec`th instance of the word "target" that were legal as
     /// the resolution began, with their places in the entry's list.
     fn targets(&self, spec: SpecIx) -> impl Iterator<Item = (TargetPlace, Target<L>)> + '_ {
@@ -224,6 +250,7 @@ impl<L: Layout> Scene<'_, L> {
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::Carried
+            | Objects::CarriedYouControl
             | Objects::ExiledWithThis
             | Objects::LibraryTop { .. }
             | Objects::ExceptThose(_)
@@ -298,15 +325,9 @@ impl<L: Layout> Scene<'_, L> {
             Objects::TriggeredOn => self
                 .triggered_on()
                 .map_or(Bitboard::EMPTY, |object| Bitboard::single(object.slot)),
-            // See CR 603.7c: "if that object is no longer in the zone it's expected to be in at
-            // the time the delayed triggered ability resolves, the ability won't affect it."
-            // A delayed ability carries its object in the place a trigger keeps what its
-            // event was about, and one that has changed zones is no longer current.
-            // The cards a merged or melded permanent became in exile are found together
-            // (see CR 713.8c).
-            Objects::Carried => self
-                .triggered_on()
-                .map_or(Bitboard::EMPTY, |object| s.exiled_together(object.slot)),
+            Objects::Carried | Objects::CarriedYouControl => {
+                self.carried_objects(objects == Objects::CarriedYouControl)
+            }
             Objects::TriggeredOnIn(zone) => self
                 .triggered_on()
                 .filter(|&object| s.object(object.slot).zone() == zone)
@@ -468,7 +489,7 @@ impl<L: Layout> Scene<'_, L> {
                             beryl_card::TriggerEvent::BecomesTargetOfSpell
                         )
                     }) {
-                        who.insert(self.subject.info.player);
+                        who.insert(self.subject.info.player());
                     }
                 }
                 for known in self.moved(objects) {
@@ -508,7 +529,7 @@ impl<L: Layout> Scene<'_, L> {
             Players::ThatPlayer => PlayerSet::only(
                 self.registers
                     .that_player
-                    .unwrap_or(self.subject.info.player),
+                    .unwrap_or(self.subject.info.player()),
             ),
         }
     }

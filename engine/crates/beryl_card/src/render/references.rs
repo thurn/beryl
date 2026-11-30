@@ -143,7 +143,12 @@ impl Ctx {
             }
             Objects::PutOntoBattlefieldWithThis => "that creature".to_owned(),
             Objects::Convoked => "each creature that convoked it".to_owned(),
-            Objects::Carried => "that card".to_owned(),
+            Objects::Carried | Objects::CarriedYouControl => match self.carried_tokens_plural {
+                Some(false) => "it",
+                Some(true) => "them",
+                None => "that card",
+            }
+            .to_owned(),
             Objects::All { zone, filter } => {
                 let kind = Kind::of_zone(zone);
                 let noun = self.noun(filter, kind);
@@ -243,6 +248,7 @@ impl Ctx {
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::Carried
+            | Objects::CarriedYouControl
             | Objects::Paid(_) => self.objects(objects),
         }
     }
@@ -298,6 +304,7 @@ impl Ctx {
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
             | Objects::Carried
+            | Objects::CarriedYouControl
             | Objects::CardsIn { .. }
             | Objects::Everywhere(_)
             | Objects::Paid(_)
@@ -331,6 +338,7 @@ impl Ctx {
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
             | Objects::Carried
+            | Objects::CarriedYouControl
             | Objects::All { .. }
             | Objects::InZoneOf { .. }
             | Objects::CardsIn { .. }
@@ -360,6 +368,7 @@ impl Ctx {
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::Carried
+            | Objects::CarriedYouControl
             | Objects::Paid(_)
             | Objects::Other(_) => false,
         }
@@ -638,6 +647,7 @@ impl Ctx {
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
             | Objects::Carried
+            | Objects::CarriedYouControl
             | Objects::CardsIn { .. }
             | Objects::Everywhere(_)
             | Objects::Paid(_)

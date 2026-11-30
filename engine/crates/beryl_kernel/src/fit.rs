@@ -206,6 +206,7 @@ impl<L: Layout> State<L> {
             captured_words,
             triggers,
             delayed,
+            carried_objects: _,
             last_known,
             departed_spells,
             // The stores say for themselves ([`State::stores_fit`]).
@@ -340,6 +341,7 @@ impl<L: Layout> State<L> {
         }
         turn_plan.fits::<M>()?;
         self.stores_fit::<M>()?;
+        self.carried_objects_fit::<M>()?;
         for player in players.iter() {
             fits_number::<M::Life>("life total", player.life.to_i64())?;
             player.mana.fits::<M>()?;

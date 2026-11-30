@@ -159,6 +159,11 @@ pub const fn carried_object() -> Objects {
     Objects::Carried
 }
 
+/// The carried objects the delayed triggered ability's controller still controls.
+pub const fn carried_objects_you_control() -> Objects {
+    Objects::CarriedYouControl
+}
+
 /// The number a delayed triggered ability carries: [`Amount::Carried`].
 pub const fn carried() -> Amount {
     Amount::Carried

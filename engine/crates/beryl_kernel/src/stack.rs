@@ -22,11 +22,14 @@ use crate::object::ObjectRef;
 use crate::state::State;
 use crate::table::GameTable;
 
+mod carried;
 mod damage;
 mod places;
 mod spent;
 mod transform;
 mod yields;
+pub use carried::TriggerInfo;
+pub(crate) use carried::{CARRIED_OBJECTS, CarriedObject};
 pub use damage::DamageShares;
 pub(crate) use damage::{STACK_DAMAGE_ROWS, StackDamage};
 pub use places::{TargetPlace, TargetPlaces, placed};
@@ -502,16 +505,6 @@ impl<L: Layout> StackEntry<L> {
     }
 }
 
-/// What a triggered ability triggered on: the object and player the event involved, and an
-/// amount. What an object that has left the battlefield was is read by the object
-/// ([`State::last_known`]).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct TriggerInfo<L: Layout = Small> {
-    pub object: Option<ObjectRef<L>>,
-    pub player: Seat,
-    pub amount: L::Count,
-}
-
 /// An ability that has triggered and waits to be put on the stack.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct PendingTrigger<L: Layout = Small> {
@@ -551,7 +544,11 @@ impl<L: Layout> State<L> {
     /// The slots the stack's entries and the delayed triggered abilities name: a part of
     /// [`State::named`], which says what the rule is.
     pub(crate) fn named_by_stack(&self) -> Bitboard<L::Slot> {
-        let mut named = Bitboard::EMPTY;
+        let mut named: Bitboard<L::Slot> = self
+            .carried_objects
+            .iter()
+            .map(|row| row.object.slot)
+            .collect();
         for entry in self.stack.iter() {
             named |= entry.names();
         }

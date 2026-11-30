@@ -218,7 +218,7 @@ fn a_cast_trigger_is_for_the_players_it_names() {
     let theirs = cast(&t, &s, q, "Test Bear");
     event::settle(&mut s, &t, &mut x.events, theirs).unwrap();
     assert_eq!(s.triggers().len(), 1);
-    assert_eq!(s.triggers()[0].info.player, q, "the player who cast it");
+    assert_eq!(s.triggers()[0].info.player(), q, "the player who cast it");
     resolve_all(&t, &mut s, &mut x);
     assert_eq!(s.player(p).life(), 21);
 }
@@ -268,7 +268,7 @@ fn a_draw_trigger_fires_once_for_each_card_whoever_draws() {
     for (player, cards) in [(p, 1), (p.opponent(), 2)] {
         event::settle(&mut s, &t, &mut x.events, Event::Draw { player, cards }).unwrap();
     }
-    let drew: Vec<Seat> = s.triggers().iter().map(|tr| tr.info.player).collect();
+    let drew: Vec<Seat> = s.triggers().iter().map(|tr| tr.info.player()).collect();
     assert_eq!(drew, [p, p.opponent(), p.opponent()]);
 }
 

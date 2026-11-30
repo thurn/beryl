@@ -8,18 +8,27 @@
 //! [CR 603.7c]: https://yawgatog.com/resources/magic-rules/#R6037c
 
 use beryl_card::effect::build::{
-    carried_object, delay_with, exile, return_to_battlefield, sequence, target, those,
+    carried_object, carried_objects_you_control, create_copy, create_copy_except, delay_with,
+    exile, modify, return_to_battlefield, sacrifice, sequence, target, those, you,
+};
+
+use beryl_card::definition::Shape;
+use beryl_card::{
+    CopyChange, CopyException, Cost, Duration, ExceptIx, Keywords, Modification, Replacement,
+    Rewrite,
 };
 
 use super::LAND;
 use super::cast::{BEAR, Game};
+use super::effects::resolve;
 use super::events::with_game;
-use crate::card::{Ability, CardDef, Face, Players, TargetSpec, Trigger, Types};
+use crate::card::{Ability, CardDef, Face, FaceIx, Players, SpecIx, TargetSpec, Trigger, Types};
+use crate::decision::Opt;
 use crate::filter::Filter;
 use crate::ids::Slot;
 use crate::replacement::event::{self, Reason};
 use crate::resolution::Resolution;
-use crate::state::{TurnStep, Zone};
+use crate::state::{Target, TurnStep, Zone};
 use crate::{CardTable, Choice, DecisionKind, Decklist, Profile, zones};
 
 /// "When this creature enters, exile another target permanent. Return that card to the
@@ -121,4 +130,136 @@ fn a_card_that_left_exile_before_the_end_step_stays_where_it_went() {
     assert!(g.s.delayed().is_empty());
     // CR 603.7c: it is no longer in the zone it was expected to be in.
     assert_eq!(g.s.object(bear).zone(), Zone::Graveyard);
+}
+
+static COPIER: CardDef = CardDef {
+    name: "Test Transforming Copier",
+    shape: Shape::Transforming,
+    tokens: &[],
+    faces: &[
+        Face::EMPTY
+            .for_shape(Shape::Transforming, FaceIx::FRONT)
+            .types(Types::CREATURE)
+            .power_toughness(2, 2),
+        Face::EMPTY
+            .for_shape(Shape::Transforming, FaceIx::BACK)
+            .types(Types::CREATURE)
+            .power_toughness(2, 2)
+            .excepts(&[CopyException(&[CopyChange::AddKeywords(Keywords::HASTE)])])
+            .abilities(&[
+                Ability::activated(Cost::TAP)
+                    .target(&TargetSpec::creature().other())
+                    .effect(&sequence(&[
+                        create_copy_except(you(), target(), ExceptIx::new(0)),
+                        delay_with(1, those()),
+                    ])),
+                Ability::triggered(&Trigger::step(TurnStep::End, Players::EachPlayer).next())
+                    .effect(&sacrifice(carried_objects_you_control())),
+            ]),
+    ],
+};
+
+static DOUBLER: CardDef = CardDef {
+    name: "Test Token Doubler",
+    shape: Shape::Single,
+    tokens: &[],
+    faces: &[Face::EMPTY
+        .types(Types::ENCHANTMENT)
+        .abilities(&[Ability::replacing(&Replacement::tokens_created(
+            Players::You,
+            Rewrite::Multiply(2),
+        ))])],
+};
+
+fn copy_with_haste(doubled: bool) -> (Game, Slot, Vec<Slot>) {
+    static CARDS: CardTable = CardTable::new(&[&LAND, &BEAR, &COPIER, &DOUBLER]);
+    let mut g = Game::with(
+        &CARDS,
+        &[
+            (30, "Test Land"),
+            (5, "Test Bear"),
+            (1, COPIER.name),
+            (1, DOUBLER.name),
+        ],
+        Profile::EXACT,
+    );
+    for player in [g.me, g.them] {
+        g.give(player, "Test Land", Zone::Hand);
+    }
+    let source = g.give(g.me, COPIER.name, Zone::Battlefield);
+    let permanent = g.s.permanent_at(source).unwrap();
+    g.s.transform_permanent(&g.t, permanent, FaceIx::BACK);
+    let original = g.give(g.me, BEAR.name, Zone::Battlefield);
+    if doubled {
+        g.give(g.me, DOUBLER.name, Zone::Battlefield);
+    }
+    g.pick(Opt::Activate {
+        slot: source,
+        ability: beryl_card::ObjectAbility::Own(beryl_card::AbilityIx::new(0)),
+    });
+    if g.decide().kind == DecisionKind::Target {
+        g.pick_object(original);
+    }
+    g.pass_both();
+    let tokens =
+        g.s.battlefield()
+            .iter()
+            .copied()
+            .filter(|&slot| g.s.object(slot).is_token())
+            .collect();
+    (g, original, tokens)
+}
+
+#[test]
+fn a_copy_of_a_token_keeps_the_back_face_copy_exception_after_ability_loss() {
+    static LOSE: Ability = Ability::activated(Cost::NONE)
+        .target(&TargetSpec::creature())
+        .effect(&modify(
+            target(),
+            &[Modification::LoseAllAbilities],
+            Duration::Indefinite,
+        ));
+    static COPY: Ability = Ability::activated(Cost::NONE)
+        .target(&TargetSpec::creature())
+        .effect(&create_copy(you(), target()));
+    let (mut g, original, tokens) = copy_with_haste(false);
+    let &[token] = tokens.as_slice() else {
+        panic!("one copy")
+    };
+    assert!(!g.s.keywords(&g.t, original).contains(Keywords::HASTE));
+    assert!(g.s.keywords(&g.t, token).contains(Keywords::HASTE));
+    let source = g.s.object_ref(original);
+    let targets = [Target::object(SpecIx::new(0), g.s.object_ref(token))];
+    assert!(resolve(&g.t, &mut g.s, &mut g.x, source, &LOSE, &targets, &[]).is_none());
+    crate::continuous::layers::refresh(&mut g.s, &g.t, &mut g.x.events).unwrap();
+    assert!(!g.s.keywords(&g.t, token).contains(Keywords::HASTE));
+
+    assert!(resolve(&g.t, &mut g.s, &mut g.x, source, &COPY, &targets, &[]).is_none());
+    crate::continuous::layers::refresh(&mut g.s, &g.t, &mut g.x.events).unwrap();
+    let later =
+        *g.s.battlefield()
+            .iter()
+            .find(|&&slot| slot != token && g.s.object(slot).is_token())
+            .unwrap();
+    assert!(g.s.keywords(&g.t, later).contains(Keywords::HASTE));
+
+    to_next_turn(&mut g);
+    assert!(g.s.permanent_at(token).is_none());
+    assert!(g.s.permanent_at(later).is_some());
+}
+
+#[test]
+fn one_delayed_trigger_sacrifices_both_tokens_created_by_replacement() {
+    let (mut g, original, tokens) = copy_with_haste(true);
+    assert_eq!(tokens.len(), 2);
+    assert_eq!(g.s.delayed().len(), 1);
+    assert!(
+        tokens
+            .iter()
+            .all(|&slot| g.s.keywords(&g.t, slot).contains(Keywords::HASTE))
+    );
+    to_next_turn(&mut g);
+    assert!(g.s.delayed().is_empty());
+    assert!(tokens.iter().all(|&slot| g.s.permanent_at(slot).is_none()));
+    assert!(g.s.permanent_at(original).is_some());
 }

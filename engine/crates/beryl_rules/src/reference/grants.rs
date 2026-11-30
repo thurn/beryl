@@ -135,6 +135,7 @@ fn reference_grants<L: Layout>(
                 | Objects::PutOntoBattlefieldWithThis
                 | Objects::Convoked
                 | Objects::Carried
+                | Objects::CarriedYouControl
                 | Objects::InZoneOf { .. }
                 | Objects::CardsIn { .. }
                 | Objects::Paid(_)

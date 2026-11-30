@@ -118,7 +118,7 @@ fn a_card_the_other_player_chooses_is_discarded_by_its_owner() {
         panic!("expected one discard trigger");
     };
     let info = trigger.info().unwrap();
-    assert_eq!(info.player, them);
+    assert_eq!(info.player(), them);
     assert_eq!(info.object.unwrap().slot, chosen);
 }
 
@@ -186,7 +186,7 @@ fn discarding_up_to_two_draws_the_number_discarded_and_triggers_for_each() {
         for &card in &candidates[..n] {
             assert!(game.s.stack().iter().any(|entry| {
                 let info = entry.info().unwrap();
-                info.player == me && info.object.unwrap().slot == card
+                info.player() == me && info.object.unwrap().slot == card
             }));
         }
     }

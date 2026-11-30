@@ -643,6 +643,7 @@ pub(crate) fn choose_instruction<L: Layout>(
         | Objects::PutOntoBattlefieldWithThis
         | Objects::Convoked
         | Objects::Carried
+        | Objects::CarriedYouControl
         | Objects::All { .. }
         | Objects::CardsIn { .. }
         | Objects::Everywhere(_)

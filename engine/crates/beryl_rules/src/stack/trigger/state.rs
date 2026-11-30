@@ -234,11 +234,7 @@ fn due<L: Layout>(
     if waiting_or_on_stack(s, same) {
         return Due::Pending;
     }
-    let info = TriggerInfo {
-        object: None,
-        player: of.controller.seat(),
-        amount: L::Count::default(),
-    };
+    let info = TriggerInfo::new(None, of.controller.seat(), L::Count::default());
     let pending = PendingTrigger {
         of,
         info,

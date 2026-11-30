@@ -1,0 +1,174 @@
+//! The objects a delayed triggered ability carries across resolutions.
+//! Implements: none. Stores the objects carried by delayed abilities.
+
+use std::hash::{Hash, Hasher};
+
+use crate::bitboard::Bitboard;
+use crate::fit::{Misfit, room};
+use crate::fixed::Full;
+use crate::ids::{Seat, SlotId};
+use crate::layout::{Layout, Queue, Small, index};
+use crate::relayout::{Relayout, number};
+use crate::state::{ObjectRef, PendingTrigger, State};
+
+pub(crate) const CARRIED_OBJECTS: usize = 16;
+
+/// What a triggered ability triggered on: the object and player the event involved, and an
+/// amount. A delayed ability can instead carry a group of objects to use when it resolves.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TriggerInfo<L: Layout = Small> {
+    pub object: Option<ObjectRef<L>>,
+    /// The seat of the player involved, or the handle of a carried group if greater than
+    /// the last seat. Delayed triggers that carry a group have no player from a trigger event.
+    pub subject: L::Index,
+    pub amount: L::Count,
+}
+
+impl<L: Layout> TriggerInfo<L> {
+    #[inline]
+    pub fn new(object: Option<ObjectRef<L>>, player: Seat, amount: L::Count) -> Self {
+        Self {
+            object,
+            subject: index::<L>(player.index()),
+            amount,
+        }
+    }
+
+    #[inline]
+    pub fn player(self) -> Seat {
+        if Into::<usize>::into(self.subject) == Seat::P1.index() {
+            Seat::P1
+        } else {
+            Seat::P0
+        }
+    }
+
+    #[inline]
+    pub fn carries_group(self) -> bool {
+        Into::<usize>::into(self.subject) >= Seat::BOTH.len()
+    }
+}
+
+impl<L: Layout> Hash for TriggerInfo<L> {
+    fn hash<H: Hasher>(&self, h: &mut H) {
+        self.object.hash(h);
+        self.player().hash(h);
+        self.amount.hash(h);
+        if self.carries_group() {
+            self.subject.hash(h);
+        }
+    }
+}
+
+impl<L: Layout> Relayout for TriggerInfo<L> {
+    type In<M: Layout> = TriggerInfo<M>;
+
+    fn relayout<M: Layout>(&self) -> TriggerInfo<M> {
+        TriggerInfo {
+            object: self.object.map(|r| r.relayout()),
+            subject: index::<M>(self.subject.into()),
+            amount: number(self.amount),
+        }
+    }
+}
+
+/// One member of a carried group. The same group follows the trigger from the delayed
+/// queue to the waiting queue to the stack. Copies of the ability refer to the same group.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(crate) struct CarriedObject<L: Layout> {
+    group: L::Index,
+    pub(crate) object: ObjectRef<L>,
+}
+
+impl<L: Layout> Relayout for CarriedObject<L> {
+    type In<M: Layout> = CarriedObject<M>;
+
+    fn relayout<M: Layout>(&self) -> CarriedObject<M> {
+        CarriedObject {
+            group: index::<M>(self.group.into()),
+            object: self.object.relayout(),
+        }
+    }
+}
+
+impl<L: Layout> State<L> {
+    /// Schedules one delayed ability carrying all the given objects. Each reference keeps
+    /// its incarnation (see CR 603.7c).
+    #[cold]
+    #[inline(never)]
+    pub fn delay_carrying_objects(
+        &mut self,
+        mut trigger: PendingTrigger<L>,
+        objects: Bitboard<L::Slot>,
+    ) -> Result<(), Full> {
+        let group = (Seat::BOTH.len()..=usize::from(u16::MAX))
+            .map_while(|i| L::Index::try_from(i).ok())
+            .find(|&group| !self.carried_objects.iter().any(|row| row.group == group))
+            .ok_or(Full)?;
+        trigger.info.subject = group;
+        let previous_len = self.carried_objects.len();
+        let added = objects.iter().try_for_each(|slot| {
+            self.carried_objects.push(CarriedObject {
+                group,
+                object: self.object_ref(slot),
+            })
+        });
+        let result = added.and_then(|()| self.delay_trigger(trigger));
+        if result.is_err() {
+            while self.carried_objects.len() > previous_len {
+                self.carried_objects.pop();
+            }
+        }
+        result
+    }
+
+    /// The objects the trigger carries that are still in the same zone and incarnation.
+    #[cold]
+    #[inline(never)]
+    pub fn carried_group(&self, info: TriggerInfo<L>) -> Bitboard<L::Slot> {
+        self.carried_objects
+            .iter()
+            .filter(|row| row.group == info.subject && self.is_current(row.object))
+            .fold(Bitboard::EMPTY, |all, row| {
+                all | self.exiled_together(row.object.slot)
+            })
+    }
+
+    /// Discards groups whose abilities are gone. Called at priority, after resolution, so
+    /// the groups of popped entries are kept while those entries are still resolving.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn forget_unnamed_carried_objects(&mut self) {
+        self.carried_objects.retain(|row| {
+            let refers = |info: &TriggerInfo<L>| info.subject == row.group;
+            self.delayed
+                .iter()
+                .chain(self.triggers.iter())
+                .any(|tr| refers(&tr.info))
+                || self
+                    .stack
+                    .iter()
+                    .any(|entry| entry.info().is_some_and(refers))
+        });
+    }
+
+    pub(crate) fn carried_objects_fit<M: Layout>(&self) -> Result<(), Misfit> {
+        room(
+            "the objects carried by delayed abilities",
+            self.carried_objects.len(),
+            <M::Queue<CarriedObject<M>, CARRIED_OBJECTS> as Queue<CarriedObject<M>>>::CAPACITY,
+        )?;
+        for row in self.carried_objects.iter() {
+            let group = row.group.into();
+            if M::Index::try_from(group).is_err() {
+                return Err(Misfit::IndexTooWide { index: group });
+            }
+            if row.object.slot.to::<M::Slot>().is_none() {
+                return Err(Misfit::PoolTooSmall {
+                    slots: M::Slot::COUNT - M::Slot::POOL,
+                });
+            }
+        }
+        Ok(())
+    }
+}

@@ -283,7 +283,17 @@ impl Ctx {
             let joined_gain = and && matches!(effect, Effect::AddPlayerCounters { .. });
             self.continued =
                 (then || joined_gain) && previous.and_then(subject_of) == subject_of(effect);
-            let mut more = self.effect(effect);
+            let mut more = match (previous, effect) {
+                (
+                    Some(Effect::CreateCopies { count, .. } | Effect::CreateTokens { count, .. }),
+                    Effect::Delay {
+                        ability,
+                        object: Some(Objects::Those),
+                        ..
+                    },
+                ) => self.delay(*ability, Some(*count != Amount::Fixed(1))),
+                _ => self.effect(effect),
+            };
             self.continued = false;
             if then
                 && let Some(last) = clauses.last_mut()
@@ -540,6 +550,7 @@ impl Ctx {
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
             | Objects::Carried
+            | Objects::CarriedYouControl
             | Objects::All { .. }
             | Objects::InZoneOf { .. }
             | Objects::CardsIn { .. }

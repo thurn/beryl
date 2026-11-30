@@ -72,7 +72,7 @@ fn equivalent<L: Layout>(
 ) -> bool {
     if (a.of.card, a.of.face, a.of.ability, a.of.controller)
         != (b.of.card, b.of.face, b.of.ability, b.of.controller)
-        || (a.info.player, a.info.amount, a.words) != (b.info.player, b.info.amount, b.words)
+        || (a.info.subject, a.info.amount, a.words) != (b.info.subject, b.info.amount, b.words)
         || !same_last_known(s, a.info.object, b.info.object)
     {
         return false;

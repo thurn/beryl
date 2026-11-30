@@ -6,6 +6,19 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A copy could not inherit haste from a copy exception on a back face.** The
+  exception path expected granted abilities to come from a front face. Keyword
+  copy exceptions now add the keyword directly to the copiable values. The
+  regression in `beryl_rules/src/tests/delayed.rs` creates a copy from a back
+  face, removes the token's abilities, and checks that a further copy still has
+  haste.
+
+- **A delayed sacrifice could leave a token behind after a token doubler.** The
+  delayed ability saved only the first token from the creation instruction. It
+  now carries each object from that instruction in one trigger and tracks its
+  incarnation. The regression in `beryl_rules/src/tests/delayed.rs` and the
+  Kiki-Jiki scenario check that the end step sacrifices both tokens.
+
 - **An Eldrazi Spawn could not pay for a spell or ability.** The table required
   a tap cost on mana abilities that sacrificed their source, and the solver
   checked whether each source could tap. The engine now checks the actual cost

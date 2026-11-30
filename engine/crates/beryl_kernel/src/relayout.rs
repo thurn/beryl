@@ -15,7 +15,7 @@ use crate::pending::{LethalAssignment, hidden_pick_answer, hidden_pick_of};
 use crate::state::{
     AbilityRef, CastStep, Casting, DepartedSpell, Derived, GrantRow, GrantSource, LastKnown,
     Object, ObjectRef, PayingObjects, Pending, PendingTrigger, Player, Resolving, SLOTS, SpentMana,
-    StackEntry, StackItem, State, Target, TriggerInfo, Zones,
+    StackEntry, StackItem, State, Target, Zones,
 };
 use crate::subgame::{CompletedTurns, OuterGame};
 
@@ -133,18 +133,6 @@ impl<L: Layout> Relayout for Target<L> {
 
     fn relayout<M: Layout>(&self) -> Target<M> {
         self.with_slot(self.as_object().map(|r| r.relayout::<M>().slot))
-    }
-}
-
-impl<L: Layout> Relayout for TriggerInfo<L> {
-    type In<M: Layout> = TriggerInfo<M>;
-
-    fn relayout<M: Layout>(&self) -> TriggerInfo<M> {
-        TriggerInfo {
-            object: self.object.map(|r| r.relayout()),
-            player: self.player,
-            amount: number(self.amount),
-        }
     }
 }
 
@@ -713,6 +701,7 @@ impl<L: Layout> Relayout for State<L> {
             captured_words,
             triggers,
             delayed,
+            carried_objects,
             last_known,
             departed_spells,
             effects,
@@ -766,6 +755,7 @@ impl<L: Layout> Relayout for State<L> {
             captured_words: queue(captured_words.as_slice(), |&w| w),
             triggers: queue(triggers.as_slice(), PendingTrigger::relayout),
             delayed: queue(delayed.as_slice(), PendingTrigger::relayout),
+            carried_objects: queue(carried_objects.as_slice(), Relayout::relayout),
             last_known: queue(last_known.as_slice(), LastKnown::relayout),
             departed_spells: queue(departed_spells.as_slice(), DepartedSpell::relayout),
             effects: effects.relayout(),

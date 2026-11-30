@@ -99,6 +99,7 @@ impl Ctx {
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
             | Objects::Carried
+            | Objects::CarriedYouControl
             | Objects::All { .. }
             | Objects::InZoneOf { .. }
             | Objects::CardsIn { .. }
@@ -140,6 +141,7 @@ impl Ctx {
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
             | Objects::Carried
+            | Objects::CarriedYouControl
             | Objects::All { .. }
             | Objects::InZoneOf { .. }
             | Objects::CardsIn { .. }
@@ -446,6 +448,7 @@ fn whole_zone(objects: Objects) -> Option<(Players, Zone)> {
         | Objects::PutOntoBattlefieldWithThis
         | Objects::Convoked
         | Objects::Carried
+        | Objects::CarriedYouControl
         | Objects::All { .. }
         | Objects::InZoneOf { .. }
         | Objects::CardsIn { .. }

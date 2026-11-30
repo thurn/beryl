@@ -1808,6 +1808,47 @@
       ]
     }
   ],
+  "Kiki-Jiki, Mirror Breaker": [
+    {
+      "published_at": "2021-03-19",
+      "hash": "2ea8937816e3",
+      "covered": "CopyChange::AddKeywords"
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "8bb4baa73a30",
+      "covered": "Effect::CreateCopies"
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "fdbf9213c769",
+      "covered": "Effect::CreateCopies"
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "64428a930b79",
+      "covered": "Effect::CreateCopies"
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "6ff52e62b2ec",
+      "scenario": [
+        "Kiki-Jiki's doubled copies can attack and are both sacrificed"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "9443e96e0b62",
+      "covered": "Effect::CreateCopies"
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "1ccdbe837f87",
+      "scenario": [
+        "Kiki-Jiki's doubled copies can attack and are both sacrificed"
+      ]
+    }
+  ],
   "Knowledge Pool": [
     {
       "published_at": "2011-06-01",

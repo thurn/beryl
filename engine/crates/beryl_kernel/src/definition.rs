@@ -173,7 +173,7 @@ impl<L: Layout> State<L> {
         printed.colors = values.colors(t);
         printed.subtypes = values.excepted_subtypes(t);
         printed.supertypes = values.excepted_supertypes(t);
-        printed.keywords = keywords;
+        printed.keywords = values.with_keyword_additions(t, keywords);
         if let Some((power, toughness)) = pt {
             printed.power = L::Pt::from(power);
             printed.toughness = L::Pt::from(toughness);

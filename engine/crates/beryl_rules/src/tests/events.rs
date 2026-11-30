@@ -1017,7 +1017,7 @@ fn combat_damage_to_a_player_triggers_and_noncombat_damage_does_not() {
     let mut game = Game::new(&mut s, &t, &mut x.events);
     damage::deal(&mut game, source, Recipient::Player(q), 2, true).unwrap();
     assert_eq!(s.triggers().len(), 1);
-    assert_eq!(s.triggers()[0].info.player, q);
+    assert_eq!(s.triggers()[0].info.player(), q);
     let hand = s.zone(ZoneKey::Of(p, Zone::Hand)).count();
     resolve_all(&t, &mut s, &mut x);
     assert_eq!(s.zone(ZoneKey::Of(p, Zone::Hand)).count(), hand + 1);

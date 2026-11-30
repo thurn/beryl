@@ -372,6 +372,7 @@ impl Scope<'_> {
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
             | Objects::Carried
+            | Objects::CarriedYouControl
             | Objects::All { .. }
             | Objects::InZoneOf { .. }
             | Objects::CardsIn { .. }
@@ -507,6 +508,7 @@ impl Scope<'_> {
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
             | Objects::Carried
+            | Objects::CarriedYouControl
             | Objects::All { .. }
             | Objects::InZoneOf { .. }
             | Objects::CardsIn { .. }
@@ -529,7 +531,7 @@ impl Scope<'_> {
                 Some(_) => Ok(()),
                 None => Err(Malformed::TriggeredOn),
             },
-            Objects::Carried => match self.ability.trigger() {
+            Objects::Carried | Objects::CarriedYouControl => match self.ability.trigger() {
                 Some(trigger) if trigger.delayed => Ok(()),
                 _ => Err(Malformed::Carried),
             },

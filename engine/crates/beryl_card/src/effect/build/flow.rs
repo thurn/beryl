@@ -135,7 +135,7 @@ pub const fn delay_carrying(ability: u8, carrying: Amount) -> Effect {
     }
 }
 
-/// [`Effect::Delay`] carrying an object: "[when], [effect]", the delayed triggered ability
+/// [`Effect::Delay`] carrying one or more objects: "[when], [effect]", the delayed triggered ability
 /// that is the `ability`th of its face, which reads `object` as [`carried_object`](super::carried_object).
 pub const fn delay_with(ability: u8, object: Objects) -> Effect {
     Effect::Delay {

@@ -110,6 +110,7 @@ struct Ctx {
     /// Set from `discarded` once the text names this object after the discard, so "it" would
     /// mean this object: "those" is then "the discarded card".
     those_named: Option<bool>,
+    carried_tokens_plural: Option<bool>,
     /// What the instruction before did to the cards it acted on, when a condition after it
     /// may say "[a card] was [done] this way" of them: "milled".
     done_this_way: Option<&'static str>,
@@ -208,6 +209,7 @@ impl Ctx {
             this_is_it: false,
             discarded: None,
             those_named: None,
+            carried_tokens_plural: None,
             done_this_way: None,
             other_subject: false,
             state_you: false,

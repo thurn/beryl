@@ -282,7 +282,7 @@ impl<L: Layout> Copiable<L> {
     ///   functions independently." That is only the same as one instance for an ability whose
     ///   instances can't be told apart ([`interchangeable`]),
     ///   wherever the first one is among the exceptions.
-    /// - [`CopyChange::AddSubtype`] adds a subtype the values already have.
+    /// - [`CopyChange::AddSubtype`] and [`CopyChange::AddKeywords`] add values already present.
     /// - [`CopyChange::WithoutSupertypes`] removes supertypes the values already lack, and no
     ///   exception adds one back.
     /// - [`CopyChange::PowerToughness`] and [`CopyChange::Colors`] set a value, and the last
@@ -302,7 +302,9 @@ impl<L: Layout> Copiable<L> {
         let grants = t.def(addition.card()).face(addition.face()).grants;
         addition.changes(t).iter().all(|change| match *change {
             CopyChange::Has(grant) => interchangeable(&grants[grant.index()]),
-            CopyChange::AddSubtype(_) | CopyChange::WithoutSupertypes(_) => true,
+            CopyChange::AddSubtype(_)
+            | CopyChange::WithoutSupertypes(_)
+            | CopyChange::AddKeywords(_) => true,
             CopyChange::PowerToughness(..) => last,
             CopyChange::Colors(_) => last && self.read.at(place) == read,
         })
@@ -430,7 +432,8 @@ impl<L: Layout> Copiable<L> {
                 | CopyChange::PowerToughness(..)
                 | CopyChange::Colors(_)
                 | CopyChange::WithoutSupertypes(_)
-                | CopyChange::Has(_) => subtypes,
+                | CopyChange::Has(_)
+                | CopyChange::AddKeywords(_) => subtypes,
             })
     }
 
@@ -450,7 +453,8 @@ impl<L: Layout> Copiable<L> {
                 CopyChange::PowerToughness(..)
                 | CopyChange::Colors(_)
                 | CopyChange::AddSubtype(_)
-                | CopyChange::Has(_) => supertypes,
+                | CopyChange::Has(_)
+                | CopyChange::AddKeywords(_) => supertypes,
             })
     }
 
@@ -476,7 +480,8 @@ impl<L: Layout> Copiable<L> {
                         CopyChange::PowerToughness(..)
                         | CopyChange::Colors(_)
                         | CopyChange::WithoutSupertypes(_)
-                        | CopyChange::AddSubtype(_) => None,
+                        | CopyChange::AddSubtype(_)
+                        | CopyChange::AddKeywords(_) => None,
                     })
             })
     }
@@ -687,7 +692,8 @@ impl<L: Layout> Copiable<L> {
                 CopyChange::PowerToughness(..)
                 | CopyChange::AddSubtype(_)
                 | CopyChange::WithoutSupertypes(_)
-                | CopyChange::Has(_) => colors,
+                | CopyChange::Has(_)
+                | CopyChange::AddKeywords(_) => colors,
             },
         )
     }
@@ -742,7 +748,8 @@ impl<L: Layout> Copiable<L> {
                 CopyChange::Colors(_)
                 | CopyChange::AddSubtype(_)
                 | CopyChange::WithoutSupertypes(_)
-                | CopyChange::Has(_) => pt,
+                | CopyChange::Has(_)
+                | CopyChange::AddKeywords(_) => pt,
             })
     }
 

@@ -320,10 +320,8 @@ fn fires<L: Layout>(
 ) -> Result<Option<TriggerInfo<L>>, Full> {
     let this = of.source.map(|r| r.slot);
     let you = of.controller.seat();
-    let info = |object: Option<ObjectRef<L>>, player: Seat, amount: L::Count| TriggerInfo {
-        object,
-        player,
-        amount,
+    let info = |object: Option<ObjectRef<L>>, player: Seat, amount: L::Count| {
+        TriggerInfo::new(object, player, amount)
     };
     let whose = |player: Seat| is_for(&trigger.whose, player, you);
     let words = || words.unwrap_or_else(|| this.map_or(Words::NONE, |slot| s.words_of(slot)));
@@ -679,11 +677,7 @@ fn look_back<L: Layout>(
     if !subject.matches(left, || *words) {
         return Ok(());
     }
-    let info = TriggerInfo {
-        object: Some(left),
-        player: s.controller(left.slot),
-        amount: L::Count::ZERO,
-    };
+    let info = TriggerInfo::new(Some(left), s.controller(left.slot), L::Count::ZERO);
     enqueue(
         s,
         t,

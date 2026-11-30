@@ -297,6 +297,7 @@ impl<L: Layout> State<L> {
             captured_words: Default::default(),
             triggers: Default::default(),
             delayed: Default::default(),
+            carried_objects: Default::default(),
             last_known: Default::default(),
             departed_spells: Default::default(),
             effects: Effects::empty(),

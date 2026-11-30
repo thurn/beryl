@@ -268,8 +268,8 @@ impl<L: Layout> State<L> {
 
     /// Forgets the rows that no waiting trigger, stack entry or delayed trigger names, and
     /// the kept spells no waiting trigger or stack entry names: the rules call it
-    /// as a player would receive priority, when no resolution is under way. With no row, two
-    /// comparisons.
+    /// as a player would receive priority, when no resolution is under way. The objects
+    /// carried by a delayed ability are kept until that same point.
     #[inline]
     pub fn forget_last_known(&mut self) {
         if !self.last_known.is_empty() {
@@ -277,6 +277,9 @@ impl<L: Layout> State<L> {
         }
         if !self.departed_spells.is_empty() {
             self.forget_departed_spells();
+        }
+        if !self.carried_objects.is_empty() {
+            self.forget_unnamed_carried_objects();
         }
     }
 

@@ -176,6 +176,8 @@ pub enum CopyChange {
     /// copied." The face that lists the exception lists the ability in
     /// [`crate::Face::grants`].
     Has(GrantIx),
+    /// "Except it has [keywords]", such as haste. These abilities are copiable (CR 707.9a).
+    AddKeywords(crate::Keywords),
 }
 
 /// Which of the cards a player looks at they take into their hand ([`Effect::Dig`]).

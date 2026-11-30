@@ -318,6 +318,7 @@ pub(super) fn static_members<L: Layout>(
         | Objects::TriggeredOn
         | Objects::TriggeredOnIn(_)
         | Objects::Carried
+        | Objects::CarriedYouControl
         | Objects::ExiledWithThis
         | Objects::LibraryTop { .. }
         | Objects::ExceptThose(_)

@@ -87,6 +87,7 @@ pub(crate) fn instruction<L: Layout>(
         | Objects::PutOntoBattlefieldWithThis
         | Objects::Convoked
         | Objects::Carried
+        | Objects::CarriedYouControl
         | Objects::All { .. }
         | Objects::InZoneOf { .. }
         | Objects::CardsIn { .. }

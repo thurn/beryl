@@ -127,7 +127,7 @@ impl Moved {
             Objects::This => Moved::THIS,
             Objects::AttachedTo => Moved::ATTACHED_TO,
             Objects::TriggeredOn | Objects::TriggeredOnIn(_) => Moved::TRIGGERED_ON,
-            Objects::Carried => Moved::CARRIED,
+            Objects::Carried | Objects::CarriedYouControl => Moved::CARRIED,
             Objects::Target(_)
             | Objects::Those
             | Objects::ExiledWithThis
@@ -160,6 +160,7 @@ impl Moved {
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
             | Objects::Carried
+            | Objects::CarriedYouControl
             | Objects::All { .. }
             | Objects::InZoneOf { .. }
             | Objects::CardsIn { .. }

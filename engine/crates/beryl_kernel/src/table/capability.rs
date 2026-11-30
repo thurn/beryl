@@ -290,6 +290,11 @@ impl Capability {
     #[allow(clippy::too_many_lines)]
     fn of(face: &Face) -> u64 {
         let mut found = casting_capabilities(face) | keyword_capabilities(face.keywords);
+        for change in face.excepts.iter().flat_map(|exception| exception.0) {
+            if let beryl_card::CopyChange::AddKeywords(keywords) = *change {
+                found |= keyword_capabilities(keywords);
+            }
+        }
         if Inputs::of(face) != Inputs::NONE {
             found |= Capability::LayerInputs.bit();
         }

@@ -11,12 +11,17 @@ use crate::trigger::TriggerEvent;
 
 impl Ctx {
     /// The delayed triggered ability an [`Effect::Delay`] makes, from its face.
-    pub(super) fn delay(&mut self, ability: AbilityIx) -> Vec<String> {
+    pub(super) fn delay(&mut self, ability: AbilityIx, tokens: Option<bool>) -> Vec<String> {
         let delayed = self
             .face
             .and_then(|face| face.abilities.get(ability.index()));
         match delayed {
-            Some(delayed) => self.delayed(delayed),
+            Some(delayed) => {
+                let saved = std::mem::replace(&mut self.carried_tokens_plural, tokens);
+                let clauses = self.delayed(delayed);
+                self.carried_tokens_plural = saved;
+                clauses
+            }
             None => vec!["[delayed ability]".to_owned()],
         }
     }
@@ -218,7 +223,10 @@ fn name(phase: TurnPhase) -> &'static str {
 /// text says before a step's trigger: "Return that card to the battlefield under its owner's
 /// control at the beginning of the next end step."
 fn names_carried(effect: &Effect) -> bool {
-    effect.operands().objects == Some(&Objects::Carried)
+    matches!(
+        effect.operands().objects,
+        Some(Objects::Carried | Objects::CarriedYouControl)
+    )
 }
 
 /// The text of an emblem's abilities, as the quoted text of "an emblem with "..."".

@@ -74,14 +74,16 @@ pub enum Objects {
     ///
     /// [CR 702.51a]: https://yawgatog.com/resources/magic-rules/#R70251a
     Convoked,
-    /// The object a delayed triggered ability carries from the effect that created it
+    /// The objects a delayed triggered ability carries from the effect that created it
     /// ([`crate::Effect::Delay`]): "that card" in "return that card to the battlefield at the
-    /// beginning of the next end step". It is the object as it was when the delayed ability
-    /// was created, and once it has changed zones it is nothing
+    /// beginning of the next end step". Each object must still be where it was when the delayed
+    /// ability was created
     /// ([CR 603.7c](https://yawgatog.com/resources/magic-rules/#R6037c)): "if that object is
     /// no longer in the zone it's expected to be in at the time the delayed triggered ability
     /// resolves, the ability won't affect it."
     Carried,
+    /// The carried objects the delayed triggered ability's controller still controls.
+    CarriedYouControl,
     /// Every object in a zone that passes a filter, read for the ability's controller: "all
     /// creatures", "each artifact you control", "the cards in your graveyard". An effect
     /// means permanents unless it says otherwise
@@ -158,6 +160,7 @@ impl Objects {
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
             | Objects::Carried
+            | Objects::CarriedYouControl
             | Objects::All { .. }
             | Objects::InZoneOf { .. }
             | Objects::CardsIn { .. }
@@ -276,6 +279,7 @@ impl Objects {
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::Carried
+            | Objects::CarriedYouControl
             | Objects::LibraryTop { .. }
             | Objects::ExceptThose(_) => true,
             Objects::All { filter, .. } | Objects::Everywhere(filter) => {

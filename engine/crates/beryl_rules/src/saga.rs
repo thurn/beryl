@@ -96,11 +96,7 @@ pub(crate) fn match_lore<L: Layout>(
     for &(card, face, ability, (first, last)) in matching.as_slice() {
         // A matching chapter has a last printed number higher than the old lore count.
         for _ in u32::from(first).max(before_u32 + 1)..=u32::from(last).min(after_u32) {
-            let info = TriggerInfo {
-                object: source,
-                player: controller,
-                amount: L::Count::default(),
-            };
+            let info = TriggerInfo::new(source, controller, L::Count::default());
             let of = AbilityRef {
                 source,
                 card,

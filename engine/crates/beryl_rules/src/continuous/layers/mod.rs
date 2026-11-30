@@ -545,6 +545,7 @@ fn list_static<L: Layout>(
         | Objects::PutOntoBattlefieldWithThis
         | Objects::Convoked
         | Objects::Carried
+        | Objects::CarriedYouControl
         | Objects::All { .. }
         | Objects::InZoneOf { .. }
         | Objects::CardsIn { .. }

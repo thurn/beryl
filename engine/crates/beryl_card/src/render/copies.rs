@@ -29,9 +29,10 @@ impl Ctx {
                 CopyChange::Colors(_)
                 | CopyChange::AddSubtype(_)
                 | CopyChange::WithoutSupertypes(_)
-                | CopyChange::Has(_) => None,
+                | CopyChange::Has(_)
+                | CopyChange::AddKeywords(_) => None,
             });
-            match (pt, count) {
+            let mut text = match (pt, count) {
                 (Some((p, t)), _) => {
                     format!("{} token copy of {of}", with_article(&format!("{p}/{t}")))
                 }
@@ -40,7 +41,17 @@ impl Ctx {
                     let tokens = c.count_of(count, "token", "tokens");
                     format!("{tokens} that are copies of {of}")
                 }
+            };
+            let mut exceptions = changes
+                .iter()
+                .filter(|change| !matches!(change, CopyChange::PowerToughness(..)))
+                .map(|&change| c.copy_change(change, count != Amount::Fixed(1)))
+                .peekable();
+            if exceptions.peek().is_some() {
+                text.push_str(", except ");
+                text.push_str(&exceptions.collect::<Vec<_>>().join(" and "));
             }
+            text
         })
     }
 
@@ -76,29 +87,27 @@ impl Ctx {
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore) => format!(" for each of {}", self.amount(other)),
         };
+        let changes = except
+            .and_then(|ix| self.face?.excepts.get(ix.index()))
+            .map_or(&[][..], |exception| exception.0);
         // The colors the last change that sets them sets (CR 707.9b).
-        let colors = except
-            .and_then(|ix| self.face?.excepts.get(ix.index()))
-            .and_then(|exception| {
-                exception.0.iter().rev().find_map(|change| match *change {
-                    CopyChange::Colors(colors) => Some(colors.read(&self.words)),
-                    CopyChange::PowerToughness(..)
-                    | CopyChange::AddSubtype(_)
-                    | CopyChange::WithoutSupertypes(_)
-                    | CopyChange::Has(_) => None,
-                })
-            });
-        // The supertypes the changes take away (CR 707.9b).
-        let without = except
-            .and_then(|ix| self.face?.excepts.get(ix.index()))
-            .into_iter()
-            .flat_map(|exception| exception.0)
+        let colors = changes.iter().rev().find_map(|change| match *change {
+            CopyChange::Colors(colors) => Some(colors.read(&self.words)),
+            CopyChange::PowerToughness(..)
+            | CopyChange::AddSubtype(_)
+            | CopyChange::WithoutSupertypes(_)
+            | CopyChange::Has(_)
+            | CopyChange::AddKeywords(_) => None,
+        });
+        let without = changes
+            .iter()
             .fold(crate::Supertypes::NONE, |all, change| match *change {
                 CopyChange::WithoutSupertypes(set) => all.union(set),
                 CopyChange::PowerToughness(..)
                 | CopyChange::Colors(_)
                 | CopyChange::AddSubtype(_)
-                | CopyChange::Has(_) => all,
+                | CopyChange::Has(_)
+                | CopyChange::AddKeywords(_) => all,
             });
         let the_copy = if count == Amount::Fixed(1) {
             "the copy"
@@ -121,6 +130,12 @@ impl Ctx {
             });
             except.push_str(" isn't legendary if the spell is legendary");
         }
+        for &change in changes {
+            if matches!(change, CopyChange::AddKeywords(_)) {
+                except.push_str(", except ");
+                except.push_str(&self.copy_change(change, count != Amount::Fixed(1)));
+            }
+        }
         let copy = self.acts(("copy", "copies"), spells, &format!("{times}{except}"));
         let mut clauses = vec![copy];
         if new_targets {
@@ -131,21 +146,33 @@ impl Ctx {
 
     /// One change a copy exception makes, as "except" says it: "it's 7/7", "it's an Illusion
     /// in addition to its other types", "it has \"...\"" (CR 707.9).
-    pub(super) fn copy_change(&mut self, change: CopyChange) -> String {
+    pub(super) fn copy_change(&mut self, change: CopyChange, plural: bool) -> String {
+        let is = if plural { "they're" } else { "it's" };
+        let has = if plural { "they have" } else { "it has" };
+        let possessive = if plural { "their" } else { "its" };
         match change {
-            CopyChange::PowerToughness(p, t) => format!("it's {p}/{t}"),
+            CopyChange::PowerToughness(p, t) => format!("{is} {p}/{t}"),
             CopyChange::AddSubtype(subtype) => format!(
-                "it's {} in addition to its other {}",
+                "{is} {} in addition to {possessive} other {}",
                 with_article(subtype.name()),
                 other_types(subtype)
             ),
-            CopyChange::WithoutSupertypes(_) => "it isn't legendary".to_owned(),
+            CopyChange::WithoutSupertypes(_) => if plural {
+                "they aren't legendary"
+            } else {
+                "it isn't legendary"
+            }
+            .to_owned(),
             CopyChange::Colors(colors) => {
                 let words = super::words::colors(colors.read(&self.words));
-                format!("it's {}", super::words::list(&words, "and"))
+                format!("{is} {}", super::words::list(&words, "and"))
             }
-            CopyChange::Has(ix) if self.is_this_ability(ix) => "it has this ability".to_owned(),
-            CopyChange::Has(ix) => format!("it has {}", self.granted(ix)),
+            CopyChange::AddKeywords(keywords) => format!(
+                "{has} {}",
+                super::words::list(&super::words::keywords(keywords), "and")
+            ),
+            CopyChange::Has(ix) if self.is_this_ability(ix) => format!("{has} this ability"),
+            CopyChange::Has(ix) => format!("{has} {}", self.granted(ix)),
         }
     }
 
@@ -174,7 +201,10 @@ impl Ctx {
         let changes = except
             .and_then(|ix| self.face?.excepts.get(ix.index()))
             .map_or(&[][..], |exception| exception.0);
-        let excepted: Vec<String> = changes.iter().map(|&c| self.copy_change(c)).collect();
+        let excepted: Vec<String> = changes
+            .iter()
+            .map(|&c| self.copy_change(c, plural))
+            .collect();
         let except = if excepted.is_empty() {
             String::new()
         } else {
@@ -195,7 +225,10 @@ impl Ctx {
         let changes = except
             .and_then(|ix| self.face?.excepts.get(ix.index()))
             .map_or(&[][..], |exception| exception.0);
-        let excepted: Vec<String> = changes.iter().map(|&c| self.copy_change(c)).collect();
+        let excepted: Vec<String> = changes
+            .iter()
+            .map(|&c| self.copy_change(c, false))
+            .collect();
         if excepted.is_empty() {
             clause
         } else {

@@ -189,7 +189,7 @@ fn combat_damage_to_a_planeswalker_only_fires_the_widened_trigger() {
     );
     assert_eq!(s.counters_of(walker, CounterKind::Loyalty), 1);
     assert_eq!(s.triggers().len(), 1);
-    assert_eq!(s.triggers()[0].info.player, them);
+    assert_eq!(s.triggers()[0].info.player(), them);
     assert_eq!(s.triggers()[0].info.amount, 2);
     resolve_all(&t, &mut s, &mut x);
     assert_eq!(s.player(me).life(), 21);

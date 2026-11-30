@@ -268,6 +268,9 @@ pub struct State<L: Layout = Small> {
     /// Delayed triggered abilities waiting for their moment (see CR 603.7), which their
     /// ability's [`beryl_card::Trigger`], a delayed one, names.
     pub(crate) delayed: L::Queue<PendingTrigger<L>, 32>,
+    /// Objects kept by delayed abilities that carry more than one object.
+    pub(crate) carried_objects:
+        L::Queue<crate::stack::CarriedObject<L>, { crate::stack::CARRIED_OBJECTS }>,
     /// The last-known information of permanents that left the battlefield, which abilities
     /// that look back read ([`crate::last_known`]): [`State::record_last_known`] writes it
     /// and [`State::forget_last_known`] empties it.
@@ -308,7 +311,7 @@ pub struct State<L: Layout = Small> {
 
 // Subgame storage occupies no space in Small.
 const _: () = {
-    assert!(size_of::<State<Small>>() == 20_160);
+    assert!(size_of::<State<Small>>() == 20_392);
     assert!(size_of::<<Small as Layout>::Outer>() == 0);
     assert!(size_of::<<Small as Layout>::SubgameTurns>() == 0);
 };
@@ -377,6 +380,7 @@ impl<L: Layout> State<L> {
             captured_words,
             triggers,
             delayed,
+            carried_objects,
             last_known,
             departed_spells,
             effects,
@@ -424,6 +428,9 @@ impl<L: Layout> State<L> {
         }
         triggers.hash(h);
         delayed.hash(h);
+        if !carried_objects.is_empty() {
+            carried_objects.hash(h);
+        }
         last_known.hash(h);
         // Empty in a game whose cards copy no spell of their own, which hashes as it did
         // before the table.

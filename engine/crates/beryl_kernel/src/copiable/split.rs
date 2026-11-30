@@ -5,7 +5,9 @@
 use std::hash::{Hash, Hasher};
 
 use beryl_card::definition::Shape;
-use beryl_card::{Ability, Colors, Face, FaceIx, Keywords, ManaCost, Supertypes, Types};
+use beryl_card::{
+    Ability, Colors, CopyChange, Face, FaceIx, Keywords, ManaCost, Supertypes, Types,
+};
 
 use super::Copiable;
 use crate::layout::Layout;
@@ -57,12 +59,28 @@ impl<L: Layout> Copiable<L> {
         self.other_half(t).map_or(&[], |half| half.abilities)
     }
 
-    /// The printed keyword abilities of the values, including both halves' where they exist
-    /// (see CR 709.4c).
+    /// The copiable keyword abilities, including those of both halves where they exist
+    /// (see CR 709.4c) and those added by a copy exception (see CR 707.9a).
     pub fn keywords(self, t: &GameTable) -> Keywords {
         let keywords = self.face(t).keywords;
-        self.other_half(t)
-            .map_or(keywords, |half| keywords.union(half.keywords))
+        let keywords = self
+            .other_half(t)
+            .map_or(keywords, |half| keywords.union(half.keywords));
+        self.with_keyword_additions(t, keywords)
+    }
+
+    /// Adds the keywords granted by the copy exceptions (see CR 707.9a).
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn with_keyword_additions(self, t: &GameTable, mut keywords: Keywords) -> Keywords {
+        for addition in self.additions() {
+            for change in addition.changes(t) {
+                if let CopyChange::AddKeywords(added) = *change {
+                    keywords = keywords.union(added);
+                }
+            }
+        }
+        keywords
     }
 
     /// The printed card types of the values, including both halves where they exist.

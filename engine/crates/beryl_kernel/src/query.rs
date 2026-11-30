@@ -590,7 +590,7 @@ impl<L: Layout> State<L> {
         let o = self.object(slot);
         if o.on_battlefield() {
             self.derived(slot).keywords
-        } else if t.can(Capability::Split) {
+        } else if t.can(Capability::Split) || o.flags.has(Flag::Copy) {
             self.copiable(slot).keywords(t)
         } else {
             self.definition(slot).face(t).keywords

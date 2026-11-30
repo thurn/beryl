@@ -323,6 +323,7 @@ fn found_by_the_layers(affected: Objects) -> bool {
         | Objects::TriggeredOn
         | Objects::TriggeredOnIn(_)
         | Objects::Carried
+        | Objects::CarriedYouControl
         | Objects::ExiledWithThis
         | Objects::LibraryTop { .. }
         | Objects::ExceptThose(_)
