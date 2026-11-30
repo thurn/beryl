@@ -121,7 +121,6 @@ def test_recording_families_include_every_recorder_engine_crate() -> None:
         ]
 
 
-
 def test_recording_input_source_check_reports_missing_transitive_crate(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -130,12 +129,18 @@ def test_recording_input_source_check_reports_missing_transitive_crate(
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text)
 
-    write("client/crates/beryl_record/Cargo.toml", '[dependencies]\nnew = { path = "../../../engine/crates/new" }\n')
+    write(
+        "client/crates/beryl_record/Cargo.toml",
+        '[dependencies]\nnew = { path = "../../../engine/crates/new" }\n',
+    )
     write("client/crates/beryl_inspect/Cargo.toml", "")
     write("engine/crates/new/Cargo.toml", "")
-    write("ignite/checks/client.toml", "\n".join(
-        f'[family.{name}]\ninputs = []' for name in adapter.RECORDING_FAMILIES
-    ))
+    write(
+        "ignite/checks/client.toml",
+        "\n".join(
+            f"[family.{name}]\ninputs = []" for name in adapter.RECORDING_FAMILIES
+        ),
+    )
     write("data/pytest-reads.json", json.dumps({"reads": {}}))
     monkeypatch.setattr(adapter.paths, "REPO", tmp_path)
     (result,) = adapter.source_run(["client-source:recording-inputs"])

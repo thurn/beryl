@@ -149,8 +149,12 @@ def main_crates(repo: Path = paths.REPO) -> list[str]:
 
 
 RECORDING_FAMILIES = (
-    "client-interface", FRAME_LIMITS_FAMILY, "client-corpus", "client-gate",
-    "client-frame-counts", "client-frame-trend",
+    "client-interface",
+    FRAME_LIMITS_FAMILY,
+    "client-corpus",
+    "client-gate",
+    "client-frame-counts",
+    "client-frame-trend",
 )
 
 
@@ -659,11 +663,20 @@ LISTS: dict[str, Callable[[], list[Listed]]] = {
         Listed(f"client-clippy:{n}", [f"crate:{n}"]) for n in packages()
     ],
     "client-source": lambda: [
-        Listed(f"client-source:{n}", purity.SOURCE_INPUTS.get(n, []) + (
-            ["ignite/checks/client.toml", "data/pytest-reads.json",
-             "engine/crates/*/Cargo.toml", "engine/cards/*/Cargo.toml"]
-            if n == "recording-inputs" else []
-        ))
+        Listed(
+            f"client-source:{n}",
+            purity.SOURCE_INPUTS.get(n, [])
+            + (
+                [
+                    "ignite/checks/client.toml",
+                    "data/pytest-reads.json",
+                    "engine/crates/*/Cargo.toml",
+                    "engine/cards/*/Cargo.toml",
+                ]
+                if n == "recording-inputs"
+                else []
+            ),
+        )
         for n in SOURCE_RULES
     ],
     "client-validation": client_validation.checks,
