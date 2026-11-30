@@ -708,9 +708,20 @@ public final class BerylForgeHarness {
         // ---- Actions ----
 
         Card find(Player player, String name, ZoneType... zones) {
+            return find(player, name, false, zones);
+        }
+
+        Card find(Player player, String name, boolean casting, ZoneType... zones) {
             for (ZoneType zone : zones) {
                 for (Card card : game.getCardsIn(zone)) {
-                    if (named(card, name) && (zone == ZoneType.Battlefield ? card.getController() : card.getOwner()) == player) {
+                    if (!named(card, name)) {
+                        continue;
+                    }
+                    Player holder = zone == ZoneType.Battlefield ? card.getController() : card.getOwner();
+                    // A permission can let this player cast another player's card from exile.
+                    if (holder == player || casting && zone == ZoneType.Exile
+                            && card.getAllPossibleAbilities(player, true).stream()
+                                    .anyMatch(sa -> sa.isSpell() && sa.canPlay())) {
                         return card;
                     }
                 }
@@ -755,12 +766,12 @@ public final class BerylForgeHarness {
             String cost = step.has("cost") ? step.get("cost").getAsString() : null;
             boolean escape = "Escape".equals(cost);
             Card card = escape ? find(player, name, ZoneType.Graveyard)
-                    : find(player, name, ZoneType.Hand, ZoneType.Graveyard, ZoneType.Exile, ZoneType.Library);
+                    : find(player, name, true, ZoneType.Hand, ZoneType.Graveyard, ZoneType.Exile, ZoneType.Library);
             SpellAbility chosen = null;
             SpellAbility plain = null;
             for (SpellAbility sa : card.getAllPossibleAbilities(player, true)) {
                 String mode = spellMode(sa);
-                if (!matchesSpell(sa, step)) {
+                if (!matchesSpell(sa, step) || card.getOwner() != player && !sa.canPlay()) {
                     continue;
                 }
                 if (mode != null) {
