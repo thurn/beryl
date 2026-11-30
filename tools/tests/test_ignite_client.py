@@ -98,9 +98,7 @@ def test_frame_budgets_are_advisory_and_client_expectations_are_test_paths() -> 
     } <= set(config["repository"]["test_paths"])
 
 
-def test_recording_families_include_every_recorder_engine_crate() -> (
-    None
-):
+def test_recording_families_include_every_recorder_engine_crate() -> None:
     """the client reaches the main workspace by path, which `crate:` does not follow, so these
     families name the main crates themselves. A change to `beryl_session` must reach them.
     """
