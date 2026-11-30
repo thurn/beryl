@@ -17,10 +17,15 @@ const EFFECT: Effect = sequence(&[
     may_choose(
         you(),
         cards_in(Zone::Hand, &you(), Filter::Types(Types::LAND)),
-        Prompt::new(Purpose::Look).most(1).places(Place::Battlefield, Place::None),
+        Prompt::new(Purpose::Look)
+            .most(1)
+            .places(Place::Battlefield, Place::None),
     ),
     put_onto_battlefield(&PutOnto {
-        objects: those(), under: None, tapped: false, linked: false,
+        objects: those(),
+        under: None,
+        tapped: false,
+        linked: false,
     }),
 ]);
 
@@ -50,17 +55,51 @@ pub mod scenarios {
             .battlefield(P0, &[Card::Forest, Card::Island, Card::Island])
             .library(P0, &[Card::Island, Card::Plains])
             .actions(&[
-                ME.casts(URO), Resolve, Action::order_trigger(P0, URO, 0), Resolve, ME.yes(), ME.picks(Card::Plains), Resolve,
-                ME.life(23), ME.has(Zone::Graveyard, URO, 1), ME.controls(Card::Plains, 1),
+                ME.casts(URO),
+                Resolve,
+                Action::order_trigger(P0, URO, 0),
+                Resolve,
+                ME.yes(),
+                ME.picks(Card::Plains),
+                Resolve,
+                ME.life(23),
+                ME.has(Zone::Graveyard, URO, 1),
+                ME.controls(Card::Plains, 1),
             ]),
         Scenario::new("Uro escapes by exiling five of six cards")
-            .graveyard(P0, &[URO, Card::Plains, Card::Island, Prop::Instant, Prop::Sorcery, Prop::Artifact, Prop::Vanilla])
-            .battlefield(P0, &[Card::Forest, Card::Forest, Card::Island, Card::Island])
+            .graveyard(
+                P0,
+                &[
+                    URO,
+                    Card::Plains,
+                    Card::Island,
+                    Prop::Instant,
+                    Prop::Sorcery,
+                    Prop::Artifact,
+                    Prop::Vanilla,
+                ],
+            )
+            .battlefield(
+                P0,
+                &[Card::Forest, Card::Forest, Card::Island, Card::Island],
+            )
             .library(P0, &[Card::Plains, Card::Island])
             .actions(&[
-                Action::Cast { player: P0, card: URO, face: FaceIx::FRONT, costs: Castings::only(0) },
-                ME.picks(Prop::Artifact), Resolve, Action::order_trigger(P0, URO, 0), Resolve, ME.yes(), Resolve,
-                ME.life(23), ME.controls(URO, 1), ME.has_cards(Zone::Exile, 5),
+                Action::Cast {
+                    player: P0,
+                    card: URO,
+                    face: FaceIx::FRONT,
+                    costs: Castings::only(0),
+                },
+                ME.picks(Prop::Artifact),
+                Resolve,
+                Action::order_trigger(P0, URO, 0),
+                Resolve,
+                ME.yes(),
+                Resolve,
+                ME.life(23),
+                ME.controls(URO, 1),
+                ME.has_cards(Zone::Exile, 5),
             ]),
     ];
 }

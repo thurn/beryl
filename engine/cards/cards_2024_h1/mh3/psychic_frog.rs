@@ -13,10 +13,21 @@ pub static CARD: CardDef = Printed::PsychicFrog
     .abilities(&[
         Ability::triggered(&Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER_OR_PLANESWALKER)
             .effect(&draw(you(), 1)),
-        Ability::activated(Cost::part(&CostPart::discard(Filter::Any)))
-            .effect(&add_counters(this(), CounterKind::PlusOne, 1)),
-        Ability::activated(Cost::part(&CostPart::exile(3, Zone::Graveyard, Filter::Any)))
-            .effect(&modify(this(), &[Modification::AddKeywords(Keywords::FLYING)], Duration::EndOfTurn)),
+        Ability::activated(Cost::part(&CostPart::discard(Filter::Any))).effect(&add_counters(
+            this(),
+            CounterKind::PlusOne,
+            1,
+        )),
+        Ability::activated(Cost::part(&CostPart::exile(
+            3,
+            Zone::Graveyard,
+            Filter::Any,
+        )))
+        .effect(&modify(
+            this(),
+            &[Modification::AddKeywords(Keywords::FLYING)],
+            Duration::EndOfTurn,
+        )),
     ])
     .card();
 
@@ -64,7 +75,10 @@ pub mod scenarios {
         Scenario::new("Psychic Frog exiles three cards to fly")
             .battlefield(P0, &[FROG])
             .battlefield(P1, &[Prop::Vanilla])
-            .graveyard(P0, &[Card::Island, Card::Plains, Prop::Instant, Prop::Sorcery])
+            .graveyard(
+                P0,
+                &[Card::Island, Card::Plains, Prop::Instant, Prop::Sorcery],
+            )
             .actions(&[
                 ME.activates(FROG, 2),
                 ME.picks(Prop::Instant),
