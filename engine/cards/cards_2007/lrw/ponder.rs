@@ -38,6 +38,10 @@ pub mod scenarios {
             .hand(P0, &[Card::Ponder])
             .battlefield(P0, &[Card::Island])
             .library(P0, &[Card::Plains, Card::Swamp, Card::Forest])
+            .library(
+                P1,
+                &[Card::Island, Card::Mountain, Card::Forest, Card::Swamp],
+            )
             .actions(&[
                 ME.casts(Card::Ponder),
                 Resolve,
@@ -46,6 +50,7 @@ pub mod scenarios {
                 ME.yes(),
                 ME.has_cards(Zone::Hand, 1),
                 ME.has_cards(Zone::Library, 2),
+                THEM.library_top(&[Card::Island, Card::Mountain, Card::Forest, Card::Swamp]),
             ]),
     ];
 }
