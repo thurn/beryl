@@ -365,7 +365,8 @@ impl Fit<'_> {
             } else {
                 full
             };
-            let shape = |row: usize| if row < full_rows { full } else { short };
+            // Rows are laid from back to front, so put the extra items in front.
+            let shape = |row: usize| if row < rows - full_rows { short } else { full };
             if let Some(overlapped) =
                 self.trial(items, (rows, false), shape, overlap, placed, projected)
             {

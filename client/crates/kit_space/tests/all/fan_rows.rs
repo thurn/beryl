@@ -98,11 +98,15 @@ fn a_fan_without_a_limit_centres_every_row_on_its_anchor() {
     let (camera, target) = profiles()[1];
     let size = Vec2::new(crate::card().x, crate::card().y);
     let middle = camera.window.size.width / 2.0;
-    for count in [6, 8, 9] {
+    for count in [6, 7, 8, 9] {
         let items = rectangles(count, size);
         let solved = arrange(&hand(&camera, target, None), &items, &camera, 0);
         verify(&items, &solved, &camera, target);
-        for row in rows(&solved, &camera) {
+        let rows = rows(&solved, &camera);
+        if count == 7 {
+            assert_eq!(rows.iter().map(Vec::len).collect::<Vec<_>>(), [3, 4]);
+        }
+        for row in rows {
             let ends = [row[0], row[row.len() - 1]]
                 .map(|placed| (camera.to_screen(placed.pose.position).x - middle).abs());
             assert!((ends[0] - ends[1]).abs() < 2.0, "{count} cards: {ends:?}");
