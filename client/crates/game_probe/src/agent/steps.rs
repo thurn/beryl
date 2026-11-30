@@ -468,13 +468,16 @@ pub fn step_shown(
             // last tenth of a second under a point per frame, which the viewer still sees as part
             // of the move.
             let end = path.last().map_or(origin.rect, |sample| sample.rect);
+            // On a short flight, a fixed one-point margin would discard much of the motion.
+            // Measure from at most a tenth of the distance at either end instead.
+            let margin = 1.0_f32.min(reach * 0.1);
             let left = path
                 .iter()
-                .find(|sample| apart(sample.rect, origin.rect) >= 1.0);
+                .find(|sample| apart(sample.rect, origin.rect) >= margin);
             let arrived = path
                 .iter()
                 .rev()
-                .find(|sample| apart(sample.rect, end) >= 1.0);
+                .find(|sample| apart(sample.rect, end) >= margin);
             let moving = match (left, arrived) {
                 (Some(first), Some(last)) if last.t >= first.t => {
                     let before = path

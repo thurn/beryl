@@ -23,6 +23,7 @@ mod play;
 mod relay;
 mod signature;
 mod sound;
+mod step_shown;
 mod stories;
 mod table_compact;
 mod table_compact_picks;
