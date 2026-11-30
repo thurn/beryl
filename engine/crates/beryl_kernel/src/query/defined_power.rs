@@ -21,7 +21,9 @@ use beryl_card::{Amount, Filter, Modification, Objects, Players, Types, Words, Z
 use crate::filter::Evaluate;
 use crate::ids::Seat;
 use crate::layout::Layout;
+use crate::player_set::PlayerSet;
 use crate::state::State;
+use crate::static_ability::GraveyardScope;
 use crate::table::{Capability, GameTable};
 
 impl<L: Layout> State<L> {
@@ -125,7 +127,11 @@ impl<L: Layout> State<L> {
                     .filter(|&&slot| filter.matches(self, t, slot, you, words))
                     .count()
             }
-            Amount::CardTypesAmong(_) => self.card_types_in_graveyards(t),
+            Amount::CardTypesAmong(objects) => self.card_types_in_graveyard_scope(
+                t,
+                GraveyardScope::of(objects).expect("card table checks graveyard amounts"),
+                you,
+            ),
             Amount::X
             | Amount::ThatMany
             | Amount::Carried
@@ -146,14 +152,20 @@ impl<L: Layout> State<L> {
         }
     }
 
-    /// The number of card types among the cards in all graveyards (see [CR 300.1]): "The card
+    /// The number of distinct card types across all graveyards.
+    pub fn card_types_in_graveyards(&self, t: &GameTable) -> usize {
+        self.card_types_in_graveyard_scope(t, GraveyardScope::All, None)
+    }
+
+    /// The number of card types among the cards in the named graveyards (see [CR 300.1]): "The card
     /// types are artifact, battle, conspiracy, creature, dungeon, enchantment, instant,
     /// kindred, land, phenomenon, plane, planeswalker, scheme, sorcery, and vanguard." Each type
     /// counts once, however many cards have it. A token in a graveyard is not a card
     /// (see [CR 108.2]) and counts for nothing in the moment before it ceases to exist
     /// (see [CR 111.7]): "A token that's in a zone other than the battlefield ceases to exist." The
-    /// player each graveyard belongs to is nothing to the count, so they are read in seat
-    /// order, a shared graveyard once. The layers read it too, for a permanent's characteristic-defining ability.
+    /// graveyards are read in seat order, a shared graveyard once. The layers pass the
+    /// ability's controller as they apply (see [CR 109.5]): "For a static ability, this is
+    /// the current controller of the object it's on."
     ///
     /// A split card has the card types of both halves there (see [CR 709.4c]): "A split card
     /// has each card type specified on either of its halves". The effects that change the
@@ -165,9 +177,21 @@ impl<L: Layout> State<L> {
     /// [CR 108.2]: https://yawgatog.com/resources/magic-rules/#R1082
     /// [CR 111.7]: https://yawgatog.com/resources/magic-rules/#R1117
     /// [CR 709.4c]: https://yawgatog.com/resources/magic-rules/#R7094c
-    pub fn card_types_in_graveyards(&self, t: &GameTable) -> usize {
+    /// [CR 109.5]: https://yawgatog.com/resources/magic-rules/#R1095
+    #[cold]
+    #[inline(never)]
+    pub fn card_types_in_graveyard_scope(
+        &self,
+        t: &GameTable,
+        scope: GraveyardScope,
+        you: Option<Seat>,
+    ) -> usize {
+        let owners = match scope {
+            GraveyardScope::All => self.zone_owners(Zone::Graveyard),
+            GraveyardScope::Controller => you.map_or(PlayerSet::NOBODY, PlayerSet::only),
+        };
         let mut types = Types::NONE;
-        for player in self.zone_owners(Zone::Graveyard).in_seat_order() {
+        for player in owners.in_seat_order() {
             for &slot in self.graveyard(player) {
                 if self.object(slot).is_token() {
                     continue;

@@ -26,7 +26,9 @@ use beryl_card::{
 
 use crate::player_set::PlayerSet;
 
+mod graveyards;
 mod inputs;
+pub use graveyards::GraveyardScope;
 pub use inputs::Inputs;
 
 use crate::layout::Layout;
@@ -182,10 +184,7 @@ fn compares(condition: &Condition, read: &dyn Fn(&Counted) -> bool) -> bool {
 /// Whether the layers' reading of `amount` counts cards in graveyards.
 fn reads_graveyards(amount: &Amount) -> bool {
     match amount {
-        Amount::CardTypesAmong(Objects::All {
-            zone: Zone::Graveyard,
-            ..
-        }) => true,
+        Amount::CardTypesAmong(objects) => GraveyardScope::of(objects).is_some(),
         Amount::Times(_, amount) | Amount::Plus(_, amount) | Amount::Half { of: amount, .. } => {
             reads_graveyards(amount)
         }
@@ -195,7 +194,6 @@ fn reads_graveyards(amount: &Amount) -> bool {
         | Amount::Carried
         | Amount::ThoseOf(_)
         | Amount::Count(_)
-        | Amount::CardTypesAmong(_)
         | Amount::Power(_)
         | Amount::Toughness(_)
         | Amount::ManaValue(_)
@@ -282,8 +280,8 @@ pub enum Unapplied {
     SetPower,
     /// A power or base power and toughness is an amount the layers do not read as they
     /// apply: anything but a number, a count of permanents by their characteristics and
-    /// controllers, the number of card types among cards in all graveyards, and a multiple
-    /// of one or one plus a number.
+    /// controllers, the number of card types in all graveyards or the controller's graveyard,
+    /// and a multiple of one or one plus a number.
     Amount,
     /// A static ability a card grants reads an amount as its layer applies: the layers read
     /// amounts by the ability's place on its permanent's face, and a granted one has none.
@@ -426,11 +424,8 @@ fn read_as_the_layer_applies(amount: &Amount) -> Result<(), Unapplied> {
         // Cards in graveyards have no layer results: their card types are their cards'.
         // A move into or out of a graveyard marks the results stale while a permanent
         // reads them ([`Inputs::GRAVEYARDS`]).
-        Amount::Fixed(_)
-        | Amount::CardTypesAmong(&Objects::All {
-            zone: Zone::Graveyard,
-            filter: Filter::Any,
-        }) => Ok(()),
+        Amount::Fixed(_) => Ok(()),
+        Amount::CardTypesAmong(objects) if GraveyardScope::of(objects).is_some() => Ok(()),
         Amount::X
         | Amount::ThatMany
         | Amount::Carried
@@ -557,16 +552,16 @@ fn reads(condition: &Condition) -> bool {
 }
 
 /// Whether `condition` reads the layers' own results: whether the permanent with the ability
-/// passes a filter, or how many permanents do. Such a condition is read as its effect's
-/// layer applies, against what the layers before it made of every permanent; any other is
-/// the same before and after the layers run.
+/// passes a filter, how many permanents do, or what its controller has in hand or in their
+/// graveyard. Such a condition is read as its effect's layer applies, after the preceding
+/// layers have settled the characteristics it needs.
 pub fn reads_results(condition: &Condition) -> bool {
     match condition {
         Condition::Is(..) => true,
         Condition::Compare(left, _, right) => [left, right].into_iter().any(|amount| {
             matches!(
                 counted(amount),
-                Some(Counted::Permanents(_) | Counted::Hand)
+                Some(Counted::Permanents(_) | Counted::Hand | Counted::GraveyardTypes(_))
             )
         }),
         Condition::Not(condition) => reads_results(condition),
@@ -602,6 +597,7 @@ enum Counted {
     /// opponent's).
     Life(Players),
     Hand,
+    GraveyardTypes(GraveyardScope),
 }
 
 /// `amount` as a static ability's condition may compare it, or `None` for any other amount.
@@ -621,6 +617,7 @@ fn counted(amount: &Amount) -> Option<Counted> {
         Amount::Life(players @ (Players::You | Players::EachOpponent)) => {
             Some(Counted::Life(*players))
         }
+        Amount::CardTypesAmong(objects) => GraveyardScope::of(objects).map(Counted::GraveyardTypes),
         Amount::X
         | Amount::ThatMany
         | Amount::Carried
@@ -629,7 +626,6 @@ fn counted(amount: &Amount) -> Option<Counted> {
         | Amount::Times(..)
         | Amount::Half { .. }
         | Amount::Plus(..)
-        | Amount::CardTypesAmong(_)
         | Amount::Power(_)
         | Amount::Toughness(_)
         | Amount::ManaValue(_)
@@ -658,6 +654,9 @@ pub trait LayerResults {
     /// permanent with the ability.
     fn count(&self, filter: Filter) -> usize;
     fn own_hand(&self) -> u32;
+
+    /// The number of distinct card types in the named graveyards.
+    fn graveyard_types(&self, scope: GraveyardScope) -> usize;
 }
 
 /// No layer results, for a condition that reads none: what a caller passes [`holds`] for a
@@ -671,6 +670,10 @@ impl LayerResults for NoResults {
 
     fn own_hand(&self) -> u32 {
         unreachable!("the controller is known when the layer applies")
+    }
+
+    fn graveyard_types(&self, _: GraveyardScope) -> usize {
+        unreachable!("graveyard types are counted as the layer applies")
     }
 
     fn count(&self, _: Filter) -> usize {
@@ -699,6 +702,9 @@ pub fn holds<L: Layout>(
             i32::try_from(s.counters_of(s.battlefield()[at], kind).to_i64()).unwrap_or(i32::MAX)
         }
         Some(Counted::Hand) => i32::try_from(results.own_hand()).unwrap_or(i32::MAX),
+        Some(Counted::GraveyardTypes(scope)) => {
+            i32::try_from(results.graveyard_types(scope)).expect("card types fit in i32")
+        }
         Some(Counted::Permanents(filter)) => {
             i32::try_from(results.count(filter)).unwrap_or(i32::MAX)
         }

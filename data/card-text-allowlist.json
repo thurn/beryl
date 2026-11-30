@@ -307,6 +307,14 @@
       "Underworld Breach: at the beginning of [-the-] {+each+} end step , sacrifice ~ ."
     ]
   },
+  "Dragon's Rage Channeler": {
+    "reason": "wording",
+    "note": "Delirium is an ability word with no rules meaning. The renderer prints the same four-type condition once for the stat bonus and flying, and once for the attack requirement.",
+    "diff": [
+      "Dragon's Rage Channeler: [-delirium —-] as long as [-there are four or more-] {+the number of+} card types among cards in your graveyard {+is at least 4+} , ~ gets +2/+2 [-,-] {+and+} has flying [-, and attacks each combat if able-] .",
+      "Dragon's Rage Channeler: {+as long as the number of card types among cards in your graveyard is at least 4 , ~ attacks each combat if able .+}"
+    ]
+  },
   "Dress Down": {
     "reason": "wording",
     "note": "\"Creatures\" and \"all creatures\" name the same set, every creature on the battlefield; Humility's text says \"All creatures\" for the same definition. \"The end step\" and \"each end step\" both mean every player's end step, which is what the trigger waits for.",

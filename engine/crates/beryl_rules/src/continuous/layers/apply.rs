@@ -6,7 +6,7 @@
 mod filtering;
 
 use beryl_kernel::derive::Rederive;
-use beryl_kernel::static_ability::{self, LayerResults, NoResults};
+use beryl_kernel::static_ability::{self, GraveyardScope, LayerResults, NoResults};
 
 use beryl_card::{Amount, Modification, Words};
 
@@ -439,6 +439,11 @@ impl<L: Layout> LayerResults for SoFar<'_, '_, L> {
         self.s.hand_size(self.by.you)
     }
 
+    fn graveyard_types(&self, scope: GraveyardScope) -> usize {
+        self.s
+            .card_types_in_graveyard_scope(self.t, scope, Some(self.by.you))
+    }
+
     fn any(&self, filter: Filter) -> bool {
         filtering::any(self.s, self.t, filter, self.by)
     }
@@ -657,7 +662,11 @@ fn defined<L: Layout>(
         Amount::Count(&Objects::All { filter, .. }) => (0..s.battlefield().len())
             .filter(|&i| passes(s, t, filter, i, by))
             .count(),
-        Amount::CardTypesAmong(_) => s.card_types_in_graveyards(t),
+        Amount::CardTypesAmong(objects) => s.card_types_in_graveyard_scope(
+            t,
+            GraveyardScope::of(objects).expect("card table checks graveyard amounts"),
+            Some(by.you),
+        ),
         Amount::X
         | Amount::ThatMany
         | Amount::Carried
@@ -707,11 +716,11 @@ pub(super) fn amount_reads<L: Layout>(
 ) -> Characteristics {
     fn of(amount: &Amount) -> Characteristics {
         match *amount {
-            // A number, a permanent's mana value, which no layer changes, or the cards in
-            // graveyards, which have no layer results.
-            Amount::Fixed(_) | Amount::ManaValue(Objects::Those) | Amount::CardTypesAmong(_) => {
-                Characteristics::NONE
-            }
+            Amount::CardTypesAmong(objects) => match GraveyardScope::of(objects) {
+                Some(GraveyardScope::Controller) => Characteristics::CONTROLLER,
+                Some(GraveyardScope::All) | None => Characteristics::NONE,
+            },
+            Amount::Fixed(_) | Amount::ManaValue(Objects::Those) => Characteristics::NONE,
             Amount::Times(_, amount)
             | Amount::Plus(_, amount)
             | Amount::Half { of: amount, .. } => of(amount),

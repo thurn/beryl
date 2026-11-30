@@ -4,13 +4,13 @@
 //!
 //! [CR 604.3a]: https://yawgatog.com/resources/magic-rules/#R6043a
 
-use beryl_card::{Amount, CounterKind, Objects, Players};
+use beryl_card::{Amount, Comparison, Condition, CounterKind, Keywords, Objects, Players};
 
 use crate::card::{Ability, CardDef, Face, LayerSpec, Modification, Types};
 use crate::filter::Filter;
 use crate::ids::{Seat, Slot};
 use crate::replacement::event::Sink;
-use crate::state::{TurnStep, Zone};
+use crate::state::{Continuous, Duration, LayerChange, TurnStep, Zone};
 use crate::table::Capability;
 use crate::zone::Place;
 use crate::{CardTable, GameTable, Profile, State, continuous::layers};
@@ -47,18 +47,71 @@ static GOYF: CardDef = CardDef {
     tokens: &[],
 };
 
-static GOYF_CARDS: CardTable = CardTable::new(&[&LAND, &SPELL_A, &SPELL_B, &GOYF]);
+static OWN_TYPES: Amount =
+    Amount::CardTypesAmong(&beryl_card::prelude::graveyard_of(&Players::You));
+
+static GRAVEYARD_READER: CardDef = CardDef {
+    name: "Test Graveyard Reader",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::CREATURE,
+        power: Some(1),
+        toughness: Some(1),
+        abilities: &[Ability::static_ability(&LayerSpec {
+            affected: Objects::This,
+            condition: Some(Condition::Compare(
+                OWN_TYPES,
+                Comparison::AtLeast,
+                Amount::Fixed(2),
+            )),
+            modifications: &[
+                Modification::AddKeywords(Keywords::FLYING),
+                Modification::ModifyPt(2, 2),
+            ],
+        })],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+static SCOPED_POWER: CardDef = CardDef {
+    name: "Test Scoped Power",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::CREATURE,
+        power: Some(0),
+        toughness: Some(1),
+        abilities: &[Ability::static_ability(&LayerSpec {
+            affected: Objects::This,
+            condition: None,
+            modifications: &[Modification::SetPower(&OWN_TYPES)],
+        })],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+static GRAVEYARD_CARDS: CardTable = CardTable::new(&[
+    &LAND,
+    &SPELL_A,
+    &SPELL_B,
+    &GOYF,
+    &GRAVEYARD_READER,
+    &SCOPED_POWER,
+]);
 
 /// A game of the test cards in which each player's library holds a Goyf, a sorcery, an
 /// instant and lands, with the layer results current.
 fn game() -> (GameTable, State) {
     let deck: &[(u8, &str)] = &[
         (1, "Test Goyf"),
+        (1, "Test Graveyard Reader"),
+        (1, "Test Scoped Power"),
         (2, "Test Spell A"),
         (2, "Test Spell B"),
         (5, "Test Land"),
     ];
-    let t = GameTable::new(Format::CONSTRUCTED, &GOYF_CARDS, [deck, deck]).unwrap();
+    let t = GameTable::new(Format::CONSTRUCTED, &GRAVEYARD_CARDS, [deck, deck]).unwrap();
     let mut s = State::new(&t, 3, Profile::EXACT).unwrap();
     s.board().begin_at(1, Seat::P0, TurnStep::PrecombatMain);
     layers::refresh(&mut s, &t, &mut Sink::off()).unwrap();
@@ -84,6 +137,65 @@ fn a_card_entering_a_graveyard_marks_nothing_stale_with_no_reader() {
     // The Goyf in the library reads nothing: it is not on the battlefield.
     let (_, stale) = mill(&mut s, &t, Seat::P1, "Test Land");
     assert!(!stale);
+}
+
+/// The controller in layer 2 determines which graveyard the condition in layers 6 and 7
+/// reads. Losing a type turns off both changes.
+#[test]
+fn card_types_in_your_graveyard_follow_zone_and_layer_control_changes() {
+    let (t, mut s) = game();
+    let reader = find(&s, &t, Seat::P0, "Test Graveyard Reader");
+    mill(&mut s, &t, Seat::P0, "Test Spell A");
+    mill(&mut s, &t, Seat::P1, "Test Land");
+
+    s.board().place(reader, Zone::Battlefield).unwrap();
+    let refresh = |s: &mut State| layers::refresh(s, &t, &mut Sink::off()).unwrap();
+    let check = |s: &State, controller, power, toughness, keywords| {
+        assert_eq!(s.controller(reader), controller);
+        let d = s.derived(reader);
+        assert_eq!(
+            (d.power, d.toughness, d.keywords),
+            (power, toughness, keywords)
+        );
+    };
+    refresh(&mut s);
+    check(&s, Seat::P0, 1, 1, Keywords::NONE);
+
+    let (instant, stale) = mill(&mut s, &t, Seat::P1, "Test Spell B");
+    assert!(stale);
+    refresh(&mut s);
+    check(&s, Seat::P0, 1, 1, Keywords::NONE);
+
+    let permanent = s.permanent_at(reader).unwrap();
+    s.start_effect(
+        s.card_really_is(reader),
+        Continuous::Layer(permanent, LayerChange::Control(Seat::P1)),
+        Duration::Indefinite,
+    )
+    .unwrap();
+    refresh(&mut s);
+    check(&s, Seat::P1, 3, 3, Keywords::FLYING);
+
+    s.move_object(&mut Sink::off(), instant, Zone::Exile, Place::Top)
+        .unwrap();
+    assert!(s.is_derived_stale());
+    refresh(&mut s);
+    check(&s, Seat::P1, 1, 1, Keywords::NONE);
+}
+
+#[test]
+fn power_defined_by_your_graveyard_reads_the_owner_off_the_battlefield() {
+    let (t, mut s) = game();
+    let reader = find(&s, &t, Seat::P0, "Test Scoped Power");
+    mill(&mut s, &t, Seat::P0, "Test Spell A");
+    mill(&mut s, &t, Seat::P1, "Test Land");
+    mill(&mut s, &t, Seat::P1, "Test Spell B");
+    assert_eq!(s.power(&t, reader), 1);
+
+    s.board().place(reader, Zone::Battlefield).unwrap();
+    s.board().set_controller(reader, Seat::P1);
+    layers::refresh(&mut s, &t, &mut Sink::off()).unwrap();
+    assert_eq!(s.power(&t, reader), 2);
 }
 
 /// With the Goyf on the battlefield, each card that enters or leaves a graveyard marks the

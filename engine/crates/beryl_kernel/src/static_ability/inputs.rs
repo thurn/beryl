@@ -112,6 +112,10 @@ impl Inputs {
             (compared(|n| matches!(n, Counted::Life(_))), Inputs::LIFE),
             (compared(|n| matches!(n, Counted::Hand)), Inputs::HAND),
             (
+                compared(|n| matches!(n, Counted::GraveyardTypes(_))),
+                Inputs::GRAVEYARDS,
+            ),
+            (
                 condition_reads_filter(condition, mentions_tapped),
                 Inputs::TAPPED,
             ),
