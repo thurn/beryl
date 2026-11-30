@@ -59,10 +59,12 @@ import mage.cards.Card;
 import mage.cards.Cards;
 import mage.cards.DoubleFacedCard;
 import mage.choices.Choice;
+import mage.choices.ChoiceColor;
 import mage.constants.AbilityType;
 import mage.constants.Duration;
 import mage.constants.EmptyNames;
 import mage.constants.ManaType;
+import mage.constants.MultiAmountType;
 import mage.constants.Outcome;
 import mage.constants.PhaseStep;
 import mage.constants.RangeOfInfluence;
@@ -84,6 +86,7 @@ import mage.players.Player;
 import mage.target.Target;
 import mage.target.TargetCard;
 import mage.util.CardUtil;
+import mage.util.MultiAmountMessage;
 import org.junit.Assert;
 import org.mage.test.player.PlayerAction;
 import org.mage.test.player.TestComputerPlayer;
@@ -102,9 +105,14 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
     private static final String PASS = "beryl:pass";
     private static final String RESOLVE = "beryl:resolve";
     private static final String OPTIONAL = "beryl:optional:";
+    private static final String MANA_COLOR = "beryl:manaColor:";
     private static final String TAP = "beryl:tap:";
     private static final String TAP_CHANGED_MANA = "beryl:tapChangedMana:";
     private static final String NORMAL_COST = "Cast with no";
+
+    protected void setManaColorChoice(TestPlayer player, int color) {
+        setChoice(player, MANA_COLOR + color);
+    }
 
     /** A cast's alternative-cost answer and manual payment belong to its command. */
     private static final class CastCommand extends PlayerAction {
@@ -371,8 +379,36 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
             return super.chooseTriggeredAbility(abilities, game);
         }
 
+        /** XMage can ask for one mana with either a color choice or a distribution. */
+        private int queuedManaColor() {
+            List<String> choices = getChoices();
+            if (choices.isEmpty() || !choices.get(0).startsWith(MANA_COLOR)) {
+                return -1;
+            }
+            return Integer.parseInt(choices.get(0).substring(MANA_COLOR.length()));
+        }
+
+        @Override
+        public List<Integer> getMultiAmountWithIndividualConstraints(Outcome outcome,
+                List<MultiAmountMessage> messages, int totalMin, int totalMax, MultiAmountType type, Game game) {
+            int color = type == MultiAmountType.MANA ? queuedManaColor() : -1;
+            if (color >= 0) {
+                String symbol = Arrays.asList("W", "U", "B", "R", "G").get(color);
+                List<String> amounts = messages.stream()
+                        .map(message -> message.message.equals(symbol) ? "X=1" : "X=0")
+                        .collect(Collectors.toList());
+                getChoices().remove(0);
+                getChoices().addAll(0, amounts);
+            }
+            return super.getMultiAmountWithIndividualConstraints(outcome, messages, totalMin, totalMax, type, game);
+        }
+
         @Override
         public boolean choose(Outcome outcome, Choice choice, Game game) {
+            int manaColor = choice instanceof ChoiceColor ? queuedManaColor() : -1;
+            if (manaColor >= 0) {
+                getChoices().set(0, ChoiceColor.getBaseColors().get(manaColor));
+            }
             if (payment != null && payment.convoker != null
                     && choice.getMessage().startsWith("Choose mana color to reduce from ")) {
                 String color = payment.convoker.color;

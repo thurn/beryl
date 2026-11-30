@@ -186,6 +186,8 @@ def queue_answer(
         if p.mana_choices_remaining is None:
             # XMage names an ordinary color choice; Beryl numbers it as CR 105.1 does.
             exporter.emit(f"setChoice({who}, {java_string(COLORS[color])});")
+        elif p.mana_choices_remaining == 1 and not exporter.mana_distribution:
+            exporter.emit(f"setManaColorChoice({who}, {color});")
         else:
             exporter.mana_distribution.append(color)
             if p.mana_choices_remaining == 1:
