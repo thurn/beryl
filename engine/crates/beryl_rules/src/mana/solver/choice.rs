@@ -113,11 +113,7 @@ impl<L: Layout> Plans<L> {
             .map(|entry| PlanRef::resolve(entry, &self.sequences))
     }
 
-    pub(in crate::mana) fn push_rich(
-        &mut self,
-        mut plan: Plan<L>,
-        sequence: Sequence<L::Mana>,
-    ) -> Result<(), Full> {
+    fn push_rich(&mut self, mut plan: Plan<L>, sequence: Sequence<L::Mana>) -> Result<(), Full> {
         plan.sequence = NonZeroUsize::new(self.sequences.len() + 1);
         self.entries.push(plan)?;
         self.sequences.push(sequence);
@@ -141,5 +137,113 @@ impl<L: Layout> Plans<L> {
             }
         });
         *entry = plan;
+    }
+}
+
+/// The value of the later costs a plan keeps payable, in preference order.
+pub(super) type Score = (u32, usize, u32);
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub(super) struct Rating {
+    pub(super) value: Score,
+    pub(super) saturated: bool,
+}
+
+/// Plans under consideration and their cached ratings. The ratings stay in a separate
+/// queue so scanning or returning the selected plans copies only the payment data.
+/// Each insertion or replacement updates both queues before the plan can be read again.
+pub(in crate::mana) struct RankedPlans<L: Layout> {
+    plans: Plans<L>,
+    ratings: L::Queue<Option<Rating>, 64>,
+}
+
+impl<L: Layout> Default for RankedPlans<L> {
+    fn default() -> Self {
+        Self {
+            plans: Plans::default(),
+            ratings: Default::default(),
+        }
+    }
+}
+
+impl<L: Layout> RankedPlans<L> {
+    pub(in crate::mana) fn plans(&self) -> &Plans<L> {
+        &self.plans
+    }
+
+    pub(super) fn into_plans(self) -> Plans<L> {
+        self.plans
+    }
+
+    pub(super) fn push_plain(&mut self, plan: Plan<L>) -> Result<(), Full> {
+        self.plans.entries.push(plan)?;
+        self.push_rating();
+        Ok(())
+    }
+
+    pub(in crate::mana) fn push_rich(
+        &mut self,
+        candidate: Plan<L>,
+        sequence: Sequence<L::Mana>,
+    ) -> Result<(), Full> {
+        self.plans.push_rich(candidate, sequence)?;
+        self.push_rating();
+        Ok(())
+    }
+
+    fn push_rating(&mut self) {
+        // The two queues use the same capacity and had equal lengths before the plan was added.
+        self.ratings.push_bounded(None);
+    }
+
+    pub(super) fn replace_plain(&mut self, index: usize, plan: Plan<L>, rating: Rating) {
+        self.plans.entries.as_mut_slice()[index] = plan;
+        self.ratings.as_mut_slice()[index] = Some(rating);
+    }
+
+    pub(in crate::mana) fn replace_rich(
+        &mut self,
+        index: usize,
+        plan: Plan<L>,
+        sequence: Sequence<L::Mana>,
+    ) {
+        self.plans.replace(index, plan, Some(sequence));
+        self.ratings.as_mut_slice()[index] = None;
+    }
+
+    pub(super) fn rating(
+        &mut self,
+        index: usize,
+        rate: &mut impl FnMut(PlanRef<'_, L>) -> Rating,
+    ) -> Rating {
+        *self.ratings.as_mut_slice()[index]
+            .get_or_insert_with(|| rate(PlanRef::plain(&self.plans.entries.as_slice()[index])))
+    }
+
+    pub(super) fn plain_ratings_saturated(
+        &mut self,
+        rate: &mut impl FnMut(PlanRef<'_, L>) -> Rating,
+    ) -> bool {
+        let plans = self.plans.entries.iter();
+        plans
+            .zip(self.ratings.as_mut_slice())
+            .all(|(entry, rating)| {
+                rating
+                    .get_or_insert_with(|| rate(PlanRef::plain(entry)))
+                    .saturated
+            })
+    }
+
+    pub(super) fn rate_all(&mut self, rate: &mut impl FnMut(PlanRef<'_, L>) -> Rating) {
+        for (entry, rating) in self.plans.iter().zip(self.ratings.as_mut_slice()) {
+            rating.get_or_insert_with(|| rate(entry));
+        }
+    }
+
+    pub(super) fn rated(&self) -> impl Iterator<Item = (PlanRef<'_, L>, Rating)> {
+        self.plans
+            .iter()
+            .zip(self.ratings.iter())
+            .map(|(entry, rating)| (entry, rating.expect("plans have been rated")))
     }
 }

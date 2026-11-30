@@ -22,7 +22,7 @@ use crate::state::State;
 use crate::table::GameTable;
 
 use super::super::remembered::Paying;
-use super::super::solver::{Plan, PlanRef, Plans, Scored};
+use super::super::solver::{Plan, PlanRef, RankedPlans};
 use super::super::sources::Sources;
 use super::super::{CLASSES, KINDS, Taps};
 use super::walk::{Chosen, Free, Walk, after_restricted, is_free, restricted_units, unrestricted};
@@ -49,13 +49,12 @@ pub(in crate::mana) fn plans<L: Layout>(
     greedy: bool,
     accepted: &mut impl FnMut(PlanRef<'_, L>) -> bool,
     sources: &Sources<L>,
-    out: &mut Plans<L>,
-    scores: &mut [Scored],
+    out: &mut RankedPlans<L>,
 ) -> Result<(), Full> {
     if sources.extras.is_empty() {
         return Ok(());
     }
-    if greedy && !out.is_empty() {
+    if greedy && !out.plans().is_empty() {
         return Ok(());
     }
     let init_pool = s.player(player).mana().amounts();
@@ -71,10 +70,12 @@ pub(in crate::mana) fn plans<L: Layout>(
                 sequence: Some(&sequence),
             };
             let outcome = sources.outcome(candidate);
-            let same = out.iter().position(|q| sources.outcome(q) == outcome);
-            if same.is_some_and(|pos| {
-                plan_taps(candidate) >= plan_taps(out.get(pos).expect("a matching plan"))
-            }) {
+            let same = out
+                .plans()
+                .iter()
+                .enumerate()
+                .find(|&(_, q)| sources.outcome(q) == outcome);
+            if same.is_some_and(|(_, q)| plan_taps(candidate) >= plan_taps(q)) {
                 return;
             }
             let Ok(wasteful) = is_wasteful(
@@ -91,11 +92,8 @@ pub(in crate::mana) fn plans<L: Layout>(
             if wasteful || !accepted(candidate) {
                 return;
             }
-            if let Some(pos) = same {
-                out.replace(pos, entry, Some(sequence));
-                if let Some(cached) = scores.get_mut(pos) {
-                    *cached = None;
-                }
+            if let Some((pos, _)) = same {
+                out.replace_rich(pos, entry, sequence);
             } else if out.push_rich(entry, sequence).is_err() {
                 *full = true;
             } else if greedy {
