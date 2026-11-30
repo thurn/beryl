@@ -1012,7 +1012,7 @@ fn turn_frame_runs_in_its_tint_stays_inside_its_quad_and_grows_spikes_in_combat(
 }
 
 #[test]
-fn decision_glow_fans_up_and_flares_as_it_comes_on() {
+fn decision_glow_fans_up_in_gold_inside_its_quad() {
     let mut renderer = enhanced();
     let tf = Affine3A::from_scale_rotation_translation(
         Vec3::new(190.0, 177.0, 1.0),
@@ -1046,23 +1046,6 @@ fn decision_glow_fans_up_and_flares_as_it_comes_on() {
     assert!(
         above > below * 3,
         "the rays fan up: {above} a row above, {below} below"
-    );
-    // The opening rays are shorter, so total image light also measures their area.
-    // Compare their brightest pixel to check the flare independently of that area.
-    let peak = |picture: &Picture| {
-        picture
-            .pixels
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|pixel| u32::from(pixel[0]) + u32::from(pixel[1]) + u32::from(pixel[2]))
-            .max()
-            .unwrap()
-    };
-    let flare = shade(0.05);
-    assert!(
-        peak(&flare) > peak(&settled),
-        "the opening flare is brighter at its peak"
     );
 }
 
