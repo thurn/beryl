@@ -3,7 +3,7 @@
 //! Implements: none. Checks the complete payment required by the enclosing casting module.
 
 use crate::bitboard::Bitboard;
-use crate::card::{Castings, CostAction, CostPart, Face, FaceIx, ManaCost, Prompt, Purpose};
+use crate::card::{Castings, CostPart, Face, FaceIx, ManaCost, Prompt, Purpose};
 use crate::decision::{Decision, DecisionKind, OPTIONS, Opt};
 use crate::fixed::Full;
 use crate::ids::Seat;
@@ -24,20 +24,20 @@ use super::steps::{advance, after_mana, top};
 ///
 /// [CR 601.2g]: https://yawgatog.com/resources/magic-rules/#R6012g
 /// [CR 601.2h]: https://yawgatog.com/resources/magic-rules/#R6012h
-pub(super) struct SacrificeCost<L: Layout> {
+pub(super) struct PermanentCost<L: Layout> {
     player: Seat,
     slot: L::Slot,
     face: &'static Face,
     costs: Castings,
 }
 
-impl<L: Layout> SacrificeCost<L> {
+impl<L: Layout> PermanentCost<L> {
     fn of(player: Seat, slot: L::Slot, face: &'static Face, costs: Castings) -> Option<Self> {
         if face.additional_cost.is_empty() && costs.is_empty() {
             return None;
         }
         face.cost_parts(costs)
-            .any(|part| matches!(part, CostPart::Chosen(CostAction::Sacrifice, _)))
+            .any(CostPart::moves_permanent)
             .then_some(Self {
                 player,
                 slot,
@@ -52,7 +52,7 @@ impl<L: Layout> SacrificeCost<L> {
         reason = "reads the face of the spell being paid for"
     )]
     pub(super) fn of_entry(t: &GameTable, entry: &StackEntry<L>) -> Option<Self> {
-        if !t.can(Capability::SacrificeToCast) {
+        if !t.can(Capability::MovesPermanentToCast) {
             return None;
         }
         let StackItem::Spell {
@@ -148,7 +148,7 @@ impl<L: Layout> SacrificeCost<L> {
     }
 }
 
-/// Checks the full cost in a game that can ask for a sacrifice when casting.
+/// Checks the full cost in a game that can ask a caster to move a permanent.
 #[cold]
 #[inline(never)]
 #[allow(clippy::too_many_arguments)]
@@ -162,7 +162,7 @@ pub(super) fn whole_cost_payable<L: Layout>(
     costs: Castings,
     mana: ManaCost<L::Mana>,
 ) -> Result<bool, Full> {
-    match SacrificeCost::of(player, slot, face, costs) {
+    match PermanentCost::of(player, slot, face, costs) {
         Some(other) => other.payable(s, t, mana, Paying::casting(s, t, slot, face_index)),
         None => parts::spell_payable(s, t, player, slot, face, costs),
     }
@@ -184,7 +184,7 @@ pub(super) fn plans<L: Layout>(
         return payment.plans(s, t, sink, cost, greedy);
     }
     let paying = Paying::entry(s, t, entry);
-    match SacrificeCost::of_entry(t, entry) {
+    match PermanentCost::of_entry(t, entry) {
         Some(other) => other.plans(s, t, sink, *cost, greedy, paying),
         None => mana::plans(
             s,
@@ -279,7 +279,7 @@ pub(super) fn options<L: Layout>(
     }
     let exclude = spent_by_entry(t, entry);
     let options = mana::manual_options(s, t, player, remaining, exclude, paying)?;
-    let Some(other) = SacrificeCost::of_entry(t, entry) else {
+    let Some(other) = PermanentCost::of_entry(t, entry) else {
         return Ok(options);
     };
     let mut allowed: L::Queue<Opt<L>, OPTIONS> = Default::default();

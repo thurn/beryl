@@ -226,6 +226,36 @@ fn priority_button_shortcuts_press_the_focused_control() {
 }
 
 #[test]
+fn a_return_cost_cancel_button_takes_back_the_cast() {
+    let mut client = client();
+    let question = prompt(
+        Purpose::ReturnToHandCost,
+        "Return an Island you control to its owner's hand.",
+        vec![
+            button(ButtonId::Cancel, "Cancel", false, true),
+            button(ButtonId::Confirm, "Submit 0", false, false),
+        ],
+        ShapeBody::Pick {
+            tray: Vec::new(),
+            least: 1,
+            most: 1,
+            picked: Vec::new(),
+            warned: Vec::new(),
+            blocked: Vec::new(),
+        },
+    );
+    client.handle(deciding(&ViewBuilder::new(), question, Vec::new()));
+    let frame = client.frame(0);
+    let cancel = centre(frame, find(frame, Role::Button, "Cancel"));
+    client.handle(pointer(PointerPhase::Down, cancel));
+    client.handle(pointer(PointerPhase::Up, cancel));
+    assert_eq!(
+        client.next_command(),
+        Some(SessionCommand::Cancel(decision()))
+    );
+}
+
+#[test]
 fn a_yes_or_no_holds_its_card_up_and_its_yes_sends_the_first_option() {
     let mut builder = ViewBuilder::sample();
     builder.script(ScriptBuilder::reset().build());

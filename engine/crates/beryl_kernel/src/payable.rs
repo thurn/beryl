@@ -62,8 +62,8 @@ pub fn pays_for_ability(part: &CostPart) -> bool {
     }
 }
 
-/// Whether the engine pays this part of a spell's cost: sacrificing permanents, discarding
-/// or exiling cards, or paying life.
+/// Whether the engine pays this part of a spell's cost: sacrificing or returning permanents,
+/// discarding or exiling cards, or paying life.
 pub fn pays_for_spell(part: &CostPart) -> bool {
     matches!(
         *part,
@@ -75,7 +75,7 @@ pub fn pays_for_spell(part: &CostPart) -> bool {
                 ..
             }
         ) | CostPart::Chosen(
-            CostAction::Sacrifice,
+            CostAction::Sacrifice | CostAction::ReturnToHand,
             Chosen {
                 zone: Zone::Battlefield,
                 measure: Measure::Count(_),

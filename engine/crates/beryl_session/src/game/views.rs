@@ -124,6 +124,7 @@ impl Game {
         // (`StackIx`).
         let place = resolving.as_ref().map(|_| committed.len());
         let reviewing = self.reviewing();
+        let cancellable = self.cancellable();
         let (mut view, heard) = on_board!(&mut self.board, b => {
             // The session's decision, stack entry and events, in the game's layout.
             let decision = match &self.at {
@@ -183,10 +184,11 @@ impl Game {
             {
                 preview::add_previews(&mut view, &b.state, &self.table, d);
             }
-            if let Status::Deciding { decision } = &mut view.status
-                && reviewing
-            {
-                decision.pass_on = None;
+            if let Status::Deciding { decision } = &mut view.status {
+                decision.cancellable = cancellable;
+                if reviewing {
+                    decision.pass_on = None;
+                }
             }
             let asked = decision.as_ref().filter(|d| d.decider == viewer);
             super::prompts::hold(&mut self.prompt, &mut view, &b.state, shown, &self.table, asked);
@@ -200,7 +202,6 @@ impl Game {
             }
         });
         if let Status::Deciding { decision } = &mut view.status {
-            decision.cancellable = self.cancellable();
             decision.undo = if self.undoable() {
                 u16::try_from(self.undo.len()).unwrap_or(u16::MAX)
             } else {

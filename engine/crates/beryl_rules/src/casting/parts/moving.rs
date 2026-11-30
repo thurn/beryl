@@ -1,5 +1,5 @@
-//! Pays the cost parts that move the objects chosen for them (sacrifice, discard, exile), and
-//! checks spell costs that can supply cards for later parts of the same payment.
+//! Pays cost parts that move their chosen objects and checks whether those moves supply
+//! cards for later parts of the same payment.
 //!
 //! Implements: none. The rules for these parts are implemented in their own modules.
 
@@ -36,12 +36,21 @@ fn moves_to_graveyard(part: &CostPart) -> bool {
     )
 }
 
-pub(super) fn has_moving_parts(face: &Face, costs: Castings) -> bool {
-    face.cost_parts(costs).any(moves_to_graveyard)
+fn returns_to_hand(part: &CostPart) -> bool {
+    matches!(part, CostPart::Chosen(CostAction::ReturnToHand, _))
 }
 
-/// Pay sacrifices and discards before exiling cards. [CR 601.2h] lets a player pay
-/// these costs "in any order" and says "Partial payments are not allowed."
+fn supplies_cost_objects(part: &CostPart) -> bool {
+    returns_to_hand(part) || moves_to_graveyard(part)
+}
+
+pub(super) fn has_moving_parts(face: &Face, costs: Castings) -> bool {
+    face.cost_parts(costs).any(supplies_cost_objects)
+}
+
+/// Return permanents before paying costs that use cards from hand. Pay sacrifices and
+/// discards before exiling cards. [CR 601.2h] lets a player pay these costs "in any order"
+/// and says "Partial payments are not allowed."
 ///
 /// [CR 601.2h]: https://yawgatog.com/resources/magic-rules/#R6012h
 pub(super) fn ordered_parts(
@@ -49,10 +58,14 @@ pub(super) fn ordered_parts(
     costs: Castings,
 ) -> impl Iterator<Item = &'static CostPart> + '_ {
     face.cost_parts(costs)
-        .filter(|part| moves_to_graveyard(part))
+        .filter(|part| returns_to_hand(part))
         .chain(
             face.cost_parts(costs)
-                .filter(|part| !moves_to_graveyard(part)),
+                .filter(|part| moves_to_graveyard(part)),
+        )
+        .chain(
+            face.cost_parts(costs)
+                .filter(|part| !supplies_cost_objects(part)),
         )
 }
 
@@ -127,7 +140,7 @@ pub(super) fn completable_choices<L: Layout>(
             next.chosen.insert(slot);
         }
         let rest = able & !next.chosen;
-        let can_finish = if moves_to_graveyard(part) {
+        let can_finish = if supplies_cost_objects(part) {
             payment.choose_moving(s, part, rest, &next, tail)?
         } else {
             let rest = if chosen.zone == Zone::Graveyard {
@@ -164,10 +177,10 @@ impl<L: Layout> Payment<'_, L> {
     fn can_finish(&self, s: &State<L>, parts: &[CostPartRef]) -> Result<bool, Full> {
         if let Some((&CostPartRef(part @ CostPart::Chosen(action, chosen)), tail)) =
             parts.split_first()
-            && moves_to_graveyard(part)
+            && supplies_cost_objects(part)
         {
             let Measure::Count(n) = chosen.measure else {
-                unreachable!("a spell's sacrifice or discard is counted");
+                unreachable!("a spell's moving cost is counted");
             };
             let able = candidates(s, self.t, self.player, self.spell, *action, chosen);
             return self.choose_moving(s, part, able, &PayingObjects::start(0, n), tail);
@@ -197,7 +210,7 @@ impl<L: Layout> Payment<'_, L> {
                 return self.can_finish(s, tail);
             }
             let CostPart::Chosen(action, chosen) = *part else {
-                unreachable!("a sacrifice or discard chooses objects");
+                unreachable!("a moving cost chooses objects");
             };
             let mut paid = s.clone();
             crate::coverage::without_recording(|| {
@@ -312,6 +325,10 @@ pub(crate) fn pay_with_all<L: Layout>(
         (CostAction::Sacrifice, Zone::Battlefield) => {
             let permanents = game.state().permanents_in(objects);
             crate::actions::sacrifice::sacrifice_all(&mut game, permanents)
+        }
+        (CostAction::ReturnToHand, Zone::Battlefield) => {
+            // See CR 400.3: "it goes to its owner's corresponding zone."
+            crate::zones::move_all(&mut game, objects, Zone::Hand, Reason::Effect)
         }
         (CostAction::Discard, Zone::Hand) => {
             // See CR 701.9a: "To discard a card, move it from its owner's hand to

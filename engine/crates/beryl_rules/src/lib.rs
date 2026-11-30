@@ -301,7 +301,8 @@ pub mod profile {
 
 pub use bodies::{CustomBody, custom_body};
 pub use casting::{
-    castable_from_graveyard, cost_being_cast, payable_responses, pointless, target_takes,
+    castable_from_graveyard, chosen_cost_being_paid, cost_being_cast, payable_responses, pointless,
+    target_takes,
 };
 pub use combat::{attack_refusal, preferred_damage};
 pub use continuous::layers::rederive;

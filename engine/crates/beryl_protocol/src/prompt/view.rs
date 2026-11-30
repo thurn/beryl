@@ -217,6 +217,8 @@ pub enum ButtonId {
     /// on the choice among a card's ways, open over a priority, it goes back to the priority;
     /// with attackers or blockers declared, it takes the declaration back.
     Decline,
+    /// Takes back the cast through the session's [cancel command](crate::ipc::CANCEL).
+    Cancel,
     /// Takes the session's default: Auto Pay answers with the payment the marks suggest, and
     /// All Attack declares every creature that can attack, still to be confirmed.
     Auto,

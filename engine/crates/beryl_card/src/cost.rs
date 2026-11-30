@@ -102,6 +102,8 @@ pub enum CostAction {
     Reveal,
     /// "Remove a [kind] counter from" it.
     RemoveCounter(CounterKind),
+    /// Return a permanent to its owner's hand.
+    ReturnToHand,
 }
 
 /// The objects a cost part is paid with, which the player paying chooses as they pay
@@ -150,6 +152,14 @@ pub enum Measure {
 }
 
 impl CostPart {
+    /// Whether paying this part moves a chosen permanent off the battlefield.
+    pub const fn moves_permanent(&self) -> bool {
+        matches!(
+            self,
+            Self::Chosen(CostAction::Sacrifice | CostAction::ReturnToHand, _)
+        )
+    }
+
     /// "{T}" (CR 107.5).
     pub const TAP: CostPart = CostPart::This(CostAction::Tap);
     /// "Sacrifice this permanent".
@@ -208,6 +218,19 @@ impl CostPart {
     pub const fn sacrifice(filter: Filter) -> CostPart {
         CostPart::Chosen(
             CostAction::Sacrifice,
+            Chosen {
+                zone: Zone::Battlefield,
+                filter,
+                other: false,
+                measure: Measure::Count(1),
+            },
+        )
+    }
+
+    /// "Return a [filter] you control to its owner's hand".
+    pub const fn return_to_hand(filter: Filter) -> CostPart {
+        CostPart::Chosen(
+            CostAction::ReturnToHand,
             Chosen {
                 zone: Zone::Battlefield,
                 filter,
@@ -348,7 +371,10 @@ impl Cost {
             CostAction::Tap => self.kinds & kinds::TAP != 0,
             CostAction::Sacrifice => self.kinds & kinds::SACRIFICE != 0,
             CostAction::Discard => self.kinds & kinds::DISCARD != 0,
-            CostAction::Exile | CostAction::Reveal | CostAction::RemoveCounter(_) => {
+            CostAction::Exile
+            | CostAction::Reveal
+            | CostAction::RemoveCounter(_)
+            | CostAction::ReturnToHand => {
                 self.kinds & kinds::THIS != 0
                     && self
                         .parts

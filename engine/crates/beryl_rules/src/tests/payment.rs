@@ -18,6 +18,122 @@ fn tapped(g: &Game, slot: Slot) -> bool {
     g.s.object(slot).is_tapped()
 }
 
+static RETURN_SPELL: CardDef = beryl_card::definition::card(
+    "Test Return Spell",
+    &[Face {
+        types: Types::INSTANT,
+        cost: ManaCost::generic(4),
+        abilities: &[Ability::spell()],
+        casting: &[beryl_card::CastingOption::Alternative {
+            cost: ManaCost::NONE,
+            parts: &[CostPart::return_to_hand(beryl_card::Filter::SubtypeWord(
+                beryl_card::SubtypeWord::new(beryl_card::Subtype::Island),
+            ))],
+        }],
+        ..Face::EMPTY
+    }],
+);
+
+fn return_cost_game() -> (Game, Slot, Opt) {
+    static CARDS: CardTable = CardTable::new(&[&RETURN_SPELL, &ISLAND, &TEST_SWAMP]);
+    let deck = &[
+        (4, RETURN_SPELL.name),
+        (18, ISLAND.name),
+        (18, TEST_SWAMP.name),
+    ];
+    let mut g = Game::with(&CARDS, deck, Profile::EXACT);
+    let spell = g.give(g.me, RETURN_SPELL.name, Zone::Hand);
+    let alternative = Opt::Cast {
+        slot: spell,
+        face: beryl_card::FaceIx::FRONT,
+        costs: beryl_card::Castings::only(0),
+    };
+    (g, spell, alternative)
+}
+
+#[test]
+fn returning_a_tapped_island_to_its_owner_pays_the_alternative_cost() {
+    let (mut g, spell, alternative) = return_cost_game();
+    let island = g.give(g.them, ISLAND.name, Zone::Battlefield);
+    g.give(g.me, TEST_SWAMP.name, Zone::Battlefield);
+    assert!(
+        !g.offers_cast(spell),
+        "the opponent controls the only Island"
+    );
+
+    g.s.board().set_controller(island, g.me);
+    g.s.board().set_tapped(island, true);
+    assert!(!priority_options(&mut g).contains(&cast(spell)));
+    g.pick(alternative);
+
+    assert_eq!(g.s.object(spell).zone(), Zone::Stack);
+    assert_eq!(g.s.object(island).zone(), Zone::Hand);
+    assert!(g.s.holds(g.them, island));
+    assert!(!g.s.holds(g.me, island));
+}
+
+#[test]
+fn returning_a_permanent_reads_the_basic_land_type_through_text_changes() {
+    use beryl_card::{Subtype, TextWord};
+
+    let (mut g, spell, alternative) = return_cost_game();
+    let island = g.give(g.me, ISLAND.name, Zone::Battlefield);
+    let swamp = g.give(g.me, TEST_SWAMP.name, Zone::Battlefield);
+    let change_word = |g: &mut Game, slot, from, to| {
+        let change = TextWord::LandType(from).to(TextWord::LandType(to)).unwrap();
+        g.s.start_effect(
+            g.s.definition(spell).record(&g.t).0,
+            crate::state::Continuous::Text(g.s.object_ref(slot), change),
+            crate::state::Duration::Indefinite,
+        )
+        .unwrap();
+    };
+    change_word(&mut g, island, Subtype::Island, Subtype::Mountain);
+    assert!(!g.offers_cast(spell));
+    change_word(&mut g, swamp, Subtype::Swamp, Subtype::Island);
+
+    // Pause at payment even though only one permanent is eligible.
+    g.s.set_profile(Profile {
+        taps_mana: Some(g.me),
+        ..Profile::EXACT
+    });
+    let choice = super::cast::index_of(&g.decide(), alternative).unwrap();
+    crate::apply(&mut g.s, &g.t, &mut g.x, &mut crate::Replay, choice);
+    let decision = g.decide();
+    assert_eq!(
+        decision.prompt.purpose,
+        beryl_card::Purpose::ReturnToHandCost
+    );
+    assert_eq!(decision.candidates.object(crate::Choice(0)), Some(swamp));
+    assert_eq!(decision.len(), 1);
+    g.pick_object(swamp);
+    assert_eq!(g.s.object(island).zone(), Zone::Battlefield);
+    assert_eq!(g.s.object(swamp).zone(), Zone::Hand);
+}
+
+#[test]
+fn interchangeable_islands_share_one_return_choice() {
+    let (mut g, _, alternative) = return_cost_game();
+    let first = g.give(g.me, ISLAND.name, Zone::Battlefield);
+    let second = g.give(g.me, ISLAND.name, Zone::Battlefield);
+    g.s.set_profile(Profile {
+        taps_mana: Some(g.me),
+        ..Profile::EXACT
+    });
+    let choice = super::cast::index_of(&g.decide(), alternative).unwrap();
+    crate::apply(&mut g.s, &g.t, &mut g.x, &mut crate::Replay, choice);
+    let decision = g.decide();
+    assert_eq!(
+        decision.prompt.purpose,
+        beryl_card::Purpose::ReturnToHandCost
+    );
+    assert_eq!(decision.len(), 1);
+    let chosen = decision.candidates.object(crate::Choice(0)).unwrap();
+    assert!([first, second].contains(&chosen));
+    g.pick_object(chosen);
+    assert_eq!(g.s.object(chosen).zone(), Zone::Hand);
+}
+
 #[test]
 fn zero_mana_activation_skips_the_payment_solver() {
     static TAP_DRAW: CardDef = CardDef {

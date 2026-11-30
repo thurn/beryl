@@ -36,7 +36,7 @@ use beryl_kernel::chosen::ChosenValue;
 
 use super::activation_payment::{self, ActivationPayment};
 use super::costs::{spent_by_entry, total_cost};
-use super::mana_payment::{self, SacrificeCost};
+use super::mana_payment::{self, PermanentCost};
 use super::steps::{after_mana, pay_mana as pay_again, top};
 use super::{parts, spent};
 
@@ -77,7 +77,7 @@ fn casting_keeps<L: Layout>(
     move |after, cost| {
         let entry = top(after);
         let paying = Paying::entry(after, t, entry);
-        if let Some(other) = SacrificeCost::of_entry(t, entry) {
+        if let Some(other) = PermanentCost::of_entry(t, entry) {
             return other.payable(after, t, cost, paying);
         }
         if let Some(payment) = ActivationPayment::of_entry(t, entry, cost) {

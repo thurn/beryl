@@ -30,6 +30,115 @@ use beryl_session::save::Kind as SavedKind;
 use beryl_session::script::Mark;
 use play::{Play, card, cards};
 
+#[test]
+fn returning_a_permanent_cost_uses_an_on_table_picker_for_either_seat() {
+    use beryl_card::{
+        Ability, CardDef, CastingOption, CostPart, Face, Filter, ManaCost, Subtype, SubtypeWord,
+        SubtypeWords, Subtypes, Types,
+    };
+    use beryl_engine::{CardTable, Seat};
+    use beryl_search::Budget;
+    use beryl_session::{Game, Prepared, Status};
+
+    static LAND: CardDef = beryl_card::definition::card(
+        "Test Dual Land",
+        &[Face {
+            types: Types::LAND,
+            subtypes: SubtypeWords::new(Subtypes::of(&[Subtype::Island, Subtype::Mountain])),
+            ..Face::EMPTY
+        }],
+    );
+    const ALTERNATIVE: CastingOption = CastingOption::Alternative {
+        cost: ManaCost::NONE,
+        parts: &[CostPart::return_to_hand(Filter::SubtypeWord(
+            SubtypeWord::new(Subtype::Island),
+        ))],
+    };
+    static SPELL: CardDef = beryl_card::definition::card(
+        "Test Return Spell",
+        &[Face {
+            types: Types::INSTANT,
+            cost: ManaCost::generic(4),
+            casting: &[ALTERNATIVE],
+            abilities: &[Ability::spell()],
+            ..Face::EMPTY
+        }],
+    );
+    static CARDS: CardTable = CardTable::new(&[&LAND, &SPELL]);
+    const HAND: &[&str] = &[SPELL.name];
+    const BATTLEFIELD: &[&str] = &[LAND.name];
+    const LIBRARY: &[&str] = &[LAND.name; 6];
+    assert_eq!(
+        beryl_card::render::render_casting_option(&SPELL, beryl_card::FaceIx::FRONT, ALTERNATIVE)
+            .as_deref(),
+        Some(
+            "You may return an Island you control to its owner's hand rather than pay this spell's mana cost."
+        ),
+    );
+    for (seat, caster) in [(Seat::P0, P0), (Seat::P1, P1)] {
+        let scenario = Scenario::new("Return a permanent to pay a cost")
+            .at(3, caster, TurnStep::PrecombatMain)
+            .hand(caster, HAND)
+            .battlefield(caster, BATTLEFIELD)
+            .library(P0, LIBRARY)
+            .library(P1, LIBRARY);
+        let (table, state) = beryl_scenario::position(&CARDS, &scenario).unwrap();
+        let random = beryl_search::agent("random").unwrap();
+        let mut game = Game::prepared(
+            Prepared {
+                opponent: (random.new)(&table, 1, Budget::DEFAULT),
+                stand_in: (random.new)(&table, 2, Budget::DEFAULT),
+                hand_over: None,
+                scripted: false,
+                human: seat,
+                stops: StopsSetting::SMART,
+                table,
+                state,
+            },
+            play::SESSION,
+        );
+        let view = play::to_human(&mut game);
+        let mut play = Play { game, view };
+        let cast = |c: &Candidate| matches!(c, Candidate::Cast { .. });
+        play.choose(cast);
+
+        let decision = play.decision();
+        assert!(decision.prompt.is(Purpose::ReturnToHandCost));
+        assert_eq!(decision.candidates.len(), 1);
+        let Candidate::Object { slot } = decision.candidates[0].option else {
+            panic!("expected the permanent as the only candidate");
+        };
+        assert_eq!(
+            decision.prompt.title,
+            "Return an Island you control to its owner's hand."
+        );
+        assert!(decision.prompt.buttons.iter().any(|button| {
+            button.id == ButtonId::Cancel && button.label == "Cancel" && button.enabled
+        }));
+        let watching = play.game.opponent_view();
+        assert!(matches!(watching.status, Status::Thinking));
+        assert_eq!(watching.stack.len(), 1);
+
+        assert!(play.prompt().contains("confirm(Submit 0)"));
+        let selected = play.on(slot).unwrap();
+        assert!(selected.contains("confirm[Submit 1]"));
+        assert!(selected.contains("cancel[Cancel]"));
+
+        play.view = play.game.cancel().unwrap();
+        assert_eq!(play.object(slot).zone, ZoneName::Battlefield);
+        assert!(play.view.stack.is_empty());
+
+        play.choose(cast);
+        play.on(slot).expect("selecting does not submit");
+        assert!(play.press(ButtonId::Confirm).is_none());
+        assert_eq!(play.object(slot).zone, ZoneName::Hand);
+        let watching = play.game.opponent_view();
+        assert!(watching.objects.iter().any(|object| {
+            object.slot == slot && object.zone == ZoneName::Hand && object.owner == Side::Opponent
+        }));
+    }
+}
+
 /// The choices of the log from entry `from` on: the kind of decision each answered and
 /// whether it continues the one before.
 fn choices(play: &Play, from: usize) -> Vec<(SavedKind, bool)> {

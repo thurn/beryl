@@ -27,11 +27,15 @@ pub(crate) fn stops_for<L: Layout>(profile: Profile, s: &State<L>, player: Seat)
 
 /// Whether `d`, a decision with one candidate, is still asked: a target of a spell its
 /// player casts or an ability they activate, while [`Profile::asks_targets`] names them,
-/// or a waterbend payment whose human must select even a required bender.
+/// or a payment whose human must select even a lone permanent.
 /// A triggered ability's lone target stays silent, as nothing can take it back
 /// (see [CR 603.3d](https://yawgatog.com/resources/magic-rules/#R6033d)).
 pub(crate) fn asks_lone<L: Layout>(profile: Profile, s: &State<L>, d: &Decision<L>) -> bool {
-    (d.prompt.purpose == Purpose::Waterbend && profile.taps_mana == Some(d.player))
+    (profile.taps_mana == Some(d.player)
+        && matches!(
+            d.prompt.purpose,
+            Purpose::Waterbend | Purpose::ReturnToHandCost
+        ))
         || d.kind == DecisionKind::Target
             && profile.asks_targets == Some(d.player)
             && (matches!(s.pending(), Pending::Casting(c) if !c.triggered())

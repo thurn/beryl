@@ -695,6 +695,7 @@ fn paid(action: CostAction) -> &'static str {
     match action {
         CostAction::Tap => "the tapped permanent",
         CostAction::Sacrifice => "the sacrificed permanent",
+        CostAction::ReturnToHand => "the returned permanent",
         CostAction::Discard => "the discarded card",
         CostAction::Exile => "the exiled card",
         CostAction::Reveal => "the revealed card",

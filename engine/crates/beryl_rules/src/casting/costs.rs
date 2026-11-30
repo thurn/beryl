@@ -4,12 +4,12 @@
 //! Implements: CR 107.3b, CR 118.9a, CR 702.102c, CR 702.185a
 
 use crate::bitboard::Bitboard;
-use crate::card::{CastingOption, Castings, FACE_DOWN, Face, ManaCost};
+use crate::card::{CastingOption, Castings, Chosen, CostAction, FACE_DOWN, Face, ManaCost, Words};
 use crate::continuous::rule_change;
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::Layout;
-use crate::state::{Casting, PayingObjects, Pending, StackEntry, StackItem, State};
+use crate::state::{CastStep, Casting, PayingObjects, Pending, StackEntry, StackItem, State};
 use crate::table::GameTable;
 use beryl_kernel::{Number as _, UnsignedNumber as _};
 
@@ -253,6 +253,22 @@ pub(super) fn total_cost<L: Layout>(
         }
         (_, None) => unreachable!("an ability's entry names its ability"),
     })
+}
+
+/// The chosen-object cost the caster is paying and the words it reads through.
+pub fn chosen_cost_being_paid<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+) -> Option<(CostAction, &'static Chosen, Words)> {
+    let Pending::Casting(c) = s.pending() else {
+        return None;
+    };
+    if !matches!(c.step, CastStep::Objects(_)) {
+        return None;
+    }
+    let entry = top(s);
+    let (action, chosen) = super::parts::part_being_paid(t, entry, c);
+    Some((action, chosen, s.entry_words(entry)))
 }
 
 /// The total mana cost of the spell or ability being cast were its X announced as `x`; none

@@ -4,9 +4,9 @@
 use super::Ctx;
 use super::filters::{Kind, zone_name};
 use super::words::{capitalized, counted, list, mana_text, number, with_article};
-use crate::CounterKind;
 use crate::cost::{Chosen, Cost, CostAction, CostPart, Measure};
 use crate::ids::Zone;
+use crate::{AbilityKind, CounterKind, Words};
 
 /// Counter symbols for a payment, or the amount and kind for an unnamed symbol.
 pub fn counter_payment(kind: CounterKind, count: u8) -> String {
@@ -64,6 +64,9 @@ impl Ctx {
         Some(match part {
             CostPart::This(CostAction::Tap) => "{T}".to_owned(),
             CostPart::This(CostAction::Sacrifice) => format!("sacrifice {}", self.this),
+            CostPart::This(CostAction::ReturnToHand) => {
+                format!("return {} to its owner's hand", self.this)
+            }
             CostPart::This(CostAction::Discard) => "discard this card".to_owned(),
             CostPart::This(CostAction::Exile) => format!("exile {}", self.this),
             CostPart::This(CostAction::Reveal) => "reveal this card".to_owned(),
@@ -93,6 +96,7 @@ impl Ctx {
         let verb = match action {
             CostAction::Tap => "tap",
             CostAction::Sacrifice => "sacrifice",
+            CostAction::ReturnToHand => "return",
             CostAction::Discard => "discard",
             CostAction::Exile => "exile",
             CostAction::Reveal => "reveal",
@@ -104,7 +108,6 @@ impl Ctx {
                 Kind::Card(None)
             }
         };
-        let noun = self.noun(chosen.filter, kind);
         let from = match chosen.zone {
             Zone::Library | Zone::Graveyard | Zone::Exile => {
                 format!(" from your {}", zone_name(chosen.zone))
@@ -114,7 +117,21 @@ impl Ctx {
                 String::new()
             }
         };
-        let things = match chosen.measure {
+        let things = self.chosen_things(chosen, kind)?;
+        if action == CostAction::ReturnToHand {
+            let hand = if chosen.measure == Measure::Count(1) {
+                "its owner's hand"
+            } else {
+                "their owners' hands"
+            };
+            return Some(format!("{verb} {things} you control to {hand}"));
+        }
+        Some(format!("{verb} {things}{from}"))
+    }
+
+    fn chosen_things(&mut self, chosen: Chosen, kind: Kind) -> Option<String> {
+        let noun = self.noun(chosen.filter, kind);
+        Some(match chosen.measure {
             Measure::Count(1) if chosen.other => format!("another {}", noun.singular(kind)),
             Measure::Count(1) => noun.indefinite(kind),
             Measure::Count(n) if chosen.other => {
@@ -127,7 +144,15 @@ impl Ctx {
                 noun.plural(kind)
             ),
             Measure::ForGeneric(_) | Measure::ForMana => return None,
-        };
-        Some(format!("{verb} {things}{from}"))
+        })
     }
+}
+
+/// What a battlefield cost chooses, with its article or count, read through text changes.
+pub fn render_cost_permanents(chosen: Chosen, words: &Words) -> Option<String> {
+    let mut ctx = Ctx {
+        words: *words,
+        ..Ctx::bare(AbilityKind::Spell)
+    };
+    ctx.chosen_things(chosen, Kind::Permanent)
 }

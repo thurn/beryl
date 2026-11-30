@@ -335,6 +335,21 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
         // Composed, as "Exile one of them." is said of cards looked at: only an opponent's
         // manifest dread is in the recordings (`pE4XSNi-nZc 28:43.5`).
         Purpose::ManifestDread => picks("Manifest one of them."),
+        // "Return an Island you control to its owner's hand.", with "Cancel" and a counted
+        // "Submit" (`sybcO8S7x6A 3:46.5–3:47.5`, `NTZ5XGRUVmg 2:20.5–2:21.5`).
+        Purpose::ReturnToHandCost => {
+            if most <= 1 {
+                picks_named(
+                    Some("Return {what} you control to its owner's hand."),
+                    "Return a permanent you control to its owner's hand.",
+                )
+            } else {
+                picks_named(
+                    Some("Return {what} you control to their owners' hands."),
+                    "Return {most:words} permanents you control to their owners' hands.",
+                )
+            }
+        }
         // From a graveyard, "Exile three other cards." (`XYkigNjhINU 29:38.0`,
         // `krskVfn2v5Q 19:52.5`). From a hand Arena names the card's color, "Exile a blue
         // card." (`TbrYIs2juCw 32:00.5`, `3sEoP_s4DQE 58:07.5`): composed without it.

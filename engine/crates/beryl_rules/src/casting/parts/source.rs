@@ -78,7 +78,7 @@ pub(super) fn pay_with_source<L: Layout>(
         CostAction::RemoveCounter(kind) => {
             counters::remove_from_object(&mut Game::new(s, t, sink), source, kind, 1.into())
         }
-        CostAction::Exile | CostAction::Reveal => {
+        CostAction::Exile | CostAction::Reveal | CostAction::ReturnToHand => {
             unreachable!("the card table refuses a cost the engine cannot pay")
         }
     }

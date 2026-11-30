@@ -1,7 +1,7 @@
 //! Building the open decision, its refusals and what passing leads to.
 
-use beryl_card::render::render_card_filter;
-use beryl_engine::card::Purpose;
+use beryl_card::render::{render_card_filter, render_cost_permanents};
+use beryl_engine::card::{CostAction, Measure, Purpose};
 use beryl_engine::layout::Queue;
 use beryl_engine::state::{StackEntry, TurnStep};
 use beryl_engine::{
@@ -56,10 +56,21 @@ pub(super) fn decision_view<L: Layout>(
         _ => None,
     };
     // What the asker's filter says its candidates are, for the prompt to name them.
-    let what = d.filter.zip(resolving).and_then(|(ix, e)| {
-        let filter = e.ability_in(t)?.filter_at(ix)?;
-        Some(render_card_filter(filter, &obs.shown().entry_words(e)))
-    });
+    let what = if d.prompt.purpose == Purpose::ReturnToHandCost {
+        beryl_engine::chosen_cost_being_paid(obs.shown(), t).and_then(|(action, chosen, words)| {
+            debug_assert_eq!(action, CostAction::ReturnToHand);
+            let chosen = beryl_card::Chosen {
+                measure: Measure::Count(d.prompt.most),
+                ..*chosen
+            };
+            render_cost_permanents(chosen, &words)
+        })
+    } else {
+        d.filter.zip(resolving).and_then(|(ix, e)| {
+            let filter = e.ability_in(t)?.filter_at(ix)?;
+            Some(render_card_filter(filter, &obs.shown().entry_words(e)))
+        })
+    };
     DecisionView {
         id,
         kind: d.kind.into(),

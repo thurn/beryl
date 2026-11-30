@@ -381,6 +381,8 @@ purposes! {
     /// Cards looked at from a library, dealt between the graveyard and the library's top
     /// (see CR 701.25a).
     Surveil = "surveil" => Split,
+    /// Permanents to return to their owners' hands to pay a cost (see CR 601.2h).
+    ReturnToHandCost = "return-to-hand-cost" => Pick,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

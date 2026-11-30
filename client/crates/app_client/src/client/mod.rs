@@ -19,7 +19,6 @@ use kit_ui::input::Input as DeviceInput;
 use std::collections::VecDeque;
 
 use beryl_protocol::GameUpdate;
-use beryl_protocol::prompt::Click;
 use beryl_protocol::protocol::SessionId;
 use beryl_protocol::script::{OwnTimings, Verb, own_timings};
 
@@ -531,14 +530,6 @@ impl Client {
             self.show_screen();
         } else {
             self.place_shown();
-        }
-    }
-
-    /// Clicks the open prompt, naming the decision and the prompt's state the click was made
-    /// on. Does nothing while no prompt is open.
-    fn click(&mut self, click: Click) {
-        if let Some(request) = self.features.prompts.click(click, &mut self.show) {
-            self.commands.push_back(SessionCommand::Click(request));
         }
     }
 

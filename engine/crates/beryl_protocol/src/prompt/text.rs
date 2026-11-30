@@ -120,6 +120,7 @@ impl Display for PromptButton {
         match self.id {
             ButtonId::Confirm => f.write_str("confirm")?,
             ButtonId::Decline => f.write_str("decline")?,
+            ButtonId::Cancel => f.write_str("cancel")?,
             ButtonId::Auto => f.write_str("auto")?,
             ButtonId::PassOn => f.write_str("passOn")?,
             ButtonId::Option { index } => write!(f, "{index}")?,

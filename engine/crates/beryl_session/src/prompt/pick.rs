@@ -145,6 +145,8 @@ pub(crate) struct Objects {
     confirm: String,
     several: String,
     decline: String,
+    /// The caption for taking back this cast, when the session can still do so.
+    cancel: Option<String>,
     /// Triggered "you may ... target ..." ability: Decline picks a legal target to put the
     /// ability on the stack and records `No` for its resolution `May`.
     may_target: bool,
@@ -274,6 +276,7 @@ impl Objects {
             aimed,
             confirm: prompt.words.confirm.clone(),
             several: prompt.words.counted.clone(),
+            cancel: None,
             decline: if may_target {
                 "Decline".to_owned()
             } else {
@@ -331,7 +334,7 @@ impl Objects {
             picked,
             opens: Opens::Picks,
             ends,
-            confirmed: false,
+            confirmed: purpose == Purpose::ReturnToHandCost,
             pile: None,
             friendly: None,
             warned: Vec::new(),
@@ -339,6 +342,8 @@ impl Objects {
             confirm: prompt.words.confirm.clone(),
             several: prompt.words.counted.clone(),
             decline: prompt.words.decline.clone(),
+            cancel: (purpose == Purpose::ReturnToHandCost && decision.cancellable)
+                .then(|| prompt.words.cancel.clone()),
             may_target: false,
         }
     }
@@ -585,6 +590,9 @@ impl Objects {
     /// answers with nothing, where the prompt may and the confirm button does not.
     fn buttons(&self) -> Vec<PromptButton> {
         let mut buttons = Vec::new();
+        if let Some(cancel) = &self.cancel {
+            buttons.push(button(ButtonId::Cancel, cancel, true, false));
+        }
         let confirms = !self.answers_by_click();
         let ready = self.ready();
         if confirms {

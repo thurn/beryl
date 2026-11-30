@@ -1,12 +1,12 @@
-//! Delivers released table cards to the manual table, prompt or inspector.
+//! Routes prompt clicks and delivers released table cards to the manual table, prompt or inspector.
 
-use beryl_protocol::prompt::{Click, Purpose, ShapeBody};
+use beryl_protocol::prompt::{ButtonId, Click, Purpose, ShapeBody};
 use beryl_protocol::protocol::{Candidate, DecisionId, ObjectId, Side, ZoneName};
 use beryl_protocol::script::{OwnStep, Subject};
 use glam::Vec2;
 
 use super::{
-    Client,
+    Client, SessionCommand,
     input::{Control, Node, ScenePoint},
 };
 use app_screens::screens::Screen;
@@ -37,6 +37,32 @@ pub(super) struct Arrange {
 }
 
 impl Client {
+    /// Clicks the open prompt, naming the decision and the prompt's state the click was made
+    /// on. Does nothing while no prompt is open.
+    pub(super) fn click(&mut self, click: Click) {
+        if matches!(
+            click,
+            Click::Button {
+                button: ButtonId::Cancel
+            }
+        ) {
+            let prompts = &self.features.prompts;
+            if prompts.current().is_some_and(|prompt| {
+                prompt
+                    .buttons
+                    .iter()
+                    .any(|button| button.id == ButtonId::Cancel && button.enabled)
+            }) && let Some(decision) = prompts.decision()
+            {
+                self.commands.push_back(SessionCommand::Cancel(decision));
+            }
+            return;
+        }
+        if let Some(request) = self.features.prompts.click(click, &mut self.show) {
+            self.commands.push_back(SessionCommand::Click(request));
+        }
+    }
+
     /// Gives the captured card every move after pickup, wherever the pointer goes.
     pub(super) fn held_card_point(&mut self, point: &ScenePoint) -> bool {
         let Control::Card(hold, arrange) = self.routes.control else {

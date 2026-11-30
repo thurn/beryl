@@ -264,7 +264,7 @@ fn refused<L: Layout, const TARGETS: bool>(
         return Some(Refusal::Mana);
     }
     // CR 601.2h: the player pays the total cost, including any parts funded by earlier parts.
-    let payable = if t.can(Capability::SacrificeToCast) {
+    let payable = if t.can(Capability::MovesPermanentToCast) {
         mana_payment::whole_cost_payable(s, t, player, slot, face_index, face, costs, cost)
     } else {
         parts::spell_payable(s, t, player, slot, face, costs)

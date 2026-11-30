@@ -4,9 +4,9 @@
 
 use beryl_card::definition::Shape;
 use beryl_card::{
-    Ability, AbilityKind, Amount, Behavior, CardDef, Condition, CostAction, CostPart, CounterKind,
-    Designation, Draws, Effect, FACE_DOWN, Face, Filter, Keywords, Modification, Node, Objects,
-    Replaced, Replacement, Rewrite, Subtype, Words, Zone,
+    Ability, AbilityKind, Amount, Behavior, CardDef, Condition, CostPart, CounterKind, Designation,
+    Draws, Effect, FACE_DOWN, Face, Filter, Keywords, Modification, Node, Objects, Replaced,
+    Replacement, Rewrite, Subtype, Words, Zone,
 };
 
 use crate::event::Listens;
@@ -130,8 +130,8 @@ pub enum Capability {
     OtherFaceAbilities,
     /// An ability depends on its permanent's Class level or solved designation.
     DesignatedAbilities,
-    /// A spell can require sacrificing a permanent as part of its casting cost.
-    SacrificeToCast,
+    /// A spell can require moving a permanent as part of its casting cost.
+    MovesPermanentToCast,
     /// A card can be cast from its owner's library while they search it.
     CastWhileSearching,
     /// A cast trigger reads the card types of the spell that caused it to trigger.
@@ -586,9 +586,9 @@ fn casting_capabilities(face: &Face) -> u64 {
         .additional_cost
         .iter()
         .chain(face.casting.iter().flat_map(|option| option.parts()))
-        .any(|part| matches!(part, CostPart::Chosen(CostAction::Sacrifice, _)))
+        .any(CostPart::moves_permanent)
     {
-        found |= Capability::SacrificeToCast.bit();
+        found |= Capability::MovesPermanentToCast.bit();
     }
     if face
         .additional_cost

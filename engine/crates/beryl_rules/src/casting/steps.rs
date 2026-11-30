@@ -28,7 +28,7 @@ use crate::table::{Capability, GameTable};
 use super::activation_payment::ActivationPayment;
 use super::costs::{spent_by_entry, total_cost, x_range_start};
 use super::graveyard;
-use super::mana_payment::{self, SacrificeCost};
+use super::mana_payment::{self, PermanentCost};
 use super::parts;
 use super::spent;
 use super::start;
@@ -551,7 +551,7 @@ fn x_options<L: Layout>(
     };
     let exclude = spent_by_entry(t, entry);
     let paying = mana::Paying::entry(s, t, entry);
-    let other = SacrificeCost::of_entry(t, entry);
+    let other = PermanentCost::of_entry(t, entry);
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
     // At most 64 candidate X values are offered per decision, capped at `u8::MAX`.
     for x in least..(least.saturating_add(64)) {
