@@ -168,7 +168,40 @@ pub(crate) fn manual_pay<L: Layout, N: beryl_kernel::UnsignedNumber>(
     option: Opt<L>,
     paying: Paying<L>,
 ) -> Result<(ManaCost<N>, Option<ManaColor>), Full> {
-    manual_step::<L, N, true>(s, t, sink, player, remaining, option, paying)
+    manual_step::<L, N, true>(
+        s,
+        t,
+        sink,
+        player,
+        remaining,
+        option,
+        Bitboard::EMPTY,
+        paying,
+    )
+}
+
+/// Pays a step of a standalone mana ability's price, keeping its own source unavailable
+/// when working out which mana to produce or spend.
+pub(super) fn manual_pay_price<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    player: Seat,
+    remaining: ManaCost,
+    option: Opt<L>,
+    exclude: Bitboard<L::Slot>,
+) -> Result<ManaCost, Full> {
+    manual_step::<L, u8, true>(
+        s,
+        t,
+        sink,
+        player,
+        remaining,
+        option,
+        exclude,
+        Paying::NOTHING,
+    )
+    .map(|(left, _)| left)
 }
 
 /// Activates the named source, keeping all of its mana in the pool until the cost is paid.
@@ -179,10 +212,20 @@ pub(crate) fn manual_float<L: Layout>(
     player: Seat,
     option: Opt<L>,
 ) -> Result<(), Full> {
-    manual_step::<L, u8, false>(s, t, sink, player, ManaCost::NONE, option, Paying::NOTHING)?;
+    manual_step::<L, u8, false>(
+        s,
+        t,
+        sink,
+        player,
+        ManaCost::NONE,
+        option,
+        Bitboard::EMPTY,
+        Paying::NOTHING,
+    )?;
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn manual_step<L: Layout, N: beryl_kernel::UnsignedNumber, const SPEND: bool>(
     s: &mut State<L>,
     t: &GameTable,
@@ -190,6 +233,7 @@ fn manual_step<L: Layout, N: beryl_kernel::UnsignedNumber, const SPEND: bool>(
     player: Seat,
     mut remaining: ManaCost<N>,
     option: Opt<L>,
+    exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
 ) -> Result<(ManaCost<N>, Option<ManaColor>), Full> {
     let made = s.player(player).remembered_mana().len();
@@ -203,7 +247,9 @@ fn manual_step<L: Layout, N: beryl_kernel::UnsignedNumber, const SPEND: bool>(
             activated?;
             if !SPEND
                 || rich
-                    && !super::rich::manual_can_spend_after(s, t, player, remaining, color, paying)?
+                    && !super::rich::manual_can_spend_after(
+                        s, t, player, remaining, color, exclude, paying,
+                    )?
             {
                 return Ok((remaining, None));
             }
@@ -219,7 +265,7 @@ fn manual_step<L: Layout, N: beryl_kernel::UnsignedNumber, const SPEND: bool>(
                 .expect("an ability offered");
             if rich && (is_priced(a) || a.produces() == crate::card::ManaSet::NONE) {
                 return super::rich::manual_pay_extra(
-                    s, t, sink, player, remaining, slot, ability, paying,
+                    s, t, sink, player, remaining, slot, ability, exclude, paying,
                 );
             }
             let kinds = a.produces().colors;
@@ -233,7 +279,9 @@ fn manual_step<L: Layout, N: beryl_kernel::UnsignedNumber, const SPEND: bool>(
             activated?;
             if !SPEND
                 || rich
-                    && !super::rich::manual_can_spend_after(s, t, player, remaining, color, paying)?
+                    && !super::rich::manual_can_spend_after(
+                        s, t, player, remaining, color, exclude, paying,
+                    )?
             {
                 return Ok((remaining, None));
             }

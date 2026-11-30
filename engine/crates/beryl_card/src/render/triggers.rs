@@ -154,6 +154,14 @@ impl Ctx {
         match trigger.event {
             TriggerEvent::Enters => "enters".to_owned(),
             TriggerEvent::EntersUntapped => "enters untapped".to_owned(),
+            TriggerEvent::Dies
+                if matches!(trigger.subject, Subject::This)
+                    && self
+                        .face
+                        .is_some_and(|face| !face.types.contains(crate::Types::CREATURE)) =>
+            {
+                "is put into a graveyard from the battlefield".to_owned()
+            }
             TriggerEvent::Dies => "dies".to_owned(),
             TriggerEvent::Leaves => "leaves the battlefield".to_owned(),
             TriggerEvent::Attacks => "attacks".to_owned(),

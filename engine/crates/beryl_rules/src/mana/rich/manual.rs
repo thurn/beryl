@@ -93,12 +93,13 @@ pub(in crate::mana) fn manual_can_spend_after<L: Layout, N: beryl_kernel::Unsign
     player: Seat,
     remaining: ManaCost<N>,
     color: ManaColor,
+    exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
 ) -> Result<bool, Full> {
     if !helps(remaining, color.index()) {
         return Ok(false);
     }
-    let sources = Sources::of(s, t, player, Bitboard::EMPTY, paying)?;
+    let sources = Sources::of(s, t, player, exclude, paying)?;
     let mut rest = remaining;
     pay_unit(&mut rest, color.index());
     let mut pool = s.player(player).mana().amounts();
@@ -123,9 +124,10 @@ pub(in crate::mana) fn manual_pay_extra<L: Layout, N: beryl_kernel::UnsignedNumb
     remaining: ManaCost<N>,
     slot: L::Slot,
     ability: ObjectAbility,
+    exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
 ) -> Result<(ManaCost<N>, Option<ManaColor>), Full> {
-    let sources = Sources::of(s, t, player, Bitboard::EMPTY, paying)?;
+    let sources = Sources::of(s, t, player, exclude, paying)?;
     let pool = s.player(player).mana().amounts();
     let (ei, act) = sources
         .extras

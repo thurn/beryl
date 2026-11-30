@@ -11,7 +11,7 @@
 
 use beryl_card::{Ability, AbilityKind, CardDef, Chosen, CostAction, CostPart, Measure, Zone};
 
-use crate::table::{is_sacrificed, is_tap_for_mana};
+use crate::table::{is_sacrificed, is_tap_for_mana, is_tap_with_mana_price};
 
 /// Why the engine cannot play a card for one of its costs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,8 +94,8 @@ pub fn pays_for_spell(part: &CostPart) -> bool {
 }
 
 /// Whether the engine pays the cost of this ability. A mana ability is paid by the mana
-/// solver, which taps its source (with optional mana, hybrid included, and no {X}) or
-/// sacrifices it with optional {T} ([`is_tap_for_mana`] and [`is_sacrificed`]), or is
+/// solver, which taps its source, sacrifices it with optional {T}, or pays a mana price
+/// without {X} and taps it, optionally sacrificing it too. It may also be
 /// activated at priority as an instant-only mana ability ([`is_instant_mana`]) or an outlet
 /// ([`is_outlet_mana`]).
 fn ability(a: &Ability) -> Result<(), Unpayable> {
@@ -109,9 +109,11 @@ fn ability(a: &Ability) -> Result<(), Unpayable> {
             Ok(())
         };
     }
-    let tap_and_mana =
-        a.cost().mana.x == 0 && matches!(a.cost().parts(), [CostPart::This(CostAction::Tap)]);
-    if a.kind() == AbilityKind::Mana && !is_tap_for_mana(a) && !is_sacrificed(a) && !tap_and_mana {
+    if a.kind() == AbilityKind::Mana
+        && !is_tap_for_mana(a)
+        && !is_sacrificed(a)
+        && !is_tap_with_mana_price(a)
+    {
         return Err(Unpayable::ManaAbility);
     }
     if let Some(part) = a.cost().parts().iter().find(|part| !pays_for_ability(part)) {

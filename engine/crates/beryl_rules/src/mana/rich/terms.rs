@@ -5,15 +5,13 @@
 use beryl_kernel::{Number, UnsignedNumber};
 
 use crate::bitboard::Bitboard;
-use crate::card::{
-    Ability, AbilityKind, Amount, CostAction, CostPart, ManaCost, ObjectAbility, Timing,
-};
+use crate::card::{Ability, AbilityKind, Amount, CostAction, ManaCost, ObjectAbility, Timing};
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::objects::linked::exiled_colors;
 use crate::state::{Derived, State};
-use crate::table::{Capability, GameTable, is_sacrificed};
+use crate::table::{Capability, GameTable, is_sacrificed, is_tap_for_mana, is_tap_with_mana_price};
 
 use super::super::changes::{self, MatchingChanges};
 use super::super::remembered::{self, Paying};
@@ -348,10 +346,7 @@ fn eval_activation<L: Layout>(
     restricted: bool,
     rider: bool,
 ) -> Result<Option<RichActivation<L::Mana>>, Full> {
-    let sacrificed = is_sacrificed(a);
-    let tap_and_mana =
-        a.cost().mana.x == 0 && matches!(a.cost().parts(), [CostPart::This(CostAction::Tap)]);
-    if !sacrificed && !tap_and_mana {
+    if !is_sacrificed(a) && !is_tap_for_mana(a) && !is_tap_with_mana_price(a) {
         return Ok(None);
     }
     let mut terms = [EvaluatedTerm::default(); 8];
@@ -431,7 +426,7 @@ fn eval_activation<L: Layout>(
         own_term_count: u8::try_from(own_term_count).expect("fits u8"),
         term_count: u8::try_from(count).expect("fits u8"),
         type_produced,
-        consumed: sacrificed,
+        consumed: a.cost().does(CostAction::Sacrifice),
         restricted,
         rider,
     }))

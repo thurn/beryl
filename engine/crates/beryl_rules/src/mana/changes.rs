@@ -13,14 +13,13 @@ use crate::ids::{CardId, Seat};
 use crate::layout::Layout;
 use crate::objects::linked::exiled_colors;
 use crate::replacement::event::Sink;
-use crate::state::{ManaEffect, State};
+use crate::state::{ManaEffect, ObjectRef, State};
 use crate::table::{Capability, GameTable, has_dynamic_kinds};
 use beryl_card::{
     Ability, AbilityKind, Added, Amount, Behavior, Filter, Kinds, ManaChange, ManaColor, Tapped,
     Words,
 };
 use beryl_kernel::event::Replaces;
-use beryl_kernel::reference::Permanent;
 
 use super::KINDS;
 
@@ -480,11 +479,11 @@ pub(super) fn append_extra_mana<M: beryl_kernel::UnsignedNumber>(
 pub(super) fn add_extra<L: Layout>(
     s: &mut State<L>,
     sink: &mut Sink<L>,
-    permanent: Permanent<L>,
+    source: impl Into<ObjectRef<L>>,
     player: Seat,
     extra: [u8; KINDS],
 ) -> Result<(), Full> {
-    let source = Some(permanent.into());
+    let source = Some(source.into());
     for (k, &n) in extra.iter().enumerate() {
         if n > 0 {
             let added = s.add_mana(player, source, ManaColor::ALL[k], n)?;

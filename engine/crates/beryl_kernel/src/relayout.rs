@@ -426,7 +426,7 @@ impl<L: Layout> Relayout for Pending<L> {
                 paid: paid.map(slot),
             },
             Pending::ManaType(choice) => Pending::ManaType(crate::state::ManaType {
-                slot: slot(choice.slot),
+                source: choice.source.relayout(),
                 player: choice.player,
                 kinds: choice.kinds,
                 remaining: choice.remaining,

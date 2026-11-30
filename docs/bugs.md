@@ -6,6 +6,13 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A mana ability could not charge mana and sacrifice its own source.** The
+  table treated mana prices and self-sacrifice as separate cost shapes. The rich
+  solver now pays the price from other sources or the pool, and standalone
+  activation keeps the original source through the color choice. The payment
+  tests compare spell payability against the reference solver and check that the
+  sacrifice triggers a draw after the mana ability resolves.
+
 - **A spell with several X symbols could pass a mana-value filter it should
   fail.** The stack query and printed-face filters used byte arithmetic. The
   queries now count all symbols in a wider integer and check capacity when an

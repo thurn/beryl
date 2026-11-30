@@ -4,8 +4,8 @@
 
 use crate::bitboard::Bitboard;
 use crate::card::{
-    Ability, AbilityKind, ChosenKind, CostAction, CostPart, ManaColor, ManaCost, ManaSet,
-    ObjectAbility, Part, Prompt, Purpose, Timing,
+    Ability, AbilityKind, ChosenKind, CostAction, ManaColor, ManaCost, ManaSet, ObjectAbility,
+    Part, Prompt, Purpose, Timing,
 };
 use crate::decision::{Candidates, Decision, DecisionKind, OPTIONS, Opt};
 use crate::fixed::Full;
@@ -16,7 +16,7 @@ use crate::replacement::event::Sink;
 use crate::state::{Pending, State};
 use crate::table::{
     Capability, GameTable, has_dynamic_kinds, is_instant_mana, is_outlet_mana, is_priced,
-    is_sacrificed, is_simple, outlet_part,
+    is_sacrificed, is_simple, is_tap_with_mana_price, outlet_part,
 };
 use beryl_kernel::chosen::ChosenValue;
 use beryl_kernel::reference::Permanent;
@@ -63,16 +63,10 @@ fn has_tap_product<L: Layout>(
     })
 }
 
-/// Whether `a` is a mana-priced mana ability whose non-mana cost is `{T}` alone (such as
-/// `{1}, {T}: Add {W}{U}.`), offered at priority to a seat `Profile::floats_for` names while its
-/// price is payable. Outlets (whose cost has `CostPart::Chosen`) are not included here.
+/// Whether the source can be tapped for this ability at priority when its mana price is
+/// payable. Its mana is unrestricted, and the cost may also sacrifice the source.
 fn is_mana_priced(a: &Ability) -> bool {
-    a.kind() == AbilityKind::Mana
-        && a.timing() != Timing::AsInstant
-        && a.spend().is_none()
-        && !a.cost().mana.is_zero()
-        && a.cost().mana.x == 0
-        && matches!(a.cost().parts(), [CostPart::This(CostAction::Tap)])
+    a.timing() != Timing::AsInstant && a.spend().is_none() && is_tap_with_mana_price(a)
 }
 
 fn mana_price<L: Layout>(
@@ -273,7 +267,7 @@ pub(crate) fn begin_instant<L: Layout>(
 }
 
 /// Begins activating a mana-priced mana ability at priority: pays its mana price as a nested
-/// payment (with its own permanent excluded), then taps it and floats its mana.
+/// payment (with its own permanent excluded), then pays its other costs and floats its mana.
 #[cold]
 #[inline(never)]
 fn begin_priced<L: Layout>(
@@ -371,7 +365,7 @@ pub(crate) fn pay_mana_price<L: Layout>(
     let player = s.controller(slot);
     let exclude = Bitboard::single(slot);
     let remaining = if s.profile().payment == Payment::Manual {
-        super::manual_pay(s, t, sink, player, remaining, option, Paying::NOTHING)?.0
+        super::manual::manual_pay_price(s, t, sink, player, remaining, option, exclude)?
     } else {
         let Opt::Plan(i) = option else {
             unreachable!("a payment plan for a mana-priced ability");

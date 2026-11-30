@@ -11,12 +11,16 @@ use crate::decision::Decision;
 use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
 use crate::layout::{Layout, Queue, Small};
+use crate::object::ObjectRef;
 use crate::state::State;
 
-/// The mana still to add from a tap for mana at priority.
+/// The mana still to add from an ability activated at priority.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ManaProduction {
-    pub ability: beryl_card::ObjectAbility,
+    /// Text changes of the ability while its source was still in play.
+    pub words: beryl_card::Words,
+    /// The colors linked to the source before paying any sacrifice cost.
+    pub exiled_colors: u8,
     pub terms: &'static [beryl_card::Term],
     pub multiplier: u8,
     pub fixed: [u8; 6],
@@ -27,7 +31,8 @@ pub struct ManaProduction {
 /// A choice among the mana kinds an activated or triggered mana ability can add.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ManaType<L: Layout> {
-    pub slot: L::Slot,
+    /// The original source, which may have been sacrificed to activate the ability.
+    pub source: ObjectRef<L>,
     pub player: Seat,
     /// The offered kinds, a bit per mana color index.
     pub kinds: u8,

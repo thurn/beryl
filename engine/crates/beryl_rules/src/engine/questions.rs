@@ -113,11 +113,12 @@ pub(crate) fn decision<L: Layout>(
             paid,
         } => mana::outlet_decision(s, t, slot, ability, paid),
         Pending::ManaType(crate::state::ManaType {
-            slot,
+            source,
             player,
             kinds,
             ..
         }) => {
+            let slot = source.slot;
             if kinds & (1 << crate::card::ManaColor::Colorless.index()) == 0 {
                 catalog::decision_among(
                     t,

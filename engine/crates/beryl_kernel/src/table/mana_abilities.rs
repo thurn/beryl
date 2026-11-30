@@ -67,6 +67,16 @@ pub fn is_priced(a: &Ability) -> bool {
                 .any(|part| matches!(part, CostPart::Chosen(..))))
 }
 
+/// Whether a mana ability costs a fixed mana price and {T}, with an optional sacrifice of
+/// its source. The rich solver pays the price before tapping or sacrificing the source.
+pub fn is_tap_with_mana_price(a: &Ability) -> bool {
+    a.kind() == AbilityKind::Mana
+        && !a.cost().mana.is_zero()
+        && a.cost().mana.x == 0
+        && (matches!(a.cost().parts(), [CostPart::TAP])
+            || (a.cost().does(CostAction::Tap) && has_self_sacrifice_parts(a)))
+}
+
 /// Whether a mana ability's whole cost is sacrificing its source, with an optional {T}.
 /// A Treasure pays both (see [CR 111.10a]): "{T}, Sacrifice this token: Add one mana of any
 /// color." A payment plan consumes the source in either case.
@@ -74,18 +84,16 @@ pub fn is_priced(a: &Ability) -> bool {
 /// [CR 111.10a]: https://yawgatog.com/resources/magic-rules/#R11110a
 #[inline]
 pub fn is_sacrificed(a: &Ability) -> bool {
-    a.kind() == AbilityKind::Mana
-        && a.cost().mana.is_zero()
-        && matches!(
-            a.cost().parts(),
-            [
-                CostPart::This(CostAction::Tap),
-                CostPart::This(CostAction::Sacrifice)
-            ] | [
-                CostPart::This(CostAction::Sacrifice),
-                CostPart::This(CostAction::Tap)
-            ] | [CostPart::This(CostAction::Sacrifice)]
-        )
+    a.kind() == AbilityKind::Mana && a.cost().mana.is_zero() && has_self_sacrifice_parts(a)
+}
+
+fn has_self_sacrifice_parts(a: &Ability) -> bool {
+    matches!(
+        a.cost().parts(),
+        [CostPart::TAP, CostPart::SACRIFICE]
+            | [CostPart::SACRIFICE, CostPart::TAP]
+            | [CostPart::SACRIFICE]
+    )
 }
 
 /// Whether a mana ability sacrifices its source without tapping it.

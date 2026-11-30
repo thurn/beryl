@@ -28,7 +28,7 @@ use crate::layout::Layout;
 use crate::replacement::event::Sink;
 use crate::resolution::Resolution;
 use crate::state::TriggeredAbility;
-use crate::state::{AbilityRef, PendingTrigger, State, Tracker, TriggerInfo, ZoneKey};
+use crate::state::{AbilityRef, ObjectRef, PendingTrigger, State, Tracker, TriggerInfo, ZoneKey};
 use crate::table::GameTable;
 
 pub(crate) use run::{Run, no_primitive};
@@ -364,6 +364,29 @@ pub(crate) fn amount_through<L: Layout>(
     let (card, face) = s.definition(slot).record(t);
     let subject = ability_of(s, slot, card, face, TriggeredAbility::default());
     without_resolution(s, t, &subject, words, |scene| scene.byte_amount(amount))
+}
+
+/// Reads the amount a resolving mana ability makes. The activation keeps its own source
+/// and controller even if paying the cost removed the permanent (see CR 113.7a).
+pub(crate) fn mana_product_amount<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    source: ObjectRef<L>,
+    player: Seat,
+    amount: Amount,
+    words: Words,
+) -> Result<u8, Full> {
+    let subject = PendingTrigger {
+        of: AbilityRef {
+            source: Some(source),
+            controller: player.into(),
+            ..AbilityRef::default()
+        },
+        ..PendingTrigger::default()
+    };
+    without_resolution(s, t, &subject, Some(words), |scene| {
+        scene.byte_amount(amount)
+    })
 }
 
 /// Like [`amount_through`], with the layout's width for counted amounts.

@@ -34,6 +34,7 @@ pub use capability::Capability;
 pub use cards::CardTable;
 pub use mana_abilities::{
     has_dynamic_kinds, has_other_ability, is_priced, is_sacrificed, is_simple, is_tap_for_mana,
+    is_tap_with_mana_price,
 };
 
 /// A decklist: how many of each card, by name.
