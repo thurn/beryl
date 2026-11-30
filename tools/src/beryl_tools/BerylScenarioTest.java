@@ -778,6 +778,14 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
         actions.set(last, new CastCommand(action, cost, new CastPayment(method, sources, objects)));
     }
 
+    /** Gives a player the counters specified by the starting position. */
+    protected void setStartingCounters(TestPlayer player, CounterType type, int count) {
+        // The cards are placed by execute(), so their abilities cannot affect this setup.
+        Ability setup = new SimpleStaticAbility(Zone.OUTSIDE, null);
+        setup.setControllerId(player.getId());
+        player.addCounters(type.createInstance(count), player.getId(), setup, currentGame);
+    }
+
     /** Sets a setup permanent's lore before the first turn begins. */
     protected void setLoreAtStart(TestPlayer player, String alias, int count) {
         ((BerylTestPlayer) player).startingLore.put(alias, count);

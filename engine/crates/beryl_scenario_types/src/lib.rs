@@ -26,8 +26,8 @@ pub use player::{ME, Player, Resolve, THEM, advance_to, ends_in_draw, stack, win
 /// Everything a card file's scenarios module uses: `use beryl_scenario_types::prelude::*;`.
 pub mod prelude {
     pub use crate::{
-        Action, Assertion, ME, P0, P1, Permanent, Pick, Player, Resolve, Scenario, SnapshotRef,
-        THEM, advance_to, ends_in_draw, stack, wins,
+        Action, Assertion, Counters, ME, P0, P1, Permanent, Pick, Player, Resolve, Scenario,
+        SnapshotRef, THEM, advance_to, ends_in_draw, stack, wins,
     };
     pub use beryl_card::{CounterKind, DecisionKind, ManaColor, TurnStep, Zone};
 }
@@ -80,6 +80,8 @@ pub struct SharedSetup {
 #[derive(Clone, Copy, Debug)]
 pub struct PlayerSetup {
     pub life: i16,
+    /// Starting counters on this player, one entry per kind.
+    pub counters: &'static [Counters],
     pub hand: &'static [&'static str],
     /// Untapped permanents with nothing else to say about them, by card name: lands, mostly.
     /// They come before `permanents` on the battlefield.
@@ -138,7 +140,7 @@ pub struct Permanent {
     pub sick: bool,
 }
 
-/// Counters of one kind on a permanent at the start.
+/// Counters of one kind on a permanent or player at the start.
 #[derive(Clone, Copy, Debug)]
 pub struct Counters {
     pub kind: CounterKind,
@@ -425,6 +427,7 @@ pub enum Ending {
 
 const NEW_PLAYER: PlayerSetup = PlayerSetup {
     life: 20,
+    counters: &[],
     hand: &[],
     battlefield: &[],
     permanents: &[],
@@ -500,6 +503,13 @@ impl Scenario {
     #[must_use]
     pub const fn life(mut self, player: Seat, life: i16) -> Scenario {
         self.setup.players[player.index()].life = life;
+        self
+    }
+
+    /// Starts `player` with these counters already on them.
+    #[must_use]
+    pub const fn player_counters(mut self, player: Seat, counters: &'static [Counters]) -> Self {
+        self.setup.players[player.index()].counters = counters;
         self
     }
 

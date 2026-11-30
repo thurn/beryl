@@ -8,12 +8,12 @@ use beryl_engine::card::{
 };
 
 use beryl_card::{Players, Seat};
-use beryl_engine::{Decision, DecisionKind, Opt, Outcome, Step, TurnStep, Zone};
+use beryl_engine::{CardTable, Decision, DecisionKind, Opt, Outcome, Step, TurnStep, Zone};
 use beryl_scenario::{Action, Assertion, Ending, Live, P0, Pick, Scenario};
 
 use super::position::{LAST_TURN, Place, TURN};
 use crate::generate::unambiguous;
-use crate::{CARDS, props};
+use crate::props;
 
 /// The most actions one run takes before it is cut off, a bound no card reaches today.
 const MOST_ACTIONS: usize = 80;
@@ -134,6 +134,7 @@ fn wait_for_step_trigger(def: &CardDef, place: Place) -> Option<Stimulus> {
 /// ability of the card's waits for that the position can bring about. As mana, each spell
 /// its owner can cast.
 pub(super) fn openings(
+    cards: &'static CardTable,
     def: &'static CardDef,
     place: Place,
     start: &Scenario,
@@ -173,7 +174,7 @@ pub(super) fn openings(
             .map(|&a| Stimulus::Act(a))
             .collect();
         to.push(Stimulus::Hold);
-        let ran = Walk::new(start, prelude).and_then(|w| {
+        let ran = Walk::new(cards, start, prelude).and_then(|w| {
             walk(
                 def,
                 &with(&to),
@@ -321,8 +322,12 @@ pub(super) struct Walk {
 impl Walk {
     /// A walk from `start`, with player 0 having taken the actions of `prelude`: a witness's
     /// (`super::witness`), each question in it answered.
-    pub(super) fn new(start: &Scenario, prelude: &[Action]) -> Result<Walk, String> {
-        let mut live = Live::new(&CARDS, start).map_err(|f| f.message)?;
+    pub(super) fn new(
+        cards: &'static CardTable,
+        start: &Scenario,
+        prelude: &[Action],
+    ) -> Result<Walk, String> {
+        let mut live = Live::new(cards, start).map_err(|f| f.message)?;
         for &action in prelude {
             live.act(action)
                 .map_err(|e| format!("the witness's prelude: {e}"))?;
@@ -548,7 +553,12 @@ pub(super) fn walk(
             if picks.is_empty() {
                 return Err(format!("no scripted answer to a {:?} decision", d.kind));
             }
-            let question = format!("{:?} {:?} {picks:?}", walk.trigger_order, d.kind);
+            let question = format!(
+                "{:?} {:?} {:?} {picks:?}",
+                walk.trigger_order,
+                d.kind,
+                d.prompt.counter_cost(),
+            );
             let answer = first.take().unwrap_or_else(|| {
                 for other in 1..picks.len() {
                     if taken.insert((question.clone(), other)) {
@@ -655,7 +665,8 @@ mod tests {
     use beryl_engine::{CardTable, DecisionKind};
     use beryl_scenario::{Action, Live, P0, P1, Pick, Scenario, prelude::ME};
 
-    use super::{Answers, CARDS, Run, Stimulus, TURN, Walk, props, walk};
+    use super::{Answers, Run, Stimulus, TURN, Walk, props, walk};
+    use crate::CARDS;
 
     const ATTACKER_NAME: &str = "Graveyard Attacker";
     static ATTACKER: CardDef = Face::EMPTY

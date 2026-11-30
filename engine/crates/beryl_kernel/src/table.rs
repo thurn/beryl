@@ -539,7 +539,12 @@ impl GameTable {
         self.needy
     }
 
-    /// Whether a card of the game has `capability`.
+    /// Allows a scenario to start with player counters even when its cards never use them.
+    pub fn enable_starting_player_counters(&mut self) {
+        self.capabilities |= Capability::PlayerCounters.bit();
+    }
+
+    /// Whether the cards or the starting position need `capability`.
     #[inline]
     pub fn can(&self, capability: Capability) -> bool {
         self.capabilities & capability.bit() != 0

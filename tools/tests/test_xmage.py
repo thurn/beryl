@@ -64,8 +64,9 @@ def test_counter_assertion_is_exported(kind: str, oracle_kind: str) -> None:
     assert any(f"CounterType.{oracle_kind}, 2)" in line for line in export.body)
 
 
-def test_player_counter_assertion_is_exported_for_the_correct_seat() -> None:
+def test_player_counters_are_set_up_and_asserted_for_the_correct_seat() -> None:
     entry = json.loads(FIXTURE.read_text())[0]
+    entry["setup"]["players"][1]["counters"] = [{"kind": "Energy", "count": 3}]
     action = next(
         a
         for a in entry["actions"]
@@ -80,6 +81,7 @@ def test_player_counter_assertion_is_exported_for_the_correct_seat() -> None:
     faces = xmage_java.Faces.load(card_store.STORE)
     (export,) = xmage_export.export_all([entry], faces, XMAGE_CARDS)
     assert export.unsupported is None
+    assert "setStartingCounters(playerA, CounterType.ENERGY, 3);" in export.body
     # Seat 1 is the active player of the setup, which XMage calls playerA.
     assert any(
         "assertPlayerCounters(playerA, CounterType.ENERGY, 3L)" in line

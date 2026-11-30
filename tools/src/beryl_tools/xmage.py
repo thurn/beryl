@@ -47,6 +47,7 @@ from .xmage_trace import (
 )
 from .xmage_java import (
     battlefield_card,
+    COUNTERS,
     EVERY_TURN,
     ORDER,
     STEPS,
@@ -349,6 +350,13 @@ class Exporter:
             life = cast(int, setup["life"])
             if life != 20:
                 self.emit(f"setLife({who}, {life});")
+            for entry in cast(list[Json], setup.get("counters", [])):
+                kind = COUNTERS.get(cast(str, entry["kind"]))
+                if kind is None:
+                    raise Unsupported(f"starting {entry['kind']} counters on a player")
+                self.emit(
+                    f"setStartingCounters({who}, CounterType.{kind}, {entry['count']});"
+                )
             for key in ("hand", "battlefield", "graveyard", "exile", "library"):
                 if key == "battlefield":
                     for index, permanent in enumerate(cast(list[Json], setup[key])):

@@ -8,6 +8,9 @@ use beryl_scenario::{Json, Scenario};
 use super::plays_alike_in_every_slot_order;
 use crate::{CARDS, derive};
 
+#[path = "../../tests/fixtures/optional_payment.rs"]
+mod optional_payment;
+
 /// The cards with a Rust body, which get no generated scenarios: none since the port to
 /// effect data.
 const CUSTOM: &[&str] = &[];
@@ -259,6 +262,76 @@ fn generated_openings_use_permissions_from_graveyard_and_exile() {
             "{source} never generated a successful cast with the permission"
         );
     }
+}
+
+#[test]
+fn generated_scenarios_pay_for_a_targeted_reflexive_ability() {
+    use beryl_engine::{CardTable, DecisionKind};
+    use beryl_scenario::{Action, P0, Pick};
+    use optional_payment::PAYER;
+
+    static TEST_CARDS: &[&CardDef] = &[&PAYER];
+    let cards = Box::leak(Box::new(CardTable::overriding(&CARDS, TEST_CARDS)));
+    let generated = derive::for_card_with(cards, &PAYER);
+    assert!(generated.failures.is_empty(), "{:?}", generated.failures);
+    let mut paid = false;
+    let mut declined = false;
+    let mut could_not_pay = false;
+    for scenario in &generated.scenarios {
+        let payment = scenario.actions.iter().position(|action| {
+            matches!(
+                action,
+                Action::Answer {
+                    kind: DecisionKind::YesNo,
+                    ..
+                }
+            )
+        });
+        if scenario.setup.players[P0.index()].counters.is_empty() {
+            assert!(payment.is_none(), "{}", scenario.name);
+            could_not_pay |= scenario.actions.iter().any(|action| {
+                matches!(
+                    action,
+                    Action::Answer {
+                        kind: DecisionKind::Attacker,
+                        pick: Pick::Card { .. },
+                        ..
+                    }
+                )
+            });
+            continue;
+        }
+        let Some(payment) = payment else { continue };
+        coverage::start();
+        beryl_scenario::run(cards, scenario).unwrap();
+        let hits = coverage::take();
+        let reached_reflexive = hits.contains(&address(&PAYER.front().abilities[1]));
+        match scenario.actions[payment] {
+            Action::Answer {
+                pick: Pick::Yes, ..
+            } => {
+                assert!(reached_reflexive, "{}", scenario.name);
+                paid |= scenario.actions[payment + 1..].iter().any(|action| {
+                    matches!(
+                        action,
+                        Action::Answer {
+                            kind: DecisionKind::Target,
+                            ..
+                        }
+                    )
+                });
+            }
+            Action::Answer { pick: Pick::No, .. } => {
+                assert!(!reached_reflexive, "{}", scenario.name);
+                declined = true;
+            }
+            _ => unreachable!("a payment is answered with yes or no"),
+        }
+    }
+    assert!(
+        paid && declined && could_not_pay,
+        "paid: {paid}, declined: {declined}, could not pay: {could_not_pay}"
+    );
 }
 
 /// The abilities and casting options of `def`'s faces, each named for a report, with the

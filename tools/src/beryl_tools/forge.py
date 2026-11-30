@@ -164,6 +164,14 @@ def state_text(
     ]
     for seat, player in enumerate(players):
         lines.append(f"p{seat}life={player['life']}")
+        counters = []
+        for entry in cast(list[JsonObject], player.get("counters", [])):
+            kind = COUNTERS.get(cast(str, entry["kind"]))
+            if kind is None:
+                raise Unsupported(f"starting {entry['kind']} counters on a player")
+            counters.append(f"{kind}={entry['count']}")
+        if counters:
+            lines.append(f"p{seat}counters={','.join(counters)}")
         for zone in ("hand", "graveyard", "exile", "library"):
             # GameState lists every zone top first, as the dump does.
             names = cast(list[str], player[zone])

@@ -6,10 +6,14 @@ use beryl_cards::props::Prop;
 use beryl_cards::{CARDS, names};
 use beryl_engine::card::{Part, Place, Purpose, Shape};
 use beryl_engine::layout::Queue;
+use beryl_engine::state::Pending;
 use beryl_engine::{
-    Bitboard, Candidates, Decision, DecisionKind, GameTable, Layout, Opt, Scratch, Seat, State,
-    Zone, ZoneKey, view,
+    Bitboard, Candidates, CardTable, Decision, DecisionKind, GameTable, Layout, Opt, Scratch, Seat,
+    State, Zone, ZoneKey, view,
 };
+#[path = "fixtures/optional_payment.rs"]
+mod optional_payment;
+
 use beryl_scenario::prelude::{ME, P0, P1, Resolve, THEM, TurnStep, advance_to, stack};
 use beryl_scenario::{Action, DecisionVisitor, Pick, Scenario, visit_with_layout};
 
@@ -88,19 +92,20 @@ fn every_decision_says_a_prompt_its_shape_and_part_allow() {
             let mut check = CheckPrompt {
                 card,
                 scenario: scenario.name,
-                prev_yes_no: false,
-                previous_hand: None,
+                ..CheckPrompt::default()
             };
             visit_with_layout(&CARDS, scenario, &mut check).unwrap_or_else(|e| panic!("{e}"));
         }
     }
 }
 
+#[derive(Default)]
 struct CheckPrompt<'a> {
     card: &'a str,
     scenario: &'a str,
     prev_yes_no: bool,
     previous_hand: Option<(Seat, u32)>,
+    prev_resolving: bool,
 }
 
 impl DecisionVisitor for CheckPrompt<'_> {
@@ -110,6 +115,7 @@ impl DecisionVisitor for CheckPrompt<'_> {
             scenario,
             prev_yes_no,
             previous_hand,
+            prev_resolving,
         } = self;
         let at = format!("{card} / {scenario}: {d:?}");
         let (shape, part) = (d.prompt.shape(), d.prompt.part);
@@ -124,7 +130,13 @@ impl DecisionVisitor for CheckPrompt<'_> {
         // UI Conventions, exception 3 ("No question before a choice"): a standalone yes/no
         // ("may") must not be followed directly by a choice that the same ability makes
         // (`Search` is excluded here because declining to search skips the shuffle).
+        // A trigger's targets are announced after the ability that asked for payment
+        // finishes resolving. The target belongs to the new stack entry.
+        let announces_trigger = *prev_resolving
+            && d.prompt.purpose == Purpose::Target
+            && matches!(state.pending(), Pending::Casting(c) if c.triggered());
         if *prev_yes_no
+            && !announces_trigger
             && d.prompt.purpose != Purpose::Mulligan
             && d.prompt.purpose != Purpose::Search
             && !drew_before_discard
@@ -134,6 +146,7 @@ impl DecisionVisitor for CheckPrompt<'_> {
         }
         *prev_yes_no = d.kind == DecisionKind::YesNo && shape == Shape::YesNo;
         *previous_hand = (*prev_yes_no).then_some((d.player, hand_count));
+        *prev_resolving = matches!(state.pending(), Pending::Resolving(_));
         // Each part belongs to the shapes whose runs have it.
         let fits = match part {
             Part::Pick => !matches!(shape, Shape::Split),
@@ -167,6 +180,82 @@ impl DecisionVisitor for CheckPrompt<'_> {
             assert_ne!(d.prompt.places[0], Place::None, "{at}");
         }
     }
+}
+
+#[test]
+fn payment_precedes_the_target_of_a_new_reflexive_ability() {
+    use beryl_card::CounterKind;
+    use beryl_scenario::Counters;
+    use optional_payment::{PAYER, PAYER_NAME};
+
+    const SCENARIO: Scenario =
+        Scenario::new("Pay energy, then choose the reflexive ability's target")
+            .at(1, P0, TurnStep::BeginningOfCombat)
+            .battlefield(P0, &[PAYER_NAME])
+            .battlefield(P1, &[Prop::Vanilla, Prop::Flier])
+            .player_counters(
+                P0,
+                &[Counters {
+                    kind: CounterKind::Energy,
+                    count: 3,
+                }],
+            )
+            .actions(&[
+                ME.attacks_with(PAYER_NAME),
+                Resolve,
+                ME.yes(),
+                ME.targets(Prop::Vanilla),
+                Resolve,
+                ME.player_counters(CounterKind::Energy, 0),
+                THEM.counters(Prop::Vanilla, CounterKind::PlusOne, 1),
+            ]);
+    check_fixture(&PAYER, &SCENARIO);
+}
+
+#[test]
+#[should_panic(expected = "yes/no question followed directly by a choice")]
+fn a_foldable_choice_in_the_same_resolution_is_rejected() {
+    use beryl_card::prelude::*;
+    const CHOOSER_NAME: &str = "Test Optional Choice";
+    static CHOOSER: CardDef = Face::EMPTY
+        .named(CHOOSER_NAME)
+        .types(Types::ARTIFACT)
+        .abilities(&[Ability::activated(Cost::NONE).effect(&may(
+            you(),
+            &sequence(&[
+                choose(
+                    you(),
+                    permanents(Filter::Types(Types::CREATURE)),
+                    Prompt::new(Purpose::Choose).most(1),
+                ),
+                Effect::Tap(those()),
+            ]),
+        ))])
+        .card();
+
+    const SCENARIO: Scenario =
+        Scenario::new("A standalone may asks who to tap in the same resolution")
+            .battlefield(P0, &[CHOOSER_NAME, Prop::Vanilla, Prop::Flier])
+            .actions(&[
+                Action::activate(P0, CHOOSER_NAME, 0),
+                Resolve,
+                ME.yes(),
+                ME.picks(Prop::Vanilla),
+            ]);
+    check_fixture(&CHOOSER, &SCENARIO);
+}
+
+fn check_fixture(def: &'static beryl_card::CardDef, scenario: &Scenario) {
+    let cards = Box::leak(Box::new(CardTable::overriding(
+        &CARDS,
+        Vec::leak(vec![def]),
+    )));
+    let mut check = CheckPrompt {
+        card: def.name,
+        scenario: scenario.name,
+        ..CheckPrompt::default()
+    };
+    visit_with_layout(cards, scenario, &mut check).unwrap_or_else(|e| panic!("{e}"));
 }
 
 #[test]

@@ -326,6 +326,7 @@ pub(super) fn start(def: &'static CardDef, place: Place, witness: Option<&Witnes
     scenario.setup.players = [
         PlayerSetup {
             life: 20,
+            counters: &[],
             hand: leak(hand),
             battlefield: &[],
             permanents: leak(battlefield),
@@ -337,6 +338,7 @@ pub(super) fn start(def: &'static CardDef, place: Place, witness: Option<&Witnes
         },
         PlayerSetup {
             life: 20,
+            counters: &[],
             hand: leak(without(OPPONENT_HAND, card)),
             battlefield: &[],
             permanents: leak(opponent),

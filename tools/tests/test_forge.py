@@ -71,8 +71,13 @@ def test_counter_assertion_is_exported(kind: str, oracle_kind: str) -> None:
     )
 
 
-def test_player_counter_assertion_is_exported_for_the_correct_seat() -> None:
+def test_player_counters_are_set_up_and_asserted_for_the_correct_seat() -> None:
     entry = dumped()[2]
+    player = cast(list[Json], cast(Json, entry["setup"])["players"])[1]
+    player["counters"] = [
+        {"kind": "Energy", "count": 3},
+        {"kind": "Experience", "count": 2},
+    ]
     actions = cast(list[Json], entry["actions"])
     action = next(
         a
@@ -87,6 +92,9 @@ def test_player_counter_assertion_is_exported_for_the_correct_seat() -> None:
     }
     scenarios, skipped = forge.export([entry], card_store.STORE)
     assert skipped == []
+    state = lines(scenarios[0]["state"])
+    assert state["p1counters"] == "ENERGY=3,EXPERIENCE=2"
+    assert "p0counters" not in state
     assert {
         "op": "assert",
         "assertion": {

@@ -140,13 +140,22 @@ fn table(cards: &'static CardTable, scenario: &Scenario) -> Result<GameTable, Fa
             .map(|&name| (1, name))
             .collect::<Vec<_>>()
     });
-    GameTable::with_sideboards(
+    let mut table = GameTable::with_sideboards(
         format,
         cards,
         decks.each_ref().map(Vec::as_slice),
         sideboards.each_ref().map(Vec::as_slice),
     )
-    .map_err(|error| setup_failure(scenario, format!("{error:?}")))
+    .map_err(|error| setup_failure(scenario, format!("{error:?}")))?;
+    if scenario
+        .setup
+        .players
+        .iter()
+        .any(|p| !p.counters.is_empty())
+    {
+        table.enable_starting_player_counters();
+    }
+    Ok(table)
 }
 
 fn player_owned_cards(p: &PlayerSetup) -> impl Iterator<Item = &'static str> + '_ {
@@ -194,6 +203,12 @@ fn arrange<L: Layout>(
     let full = |_| setup_failure(scenario, "a zone is full".to_string());
     for (p, player) in Seat::BOTH.into_iter().zip(&setup.players) {
         s.board().set_life(p, L::Life::from(player.life));
+        for counter in player.counters {
+            s.add_player_counters(p, counter.kind, L::Count::from(counter.count))
+                .map_err(|_| {
+                    setup_failure(scenario, "starting player counters do not fit".into())
+                })?;
+        }
         for &name in player.hand {
             let slot = library_slot(&s, t, p, name);
             if shared {

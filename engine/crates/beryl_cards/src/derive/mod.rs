@@ -28,9 +28,9 @@
 use std::collections::{BTreeSet, VecDeque};
 use std::sync::OnceLock;
 
-use beryl_engine::DecisionKind;
 use beryl_engine::card::{Behavior, CardDef};
-use beryl_scenario::{Action, Scenario};
+use beryl_engine::{CardTable, DecisionKind};
+use beryl_scenario::{Action, Counters, Scenario};
 
 use crate::CARDS;
 
@@ -157,13 +157,19 @@ fn positions(
 
 /// `def`'s generated scenarios.
 pub fn for_card(def: &'static CardDef) -> Generated {
+    for_card_with(&CARDS, def)
+}
+
+pub(super) fn for_card_with(cards: &'static CardTable, def: &'static CardDef) -> Generated {
     let mut generated = Generated {
         scenarios: Vec::new(),
         failures: Vec::new(),
         cut: 0,
     };
     let mut generator = Generator {
+        cards,
         def,
+        counters: recipe::counter_payment_setup(def),
         generated: &mut generated,
     };
     let witnesses = witnesses(def);
@@ -177,7 +183,7 @@ pub fn for_card(def: &'static CardDef) -> Generated {
             Some(w) => format!("{} {}", place.words(), w.words),
             None => place.words(),
         };
-        for (label, stimuli) in openings(def, place, &start, prelude, &preamble) {
+        for (label, stimuli) in openings(cards, def, place, &start, prelude, &preamble) {
             let label = format!("{label} {words}");
             if generator.opening(place, &start, prelude, &label, &stimuli, &mut seen) {
                 break;
@@ -200,7 +206,7 @@ pub fn for_card(def: &'static CardDef) -> Generated {
             continue;
         };
         let mut seen = BTreeSet::new();
-        for (label, stimuli) in openings(def, place, &start, &[], &preamble(def, place)) {
+        for (label, stimuli) in openings(cards, def, place, &start, &[], &preamble(def, place)) {
             let label = format!("{label} {} with filter partners", place.words());
             generator.opening(place, &start, &[], &label, &stimuli, &mut seen);
         }
@@ -209,7 +215,9 @@ pub fn for_card(def: &'static CardDef) -> Generated {
 }
 
 struct Generator<'a> {
+    cards: &'static CardTable,
     def: &'static CardDef,
+    counters: [&'static [Counters]; 2],
     generated: &'a mut Generated,
 }
 
@@ -225,10 +233,39 @@ impl Generator<'_> {
         stimuli: &[play::Stimulus],
         seen: &mut BTreeSet<String>,
     ) -> bool {
+        if self.play_opening(place, start, prelude, label, stimuli, seen) {
+            return true;
+        }
+        if matches!(place, Place::Mana(..)) || self.counters.iter().all(|c| c.is_empty()) {
+            return false;
+        }
+        let mut start = *start;
+        for (setup, counters) in start.setup.players.iter_mut().zip(self.counters) {
+            setup.counters = counters;
+        }
+        self.play_opening(
+            place,
+            &start,
+            prelude,
+            &format!("{label} with player counters"),
+            stimuli,
+            seen,
+        )
+    }
+
+    fn play_opening(
+        &mut self,
+        place: Place,
+        start: &Scenario,
+        prelude: &[Action],
+        label: &str,
+        stimuli: &[play::Stimulus],
+        seen: &mut BTreeSet<String>,
+    ) -> bool {
         // The runs still to play, each a walk to go on with and the answer it is to give
         // the question it stopped at, and the answers some run gave or will give.
         let mut pending: VecDeque<(Walk, Option<usize>)> = VecDeque::new();
-        match Walk::new(start, prelude) {
+        match Walk::new(self.cards, start, prelude) {
             Ok(first) => pending.push_back((first, None)),
             Err(e) => self.generated.failures.push(format!("{label}: {e}")),
         }

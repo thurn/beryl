@@ -299,6 +299,23 @@ pub fn setup_source(scenario: &Scenario) -> String {
         if player.life != 20 {
             let _ = writeln!(text, "    .life(P{p}, {})", player.life);
         }
+        if !player.counters.is_empty() {
+            let counters: Vec<String> = player
+                .counters
+                .iter()
+                .map(|c| {
+                    format!(
+                        "Counters {{ kind: CounterKind::{:?}, count: {} }}",
+                        c.kind, c.count
+                    )
+                })
+                .collect();
+            let _ = writeln!(
+                text,
+                "    .player_counters(P{p}, &[{}])",
+                counters.join(", ")
+            );
+        }
         if !player.battlefield.is_empty() {
             let _ = writeln!(text, "    .battlefield(P{p}, &{:?})", player.battlefield);
         }

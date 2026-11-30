@@ -125,6 +125,8 @@ struct SharedSetupDef {
 #[serde(remote = "PlayerSetup")]
 struct PlayerSetupDef {
     life: i16,
+    #[serde(skip_serializing_if = "slice_is_empty", serialize_with = "list")]
+    counters: &'static [Counters],
     hand: &'static [&'static str],
     /// The plain permanents and the others together, as one list.
     #[serde(getter = "all_permanents", serialize_with = "permanent_list")]

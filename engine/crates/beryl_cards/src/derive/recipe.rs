@@ -1,13 +1,15 @@
 //! Starting positions and game actions that exercise a card's abilities. Recipes change
 //! only their own starting positions, so ordinary openings keep their original setup.
 
+use std::cell::RefCell;
+
 use beryl_card::{
     Ability, AbilityKind, Amount, Behavior, CardDef, CastNumber, Comparison, Condition,
     CounterKind, Designation, Effect, Filter, Governed, Modification, Node, Objects, Players,
     Replaced, Rewrite, Seat, Subject, TargetKind, Trigger, TriggerEvent,
 };
 use beryl_engine::{TurnStep, Zone};
-use beryl_scenario::{P0, P1};
+use beryl_scenario::{Counters, P0, P1};
 
 use super::position::Place;
 
@@ -69,6 +71,43 @@ fn players(whose: Players) -> &'static [Seat] {
 
 fn on(event: Trigger, recipe: impl Fn(Seat) -> Recipe) -> Vec<Recipe> {
     players(event.whose).iter().copied().map(recipe).collect()
+}
+
+/// Give each possible payer enough of each kind for the largest optional payment
+/// the card can ask for. Other openings start with no counters, so a card that
+/// earns counters or skips an unaffordable payment can also show that path.
+pub(super) fn counter_payment_setup(def: &CardDef) -> [&'static [Counters]; 2] {
+    let counts = RefCell::new([Vec::<Counters>::new(), Vec::new()]);
+    for ability in def
+        .faces
+        .iter()
+        .flat_map(|f| f.abilities.iter().chain(f.grants))
+    {
+        if let Behavior::Data(effect) = ability.body() {
+            effect.any(&|instruction| {
+                if let Effect::MayPayCounters {
+                    player,
+                    kind,
+                    count,
+                } = *instruction
+                    && count > 0
+                {
+                    for &player in players(player) {
+                        let counters = &mut counts.borrow_mut()[player.index()];
+                        if let Some(existing) = counters.iter_mut().find(|c| c.kind == kind) {
+                            existing.count = existing.count.max(count);
+                        } else {
+                            counters.push(Counters { kind, count });
+                        }
+                    }
+                }
+                false
+            });
+        }
+    }
+    counts
+        .into_inner()
+        .map(|c| if c.is_empty() { &[][..] } else { &*c.leak() })
 }
 
 /// Exhaustive so a new trigger event must say how to produce it.

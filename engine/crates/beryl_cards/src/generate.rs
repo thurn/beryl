@@ -292,6 +292,7 @@ fn player(rng: &mut SplitMix64, pools: &Pools) -> PlayerSetup {
     let graveyard = pools.cards.some(rng, buried);
     PlayerSetup {
         life: 20,
+        counters: &[],
         hand: leak(hand),
         battlefield: &[],
         permanents: leak(battlefield),
