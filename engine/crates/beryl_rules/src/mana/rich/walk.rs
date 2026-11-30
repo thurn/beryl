@@ -214,8 +214,14 @@ impl<'a, L: Layout> Walk<'a, L> {
         let fr = &self.free[pos - rem_len - classes.len()];
         let avail = self.free_avail(fr, ch);
         let remaining = remaining - u64::from(avail) * fr.most;
+        // Every free group makes some mana. Skip the tap counts the next walk would
+        // reject before checking payment, even if every later source made its maximum.
+        let min_taps = self
+            .total
+            .saturating_sub(have_max + remaining)
+            .div_ceil(fr.most);
         let max_taps = u64::from(avail).min(self.total - must);
-        for n in 0..=max_taps {
+        for n in min_taps..=max_taps {
             let n_u8 = u8::try_from(n).expect("fits u8");
             let more = choose_outcomes(self.sources, fr, 0, n_u8, ch, &mut |ch| {
                 self.walk(

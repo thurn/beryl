@@ -1265,5 +1265,10 @@
     "label": "Ignite distinguishes waiting for a shared build from waiting for occupied output directories, saving delivery reviews from reconstructing build dependencies in worker transcripts.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Rich mana payment skips tap counts that cannot make enough mana before enumerating their color choices.",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]
