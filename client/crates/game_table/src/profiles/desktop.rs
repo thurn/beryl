@@ -86,6 +86,7 @@ pub(super) fn tray(
             stack_side: data.stack_side,
         },
         second: None,
+        pick: None,
         most: data.most,
         least: data.least,
         gap: data.gap,

@@ -566,11 +566,14 @@ impl Table {
             else {
                 continue;
             };
-            // A prompt that holds a library's top card in a tray of boxes is a scry or a surveil.
+            // A pick or a boxed tray that holds the library's top card lights the pile.
             if zone == ZoneName::Library {
                 let scrying = self.in_tray(slot)
                     && self.held.as_ref().is_some_and(|held| {
-                        matches!(held.kind, TrayKind::Boxes | TrayKind::SingleBox)
+                        matches!(
+                            held.kind,
+                            TrayKind::Boxes | TrayKind::SingleBox | TrayKind::Pick
+                        )
                     });
                 let which = usize::from(side == Some(Side::Opponent));
                 let card = builder.card();

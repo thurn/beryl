@@ -29,6 +29,7 @@ use super::Camera;
 use kit_base::data::Card;
 use kit_base::data::profiles::TrayTuning;
 use kit_base::pose::Pose;
+use kit_space::arrange::Grid;
 use kit_space::arrange::screen::{FanShape, ScreenFit, ScreenGroup, ScreenLayout, ScreenView};
 use kit_ui::input::{Rect, Size};
 
@@ -50,6 +51,8 @@ pub struct TraySpace {
     /// the first (the web's `TraySpace.second`): a phone is too narrow for two boxes side by
     /// side. None on the desktop.
     pub second: Option<Second>,
+    /// A separate band for picks that fit in one full-size row.
+    pub(crate) pick: Option<Rect>,
     /// The widest and the narrowest a card is drawn.
     pub most: f32,
     pub least: f32,
@@ -107,6 +110,8 @@ pub enum TrayKind {
     /// Each pile in a box of its own, side by side (one pile lays out in unboxed rows).
     #[default]
     Boxes,
+    /// A single row or grid of cards the player can pick.
+    Pick,
     /// One pile in a single centred box (a split whose other pile is closed and empty).
     SingleBox,
     /// The first pile's cards picked out of the second's, which stay in the library: every card
@@ -233,9 +238,9 @@ impl TraySpace {
 }
 
 /// One pile of cards centred in the tray band.
-fn rows(count: usize, space: &TraySpace, span: (f32, f32)) -> Laid {
+fn rows(count: usize, space: &TraySpace, band: Rect) -> Laid {
     let mut laid = Laid::of(Vec::with_capacity(count), Vec::new());
-    laid.grid(space.fit().rows(count, space.region(span)));
+    laid.grid(space.fit().rows(count, band));
     laid
 }
 
@@ -326,7 +331,7 @@ fn laid_piles(
     boxed_single: bool,
 ) -> Laid {
     if counts.len() == 1 && !boxed_single {
-        return rows(counts[0], space, span);
+        return rows(counts[0], space, space.region(span));
     }
     let total = counts.iter().sum();
     let groups: Vec<_> = counts
@@ -357,10 +362,20 @@ fn laid_out(held: &Held, mut space: TraySpace, size: Size) -> Laid {
     space.grid_target *= per_point;
     let space = &space;
     let span = across(space, stage_width);
-    let mut laid = match &held.kind {
-        TrayKind::PutBack if held.piles.len() == 2 => put_back(held, space, span),
-        TrayKind::Fan { order } => fan(&held.piles, order, space, span),
-        kind => {
+    let mut laid = match (&held.kind, held.piles.as_slice()) {
+        (TrayKind::Pick, [cards]) => {
+            let band = space.pick.filter(|band| {
+                cards.len() <= Grid::fitting_columns(band.width, space.most, space.gap)
+            });
+            rows(
+                cards.len(),
+                space,
+                band.unwrap_or_else(|| space.region(span)),
+            )
+        }
+        (TrayKind::PutBack, [_, _]) => put_back(held, space, span),
+        (TrayKind::Fan { order }, _) => fan(&held.piles, order, space, span),
+        (kind, _) => {
             let counts: Vec<usize> = held.piles.iter().map(Vec::len).collect();
             let boxed = *kind == TrayKind::SingleBox;
             laid_piles(&counts, &held.rooms, space, span, boxed)

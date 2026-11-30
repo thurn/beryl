@@ -59,6 +59,7 @@ pub fn ordered_cards(prompt: &PromptView) -> Option<&[ObjectId]> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
     Boxes,
+    Pick,
     SingleBox,
     Fan,
     PutBack,
@@ -99,19 +100,19 @@ impl<'a> Piles<'a> {
         if !on_table(prompt) {
             return None;
         }
-        let one = |cards: &'a [ObjectId]| Self {
+        let one = |cards: &'a [ObjectId], kind| Self {
             cards: [cards, &[]],
             rooms: [None; 2],
             indices: [0, 1],
             count: 1,
-            kind: Kind::Boxes,
+            kind,
         };
         let closed_empty = |pile: &Pile| pile.closed && pile.cards.is_empty();
         match &prompt.body {
-            ShapeBody::Pick { tray, .. } if !tray.is_empty() => Some(one(tray)),
-            ShapeBody::YesNo { about, .. } if !about.is_empty() => Some(one(about)),
+            ShapeBody::Pick { tray, .. } if !tray.is_empty() => Some(one(tray, Kind::Pick)),
+            ShapeBody::YesNo { about, .. } if !about.is_empty() => Some(one(about, Kind::Boxes)),
             ShapeBody::Mode { about, .. } if !about.is_empty() && ways(prompt).next().is_none() => {
-                Some(one(about))
+                Some(one(about, Kind::Boxes))
             }
             ShapeBody::Split { piles } => match &piles[..] {
                 [first, second] if closed_empty(first) || closed_empty(second) => {
@@ -155,6 +156,7 @@ impl<'a> Piles<'a> {
         let piles = &self.cards[..self.count];
         let kind = match self.kind {
             Kind::Boxes => TrayKind::Boxes,
+            Kind::Pick => TrayKind::Pick,
             Kind::SingleBox => TrayKind::SingleBox,
             Kind::PutBack => TrayKind::PutBack,
             Kind::Fan => {

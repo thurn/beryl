@@ -328,9 +328,9 @@ fn opponent_hand(window: Window, bands: &TableBands, data: Banded, card: Card) -
 /// as tall as the window), as the web's `phoneTray` gives it: across the column, over the
 /// opponent's rows, and the second of two piles over the viewer's own, clear of the row of
 /// buttons the prompt stands over the viewer's strip (`prompts::bar`), so that the middle band
-/// and the phase in it stay clear. Its
-/// cards are at most as wide as a card of the hand, and keep `least_step` apart, as the stack's
-/// items do, so that each card beneath keeps a square of the touch target uncovered.
+/// and the phase in it stay clear. Single-row picks in portrait use the centre of the safe area
+/// between the phase icon and the prompt controls. Cards are at most as wide as a card of the
+/// hand. They keep `least_step` apart so each card beneath keeps a touch target uncovered.
 pub(super) fn tray_in(
     (window, profile): (Window, &ProfileData),
     bands: &TableBands,
@@ -341,7 +341,8 @@ pub(super) fn tray_in(
     let shape = data.tray;
     // The phase button under the menu (`phase.icon`) stands at the column's right end, over
     // the opponent's rows, so the cards held up there keep left of it.
-    let phase = profile.slots.get(&SlotName::PhaseIcon).map_or(0.0, |spec| {
+    let phase_slot = profile.slots.get(&SlotName::PhaseIcon);
+    let phase = phase_slot.map_or(0.0, |spec| {
         spec.max_width.unwrap_or(0.0) + spec.inset[1] + shape.gap
     });
     let top = bands.opponent_back.top + shape.inset;
@@ -358,6 +359,30 @@ pub(super) fn tray_in(
     } else {
         (dock - button / 2.0 - gap, 0.0)
     };
+    let pick = (window.size.width <= window.size.height).then(|| {
+        let top = phase_slot.map_or(top, |spec| {
+            let bottom =
+                bands.opponent_strip.bottom() + spec.inset[0] + spec.max_height.unwrap_or(0.0);
+            top.max(bottom + shape.gap)
+        });
+        let safe = window.safe_area;
+        let middle = f32::midpoint(safe.top, window.size.height - safe.bottom);
+        let half = (middle - top).min(buttons - middle);
+        let card_height = shape.most / ratio(card);
+        // Keep equal room above and below the safe area's centre. On a short display, use
+        // the full space between controls if that gives a card more room.
+        let band = if 2.0 * half >= card_height {
+            Band::between(middle - half, middle + half)
+        } else {
+            Band::between(top, buttons)
+        };
+        Rect {
+            x: bands.left,
+            y: band.top,
+            width: (bands.right - bands.left).max(0.0),
+            height: band.height.max(0.0),
+        }
+    });
     TraySpace {
         stage_height: window.size.height,
         y: top,
@@ -370,6 +395,7 @@ pub(super) fn tray_in(
             y: foot,
             height: buttons - foot,
         }),
+        pick,
         most: shape.most,
         least: shape.least,
         gap: shape.gap,

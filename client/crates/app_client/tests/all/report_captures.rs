@@ -1,8 +1,9 @@
 //! Moments of games that players saved with the app's bug button, replayed from their capture
 //! stories under `game_table/stories`, each checked for what the player reported. The generic
-//! interface checks cannot express these observations, including card grouping and contrast.
+//! interface checks cannot assert these properties, including card grouping, row alignment,
+//! and text contrast.
 
-use app_client::driver::{Page, Recording};
+use app_client::driver::{Duration, Moment, Page, Recording};
 use beryl_protocol::protocol::{RowName, Side, ZoneName};
 use beryl_protocol::testing::ScriptBuilder;
 use game_probe::story::{Body, Story};
@@ -28,18 +29,32 @@ fn captured(name: &str) -> Page {
     };
     let mut page = Page::in_window(
         crate::test_data::data(),
-        Recording(capture.messages.clone()).into(),
+        Recording(capture.messages).into(),
         capture.seat,
         Window {
             size,
             scale: capture.scale,
+            safe_area: story.safe_area.unwrap_or_default(),
             ..Window::default()
         },
     )
     .unwrap();
-    let at = format!("{}ms", capture.at / 1_000_000);
-    page.seek(&at.parse().unwrap()).unwrap();
+    page.seek(&Moment::At(Duration(capture.at))).unwrap();
     page
+}
+
+#[test]
+fn the_pick_centres_its_cards_in_the_safe_area() {
+    let mut page = captured("telling-time-phone-pick");
+    let first = page.find("card \"Memory Lapse\" #54").rect;
+    let last = page.find("card \"Crystal Spray\" #52").rect;
+    let centre_x = f32::midpoint(first.x, last.x + last.width);
+    let top = first.y.min(last.y);
+    let bottom = (first.y + first.height).max(last.y + last.height);
+    let centre_y = f32::midpoint(top, bottom);
+    // The reported 393×852 window has a 59-point top inset and a 34-point bottom inset.
+    assert!((centre_x - 196.5).abs() <= 1.0, "row centre x = {centre_x}");
+    assert!((centre_y - 438.5).abs() <= 1.0, "row centre y = {centre_y}");
 }
 
 /// The span from left to right of each card `frame` draws in the player's creatures row, from
