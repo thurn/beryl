@@ -13,6 +13,13 @@
       "Acidic Sliver: all Slivers have \" {2} , Sacrifice ~ : [-~-] {+it+} deals 2 damage to any target . \""
     ]
   },
+  "Agatha's Soul Cauldron": {
+    "reason": "wording",
+    "note": "The target is `TargetKind::GraveyardCard`, so it targets a card in a graveyard even though the renderer omits \"from a graveyard\" when the filter is `Filter::Any`.",
+    "diff": [
+      "Agatha's Soul Cauldron: {T} : exile target card [-from a graveyard-] . when a creature card is exiled this way , put a +1/+1 counter on target creature you control ."
+    ]
+  },
   "Animate Dead": {
     "reason": "wording",
     "note": "The renderer names the Aura where Oracle says \"it\" for the same object, ends the quoted granted ability without its period and puts it before the next sentence, and splits \"return ... and attach this Aura to it\" into two sentences. Same instructions in the same order.",
@@ -42,6 +49,13 @@
       "Blood Artist: whenever [-~ or another-] {+a+} creature dies , target player loses 1 life and you gain 1 life ."
     ]
   },
+  "Blood Moon": {
+    "reason": "wording",
+    "note": "\"Nonbasic lands are Mountains\" and \"all nonbasic lands are Mountains\" say the same set: every nonbasic land on the battlefield. The renderer names a static ability's set over all permanents with \"all\".",
+    "diff": [
+      "Blood Moon: {+all+} nonbasic lands are Mountains ."
+    ]
+  },
   "Bloodghast": {
     "reason": "wording",
     "note": "\"Landfall\" is an ability word with no rules meaning (CR 207.2c), so the renderer leaves it out. \"As long as an opponent has 10 or less life\" is said as \"as long as each opponent's life total is at most 10\", with the condition ahead of the clause: the same in a two-player game, where there is one opponent.",
@@ -50,11 +64,33 @@
       "Bloodghast: [-landfall —-] whenever a land you control enters , you may return ~ from your graveyard to the battlefield ."
     ]
   },
+  "Brisela, Voice of Nightmares": {
+    "reason": "wording",
+    "note": "The renderer says \"each opponent\" where Oracle says \"your opponents\" for the same players.",
+    "diff": [
+      "Brisela, Voice of Nightmares: [-your opponents-] {+each opponent+} can't cast spells with mana value 3 or less ."
+    ]
+  },
+  "Bruna, the Fading Light": {
+    "reason": "wording",
+    "note": "Oracle prints the cast trigger before the \"Flying, vigilance\" line; the renderer prints keywords first. The trigger's text is the same.",
+    "diff": [
+      "Bruna, the Fading Light: [-when you cast ~ , you may return target Angel or Human creature card from your graveyard to the battlefield .-]",
+      "Bruna, the Fading Light: {+when you cast ~ , you may return target Angel or Human creature card from your graveyard to the battlefield .+}"
+    ]
+  },
   "Cerebral Vortex": {
     "reason": "wording",
     "note": "Oracle says \"deals damage to that player equal to the number of cards they've drawn this turn\"; the renderer moves \"to that player\" to the end and says \"that player drew\" for \"they've drawn\". Same recipient and same count, and the draw and the damage are one spell's two instructions.",
     "diff": [
       "Cerebral Vortex: target player draws two cards [-, then-] {+.+} ~ deals damage [-to that player-] equal to the number of cards [-they've drawn-] {+that player drew+} this turn {+to that player+} ."
+    ]
+  },
+  "Chains of Mephistopheles": {
+    "reason": "wording",
+    "note": "\"If you do\" is the renderer's wording for a condition on whether the instruction before it did anything, here the drawing player's discard: the same as \"if the player discards a card this way\". \"Otherwise\" is \"if the player doesn't discard a card this way\", and \"that player\" is \"they\".",
+    "diff": [
+      "Chains of Mephistopheles: if a player would draw a card except the first one they draw in each of their draw steps , that player discards a card instead . if [-the-] {+you do , that+} player [-discards a card this way , they draw-] {+draws+} a card . [-if the-] {+otherwise , that+} player [-doesn't discard a card this way , they mill-] {+mills+} a card ."
     ]
   },
   "Charge": {
@@ -92,18 +128,27 @@
       "Delver of Secrets: at the beginning of your upkeep , look at the top card of your library . you may reveal [-that card-] {+it+} . if {+it's+} an instant or sorcery card [-is revealed this way-] , transform ~ ."
     ]
   },
+  "Dragon's Rage Channeler": {
+    "reason": "wording",
+    "note": "Delirium is an ability word with no rules meaning. The renderer prints the same four-type condition once for the stat bonus and flying, and once for the attack requirement.",
+    "diff": [
+      "Dragon's Rage Channeler: [-delirium —-] as long as [-there are four or more-] {+the number of+} card types among cards in your graveyard {+is at least 4+} , ~ gets +2/+2 [-,-] {+and+} has flying [-, and attacks each combat if able-] .",
+      "Dragon's Rage Channeler: {+as long as the number of card types among cards in your graveyard is at least 4 , ~ attacks each combat if able .+}"
+    ]
+  },
+  "Dress Down": {
+    "reason": "wording",
+    "note": "\"Creatures\" and \"all creatures\" name the same set, every creature on the battlefield; Humility's text says \"All creatures\" for the same definition. \"The end step\" and \"each end step\" both mean every player's end step, which is what the trigger waits for.",
+    "diff": [
+      "Dress Down: {+all+} creatures lose all abilities .",
+      "Dress Down: at the beginning of [-the-] {+each+} end step , sacrifice ~ ."
+    ]
+  },
   "Elite Spellbinder": {
     "reason": "wording",
     "note": "The definition chooses a nonland card in the hand it looked at and exiles it, which is what \"you may exile a nonland card from it\" does; the renderer writes the choice and the exile as two sentences.",
     "diff": [
       "Elite Spellbinder: when ~ enters , look at target opponent's hand . you may [-exile-] {+choose+} a nonland card [-from-] {+in that player's hand . exile+} it . for as long as that card remains exiled , its owner may play it . a spell cast this way costs {2} more to cast ."
-    ]
-  },
-  "Enchanted Evening": {
-    "reason": "wording",
-    "note": "The renderer uses singular words for the enchantment type and the permanent's other types. The effect applies to every permanent as Oracle says.",
-    "diff": [
-      "Enchanted Evening: all permanents are [-enchantments-] {+an enchantment+} in addition to [-their-] {+its+} other types ."
     ]
   },
   "Emergent Growth": {
@@ -113,11 +158,18 @@
       "Emergent Growth: target creature gets +5/+5 until end of turn [-and-] {+. it+} must be blocked this turn if able ."
     ]
   },
-  "Guide of Souls": {
+  "Enchanted Evening": {
     "reason": "wording",
-    "note": "The two instructions put the same counters on the same target in order; the renderer writes them as separate sentences.",
+    "note": "The renderer uses singular words for the enchantment type and the permanent's other types. The effect applies to every permanent as Oracle says.",
     "diff": [
-      "Guide of Souls: whenever you attack , you may pay {E} {E} {E} . when you do , put two +1/+1 counters [-and-] {+on target attacking creature . put+} a flying counter on [-target attacking creature-] {+it+} . it becomes an Angel in addition to its other types ."
+      "Enchanted Evening: all permanents are [-enchantments-] {+an enchantment+} in addition to [-their-] {+its+} other types ."
+    ]
+  },
+  "Fiend Hunter": {
+    "reason": "wording",
+    "note": "Oracle says \"return the exiled card ... under its owner's control\"; the renderer says \"the cards exiled with this creature ... under their owners' control\". Both mean the cards the enters ability exiled, linked to this Fiend Hunter, each returned under its own owner's control.",
+    "diff": [
+      "Fiend Hunter: when ~ leaves the battlefield , return the {+cards+} exiled [-card-] {+with ~+} to the battlefield under [-its owner's-] {+their owners'+} control ."
     ]
   },
   "Gathan Raiders": {
@@ -132,6 +184,20 @@
     "note": "\"A creature you control\" and \"any creature you control on the battlefield\" name the same permanents, since a creature you control is on the battlefield. Oracle lists the two added subtypes in one phrase; the renderer says them as two exceptions. The copy is a Shapeshifter and a Rogue in addition to its other types either way.",
     "diff": [
       "Glasspool Mimic: you may have ~ enter as a copy of [-a-] {+any+} creature you control {+on the battlefield+} , except it's a Shapeshifter {+in addition to its other types and it's a+} Rogue in addition to its other types ."
+    ]
+  },
+  "Guide of Souls": {
+    "reason": "wording",
+    "note": "The two instructions put the same counters on the same target in order; the renderer writes them as separate sentences.",
+    "diff": [
+      "Guide of Souls: whenever you attack , you may pay {E} {E} {E} . when you do , put two +1/+1 counters [-and-] {+on target attacking creature . put+} a flying counter on [-target attacking creature-] {+it+} . it becomes an Angel in addition to its other types ."
+    ]
+  },
+  "Hullbreacher": {
+    "reason": "wording",
+    "note": "The renderer puts \"instead\" after what happens in place of the draw, where Oracle puts it before: \"you create a Treasure token instead\" is \"instead you create a Treasure token\".",
+    "diff": [
+      "Hullbreacher: if an opponent would draw a card except the first one they draw in each of their draw steps , [-instead-] you create a Treasure token {+instead+} ."
     ]
   },
   "Jace, Wielder of Mysteries": {
@@ -153,6 +219,14 @@
     "note": "\"Other Merfolk get +1/+1 and have islandwalk\" and \"each other Merfolk gets +1/+1 and has islandwalk\" name the same permanents: every Merfolk on the battlefield but the Lord. The renderer says a set of permanents in the singular with \"each\".",
     "diff": [
       "Lord of Atlantis: {+each+} other Merfolk [-get-] {+gets+} +1/+1 and [-have-] {+has+} islandwalk ."
+    ]
+  },
+  "Lurrus of the Dream-Den": {
+    "reason": "wording",
+    "note": "Oracle prints the companion ability before the \"Lifelink\" line; the renderer prints keywords first. The ability text is the same.",
+    "diff": [
+      "Lurrus of the Dream-Den: {+lifelink+}",
+      "Lurrus of the Dream-Den: [-lifelink-]"
     ]
   },
   "Malcolm, Alluring Scoundrel": {
@@ -181,6 +255,27 @@
     "note": "A static ability on a permanent applies only while that permanent is on the battlefield (CR 611.3b), so \"As long as ~ is on the battlefield, it has...\" and \"~ has...\" have the same effect.",
     "diff": [
       "Necrotic Ooze: [-as long as-] ~ [-is on the battlefield , it-] has all activated abilities of all creature cards in all graveyards ."
+    ]
+  },
+  "Night's Whisper": {
+    "reason": "wording",
+    "note": "The renderer separates the card draw and life loss into two sentences. Both instructions affect the caster and happen in the same order.",
+    "diff": [
+      "Night's Whisper: [-you-] draw two cards [-and-] {+. you+} lose 2 life ."
+    ]
+  },
+  "Notion Thief": {
+    "reason": "wording",
+    "note": "A replaced draw never happens (CR 614.6), so \"that player skips that draw and you draw a card\" instead is \"you draw a card instead\": the renderer does not name the skipped draw.",
+    "diff": [
+      "Notion Thief: if an opponent would draw a card except the first one they draw in each of their draw steps , [-instead that player skips that draw and-] you draw a card {+instead+} ."
+    ]
+  },
+  "Overlord of the Balemurk": {
+    "reason": "wording",
+    "note": "The optional choice is made after milling and returns the chosen card from its owner's graveyard to that owner's hand. The renderer separates the ordered instructions and repeats card.",
+    "diff": [
+      "Overlord of the Balemurk: whenever ~ enters or attacks , mill four cards [-, then-] {+.+} you may [-return-] {+choose+} a non-Avatar creature card or [-a-] planeswalker card [-from-] {+card in+} your graveyard {+. return it+} to [-your-] {+its owner's+} hand ."
     ]
   },
   "Reanimate": {
@@ -225,6 +320,13 @@
       "Springleaf Drum: {T} , Tap [-an untapped-] {+a+} creature [-you control-] : add one mana of any color ."
     ]
   },
+  "Stormchaser's Talent": {
+    "reason": "wording",
+    "note": "The renderer names the Class where Oracle refers to it as this Class; both identify the source of the enters trigger.",
+    "diff": [
+      "Stormchaser's Talent: when [-this Class-] {+~+} enters , create a 1/1 blue and red Otter creature token with prowess ."
+    ]
+  },
   "Swift Reconfiguration": {
     "reason": "wording",
     "note": "The Aura's one Oracle sentence is three static abilities in the definition (set types to artifact, add Vehicle, grant crew 5), each rendered as its own sentence.",
@@ -232,20 +334,6 @@
       "Swift Reconfiguration: enchanted permanent is [-a Vehicle-] {+an+} artifact [-with crew 5-] and [-it-] loses all other card types .",
       "Swift Reconfiguration: {+enchanted permanent is a Vehicle in addition to its other types .+}",
       "Swift Reconfiguration: {+enchanted permanent has crew 5 .+}"
-    ]
-  },
-  "Overlord of the Balemurk": {
-    "reason": "wording",
-    "note": "The optional choice is made after milling and returns the chosen card from its owner's graveyard to that owner's hand. The renderer separates the ordered instructions and repeats card.",
-    "diff": [
-      "Overlord of the Balemurk: whenever ~ enters or attacks , mill four cards [-, then-] {+.+} you may [-return-] {+choose+} a non-Avatar creature card or [-a-] planeswalker card [-from-] {+card in+} your graveyard {+. return it+} to [-your-] {+its owner's+} hand ."
-    ]
-  },
-  "Stormchaser's Talent": {
-    "reason": "wording",
-    "note": "The renderer names the Class where Oracle refers to it as this Class; both identify the source of the enters trigger.",
-    "diff": [
-      "Stormchaser's Talent: when [-this Class-] {+~+} enters , create a 1/1 blue and red Otter creature token with prowess ."
     ]
   },
   "The One Ring": {
@@ -278,6 +366,35 @@
       "Trinket Mage: when ~ enters , you may search your library for an artifact card with mana value 1 or less , reveal [-that card-] {+it+} , put it into your hand , then shuffle ."
     ]
   },
+  "Underworld Breach": {
+    "reason": "wording",
+    "note": "\"The end step\" and \"each end step\" both mean every player's end step, which is what the trigger waits for; Dress Down's sacrifice trigger reads the same.",
+    "diff": [
+      "Underworld Breach: at the beginning of [-the-] {+each+} end step , sacrifice ~ ."
+    ]
+  },
+  "Urborg, Tomb of Yawgmoth": {
+    "reason": "wording",
+    "note": "\"Each land is a Swamp\" and \"all lands are a Swamp\" say the same thing of every land on the battlefield; the renderer names a static ability's set over all permanents with \"all\" and a plural verb.",
+    "diff": [
+      "Urborg, Tomb of Yawgmoth: [-each land is-] {+all lands are+} a Swamp in addition to its other land types ."
+    ]
+  },
+  "Uro, Titan of Nature's Wrath": {
+    "reason": "wording",
+    "note": "Whether Uro escaped cannot change between entering and the trigger resolving, so the intervening condition gives the same result as the unless clause. The other trigger performs the same instructions in order; a card in your hand is yours, so it enters under your control, its owner.",
+    "diff": [
+      "Uro, Titan of Nature's Wrath: when ~ enters , {+if it didn't escape ,+} sacrifice [-it unless it escaped-] {+~+} .",
+      "Uro, Titan of Nature's Wrath: whenever ~ enters or attacks , you gain 3 life [-and-] {+.+} draw a card [-, then-] {+.+} you may [-put-] {+choose+} a land card [-from-] {+in+} your hand [-onto-] {+. return it to+} the battlefield {+under its owner's control+} ."
+    ]
+  },
+  "White Knight": {
+    "reason": "wording",
+    "note": "The renderer spells out that the creature has protection from black. This is the same protection ability as the standalone keyword.",
+    "diff": [
+      "White Knight: {+~ has+} protection from black {+.+}"
+    ]
+  },
   "Wild Nacatl": {
     "reason": "wording",
     "note": "Oracle says \"as long as you control a Mountain\" and the renderer says \"one or more Mountains\" with the effect after the condition. Same condition (at least one) and the same +1/+1 for each of the two abilities.",
@@ -293,114 +410,12 @@
       "Winds of Abandon: exile target creature you don't control . [-for-] each [-creature exiled this way , its controller-] {+player+} searches their library for a basic land card [-.-] {+for each of+} those [-players put those cards-] {+permanents they controlled , puts them+} onto the battlefield tapped , then [-shuffle-] {+shuffles+} ."
     ]
   },
-  "Underworld Breach": {
-    "reason": "wording",
-    "note": "\"The end step\" and \"each end step\" both mean every player's end step, which is what the trigger waits for; Dress Down's sacrifice trigger reads the same.",
-    "diff": [
-      "Underworld Breach: at the beginning of [-the-] {+each+} end step , sacrifice ~ ."
-    ]
-  },
-  "Dragon's Rage Channeler": {
-    "reason": "wording",
-    "note": "Delirium is an ability word with no rules meaning. The renderer prints the same four-type condition once for the stat bonus and flying, and once for the attack requirement.",
-    "diff": [
-      "Dragon's Rage Channeler: [-delirium —-] as long as [-there are four or more-] {+the number of+} card types among cards in your graveyard {+is at least 4+} , ~ gets +2/+2 [-,-] {+and+} has flying [-, and attacks each combat if able-] .",
-      "Dragon's Rage Channeler: {+as long as the number of card types among cards in your graveyard is at least 4 , ~ attacks each combat if able .+}"
-    ]
-  },
-  "Dress Down": {
-    "reason": "wording",
-    "note": "\"Creatures\" and \"all creatures\" name the same set, every creature on the battlefield; Humility's text says \"All creatures\" for the same definition. \"The end step\" and \"each end step\" both mean every player's end step, which is what the trigger waits for.",
-    "diff": [
-      "Dress Down: {+all+} creatures lose all abilities .",
-      "Dress Down: at the beginning of [-the-] {+each+} end step , sacrifice ~ ."
-    ]
-  },
-  "Blood Moon": {
-    "reason": "wording",
-    "note": "\"Nonbasic lands are Mountains\" and \"all nonbasic lands are Mountains\" say the same set: every nonbasic land on the battlefield. The renderer names a static ability's set over all permanents with \"all\".",
-    "diff": [
-      "Blood Moon: {+all+} nonbasic lands are Mountains ."
-    ]
-  },
-  "Urborg, Tomb of Yawgmoth": {
-    "reason": "wording",
-    "note": "\"Each land is a Swamp\" and \"all lands are a Swamp\" say the same thing of every land on the battlefield; the renderer names a static ability's set over all permanents with \"all\" and a plural verb.",
-    "diff": [
-      "Urborg, Tomb of Yawgmoth: [-each land is-] {+all lands are+} a Swamp in addition to its other land types ."
-    ]
-  },
-  "Chains of Mephistopheles": {
-    "reason": "wording",
-    "note": "\"If you do\" is the renderer's wording for a condition on whether the instruction before it did anything, here the drawing player's discard: the same as \"if the player discards a card this way\". \"Otherwise\" is \"if the player doesn't discard a card this way\", and \"that player\" is \"they\".",
-    "diff": [
-      "Chains of Mephistopheles: if a player would draw a card except the first one they draw in each of their draw steps , that player discards a card instead . if [-the-] {+you do , that+} player [-discards a card this way , they draw-] {+draws+} a card . [-if the-] {+otherwise , that+} player [-doesn't discard a card this way , they mill-] {+mills+} a card ."
-    ]
-  },
-  "Night's Whisper": {
-    "reason": "wording",
-    "note": "The renderer separates the card draw and life loss into two sentences. Both instructions affect the caster and happen in the same order.",
-    "diff": [
-      "Night's Whisper: [-you-] draw two cards [-and-] {+. you+} lose 2 life ."
-    ]
-  },
-  "Notion Thief": {
-    "reason": "wording",
-    "note": "A replaced draw never happens (CR 614.6), so \"that player skips that draw and you draw a card\" instead is \"you draw a card instead\": the renderer does not name the skipped draw.",
-    "diff": [
-      "Notion Thief: if an opponent would draw a card except the first one they draw in each of their draw steps , [-instead that player skips that draw and-] you draw a card {+instead+} ."
-    ]
-  },
-  "Hullbreacher": {
-    "reason": "wording",
-    "note": "The renderer puts \"instead\" after what happens in place of the draw, where Oracle puts it before: \"you create a Treasure token instead\" is \"instead you create a Treasure token\".",
-    "diff": [
-      "Hullbreacher: if an opponent would draw a card except the first one they draw in each of their draw steps , [-instead-] you create a Treasure token {+instead+} ."
-    ]
-  },
-  "Fiend Hunter": {
-    "reason": "wording",
-    "note": "Oracle says \"return the exiled card ... under its owner's control\"; the renderer says \"the cards exiled with this creature ... under their owners' control\". Both mean the cards the enters ability exiled, linked to this Fiend Hunter, each returned under its own owner's control.",
-    "diff": [
-      "Fiend Hunter: when ~ leaves the battlefield , return the {+cards+} exiled [-card-] {+with ~+} to the battlefield under [-its owner's-] {+their owners'+} control ."
-    ]
-  },
-  "White Knight": {
-    "reason": "wording",
-    "note": "The renderer spells out that the creature has protection from black. This is the same protection ability as the standalone keyword.",
-    "diff": [
-      "White Knight: {+~ has+} protection from black {+.+}"
-    ]
-  },
   "Worldgorger Dragon": {
     "reason": "wording",
     "note": "Oracle says \"exile all other permanents you control\"; the renderer says \"each other permanent\", the same set. Oracle's \"the exiled cards\" are the cards the enters ability exiled, linked to this Dragon, which the renderer calls \"the cards exiled with\" it.",
     "diff": [
       "Worldgorger Dragon: when ~ enters , exile [-all-] {+each+} other [-permanents-] {+permanent+} you control .",
       "Worldgorger Dragon: when ~ leaves the battlefield , return the {+cards+} exiled [-cards-] {+with ~+} to the battlefield under their owners' control ."
-    ]
-  },
-  "Bruna, the Fading Light": {
-    "reason": "wording",
-    "note": "Oracle prints the cast trigger before the \"Flying, vigilance\" line; the renderer prints keywords first. The trigger's text is the same.",
-    "diff": [
-      "Bruna, the Fading Light: [-when you cast ~ , you may return target Angel or Human creature card from your graveyard to the battlefield .-]",
-      "Bruna, the Fading Light: {+when you cast ~ , you may return target Angel or Human creature card from your graveyard to the battlefield .+}"
-    ]
-  },
-  "Brisela, Voice of Nightmares": {
-    "reason": "wording",
-    "note": "The renderer says \"each opponent\" where Oracle says \"your opponents\" for the same players.",
-    "diff": [
-      "Brisela, Voice of Nightmares: [-your opponents-] {+each opponent+} can't cast spells with mana value 3 or less ."
-    ]
-  },
-  "Lurrus of the Dream-Den": {
-    "reason": "wording",
-    "note": "Oracle prints the companion ability before the \"Lifelink\" line; the renderer prints keywords first. The ability text is the same.",
-    "diff": [
-      "Lurrus of the Dream-Den: {+lifelink+}",
-      "Lurrus of the Dream-Den: [-lifelink-]"
     ]
   }
 }

@@ -1,0 +1,67 @@
+// Generated from the card store by `just card header`: notes go below the end marker.
+//! Psychic Frog {U}{B}
+//! Creature — Frog, 1/2
+//!
+//! Whenever this creature deals combat damage to a player or planeswalker, draw a card.
+//! Discard a card: Put a +1/+1 counter on this creature.
+//! Exile three cards from your graveyard: This creature gains flying until end of turn.
+// End of the generated card header.
+
+use crate::prelude::*;
+
+pub static CARD: CardDef = Printed::PsychicFrog
+    .abilities(&[
+        Ability::triggered(&Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER_OR_PLANESWALKER)
+            .effect(&draw(you(), 1)),
+        Ability::activated(Cost::part(&CostPart::discard(Filter::Any)))
+            .effect(&add_counters(this(), CounterKind::PlusOne, 1)),
+        Ability::activated(Cost::part(&CostPart::exile(3, Zone::Graveyard, Filter::Any)))
+            .effect(&modify(this(), &[Modification::AddKeywords(Keywords::FLYING)], Duration::EndOfTurn)),
+    ])
+    .card();
+
+#[cfg(feature = "scenarios")]
+pub mod scenarios {
+    use crate::prelude::*;
+    const FROG: &str = Card::PsychicFrog;
+    pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Psychic Frog draws after dealing combat damage")
+            .battlefield(P0, &[FROG])
+            .library(P0, &[Card::Island, Card::Plains])
+            .actions(&[
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(FROG),
+                advance_to(1, TurnStep::CombatDamage),
+                Resolve,
+                ME.has(Zone::Hand, Card::Island, 1),
+                THEM.life(19),
+            ]),
+        Scenario::new("Psychic Frog discards to grow")
+            .battlefield(P0, &[FROG])
+            .hand(P0, &[Card::Island, Card::Plains])
+            .actions(&[
+                ME.activates(FROG, 1),
+                ME.picks(Card::Island),
+                Resolve,
+                ME.counters(FROG, CounterKind::PlusOne, 1),
+                ME.has(Zone::Graveyard, Card::Island, 1),
+            ]),
+        Scenario::new("Psychic Frog exiles three cards to fly")
+            .battlefield(P0, &[FROG])
+            .battlefield(P1, &[Prop::Vanilla])
+            .graveyard(P0, &[Card::Island, Card::Plains, Prop::Instant, Prop::Sorcery])
+            .actions(&[
+                ME.activates(FROG, 2),
+                ME.picks(Prop::Instant),
+                Resolve,
+                ME.has_cards(Zone::Exile, 3),
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(FROG),
+                advance_to(1, TurnStep::CombatDamage),
+                Resolve,
+                THEM.life(19),
+            ]),
+    ];
+}
