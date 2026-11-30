@@ -1,6 +1,6 @@
 //! Mana ([CR 106](https://yawgatog.com/resources/magic-rules/#R106)).
 
-use beryl_engine::card::ManaColor;
+use beryl_engine::card::{Colors, ManaColor};
 use beryl_engine::{DecisionKind, TurnStep, Zone};
 use beryl_scenario::{Action, Assertion, P0, P1, Permanent, Pick, Scenario};
 use beryl_scenario_types::{ME, Resolve, THEM, advance_to, stack};
@@ -461,7 +461,7 @@ pub const REFLECTING_POOL: &[Scenario] = &[
         .battlefield(P0, &[names::REFLECTING_POOL, names::ISLAND, names::PLAINS])
         .actions(&[
             ME.activates(names::REFLECTING_POOL, 0),
-            ME.chooses_named("Blue"),
+            ME.chooses_color(Colors::BLUE),
             ME.mana(ManaColor::Blue, 1),
             ME.mana(ManaColor::White, 0),
         ]),
