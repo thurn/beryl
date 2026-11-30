@@ -653,7 +653,10 @@ def budget_sample_run(family: str, check: str) -> Result:
     return Result(check, outcome, message)
 
 
-SOURCE_RULES: dict[str, Callable[[Path], list[str]]] = {**purity.SOURCE_RULES, "recording-inputs": recording_inputs}
+SOURCE_RULES: dict[str, Callable[[Path], list[str]]] = {
+    **purity.SOURCE_RULES,
+    "recording-inputs": recording_inputs,
+}
 
 LISTS: dict[str, Callable[[], list[Listed]]] = {
     "client-format": lambda: [
