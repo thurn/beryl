@@ -294,20 +294,28 @@ fn floor_image_has_no_streaks_beyond_its_edges() {
                 (1000, 1000),
                 &[(Band::Opaque, Draw::tabletop_image(transform, layer))],
             );
-            // The outside bands must be flat across each edge, including their corners.
-            let reference = picture.at(50, 50);
-            for (x, y) in [
-                (250, 50),
-                (500, 50),
-                (750, 50),
-                (950, 500),
-                (500, 950),
-                (50, 500),
-            ] {
-                let found = picture.at(x, y);
+            // Outside the painting, the stone still has detail in two directions. Repeated
+            // edge texels would have variation only along the boundary, or be flat altogether.
+            for (left, top) in [(50, 50), (450, 50), (850, 450), (450, 850), (50, 450)] {
+                let mut differences = [0_u32; 2];
+                for y in (top..top + 96).step_by(4) {
+                    for x in (left..left + 96).step_by(4) {
+                        let pixel = picture.at(x, y);
+                        for (total, next) in differences
+                            .iter_mut()
+                            .zip([picture.at(x + 4, y), picture.at(x, y + 4)])
+                        {
+                            *total += pixel
+                                .into_iter()
+                                .zip(next)
+                                .map(|(a, b)| u32::from(a.abs_diff(b)))
+                                .sum::<u32>();
+                        }
+                    }
+                }
                 assert!(
-                    super::enhanced::within(found, reference, 3),
-                    "{tier:?} floor {layer}: outside at ({x}, {y}) is {found:?}, expected {reference:?}"
+                    differences.into_iter().all(|sum| sum > 24 * 24 * 2),
+                    "{tier:?} floor {layer}: stone detail at ({left}, {top}) is {differences:?}"
                 );
             }
         }

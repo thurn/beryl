@@ -38,7 +38,6 @@ pub(crate) fn upload(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::Textur
             .into_rgba8();
         assert_eq!(rgba.dimensions(), (WIDTH, HEIGHT), "table image {index}");
         restore_overscan(&mut rgba);
-        feather_edges(&mut rgba);
         queue.write_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &texture,
@@ -75,6 +74,7 @@ fn restore_overscan(image: &mut image::RgbaImage) {
     const BOTTOM_INSET: u32 = 202;
     const BLEND: f32 = 36.0;
 
+    // Keep this patch in step with `table_image_sample_uv` in the shader.
     let stone = image::imageops::crop_imm(image, 320, 210, 960, 520).to_image();
     for (y, row) in image.rows_mut().enumerate() {
         let y = y as u32;
@@ -105,26 +105,4 @@ fn restore_overscan(image: &mut image::RgbaImage) {
 fn mirrored(coordinate: u32, length: u32) -> u32 {
     let in_pair = coordinate % (length * 2);
     in_pair.min(length * 2 - 1 - in_pair)
-}
-
-// The table extends beyond the image. Its sampler clamps to the outermost texels, so a
-// varied edge would stretch into visible stripes. Fade all four edges to one surface color.
-fn feather_edges(image: &mut image::RgbaImage) {
-    const FEATHER: u32 = 24;
-    let (width, height) = image.dimensions();
-    let count = u64::from(width) * u64::from(height);
-    let mut sum = [0_u64; 3];
-    for pixel in image.pixels() {
-        for (total, channel) in sum.iter_mut().zip(pixel.0) {
-            *total += u64::from(channel);
-        }
-    }
-    let color = sum.map(|total| (total / count) as u8);
-    for (x, y, pixel) in image.enumerate_pixels_mut() {
-        let distance = x.min(y).min(width - 1 - x).min(height - 1 - y).min(FEATHER);
-        for (channel, target) in pixel.0[..3].iter_mut().zip(color) {
-            *channel = ((u32::from(*channel) * distance + u32::from(target) * (FEATHER - distance))
-                / FEATHER) as u8;
-        }
-    }
 }

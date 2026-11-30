@@ -85,7 +85,7 @@ fn fs_lit(in: LitOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     // As in `fs`: a card seen from behind shows its back, upside down.
     let back = in.material == CARD && !front;
     let layer = select(in.layers.x, in.layers.y, back);
-    let uv = select(in.uv, vec2<f32>(in.uv.x, 1.0 - in.uv.y), back);
+    let uv = picture_uv(in.uv, in.material, in.params, back);
     // Sampled before branching on the material, in uniform control flow, as `fs` samples it;
     // the shadow map too.
     let face = textureSampleBias(pictures, picture_sampler, uv, i32(layer), PICTURE_LOD_BIAS);

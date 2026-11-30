@@ -169,6 +169,28 @@ fn table_image_uv(position: vec2<f32>) -> vec2<f32> {
     return (position - vec2<f32>(-620.0, 370.0)) / vec2<f32>(1240.0, -730.0);
 }
 
+// Continue the stone used by `restore_overscan` beyond the image. Both sides of the seam
+// then sample the same reflected patch, in table space, even as the window rotates.
+fn table_image_sample_uv(uv: vec2<f32>) -> vec2<f32> {
+    let size = vec2<f32>(textureDimensions(pictures));
+    let texel = uv * size;
+    if (all(texel >= vec2<f32>(0.5)) && all(texel <= size - 0.5)) {
+        return uv;
+    }
+    let origin = vec2<f32>(320.0, 210.0);
+    let extent = vec2<f32>(960.0, 520.0);
+    let phase = fract(texel / (2.0 * extent)) * 2.0 * extent;
+    let reflected = extent - abs(extent - phase);
+    return (origin + clamp(reflected, vec2<f32>(0.5), extent - 0.5)) / size;
+}
+
+fn picture_uv(uv: vec2<f32>, material: u32, params: vec4<f32>, back: bool) -> vec2<f32> {
+    if (material == TABLE && params.w < 0.0) {
+        return table_image_sample_uv(uv);
+    }
+    return select(uv, vec2<f32>(uv.x, 1.0 - uv.y), back);
+}
+
 @vertex
 fn vs(v: VertexIn) -> VertexOut {
     let kept = taper(v);
@@ -592,7 +614,7 @@ fn fs(in: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f3
     // texture coordinates run bottom to top.
     let back = in.material == CARD && !front;
     let layer = select(in.layers.x, in.layers.y, back);
-    let uv = select(in.uv, vec2<f32>(in.uv.x, 1.0 - in.uv.y), back);
+    let uv = picture_uv(in.uv, in.material, in.params, back);
     // Sampled before branching on the material, which varies per instance: WGSL allows
     // `textureSample` only in uniform control flow.
     let picture = textureSampleBias(pictures, picture_sampler, uv, i32(layer), PICTURE_LOD_BIAS);

@@ -1,6 +1,13 @@
 //! Generic layout checks cannot see the repeated rows or columns in a painted floor.
 
-use image::{Rgb, RgbImage};
+use app_client::{Client, Input};
+use beryl_inspect::scene::Scene;
+use beryl_protocol::protocol::Side;
+use beryl_render::{Limits, Renderer, Target};
+use glam::Affine3A;
+use image::{DynamicImage, Rgb, RgbImage, RgbaImage};
+use kit_frame::frame::{Draw, Material};
+use kit_ui::input::{Input as DeviceInput, Insets, Size};
 
 use super::{Scratch, render, written};
 
@@ -42,6 +49,95 @@ fn the_floor_keeps_its_texture_at_the_captured_perspective_edges() {
             "{tier} {floor} {edge} edge: RGB differences across {across}, along {along}, over {samples} samples"
         );
     }
+}
+
+#[test]
+fn cedar_fills_the_view_after_rotation() {
+    let scratch = Scratch::new("cedar-rotation");
+    let name = "cedar-landscape-edge.story";
+    let text = beryl_test_files::read(format!("client/crates/game_table/stories/{name}"))
+        .expect("the reported table moment");
+    let story = scratch.0.join(name);
+    std::fs::write(&story, text).expect("a copy of the story");
+    let portrait = Size {
+        width: 393.0,
+        height: 852.0,
+    };
+    let portrait_safe = Insets {
+        top: 59.0,
+        bottom: 34.0,
+        ..Insets::default()
+    };
+    let landscape_safe = Insets {
+        left: 59.0,
+        right: 59.0,
+        bottom: 20.0,
+        ..Insets::default()
+    };
+    let Scene::Recording(mut page) =
+        Scene::open(story.to_str().unwrap(), Side::You, None, portrait, 3.0).expect("a capture")
+    else {
+        panic!("the story replays the reported game");
+    };
+    let now = page.now();
+    let (client, _) = page.host_assets();
+    let mut renderer = Renderer::headless(Limits::Default, client.data().lighting).expect("a GPU");
+    let upright = render_cedar(&mut renderer, client, now, portrait, portrait_safe);
+    for width in [852.0, 874.0] {
+        let size = Size {
+            width,
+            height: 393.0,
+        };
+        let image = render_cedar(&mut renderer, client, now, size, landscape_safe);
+        // Sample the whole window's sides and the edges of the safe area. These bands used
+        // to contain the same outer texel across many columns of the landscape view.
+        for x in [0, 59 * 3, image.width() - 59 * 3 - 64, image.width() - 64] {
+            let crop = image::imageops::crop_imm(&image, x, 320, 64, 240).to_image();
+            let (horizontal, vertical, samples) = pixel_differences(&crop);
+            assert!(
+                horizontal > 2 * samples && vertical > 2 * samples,
+                "width {width} at x={x}: stone detail {horizontal}, {vertical} over {samples} samples"
+            );
+        }
+    }
+    let upright_again = render_cedar(&mut renderer, client, now, portrait, portrait_safe);
+    assert!(
+        upright_again == upright,
+        "rotating back restores the portrait floor"
+    );
+}
+
+fn render_cedar(
+    renderer: &mut Renderer,
+    client: &mut Client,
+    now: u64,
+    size: Size,
+    safe_area: Insets,
+) -> RgbImage {
+    const SCALE: f32 = 3.0;
+    client.handle(Input::Device(DeviceInput::Surface {
+        size,
+        scale: SCALE,
+        safe_area,
+    }));
+    let mut frame = client.frame(now).clone();
+    let tabletop = frame
+        .draws
+        .iter()
+        .position(|draw| draw.material == Material::Table as u8 && draw.params[2] < 0.0)
+        .expect("the captured game draws a floor");
+    frame.keep_records(|index| index == tabletop);
+    // The capture does not record the random floor choice. Use Cedar Sanctuary, as shown
+    // in the report. Keep its world transform and the camera from the live resize path.
+    let draw = &mut frame.draws[0];
+    draw.flags = Draw::tabletop_image(Affine3A::IDENTITY, 0).flags;
+    draw.layer = 0;
+    draw.params[3] = -1.0;
+    let (width, height) = ((size.width * SCALE) as u32, (size.height * SCALE) as u32);
+    let mut target = Target::offscreen(renderer, width, height);
+    renderer.render(&frame, &mut target);
+    let pixels = RgbaImage::from_raw(width, height, renderer.read(&target)).expect("floor pixels");
+    DynamicImage::ImageRgba8(pixels).into_rgb8()
 }
 
 /// Four physical pixels span about two source texels in these cropped perspective views.
