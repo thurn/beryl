@@ -120,6 +120,13 @@ impl Ctx {
             Effect::PutIntoGraveyard(objects) => self.put_into_graveyard(objects),
             Effect::ReturnToBattlefield(objects) => self.return_to_battlefield(objects, false),
             Effect::ReturnTransformed(objects) => self.return_to_battlefield(objects, true),
+            Effect::ReturnTransformedUnder { cards, controller } => {
+                let clause = self.acts(("return", "returns"), cards, "");
+                let control = self.possessive(controller);
+                vec![format!(
+                    "{clause} to the battlefield transformed under {control} control"
+                )]
+            }
             Effect::Search {
                 player,
                 filter,

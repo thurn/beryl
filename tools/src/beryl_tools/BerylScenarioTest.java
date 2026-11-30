@@ -54,6 +54,7 @@ import mage.abilities.keyword.VigilanceAbility;
 import mage.abilities.mana.ActivatedManaAbilityImpl;
 import mage.cards.Card;
 import mage.cards.Cards;
+import mage.cards.DoubleFacedCard;
 import mage.choices.Choice;
 import mage.constants.AbilityType;
 import mage.constants.Duration;
@@ -592,7 +593,15 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
             // Beryl starts with those permanents already there, so their entry chapters never trigger.
             for (Map.Entry<String, Integer> setup : startingLore.entrySet()) {
                 String alias = setup.getKey();
-                Permanent permanent = game.getPermanent(getAliasByName(alias));
+                UUID id = getAliasByName(alias);
+                Permanent permanent = game.getPermanent(id);
+                // The setup alias for a front-face double-faced card names its whole card.
+                if (permanent == null && id != null) {
+                    Card card = game.getCard(id);
+                    if (card instanceof DoubleFacedCard) {
+                        permanent = game.getPermanent(((DoubleFacedCard) card).getLeftHalfCard().getId());
+                    }
+                }
                 Assert.assertNotNull("no setup permanent with alias " + alias, permanent);
                 for (TriggeredAbility ability : game.getState().getTriggered(getId())) {
                     if (permanent.getId().equals(ability.getSourceId()) && SagaAbility.isChapterAbility(ability)) {

@@ -190,6 +190,10 @@ impl Effect {
             | Effect::ChangeText { objects, .. }
             | Effect::RemoveAllCounters(objects)
             | Effect::DoubleCounters { objects, .. } => Operands::of_objects(objects),
+            Effect::ReturnTransformedUnder { cards, controller } => Operands {
+                others: Some(controller),
+                ..Operands::of_objects(cards)
+            },
             // This object, and the partner it melds with.
             Effect::Meld(partner) => Operands::of_objects(&Objects::This).filter(Some(partner)),
             // The player who will control the permanents.

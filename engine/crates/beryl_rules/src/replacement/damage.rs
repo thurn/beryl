@@ -396,6 +396,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         | Effect::ReturnToBattlefield(_)
         | Effect::PutOntoBattlefield(_)
         | Effect::ReturnTransformed(_)
+        | Effect::ReturnTransformedUnder { .. }
         | Effect::Transform(_)
         | Effect::Meld(_)
         | Effect::Flip(_)

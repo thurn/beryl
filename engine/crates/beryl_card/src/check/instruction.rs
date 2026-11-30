@@ -127,7 +127,11 @@ impl Scope<'_> {
             Effect::PutOntoBattlefield(PutOnto {
                 under: Some(Players::EachPlayer | Players::EachOpponent | Players::EachOther(_)),
                 ..
-            }) => Err(Malformed::Under),
+            })
+            | Effect::ReturnTransformedUnder {
+                controller: Players::EachPlayer | Players::EachOpponent | Players::EachOther(_),
+                ..
+            } => Err(Malformed::Under),
             Effect::Fateseal { count, .. } => match count {
                 Amount::Fixed(1) => Ok(()),
                 Amount::Fixed(_)
@@ -233,6 +237,7 @@ impl Scope<'_> {
             | Effect::ReturnToBattlefield(_)
             | Effect::PutOntoBattlefield(_)
             | Effect::ReturnTransformed(_)
+            | Effect::ReturnTransformedUnder { .. }
             | Effect::Transform(_)
             | Effect::Meld(_)
             | Effect::Flip(_)

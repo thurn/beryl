@@ -3,7 +3,7 @@
 //!
 //! Implements: CR 701.27a, CR 701.27c, CR 701.27d, CR 701.27e, CR 701.27g, CR 712.11a, CR 712.11b
 
-use beryl_card::Objects;
+use beryl_card::{Objects, Players};
 
 use crate::bitboard::Bitboard;
 use crate::card::{FaceIx, Types};
@@ -121,19 +121,33 @@ pub fn exile_and_return_transformed<L: Layout>(
 /// since it was named does not move
 /// (see [CR 400.7](https://yawgatog.com/resources/magic-rules/#R4007)). A card in a shared
 /// graveyard has no owner, and `player`, who performs the instruction, takes it.
-#[allow(
-    clippy::disallowed_methods,
-    reason = "reads the back face the card would enter with (see CR 712.11b)"
-)]
 pub fn return_transformed<L: Layout>(
     game: &mut Game<'_, L>,
     player: Seat,
     card: ObjectRef<L>,
 ) -> Result<(), Full> {
+    return_with_controller(game, player, card, None)
+}
+
+/// Shares the transformed-entry checks between the owner and specified-controller
+/// instructions. See [CR 110.2a]: "If an effect instructs a player to put an object onto the
+/// battlefield, that object enters the battlefield under that player's control unless the
+/// effect states otherwise."
+///
+/// [CR 110.2a]: https://yawgatog.com/resources/magic-rules/#R1102a
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads the back face the card would enter with (see CR 712.11b)"
+)]
+fn return_with_controller<L: Layout>(
+    game: &mut Game<'_, L>,
+    player: Seat,
+    card: ObjectRef<L>,
+    controller: Option<Seat>,
+) -> Result<(), Full> {
     if !game.state.is_current(card) {
         return Ok(());
     }
-    let owner = game.state.object(card.slot).owner().unwrap_or(player);
     let values = game.state.copiable(card.slot);
     if !values.shape(game.table).is_double_faced() {
         return Ok(());
@@ -149,29 +163,40 @@ pub fn return_transformed<L: Layout>(
     {
         return Ok(());
     }
+    let controller = controller
+        .or_else(|| game.state.object(card.slot).owner())
+        .unwrap_or(player);
     let entry = Entry {
-        controller: Some(owner),
+        controller: Some(controller),
         face: FaceIx::BACK,
         ..Entry::default()
     };
     let (card, to) = (Bitboard::single(card.slot), Zone::Battlefield);
     let (s, t, sink) = (&mut *game.state, game.table, &mut *game.sink);
-    event::move_batch_by(s, t, sink, owner, card, to, Reason::Effect, entry)
+    event::move_batch_by(s, t, sink, controller, card, to, Reason::Effect, entry)
 }
 
-/// [`Effect::ReturnTransformed`](beryl_card::Effect::ReturnTransformed): "Return [cards] to
-/// the battlefield transformed under their owners' control" (CR 712.11a):
-/// [`return_transformed`], each in the order the game lists them. The outcome is the
-/// permanents they are.
+/// Returns each card transformed (CR 712.11a) in the order the game lists them. The outcome
+/// is the permanents that entered. An effect that names a controller must name one player.
+#[cold]
+#[inline(never)]
 pub(crate) fn return_instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
     cards: Objects,
+    controller: Option<Players>,
 ) -> Result<Outcome<L>, Full> {
+    let controller = match controller {
+        Some(players) => match run.scene().players(players).sole() {
+            Some(player) => Some(player),
+            None => return Ok(Outcome::NOTHING),
+        },
+        None => None,
+    };
     let cards = run.elsewhere_than(cards, Zone::Battlefield);
     let taker = run.taker();
     for &slot in run.in_game_order(cards)?.iter() {
         let card = run.state().object_ref(slot);
-        return_transformed(run.game(), taker, card)?;
+        return_with_controller(run.game(), taker, card, controller)?;
     }
     Ok(run.now_in(cards, Zone::Battlefield))
 }

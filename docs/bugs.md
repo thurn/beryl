@@ -6,6 +6,13 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A stolen transforming Saga could return to the wrong player.** The only
+  transformed return instruction put the new permanent under the card owner's
+  control. The vocabulary now lets an effect name the player who will control
+  the permanent. The Saga rules tests and the Era of Enlightenment scenarios
+  check that a stolen Saga returns under its chapter ability's controller and
+  that a single-faced copy stays in exile.
+
 - **A copy could not inherit haste from a copy exception on a back face.** The
   exception path expected granted abilities to come from a front face. Keyword
   copy exceptions now add the keyword directly to the copiable values. The

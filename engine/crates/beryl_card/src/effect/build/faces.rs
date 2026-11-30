@@ -1,6 +1,6 @@
 //! Builders for effects that turn or reveal cards.
 
-use crate::effect::{Condition, Effect, Objects};
+use crate::effect::{Condition, Effect, Objects, Players};
 use crate::filter::Filter;
 
 /// [`Effect::Transform`]: turn a transforming permanent to its other face.
@@ -22,6 +22,12 @@ pub const fn reveal(objects: Objects) -> Effect {
 /// owners' control".
 pub const fn return_transformed(cards: Objects) -> Effect {
     Effect::ReturnTransformed(cards)
+}
+
+/// [`Effect::ReturnTransformedUnder`]: "return [cards] to the battlefield transformed
+/// under [player's] control".
+pub const fn return_transformed_under(cards: Objects, controller: Players) -> Effect {
+    Effect::ReturnTransformedUnder { cards, controller }
 }
 
 /// [`Effect::Meld`]: "exile them, then meld them into [result]", where the partner is a

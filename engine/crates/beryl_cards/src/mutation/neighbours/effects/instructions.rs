@@ -212,6 +212,9 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
         Effect::ReturnToHand(o) => objects_of(o, Effect::ReturnToHand, &mut add),
         Effect::PutIntoGraveyard(o) => objects_of(o, Effect::PutIntoGraveyard, &mut add),
         Effect::ReturnToBattlefield(o) => objects_of(o, Effect::ReturnToBattlefield, &mut add),
+        Effect::ReturnTransformedUnder { cards, controller } => {
+            faces::return_under(cards, controller, &mut add);
+        }
         Effect::PutOntoBattlefield(onto) => {
             let mut put = |kind, name: String, changed: PutOnto| {
                 add(kind, name, Effect::PutOntoBattlefield(leak(changed)));

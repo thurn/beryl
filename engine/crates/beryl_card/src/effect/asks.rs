@@ -91,6 +91,7 @@ impl Effect {
             | Effect::ReturnToBattlefield(_)
             | Effect::PutOntoBattlefield(_)
             | Effect::ReturnTransformed(_)
+            | Effect::ReturnTransformedUnder { .. }
             | Effect::Transform(_)
             | Effect::Meld(_)
             | Effect::Flip(_)
@@ -194,6 +195,7 @@ impl Effect {
             | Effect::ReturnToBattlefield(_)
             | Effect::PutOntoBattlefield(_)
             | Effect::ReturnTransformed(_)
+            | Effect::ReturnTransformedUnder { .. }
             | Effect::Transform(_)
             | Effect::Meld(_)
             | Effect::Flip(_)

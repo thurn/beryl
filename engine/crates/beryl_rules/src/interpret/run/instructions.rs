@@ -140,7 +140,10 @@ impl<L: Layout> Run<'_, '_, L> {
             Effect::Transform(objects) => transform::instruction(self, objects)?,
             Effect::Meld(partner) => meld::instruction(self, partner)?,
             Effect::Flip(objects) => crate::actions::flip::instruction(self, objects)?,
-            Effect::ReturnTransformed(cards) => transform::return_instruction(self, cards)?,
+            Effect::ReturnTransformed(cards) => transform::return_instruction(self, cards, None)?,
+            Effect::ReturnTransformedUnder { cards, controller } => {
+                transform::return_instruction(self, cards, Some(controller))?
+            }
             Effect::PutIntoLibrary { objects, position } => {
                 library::put_instruction(self, objects, position)?
             }

@@ -231,6 +231,9 @@ pub enum Effect {
     /// that isn't a double-faced card onto the battlefield transformed or converted, that
     /// card stays in its current zone." The cards an instruction before exiled.
     ReturnTransformed(Objects),
+    /// Return cards transformed as in [`Effect::ReturnTransformed`], under the control of
+    /// the one player this effect names (see CR 110.2a).
+    ReturnTransformedUnder { cards: Objects, controller: Players },
     /// Turns a transforming permanent to its other face in place (CR 701.27a).
     Transform(Objects),
     /// "Exile them, then meld them into [result]": exiles this permanent and one permanent the

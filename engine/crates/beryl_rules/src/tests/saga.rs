@@ -1,17 +1,19 @@
 //! Lore counter changes that cannot be set up with the implemented card pool.
 
-use beryl_card::prelude::{add_counters, gain_life, target, you};
+use beryl_card::prelude::{
+    add_counters, exile, gain_life, return_transformed_under, sequence, target, this, those, you,
+};
 use beryl_card::{Ability, CardDef, Face, Subtype, SubtypeWords, Subtypes, Types};
 use beryl_kernel::format::Format;
 
 use super::events::find;
-use crate::card::TargetSpec;
+use crate::card::{CardShape, FaceIx, TargetSpec};
 use crate::filter::Filter;
 use crate::game::Game;
 use crate::ids::{Seat, Slot};
 use crate::replacement::event::Sink;
 use crate::state::{CounterKind, TurnStep, Zone};
-use crate::{CardTable, GameTable, Profile, State};
+use crate::{CardTable, GameTable, Profile, Scratch, State};
 
 static SAGA: CardDef = CardDef {
     name: "Test Saga",
@@ -90,4 +92,84 @@ fn a_final_chapter_waiting_for_targets_prevents_sacrifice() {
     );
     assert!(!crate::sba::check(&mut state, &table, &mut sink).unwrap());
     assert!(state.permanent_at(saga).is_some());
+}
+
+static TRANSFORMING_SAGA: CardDef = beryl_card::card_with_shape(
+    "Test Transforming Saga",
+    CardShape::Transforming,
+    &[
+        Face {
+            types: Types::ENCHANTMENT,
+            subtypes: SubtypeWords::new(Subtypes::of(&[Subtype::Saga])),
+            abilities: &[Ability::chapter(3).effect(&sequence(&[
+                exile(this()),
+                return_transformed_under(those(), you()),
+            ]))],
+            ..Face::EMPTY
+        },
+        Face::EMPTY
+            .named("Test Back Face")
+            .types(Types::CREATURE)
+            .power_toughness(2, 2)
+            .for_shape(CardShape::Transforming, FaceIx::BACK),
+    ],
+);
+
+fn transforming_saga() -> (GameTable, State, Slot) {
+    static CARDS: CardTable = CardTable::new(&[&TRANSFORMING_SAGA, &super::LAND]);
+    let deck = [(20, super::LAND.name), (1, TRANSFORMING_SAGA.name)];
+    let table = GameTable::new(Format::CONSTRUCTED, &CARDS, [&deck, &deck]).unwrap();
+    let mut state = State::new(&table, 3, Profile::EXACT).unwrap();
+    state.board().begin_at(1, Seat::P1, TurnStep::PrecombatMain);
+    let saga = find(&state, &table, Seat::P0, TRANSFORMING_SAGA.name);
+    state.board().place(saga, Zone::Battlefield).unwrap();
+    (table, state, saga)
+}
+
+fn resolve_final_chapter(table: &GameTable, state: &mut State, saga: Slot) {
+    let mut scratch = Scratch::new();
+    state
+        .board()
+        .set_counters(saga, CounterKind::Lore, 2)
+        .unwrap();
+    crate::continuous::layers::refresh(state, table, &mut scratch.events).unwrap();
+    crate::saga::advance(state, table, &mut scratch.events, Seat::P1).unwrap();
+    assert_eq!(state.triggers().len(), 1);
+    super::events::resolve_all(table, state, &mut scratch);
+}
+
+#[test]
+fn a_stolen_saga_returns_transformed_under_its_chapter_ability_controller() {
+    let (table, mut state, saga) = transforming_saga();
+    state.board().set_controller(saga, Seat::P1);
+    let original = state.object_ref(saga);
+
+    resolve_final_chapter(&table, &mut state, saga);
+
+    let permanent = state.object(saga);
+    assert_eq!(
+        (permanent.zone(), permanent.face()),
+        (Zone::Battlefield, FaceIx::BACK)
+    );
+    assert_eq!(state.controller(saga), Seat::P1);
+    assert_eq!(permanent.owner(), Some(Seat::P0));
+    assert!(!state.is_current(original));
+}
+
+#[test]
+fn a_single_faced_saga_copy_stays_in_exile_after_its_final_chapter() {
+    let (table, mut state, saga) = transforming_saga();
+    let copy = find(&state, &table, Seat::P1, super::LAND.name);
+    state.board().place(copy, Zone::Battlefield).unwrap();
+    let values = state.copiable(saga);
+    state
+        .enter_as_copy(state.permanent_at(copy).unwrap(), values)
+        .unwrap();
+
+    resolve_final_chapter(&table, &mut state, copy);
+
+    assert_eq!(state.object(copy).zone(), Zone::Exile);
+    assert_eq!(state.object(copy).owner(), Some(Seat::P1));
+    assert_eq!(state.definition_name(&table, copy), super::LAND.name);
+    assert_eq!(state.object(saga).face(), FaceIx::FRONT);
 }
