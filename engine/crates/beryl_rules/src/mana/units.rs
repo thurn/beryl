@@ -37,8 +37,11 @@ impl<N: Number> Units<N> {
 
     pub(crate) fn add(&mut self, kinds: u8, n: N) {
         let k = &mut self.by_kinds[usize::from(kinds)];
-        // Small can ask for at most a byte of generic mana plus the printed symbols.
-        // A saturated bucket in a payability bound still covers all such costs.
+        // In Small, each source contributes at most a byte to a bucket of unrestricted
+        // mana. There are at most 255 object slots and a byte of floating mana per kind.
+        // A restricted bucket counts at most the same sources and the remembered mana.
+        // Merging the two supplies can reach the cap, but that merge only checks the final
+        // cost, whose generic part and counts of each symbol fit in bytes. Large uses i64.
         *k = k.saturating_add(n);
         if !k.is_zero() {
             self.some |= 1 << kinds;

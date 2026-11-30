@@ -641,7 +641,7 @@ fn defined<L: Layout>(
             let Some(member) = member else {
                 unreachable!("a part that reads each permanent is read for each");
             };
-            usize::from(s.mana_value(t, member))
+            usize::try_from(s.mana_value(t, member)).map_err(|_| Full)?
         }
         Amount::Plus(n, amount) => defined(s, t, amount, by, member)?
             .checked_add(usize::from(n))

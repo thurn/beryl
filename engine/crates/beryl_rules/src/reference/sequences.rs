@@ -98,8 +98,9 @@ impl Activation {
 /// ability ... whenever they are casting a spell or activating an ability that requires a mana
 /// payment". `None` where a mana ability is one this
 /// reference does not read yet (a cost part besides {T} and sacrificing its source, or an
-/// amount that counts), where the units outgrow [`UNITS`], or where more than [`MOST_PRICED`]
-/// mana abilities have a price, which [`SKIPPED`] counts.
+/// amount that counts), where added mana or multipliers exceed the reference's byte fields,
+/// where the units outgrow [`UNITS`], or where more than [`MOST_PRICED`] mana abilities have a
+/// price, which [`SKIPPED`] counts.
 ///
 /// [CR 605.3a]: https://yawgatog.com/resources/magic-rules/#R6053a
 pub(crate) fn reference_sequences<L: Layout>(
@@ -230,7 +231,8 @@ pub(super) type ReferenceChanges = (Vec<(u8, u8, bool)>, u8, u8);
 /// Reads live mana-changing continuous effects from the Effects store and permanent
 /// `AbilityKind::ManaChange` abilities from the battlefield (independent of `mana::changes` and
 /// `mana::rich`), returning `(fixed_extra_terms, type_produced_count, multiplier)` when `slot`
-/// is tapped for mana, or `None` if the product of multipliers overflows `u8`.
+/// is tapped for mana. Returns `None` if the count of same-type additions or the product of
+/// multipliers exceeds the reference's byte representation.
 #[allow(
     clippy::disallowed_methods,
     reason = "reads the source card's printed face to look up the ChangeMana instruction data"
@@ -244,10 +246,12 @@ pub(super) fn live_mana_changes<L: Layout>(
     let mut type_produced = 0u8;
     let mut multiplier = 1u8;
     let tapped_controller = s.controller(slot);
-    let mut record = |added: Added| match added {
-        Added::Of(mana) => terms.push((mana.colors, mana.amount, false)),
-        // Bounded by the number of live mana-changing effects in the debug reference checker.
-        Added::TypeProduced => type_produced = type_produced.saturating_add(1),
+    let mut record = |added: Added| {
+        match added {
+            Added::Of(mana) => terms.push((mana.colors, mana.amount, false)),
+            Added::TypeProduced => type_produced = type_produced.checked_add(1)?,
+        }
+        Some(())
     };
     for entry in s.effects() {
         let Payload::Mana(effect) = entry.payload else {
@@ -266,7 +270,7 @@ pub(super) fn live_mana_changes<L: Layout>(
             ManaChange::Adds {
                 tapped: Tapped::A(filter),
                 added,
-            } if filter.matches(s, t, slot, effect.controller, &words) => record(added),
+            } if filter.matches(s, t, slot, effect.controller, &words) => record(added)?,
             ManaChange::Multiplies { tapped, by }
                 if tapped_controller == effect.controller
                     && tapped.matches(s, t, slot, effect.controller, &words) =>
@@ -292,7 +296,7 @@ pub(super) fn live_mana_changes<L: Layout>(
                         Tapped::AttachedTo => s.object(source_slot).attached_to() == Some(slot),
                     };
                     if matches {
-                        record(added);
+                        record(added)?;
                     }
                 }
                 ManaChange::Multiplies { tapped, by } => {

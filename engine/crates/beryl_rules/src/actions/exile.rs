@@ -98,14 +98,14 @@ pub(crate) fn until_instruction<L: Layout>(
     let mut original = None;
     let (cards, found) = match matching {
         ExileMatch::ManaValueBelow { filter, below } => {
-            let below = run.scene().byte_amount(below)?;
+            let below = run.scene().value(below)?;
             let (game, resolving) = run.resolving();
             let words = resolving.words(game);
             let you = resolving.entry.controller();
             let x = resolving.entry.x;
             from_top_until(game, player, |game, slot| {
-                game.state.mana_value(game.table, slot) < below
-                    && filter.matches_x(game.state, game.table, slot, you, &words, x)
+                i64::from(game.state.mana_value(game.table, slot)) < below
+                    && filter.matches_x(game.state, game.table, slot, you, &words, u32::from(x))
             })?
         }
         ExileMatch::SharesTypeWithTriggeringSpell => {

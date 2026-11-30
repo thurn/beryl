@@ -6,6 +6,19 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A spell with several X symbols could pass a mana-value filter it should
+  fail.** The stack query and printed-face filters used byte arithmetic. The
+  queries now count all symbols in a wider integer and check capacity when an
+  effect stores the result. The width regression checks a spell with mana value
+  301 against a filter and an effect amount.
+
+- **A rich mana payment could omit a plan that used more than 255 symbols of one
+  color across the spell and its mana abilities.** The source walk used the
+  clipped color counts to limit how many sources it tried. It now keeps the full
+  mana total and checks every price against the pool in activation order. The
+  payment regression compares positions with 256 and 257 blue mana available for
+  a spell and the ability that makes its white mana.
+
 - **A kicked spell could miss its cast trigger.** The trigger checked the paid
   costs of a permanent, but its source was still a spell. A trigger of the spell
   being cast now keeps the costs from the cast event and reads them again at

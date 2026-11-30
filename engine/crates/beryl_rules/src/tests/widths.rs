@@ -363,6 +363,95 @@ fn mana_pool_reaching_256_stalls_in_small_and_is_exact_in_large() {
 }
 
 #[test]
+fn stack_mana_value_counts_every_x_and_checks_narrow_effect_amounts() {
+    use crate::state::{StackEntry, StackItem, TargetPlaces};
+    use beryl_card::{CardDef, Castings, Face, ManaCost, Words, card};
+    use beryl_kernel::filter::{Evaluate, Filter, matches_cast_face};
+    use beryl_kernel::format::Format;
+
+    const COST: ManaCost = ManaCost {
+        x: 2,
+        ..ManaCost::generic(1)
+    };
+    static ABILITY: Ability = Ability::spell();
+    const FACE: Face = Face::EMPTY.cost(COST).types(Types::INSTANT);
+    static SPELL: CardDef = card("Test Double X", &[FACE]);
+    static CARDS: crate::CardTable = crate::CardTable::new(&[&SPELL]);
+
+    let deck = &[(1, SPELL.name)];
+    let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [deck, deck]).unwrap();
+    let p = Seat::P0;
+    let mut small = State::new(&t, 1, crate::Profile::EXACT).unwrap();
+    let slot = find(&small, &t, p, SPELL.name);
+    small.board().place(slot, Zone::Stack).unwrap();
+    let entry = StackEntry {
+        x: 150,
+        ..StackEntry::new(StackItem::Spell {
+            object: small.object_ref(slot),
+            card: card_of(&small, &t, slot),
+            face: FaceIx::FRONT,
+            controller: p,
+            costs: Castings::NONE,
+        })
+    };
+    let mut scratch = Scratch::new();
+    small.put_on_stack(&mut scratch.events, entry).unwrap();
+
+    let filter = Filter::ManaValueAtMost(255);
+    assert_eq!(small.mana_value(&t, slot), 301);
+    assert!(!filter.matches(&small, &t, slot, p, &Words::NONE));
+    assert!(!matches_cast_face(&filter, &FACE, p, &Words::NONE, 150));
+
+    let mut large = small.widen();
+    let mut narrow_resolution = Resolution::new(entry, &ABILITY, TargetPlaces::NONE, None);
+    let mut game = Game::new(&mut small, &t, &mut scratch.events);
+    let run = Run::new(&mut game, &mut narrow_resolution);
+    let value = Amount::ManaValue(Objects::This);
+    assert_eq!(run.scene().amount(value), Err(Full));
+
+    let mut scratch = Scratch::new();
+    let mut wide_resolution =
+        Resolution::new(large.stack()[0].clone(), &ABILITY, TargetPlaces::NONE, None);
+    let mut game = Game::new(&mut large, &t, &mut scratch.events);
+    let run = Run::new(&mut game, &mut wide_resolution);
+    assert_eq!(run.scene().amount(value), Ok(301));
+}
+
+#[test]
+fn split_card_mana_value_counts_both_halves_above_255() {
+    use beryl_card::definition::Shape;
+    use beryl_card::{CardDef, Face, ManaCost, Words, card_with_shape};
+    use beryl_kernel::filter::{Evaluate, Filter, matches_outside};
+    use beryl_kernel::format::Format;
+
+    const SPLIT: Shape = Shape::Split { fuse: false };
+    static CARD: CardDef = card_with_shape(
+        "Test Expensive Split",
+        SPLIT,
+        &[
+            Face::EMPTY
+                .cost(ManaCost::generic(200))
+                .types(Types::INSTANT)
+                .for_shape(SPLIT, FaceIx::FRONT),
+            Face::EMPTY
+                .cost(ManaCost::generic(100))
+                .types(Types::INSTANT)
+                .for_shape(SPLIT, FaceIx::BACK),
+        ],
+    );
+    static CARDS: crate::CardTable = crate::CardTable::new(&[&CARD]);
+    let deck = &[(1, CARD.name)];
+    let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [deck, deck]).unwrap();
+    let s = State::new(&t, 1, crate::Profile::EXACT).unwrap();
+    let p = Seat::P0;
+    let slot = find(&s, &t, p, CARD.name);
+    let filter = Filter::ManaValueAtMost(255);
+    assert_eq!(s.mana_value(&t, slot), 300);
+    assert!(!filter.matches(&s, &t, slot, p, &Words::NONE));
+    assert!(!matches_outside(&filter, &CARD, p, &Words::NONE, 0));
+}
+
+#[test]
 fn life_past_i16_max_gained_in_steps_stalls_in_small_and_is_exact_in_large() {
     let (_, mut small, p) = game();
     // Starting life is 20; gain 200 life 163 times to reach 32,620, then 140 to reach 32,760.

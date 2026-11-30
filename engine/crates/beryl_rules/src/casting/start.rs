@@ -78,7 +78,7 @@ fn offer_spell<L: Layout>(
     cards: Bitboard<L::Slot>,
     player: Seat,
     free: bool,
-    below: Option<u8>,
+    below: Option<i64>,
     copy: bool,
     face: CastFace,
 ) -> Result<Option<L::Slot>, Stop> {
@@ -105,7 +105,7 @@ fn offer_spell<L: Layout>(
             if let Opt::Cast { slot, face, .. } = *option {
                 game.state
                     .card_def(game.table, slot)
-                    .is_some_and(|def| def.face(face).cost.mana_value() < below)
+                    .is_some_and(|def| i64::from(def.face(face).cost.total(0)) < below)
             } else {
                 matches!(option, Opt::Pass)
             }
@@ -385,7 +385,7 @@ pub(crate) fn may_cast_instruction<L: Layout>(
 ) -> Result<Outcome<L>, Stop> {
     let mut cards = run.scene().objects(card);
     let below = free_below
-        .map(|amount| run.scene().byte_amount(amount))
+        .map(|amount| run.scene().value(amount))
         .transpose()?;
     let Some(player) = run.one(player) else {
         return Ok(Outcome::NOTHING);

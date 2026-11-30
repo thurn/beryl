@@ -2688,6 +2688,65 @@ fn rich_mana_overflow_returns_full_and_pays_after_widening() {
     }
 }
 
+#[test]
+fn rich_plans_can_pay_more_than_255_symbols_of_one_color_across_prices() {
+    use crate::card::{FaceIx, ManaSet};
+    use beryl_kernel::format::Format;
+
+    static CONVERTER: CardDef = beryl_card::card(
+        "Test Blue Converter",
+        &[Face::EMPTY
+            .types(Types::ARTIFACT)
+            .abilities(&[Ability::mana(
+                Cost::of(ManaCost::new(0, [0, 2, 0, 0, 0, 0]), &[CostPart::TAP]),
+                ManaSet::one(ManaColor::White),
+            )])],
+    );
+    static CARDS: CardTable = CardTable::new(&[&ISLAND, &CONVERTER]);
+    let deck = &[(1, ISLAND.name), (1, CONVERTER.name)];
+    let t = crate::GameTable::new(Format::CONSTRUCTED, &CARDS, [deck, deck]).unwrap();
+    let mut s = crate::State::<crate::Large>::deal(&t, 1, Profile::EXACT).unwrap();
+    let player = s.turn().starting_player();
+    let source_card = |name| {
+        let slot = super::events::find(&s, &t, player, name);
+        s.copiable(slot).record(&t).0
+    };
+    let (island, converter) = (source_card(ISLAND.name), source_card(CONVERTER.name));
+    s.board()
+        .place_token(player, converter, FaceIx::FRONT, &[])
+        .unwrap();
+    for _ in 0..255 {
+        s.board()
+            .place_token(player, island, FaceIx::FRONT, &[])
+            .unwrap();
+    }
+
+    // The spell needs 255 blue mana and the converter spends two more to make its white.
+    // Clipping blue to 255 would limit the walk to 256 sources including the white symbol.
+    let cost = ManaCost::new(0, [1, 255, 0, 0, 0, 0]);
+    let paying = mana::Paying::NOTHING;
+    let mut sink = Sink::off();
+    for (blue, expected) in [(256, false), (257, true)] {
+        s.board()
+            .place_token(player, island, FaceIx::FRONT, &[])
+            .unwrap();
+        crate::continuous::layers::refresh(&mut s, &t, &mut sink).unwrap();
+
+        let plans = mana::plans(
+            &s,
+            &t,
+            &mut sink,
+            player,
+            cost,
+            Bitboard::EMPTY,
+            true,
+            paying,
+        )
+        .unwrap();
+        assert_eq!(!plans.is_empty(), expected, "with {blue} blue mana");
+    }
+}
+
 /// Overflowing a multiplier product past `u8::MAX` returns `Full` rather than saturating.
 #[test]
 fn mana_reflection_overflow_returns_full() {

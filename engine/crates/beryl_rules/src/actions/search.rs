@@ -56,7 +56,14 @@ pub fn search_library<L: Layout>(
         let library = game.state.zone(ZoneKey::Of(owner, Zone::Library));
         zones::look_at(game, player, library);
         let words = resolution.words(game);
-        let found = filter.select_x(game.state, game.table, library, player, &words, x);
+        let found = filter.select_x(
+            game.state,
+            game.table,
+            library,
+            player,
+            &words,
+            u32::from(x),
+        );
         choices::pick_up_to(game, resolution, player, found, min, n, prompt)
     })
 }
@@ -88,7 +95,14 @@ fn search_with_casts<L: Layout>(
         let library = game.state.zone(ZoneKey::Of(player, Zone::Library));
         zones::look_at(game, player, library);
         let words = resolution.words(game);
-        let found = filter.select_x(game.state, game.table, library, player, &words, x);
+        let found = filter.select_x(
+            game.state,
+            game.table,
+            library,
+            player,
+            &words,
+            u32::from(x),
+        );
         let must_find = min > 0 && !found.is_empty();
         let pick =
             choices::search_pick(game, resolution, player, found, library, must_find, prompt)?;

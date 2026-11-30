@@ -92,7 +92,7 @@ pub(crate) struct Known<L: Layout> {
     pub(crate) copiable: Option<Copiable<L>>,
     pub(crate) power: L::Pt,
     pub(crate) toughness: L::Pt,
-    pub(crate) mana_value: u8,
+    pub(crate) mana_value: u32,
     pub(crate) counters: CountersHeld<L>,
 }
 
@@ -293,7 +293,7 @@ impl<L: Layout> Scene<'_, L> {
     /// The linked cards in exile that pass `filter`.
     pub(crate) fn linked_exiles(&self, filter: Filter) -> Bitboard<L::Slot> {
         let exiled = self.objects(Objects::ExiledWithThis);
-        filter.select_x(self.s, self.t, exiled, self.you(), &self.words(), self.x)
+        self.passing(exiled, filter)
     }
 
     /// The objects `objects` names that are where they were: one that has changed zones is
@@ -359,7 +359,7 @@ impl<L: Layout> Scene<'_, L> {
                 filter,
             } => {
                 let within = self.zone_of(*players, zone);
-                filter.select_x(s, self.t, within, self.you(), &self.words(), self.x)
+                self.passing(within, filter)
             }
             // See CR 400.1: "Each player has their own library, hand, and graveyard."
             Objects::CardsIn { players, zones } => {
@@ -382,7 +382,7 @@ impl<L: Layout> Scene<'_, L> {
                     | Zone::Nowhere
                     | Zone::Merged => s.in_zone(zone),
                 };
-                filter.select_x(s, self.t, within, self.you(), &self.words(), self.x)
+                self.passing(within, filter)
             }
             // See CR 611.3b: the cards in every zone, the spells and the permanents.
             Objects::Everywhere(filter) => {
@@ -391,7 +391,7 @@ impl<L: Layout> Scene<'_, L> {
                 for zone in [Zone::Library, Zone::Hand, Zone::Graveyard, Zone::Exile] {
                     within |= s.in_zone(zone);
                 }
-                filter.select_x(s, self.t, within, self.you(), &self.words(), self.x)
+                self.passing(within, filter)
             }
             // "Each other creature": the set without the ability's source. A source that has
             // changed zones since is a new object (see CR 400.7), which is "other".
@@ -671,7 +671,14 @@ impl<L: Layout> Scene<'_, L> {
     }
 
     pub(crate) fn passing(&self, objects: Bitboard<L::Slot>, filter: Filter) -> Bitboard<L::Slot> {
-        filter.select_x(self.s, self.t, objects, self.you(), &self.words(), self.x)
+        filter.select_x(
+            self.s,
+            self.t,
+            objects,
+            self.you(),
+            &self.words(),
+            u32::from(self.x),
+        )
     }
 
     /// Whether the spell was cast with this kind of cost, or the permanent's spell was

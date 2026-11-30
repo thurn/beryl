@@ -254,16 +254,19 @@ impl<L: Layout, F: FnMut(Plan<L>, Sequence<L::Mana>, &[u8; CLASSES], &mut bool, 
 
     /// Offers the plans that make the priced activations `chosen` and tap other sources.
     fn finish(&mut self, free: &[Free<L::Mana>], used: &[u8; CLASSES], chosen: &[usize]) {
-        let mut need = self.cost;
+        let mut symbols = self.cost.map_generic(|_| 0);
+        let mut total = u64::from(self.cost.total(0));
         let mut pool = self.init_pool;
         for &i in chosen {
             let option = self.options[i];
-            need.generic += u32::from(option.price.generic);
-            for (symbol, more) in need.symbols.iter_mut().zip(option.price.symbols) {
-                // Payment search checks the original price again in order.
+            total += u64::from(option.price.total(0));
+            // The walk requires the full total and the symbols that fit in these fields.
+            // Any unrepresented symbols only relax its color test. A failed exact payment
+            // makes the walk keep adding sources up to the full total.
+            for (symbol, more) in symbols.symbols.iter_mut().zip(option.price.symbols) {
                 *symbol = symbol.saturating_add(more);
             }
-            need.hybrid = need.hybrid.plus(option.price.hybrid);
+            symbols.hybrid = symbols.hybrid.plus(option.price.hybrid);
             for (p, (&m, &rm)) in pool
                 .iter_mut()
                 .zip(option.made.iter().zip(&option.restricted_made))
@@ -276,7 +279,7 @@ impl<L: Layout, F: FnMut(Plan<L>, Sequence<L::Mana>, &[u8; CLASSES], &mut bool, 
                 *p = sum;
             }
         }
-        let walk = Walk::new(need, pool, self.sources, free);
+        let walk = Walk::new(symbols, total, pool, self.sources, free);
         walk.each(*used, &mut |ch, pool| {
             if chosen.is_empty() {
                 if ch.steps.is_empty() {

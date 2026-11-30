@@ -46,7 +46,7 @@ pub trait Evaluate {
         slot: L::Slot,
         you: Seat,
         words: &Words,
-        x: u8,
+        x: u32,
     ) -> bool;
 
     /// The members of `within` that pass, where X is 0.
@@ -69,7 +69,7 @@ pub trait Evaluate {
         within: Bitboard<L::Slot>,
         you: Seat,
         words: &Words,
-        x: u8,
+        x: u32,
     ) -> Bitboard<L::Slot> {
         within.filter(|slot| self.matches_x(s, t, slot, you, words, x))
     }
@@ -83,7 +83,7 @@ impl Evaluate for Filter {
         slot: L::Slot,
         you: Seat,
         words: &Words,
-        x: u8,
+        x: u32,
     ) -> bool {
         let o = s.object(slot);
         let face = || s.definition(slot).face(t);
@@ -154,7 +154,7 @@ impl Evaluate for Filter {
             Filter::Token => o.is_token(),
             // A face-down permanent's name is the empty string, which no card names.
             Filter::Named(name) => s.definition(slot).name(t) == name,
-            Filter::ManaValueAtMost(n) => s.mana_value(t, slot) <= n,
+            Filter::ManaValueAtMost(n) => s.mana_value(t, slot) <= u32::from(n),
             // The reader passes the power of the filter's source where it would pass X.
             Filter::ManaValueAtMostX | Filter::ManaValueAtMostPower => s.mana_value(t, slot) <= x,
             Filter::PowerAtMost(n) => s.power(t, slot) <= L::Pt::from(n),
@@ -177,7 +177,7 @@ fn combined<L: Layout>(
     slot: L::Slot,
     you: Seat,
     words: &Words,
-    x: u8,
+    x: u32,
 ) -> bool {
     match *filter {
         Filter::Not(f) => !f.matches_x(s, t, slot, you, words, x),
@@ -259,7 +259,7 @@ pub(crate) fn passes_so_far<L: Layout>(
 /// [CR 712.6a]: https://yawgatog.com/resources/magic-rules/#R7126a
 pub fn matches_outside(filter: &Filter, card: &CardDef, owner: Seat, words: &Words, x: u8) -> bool {
     let back = matches!(card.shape, Shape::Split { .. }).then(|| card.face(FaceIx::BACK));
-    matches_printed(filter, card.front(), back, owner, words, x, 0)
+    matches_printed(filter, card.front(), back, owner, words, u32::from(x), 0)
 }
 
 /// Tests the face of a card that a player would cast, with `x_paid` as the value of X in its
@@ -284,17 +284,10 @@ fn matches_printed(
     back: Option<&Face>,
     owner: Seat,
     words: &Words,
-    x: u8,
+    x: u32,
     x_paid: u8,
 ) -> bool {
-    let mana_value = || {
-        front
-            .cost
-            .with_x(x_paid)
-            // Printed split-card mana values are small vocabulary bounds and cannot overflow `u8`.
-            .mana_value()
-            .saturating_add(back.map_or(0, |f| f.cost.mana_value()))
-    };
+    let mana_value = || front.cost.total(x_paid) + back.map_or(0, |f| f.cost.total(0));
     let passes =
         |subfilter: &Filter| matches_printed(subfilter, front, back, owner, words, x, x_paid);
     match *filter {
@@ -320,7 +313,7 @@ fn matches_printed(
             front.colors.intersects(colors) || back.is_some_and(|f| f.colors.intersects(colors))
         }
         Filter::Whose(players) | Filter::Owned(players) => is_for(players, owner, owner),
-        Filter::ManaValueAtMost(n) => mana_value() <= n,
+        Filter::ManaValueAtMost(n) => mana_value() <= u32::from(n),
         Filter::ManaValueAtMostX | Filter::ManaValueAtMostPower => mana_value() <= x,
         Filter::PowerAtMost(n) => front.power.unwrap_or(0) <= n,
         Filter::Named(name) => front.name == name || back.is_some_and(|f| f.name == name),

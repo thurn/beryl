@@ -196,11 +196,11 @@ fn compared_with<L: Layout>(
     spec: &TargetSpec,
     x: u8,
     source: Option<L::Slot>,
-) -> Option<u8> {
+) -> Option<u32> {
     if t.can(Capability::ReadsSourcePower) && spec.filter.reads_source_power() {
         source_power(s, t, source)
     } else {
-        Some(x)
+        Some(u32::from(x))
     }
 }
 
@@ -210,7 +210,7 @@ fn compared_with<L: Layout>(
 /// power or no source.
 #[cold]
 #[inline(never)]
-fn source_power<L: Layout>(s: &State<L>, t: &GameTable, source: Option<L::Slot>) -> Option<u8> {
+fn source_power<L: Layout>(s: &State<L>, t: &GameTable, source: Option<L::Slot>) -> Option<u32> {
     let slot = source?;
     let power = if s.object(slot).on_battlefield() {
         s.power(t, slot)
@@ -219,7 +219,7 @@ fn source_power<L: Layout>(s: &State<L>, t: &GameTable, source: Option<L::Slot>)
             .find(|row| row.object.slot == slot)
             .map(|row| row.derived.power)?
     };
-    u8::try_from(beryl_kernel::Number::to_i64(power)).ok()
+    u32::try_from(beryl_kernel::Number::to_i64(power)).ok()
 }
 
 /// What [`candidates`] chooses from: the players and abilities a spec can choose, and the

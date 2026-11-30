@@ -137,7 +137,7 @@ impl<L: Layout> State<L> {
     /// [CR 712.6d]: https://yawgatog.com/resources/magic-rules/#R7126d
     /// [CR 707.8a]: https://yawgatog.com/resources/magic-rules/#R7078a
     #[inline]
-    pub fn mana_value(&self, t: &GameTable, slot: L::Slot) -> u8 {
+    pub fn mana_value(&self, t: &GameTable, slot: L::Slot) -> u32 {
         let o = self.object(slot);
         if o.zone == Zone::Stack
             && let Some(spell) = self.spell(self.object_ref(slot))
@@ -152,22 +152,17 @@ impl<L: Layout> State<L> {
             && o.zone != Zone::Stack
             && o.face != FaceIx::DOWN
         {
-            // Printed split-card mana values are small vocabulary bounds and cannot overflow `u8`.
-            return definition
-                .front()
-                .cost
-                .mana_value()
-                .saturating_add(definition.face(FaceIx::BACK).cost.mana_value());
+            return definition.front().cost.total(0) + definition.face(FaceIx::BACK).cost.total(0);
         }
         let up = definition.face(o.face);
         if !up.uses_front_mana_value() {
-            up.cost.mana_value()
+            up.cost.total(0)
         } else if o.is_token() || self.has_copied_face(slot) {
             0
         } else if up.is_melded() {
             self.melded_mana_value(t, slot)
         } else {
-            t.def(o.card).front().cost.mana_value()
+            definition.front().cost.total(0)
         }
     }
 
@@ -179,12 +174,11 @@ impl<L: Layout> State<L> {
     /// [CR 713.5c]: https://yawgatog.com/resources/magic-rules/#R7135c
     #[cold]
     #[inline(never)]
-    fn melded_mana_value(&self, t: &GameTable, slot: L::Slot) -> u8 {
-        let front = |card: L::Card| t.def(card).front().cost.mana_value();
-        // Mutated pile mana values are bounded by printed card costs and cannot overflow `u8`.
+    fn melded_mana_value(&self, t: &GameTable, slot: L::Slot) -> u32 {
+        let front = |card: L::Card| t.def(card).front().cost.total(0);
         self.pile(slot)
             .fold(front(self.card_really_is(slot)), |sum, card| {
-                sum.saturating_add(front(self.object(card).card))
+                sum + front(self.object(card).card)
             })
     }
 
@@ -703,9 +697,10 @@ impl<L: Layout> State<L> {
 /// See CR 202.3e: "X is treated as the number chosen for it while the object is on the stack."
 #[must_use]
 #[inline]
-pub fn spell_mana_value<L: Layout>(table: &GameTable, entry: &StackEntry<L>) -> u8 {
-    let cost = table.def(entry.card()).face(entry.face()).cost;
-    // Mana value arithmetic is bounded by the vocabulary's `u8` cost fields.
-    cost.mana_value()
-        .saturating_add(cost.x.saturating_mul(entry.x))
+pub fn spell_mana_value<L: Layout>(table: &GameTable, entry: &StackEntry<L>) -> u32 {
+    table
+        .def(entry.card())
+        .face(entry.face())
+        .cost
+        .total(entry.x)
 }
