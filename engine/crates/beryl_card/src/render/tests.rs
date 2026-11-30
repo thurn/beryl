@@ -456,6 +456,40 @@ fn combat_status_renders_in_the_target_subject() {
     );
 }
 
+#[test]
+fn creature_token_filters_render_in_oracle_order() {
+    static TOKEN: Filter = Filter::All(&[Filter::Token, Filter::Types(Types::CREATURE)]);
+    static NONTOKEN: Filter =
+        Filter::All(&[Filter::Types(Types::CREATURE), Filter::Not(&Filter::Token)]);
+    static TOKEN_BUFF: LayerSpec = LayerSpec {
+        affected: permanents(TOKEN),
+        condition: None,
+        modifications: &[Modification::ModifyPt(1, 1)],
+    };
+    static NONTOKEN_BUFF: LayerSpec = LayerSpec {
+        affected: permanents(NONTOKEN),
+        condition: None,
+        modifications: &[Modification::ModifyPt(1, 1)],
+    };
+    let subject = |filter| {
+        super::render_target_subject(
+            TargetSpec::one(TargetKind::Permanent, filter),
+            &crate::Words::NONE,
+        )
+    };
+    assert_eq!(subject(TOKEN).as_deref(), Some("a creature token"));
+    assert_eq!(subject(NONTOKEN).as_deref(), Some("a nontoken creature"));
+    assert_eq!(subject(Filter::Token).as_deref(), Some("a token"));
+    assert_eq!(
+        render_ability(&Ability::static_ability(&TOKEN_BUFF)),
+        "All creature tokens get +1/+1."
+    );
+    assert_eq!(
+        render_ability(&Ability::static_ability(&NONTOKEN_BUFF)),
+        "All nontoken creatures get +1/+1."
+    );
+}
+
 /// A mana ability's product of several terms ([`Ability::mana_of`]), as Oracle text writes
 /// each: fixed symbols run together, a counted term says what it counts, and units chosen
 /// apart list every choice.

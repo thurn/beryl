@@ -67,6 +67,7 @@ impl Suffix {
 #[derive(Default)]
 pub(super) struct Noun {
     adjectives: Vec<String>,
+    token: bool,
     /// The card types or subtypes it may be, any one of them: "creature", "enchantment",
     /// "planeswalker". Each subtype among them takes its own article ("a Plains or an
     /// Island").
@@ -171,7 +172,7 @@ impl Ctx {
                     format!("with {name} counters on them"),
                 );
             }
-            Filter::Token => noun.adjectives.push("token".to_owned()),
+            Filter::Token => noun.token = true,
             Filter::Named(name) => noun.suffix(format!("named {name}")),
             Filter::ManaValueAtMost(n) => {
                 noun.suffix(format!("with mana value {n} or less"));
@@ -500,7 +501,12 @@ impl Noun {
     fn phrase(&self, kind: Kind, several: bool) -> String {
         let form = |noun: &String| if several { plural(noun) } else { noun.clone() };
         let kinds: Vec<String> = self.kinds.iter().map(form).collect();
-        let named = match (kinds.as_slice(), Noun::head(kind)) {
+        let head = if self.token && kind == Kind::Permanent {
+            Some("token")
+        } else {
+            Noun::head(kind)
+        };
+        let named = match (kinds.as_slice(), head) {
             ([], None) => form(&"permanent".to_owned()),
             ([], Some(head)) => form(&head.to_owned()),
             (_, None) => list(&kinds, "or"),
@@ -518,6 +524,9 @@ impl Noun {
                 _ => words.push(adjective.clone()),
             }
         }
+        if self.token && kind != Kind::Permanent {
+            words.push("token".to_owned());
+        }
         words.push(named);
         words.extend(self.suffixes.iter().map(|s| s.text(several).to_owned()));
         words.join(" ")
@@ -526,8 +535,11 @@ impl Noun {
     /// Its adjectives alone, when it says nothing else of what it describes: "untapped", as
     /// "as long as this artifact is untapped" says it.
     pub(super) fn adjectives_only(&self) -> Option<String> {
-        (self.kinds.is_empty() && self.suffixes.is_empty() && !self.adjectives.is_empty())
-            .then(|| self.adjectives.join(" "))
+        (self.kinds.is_empty()
+            && self.suffixes.is_empty()
+            && !self.token
+            && !self.adjectives.is_empty())
+        .then(|| self.adjectives.join(" "))
     }
 
     /// One of them: "nonland permanent an opponent controls".
@@ -554,6 +566,7 @@ impl Noun {
     pub(super) fn indefinite(&self, kind: Kind) -> String {
         let subtypes = self.kinds.len() > 1
             && self.adjectives.is_empty()
+            && !self.token
             && Noun::head(kind).is_none()
             && self.kinds.iter().all(|k| k.starts_with(char::is_uppercase));
         if subtypes {
