@@ -294,6 +294,10 @@ pub(super) fn start(def: &'static CardDef, place: Place, witness: Option<&Witnes
         Place::Graveyard => graveyard.insert(0, card),
         Place::Exile => {}
     }
+    let before = battlefield.len();
+    if matches!(place, Place::Hand | Place::Graveyard | Place::Exile) {
+        partners::add_return_costs(def, &mut battlefield);
+    }
     let library = leak(without(LIBRARY, card));
     let own_library = library_for(def, library);
     let early = early(def, place);
@@ -313,16 +317,14 @@ pub(super) fn start(def: &'static CardDef, place: Place, witness: Option<&Witnes
     } else {
         (TURN, P0, TurnStep::PrecombatMain)
     };
-    let mut scenario = Scenario::new(PREFIX).at(at.0, at.1, at.2);
-    if let Some(witness) = witness {
-        let interactions = witness
-            .hand
-            .iter()
-            .copied()
-            .filter(|name| !props::ALL.iter().any(|prop| prop.card == *name))
-            .collect::<Vec<_>>();
-        scenario = scenario.interaction(leak(interactions));
-    }
+    let witness_cards = witness
+        .iter()
+        .flat_map(|witness| witness.hand.iter().copied());
+    let cost_partners = battlefield[before..].iter().map(|p| p.card);
+    let interactions = interaction_cards(witness_cards.chain(cost_partners));
+    let mut scenario = Scenario::new(PREFIX)
+        .at(at.0, at.1, at.2)
+        .interaction(leak(interactions));
     scenario.setup.players = [
         PlayerSetup {
             life: 20,
@@ -369,11 +371,20 @@ pub(super) fn with_filter_partners(
     }
 
     let [mine, theirs] = battlefield;
-    // The scenario explicitly lists named cards the generator chose outside the props.
-    let mut other: Vec<_> = mine[before[0]..]
+    let added = mine[before[0]..]
         .iter()
         .chain(&theirs[before[1]..])
-        .map(|permanent| permanent.card)
+        .map(|permanent| permanent.card);
+    let other = interaction_cards(start.interaction.iter().copied().chain(added));
+    let mut scenario = (*start).interaction(leak(other));
+    scenario.setup.players[0].permanents = leak(mine);
+    scenario.setup.players[1].permanents = leak(theirs);
+    Some(scenario)
+}
+
+/// Name added cards outside the props and the basic lands as explicit interactions.
+fn interaction_cards(cards: impl Iterator<Item = &'static str>) -> Vec<&'static str> {
+    let mut cards: Vec<_> = cards
         .filter(|card| !props::ALL.iter().any(|prop| prop.card == *card))
         .filter(|card| {
             crate::CARDS
@@ -382,12 +393,9 @@ pub(super) fn with_filter_partners(
                 .any(|def| def.name == *card && !def.front().supertypes.contains(Supertypes::BASIC))
         })
         .collect();
-    other.sort_unstable();
-    other.dedup();
-    let mut scenario = (*start).interaction(leak(other));
-    scenario.setup.players[0].permanents = leak(mine);
-    scenario.setup.players[1].permanents = leak(theirs);
-    Some(scenario)
+    cards.sort_unstable();
+    cards.dedup();
+    cards
 }
 
 /// A Mountain for each {R} and a Forest for each {G} of the costliest of `def`'s faces in

@@ -334,6 +334,70 @@ fn generated_scenarios_pay_for_a_targeted_reflexive_ability() {
     );
 }
 
+#[test]
+fn generated_casts_return_each_named_payment_candidate() {
+    use beryl_card::prelude::*;
+    use beryl_engine::{CardTable, DecisionKind};
+    use beryl_scenario::{Action, P0, Pick, Slots, prelude::ME};
+
+    static SPELL: CardDef = Face::EMPTY
+        .named("Test Return-Cost Counterspell")
+        .types(Types::INSTANT)
+        .cost(mana("{1}{U}"))
+        .abilities(&[Ability::spell()
+            .target(&TargetSpec::spell())
+            .effect(&counter(target()))])
+        .casting(&[CastingOption::Alternative {
+            cost: ManaCost::NONE,
+            parts: &[CostPart::return_to_hand(Filter::Subtype(Subtype::Island))],
+        }])
+        .card();
+
+    static TEST_CARDS: &[&CardDef] = &[&SPELL];
+    let cards = Box::leak(Box::new(CardTable::overriding(&CARDS, TEST_CARDS)));
+    let generated = derive::for_card_with(cards, &SPELL);
+    assert!(generated.failures.is_empty(), "{:?}", generated.failures);
+
+    let mut returned = std::collections::BTreeSet::new();
+    for scenario in generated.scenarios {
+        let Some(card) = scenario.actions.iter().find_map(|action| match *action {
+            Action::Answer {
+                player: P0,
+                kind: DecisionKind::ChooseObject,
+                pick: Pick::Card { card },
+            } => Some(card),
+            _ => None,
+        }) else {
+            continue;
+        };
+        let mut actions = scenario.actions.to_vec();
+        actions.push(ME.has(Zone::Hand, card, 1));
+        let remaining = scenario.setup.players[0]
+            .permanents
+            .iter()
+            .filter(|permanent| permanent.card == card)
+            .count()
+            - 1;
+        actions.push(ME.controls(card, u8::try_from(remaining).unwrap()));
+        let scenario = scenario.actions(Vec::leak(actions));
+        let dealt = beryl_scenario::trace_with(cards, &scenario, Slots::Dealt).unwrap();
+        for slots in Slots::ALL {
+            let trace = beryl_scenario::trace_with(cards, &scenario, slots).unwrap();
+            assert_eq!(
+                format!("{trace:?}"),
+                format!("{dealt:?}"),
+                "{}",
+                scenario.name
+            );
+        }
+        returned.insert(card);
+    }
+    assert!(
+        returned.len() >= 2,
+        "generated return payments: {returned:?}"
+    );
+}
+
 /// The abilities and casting options of `def`'s faces, each named for a report, with the
 /// address coverage records it by.
 fn parts_of(def: &'static CardDef) -> Vec<(String, usize)> {

@@ -1,7 +1,11 @@
 //! Choose starting permanents whose printed characteristics exercise a definition's filters.
 
+use std::collections::BTreeMap;
+
 use beryl_card::words::Words;
-use beryl_card::{CardDef, Face, FaceIx, Filter, Node, Players, Seat, Subtype, Types, Zone};
+use beryl_card::{
+    CardDef, CostAction, CostPart, Face, FaceIx, Filter, Node, Players, Seat, Subtype, Types, Zone,
+};
 use beryl_scenario::{P0, P1, Permanent};
 
 use crate::{CARDS, props};
@@ -46,6 +50,45 @@ pub(super) fn add(def: &CardDef, battlefield: &mut [Vec<Permanent>; 2], early: b
         }
     }
     changed
+}
+
+/// Give each return cost a payment that a name-based script can select. Copies of a basic
+/// land may stop being interchangeable after a lead spell taps one of them. A second name
+/// also lets the generator exercise different payments when the copies are interchangeable.
+pub(super) fn add_return_costs(def: &CardDef, board: &mut Vec<Permanent>) {
+    let parts = def.faces.iter().flat_map(|face| {
+        face.additional_cost
+            .iter()
+            .chain(face.casting.iter().flat_map(|option| option.parts()))
+    });
+    for part in parts {
+        let CostPart::Chosen(CostAction::ReturnToHand, chosen) = part else {
+            continue;
+        };
+        let eligible = |&(permanent, face): &(Permanent, &Face)| {
+            matches(chosen.filter, P0, &|part| {
+                printed(part, permanent, face, Zone::Battlefield)
+            }) == Some(true)
+        };
+        let mut counts = BTreeMap::new();
+        for &permanent in board.iter().filter(|p| p.card != def.name) {
+            if let Some(card) = CARDS.get(permanent.card)
+                && eligible(&(permanent, card.face(permanent.face)))
+            {
+                *counts.entry(permanent.card).or_insert(0) += 1;
+            }
+        }
+        let needed = 2_usize
+            .saturating_sub(counts.len())
+            .max(usize::from(!counts.values().any(|&count| count == 1)));
+        for _ in 0..needed {
+            let used = |name: &str| board.iter().any(|p| p.card == name);
+            let Some((permanent, _)) = pick(def, &used, true, eligible) else {
+                break;
+            };
+            board.push(permanent);
+        }
+    }
 }
 
 /// Reuse existing permanents and prefer a contrast of the same type. A creature
