@@ -39,12 +39,13 @@
 //!   (`layout`), never on the frame path.
 
 use beryl_protocol::protocol::Side;
+use game_art::art::orb;
 use glam::{Vec2, Vec3};
 
 use super::row;
 use crate::table::{
-    Across, Camera, CameraData, CentredStack, HandData, Layout, LifeDock, PlayerAnchor, RegionFit,
-    RowZoom, Second, StackPlacement, TraySpace, Window,
+    Across, Camera, CameraData, CentredStack, HandData, Layout, PlayerAnchor, RegionFit, RowZoom,
+    Second, StackPlacement, TraySpace, Window,
 };
 use kit_base::data::Card;
 use kit_base::data::profiles::{
@@ -557,6 +558,12 @@ pub(super) fn layout(profile: &ProfileData, window: Window, data: Banded) -> Lay
     let (shared_piles, shared_pile_scale) = shared_piles(&camera, &bands, data);
     let target = profile.checks.target_points;
     let stack = centred_stack(&camera, &bands, (data, table.creatures.y, target));
+    let hand_top = hand_ceiling(&camera, lands.y, target);
+    // The viewer's orb stands by the back rows, where they can reserve room for it. Its
+    // lower edge stays above the highest a resting hand can reach at this window size.
+    let back = camera.to_screen(Vec3::new(0.0, table.others.y, 0.0)).y;
+    let orb_half_height = orb::ART[3] * profile.play.life.orb_scale / 2.0;
+    let your_life = back.min(hand_top - orb_half_height - data.dock_gap);
     let anchor = |y: f32| life_anchor(window, y, data.pool_offset);
     let opponent_life = bands
         .opponent_strip
@@ -572,7 +579,7 @@ pub(super) fn layout(profile: &ProfileData, window: Window, data: Banded) -> Lay
         others: row(table.others, false),
         gap: table.gap,
         blocker_spacing: table.blocker_spacing,
-        life_clearance: 0.0,
+        life_clearance: data.dock_gap,
         cloth: table.cloth,
         pile: table.pile,
         pile_step: table.pile_step,
@@ -596,7 +603,7 @@ pub(super) fn layout(profile: &ProfileData, window: Window, data: Banded) -> Lay
             window,
             &bands,
             (
-                hand_ceiling(&camera, lands.y, target),
+                hand_top,
                 Some(back_left(
                     window,
                     data,
@@ -606,13 +613,7 @@ pub(super) fn layout(profile: &ProfileData, window: Window, data: Banded) -> Lay
             (data, sizes, table.camera.card),
         ),
         opponent_hand: opponent_hand(window, &bands, data, table.camera.card),
-        players: [anchor(bands.your_strip.middle()), anchor(opponent_life)],
-        life_dock: Some(LifeDock {
-            gap: data.dock_gap,
-            middle: bands.your_strip.middle(),
-            top: bands.your_back.top,
-            pool_offset: data.pool_offset,
-        }),
+        players: [anchor(your_life), anchor(opponent_life)],
         revealed: Some((
             piles[1][2],
             data.piles.opponent.width / table.camera.card.width * table.camera.card.height

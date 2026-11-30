@@ -4,10 +4,15 @@
 
 use app_client::driver::{Page, Recording};
 use beryl_protocol::protocol::{RowName, Side, ZoneName};
+use beryl_protocol::testing::ScriptBuilder;
 use game_probe::story::{Body, Story};
 use game_table::table::Place;
-use kit_frame::frame::{Frame, Role};
-use kit_ui::input::Window;
+use kit_frame::frame::{ElementId, Frame, Role};
+use kit_scene::hit::hit;
+use kit_ui::input::{PointerPhase, Window};
+
+use super::flat_layer::centre;
+use super::touch::{client_in, finger, inspected, tap};
 
 /// The page of the capture story `name` at its moment, in a desktop window of the size and
 /// scale the player had.
@@ -71,6 +76,43 @@ fn three_alike_creatures_stand_apart() {
         spans.windows(2).all(|pair| pair[0].1 <= pair[1].0),
         "no creature covers another: {spans:?}"
     );
+}
+
+/// The replay's row-overlap check covers the layout. Real touch input checks that the
+/// rightmost Island, where the orb used to stand, still opens the inspector both ways.
+#[test]
+fn the_land_beside_the_life_orb_can_be_tapped_and_held() {
+    const MS: u64 = 1_000_000;
+
+    let source = include_str!("../../../game_table/stories/phone-life-orb-land-clearance.story");
+    let story = Story::parse(source).expect("the report story parses");
+    let Body::Replay(messages) = story.body else {
+        panic!("the report story replays");
+    };
+    let mut update = Recording(messages).views().unwrap().pop().unwrap();
+    update.view.script = Some(ScriptBuilder::reset().build());
+    let mut client = client_in(update, story.header.window, story.safe_area.unwrap());
+    let zoom = client.data().pointer.touch.zoom_ms;
+    let frame = client.frame(16 * MS);
+    let island = frame
+        .resolved
+        .iter()
+        .position(|element| element.id == ElementId(258) && element.role == Role::Card)
+        .expect("the rightmost tapped Island");
+    let at = centre(frame, island);
+    let picked = hit(frame, at).expect("the Island can be hit at its centre");
+    assert_eq!(picked as usize, island);
+
+    client.handle(finger(1, PointerPhase::Down, at));
+    client.frame(32 * MS);
+    let held = client.frame((32 + zoom) * MS);
+    assert_eq!(inspected(held).as_deref(), Some("Island"));
+    client.handle(finger(1, PointerPhase::Up, at));
+    assert_eq!(inspected(client.frame((48 + zoom) * MS)), None);
+
+    tap(&mut client, 1, at);
+    let tapped = client.frame((64 + zoom) * MS);
+    assert_eq!(inspected(tapped).as_deref(), Some("Island"));
 }
 
 /// The generic interface checks cannot measure text contrast over a changing card face. The

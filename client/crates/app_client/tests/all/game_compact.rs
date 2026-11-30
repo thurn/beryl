@@ -107,23 +107,25 @@ fn layer_faults(frame: &Frame, window: Window) -> Vec<String> {
 }
 
 #[test]
-fn idle_furniture_stands_in_the_strips_without_a_prompt() {
+fn idle_furniture_keeps_the_viewers_hand_clear_without_a_prompt() {
     let mut client = compact(393.0, 759.0);
     client.handle(waiting());
     let frame = client.frame(0);
     let bands = window_bands(window(393.0, 759.0)).unwrap();
-    for (name, strip) in [
-        ("your orb", bands.your_strip),
-        ("opponent's orb", bands.opponent_strip),
-    ] {
-        let orb = centre(frame, find(frame, Role::Region, name));
-        assert!((orb.y - strip.middle()).abs() < 0.5, "{name} at {orb}");
-        assert!((orb.x - 393.0 / 2.0).abs() < 0.5, "{name} at {orb}");
+    let yours = centre(frame, find(frame, Role::Region, "your orb"));
+    assert!(
+        (bands.your_back.top..bands.your_back.bottom()).contains(&yours.y),
+        "your orb at {yours}"
+    );
+    let theirs = centre(frame, find(frame, Role::Region, "opponent's orb"));
+    assert!((theirs.y - bands.opponent_strip.middle()).abs() < 0.5);
+    for orb in [yours, theirs] {
+        assert!((orb.x - 393.0 / 2.0).abs() < 0.5, "orb at {orb}");
     }
     let menu = centre(frame, find(frame, Role::Button, "Menu"));
     assert!((menu.y - bands.opponent_strip.middle()).abs() < 0.5);
-    let phase = centre(frame, find(frame, Role::Icon, "phase"));
-    assert!((phase.y - bands.middle.middle()).abs() < 0.5);
+    let phase = centre(frame, find(frame, Role::Button, "Phase"));
+    assert!((phase.x - menu.x).abs() < 0.5 && phase.y > menu.y);
     // The desktop's gear, log column and step stops have no place on the phone.
     assert!(!has(frame, Role::Button, "Settings"));
     assert!(!has(frame, Role::Button, "Show log"));

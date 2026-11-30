@@ -9,7 +9,6 @@ use std::f32::consts::FRAC_PI_4;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
 
-use super::hands::hand_top;
 use super::look::Dress;
 use super::own::Fights;
 use super::pile::{PILE_SLOTS, PileShown, PilesNow, uncovered};
@@ -305,14 +304,6 @@ impl Table {
         self.layout.shape = TableShape::of_view(view);
         let numbers = std::mem::take(&mut self.objects.numbers);
         let placement = self.placement(view, &numbers);
-        if let Some(dock) = self.layout.life_dock {
-            let rests = placement.rests.iter().flatten();
-            let top = hand_top(
-                &self.camera,
-                rests.map(|rest| (rest.place, rest.pose, rest.visible)),
-            );
-            self.layout.players[0] = dock.anchor(self.camera.window, top);
-        }
         let placement = self.with_held(placement);
         self.objects = self.objects_for(view, numbers, &placement);
     }
@@ -321,14 +312,6 @@ impl Table {
     /// The cards a prompt holds up stay in its tray.
     pub fn swap_objects(&mut self, objects: &mut Objects) {
         std::mem::swap(&mut self.objects, objects);
-        if let Some(dock) = self.layout.life_dock {
-            let rests = self.objects.cards.iter().flatten();
-            let top = hand_top(
-                &self.camera,
-                rests.map(|object| (object.place, object.pose, object.visible)),
-            );
-            self.layout.players[0] = dock.anchor(self.camera.window, top);
-        }
         self.rehold();
     }
 

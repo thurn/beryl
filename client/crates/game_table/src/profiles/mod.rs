@@ -228,7 +228,7 @@ impl<'a> Profile<'a> {
         })
     }
 
-    /// The initial centre of a player's life total, before the hand can raise it.
+    /// The centre used for static player slots.
     #[must_use]
     pub fn player_centre(self, side: Side) -> Vec2 {
         let window = self.window.size;
