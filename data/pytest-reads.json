@@ -141,6 +141,7 @@
       "engine/crates/beryl_scenario/Cargo.toml",
       "engine/crates/beryl_scenario_types/Cargo.toml",
       "engine/crates/beryl_search/Cargo.toml",
+      "engine/crates/beryl_search_frozen/Cargo.toml",
       "engine/crates/beryl_session/Cargo.toml",
       "engine/crates/beryl_table/Cargo.toml",
       "engine/crates/beryl_table_session/Cargo.toml"

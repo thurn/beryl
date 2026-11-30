@@ -107,8 +107,10 @@ def test_recording_families_include_every_recorder_engine_crate() -> None:
     for name in (
         "client-interface",
         adapter.FRAME_LIMITS_FAMILY,
+        "client-corpus",
         "client-gate",
         "client-frame-counts",
+        "client-frame-trend",
     ):
         inputs = manifest()["family"][name]["inputs"]
         assert isinstance(inputs, list)
