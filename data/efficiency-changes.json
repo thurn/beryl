@@ -1250,5 +1250,10 @@
     "label": "Rollout decisions share ordered donor abilities across identical lending effects and reuse mana sources when checking activation costs.",
     "metric": "slow-ci.cpu-seconds-per-run",
     "expect": "down"
+  },
+  {
+    "label": "The hub groups recorded landing, revert and claim events into recovery intervals so delivery reviews can identify dispatch delays without reconstructing each ticket's history by hand.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

@@ -206,8 +206,8 @@ fn configure(conn: &Connection) -> Result<()> {
 }
 
 /// The reason a statement of `sql` is not additive, if any. Comments are ignored; a statement
-/// is additive when it creates a table or an index, or adds a column that is nullable or has a
-/// default.
+/// is additive when it creates a table, index or view, or adds a column that is nullable or has
+/// a default.
 #[cfg(test)]
 pub(crate) fn non_additive_statement(sql: &str) -> Option<String> {
     let code: String = sql
@@ -227,6 +227,7 @@ pub(crate) fn non_additive_statement(sql: &str) -> Option<String> {
                 text.starts_with("CREATE TABLE ")
                     || text.starts_with("CREATE INDEX ")
                     || text.starts_with("CREATE UNIQUE INDEX ")
+                    || text.starts_with("CREATE VIEW ")
             }
             Some("ALTER") => {
                 text.contains(" ADD COLUMN ")

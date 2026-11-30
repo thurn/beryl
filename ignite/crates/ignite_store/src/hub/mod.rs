@@ -18,6 +18,8 @@ pub mod fix_outcomes;
 pub mod flaky_triage;
 pub mod fleet;
 pub mod fleet_settings;
+#[cfg(test)]
+mod landing_recovery_tests;
 pub mod leases;
 pub mod listings;
 pub mod machine_asks;
@@ -349,6 +351,11 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 58,
         sql: include_str!("workers_last_running.sql"),
+        code: None,
+    },
+    Migration {
+        version: 59,
+        sql: include_str!("landing_recoveries.sql"),
         code: None,
     },
 ];

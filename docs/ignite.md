@@ -5301,6 +5301,16 @@ to the hub as they are made:
   `wall_s` and whether a stop was requested. To measure time between commands,
   take the union of these intervals with the gate and command intervals before
   subtracting them from elapsed landing time.
+- The hub's `landing_recoveries` view gives one row per reported revert,
+  including earlier reverts of a ticket that has since landed again. Measure the
+  first arrival on `staging` using the first `landed_at` change in `history`.
+  For recovery, measure from `reverted_at` to `claimed_at` for the wait for a
+  worker, then from the first claim to `finished_at` for the rest of the
+  recovery, including any releases and retries. When there is no first claim,
+  the wait ends at `finished_at` or is still open. The `outcome` is `landed`,
+  `closed` if the ticket closed without landing, `superseded` if a newer revert
+  ended the recovery, or null while it is open. The view reads the ticket
+  history, including records made before the view was added.
 - These records replace the run log, the log of CPU leases, Enact's lock log and
   the CPU sampler as sources for `just efficiency`.
 - The model's tokens and dollars still come from each provider's session
