@@ -11,6 +11,7 @@ use std::{
 
 use crate::{
     Link, LinkError, LinkSender, PeerInfo,
+    handshake::Trace,
     wire::{Message, decode, encode_frame},
 };
 
@@ -24,6 +25,7 @@ type Incoming = Result<(Vec<u8>, PeerInfo), LinkError>;
 struct Outgoing {
     frame: Vec<u8>,
     finished: Option<mpsc::SyncSender<Result<(), LinkError>>>,
+    welcome: Option<Trace>,
 }
 
 #[derive(Clone)]
@@ -36,6 +38,14 @@ pub(crate) struct Outbox {
 
 impl Outbox {
     pub(crate) fn send(&self, message: &Message) -> Result<(), LinkError> {
+        self.enqueue(message, None)
+    }
+
+    pub(crate) fn queue_welcome(&self, message: &Message, trace: &Trace) -> Result<(), LinkError> {
+        trace.check("queue Welcome", self.enqueue(message, Some(trace.clone())))
+    }
+
+    fn enqueue(&self, message: &Message, welcome: Option<Trace>) -> Result<(), LinkError> {
         let frame = encode_frame(message)?;
         let result = self
             .queue
@@ -46,6 +56,7 @@ impl Outbox {
             .try_send(Outgoing {
                 frame,
                 finished: None,
+                welcome,
             });
         if result.is_err() {
             self.close();
@@ -69,6 +80,7 @@ impl Outbox {
             .try_send(Outgoing {
                 frame,
                 finished: Some(finished),
+                welcome: None,
             })
             .is_err()
         {
@@ -127,7 +139,14 @@ impl Connection {
         let writer_closer = Arc::clone(&closer);
         thread::spawn(move || {
             for next in outgoing {
-                let result = writer.send(&next.frame);
+                let result = if let Some(trace) = next.welcome {
+                    trace.progress("Welcome queued. Sending Welcome.");
+                    trace
+                        .check("send Welcome", writer.send(&next.frame))
+                        .inspect(|()| trace.progress("Welcome sent."))
+                } else {
+                    writer.send(&next.frame)
+                };
                 if let Some(finished) = next.finished {
                     let _ = finished.send(result);
                     break;
@@ -158,8 +177,16 @@ impl Connection {
         })
     }
 
-    pub(crate) fn handshake(&self) -> Result<Message, LinkError> {
-        self.read(HANDSHAKE_TIMEOUT)?.ok_or(LinkError::Closed)
+    pub(crate) fn handshake(
+        &self,
+        timeout: Duration,
+        trace: &Trace,
+        stage: &'static str,
+    ) -> Result<Message, LinkError> {
+        trace.check(stage, self.read(timeout))?.ok_or_else(|| {
+            trace.failed(stage, "receive deadline expired");
+            LinkError::Closed
+        })
     }
 
     fn read(&self, timeout: Duration) -> Result<Option<Message>, LinkError> {
@@ -274,6 +301,42 @@ impl Heartbeat {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{handshake::Side, memory};
+
+    #[test]
+    fn a_welcome_deadline_and_a_closed_peer_have_distinct_diagnostics() {
+        let (link, _peer) = memory::pair();
+        let mut connection = Connection::new(link).unwrap();
+        let (incoming, inbox) = mpsc::sync_channel(1);
+        connection.inbox = inbox;
+        let (trace, diagnostics) = Trace::capture(Side::Guest);
+
+        assert_eq!(
+            connection.handshake(Duration::ZERO, &trace, "receive Welcome"),
+            Err(LinkError::Closed)
+        );
+        incoming.send(Err(LinkError::Closed)).unwrap();
+        assert_eq!(
+            connection.handshake(Duration::ZERO, &trace, "receive Welcome"),
+            Err(LinkError::Closed)
+        );
+        let lines: Vec<_> = diagnostics.try_iter().collect();
+        assert!(
+            lines
+                .iter()
+                .all(|line| line.starts_with("table handshake guest #"))
+        );
+        assert_eq!(
+            lines
+                .iter()
+                .map(|line| line.split_once(": ").unwrap().1)
+                .collect::<Vec<_>>(),
+            [
+                "receive Welcome failed (receive deadline expired)",
+                "receive Welcome failed (link closed)",
+            ]
+        );
+    }
 
     #[test]
     fn heartbeat_measures_replies_and_expires_after_three_misses() {

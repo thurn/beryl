@@ -1,5 +1,6 @@
 //! The authoritative session for a manual table shared over a link.
 
+use std::io::{self, Write};
 use std::sync::{
     Arc,
     mpsc::{Receiver, RecvTimeoutError},
@@ -318,10 +319,10 @@ impl Hosted for HostedTable {
         if self.stopped || name.trim().is_empty() {
             return None;
         }
-        if let Err(error) = self.save.reserve_guest(name) {
-            eprintln!(
-                "Cannot reserve the guest seat at table {}: {error}",
-                self.save.id()
+        if self.save.reserve_guest(name).is_err() {
+            let _ = writeln!(
+                io::stderr().lock(),
+                "Cannot save the guest seat reservation."
             );
             return None;
         }

@@ -9,7 +9,8 @@ use serde_json::Value;
 
 use crate::{
     Link, LinkError, PeerInfo,
-    connection::{Connection, Heartbeat, Outbox},
+    connection::{Connection, HANDSHAKE_TIMEOUT, Heartbeat, Outbox},
+    handshake::{Side, Trace},
     wire::{Message, RefusalReason, TableStatus, VERSION_MISMATCH},
 };
 
@@ -91,23 +92,37 @@ impl Sender {
 }
 
 /// Serve one accepted link. The caller can accept another after this returns.
-/// A failed handshake never invokes table callbacks.
 pub fn serve(
     link: impl Link + 'static,
     host: &mut Host,
     hosted: &TableQueue<impl Hosted>,
     ping_interval: Duration,
 ) -> Result<(), LinkError> {
-    let connection = Connection::new(link)?;
-    let Message::Hello(hello) = connection.handshake()? else {
+    serve_traced(link, host, hosted, ping_interval, &Trace::new(Side::Host))
+}
+
+fn serve_traced(
+    link: impl Link + 'static,
+    host: &mut Host,
+    hosted: &TableQueue<impl Hosted>,
+    ping_interval: Duration,
+    trace: &Trace,
+) -> Result<(), LinkError> {
+    let connection = trace.check("open link", Connection::new(link))?;
+    trace.progress("Link opened. Waiting for Hello.");
+    let Message::Hello(hello) = connection.handshake(HANDSHAKE_TIMEOUT, trace, "receive Hello")?
+    else {
+        trace.failed("receive Hello", "unexpected message");
         return Err(LinkError::Refused(
             "The guest must send hello first.".into(),
         ));
     };
     if hello.secret != host.secret {
+        trace.failed("authenticate Hello", "refused");
         return Err(LinkError::Refused("The invite secret is incorrect.".into()));
     }
     if hello.wire != host.wire {
+        trace.failed("check wire version", "version mismatch");
         let reason = VERSION_MISMATCH.to_owned();
         hosted.lock().version_mismatch(&reason);
         let _ = connection.outbox.finish(&Message::Mismatch {
@@ -117,31 +132,47 @@ pub fn serve(
     }
     connection.set_name(hello.name.clone());
 
+    trace.progress("Hello accepted. Waiting for table access.");
     let seat;
     {
         let mut table = hosted.lock();
+        trace.progress("Table locked. Checking guest admission.");
         let status;
-        (seat, status) = match &host.guest {
-            Some((name, seat)) if name == &hello.name => (*seat, TableStatus::Resumed),
-            Some(_) => return Err(LinkError::Refused("The guest seat is reserved.".into())),
-            None => (
-                table.seat_for(&hello.name).ok_or_else(|| {
-                    LinkError::Refused("There is no guest seat available.".into())
-                })?,
-                TableStatus::New,
-            ),
-        };
+        (seat, status) = trace.check(
+            "admit guest",
+            match &host.guest {
+                Some((name, seat)) if name == &hello.name => Ok((*seat, TableStatus::Resumed)),
+                Some(_) => Err(LinkError::Refused("The guest seat is reserved.".into())),
+                None => {
+                    trace.progress("No guest seat is reserved. Reserving a seat.");
+                    table
+                        .seat_for(&hello.name)
+                        .map(|seat| (seat, TableStatus::New))
+                        .ok_or_else(|| {
+                            LinkError::Refused("There is no guest seat available.".into())
+                        })
+                }
+            },
+        )?;
         let mut initial = || {
             let sender = Sender(connection.outbox.clone());
-            let update = table.update_for(seat, &sender.peer())?;
-            connection.outbox.send(&Message::Welcome {
-                seat,
-                table: status,
-                host: host.name.clone(),
-            })?;
-            sender.update(update)?;
+            trace.progress("Guest admitted. Preparing initial view.");
+            let update = trace.check(
+                "prepare initial view",
+                table.update_for(seat, &sender.peer()),
+            )?;
+            trace.progress("Initial view prepared. Queueing Welcome.");
+            connection.outbox.queue_welcome(
+                &Message::Welcome {
+                    seat,
+                    table: status,
+                    host: host.name.clone(),
+                },
+                trace,
+            )?;
+            trace.check("queue initial view", sender.update(update))?;
             if let Some(lobby) = table.lobby_for(seat) {
-                sender.lobby(lobby)?;
+                trace.check("queue initial lobby", sender.lobby(lobby))?;
             }
             table.connected(seat, sender);
             Ok(())
@@ -192,5 +223,82 @@ fn serve_actions(
                 ));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        memory,
+        wire::{Hello, encode},
+    };
+
+    struct UnavailableView {
+        dropped: bool,
+    }
+
+    impl Hosted for UnavailableView {
+        fn seat_for(&mut self, _: &str) -> Option<u8> {
+            Some(1)
+        }
+
+        fn act(&mut self, _: u8, _: Value) -> Result<(), RefusalReason> {
+            unreachable!("the guest never received Welcome")
+        }
+
+        fn update_for(&mut self, _: u8, _: &PeerInfo) -> Result<Value, LinkError> {
+            Err(LinkError::Io("private save path".into()))
+        }
+
+        fn lobby_for(&mut self, _: u8) -> Option<Value> {
+            unreachable!("the guest never received Welcome")
+        }
+
+        fn left(&mut self, _: u8) {
+            unreachable!("the guest never received Welcome")
+        }
+
+        fn dropped(&mut self, seat: u8) {
+            assert_eq!(seat, 1);
+            self.dropped = true;
+        }
+    }
+
+    #[test]
+    fn a_failed_initial_view_reports_that_guest_admission_completed() {
+        let (link, mut peer) = memory::pair();
+        let mut host = Host::new("version", "invite secret", "host name");
+        peer.send(&encode(&Message::Hello(Hello {
+            wire: "version".into(),
+            secret: "invite secret".into(),
+            name: "guest name".into(),
+        })))
+        .unwrap();
+        let table = TableQueue::new(UnavailableView { dropped: false });
+        let (trace, diagnostics) = Trace::capture(Side::Host);
+
+        assert_eq!(
+            serve_traced(link, &mut host, &table, Duration::ZERO, &trace),
+            Err(LinkError::Io("private save path".into()))
+        );
+        assert_eq!(peer.receive(), Err(LinkError::Closed));
+        assert!(table.into_inner().dropped);
+        let prefix = diagnostics.try_recv().unwrap();
+        let (prefix, first) = prefix.split_once(": ").unwrap();
+        assert!(prefix.starts_with("table handshake host #"));
+        assert_eq!(first, "Link opened. Waiting for Hello.");
+        let remaining: Vec<_> = diagnostics.try_iter().collect();
+        assert_eq!(
+            remaining,
+            [
+                "Hello accepted. Waiting for table access.",
+                "Table locked. Checking guest admission.",
+                "No guest seat is reserved. Reserving a seat.",
+                "Guest admitted. Preparing initial view.",
+                "prepare initial view failed (I/O error)",
+            ]
+            .map(|step| format!("{prefix}: {step}"))
+        );
     }
 }

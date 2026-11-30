@@ -2,6 +2,7 @@
 
 mod connection;
 pub mod guest;
+mod handshake;
 pub mod host;
 mod invite;
 pub mod memory;

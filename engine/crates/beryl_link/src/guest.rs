@@ -10,7 +10,8 @@ use serde_json::Value;
 
 use crate::{
     Link, LinkError, PeerInfo,
-    connection::{Connection, Heartbeat, Outbox},
+    connection::{Connection, HANDSHAKE_TIMEOUT, Heartbeat, Outbox},
+    handshake::{Side, Trace},
     wire::{Hello, Message, RefusalReason, TableStatus},
 };
 
@@ -248,15 +249,19 @@ impl Session<'_> {
         joined: &mut bool,
         reconnecting: &mut bool,
     ) -> Result<End, LinkError> {
+        let trace = Trace::new(Side::Guest);
         {
             let mut state = self.state.lock().map_err(|_| LinkError::Closed)?;
             if state.stopped {
                 return Ok(End::Left);
             }
-            connection.outbox.send(&Message::Hello(hello.clone()))?;
+            trace.check(
+                "queue Hello",
+                connection.outbox.send(&Message::Hello(hello.clone())),
+            )?;
             state.connection = Some(connection.outbox.clone());
         }
-        match connection.handshake()? {
+        match connection.handshake(HANDSHAKE_TIMEOUT, &trace, "receive Welcome")? {
             Message::Welcome { seat, table, host } => {
                 connection.set_name(host.clone());
                 let mut state = self.state.lock().map_err(|_| LinkError::Closed)?;
@@ -273,8 +278,12 @@ impl Session<'_> {
                     return Ok(End::EventConsumerUnavailable);
                 }
             }
-            Message::Mismatch { reason } => return Ok(End::Mismatch(reason)),
+            Message::Mismatch { reason } => {
+                trace.failed("receive Welcome", "version mismatch");
+                return Ok(End::Mismatch(reason));
+            }
             _ => {
+                trace.failed("receive Welcome", "unexpected message");
                 return Err(LinkError::Refused(
                     "The host must send welcome first.".into(),
                 ));
