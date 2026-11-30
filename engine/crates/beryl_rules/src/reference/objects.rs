@@ -1,10 +1,8 @@
 //! The reference for spells that creatures or artifacts help pay for, convoke's and
 //! improvise's: every set of the objects the spell could tap, each paying one unit of its own
-//! kinds, with the mana of the rest matched symbol by symbol as [`super::reference_pays`]
-//! matches it, or, in a game whose cards have priced mana abilities or change mana abilities,
-//! paid by every sequence of mana abilities ([`sequences::reference_sequences_with`]). It reads the keywords off the spell's face and the objects off the battlefield,
-//! and shares no code with the casting steps' check (`Funds::pays_with_objects`), which merges
-//! sources and objects instead of trying each set.
+//! kinds. [`reference_payment`] checks whether the remaining permanents can pay the rest.
+//! This reference reads the keywords off the spell's face and tries each set of objects
+//! separately. The casting steps' check (`Funds::pays_with_objects`) merges sources and objects.
 //!
 //! Implements: none. Checks the payability of convoke and improvise spells by brute force.
 
@@ -16,9 +14,12 @@ use crate::invariants::{At, Violation};
 use crate::layout::{Layout, Queue};
 use crate::mana::Paying;
 use crate::state::State;
-use crate::table::{Capability, GameTable};
+use crate::table::GameTable;
 
-use super::{check, reference_pays, reference_units, sequences};
+use super::{
+    check,
+    payment::{reference_payment, uses_sequences},
+};
 
 /// The most objects a spell could tap for the brute force to try every set of them: past it,
 /// the spell is not checked.
@@ -65,7 +66,7 @@ pub(super) fn check_objects<L: Layout>(
 /// Whether `player` can pay `cost` for casting the card in `slot` as its face `face`, tapping
 /// some of the untapped creatures they control for its convoke, or artifacts for its
 /// improvise, and paying the rest with mana: `None` for a face with neither, where
-/// [`reference_units`] cannot say the units, or past [`MOST`] objects.
+/// [`reference_payment`] cannot determine payability, or past [`MOST`] objects.
 ///
 /// See [CR 702.51a](https://yawgatog.com/resources/magic-rules/#R70251a): "For each colored
 /// mana in this spell's total cost, you may tap an untapped creature of that color you
@@ -109,7 +110,7 @@ pub(crate) fn reference_pays_with_objects<L: Layout>(
     }
     let objects = &objects[..len];
     let paying = Paying::casting(s, t, slot, face);
-    let rich = t.can_either(Capability::PricedMana, Capability::ManaChanges);
+    let rich = uses_sequences(t);
     // In a game with priced mana abilities or abilities that change mana, an object with no mana
     // ability is always tapped: it only adds to what pays, and the sequences are slow to try.
     let idle = (0..len)
@@ -120,38 +121,20 @@ pub(crate) fn reference_pays_with_objects<L: Layout>(
         if tapped & idle != idle {
             continue;
         }
-        let chosen: Bitboard<L::Slot> = (0..len)
-            .filter(|&i| tapped & (1 << i) != 0)
-            .map(|i| objects[i])
-            .collect();
-        if rich {
-            let spare: Vec<u8> = (0..len)
-                .filter(|&i| tapped & (1 << i) != 0)
-                .map(|i| kinds_of(s, convoke, objects[i]))
-                .collect();
-            match sequences::reference_sequences_with(s, t, player, cost, paying, chosen, &spare) {
-                Some(true) => return Some(true),
-                Some(false) => {}
-                None => known = false,
-            }
-            continue;
-        }
-        let Some(mut units) = reference_units(s, t, player, paying, chosen) else {
-            known = false;
-            continue;
-        };
-        let mut full = false;
-        for (i, &o) in objects.iter().enumerate() {
+        let mut chosen = Bitboard::EMPTY;
+        let mut spare = [0; MOST];
+        let mut paid = 0;
+        for (i, &slot) in objects.iter().enumerate() {
             if tapped & (1 << i) != 0 {
-                full |= units.push(kinds_of(s, convoke, o)).is_err();
+                chosen.insert(slot);
+                spare[paid] = kinds_of(s, convoke, slot);
+                paid += 1;
             }
         }
-        if full {
-            known = false;
-            continue;
-        }
-        if reference_pays(units.as_slice(), cost) {
-            return Some(true);
+        match reference_payment(s, t, player, cost, paying, chosen, &spare[..paid]) {
+            Some(true) => return Some(true),
+            Some(false) => {}
+            None => known = false,
         }
     }
     known.then_some(false)

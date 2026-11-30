@@ -172,12 +172,11 @@ fixed in the same session. Newest first.
   but `just fuzz` reported "attack candidate disagrees with enumerating
   reference": `reference::combat` counted one unit of mana per untapped source
   (`reference_units`), which cannot say what a change to mana or a priced mana
-  ability makes. It now reads payability from every sequence of mana abilities
-  (`sequences::reference_sequences_with`) in a game with `PricedMana` or
-  `ManaChanges`, as the other payment references already did. Guard: the
-  scenario "under Mana Reflection one Island pays for an attacker" in
-  `propaganda.rs`. No type stops a new reference from reading `reference_units`
-  in a rich game, since it is right in every other game.
+  ability makes. Guard: combat, spell and convoke or improvise payments now use
+  `reference_payment`. It selects the sequence reference in games with
+  `PricedMana` or `ManaChanges` and keeps the source scan for the unit matcher
+  private. The scenario "under Mana Reflection one Island pays for an attacker"
+  in `propaganda.rs` exercises the combat caller.
 
 - **The outlet search's quick bound counted a creature for one outlet only.**
   With Phyrexian Altar ("Sacrifice a creature: Add one mana of any color"),

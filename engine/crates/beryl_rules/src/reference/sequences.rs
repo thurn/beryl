@@ -108,31 +108,20 @@ pub(crate) fn reference_sequences<L: Layout>(
     player: Seat,
     cost: ManaCost,
 ) -> Option<bool> {
-    reference_sequences_for(s, t, player, cost, Paying::NOTHING)
+    reference_sequences_with(s, t, player, cost, Paying::NOTHING, Bitboard::EMPTY, &[])
 }
 
-/// [`reference_sequences`] for what `paying` is for, as a spell: the restricted mana that its
-/// restriction accepts pays too, both the mana that remembers in the pool and the mana of a
+/// [`reference_sequences`] with the restriction context for `paying`: the restricted mana that
+/// it accepts pays too, both the mana that remembers in the pool and the mana of a
 /// source whose mana ability makes restricted mana (see [CR 106.6]): "Some spells or abilities
 /// that produce mana restrict how that mana can be spent".
 ///
-/// [CR 106.6]: https://yawgatog.com/resources/magic-rules/#R1066
-pub(crate) fn reference_sequences_for<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    player: Seat,
-    cost: ManaCost,
-    paying: Paying<L>,
-) -> Option<bool> {
-    reference_sequences_with(s, t, player, cost, paying, Bitboard::EMPTY, &[])
-}
-
-/// [`reference_sequences_for`] with none of the permanents in `exclude` and the units of
-/// `spare` beside, which pay the cost and never a mana ability's price: the creatures or
+/// Leaves out the permanents in `exclude`. Units of `spare` can pay the cost: the creatures or
 /// artifacts a spell with convoke or improvise taps, and what they pay, which they pay as the
 /// total cost is paid, after the mana abilities are activated (see [CR 601.2h]): "The player
 /// pays the total cost."
 ///
+/// [CR 106.6]: https://yawgatog.com/resources/magic-rules/#R1066
 /// [CR 601.2h]: https://yawgatog.com/resources/magic-rules/#R6012h
 pub(super) fn reference_sequences_with<L: Layout>(
     s: &State<L>,

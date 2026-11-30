@@ -9,9 +9,8 @@
 //! (`combat_rules_on`, `combat_rules_for`), whether one creature can block another
 //! (`combat::can_block`, `rule_change::cant_block`), and the cost to attack (`attack_cost`). In a
 //! game whose cards have priced mana abilities or change mana abilities, as Mana Reflection
-//! doubles what a land makes, whether the cost can be paid is read from every sequence of mana
-//! abilities (`sequences::reference_sequences_with`) rather than one unit per source. A
-//! mistake in one of those readers is not caught here; `tests/rules.rs` tests them directly.
+//! doubles what a land makes, [`reference_payment`] checks every sequence of mana abilities.
+//! `tests/rules.rs` tests the underlying combat rules directly.
 //!
 //! [CR 508.1c]: https://yawgatog.com/resources/magic-rules/#R5081c
 //! [CR 508.1d]: https://yawgatog.com/resources/magic-rules/#R5081d
@@ -21,8 +20,7 @@
 //!
 //! Implements: none. Reference enumeration for combat requirements and restrictions.
 
-use super::check;
-use super::{reference_pays, reference_units, sequences};
+use super::{check, payment::reference_payment};
 use crate::bitboard::Bitboard;
 use crate::card::ManaCost;
 use crate::card::{Keywords, Types};
@@ -229,9 +227,7 @@ fn enumerate_attacks<L: Layout>(
 }
 
 /// Whether the active player can pay `total` to attack with `chosen`, those of which without
-/// vigilance tap before it is paid and so can't tap for mana. In a game whose cards have priced
-/// mana abilities or change mana abilities, as Mana Reflection doubles what a land makes, one
-/// unit per source can't say what is made, so every sequence of mana abilities is tried.
+/// vigilance tap before it is paid and so can't tap for mana.
 fn pays_to_attack<L: Layout>(
     s: &State<L>,
     t: &GameTable,
@@ -244,19 +240,7 @@ fn pays_to_attack<L: Layout>(
         .copied()
         .filter(|&slot| !s.derived(slot).keywords.contains(Keywords::VIGILANCE))
         .collect();
-    if t.can_either(Capability::PricedMana, Capability::ManaChanges) {
-        return sequences::reference_sequences_with(
-            s,
-            t,
-            active,
-            total,
-            Paying::NOTHING,
-            tapping,
-            &[],
-        );
-    }
-    let units = reference_units(s, t, active, Paying::NOTHING, tapping)?;
-    Some(reference_pays(units.as_slice(), total))
+    reference_payment(s, t, active, total, Paying::NOTHING, tapping, &[])
 }
 
 /// Checks `combat::block_decision(s, t, chosen)` against exhaustive enumeration.

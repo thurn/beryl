@@ -1,0 +1,145 @@
+//! Selects the payment reference and reads mana sources for the unit matcher.
+//!
+//! Implements: none. Checks payability independently of the optimized solver.
+
+use crate::bitboard::Bitboard;
+use crate::card::{AbilityKind, CostAction, CostPart, Keywords, ManaCost, Types};
+use crate::ids::Seat;
+use crate::layout::Layout;
+use crate::mana::Paying;
+use crate::state::State;
+use crate::table::{Capability, GameTable};
+
+use super::{Units, controls, reference_pays, sequences, spendable};
+
+/// Games with priced mana abilities or mana changes need a sequence of activations
+/// to determine payability. In other games the mana units from each source are enough.
+pub(super) fn uses_sequences(t: &GameTable) -> bool {
+    t.can_either(Capability::PricedMana, Capability::ManaChanges)
+}
+
+/// Checks payment without outlets. Excluded permanents cannot make mana. The units
+/// in `spare` come from convoke or improvise and can pay the final cost. Returns
+/// `None` if the selected reference cannot represent the payment.
+pub(super) fn reference_payment<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    cost: ManaCost,
+    paying: Paying<L>,
+    exclude: Bitboard<L::Slot>,
+    spare: &[u8],
+) -> Option<bool> {
+    if uses_sequences(t) {
+        return sequences::reference_sequences_with(s, t, player, cost, paying, exclude, spare);
+    }
+    let mut units = reference_units(s, t, player, paying, exclude)?;
+    for &kinds in spare {
+        units.push(kinds).ok()?;
+    }
+    Some(reference_pays(units.as_slice(), cost))
+}
+
+/// Reads the unrestricted units once for the probes that try several costs against
+/// the same pool and sources. Returns `None` if the unit reader cannot represent them.
+pub(super) fn unrestricted_units<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+) -> Option<Units> {
+    reference_units(s, t, player, Paying::NOTHING, Bitboard::EMPTY)
+}
+
+/// The units of mana `player` could spend now on what `paying` is for, each as the set of
+/// kinds it may be: their floating mana, and one tap of each untapped permanent they control
+/// with a mana ability whose only costs are {T} and perhaps sacrificing it, read from its face
+/// up, excluding the permanents in `exclude`. Restricted mana counts only if its restriction
+/// accepts the spell being paid for (see [CR 106.6]). Returns `None` where a
+/// permanent's mana abilities make different amounts, which units cannot say, or where there
+/// are more than [`UNITS`](super::UNITS).
+///
+/// See [CR 605.1a](https://yawgatog.com/resources/magic-rules/#R6051a): "An activated ability is
+/// a mana ability if it meets all of the following criteria: it doesn't require a target ...,
+/// it could add mana to a player's mana pool when it resolves, it's not a loyalty ability ...,
+/// and its cost and effect don't move any card to or from a library."
+/// See [CR 302.6](https://yawgatog.com/resources/magic-rules/#R3026): "A creature's activated
+/// ability with the tap symbol or the untap symbol in its activation cost can't be activated
+/// unless the creature has been under its controller's control continuously since their most
+/// recent turn began."
+///
+/// [CR 106.6]: https://yawgatog.com/resources/magic-rules/#R1066
+fn reference_units<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    paying: Paying<L>,
+    exclude: Bitboard<L::Slot>,
+) -> Option<Units> {
+    let mut units = Units::new();
+    for (k, &n) in s.player(player).mana().amounts().iter().enumerate() {
+        for _ in 0..beryl_kernel::UnsignedNumber::to_u32(n) {
+            units.push(1u8 << k).ok()?;
+        }
+    }
+    for mana in s.player(player).remembered_mana() {
+        if paying.reads_restrictions(t) && paying.accepts(t, mana.restriction, mana.chosen_type) {
+            units
+                .push(crate::card::ManaSet::one(mana.color).colors)
+                .ok()?;
+        }
+    }
+    for &slot in s.battlefield() {
+        let d = s.derived(slot);
+        let o = s.object(slot);
+        if d.controller != player || o.is_tapped() || exclude.contains(slot) {
+            continue;
+        }
+        if d.types.intersects(Types::CREATURE)
+            && o.is_summoning_sick()
+            && !d.keywords.contains(Keywords::HASTE)
+        {
+            continue;
+        }
+        // The intrinsic mana abilities of its basic land types make one mana each (see CR 305.6).
+        let mut kinds = s.intrinsic_mana(t, slot);
+        let mut amount = (kinds != 0).then_some(1);
+        // A permanent that lost the ability has none to tap (see CR 613.1f).
+        for (ability, a) in s.abilities(t, slot) {
+            // {T}, or {T} and sacrificing it, and nothing else.
+            let tap_only = a.cost().mana.is_zero()
+                && a.cost().does(CostAction::Tap)
+                && a.cost().parts().iter().all(|part| {
+                    matches!(
+                        part,
+                        CostPart::This(CostAction::Tap | CostAction::Sacrifice)
+                    )
+                });
+            // Restricted mana pays only for what its restriction accepts (see CR 106.6).
+            if a.kind() != AbilityKind::Mana
+                || !tap_only
+                || !spendable(s, t, paying, slot, a)
+                || !controls(s, t, player, a, &s.ability_words(slot, ability))
+            {
+                continue;
+            }
+            if let Some(n) = amount.filter(|&n| n != a.produces().amount) {
+                // Mana abilities that make different amounts of the same kinds, as "{T}: Add
+                // {U}." and "{T}, Sacrifice this land: Add {U}{U}.": the most one of them
+                // makes, as its controller chooses which to activate (see CR 605.3a).
+                if kinds != a.produces().colors {
+                    return None;
+                }
+                amount = Some(n.max(a.produces().amount));
+                continue;
+            }
+            amount = Some(a.produces().amount);
+            kinds |= a.produces().colors;
+        }
+        if let Some(n) = amount.filter(|_| kinds != 0) {
+            for _ in 0..n {
+                units.push(kinds).ok()?;
+            }
+        }
+    }
+    Some(units)
+}

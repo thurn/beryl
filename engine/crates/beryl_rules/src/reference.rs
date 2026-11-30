@@ -18,7 +18,7 @@
 //! Implements: none. Checks optimized implementations against reference calculations.
 
 use crate::bitboard::Bitboard;
-use crate::card::{AbilityKind, CostAction, CostPart, Keywords, ManaCost, Types};
+use crate::card::{AbilityKind, ManaCost};
 use crate::continuous::layers;
 use crate::filter::Evaluate;
 use crate::fixed::Fixed;
@@ -36,6 +36,7 @@ mod combat;
 mod grants;
 mod objects;
 mod outlets;
+mod payment;
 mod refusal;
 mod sequences;
 
@@ -44,6 +45,7 @@ pub(crate) use combat::verify_all_paths;
 #[cfg(test)]
 pub(crate) use objects::reference_pays_with_objects;
 pub(crate) use outlets::reference_outlets;
+use payment::{reference_payment, unrestricted_units, uses_sequences};
 pub(crate) use sequences::reference_sequences;
 
 fn check(ok: bool, what: &'static str, at: Option<At>) -> Result<(), Violation> {
@@ -152,7 +154,7 @@ fn check_layers<L: Layout>(s: &State<L>, t: &GameTable) -> Result<(), Violation>
 /// probes, as the prefilter, the cached funds and the solver say, against
 /// [`reference_pays`].
 fn check_payments<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Result<(), Violation> {
-    let Some(units) = reference_units(s, t, player, Paying::NOTHING, Bitboard::EMPTY) else {
+    let Some(units) = unrestricted_units(s, t, player) else {
         return Ok(());
     };
     let at = Some(At::Player(player));
@@ -173,7 +175,7 @@ fn check_payments<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Resul
     let Ok(funds) = Funds::of(s, t, player) else {
         return Ok(());
     };
-    let rich = t.can_either(Capability::PricedMana, Capability::ManaChanges);
+    let rich = uses_sequences(t);
     // With an outlet, what pays is what the brute force over outlets finds; the solver's plans
     // activate none, so they are checked against the sequences of the other mana abilities.
     // The checks of spells' restricted mana and of convoke do not count outlets yet.
@@ -331,7 +333,7 @@ fn check_outlets<L: Layout>(
 }
 
 /// Whether `player` can pay `cost` (X announced) for no spell from their pool and one tap of
-/// each of their sources, as [`reference_pays`] matches it: `None` where [`reference_units`]
+/// each of their sources, as [`reference_pays`] matches it: `None` where [`unrestricted_units`]
 /// cannot say the units.
 #[cfg(test)]
 pub(crate) fn reference_payable<L: Layout>(
@@ -340,17 +342,16 @@ pub(crate) fn reference_payable<L: Layout>(
     player: Seat,
     cost: ManaCost,
 ) -> Option<bool> {
-    let units = reference_units(s, t, player, Paying::NOTHING, Bitboard::EMPTY)?;
+    let units = unrestricted_units(s, t, player)?;
     Some(reference_pays(units.as_slice(), cost))
 }
 
 /// Whether `player` can pay the mana cost of each card in their hand for casting it, as the
-/// prefilter, the cached funds and the solver say, against [`reference_pays`] with the
+/// prefilter, the cached funds and the solver say, against [`reference_payment`] with the
 /// restricted mana that spell accepts among the units (see [CR 106.6]): "Some spells or
-/// abilities that produce mana restrict how that mana can be spent", or against
-/// [`sequences::reference_sequences_for`] in a game whose cards have priced mana abilities or
-/// change mana abilities. Only in a game whose cards make restricted mana: in any other, a
-/// payment for a spell is one for nothing, which [`check_payments`] checks.
+/// abilities that produce mana restrict how that mana can be spent". Only in a game whose
+/// cards make restricted mana: in any other, a payment for a spell is one for nothing,
+/// which [`check_payments`] checks.
 ///
 /// [CR 106.6]: https://yawgatog.com/resources/magic-rules/#R1066
 #[allow(
@@ -368,7 +369,6 @@ fn check_spell_payments<L: Layout>(
     }
     let at = Some(At::Player(player));
     let none = Bitboard::EMPTY;
-    let rich = t.can_either(Capability::PricedMana, Capability::ManaChanges);
     for &slot in s.hand_by_definition(player).iter() {
         let Some(def) = s.card_def(t, slot) else {
             continue;
@@ -380,16 +380,7 @@ fn check_spell_payments<L: Layout>(
                 x: 0,
                 ..def.face(face).cost
             };
-            // In a game with priced mana abilities or products of several terms, only a
-            // payment that activates them in order can use them, which the units of one tap
-            // of each source cannot say.
-            let expected = if rich {
-                sequences::reference_sequences_for(s, t, player, cost, paying)
-            } else {
-                reference_units(s, t, player, paying, Bitboard::EMPTY)
-                    .map(|units| reference_pays(units.as_slice(), cost))
-            };
-            let Some(expected) = expected else {
+            let Some(expected) = reference_payment(s, t, player, cost, paying, none, &[]) else {
                 continue;
             };
             // More sources of restricted mana than a small payment holds: the game goes on in
@@ -451,7 +442,7 @@ fn check_ability_payments<L: Layout>(
     }
     let at = Some(At::Player(player));
     let none = Bitboard::EMPTY;
-    let rich = t.can_either(Capability::PricedMana, Capability::ManaChanges);
+    let rich = uses_sequences(t);
     for &slot in s.battlefield() {
         if s.controller(slot) != player {
             continue;
@@ -555,100 +546,6 @@ const UNITS: usize = 64;
 
 /// Units of mana, each as the set of kinds it may be.
 type Units = Fixed<u8, UNITS>;
-
-/// The units of mana `player` could spend now on what `paying` is for, each as the set of
-/// kinds it may be: their floating mana, and one tap of each untapped permanent they control
-/// with a mana ability whose only costs are {T} and perhaps sacrificing it, read from its face
-/// up, but those in `exclude`. Mana whose spending is restricted counts only where its restriction accepts the spell
-/// being paid for (see [CR 106.6]), so never for a cost of no spell. `None` where a
-/// permanent's mana abilities make different amounts, which units cannot say, or where there
-/// are more than [`UNITS`].
-///
-/// See [CR 605.1a](https://yawgatog.com/resources/magic-rules/#R6051a): "An activated ability is
-/// a mana ability if it meets all of the following criteria: it doesn't require a target ...,
-/// it could add mana to a player's mana pool when it resolves, it's not a loyalty ability ...,
-/// and its cost and effect don't move any card to or from a library."
-/// See [CR 302.6](https://yawgatog.com/resources/magic-rules/#R3026): "A creature's activated
-/// ability with the tap symbol or the untap symbol in its activation cost can't be activated
-/// unless the creature has been under its controller's control continuously since their most
-/// recent turn began."
-///
-/// [CR 106.6]: https://yawgatog.com/resources/magic-rules/#R1066
-fn reference_units<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    player: Seat,
-    paying: Paying<L>,
-    exclude: Bitboard<L::Slot>,
-) -> Option<Units> {
-    let mut units = Units::new();
-    for (k, &n) in s.player(player).mana().amounts().iter().enumerate() {
-        for _ in 0..beryl_kernel::UnsignedNumber::to_u32(n) {
-            units.push(1u8 << k).ok()?;
-        }
-    }
-    for mana in s.player(player).remembered_mana() {
-        if paying.reads_restrictions(t) && paying.accepts(t, mana.restriction, mana.chosen_type) {
-            units
-                .push(crate::card::ManaSet::one(mana.color).colors)
-                .ok()?;
-        }
-    }
-    for &slot in s.battlefield() {
-        let d = s.derived(slot);
-        let o = s.object(slot);
-        if d.controller != player || o.is_tapped() || exclude.contains(slot) {
-            continue;
-        }
-        if d.types.intersects(Types::CREATURE)
-            && o.is_summoning_sick()
-            && !d.keywords.contains(Keywords::HASTE)
-        {
-            continue;
-        }
-        // The intrinsic mana abilities of its basic land types make one mana each (see CR 305.6).
-        let mut kinds = s.intrinsic_mana(t, slot);
-        let mut amount = (kinds != 0).then_some(1);
-        // A permanent that lost the ability has none to tap (see CR 613.1f).
-        for (ability, a) in s.abilities(t, slot) {
-            // {T}, or {T} and sacrificing it, and nothing else.
-            let tap_only = a.cost().mana.is_zero()
-                && a.cost().does(CostAction::Tap)
-                && a.cost().parts().iter().all(|part| {
-                    matches!(
-                        part,
-                        CostPart::This(CostAction::Tap | CostAction::Sacrifice)
-                    )
-                });
-            // Restricted mana pays only for what its restriction accepts (see CR 106.6).
-            if a.kind() != AbilityKind::Mana
-                || !tap_only
-                || !spendable(s, t, paying, slot, a)
-                || !controls(s, t, player, a, &s.ability_words(slot, ability))
-            {
-                continue;
-            }
-            if let Some(n) = amount.filter(|&n| n != a.produces().amount) {
-                // Mana abilities that make different amounts of the same kinds, as "{T}: Add
-                // {U}." and "{T}, Sacrifice this land: Add {U}{U}.": the most one of them
-                // makes, as its controller chooses which to activate (see CR 605.3a).
-                if kinds != a.produces().colors {
-                    return None;
-                }
-                amount = Some(n.max(a.produces().amount));
-                continue;
-            }
-            amount = Some(a.produces().amount);
-            kinds |= a.produces().colors;
-        }
-        if let Some(n) = amount.filter(|_| kinds != 0) {
-            for _ in 0..n {
-                units.push(kinds).ok()?;
-            }
-        }
-    }
-    Some(units)
-}
 
 /// Whether the mana that the mana ability `a` of the permanent in `slot` makes may be spent on
 /// what `paying` is for: any mana but restricted mana, and restricted mana that its
