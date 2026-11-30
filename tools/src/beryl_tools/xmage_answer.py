@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 from .card_facts import Json, Unsupported
-from .trigger_facts import THIS_TRIGGER, first_trigger_text, trigger_selector
+from .trigger_facts import first_trigger_text, trigger_selector, xmage_trigger_text
 from .xmage_java import (
     ANOTHER_CARD,
     CHOICE_KINDS,
@@ -175,7 +175,7 @@ def queue_answer(
         if keyword:
             text = f"beryl-trigger\t{card}\tpaid\tits {selector.lower()} cost was paid"
         else:
-            prefix = THIS_TRIGGER.sub(r"\1 {this} ", selector)
+            prefix = xmage_trigger_text(selector, card)
             text = f"beryl-trigger\t{card}\ttext\t{prefix}"
         exporter.emit(f"setChoice({who}, {java_string(text)});")
     elif kind == "TriggerOrder" and card:

@@ -531,6 +531,7 @@ def counters_to_add(faces: Faces, name: str, counters: Json | None) -> tuple[str
 # XMage selects these abilities in the cast command instead of asking which
 # alternative cost to pay after the command starts.
 SPELL_SUFFIX = {
+    "Escape": " with Escape",
     "Overload": " with overload",
     "Mutate": " using Mutate",
     "Prototype": " using Prototype",

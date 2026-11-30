@@ -413,7 +413,14 @@ class Cards:
         answers: list[tuple[str, str | None]] = []
         for option in self.casting(card, face):
             keyword = cast(str, option["keyword"])
-            if keyword in ("Overload", "Mutate", "Fuse", "Prototype", "Morph"):
+            if keyword in (
+                "Escape",
+                "Overload",
+                "Mutate",
+                "Fuse",
+                "Prototype",
+                "Morph",
+            ):
                 answers.append(("", None))
             elif not option["alternative"]:
                 answers.append(("Yes", "No"))
@@ -474,9 +481,12 @@ class Cards:
         whether XMage asks the yes or no too, and the queue it takes the card from. An
         optional choice among cards XMage asks once, for up to one card; a look or reveal of
         the top of a library with an optional pick it asks as a yes or no, then a target.
-        An optional imprint asks yes or no, then uses the choice queue for the hand card.
+        An optional imprint or a move from hand to the battlefield asks yes or no, then
+        uses the choice queue for the hand card.
         """
         if any(i.get("optional") for i in self.hand_exile_choices(card)):
+            return (True, "setChoice")
+        if self.puts_chosen_hand_card_onto_battlefield(card):
             return (True, "setChoice")
         for i in self.instructions(card):
             if i["kind"] == "Choose" and i.get("optional"):
@@ -484,6 +494,21 @@ class Cards:
             if i["kind"] == "Dig" and i.get("take") in ("MayReveal", "MayTakeRevealed"):
                 return (True, "addTarget")
         return None
+
+    def puts_chosen_hand_card_onto_battlefield(self, card: str) -> bool:
+        """Whether a resolving ability gives the player an optional move from hand to play."""
+        for ability in self.abilities(card):
+            instructions = cast(list[Json], ability.get("instructions", []))
+            for choose, move in pairwise(instructions):
+                if (
+                    choose["kind"] == "Choose"
+                    and choose.get("optional")
+                    and choose.get("objects") == "InZoneOf Hand"
+                    and move["kind"] == "PutOntoBattlefield"
+                    and move.get("objects") == "Those"
+                ):
+                    return True
+        return False
 
     def hidden_pick(self, card: str | None) -> bool:
         """Whether resolving `card` has each player pick a card of their hand without revealing

@@ -8,7 +8,7 @@ from typing import cast
 import pytest
 
 from beryl_tools import card_store, forge, xmage_export, xmage_java
-from beryl_tools.card_facts import FACE_DOWN, Json
+from beryl_tools.card_facts import ESCAPE, FACE_DOWN, Json
 
 
 @dataclass(frozen=True)
@@ -317,3 +317,35 @@ def test_an_alternate_face_uses_its_own_casting_cost_bits() -> None:
     exported, skipped = forge.export([entry], card_store.STORE)
     assert not skipped
     assert cast(list[Json], exported[0]["steps"])[0]["cost"] == "Kicker"
+
+
+@pytest.mark.parametrize("costs", [1, ESCAPE], ids=["printed", "granted"])
+def test_escape_selects_the_graveyard_spell_ability(costs: int) -> None:
+    name = "Glimpse of Freedom"
+    case = CastingCase(
+        name,
+        name,
+        (name,),
+        "Single",
+        0,
+        ("Island",) * 3,
+        name + " with Escape",
+        cost="Escape",
+    )
+    entry = scenario(case)
+    player = cast(list[Json], cast(Json, entry["setup"])["players"])[0]
+    player["hand"] = []
+    player["graveyard"] = [name, "Island", "Island", "Island", "Island", "Island"]
+    cast(list[Json], entry["actions"])[0]["costs"] = costs
+    faces = xmage_java.Faces.load(card_store.STORE, [name])
+    java = xmage_export.export_one(entry, 1, faces, {name, "Island"})
+    assert java.unsupported is None
+    assert (
+        f'castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{name} with Escape");'
+        in java.body
+    )
+    assert not any("setCastCost(" in line for line in java.body)
+
+    exported, skipped = forge.export([entry], card_store.STORE)
+    assert skipped == []
+    assert cast(list[Json], exported[0]["steps"])[0]["cost"] == "Escape"

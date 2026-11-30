@@ -911,6 +911,68 @@ def test_a_blocked_trampler_queues_lethal_damage_for_its_lone_blocker() -> None:
     ]
 
 
+@pytest.mark.parametrize("accept", ["Yes", "No"])
+def test_optional_hand_move_queues_the_yes_or_no_before_the_card(accept: str) -> None:
+    card, land = "Gadget", "Plains"
+    entry: card_facts.Json = {
+        "setup": {"turn": 1, "active": 0, "step": "PrecombatMain"},
+        "actions": [],
+        "cards": {
+            card: {
+                "faces": [
+                    {
+                        "name": card,
+                        "abilities": [
+                            {
+                                "instructions": [
+                                    {
+                                        "kind": "Choose",
+                                        "objects": "InZoneOf Hand",
+                                        "optional": True,
+                                    },
+                                    {"kind": "PutOntoBattlefield", "objects": "Those"},
+                                ]
+                            }
+                        ],
+                    }
+                ]
+            }
+        },
+    }
+    export = xmage_java.Export(card=card, scenario="attack", method="attack")
+    faces = xmage_java.Faces.load(card_store.STORE, [land])
+    writer = xmage.Exporter(entry, faces, export)
+    position = xmage.Position.of(
+        {
+            "turn": 1,
+            "step": "DeclareAttackers",
+            "decider": 0,
+            "kind": "YesNo",
+            "purpose": "look",
+            "stack": [{"name": card, "spell": False}],
+            "flips": [],
+            "taps": [],
+            "forced": [],
+        }
+    )
+    writer.answer({"player": 0, "kind": "YesNo", "pick": {"pick": accept}}, position)
+    if accept == "Yes":
+        writer.answer(
+            {
+                "player": 0,
+                "kind": "ChooseObject",
+                "pick": {"pick": "Card", "card": land},
+            },
+            position,
+        )
+        assert export.body == [
+            "setChoice(playerA, true);",
+            'setChoice(playerA, "Plains");',
+        ]
+    else:
+        assert export.body == ["setChoice(playerA, false);"]
+
+
 def test_a_forced_attacker_is_exported() -> None:
     attacker = "Wetland Sambar"
     entry: card_facts.Json = {

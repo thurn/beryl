@@ -570,6 +570,18 @@ def export(
                 purpose = position.get("purpose")
                 if position.get("mana_choices_remaining") is not None:
                     purpose = "resolving-mana-color"
+                stack = cast(list[JsonObject], position.get("stack", []))
+                if (
+                    action.get("kind") == "YesNo"
+                    and purpose == "look"
+                    and stack
+                    and described.puts_chosen_hand_card_onto_battlefield(
+                        cast(str, stack[-1]["name"])
+                    )
+                ):
+                    # Forge can ask whether to resolve the entire trigger before asking
+                    # which hand card to move. Script this answer as part of the card pick.
+                    action = {**action, "kind": "ChooseUpTo"}
                 if record_payment_pick(paying, action, purpose):
                     continue
                 if (

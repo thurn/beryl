@@ -71,6 +71,9 @@ pub struct AbilityFacts {
     /// A triggered ability's event.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trigger: Option<String>,
+    /// This ability is printed in the previous ability's Oracle paragraph.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub shares_paragraph: bool,
     /// A cast option that must have been paid for this trigger to fire.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trigger_if_paid: Option<String>,
@@ -353,6 +356,7 @@ fn ability_facts(index: String, ability: &Ability) -> AbilityFacts {
         conditional: ability.only_if_you_control().is_some(),
         restricted: ability.spend().is_some(),
         trigger: ability.trigger().map(|trigger| variant(&trigger.event)),
+        shares_paragraph: ability.shares_paragraph(),
         trigger_if_paid: match ability.condition() {
             Some(Condition::Paid(kind)) if ability.trigger().is_some() => Some(format!("{kind:?}")),
             _ => None,

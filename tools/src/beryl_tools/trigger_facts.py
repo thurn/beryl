@@ -17,6 +17,14 @@ TRIGGER_START: re.Pattern[str] = re.compile(r"^(When|Whenever|At) (this \w+|.+?)
 THIS_TRIGGER: re.Pattern[str] = re.compile(r"^(When|Whenever|At) this \w+ ")
 
 
+def xmage_trigger_text(text: str, card: str) -> str:
+    """XMage uses {this} for a trigger that names its own card or uses its short name."""
+    names = {card, card.partition(", ")[0]}
+    for name in sorted(names, key=len, reverse=True):
+        text = re.sub(rf"^(When|Whenever|At) {re.escape(name)} ", r"\1 {this} ", text)
+    return THIS_TRIGGER.sub(r"\1 {this} ", text)
+
+
 def first_trigger_text(cards: Cards, card: str) -> str | None:
     """Where `card` has two triggered abilities on one event, which wait together, the
     start of XMage's text of Beryl's first of them by index, which a TriggerOrder answer
@@ -61,14 +69,18 @@ def trigger_selector(cards: Cards, card: str, index: int) -> tuple[str, bool]:
     if paid in KEYWORD_TRIGGERS:
         return paid, True
     written = [a for a in triggers if a.get("trigger_if_paid") not in KEYWORD_TRIGGERS]
+    heads = [i for i, a in enumerate(written) if not a.get("shares_paragraph")]
     paragraphs = [
         text
         for text in cards.oracle.get(card, "").splitlines()
         if TRIGGER_START.match(text)
     ]
-    if len(written) != len(paragraphs):
+    if len(heads) != len(paragraphs):
         raise Unsupported(f"matching trigger {index} of {card} to its Oracle text")
-    paragraph = written.index(ability)
+    position = written.index(ability)
+    paragraph = sum(head <= position for head in heads) - 1
+    if paragraph < 0:
+        raise Unsupported(f"matching trigger {index} of {card} to its Oracle text")
     text = paragraphs[paragraph]
     other = paragraphs[:paragraph] + paragraphs[paragraph + 1 :]
     trigger, comma, effect = text.partition(",")

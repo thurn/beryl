@@ -790,3 +790,23 @@ fn any_number_of_hand_cards_to_the_bottom_is_exported_as_a_resolution_choice() {
         serde_json::json!([{"kind": "PutAnyOnBottom", "player": "You"}])
     );
 }
+
+#[test]
+fn triggers_in_one_oracle_paragraph_keep_their_ability_indices() {
+    use beryl_card::effect::build::{draw, you};
+    use beryl_card::phrases::{when_enters, whenever_attacks};
+
+    static CARD: CardDef = beryl_card::card(
+        "Test Trigger",
+        &[Face::EMPTY.types(Types::CREATURE).abilities(&[
+            when_enters(&draw(you(), 1)),
+            whenever_attacks(&draw(you(), 1)).in_paragraph_before(),
+        ])],
+    );
+    let json = serde_json::to_value(crate::facts::card_facts(&CARD)).unwrap();
+    let abilities = &json["faces"][0]["abilities"];
+    assert_eq!(abilities[0]["index"], "Own 0");
+    assert!(abilities[0].get("shares_paragraph").is_none());
+    assert_eq!(abilities[1]["index"], "Own 1");
+    assert_eq!(abilities[1]["shares_paragraph"], true);
+}

@@ -5,7 +5,11 @@ stands for a difference between Beryl's questions and XMage's, read from what a 
 import pytest
 
 from beryl_tools.card_facts import Cards, Json, Unsupported, payment_position
-from beryl_tools.trigger_facts import first_trigger_text, trigger_selector
+from beryl_tools.trigger_facts import (
+    first_trigger_text,
+    trigger_selector,
+    xmage_trigger_text,
+)
 
 TAP: Json = {"action": "Tap", "of": "This"}
 SACRIFICE: Json = {"action": "Sacrifice", "of": "This"}
@@ -352,3 +356,24 @@ def test_same_source_triggers_are_selected_by_ability_number() -> None:
         "When this creature enters, tap each",
         False,
     )
+
+
+def test_alternative_trigger_events_share_one_oracle_paragraph() -> None:
+    name = "Gadget, the Mighty"
+    sacrifice = ability(0, "Triggered", does("Sacrifice"), trigger="Enters")
+    draw_on_entry = ability(1, "Triggered", does("Draw"), trigger="Enters")
+    draw_on_attack = ability(
+        2, "Triggered", does("Draw"), trigger="Attacks", shares_paragraph=True
+    )
+    oracle = "When Gadget enters, sacrifice it.\nWhenever Gadget enters or attacks, draw a card."
+    cards = Cards(
+        {name: card(sacrifice, draw_on_entry, draw_on_attack)}, {name: oracle}
+    )
+    text, keyword = trigger_selector(cards, name, 0)
+    assert not keyword
+    assert xmage_trigger_text(text, name) == "When {this} enters, sacrifice"
+    for index in [1, 2]:
+        assert trigger_selector(cards, name, index) == (
+            "Whenever Gadget enters or attacks, draw",
+            False,
+        )

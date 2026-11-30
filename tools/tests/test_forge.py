@@ -290,6 +290,58 @@ def test_a_decision_answered_for_a_controlled_player_is_scripted_as_theirs() -> 
     assert steps(scenarios[0])[0]["player"] == 0
 
 
+@pytest.mark.parametrize("accept", ["Yes", "No"])
+def test_optional_hand_move_answers_the_card_pick_instead_of_the_trigger(
+    accept: str,
+) -> None:
+    entry = dumped()[0]
+    source = str(entry["card"])
+    entry["cards"] = {
+        source: {
+            "faces": [
+                {
+                    "name": source,
+                    "abilities": [
+                        {
+                            "instructions": [
+                                {"kind": "Draw"},
+                                {
+                                    "kind": "Choose",
+                                    "objects": "InZoneOf Hand",
+                                    "optional": True,
+                                },
+                                {"kind": "PutOntoBattlefield", "objects": "Those"},
+                            ]
+                        }
+                    ],
+                }
+            ]
+        }
+    }
+    entry["actions"] = [
+        {"action": "Answer", "player": 0, "kind": "YesNo", "pick": {"pick": accept}},
+    ]
+    entry["trace"] = [
+        {
+            "kind": "YesNo",
+            "purpose": "look",
+            "stack": [{"name": source, "spell": False}],
+            "flips": [],
+        },
+    ]
+    scenarios, skipped = forge.export([entry], card_store.STORE)
+    assert skipped == []
+    assert steps(scenarios[0]) == [
+        {
+            "op": "answer",
+            "player": 0,
+            "kind": "ChooseUpTo",
+            "purpose": "look",
+            "pick": {"pick": accept},
+        },
+    ]
+
+
 def test_a_forced_attacker_is_scripted_before_the_next_step() -> None:
     entry = dumped()[0]
     attacker = {
