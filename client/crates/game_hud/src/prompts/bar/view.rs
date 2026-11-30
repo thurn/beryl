@@ -287,6 +287,7 @@ fn floating_bar(
     let mut dock_bottom = slots.dock_bottom();
     let dock = (forward.is_some() || pass_on.is_some()).then(|| {
         let mut dock = dock(forward, pass_on, slots);
+        dock.style.height = matches!(prompt.body, ShapeBody::Catalog { .. }).then_some(height);
         let width = forward.map_or(0.0, |b| slots.button_width(&b.label) + gap)
             + pass_on.map_or(0.0, |_| height);
         let (placed, slot) = slots.dock("dock", width, None, None);
@@ -330,6 +331,7 @@ fn floating_bar(
                 (slots.metrics.button_min_width, -gap),
                 |(width, tall), (w, h)| (width.max(w), tall + h + gap),
             );
+        more.style.height = matches!(prompt.body, ShapeBody::Catalog { .. }).then_some(tall);
         let beside = if beside_right > 0.0 {
             beside_right + gap
         } else {

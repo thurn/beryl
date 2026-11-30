@@ -84,7 +84,12 @@ fn hidden(frame: &Frame, first: u32, second: u32, shared: Rect) -> bool {
         shared.x + shared.width / 2.0,
         shared.y + shared.height / 2.0,
     );
-    painted_over(frame, first.min(second), middle).is_some()
+    let behind = if frame.compare_paint(first, second).is_le() {
+        first
+    } else {
+        second
+    };
+    painted_over(frame, behind, middle).is_some()
 }
 
 /// `rect` less `SLACK` on each side, or `None` when nothing is left.

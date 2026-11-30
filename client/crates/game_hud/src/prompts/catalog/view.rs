@@ -11,10 +11,10 @@ use glam::Vec2;
 use super::{Catalog, FIELD, Message, State, is_searchable, matching};
 use crate::hud::HudIn;
 use crate::prompts::shade;
-use kit_base::data::profiles::SlotName;
 use kit_base::tokens::{color, size, space, type_style};
+use kit_base::{data::profiles::SlotName, geometry::Rect};
 use kit_frame::frame::Role;
-use kit_ui::element::{Align, Anchor, Element, Justify, column, text};
+use kit_ui::element::{Align, Anchor, Element, Justify, LayerDepth, column, text};
 use kit_ui::widgets::{field, list};
 
 /// What the flat layer shows for `prompt`: the shade over the table, then the prompt bar, then
@@ -22,25 +22,30 @@ use kit_ui::widgets::{field, list};
 pub(super) fn view(state: &State, prompt: &PromptView, input: &HudIn, bar: Element) -> Element {
     let mut bar = bar;
     if let ShapeBody::Catalog { entries, chosen } = &prompt.body {
-        bar.children.insert(0, shade(input));
         let catalog = if is_searchable(prompt) {
             searchable_panel(state, entries, *chosen, input)
         } else {
-            entries_column(entries, *chosen, input)
+            entries_column(entries, *chosen, input, &bar)
         };
+        bar.children.insert(0, shade(input));
         bar.children.push(catalog);
     }
     bar
 }
 
-/// The catalog's available rectangle: the profile's `prompt.catalog` slot on phones (clamped
-/// above `prompt.stacked` so the prompt bar never overlaps the list), or the tray space on
-/// desktop.
-fn catalog_space(input: &HudIn) -> kit_base::geometry::Rect {
+/// The catalog uses the profile's `prompt.catalog` slot on phones and the tray space on
+/// desktop. A supplied bottom edge replaces the phone slot's default limit at the middle band.
+fn catalog_space(input: &HudIn, bottom: Option<f32>) -> Rect {
     let mut space = input.profile.slot(SlotName::PromptCatalog).map_or_else(
         || input.profile.tray().on_window(input.window.size).0,
         |slot| slot.rect,
     );
+    if let Some(bottom) = bottom {
+        space.height = (bottom - space::S - space.y).max(0.0);
+    } else if let Some(stacked) = input.profile.slot(SlotName::PromptStacked) {
+        let limit = stacked.rect.y - space::S;
+        space.height = space.height.min((limit - space.y).max(0.0));
+    }
     // The phase button under the menu stands at the right end of the space the catalog's top
     // lies in, so the panel keeps left of it, as the prompt tray does.
     if let Some(phase) = input.profile.slot(SlotName::PhaseIcon) {
@@ -51,13 +56,22 @@ fn catalog_space(input: &HudIn) -> kit_base::geometry::Rect {
             space.width = limit - space.x;
         }
     }
-    if let Some(stacked) = input.profile.slot(SlotName::PromptStacked) {
-        let limit = stacked.rect.y - space::S;
-        if space.y + space.height > limit {
-            space.height = (limit - space.y).max(0.0);
-        }
-    }
     space
+}
+
+/// The instruction and action buttons may rise when the hand needs more room. The floating
+/// bar gives its catalog action groups explicit heights so the list can stop above them.
+fn bar_top(bar: &Element) -> Option<f32> {
+    bar.children
+        .iter()
+        .filter_map(|child| {
+            let Some(Anchor::Point(point, origin)) = child.anchor else {
+                return None;
+            };
+            let height = child.style.height.or(child.style.min_height)?;
+            Some(point.y - origin.y * height)
+        })
+        .min_by(f32::total_cmp)
 }
 
 /// Framed search panel for card names and creature types: a `"Filter..."` text field above a
@@ -69,7 +83,7 @@ fn searchable_panel(
     chosen: Option<u16>,
     input: &HudIn,
 ) -> Element {
-    let space = catalog_space(input);
+    let space = catalog_space(input, None);
     let tight = space.height < size::CATALOG_TIGHT_HEIGHT;
     let target = input.profile.data().checks.target_points;
     let entry_height = if tight {
@@ -168,16 +182,28 @@ fn searchable_panel(
 }
 
 /// Plain scrolling column for short catalogs (colors, Magical Hack words).
-fn entries_column(entries: &[String], chosen: Option<u16>, input: &HudIn) -> Element {
-    let space = catalog_space(input);
+fn entries_column(
+    entries: &[String],
+    chosen: Option<u16>,
+    input: &HudIn,
+    bar: &Element,
+) -> Element {
+    let portrait = input.window.size.width <= input.window.size.height
+        && input.profile.data().hud.floating_prompt.is_some();
+    let space = catalog_space(input, if portrait { bar_top(bar) } else { None });
     let rows = (entries.iter().enumerate()).map(|(index, words)| {
         let index = u16::try_from(index).unwrap_or(u16::MAX);
         entry(words, index, chosen == Some(index)).shrink(0.0)
     });
-    let entries = list("entries", rows)
+    let mut entries = list("entries", rows)
         .gap(size::ENTRY_GAP)
         .align_items(Align::Stretch)
         .max_height(space.height);
+    if portrait {
+        // The taller list can cross a life orb, which normally draws after the prompt.
+        entries = entries.background(color::SURFACE).radius(size::MENU_RADIUS);
+        entries.layer_depth = LayerDepth::AboveCards;
+    }
     let mut placed = column()
         .name("catalog")
         .width(space.width)
