@@ -14,7 +14,8 @@ use std::sync::{Arc, OnceLock};
 use ignite_core::ids::Handle;
 use ignite_core::time::Timestamp;
 
-use super::{Activity, Kind, State, Stop, Wait, Work, lock};
+use super::{Activity, Kind, State, Stop, Wait, Work, current, lock};
+use crate::build::BuildProgress;
 
 /// The host's status reply while a managed build is in flight. The host records its
 /// actual waits separately. Time spent compiling must not count as waiting.
@@ -122,31 +123,70 @@ pub(super) fn emit(finished: FinishedVerb) {
     }
 }
 
+/// The blocking build's reservation and when this wait first depended on it.
+#[derive(Clone)]
+pub(super) struct BuildBlocker {
+    pub(super) progress: Arc<BuildProgress>,
+    pub(super) since: Timestamp,
+}
+
+/// A local build reservation supplies more information than the mirrored host wait text.
+pub(crate) fn waiting_for_build(what: &str, progress: Arc<BuildProgress>) -> Waiting {
+    Waiting {
+        held: current().map(|activity| {
+            let id = activity.push_wait(what, false, Some(progress));
+            (activity, id)
+        }),
+    }
+}
+
+impl Activity {
+    /// The blocking build and the last progress that can extend the watchdog deadline.
+    pub(crate) fn build_wait(&self) -> Option<(String, Timestamp)> {
+        let (what, blocker) = lock(&self.state)
+            .waits
+            .iter()
+            .rev()
+            .find_map(|wait| Some((wait.what.as_str(), wait.blocker.as_ref()?)))
+            .map(|(what, blocker)| (what.to_owned(), blocker.clone()))?;
+        // Sampling the owner after releasing the waiter's lock also works if they share
+        // an activity, as with concurrent build requests from one verb.
+        let at = blocker.progress.last_at(self.clock.now());
+        Some((what, at.map_or(blocker.since, |at| at.max(blocker.since))))
+    }
+}
+
 /// The guard [`super::waiting`] returns.
 pub struct Waiting {
     pub(super) held: Option<(Arc<Activity>, u64)>,
 }
 
 impl Waiting {
-    /// Names a new blocker without restarting the clock of the same wait.
-    pub(crate) fn update(&self, what: &str) {
+    /// Names a new blocker without restarting the accounting clock of the same wait.
+    pub(crate) fn update(&self, what: &str, progress: Option<&Arc<BuildProgress>>) {
         let Some((activity, id)) = &self.held else {
             return;
         };
         let now = activity.clock.now();
         let mut state = lock(&activity.state);
         let state = &mut *state;
-        if state
-            .waits
-            .iter()
-            .any(|wait| wait.id == *id && wait.what != what)
+        let Some(index) = state.waits.iter().position(|wait| wait.id == *id) else {
+            return;
+        };
+        if let Some(progress) = progress
+            && state.waits[index]
+                .blocker
+                .as_ref()
+                .is_none_or(|old| !Arc::ptr_eq(&old.progress, progress))
         {
-            state.waited.charge(&state.waits, now);
+            state.waits[index].blocker = Some(BuildBlocker {
+                progress: Arc::clone(progress),
+                since: now,
+            });
         }
-        if let Some(wait) = state.waits.iter_mut().find(|wait| wait.id == *id)
-            && wait.what != what
-        {
-            what.clone_into(&mut wait.what);
+        if state.waits[index].what != what {
+            state.waited.charge(&state.waits, now);
+            what.clone_into(&mut state.waits[index].what);
             let line = format!("waiting for {what}");
             state
                 .observers
@@ -185,7 +225,10 @@ mod tests {
         clock.advance(10.0);
         let inner = waiting("tail (PID 4) before cleaning build outputs in tree-04");
         clock.advance(600.0);
-        inner.update("a build directory copy before cleaning build outputs in tree-04");
+        inner.update(
+            "a build directory copy before cleaning build outputs in tree-04",
+            None,
+        );
         clock.advance(20.0);
         drop(inner);
         clock.advance(5.0);

@@ -490,6 +490,7 @@ fn a_hung_turn_is_ended_and_its_ticket_released() {
         handle: None,
         started: rig.clock.now(),
         step: None,
+        build_wait: None,
         declared_s: None,
     };
     rig.host

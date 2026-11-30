@@ -101,6 +101,10 @@ impl BuildManager {
                 run.dir().file_name().unwrap_or_default().to_string_lossy()
             );
             let flight = Arc::new(Flight::new(key.outputs, Some(owner), None));
+            if let Some(units) = &units {
+                flight.progress.watch_units(units);
+            }
+            flight.progress.watch_output(&run.output_path());
             {
                 let mut state = lock(&self.state);
                 let flight_key = (request.clone(), hash.clone());

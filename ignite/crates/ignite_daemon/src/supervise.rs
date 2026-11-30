@@ -50,7 +50,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use ignite_core::protocol::Usage;
-use ignite_core::traits::{CommandSpec, Launcher, RunResult};
+use ignite_core::traits::{CommandSpec, RunResult};
 use ignite_os::Native;
 use ignite_os::proc::{Group, Processes};
 use ignite_os::usage::{ProcessUsage, TreeMeter, UsageReader};
@@ -346,22 +346,13 @@ impl SupervisedLauncher {
     }
 }
 
-impl Launcher for SupervisedLauncher {
-    fn run(&self, spec: &CommandSpec) -> RunResult {
-        self.run_with(spec, None)
-    }
-
-    fn run_until(&self, spec: &CommandSpec, cancelled: &(dyn Fn() -> bool + Sync)) -> RunResult {
-        self.run_with(spec, Some(cancelled))
-    }
-}
-
 impl SupervisedLauncher {
-    /// [`Launcher::run`], with the command ended when `cancelled`, if given, turns true.
+    /// [`ignite_core::traits::Launcher::run`], with the command ended when `cancelled`, if given, turns true.
     fn run_with(
         &self,
         spec: &CommandSpec,
         cancelled: Option<&(dyn Fn() -> bool + Sync)>,
+        output: Option<&dyn Fn(&Path)>,
     ) -> RunResult {
         // The work this command is part of (see `crate::steps`). Once someone asks that work to
         // stop, or its owner finishes, its commands are ended and no new one starts.
@@ -376,6 +367,9 @@ impl SupervisedLauncher {
         let result = match self.launch(spec, None, &either) {
             Launch::Started(started, held) => {
                 let run = started.run().clone();
+                if let Some(output) = output {
+                    output(&run.output_path());
+                }
                 let (done, finished) = mpsc::channel::<()>();
                 let result = thread::scope(|scope| {
                     if let Some(cancelled) = cancelled {
@@ -447,6 +441,10 @@ pub struct Run {
 }
 
 impl Run {
+    pub(crate) fn output_path(&self) -> PathBuf {
+        self.dir.join(OUTPUT)
+    }
+
     pub fn dir(&self) -> &Path {
         &self.dir
     }
@@ -521,7 +519,7 @@ impl Run {
             );
             return RunResult {
                 exit: None,
-                output: self.dir.join(OUTPUT),
+                output: self.output_path(),
                 usage: Usage::default(),
                 hung: false,
             };

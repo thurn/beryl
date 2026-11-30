@@ -114,6 +114,7 @@ struct Wait {
     cores: bool,
     /// Reported by the verb process rather than held by a guard on a daemon thread.
     mirrored: bool,
+    blocker: Option<waited::BuildBlocker>,
 }
 
 struct State {
@@ -388,7 +389,12 @@ impl Activity {
         std::mem::replace(&mut state.step, step)
     }
 
-    fn push_wait(&self, what: &str, cores: bool) -> u64 {
+    fn push_wait(
+        &self,
+        what: &str,
+        cores: bool,
+        build: Option<Arc<crate::build::BuildProgress>>,
+    ) -> u64 {
         let at = self.clock.now();
         let mut state = lock(&self.state);
         let state = &mut *state;
@@ -401,6 +407,10 @@ impl Activity {
             at,
             cores,
             mirrored: false,
+            blocker: build.map(|progress| waited::BuildBlocker {
+                progress,
+                since: at,
+            }),
         });
         let line = format!("waiting for {what}");
         state.observers.retain(|o| o.send(line.clone()).is_ok());
@@ -463,6 +473,7 @@ impl Activity {
                     at: now,
                     cores: false,
                     mirrored: true,
+                    blocker: None,
                 }
             };
             state.waits.push(wait);
@@ -697,7 +708,7 @@ pub fn during(text: impl AsRef<str>) -> During {
 pub fn waiting(what: impl AsRef<str>) -> Waiting {
     Waiting {
         held: current().map(|activity| {
-            let id = activity.push_wait(what.as_ref(), false);
+            let id = activity.push_wait(what.as_ref(), false, None);
             (activity, id)
         }),
     }
@@ -710,7 +721,7 @@ pub fn waiting(what: impl AsRef<str>) -> Waiting {
 pub fn waiting_for_cores(what: impl AsRef<str>) -> Waiting {
     Waiting {
         held: current().map(|activity| {
-            let id = activity.push_wait(what.as_ref(), true);
+            let id = activity.push_wait(what.as_ref(), true, None);
             (activity, id)
         }),
     }

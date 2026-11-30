@@ -131,6 +131,12 @@ pub trait Launcher: Send + Sync {
     /// Runs one command under a supervisor and waits for it.
     fn run(&self, spec: &CommandSpec) -> RunResult;
 
+    /// [`Launcher::run`], reporting the live output file when the supervisor starts it.
+    fn run_with_output(&self, spec: &CommandSpec, output: &dyn Fn(&Path)) -> RunResult {
+        let _ = output;
+        self.run(spec)
+    }
+
     /// [`Launcher::run`], except that the command is ended once `cancelled` returns true, as
     /// when the client that asked for it has gone away. A launcher that cannot end a command
     /// runs it to the end.

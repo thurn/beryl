@@ -6,13 +6,13 @@
 
 use std::fs;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
 
 use ignite_core::protocol::Class;
 use ignite_core::time::Timestamp;
-use ignite_core::traits::{CommandSpec, RunResult};
+use ignite_core::traits::{CommandSpec, Launcher, RunResult};
 use ignite_os::jobserver;
 
 use super::grants::{GrantFile, GrantGuard, watch_for_stop};
@@ -37,6 +37,20 @@ pub(super) enum Launch {
     Cancelled,
     /// The run directory or the supervisor could not be made.
     Failed(io::Error),
+}
+
+impl Launcher for SupervisedLauncher {
+    fn run(&self, spec: &CommandSpec) -> RunResult {
+        self.run_with(spec, None, None)
+    }
+
+    fn run_with_output(&self, spec: &CommandSpec, output: &dyn Fn(&Path)) -> RunResult {
+        self.run_with(spec, None, Some(output))
+    }
+
+    fn run_until(&self, spec: &CommandSpec, cancelled: &(dyn Fn() -> bool + Sync)) -> RunResult {
+        self.run_with(spec, Some(cancelled), None)
+    }
 }
 
 impl SupervisedLauncher {

@@ -249,13 +249,15 @@ impl AdoptingLauncher {
         &self,
         spec: &CommandSpec,
         cancelled: Option<&(dyn Fn() -> bool + Sync)>,
+        output: &dyn Fn(&Path),
     ) -> RunResult {
+        let launch = |spec| match cancelled {
+            Some(cancelled) => self.inner.run_until(spec, cancelled),
+            None => self.inner.run_with_output(spec, output),
+        };
         let activity = crate::steps::current();
         let Some(handle) = activity.as_ref().and_then(|a| a.handle()) else {
-            return match cancelled {
-                Some(cancelled) => self.inner.run_until(spec, cancelled),
-                None => self.inner.run(spec),
-            };
+            return launch(spec);
         };
         let at = head::commit_at(&spec.cwd);
         if let Some(previous) = self.take(&handle, spec, at.as_ref()) {
@@ -277,10 +279,7 @@ impl AdoptingLauncher {
                 .env
                 .push((TREE_COMMIT_VARIABLE.to_owned(), at.to_string()));
         }
-        match cancelled {
-            Some(cancelled) => self.inner.run_until(&tagged, cancelled),
-            None => self.inner.run(&tagged),
-        }
+        launch(&tagged)
     }
 }
 
@@ -364,11 +363,15 @@ fn wait_adopted(previous: Previous, stop: &dyn Fn() -> bool) -> RunResult {
 
 impl Launcher for AdoptingLauncher {
     fn run(&self, spec: &CommandSpec) -> RunResult {
-        self.run_with(spec, None)
+        self.run_with(spec, None, &|_| {})
+    }
+
+    fn run_with_output(&self, spec: &CommandSpec, output: &dyn Fn(&Path)) -> RunResult {
+        self.run_with(spec, None, output)
     }
 
     fn run_until(&self, spec: &CommandSpec, cancelled: &(dyn Fn() -> bool + Sync)) -> RunResult {
-        self.run_with(spec, Some(cancelled))
+        self.run_with(spec, Some(cancelled), &|_| {})
     }
 }
 

@@ -7,6 +7,7 @@ use ignite_core::traits::BuildResult;
 
 use super::flight::{FlightGuard, STOP_RECHECK, is_prebuild};
 use super::{BuildManager, Flight, Plan, Usage, lock};
+use crate::steps::waited::waiting_for_build;
 use crate::steps::{Activity, Kind, Waiting};
 
 impl BuildManager {
@@ -47,7 +48,7 @@ impl BuildManager {
                 drop(state);
                 drop(waiting.take());
                 let blocker = flight.describe(&plan.request);
-                let _waiting = crate::steps::waiting(&blocker);
+                let _waiting = waiting_for_build(&blocker, Arc::clone(&flight.progress));
                 let result = flight.wait(&cancelled);
                 lock(&self.state).joined -= 1;
                 return result.unwrap_or_else(|| self.stopped_waiting(plan, Some(&blocker)));
@@ -75,20 +76,23 @@ impl BuildManager {
             {
                 flight.stop_guess(held, &plan.request);
             }
-            let blocker = blocker.map(|((request, _), flight)| flight.describe(request));
             if cancelled() {
+                let blocker = blocker.map(|((request, _), flight)| flight.describe(request));
                 drop(state);
                 return self.stopped_waiting(plan, blocker.as_deref());
             }
-            let Some(blocker) = blocker else { break };
+            let Some(((request, _), flight)) = blocker else {
+                break;
+            };
             let reason = format!(
-                "{blocker} to finish before building {}",
+                "{} to finish before building {}",
+                flight.describe(request),
                 plan.request.product
             );
             if let Some(waiting) = &waiting {
-                waiting.update(&reason);
+                waiting.update(&reason, Some(&flight.progress));
             } else {
-                waiting = Some(crate::steps::waiting(reason));
+                waiting = Some(waiting_for_build(&reason, Arc::clone(&flight.progress)));
             }
             state.queued += 1;
             // Woken when a build ends, and every `STOP_RECHECK` to check for cancellation.
@@ -101,8 +105,11 @@ impl BuildManager {
         }
         drop(waiting);
         let owner = activity.as_deref().map(describe_owner);
-        let guess = activity.clone().filter(|own| is_prebuild(own));
-        let flight = Arc::new(Flight::new(plan.product.outputs.clone(), owner, guess));
+        let flight = Arc::new(Flight::new(
+            plan.product.outputs.clone(),
+            owner,
+            activity.as_ref(),
+        ));
         state.flights.insert(flight_key, Arc::clone(&flight));
         drop(state);
 
@@ -127,7 +134,7 @@ impl BuildManager {
         let (result, remember) = if cancelled() {
             (self.stopped_waiting(plan, None), false)
         } else {
-            self.run(plan, &mut prepared, cancelled)
+            self.run(plan, guard.progress(), &mut prepared, cancelled)
         };
         // Publish what the tree holds before releasing its lock, so cleanup cannot
         // erase the outputs and then have this build record them as current.

@@ -92,6 +92,11 @@ impl TestLauncher {
 }
 
 impl Launcher for TestLauncher {
+    fn run_with_output(&self, spec: &CommandSpec, output: &dyn Fn(&Path)) -> RunResult {
+        output(&self.dir.join("live-output.log"));
+        self.run(spec)
+    }
+
     fn run(&self, spec: &CommandSpec) -> RunResult {
         let done = |output: PathBuf| RunResult {
             exit: Some(0),

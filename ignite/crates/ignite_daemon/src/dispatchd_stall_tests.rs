@@ -87,6 +87,7 @@ fn waiting_on_test(command: &str, step: Option<&str>) -> (super::tests::Rig, Arc
         handle: None,
         started: now,
         step: step.map(|s| (s.to_owned(), now)),
+        build_wait: None,
         declared_s: None,
     };
     let mut verbs = vec![verb("test")];
@@ -167,6 +168,55 @@ fn a_check_with_a_recent_step_keeps_its_ticket_past_the_command_limit() {
         lock(&rig.host.releases).as_slice(),
         [(worker, ticket_id("T.1"))]
     );
+}
+
+#[test]
+fn a_check_keeps_its_ticket_while_its_blocking_build_progresses() {
+    let (rig, fake) = waiting_on_test("check", Some("building lint in tree-01"));
+    let worker = session("cli-claude-00000001");
+    fake.set_check(&worker, SessionCheck::WaitingForVerb);
+    lock(&rig.host.commands).get_mut(&worker).unwrap().running = false;
+    let blocker = "the build of tests in tree-01 (ignite check C-2) to finish before building lint";
+    {
+        let mut verbs = lock(&rig.host.verbs);
+        let verb = &mut verbs.get_mut(&worker).unwrap()[0];
+        verb.verb = "check".to_owned();
+        verb.build_wait = Some((blocker.to_owned(), rig.clock.now()));
+    }
+    rig.headless_dispatch
+        .note_turn_end(&worker, true, rig.clock.now());
+    for _ in 0..3 {
+        rig.clock.advance(STUCK_STEP_S - 60.0);
+        lock(&rig.host.verbs).get_mut(&worker).unwrap()[0].build_wait =
+            Some((blocker.to_owned(), rig.clock.now()));
+        tick(&rig);
+        assert_eq!(rig.state_of("cli-claude-00000001"), "working");
+        assert!(lock(&rig.host.releases).is_empty());
+    }
+
+    // A build that stalls or disappears while its reservation remains stops renewing
+    // this timestamp. Even a new step from the waiter does not extend the deadline.
+    rig.clock.advance(STUCK_STEP_S - 60.0);
+    lock(&rig.host.verbs).get_mut(&worker).unwrap()[0].step =
+        Some(("listing more checks".to_owned(), rig.clock.now()));
+    tick(&rig);
+    assert_eq!(rig.state_of("cli-claude-00000001"), "working");
+    rig.clock.advance(60.0);
+    tick(&rig);
+    assert_eq!(rig.state_of("cli-claude-00000001"), "stalled");
+    assert!(lock(&rig.host.releases).is_empty());
+
+    rig.clock.advance(IDLE_AFTER_MESSAGE_S);
+    tick(&rig);
+    assert_eq!(
+        lock(&rig.host.releases).as_slice(),
+        [(worker, ticket_id("T.1"))]
+    );
+    let reasons = lock(&rig.host.release_reasons);
+    let (reason, cause) = &reasons[0];
+    assert_eq!(*cause, ReleaseCause::TakenBack);
+    assert!(reason.contains(blocker), "{reason}");
+    assert!(reason.contains("no progress for 45 min"), "{reason}");
 }
 
 #[test]
@@ -257,6 +307,7 @@ fn report_run(rig: &super::tests::Rig, declared: Option<u64>, step: Option<&str>
             handle: Some(Handle::new("R-1").unwrap()),
             started,
             step: step.map(|s| (s.to_owned(), now)),
+            build_wait: None,
             declared_s: declared,
         }],
     );

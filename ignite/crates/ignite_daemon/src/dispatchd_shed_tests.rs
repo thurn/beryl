@@ -232,6 +232,7 @@ fn shedding_one_desktop_ticket_leaves_its_sessions_other_tree_and_landing_alone(
             handle: None,
             started: Timestamp::from_millis(super::tests::START),
             step: None,
+            build_wait: None,
             declared_s: None,
         }],
     );

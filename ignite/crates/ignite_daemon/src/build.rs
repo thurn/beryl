@@ -65,6 +65,7 @@ mod room;
 mod store;
 pub(crate) use cargo::command;
 use cargo::{WholeKey, feature_differences, package_args};
+pub(crate) use flight::BuildProgress;
 use flight::Flight;
 pub use rejoin::BUILD_KEY_ENV;
 pub use room::DiskRoom;
@@ -526,7 +527,11 @@ impl BuildManager {
     /// are in. `Err` is the failure of the daemon's own files, before anything ran. A build
     /// result's flag says whether a failure can be reused for the same inputs. An interruption
     /// or a failure of the daemon's own files leaves the build eligible to run again.
-    fn run_once(&self, plan: &Plan) -> std::result::Result<(RunResult, PathBuf), BuildResult> {
+    fn run_once(
+        &self,
+        plan: &Plan,
+        progress: &BuildProgress,
+    ) -> std::result::Result<(RunResult, PathBuf), BuildResult> {
         let units_file = self.record_file(&plan.request.product, "units");
         let prepared =
             fs::create_dir_all(&self.settings.records).and_then(|()| fs::write(&units_file, ""));
@@ -550,7 +555,10 @@ impl BuildManager {
             ));
         }
         let spec = self.spec(plan, plan.args.clone(), self.settings.cores, env);
-        let result = self.launcher.run(&spec);
+        progress.watch_units(&units_file);
+        let result = self
+            .launcher
+            .run_with_output(&spec, &|path| progress.watch_output(path));
         if let Some(trees) = trees {
             trees.measure_build(
                 &plan.request.tree,

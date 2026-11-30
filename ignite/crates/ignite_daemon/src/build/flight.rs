@@ -1,10 +1,12 @@
 //! The record of a running build: the result that requests joined to it wait for, and the
 //! guard that frees its output directories however the build ends.
 
-use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex, PoisonError, Weak};
 use std::time::Duration;
 
 use ignite_core::ids::InputHash;
+use ignite_core::time::Timestamp;
 use ignite_core::traits::BuildResult;
 
 use super::store::Change;
@@ -18,6 +20,7 @@ pub(super) const STOP_RECHECK: Duration = Duration::from_millis(250);
 pub(super) struct Flight {
     pub(super) outputs: Vec<String>,
     owner: Option<String>,
+    pub(super) progress: Arc<BuildProgress>,
     /// The work that started the build when that work only guesses at what a tree's holder
     /// will need ([`is_prebuild`]), which a holder's own build may stop.
     pub(super) guess: Option<Arc<Activity>>,
@@ -29,12 +32,16 @@ impl Flight {
     pub(super) fn new(
         outputs: Vec<String>,
         owner: Option<String>,
-        guess: Option<Arc<Activity>>,
+        activity: Option<&Arc<Activity>>,
     ) -> Self {
         Self {
             outputs,
             owner,
-            guess,
+            progress: Arc::new(BuildProgress {
+                owner: activity.map(Arc::downgrade),
+                observed: Mutex::default(),
+            }),
+            guess: activity.filter(|owner| is_prebuild(owner)).cloned(),
             result: Mutex::default(),
             done: Condvar::new(),
         }
@@ -83,8 +90,82 @@ impl Flight {
     }
 
     fn finish(&self, result: BuildResult) {
+        lock(&self.progress.observed).finished = true;
         *lock(&self.result) = Some(result);
         self.done.notify_all();
+    }
+}
+
+/// Evidence specific to one output reservation. A waiter can still name the owner after
+/// it disappears, but only a live build can advance the waiter's stall clock.
+pub(crate) struct BuildProgress {
+    owner: Option<Weak<Activity>>,
+    observed: Mutex<Observed>,
+}
+
+#[derive(Default)]
+struct Observed {
+    units: Option<GrowingFile>,
+    output: Option<GrowingFile>,
+    started: bool,
+    finished: bool,
+    last_at: Option<Timestamp>,
+}
+
+struct GrowingFile {
+    path: PathBuf,
+    bytes: u64,
+}
+
+impl GrowingFile {
+    fn new(path: &Path) -> Self {
+        Self {
+            path: path.to_owned(),
+            bytes: 0,
+        }
+    }
+
+    fn grew(&mut self) -> bool {
+        let Ok(metadata) = std::fs::metadata(&self.path) else {
+            return false;
+        };
+        let bytes = metadata.len();
+        let grew = bytes > self.bytes;
+        self.bytes = self.bytes.max(bytes);
+        grew
+    }
+}
+
+impl BuildProgress {
+    pub(super) fn watch_units(&self, path: &Path) {
+        let mut observed = lock(&self.observed);
+        observed.units = Some(GrowingFile::new(path));
+        observed.output = None;
+    }
+
+    pub(super) fn watch_output(&self, path: &Path) {
+        let mut observed = lock(&self.observed);
+        observed.output = Some(GrowingFile::new(path));
+        observed.started = true;
+    }
+
+    pub(crate) fn last_at(&self, now: Timestamp) -> Option<Timestamp> {
+        let mut observed = lock(&self.observed);
+        if observed.finished
+            || self
+                .owner
+                .as_ref()
+                .is_some_and(|owner| owner.upgrade().is_none_or(|owner| owner.is_finished()))
+        {
+            return observed.last_at;
+        }
+        let started = std::mem::take(&mut observed.started);
+        let output = observed.output.as_mut().is_some_and(GrowingFile::grew);
+        let units = observed.units.as_mut().is_some_and(GrowingFile::grew);
+        if started || output || units {
+            observed.last_at = Some(now);
+        }
+        observed.last_at
     }
 }
 
@@ -114,6 +195,10 @@ impl<'a> FlightGuard<'a> {
             flight,
             finished: false,
         }
+    }
+
+    pub(super) fn progress(&self) -> &BuildProgress {
+        &self.flight.progress
     }
 
     /// Frees the output directories and removes the flight, in `state`.

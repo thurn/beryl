@@ -60,6 +60,7 @@ fn a_queued_build_reports_the_holder_and_keeps_the_wait_age_when_it_changes() {
         next_wait(),
         "waiting for the build of fixed in tree-01 (ignite check C-1) to finish before building lint"
     );
+    assert_eq!(gate.build_wait().unwrap().1, clock.now());
     clock.advance(180.0);
     f.launcher.release_one();
     assert!(matches!(first.join().unwrap(), BuildResult::Built { .. }));
@@ -69,6 +70,7 @@ fn a_queued_build_reports_the_holder_and_keeps_the_wait_age_when_it_changes() {
     );
     let view = gate.view();
     assert_eq!(view.waiting_s, Some(180.0));
+    assert_eq!(gate.build_wait().unwrap().1, clock.now());
     assert!(view.doing().contains("ignite-lease-prebuild"));
     assert_eq!(f.launcher.builds().len(), 2);
 
@@ -78,6 +80,89 @@ fn a_queued_build_reports_the_holder_and_keeps_the_wait_age_when_it_changes() {
     f.launcher.release_one();
     assert!(matches!(queued.join().unwrap(), BuildResult::Built { .. }));
     assert!(gate.view().waiting_for.is_none());
+    assert!(gate.build_wait().is_none());
+}
+
+#[test]
+fn joined_and_queued_requests_follow_build_output_until_the_owner_disappears() {
+    let f = fixture("wait-progress", true);
+    let clock = Arc::new(FakeClock::new(Timestamp::EPOCH));
+    let steps = Steps::new(clock.clone());
+    let check = || steps.begin(Kind::Verb("check".to_owned()), Work::default());
+    let owner = check();
+    owner.attach_handle(&Handle::new("C-1").unwrap());
+    let ensure = |work: &Arc<crate::steps::Activity>, product| {
+        let (manager, work) = (f.manager.clone(), work.clone());
+        thread::spawn(move || {
+            let _entered = work.enter();
+            manager.ensure(&tree(), product, &[])
+        })
+    };
+    let building = ensure(&owner, "tests");
+    f.launcher.wait_for(|s| s.active == 1);
+    let wait = |work: &Arc<crate::steps::Activity>, product| {
+        let progress = work.subscribe();
+        let thread = ensure(work, product);
+        while !progress.recv().unwrap().starts_with("waiting for ") {}
+        thread
+    };
+    let joined = check();
+    let joining = wait(&joined, "tests");
+    let queued = check();
+    let queuing = wait(&queued, "lint");
+    let assert_progress_at = |at| {
+        for waiter in [&joined, &queued] {
+            let (what, when) = waiter.build_wait().unwrap();
+            assert!(
+                what.contains("the build of tests in tree-01 (ignite check C-1)"),
+                "{what}"
+            );
+            assert_eq!(when, at);
+        }
+    };
+    assert_progress_at(clock.now());
+
+    clock.advance(1_000.0);
+    let output = f.dir.join("live-output.log");
+    fs::write(&output, "Compiling test helpers").unwrap();
+    assert_progress_at(clock.now());
+
+    clock.advance(1_000.0);
+    let units = f.launcher.with(|s| {
+        s.runs
+            .last()
+            .unwrap()
+            .env
+            .iter()
+            .find(|(key, _)| key == UNITS_ENV)
+            .unwrap()
+            .1
+            .clone()
+    });
+    fs::write(units, "a finished compiler unit").unwrap();
+    let last = clock.now();
+    assert_progress_at(last);
+
+    // The verb process can end or keep mirroring its outer step while a daemon thread
+    // still holds the output directories. Neither should refresh the build's stall age.
+    owner.finish();
+    clock.advance(1_000.0);
+    queued.report(Some("new check step"), &[], None, None);
+    fs::write(output, "Compiling test helpers after owner exit").unwrap();
+    assert_progress_at(last);
+    assert_eq!(queued.view().waiting_s, Some(3_000.0));
+
+    queued.request_stop().unwrap();
+    assert!(matches!(
+        queuing.join().unwrap(),
+        BuildResult::Failed { .. }
+    ));
+    f.launcher.release_one();
+    assert!(matches!(
+        building.join().unwrap(),
+        BuildResult::Built { .. }
+    ));
+    assert!(matches!(joining.join().unwrap(), BuildResult::Built { .. }));
 }
 
 /// A command stopped while its build waited, joined to another command's build of the same

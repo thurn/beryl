@@ -33,6 +33,8 @@ pub struct RunningVerb {
     pub started: Timestamp,
     /// The verb's current step and when it began, if it reported one.
     pub step: Option<(String, Timestamp)>,
+    /// The build blocking a check, with the time this wait last made progress.
+    pub build_wait: Option<(String, Timestamp)>,
     /// Seconds the verb declared it may run, in place of [`STUCK_COMMAND_S`] when longer: an
     /// `ignite run --hang-limit`. Such a verb is still stuck when its step lasts past
     /// [`STUCK_STEP_S`], and its step is its last progress report.
@@ -74,12 +76,12 @@ fn overdue(verb: &RunningVerb, now: Timestamp) -> Option<Stuck> {
         (declared as f64).max(STUCK_COMMAND_S)
     });
     let by_age = verb.started.plus_seconds(limit);
-    let at = match &verb.step {
-        // A check can take many steps, including listing and building different families.
-        // Starting another step is progress even after the whole verb has run for 45 minutes.
-        Some((_, began)) if matches!(verb.verb.as_str(), "check" | "test") => {
-            began.plus_seconds(STUCK_STEP_S)
-        }
+    let is_check = matches!(verb.verb.as_str(), "check" | "test");
+    let build_wait = verb.build_wait.as_ref().filter(|_| is_check);
+    let at = match build_wait.or(verb.step.as_ref()) {
+        // A check can take many steps. A reservation wait proceeds on the build's clock,
+        // even if the verb mirrors a different step while the build holds its outputs.
+        Some((_, began)) if is_check => began.plus_seconds(STUCK_STEP_S),
         Some((_, began)) => by_age.min(began.plus_seconds(STUCK_STEP_S)),
         None => by_age,
     };
@@ -96,6 +98,13 @@ fn overdue(verb: &RunningVerb, now: Timestamp) -> Option<Stuck> {
             what,
             ", its current step \"{step}\" for {}",
             span(now.seconds_since(*began))
+        );
+    }
+    if let Some((blocker, last_at)) = build_wait {
+        let _ = write!(
+            what,
+            ", waiting for {blocker} (no progress for {})",
+            span(now.seconds_since(*last_at))
         );
     }
     if verb.verb == "run" && verb.declared_s.is_none() && now >= by_age {

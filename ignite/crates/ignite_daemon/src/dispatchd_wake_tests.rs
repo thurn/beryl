@@ -39,6 +39,7 @@ fn runs_in_background(rig: &Rig, verb: &str) {
             handle: None,
             started: rig.clock.now(),
             step: None,
+            build_wait: None,
             declared_s: None,
         }],
     );

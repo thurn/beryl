@@ -91,6 +91,7 @@ fn wait_for_verb_starts_the_next_turn_when_the_verb_ends() {
         handle: Some("C-19".parse().unwrap()),
         started: Timestamp::from_millis(START),
         step: None,
+        build_wait: None,
         declared_s: None,
     };
     rig.host
