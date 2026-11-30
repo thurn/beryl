@@ -260,16 +260,12 @@ def remove_stale(
 
 
 def run(args: argparse.Namespace, sources: card.Sources = card.Sources()) -> int:
-    if args.name == "Generated":
-        # Randomly generated scenarios are grouped under this name in the oracle dump.
-        name = args.name
-    else:
-        with card_store.Store(sources.store) as store:
-            found = card.find(args.name, store)
-        if isinstance(found, str):
-            print(f"card: {found}", file=sys.stderr)
-            return 1
-        name = str(found["name"])
+    with card_store.Store(sources.store) as store:
+        found = card.find(args.name, store)
+    if isinstance(found, str):
+        print(f"card: {found}", file=sys.stderr)
+        return 1
+    name = str(found["name"])
     if args.remove:
         report = oracle_report(name)
         if isinstance(report, str):

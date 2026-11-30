@@ -106,10 +106,7 @@ def queue_answer(
     may_choose = exporter.cards.may_choose(resolving)
     if exporter.cards.takes(resolving) and kind == "ChooseObject" and card is not None:
         take(exporter, who, resolving, card)
-    elif (
-        exporter.cards.scries(resolving)
-        or action.get("purpose", p.purpose) == "surveil"
-    ) and kind == "ChooseUpTo":
+    elif exporter.cards.scries(resolving) and kind == "ChooseUpTo":
         if exporter.scry is None:
             exporter.scry = (who, [], [])
         if card is not None:
