@@ -208,8 +208,9 @@ pub enum Players {
     /// in the game is the player who started the game with it in their deck."
     OwnerOf(Objects),
     /// "That player", "they": the player an [`crate::Effect::ForEachPlayer`] is being done
-    /// for, the player who cast the spell that triggered this ability, or the player who
-    /// discarded the card that triggered it.
+    /// for or the player recorded by the event ([`crate::TriggerEvent::names_a_player`]).
+    /// For combat damage, this is the player dealt damage, or the damaged planeswalker's
+    /// controller for a trigger that also accepts planeswalkers.
     ThatPlayer,
     /// "Each player who doesn't win the subgame": the nonwinners recorded by the previous
     /// instruction, [`crate::Effect::Subgame`]. Every player is included when it ends in a draw.

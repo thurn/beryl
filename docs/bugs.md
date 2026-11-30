@@ -6,6 +6,11 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A combat damage trigger could not refer to the damaged player.** The card
+  validator rejected `that_player()` even though the trigger stored the damage
+  recipient. Ragavan's scenarios verify that the ability exiles the damaged
+  player's top card and leaves its controller's library alone.
+
 - **Players could not activate an ability by discarding a chosen hand card or
   exiling cards from their graveyard.** The card table rejected both costs on
   abilities even though the shared payment steps could choose and move the
