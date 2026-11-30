@@ -488,7 +488,17 @@ pub(super) fn walk(
                         walk.next += 1;
                         continue;
                     }
-                    (Action::pass(d.player), false)
+                    let pass = Action::pass(d.decider);
+                    // The resolution probe can finish a paused effect and stop at an
+                    // otherwise silent priority. A scripted pass would not set that breakpoint.
+                    if matches!(probe, Action::Resolve)
+                        && d.len() == 1
+                        && walk.live.state().profile().full_control != Some(d.player)
+                    {
+                        walk.live.act(pass)?;
+                        continue;
+                    }
+                    (pass, false)
                 }
                 Some(
                     Stimulus::Respond(_)
@@ -622,4 +632,100 @@ fn label(action: Action, def: &CardDef) -> Option<String> {
         _ => return None,
     };
     Some(label)
+}
+
+#[cfg(test)]
+mod tests {
+    use beryl_card::prelude::*;
+    use beryl_engine::{CardTable, DecisionKind};
+    use beryl_scenario::{Action, Live, P0, P1, Pick, Scenario, prelude::ME};
+
+    use super::{Answers, CARDS, Run, Stimulus, TURN, Walk, props, walk};
+
+    const ATTACKER_NAME: &str = "Graveyard Attacker";
+    static ATTACKER: CardDef = Face::EMPTY
+        .named(ATTACKER_NAME)
+        .types(Types::CREATURE)
+        .power_toughness(5, 5)
+        .abilities(&[whenever_attacks(&sequence(&[
+            may_choose(
+                you(),
+                cards_in(
+                    Zone::Graveyard,
+                    &Players::You,
+                    Filter::Types(Types::CREATURE),
+                ),
+                Prompt::new(Purpose::Choose).most(1),
+            ),
+            return_to_hand(those()),
+        ]))])
+        .card();
+
+    #[test]
+    fn generated_combat_replays_opponent_priority_after_a_forced_pick() {
+        const CREATURE: &str = props::VANILLA.card;
+        const LAND: &str = props::NONBASIC_LAND.card;
+        static TEST_CARDS: &[&CardDef] = &[&ATTACKER];
+        let cards = Box::leak(Box::new(CardTable::overriding(&CARDS, TEST_CARDS)));
+        let scenario = Scenario::new("An attack trigger returns a creature before blockers")
+            .at(TURN, P0, TurnStep::BeginningOfCombat)
+            .battlefield(P0, &[ATTACKER_NAME])
+            .graveyard(P0, &[CREATURE])
+            .battlefield(P1, &[CREATURE, LAND, LAND, LAND])
+            .hand(P1, &[props::REMOVAL.card]);
+        let mut live = Live::new(cards, &scenario).unwrap();
+        for action in [
+            Action::pass(P1),
+            ME.attacks_with(ATTACKER.name),
+            Action::Resolve,
+            ME.yes(),
+        ] {
+            live.act(action).unwrap();
+        }
+        let prefix = live.actions().len();
+        let from = Walk {
+            run: Run {
+                actions: live.actions().to_vec(),
+                touched: true,
+                unordered: false,
+                unavailable: false,
+            },
+            live,
+            next: 0,
+            trigger_order: Vec::new(),
+        };
+        let mut actions = walk(
+            &ATTACKER,
+            &[Stimulus::PassUntil(TURN, TurnStep::EndOfCombat)],
+            from,
+            None,
+            &mut Answers::new(),
+            &mut Vec::new(),
+        )
+        .unwrap()
+        .run
+        .actions;
+        actions.push(ME.has(Zone::Hand, CREATURE, 1));
+        let actions = actions.leak();
+        beryl_scenario::run(cards, &scenario.actions(actions)).unwrap();
+        assert!(
+            matches!(
+                actions[prefix..],
+                [
+                    Action::Answer {
+                        player: P1,
+                        kind: DecisionKind::Priority,
+                        pick: Pick::Pass
+                    },
+                    Action::Answer {
+                        player: P1,
+                        kind: DecisionKind::Blocker,
+                        ..
+                    },
+                    ..
+                ]
+            ),
+            "{actions:?}"
+        );
+    }
 }
