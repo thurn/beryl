@@ -148,7 +148,7 @@ def main_crates(repo: Path = paths.REPO) -> list[str]:
     ]
 
 
-RECORDING_FAMILIES = (
+RECORDING_FAMILIES: tuple[str, ...] = (
     "client-interface",
     FRAME_LIMITS_FAMILY,
     "client-corpus",
@@ -653,7 +653,7 @@ def budget_sample_run(family: str, check: str) -> Result:
     return Result(check, outcome, message)
 
 
-SOURCE_RULES = {**purity.SOURCE_RULES, "recording-inputs": recording_inputs}
+SOURCE_RULES: dict[str, Callable[[Path], list[str]]] = {**purity.SOURCE_RULES, "recording-inputs": recording_inputs}
 
 LISTS: dict[str, Callable[[], list[Listed]]] = {
     "client-format": lambda: [
