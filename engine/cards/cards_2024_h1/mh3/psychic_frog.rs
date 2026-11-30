@@ -37,6 +37,20 @@ pub mod scenarios {
                 ME.has(Zone::Hand, Card::Island, 1),
                 THEM.life(19),
             ]),
+        Scenario::new("Psychic Frog draws after damaging a planeswalker")
+            .battlefield(P0, &[FROG])
+            .battlefield(P1, &[Prop::Planeswalker])
+            .library(P0, &[Card::Island, Card::Plains])
+            .actions(&[
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(FROG),
+                ME.chooses(DecisionKind::AttackTarget, Prop::Planeswalker),
+                advance_to(1, TurnStep::CombatDamage),
+                Resolve,
+                ME.has(Zone::Hand, Card::Island, 1),
+                THEM.has_loyalty(Prop::Planeswalker, 2),
+            ]),
         Scenario::new("Psychic Frog discards to grow")
             .battlefield(P0, &[FROG])
             .hand(P0, &[Card::Island, Card::Plains])
@@ -62,6 +76,30 @@ pub mod scenarios {
                 advance_to(1, TurnStep::CombatDamage),
                 Resolve,
                 THEM.life(19),
+            ]),
+        Scenario::new("Psychic Frog loses flying at the end of the turn")
+            .battlefield(P0, &[FROG])
+            .battlefield(P1, &[Prop::Vanilla])
+            .graveyard(P0, &[Card::Island, Card::Plains, Prop::Instant])
+            .library(P0, &[Card::Island, Card::Plains, Card::Forest])
+            .library(P1, &[Card::Island, Card::Plains])
+            .actions(&[
+                ME.activates(FROG, 2),
+                Resolve,
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.done_attacking(),
+                advance_to(2, TurnStep::BeginningOfCombat),
+                THEM.passes(),
+                THEM.done_attacking(),
+                advance_to(3, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(FROG),
+                ME.passes(),
+                THEM.chooses(DecisionKind::Blocker, Prop::Vanilla),
+                advance_to(3, TurnStep::EndOfCombat),
+                THEM.life(20),
+                ME.has(Zone::Graveyard, FROG, 1),
             ]),
     ];
 }

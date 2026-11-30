@@ -44,6 +44,18 @@ use neighbours::mutants;
 #[cfg(test)]
 const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
     (
+        "Uro, Titan of Nature's Wrath",
+        "ability 1, step 3",
+        "under Players::You",
+        "the chosen land is in your hand, so you own it and the land enters under your control either way",
+    ),
+    (
+        "Uro, Titan of Nature's Wrath",
+        "ability 2, step 3",
+        "under Players::You",
+        "the chosen land is in your hand, so you own it and the land enters under your control either way",
+    ),
+    (
         "Agatha's Soul Cauldron",
         "ability 0, rule",
         "rule governed filter 1 Players::EachPlayer",
