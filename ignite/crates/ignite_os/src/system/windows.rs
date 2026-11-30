@@ -10,6 +10,15 @@ use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORY
 
 use super::DiskSpace;
 
+pub(super) fn awake_millis() -> i64 {
+    use windows_sys::Win32::System::WindowsProgramming::QueryUnbiasedInterruptTimePrecise;
+
+    let mut ticks = 0;
+    // SAFETY: The output pointer is valid. Each tick represents 100 ns of awake time.
+    unsafe { QueryUnbiasedInterruptTimePrecise(&raw mut ticks) };
+    (ticks / 10_000) as i64
+}
+
 /// The volume's size and the bytes the current user can still write.
 pub fn disk_space(path: &Path) -> io::Result<DiskSpace> {
     let name: Vec<u16> = path

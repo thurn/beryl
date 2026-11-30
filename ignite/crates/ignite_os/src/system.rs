@@ -4,6 +4,9 @@
 use std::io;
 use std::path::Path;
 
+use ignite_core::time::Timestamp;
+use ignite_core::traits::Clock;
+
 #[cfg(not(windows))]
 mod macos;
 #[cfg(windows)]
@@ -15,6 +18,20 @@ pub use macos::{ApfsVolume, NativeVolumeSystem, VolumeSystem, mount_points};
 pub use macos::{booted_at_millis, disk_space};
 #[cfg(windows)]
 pub use windows::{booted_at_millis, disk_space, mount_points, total_memory_bytes};
+
+/// A monotonic clock for in-process elapsed time. Its readings exclude host sleep and
+/// hibernation and have no correspondence to calendar dates.
+pub struct AwakeClock;
+
+impl Clock for AwakeClock {
+    fn now(&self) -> Timestamp {
+        #[cfg(not(windows))]
+        let millis = macos::awake_millis();
+        #[cfg(windows)]
+        let millis = windows::awake_millis();
+        Timestamp::from_millis(millis)
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DiskSpace {

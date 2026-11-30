@@ -747,10 +747,10 @@ fn the_idle_loop_builds_its_free_tree_as_idle_work_and_status_names_the_build() 
     let report = &health.reports()[0];
     assert!(
         report
-            .line(clock.now())
+            .line()
             .contains("in a round for 21 min: building tests in tree-01 (21 min)"),
         "{}",
-        report.line(clock.now())
+        report.line()
     );
     assert!(
         report.accounted_for(),

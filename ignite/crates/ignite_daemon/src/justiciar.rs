@@ -233,7 +233,7 @@ impl Reporter {
         for loop_report in self.loops.reports() {
             let name = &loop_report.name;
             let subject = format!("loop:{name}");
-            let Some(problem) = loop_report.problem(now) else {
+            let Some(problem) = loop_report.problem() else {
                 if let Some(finished_at) = loop_report.last_finished
                     && loop_report.consecutive_errors == 0
                 {

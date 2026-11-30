@@ -6,6 +6,27 @@ use std::process::Command;
 
 use super::DiskSpace;
 
+#[cfg(target_os = "macos")]
+pub(super) fn awake_millis() -> i64 {
+    let mut time = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // SAFETY: CLOCK_UPTIME_RAW is a valid clock ID, and time is a writable timespec.
+    let result = unsafe { libc::clock_gettime(libc::CLOCK_UPTIME_RAW, &raw mut time) };
+    assert_eq!(result, 0, "cannot read CLOCK_UPTIME_RAW");
+    time.tv_sec * 1_000 + time.tv_nsec / 1_000_000
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(super) fn awake_millis() -> i64 {
+    use std::sync::OnceLock;
+    use std::time::Instant;
+
+    static START: OnceLock<Instant> = OnceLock::new();
+    START.get_or_init(Instant::now).elapsed().as_millis() as i64
+}
+
 pub fn disk_space(path: &Path) -> io::Result<DiskSpace> {
     let output = Command::new("df").arg("-Pk").arg(path).output()?;
     if !output.status.success() {

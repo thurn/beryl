@@ -55,6 +55,7 @@ windows-sys = { version = "0.61.2", features = [
   "Win32_System_ProcessStatus",
   "Win32_System_SystemInformation",
   "Win32_System_Threading",
+  "Win32_System_WindowsProgramming",
 ] }
 
 # Copied from rust/Cargo.toml: Ignite's code is held to the same lints as the game's.

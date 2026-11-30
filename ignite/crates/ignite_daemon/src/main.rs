@@ -145,8 +145,9 @@ impl Daemon {
         let desks = assemble::desks(&base, &ctx, &machinery)?;
         startup_step(home_root, "recovering CLI worker turns");
         let cli = cli::cli_mode(&base, &ctx, &machinery, &desks)?;
-        let health =
-            LoopHealth::new(base.clock.clone()).with_daemon_log(base.options.home.root.clone());
+        let awake = Arc::new(ignite_os::system::AwakeClock);
+        let health = LoopHealth::with_awake_clock(base.clock.clone(), awake)
+            .with_daemon_log(home_root.clone());
         let parts = loops::Parts {
             ctx: ctx.clone(),
             client: base.client.clone(),

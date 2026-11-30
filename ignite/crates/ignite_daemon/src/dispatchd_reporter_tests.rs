@@ -2,10 +2,13 @@
 //! prompt handed to a local worker while the hub is down, and `ignite justiciar`.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
+use ignite_core::fakes::FakeClock;
 use ignite_core::protocol::client::Exit;
 use ignite_core::protocol::hub::JusticiarRecovery;
+use ignite_core::time::Timestamp;
 use ignite_core::traits::Clock;
 
 use super::tests::{Rig, request, rig};
@@ -24,14 +27,17 @@ fn home(name: &str) -> PathBuf {
 
 fn reporter(rig: &Rig, home: &Path) -> (Reporter, LoopHealth) {
     let health = LoopHealth::new(rig.clock.clone());
-    let reporter = Reporter::new(
+    (reporter_with_health(rig, home, health.clone()), health)
+}
+
+fn reporter_with_health(rig: &Rig, home: &Path, health: LoopHealth) -> Reporter {
+    Reporter::new(
         home.to_path_buf(),
         "jarvis".to_owned(),
         "abc1234".to_owned(),
-        health.clone(),
+        health,
         rig.headless_dispatch.clone(),
-    );
-    (reporter, health)
+    )
 }
 
 fn panic_record() -> CrashRecord {
@@ -89,6 +95,44 @@ fn a_stuck_loop_is_reported_once_for_this_machine() {
     assert_eq!(reports.len(), 1, "{reports:?}");
     assert_eq!(reports[0].subject, "loop:sender");
     assert!(reports[0].on_machine);
+}
+
+#[test]
+fn host_sleep_does_not_make_a_loop_stuck_or_slow() {
+    let rig = rig(&[]);
+    let awake = Arc::new(FakeClock::new(Timestamp::EPOCH));
+    let health = LoopHealth::with_awake_clock(rig.clock.clone(), awake.clone());
+    let reporter = reporter_with_health(&rig, &home("loop-sleep"), health.clone());
+    let ticker = health.register("ignite-main", Duration::from_mins(10));
+
+    rig.clock.advance(901.0);
+    reporter.tick(&rig.ctx, true);
+    assert!(rig.hub.justiciar_reports().is_empty());
+
+    ticker.round(|| {
+        rig.clock.advance(901.0);
+        reporter.tick(&rig.ctx, true);
+        Ok(())
+    });
+    assert!(rig.hub.justiciar_reports().is_empty());
+    assert!(health.reports()[0].last_slow_round.is_none());
+
+    awake.advance(601.0);
+    rig.clock.advance(601.0);
+    reporter.tick(&rig.ctx, true);
+    let reports = rig.hub.justiciar_reports();
+    assert_eq!(reports.len(), 1, "{reports:?}");
+    assert_eq!(reports[0].subject, "loop:ignite-main");
+
+    rig.clock.advance(1.0);
+    ticker.round(|| Ok(()));
+    reporter.tick(&rig.ctx, true);
+    assert_eq!(
+        rig.hub.justiciar_recoveries()[0].recovery,
+        JusticiarRecovery::LoopRound {
+            finished_at: rig.clock.now()
+        },
+    );
 }
 
 #[test]

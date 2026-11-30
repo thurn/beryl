@@ -34,8 +34,8 @@ pub struct LoopReport {
     pub in_round: bool,
     /// When the registration happened, which counts as the end of the round before the first.
     pub registered_at: Timestamp,
-    pub last_started: Option<Timestamp>,
     pub last_finished: Option<Timestamp>,
+    awake_since_progress_s: f64,
     pub last_error: Option<String>,
     /// Finished rounds, failed ones included.
     pub rounds: u64,
@@ -47,9 +47,8 @@ pub struct LoopReport {
 }
 
 impl LoopReport {
-    /// Why the loop is unhealthy at `now`, or `None` if it is healthy.
-    pub fn problem(&self, now: Timestamp) -> Option<String> {
-        let since = self.last_finished.unwrap_or(self.registered_at);
+    /// Why the loop is unhealthy, or `None` if it is healthy.
+    pub fn problem(&self) -> Option<String> {
         // Time the round in progress spent in the scheduler's queue for cores does not count:
         // work of a higher class held them, so the loop was behind, not stuck. On 2026-11-20
         // cygnus's idle round waited 25 minutes for 12 cores during a tip round, then was
@@ -58,7 +57,7 @@ impl LoopReport {
             (true, Some(doing)) => doing.cores_waited_s,
             _ => 0.0,
         };
-        let quiet = now.seconds_since(since) - behind;
+        let quiet = self.awake_since_progress_s - behind;
         if quiet > self.stall_after_s {
             return Some(format!(
                 "the {} loop has not finished a round for {} (it should finish one at least \
@@ -86,10 +85,10 @@ impl LoopReport {
     }
 
     /// The line `ignite status` shows.
-    pub fn line(&self, now: Timestamp) -> String {
+    pub fn line(&self) -> String {
         let last = self.last_finished.map_or_else(
             || "no round finished yet".to_owned(),
-            |at| format!("last round {} ago", span(now.seconds_since(at))),
+            |_| format!("last round {} ago", span(self.awake_since_progress_s)),
         );
         let running = match (self.in_round, &self.doing) {
             (true, Some(doing)) => {
@@ -149,18 +148,30 @@ pub(crate) fn span(seconds: f64) -> String {
 #[derive(Clone)]
 pub struct LoopHealth {
     clock: Arc<dyn Clock>,
+    awake_clock: Arc<dyn Clock>,
     daemon_home: Option<PathBuf>,
-    loops: Arc<Mutex<BTreeMap<String, LoopReport>>>,
+    loops: Arc<Mutex<BTreeMap<String, LoopState>>>,
     steps: Arc<Steps>,
     /// The round each loop is in, by loop name.
     rounds: Arc<Mutex<BTreeMap<String, Arc<Activity>>>>,
 }
 
+struct LoopState {
+    report: LoopReport,
+    awake_last_progress: Timestamp,
+}
+
 impl LoopHealth {
     pub fn new(clock: Arc<dyn Clock>) -> Self {
+        Self::with_awake_clock(clock.clone(), clock)
+    }
+
+    /// Uses wall time for log and recovery timestamps and awake time for stall detection.
+    pub fn with_awake_clock(clock: Arc<dyn Clock>, awake_clock: Arc<dyn Clock>) -> Self {
         Self {
-            steps: Arc::new(Steps::new(clock.clone())),
+            steps: Arc::new(Steps::new(awake_clock.clone())),
             clock,
+            awake_clock,
             daemon_home: None,
             loops: Arc::new(Mutex::new(BTreeMap::new())),
             rounds: Arc::new(Mutex::new(BTreeMap::new())),
@@ -173,7 +184,7 @@ impl LoopHealth {
         self
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, LoopReport>> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, LoopState>> {
         self.loops.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -184,15 +195,21 @@ impl LoopHealth {
             stall_after_s: stall_after.as_secs_f64(),
             in_round: false,
             registered_at: self.clock.now(),
-            last_started: None,
             last_finished: None,
+            awake_since_progress_s: 0.0,
             last_error: None,
             rounds: 0,
             consecutive_errors: 0,
             doing: None,
             last_slow_round: None,
         };
-        self.lock().insert(name.to_owned(), report);
+        self.lock().insert(
+            name.to_owned(),
+            LoopState {
+                report,
+                awake_last_progress: self.awake_clock.now(),
+            },
+        );
         LoopTicker {
             health: self.clone(),
             name: name.to_owned(),
@@ -212,7 +229,19 @@ impl LoopHealth {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone();
-        let mut reports: Vec<LoopReport> = self.lock().values().cloned().collect();
+        let mut reports = {
+            let loops = self.lock();
+            let awake_now = self.awake_clock.now();
+            loops
+                .values()
+                .map(|state| {
+                    let mut report = state.report.clone();
+                    report.awake_since_progress_s =
+                        awake_now.seconds_since(state.awake_last_progress);
+                    report
+                })
+                .collect::<Vec<_>>()
+        };
         for report in &mut reports {
             report.doing = rounds
                 .get(&report.name)
@@ -224,25 +253,21 @@ impl LoopHealth {
 
     /// The problems with the loops now, one sentence each; empty when all are healthy.
     pub fn problems(&self) -> Vec<String> {
-        let now = self.clock.now();
         self.reports()
             .iter()
-            .filter_map(|report| report.problem(now))
+            .filter_map(LoopReport::problem)
             .collect()
     }
 
     /// One line per loop, for `ignite status`.
     pub fn lines(&self) -> Vec<String> {
-        let now = self.clock.now();
-        self.reports().iter().map(|r| r.line(now)).collect()
+        self.reports().iter().map(LoopReport::line).collect()
     }
 
-    fn update(&self, name: &str, change: impl FnOnce(&mut LoopReport, Timestamp)) -> Timestamp {
-        let now = self.clock.now();
-        if let Some(report) = self.lock().get_mut(name) {
-            change(report, now);
+    fn update(&self, name: &str, change: impl FnOnce(&mut LoopState)) {
+        if let Some(state) = self.lock().get_mut(name) {
+            change(state);
         }
-        now
     }
 }
 
@@ -286,21 +311,24 @@ impl LoopTicker {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .insert(self.name.clone(), round.clone());
-        self.health.update(&self.name, |report, now| {
-            report.in_round = true;
-            report.last_started = Some(now);
-        });
+        self.health
+            .update(&self.name, |state| state.report.in_round = true);
         let entered = round.enter();
+        let started = self.health.awake_clock.now();
         PHASES.with(|phases| {
-            *phases.borrow_mut() = Some((self.health.clock.clone(), BTreeMap::new()));
+            *phases.borrow_mut() = Some((self.health.awake_clock.clone(), BTreeMap::new()));
         });
         let outcome = work();
+        let awake_finished = self.health.awake_clock.now();
+        let finished = self.health.clock.now();
         let phases = PHASES.with(|phases| phases.borrow_mut().take());
         drop(entered);
         round.finish();
         let mut slow_diagnostic = None;
-        let finished = self.health.update(&self.name, |report, now| {
-            if now.seconds_since(report.last_started.unwrap_or(now)) > report.stall_after_s {
+        self.health.update(&self.name, |state| {
+            let report = &mut state.report;
+            let elapsed = awake_finished.seconds_since(started);
+            if elapsed > report.stall_after_s {
                 let details = phases
                     .as_ref()
                     .map(|(_, phases)| {
@@ -313,10 +341,7 @@ impl LoopTicker {
                             .join("; ")
                     })
                     .unwrap_or_default();
-                let diagnostic = format!(
-                    "slow round ({}): {details}",
-                    span(now.seconds_since(report.last_started.unwrap_or(now)))
-                );
+                let diagnostic = format!("slow round ({}): {details}", span(elapsed));
                 report.last_slow_round = Some(diagnostic.clone());
                 slow_diagnostic = Some(diagnostic);
             }
@@ -324,7 +349,8 @@ impl LoopTicker {
             if !regular {
                 return;
             }
-            report.last_finished = Some(now);
+            state.awake_last_progress = awake_finished;
+            report.last_finished = Some(finished);
             report.rounds += 1;
             match &outcome {
                 Ok(_) => report.consecutive_errors = 0,

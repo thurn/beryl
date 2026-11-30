@@ -31,11 +31,10 @@ pub fn findings(health: &LoopHealth) -> Vec<Finding> {
     if reports.is_empty() {
         return Vec::new();
     }
-    let now = health.now();
     let findings: Vec<Finding> = reports
         .iter()
         .filter_map(|report| {
-            let problem = report.problem(now)?;
+            let problem = report.problem()?;
             Some(if report.accounted_for() {
                 Finding::warning(
                     "loops",
