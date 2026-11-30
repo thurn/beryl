@@ -402,7 +402,7 @@ impl Ctx {
                     players,
                     filter,
                 },
-            optional: false,
+            optional,
             hidden: false,
             ..
         } = choose
@@ -420,6 +420,7 @@ impl Ctx {
         self.discarded = None;
         self.those_named = None;
         self.plural = false;
+        self.may |= optional;
         Some(self.clause(*player, ("exile", "exiles"), |ctx| {
             let kind = super::filters::Kind::Card(Some(crate::Zone::Hand));
             let card = ctx.noun(*filter, kind).indefinite(kind);
