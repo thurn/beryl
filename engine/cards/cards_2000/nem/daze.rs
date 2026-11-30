@@ -1,0 +1,56 @@
+// Generated from the card store by `just card header`: notes go below the end marker.
+//! Daze {1}{U}
+//! Instant
+//!
+//! You may return an Island you control to its owner's hand rather than pay this spell's mana cost.
+//! Counter target spell unless its controller pays {1}.
+// End of the generated card header.
+
+use crate::prelude::*;
+
+pub static CARD: CardDef = Printed::Daze
+    .abilities(&[Ability::spell().target(&TargetSpec::spell()).effect(
+        &unless_its_controller_pays(&counter(target()), ManaCost::generic(1)),
+    )])
+    .casting(&[CastingOption::Alternative {
+        cost: ManaCost::NONE,
+        parts: &[CostPart::return_to_hand(Filter::Subtype(Subtype::Island))],
+    }])
+    .card();
+
+#[cfg(feature = "scenarios")]
+pub mod scenarios {
+    use crate::prelude::*;
+
+    pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Daze for mana when the spell's controller pays")
+            .battlefield(P0, &[Card::Plains, Card::Plains])
+            .hand(P0, &[Prop::Artifact])
+            .battlefield(P1, &[Card::Island, Card::Island])
+            .hand(P1, &[Card::Daze])
+            .actions(&[
+                ME.casts(Prop::Artifact),
+                THEM.casts(Card::Daze),
+                ME.yes(),
+                ME.controls(Prop::Artifact, 1),
+                ME.tapped(Card::Plains, 2),
+            ]),
+        Scenario::new("Daze returning an Island when the spell's controller declines")
+            .battlefield(P0, &[Card::Plains, Card::Plains])
+            .hand(P0, &[Prop::Artifact])
+            .battlefield(P1, &[Card::Island])
+            .hand(P1, &[Card::Daze])
+            .actions(&[
+                ME.casts(Prop::Artifact),
+                Action::Cast {
+                    player: P1,
+                    card: Card::Daze,
+                    face: FaceIx::FRONT,
+                    costs: Castings::only(0),
+                },
+                ME.no(),
+                THEM.has(Zone::Battlefield, Card::Island, 0),
+                ME.has(Zone::Graveyard, Prop::Artifact, 1),
+            ]),
+    ];
+}
