@@ -289,6 +289,7 @@ pub struct Layout {
     /// where the phase icon stands at the left end of the middle band
     /// (`banded::Banded::phase_room`).
     pub(crate) phase_room: f32,
+    pub(crate) life_dock: Option<LifeDock>,
     /// Revealed cards' centre in normalized device coordinates and height as a fraction of
     /// the window's height.
     pub(crate) revealed: Option<(Vec2, f32)>,
@@ -299,6 +300,29 @@ pub struct Layout {
     /// Piles anchored at the projected centre of the top card.
     pub fitted_piles: Option<FittedPiles>,
     pub(crate) tabletop_shade: Option<TabletopShade>,
+}
+
+/// Space for raising the life total over a hand that spills out of its band.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct LifeDock {
+    pub gap: f32,
+    pub middle: f32,
+    pub top: f32,
+    pub pool_offset: Vec2,
+}
+
+impl LifeDock {
+    pub(crate) fn anchor(self, window: Window, hand_top: f32) -> PlayerAnchor {
+        let raised = hand_top - self.gap - HALF_LIFE;
+        let lowest_clear = self.top + HALF_LIFE;
+        let y = self.middle.min(raised.max(lowest_clear));
+        let life = Vec2::new(0.0, 1.0 - y / window.size.height * 2.0);
+        let offset = self.pool_offset / Vec2::new(window.size.width, -window.size.height) * 2.0;
+        PlayerAnchor {
+            life,
+            pool: life + offset,
+        }
+    }
 }
 
 impl Layout {

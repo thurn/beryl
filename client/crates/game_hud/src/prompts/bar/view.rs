@@ -289,7 +289,7 @@ fn floating_bar(
         let mut dock = dock(forward, pass_on, slots);
         let width = forward.map_or(0.0, |b| slots.button_width(&b.label) + gap)
             + pass_on.map_or(0.0, |_| height);
-        let (placed, slot) = slots.dock("dock", width, None, None);
+        let (placed, slot) = slots.dock("dock", width, None);
         if slot != 0 {
             beside_right = right - placed.x;
         } else {
@@ -506,13 +506,7 @@ impl<'a> PromptSlots<'a> {
             .fold(bottom, f32::min)
     }
 
-    fn dock(
-        &self,
-        name: &'static str,
-        width: f32,
-        narrow: Option<f32>,
-        left_middle: Option<Rect>,
-    ) -> (Rect, usize) {
+    fn dock(&self, name: &'static str, width: f32, narrow: Option<f32>) -> (Rect, usize) {
         let bottom = self.dock_bottom();
         let height = self.dock.height;
         let strip = rect(
@@ -544,11 +538,7 @@ impl<'a> PromptSlots<'a> {
                 "prompt.dock"
             },
             strip,
-            [
-                middle(width),
-                narrow.and_then(middle),
-                left_middle.filter(|_| raised),
-            ],
+            [middle(width), narrow.and_then(middle)],
         );
         (placed, slot)
     }
@@ -650,7 +640,6 @@ fn table_rows() -> Vec<NodeQuery> {
         Group::YourRows.children(),
         Group::TheirRows.children(),
         Group::Stack.children(),
-        PlacementScene::viewer_controls_query(),
     ]
 }
 
@@ -772,10 +761,7 @@ pub(super) fn waiting(input: &HudIn) -> Option<Element> {
     let narrow = (slots.metrics.button_min_width..wide)
         .contains(&room)
         .then_some(room);
-    // The waiting label can extend past the middle band if the table is empty on its left.
-    let left = slots.middle_start();
-    let spare = (left + wide <= right).then(|| rect(left, line - half, wide, 2.0 * half));
-    let (placed, slot) = slots.dock(OPPONENTS_TURN, wide, narrow, spare);
+    let (placed, slot) = slots.dock(OPPONENTS_TURN, wide, narrow);
     let mut label = slots.sized(label);
     label.style.width = narrow.filter(|_| slot == 2);
     label.anchor = Some(Anchor::Point(

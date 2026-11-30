@@ -90,6 +90,7 @@ fn orb(view: &PlayerView, side: Side, input: &HudIn) -> Element {
             )
         }));
     element.shows = Some(Shown::Layers(orb::artwork(side, active, units)));
+    // The registered life anchor also moves when the phone layout raises the viewer's orb.
     let middle = Vec2::new(0.5, 0.5);
     element.anchor = Some(Anchor::Object(
         anchor_target(Subject::Player { player: side }),

@@ -2,7 +2,6 @@
 //! piles.
 
 use beryl_protocol::protocol::{RowName, Side};
-use game_art::art::orb;
 use glam::{Vec2, Vec3};
 use kit_base::geometry::Rect;
 use kit_base::tokens::size;
@@ -135,37 +134,34 @@ fn clear_of_life(
     row: RowName,
     (area, y): (RowArea, f32),
 ) -> RowArea {
-    let banded = layout.bands.is_some();
-    if row == RowName::Creatures || (banded && side == Side::Opponent) {
+    if layout.life_dock.is_some() || row == RowName::Creatures {
         return area;
     }
-    let anchor = layout.players[super::place::side_index(side)].life;
-    let life = camera.window.size.screen(anchor);
-    let scale = layout.play.life.orb_scale;
-    let (half_width, half_height) = if banded {
-        (orb::ART[2] * scale / 2.0, orb::ART[3] * scale / 2.0)
-    } else {
-        (
-            (size::ORB_WIDTH * scale).max(size::STEPS_WIDTH) / 2.0,
-            size::ORB_HEIGHT * scale / 2.0,
-        )
-    };
-    // A land on a phone can be smaller even on an empty board. Its row only gives up room
-    // when a card at that maximum size intrudes into the orb's band.
-    let card_scale = if banded && row == RowName::Lands {
-        layout.row_zoom.map_or(1.0, |zoom| zoom.lands_most.min(1.0))
-    } else {
-        1.0
-    };
-    let extent = camera.data.card.height / 2.0 * card_scale;
+    let window = camera.window.size;
+    let anchor = layout.players[usize::from(side == Side::Opponent)].life;
+    let life = Vec2::new(
+        f32::midpoint(anchor.x, 1.0) * window.width,
+        f32::midpoint(1.0, -anchor.y) * window.height,
+    );
+    let half_height = size::ORB_HEIGHT * layout.play.life.orb_scale / 2.0;
+    let half_width = (size::ORB_WIDTH * layout.play.life.orb_scale).max(size::STEPS_WIDTH) / 2.0;
+    // The band an untapped card of the row stands across, the taller of its two.
     let height = |along: f32| camera.to_screen(Vec3::new(0.0, y + along, 0.0)).y;
-    let (near, far) = (height(-extent), height(extent));
+    let (near, far) = (
+        height(-camera.data.card.height / 2.0),
+        height(camera.data.card.height / 2.0),
+    );
     if near.max(far) < life.y - half_height || near.min(far) > life.y + half_height {
         return area;
     }
-    // Of the two ends of the card's edge, the one nearer the orb meets it first.
+    // A card's edge runs the length of an untapped card, and of its two ends the one nearer
+    // the orb on screen meets it first.
     let table_x = |screen_x: f32| {
-        [-extent, extent].map(|along| {
+        [
+            -camera.data.card.height / 2.0,
+            camera.data.card.height / 2.0,
+        ]
+        .map(|along| {
             let point = Vec3::new(0.0, y + along, 0.0);
             (screen_x - camera.to_screen(point).x) / camera.points_per_millimetre(point)
         })

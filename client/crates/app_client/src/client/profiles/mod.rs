@@ -3,13 +3,11 @@
 use app_screens::screens::Screen;
 use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::{Side, ZoneName};
-use game_hud::art::orb;
 use game_hud::hud::phase::{middle_band, phase_box};
 use game_hud::hud::placement_scene::{Group, PlacementScene};
 use game_table::table::labels::ABILITY_ROLE;
 use game_table::table::{Camera, Objects};
 use kit_base::data::profiles::{Piece, SlotName};
-use kit_base::geometry::Rect;
 use kit_frame::frame::{ElementId, Role, ability_element};
 
 const SHOWN_BOARD_IDS: u32 = 1 << 31;
@@ -29,23 +27,6 @@ impl super::Client {
         };
         let table = self.show.table();
         let camera = table.camera();
-        let life = table.life_centre(Side::You);
-        let scale = table.layout().play.life.orb_scale;
-        let half_width = orb::ART[2] * scale / 2.0;
-        let half_height = orb::ART[3] * scale / 2.0;
-        let left = if self.features.screen == Screen::Table {
-            profile.data().manual.map_or(half_width, |manual| {
-                half_width.max(manual.pool_right + manual.pool_width)
-            })
-        } else {
-            half_width
-        };
-        layout.register_viewer_controls(Rect {
-            x: life.x - left,
-            y: life.y - half_height,
-            width: half_width + left,
-            height: 2.0 * half_height,
-        });
         project(
             &mut layout,
             &update.view,

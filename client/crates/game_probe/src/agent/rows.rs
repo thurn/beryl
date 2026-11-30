@@ -1,11 +1,8 @@
 //! Checks that the cards of a battlefield row stand apart unless the row overlaps them on
 //! purpose.
 
-use beryl_protocol::protocol::Side;
-use game_hud::hud::players::orb_name;
 use game_table::table::labels::OVERLAPPED;
 use glam::Vec2;
-use kit_base::data::profiles::SizeClass;
 use kit_frame::frame::{Frame, Role, StateBits};
 use kit_probe::agent::{Context, Fault, Rule, Subject, tree::locator_of};
 use kit_scene::hit::bounds;
@@ -40,7 +37,6 @@ fn is_row(label: &str) -> bool {
 /// Row overlap: no two cards of one battlefield row overlap where they are seen, unless the
 /// row marks one of them as overlapped on purpose. A crowded row shrinks its cards, down to
 /// its least size, so that each stands apart with a gap, before it lays one over another.
-/// On a phone, the viewer's lands also stand clear of the life orb.
 /// Judged only on a frame where nothing moves, since a card passing along its row covers its
 /// neighbours for a moment.
 #[must_use]
@@ -54,37 +50,6 @@ pub fn row_overlaps(frame: &Frame, context: &Context) -> Vec<Fault> {
     }
     let cards: Vec<u32> = row_cards(frame).collect();
     let mut faults = Vec::new();
-    if context.size_class == SizeClass::Compact
-        && let Some(orb) = frame.resolved.iter().find(|element| {
-            element.role == Role::Region
-                && element.opacity > 0.0
-                && frame.name(element.name) == orb_name(Side::You)
-        })
-    {
-        for &index in &cards {
-            let land = &frame.resolved[index as usize];
-            if land.place.label() == "battlefield.yours.lands"
-                && penetration(&land.corners, &orb.corners) > SLACK
-            {
-                let land = Subject {
-                    locator: locator_of(frame, index),
-                    rect: bounds(land),
-                };
-                faults.push(Fault {
-                    rule: Rule::RowOverlap,
-                    message: format!("{} overlaps the viewer's life orb", land.describe()),
-                    elements: vec![
-                        land,
-                        Subject {
-                            locator: format!("region \"{}\"", orb_name(Side::You)),
-                            rect: bounds(orb),
-                        },
-                    ],
-                    at: context.at,
-                });
-            }
-        }
-    }
     for (at, &first) in cards.iter().enumerate() {
         let a = &frame.resolved[first as usize];
         for &second in &cards[at + 1..] {

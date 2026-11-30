@@ -302,11 +302,10 @@ In the compact portrait game screen, each player's life total sits by their side
 of the table. The menu opens settings and gives access to the log and bug
 report. The phase indicator sits in the middle band. The primary action sits in
 the dock by the viewer's hand, with other actions above or beside it. The prompt
-text has its own slot. The dock can move clear of an expanded hand, and the
-active prompt can use free space in the middle band. The life total stays at a
-fixed point above the hand. The back rows and floating controls keep that space
-clear. Start, testing and lobby screens use a scrolling column when their
-controls need more height than the safe area provides.
+text has its own slot. The dock and life total can move clear of an expanded
+hand, and the active prompt can use free space in the middle band. Start,
+testing and lobby screens use a scrolling column when their controls need more
+height than the safe area provides.
 
 ### Text
 
@@ -501,8 +500,7 @@ recording or story that exercises a defect so the generic checks can catch it
 again. Reachability is checked in projected space because a card can be visible
 yet give the player no uncovered area in which to press it. Motion checks relate
 a changing pose to the step that owns it and to the pose where it should come to
-rest. Across a replay with a fixed viewport, both life orbs keep their anchors.
-On a phone, the viewer's lands stay clear of the life orb at rest.
+rest.
 
 ### What the checks run over
 

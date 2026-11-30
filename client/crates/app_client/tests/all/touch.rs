@@ -110,7 +110,7 @@ pub(super) fn finger(id: u8, phase: PointerPhase, at: Vec2) -> Input {
 }
 
 /// A tap of finger `id` at `at`.
-pub(super) fn tap(client: &mut Client, id: u8, at: Vec2) {
+fn tap(client: &mut Client, id: u8, at: Vec2) {
     client.handle(finger(id, PointerPhase::Down, at));
     client.handle(finger(id, PointerPhase::Up, at));
 }
@@ -134,7 +134,7 @@ fn reports(client: &mut Client) -> usize {
 }
 
 /// The name of the card the inspector shows in `frame`, if it shows one.
-pub(super) fn inspected(frame: &Frame) -> Option<String> {
+fn inspected(frame: &Frame) -> Option<String> {
     (frame.resolved.iter()).find_map(|element| {
         let name = frame.name(element.name);
         (element.role == Role::Region)

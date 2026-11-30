@@ -58,6 +58,7 @@ pub(super) fn reference(profile: &ProfileData, data: &Anchored) -> Layout {
         style: profile.table_style,
         play: profile.play,
         camera_area: None,
+        life_dock: None,
         revealed: None,
         region_fit: RegionFit::default(),
         row_zoom: Some(RowZoom::independent(data.least_row_scale)),
