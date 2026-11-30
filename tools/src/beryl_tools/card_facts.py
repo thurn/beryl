@@ -614,9 +614,9 @@ def named_cards(entries: Iterable[Json]) -> list[str]:
 
 
 # The kinds of answer a player gives while casting a spell or activating an ability, before
-# paying for it (601.2b-601.2c): an X, the targets and the cards delve exiles (CR 702.66a, which
+# paying for it (601.2b-601.2c): an X, the modes, the targets and the cards delve exiles (CR 702.66a, which
 # applies once the total cost is known, before the mana is paid).
-CAST_CHOICES = ("X", "Target", "TargetCount", "ChooseUpTo")
+CAST_CHOICES = ("X", "Mode", "Target", "TargetCount", "ChooseUpTo")
 
 
 def payment_position(

@@ -94,6 +94,7 @@ class Exporter:
         self.trace: list[Position] = []
         self.index = 0
         self.taken: set[int] = set()
+        self.modes: list[tuple[str, int]] = []
         # Each player's payments, which XMage may pay with sources of its own choosing.
         player_cards: dict[str, set[str]] = {}
         for seat, p in enumerate(cast(list[Json], setup.get("players", []))):
@@ -201,6 +202,8 @@ class Exporter:
             self.unasked(p)
             for answer in p.forced:
                 self.forced(answer, p)
+            if p.kind != "Mode":
+                self.queue_modes()
             for flip in p.flips:
                 won = "true" if flip["won"] else "false"
                 self.emit(f"setFlipCoinResult({self.player(flip['player'])}, {won});")
@@ -209,18 +212,26 @@ class Exporter:
                 self.end_scry()
             p.check_simultaneous_emblem_triggers()
             self.act(action, p)
-            if action.get("kind") == "Target" and i + 1 < len(trace):
-                self.resolve_targeted_spell(p, trace[i + 1])
+            if action.get("kind") in ("Mode", "Target") and i + 1 < len(trace):
+                self.resolve_cast_after_choice(p, trace[i + 1])
             kept = action["action"] == "Answer" and p.kept is not None
             if not p.stack or not (kept or action["action"] in ("Assert", "Resolve")):
                 self.retargeted = None
+        self.queue_modes()
         self.end_scry()
         if self.take_pending is not None:
             raise Unsupported(f"{self.take_pending} putting cards into a hand unasked")
         self.stop()
 
-    def resolve_targeted_spell(self, before: Position, after: Position) -> None:
-        """Pass to let a targeted response resolve if Beryl is already back at the
+    def queue_modes(self) -> None:
+        # XMage visits the selected modes in selection order. Number them from one and
+        # queue them in printed order so its targets and effects follow Beryl's order.
+        for who, mode in sorted(self.modes, key=lambda entry: entry[1]):
+            self.emit(f'setModeChoice({who}, "{mode + 1}");')
+        self.modes.clear()
+
+    def resolve_cast_after_choice(self, before: Position, after: Position) -> None:
+        """Pass to let the response resolve if Beryl is already back at the
         underlying stack. XMage must see the response on top before passing.
         """
         if (

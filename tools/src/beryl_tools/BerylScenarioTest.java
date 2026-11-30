@@ -14,6 +14,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -28,6 +30,7 @@ import mage.abilities.common.SagaAbility;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.costs.mana.ManaCost;
 import mage.abilities.effects.ContinuousRuleModifyingEffectImpl;
+import mage.abilities.effects.common.CounterUnlessPaysEffect;
 import mage.abilities.keyword.ChangelingAbility;
 import mage.abilities.keyword.ConvokeAbility;
 import mage.abilities.keyword.BandingAbility;
@@ -183,6 +186,7 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
     private static final String INFINITE_LOOP = "Draw game because of infinite looping?";
 
     private static final class BerylTestPlayer extends TestPlayer {
+        private static final Pattern GENERIC_PAYMENT = Pattern.compile("Pay \\{([0-9]+)\\}\\?");
         private String castCost;
         private PaymentReplay payment;
         private final Map<String, Integer> startingLore = new HashMap<>();
@@ -438,6 +442,18 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
                 String falseText, Ability source, Game game) {
             if (INFINITE_LOOP.equals(message)) {
                 return true;
+            }
+            if (source != null && source.getModes().size() > 1
+                    && source.getEffects().stream().anyMatch(CounterUnlessPaysEffect.class::isInstance)) {
+                // XMage prompts for this mode even if the target's controller has no way to
+                // pay the generic cost. Beryl skips that choice, so leave the queue alone.
+                Matcher generic = GENERIC_PAYMENT.matcher(message);
+                if (generic.matches()) {
+                    int cost = Integer.parseInt(generic.group(1));
+                    if (cost > 0 && getManaAvailable(game).stream().noneMatch(mana -> mana.count() >= cost)) {
+                        return false;
+                    }
+                }
             }
             if (outcome == Outcome.PlayForFree && message.startsWith("Cast another nonland card exiled with ")) {
                 Permanent permanent = game.getPermanentOrLKIBattlefield(source.getSourceId());

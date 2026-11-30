@@ -16,9 +16,9 @@ if TYPE_CHECKING:
     from .xmage import Exporter
 
 # Questions with one answer, which Beryl answers silently, that XMage asks anyway: by kind,
-# targets (with none to choose too) and X, whose limit XMage leaves to the payment; by what the
+# modes, targets (with none to choose too) and X, whose limit XMage leaves to the payment; by what the
 # prompt is for (the trace's `purpose`), the permanents to tap or cards to exile for a cost.
-FORCED_ASKED = ("Target", "TargetCount", "X")
+FORCED_ASKED = ("Mode", "Target", "TargetCount", "X")
 FORCED_COSTS = ("crew", "waterbend", "exile-cost", "delve", "convoke", "improvise")
 # Others XMage asks when the one answer stands for several identical cards.
 FORCED_CHOICES = ("ChooseObject", "ChooseUpTo")
@@ -233,6 +233,7 @@ class ObjectPayment:
                 continue
             if not p.paying_objects and p.kind not in (
                 "X",
+                "Mode",
                 "Target",
                 "TargetCount",
                 "PaymentPlan",

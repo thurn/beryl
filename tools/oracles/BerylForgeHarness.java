@@ -48,6 +48,7 @@ import forge.game.player.PlayerController;
 import forge.game.player.RegisteredPlayer;
 import forge.game.ability.ApiType;
 import forge.game.replacement.ReplacementEffect;
+import forge.game.spellability.AbilitySub;
 import forge.game.spellability.OptionalCostValue;
 import forge.game.spellability.SpellAbility;
 import forge.game.spellability.SpellAbilityStackInstance;
@@ -95,6 +96,8 @@ import org.apache.commons.lang3.tuple.ImmutablePair;
  * it a decision, for debugging a scenario.
  */
 public final class BerylForgeHarness {
+    private static final Set<String> MODE_ANSWERS = Set.of("Mode");
+
     private BerylForgeHarness() {}
 
     public static void main(String[] args) throws Exception {
@@ -899,7 +902,7 @@ public final class BerylForgeHarness {
             throw new StepFailed("Forge offers no ability of " + name + " matching " + selector + "; it offers " + seen);
         }
 
-        /** Takes the casting's own answers from the script (X, how many targets, the targets) and applies them. */
+        /** Takes the casting's X and targets. A modal cast needs its modes before its targets. */
         void prepare(Player player, SpellAbility sa) {
             prepare(player, sa, null);
         }
@@ -909,7 +912,13 @@ public final class BerylForgeHarness {
             if (x != null) {
                 sa.setXManaCostPaid(x.get("n").getAsInt());
             }
-            chooseTargets(player, sa, divided);
+            if (!scriptedModes(player, sa)) {
+                chooseTargets(player, sa, divided);
+            }
+        }
+
+        boolean scriptedModes(Player player, SpellAbility sa) {
+            return sa.getApi() == ApiType.Charm && isAnswer(peekPastAsserts(), player, MODE_ANSWERS);
         }
 
         /** Chooses each targeted part's targets from the script's TargetCount and Target answers, or the only candidates. */
@@ -1444,12 +1453,14 @@ public final class BerylForgeHarness {
                 return true;
             }
             int before = getGame().getStack().size();
-            // Targets are already chosen. The AI pays from the mana pool first, so the sources
+            // Forge chains the selected modes during casting, before calling for targets.
+            // The AI pays from the mana pool first, so the sources
             // Beryl tapped go there before Forge pays the spell's costs.
             boolean played;
             try {
                 floatTaps(sa);
-                played = ComputerUtil.handlePlayingSpellAbility(player, sa, null);
+                played = ComputerUtil.handlePlayingSpellAbility(player, sa,
+                        run.scriptedModes(player, sa) ? spell -> run.chooseTargets(player, spell) : null);
                 if (played && run.exilePayment != null && !run.exilePayment.exile().isEmpty()) {
                     throw new StepFailed("unused exile picks for " + sa);
                 }
@@ -1460,6 +1471,32 @@ public final class BerylForgeHarness {
                 throw new StepFailed("Forge did not play " + sa + " (stack " + before + ")");
             }
             return true;
+        }
+
+        @Override
+        public List<AbilitySub> chooseModeForAbility(SpellAbility sa, List<AbilitySub> possible,
+                int min, int max, boolean allowRepeat) {
+            if (!run.scriptedModes(player, sa)) {
+                return super.chooseModeForAbility(sa, possible, min, max, allowRepeat);
+            }
+            // Beryl identifies modes by their printed position even when Forge has filtered
+            // out illegal choices. Forge sorts and copies the chosen modes before targeting.
+            List<AbilitySub> printed = sa.getAdditionalAbilityList("Choices");
+            List<AbilitySub> chosen = new ArrayList<>();
+            while (run.isAnswer(run.peekPastAsserts(), player, MODE_ANSWERS)) {
+                JsonObject pick = run.take(player, MODE_ANSWERS, "choose a mode");
+                int index = pick.get("n").getAsInt();
+                if (index < 0 || index >= printed.size() || !possible.contains(printed.get(index))
+                        || (!allowRepeat && chosen.contains(printed.get(index)))) {
+                    throw new StepFailed("unavailable printed mode " + (index + 1) + " for " + sa);
+                }
+                chosen.add(printed.get(index));
+            }
+            if (chosen.size() < min || chosen.size() > max) {
+                throw new StepFailed("expected " + min + " to " + max + " scripted modes for " + sa
+                        + ", got " + chosen.size());
+            }
+            return chosen;
         }
 
         /**

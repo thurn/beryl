@@ -424,8 +424,8 @@ def resolved_in_cast(trace: Sequence[JsonObject], index: int) -> int:
     return 0
 
 
-def resolve_after_target(before: JsonObject, after: JsonObject) -> JsonObject | None:
-    """Replay a spell Beryl resolved while answering its last target."""
+def resolve_after_choice(before: JsonObject, after: JsonObject) -> JsonObject | None:
+    """Replay a spell Beryl resolved after its last mode or target choice."""
     if after.get("kind") != "Priority" or (before.get("turn"), before.get("step")) != (
         after.get("turn"),
         after.get("step"),
@@ -546,10 +546,7 @@ def export(
             exile_cast: JsonObject | None = None
             for i, action in enumerate(actions):
                 position = trace[i] if i < len(trace) else {}
-                if 0 < i < len(trace) and actions[i - 1].get("kind") == "Target":
-                    replay = resolve_after_target(trace[i - 1], position)
-                    if replay is not None:
-                        steps.append(replay)
+                forced_start = len(steps)
                 # Include answers Beryl chose silently. Forge can offer more targets or
                 # choose a different X, and needs the final Done for each damage division.
                 for forced in cast(list[JsonObject], position.get("forced", [])):
@@ -568,11 +565,18 @@ def export(
                         and pick != "Done"
                     )
                     if (
-                        forced["kind"] in ("Target", "X", "DamageDivision")
+                        forced["kind"] in ("Mode", "Target", "X", "DamageDivision")
                         or combat_pick
                         or (purpose in ("legend-rule", "convoke", "improvise"))
                     ):
                         steps.append(cast(JsonObject, step(answer, described, purpose)))
+                previous = actions[i - 1].get("kind") if 0 < i < len(trace) else None
+                if previous in ("Mode", "Target"):
+                    replay = resolve_after_choice(trace[i - 1], position)
+                    if replay is not None:
+                        # The last mode can leave forced targets for this cast.
+                        at = len(steps) if previous == "Mode" else forced_start
+                        steps.insert(at, replay)
                 if position.get("kind") == "Priority":
                     exile_cast = None
                 flashback = cast(list[str], position.get("flashback", []))

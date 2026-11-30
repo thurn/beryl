@@ -40,6 +40,9 @@ def queue_answer(
     pick = cast(Json, action["pick"])
     what = cast(str, pick["pick"])
     card = cast("str | None", pick.get("card"))
+    if kind == "Mode" and what == "Number":
+        exporter.modes.append((who, cast(int, pick["n"])))
+        return
     if enter_as_copy:
         # XMage asks whether to copy, then which permanent.
         exporter.emit(f"setChoice({who}, {'false' if card is None else 'true'});")
