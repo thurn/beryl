@@ -146,7 +146,8 @@ impl CastingKind {
     }
 }
 
-/// The kinds of cost paid for one spell, as the permanent it becomes remembers them.
+/// The kinds of cost paid for one spell, as its cast triggers and the permanent it becomes
+/// remember them.
 /// Two bits record the additional kinds. The remaining bits encode which one alternative
 /// was paid, if any (see CR 118.9a): "Only one alternative cost can be applied to any one
 /// spell as it's being cast."
@@ -186,6 +187,18 @@ impl CastingKinds {
     #[inline]
     pub const fn is_empty(self) -> bool {
         self.0 == 0
+    }
+
+    /// The compact value used to store these kinds with a cast trigger.
+    pub const fn packed(self) -> u8 {
+        self.0
+    }
+
+    /// Restores a value produced by [`CastingKinds::packed`].
+    pub const fn from_packed(packed: u8) -> CastingKinds {
+        let kinds = CastingKinds(packed);
+        assert!((kinds.alternative() as u32) + 1 < u16::BITS);
+        kinds
     }
 
     const fn alternative(self) -> u8 {

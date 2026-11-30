@@ -3,7 +3,8 @@
 
 mod combat;
 
-use beryl_card::effect::build::{gain_life, you};
+use beryl_card::effect::build::{gain_life, if_then, you};
+use beryl_card::{CastingKind, CastingOption, Condition, FaceIx, ManaColor, ManaCost, card};
 
 use super::begin;
 use super::events::{put, resolve_all};
@@ -14,12 +15,13 @@ use crate::card::{
 };
 use crate::filter::Filter;
 use crate::fixed::Fixed;
+use crate::game::Game as RunningGame;
 use crate::ids::Seat;
 use crate::ids::Slot;
 use crate::replacement::event::{self, Entry, Event, Reason};
 use crate::state::{TurnStep, Zone, ZoneKey};
 use crate::zone::Place;
-use crate::{CardTable, Decklist, GameTable, Profile, Scratch, State};
+use crate::{CardTable, Decklist, GameTable, Opt, Profile, Scratch, State};
 use beryl_kernel::format::Format;
 use beryl_kernel::two_player::TwoPlayerSeat as _;
 
@@ -237,6 +239,55 @@ fn a_cast_trigger_reads_its_subject_of_the_spell() {
     let theirs = cast(&t, &s, p.opponent(), "Test Artifact");
     event::settle(&mut s, &t, &mut x.events, theirs).unwrap();
     assert_eq!(s.triggers().len(), 1, "not an opponent's");
+}
+
+const KICKED: Condition = Condition::Paid(CastingKind::Kicker);
+const UNKICKED: Condition = Condition::Not(&KICKED);
+const KICKABLE: Face = Face::EMPTY
+    .types(Types::SORCERY)
+    .cost(ManaCost::generic(1))
+    .casting(&[CastingOption::Kicker {
+        cost: ManaCost::generic(1),
+        min_x: 0,
+    }]);
+const ON_CAST: Ability = Ability::triggered(&Trigger::CAST).on_the_stack();
+static KICKER: CardDef = card(
+    "Test Kicker",
+    &[KICKABLE.abilities(&[ON_CAST.only_if(&KICKED).effect(&gain_life(you(), 1))])],
+);
+static NO_KICKER: CardDef = card(
+    "Test No Kicker",
+    &[KICKABLE.abilities(&[ON_CAST.effect(&if_then(UNKICKED, &gain_life(you(), 1)))])],
+);
+static KICKER_CARDS: CardTable = CardTable::new(&[&LAND, &KICKER, &NO_KICKER]);
+const KICKER_DECK: &Decklist = &[(16, LAND.name), (1, KICKER.name), (1, NO_KICKER.name)];
+
+#[test]
+fn a_cast_trigger_checks_kicker_even_after_the_spell_is_countered() {
+    for (card, costs, countered, triggers, life) in [
+        (&KICKER, Castings::only(0), true, 1, 21),
+        (&KICKER, Castings::only(0), false, 1, 21),
+        (&KICKER, Castings::NONE, false, 0, 20),
+        (&NO_KICKER, Castings::NONE, true, 1, 21),
+    ] {
+        let mut g = super::cast::Game::with(&KICKER_CARDS, KICKER_DECK, Profile::EXACT);
+        let source = g.give(g.me, card.name, Zone::Hand);
+        let added = g.s.add_mana(g.me, None, ManaColor::White, 2).unwrap();
+        g.x.events.push(added);
+        g.pick(Opt::Cast {
+            slot: source,
+            face: FaceIx::FRONT,
+            costs,
+        });
+        assert_eq!(g.s.stack().len(), 1 + triggers);
+        if countered {
+            let spell = g.s.spell(g.s.object_ref(source)).unwrap();
+            let mut game = RunningGame::new(&mut g.s, &g.t, &mut g.x.events);
+            assert!(crate::actions::counter::counter(&mut game, spell, Zone::Graveyard).unwrap());
+        }
+        g.pass_both();
+        assert_eq!(g.s.player(g.me).life(), life);
+    }
 }
 
 /// Both main-phase events match an ordinary trigger for its controller.

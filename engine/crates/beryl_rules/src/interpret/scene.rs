@@ -677,7 +677,8 @@ impl<L: Layout> Scene<'_, L> {
     /// Whether the spell was cast with this kind of cost, or the permanent's spell was
     /// (see [CR 702.33d](https://yawgatog.com/resources/magic-rules/#R70233d)): "If a spell's
     /// controller declares the intention to pay any of that spell's kicker costs, that spell
-    /// has been 'kicked.'" A permanent remembers each kind its spell paid
+    /// has been 'kicked.'" A trigger of the spell being cast keeps what its source paid,
+    /// even after the spell leaves the stack. A permanent remembers each kind its spell paid
     /// ([`entered_with`]); none is overloaded, as only an instant or sorcery has overload
     /// (see [CR 702.96a](https://yawgatog.com/resources/magic-rules/#R70296a)).
     #[allow(
@@ -688,6 +689,9 @@ impl<L: Layout> Scene<'_, L> {
         if let Some(costs) = self.costs {
             let face = self.t.def(self.subject.of.card).face(self.subject.of.face);
             return costs.paid(face).any(|option| option.kind() == Some(kind));
+        }
+        if let Some(paid) = self.subject.of.controller.cast_costs() {
+            return paid.contains(kind);
         }
         kind != CastingKind::Overload && entered_with(self.s, self.subject, kind)
     }

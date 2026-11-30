@@ -38,17 +38,18 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
     pub(crate) fn new(game: &'c mut Game<'a, L>, resolving: &'c mut Resolution<'a, L>) -> Self {
         let legal = resolving.legal;
         let entry = &resolving.entry;
+        let (ability, controller) = match entry.item {
+            StackItem::Triggered { of, .. } => (of.ability, of.controller),
+            StackItem::Activated { of } => (TriggeredAbility::of(of.ability), of.controller),
+            StackItem::Spell { controller, .. } => (TriggeredAbility::default(), controller.into()),
+        };
         let subject = PendingTrigger {
             of: AbilityRef {
                 source: entry.object(),
                 card: entry.card(),
                 face: entry.face(),
-                ability: match entry.item {
-                    StackItem::Triggered { of, .. } => of.ability,
-                    StackItem::Activated { of } => TriggeredAbility::of(of.ability),
-                    StackItem::Spell { .. } => TriggeredAbility::default(),
-                },
-                controller: entry.controller().into(),
+                ability,
+                controller,
             },
             info: entry.info().copied().unwrap_or_default(),
             words: None,

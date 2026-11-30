@@ -9,7 +9,8 @@ use beryl_kernel::Number as _;
 use crate::PlayerSet;
 use crate::bitboard::Bitboard;
 use crate::card::{
-    Ability, AbilityIx, CastingKind, FaceIx, Subject, Trigger, TriggerEvent, Types, Words,
+    Ability, AbilityIx, CastingKind, CastingKinds, CastingOption, Castings, FaceIx, Subject,
+    Trigger, TriggerEvent, Types, Words,
 };
 use crate::continuous::layers;
 use crate::filter::is_for;
@@ -230,11 +231,11 @@ fn fire_through<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     trigger: &Trigger,
-    of: AbilityRef<L, TriggeredAbility>,
+    mut of: AbilityRef<L, TriggeredAbility>,
     e: &Event<L>,
     words: Option<Words>,
 ) -> Result<(), Full> {
-    if let Some(info) = fires(s, t, trigger, of, e, words)? {
+    if let Some(info) = fires(s, t, trigger, &mut of, e, words)? {
         let mut pending = PendingTrigger {
             of,
             info,
@@ -304,7 +305,8 @@ fn times<L: Layout>(e: &Event<L>) -> u8 {
 
 /// Whether a trigger of a source controlled by `you` fires on `e`, an event of the kind it
 /// listens to, and with what: the event's object if it is the trigger's subject, the
-/// event's player if the trigger is for them, and an amount.
+/// event's player if the trigger is for them, and an amount. A trigger of the spell being
+/// cast also keeps its source's paid costs in `of`.
 ///
 /// Each kind of event says what it is about, and the subject and the players are read the
 /// same way for every one ([`MatchSubject`], [`is_for`]). The card table has refused
@@ -314,7 +316,7 @@ fn fires<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     trigger: &Trigger,
-    of: AbilityRef<L, TriggeredAbility>,
+    of: &mut AbilityRef<L, TriggeredAbility>,
     e: &Event<L>,
     words: Option<Words>,
 ) -> Result<Option<TriggerInfo<L>>, Full> {
@@ -437,6 +439,7 @@ fn fires<L: Layout>(
             &Event::Cast {
                 spell,
                 controller,
+                costs,
                 from,
                 ..
             },
@@ -445,6 +448,11 @@ fn fires<L: Layout>(
             && subject.matches(spell, words) =>
         {
             if cast_number::matches(s, controller, trigger.cast_number) {
+                if of.source == Some(spell)
+                    && let Some(paid) = paid_kinds(t, of, costs)
+                {
+                    of.controller = of.controller.with_cast_costs(paid);
+                }
                 Some(info(
                     Some(spell),
                     controller,
@@ -488,6 +496,34 @@ fn fires<L: Layout>(
         }
         _ => None,
     })
+}
+
+/// Reads the source spell's paid costs for the intervening condition (see [CR 603.4]).
+/// The trigger retains the costs in case the spell leaves the stack before the trigger
+/// resolves (see [CR 608.2h]): "the effect uses the object's last known information."
+///
+/// [CR 603.4]: https://yawgatog.com/resources/magic-rules/#R6034
+/// [CR 608.2h]: https://yawgatog.com/resources/magic-rules/#R6082h
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads the casting options printed on the face the source spell was cast as"
+)]
+fn paid_kinds<L: Layout>(
+    t: &GameTable,
+    of: &AbilityRef<L, TriggeredAbility>,
+    costs: Castings,
+) -> Option<CastingKinds> {
+    let face = t.def(of.card).face(of.face);
+    // With neither printed options nor a granted cost, no condition can read a paid cost.
+    if face.casting.is_empty() && costs.is_empty() {
+        return None;
+    }
+    Some(
+        costs
+            .paid(face)
+            .filter_map(CastingOption::kind)
+            .fold(CastingKinds::NONE, CastingKinds::with),
+    )
 }
 
 /// The controller of a planeswalker dealt combat damage. Check the recipient's types

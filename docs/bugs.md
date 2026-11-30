@@ -6,6 +6,13 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A kicked spell could miss its cast trigger.** The trigger checked the paid
+  costs of a permanent, but its source was still a spell. A trigger of the spell
+  being cast now keeps the costs from the cast event and reads them again at
+  resolution. The regression in `beryl_rules/src/tests/triggers.rs` checks
+  kicked and unkicked casts and resolves the ability after the source spell is
+  countered.
+
 - **A stolen transforming Saga could return to the wrong player.** The only
   transformed return instruction put the new permanent under the card owner's
   control. The vocabulary now lets an effect name the player who will control

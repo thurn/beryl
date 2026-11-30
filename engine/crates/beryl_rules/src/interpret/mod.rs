@@ -305,8 +305,9 @@ fn ability_of<L: Layout>(
     }
 }
 
-/// What `read` finds of a scene of `subject` with no resolution: no costs, X and targets,
-/// nothing done yet, and its source's words as they are now.
+/// What `read` finds of a scene of `subject` with no resolution: no resolving spell's costs,
+/// X or targets, nothing done yet, and its source's words as they are now. A cast trigger
+/// carries its source's paid costs in `subject`.
 #[inline]
 fn without_resolution<L: Layout, R>(
     s: &State<L>,

@@ -1,6 +1,8 @@
-//! Records when the source of a stacked or delayed ability transforms.
+//! Keeps the controller and facts about the source of a stacked or delayed ability.
 //!
-//! Implements: none. Stores whether the source has transformed for the rules.
+//! Implements: none. Stores information about an ability's source for the rules.
+
+use beryl_card::CastingKinds;
 
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
@@ -8,19 +10,36 @@ use crate::reference::Permanent;
 use crate::state::{ObjectRef, StackEntry, StackItem, State};
 use crate::table::GameTable;
 
-/// An ability's controller and whether its source has transformed while it was waiting.
-/// The high bit records the transform. A spell's controller is a plain `Seat`.
-/// Before a transform, hashing the packed byte writes the original seat discriminant.
+/// An ability's controller, whether its source has transformed, and the costs paid if it
+/// triggered on its own cast. The seat occupies the low bit and the transform the high bit.
+/// The six bits between them hold the packed casting kinds plus one, so zero means that
+/// no cast was recorded. Without either kind of record, the byte is the seat discriminant.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct AbilityController(u8);
 
 impl AbilityController {
     const TRANSFORMED: u8 = 1 << 7;
+    const CAST_SHIFT: u32 = 1;
+    const CAST_MASK: u8 = 0b0111_1110;
 
     #[inline]
     pub fn seat(self) -> Seat {
         let mask = Seat::BOTH.len().next_power_of_two() - 1;
         Seat::BOTH[usize::from(self.0) & mask]
+    }
+
+    /// Remembers the paid costs of the spell this ability triggered on, its own source.
+    #[must_use]
+    pub fn with_cast_costs(self, paid: CastingKinds) -> Self {
+        let code = paid.packed() + 1;
+        assert!(code <= Self::CAST_MASK >> Self::CAST_SHIFT);
+        Self((self.0 & !Self::CAST_MASK) | (code << Self::CAST_SHIFT))
+    }
+
+    /// The costs of the cast that created this trigger, still available if the spell leaves.
+    pub fn cast_costs(self) -> Option<CastingKinds> {
+        let code = (self.0 & Self::CAST_MASK) >> Self::CAST_SHIFT;
+        code.checked_sub(1).map(CastingKinds::from_packed)
     }
 
     fn mark_transformed(&mut self) {
