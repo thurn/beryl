@@ -460,5 +460,26 @@
     "scenario": "Scute Swarm landfall copies a departed Image's exceptions",
     "cr": "CR 608.2h (https://yawgatog.com/resources/magic-rules/#R6082h): \"If an effect requires information from the game (such as the number of creatures on the battlefield), the answer is determined only once, when the effect is applied. If the effect requires information from a specific object, including the source of the ability itself, the effect uses the current information of that object if it's in the public zone it was expected to be in; if it's no longer in that zone, or if the effect has moved it from a public zone to a hidden zone, the effect uses the object's last known information. See rule 113.7a. If an ability states that an object does something, it's the object as it exists--or as it most recently existed--that does it, not the ability.\"",
     "reason": "After Phantasmal Image leaves, XMage copies the original Swarm without the copy effect's modifications. The resulting token loses the Illusion subtype and the sacrifice trigger. The Image's copy exceptions are copiable under CR 707.9a and CR 707.9b."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Polluted Delta",
+    "scenario": "Polluted Delta finds nothing",
+    "cr": "CR 701.19b (https://yawgatog.com/resources/magic-rules/#R70119b): \"If the effect of a static ability regenerates a permanent, it replaces destruction with an alternate effect each time that permanent would be destroyed. In this case, 'Regenerate [permanent]' means 'Instead remove all damage marked on [permanent] and its controller taps it. If it's an attacking or blocking creature, remove it from combat.'\"",
+    "reason": "A player searching a hidden zone for a card with a stated quality may find nothing."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Polluted Delta",
+    "scenario": "generated 2: activate ability 0 on the battlefield",
+    "cr": "CR 701.19b (https://yawgatog.com/resources/magic-rules/#R70119b): \"If the effect of a static ability regenerates a permanent, it replaces destruction with an alternate effect each time that permanent would be destroyed. In this case, 'Regenerate [permanent]' means 'Instead remove all damage marked on [permanent] and its controller taps it. If it's an attacking or blocking creature, remove it from combat.'\"",
+    "reason": "A player searching a hidden zone for a card with a stated quality may find nothing."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Polluted Delta",
+    "scenario": "generated 5: activate ability 0 on the battlefield with filter partners",
+    "cr": "CR 701.19b (https://yawgatog.com/resources/magic-rules/#R70119b): \"If the effect of a static ability regenerates a permanent, it replaces destruction with an alternate effect each time that permanent would be destroyed. In this case, 'Regenerate [permanent]' means 'Instead remove all damage marked on [permanent] and its controller taps it. If it's an attacking or blocking creature, remove it from combat.'\"",
+    "reason": "A player searching a hidden zone for a card with a stated quality may find nothing."
   }
 ]
