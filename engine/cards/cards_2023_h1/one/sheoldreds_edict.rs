@@ -17,21 +17,51 @@ pub static CARD: CardDef = Printed::SheoldredsEdict
         modes: &[
             Mode {
                 effect: &sequence(&[
-                    for_each_player(each_opponent(), &choose(that_player(), permanents_controlled_by(&that_player(), Filter::All(&[creature(), nontoken()])), Prompt::new(Purpose::Choose).most(1))),
+                    for_each_player(
+                        each_opponent(),
+                        &choose(
+                            that_player(),
+                            permanents_controlled_by(
+                                &that_player(),
+                                Filter::All(&[creature(), nontoken()]),
+                            ),
+                            Prompt::new(Purpose::Choose).most(1),
+                        ),
+                    ),
                     sacrifice(those()),
                 ]),
                 targets: &[],
             },
             Mode {
                 effect: &sequence(&[
-                    for_each_player(each_opponent(), &choose(that_player(), permanents_controlled_by(&that_player(), Filter::All(&[creature(), Filter::Token])), Prompt::new(Purpose::Choose).most(1))),
+                    for_each_player(
+                        each_opponent(),
+                        &choose(
+                            that_player(),
+                            permanents_controlled_by(
+                                &that_player(),
+                                Filter::All(&[creature(), Filter::Token]),
+                            ),
+                            Prompt::new(Purpose::Choose).most(1),
+                        ),
+                    ),
                     sacrifice(those()),
                 ]),
                 targets: &[],
             },
             Mode {
                 effect: &sequence(&[
-                    for_each_player(each_opponent(), &choose(that_player(), permanents_controlled_by(&that_player(), Filter::Types(Types::PLANESWALKER)), Prompt::new(Purpose::Choose).most(1))),
+                    for_each_player(
+                        each_opponent(),
+                        &choose(
+                            that_player(),
+                            permanents_controlled_by(
+                                &that_player(),
+                                Filter::Types(Types::PLANESWALKER),
+                            ),
+                            Prompt::new(Purpose::Choose).most(1),
+                        ),
+                    ),
                     sacrifice(those()),
                 ]),
                 targets: &[],
@@ -39,3 +69,35 @@ pub static CARD: CardDef = Printed::SheoldredsEdict
         ],
     })])
     .card();
+
+#[cfg(feature = "scenarios")]
+pub mod scenarios {
+    use crate::prelude::*;
+
+    pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Opponent chooses a nontoken creature to sacrifice")
+            .hand(P0, &[Card::SheoldredsEdict])
+            .battlefield(P0, &[Card::Swamp; 2])
+            .battlefield(P1, &[Prop::Vanilla, Prop::Flier])
+            .actions(&[
+                ME.casts(Card::SheoldredsEdict),
+                ME.answers(DecisionKind::Mode, Pick::Number { n: 0 }),
+                Resolve,
+                THEM.picks(Prop::Flier),
+                THEM.has(Zone::Graveyard, Prop::Flier, 1),
+                THEM.controls(Prop::Vanilla, 1),
+            ]),
+        Scenario::new("You choose a nontoken creature to sacrifice")
+            .hand(P1, &[Card::SheoldredsEdict])
+            .battlefield(P1, &[Card::Swamp; 2])
+            .battlefield(P0, &[Prop::Vanilla, Prop::Flier])
+            .actions(&[
+                THEM.casts(Card::SheoldredsEdict),
+                THEM.answers(DecisionKind::Mode, Pick::Number { n: 0 }),
+                Resolve,
+                ME.picks(Prop::Flier),
+                ME.has(Zone::Graveyard, Prop::Flier, 1),
+                ME.controls(Prop::Vanilla, 1),
+            ]),
+    ];
+}
