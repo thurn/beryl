@@ -162,13 +162,6 @@
       "Malcolm, Alluring Scoundrel: whenever ~ deals combat damage to a player , put a chorus counter on [-it-] {+~+} . draw a card , then discard a card . if there are four or more chorus counters on ~ , you may cast the discarded card without paying its mana cost ."
     ]
   },
-  "Malevolent Rumble": {
-    "reason": "escalated",
-    "note": "The Spawn instruction needs a mana ability that sacrifices its source without tapping.",
-    "diff": [
-      "Malevolent Rumble: reveal the top four cards of your library . you may put a permanent card from among them into your hand . put the rest into your graveyard . [-create a 0/1 colorless Eldrazi Spawn creature token with \" sacrifice this token : add {C} . \"-]"
-    ]
-  },
   "Mana Drain": {
     "reason": "wording",
     "note": "The delayed trigger adds {C} equal to the countered spell's mana value, carried from the first sentence (`Amount::ManaValue(TARGET)`); the renderer calls it \"that amount\".",

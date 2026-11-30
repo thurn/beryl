@@ -9,12 +9,6 @@
     "rule": "CR 607.2a",
     "text": "+2: Exile the top three cards of target opponent's library.\n−X: Put a creature card with mana value X exiled with Ashiok onto the battlefield under your control. That creature is a Nightmare in addition to its other types."
   },
-  "Malevolent Rumble": {
-    "mechanic": "mana ability that sacrifices its source without tapping",
-    "rule": "CR 605.3a",
-    "text": "Create a 0/1 colorless Eldrazi Spawn creature token with \"Sacrifice this token: Add {C}.\"",
-    "partial": true
-  },
   "Mockingbird": {
     "mechanic": "a filter for mana value at most the mana spent to cast this spell",
     "rule": "CR 601.2h",

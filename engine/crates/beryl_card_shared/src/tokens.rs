@@ -4,7 +4,7 @@
 
 use crate::Token;
 use beryl_card::effect::build::{gain_life, you};
-use beryl_card::{Ability, CardDef, Cost, CostPart, ManaCost, ManaSet, card};
+use beryl_card::{Ability, CardDef, Cost, CostPart, ManaColor, ManaCost, ManaSet, card};
 
 /// A token's name where the effect creating it gives none
 /// ([CR 111.4](https://yawgatog.com/resources/magic-rules/#R1114)): "If the spell or ability
@@ -54,3 +54,11 @@ pub static TREASURE: CardDef = card(
         },
     )])],
 );
+
+/// The Eldrazi Spawn token created by spells and abilities that give it a mana ability.
+pub static ELDRAZI_SPAWN: CardDef = Token::EldraziSpawnToken
+    .abilities(&[Ability::mana(
+        Cost::of_parts(&[CostPart::SACRIFICE]),
+        ManaSet::one(ManaColor::Colorless),
+    )])
+    .card();

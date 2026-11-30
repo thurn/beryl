@@ -8,17 +8,12 @@
 
 use crate::prelude::*;
 
-pub static SPAWN: CardDef = Token::EldraziSpawnToken
-    .abilities(&[Ability::mana(
-        Cost::of_parts(&[CostPart::SACRIFICE]),
-        ManaSet::one(ManaColor::Colorless),
-    )])
-    .card();
+use crate::tokens::ELDRAZI_SPAWN;
 
 pub static CARD: CardDef = Printed::NestInvader
-    .abilities(&[when_enters(&create_tokens(you(), &SPAWN, 1))])
+    .abilities(&[when_enters(&create_tokens(you(), &ELDRAZI_SPAWN, 1))])
     .card()
-    .creating(&[&SPAWN]);
+    .creating(&[&ELDRAZI_SPAWN]);
 
 #[cfg(feature = "scenarios")]
 pub mod scenarios {
