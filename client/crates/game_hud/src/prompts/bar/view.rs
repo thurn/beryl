@@ -5,11 +5,10 @@
 use kit_base::data::profiles::SlotName;
 
 use beryl_protocol::prompt::{ButtonId, PromptButton, PromptView, Purpose, ShapeBody};
-use beryl_protocol::protocol::{Side, Status};
 use glam::Vec2;
 
 use super::question::{bar_column, fit_question_dock, question_title};
-use super::{Message, title};
+use super::{Message, acting_for, opponent_acts, title};
 use crate::hud::HudIn;
 use crate::hud::phase::{clear_of_shared_piles, phase_box};
 use crate::hud::placement_scene::{Group, PlacementScene, inset, rect};
@@ -388,6 +387,7 @@ struct PromptSlots<'a> {
     scene: Option<&'a PlacementScene>,
     held: bool,
     opening: bool,
+    split_gap: Option<Rect>,
     phase: (f32, f32),
     /// The phase icon the bar draws in the middle band, with the view whose phase it shows.
     phase_icon: Option<(&'a beryl_protocol::PlayerView, Rect)>,
@@ -445,6 +445,7 @@ impl<'a> PromptSlots<'a> {
             scene: input.placement_scene,
             held,
             opening,
+            split_gap: pill::split_gap(input, bar, metrics.asked_gap),
             phase,
             phase_icon,
         })
@@ -772,16 +773,4 @@ pub(super) fn waiting(input: &HudIn) -> Option<Element> {
         Vec2::new(1.0, 0.5),
     ));
     Some(holder().name("prompt").child(label))
-}
-
-pub(super) fn opponent_acts(view: &beryl_protocol::PlayerView) -> bool {
-    match view.status {
-        Status::Thinking => true,
-        Status::Playing => view.turn.active == Side::Opponent,
-        _ => false,
-    }
-}
-
-pub(super) fn acting_for(view: &beryl_protocol::PlayerView) -> bool {
-    matches!(&view.status, Status::Deciding { decision } if decision.acting_for.is_some())
 }

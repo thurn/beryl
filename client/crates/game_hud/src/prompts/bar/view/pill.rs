@@ -11,6 +11,37 @@ use kit_ui::element::{Align, Anchor, Element, TextAlign, column, text};
 use super::{PromptSlots, table_rows};
 use crate::hud::placement_scene::{Group, PlacementScene, inset, rect};
 
+/// The space between vertical pile boxes, narrowed around the spell on the stack.
+pub(super) fn split_gap(input: &crate::hud::HudIn, bar: Rect, gap: f32) -> Option<Rect> {
+    let piles = crate::prompts::Piles::of(input.prompt?)?;
+    let boxes =
+        game_table::table::tray_boxes(&piles.held(None), input.profile.tray(), input.window.size);
+    let [first, second] = boxes.as_slice() else {
+        return None;
+    };
+    let top = first.y + first.height;
+    if second.y <= top {
+        return None;
+    }
+    let (mut left, mut right) = (bar.x, bar.x + bar.width);
+    for card in input
+        .placement_scene
+        .into_iter()
+        .flat_map(|scene| scene.group(Group::Stack))
+    {
+        if card.y < second.y && card.y + card.height > top {
+            let before = card.x - gap;
+            let after = card.x + card.width + gap;
+            if before - left >= right - after {
+                right = right.min(before);
+            } else {
+                left = left.max(after);
+            }
+        }
+    }
+    (right > left).then(|| rect(left, top, right - left, second.y - top))
+}
+
 /// Where the pill with what a prompt asks stands on the phone.
 #[derive(Clone, Copy)]
 pub(super) enum PillPlace {
@@ -58,7 +89,7 @@ pub(super) fn pill(
     let below_size =
         (type_style::BODY.size * style.size / type_style::TITLE.size).max(slots.text_points);
     let below = super::subtitle(prompt, below_size);
-    let height = line
+    let mut height = line
         + below
             .as_ref()
             .map_or(0.0, |_| below_size * type_style::BODY.line_height);
@@ -108,14 +139,25 @@ pub(super) fn pill(
             )
         }
     };
+    let between = if matches!(place, PillPlace::Over(_)) && below.is_none() {
+        fit_between(slots, asks, line)
+    } else {
+        None
+    };
+    height = between.map_or(height, |(_, tall)| tall);
+    let between = between.map(|(gap, _)| gap);
+    let (x, end) = between.map_or((x, end), |gap| (gap.x, gap.x + gap.width));
     let width = end - x;
     let centred = slots.middle.y + (slots.middle.height - height) / 2.0;
     let top = match place {
         PillPlace::Over(bottom) => bottom - height,
         _ => centred,
     };
+    let top = between.map_or(top, |gap| gap.y + (gap.height - height) / 2.0);
     let mut bounds = rect(x, top, width, height);
-    if let Some(scene) = slots.scene {
+    if between.is_none()
+        && let Some(scene) = slots.scene
+    {
         let needed = slots.pill_width(asks);
         if matches!(place, PillPlace::Over(_)) {
             bounds = over_slot(scene, slots, bounds, needed);
@@ -143,6 +185,16 @@ pub(super) fn pill(
         _ => Anchor::Point(Vec2::new(bounds.x, bounds.y), Vec2::ZERO),
     });
     (pill, bounds)
+}
+
+/// Fit the instruction between vertical piles, clear of their cards and labels.
+fn fit_between(slots: &PromptSlots, asks: &str, line: f32) -> Option<(Rect, f32)> {
+    let gap = slots.split_gap?;
+    let lines = (slots.pill_width(asks) / gap.width).ceil().max(1.0);
+    let height = line * lines;
+    (gap.width >= slots.word_width(asks) + 2.0 * slots.metrics.pill_padding
+        && gap.height >= height + 2.0 * slots.metrics.asked_gap)
+        .then_some((gap, height))
 }
 
 /// Held cards shade the battlefield. The life total still shows, so a heading that
