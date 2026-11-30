@@ -46,7 +46,7 @@ pub mod event;
 pub(crate) mod protection;
 pub(crate) mod turns;
 
-pub(crate) use draws::{DrawReplacement, draw, dredge, dredges};
+pub(crate) use draws::{DrawReplacement, draw, draw_count, dredge, dredges};
 pub(crate) use enchant::{Enchants, enchants};
 pub(crate) use entering::{
     chosen_to_enter, controls_at_least, entering_player, few_other_lands, life_to_enter,

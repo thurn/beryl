@@ -5,7 +5,8 @@
 //!
 //! [CR 616.1]: https://yawgatog.com/resources/magic-rules/#R6161
 
-use beryl_card::effect::build::{create_tokens, win_game, you};
+use beryl_card::effect::build::{create_tokens, draw, each_player, hand_of, win_game, you};
+use beryl_card::{Amount, Comparison, Condition};
 
 use crate::actions::destroy::destroy;
 use crate::actions::manifest::manifest;
@@ -19,8 +20,8 @@ use crate::filter::Filter;
 use crate::fixed::Full;
 use crate::game::Game;
 use crate::ids::Seat;
-use crate::replacement::event::{Reason, Sink, TokenEntry};
-use crate::state::{Continuous, Duration, LayerChange, MoveReplacement, TurnStep, Zone};
+use crate::replacement::event::{Event, Reason, Sink, TokenEntry};
+use crate::state::{Continuous, Duration, LayerChange, MoveReplacement, TurnStep, Zone, ZoneKey};
 use crate::table::TableError;
 use crate::zones::drawing;
 use crate::{
@@ -268,6 +269,196 @@ fn replacements_putting_an_object_into_the_same_zone_are_one() {
         destroy(game, game.state().permanent(bear_ref).unwrap()).unwrap();
     });
     assert_eq!(s.object(bear).zone(), Zone::Exile);
+}
+
+/// "As long as you have one or fewer cards in hand, if you would draw one or more cards,
+/// you draw that many cards plus one instead."
+static EXTRA_DRAW: CardDef = CardDef {
+    name: "Test Extra Draw",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::ENCHANTMENT,
+        abilities: &[
+            Ability::replacing(&Replacement::draws_plus(Players::You, 1)).only_if(
+                &Condition::Compare(
+                    Amount::Count(&hand_of(&Players::You)),
+                    Comparison::AtMost,
+                    Amount::Fixed(1),
+                ),
+            ),
+        ],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+static TAKE_DRAW: CardDef = CardDef {
+    name: "Test Take Draw",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::ENCHANTMENT,
+        abilities: &[
+            Ability::replacing(&Replacement::draws_except_first_in_draw_step(
+                Players::EachOpponent,
+            ))
+            .effect(&draw(you(), 1)),
+        ],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+static DOUBLE_DRAW: CardDef = CardDef {
+    name: "Test Double Draw",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::ENCHANTMENT,
+        abilities: &[Ability::replacing(&Replacement::draws(Players::You)).effect(&draw(you(), 2))],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+fn draw_game(copies: u8, other: Option<(Seat, &'static CardDef)>) -> (GameTable, State, Scratch) {
+    static CARDS: CardTable = CardTable::new(&[&LAND, &EXTRA_DRAW, &TAKE_DRAW, &DOUBLE_DRAW]);
+    let p = Seat::P0;
+    let q = Seat::P1;
+    let mut decks = [vec![(12, LAND.name)], vec![(12, LAND.name)]];
+    decks[p.index()].push((copies, EXTRA_DRAW.name));
+    if let Some((owner, def)) = other {
+        decks[owner.index()].push((1, def.name));
+    }
+    let t = GameTable::new(
+        Format::CONSTRUCTED,
+        &CARDS,
+        [&decks[p.index()], &decks[q.index()]],
+    )
+    .unwrap();
+    let mut s = State::new(&t, 3, Profile::EXACT).unwrap();
+    let mut x = Scratch::recording();
+    s.board().begin_at(3, p, TurnStep::PrecombatMain);
+    for _ in 0..copies {
+        put(&t, &mut s, &mut x, p, EXTRA_DRAW.name);
+    }
+    if let Some((owner, def)) = other {
+        put(&t, &mut s, &mut x, owner, def.name);
+    }
+    x.events.drain();
+    (t, s, x)
+}
+
+fn hand_size(s: &State, player: Seat) -> u32 {
+    s.zone(ZoneKey::Of(player, Zone::Hand)).count()
+}
+
+#[test]
+fn draw_count_rewrites_the_whole_instruction_only_with_a_small_hand() {
+    let p = Seat::P0;
+    for (already, count, expected) in [(0, 0, 0), (0, 1, 2), (0, 3, 4), (1, 3, 4), (2, 3, 3)] {
+        let (t, mut s, mut x) = draw_game(1, None);
+        s.draw_n(&mut x.events, p, already).unwrap();
+        x.events.drain();
+        drawing::draw(&mut Game::new(&mut s, &t, &mut x.events), p, count).unwrap();
+        assert_eq!(hand_size(&s, p), u32::from(already + expected));
+        let draws: Vec<_> = x
+            .events
+            .events()
+            .iter()
+            .filter_map(|event| match event {
+                Event::Draw { player, cards } if *player == p => Some(*cards),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            draws,
+            if expected == 0 {
+                vec![]
+            } else {
+                vec![expected]
+            }
+        );
+    }
+}
+
+#[test]
+fn draw_count_rewrites_the_draw_step_action() {
+    let (t, mut s, mut x) = draw_game(1, None);
+    crate::turn::begin_step(&mut s, &t, &mut x.events, TurnStep::Draw).unwrap();
+    assert_eq!(hand_size(&s, Seat::P0), 2);
+}
+
+#[test]
+fn draw_count_uses_both_permanents_once_and_only_for_their_controller() {
+    let (t, mut s, mut x) = draw_game(2, None);
+    let p = Seat::P0;
+    drawing::draw(&mut Game::new(&mut s, &t, &mut x.events), p, 3).unwrap();
+    assert_eq!(hand_size(&s, p), 5);
+    assert!(x.events.applied.is_empty());
+    let q = Seat::P1;
+    drawing::draw(&mut Game::new(&mut s, &t, &mut x.events), q, 1).unwrap();
+    assert_eq!(hand_size(&s, q), 1);
+}
+
+#[test]
+fn draw_count_rewrites_before_each_draw_is_redirected() {
+    let (t, mut s, mut x) = draw_game(1, Some((Seat::P1, &TAKE_DRAW)));
+    drawing::draw(&mut Game::new(&mut s, &t, &mut x.events), Seat::P0, 3).unwrap();
+    assert_eq!(hand_size(&s, Seat::P0), 0);
+    assert_eq!(hand_size(&s, Seat::P1), 4);
+}
+
+#[test]
+fn draw_count_cannot_apply_again_to_a_draw_caused_by_a_per_card_replacement() {
+    let p = Seat::P0;
+    let (t, mut s, mut x) = draw_game(1, Some((p, &DOUBLE_DRAW)));
+    drawing::draw(&mut Game::new(&mut s, &t, &mut x.events), p, 2).unwrap();
+    assert_eq!(hand_size(&s, p), 6);
+    assert!(x.events.applied.is_empty());
+}
+
+#[test]
+fn draw_count_rewrites_each_players_whole_instruction_in_a_shared_deck() {
+    static CARDS: CardTable = CardTable::new(&[&LAND, &EXTRA_DRAW]);
+    static DRAW: Ability =
+        Ability::activated(beryl_card::Cost::NONE).effect(&draw(each_player(), 3));
+    let deck = [(12, LAND.name), (1, EXTRA_DRAW.name)];
+    let t = GameTable::new(Format::SHARED_DECK, &CARDS, [&deck, &[]]).unwrap();
+    let mut s = State::new(&t, 3, Profile::EXACT).unwrap();
+    let mut x = Scratch::recording();
+    let p = Seat::P0;
+    s.board().begin_at(3, p, TurnStep::PrecombatMain);
+    let slot = s
+        .library(p)
+        .iter()
+        .copied()
+        .find(|&slot| s.definition_name(&t, slot) == EXTRA_DRAW.name)
+        .unwrap();
+    crate::replacement::event::move_one_by(
+        &mut s,
+        &t,
+        &mut x.events,
+        p,
+        slot,
+        Zone::Battlefield,
+        Reason::Effect,
+    )
+    .unwrap();
+    let source = s.object_ref(slot);
+    x.events.drain();
+    assert!(super::effects::resolve(&t, &mut s, &mut x, source, &DRAW, &[], &[]).is_none());
+    let drawers: Vec<_> = x
+        .events
+        .events()
+        .iter()
+        .filter_map(|event| match event {
+            Event::Draw { player, cards: 1 } => Some(*player),
+            _ => None,
+        })
+        .collect();
+    let q = Seat::P1;
+    assert_eq!(drawers, [p, q, p, q, p, q, p]);
+    assert_eq!(hand_size(&s, p), 4);
+    assert_eq!(hand_size(&s, q), 3);
 }
 
 /// A replacement of an opponent's draws replaces the opponent's draws, not its controller's.

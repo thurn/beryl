@@ -6,15 +6,15 @@ use super::{render, render_ability};
 use crate::CounterKind;
 use crate::ability::{Ability, Behavior, Custom, Says};
 use crate::characteristics::{Supertypes, Types};
-use crate::continuous::{Governed, LayerSpec, Modification, RuleChange, When};
+use crate::continuous::{Governed, LayerSpec, Modification, Replacement, RuleChange, When};
 use crate::cost::{Cost, CostPart};
 use crate::definition::{CardDef, Face, card};
 use crate::effect::build::may;
 use crate::effect::build::{
     carried_object, counter, deal_damage_to, deal_damage_to_any_target, delay_with, destroy, dig,
-    discard, draw, exile, exile_until_this_leaves, flip_coin, if_then, if_you_lose_the_flip,
-    may_cast_free, permanents, put_any_on_bottom, put_back, return_to_battlefield, sequence,
-    target, this, those, you,
+    discard, draw, exile, exile_until_this_leaves, flip_coin, hand_of, if_then,
+    if_you_lose_the_flip, may_cast_free, permanents, put_any_on_bottom, put_back,
+    return_to_battlefield, sequence, target, this, those, you,
 };
 use crate::effect::{
     Amount, Comparison, Condition, Effect, LibraryOrder, LibraryRest, Objects, Players, Taken,
@@ -191,6 +191,21 @@ fn a_filter_renders_as_a_noun_phrase() {
         render(&PORTABLE_HOLE),
         "When this artifact enters, exile target nonland permanent an opponent controls with \
          mana value 2 or less until this artifact leaves the battlefield."
+    );
+}
+
+#[test]
+fn draw_count_renders_the_condition_and_the_whole_instruction() {
+    static ABILITY: Ability = Ability::replacing(&Replacement::draws_plus(Players::You, 1))
+        .only_if(&Condition::Compare(
+            Amount::Count(&hand_of(&Players::You)),
+            Comparison::AtMost,
+            Amount::Fixed(1),
+        ));
+    assert_eq!(
+        render_ability(&ABILITY),
+        "As long as you have one or fewer cards in hand, if you would draw one or more cards, \
+         you draw that many cards plus one instead."
     );
 }
 

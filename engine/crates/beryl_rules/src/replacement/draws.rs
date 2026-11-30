@@ -86,6 +86,79 @@ impl<L: Layout> DrawReplacement<L> {
     }
 }
 
+/// The rewritten count and the effects that have already modified this draw instruction.
+pub(crate) struct DrawCount<L: Layout> {
+    pub cards: u32,
+    applied: L::Queue<(ObjectRef<L>, ObjectAbility), 8>,
+}
+
+impl<L: Layout> DrawCount<L> {
+    /// Keep the effects in the draw's history while its individual draws and their
+    /// replacements run (see CR 614.5), then restore the enclosing draw's history.
+    pub(crate) fn with_applied(
+        &self,
+        game: &mut Game<'_, L>,
+        draw: impl FnOnce(&mut Game<'_, L>) -> Result<(), Full>,
+    ) -> Result<(), Full> {
+        let before = game.sink.applied.len();
+        let result = (|| {
+            for &effect in self.applied.as_slice() {
+                game.sink.applied.push(effect)?;
+            }
+            draw(game)
+        })();
+        while game.sink.applied.len() > before {
+            game.sink.applied.pop();
+        }
+        result
+    }
+}
+
+/// The number of cards to draw before considering replacements of the individual draws
+/// (see CR 121.2a). All supported rewrites add to that number, so their order is immaterial.
+/// Each applicable ability is visited once and its condition is read before any cards are
+/// drawn. Effects already applied to the enclosing draw are excluded (see CR 614.5).
+#[cold]
+#[inline(never)]
+pub(crate) fn draw_count<L: Layout>(
+    game: &mut Game<'_, L>,
+    player: Seat,
+    count: u8,
+) -> Result<DrawCount<L>, Full> {
+    let mut result = DrawCount {
+        cards: u32::from(count),
+        applied: Default::default(),
+    };
+    if count == 0
+        || game
+            .state
+            .replacing()
+            .is_some_and(|mask| !mask.replaces(ReplacementKind::DrawCount))
+    {
+        return Ok(result);
+    }
+    layers::refresh(game.state, game.table, game.sink)?;
+    let s = game.state();
+    let pick = |slot, _, r: &Replacement| match *r {
+        Replacement {
+            replaces: Replaced::DrawOfAny(players),
+            rewrite: Rewrite::Plus(n),
+        } if filter::is_for(&players, player, s.controller(slot)) => Some(n),
+        _ => None,
+    };
+    for (slot, index, ability, plus) in
+        super::replacements(s, game.table, ReplacementKind::DrawCount, pick)
+    {
+        let effect = (s.object_ref(slot), index);
+        if !game.sink.applied.as_slice().contains(&effect) {
+            result.applied.push(effect)?;
+            result.cards = result.cards.checked_add(u32::from(plus)).ok_or(Full)?;
+            crate::coverage::hit(ability);
+        }
+    }
+    Ok(result)
+}
+
 /// The replacement of `player`'s next draw by a permanent that applies now, if any. It
 /// replaces a draw from an empty library too ([CR 614.11]): "Some effects replace card draws.
 /// These effects are applied even if no cards could be drawn because there are no cards in the

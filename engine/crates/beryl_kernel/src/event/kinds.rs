@@ -174,6 +174,8 @@ pub enum ReplacementKind {
     Tokens,
     /// Counters being put on a permanent (`beryl_card`'s `Replaced::Counters`).
     Counters,
+    /// The number of cards a player would draw in one instruction (`Replaced::DrawOfAny`).
+    DrawCount,
 }
 
 impl ReplacementKind {

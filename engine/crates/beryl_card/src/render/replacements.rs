@@ -59,26 +59,7 @@ impl Ctx {
             }
             (_, Rewrite::EnterAsCopy { of, except }) => vec![self.enter_as_copy(*of, except)],
             (Replaced::PutInto(&objects, zone), Rewrite::ToZone(instead)) => {
-                let what = if objects == Filter::Any {
-                    "a card or token".to_owned()
-                } else {
-                    let kind = Kind::Card(None);
-                    with_article(&self.noun(objects, kind).singular(kind))
-                };
-                let place = match zone {
-                    Zone::Exile => "exile".to_owned(),
-                    zone @ (Zone::Library
-                    | Zone::Hand
-                    | Zone::Battlefield
-                    | Zone::Graveyard
-                    | Zone::Stack
-                    | Zone::Nowhere
-                    | Zone::Merged) => with_article(zone_name(zone)),
-                };
-                let instead = replacement_destination(instead);
-                vec![format!(
-                    "if {what} would be put into {place} from anywhere, {instead}"
-                )]
+                vec![self.replaced_put_into(objects, zone, instead)]
             }
             (Replaced::Enters { objects, not_cast }, Rewrite::ToZone(instead)) => {
                 let what = with_article(
@@ -93,6 +74,9 @@ impl Ctx {
             (Replaced::Draw(players, draws), Rewrite::Instead) => {
                 return self.replaced_draw(ability, players, draws);
             }
+            (Replaced::DrawOfAny(players), Rewrite::Plus(n)) => {
+                return vec![self.replaced_draw_count(ability, players, n)];
+            }
             (Replaced::BeginTurn, Rewrite::MaySkipTurnToUntap) => vec![format!(
                 "if you would begin your turn while {this} is tapped, you may skip that turn instead. If you do, untap {this}"
             )],
@@ -105,6 +89,7 @@ impl Ctx {
                 Replaced::None
                 | Replaced::ThisEnters
                 | Replaced::Draw(..)
+                | Replaced::DrawOfAny(_)
                 | Replaced::PutInto(..)
                 | Replaced::Enters { .. }
                 | Replaced::BeginTurn
@@ -129,6 +114,46 @@ impl Ctx {
         clauses
     }
 
+    /// "If [objects] would be put into [zone] from anywhere, [instead]."
+    fn replaced_put_into(&mut self, objects: Filter, zone: Zone, instead: Zone) -> String {
+        let what = if objects == Filter::Any {
+            "a card or token".to_owned()
+        } else {
+            let kind = Kind::Card(None);
+            with_article(&self.noun(objects, kind).singular(kind))
+        };
+        let place = match zone {
+            Zone::Exile => "exile".to_owned(),
+            zone @ (Zone::Library
+            | Zone::Hand
+            | Zone::Battlefield
+            | Zone::Graveyard
+            | Zone::Stack
+            | Zone::Nowhere
+            | Zone::Merged) => with_article(zone_name(zone)),
+        };
+        let instead = replacement_destination(instead);
+        format!("if {what} would be put into {place} from anywhere, {instead}")
+    }
+
+    /// "If [player] would draw one or more cards, they draw that many cards plus N instead."
+    fn replaced_draw_count(&mut self, ability: &Ability, players: Players, n: u8) -> String {
+        let who = self.would_draw(players);
+        let draws = if players == Players::You {
+            "you draw"
+        } else {
+            "they draw"
+        };
+        let n = number(n);
+        let condition = ability
+            .condition()
+            .map(|&c| format!("as long as {}, ", self.condition(c)))
+            .unwrap_or_default();
+        format!(
+            "{condition}if {who} would draw one or more cards, {draws} that many cards plus {n} instead"
+        )
+    }
+
     /// "If [player] would draw a card", including any restriction on which draws it replaces.
     fn replaced_draw(&mut self, ability: &Ability, players: Players, draws: Draws) -> Vec<String> {
         let except = match draws {
@@ -141,19 +166,7 @@ impl Ctx {
             .condition()
             .map(|&c| format!(" while {}", self.condition(c)))
             .unwrap_or_default();
-        // One player at a time would draw: "a player", "an opponent".
-        let who = match players {
-            Players::EachPlayer => "a player".to_owned(),
-            Players::EachOpponent => "an opponent".to_owned(),
-            players @ (Players::You
-            | Players::Target(_)
-            | Players::ControllerOf(_)
-            | Players::OwnerOf(_)
-            | Players::Enchanted
-            | Players::ThatPlayer
-            | Players::SubgameNonwinners
-            | Players::EachOther(_)) => self.player(players),
-        };
+        let who = self.would_draw(players);
         let mut instead = self.body(ability.body());
         if let Some(first) = instead.first_mut() {
             let you = if first.starts_with("you ") || first.starts_with("that player ") {
@@ -164,6 +177,22 @@ impl Ctx {
             *first = format!("if {who} would draw a card{except}{condition}, {you}{first} instead");
         }
         instead
+    }
+
+    /// The player who would draw, named in the singular.
+    fn would_draw(&mut self, players: Players) -> String {
+        match players {
+            Players::EachPlayer => "a player".to_owned(),
+            Players::EachOpponent => "an opponent".to_owned(),
+            players @ (Players::You
+            | Players::Target(_)
+            | Players::ControllerOf(_)
+            | Players::OwnerOf(_)
+            | Players::Enchanted
+            | Players::ThatPlayer
+            | Players::SubgameNonwinners
+            | Players::EachOther(_)) => self.player(players),
+        }
     }
 
     /// A replacement of how many tokens are created or counters are put.
@@ -178,6 +207,7 @@ impl Ctx {
             Replaced::None
             | Replaced::ThisEnters
             | Replaced::Draw(..)
+            | Replaced::DrawOfAny(_)
             | Replaced::PutInto(..)
             | Replaced::Enters { .. }
             | Replaced::BeginTurn

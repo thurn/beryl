@@ -163,7 +163,9 @@ fn replacement(event: Replaced) -> Vec<Recipe> {
         Replaced::None => vec![],
         Replaced::BeginTurn => vec![Recipe::BeginTurnWithTappedSource],
         Replaced::ThisEnters => vec![Recipe::PlaySource],
-        Replaced::Draw(whose, _) => players(whose).iter().copied().map(Recipe::Draw).collect(),
+        Replaced::Draw(whose, _) | Replaced::DrawOfAny(whose) => {
+            players(whose).iter().copied().map(Recipe::Draw).collect()
+        }
         Replaced::PutInto(filter, zone) => match zone {
             Zone::Graveyard => vec![
                 Recipe::Destroy(P0),

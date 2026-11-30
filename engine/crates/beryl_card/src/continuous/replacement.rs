@@ -127,6 +127,14 @@ impl Replacement {
         }
     }
 
+    /// "If [players] would draw one or more cards, they draw that many cards plus N instead."
+    pub const fn draws_plus(players: Players, n: u8) -> Replacement {
+        Replacement {
+            replaces: Replaced::DrawOfAny(players),
+            rewrite: Rewrite::Plus(n),
+        }
+    }
+
     /// Dredge N ([CR 702.52a]): "Dredge is a static ability that functions only while the
     /// card with dredge is in a player's graveyard. 'Dredge N' means 'As long as you have at
     /// least N cards in your library, if you would draw a card, you may instead mill N cards
@@ -260,6 +268,9 @@ pub enum Replaced {
         kind: Option<CounterKind>,
         only_effects: bool,
     },
+    /// An instruction for these players to draw one or more cards, before its individual
+    /// draws (see CR 121.2a).
+    DrawOfAny(Players),
 }
 
 impl crate::Ability {

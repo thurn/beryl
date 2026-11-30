@@ -34,6 +34,10 @@ use beryl_kernel::replacement::{self as card_replacement, Instead};
 /// cards, that player performs that many individual card draws." The event counts the cards
 /// actually drawn, if any.
 ///
+/// A replacement that refers to the number of cards drawn changes the whole instruction
+/// first ([CR 121.2a]): "This modification occurs before considering any of the individual
+/// card draws."
+///
 /// Each draw is offered first to the dredge abilities of cards in the player's graveyard
 /// ([`replacement::dredge`]), which the player may choose one of, then to the replacement effects of
 /// permanents ([`Replaced::Draw`], [`replacement::draw`]), an empty library or not (see [CR 614.11]):
@@ -47,10 +51,44 @@ use beryl_kernel::replacement::{self as card_replacement, Instead};
 /// library, which draws no card.
 ///
 /// [CR 121.2]: https://yawgatog.com/resources/magic-rules/#R1212
+/// [CR 121.2a]: https://yawgatog.com/resources/magic-rules/#R1212a
 /// [CR 614.11]: https://yawgatog.com/resources/magic-rules/#R61411
 /// [CR 504.1]: https://yawgatog.com/resources/magic-rules/#R5041
 /// [CR 614.6]: https://yawgatog.com/resources/magic-rules/#R6146
 pub fn draw<L: Layout>(game: &mut Game<'_, L>, player: Seat, cards: u8) -> Result<(), Full> {
+    let table_replacements = game.table.replaces_any();
+    if table_replacements.replaces(ReplacementKind::DrawCount) {
+        return draw_with_replaced_count(game, player, cards);
+    }
+    draw_cards(game, player, cards)
+}
+
+/// Rewrites the instruction once and keeps that replacement history across all of its draws.
+/// The draw event records at most a byte of cards at a time, even in the large layout.
+#[cold]
+#[inline(never)]
+fn draw_with_replaced_count<L: Layout>(
+    game: &mut Game<'_, L>,
+    player: Seat,
+    cards: u8,
+) -> Result<(), Full> {
+    let plan = replacement::draw_count(game, player, cards)?;
+    plan.with_applied(game, |game| {
+        let mut left = plan.cards;
+        while left > u32::from(u8::MAX) {
+            draw_cards(game, player, u8::MAX)?;
+            if game.state.outcome().is_some() {
+                return Ok(());
+            }
+            left -= u32::from(u8::MAX);
+        }
+        let last = u8::try_from(left).expect("the remaining draws fit in one event");
+        draw_cards(game, player, last)
+    })
+}
+
+/// Draws a count that has already been offered to replacements of the whole instruction.
+fn draw_cards<L: Layout>(game: &mut Game<'_, L>, player: Seat, cards: u8) -> Result<(), Full> {
     let table_replacements = game.table.replaces_any();
     let dredge = game.table.can(Capability::Dredge);
     let turn = game.state.turn();
@@ -263,8 +301,9 @@ pub(crate) fn instruction<L: Layout>(
 /// `drawers`, two or more players in turn order, each draw `count` cards one at a time in turn,
 /// by the shared-deck format's rule: "Whenever multiple players are drawing cards
 /// simultaneously, they are dealt one at a time, starting with the active player". Each card
-/// is a draw of its own, so a replacement or trigger sees one card at a time. The outcome is
-/// the cards drawn. Out of line: only that format reaches it.
+/// is a draw of its own, so a per-card replacement or trigger sees one card at a time.
+/// Rewrite each player's instruction before dealing any cards. The outcome is the cards
+/// drawn. Out of line: only that format reaches it.
 #[cold]
 #[inline(never)]
 fn alternately<L: Layout>(
@@ -272,13 +311,53 @@ fn alternately<L: Layout>(
     drawers: &(impl Iterator<Item = Seat> + Clone),
     count: u8,
 ) -> Result<Outcome<L>, Full> {
+    if run
+        .game()
+        .table
+        .replaces_any()
+        .replaces(ReplacementKind::DrawCount)
+    {
+        return deal_alternately::<L, true>(run, drawers, count);
+    }
+    deal_alternately::<L, false>(run, drawers, count)
+}
+
+/// Specialize the shared-deck loop so decks without draw-count replacements keep the
+/// ordinary dealing path.
+#[cold]
+#[inline(never)]
+fn deal_alternately<L: Layout, const REWRITE: bool>(
+    run: &mut Run<'_, '_, L>,
+    drawers: &(impl Iterator<Item = Seat> + Clone),
+    count: u8,
+) -> Result<Outcome<L>, Full> {
     let mut drawn = Bitboard::EMPTY;
-    for _ in 0..count {
+    let mut plans = [const { None }; Seat::BOTH.len()];
+    let mut rounds = u32::from(count);
+    if REWRITE {
+        for player in drawers.clone() {
+            let plan = replacement::draw_count(run.game(), player, count)?;
+            rounds = rounds.max(plan.cards);
+            plans[player.index()] = Some(plan);
+        }
+    }
+    for round in 0..rounds {
         for player in drawers.clone() {
             let game = run.game();
-            let hand = game.state.zone(ZoneKey::Of(player, Zone::Hand));
-            draw(game, player, 1)?;
-            drawn |= game.state.zone(ZoneKey::Of(player, Zone::Hand)) & !hand;
+            let zone = ZoneKey::Of(player, Zone::Hand);
+            let hand = game.state.zone(zone);
+            if REWRITE {
+                let plan = plans[player.index()]
+                    .as_ref()
+                    .expect("a plan for each drawer");
+                if round >= plan.cards {
+                    continue;
+                }
+                plan.with_applied(game, |game| draw_cards(game, player, 1))?;
+            } else {
+                draw_cards(game, player, 1)?;
+            }
+            drawn |= game.state.zone(zone) & !hand;
             if game.state.outcome().is_some() {
                 return Ok(Outcome::acted_on(drawn));
             }

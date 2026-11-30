@@ -101,6 +101,12 @@ pub(crate) fn check(def: &CardDef) -> Result<Replaces, Unreplaced> {
                     mask = mask | ReplacementKind::DrawInstructions;
                 }
             }
+            (Replaced::DrawOfAny(players), Rewrite::Plus(n)) if n > 0 => {
+                if !reads(&players) {
+                    return Err(Unreplaced::Players);
+                }
+                mask = mask | ReplacementKind::DrawCount;
+            }
             (Replaced::PutInto(_, zone), Rewrite::ToZone(instead)) if zone != instead => {
                 mask = mask | ReplacementKind::Move;
             }
@@ -140,6 +146,7 @@ pub(crate) fn check(def: &CardDef) -> Result<Replaces, Unreplaced> {
                 Replaced::None
                 | Replaced::ThisEnters
                 | Replaced::Draw(..)
+                | Replaced::DrawOfAny(_)
                 | Replaced::PutInto(..)
                 | Replaced::Enters { .. }
                 | Replaced::BeginTurn
