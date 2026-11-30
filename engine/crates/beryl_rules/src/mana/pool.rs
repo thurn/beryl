@@ -321,8 +321,8 @@ impl<L: Layout> Funds<L> {
             if exclude.contains(r.slot) || !paying.accepts(t, r.restriction, r.chosen_type) {
                 continue;
             }
-            match source(s, t, self.player, r.slot, s.derived(r.slot)) {
-                Some((kinds, 1, _, _)) => {
+            match self.plain_source_capacity(s, t, r.slot) {
+                Some((kinds, 1)) => {
                     u.take(kinds, 1_u8.into());
                     u.add(kinds | r.kinds, 1_u8.into());
                 }

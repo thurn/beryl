@@ -453,7 +453,7 @@ impl<L: Layout> Lookahead<'_, L> {
                 &self.extra_used,
                 bonus_land,
                 cost,
-                Supply::<L>::NONE,
+                &super::rich::RichSupply::NONE,
             )
             .unwrap_or(true);
         }
@@ -481,7 +481,7 @@ impl<L: Layout> Lookahead<'_, L> {
             &without_extra,
             bonus_land,
             cost,
-            Supply::<L>::NONE,
+            &super::rich::RichSupply::NONE,
         )
         .unwrap_or(true)
     }

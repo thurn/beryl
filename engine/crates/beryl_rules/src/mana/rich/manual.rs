@@ -17,9 +17,10 @@ use crate::table::GameTable;
 use super::super::pool::{helps, pay_unit};
 use super::super::remembered::Paying;
 use super::super::sources::Sources;
-use super::super::units::Supply;
 use super::super::{CLASSES, KINDS};
-use super::{activate_extra_step, each_pool_payment, pays_from_state, pays_from_state_with};
+use super::{
+    RichSupply, activate_extra_step, each_pool_payment, pays_from_state, pays_from_state_with,
+};
 
 /// Offers priced and multi-term mana abilities whose price is payable from the pool and, if
 /// `filtered`, that leave `remaining` payable afterwards.
@@ -47,7 +48,7 @@ pub(in crate::mana) fn manual_extra_options<L: Layout, N: beryl_kernel::Unsigned
                     for (a, &m) in after.iter_mut().zip(&made) {
                         *a = a.checked_add(m).ok_or(Full)?;
                     }
-                    let mut spare = Supply::<L>::NONE;
+                    let mut spare = RichSupply::NONE;
                     for (k, &n) in restricted_made.iter().enumerate() {
                         if !n.is_zero() {
                             spare.add(1 << k, n.into());
@@ -61,7 +62,7 @@ pub(in crate::mana) fn manual_extra_options<L: Layout, N: beryl_kernel::Unsigned
                         &extra_used,
                         None,
                         remaining,
-                        spare,
+                        &spare,
                     )?;
                     Ok(!ok)
                 })
@@ -156,7 +157,7 @@ pub(in crate::mana) fn manual_pay_extra<L: Layout, N: beryl_kernel::UnsignedNumb
             for (a, &m) in after.iter_mut().zip(&made) {
                 *a = a.checked_add(m).ok_or(Full)?;
             }
-            let mut spare = Supply::<L>::NONE;
+            let mut spare = RichSupply::NONE;
             for (k, &n) in restricted_made.iter().enumerate() {
                 if !n.is_zero() {
                     spare.add(1 << k, n.into());
@@ -170,7 +171,7 @@ pub(in crate::mana) fn manual_pay_extra<L: Layout, N: beryl_kernel::UnsignedNumb
                 &extra_used,
                 None,
                 remaining,
-                spare,
+                &spare,
             )? {
                 chosen = Some((price_spend, made, restricted_made));
                 return Ok(false);

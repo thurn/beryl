@@ -14,8 +14,7 @@ use crate::table::GameTable;
 use super::super::CLASSES;
 use super::super::remembered::Paying;
 use super::super::sources::Sources;
-use super::super::units::Supply;
-use super::pays_from_state_with;
+use super::{RichSupply, pays_from_state_with};
 
 /// The most objects that make mana [`pays_with_objects`] tries both as mana sources and as
 /// payment in their place, which is `2^BOTH_WAYS` searches.
@@ -66,7 +65,7 @@ pub(in crate::mana) fn pays_with_objects<L: Layout>(
         .chain(all.extras.iter().map(|e| e.members))
         .fold(Bitboard::EMPTY, |m, members| m | members);
     let objects = objects & !exclude;
-    let spare = (objects & !makers).fold(Supply::<L>::NONE, |mut u, slot| {
+    let spare = (objects & !makers).fold(RichSupply::NONE, |mut u, slot| {
         u.add(kinds(slot), 1_u8.into());
         u
     });
@@ -110,7 +109,7 @@ pub(in crate::mana) fn pays_with_objects<L: Layout>(
             &[0; CLASSES],
             None,
             cost,
-            spare,
+            &spare,
         )
         .unwrap_or(true)
     })

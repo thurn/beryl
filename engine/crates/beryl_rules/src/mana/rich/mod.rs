@@ -42,9 +42,10 @@ use super::pool::{Funds, Outlets};
 use super::remembered::{self, Paying};
 use super::solver::Plan;
 use super::sources::Sources;
-use super::units::{Supply, Units};
+use super::units::Units;
 use super::{CLASSES, KINDS, Taps, amounts_pay};
 
+pub(super) use super::units::RichSupply;
 pub(super) use manual::{manual_can_spend_after, manual_extra_options, manual_pay_extra};
 pub(super) use objects::pays_with_objects;
 pub(super) use outlets::pays_through_outlets;
@@ -199,7 +200,7 @@ pub(super) fn pays_from_state<L: Layout>(
         extra_used,
         None,
         cost,
-        Supply::<L>::NONE,
+        &RichSupply::NONE,
     )
 }
 
@@ -215,9 +216,9 @@ pub(super) fn pays_from_state_with<L: Layout>(
     extra_used: &[u8; CLASSES],
     bonus_land: Option<(u8, u8)>,
     cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
-    spare: Supply<L>,
+    spare: &RichSupply,
 ) -> Result<bool, Full> {
-    let mut base = Supply::<L>::NONE;
+    let mut base = RichSupply::NONE;
     for (k, &n) in pool.iter().enumerate() {
         base.add(1 << k, n.into());
     }
@@ -230,13 +231,13 @@ pub(super) fn pays_from_state_with<L: Layout>(
 /// Whether `cost` is payable from the units of `base`, which may pay a price or the cost, those
 /// of `spare`, which pay only the cost, and every source of `sources`.
 pub(super) fn pays_from_units<L: Layout>(
-    base: Supply<L>,
+    base: &RichSupply,
     sources: &Sources<L>,
-    spare: Supply<L>,
+    spare: &RichSupply,
     cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
 ) -> Result<bool, Full> {
     pays_from_units_with(
-        base,
+        *base,
         sources,
         &Table::filled(0),
         0,
@@ -248,15 +249,15 @@ pub(super) fn pays_from_units<L: Layout>(
 
 /// [`pays_from_state_with`] with the pool and any unplayed land already counted in `base`.
 fn pays_from_units_with<L: Layout>(
-    mut base: Supply<L>,
+    mut base: RichSupply,
     sources: &Sources<L>,
     taps: &Taps<L>,
     rem_used: u8,
     extra_used: &[u8; CLASSES],
     cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
-    spare: Supply<L>,
+    spare: &RichSupply,
 ) -> Result<bool, Full> {
-    let mut restricted = spare;
+    let mut restricted = *spare;
     for (i, &(_, kind, _)) in sources.remembered().iter().enumerate() {
         if rem_used & (1 << i) == 0 {
             restricted.add(1 << kind, 1_u8.into());
@@ -326,7 +327,7 @@ fn pays_from_units_with<L: Layout>(
         }
         let mut outcomes = BTreeSet::new();
         for act in &extra.activations {
-            act.each_units_split(Supply::<L>::NONE, Supply::<L>::NONE, &mut |u, r| {
+            act.each_units_split(&RichSupply::NONE, &RichSupply::NONE, &mut |u, r| {
                 outcomes.insert((u, r));
                 Ok(true)
             })?;
@@ -334,8 +335,8 @@ fn pays_from_units_with<L: Layout>(
         for _ in 0..left {
             starts = starts
                 .iter()
-                .flat_map(|&(start_u, start_r)| {
-                    outcomes.iter().map(move |&(made_u, made_r)| {
+                .flat_map(|(start_u, start_r)| {
+                    outcomes.iter().map(move |(made_u, made_r)| {
                         (add_units(start_u, made_u), add_units(start_r, made_r))
                     })
                 })
@@ -344,7 +345,7 @@ fn pays_from_units_with<L: Layout>(
         used[i] = extra.count;
     }
     for (start_u, start_r) in starts {
-        if split_pays(start_u, start_r, &splits, used, &sources.extras, cost)? {
+        if split_pays(&start_u, &start_r, &splits, used, &sources.extras, cost)? {
             return Ok(true);
         }
     }
@@ -363,20 +364,20 @@ struct Split {
 /// [`pays_dfs`] for each way of dividing the members of each of `splits` between mana that may
 /// pay a price, added to `base`, and mana that pays the cost, added to `restricted`.
 fn split_pays<L: Layout>(
-    base: Supply<L>,
-    restricted: Supply<L>,
+    base: &RichSupply,
+    restricted: &RichSupply,
     splits: &[Split],
     used: [u8; CLASSES],
     extras: &[Extra<L>],
     cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
 ) -> Result<bool, Full> {
     let Some((split, rest)) = splits.split_first() else {
-        let mut seen: BTreeSet<([u8; CLASSES], Supply<L>, Supply<L>)> = BTreeSet::new();
+        let mut seen: BTreeSet<([u8; CLASSES], RichSupply, RichSupply)> = BTreeSet::new();
         return pays_dfs(base, restricted, used, extras, cost, &mut seen);
     };
     for n in 0..=split.avail {
-        let mut base = base;
-        let mut restricted = restricted;
+        let mut base = *base;
+        let mut restricted = *restricted;
         base.add(
             split.plain.0,
             (u16::from(split.plain.1) * u16::from(n)).into(),
@@ -385,32 +386,33 @@ fn split_pays<L: Layout>(
             split.either.0,
             (u16::from(split.either.1) * u16::from(split.avail - n)).into(),
         );
-        if split_pays(base, restricted, rest, used, extras, cost)? {
+        if split_pays(&base, &restricted, rest, used, extras, cost)? {
             return Ok(true);
         }
     }
     Ok(false)
 }
 
-fn add_units<N: Number>(mut a: Units<N>, b: Units<N>) -> Units<N> {
+fn add_units(a: &RichSupply, b: &RichSupply) -> RichSupply {
+    let mut sum = *a;
     for (kinds, n) in b.nonempty() {
-        a.add(kinds, n);
+        sum.add(kinds, n);
     }
-    a
+    sum
 }
 
 fn pays_dfs<L: Layout>(
-    pool: Supply<L>,
-    restricted: Supply<L>,
+    pool: &RichSupply,
+    restricted: &RichSupply,
     used: [u8; CLASSES],
     extras: &[Extra<L>],
     cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
-    seen: &mut BTreeSet<([u8; CLASSES], Supply<L>, Supply<L>)>,
+    seen: &mut BTreeSet<([u8; CLASSES], RichSupply, RichSupply)>,
 ) -> Result<bool, Full> {
     if add_units(pool, restricted).pays(cost) {
         return Ok(true);
     }
-    if !seen.insert((used, pool, restricted)) {
+    if !seen.insert((used, *pool, *restricted)) {
         return Ok(false);
     }
     for (i, extra) in extras.iter().enumerate() {
@@ -424,10 +426,10 @@ fn pays_dfs<L: Layout>(
                 continue;
             }
             let exhausted = each_units_payment(pool, act.price, &mut |left| {
-                act.each_units_split(left, restricted, &mut |next_pool, next_restricted| {
+                act.each_units_split(&left, restricted, &mut |next_pool, next_restricted| {
                     Ok(!pays_dfs(
-                        next_pool,
-                        next_restricted,
+                        &next_pool,
+                        &next_restricted,
                         next_used,
                         extras,
                         cost,
@@ -444,13 +446,13 @@ fn pays_dfs<L: Layout>(
 }
 
 fn each_units_payment<N: Number>(
-    pool: Units<N>,
+    pool: &Units<N>,
     price: ManaCost,
     f: &mut impl FnMut(Units<N>) -> Result<bool, Full>,
 ) -> Result<bool, Full> {
     let total = price.total(0);
     if total == 0 {
-        return f(pool);
+        return f(*pool);
     }
     let buckets: Vec<(u8, N)> = pool.nonempty().collect();
     let mut counts = vec![N::ZERO; buckets.len()];
@@ -463,7 +465,7 @@ fn choose_units_payment<N: Number>(
     left: u32,
     price: ManaCost,
     counts: &mut [N],
-    pool: Units<N>,
+    pool: &Units<N>,
     f: &mut impl FnMut(Units<N>) -> Result<bool, Full>,
 ) -> Result<bool, Full> {
     if left == 0 {
@@ -476,7 +478,7 @@ fn choose_units_payment<N: Number>(
         if !spent.pays(price) {
             return Ok(true);
         }
-        let mut rem = pool;
+        let mut rem = *pool;
         for (&(kinds, _), &n) in buckets.iter().zip(counts.iter()) {
             if !n.is_zero() {
                 rem.take(kinds, n);

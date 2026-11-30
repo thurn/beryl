@@ -204,6 +204,47 @@ fn colored_symbols_need_units_of_their_color() {
 }
 
 #[test]
+fn cached_funds_merge_restricted_mana_into_the_sources_actual_bucket() {
+    use beryl_card::ManaRestriction;
+
+    use crate::card::{FaceIx, ManaSet};
+
+    static CREATURES: ManaRestriction = ManaRestriction {
+        cast: beryl_card::Filter::Types(Types::CREATURE),
+        of_chosen_type: false,
+        rider: None,
+    };
+    static SOURCE: CardDef = beryl_card::card(
+        "Test Three-Color Mana Source",
+        &[Face::EMPTY.types(Types::LAND).abilities(&[
+            Ability::tap_for_mana(ManaSet::one(ManaColor::Blue)),
+            Ability::tap_for_mana(ManaSet::one(ManaColor::White)).spent_only(&CREATURES),
+            Ability::mana(
+                Cost::of_parts(&[CostPart::SACRIFICE]),
+                ManaSet::one(ManaColor::Black),
+            ),
+        ])],
+    );
+    static CARDS: CardTable = CardTable::new(&[&SOURCE, &BEAR]);
+
+    let deck = &[(1, SOURCE.name), (39, BEAR.name)];
+    let mut g = Game::with(&CARDS, deck, Profile::EXACT);
+    let source = g.give(g.me, SOURCE.name, Zone::Battlefield);
+    let spell = g.give(g.me, BEAR.name, Zone::Hand);
+    g.s.add_mana(g.me, None, ManaColor::Colorless, u8::MAX)
+        .unwrap();
+    crate::continuous::layers::refresh(&mut g.s, &g.t, &mut Sink::off()).unwrap();
+
+    // The cache records a single unit that can be blue or black. A creature spell can
+    // also use it as white. The floating mana and that one unit pay a total of 256.
+    let funds = mana::Funds::of(&g.s, &g.t, g.me).unwrap();
+    let paying = mana::Paying::casting(&g.s, &g.t, spell, FaceIx::FRONT);
+    let cost = ManaCost::new(u8::MAX, [1, 0, 0, 0, 0, 0]);
+    assert!(funds.pays_for(&g.s, &g.t, cost, Bitboard::EMPTY, paying));
+    assert!(!funds.pays_for(&g.s, &g.t, cost, Bitboard::single(source), paying));
+}
+
+#[test]
 fn offering_payments_with_a_full_pool_does_not_wrap_remaining_mana() {
     let mut g = Game::new(Profile::EXACT);
     g.give(g.me, "Test Crypt", Zone::Battlefield);

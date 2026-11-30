@@ -8,9 +8,9 @@ use crate::card::ManaCost;
 use crate::layout::{Layout, Table};
 
 use super::super::sources::Sources;
-use super::super::units::{Supply, symbol_kinds};
+use super::super::units::symbol_kinds;
 use super::super::{CLASSES, KINDS, Taps};
-use super::Extra;
+use super::{Extra, RichSupply};
 
 /// Per-color bounds shared by payability checks on the same class of sources.
 #[derive(Clone, Debug)]
@@ -78,8 +78,8 @@ impl FreeCapacity {
 /// only needs to maximize that kind and its total together. With two kinds and fixed totals,
 /// only the possible color allocations matter.
 pub(super) fn pays_with_free_sources<L: Layout>(
-    base: &Supply<L>,
-    restricted: &Supply<L>,
+    base: &RichSupply,
+    restricted: &RichSupply,
     extras: &[Extra<L>],
     used: &[u8; CLASSES],
     cost: ManaCost<impl UnsignedNumber>,
@@ -122,8 +122,8 @@ pub(super) fn pays_with_free_sources<L: Layout>(
 /// possible count of the first. A larger second count always covers at least as much mana.
 /// The table only needs rows up to the number of first-kind symbols in the cost.
 fn two_kinds<L: Layout>(
-    base: &Supply<L>,
-    restricted: &Supply<L>,
+    base: &RichSupply,
+    restricted: &RichSupply,
     extras: &[Extra<L>],
     used: &[u8; CLASSES],
     cost: ManaCost<impl UnsignedNumber>,

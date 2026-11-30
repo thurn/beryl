@@ -756,6 +756,64 @@ fn three_hundred_floating_mana_can_pay_two_hundred_eighty() {
 }
 
 #[test]
+fn a_wide_generic_cost_combines_floating_and_restricted_mana() {
+    use beryl_card::{
+        CardDef, Cost, CostPart, Face, ManaColor, ManaCost, ManaRestriction, ManaSet,
+    };
+
+    static CREATURES: ManaRestriction = ManaRestriction {
+        cast: beryl_card::Filter::Types(Types::CREATURE),
+        of_chosen_type: false,
+        rider: None,
+    };
+    static SOURCE: CardDef = beryl_card::card(
+        "Test Mana Converter",
+        &[Face::EMPTY
+            .types(Types::ARTIFACT)
+            .abilities(&[Ability::mana(
+                Cost::of(beryl_card::mana("{U}"), &[CostPart::TAP]),
+                ManaSet::of(ManaColor::Blue, 2),
+            )
+            .spent_only(&CREATURES)])],
+    );
+    static SPELL: CardDef =
+        beryl_card::card("Test Creature", &[Face::EMPTY.types(Types::CREATURE)]);
+    static CARDS: crate::CardTable = crate::CardTable::new(&[&SOURCE, &SPELL]);
+
+    let deck = &[(1, SOURCE.name), (1, SPELL.name)];
+    let t = GameTable::new(
+        beryl_kernel::format::Format::CONSTRUCTED,
+        &CARDS,
+        [deck, deck],
+    )
+    .unwrap();
+    let p = Seat::P0;
+    let mut s = State::<Large>::deal(&t, 1, crate::Profile::EXACT).unwrap();
+    let source = put(&mut s, &t, p, SOURCE.name);
+    let spell = find(&s, &t, p, SPELL.name);
+    s.board().place(spell, Zone::Hand).unwrap();
+    refresh(&mut s, &t);
+    let mut pool = crate::state::ManaPool::default();
+    pool[ManaColor::Blue] = u32::from(u16::MAX);
+    s.board().set_mana(p, pool);
+
+    // The conversion spends one unrestricted blue mana and produces two restricted blue mana.
+    // All 65,536 units pay the creature spell together, but none of the restricted mana can
+    // pay an unrelated cost.
+    let cost = ManaCost::NONE.map_generic(|_| u32::from(u16::MAX) + 1);
+    let paying = crate::mana::Paying::casting(&s, &t, spell, FaceIx::FRONT);
+    let funds = crate::mana::Funds::of(&s, &t, p).unwrap();
+    assert!(funds.pays_for(&s, &t, cost, Bitboard::EMPTY, paying));
+    assert!(!funds.pays_for(&s, &t, cost, Bitboard::single(source), paying));
+    assert!(!funds.pays_for(&s, &t, cost, Bitboard::EMPTY, crate::mana::Paying::NOTHING));
+    assert!(!funds.pays_for(&s, &t, cost.map_generic(|n| n + 1), Bitboard::EMPTY, paying));
+    let mut sink = crate::replacement::event::Sink::off();
+    let plans =
+        crate::mana::plans(&s, &t, &mut sink, p, cost, Bitboard::EMPTY, true, paying).unwrap();
+    assert!(!plans.is_empty());
+}
+
+#[test]
 fn a_calculated_amount_can_exceed_i32_max_without_losing_counters() {
     static FIRST: Amount = Amount::Fixed(250);
     static SECOND: Amount = Amount::Times(250, &FIRST);

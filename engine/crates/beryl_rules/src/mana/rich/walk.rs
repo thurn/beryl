@@ -9,9 +9,8 @@ use crate::fixed::Full;
 use crate::layout::Layout;
 
 use super::super::sources::Sources;
-use super::super::units::Supply;
 use super::super::{CLASSES, KINDS, Taps};
-use super::Step;
+use super::{RichSupply, Step};
 
 /// Extra sources whose mana abilities all lack a price, such as lands under Mana Flare, that
 /// make the same mana: each kind of mana one member can make, and for each member, the
@@ -287,7 +286,7 @@ impl<'a, L: Layout> Walk<'a, L> {
         let mut units = if memory {
             restricted_units(self.sources, ch)
         } else {
-            Supply::<L>::NONE
+            RichSupply::NONE
         };
         for (k, &n) in pool.iter().enumerate() {
             if !n.is_zero() {
@@ -323,8 +322,8 @@ pub(super) fn unrestricted<L: Layout>(
 
 /// The units of the mana `ch` chose that pays only the cost: the remembered mana, the mana of
 /// restricted classes, and the restricted mana of any chosen extra steps.
-pub(super) fn restricted_units<L: Layout>(sources: &Sources<L>, ch: &Chosen<L>) -> Supply<L> {
-    let mut units = Supply::<L>::NONE;
+pub(super) fn restricted_units<L: Layout>(sources: &Sources<L>, ch: &Chosen<L>) -> RichSupply {
+    let mut units = RichSupply::NONE;
     for (ri, &(_, kind, _)) in sources.remembered().iter().enumerate() {
         if ch.rem_used & (1 << ri) != 0 {
             units.add(1 << kind, 1_u8.into());

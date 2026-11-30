@@ -31,8 +31,7 @@ use crate::table::{GameTable, outlet_part};
 use super::super::outlet::outlet_candidates;
 use super::super::remembered::Paying;
 use super::super::sources::{Sources, allowed, can_tap, controlled};
-use super::super::units::Supply;
-use super::{each_units_payment, pays_from_units};
+use super::{RichSupply, each_units_payment, pays_from_units};
 
 /// Every kind of mana, W U B R G and C: a unit that pays any symbol.
 const EVERY_KIND: u8 = 0b11_1111;
@@ -126,7 +125,7 @@ pub(in crate::mana) fn pays_through_outlets<L: Layout>(
     if outlets.is_empty() {
         return Ok(false);
     }
-    let mut pool = Supply::<L>::NONE;
+    let mut pool = RichSupply::NONE;
     for (k, &n) in s.player(player).mana().amounts().iter().enumerate() {
         pool.add(1 << k, n.into());
     }
@@ -157,15 +156,15 @@ pub(in crate::mana) fn pays_through_outlets<L: Layout>(
             most.add(EVERY_KIND, best.into());
         }
     }
-    if !search.rest_pays(most, Supply::<L>::NONE, Bitboard::EMPTY)? {
+    if !search.rest_pays(&most, &RichSupply::NONE, Bitboard::EMPTY)? {
         return Ok(false);
     }
     let mut seen = BTreeSet::new();
     search.dfs(
         Bitboard::EMPTY,
         Bitboard::EMPTY,
-        pool,
-        Supply::<L>::NONE,
+        &pool,
+        &RichSupply::NONE,
         &mut seen,
     )
 }
@@ -189,8 +188,8 @@ struct Search<'a, L: Layout> {
 type Position<L> = (
     Vec<<L as Layout>::Slot>,
     Vec<<L as Layout>::Slot>,
-    Supply<L>,
-    Supply<L>,
+    RichSupply,
+    RichSupply,
 );
 
 impl<L: Layout> Search<'_, L> {
@@ -198,8 +197,8 @@ impl<L: Layout> Search<'_, L> {
     /// the permanents not in `used`.
     fn rest_pays(
         &self,
-        pool: Supply<L>,
-        restricted: Supply<L>,
+        pool: &RichSupply,
+        restricted: &RichSupply,
         used: Bitboard<L::Slot>,
     ) -> Result<bool, Full> {
         let sources = Sources::of(
@@ -216,15 +215,15 @@ impl<L: Layout> Search<'_, L> {
         &self,
         gone: Bitboard<L::Slot>,
         tapped: Bitboard<L::Slot>,
-        pool: Supply<L>,
-        restricted: Supply<L>,
+        pool: &RichSupply,
+        restricted: &RichSupply,
         seen: &mut BTreeSet<Position<L>>,
     ) -> Result<bool, Full> {
         let position = (
             gone.sorted(|slot| slot),
             tapped.sorted(|slot| slot),
-            pool,
-            restricted,
+            *pool,
+            *restricted,
         );
         if !seen.insert(position) {
             return Ok(false);
@@ -257,14 +256,14 @@ impl<L: Layout> Search<'_, L> {
                 let first = o.action == CostAction::Sacrifice
                     && !tapped.contains(x)
                     && !(o.taps_self && x == o.slot);
-                let mut starts = vec![(pool, restricted)];
+                let mut starts = vec![(*pool, *restricted)];
                 if first {
                     self.own_mana(x, pool, restricted, &mut starts)?;
                 }
                 for (p, r) in starts {
                     let mut found = false;
-                    for p in Self::outlet_mana(o, p) {
-                        if self.dfs(next_gone, next_tapped, p, r, seen)? {
+                    for p in Self::outlet_mana(o, &p) {
+                        if self.dfs(next_gone, next_tapped, &p, &r, seen)? {
                             found = true;
                             break;
                         }
@@ -285,17 +284,17 @@ impl<L: Layout> Search<'_, L> {
     fn own_mana(
         &self,
         slot: L::Slot,
-        pool: Supply<L>,
-        restricted: Supply<L>,
-        out: &mut Vec<(Supply<L>, Supply<L>)>,
+        pool: &RichSupply,
+        restricted: &RichSupply,
+        out: &mut Vec<(RichSupply, RichSupply)>,
     ) -> Result<(), Full> {
         if let Some(c) =
             (self.sources.classes().iter()).find(|c| !c.is_twin() && c.members.contains(slot))
         {
             if !c.is_consumed() && !c.is_restricted() {
-                let mut p = pool;
+                let mut p = *pool;
                 p.add(c.kinds, c.amount.into());
-                out.push((p, restricted));
+                out.push((p, *restricted));
             }
             return Ok(());
         }
@@ -304,7 +303,7 @@ impl<L: Layout> Search<'_, L> {
         };
         for act in extra.activations.iter().filter(|a| !a.consumed) {
             each_units_payment(pool, act.price, &mut |left| {
-                act.each_units_split(left, restricted, &mut |p, r| {
+                act.each_units_split(&left, restricted, &mut |p, r| {
                     out.push((p, r));
                     Ok(true)
                 })
@@ -315,11 +314,11 @@ impl<L: Layout> Search<'_, L> {
 
     /// The pools after `o` adds its mana to `pool`: one for each kind it could add, where its
     /// mana is all one kind chosen from several.
-    fn outlet_mana(o: &Outlet<L>, pool: Supply<L>) -> Vec<Supply<L>> {
+    fn outlet_mana(o: &Outlet<L>, pool: &RichSupply) -> Vec<RichSupply> {
         let product = o.printed.produces();
         let amount = u16::from(product.amount);
         if product.colors.is_power_of_two() || product.amount == 1 {
-            let mut p = pool;
+            let mut p = *pool;
             p.add(product.colors, amount.into());
             return vec![p];
         }
@@ -327,7 +326,7 @@ impl<L: Layout> Search<'_, L> {
             .map(|k| 1u8 << k)
             .filter(|k| product.colors & k != 0)
             .map(|k| {
-                let mut p = pool;
+                let mut p = *pool;
                 p.add(k, amount.into());
                 p
             })

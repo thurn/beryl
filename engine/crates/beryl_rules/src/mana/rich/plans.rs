@@ -361,13 +361,7 @@ impl<L: Layout, F: FnMut(Plan<L>, Sequence<L::Mana>, &[u8; CLASSES], &mut bool, 
         let (rest, restricted_spend) = if self.sources.has_memory() {
             let mut units = restricted_units(self.sources, ch);
             for (k, &n) in extra_restricted.iter().enumerate() {
-                if n > 0 {
-                    let Some(n) = L::ManaSupply::try_from_i64(n.into()) else {
-                        self.full = true;
-                        return false;
-                    };
-                    units.add(1 << k, n);
-                }
+                units.add(1 << k, n.into());
             }
             for (k, &n) in pool.iter().enumerate() {
                 units.add(1 << k, n.into());

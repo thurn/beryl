@@ -16,9 +16,8 @@ use crate::table::{Capability, GameTable, is_sacrificed, is_tap_for_mana, is_tap
 use super::super::changes::{self, MatchingChanges};
 use super::super::remembered::{self, Paying};
 use super::super::sources::{allowed, can_tap};
-use super::super::units::Units;
 use super::super::{CLASSES, KINDS};
-use super::Extra;
+use super::{Extra, RichSupply};
 
 /// One evaluated term of a mana ability's product: `amount` units of mana of `kinds`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -132,11 +131,11 @@ impl<M: UnsignedNumber> RichActivation<M> {
 
     /// Calls `f` with each (unrestricted, restricted) pair of mana supplies. An unrestricted
     /// ability without a type-produced trigger needs concrete colors only for uniform terms.
-    pub(super) fn each_units_split<N: Number + From<M>>(
+    pub(super) fn each_units_split(
         &self,
-        base: Units<N>,
-        restricted: Units<N>,
-        f: &mut impl FnMut(Units<N>, Units<N>) -> Result<bool, Full>,
+        base: &RichSupply,
+        restricted: &RichSupply,
+        f: &mut impl FnMut(RichSupply, RichSupply) -> Result<bool, Full>,
     ) -> Result<bool, Full> {
         if !self.restricted && self.type_produced == 0 {
             // Assigning every term that can make a kind to that kind gives its maximum.
@@ -148,11 +147,11 @@ impl<M: UnsignedNumber> RichActivation<M> {
                     }
                 }
             }
-            return assign_term_units(self.terms(), 0, base, &mut |u| f(u, restricted));
+            return assign_term_units(self.terms(), 0, *base, &mut |u| f(u, *restricted));
         }
         self.each_made_split(&mut |unres, res| {
-            let mut u = base;
-            let mut r = restricted;
+            let mut u = *base;
+            let mut r = *restricted;
             for (k, (nu, nr)) in unres.into_iter().zip(res).enumerate() {
                 if !nu.is_zero() {
                     u.add(1 << k, nu.into());
@@ -496,11 +495,11 @@ fn assign_each_of<M: UnsignedNumber>(
     Ok(true)
 }
 
-fn assign_term_units<M: UnsignedNumber, N: Number + From<M>>(
+fn assign_term_units<M: UnsignedNumber>(
     terms: &[EvaluatedTerm<M>],
     ix: usize,
-    mut units: Units<N>,
-    f: &mut impl FnMut(Units<N>) -> Result<bool, Full>,
+    mut units: RichSupply,
+    f: &mut impl FnMut(RichSupply) -> Result<bool, Full>,
 ) -> Result<bool, Full> {
     let Some(&term) = terms.get(ix) else {
         return f(units);

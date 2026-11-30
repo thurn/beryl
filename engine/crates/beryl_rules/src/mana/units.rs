@@ -3,13 +3,15 @@
 //!
 //! Implements: CR 107.4a, CR 107.4e
 
-use beryl_kernel::Number;
+use beryl_kernel::mana_memory::REMEMBERED_MANA;
+use beryl_kernel::{LargeSlot, Number, Slot, SlotId};
 
 use super::KINDS;
+use super::remembered::RESTRICTED;
 use super::solver::Plan;
 use super::sources::Sources;
 use crate::card::ManaCost;
-use crate::layout::{Layout, Table, UnsignedNumber};
+use crate::layout::{Large, Layout, Small, Table, UnsignedNumber};
 
 /// Mana available to pay with, counted by the set of kinds each unit can be: a floating
 /// {W} is one unit of `{W}`, an untapped Tundra one unit of `{W, U}`, a Mana Crypt two units
@@ -23,6 +25,41 @@ pub(crate) struct Units<N: Number = u16> {
 
 pub(super) type Supply<L> = Units<<L as Layout>::ManaSupply>;
 
+// Plain supplies and plans count at most one byte of mana per slot. Twin sources share
+// that contribution, and a convoke or improvise payment substitutes one unit for a slot's
+// mana. The land lookahead uses the slot of the unplayed land. The cached restricted scan
+// can add another unit per restricted source, so reserve room for that and remembered mana
+// beside the floating mana of one kind.
+const _: () = assert!(
+    Slot::COUNT * u8::MAX as usize
+        + <Small as Layout>::Mana::MAX as usize
+        + RESTRICTED
+        + REMEMBERED_MANA
+        <= <Small as Layout>::ManaSupply::MAX as usize
+);
+
+// Large can record a restricted source for each slot and indexes its accepted entries by a byte.
+const _: () = assert!(
+    LargeSlot::COUNT as u64 * (u8::MAX as u64 + 1)
+        + <Large as Layout>::Mana::MAX as u64
+        + (u8::MAX as u64 + 1)
+        <= <Large as Layout>::ManaSupply::MAX as u64
+);
+
+/// A rich check can count a permanent's own mana and the mana an outlet makes by tapping
+/// or sacrificing it. Keep that supply wide even in Small. The pool has six counts of at
+/// most `u32::MAX` and each rich activation has at most that many units per kind in each
+/// of its unrestricted and restricted outputs.
+pub(super) type RichSupply = Units<i64>;
+
+// The outlet upper bound assumes up to three activations per slot, with room for the
+// floating pool, a hypothetical land and the remembered entries indexed by a byte.
+const _: () = assert!(
+    (3 * LargeSlot::COUNT as u64 + 2) * 2 * KINDS as u64 * <Large as Layout>::Mana::MAX as u64
+        + (u8::MAX as u64 + 1)
+        <= i64::MAX as u64
+);
+
 impl<N: Number> Default for Units<N> {
     fn default() -> Self {
         Units::NONE
@@ -35,14 +72,14 @@ impl<N: Number> Units<N> {
         some: 0,
     };
 
+    /// Adds `n` units. The caller bounds the supply by its sources and pool.
     pub(crate) fn add(&mut self, kinds: u8, n: N) {
         let k = &mut self.by_kinds[usize::from(kinds)];
-        // In Small, each source contributes at most a byte to a bucket of unrestricted
-        // mana. There are at most 255 object slots and a byte of floating mana per kind.
-        // A restricted bucket counts at most the same sources and the remembered mana.
-        // Merging the two supplies can reach the cap, but that merge only checks the final
-        // cost, whose generic part and counts of each symbol fit in bytes. Large uses i64.
-        *k = k.saturating_add(n);
+        debug_assert!(
+            n >= N::ZERO && k.checked_add(n).is_some(),
+            "mana supply fits its bucket"
+        );
+        *k += n;
         if !k.is_zero() {
             self.some |= 1 << kinds;
         }

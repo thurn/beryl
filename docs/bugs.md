@@ -6,6 +6,18 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A mana payability check could lose units above its bucket's capacity.** The
+  solver clamped a bucket on the assumption that every generic cost fit in a
+  byte. It now checks the plain supply bound against the layout capacities and
+  counts combined rich supplies in wide buckets. The width regression checks a
+  generic cost of 65,536 backed by floating and restricted mana.
+
+- **A creature spell could fail its mana check when a source also made mana by
+  sacrificing itself.** The cached restricted scan took the source's tap mana
+  out of a bucket that held its tap and sacrifice options together. It now takes
+  the unit from the bucket the cache used. The payment regression checks the
+  same cost with the source included and excluded.
+
 - **Reanimate returned a creature without costing its caster life.** The
   battlefield-entry instruction moved the target without saving its last-known
   information. It now records the target's characteristics before the move. The
