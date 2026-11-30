@@ -50,6 +50,24 @@ def test_setup_is_a_game_state_with_loyalty_spelled_out() -> None:
     assert state["p0hand"] == ""
 
 
+def test_burden_counter_assertion_is_exported() -> None:
+    entry = dumped()[2]
+    actions = cast(list[Json], entry["actions"])
+    assertion = next(
+        cast(Json, a["assertion"])
+        for a in actions
+        if cast(Json, a.get("assertion", {})).get("assert") == "Counters"
+    )
+    assertion.update(kind="Burden", count=2)
+    scenarios, skipped = forge.export([entry], card_store.STORE)
+    assert skipped == []
+    assert any(
+        cast(Json, s.get("assertion", {})).get("kind") == "BURDEN"
+        and cast(Json, s["assertion"])["count"] == 2
+        for s in steps(scenarios[0])
+    )
+
+
 def test_steps_carry_forge_names() -> None:
     skydiver = steps(exported()["Thieving Skydiver"])
     assert skydiver[0] == {

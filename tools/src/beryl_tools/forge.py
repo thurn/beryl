@@ -69,6 +69,7 @@ COUNTERS: Mapping[str, str] = {
     "Ice": "ICE",
     "Chorus": "CHORUS",
     "Level": "LEVEL",
+    "Burden": "BURDEN",
 }
 
 # Beryl's Zone variants as Forge's ZoneType names.

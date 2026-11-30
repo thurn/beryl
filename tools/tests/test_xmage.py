@@ -47,6 +47,20 @@ def body(name: str) -> list[str]:
     return export.body
 
 
+def test_burden_counter_assertion_is_exported() -> None:
+    entry = json.loads(FIXTURE.read_text())[0]
+    assertion = next(
+        a["assertion"]
+        for a in entry["actions"]
+        if a.get("assertion", {}).get("assert") == "Counters"
+    )
+    assertion.update(kind="Burden", count=2)
+    faces = xmage_java.Faces.load(card_store.STORE)
+    (export,) = xmage_export.export_all([entry], faces, XMAGE_CARDS)
+    assert export.unsupported is None
+    assert any("CounterType.BURDEN, 2)" in line for line in export.body)
+
+
 def test_the_setups_active_player_is_player_a_on_turn_1() -> None:
     # Beryl's turn 2 with player 1 active: Timetwister's caster is playerA, Mana Drain's
     # playerB, and Beryl's turn 3 is XMage's turn 2.

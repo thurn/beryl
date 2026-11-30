@@ -80,6 +80,7 @@ COUNTERS: dict[str, str] = {
     "Ice": "ICE",
     "Chorus": "CHORUS",
     "Level": "LEVEL",
+    "Burden": "BURDEN",
 }
 MANA: dict[str, str] = {
     "White": "WHITE",
