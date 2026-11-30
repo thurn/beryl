@@ -384,8 +384,10 @@ pub mod floats {
     /// stacks the step banner over the permanents but under the life orbs and the prompts, so
     /// the trigger cards of an order prompt cover the banner instead of the banner covering
     /// their title lines. Notice pills (`SCRY_PILL`) sit over the table in the same way so a
-    /// fading choice or scry pill cannot cover a prompt's shade or buttons.
-    pub const UNDER_SCREEN: [FloatId; 4] = [STEP_BANNER, THINKING, SCRY_PILL[0], SCRY_PILL[1]];
+    /// fading choice or scry pill cannot cover a prompt's shade or buttons. The turn banner
+    /// also goes beneath the screen so it cannot obscure a prompt that opens as it fades.
+    pub const UNDER_SCREEN: [FloatId; 5] =
+        [BANNER, STEP_BANNER, THINKING, SCRY_PILL[0], SCRY_PILL[1]];
     /// The word under the opponent's permanent that refused a click by holding the viewer to
     /// sorcery speed (`Client::refusal_frame`).
     pub const REFUSAL: FloatId = FloatId(38);

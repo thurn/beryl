@@ -351,7 +351,7 @@ fn the_table_rests_as_a_banner_that_outlasts_its_script_ends_however_the_frames_
 }
 
 #[test]
-fn a_scry_pill_stands_above_its_players_life_total() {
+fn a_scry_pill_clears_its_players_life_total_toward_the_table() {
     for (side, name) in [(Side::You, "You"), (Side::Opponent, "Opponent")] {
         let (mut client, steps) = client(scripted(vec![vec![scry(side)]], |_| {}));
         let (from, to) = steps[0];
@@ -359,10 +359,18 @@ fn a_scry_pill_stands_above_its_players_life_total() {
         let (pill_min, pill_max) =
             text_box(frame, "Scry: 1 top, 1 bottom.").expect("the scry pill");
         let (life_min, life_max) = life_box(frame, name);
-        assert!(
-            pill_max.y <= life_min.y,
-            "{name}'s pill stands above their total"
-        );
+        match side {
+            Side::You => assert!(
+                pill_max.y <= life_min.y,
+                "your pill stands above your total"
+            ),
+            Side::Opponent => {
+                assert!(
+                    pill_min.y >= life_max.y,
+                    "the opponent's pill stands below their total"
+                );
+            }
+        }
         let pill_middle = f32::midpoint(pill_min.x, pill_max.x);
         let life_middle = f32::midpoint(life_min.x, life_max.x);
         assert!(
