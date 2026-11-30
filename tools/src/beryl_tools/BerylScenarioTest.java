@@ -194,6 +194,7 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
     private static final String INFINITE_LOOP = "Draw game because of infinite looping?";
 
     private static final class BerylTestPlayer extends TestPlayer {
+        private final Set<UUID> declaredAttackers = new HashSet<>();
         private static final Pattern GENERIC_PAYMENT = Pattern.compile("Pay \\{([0-9]+)\\}\\?");
         private String castCost;
         private PaymentReplay payment;
@@ -680,7 +681,58 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
         }
 
         @Override
+        public void selectAttackers(Game game, UUID attackingPlayerId) {
+            acceptDeclaredAttacks(game);
+            super.selectAttackers(game, attackingPlayerId);
+            declaredAttackers.addAll(game.getCombat().getAttackers());
+        }
+
+        /**
+         * XMage declares required attackers before asking the test player for optional
+         * attacks. If there are none to choose, priority is the first callback. Consume a
+         * command once its creature and defender match a declaration already made.
+         */
+        private void acceptDeclaredAttacks(Game game) {
+            for (UUID id : game.getCombat().getAttackers()) {
+                Permanent attacker = game.getPermanent(id);
+                if (attacker == null || !getId().equals(attacker.getControllerId())
+                        || !declaredAttackers.add(id)) {
+                    continue;
+                }
+                UUID defenderId = game.getCombat().getDefenderId(id);
+                if (defenderId == null) {
+                    continue;
+                }
+                Player defender = game.getPlayer(defenderId);
+                Permanent permanent = game.getPermanent(defenderId);
+                getActions().stream()
+                        .filter(action -> action.getTurnNum() == game.getTurnNum()
+                                && action.getStep() == PhaseStep.DECLARE_ATTACKERS)
+                        .filter(action -> matchesDeclaredAttack(action.getAction(), attacker, defender, permanent))
+                        .findFirst().ifPresent(getActions()::remove);
+            }
+        }
+
+        private boolean matchesDeclaredAttack(String command, Permanent attacker, Player defender, Permanent permanent) {
+            if (!command.startsWith("attack:")) {
+                return false;
+            }
+            String[] parts = command.substring("attack:".length()).split("\\$", 2);
+            if (parts.length != 2 || !hasObjectTargetNameOrAlias(attacker, parts[0])) {
+                return false;
+            }
+            return (defender != null && parts[1].equals("defendingPlayer=" + defender.getName()))
+                    || (permanent != null && parts[1].startsWith("permanent=")
+                            && hasObjectTargetNameOrAlias(permanent, parts[1].substring("permanent=".length())));
+        }
+
+        @Override
         public boolean priority(Game game) {
+            if (game.getTurnStepType() == PhaseStep.DECLARE_ATTACKERS) {
+                acceptDeclaredAttacks(game);
+            } else {
+                declaredAttackers.clear();
+            }
             // The optional choices of questions that never came.
             getChoices().removeIf(choice -> overdue(choice, game));
             // The first command for this turn and step, past the waits that are already over.

@@ -36,7 +36,7 @@ impl Opening {
         }
     }
 
-    fn graveyard_target(&mut self, def: &CardDef, filter: Filter) {
+    fn graveyard_target(&mut self, def: &CardDef, filter: Filter) -> bool {
         let eligible = |name: &str, player| {
             CARDS
                 .get(name)
@@ -49,7 +49,7 @@ impl Opening {
                 .iter()
                 .any(|card| eligible(card, player))
         }) {
-            return;
+            return false;
         }
         let candidates = || {
             props::ALL
@@ -65,9 +65,34 @@ impl Opening {
                 let setup = &mut players[player.index()];
                 setup.graveyard = Vec::leak([setup.graveyard, &[card.name]].concat());
                 self.admit(def, card.name);
-                break;
+                return true;
             }
         }
+        false
+    }
+
+    /// Add props of different types until the controller's graveyard meets the threshold.
+    fn graveyard_types(&mut self, def: &CardDef, count: u8) -> bool {
+        let mut graveyard = self.start.setup.players[P0.index()].graveyard.to_vec();
+        let mut types = graveyard
+            .iter()
+            .filter_map(|card| CARDS.get(card))
+            .fold(Types::NONE, |types, card| types.union(card.front().types));
+        for card in props::ALL.iter().filter_map(|prop| CARDS.get(prop.card)) {
+            if types.0.count_ones() >= u32::from(count) {
+                break;
+            }
+            let added = card.front().types;
+            if card.name != def.name && !types.contains(added) {
+                types = types.union(added);
+                graveyard.push(card.name);
+            }
+        }
+        if types.0.count_ones() < u32::from(count) {
+            return false;
+        }
+        self.start.setup.players[P0.index()].graveyard = Vec::leak(graveyard);
+        true
     }
 
     fn permanent(&mut self, player: Seat, card: &'static str) {
@@ -183,8 +208,38 @@ pub(super) fn open_recipe(def: &'static CardDef, place: Place, recipe: Recipe) -
     let out = match recipe {
         // Existing openings already play the source from each zone where the engine offers it.
         Recipe::PlaySource => return None,
+        Recipe::PayWithLinkedMana => {
+            // The base hand has a white nonartifact spell to exile. The artifact costs
+            // {W}, which the Island cannot pay for.
+            const LANDS: &[Permanent] = &[Permanent::new(names::ISLAND)];
+            let mut out = new("pay for a spell with mana from a linked card");
+            out.start.setup.players[P0.index()].permanents = LANDS;
+            out.cast(def, P0, source);
+            out.cast(def, P0, props::ARTIFACT.card);
+            out
+        }
         Recipe::Chapter(chapter) => return chapter_opening(def, place, chapter),
         Recipe::ClassLevel(level) => return super::designation::reach_level(def, place, level),
+        Recipe::ActivateWithGraveyardTarget(index, filter) => {
+            let mut out = new("activate with another graveyard target");
+            if !out.graveyard_target(def, filter) {
+                return None;
+            }
+            out.stimuli
+                .push(Stimulus::Try(Action::activate(P0, source, index)));
+            out
+        }
+        Recipe::WithGraveyardTypes(count) => {
+            let mut out = new("go to combat with enough card types in the graveyard");
+            if !out.graveyard_types(def, count) {
+                return None;
+            }
+            out.stimuli.extend([
+                Stimulus::PassUntil(TURN, TurnStep::EndOfCombat),
+                Stimulus::Keep,
+            ]);
+            out
+        }
         Recipe::TargetAttacker(attacker, action) => {
             let (turn, label) = if attacker == P0 {
                 (TURN, "target an attacker on your turn")

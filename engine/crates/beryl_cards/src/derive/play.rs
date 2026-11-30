@@ -52,7 +52,7 @@ pub(super) enum Stimulus {
 pub(super) struct Run {
     pub(super) actions: Vec<Action>,
     /// Whether the card did anything: it was played or activated, something of its or its
-    /// tokens' went on the stack, or, as mana, it was tapped.
+    /// tokens' went on the stack, or it produced mana as a source for a spell.
     pub(super) touched: bool,
     /// Whether a question followed an order of triggers that had the same source name and
     /// ability identity, so an oracle might put a different copy on top.
@@ -391,8 +391,8 @@ impl Walk {
     }
 
     /// The run, done: a script that ends the game says so, or the runner, which plays no
-    /// further than its last action asks, would stop before the end. As mana, the card did
-    /// something if it was tapped: its owner tapped nothing else.
+    /// further than its last action asks, would stop before the end. In a mana opening, keep
+    /// the run when the card produced mana, even if its activation cost removed it.
     pub(super) fn finish(self, def: &'static CardDef, place: Place) -> Run {
         let Walk { live, mut run, .. } = self;
         let s = live.state();
@@ -403,11 +403,8 @@ impl Walk {
         };
         let outcome = ending.map(|outcome| Action::assert(Assertion::Outcome { outcome }));
         run.actions.extend(outcome);
-        if let Place::Mana(..) = place {
-            run.touched = s
-                .battlefield()
-                .iter()
-                .any(|&slot| is(def, live.name(slot)) && s.object(slot).is_tapped());
+        if let Place::Mana(face, _) = place {
+            run.touched = live.made_mana(def.face(face).name) || live.made_mana(def.name);
         }
         run
     }

@@ -3,6 +3,7 @@
 
 use std::cell::RefCell;
 
+use beryl_card::mana::Kinds;
 use beryl_card::{
     Ability, AbilityKind, Amount, Behavior, CardDef, CastNumber, Comparison, Condition,
     CounterKind, Designation, Draws, Effect, Filter, Governed, Modification, Node, Objects,
@@ -21,9 +22,12 @@ use opening::{Opening, open_recipe};
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Recipe {
     PlaySource,
+    PayWithLinkedMana,
     Attack(Seat),
     AttackWithout(Filter),
     TargetAttacker(Seat, CombatAction),
+    ActivateWithGraveyardTarget(u8, Filter),
+    WithGraveyardTypes(u8),
     Step(Seat, TurnStep),
     BeginTurnWithTappedSource,
     Chapter(u8),
@@ -262,6 +266,14 @@ fn recipes(def: &'static CardDef, place: Place) -> Vec<Recipe> {
     let mut recipes = Vec::new();
     for (index, ability) in face.abilities.iter().enumerate() {
         recipes.extend(attacker_target_recipes(place, ability, index));
+        if place == Place::Hand
+            && ability
+                .product()
+                .iter()
+                .any(|term| term.kinds == Kinds::ColorsOfExiledWithThis)
+        {
+            recipes.push(Recipe::PayWithLinkedMana);
+        }
         if let Designation::LevelUp(level) = ability.designation()
             && matches!(place, Place::Battlefield(_))
         {
@@ -301,51 +313,14 @@ fn recipes(def: &'static CardDef, place: Place) -> Vec<Recipe> {
         if !ability.zones().contains(zone) {
             continue;
         }
-        if let Some(rule) = ability.rule() {
-            match rule.what {
-                // Either rule is checked during declarations. The multi-block rule is
-                // checked after the first block, even with no other attacker to block.
-                Governed::Block(_) | Governed::BlockAnyNumber(_) => {
-                    recipes.push(Recipe::Attack(P1));
-                }
-                Governed::Attack {
-                    unless_defender_controls: Some(filter),
-                    ..
-                } => {
-                    recipes.push(Recipe::AttackWithout(filter));
-                }
-                Governed::Attack { .. } => recipes.push(Recipe::Attack(P0)),
-                Governed::UntapInUntapStep(_) => recipes.push(Recipe::BeginTurnWithTappedSource),
-                _ => {}
-            }
+        if matches!(place, Place::Battlefield(_)) && ability.kind() == AbilityKind::Activated {
+            let index = u8::try_from(index).expect("a face has fewer than 256 abilities");
+            recipes.extend(ability.targets().iter().filter_map(|target| {
+                (target.kind == TargetKind::GraveyardCard)
+                    .then_some(Recipe::ActivateWithGraveyardTarget(index, target.filter))
+            }));
         }
-        if let Some(layer) = ability.layer() {
-            if layer.modifications.contains(&Modification::GrantEscape) {
-                recipes.push(Recipe::Escape);
-            }
-            match layer.condition {
-                Some(Condition::Compare(Amount::Life(whose), _, Amount::Fixed(n))) => {
-                    recipes.extend(
-                        players(whose)
-                            .iter()
-                            .copied()
-                            .map(|p| Recipe::LoseLife(p, n)),
-                    );
-                }
-                Some(Condition::Compare(
-                    Amount::Count(Objects::InZoneOf {
-                        zone: Zone::Hand,
-                        players: Players::You,
-                        filter: Filter::Any,
-                    }),
-                    Comparison::Equal,
-                    Amount::Fixed(0),
-                )) if matches!(place, Place::Battlefield(_)) => {
-                    recipes.push(Recipe::EmptyHand);
-                }
-                _ => {}
-            }
-        }
+        rule_and_layer_recipes(ability, place, &mut recipes);
     }
     let mut unique = Vec::new();
     for recipe in recipes {
@@ -354,6 +329,80 @@ fn recipes(def: &'static CardDef, place: Place) -> Vec<Recipe> {
         }
     }
     unique
+}
+
+fn rule_and_layer_recipes(ability: &Ability, place: Place, recipes: &mut Vec<Recipe>) {
+    if let Some(rule) = ability.rule() {
+        match rule.what {
+            // Either rule is checked during declarations. The multi-block rule is
+            // checked after the first block, even with no other attacker to block.
+            Governed::Block(_) | Governed::BlockAnyNumber(_) => {
+                recipes.push(Recipe::Attack(P1));
+            }
+            Governed::Attack {
+                unless_defender_controls: Some(filter),
+                ..
+            } => {
+                recipes.push(Recipe::AttackWithout(filter));
+            }
+            Governed::Attack { .. } | Governed::BlockedByAtLeast { .. } => {
+                recipes.push(Recipe::Attack(P0));
+            }
+            Governed::UntapInUntapStep(_) => recipes.push(Recipe::BeginTurnWithTappedSource),
+            _ => {}
+        }
+    }
+    if let Some(layer) = ability.layer() {
+        if layer.modifications.contains(&Modification::GrantEscape) {
+            recipes.push(Recipe::Escape);
+        }
+        match layer.condition {
+            Some(Condition::Compare(Amount::Life(whose), _, Amount::Fixed(n))) => {
+                recipes.extend(
+                    players(whose)
+                        .iter()
+                        .copied()
+                        .map(|p| Recipe::LoseLife(p, n)),
+                );
+            }
+            Some(Condition::Compare(
+                Amount::Count(Objects::InZoneOf {
+                    zone: Zone::Hand,
+                    players: Players::You,
+                    filter: Filter::Any,
+                }),
+                Comparison::Equal,
+                Amount::Fixed(0),
+            )) if matches!(place, Place::Battlefield(_)) => {
+                recipes.push(Recipe::EmptyHand);
+            }
+            _ => {}
+        }
+    }
+    if matches!(place, Place::Battlefield(_)) {
+        recipes.extend(
+            ability
+                .condition()
+                .into_iter()
+                .chain(ability.layer().and_then(|layer| layer.condition.as_ref()))
+                .filter_map(graveyard_types_recipe),
+        );
+    }
+}
+
+fn graveyard_types_recipe(condition: &Condition) -> Option<Recipe> {
+    match condition {
+        Condition::Compare(
+            Amount::CardTypesAmong(Objects::InZoneOf {
+                zone: Zone::Graveyard,
+                players: Players::You,
+                filter: Filter::Any,
+            }),
+            Comparison::AtLeast,
+            Amount::Fixed(count),
+        ) => Some(Recipe::WithGraveyardTypes(*count)),
+        _ => None,
+    }
 }
 
 /// Try a spell or activated ability that targets an attacker during each player's combat.

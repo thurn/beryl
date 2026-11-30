@@ -80,6 +80,15 @@ impl<L: Layout> Live<L> {
         &self.actions
     }
 
+    /// Whether a source with this name produced mana during the run, including one
+    /// that sacrificed itself to pay for its mana ability.
+    pub fn made_mana(&self, card: &str) -> bool {
+        self.runner
+            .made_mana
+            .iter()
+            .any(|object| self.name(object.slot) == card)
+    }
+
     pub fn state(&self) -> &State<L> {
         &self.runner.s
     }

@@ -379,12 +379,6 @@
   },
   {
     "oracle": "xmage",
-    "card": "Dragon's Rage Channeler",
-    "scenario": "With delirium Channeler must attack and can fly over ground blockers",
-    "gap": "XMage's strict chooser reports a missing attacker command when a mandatory attacker is declared alongside an optional attacker."
-  },
-  {
-    "oracle": "xmage",
     "card": "Soul Warden",
     "scenario": "Soul Warden sees three creatures returning alongside it",
     "gap": "XMage asks for another ordering choice for the three identical triggers; Beryl elides that choice, so the exporter has no answer to send."

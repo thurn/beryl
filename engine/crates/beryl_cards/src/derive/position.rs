@@ -267,7 +267,7 @@ pub(super) fn start(def: &'static CardDef, place: Place, witness: Option<&Witnes
         vec![land]
     } else {
         let mut lands = without(LANDS, card);
-        lands.extend(red_and_green(def));
+        lands.extend(red_and_green(def, place));
         lands
     };
     let mut battlefield: Vec<Permanent> = lands.into_iter().map(Permanent::new).collect();
@@ -398,13 +398,23 @@ fn interaction_cards(cards: impl Iterator<Item = &'static str>) -> Vec<&'static 
     cards
 }
 
-/// A Mountain for each {R} and a Forest for each {G} of the costliest of `def`'s faces in
-/// each color, beside [`LANDS`], which make neither: so that a red or green card can be
-/// cast, and the positions of every other card stay as they were.
-fn red_and_green(def: &'static CardDef) -> Vec<&'static str> {
+/// Supplement the base lands for red and green costs. Battlefield openings also need
+/// to pay the visible face's activation costs.
+fn red_and_green(def: &'static CardDef, place: Place) -> Vec<&'static str> {
+    let abilities = match place {
+        Place::Battlefield(face) => def.face(face).abilities,
+        _ => &[],
+    };
     let most = |color: ManaColor| {
         (def.faces.iter())
-            .map(|face| face.cost.symbols[color.index()])
+            .map(|face| face.cost)
+            .chain(
+                abilities
+                    .iter()
+                    .filter(|ability| ability.zones().contains(Zone::Battlefield))
+                    .map(|ability| ability.cost().mana),
+            )
+            .map(|cost| cost.symbols[color.index()])
             .max()
             .unwrap_or(0)
     };
