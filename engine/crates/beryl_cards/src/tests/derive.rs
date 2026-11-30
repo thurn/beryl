@@ -98,6 +98,21 @@ const UNREACHED: &[(&str, &str)] = &[
          hand-written scenarios cast it during the search",
     ),
     (
+        "Skullclamp: ability 1 (Triggered)",
+        "generated positions do not attach the Equipment before its creature dies; the card's \
+         hand-written scenario equips a creature and checks the two cards drawn when it dies",
+    ),
+    (
+        "Smuggler's Copter: ability 0 (Triggered)",
+        "generated attack scenarios do not crew the Vehicle before declaring attackers; the \
+         card's hand-written scenario crews it, attacks, and checks the draw and discard",
+    ),
+    (
+        "Smuggler's Copter: ability 1 (Triggered)",
+        "generated combat scenarios do not crew the Vehicle before declaring blockers; the \
+         card's hand-written scenario crews it, blocks, and checks the draw and discard",
+    ),
+    (
         "Student of Warfare: ability 1 (Static)",
         "its level 2-6 symbol needs two level counters, and a generated scenario levels up \
          once, since a witness adds permanents beside the card and never counters on it; the \

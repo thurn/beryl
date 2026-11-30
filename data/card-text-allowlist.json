@@ -106,6 +106,13 @@
       "Elite Spellbinder: when ~ enters , look at target opponent's hand . you may [-exile-] {+choose+} a nonland card [-from-] {+in that player's hand . exile+} it . for as long as that card remains exiled , its owner may play it . a spell cast this way costs {2} more to cast ."
     ]
   },
+  "Enchanted Evening": {
+    "reason": "wording",
+    "note": "The renderer uses singular words for the enchantment type and the permanent's other types. The effect applies to every permanent as Oracle says.",
+    "diff": [
+      "Enchanted Evening: all permanents are [-enchantments-] {+an enchantment+} in addition to [-their-] {+its+} other types ."
+    ]
+  },
   "Emergent Growth": {
     "reason": "wording",
     "note": "Oracle joins the +5/+5 modification and the must-be-blocked rule change with \"and\"; the renderer writes them as two sentences in the same order for the same target.",

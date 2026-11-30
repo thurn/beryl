@@ -7,7 +7,7 @@ use beryl_cards::{CARDS, names};
 use beryl_engine::card::{Part, Place, Purpose, Shape};
 use beryl_engine::layout::Queue;
 use beryl_engine::{
-    Bitboard, Candidates, Decision, DecisionKind, GameTable, Layout, Opt, Scratch, State, Zone,
+    Bitboard, Candidates, Decision, DecisionKind, GameTable, Layout, Opt, Scratch, Seat, State, Zone,
     ZoneKey, view,
 };
 use beryl_scenario::prelude::{ME, P0, P1, Resolve, THEM, TurnStep, advance_to, stack};
@@ -89,6 +89,7 @@ fn every_decision_says_a_prompt_its_shape_and_part_allow() {
                 card,
                 scenario: scenario.name,
                 prev_yes_no: false,
+                previous_hand: None,
             };
             visit_with_layout(&CARDS, scenario, &mut check).unwrap_or_else(|e| panic!("{e}"));
         }
@@ -99,28 +100,39 @@ struct CheckPrompt<'a> {
     card: &'a str,
     scenario: &'a str,
     prev_yes_no: bool,
+    previous_hand: Option<(Seat, u32)>,
 }
 
 impl DecisionVisitor for CheckPrompt<'_> {
-    fn decision<L: Layout>(&mut self, _: &GameTable, _: &State<L>, d: &Decision<L>) {
+    fn decision<L: Layout>(&mut self, table: &GameTable, state: &State<L>, d: &Decision<L>) {
         let Self {
             card,
             scenario,
             prev_yes_no,
+            previous_hand,
         } = self;
         let at = format!("{card} / {scenario}: {d:?}");
         let (shape, part) = (d.prompt.shape(), d.prompt.part);
+        let mut scratch = Scratch::new();
+        let visible = view(state, table, &mut scratch);
+        let hand_count = visible.zone(ZoneKey::Of(d.player, Zone::Hand)).count();
+        // A card drawn after a yes/no can itself be discarded. The discard choice must wait
+        // until that card is in the hand, so the questions cannot be folded into one.
+        let drew_before_discard = d.prompt.purpose == Purpose::Discard
+            && previous_hand.is_some_and(|(player, count)| player == d.player && hand_count > count);
         // UI Conventions, exception 3 ("No question before a choice"): a standalone yes/no
         // ("may") must not be followed directly by a choice that the same ability makes
         // (`Search` is excluded here because declining to search skips the shuffle).
         if *prev_yes_no
             && d.prompt.purpose != Purpose::Mulligan
             && d.prompt.purpose != Purpose::Search
+            && !drew_before_discard
             && !matches!(d.kind, DecisionKind::Priority | DecisionKind::YesNo)
         {
             panic!("yes/no question followed directly by a choice: {at}");
         }
         *prev_yes_no = d.kind == DecisionKind::YesNo && shape == Shape::YesNo;
+        *previous_hand = (*prev_yes_no).then_some((d.player, hand_count));
         // Each part belongs to the shapes whose runs have it.
         let fits = match part {
             Part::Pick => !matches!(shape, Shape::Split),
