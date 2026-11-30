@@ -20,8 +20,8 @@
 //! Implements: none. Checks static ability definitions and reads their conditions.
 
 use beryl_card::{
-    Amount, Behavior, CardDef, Condition, CounterKind, Effect, Filter, LayerSpec, Modification,
-    Objects, Players, TriggerEvent, Zone,
+    Amount, Behavior, CardDef, Comparison, Condition, CounterKind, Effect, Filter, LayerSpec,
+    Modification, Objects, Players, TriggerEvent, Zone,
 };
 
 use crate::player_set::PlayerSet;
@@ -649,6 +649,11 @@ fn counted(amount: &Amount) -> Option<Counted> {
 pub trait LayerResults {
     /// Whether the permanent with the ability passes `filter`.
     fn is(&self, filter: Filter) -> bool;
+    /// Whether any permanent passes `filter` for the controller of the permanent with the ability.
+    fn any(&self, filter: Filter) -> bool {
+        self.count(filter) != 0
+    }
+
     /// The number of permanents that pass `filter`, read for the controller of the
     /// permanent with the ability.
     fn count(&self, filter: Filter) -> usize;
@@ -727,6 +732,14 @@ pub fn holds<L: Layout>(
     match condition {
         // See CR 702.33d: a permanent remembers each kind of cost its spell paid.
         Condition::Paid(kind) => s.paid(s.battlefield()[at], *kind),
+        Condition::Compare(
+            Amount::Count(Objects::All {
+                zone: Zone::Battlefield,
+                filter,
+            }),
+            Comparison::AtLeast,
+            Amount::Fixed(1),
+        ) => results.any(*filter),
         Condition::Compare(left, comparison, right) => {
             comparison.holds(amount(left), amount(right))
         }

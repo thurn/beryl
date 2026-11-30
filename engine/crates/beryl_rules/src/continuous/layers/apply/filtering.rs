@@ -54,6 +54,28 @@ pub(super) fn passes<L: Layout>(
     }
 }
 
+/// Whether any permanent passes `filter` against the layer results so far.
+pub(super) fn any<L: Layout>(
+    s: &Rederive<'_, L>,
+    t: &GameTable,
+    filter: Filter,
+    by: Reader,
+) -> bool {
+    // Resolve the subtype word and its mask once for a controller and subtype check.
+    if let Filter::All(
+        [Filter::SubtypeWord(word), Filter::Whose(players)]
+        | [Filter::Whose(players), Filter::SubtypeWord(word)],
+    ) = filter
+    {
+        let has = t.subtypes().has(word.read(&by.words));
+        return has.possible()
+            && s.rows().iter().any(|row| {
+                filter::is_for(players, row.controller, by.you) && has.of(row.subtypes)
+            });
+    }
+    (0..s.battlefield().len()).any(|i| passes(s, t, filter, i, by))
+}
+
 /// The characteristics `filter` reads of a permanent's layer results ([`passes`]): whether it
 /// is tapped, is a token, its name and its mana value are the object's, which no layer after
 /// the first changes.

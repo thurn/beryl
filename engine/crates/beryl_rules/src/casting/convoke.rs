@@ -30,8 +30,6 @@ use crate::state::{Casting, Memo, StackEntry, StackItem, State, Zone};
 use crate::table::{Capability, GameTable};
 use beryl_kernel::memos::Link;
 
-use super::parts::candidates;
-
 /// What convoke has its spell's caster do rather than pay mana ([CR 702.51a]): "For each
 /// colored mana in this spell's total cost, you may tap an untapped creature of that color
 /// you control rather than pay that mana. For each generic mana in this spell's total cost,
@@ -98,21 +96,21 @@ pub(super) fn part(index: u8) -> Option<&'static CostPart> {
     }
 }
 
-/// The objects the part at `index` may tap for the spell whose card is in `slot`: the
-/// untapped creatures, or artifacts, `player` controls. A creature that came under its
-/// controller's control this turn may be tapped: it is tapped by the spell's cost, not by an
-/// ability of its own with {T} (see CR 302.6).
-pub(super) fn objects<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    player: Seat,
-    slot: L::Slot,
-    index: u8,
-) -> Bitboard<L::Slot> {
-    let Some(CostPart::Chosen(action, chosen)) = part(index) else {
-        unreachable!("convoke's or improvise's part");
+/// The untapped creatures or artifacts `player` controls that the part at `index` may tap.
+/// A creature that came under its controller's control this turn may be tapped: it is tapped
+/// by the spell's cost, not by an ability of its own with {T} (see CR 302.6).
+fn objects<L: Layout>(s: &State<L>, player: Seat, index: u8) -> Bitboard<L::Slot> {
+    let types = if index == CONVOKE_PART {
+        Types::CREATURE
+    } else {
+        Types::ARTIFACT
     };
-    candidates(s, t, player, slot, *action, chosen)
+    s.permanents_with_derived()
+        .filter(|&(slot, d)| {
+            d.controller == player && d.types.intersects(types) && !s.object(slot).is_tapped()
+        })
+        .map(|(slot, _)| slot)
+        .collect()
 }
 
 /// The kinds of mana the object in `slot` pays when the part at `index` taps it, a bit per
@@ -140,11 +138,13 @@ pub(super) fn convoke_pays<L: Layout>(
     index: u8,
     cost: ManaCost<L::Mana>,
 ) -> bool {
-    let objects = objects(s, t, player, slot, index);
+    let objects = objects(s, player, index);
+    let kinds = |o| kinds(s, index, o);
+    if let Some(supply) = funds.with_free_substitutes(t, objects, kinds) {
+        return supply.pays(cost);
+    }
     let paying = mana::Paying::casting(s, t, slot, face);
-    funds.pays_with_objects(s, t, cost, Bitboard::EMPTY, paying, objects, |o| {
-        kinds(s, index, o)
-    })
+    funds.pays_with_objects(s, t, cost, Bitboard::EMPTY, paying, objects, kinds)
 }
 
 /// Whether the caster of `c`, the spell at the top of the stack, can pay `cost` for it by
@@ -220,14 +220,18 @@ pub(super) fn options<L: Layout>(
     cost: ManaCost<L::Mana>,
 ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
-    let itself = entry.object().expect("a spell's card").slot;
-    let able = objects(s, t, c.player, itself, CONVOKE_PART);
+    let able = objects(s, c.player, CONVOKE_PART);
     let funds = Funds::of(s, t, c.player)?;
     let paying = mana::Paying::entry(s, t, entry);
     let kinds = |o: L::Slot| kinds(s, CONVOKE_PART, o);
+    let supply = funds.with_free_substitutes(t, able, kinds);
     let left = colors_left(&cost);
     let rest_pays = |slot: L::Slot, fewer: ManaCost<L::Mana>| {
-        funds.pays_with_objects(s, t, fewer, Bitboard::single(slot), paying, able, kinds)
+        if let Some(supply) = &supply {
+            supply.pays_after_tapping(fewer, kinds(slot))
+        } else {
+            funds.pays_with_objects(s, t, fewer, Bitboard::single(slot), paying, able, kinds)
+        }
     };
     let mut picks: L::Queue<Opt<L>, OPTIONS> = Default::default();
     Candidates::<L>::extend_options(&mut picks, collapse(s, able), |picks, slot| {

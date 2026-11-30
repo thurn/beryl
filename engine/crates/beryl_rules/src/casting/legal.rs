@@ -7,7 +7,7 @@
 use std::cell::{Cell, OnceCell};
 
 use crate::bitboard::Bitboard;
-use crate::card::{CastingOption, Castings, Face, FaceIx, ManaCost, Types};
+use crate::card::{CastingOption, Castings, Face, FaceIx, Keywords, ManaCost, Types};
 use crate::continuous::rule_change;
 use crate::decision::{Candidates, OPTIONS, Opt, Refusal};
 use crate::engine::collapse;
@@ -41,6 +41,12 @@ use refusal::keep_furthest;
 pub(crate) use refusal::refusal;
 pub use ways::castable_from_graveyard;
 use ways::{Ways, cast_sources};
+
+// Only a face with one of these keywords can pay with objects, even when another card
+// in the same game enables the capability.
+const OBJECT_PAYMENT_KEYWORDS: Keywords = Keywords::DELVE
+    .union(Keywords::CONVOKE)
+    .union(Keywords::IMPROVISE);
 
 /// What every check of one player's options reads, found once for all of them: the mana they
 /// could pay with and whether an opponent limits them to sorcery speed, each found at the first
@@ -253,10 +259,11 @@ fn refused<L: Layout, const TARGETS: bool>(
     let Some(funds) = now.funds(s, t) else {
         return Some(Refusal::Mana);
     };
-    // The capability tests read the same mask, so evaluate them together.
     let pays = funds.pays(s, t, cost, Bitboard::EMPTY)
-        || ((t.can_either(Capability::RemembersMana, Capability::PaysWithObjects)
-            | t.can_either(Capability::PricedMana, Capability::ManaChanges))
+        || ((t.can_either(Capability::RemembersMana, Capability::PricedMana)
+            | t.can(Capability::ManaChanges)
+            || (t.can(Capability::PaysWithObjects)
+                && face.keywords.intersects(OBJECT_PAYMENT_KEYWORDS)))
             && pays_otherwise(
                 s, t, now, funds, cost, player, slot, face_index, face, costs,
             ));

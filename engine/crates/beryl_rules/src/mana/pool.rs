@@ -46,6 +46,22 @@ pub(crate) struct Funds<L: Layout = Small> {
     all: Groups<L::ManaSupply>,
 }
 
+/// A player's mana and the units their creatures or artifacts can pay in its place, when
+/// no object can do both. One supply answers every choice of which of those objects to tap.
+pub(crate) struct FreeSubstitutes<L: Layout>(Supply<L>);
+
+impl<L: Layout> FreeSubstitutes<L> {
+    pub(crate) fn pays(&self, cost: ManaCost<L::Mana>) -> bool {
+        self.0.pays(cost)
+    }
+
+    pub(crate) fn pays_after_tapping(&self, cost: ManaCost<L::Mana>, kinds: u8) -> bool {
+        let mut units = self.0;
+        units.take(kinds, 1_u8.into());
+        units.pays(cost)
+    }
+}
+
 impl<L: Layout> Funds<L> {
     pub(crate) fn of(s: &State<L>, t: &GameTable, player: Seat) -> Result<Funds<L>, Full> {
         let mut units = Supply::<L>::NONE;
@@ -317,6 +333,26 @@ impl<L: Layout> Funds<L> {
             u.add(1 << kind, 1_u8.into());
         }
         u
+    }
+
+    /// Builds the supply once when none of `objects` makes mana and all available mana is
+    /// plain. With a source that can pay either way, use [`Funds::pays_with_objects`].
+    pub(crate) fn with_free_substitutes(
+        &self,
+        t: &GameTable,
+        objects: Bitboard<L::Slot>,
+        kinds: impl Fn(L::Slot) -> u8,
+    ) -> Option<FreeSubstitutes<L>> {
+        if self.may_have_rich
+            || t.can(Capability::RemembersMana)
+            || !(objects & self.slots).is_empty()
+        {
+            return None;
+        }
+        Some(FreeSubstitutes(objects.fold(self.units, |mut u, slot| {
+            u.add(kinds(slot), 1_u8.into());
+            u
+        })))
     }
 
     /// Whether the player can pay `cost` for what `paying` is for, with none of `exclude`,

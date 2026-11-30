@@ -385,6 +385,10 @@ impl<L: Layout> LayerResults for SoFar<'_, '_, L> {
         self.s.hand_size(self.by.you)
     }
 
+    fn any(&self, filter: Filter) -> bool {
+        filtering::any(self.s, self.t, filter, self.by)
+    }
+
     fn count(&self, filter: Filter) -> usize {
         (0..self.s.battlefield().len())
             .filter(|&i| self.passes_at(filter, i))
