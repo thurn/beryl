@@ -140,3 +140,73 @@ fn a_stopped_request_stops_waiting_for_disk_space_and_builds_nothing() {
     let next = f.manager.ensure(&tree(), "tests", &[]);
     assert!(matches!(next, BuildResult::Built { .. }), "{next:?}");
 }
+
+/// Independent compiled products can use the same tree at once. Neither gives a tree-wide
+/// cleanup the command lock until both builds have published their results.
+#[test]
+fn independent_compiled_builds_run_together_and_hold_off_cleanup() {
+    let trees = crate::trees::tests::Fixture::new(1, 1);
+    let lease = trees.lease("T.1", false);
+    let clock = Arc::new(ignite_core::time::SystemClock);
+    let steps = crate::steps::Steps::new(clock);
+    let git = fixture("parallel-compiled-inputs", false).git;
+    let mut f = manager_in(lease.path.clone(), git, true);
+    let manager = Arc::try_unwrap(f.manager).ok().unwrap();
+    f.manager = Arc::new(manager.with_room(FakeRoom::new(&[Some(u64::MAX)])));
+    f.manager.attach_trees(&trees.trees);
+    let mut manifest = (*f.manager.settings.manifest.get()).clone();
+    manifest
+        .products
+        .get_mut("scripted-compile")
+        .unwrap()
+        .outputs = names(&["other-target"]);
+    f.manager.settings.manifest.set(manifest);
+
+    let spawn = |product: &'static str| {
+        let work = steps.begin(
+            crate::steps::Kind::Verb("check".to_owned()),
+            crate::steps::Work::default(),
+        );
+        let manager = f.manager.clone();
+        let task = {
+            let work = work.clone();
+            thread::spawn(move || {
+                let _entered = work.enter();
+                manager.ensure(&tree(), product, &[])
+            })
+        };
+        (work, task)
+    };
+    let (_, first) = spawn("tests");
+    f.launcher.wait_for(|state| state.active == 1);
+    let (second_work, second) = spawn("scripted-compile");
+    let together = loop {
+        if !second_work.waits().is_empty() || second.is_finished() {
+            break false;
+        }
+        if f.launcher.with(|state| state.active == 2) {
+            break true;
+        }
+        thread::yield_now();
+    };
+
+    let cleanup = crate::trees::command_lock(&lease.path).unwrap();
+    let locked_during_both = matches!(cleanup.try_lock(), Err(fs::TryLockError::WouldBlock));
+    if !locked_during_both {
+        let _ = cleanup.unlock();
+    }
+    f.launcher.release_one();
+    let built_first = first.join().unwrap();
+    let locked_during_second = matches!(cleanup.try_lock(), Err(fs::TryLockError::WouldBlock));
+    if !locked_during_second {
+        let _ = cleanup.unlock();
+    }
+    f.launcher.release_one();
+    let built_second = second.join().unwrap();
+
+    assert!(together, "independent targets waited on one another");
+    assert!(locked_during_both && locked_during_second);
+    assert!(cleanup.try_lock().is_ok());
+    assert!(matches!(built_first, BuildResult::Built { .. }));
+    assert!(matches!(built_second, BuildResult::Built { .. }));
+}

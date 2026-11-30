@@ -12,7 +12,8 @@ fn a_queued_build_reports_the_holder_and_keeps_the_wait_age_when_it_changes() {
     let f = fixture("wait-holder", true);
     let mut manifest = (*f.manager.settings.manifest.get()).clone();
     manifest.products.get_mut("fixed").unwrap().outputs = names(&["other-target"]);
-    manifest.products.get_mut("lint").unwrap().outputs = names(&["target", "other-target"]);
+    // A nested output can be deleted by its parent build.
+    manifest.products.get_mut("lint").unwrap().outputs = names(&["target", "other-target/lints"]);
     f.manager.settings.manifest.set(manifest);
     let clock = Arc::new(FakeClock::new(Timestamp::from_millis(0)));
     let steps = Steps::new(clock.clone());

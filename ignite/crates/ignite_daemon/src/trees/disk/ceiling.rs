@@ -66,7 +66,14 @@ fn bytes(path: &Path) -> io::Result<u64> {
         Err(error) => return Err(error),
     };
     if meta.is_dir() {
-        return fs::read_dir(path)?.try_fold(0_u64, |sum, entry| {
+        // A build measuring another product's output can see Cargo replace a directory
+        // between reading its metadata and opening it.
+        let mut entries = match fs::read_dir(path) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
+            Err(error) => return Err(error),
+        };
+        return entries.try_fold(0_u64, |sum, entry| {
             bytes(&entry?.path()).map(|bytes| sum.saturating_add(bytes))
         });
     }

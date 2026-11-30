@@ -1210,5 +1210,10 @@
     "label": "Ignite records stopped gates so delivery patrols can find lost time, and seven tuning checks that shared a stale effect fixture were switched off after a false revert cost 46 minutes.",
     "metric": "bead.lead-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Ignite lets independent compiled products build in the same tree while their shared command locks protect both from disk cleanup.",
+    "metric": "ignite.gate-wait-seconds",
+    "expect": "down"
   }
 ]

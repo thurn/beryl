@@ -1229,6 +1229,11 @@ Rules for trees:
   the whole budget. A landing gate can need a second tree while its ticket tree
   still holds its outputs. On a one-slot machine all work shares the slot. If it
   holds a leased tree's outputs, a cold tree waits for the lease to end.
+- Compiled products with independent output directories can build concurrently
+  in one tree. Products whose directories overlap still take turns. Each
+  compiled build checks disk room and the tree ceiling before it runs and keeps
+  the shared command lock until its result is recorded. Cleanup takes the
+  exclusive lock and checks the size again before invalidating any outputs.
 - A build first uses its tree's slot or takes an empty one within its limit.
   When it needs to reclaim a slot, it clears the build directories of the oldest
   free tree whose removal makes room under the limit. A speculative seed skips

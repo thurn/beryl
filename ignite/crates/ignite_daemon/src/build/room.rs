@@ -1,5 +1,6 @@
 //! Waiting for a build slot and for free space on the volume holding the trees.
 
+use std::fs::{File, TryLockError};
 use std::path::Path;
 #[cfg(test)]
 use std::sync::Arc;
@@ -13,7 +14,7 @@ use ignite_core::traits::{BuildResult, Error, Result};
 
 use super::flight::STOP_RECHECK;
 use super::{BuildManager, NOT_STARTED, Plan};
-use crate::trees::{BuildSlot, Trees, ceiling_bytes, volume_space};
+use crate::trees::{BuildSlot, Trees, ceiling_bytes, command_lock, volume_space};
 
 const DISK_WAIT: &str = "disk space:";
 pub(super) const RECHECK: Duration = Duration::from_secs(10);
@@ -22,6 +23,12 @@ pub(super) const RECHECK: Duration = Duration::from_secs(10);
 pub trait DiskRoom: Send + Sync {
     fn available(&self, root: &Path) -> Option<u64>;
     fn pause(&self, how_long: Duration);
+}
+
+/// A build slot and the shared tree lock that excludes cleanup until the result is recorded.
+pub(super) struct PreparedBuild {
+    _slot: BuildSlot,
+    _command_lock: File,
 }
 
 pub(super) struct NativeRoom;
@@ -77,7 +84,7 @@ impl BuildManager {
         &self,
         plan: &Plan,
         stopped: &dyn Fn() -> bool,
-    ) -> std::result::Result<Option<BuildSlot>, BuildResult> {
+    ) -> std::result::Result<Option<PreparedBuild>, BuildResult> {
         let trees = self
             .tree_control
             .get()
@@ -110,7 +117,7 @@ impl BuildManager {
         tree: &TreeId,
         outputs: &[String],
         stopped: &dyn Fn() -> bool,
-    ) -> Result<BuildSlot> {
+    ) -> Result<PreparedBuild> {
         let slot = Self::wait_for_slot(trees, tree, outputs, stopped)?;
         let (_, settings) = trees.build_volume();
         trees.prepare_build(tree, ceiling_bytes(&settings), stopped)?;
@@ -122,7 +129,13 @@ impl BuildManager {
             },
             stopped,
         )?;
-        Ok(slot)
+        let path = trees
+            .path(tree)
+            .ok_or_else(|| Error::NotFound(format!("build tree {tree}")))?;
+        Ok(PreparedBuild {
+            _slot: slot,
+            _command_lock: shared_build_lock(&path, tree, stopped)?,
+        })
     }
 
     fn wait_for_slot(
@@ -224,4 +237,26 @@ impl BuildManager {
             }
         }
     }
+}
+
+/// Keeps a build's outputs in place through publication of its result. Supervisors
+/// also hold this lock while running, so cleanup is excluded across daemon restarts.
+fn shared_build_lock(path: &Path, tree: &TreeId, stopped: &dyn Fn() -> bool) -> Result<File> {
+    let command_lock = command_lock(path)?;
+    let mut waiting = None;
+    while !stopped() {
+        match command_lock.try_lock_shared() {
+            Ok(()) => return Ok(command_lock),
+            Err(TryLockError::WouldBlock) => {
+                waiting.get_or_insert_with(|| {
+                    crate::steps::waiting(format!("the shared tree command lock in {tree}"))
+                });
+                std::thread::sleep(STOP_RECHECK);
+            }
+            Err(TryLockError::Error(error)) => return Err(error.into()),
+        }
+    }
+    Err(Error::Conflict(format!(
+        "stopped waiting for the shared tree command lock in {tree}"
+    )))
 }

@@ -11,8 +11,8 @@
 //! that a background loop started, which have no handle and are never adopted (see
 //! `crate::adopt`).
 
-use std::path::PathBuf;
 use std::sync::Arc;
+use std::{io, path::PathBuf};
 
 use ignite_core::ids::{InputHash, TreeId};
 use serde::{Deserialize, Serialize};
@@ -109,6 +109,17 @@ impl BuildManager {
                 }
                 state.flights.insert(flight_key, Arc::clone(&flight));
             }
+            // Take the shared lock before the restarted daemon can admit other builds.
+            // If cleanup already holds it, collect the old run without publishing its outputs.
+            let command_lock = self
+                .trees
+                .path(&request.tree)
+                .map(|path| {
+                    let lock = crate::trees::command_lock(&path)?;
+                    lock.try_lock_shared().map_err(io::Error::other)?;
+                    Ok::<_, io::Error>(lock)
+                })
+                .transpose();
             let manager = Arc::clone(self);
             let units = units.unwrap_or_default();
             let thread = format!("ignite-build-{}", request.product);
@@ -118,6 +129,11 @@ impl BuildManager {
                 let tree = request.tree.clone();
                 let guard = FlightGuard::new(&manager, request, hash, flight);
                 let ended = run.wait();
+                if let Err(error) = &command_lock {
+                    let failed = manager.failure(&key.product, &error.to_string());
+                    guard.finish(&failed, false);
+                    return;
+                }
                 if let Some(trees) = manager
                     .tree_control
                     .get()

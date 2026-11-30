@@ -625,6 +625,11 @@ impl Trees {
             thread::sleep(std::time::Duration::from_millis(250));
         };
         drop(waiting);
+        let dirs = self.directories(&self.lock(), &row);
+        // Another build may have cleaned while this one waited for the lock.
+        if disk::size(&dirs)? <= ceiling {
+            return Ok(());
+        }
         let _step = crate::steps::during(format!("cleaning {tree} under its build ceiling"));
         invalidate_artifacts(&mut guard)?;
         // Clear cached successes before deleting anything, in case this process stops partway.
@@ -638,7 +643,6 @@ impl Trees {
                 store::upsert(&locked.db, &current).map_err(|error| store_error(&error))?;
             }
         }
-        let dirs = self.directories(&self.lock(), &row);
         disk::clean(&dirs, ceiling, &measured.fingerprints, |stage| {
             self.report_cleanup(format!(
                 "cleaned {stage} in {tree} to enforce the build ceiling"

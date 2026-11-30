@@ -32,6 +32,7 @@ use ignite_core::protocol::Usage;
 use ignite_core::traits::{BuildResult, RunResult};
 
 use super::rejoin::BuildKey;
+use super::room::PreparedBuild;
 use super::{BUILD_KEY_ENV, BuildManager, Plan, lock, read_units};
 use crate::supervise::{ResultFile, SpecFile};
 
@@ -628,7 +629,12 @@ impl BuildManager {
     /// Runs the build command, first clearing what a build ended partway left, and once more
     /// after clearing the crates that failed when the failure looks like damage to this tree's
     /// build (see the module documentation). The flag is as for [`BuildManager::run_once`].
-    pub(super) fn run(&self, plan: &Plan) -> (BuildResult, bool) {
+    pub(super) fn run(
+        &self,
+        plan: &Plan,
+        prepared: &mut Option<PreparedBuild>,
+        cancelled: &dyn Fn() -> bool,
+    ) -> (BuildResult, bool) {
         let targets: Vec<PathBuf> = plan
             .product
             .outputs
@@ -661,16 +667,15 @@ impl BuildManager {
             plan.request.tree,
             failure.crates.join(", ")
         );
-        let activity = crate::steps::current();
-        let cancelled = || {
-            activity
-                .as_ref()
-                .is_some_and(|activity| activity.cancelled())
-        };
-        let _retry_slot = match self.prepare_space(plan, &cancelled) {
-            Ok(slot) => slot,
+        // The next admission may need to clean the tree under the exclusive lock.
+        drop(prepared.take());
+        *prepared = match self.prepare_space(plan, cancelled) {
+            Ok(prepared) => prepared,
             Err(failed) => return (failed, false),
         };
+        if cancelled() {
+            return (self.stopped_waiting(plan, None), false);
+        }
         let (second, units_file) = match self.run_once(plan) {
             Ok(ran) => ran,
             Err(failed) => return (failed, false),

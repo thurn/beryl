@@ -1,5 +1,6 @@
 //! Join a running build or reserve its outputs before asking for space and running it.
 
+use std::path::{Component, Path};
 use std::sync::{Arc, PoisonError};
 
 use ignite_core::traits::BuildResult;
@@ -51,30 +52,28 @@ impl BuildManager {
                 lock(&self.state).joined -= 1;
                 return result.unwrap_or_else(|| self.stopped_waiting(plan, Some(&blocker)));
             }
-            // Compiled products also reserve the tree for disk cleanup, even if they write
-            // separate directories. Both kinds of reservation belong to the same flight.
-            let blocker = state.flights.iter().find(|((request, _), flight)| {
-                request.tree == plan.request.tree
-                    && (compiled
-                        || flight
-                            .outputs
-                            .iter()
-                            .any(|dir| plan.product.outputs.contains(dir)))
+            // The tree command lock protects cleanup across all products. Build flights
+            // only exclude other writers of the same directories, including nested outputs.
+            let in_tree = || {
+                state
+                    .flights
+                    .iter()
+                    .filter(|((request, _), _)| request.tree == plan.request.tree)
+            };
+            let blocker = in_tree().find(|(_, flight)| {
+                plan.product
+                    .outputs
+                    .iter()
+                    .any(|dir| flight.outputs.iter().any(|held| outputs_overlap(held, dir)))
             });
-            // A build that only guesses at what this tree's holder needs gives way to a command
-            // that asks for a product. In November 2026 a one-test change waited behind a fresh
-            // lease's builds of two products it never used before its landing could build.
-            if let Some(((held, _), flight)) = blocker
-                && let Some(guess) = &flight.guess
-                && activity.as_deref().is_none_or(|own| !is_prebuild(own))
-                && !guess.stop_requested()
-                && guess.request_stop().is_ok()
+            // Foreground builds still take priority over speculative work.
+            if activity.as_deref().is_none_or(|own| !is_prebuild(own))
+                && let Some(((held, _), flight)) = in_tree().find(|entry| {
+                    entry.1.guess.is_some()
+                        && (compiled || blocker.is_some_and(|busy| busy.0 == entry.0))
+                })
             {
-                eprintln!(
-                    "ignite: stopped {} so that {} builds first",
-                    flight.describe(held),
-                    plan.request.product
-                );
+                flight.stop_guess(held, &plan.request);
             }
             let blocker = blocker.map(|((request, _), flight)| flight.describe(request));
             if cancelled() {
@@ -109,14 +108,47 @@ impl BuildManager {
 
         // The guard frees the directories and wakes the joiners even if `run` panics.
         let guard = FlightGuard::new(self, plan.request.clone(), plan.hash.clone(), flight);
-        let (result, remember) = match self.prepare_space(plan, &cancelled) {
-            Ok(_slot) if !cancelled() => self.run(plan),
-            Ok(_) => (self.stopped_waiting(plan, None), false),
-            Err(result) => (result, false),
+        self.run_reserved(plan, guard, &cancelled)
+    }
+
+    fn run_reserved(
+        &self,
+        plan: &Plan,
+        guard: FlightGuard<'_>,
+        cancelled: &dyn Fn() -> bool,
+    ) -> BuildResult {
+        let mut prepared = match self.prepare_space(plan, cancelled) {
+            Ok(prepared) => prepared,
+            Err(result) => {
+                guard.finish(&result, false);
+                return result;
+            }
         };
+        let (result, remember) = if cancelled() {
+            (self.stopped_waiting(plan, None), false)
+        } else {
+            self.run(plan, &mut prepared, cancelled)
+        };
+        // Publish what the tree holds before releasing its lock, so cleanup cannot
+        // erase the outputs and then have this build record them as current.
         guard.finish(&result, remember);
         result
     }
+}
+
+fn outputs_overlap(a: &str, b: &str) -> bool {
+    // The checkout volume can be case-insensitive. Treat unusual paths
+    // conservatively when their relationship cannot be established lexically.
+    let a = a.replace('\\', "/").to_ascii_lowercase();
+    let b = b.replace('\\', "/").to_ascii_lowercase();
+    let (a, b) = (Path::new(&a), Path::new(&b));
+    let relative = |path: &Path| {
+        !path.as_os_str().is_empty()
+            && path
+                .components()
+                .all(|part| matches!(part, Component::Normal(_)))
+    };
+    !relative(a) || !relative(b) || a.starts_with(b) || b.starts_with(a)
 }
 
 fn describe_owner(activity: &Activity) -> String {

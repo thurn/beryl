@@ -49,6 +49,20 @@ impl Flight {
         description
     }
 
+    /// Frees resources for a build the tree's holder actually requested.
+    pub(super) fn stop_guess(&self, held: &Request, requested: &Request) {
+        if let Some(guess) = &self.guess
+            && !guess.stop_requested()
+            && guess.request_stop().is_ok()
+        {
+            eprintln!(
+                "ignite: stopped {} so that {} builds first",
+                self.describe(held),
+                requested.product
+            );
+        }
+    }
+
     /// Waits for the build's result. Returns `None` once `stopped` is true, which is asked every
     /// [`STOP_RECHECK`], so a request whose work is stopped does not wait for the whole build.
     pub(super) fn wait(&self, stopped: &dyn Fn() -> bool) -> Option<BuildResult> {

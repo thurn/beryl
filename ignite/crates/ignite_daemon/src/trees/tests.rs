@@ -184,7 +184,7 @@ impl Fixture {
     }
 
     /// Leases a tree that must be free right away.
-    fn lease(&self, ticket: &str, compiles: bool) -> TreeLease {
+    pub(crate) fn lease(&self, ticket: &str, compiles: bool) -> TreeLease {
         match self.trees.lease(self.request(ticket, compiles)).unwrap() {
             Lease::Ready(lease) => lease,
             Lease::Waiting(waiter) => panic!("expected a free tree: {}", waiter.reason()),
