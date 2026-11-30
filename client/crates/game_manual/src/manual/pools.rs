@@ -131,8 +131,8 @@ fn mana_button(
     Some(element)
 }
 
-/// Stands the viewer's Mana button level with their life orb, on the orb's left. The orb floats
-/// just above the top of the viewer's hand, so a button in the strip's middle would lie over the
+/// Stands the viewer's Mana button level with their life orb, on the orb's left. The orb sits
+/// above the viewer's hand, so a button in the strip's middle would lie over the
 /// hand's back row and leave a card under it with no area to press. The opponent's button
 /// stays at the middle of their strip, where no hand of theirs is pressed.
 fn follow_orb(mut button: Element, side: Side, metrics: ManualControls) -> Element {

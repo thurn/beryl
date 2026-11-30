@@ -15,7 +15,7 @@ use crate::hud::anchors::anchor_target;
 use kit_base::data::profiles::SlotName;
 
 use beryl_protocol::prompt::{Click, PromptView, ShapeBody, Share};
-use beryl_protocol::protocol::Side;
+use beryl_protocol::protocol::{ObjectId, Side};
 use beryl_protocol::script::Subject;
 use glam::Vec2;
 
@@ -156,33 +156,8 @@ fn edge_share(
             Vec2::new(target, 2.0 * target + space::S),
         )
     };
-    let above = input
-        .placement_scene
-        .and_then(|layout| {
-            let card = layout.bounds(ElementId(u32::from(slot.0)))?;
-            let (width, height) = (control_size.x, control_size.y);
-            let x = card.x + (card.width - width) / 2.0;
-            let above = rect(x, card.y - height, width, height);
-            let below = rect(x, card.y + card.height, width, height);
-            let preferred = if theirs {
-                [above, below]
-            } else {
-                [below, above]
-            };
-            let overlap = input
-                .profile
-                .data()
-                .hud
-                .floating_prompt
-                .map_or(0.0, |metrics| metrics.overlap);
-            let candidates = preferred
-                .into_iter()
-                .filter(|&bounds| contains(safe.rect, bounds))
-                .map(|bounds| inset(bounds, overlap));
-            let (_, placed) = layout.place("divide stepper", occupied(), candidates)?;
-            Some(placed.y < card.y)
-        })
-        .unwrap_or(theirs);
+    let (beside, above) = edge_stepper(input, slot, safe.rect, control_size, theirs, steppers)
+        .unwrap_or((None, theirs));
     (control.anchor, shown.anchor) = if above {
         (
             Some(Anchor::Above(anchor_target(share.on), 0.0)),
@@ -194,6 +169,9 @@ fn edge_share(
             Some(Anchor::Below(anchor_target(share.on), -high)),
         )
     };
+    if let Some(bounds) = beside {
+        control.anchor = Some(Anchor::Point(Vec2::new(bounds.x, bounds.y), Vec2::ZERO));
+    }
     Some(if in_row {
         vec![control]
     } else {
@@ -201,10 +179,69 @@ fn edge_share(
     })
 }
 
+/// Tries the card's ends first, then a position beside it when the rows or the life orb
+/// block those ends. A side placement supplies a screen box. The share stays on the card.
+fn edge_stepper(
+    input: &HudIn,
+    slot: ObjectId,
+    safe: Rect,
+    control_size: Vec2,
+    theirs: bool,
+    steppers: &mut Vec<Rect>,
+) -> Option<(Option<Rect>, bool)> {
+    let layout = input.placement_scene?;
+    let card = layout.bounds(ElementId(u32::from(slot.0)))?;
+    let (width, height) = (control_size.x, control_size.y);
+    let x = card.x + (card.width - width) / 2.0;
+    let above = rect(x, card.y - height, width, height);
+    let below = rect(x, card.y + card.height, width, height);
+    let vertical = if theirs {
+        [above, below]
+    } else {
+        [below, above]
+    };
+    let side_top = if theirs {
+        card.y
+    } else {
+        card.y + card.height - height
+    };
+    let beside = [card.x + card.width + space::S, card.x - width - space::S]
+        .map(|x| rect(x, side_top, width, height));
+
+    let overlap = input
+        .profile
+        .data()
+        .hud
+        .floating_prompt
+        .map_or(0.0, |metrics| metrics.overlap);
+    let candidates: Vec<_> = vertical
+        .into_iter()
+        .chain(beside)
+        .enumerate()
+        .filter(|&(_, bounds)| {
+            contains(safe, bounds)
+                && steppers
+                    .iter()
+                    .all(|&placed| intersection(placed, bounds).is_none())
+        })
+        .collect();
+    let (selected, placed) = layout.place(
+        "divide stepper",
+        occupied(),
+        candidates.iter().map(|&(_, bounds)| inset(bounds, overlap)),
+    )?;
+    steppers.push(placed);
+    if candidates[selected].0 < vertical.len() {
+        Some((None, placed.y < card.y))
+    } else {
+        Some((Some(placed), theirs))
+    }
+}
+
 /// The slot reserves room for a full-size stepper alongside a recipient.
 fn beside(
     input: &HudIn,
-    object: beryl_protocol::protocol::ObjectId,
+    object: ObjectId,
     safe: Slot,
     (target, label): (f32, f32),
     steppers: &[Rect],
@@ -234,6 +271,7 @@ fn occupied() -> Vec<kit_scene::NodeQuery> {
         Group::TheirRows.children(),
         Group::Stack.children(),
         PlacementScene::phase_query(),
+        PlacementScene::viewer_controls_query(),
     ]
 }
 

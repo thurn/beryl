@@ -14,6 +14,7 @@ const THEIR_ROWS: ElementId = ElementId(u32::MAX - 1);
 const STACK: ElementId = ElementId(u32::MAX - 2);
 const HAND: ElementId = ElementId(u32::MAX - 3);
 const PHASE: ElementId = ElementId(u32::MAX - 4);
+const VIEWER_CONTROLS: ElementId = ElementId(u32::MAX - 5);
 
 /// A group of table nodes whose occupied boxes can be queried by a control.
 #[derive(Clone, Copy)]
@@ -119,6 +120,23 @@ impl PlacementScene {
     #[must_use]
     pub fn phase_query() -> NodeQuery {
         NodeQuery::Node(NodeRef::Id(PHASE))
+    }
+
+    /// Registers the fixed life orb and the space beside it used by the manual Mana button.
+    pub fn register_viewer_controls(&mut self, bounds: Rect) {
+        self.tree
+            .get_mut()
+            .push(Node::screen(VIEWER_CONTROLS, "viewer controls", bounds));
+    }
+
+    #[must_use]
+    pub fn viewer_controls_query() -> NodeQuery {
+        NodeQuery::Node(NodeRef::Id(VIEWER_CONTROLS))
+    }
+
+    #[must_use]
+    pub fn viewer_controls_bounds(&self) -> Option<Rect> {
+        self.bounds(VIEWER_CONTROLS)
     }
 
     #[must_use]

@@ -234,6 +234,7 @@ impl Page {
         // The arrows of the last frame the frame checks ran on, for "lines hold".
         let mut kept: Vec<KeptArrow> = Vec::new();
         let mut line_pairs = 0;
+        let mut life_anchors = game_probe::agent::LifeAnchors::default();
         let mut named: Vec<Vec<Subject>> = vec![Vec::new(); found.len()];
         for &t in &all {
             page.advance_to(t);
@@ -246,6 +247,7 @@ impl Page {
                 faults.extend(game_probe::agent::check(frame, &context));
                 tally.frame(frame, &context);
                 game_probe::agent::count_frame(&mut tally, frame);
+                life_anchors.check(frame, &context, &mut tally, &mut faults);
                 tally.lines(&kept, frame);
                 if arrows_held(&kept, frame) > 0 {
                     line_pairs += 1;

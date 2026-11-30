@@ -161,8 +161,8 @@ pub(super) fn next_slot(
 }
 
 /// Finds a clear lane for the proposal panel at either edge of the battlefield. The
-/// scrollable review can use a shorter slot when the full panel would cover a row. The panel also
-/// keeps clear of `labels`, the boxes where state nudge buttons stand, which are not cards.
+/// scrollable review can use a shorter slot. The panel keeps the rows, viewer controls and
+/// state nudge buttons in `labels` clear.
 pub(super) fn proposal_slot(
     labels: &[Rect],
     preferred: Rect,
@@ -178,6 +178,7 @@ pub(super) fn proposal_slot(
     let occupied: Vec<_> = groups
         .iter()
         .flat_map(|&group| layout.group(group))
+        .chain(layout.viewer_controls_bounds())
         .collect();
     let heights = std::iter::once(preferred.height)
         .chain(short_height.filter(|&height| height < preferred.height));
@@ -197,7 +198,8 @@ pub(super) fn proposal_slot(
             .filter(|panel| !labels.iter().any(|label| crosses(*panel, *label)))
             .map(Into::into)
     });
-    let avoids = groups.map(Group::children).to_vec();
+    let mut avoids = groups.map(Group::children).to_vec();
+    avoids.push(PlacementScene::viewer_controls_query());
     layout
         .place("proposal panel", avoids, choices)
         .map(|(_, placed)| placed)

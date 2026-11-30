@@ -157,6 +157,7 @@ fn pill_slot(scene: &PlacementScene, slots: &PromptSlots, preferred: Rect, neede
     let cards: Vec<_> = [Group::YourRows, Group::TheirRows, Group::Stack]
         .into_iter()
         .flat_map(|group| scene.group(group))
+        .chain(scene.viewer_controls_bounds())
         .collect();
     let band = slots.middle;
     // Just above and below the middle band, a pill clears whatever stands on the band's line.
