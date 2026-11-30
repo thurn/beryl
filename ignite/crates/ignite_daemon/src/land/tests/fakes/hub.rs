@@ -30,6 +30,8 @@ pub struct LeaseHub {
     pub regression_db: Mutex<Option<rusqlite::Connection>>,
     pub leases: Mutex<HashMap<String, (String, Timestamp)>>,
     pub landed_down: AtomicBool,
+    /// Makes the hub fail to record regressions confirmed during landing.
+    pub landing_regression_down: AtomicBool,
     /// Makes the next acquisition succeed and then, at once, hands the lease to another holder,
     /// as if it had expired and been taken over before the landing used it.
     pub steal_after_acquire: AtomicBool,
@@ -196,6 +198,9 @@ impl Hub for LeaseHub {
         self.hub.regression(report)
     }
     fn landing_regression(&self, failure: &LandingRegression) -> Result<RegressionFiled> {
+        if self.landing_regression_down.load(Ordering::SeqCst) {
+            return Err(Error::Unreachable("regression write timed out".to_owned()));
+        }
         match self.regression_route("POST", "/regressions/landing", failure) {
             Err(Error::NotFound(_)) => self.regression(&failure.report),
             result => result,

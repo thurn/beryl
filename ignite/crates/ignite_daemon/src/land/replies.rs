@@ -5,7 +5,7 @@ use std::path::Path;
 
 use serde_json::json;
 
-use ignite_core::ids::TicketId;
+use ignite_core::ids::{CheckName, TicketId};
 use ignite_core::protocol::client::{Exit, Reply};
 
 use super::records::LandingRecord;
@@ -14,9 +14,9 @@ use crate::checks::GateRun;
 use crate::checks::verbs::{built_lines, gate_lines, render};
 use crate::server::Context;
 
-/// The `next` line of a refused landing. The gate has already compared the failures with the
-/// tip, and `GateRun::base` records the outcome: when it says the tip could not be asked, the
-/// worker reruns the check once and then releases; otherwise the failure is the change's.
+/// The `next` line of a refused landing. When the hub could not file a regression, another
+/// landing attempt retries the write. The worker fixes any failures that passed at the base
+/// before retrying.
 fn refused_next(gated: &GateRun) -> String {
     let tip_unknown = gated
         .base
@@ -31,6 +31,21 @@ fn refused_next(gated: &GateRun) -> String {
          land again; if it repeats, `ignite release` with a note naming the build and its \
          record; see `ignite guide blocked`"
             .to_owned()
+    } else if !gated.unfiled_regressions.is_empty() {
+        let retry = "run `ignite land` again to retry filing the staging regressions. \
+            If filing fails again, `ignite release` with a note naming the checks, the tip \
+            commit and the hub error. See `ignite guide blocked`";
+        if gated.passes_at_base.is_empty() {
+            retry.to_owned()
+        } else {
+            let checks = gated
+                .passes_at_base
+                .iter()
+                .map(CheckName::as_str)
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!("fix {checks} in your tree, then {retry}")
+        }
     } else if tip_unknown {
         "run the failing check once with `ignite test <check>`; if it passes, land again, \
          otherwise `ignite release` with a note naming the check, the tip commit and the first \
@@ -44,7 +59,7 @@ fn refused_next(gated: &GateRun) -> String {
 }
 
 /// The reply to a gate that failed: exit code 2, the failures with paths relative to the
-/// repository, and a rerun command that works in the ticket tree.
+/// repository, and instructions for resolving the failures.
 pub(super) fn failed_gate(
     staging: &str,
     rebased: &Rebased,
@@ -57,10 +72,13 @@ pub(super) fn failed_gate(
     )];
     lines.extend(built_lines(&gated.run));
     lines.extend(gate_lines(gated));
-    let rerun = crate::checks::verbs::rerun_command(&gated.run)
-        .unwrap_or_else(|| "ignite check".to_owned());
-    lines.push(line("rerun", rerun));
-    lines.push(line("next", refused_next(gated)));
+    if gated.unfiled_regressions.is_empty() {
+        let rerun = crate::checks::verbs::rerun_command(&gated.run)
+            .unwrap_or_else(|| "ignite check".to_owned());
+        lines.push(line("rerun", rerun));
+    }
+    let next = refused_next(gated);
+    lines.push(line("next", &next));
     let prefix = format!("{}/", gate_path.display());
     let text = render(&lines).replace(&prefix, "");
     Reply {
@@ -70,6 +88,8 @@ pub(super) fn failed_gate(
             "failures": gated.run.failures.iter().map(|f| json!({
                 "check": f.check, "outcome": f.outcome, "at": f.at, "message": f.message,
             })).collect::<Vec<_>>(),
+            "base": gated.base,
+            "next": next,
         })),
         handle: None,
     }

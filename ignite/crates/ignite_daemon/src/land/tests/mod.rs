@@ -95,6 +95,7 @@ fn world_with(
         regression_db: Mutex::new(None),
         leases: Mutex::new(HashMap::new()),
         landed_down: AtomicBool::new(false),
+        landing_regression_down: AtomicBool::new(false),
         steal_after_acquire: AtomicBool::new(false),
     });
     let git = Arc::new(TestGit::with_clock(

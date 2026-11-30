@@ -20,6 +20,7 @@ use ignite_core::ids::{CheckName, TicketId, TreeId};
 use ignite_core::manifest::{Family, Kind};
 use ignite_core::protocol::Outcome;
 use ignite_core::protocol::hub::CachedResult;
+use ignite_core::traits::Error;
 
 use super::plan;
 use super::scope::GateChanges;
@@ -57,6 +58,11 @@ pub struct GateRun {
     /// What comparing the gate's failures with the tip the landing was rebased onto found, when
     /// they still refuse the landing.
     pub base: Option<String>,
+    /// Checks that failed at the staging tip and whose regressions the hub could not file.
+    pub unfiled_regressions: BTreeMap<CheckName, Error>,
+    /// Failing checks that passed at the base. A mixed verdict tells the worker to fix these
+    /// before retrying the regression filings.
+    pub passes_at_base: Vec<CheckName>,
     /// Every failure fails at the landing's base as well, and that base is older than the tip.
     /// A landing by verdict then rebases onto the tip and gates there, where a check failing at
     /// the tip too is filed as a regression and left out. Telling the worker to sync instead

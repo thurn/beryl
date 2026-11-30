@@ -13,13 +13,14 @@
 //! hash has a result. Each check that fails there too is filed with the hub as a regression at
 //! once. The historical culprit search runs separately. When every failure fails at the tip
 //! too, the gate runs again with those checks left out as known to fail, and the checks that
-//! already passed come from the cache. A check that passes at the tip refuses the landing.
+//! already passed come from the cache. A check that passes at the tip or whose regression
+//! could not be filed refuses the landing.
 //!
 //! A check that fails at the tip counts as known to fail even when its failure in the landing
 //! says something else, such as more findings: the adapters report no list of findings that
 //! could be compared.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ignite_core::ids::{CheckName, Commit, TicketId};
 use ignite_core::protocol::Outcome;
@@ -127,7 +128,7 @@ impl Landing {
                     return Ok(gated);
                 }
                 match file_confirmed_failures(ctx, &pass.rebased.onto, &confirmed, excused) {
-                    Ok(()) => {}
+                    Ok(unfiled) => gated.unfiled_regressions = unfiled,
                     Err(ConfirmError::Moved(current)) => {
                         return Err(MovedTip {
                             tip: current,
@@ -140,39 +141,14 @@ impl Landing {
                     }
                 }
             }
-            let mut passing = Vec::new();
-            let mut unresolved = Vec::new();
-            for check in &failed {
-                let outcome = verdicts
-                    .iter()
-                    .find(|v| v.check == *check)
-                    .map(|v| v.outcome);
-                match outcome {
-                    Some(Outcome::Fail) if !pass.onto_tip => {
-                        unresolved.push(format!("{check} fails at the older base too"));
-                    }
-                    Some(Outcome::Fail) if excused.contains_key(check) => {}
-                    Some(Outcome::Fail) => {
-                        unresolved.push(format!("the regression for {check} could not be filed"));
-                    }
-                    Some(Outcome::Pass | Outcome::Flaky) => passing.push(check.to_string()),
-                    Some(Outcome::Incomplete) | None => {
-                        unresolved.push(format!("{check} has no conclusive result at the base"));
-                    }
-                }
-            }
-            if !passing.is_empty() {
-                unresolved.insert(
-                    0,
-                    format!(
-                        "{} passes at {}, so the failure is this change's",
-                        passing.join(", "),
-                        short(&pass.rebased.onto)
-                    ),
-                );
-            }
-            if !unresolved.is_empty() {
-                gated.base = Some(unresolved.join(". "));
+            describe_unresolved(
+                &mut gated,
+                &failed,
+                &verdicts,
+                pass,
+                &ctx.config.repository.staging,
+            );
+            if gated.base.is_some() {
                 return Ok(gated);
             }
         }
@@ -229,6 +205,53 @@ impl Landing {
     }
 }
 
+/// Records what the baseline check found for each failure that still refuses the landing.
+fn describe_unresolved(
+    gated: &mut GateRun,
+    failed: &[CheckName],
+    verdicts: &[CheckVerdict],
+    pass: &Pass<'_>,
+    staging: &str,
+) {
+    let base = short(&pass.rebased.onto);
+    let mut unresolved = Vec::new();
+    for check in failed {
+        let outcome = verdicts
+            .iter()
+            .find(|v| v.check == *check)
+            .map(|v| v.outcome);
+        match outcome {
+            Some(Outcome::Fail) if !pass.onto_tip => {
+                unresolved.push(format!("{check} fails at the older base too"));
+            }
+            Some(Outcome::Fail) => {
+                if let Some(error) = gated.unfiled_regressions.get(check) {
+                    unresolved.push(format!(
+                        "{check} fails at {staging} {base} too. The hub could not file its regression ({error})"
+                    ));
+                }
+            }
+            Some(Outcome::Pass | Outcome::Flaky) => {
+                gated.passes_at_base.push(check.clone());
+            }
+            Some(Outcome::Incomplete) | None => {
+                unresolved.push(format!("{check} has no conclusive result at the base"));
+            }
+        }
+    }
+    if !gated.passes_at_base.is_empty() {
+        let passing: Vec<&str> = gated.passes_at_base.iter().map(CheckName::as_str).collect();
+        unresolved.insert(
+            0,
+            format!(
+                "{} passes at {base}, so the failure is this change's",
+                passing.join(", ")
+            ),
+        );
+    }
+    gated.base = (!unresolved.is_empty()).then(|| unresolved.join(". "));
+}
+
 fn verified_ancestor(ctx: &Context, tip: &Commit) -> Result<Commit, Error> {
     let verified = ctx.git.tip(&ctx.config.repository.master)?;
     if !ctx.git.is_ancestor(&verified, tip)? {
@@ -245,13 +268,14 @@ enum ConfirmError {
 }
 
 /// Checks whether staging advanced in a way that could have fixed a confirmed failure, and
-/// otherwise files each confirmed failure with the hub and records it in `excused`.
+/// otherwise files each confirmed failure with the hub. Records successful filings in
+/// `excused` and returns the errors for the rest.
 fn file_confirmed_failures(
     ctx: &Context,
     onto: &Commit,
     confirmed: &[&CheckVerdict],
     excused: &mut Excused,
-) -> Result<(), ConfirmError> {
+) -> Result<BTreeMap<CheckName, Error>, ConfirmError> {
     match ctx.git.tip(&ctx.config.repository.staging) {
         Ok(current) if current != *onto && may_have_fixed(ctx, onto, &current, confirmed) => {
             return Err(ConfirmError::Moved(current));
@@ -260,12 +284,22 @@ fn file_confirmed_failures(
         Err(error) => return Err(ConfirmError::TipError(error)),
     }
     let verified = verified_ancestor(ctx, onto);
+    let mut unfiled = BTreeMap::new();
     for verdict in confirmed {
-        if let Some(ticket) = file(ctx, onto, &verified, verdict) {
-            excused.insert(verdict.check.clone(), ticket);
+        match file(ctx, onto, &verified, verdict) {
+            Ok(ticket) => {
+                excused.insert(verdict.check.clone(), ticket);
+            }
+            Err(error) => {
+                eprintln!(
+                    "ignite: the regression of {} was not filed: {error}",
+                    verdict.check
+                );
+                unfiled.insert(verdict.check.clone(), error);
+            }
         }
     }
-    Ok(())
+    Ok(unfiled)
 }
 
 /// Whether the commits landed between `onto` and `current` could have fixed any check in
@@ -331,7 +365,7 @@ fn file(
     tip: &Commit,
     verified: &Result<Commit, Error>,
     verdict: &CheckVerdict,
-) -> Option<TicketId> {
+) -> Result<TicketId, Error> {
     let report = RegressionReport {
         check: verdict.check.clone(),
         first_bad: tip.clone(),
@@ -354,14 +388,5 @@ fn file(
             inputs: verdict.inputs.clone(),
         })
     };
-    match filed {
-        Ok(filed) => Some(filed.ticket),
-        Err(error) => {
-            eprintln!(
-                "ignite: the regression of {} was not filed: {error}",
-                verdict.check
-            );
-            None
-        }
-    }
+    filed.map(|filed| filed.ticket)
 }

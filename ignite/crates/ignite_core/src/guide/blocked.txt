@@ -9,6 +9,13 @@ Refused, and the check passes at the tip (the verdict says so):
 - Editing a manifest, an input list or an allowlist is a fix only when your
   change really adds that read. Never edit one just to make a check pass.
 
+Refused, because a check failed at the tip and the hub could not file its
+regression:
+- Run ignite land again to retry the filing. If the verdict also names
+  checks that passed at the tip, fix those failures before landing again.
+- If filing fails again, run ignite release with a note naming the checks,
+  the tip commit and the hub error from the verdict.
+
 Landed, with a check reported known-failing:
 - Nothing to fix. The check fails at the tip too.
 - Do not fix it in your ticket and do not take its regression ticket. The

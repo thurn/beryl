@@ -563,6 +563,98 @@ fn a_failure_at_a_base_that_is_the_tip_is_filed_and_left_out() {
     assert_eq!(world.git.pushes().len(), 1);
 }
 
+#[test]
+fn a_failed_staging_regression_write_refuses_landing_and_can_be_retried() {
+    let world = search_world();
+    world.git.land_other(&[("b.txt", "broken")]);
+    let tip = world.git.tip_now();
+    world.hold("tree-01", "t.1", "local_a", &[("a.txt", "mine")]);
+    world
+        .hub
+        .landing_regression_down
+        .store(true, Ordering::SeqCst);
+
+    let reply = world.land_as("tree-01", "local_a");
+
+    assert_eq!(reply.exit, Exit::CheckFailed, "{}", reply.text);
+    let verdict = reply.json.as_ref().unwrap();
+    let base = format!(
+        "unit:both fails at staging {} too",
+        super::super::short(&tip)
+    );
+    assert!(reply.text.contains(&base), "{}", reply.text);
+    assert!(
+        reply.text.contains("regression write timed out"),
+        "{}",
+        reply.text
+    );
+    assert!(
+        verdict["base"]
+            .as_str()
+            .unwrap()
+            .contains("regression write timed out"),
+        "{verdict}"
+    );
+    let next = "run `ignite land` again to retry filing the staging regressions";
+    assert!(reply.text.contains(next), "{}", reply.text);
+    assert!(
+        verdict["next"].as_str().unwrap().starts_with(next),
+        "{verdict}"
+    );
+    assert_eq!(world.git.tip_now(), tip);
+    assert!(world.git.pushes().is_empty());
+    assert!(world.hub.next_landing_attribution().unwrap().is_none());
+
+    world
+        .hub
+        .landing_regression_down
+        .store(false, Ordering::SeqCst);
+    let retried = world.land_as("tree-01", "local_a");
+
+    assert_eq!(retried.exit, Exit::Success, "{}", retried.text);
+    let filed = world.hub.next_landing_attribution().unwrap().unwrap();
+    assert_eq!(filed.baseline.report.check.as_str(), "unit:both");
+    assert_eq!(filed.baseline.report.first_bad, tip);
+    assert_eq!(world.git.pushes().len(), 1);
+}
+
+#[test]
+fn a_failed_staging_regression_write_still_names_the_checks_to_fix() {
+    let world = search_world();
+    world
+        .gate
+        .broken_by
+        .lock()
+        .unwrap()
+        .push(("unit:a", "a.txt", "bad"));
+    world.git.land_other(&[("b.txt", "broken")]);
+    let tip = world.git.tip_now();
+    world.hold("tree-01", "t.1", "local_a", &[("a.txt", "bad")]);
+    world
+        .hub
+        .landing_regression_down
+        .store(true, Ordering::SeqCst);
+
+    let reply = world.land_as("tree-01", "local_a");
+
+    assert_eq!(reply.exit, Exit::CheckFailed, "{}", reply.text);
+    assert!(reply.text.contains("unit:a passes at"), "{}", reply.text);
+    assert!(
+        reply.text.contains("unit:both fails at staging"),
+        "{}",
+        reply.text
+    );
+    assert!(
+        reply.text.contains(
+            "fix unit:a in your tree, then run `ignite land` again to retry filing the staging regressions"
+        ),
+        "{}",
+        reply.text
+    );
+    assert_eq!(world.git.tip_now(), tip);
+    assert!(world.git.pushes().is_empty());
+}
+
 /// When the base is older than the tip and the check is fixed there, the landing rebases the
 /// ticket tree onto the tip, the gate passes there, and nothing is filed against the old base.
 /// It once refused and said to run `ignite sync`, which rebased onto the same old base, so
