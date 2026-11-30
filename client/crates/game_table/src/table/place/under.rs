@@ -18,7 +18,7 @@
 //! [CR 607.2a]: https://yawgatog.com/resources/magic-rules/#R6072a
 //! [CR 301.5]: https://yawgatog.com/resources/magic-rules/#R3015
 
-use beryl_protocol::protocol::{CardType, ObjectId, ObjectView, ZoneName};
+use beryl_protocol::protocol::{CardType, ObjectId, ObjectView, PlayerView, ZoneName};
 
 use super::{Group, Zones};
 
@@ -44,6 +44,15 @@ pub fn host_slot<'a>(
                 && host.attached_to.is_none()
                 && !(object.zone == ZoneName::Battlefield && host.types.contains(&CardType::Land))
         })
+    })
+}
+
+/// Battlefield attachments that lie under `host`.
+pub fn attached_cards(view: &PlayerView, host: ObjectId) -> impl Iterator<Item = &ObjectView> {
+    let holder = view.objects.iter().find(|object| object.slot == host);
+    view.objects.iter().filter(move |object| {
+        object.zone == ZoneName::Battlefield
+            && host_slot(object, |slot| holder.filter(|object| object.slot == slot)).is_some()
     })
 }
 

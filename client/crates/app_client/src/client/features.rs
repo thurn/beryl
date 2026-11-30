@@ -300,7 +300,9 @@ impl Features {
         let open = slot.state().open()?;
         if matches!(
             open,
-            game_hud::inspect::Viewed::Pile(..) | game_hud::inspect::Viewed::Row { .. }
+            game_hud::inspect::Viewed::Pile(..)
+                | game_hud::inspect::Viewed::Row { .. }
+                | game_hud::inspect::Viewed::Attached(_)
         ) {
             input.view?;
         }

@@ -317,13 +317,11 @@ fn write_hover(
     );
 }
 
-/// The thing that wears a mark on `on`: the top card of the collapsed battlefield row's pile
-/// that hides the card `on` names (`Table::collapsed_top`), and otherwise `on` itself.
+/// The group face wears a prompt mark for a card that shares its touch target.
 fn pile_top(scene: &Scene<'_>, on: Subject) -> Subject {
     match on {
         Subject::Object { slot } => scene
-            .table()
-            .collapsed_top(slot)
+            .mark_face(slot)
             .map_or(on, |slot| Subject::Object { slot }),
         Subject::Ability { .. } | Subject::Player { .. } => on,
     }

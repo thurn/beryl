@@ -12,6 +12,8 @@ pub enum Viewed {
         Option<beryl_protocol::protocol::Side>,
         beryl_protocol::protocol::ZoneName,
     ),
+    /// A permanent and the attachments that share its touch target.
+    Attached(beryl_protocol::protocol::ObjectId),
     /// The faces of the Revealed Cards pile.
     Revealed,
     /// The permanents of `side`'s battlefield row `row`, which a crowded row on a layout that

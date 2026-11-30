@@ -13,6 +13,7 @@
 //! - A permanent spell resolving from the stack launches upward to a high mid-table apex facing
 //!   flat toward the table and drops briskly onto its slot (`paths.settle_default`), or glides
 //!   along a higher banked arc when it has flying (`paths.settle_gliding`).
+//! - A permanent changing controllers slides across the battlefield with its attachments.
 //! - A card entering play from a library uses a crisp straight spline for the viewer
 //!   (`paths.fetch_near`) or a showcase flip apex for the opponent (`paths.fetch_far`); cards
 //!   moving out of exile to the stack or battlefield follow a smooth S-curve (`paths.return_drift`).
@@ -118,6 +119,9 @@ fn path_of(act: &Act, case: Option<&str>, fly: &Fly) -> Path {
         (ZoneName::Stack, ZoneName::Battlefield) => Path::EnterFromStack {
             flying: object.keywords.contains(&Keyword::Flying),
         },
+        // The attachment slides with the permanent over the same interval, so the
+        // permanent stays in the table plane during the control transfer.
+        (ZoneName::Battlefield, ZoneName::Battlefield) => Path::Straight { rises: false },
         (ZoneName::Hand, ZoneName::Battlefield) if mine => Path::PlayLandLocal,
         (ZoneName::Hand, ZoneName::Battlefield) => Path::PlayLandOpponent,
         (ZoneName::Library, ZoneName::Battlefield) if object.owner == Side::You => {

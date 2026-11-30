@@ -2,7 +2,7 @@
 //! layer or a card, a drag that scrolls or sets a slider, and the keys of shortcuts, focus and
 //! the bug report.
 
-use beryl_protocol::protocol::{ObjectId, ZoneName};
+use beryl_protocol::protocol::{ObjectId, PlayerView};
 use glam::Vec2;
 
 use super::Client;
@@ -10,7 +10,7 @@ use super::card_input::{Arrange, Hold};
 use super::carry::Carry;
 use app_screens::screens::{Screen, Sheet, slider_level, slider_to};
 use game_hud::inspect::Viewed;
-use game_table::table::{Place as TablePlace, Scroller, Table};
+use game_table::table::{Scroller, Table};
 use kit_frame::frame::{
     ElementId, Frame, Place, Resolved, Role, StateBits, TRAY_CARD_BOX_IDS, TRAY_GRID_IDS,
 };
@@ -22,6 +22,8 @@ use kit_ui::element::Action;
 use kit_ui::input::{Button, Key, KeyCode, KeyPhase, Pointer, PointerKind, PointerPhase};
 use kit_ui::layout::{Edit, Layer, Navigation, PointerTarget};
 use kit_ui::widgets::STEP;
+
+mod table;
 
 /// The part of the scene that owns a pointer action.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -97,6 +99,7 @@ struct PointerScene<'a> {
     layer: &'a Layer,
     frame: &'a Frame,
     table: &'a Table,
+    view: Option<&'a PlayerView>,
     open: bool,
     screen: Screen,
     sheet: bool,
@@ -199,45 +202,6 @@ impl PointerScene<'_> {
         };
         slot != card && !(self.selection.contains(&card) && self.selection.contains(&slot))
     }
-
-    /// The viewer of the battlefield row a card at `place` stands in, when that row is
-    /// collapsed into one pile: every card of the pile shares the one target that opens it.
-    fn collapsed_row(&self, place: Place) -> Option<Viewed> {
-        if self.sheet || !matches!(self.screen, Screen::Game | Screen::Table) {
-            return None;
-        }
-        let Some(TablePlace::Card {
-            zone: ZoneName::Battlefield,
-            side,
-            row: Some(row),
-        }) = TablePlace::in_frame(place)
-        else {
-            return None;
-        };
-        self.table.rows().collapsed(side, row)?;
-        Some(Viewed::Row { side, row })
-    }
-
-    fn table_target(&self, element: &Resolved) -> SceneTarget {
-        // The top card and its pile share an input target.
-        let pile = super::viewing::pointer_pile(
-            element.place,
-            self.screen,
-            !self.sheet,
-            self.manual_library,
-        );
-        let node = match (element.role, pile) {
-            (Role::Card, _) if let Some(row) = self.collapsed_row(element.place) => Node::Pile(row),
-            (Role::Pile, Some(pile)) => Node::Pile(pile),
-            (Role::Card, Some(pile)) if !element.interactive => Node::Pile(pile),
-            (Role::Card, _) => Node::Card(element.id.0 as usize),
-            _ => tray_grid(element.id).map_or(Node::Other(element.id), Node::Tray),
-        };
-        Target {
-            node,
-            container: Some(element.place),
-        }
-    }
 }
 
 impl Client {
@@ -246,6 +210,7 @@ impl Client {
             layer: &self.layer,
             frame: &self.frame,
             table: self.show.table(),
+            view: self.show.shown().map(|update| &update.view),
             open: self.features.layer_open,
             screen: self.features.screen,
             sheet: self.features.sheet.is_some(),
@@ -277,6 +242,7 @@ impl Client {
             layer: &self.layer,
             frame: &self.frame,
             table: self.show.table(),
+            view: self.show.shown().map(|update| &update.view),
             open: self.features.layer_open,
             screen,
             sheet: self.features.sheet.is_some(),

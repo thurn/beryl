@@ -29,7 +29,7 @@ use castable::graveyard_pile;
 pub use castable::in_hand_fan;
 
 mod under;
-pub use under::{host_slot, names_host};
+pub use under::{attached_cards, host_slot, names_host};
 
 use super::RowWindow;
 use super::hands::{HandFits, hand};
@@ -49,7 +49,8 @@ pub struct Rest {
     pub visible: bool,
     /// How many identical permanents the top card of a pile of them stands for, which it wears
     /// as a count; 0 for each copy beneath a pile's top, which a press reaches through the top
-    /// card as the web interface's does; and 1 for every other card.
+    /// card as the web interface's does; 0 for tucks that share the host's touch target;
+    /// and 1 for every other card.
     pub copies: u16,
     /// Whether its battlefield row lays it partly over or under another card on purpose
     /// (`solver::Placed::overlapped`). Every other card is false.

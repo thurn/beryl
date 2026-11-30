@@ -14,7 +14,7 @@ use kit_ui::input::{PointerPhase, Window};
 use super::flat_layer::centre;
 use super::touch::{client_in, finger, inspected, tap};
 
-/// The page of the capture story `name` at its moment, in a desktop window of the size and
+/// The page of the capture story `name` at its moment, in a window of the size and
 /// scale the player had.
 fn captured(name: &str) -> Page {
     let catalog = app_client::stories::embedded();
@@ -147,4 +147,46 @@ fn selected_catalog_entry_stays_readable_over_a_card() {
     };
     let contrast = (luminance(color::TEXT) + 0.05) / (luminance(face) + 0.05);
     assert!(contrast >= 4.5, "selected text contrast is {contrast:.2}");
+}
+
+/// The generic checks can prove that both cards are reachable, but cannot tell whether the
+/// Aura reads as part of its host. Use the actual positions and the shared viewer entry point.
+#[test]
+fn control_magic_shares_a_touch_target_with_its_own_dandan() {
+    use kit_scene::hit::bounds;
+
+    let mut page = captured("control-magic-dandan-attack");
+    let frame = page.frame();
+    let card = |slot| {
+        frame
+            .resolved
+            .iter()
+            .find(|node| node.role == Role::Card && node.id.0 == slot)
+            .unwrap()
+    };
+    let (attacker, host, aura) = (card(261), card(270), card(275));
+    assert!(attacker.interactive && host.interactive);
+    assert!(!aura.interactive, "the pair shares one touch target");
+    assert_eq!(aura.place, host.place);
+    assert_ne!(host.place, attacker.place);
+    assert!(host.depth < aura.depth, "the creature draws over its Aura");
+    let (host, aura) = (bounds(host), bounds(aura));
+    let peek = aura.x - host.x;
+    assert!(
+        (0.0..host.width / 2.0).contains(&peek),
+        "the Aura peeks out while most of it stays behind the creature: {peek} points"
+    );
+
+    page.story_actions(&["press card #270".to_owned(), "step 1000ms".to_owned()])
+        .unwrap();
+    let frame = page.frame();
+    let listed = |name| {
+        frame
+            .resolved
+            .iter()
+            .any(|node| node.role == Role::Region && frame.name(node.name) == name)
+    };
+    assert!(listed("Dandân #270"));
+    assert!(listed("Control Magic #275"));
+    assert!(!listed("Dandân #261"));
 }

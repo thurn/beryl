@@ -1,11 +1,11 @@
 //! What the writers of light and effects are given to ask where things are in a frame, whether
 //! they are moving, and which way their controllers face.
 
-use beryl_protocol::protocol::{PlayerView, Side};
+use beryl_protocol::protocol::{ObjectId, PlayerView, Side, ZoneName};
 use beryl_protocol::script::Subject;
 
 use super::Show;
-use game_table::table::{Dress, Motion, Table, ability_track};
+use game_table::table::{Dress, Motion, Table, ability_track, host_slot};
 use glam::{Quat, Vec2};
 use kit_frame::frame::{
     AnchorBox, ElementId, Endpoint, FrameBuilder, NodeRef, PaintBand, Resolved, StateBits,
@@ -78,6 +78,23 @@ impl Scene<'_> {
     #[must_use]
     pub fn table(&self) -> &Table {
         self.show.table()
+    }
+
+    /// The face that carries a prompt mark for a card that shares its touch target.
+    pub(crate) fn mark_face(&self, slot: ObjectId) -> Option<ObjectId> {
+        let table = self.table();
+        table.collapsed_top(slot).or_else(|| {
+            if !table.layout().groups_attachments() || table.in_box(usize::from(slot.0)) {
+                return None;
+            }
+            let view = &self.show.shown()?.view;
+            let find = |slot| view.objects.iter().find(|object| object.slot == slot);
+            let object = find(slot)?;
+            if object.zone != ZoneName::Battlefield {
+                return None;
+            }
+            host_slot(object, find)
+        })
     }
 
     /// Where an effect's target is `ago` nanoseconds before the frame's time, with subject

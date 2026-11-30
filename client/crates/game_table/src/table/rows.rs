@@ -152,6 +152,7 @@ impl Groups<'_, '_> {
                 .map(|(key, (_, card))| Tuck {
                     key,
                     width: card_width(card, layout.camera.card),
+                    shares_target: layout.groups_attachments() && !peeks_left(card),
                     edge: if peeks_left(card) {
                         Edge::Start
                     } else {

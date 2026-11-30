@@ -16,7 +16,7 @@ use glam::Vec2;
 use super::revealed::{REVEALED, RevealedFace};
 use crate::hud::piles::pile_cards;
 use beryl_protocol::protocol::RowName;
-use game_table::table::{pile_name, row_slots};
+use game_table::table::{attached_cards, pile_name, row_slots};
 use kit_base::data::Card;
 use kit_base::tokens::{color, size, space, type_style};
 use kit_frame::frame::{ElementId, Role};
@@ -46,6 +46,20 @@ pub(super) fn dialog(
                 .map(|&slot| object_box(view, slot, card))
                 .collect();
             (pile_title(side, zone).to_owned(), boxes)
+        }
+        Viewed::Attached(host) => {
+            let view = view?;
+            let name = view
+                .objects
+                .iter()
+                .find(|object| object.slot == host)?
+                .name
+                .as_deref()?;
+            let boxes = std::iter::once(host)
+                .chain(attached_cards(view, host).map(|object| object.slot))
+                .map(|slot| object_box(view, slot, card))
+                .collect();
+            (name.to_owned(), boxes)
         }
         Viewed::Revealed => {
             let boxes = revealed.iter().map(|face| face_box(face, card)).collect();
@@ -148,6 +162,9 @@ fn row_title(side: Side, row: RowName) -> &'static str {
 
 /// How many cards the viewer lists, as the web's `viewerCount` says it.
 fn count_text(count: usize, viewed: Viewed) -> String {
+    if matches!(viewed, Viewed::Attached(_)) {
+        return String::new();
+    }
     let library = matches!(viewed, Viewed::Pile(_, ZoneName::Library));
     count_words(count, library)
 }

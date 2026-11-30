@@ -14,7 +14,7 @@ use game_hud::hud::viewer::{Playback, RevealedFace};
 use game_play::light::Span;
 use game_play::verbs::Interval;
 use game_table::table::Place;
-use game_table::table::{Moves, Relaid, Window};
+use game_table::table::{Moves, Relaid, Window, attached_cards};
 use kit_base::pose::Curve;
 use kit_frame::frame::{ElementId, Place as FramePlace, ShowPlacement};
 
@@ -39,8 +39,8 @@ pub(super) struct ScreenCards {
     placements: Vec<ShowPlacement>,
     was_opening: bool,
     laid_in: Option<Window>,
-    /// The purpose and part of the prompt open when the viewer of a collapsed battlefield row
-    /// opened, or `None` if none was open. The viewer closes once that prompt ends.
+    /// The purpose and part of the prompt open when a battlefield viewer opened.
+    /// The viewer closes once that prompt ends.
     row_prompt: Option<(Purpose, PartName)>,
 }
 
@@ -313,11 +313,20 @@ impl Client {
         if !holds && self.features.viewer().open() == Some(Viewed::Revealed) {
             self.view(None);
         }
-        // A collapsed row's viewer lets the player answer the prompt it was opened under, and
-        // closes once that prompt ends.
-        if matches!(self.features.viewer().open(), Some(Viewed::Row { .. }))
-            && self.prompt_key() != self.features.screen_cards.row_prompt
-        {
+        // Battlefield viewers let the player answer the prompt they were opened under.
+        let prompt_ended = || self.prompt_key() != self.features.screen_cards.row_prompt;
+        let close = match self.features.viewer().open() {
+            Some(Viewed::Row { .. }) => prompt_ended(),
+            Some(Viewed::Attached(host)) => {
+                prompt_ended()
+                    || self
+                        .show
+                        .latest()
+                        .is_none_or(|update| attached_cards(&update.view, host).next().is_none())
+            }
+            _ => false,
+        };
+        if close {
             self.view(None);
         }
         self.features.viewer_playback(Playback::Draw {

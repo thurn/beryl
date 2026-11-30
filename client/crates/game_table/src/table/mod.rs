@@ -53,7 +53,8 @@ pub use place::{
     blocking_rows, host_slot,
 };
 pub use place::{
-    in_hand_fan, names_host, prepare_row, row_of, row_slots, stack_slots, zone_members,
+    attached_cards, in_hand_fan, names_host, prepare_row, row_of, row_slots, stack_slots,
+    zone_members,
 };
 pub use region_fit::{
     FittedPiles, FittedRegions, FittedRow, FittedRows, RegionFit, RegionPolicy, RowProjection,
@@ -302,6 +303,12 @@ pub struct Layout {
 }
 
 impl Layout {
+    /// Whether a permanent and its attachments share the permanent's touch target.
+    #[must_use]
+    pub fn groups_attachments(&self) -> bool {
+        self.bands.is_some()
+    }
+
     /// Whether a card resting at `place` is too small to be pressed on its own: on a banded
     /// layout (the phone's), the lands' rows draw lands at most 40 points wide, under the touch
     /// target, so neither the rows nor the checks give them a target of their own.
