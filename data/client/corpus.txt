@@ -1225,6 +1225,7 @@ mana-flare/under-mana-flare-a-land-tapped-for-two-types-adds-one-of-the-chosen-t
 mana-floating
 mana-floating-spent
 mana-picker
+mana-pool-two-colors
 mana-reflection/does-not-double-mana-made-without-tapping
 mana-reflection/doubles-a-mana-crypt
 mana-reflection/doubles-an-island

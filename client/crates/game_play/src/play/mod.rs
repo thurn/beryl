@@ -237,24 +237,13 @@ impl Show {
     /// (`Table::player_pose`).
     #[must_use]
     pub fn reach(&self, subject: Subject, now: u64) -> Option<Reach> {
-        let colors = kit_base::data::effect::SubjectColors::NONE;
-        let settle = kit_base::data::effect::SettleKind::Small;
-        let card = |pose: Pose| Reach {
-            pose,
-            half: self.table.camera().data.card.size() * 0.5 * pose.scale,
-            colors,
-            settle,
-            emphasized: false,
-        };
+        let card =
+            |pose: Pose| Reach::plain(pose, self.table.camera().data.card.half() * pose.scale);
         match subject {
             Subject::Object { slot } => self.drawn_pose(usize::from(slot.0), now).map(card),
-            Subject::Player { player } => Some(Reach {
-                pose: self.table.player_pose(player),
-                half: Vec2::ZERO,
-                colors,
-                settle,
-                emphasized: false,
-            }),
+            Subject::Player { player } => {
+                Some(Reach::plain(self.table.player_pose(player), Vec2::ZERO))
+            }
             Subject::Ability { id } => self.ability_pose(id, now).map(card),
         }
     }

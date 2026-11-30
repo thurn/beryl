@@ -4,8 +4,8 @@
 //! lands. A streak is drawn while its step plays and at no other time.
 //!
 //! Both ends are read from the scene on each frame, so that a streak to a card in flight lands
-//! on it where it is. A streak from a player leaves their pool's anchor. A streak whose source
-//! or target has no place on the table is not drawn.
+//! on it where it is. A mana streak to or from a player uses their pool's anchor. A streak
+//! whose source or target has no place on the table is not drawn.
 //!
 //! The values are `verbs.streak` in `data/client/verbs.json`, the web's `COMET` and
 //! `STREAK.ribbon` with its stage pixels in millimetres: the arc rises `bow` of the way between
@@ -62,13 +62,10 @@ pub fn write(lit: &Lit, now: u64, scene: &Scene<'_>, builder: &mut FrameBuilder<
             continue;
         }
         let energy = run.flow == Flow::Stream(Stream::Energy);
-        let target = match run.to {
-            Subject::Player { player } if energy => {
-                scene.effect_reach(game_table::effect::player_counters(player), 0)
-            }
-            to => scene.light_target(to, builder).map(|target| target.reach),
-        };
-        let (Some(from), Some(target)) = (source(run, scene, builder), target) else {
+        let (Some(from), Some(target)) = (
+            source(run, scene, builder),
+            endpoint(run.to, run.flow, scene, builder),
+        ) else {
             continue;
         };
         let to = if matches!(run.to, Subject::Player { .. }) {
@@ -386,21 +383,31 @@ fn fade(tint: [u8; 4], by: f32) -> [u8; 4] {
     [red, green, blue, alpha]
 }
 
-/// Where `run` leaves: its player's pool, or the thing it leaves where that is on the table.
+/// Player HUD sources are points so that streaks from them share one origin.
 fn source(run: &StreakRun, scene: &Scene<'_>, builder: &FrameBuilder<'_>) -> Option<Reach> {
-    match run.from? {
-        Subject::Player { player } => Some(Reach {
-            pose: if run.flow == Flow::Stream(Stream::Energy) {
-                scene.table().counter_pose(player)
-            } else {
-                scene.table().pool_pose(player)
-            },
-            half: Vec2::ZERO,
-            colors: kit_base::data::effect::SubjectColors::NONE,
-            settle: kit_base::data::effect::SettleKind::Small,
-            emphasized: false,
-        }),
-        from => Some(scene.light_target(from, builder)?.reach),
+    let subject = run.from?;
+    let mut reach = endpoint(subject, run.flow, scene, builder)?;
+    if matches!(subject, Subject::Player { .. }) {
+        reach.half = Vec2::ZERO;
+    }
+    Some(reach)
+}
+
+/// Mana reaches the pool and energy reaches the counter row.
+fn endpoint(
+    subject: Subject,
+    flow: Flow,
+    scene: &Scene<'_>,
+    builder: &FrameBuilder<'_>,
+) -> Option<Reach> {
+    match (subject, flow) {
+        (Subject::Player { player }, Flow::Stream(Stream::Mana { .. })) => {
+            Some(scene.pool_reach(player))
+        }
+        (Subject::Player { player }, Flow::Stream(Stream::Energy)) => {
+            scene.effect_reach(game_table::effect::player_counters(player), 0)
+        }
+        (subject, _) => Some(scene.light_target(subject, builder)?.reach),
     }
 }
 

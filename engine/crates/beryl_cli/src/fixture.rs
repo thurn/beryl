@@ -756,7 +756,11 @@ mod tests {
         assert_eq!(Condition::parse("stolen permanent"), Ok(Condition::Stolen));
         assert_eq!(
             Condition::parse("mana floating"),
-            Ok(Condition::ManaFloating)
+            Ok(Condition::ManaFloating(1))
+        );
+        assert_eq!(
+            Condition::parse("2 kinds of mana floating"),
+            Ok(Condition::ManaFloating(2))
         );
         assert_eq!(Condition::parse("X on the stack"), Ok(Condition::XOnStack));
         assert_eq!(

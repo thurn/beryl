@@ -5,11 +5,13 @@ use beryl_protocol::protocol::{ObjectId, PlayerView, Side, ZoneName};
 use beryl_protocol::script::Subject;
 
 use super::Show;
-use game_table::table::{Dress, Motion, Table, ability_track, host_slot};
+use game_table::table::{Dress, HudAnchor, Motion, Table, ability_track, host_slot};
 use glam::{Quat, Vec2};
+use kit_base::pose::Pose;
+use kit_base::tokens::{size, type_style};
 use kit_frame::frame::{
-    AnchorBox, ElementId, Endpoint, FrameBuilder, NodeRef, PaintBand, Resolved, StateBits,
-    ability_element,
+    AnchorBox, EffectTarget, ElementId, Endpoint, FrameBuilder, NodeRef, PaintBand, Resolved,
+    StateBits, ability_element,
 };
 use kit_fx::effects::{Reach, shake};
 
@@ -97,44 +99,45 @@ impl Scene<'_> {
         })
     }
 
+    /// The pool's shared anchor for mana arriving or leaving, sized for its burst.
+    pub(crate) fn pool_reach(&self, side: Side) -> Reach {
+        self.hud_reach(self.table().pool_pose(side), type_style::FLOATING_MANA.size)
+    }
+
+    fn hud_reach(&self, pose: Pose, half: f32) -> Reach {
+        let mut edge = pose;
+        self.table()
+            .camera()
+            .move_in_screen(&mut edge, Vec2::X * half);
+        Reach::plain(pose, Vec2::splat(edge.position.distance(pose.position)))
+    }
+
     /// Where an effect's target is `ago` nanoseconds before the frame's time, with subject
     /// colors and player-anchor sizing resolved at `ago == 0`.
     #[must_use]
-    pub fn effect_reach(&self, target: kit_frame::frame::EffectTarget, ago: u64) -> Option<Reach> {
+    pub fn effect_reach(&self, target: EffectTarget, ago: u64) -> Option<Reach> {
         for side in [Side::You, Side::Opponent] {
+            if target == EffectTarget::Key(HudAnchor::Pool(side).id()) {
+                return Some(self.pool_reach(side));
+            }
             if target == game_table::effect::player_counters(side) {
-                let table = self.table();
-                let pose = table.counter_pose(side);
-                let mut edge = pose;
-                table.camera().move_in_screen(
-                    &mut edge,
-                    Vec2::X * kit_base::tokens::size::PLAYER_COUNTER_WIDTH / 2.0,
-                );
-                return Some(Reach {
-                    pose,
-                    half: Vec2::splat(edge.position.distance(pose.position)),
-                    colors: kit_base::data::effect::SubjectColors::NONE,
-                    settle: kit_base::data::effect::SettleKind::Small,
-                    emphasized: false,
-                });
+                let pose = self.table().counter_pose(side);
+                return Some(self.hud_reach(pose, size::PLAYER_COUNTER_WIDTH / 2.0));
             }
         }
         let side = match target {
-            kit_frame::frame::EffectTarget::Label("your-library") => Some(Side::You),
-            kit_frame::frame::EffectTarget::Label("opponent-library") => Some(Side::Opponent),
+            EffectTarget::Label("your-library") => Some(Side::You),
+            EffectTarget::Label("opponent-library") => Some(Side::Opponent),
             _ => None,
         };
         if let Some(side) = side {
             let table = self.table();
             let side = (!table.layout().shape.is_shared()).then_some(side);
             let pose = table.pile_top_pose(side, beryl_protocol::protocol::ZoneName::Library, 0);
-            return Some(Reach {
+            return Some(Reach::plain(
                 pose,
-                half: table.camera().data.card.size() * 0.5 * pose.scale,
-                colors: kit_base::data::effect::SubjectColors::NONE,
-                settle: kit_base::data::effect::SettleKind::Small,
-                emphasized: false,
-            });
+                table.camera().data.card.size() * 0.5 * pose.scale,
+            ));
         }
         let subject = game_table::effect::subject(target)?;
         let mut reach = self.reach_before(subject, ago)?;
@@ -263,13 +266,7 @@ impl Scene<'_> {
             return Some(LightTarget {
                 id,
                 bounds,
-                reach: Reach {
-                    pose,
-                    half,
-                    colors: kit_base::data::effect::SubjectColors::NONE,
-                    settle: kit_base::data::effect::SettleKind::Small,
-                    emphasized: false,
-                },
+                reach: Reach::plain(pose, half),
                 element: None,
                 band: PaintBand::Table,
                 moving: false,
@@ -280,13 +277,7 @@ impl Scene<'_> {
         Some(LightTarget {
             id,
             bounds: AnchorBox::around(node.corners),
-            reach: Reach {
-                pose,
-                half: camera.data.card.half() * pose.scale,
-                colors: kit_base::data::effect::SubjectColors::NONE,
-                settle: kit_base::data::effect::SettleKind::Small,
-                emphasized: false,
-            },
+            reach: Reach::plain(pose, camera.data.card.half() * pose.scale),
             element: Some((index, node)),
             band: builder.node_band(index),
             moving: node.state.has(StateBits::MOVING) || node.state.has(StateBits::HELD),

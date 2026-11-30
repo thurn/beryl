@@ -434,6 +434,22 @@ fn motion(
     if meets(act, before) {
         return StepTiming { with: true, ..own };
     }
+    // The mana count updates as the source flashes, while the streak is still in flight.
+    if let Act::Count {
+        tally: Tally::Pool { player, .. },
+    } = act
+        && matches!(before, Some(Act::Streak {
+            stream: Stream::Mana { .. },
+            to: Subject::Player { player: recipient },
+            ..
+        }) if player == recipient)
+    {
+        return StepTiming {
+            delay: 0.0,
+            with: true,
+            ..own
+        };
+    }
     if let Act::Count {
         tally: Tally::Life { player, .. },
     } = act
@@ -596,8 +612,8 @@ fn effects_in(
         .copied()
         .filter(|used| used.case.is_some())
         .collect();
-    // What a strike or a streak lands on: a card, an ability, or a player's life total. And
-    // what a streak leaves, where that is something on the table and no player's pool.
+    // A streak lands on a card, an ability, a life total or a mana pool. A player's pool
+    // can also be the source of a mana streak.
     let struck = match act {
         Act::Strike { to, .. } | Act::Streak { to, .. } => Some(*to),
         _ => None,
@@ -606,8 +622,12 @@ fn effects_in(
     let source = match act {
         Act::Strike { source, .. } => Some(Subject::Object { slot: *source }),
         Act::Streak {
-            from: Some(from), ..
-        } if !matches!(from, Subject::Player { .. }) => Some(*from),
+            from: Some(from),
+            stream,
+            ..
+        } if matches!(stream, Stream::Mana { .. }) || !matches!(from, Subject::Player { .. }) => {
+            Some(*from)
+        }
         _ => None,
     };
     let chosen = if own.is_empty() { fit } else { own };

@@ -842,6 +842,32 @@
     },
     {
       "kind": "settled",
+      "name": "Mana spent from a pool",
+      "rule": "Mana added to a pool streaks from its source to the pool. Mana spent from a pool streaks from beside its player's life total to the spell or ability it pays for. The source flashes and the destination flares in the mana's color. Mana that empties as a step ends clears from the pool.",
+      "arena": {
+        "does": "A resolving mana spell flashes, sends a trail that flares at the pool beside its player's avatar, then moves to the graveyard. When the player spends mana, a flash on the avatar sends a trail in that color to the spell, which flares. The pool loses the amount paid.",
+        "evidence": [
+          {
+            "recording": "2VW6ZzmS8U4",
+            "time": "1:39.2"
+          },
+          {
+            "recording": "2VW6ZzmS8U4",
+            "time": "1:42.8"
+          },
+          {
+            "recording": "IACoyoys7w8",
+            "time": "37:31.8"
+          },
+          {
+            "recording": "IACoyoys7w8",
+            "time": "37:35.9"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "Ordering cards on a library",
       "rule": "Cards a player puts back on their library in an order of their choice (Halimar Depths, and the cards a look leaves on top or on the bottom) lie in one row under \"Order Cards\", the library's top card at the right: \"Bottom\" is written under the row's left end and \"Top\" under its right. A card dragged along the row goes where it is let go. A scry keeps its two piles, and cards put back from the hand keep their own screen (exception 8).",
       "arena": {
@@ -854,6 +880,36 @@
           {
             "recording": "AhTcvQ-lQQQ",
             "time": "4:59.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
+      "name": "Other numbers",
+      "rule": "Each kind of unspent mana appears to the left of its player's life total as a small symbol with its count, including one. A permanent's power and toughness update in its badge.",
+      "arena": {
+        "does": "The pool shows one colored symbol and count per kind. The opponent's pool also shows the count. A permanent's power and toughness box flashes as its numbers change.",
+        "evidence": [
+          {
+            "recording": "2VW6ZzmS8U4",
+            "time": "1:39.75"
+          },
+          {
+            "recording": "tovCPHl-gOM",
+            "time": "44:02.8"
+          },
+          {
+            "recording": "IACoyoys7w8",
+            "time": "37:32.6"
+          },
+          {
+            "recording": "FHDdnadkX70",
+            "time": "7:00.05"
+          },
+          {
+            "recording": "IEXcjBn3BXk",
+            "time": "42:34.4"
           }
         ]
       }
@@ -1703,11 +1759,6 @@
     },
     {
       "kind": "not-seen",
-      "name": "Mana spent from a pool",
-      "rule": "It streaks from its player's pool into the spell or ability it pays for, as from a land. No floating mana is seen."
-    },
-    {
-      "kind": "not-seen",
       "name": "Milled cards",
       "rule": "They fly from the library to the graveyard face up, one after another as draws do. None is held up large first. No mill is seen."
     },
@@ -1720,11 +1771,6 @@
       "kind": "not-seen",
       "name": "Notes on manual cards",
       "rule": "A card shows its table note on one line, with an ellipsis when it runs out of room. Its inspection panel shows the full note."
-    },
-    {
-      "kind": "not-seen",
-      "name": "Other numbers",
-      "rule": "A changed power and toughness, and mana left in a pool, count as a life total does. Neither is seen."
     },
     {
       "kind": "not-seen",

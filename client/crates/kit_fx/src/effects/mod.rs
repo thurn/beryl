@@ -35,6 +35,20 @@ pub struct Reach {
     pub emphasized: bool,
 }
 
+impl Reach {
+    /// Geometry with no subject tint or emphasis and the default landing size.
+    #[must_use]
+    pub const fn plain(pose: Pose, half: Vec2) -> Self {
+        Self {
+            pose,
+            half,
+            colors: SubjectColors::NONE,
+            settle: SettleKind::Small,
+            emphasized: false,
+        }
+    }
+}
+
 /// Writes the effects that draw in table space, using the subject's current or earlier pose.
 pub fn write(
     effects: &Effects,

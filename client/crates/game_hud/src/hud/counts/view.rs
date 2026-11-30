@@ -5,7 +5,7 @@ use beryl_protocol::protocol::{ManaPool, Side};
 use kit_base::data::profiles::LifeText;
 use kit_base::tokens::{color, size, type_style};
 use kit_frame::frame::Role;
-use kit_ui::element::{Align, Element, Span, TextAlign, holder, text};
+use kit_ui::element::{Align, Element, Justify, Span, TextAlign, holder, text};
 
 /// A player's life total, if any: a player element that shows the number, named for whose it
 /// is and the number, as "You 20", so that the tree's line for it says both. As a `target`, a
@@ -43,34 +43,30 @@ pub(super) fn life_total(
     element
 }
 
-/// A pool of unspent mana, as the web interface's `ManaPool` (`ui/src/components/Player.tsx`)
-/// shows it: large mana symbols 6 points apart, each followed by its count in small bold type
-/// when there is more than one (`.mana-pool` in
-/// `ui/src/design/components/mana-pool-and-coin.css`), in the order W, U, B, R, G and then
-/// colorless. The flat layer draws each `{U}` as an inline mana symbol, a disc the size of the
-/// type's em.
+/// One compact symbol and its count for each color of unspent mana. Both seats show each
+/// count, including one (Arena, `2VW6ZzmS8U4 1:39.75`, `tovCPHl-gOM 44:02.8` and
+/// `IACoyoys7w8 37:32.6`).
 pub(super) fn pool_text(pool: ManaPool) -> Element {
     holder()
         .name(&mana(pool))
         .gap(size::POOL_GAP)
+        .max_width(size::FLOATING_MANA_WIDTH)
+        .wrap(true)
+        .justify_content(Justify::End)
         .align_items(Align::Center)
         .passes(true)
         .children(entries(pool).map(|(count, symbol)| {
-            let mut words = format!("{{{symbol}}}");
-            let symbol_end = words.len();
-            if count > 1 {
-                let _ = write!(words, "{count}");
-            }
-            let mut entry = text(&words).style(type_style::POOL);
+            let words = format!("{{{symbol}}}{count}");
+            let mut entry = text(&words)
+                .style(type_style::FLOATING_MANA)
+                .color(color::LIFE)
+                .shrink(0.0);
             #[expect(clippy::cast_possible_truncation, reason = "a short text")]
-            let range = symbol_end as u32..words.len() as u32;
-            if !range.is_empty() {
-                entry.spans.push(Span {
-                    range,
-                    style: type_style::POOL_COUNT,
-                    color: None,
-                });
-            }
+            entry.spans.push(Span {
+                range: 3..words.len() as u32,
+                style: type_style::POOL_COUNT,
+                color: None,
+            });
             entry
         }))
 }
@@ -114,19 +110,14 @@ fn whose(side: Side) -> &'static str {
     }
 }
 
-/// Unspent mana as text, the pool's name in the tree: one mana symbol for each kind there is,
-/// followed by its count when that is more than one, as the web's `ManaPool` shows it, as
-/// "{U}2 {G}".
+/// Unspent mana as text, the pool's name in the tree, as "{U}2 {G}1".
 fn mana(pool: ManaPool) -> String {
     let mut out = String::new();
     for (count, symbol) in entries(pool) {
         if !out.is_empty() {
             out.push(' ');
         }
-        let _ = write!(out, "{{{symbol}}}");
-        if count > 1 {
-            let _ = write!(out, "{count}");
-        }
+        let _ = write!(out, "{{{symbol}}}{count}");
     }
     out
 }

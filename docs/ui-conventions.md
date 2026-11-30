@@ -310,6 +310,15 @@ restore the old behavior.
   on the stack, which flares as they land ("mana-hit"), in about 0.3 s. Mana
   does not stop at a pool (by-p1j). Seen for casts paid with lands (TbrYIs2juCw
   33:32.45, 3sEoP_s4DQE 45:30.85).
+- **Mana spent from a pool.** Mana added to a pool streaks from its source to
+  the pool. Mana spent from a pool streaks from beside its player's life total
+  to the spell or ability it pays for. The source flashes and the destination
+  flares in the mana's color. Mana that empties as a step ends clears from the
+  pool. A resolving mana spell flashes, sends a trail that flares at the pool
+  beside its player's avatar, then moves to the graveyard. When the player
+  spends mana, a flash on the avatar sends a trail in that color to the spell,
+  which flares. The pool loses the amount paid (2VW6ZzmS8U4 1:39.2, 2VW6ZzmS8U4
+  1:42.8, IACoyoys7w8 37:31.8, IACoyoys7w8 37:35.9).
 - **Ordering cards on a library.** Cards a player puts back on their library in
   an order of their choice (Halimar Depths, and the cards a look leaves on top
   or on the bottom) lie in one row under "Order Cards", the library's top card
@@ -320,6 +329,13 @@ restore the old behavior.
   library.", has the three cards in a row with Bottom under its left end and Top
   under its right; Brainstorm's has the same ends (Qrd11-wXZrk 8:04.0,
   AhTcvQ-lQQQ 4:59.0).
+- **Other numbers.** Each kind of unspent mana appears to the left of its
+  player's life total as a small symbol with its count, including one. A
+  permanent's power and toughness update in its badge. The pool shows one
+  colored symbol and count per kind. The opponent's pool also shows the count. A
+  permanent's power and toughness box flashes as its numbers change (2VW6ZzmS8U4
+  1:39.75, tovCPHl-gOM 44:02.8, IACoyoys7w8 37:32.6, FHDdnadkX70 7:00.05,
+  IEXcjBn3BXk 42:34.4).
 - **Passing to the end step.** "End Turn" passes until the end step, or the
   player's next stop where the end step is not one, through every spell and
   ability the opponent puts on the stack meanwhile. It stops sooner only for a
@@ -804,8 +820,6 @@ recordings do not show them.
   desktop recordings do not show where the phone puts it or how a browser's
   existing picks look on the exposed table. Beryl keeps the picks in the
   browser.
-- **Mana spent from a pool.** It streaks from its player's pool into the spell
-  or ability it pays for, as from a land. No floating mana is seen.
 - **Milled cards.** They fly from the library to the graveyard face up, one
   after another as draws do. None is held up large first. No mill is seen.
 - **Mutating over or under.** As a mutating creature spell resolves, its
@@ -815,8 +829,6 @@ recordings do not show them.
   zone and is not drawn on the table.
 - **Notes on manual cards.** A card shows its table note on one line, with an
   ellipsis when it runs out of room. Its inspection panel shows the full note.
-- **Other numbers.** A changed power and toughness, and mana left in a pool,
-  count as a life total does. Neither is seen.
 - **Paying with permanents.** Waterbend, convoke, crew. Start with no payment
   highlights. Hover over Auto Pay on desktop or long-press it on mobile to see
   which permanents Beryl would use. Click or tap the button to accept. To pay

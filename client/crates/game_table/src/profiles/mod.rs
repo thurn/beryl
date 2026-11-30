@@ -5,6 +5,7 @@ use glam::Vec2;
 use kit_base::data::Card;
 use kit_base::data::profiles::{ProfileData, Profiles, Region, Row, SlotName};
 use kit_base::geometry::{Rect, Window};
+use kit_base::tokens::size;
 use kit_scene::{SizeClass, Slot};
 use kit_ui::widgets::screen::ScreenColumn;
 
@@ -84,6 +85,11 @@ impl<'a> Profile<'a> {
             let mut layout = desktop::reference(self.data, anchored);
             layout.hand.clear_right = Some(desktop::hand_right(self.window));
             layout.hand.slide_below = Some(desktop::hand_top(self.window, &layout));
+            let right = 2.0 * anchored.floating_row_right - 1.0;
+            let clearance = (size::STEPS_WIDTH + 2.0 * size::POOL_GAP) / self.window.size.width;
+            for player in &mut layout.players {
+                player.pool = Vec2::new(right.min(player.life.x - clearance), player.life.y);
+            }
             layout
         };
         layout.tray = self.fit_tray(layout.tray);

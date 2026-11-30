@@ -1,13 +1,14 @@
 //! Boards that cast spells and abilities, and pay for them.
 
 use beryl_card_names::names::{
-    AANGS_ICEBERG, ABHORRENT_OCULUS, COUNTERSPELL, CURRENCY_CONVERTER, DAMN, ELITE_SPELLBINDER,
-    ISLAND, JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, JACE_WIELDER_OF_MYSTERIES, LEONIN_SCIMITAR,
-    MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_TITHE, NO_MORE_LIES, OUST, PLAINS, PORTABLE_HOLE,
-    REPRIEVE, SINK_INTO_STUPOR, SNAPCASTER_MAGE, SPARAS_HEADQUARTERS, SPHINX_OF_FALSE_CONCLUSIONS,
-    STAFF_OF_THE_STORYTELLER, STOCK_UP, SUBTLETY, SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA,
-    TEFERI_TIME_RAVELER, THE_WANDERING_EMPEROR, THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY,
-    THUNDERTRAP_TRAINER, TRINKET_MAGE, TUNDRA,
+    AANGS_ICEBERG, ABHORRENT_OCULUS, COUNTERSPELL, CURRENCY_CONVERTER, DAMN, DARK_RITUAL,
+    ELITE_SPELLBINDER, ISLAND, JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY,
+    JACE_WIELDER_OF_MYSTERIES, LEONIN_SCIMITAR, MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_TITHE,
+    NO_MORE_LIES, OUST, PLAINS, PORTABLE_HOLE, REPRIEVE, SINK_INTO_STUPOR, SNAPCASTER_MAGE,
+    SPARAS_HEADQUARTERS, SPHINX_OF_FALSE_CONCLUSIONS, STAFF_OF_THE_STORYTELLER, STOCK_UP, SUBTLETY,
+    SWAMP, SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA, TEFERI_TIME_RAVELER,
+    THE_WANDERING_EMPEROR, THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER,
+    TRINKET_MAGE, TUNDRA,
 };
 use beryl_engine::{DecisionKind, TurnStep};
 use beryl_scenario::{Action, P0, P1, Permanent, Pick, Scenario};
@@ -253,6 +254,20 @@ pub(super) const STACK: &[Scenario] = &[
         .actions(&[
             Action::cast(P0, CURRENCY_CONVERTER),
             Action::cast(P0, LEONIN_SCIMITAR),
+        ]),
+    // Mana Crypt leaves one colorless after paying for Currency Converter. The Swamp then
+    // pays for Dark Ritual. A second Ritual in hand gives its caster something to do at priority.
+    Scenario::new("mana-pool-two-colors")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .permanents(P0, &[Permanent::new(MANA_CRYPT)])
+        .hand(P0, &[CURRENCY_CONVERTER, SWAMP, DARK_RITUAL, DARK_RITUAL])
+        .library(P0, LANDS)
+        .permanents(P1, &[ISLAND_, PLAINS_])
+        .library(P1, LANDS)
+        .actions(&[
+            Action::cast(P0, CURRENCY_CONVERTER),
+            play_land(P0, SWAMP),
+            Action::cast(P0, DARK_RITUAL),
         ]),
     // The human's own main phase with a Tundra, an Island and a Plains untapped and Reprieve
     // to cast: tapping the Tundra asks which mana it adds.

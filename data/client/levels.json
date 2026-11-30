@@ -68,16 +68,16 @@
   "cap_lines": 12000,
   "cap_allowances": {
     "game_hud": {
-      "lines": 14005,
-      "reason": "The HUD is 14,005 lines with player counter badges, protection shields and life-orb inspection. The badges share prepared float updates with life totals and mana. Protection uses the shared inspector float, and its crest art lives in game_art. Splitting the prompts would first require extracting HudIn and shared placement helpers."
+      "lines": 13996,
+      "reason": "The HUD includes player counter badges, floating mana, protection shields and life-orb inspection. The badges share prepared float updates with life totals and mana. Protection uses the shared inspector float, and its crest art lives in game_art. Splitting the prompts would first require extracting HudIn and shared placement helpers."
     },
     "game_play": {
-      "lines": 13893,
-      "reason": "Script playback is 13,893 lines with timed player counter changes and energy streaks. The count changes use playback's queued views and clock, and streaks use the same scene reach as other lights. Separating verbs or light effects would first require extracting their shared inputs."
+      "lines": 13891,
+      "reason": "Script playback includes timed player counter changes and streaks for energy and floating mana. The count changes use playback's queued views and clock, and streaks use the same scene reach as other lights. Separating verbs or light effects would first require extracting their shared inputs."
     },
     "game_table": {
-      "lines": 13672,
-      "reason": "Table placement is 13,672 lines with the player counter anchors. The anchors share the life orb's arranged position on both layouts. Extracting the profile modules would first require separating the table layout types from placement."
+      "lines": 13670,
+      "reason": "Table placement supplies both the player counter and floating mana anchors. The anchors share the life orb's arranged position on both layouts. Extracting the profile modules would first require separating the table layout types from placement."
     }
   },
   "protocol_literals": {},
@@ -89,7 +89,7 @@
     "beryl_assets": 8,
     "beryl_inspect": 2,
     "beryl_render": 1,
-    "game_hud": 72,
+    "game_hud": 70,
     "game_manual": 55,
     "game_play": 37,
     "game_probe": 4,

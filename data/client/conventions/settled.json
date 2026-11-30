@@ -140,6 +140,17 @@
       "at": "prompt:3",
       "shows": "text \"Target a spell.\""
     },
+    "Mana spent from a pool": {
+      "recording": "mana-floating-spent",
+      "at": "step:3.1.0-65ms",
+      "still": false,
+      "shows": "text \"{C}1\""
+    },
+    "Other numbers": {
+      "recording": "mana-pool-two-colors",
+      "at": "end",
+      "shows": "region \"{B}3 {C}1\""
+    },
     "Mana into what it pays for": {
       "recording": "tokens",
       "at": "step:3.0.2",

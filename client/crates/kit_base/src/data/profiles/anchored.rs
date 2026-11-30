@@ -17,6 +17,9 @@ pub struct Anchored {
     /// The gap from the back row to the life orb and step stops, in logical points.
     #[serde(deserialize_with = "nonnegative")]
     pub life_clearance: f32,
+    /// The right edge of the floating row, as a fraction of window width.
+    #[serde(default = "floating_row_right", deserialize_with = "positive_fraction")]
+    pub floating_row_right: f32,
     /// The player anchors in normalized device coordinates, the viewer's first.
     pub players: [Player; 2],
     /// The smallest fraction of its full size a table row shrinks its cards to before they
@@ -24,6 +27,10 @@ pub struct Anchored {
     /// between neighbours, as Arena's table does.
     #[serde(deserialize_with = "positive_fraction")]
     pub least_row_scale: f32,
+}
+
+const fn floating_row_right() -> f32 {
+    0.35
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]

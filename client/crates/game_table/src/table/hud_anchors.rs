@@ -53,11 +53,10 @@ impl Table {
             .screen(self.layout().players[side_index(side)].life)
     }
 
-    /// The point of a pool's own box that stands at its anchor, as fractions of its width and
-    /// height. A layout without a banded table puts the box's top left corner there.
+    /// The point of a pool's box that stands beside its player's life orb.
     #[must_use]
     pub fn pool_align(&self) -> Vec2 {
-        (self.profile().data().table.banded).map_or(Vec2::ZERO, |banded| banded.pool_align)
+        (self.profile().data().table.banded).map_or(Vec2::new(1.0, 0.5), |banded| banded.pool_align)
     }
 
     /// Registers the life positions for the screen layer and, while HUD floats are visible,
@@ -68,15 +67,20 @@ impl Table {
         let mut register = |node: HudAnchor, bounds| builder.anchor_node(node.id(), bounds);
         for side in [Side::You, Side::Opponent] {
             register(HudAnchor::Life(side), point(self.life_centre(side)));
+            if floats_visible {
+                let pool = layout.players[side_index(side)].pool;
+                register(HudAnchor::Pool(side), point(window.screen(pool)));
+            }
         }
         if !floats_visible {
             return;
         }
-        for side in [Side::You, Side::Opponent] {
-            let player = layout.players[side_index(side)];
-            register(HudAnchor::Pool(side), point(window.screen(player.pool)));
-        }
-        let middle = if let Some(bands) = layout.bands {
+        let mut middle = Rect {
+            width: window.width,
+            height: window.height,
+            ..Rect::default()
+        };
+        if let Some(bands) = layout.bands {
             for (side, back) in [
                 (Side::You, bands.your_back),
                 (Side::Opponent, bands.opponent_back),
@@ -91,20 +95,9 @@ impl Table {
                     },
                 );
             }
-            Rect {
-                x: 0.0,
-                y: bands.middle.top,
-                width: window.width,
-                height: bands.middle.height,
-            }
-        } else {
-            Rect {
-                x: 0.0,
-                y: 0.0,
-                width: window.width,
-                height: window.height,
-            }
-        };
+            middle.y = bands.middle.top;
+            middle.height = bands.middle.height;
+        }
         register(HudAnchor::Middle, middle);
         register(
             HudAnchor::CombatBanner,

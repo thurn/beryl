@@ -315,6 +315,13 @@
         "line_height": 1,
         "note": "How much of a kind of mana a pool holds, after its symbol: `.mana-pool-entry b`."
       },
+      "FLOATING_MANA": {
+        "font": "OpenSans",
+        "weight": 400,
+        "size": 20,
+        "line_height": 1,
+        "note": "A floating mana symbol is about half the height of the life numeral on desktop."
+      },
       "TITLE": {
         "font": "Serif",
         "weight": 600,
@@ -1105,6 +1112,10 @@
       "STEP": {
         "value": 22,
         "note": "The side of a step stop's icon: `.step-stops`' `--step-size` in `ui/src/design/components/phase-tracker.css`."
+      },
+      "FLOATING_MANA_WIDTH": {
+        "value": 124,
+        "note": "The space left of the phone's life orb at its narrowest supported window. A wider pool wraps its symbols onto another line."
       },
       "POOL_GAP": {
         "value": 6,

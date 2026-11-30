@@ -152,9 +152,6 @@
       "still": false,
       "shows": "card \"Plains\" battlefield.yours.lands interactive tapped moving"
     },
-    "Mana spent from a pool": {
-      "open": "The mana-floating-spent fixture spends floating mana on Leonin Scimitar, and its script streaks the mana from the pool into the spell (step:3.1.0, `just client timeline mana-floating-spent`), but the client draws a streak as light with no element, so no tree line can show it."
-    },
     "A target that moves": {
       "recording": "arrow-target-leaves",
       "at": "step:5.5.0",
@@ -178,12 +175,6 @@
       "at": "step:3.8.0",
       "still": false,
       "shows": "card \"Leonin Scimitar\" battlefield.yours.creatures interactive moving"
-    },
-    "Other numbers": {
-      "recording": "mana-floating",
-      "at": "step:2.3.0",
-      "still": false,
-      "shows": "text \"{C}\""
     },
     "Words: what a card's text would say": {
       "recording": "choice-search",

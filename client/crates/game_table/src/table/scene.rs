@@ -195,8 +195,10 @@ impl Table {
     /// at their pool's anchor on the screen, at the depth and card height of the viewer's hand.
     #[must_use]
     pub fn pool_pose(&self, side: Side) -> Pose {
-        let anchor = self.anchor(side).pool;
-        self.anchor_pose(anchor)
+        let mut pose = self.anchor_pose(self.anchor(side).pool);
+        let inset = kit_base::tokens::type_style::FLOATING_MANA.size;
+        self.camera.move_in_screen(&mut pose, -Vec2::X * inset);
+        pose
     }
 
     /// The centre of the first player counter badge at the HUD's depth.
@@ -213,10 +215,7 @@ impl Table {
     }
 
     fn anchor(&self, side: Side) -> &PlayerAnchor {
-        &self.layout.players[match side {
-            Side::You => 0,
-            Side::Opponent => 1,
-        }]
+        &self.layout.players[super::place::side_index(side)]
     }
 
     /// The pose at `anchor`, a point of the screen in normalized device coordinates.

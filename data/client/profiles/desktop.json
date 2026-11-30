@@ -147,6 +147,7 @@
       },
       "least_row_scale": 0.6,
       "life_clearance": 10,
+      "floating_row_right": 0.35,
       "players": [
         {
           "life": [0.000179, -0.496672],

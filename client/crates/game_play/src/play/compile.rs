@@ -662,6 +662,17 @@ fn effects_of(
                 })
             }
             (Target::Mapped, _) => continue,
+            (_, Subject::Player { player })
+                if matches!(
+                    step.act,
+                    Act::Streak {
+                        stream: Stream::Mana { .. },
+                        ..
+                    }
+                ) =>
+            {
+                kit_frame::frame::EffectTarget::Key(game_table::table::HudAnchor::Pool(player).id())
+            }
             _ => game_table::effect::target(on),
         };
         runs.push(EffectRun {

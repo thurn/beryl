@@ -11,7 +11,7 @@ use serde_json::json;
 use super::number;
 use super::view_predicates::{
     abilities_of, attached_across, candidates, castable_from, changed_token, crowded,
-    emblems_a_side, exiled_by_permanent, knows_opponents_hand, mana_floating, marked_beside_twin,
+    emblems_a_side, exiled_by_permanent, knows_opponents_hand, mana_kinds, marked_beside_twin,
     mine, namesake_candidates, plain_twins, playable_pair, stolen, targets_beside_source, theirs,
     token_beside_card, token_pairs, ways_to_play, x_on_stack,
 };
@@ -111,8 +111,8 @@ pub(crate) enum Condition {
     TokenBesideCard,
     /// A permanent is controlled by the player who doesn't own it.
     Stolen,
-    /// The human has unspent mana (CR 106.4).
-    ManaFloating,
+    /// The human has unspent mana of at least this many kinds (CR 106.4).
+    ManaFloating(usize),
     /// A spell or ability on the stack has an announced X above 0.
     XOnStack,
     /// Each player controls at least this many nonland permanents.
@@ -183,7 +183,7 @@ impl Condition {
     /// "attached across the table", "castable from exile", "castable from the graveyard",
     /// "known card in the opponent's hand", "token twins", "changed token", "token beside its
     /// card", "stolen permanent", "mana floating", "X on the stack", "spell on the stack",
-    /// "emblems a side", "game over", "<card> has <n> <counter kind>" (as the protocol names
+    /// "<n> kinds of mana floating", "emblems a side", "game over", "<card> has <n> <counter kind>" (as the protocol names
     /// counters: "loyalty"), "<n> nonland permanents a side", or "<mark> beside a twin" with the
     /// mark "+1/+1 counters", "damage", "summoning sickness" or "story or time counters".
     /// Specs add "turn <n>", "your turn", "their turn", "decision <kind>", "prompt <purpose> [<part>]",
@@ -216,10 +216,8 @@ impl Condition {
         if let Some(has) = Condition::parse_has(text) {
             return has;
         }
-        if let Some(n) = text.strip_suffix(" candidates")
-            && let Ok(n) = n.parse()
-        {
-            return Ok(Condition::Candidates(n));
+        if let Some(count) = Condition::parse_quantity(text) {
+            return count;
         }
         let condition = match text {
             "your turn" => Condition::YourTurn(true),
@@ -250,7 +248,7 @@ impl Condition {
             "changed token" => Condition::ChangedToken,
             "token beside its card" => Condition::TokenBesideCard,
             "stolen permanent" => Condition::Stolen,
-            "mana floating" => Condition::ManaFloating,
+            "mana floating" => Condition::ManaFloating(1),
             "X on the stack" => Condition::XOnStack,
             "namesake candidates" => Condition::NamesakeCandidates,
             "spell on the stack" => Condition::SpellOnStack,
@@ -297,6 +295,15 @@ impl Condition {
             return Err(format!("{text:?}: no such condition"));
         };
         Ok(condition)
+    }
+
+    /// Conditions written as a number followed by what the fixture counts.
+    fn parse_quantity(text: &str) -> Option<Result<Condition, String>> {
+        if let Some(n) = text.strip_suffix(" kinds of mana floating") {
+            return Some(number(text, n).map(Condition::ManaFloating));
+        }
+        let n = text.strip_suffix(" candidates")?.parse().ok()?;
+        Some(Ok(Condition::Candidates(n)))
     }
 
     /// "<card> has <n> <counter kind>", if `text` says that.
@@ -404,7 +411,7 @@ impl Condition {
             Condition::ChangedToken => changed_token(view),
             Condition::TokenBesideCard => token_beside_card(view),
             Condition::Stolen => stolen(view),
-            Condition::ManaFloating => mana_floating(view),
+            Condition::ManaFloating(n) => mana_kinds(view) >= *n,
             Condition::XOnStack => x_on_stack(view),
             Condition::Crowded(n) => crowded(view, *n),
             Condition::SpellOnStack => matches!(view.stack.last(), Some(StackItem::Spell { .. })),

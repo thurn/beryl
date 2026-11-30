@@ -431,8 +431,8 @@ fn a_card_flares_as_it_arrives_on_the_stack_and_puffs_as_it_leaves() {
 }
 
 /// Mana bursts out of its source as it leaves and flares on what it pays for as it lands, and
-/// damage glows where it leaves and strikes where it lands; a player's pool is no card to burst
-/// from, and mana from nowhere has no source.
+/// damage glows where it leaves and strikes where it lands. A pool can be either end of a
+/// mana streak. Mana from nowhere has no source burst.
 #[test]
 fn a_streak_bursts_where_it_leaves_and_flares_where_it_lands() {
     let names = |act: &Act| -> Vec<(String, Edge, Option<Subject>)> {
@@ -465,13 +465,20 @@ fn a_streak_bursts_where_it_leaves_and_flares_where_it_lands() {
             ("impact".to_owned(), Edge::End, Some(player(Side::Opponent))),
         ]
     );
-    for spent in [
-        streak(Some(player(Side::You)), object(2), mana()),
-        streak(None, object(2), mana()),
-    ] {
-        let names: Vec<_> = effects(&spent).into_iter().map(|e| e.0).collect();
-        assert_eq!(names, ["mana-hit"]);
+    let pool = player(Side::You);
+    for (from, to) in [(pool, object(2)), (object(1), pool)] {
+        assert_eq!(
+            names(&streak(Some(from), to, mana())),
+            [
+                ("mana-birth".to_owned(), Edge::Start, Some(from)),
+                ("mana-hit".to_owned(), Edge::End, Some(to)),
+            ]
+        );
     }
+    assert_eq!(
+        names(&streak(None, object(2), mana())),
+        [("mana-hit".to_owned(), Edge::End, Some(object(2)))]
+    );
 }
 
 /// A land played is quicker than a spell, as Arena's (data/arena-motion.json, fly), and lands

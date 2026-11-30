@@ -357,8 +357,14 @@ fn mana_counts_in_a_pool_and_streaks_out_of_it() {
     let [first, second] = steps(MANA_DRAIN, "pool");
     assert_eq!(first, lines(&[(7, "count you pool CCC <- a1")]));
     assert_eq!(second, lines(&[(7, "count opponent pool CCC <- a1")]));
-    // No scenario casts a spell with floating mana, so the view before a cast is given one
-    // blue mana in the caster's pool, which the view after the cast no longer has.
+    let [first, second] = steps(MANA_DRAIN, "streak a1 >");
+    assert_eq!(first, lines(&[(7, "streak a1 > you colorless 3 <- a1")]));
+    assert_eq!(
+        second,
+        lines(&[(7, "streak a1 > opponent colorless 3 <- a1")]),
+    );
+    // Give the caster blue mana in the view before a cast to exercise a payment that mixes
+    // a pool with freshly tapped lands.
     let floating = |n: usize, seat: u8, view: &mut beryl_session::protocol::PlayerView| {
         if n == 1 {
             let caster = if seat == 0 {

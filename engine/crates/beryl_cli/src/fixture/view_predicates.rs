@@ -116,8 +116,8 @@ pub(super) fn emblems_a_side(view: &PlayerView) -> bool {
     !view.players.you.emblems.is_empty() && !view.players.opponent.emblems.is_empty()
 }
 
-/// Whether the human has unspent mana (CR 106.4).
-pub(super) fn mana_floating(view: &PlayerView) -> bool {
+/// How many kinds of unspent mana the human has (CR 106.4).
+pub(super) fn mana_kinds(view: &PlayerView) -> usize {
     let pool = view.players.you.mana;
     [
         pool.white,
@@ -128,7 +128,8 @@ pub(super) fn mana_floating(view: &PlayerView) -> bool {
         pool.colorless,
     ]
     .iter()
-    .any(|&n| n > 0)
+    .filter(|&&n| n > 0)
+    .count()
 }
 
 /// Whether a spell or ability on the stack was announced with X above 0.
