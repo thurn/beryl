@@ -120,6 +120,13 @@
       "Emergent Growth: target creature gets +5/+5 until end of turn [-and-] {+. it+} must be blocked this turn if able ."
     ]
   },
+  "Guide of Souls": {
+    "reason": "escalated",
+    "note": "The attack ability needs a target filter for a creature currently attacking, as recorded in data/card-escalations.json.",
+    "diff": [
+      "Guide of Souls: [-whenever you attack , you may pay {E} {E} {E} . when you do , put two +1/+1 counters and a flying counter on target attacking creature . it becomes an Angel in addition to its other types .-]"
+    ]
+  },
   "Gathan Raiders": {
     "reason": "wording",
     "note": "Hellbent is an ability word with no rules meaning. The renderer puts the hand-size condition before the same +2/+2 bonus.",
