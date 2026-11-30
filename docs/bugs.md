@@ -6,6 +6,13 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **Players could not activate an ability by discarding a chosen hand card or
+  exiling cards from their graveyard.** The card table rejected both costs on
+  abilities even though the shared payment steps could choose and move the
+  cards. The table now admits both costs. Rules tests check which cards can pay
+  and where they go. The session test cancels an activation while its payment is
+  pending and checks that the cards and replay return to the original priority.
+
 - **A mana payability check could lose units above its bucket's capacity.** The
   solver clamped a bucket on the assumption that every generic cost fit in a
   byte. It now checks the plain supply bound against the layout capacities and

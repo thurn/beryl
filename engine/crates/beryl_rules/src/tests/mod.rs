@@ -10,6 +10,7 @@
 
 mod abilities_away;
 mod ability_removal;
+mod activation_costs;
 mod amass;
 mod any_target;
 mod banned;

@@ -295,3 +295,102 @@ fn exile_cost_picker_follows_mana_and_cancel_restores_payment() {
         assert!(!deciding(&again).unwrap().cancellable);
     }
 }
+
+#[test]
+fn cancelling_an_activation_restores_the_cards_available_to_pay_it() {
+    use beryl_card::definition::card;
+    use beryl_card::effect::build::{gain_life, you};
+    use beryl_card::{Ability, CardDef, Cost, CostPart, Face, Filter, Types, Zone};
+    use beryl_engine::CardTable;
+    use beryl_search::Budget;
+    use beryl_session::Prepared;
+
+    const OUTLET_NAME: &str = "Test Card Outlet";
+    const LAND_NAME: &str = "Test Land";
+    static OUTLET: CardDef = card(
+        OUTLET_NAME,
+        &[Face {
+            types: Types::ARTIFACT,
+            abilities: &[
+                Ability::activated(Cost::part(&CostPart::discard(Filter::Any)))
+                    .effect(&gain_life(you(), 1)),
+                Ability::activated(Cost::part(&CostPart::exile(
+                    3,
+                    Zone::Graveyard,
+                    Filter::Any,
+                )))
+                .effect(&gain_life(you(), 2)),
+            ],
+            ..Face::EMPTY
+        }],
+    );
+    static LAND: CardDef = card(
+        LAND_NAME,
+        &[Face {
+            types: Types::LAND,
+            ..Face::EMPTY
+        }],
+    );
+    static CARDS: CardTable = CardTable::new(&[&OUTLET, &LAND]);
+
+    const SETUP: Scenario = Scenario::new("choosing cards to pay for an ability")
+        .battlefield(P0, &[OUTLET_NAME])
+        .hand(P0, &[LAND_NAME, OUTLET_NAME])
+        .graveyard(P0, &[LAND_NAME, OUTLET_NAME, LAND_NAME, OUTLET_NAME])
+        .library(P0, &[LAND_NAME; 10])
+        .library(P1, &[LAND_NAME; 10]);
+    let (table, state) = beryl_scenario::position(&CARDS, &SETUP).unwrap();
+    let random = beryl_search::agent("random").unwrap();
+    let mut game = Game::prepared(
+        Prepared {
+            opponent: (random.new)(&table, 1, Budget::DEFAULT),
+            stand_in: (random.new)(&table, 2, Budget::DEFAULT),
+            scripted: false,
+            hand_over: None,
+            table,
+            state,
+            human: Seat::P0,
+            stops: StopsSetting::EXACT,
+        },
+        SESSION,
+    );
+    let mut before = to_human(&mut game);
+    let state = *game.state();
+    let log = game.replay().log.clone();
+    for (ability, purpose) in [(0, Purpose::Discard), (1, Purpose::ExileCost)] {
+        let activate = deciding(&before)
+            .unwrap()
+            .candidates
+            .iter()
+            .position(
+                |c| matches!(c.option, Candidate::Activate { ability: n, .. } if n == ability),
+            )
+            .unwrap();
+        let mut choosing = answer(&mut game, &before, activate);
+        if purpose == Purpose::ExileCost {
+            assert!(deciding(&choosing).unwrap().prompt.is(purpose));
+            // With four cards for three picks, choosing the oldest still leaves a choice.
+            let oldest = choosing.players.you.graveyard[0];
+            let pick = deciding(&choosing)
+                .unwrap()
+                .candidates
+                .iter()
+                .position(|c| c.option == Candidate::Object { slot: oldest })
+                .unwrap();
+            choosing = answer(&mut game, &choosing, pick);
+        }
+        let picker = deciding(&choosing).unwrap();
+        assert!(
+            picker.prompt.is(purpose),
+            "expected {purpose:?}, got {picker:?}"
+        );
+        assert!(picker.cancellable);
+        let restored = game.cancel().unwrap();
+        assert_eq!(*game.state(), state);
+        assert_eq!(game.replay().log, log);
+        assert_eq!(restored.objects, before.objects);
+        assert_eq!(restored.stack, before.stack);
+        assert_eq!(deciding(&restored).unwrap().kind, Kind::Priority);
+        before = restored;
+    }
+}

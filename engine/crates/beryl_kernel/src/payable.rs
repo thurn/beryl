@@ -35,8 +35,8 @@ pub enum Unpayable {
 }
 
 /// Whether the engine pays this part of an activation cost: something done to the ability's
-/// source, a loyalty cost, a payment of life, or tapping permanents measured by their total power or by the
-/// generic mana they pay.
+/// source, a loyalty cost, a payment of life or counters, tapping chosen permanents, or
+/// discarding or exiling a counted selection of cards.
 pub fn pays_for_ability(part: &CostPart) -> bool {
     match *part {
         CostPart::This(
@@ -47,15 +47,31 @@ pub fn pays_for_ability(part: &CostPart) -> bool {
         )
         | CostPart::Loyalty(_)
         | CostPart::Life(_)
-        | CostPart::PayCounters(..) => true,
-        CostPart::Chosen(CostAction::Tap, chosen) => matches!(
-            chosen,
+        | CostPart::PayCounters(..)
+        | CostPart::Chosen(
+            CostAction::Tap,
             Chosen {
                 zone: Zone::Battlefield,
                 measure: Measure::TotalPower(_) | Measure::ForGeneric(_),
                 ..
-            }
-        ),
+            },
+        )
+        | CostPart::Chosen(
+            CostAction::Discard,
+            Chosen {
+                zone: Zone::Hand,
+                measure: Measure::Count(_),
+                ..
+            },
+        )
+        | CostPart::Chosen(
+            CostAction::Exile,
+            Chosen {
+                zone: Zone::Graveyard,
+                measure: Measure::Count(_),
+                ..
+            },
+        ) => true,
         CostPart::This(_) | CostPart::Chosen(..) | CostPart::OneOf(_) | CostPart::DiscardHand => {
             false
         }
@@ -607,8 +623,7 @@ mod tests {
         );
     }
 
-    /// A part an ability pays is not one a spell pays, and the other way about: each is paid
-    /// in its own place among the casting steps.
+    /// Spells and abilities share some cost parts and each supports some of its own.
     #[test]
     fn a_spell_and_an_ability_each_pay_their_own_parts() {
         let exile = CostPart::exile(1, Zone::Hand, Filter::Any);
@@ -616,8 +631,13 @@ mod tests {
         for part in [CostPart::TAP, CostPart::crew(2), CostPart::Loyalty(1)] {
             assert!(pays_for_ability(&part) && !pays_for_spell(&part));
         }
-        // Life is paid in either place.
-        assert!(pays_for_ability(&CostPart::Life(1)) && pays_for_spell(&CostPart::Life(1)));
+        for part in [
+            CostPart::Life(1),
+            CostPart::discard(Filter::Any),
+            CostPart::exile(3, Zone::Graveyard, Filter::Any),
+        ] {
+            assert!(pays_for_ability(&part) && pays_for_spell(&part));
+        }
         // Only its source is exiled or revealed by no code, and only cards are exiled.
         assert!(!pays_for_ability(&CostPart::This(CostAction::Exile)));
         assert!(!pays_for_spell(&CostPart::exile(
