@@ -171,7 +171,8 @@ fn it_renders_as_a_sentence_of_the_ability_that_makes_it() {
     let text = beryl_card::render::render(&URN);
     assert!(
         text.contains(
-            "{T}: Exile target card. When a creature card is exiled this way, put a +1/+1 counter on target creature you control."
+            "{T}: Exile target card from a graveyard. When a creature card is exiled this way, \
+             put a +1/+1 counter on target creature you control."
         ),
         "{text}"
     );

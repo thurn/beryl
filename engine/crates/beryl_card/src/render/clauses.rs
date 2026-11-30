@@ -7,6 +7,7 @@ use super::filters::Kind;
 use crate::cost::Cost;
 use crate::effect::{Amount, Condition, Effect, ExileMatch, LibraryPosition, Objects, Players};
 use crate::ids::Zone;
+use crate::target::TargetKind;
 use crate::trigger::{Subject, Trigger};
 
 impl Ctx {
@@ -561,17 +562,21 @@ impl Ctx {
         }
     }
 
-    /// Objects an instruction takes from where they are: a target card in your own
-    /// graveyard is "target creature card from your graveyard", as in "exile target instant
-    /// card from your graveyard" or "you may cast target sorcery card from your graveyard".
+    /// Objects an instruction takes from where they are, as in "exile target creature card
+    /// from a graveyard" or "you may cast target sorcery card from your graveyard".
     pub(super) fn taken_from(&mut self, objects: Objects) -> String {
         let own = self.own_graveyard_target(objects);
-        let said = self.objects(objects);
+        let first_graveyard_target = matches!(objects, Objects::Target(spec) if
+            self.mentioned.get(spec.index()) == Some(&false)
+                && self.targets.get(spec.index()).is_some_and(|t| t.kind == TargetKind::GraveyardCard));
+        let mut said = self.objects(objects);
         if own {
-            said.replacen(" in your graveyard", " from your graveyard", 1)
-        } else {
-            said
+            return said.replacen(" in your graveyard", " from your graveyard", 1);
         }
+        if first_graveyard_target && !said.ends_with(" graveyard") {
+            said.push_str(" from a graveyard");
+        }
+        said
     }
 
     /// "Draw two cards", "target player mills two cards".

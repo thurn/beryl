@@ -1029,6 +1029,23 @@
       ]
     }
   ],
+  "Deathrite Shaman": [
+    {
+      "published_at": "2016-06-08",
+      "hash": "9d036eda00e0",
+      "scenario": [
+        "Removing the targeted land in response prevents the mana choice"
+      ]
+    },
+    {
+      "published_at": "2016-06-08",
+      "hash": "fb0457d87b38",
+      "scenario": [
+        "Choose a mana color after exiling an opponent's land card",
+        "Removing the targeted land in response prevents the mana choice"
+      ]
+    }
+  ],
   "Delver of Secrets // Insectile Aberration": [
     {
       "published_at": "2011-09-22",
