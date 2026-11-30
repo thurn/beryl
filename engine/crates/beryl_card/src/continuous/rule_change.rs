@@ -132,6 +132,19 @@ pub enum Governed {
     ///
     /// [CR 509.1c]: https://yawgatog.com/resources/magic-rules/#R5091c
     MustBeBlocked(Objects),
+    /// These attackers can be left unblocked or blocked by at least this many creatures
+    /// ([CR 509.1b]). Made with [`When::AsUsual`].
+    ///
+    /// [CR 509.1b]: https://yawgatog.com/resources/magic-rules/#R5091b
+    BlockedByAtLeast { attackers: Objects, blockers: u8 },
+    /// These blockers can block only attackers accepted by the filter ([CR 509.1b]).
+    /// Made with [`When::AsUsual`].
+    ///
+    /// [CR 509.1b]: https://yawgatog.com/resources/magic-rules/#R5091b
+    BlocksOnly {
+        blockers: Objects,
+        attackers: &'static Filter,
+    },
     /// "[Objects] attacks each combat if able": a requirement of each of these creatures
     /// ([CR 508.1d]): "The active player checks each creature they control to see whether
     /// it's affected by any requirements (effects that say a creature attacks if able, or
@@ -194,6 +207,12 @@ impl Governed {
             | Governed::Counter(objects)
             | Governed::MustBlock(objects)
             | Governed::MustBeBlocked(objects)
+            | Governed::BlockedByAtLeast {
+                attackers: objects, ..
+            }
+            | Governed::BlocksOnly {
+                blockers: objects, ..
+            }
             | Governed::MustAttack(objects)
             | Governed::Alone {
                 creatures: objects, ..
@@ -384,25 +403,12 @@ impl RuleChange {
                 }
             }
             (Governed::PreventDamage, _) => "unable to prevent damage".to_owned(),
-            (Governed::Player(changes), _) => {
-                if changes == PlayerRules::NO_MAXIMUM_HAND_SIZE {
-                    return "with no maximum hand size".to_owned();
-                }
-                let life = changes.contains(PlayerRules::LIFE_CANT_CHANGE);
-                let protection = changes.contains(PlayerRules::PROTECTION_FROM_EVERYTHING);
-                match (life, protection) {
-                    (true, true) => {
-                        "with a life total that can't change and protection from everything"
-                    }
-                    (true, false) => "with a life total that can't change",
-                    (false, true) => "with protection from everything",
-                    (false, false) => "with no change to themselves",
-                }
-                .to_owned()
-            }
+            (Governed::Player(changes), _) => player_words(changes).to_owned(),
             (
                 what @ (Governed::MustBlock(_)
                 | Governed::MustBeBlocked(_)
+                | Governed::BlockedByAtLeast { .. }
+                | Governed::BlocksOnly { .. }
                 | Governed::MustAttack(_)
                 | Governed::Alone { .. }
                 | Governed::CombatLimit { .. }
@@ -422,6 +428,21 @@ impl RuleChange {
     }
 }
 
+/// [`RuleChange::words`] of the rules that apply to the player directly.
+fn player_words(changes: PlayerRules) -> &'static str {
+    if changes == PlayerRules::NO_MAXIMUM_HAND_SIZE {
+        return "with no maximum hand size";
+    }
+    let life = changes.contains(PlayerRules::LIFE_CANT_CHANGE);
+    let protection = changes.contains(PlayerRules::PROTECTION_FROM_EVERYTHING);
+    match (life, protection) {
+        (true, true) => "with a life total that can't change and protection from everything",
+        (true, false) => "with a life total that can't change",
+        (false, true) => "with protection from everything",
+        (false, false) => "with no change to themselves",
+    }
+}
+
 /// [`RuleChange::words`] of a combat requirement, restriction or cost to attack.
 fn combat_words(what: Governed) -> String {
     match what {
@@ -429,6 +450,12 @@ fn combat_words(what: Governed) -> String {
             "with creatures that all creatures able to block must block".to_owned()
         }
         Governed::MustBeBlocked(_) => "with creatures that must be blocked if able".to_owned(),
+        Governed::BlockedByAtLeast { blockers, .. } => {
+            format!("with creatures that can't be blocked by fewer than {blockers} creatures")
+        }
+        Governed::BlocksOnly { .. } => {
+            "with creatures restricted in what they can block".to_owned()
+        }
         Governed::MustAttack(_) => "with creatures that attack each combat if able".to_owned(),
         Governed::Alone { .. } => "with creatures that can't attack or block alone".to_owned(),
         Governed::CombatLimit {
@@ -482,6 +509,7 @@ fn spells(filter: Filter) -> &'static str {
         | Filter::ManaValueAtMost(_)
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
+        | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::Not(_)
         | Filter::All(_)

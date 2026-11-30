@@ -98,6 +98,8 @@ impl Ctx {
             }
             Governed::MustBlock(_)
             | Governed::MustBeBlocked(_)
+            | Governed::BlockedByAtLeast { .. }
+            | Governed::BlocksOnly { .. }
             | Governed::MustAttack(_)
             | Governed::Alone { .. }
             | Governed::CombatLimit { .. }
@@ -128,6 +130,22 @@ impl Ctx {
             Governed::MustBeBlocked(objects) => {
                 let attackers = self.objects(objects);
                 format!("{attackers} must be blocked if able")
+            }
+            Governed::BlockedByAtLeast {
+                attackers,
+                blockers,
+            } => {
+                let attackers = self.objects(attackers);
+                let blockers = number(blockers);
+                format!("{attackers} can't be blocked except by {blockers} or more creatures")
+            }
+            Governed::BlocksOnly {
+                blockers,
+                attackers,
+            } => {
+                let blockers = self.objects(blockers);
+                let attackers = self.creatures_matching(*attackers);
+                format!("{blockers} can block only {attackers}")
             }
             Governed::MustAttack(objects) => {
                 let verb = if self.is_plural(objects) {

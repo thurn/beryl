@@ -117,6 +117,7 @@ impl Evaluate for Filter {
                     },
                 }
             }
+            Filter::Keywords(keywords) => s.keywords(t, slot).contains(keywords),
             Filter::ColorWords(colors) => match derived() {
                 Some(d) => d.colors,
                 None => elsewhere().map_or_else(|| face().colors, |c| c.colors),
@@ -198,6 +199,7 @@ fn combined<L: Layout>(
         | Filter::ManaValueAtMost(_)
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
+        | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::InZone(_) => filter.matches_x(s, t, slot, you, words, x),
     }
@@ -241,6 +243,7 @@ pub(crate) fn passes_so_far<L: Layout>(
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
         | Filter::ManaValueAtMostX
+        | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::PowerAtMost(_)
         | Filter::InZone(_) => filter.matches(s, t, slot, you, words),
@@ -308,6 +311,10 @@ fn matches_printed(
             front.subtypes.read(&Words::NONE).contains(subtype)
                 || back.is_some_and(|f| f.subtypes.read(&Words::NONE).contains(subtype))
         }
+        Filter::Keywords(keywords) => front
+            .keywords
+            .union(back.map_or(beryl_card::Keywords::NONE, |f| f.keywords))
+            .contains(keywords),
         Filter::ColorWords(colors) => {
             let colors = colors.read(words);
             front.colors.intersects(colors) || back.is_some_and(|f| f.colors.intersects(colors))

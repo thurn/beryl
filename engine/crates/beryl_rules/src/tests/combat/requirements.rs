@@ -1,14 +1,16 @@
 //! Seeded differential tests of combat requirements and restrictions against the independent
 //! enumerating reference (`crate::reference::verify_all_paths`), plus banding interaction.
 
-use super::Game;
+use super::{Game, options, stop_at};
 use crate::card::{Ability, CardDef, Face, Keywords, Objects, Players, RuleChange, Types};
+use crate::combat;
 use crate::reference::verify_all_paths;
+use crate::state::Pending;
 use crate::{
-    Candidates, CardTable, Choice, DecisionKind, Decklist, GameTable, Opt, Replay, Step, apply,
-    next,
+    Candidates, CardTable, Choice, DecisionKind, Decklist, GameTable, Opt, Replay, Step, TurnStep,
+    apply, next,
 };
-use beryl_card::{Governed, When};
+use beryl_card::{Filter, Governed, When};
 use beryl_kernel::format::Format;
 
 macro_rules! rule_card {
@@ -37,6 +39,22 @@ static MUST_BLOCK: RuleChange = RuleChange {
 static MUST_BE_BLOCKED: RuleChange = RuleChange {
     players: Players::You,
     what: Governed::MustBeBlocked(Objects::This),
+    when: When::AsUsual,
+};
+static NEEDS_THREE_BLOCKERS: RuleChange = RuleChange {
+    players: Players::You,
+    what: Governed::BlockedByAtLeast {
+        attackers: Objects::This,
+        blockers: 3,
+    },
+    when: When::AsUsual,
+};
+static BLOCKS_FLIERS: RuleChange = RuleChange {
+    players: Players::You,
+    what: Governed::BlocksOnly {
+        blockers: Objects::This,
+        attackers: &Filter::Keywords(Keywords::FLYING),
+    },
     when: When::AsUsual,
 };
 static MUST_ATTACK: RuleChange = RuleChange {
@@ -97,6 +115,27 @@ static CANT_ATTACK_RULE: RuleChange = RuleChange {
 };
 
 rule_card!(VANILLA, "Vanilla", Keywords::NONE, &[]);
+rule_card!(
+    THREE,
+    "Three",
+    Keywords::MENACE,
+    &[Ability::rule_change(&NEEDS_THREE_BLOCKERS)]
+);
+rule_card!(
+    THREE_PREY,
+    "ThreePrey",
+    Keywords::NONE,
+    &[
+        Ability::rule_change(&NEEDS_THREE_BLOCKERS),
+        Ability::rule_change(&MUST_BE_BLOCKED),
+    ]
+);
+rule_card!(
+    FLIER_GUARD,
+    "FlierGuard",
+    Keywords::REACH,
+    &[Ability::rule_change(&BLOCKS_FLIERS)]
+);
 rule_card!(FLIER, "Flier", Keywords::FLYING, &[]);
 rule_card!(REACH, "Reach", Keywords::REACH, &[]);
 rule_card!(MENACE, "Menace", Keywords::MENACE, &[]);
@@ -210,6 +249,9 @@ static ARBITER_BLK2: CardDef = CardDef {
 
 const POOL: &[&CardDef] = &[
     &VANILLA,
+    &THREE,
+    &THREE_PREY,
+    &FLIER_GUARD,
     &FLIER,
     &REACH,
     &MENACE,
@@ -457,4 +499,83 @@ fn banding_spread_block_does_not_satisfy_lure() {
             Step::Over(o) => panic!("unexpected game over before BlockTarget: {o:?}"),
         }
     }
+}
+
+/// Stops after declaring the given attackers. Ask for blockers directly so the
+/// test can inspect a declaration even when the engine would elide a forced pick.
+fn ask_for_blocks(g: &mut Game, attackers: &[crate::ids::Slot]) {
+    g.pass_to_combat();
+    for &attacker in attackers {
+        g.pick(DecisionKind::Attacker, Opt::attack(attacker));
+    }
+    stop_at(g, TurnStep::DeclareAttackers);
+    g.s.ask(Pending::DeclareBlockers { blocker: None });
+}
+
+#[test]
+fn three_blocker_minimum_applies_before_maximizing_requirements() {
+    let deck: &Decklist = &[
+        (1, "Three"),
+        (1, "ThreePrey"),
+        (1, "Guard"),
+        (12, "Vanilla"),
+    ];
+    for (name, required) in [("Three", false), ("ThreePrey", true)] {
+        for count in [2, 3] {
+            let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [deck, deck]).unwrap();
+            let mut g = Game::with_table(t, 1);
+            let attacker = g.put(g.attacker, name);
+            g.put(g.defender(), "Guard");
+            for _ in 1..count {
+                g.put(g.defender(), "Vanilla");
+            }
+            ask_for_blocks(&mut g, &[attacker]);
+            verify_all_paths(&g.s, &g.t);
+
+            let first = options(&combat::block_decision(&g.s, &g.t, None).unwrap());
+            if count == 2 {
+                assert_eq!(first, [Opt::Done]);
+                continue;
+            }
+            assert_eq!(first.contains(&Opt::Done), !required);
+            for placed in 1..=count {
+                let blocker = options(&combat::block_decision(&g.s, &g.t, None).unwrap())
+                    .into_iter()
+                    .find(|opt| matches!(opt, Opt::Block(_)))
+                    .expect("a blocker that can complete the group of three");
+                combat::choose_blocker(&mut g.s, &g.t, &mut g.x.events, blocker).unwrap();
+                combat::block_attacker(&mut g.s, &g.t, attacker).unwrap();
+                let picks = options(&combat::block_decision(&g.s, &g.t, None).unwrap());
+                assert_eq!(picks.contains(&Opt::Done), placed == count);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_blocker_restricted_to_fliers_cannot_block_a_ground_attacker() {
+    let deck: &Decklist = &[(1, "FlierGuard"), (1, "Flier"), (12, "Vanilla")];
+    let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [deck, deck]).unwrap();
+    let mut g = Game::with_table(t.clone(), 1);
+    let ground = g.put(g.attacker, "Vanilla");
+    g.put(g.defender(), "FlierGuard");
+    ask_for_blocks(&mut g, &[ground]);
+    verify_all_paths(&g.s, &g.t);
+    let picks = options(&combat::block_decision(&g.s, &g.t, None).unwrap());
+    assert_eq!(picks, [Opt::Done]);
+
+    let mut g = Game::with_table(t, 1);
+    let ground = g.put(g.attacker, "Vanilla");
+    let flier = g.put(g.attacker, "Flier");
+    let guard = g.put(g.defender(), "FlierGuard");
+    ask_for_blocks(&mut g, &[ground, flier]);
+    verify_all_paths(&g.s, &g.t);
+    let picks = options(&combat::block_decision(&g.s, &g.t, None).unwrap());
+    assert_eq!(picks, [Opt::Done, Opt::Block(guard)]);
+    let aim = combat::block_decision(&g.s, &g.t, Some(guard)).unwrap();
+    let Candidates::Objects(targets) = aim.candidates else {
+        panic!("expected block targets");
+    };
+    assert_eq!(targets.count(), 1);
+    assert!(targets.contains(flier));
 }

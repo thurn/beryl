@@ -480,6 +480,7 @@ fn without_you(filter: Filter) -> Option<Filter> {
         | Filter::ManaValueAtMost(_)
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
+        | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::Not(_)
         | Filter::All(_)

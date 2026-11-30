@@ -13,6 +13,7 @@
 use beryl_card::{Governed, ManaCost};
 
 use super::rule_change::{maker_of, object_rules, own_condition_holds};
+use crate::filter::Evaluate;
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::Layout;
@@ -73,6 +74,36 @@ fn combat_rules_in_force<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) 
     made_by(slot, beryl_card::Objects::This)
         .union(attached)
         .union(started)
+}
+
+/// Whether each blocking restriction on `blocker` allows it to block `attacker`
+/// (see [CR 509.1b]): "If any restrictions are being disobeyed, the declaration of
+/// blockers is illegal." Each rule's filter is read against the attacker's current
+/// characteristics. The card table accepts filters that use the blocker's words
+/// or controller only when the rule comes from the blocker's own static ability.
+///
+/// [CR 509.1b]: https://yawgatog.com/resources/magic-rules/#R5091b
+#[cold]
+#[inline(never)]
+pub(crate) fn blocks_only_allows<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    blocker: L::Slot,
+    attacker: L::Slot,
+) -> bool {
+    let of_kind = t.rules_of(RuleKind::BlocksOnly);
+    if of_kind.is_empty() {
+        return true;
+    }
+    combat_rules_on(s, t, blocker)
+        .common(of_kind)
+        .iter()
+        .all(|id| {
+            let Governed::BlocksOnly { attackers, .. } = t.rule(id).what else {
+                unreachable!("a rule restricting a blocker's attackers");
+            };
+            attackers.matches(s, t, attacker, s.controller(blocker), &s.words_of(blocker))
+        })
 }
 
 /// The combat rules in force for `player` ([`RuleKind::CombatLimit`] and

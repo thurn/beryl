@@ -235,6 +235,16 @@ pub enum RuleKind {
     ///
     /// [CR 508.1h]: https://yawgatog.com/resources/magic-rules/#R5081h
     AttackCost,
+    /// A blocked attacker must have at least the required number of blockers
+    /// (see [CR 509.1b]): "If any restrictions are being disobeyed, the declaration of
+    /// blockers is illegal."
+    ///
+    /// [CR 509.1b]: https://yawgatog.com/resources/magic-rules/#R5091b
+    BlockedByAtLeast,
+    /// Each attacker assigned to this blocker must pass its filter (see [CR 509.1b]).
+    ///
+    /// [CR 509.1b]: https://yawgatog.com/resources/magic-rules/#R5091b
+    BlocksOnly,
 }
 
 impl RuleKind {
@@ -242,7 +252,7 @@ impl RuleKind {
         self as usize
     }
 
-    const COUNT: usize = Self::AttackCost as usize + 1;
+    const COUNT: usize = Self::BlocksOnly as usize + 1;
 
     /// The kind of change `rule` is, or the part of it no code reads.
     pub fn of(rule: &RuleChange) -> Result<RuleKind, Unchecked> {
@@ -321,6 +331,8 @@ impl RuleKind {
             (
                 Governed::MustBlock(_)
                 | Governed::MustBeBlocked(_)
+                | Governed::BlockedByAtLeast { .. }
+                | Governed::BlocksOnly { .. }
                 | Governed::MustAttack(_)
                 | Governed::Alone { .. }
                 | Governed::CombatLimit { .. }
@@ -390,6 +402,8 @@ impl RuleKind {
             self,
             RuleKind::MustBlock
                 | RuleKind::MustBeBlocked
+                | RuleKind::BlockedByAtLeast
+                | RuleKind::BlocksOnly
                 | RuleKind::MustAttack
                 | RuleKind::Alone
                 | RuleKind::CombatLimit
@@ -400,9 +414,11 @@ impl RuleKind {
     /// The combat kinds asked of the creature they are about ([`RuleKind::is_combat`]): the
     /// only kinds asked of a permanent that a resolving effect may start about one, as an
     /// Effects entry on it.
-    pub const OF_A_CREATURE_IN_COMBAT: [RuleKind; 4] = [
+    pub const OF_A_CREATURE_IN_COMBAT: [RuleKind; 6] = [
         RuleKind::MustBlock,
         RuleKind::MustBeBlocked,
+        RuleKind::BlockedByAtLeast,
+        RuleKind::BlocksOnly,
         RuleKind::MustAttack,
         RuleKind::Alone,
     ];
@@ -454,6 +470,13 @@ fn of_combat(rule: &RuleChange) -> Result<RuleKind, Unchecked> {
         // Of the creature with the ability, or of the creature an effect names as it
         // resolves: the card table refuses a static ability about another ([`named_by`]).
         Governed::MustBeBlocked(_) => for_controller(rule, RuleKind::MustBeBlocked),
+        Governed::BlockedByAtLeast { .. } => for_controller(rule, RuleKind::BlockedByAtLeast),
+        Governed::BlocksOnly { attackers, .. } => {
+            if attackers.needs_a_resolution() || attackers.reads_source_power() {
+                return Err(Unchecked::Filter);
+            }
+            for_controller(rule, RuleKind::BlocksOnly)
+        }
         Governed::MustAttack(Objects::This) => for_controller(rule, RuleKind::MustAttack),
         Governed::Alone {
             attack,
@@ -521,6 +544,7 @@ fn of_a_spells_characteristics(filter: Filter) -> bool {
         | Filter::Token
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
+        | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::InZone(_) => false,
         Filter::Not(filter) => of_a_spells_characteristics(*filter),
@@ -693,6 +717,16 @@ fn named_by(ability: &Ability, rules: &mut RuleChanges) -> Result<Replaces, Unch
     let kind = RuleKind::of(rule)?;
     let of_players = kind.of_players();
     let is_static = ability.kind() == AbilityKind::Static;
+    // Only the static ability of the blocker itself keeps its reader on the blocker.
+    if let Governed::BlocksOnly {
+        blockers,
+        attackers,
+    } = rule.what
+        && !(is_static && blockers == Objects::This)
+        && reads_block_rule_source(*attackers)
+    {
+        return Err(Unchecked::Filter);
+    }
     match (is_static, of_players) {
         (true, true) if ability.condition().is_some() => Err(Unchecked::Condition),
         // A resolved effect has no permanent whose chosen value it could read.
@@ -720,64 +754,37 @@ fn named_by(ability: &Ability, rules: &mut RuleChanges) -> Result<Replaces, Unch
     }
 }
 
-/// Three rule changes and a card that names them, for the crate's tests.
-#[cfg(test)]
-pub(crate) mod fixtures {
-    use beryl_card::{
-        Ability, CardDef, Condition, Face, Filter, Governed, Objects, Players, RuleChange, Types,
-        When,
-    };
-
-    use crate::format::Format;
-    use crate::table::{CardTable, GameTable};
-
-    /// "You may cast sorcery spells as though they had flash."
-    pub(crate) static FLASH: RuleChange = RuleChange {
-        players: Players::You,
-        what: Governed::CastSpells(Filter::Types(Types::SORCERY)),
-        when: When::AsInstant,
-    };
-
-    /// "Each opponent can cast spells only any time they could cast a sorcery."
-    pub(crate) static LIMIT: RuleChange = RuleChange {
-        players: Players::EachOpponent,
-        what: Governed::CastSpells(Filter::Any),
-        when: When::OnlyAsSorcery,
-    };
-
-    /// "You may activate this permanent's loyalty abilities any time you could cast an
-    /// instant."
-    pub(crate) static LOYALTY: RuleChange = RuleChange {
-        players: Players::You,
-        what: Governed::ActivateLoyaltyAbilities(Objects::This),
-        when: When::AsInstant,
-    };
-
-    /// A planeswalker whose static abilities make [`LIMIT`] and, as long as it entered this
-    /// turn, [`LOYALTY`], and a loyalty ability of it whose effect starts [`FLASH`].
-    pub(crate) static WALKER: CardDef = CardDef {
-        name: "Walker",
-        shape: beryl_card::definition::Shape::Single,
-        faces: &[Face {
-            types: Types::PLANESWALKER,
-            loyalty: Some(3),
-            abilities: &[
-                Ability::rule_change(&LOYALTY).only_if(&Condition::EnteredThisTurn(Objects::This)),
-                Ability::rule_change(&LIMIT),
-                Ability::loyalty(1).starting(&FLASH),
-            ],
-            ..Face::EMPTY
-        }],
-        tokens: &[],
-    };
-
-    pub(crate) static WALKERS: CardTable = CardTable::new(&[&WALKER]);
-
-    /// The table of a game with a [`WALKER`] in it.
-    pub(crate) fn table() -> GameTable {
-        GameTable::new(Format::CONSTRUCTED, &WALKERS, [&[(1, "Walker")], &[]]).unwrap()
+/// Whether a block filter needs the controller (see CR 109.5) or rules text (see CR 612.1)
+/// of the object that makes it. A rule on another object keeps only its number.
+fn reads_block_rule_source(filter: Filter) -> bool {
+    match filter {
+        Filter::SubtypeWord(_) | Filter::ColorWords(_) | Filter::Whose(_) | Filter::Owned(_) => {
+            true
+        }
+        Filter::Not(filter) => reads_block_rule_source(*filter),
+        Filter::All(filters) | Filter::AnyOf(filters) => {
+            filters.iter().copied().any(reads_block_rule_source)
+        }
+        Filter::Any
+        | Filter::Types(_)
+        | Filter::Supertypes(_)
+        | Filter::Keywords(_)
+        | Filter::Tapped
+        | Filter::Attacking
+        | Filter::AttackedThisTurn
+        | Filter::WithCounter(_)
+        | Filter::Token
+        | Filter::Named(_)
+        | Filter::ManaValueAtMost(_)
+        | Filter::PowerAtMost(_)
+        | Filter::ManaValueAtMostX
+        | Filter::ManaValueAtMostPower
+        | Filter::InZone(_) => false,
     }
 }
+
+#[cfg(test)]
+pub(crate) mod fixtures;
 
 #[cfg(test)]
 mod tests;

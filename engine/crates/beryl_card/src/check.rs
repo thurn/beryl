@@ -703,6 +703,7 @@ impl Scope<'_> {
             | Filter::ManaValueAtMost(_)
             | Filter::PowerAtMost(_)
             | Filter::ManaValueAtMostX
+            | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
             | Filter::InZone(_) => Ok(()),
         }

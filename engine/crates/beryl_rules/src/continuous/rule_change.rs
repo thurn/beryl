@@ -191,6 +191,8 @@ fn spells_of(rule: &RuleChange) -> Filter {
         | Governed::MustAttack(_)
         | Governed::Alone { .. }
         | Governed::CombatLimit { .. }
+        | Governed::BlockedByAtLeast { .. }
+        | Governed::BlocksOnly { .. }
         | Governed::AttackCost(_) => unreachable!("a rule change about casting"),
     }
 }
@@ -218,6 +220,7 @@ pub(crate) fn accepts(filter: Filter, face: &Face) -> bool {
         | Filter::ManaValueAtMost(_)
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
+        | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::Not(_)
         | Filter::All(_)
@@ -254,6 +257,7 @@ fn accepts_composed(filter: Filter, face: &Face) -> bool {
         | Filter::Token
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
+        | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::InZone(_) => {
             unreachable!("the card table refuses a filter that is not of a spell's own")

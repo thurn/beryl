@@ -3,6 +3,8 @@
 //!
 //! Implements: CR 205.1a, CR 305.7, CR 613.4
 
+mod filtering;
+
 use beryl_kernel::derive::Rederive;
 use beryl_kernel::static_ability::{self, LayerResults, NoResults};
 
@@ -11,14 +13,15 @@ use beryl_card::{Amount, Modification, Words};
 use crate::bitboard::Bitboard;
 use crate::card::Objects;
 use crate::card::{BasicLandTypes, Colors, Keywords, Types};
-use crate::filter::{self, Filter};
+use crate::filter::Filter;
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::Layout;
-use crate::state::{
-    AbilityMask, Characteristics, Derived, GrantRow, GrantSource, LayerChange, Zone,
-};
+use crate::state::{AbilityMask, Characteristics, Derived, GrantRow, GrantSource, LayerChange};
 use crate::table::GameTable;
+use filtering::passes;
+
+pub(crate) use filtering::filter_reads;
 
 /// Who reads a static ability as its layer applies: the controller of its permanent as the
 /// layers so far left it ("you", see [CR 109.5]: "For a static ability, this is the current
@@ -615,80 +618,6 @@ fn defined<L: Layout>(
             unreachable!("the card table refuses an amount the layers cannot read")
         }
     })
-}
-
-/// Whether the permanent at battlefield position `i` passes `filter` using the layer
-/// results so far. Layers do not change tapped status or mana value, so read those
-/// from the object.
-fn passes<L: Layout>(
-    s: &Rederive<'_, L>,
-    t: &GameTable,
-    filter: Filter,
-    i: usize,
-    by: Reader,
-) -> bool {
-    let d = &s.rows()[i];
-    match filter {
-        Filter::Any => true,
-        Filter::Types(types) => d.types.intersects(types),
-        Filter::Supertypes(supertypes) => d.supertypes.intersects(supertypes),
-        Filter::SubtypeWord(word) => d.subtypes.contains(t.subtypes(), word.read(&by.words)),
-        Filter::ColorWords(colors) => d.colors.intersects(colors.read(&by.words)),
-        Filter::Whose(players) => filter::is_for(players, d.controller, by.you),
-        Filter::Owned(players) => (s.object(s.battlefield()[i]).owner())
-            .is_some_and(|o| filter::is_for(players, o, by.you)),
-        Filter::Tapped => s.object(s.battlefield()[i]).is_tapped(),
-        Filter::WithCounter(kind) => {
-            !beryl_kernel::Number::is_zero(s.counters_of(s.battlefield()[i], kind))
-        }
-        Filter::Token => s.object(s.battlefield()[i]).is_token(),
-        // A name is a copiable value, settled before the layers this function serves.
-        Filter::Named(name) => s.definition(s.battlefield()[i]).name(t) == name,
-        Filter::ManaValueAtMost(n) => s.mana_value(t, s.battlefield()[i]) <= n,
-        // The layers apply to permanents, which are on the battlefield.
-        Filter::InZone(zone) => zone == Zone::Battlefield,
-        Filter::Not(filter) => !passes(s, t, *filter, i, by),
-        Filter::All(filters) => filters.iter().all(|&filter| passes(s, t, filter, i, by)),
-        Filter::AnyOf(filters) => filters.iter().any(|&filter| passes(s, t, filter, i, by)),
-        Filter::ManaValueAtMostX
-        | Filter::ManaValueAtMostPower
-        | Filter::PowerAtMost(_)
-        | Filter::Attacking
-        | Filter::AttackedThisTurn => {
-            unreachable!("the card table refuses a filter the layers cannot read")
-        }
-    }
-}
-
-/// The characteristics `filter` reads of a permanent's layer results ([`passes`]): whether it
-/// is tapped, is a token, its name and its mana value are the object's, which no layer after
-/// the first changes.
-pub(crate) fn filter_reads(filter: Filter) -> Characteristics {
-    match filter {
-        Filter::Any
-        | Filter::Owned(_)
-        | Filter::Tapped
-        | Filter::Attacking
-        | Filter::AttackedThisTurn
-        | Filter::WithCounter(_)
-        | Filter::Token
-        | Filter::Named(_)
-        | Filter::ManaValueAtMost(_)
-        | Filter::ManaValueAtMostX
-        | Filter::ManaValueAtMostPower
-        | Filter::InZone(_) => Characteristics::NONE,
-        Filter::Types(_) => Characteristics::TYPES,
-        Filter::Supertypes(_) => Characteristics::SUPERTYPES,
-        Filter::SubtypeWord(_) => Characteristics::SUBTYPES,
-        Filter::ColorWords(_) => Characteristics::COLORS,
-        Filter::Whose(_) => Characteristics::CONTROLLER,
-        // The card table refuses it in a layer effect ([`passes`]), but it would read power.
-        Filter::PowerAtMost(_) => Characteristics::PT,
-        Filter::Not(filter) => filter_reads(*filter),
-        Filter::All(filters) | Filter::AnyOf(filters) => filters
-            .iter()
-            .fold(Characteristics::NONE, |r, &f| r.union(filter_reads(f))),
-    }
 }
 
 /// The characteristics finding whether a static ability with the continuous effect `spec`

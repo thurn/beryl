@@ -1,6 +1,6 @@
 //! `Filter`: the predicates targets and affected sets are written in.
 
-use crate::characteristics::{Colors, Subtype, Supertypes, Types};
+use crate::characteristics::{Colors, Keywords, Subtype, Supertypes, Types};
 use crate::counter::CounterKind;
 use crate::effect::Players;
 use crate::ids::Zone;
@@ -17,6 +17,8 @@ pub enum Filter {
     /// Has at least one of these card types.
     Types(Types),
     Supertypes(Supertypes),
+    /// Has all of these keyword abilities.
+    Keywords(Keywords),
     /// Has this subtype: "Aura", "a Mountain". The word is read through the text changes of
     /// the object the filter is printed on ([`crate::words`]); [`Filter::Subtype`] builds it.
     SubtypeWord(SubtypeWord),
@@ -124,6 +126,7 @@ impl Filter {
             | Filter::ManaValueAtMost(_)
             | Filter::PowerAtMost(_)
             | Filter::ManaValueAtMostX
+            | Filter::Keywords(_)
             | Filter::InZone(_) => false,
         }
     }
@@ -148,6 +151,7 @@ impl Filter {
             | Filter::ManaValueAtMost(_)
             | Filter::PowerAtMost(_)
             | Filter::ManaValueAtMostX
+            | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
             | Filter::Not(_)
             | Filter::AnyOf(_)
@@ -186,6 +190,7 @@ impl Filter {
             | Filter::Named(_)
             | Filter::ManaValueAtMost(_)
             | Filter::PowerAtMost(_)
+            | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
             | Filter::InZone(_) => false,
             Filter::ManaValueAtMostX => true,

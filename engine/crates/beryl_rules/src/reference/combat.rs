@@ -7,9 +7,9 @@
 //! code with `combat::requirements`, which finds the most requirements by a pruned search. It
 //! does read the same inputs as that search: the rules about each creature and player
 //! (`combat_rules_on`, `combat_rules_for`), whether one creature can block another
-//! (`combat::can_block`, `rule_change::cant_block`), and the cost to attack (`attack_cost`). In a
-//! game whose cards have priced mana abilities or change mana abilities, as Mana Reflection
-//! doubles what a land makes, [`reference_payment`] checks every sequence of mana abilities.
+//! (`combat::can_block`, `rule_change::cant_block`, `blocks_only_allows`), and the cost to attack
+//! (`attack_cost`). When the game's cards have priced mana abilities or change what a mana
+//! ability produces, [`reference_payment`] checks every sequence of mana abilities.
 //! `tests/rules.rs` tests the underlying combat rules directly.
 //!
 //! [CR 508.1c]: https://yawgatog.com/resources/magic-rules/#R5081c
@@ -25,7 +25,9 @@ use crate::bitboard::Bitboard;
 use crate::card::ManaCost;
 use crate::card::{Keywords, Types};
 use crate::combat;
-use crate::continuous::combat_rules::{attack_cost, combat_rules_for, combat_rules_on, times};
+use crate::continuous::combat_rules::{
+    attack_cost, blocks_only_allows, combat_rules_for, combat_rules_on, times,
+};
 use crate::continuous::rule_change;
 use crate::decision::{Candidates, Opt};
 use crate::invariants::{At, Violation};
@@ -322,7 +324,7 @@ struct RefAttacker<L: Layout> {
     slot: L::Slot,
     mb: usize,
     mbb: usize,
-    menace: bool,
+    minimum: usize,
     already: usize,
 }
 
@@ -369,7 +371,23 @@ impl<L: Layout> BlockEnv<L> {
                 slot,
                 mb: rules.common(must_block).iter().count(),
                 mbb: rules.common(must_be_blocked).iter().count(),
-                menace: s.derived(slot).keywords.contains(Keywords::MENACE),
+                minimum: rules
+                    .common(t.rules_of(RuleKind::BlockedByAtLeast))
+                    .iter()
+                    .map(|id| {
+                        let Governed::BlockedByAtLeast { blockers, .. } = t.rule(id).what else {
+                            unreachable!("a rule requiring a minimum number of blockers");
+                        };
+                        usize::from(blockers)
+                    })
+                    .chain(
+                        s.derived(slot)
+                            .keywords
+                            .contains(Keywords::MENACE)
+                            .then_some(2),
+                    )
+                    .max()
+                    .unwrap_or(1),
                 already,
             });
         }
@@ -420,7 +438,10 @@ impl<L: Layout> BlockEnv<L> {
             let mut legal_mask = 0u8;
             if can_add {
                 for (a_idx, atk) in attackers.iter().enumerate() {
-                    if !o.blocks(atk.slot) && combat::can_block(s, t, slot, atk.slot) {
+                    if !o.blocks(atk.slot)
+                        && combat::can_block(s, t, slot, atk.slot)
+                        && blocks_only_allows(s, t, slot, atk.slot)
+                    {
                         legal_mask |= 1 << a_idx;
                     }
                 }
@@ -516,7 +537,7 @@ impl<L: Layout> BlockEnv<L> {
                 .filter(|&&mask| (mask & (1 << a_idx)) != 0)
                 .count();
             let count = atk.already + added;
-            if atk.menace && count == 1 {
+            if count > 0 && count < atk.minimum {
                 return;
             }
             obeyed += atk.mb * count;

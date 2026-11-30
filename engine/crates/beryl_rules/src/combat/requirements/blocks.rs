@@ -11,12 +11,41 @@ use super::{block_limit, cant_block_alone};
 use crate::bitboard::Bitboard;
 use crate::card::{Keywords, Types};
 use crate::combat::{can_block, has};
-use crate::continuous::combat_rules::combat_rules_on;
+use crate::continuous::combat_rules::{blocks_only_allows, combat_rules_on};
 use crate::continuous::rule_change;
 use crate::engine::collapse;
 use crate::layout::Layout;
-use crate::state::{AttackTarget, RuleKind, State};
+use crate::state::{AttackTarget, RuleKind, Rules, State};
 use crate::table::GameTable;
+use beryl_card::Governed;
+
+/// Menace sets a minimum of two blockers (CR 702.111b: "A creature with menace
+/// can't be blocked except by two or more creatures."). All restrictions apply, so
+/// the strongest minimum governs a blocked attacker (see CR 509.1b).
+#[cold]
+#[inline(never)]
+fn minimum_blockers<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    attacker: L::Slot,
+    rules: Rules,
+) -> u16 {
+    let menace = if has(s, attacker, Keywords::MENACE) {
+        2
+    } else {
+        1
+    };
+    rules
+        .common(t.rules_of(RuleKind::BlockedByAtLeast))
+        .iter()
+        .map(|id| {
+            let Governed::BlockedByAtLeast { blockers, .. } = t.rule(id).what else {
+                unreachable!("a rule requiring a minimum number of blockers");
+            };
+            u16::from(blockers)
+        })
+        .fold(menace, u16::max)
+}
 
 /// Whether finishing the block declaration right now (`Opt::Done`) is legal and obeys at
 /// least `goal` requirements.
@@ -48,11 +77,10 @@ pub(super) fn can_finish_block<L: Layout>(s: &State<L>, t: &GameTable, goal: u8)
             continue;
         }
         let blockers = declared_blockers_count(s, attacker);
-        // CR 702.111b: "A creature with menace can't be blocked except by two or more creatures."
-        if has(s, attacker, Keywords::MENACE) && blockers == 1 {
+        let rules = combat_rules_on(s, t, attacker);
+        if blockers > 0 && blockers < minimum_blockers(s, t, attacker, rules) {
             return false;
         }
-        let rules = combat_rules_on(s, t, attacker);
         let mb = u16::try_from(rules.common(must_block).iter().count()).unwrap_or(u16::MAX);
         let mbb = u16::try_from(rules.common(must_be_blocked).iter().count()).unwrap_or(u16::MAX);
         obeyed += mb * blockers;
@@ -61,6 +89,19 @@ pub(super) fn can_finish_block<L: Layout>(s: &State<L>, t: &GameTable, goal: u8)
         }
     }
     obeyed >= u16::from(goal)
+}
+
+/// Whether one pair passes both ordinary evasion and the blocker's restrictions
+/// (see CR 509.1b). The declaration as a whole may still need more blockers.
+#[cold]
+#[inline(never)]
+fn can_block_restricted<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    blocker: L::Slot,
+    attacker: L::Slot,
+) -> bool {
+    can_block(s, t, blocker, attacker) && blocks_only_allows(s, t, blocker, attacker)
 }
 
 /// Whether `slot` is an attacking creature attacking a player or planeswalker.
@@ -86,11 +127,11 @@ fn declared_blockers_count<L: Layout>(s: &State<L>, attacker: L::Slot) -> u16 {
     .unwrap_or(u16::MAX)
 }
 
-/// An attacking creature that has a requirement (`MustBlock` / `MustBeBlocked`) or `MENACE`.
+/// An attacker with a blocking requirement or a restriction on its number of blockers.
 struct TrackedAttacker {
     mb: u16,
     mbb: u16,
-    menace: bool,
+    minimum: u16,
     already: u16,
 }
 
@@ -105,13 +146,13 @@ struct NormalClass {
 
 /// A class of interchangeable undeclared blockers with `can_block_any_number`.
 struct AnyClass {
-    non_menace: Vec<usize>,
-    menace: Vec<usize>,
+    unrestricted: Vec<usize>,
+    restricted: Vec<usize>,
     can_block_plain: bool,
     alone: bool,
     count: u16,
-    non_menace_mb: u16,
-    menace_mb: u16,
+    unrestricted_mb: u16,
+    restricted_mb: u16,
 }
 
 /// Branch-and-bound state for the blocker requirements search.
@@ -150,7 +191,8 @@ pub(super) fn best_block<L: Layout>(
         let mut best: Option<u8> = None;
         let mut legal_attackers = Bitboard::EMPTY;
         for &attacker in s.battlefield() {
-            if can_block(s, t, blocker, attacker) && !s.object(blocker).blocks(attacker) {
+            if !s.object(blocker).blocks(attacker) && can_block_restricted(s, t, blocker, attacker)
+            {
                 legal_attackers.insert(attacker);
             }
         }
@@ -188,8 +230,8 @@ pub(super) fn best_block<L: Layout>(
         let rules = combat_rules_on(s, t, attacker);
         let mb = u16::try_from(rules.common(must_block).iter().count()).unwrap_or(u16::MAX);
         let mbb = u16::try_from(rules.common(must_be_blocked).iter().count()).unwrap_or(u16::MAX);
-        let menace = has(s, attacker, Keywords::MENACE);
-        if mb > 0 || mbb > 0 || menace {
+        let minimum = minimum_blockers(s, t, attacker, rules);
+        if mb > 0 || mbb > 0 || minimum > 1 {
             let mut already = declared_blockers_count(s, attacker);
             if let Some((eb, ea)) = extra_block
                 && ea == attacker
@@ -201,7 +243,7 @@ pub(super) fn best_block<L: Layout>(
             tracked_attackers.push(TrackedAttacker {
                 mb,
                 mbb,
-                menace,
+                minimum,
                 already,
             });
         } else {
@@ -212,7 +254,7 @@ pub(super) fn best_block<L: Layout>(
     let mut already_blockers_count = 0u16;
     let mut already_alone = false;
     let mut has_any_alone = false;
-    let mut base_any_menace = vec![0u16; tracked_attackers.len()];
+    let mut base_any_restricted = vec![0u16; tracked_attackers.len()];
     let mut normal: Vec<NormalClass> = Vec::new();
     let mut any: Vec<AnyClass> = Vec::new();
 
@@ -237,11 +279,11 @@ pub(super) fn best_block<L: Layout>(
             {
                 for (i, &atk) in tracked_slots.iter().enumerate() {
                     let already_blocks = o.blocks(atk) || extra_block == Some((slot, atk));
-                    if !already_blocks && can_block(s, t, slot, atk) {
-                        if tracked_attackers[i].menace {
-                            base_any_menace[i] += 1;
+                    if !already_blocks && can_block_restricted(s, t, slot, atk) {
+                        if tracked_attackers[i].minimum > 1 {
+                            base_any_restricted[i] += 1;
                         } else {
-                            // Blocking a non-menace tracked attacker is always free and optimal.
+                            // Blocking a tracked attacker without a minimum is always free and optimal.
                             tracked_attackers[i].already += 1;
                         }
                     }
@@ -258,13 +300,13 @@ pub(super) fn best_block<L: Layout>(
         }
         let mut tracked: Vec<usize> = Vec::new();
         for (i, &atk) in tracked_slots.iter().enumerate() {
-            if can_block(s, t, slot, atk) {
+            if can_block_restricted(s, t, slot, atk) {
                 tracked.push(i);
             }
         }
         let can_block_plain = plain_attackers
             .iter()
-            .any(|&atk| can_block(s, t, slot, atk));
+            .any(|&atk| can_block_restricted(s, t, slot, atk));
         if tracked.is_empty() && !can_block_plain {
             continue;
         }
@@ -272,33 +314,33 @@ pub(super) fn best_block<L: Layout>(
         has_any_alone |= alone;
         let any_number = multiple && rule_change::can_block_any_number(s, t, slot);
         if any_number {
-            let mut non_menace = Vec::new();
-            let mut menace = Vec::new();
+            let mut unrestricted = Vec::new();
+            let mut restricted = Vec::new();
             for i in tracked {
-                if tracked_attackers[i].menace {
-                    menace.push(i);
+                if tracked_attackers[i].minimum > 1 {
+                    restricted.push(i);
                 } else {
-                    non_menace.push(i);
+                    unrestricted.push(i);
                 }
             }
             if let Some(existing) = any.iter_mut().find(|c| {
-                c.non_menace == non_menace
-                    && c.menace == menace
+                c.unrestricted == unrestricted
+                    && c.restricted == restricted
                     && c.can_block_plain == can_block_plain
                     && c.alone == alone
             }) {
                 existing.count += 1;
             } else {
-                let non_menace_mb = non_menace.iter().map(|&i| tracked_attackers[i].mb).sum();
-                let menace_mb = menace.iter().map(|&i| tracked_attackers[i].mb).sum();
+                let unrestricted_mb = unrestricted.iter().map(|&i| tracked_attackers[i].mb).sum();
+                let restricted_mb = restricted.iter().map(|&i| tracked_attackers[i].mb).sum();
                 any.push(AnyClass {
-                    non_menace,
-                    menace,
+                    unrestricted,
+                    restricted,
                     can_block_plain,
                     alone,
                     count: 1,
-                    non_menace_mb,
-                    menace_mb,
+                    unrestricted_mb,
+                    restricted_mb,
                 });
             }
         } else {
@@ -345,12 +387,12 @@ pub(super) fn best_block<L: Layout>(
     let mut any_suffix_max = vec![0u16; any.len() + 1];
     for i in (0..any.len()).rev() {
         any_suffix_max[i] =
-            any_suffix_max[i + 1] + any[i].count * (any[i].non_menace_mb + any[i].menace_mb);
+            any_suffix_max[i + 1] + any[i].count * (any[i].unrestricted_mb + any[i].restricted_mb);
     }
 
     let mut counts: Vec<u16> = tracked_attackers.iter().map(|a| a.already).collect();
-    let mut any_menace = base_any_menace;
-    let mut any_chosen_menace_only: Vec<usize> = Vec::new();
+    let mut any_restricted = base_any_restricted;
+    let mut any_chosen_restricted_only: Vec<usize> = Vec::new();
     let mut search = BlockSearch {
         attackers: tracked_attackers,
         normal,
@@ -370,8 +412,8 @@ pub(super) fn best_block<L: Layout>(
         already_blockers_count,
         already_alone,
         &mut counts,
-        &mut any_menace,
-        &mut any_chosen_menace_only,
+        &mut any_restricted,
+        &mut any_chosen_restricted_only,
     );
 
     search.best.map(|v| u8::try_from(v).unwrap_or(u8::MAX))
@@ -386,13 +428,13 @@ impl BlockSearch {
         normal_idx: usize,
         any_idx: usize,
         counts: &[u16],
-        any_menace: &[u16],
+        any_restricted: &[u16],
     ) -> u16 {
         let mut ub = 0u16;
         for (i, a) in self.attackers.iter().enumerate() {
             ub += a.mb * counts[i];
-            if a.menace {
-                ub += a.mb * any_menace[i];
+            if a.minimum > 1 {
+                ub += a.mb * any_restricted[i];
             }
             ub += a.mbb;
         }
@@ -418,8 +460,8 @@ impl BlockSearch {
         total_blockers: u16,
         sole_alone: bool,
         counts: &mut [u16],
-        any_menace: &mut [u16],
-        any_chosen_menace_only: &mut Vec<usize>,
+        any_restricted: &mut [u16],
+        any_chosen_restricted_only: &mut Vec<usize>,
     ) {
         if self.hit_goal() {
             return;
@@ -430,13 +472,13 @@ impl BlockSearch {
                 total_blockers,
                 sole_alone,
                 counts,
-                any_menace,
-                any_chosen_menace_only,
+                any_restricted,
+                any_chosen_restricted_only,
             );
             return;
         }
         let left = if opt_idx == 0 {
-            let ub = self.upper_bound(class_idx, 0, counts, any_menace);
+            let ub = self.upper_bound(class_idx, 0, counts, any_restricted);
             if self.best.is_some_and(|b| ub <= b) || (self.goal > 0 && ub < self.goal) {
                 return;
             }
@@ -458,8 +500,8 @@ impl BlockSearch {
                 total_blockers,
                 sole_alone,
                 counts,
-                any_menace,
-                any_chosen_menace_only,
+                any_restricted,
+                any_chosen_restricted_only,
             );
             return;
         }
@@ -470,20 +512,12 @@ impl BlockSearch {
             let a = &self.attackers[atk];
             let max_k = if a.mb > 0 {
                 left.min(rem_limit)
-            } else if a.menace {
-                // Menace needs 2 blockers; saturating at 0 means the requirement is already met.
-                let need = 2u16.saturating_sub(counts[atk]);
-                let alone_need = if self.has_any_alone && total_blockers < 2 {
-                    2 - total_blockers
-                } else {
-                    0
-                };
-                left.min(rem_limit).min(need.max(alone_need))
             } else {
-                // `mbb > 0`, `!menace`, `mb == 0`: need 1 for `mbb`, or enough to satisfy `Alone`.
-                let need = u16::from(counts[atk] == 0);
-                let alone_need = if self.has_any_alone && total_blockers < 2 {
-                    2 - total_blockers
+                // Extra blockers matter only to reach this attacker's minimum or
+                // to give a blocker that can't block alone company.
+                let need = a.minimum.saturating_sub(counts[atk]);
+                let alone_need = if self.has_any_alone {
+                    2u16.saturating_sub(total_blockers)
                 } else {
                     0
                 };
@@ -508,8 +542,8 @@ impl BlockSearch {
                     new_total,
                     new_sole_alone,
                     counts,
-                    any_menace,
-                    any_chosen_menace_only,
+                    any_restricted,
+                    any_chosen_restricted_only,
                 );
                 counts[atk] -= k;
                 if self.hit_goal() {
@@ -517,7 +551,7 @@ impl BlockSearch {
                 }
             }
         } else {
-            // Plain non-menace attacker option: only useful to raise `total_blockers` to 2.
+            // Plain attacker option: only useful to raise `total_blockers` to 2.
             let max_k = if total_blockers < 2 {
                 left.min(rem_limit).min(2 - total_blockers)
             } else {
@@ -541,8 +575,8 @@ impl BlockSearch {
                     new_total,
                     new_sole_alone,
                     counts,
-                    any_menace,
-                    any_chosen_menace_only,
+                    any_restricted,
+                    any_chosen_restricted_only,
                 );
                 if self.hit_goal() {
                     return;
@@ -561,8 +595,8 @@ impl BlockSearch {
         total_blockers: u16,
         sole_alone: bool,
         counts: &mut [u16],
-        any_menace: &mut [u16],
-        any_chosen_menace_only: &mut Vec<usize>,
+        any_restricted: &mut [u16],
+        any_chosen_restricted_only: &mut Vec<usize>,
     ) {
         if self.hit_goal() {
             return;
@@ -572,31 +606,31 @@ impl BlockSearch {
                 total_blockers,
                 sole_alone,
                 counts,
-                any_menace,
-                any_chosen_menace_only,
+                any_restricted,
+                any_chosen_restricted_only,
             );
             return;
         }
-        let ub = self.upper_bound(self.normal.len(), any_idx, counts, any_menace);
+        let ub = self.upper_bound(self.normal.len(), any_idx, counts, any_restricted);
         if self.best.is_some_and(|b| ub <= b) || (self.goal > 0 && ub < self.goal) {
             return;
         }
         let rem_limit = self.limit - total_blockers;
         let max_k = self.any[any_idx].count.min(rem_limit);
         let class_alone = self.any[any_idx].alone;
-        let menace_only =
-            self.any[any_idx].non_menace.is_empty() && !self.any[any_idx].can_block_plain;
+        let restricted_only =
+            self.any[any_idx].unrestricted.is_empty() && !self.any[any_idx].can_block_plain;
 
         for k in (0..=max_k).rev() {
             if k > 0 {
-                for &atk in &self.any[any_idx].non_menace {
+                for &atk in &self.any[any_idx].unrestricted {
                     counts[atk] += k;
                 }
-                for &atk in &self.any[any_idx].menace {
-                    any_menace[atk] += k;
+                for &atk in &self.any[any_idx].restricted {
+                    any_restricted[atk] += k;
                 }
-                if menace_only {
-                    any_chosen_menace_only.push(any_idx);
+                if restricted_only {
+                    any_chosen_restricted_only.push(any_idx);
                 }
             }
             let new_total = total_blockers + k;
@@ -614,18 +648,18 @@ impl BlockSearch {
                 new_total,
                 new_sole_alone,
                 counts,
-                any_menace,
-                any_chosen_menace_only,
+                any_restricted,
+                any_chosen_restricted_only,
             );
             if k > 0 {
-                if menace_only {
-                    any_chosen_menace_only.pop();
+                if restricted_only {
+                    any_chosen_restricted_only.pop();
                 }
-                for &atk in &self.any[any_idx].non_menace {
+                for &atk in &self.any[any_idx].unrestricted {
                     counts[atk] -= k;
                 }
-                for &atk in &self.any[any_idx].menace {
-                    any_menace[atk] -= k;
+                for &atk in &self.any[any_idx].restricted {
+                    any_restricted[atk] -= k;
                 }
             }
             if self.hit_goal() {
@@ -634,8 +668,8 @@ impl BlockSearch {
         }
     }
 
-    /// Evaluates a complete assignment at a leaf, resolving menace attackers for `any_number`
-    /// blockers and checking `Alone` and `MENACE` legality.
+    /// Evaluates a complete assignment at a leaf, resolving attackers' minimums for `any_number`
+    /// blockers and checking `Alone` and the blocking minimums.
     #[cold]
     #[inline(never)]
     fn evaluate_leaf(
@@ -643,37 +677,33 @@ impl BlockSearch {
         total_blockers: u16,
         sole_alone: bool,
         counts: &[u16],
-        any_menace: &[u16],
-        any_chosen_menace_only: &[usize],
+        any_restricted: &[u16],
+        any_chosen_restricted_only: &[usize],
     ) {
         if total_blockers == 1 && sole_alone {
             return;
         }
-        // Any menace-only `any_number` class with `k > 0` must actually block at least one
-        // menace attacker (so that attacker must reach >= 2 blockers).
-        for &any_idx in any_chosen_menace_only {
+        // Each chosen class that can block only attackers with a minimum must
+        // actually block at least one attacker whose minimum can be reached.
+        for &any_idx in any_chosen_restricted_only {
             let can_block_any = self.any[any_idx]
-                .menace
+                .restricted
                 .iter()
-                .any(|&atk| counts[atk] + any_menace[atk] >= 2);
+                .any(|&atk| counts[atk] + any_restricted[atk] >= self.attackers[atk].minimum);
             if !can_block_any {
                 return;
             }
         }
         let mut obeyed = 0u16;
         for (i, a) in self.attackers.iter().enumerate() {
-            let final_count = if a.menace {
-                let total = counts[i] + any_menace[i];
-                if total >= 2 {
-                    total
-                } else if counts[i] == 1 {
-                    // CR 702.111b: stuck at 1 blocker on a menace attacker.
-                    return;
-                } else {
-                    0
-                }
+            let possible = counts[i] + any_restricted[i];
+            let final_count = if possible >= a.minimum {
+                possible
+            } else if counts[i] == 0 {
+                0
             } else {
-                counts[i]
+                // A declared block can't be taken back to leave the attacker unblocked.
+                return;
             };
             obeyed += a.mb * final_count;
             if final_count >= 1 {

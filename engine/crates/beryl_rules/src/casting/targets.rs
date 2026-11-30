@@ -100,6 +100,7 @@ pub(crate) fn player_matches(spec: &TargetSpec, player: Seat, you: Seat) -> bool
             | Filter::ManaValueAtMost(_)
             | Filter::PowerAtMost(_)
             | Filter::ManaValueAtMostX
+            | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
             | Filter::Not(_)
             | Filter::All(_)

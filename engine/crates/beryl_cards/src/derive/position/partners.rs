@@ -176,6 +176,7 @@ pub(in crate::derive) fn printed(
         Filter::ManaValueAtMost(value) => face.cost.mana_value() <= value,
         Filter::PowerAtMost(power) => face.power.is_some_and(|p| p <= power),
         Filter::InZone(expected) => zone == expected,
+        Filter::Keywords(keywords) => face.keywords.contains(keywords),
         Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower
         | Filter::Whose(_)

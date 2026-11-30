@@ -203,6 +203,7 @@ fn depends_on_you(filter: Filter) -> bool {
         | Filter::ManaValueAtMost(_)
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
+        | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::InZone(_) => false,
     }

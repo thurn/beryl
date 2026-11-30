@@ -527,6 +527,8 @@ fn governed(what: Governed) -> Neighbours<Governed> {
             .collect(),
         what @ (G::MustBlock(_)
         | G::MustBeBlocked(_)
+        | G::BlockedByAtLeast { .. }
+        | G::BlocksOnly { .. }
         | G::MustAttack(_)
         | G::Alone { .. }
         | G::CombatLimit { .. }
@@ -541,6 +543,36 @@ fn combat_neighbours(what: Governed) -> Neighbours<Governed> {
     match what {
         G::MustBlock(o) => vec![("must be blocked".to_owned(), G::MustBeBlocked(o))],
         G::MustBeBlocked(o) => vec![("must block".to_owned(), G::MustBlock(o))],
+        G::BlockedByAtLeast {
+            attackers,
+            blockers,
+        } => costs::unsigned(blockers)
+            .map(|blockers| {
+                (
+                    format!("at least {blockers} blockers"),
+                    G::BlockedByAtLeast {
+                        attackers,
+                        blockers,
+                    },
+                )
+            })
+            .collect(),
+        G::BlocksOnly {
+            blockers,
+            attackers,
+        } => filters(*attackers)
+            .into_iter()
+            .filter(|(_, filter)| *filter != Filter::Types(Types::CREATURE))
+            .map(|(name, filter)| {
+                (
+                    name,
+                    G::BlocksOnly {
+                        blockers,
+                        attackers: leak(filter),
+                    },
+                )
+            })
+            .collect(),
         G::MustAttack(o) => vec![(
             "can't attack alone".to_owned(),
             G::Alone {

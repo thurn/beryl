@@ -451,7 +451,9 @@ pub(crate) fn begin_blockers<L: Layout>(s: &mut State<L>, t: &GameTable) {
 }
 
 /// The next pick of the block declaration: a creature or done, or, for the creature just
-/// chosen, the attacker it blocks. Evasion prunes both.
+/// chosen, the attacker it blocks. Evasion prunes both. If the game has extra
+/// blocking restrictions or requirements, each pick must leave a legal completion
+/// that obeys the most requirements (see CR 509.1b, see CR 509.1c).
 pub(crate) fn block_decision<L: Layout>(
     s: &State<L>,
     t: &GameTable,

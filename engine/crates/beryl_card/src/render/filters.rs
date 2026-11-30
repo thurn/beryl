@@ -3,7 +3,7 @@
 //! and what a [`TargetSpec`] says: "up to one other target nonland permanent".
 
 use super::Ctx;
-use super::words::{article, colors, list, plural, supertypes, types, with_article};
+use super::words::{article, colors, keywords, list, plural, supertypes, types, with_article};
 use crate::Types;
 use crate::effect::Players;
 use crate::filter::Filter;
@@ -109,6 +109,14 @@ impl Ctx {
         noun
     }
 
+    /// The creatures matching a filter, including when it names no card type.
+    pub(super) fn creatures_matching(&mut self, filter: Filter) -> String {
+        let kind = Kind::Permanent;
+        let mut noun = self.noun(Filter::Types(Types::CREATURE), kind);
+        self.add(&mut noun, filter, kind);
+        noun.plural(kind)
+    }
+
     /// Adds what `filter` says to `noun`: each entry's template.
     fn add(&mut self, noun: &mut Noun, filter: Filter, kind: Kind) {
         match filter {
@@ -118,6 +126,7 @@ impl Ctx {
             Filter::Types(Types::PERMANENT) => noun.kind_or_adjective(vec!["permanent".to_owned()]),
             Filter::Types(set) => noun.kind_or_adjective(types(set)),
             Filter::Supertypes(set) => noun.adjectives.extend(supertypes(set)),
+            Filter::Keywords(set) => noun.suffix(format!("with {}", list(&keywords(set), "and"))),
             Filter::SubtypeWord(word) => {
                 noun.kind_or_adjective(vec![word.read(&self.words).name().to_owned()]);
             }
@@ -259,6 +268,7 @@ impl Ctx {
             | Filter::ManaValueAtMost(_)
             | Filter::PowerAtMost(_)
             | Filter::ManaValueAtMostX
+            | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
             | Filter::InZone(_)
             | Filter::Not(_)
@@ -579,6 +589,7 @@ fn in_stack(filter: Filter) -> bool {
         | Filter::ManaValueAtMost(_)
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
+        | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::Not(_)
         | Filter::AnyOf(_)

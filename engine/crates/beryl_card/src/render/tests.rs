@@ -550,34 +550,24 @@ fn a_combat_rule_says_what_it_requires_or_restricts() {
             .types(Types::ENCHANTMENT)
             .abilities(&[Ability::rule_change(&PROPAGANDA)])],
     );
-    let creature = |ability: &'static RuleChange| {
-        let abilities: &'static [Ability] = Box::leak(Box::new([Ability::rule_change(ability)]));
-        let card: &'static CardDef = Box::leak(Box::new(one_face(
-            "Test Fighter",
-            Box::leak(Box::new([Face::EMPTY
-                .types(Types::CREATURE)
-                .abilities(abilities)])),
-        )));
-        render(card)
-    };
     assert_eq!(
-        creature(&TAUNT),
+        render_creature_rule(&TAUNT),
         "All creatures able to block this creature do so."
     );
     assert_eq!(
-        creature(&CYCLOPS),
+        render_creature_rule(&CYCLOPS),
         "This creature attacks each combat if able."
     );
     assert_eq!(
-        creature(&FLUNKIES),
+        render_creature_rule(&FLUNKIES),
         "This creature can't attack or block alone."
     );
     assert_eq!(
-        creature(&ONE_ATTACKER),
+        render_creature_rule(&ONE_ATTACKER),
         "No more than one creature can attack each combat."
     );
     assert_eq!(
-        creature(&ONE_BLOCKER),
+        render_creature_rule(&ONE_BLOCKER),
         "No more than one creature can block each combat."
     );
 
@@ -595,6 +585,42 @@ fn a_combat_rule_says_what_it_requires_or_restricts() {
         render(&PROPAGANDA_CARD),
         "Creatures can't attack you unless their controller pays {2} for each creature they \
          control that's attacking you."
+    );
+}
+
+fn render_creature_rule(rule: &'static RuleChange) -> String {
+    let abilities = Box::leak(Box::new([Ability::rule_change(rule)]));
+    let face = Box::leak(Box::new([Face::EMPTY
+        .types(Types::CREATURE)
+        .abilities(abilities)]));
+    render(Box::leak(Box::new(one_face("Test Fighter", face))))
+}
+
+#[test]
+fn blocking_restrictions_render_the_count_and_the_attacker_filter() {
+    static THREE: RuleChange = RuleChange {
+        players: Players::You,
+        what: Governed::BlockedByAtLeast {
+            attackers: Objects::This,
+            blockers: 3,
+        },
+        when: When::AsUsual,
+    };
+    static FLIERS: RuleChange = RuleChange {
+        players: Players::You,
+        what: Governed::BlocksOnly {
+            blockers: Objects::This,
+            attackers: &Filter::Keywords(crate::Keywords::FLYING),
+        },
+        when: When::AsUsual,
+    };
+    assert_eq!(
+        render_creature_rule(&THREE),
+        "This creature can't be blocked except by three or more creatures."
+    );
+    assert_eq!(
+        render_creature_rule(&FLIERS),
+        "This creature can block only creatures with flying."
     );
 }
 

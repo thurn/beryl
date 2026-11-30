@@ -259,11 +259,21 @@ impl Ability {
                 | Governed::Counter(objects)
                 | Governed::MustBlock(objects)
                 | Governed::MustBeBlocked(objects)
+                | Governed::BlockedByAtLeast {
+                    attackers: objects, ..
+                }
                 | Governed::MustAttack(objects)
                 | Governed::Alone {
                     creatures: objects, ..
                 } => {
                     objects.walk(visit);
+                }
+                Governed::BlocksOnly {
+                    blockers,
+                    attackers,
+                } => {
+                    blockers.walk(visit);
+                    attackers.walk(visit);
                 }
                 Governed::Attack {
                     attackers,
@@ -366,6 +376,7 @@ impl Filter {
             | Filter::ManaValueAtMost(_)
             | Filter::PowerAtMost(_)
             | Filter::ManaValueAtMostX
+            | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
             | Filter::InZone(_) => {}
             Filter::Whose(players) | Filter::Owned(players) => players.walk(visit),

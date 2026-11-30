@@ -90,6 +90,7 @@ fn mentions_tapped(filter: Filter) -> bool {
         | Filter::ManaValueAtMost(_)
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
+        | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::InZone(_) => false,
     }
@@ -118,6 +119,7 @@ fn mentions_counter(filter: Filter) -> bool {
         | Filter::ManaValueAtMost(_)
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
+        | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::InZone(_) => false,
     }
@@ -471,6 +473,7 @@ pub fn read_by_the_layers(filter: Filter) -> bool {
         // attack history. Reading power in earlier layers requires dependency ordering because
         // layer 7 writes power.
         Filter::ManaValueAtMostX
+        | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::PowerAtMost(_)
         | Filter::Attacking

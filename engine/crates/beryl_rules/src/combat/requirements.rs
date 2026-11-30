@@ -17,7 +17,7 @@
 use super::attack_cost::{self, AttackCosts, AttackSource};
 use super::{banding, eligible_attackers, eligible_blockers};
 use crate::bitboard::Bitboard;
-use crate::continuous::combat_rules::{combat_rules_for, combat_rules_on};
+use crate::continuous::combat_rules::{blocks_only_allows, combat_rules_for, combat_rules_on};
 use crate::decision::{Candidates, OPTIONS, Opt};
 use crate::engine::{collapse, interchangeable};
 use crate::fixed::Full;
@@ -121,6 +121,7 @@ pub(super) fn block_targets<L: Layout>(
     blocker: L::Slot,
     attackers: Bitboard<L::Slot>,
 ) -> Bitboard<L::Slot> {
+    let attackers = attackers.filter(|attacker| blocks_only_allows(s, t, blocker, attacker));
     let collapsed = collapse(s, attackers);
     let goal = best_block(s, t, Some(blocker), None, 0).unwrap_or(0);
     let mut kept = Bitboard::EMPTY;
