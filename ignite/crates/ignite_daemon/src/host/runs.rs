@@ -26,7 +26,7 @@ use ignite_core::traits::{CommandSpec, Error, Result};
 use super::{Host, Pending, RunStarter};
 use crate::adopt::{HANDLE_VARIABLE, TREE_COMMIT_VARIABLE};
 use crate::handles::lock;
-use crate::sched::{GrantRequest, Scheduler};
+use crate::sched::Scheduler;
 use crate::server::Context;
 use crate::steps::Activity;
 use crate::supervise::{Run as RunDir, SupervisedLauncher};
@@ -98,6 +98,7 @@ impl Host {
         let host = Arc::clone(self);
         let thread = format!("ignite-host-run-{id}");
         let spawned = std::thread::Builder::new().name(thread).spawn(move || {
+            let _entered = activity.enter();
             let abandon = host.timing.abandon;
             let cancelled = || {
                 activity.stop_requested() || activity.is_finished() || pending.abandoned(abandon)
@@ -208,20 +209,8 @@ impl RunStarter for SupervisedStarter {
     }
 
     fn waiting_for(&self, spec: &CommandSpec) -> String {
-        let request = GrantRequest {
-            class: spec.class,
-            cores: spec.cores,
-            resources: spec.resources.clone(),
-            memory_mb: None,
-            shrinks: false,
-            grows: spec.grows,
-            cores_file: None,
-            reserve: spec.reserve,
-            priority_ticket: None,
-            urgency: None,
-        };
         match &self.scheduler {
-            Some(scheduler) => scheduler.describe(&request),
+            Some(_) => Scheduler::describe(spec.class, spec.cores),
             None => format!("{} cores", spec.cores.max(1)),
         }
     }

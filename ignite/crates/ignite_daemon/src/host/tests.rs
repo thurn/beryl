@@ -464,8 +464,11 @@ fn a_waiting_run_keeps_its_place_in_the_queue_across_a_restart() {
     let second = daemon(&db, &runs, Some(second_scheduler.clone()));
     queue(&second, &second_scheduler, &[&late_call]);
     queue(&second, &second_scheduler, &[&late_call, &early_call]);
+    let activity = second.host.steps.by_handle(&early).unwrap();
+    assert!(activity.admission_waits()[0].contains("resource `pages` at capacity"));
     second_scheduler.release(&adopted);
     until_started(|| send(&second.registry, &early_call));
+    assert!(activity.admission_waits().is_empty());
     assert!(matches!(
         send(&second.registry, &late_call),
         Ok(RunReply::Waiting { .. })

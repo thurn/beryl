@@ -40,6 +40,7 @@ fn runs_in_background(rig: &Rig, verb: &str) {
             started: rig.clock.now(),
             step: None,
             build_wait: None,
+            admission_waits: Vec::new(),
             declared_s: None,
         }],
     );

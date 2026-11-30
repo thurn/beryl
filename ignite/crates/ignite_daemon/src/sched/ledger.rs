@@ -14,11 +14,13 @@ use ignite_core::traits::Reserve;
 use super::measured::{GrantUse, Pressure};
 use super::{Grant, GrantRequest, Limits, Urgency};
 
+mod admission;
 mod observe;
 mod order;
 mod reserve;
 mod status;
 
+pub(super) use admission::Blocker;
 pub use order::{AGED_SECONDS, SMALL_CORES};
 use order::{in_order, rank, share};
 
@@ -111,6 +113,7 @@ pub struct Step {
     /// Grants whose size changed, with the new size: shrinking grants that gave a core back
     /// and growing grants that took more.
     pub resized: Vec<(u64, u32)>,
+    pub(super) blocked: Vec<(u64, Blocker)>,
 }
 
 #[derive(Clone, Debug)]
@@ -267,10 +270,8 @@ impl Ledger {
             resized: self.recall_agent_loans(),
             ..Step::default()
         };
-        let mut reserve: BTreeMap<Class, u32> = Class::ALL
-            .iter()
-            .map(|&c| (c, self.floor_reserve(c)))
-            .collect();
+        let mut reserve =
+            BTreeMap::from(Class::ALL.map(|class| (class, self.floor_reserve(class))));
         let mut free = self
             .limits
             .cores
@@ -282,7 +283,6 @@ impl Ledger {
         // Cores each waiter on the tip reserve takes from it if it starts now,
         // beyond what its class gives it of the shared cores.
         let from_reserve = self.reserve_parts(pressed);
-        let mut blocked = false;
         // Cores the higher classes' blocked requests want, to decide how much `idle` to stop.
         let mut wanted_by_blocked = 0;
         // The highest class left waiting; shrinking grants of lower classes give a core back.
@@ -292,24 +292,33 @@ impl Ledger {
         let mut highest_waiting = None;
         let mut waiting_for_cores = BTreeSet::new();
         for class in Class::ALL {
-            let mut usable = self.class_room(class, &reserve, free, blocked, pressed);
-            let mut agent_room = if class == Class::Agent && !blocked && !pressed {
+            let mut usable =
+                self.class_room(class, &reserve, free, highest_blocked.is_some(), pressed);
+            let mut agent_room = if class == Class::Agent && highest_blocked.is_none() && !pressed {
                 self.agent_loan_room()
             } else {
                 0
             };
             let available = usable + agent_room;
-            let (picked, mut left) = self.pick(class, available, now, &from_reserve);
+            let (picked, mut left) =
+                self.pick(class, available, now, &from_reserve, &mut step.blocked);
+            if !left.is_empty() {
+                let reason = self.core_blocker(class, available, free, pressed, highest_blocked);
+                step.blocked
+                    .extend(left.iter().map(|&id| (id, reason.clone())));
+            }
             let grants = self.fill(&picked, available, &from_reserve);
             let reclaimable = self.reclaimable(class);
             for (id, (cores, reserved)) in picked.into_iter().zip(grants) {
                 // The requests ahead of it in the order took every usable core.
                 if cores + reserved == 0 {
+                    step.blocked.push((id, Blocker::EarlierRequests));
                     left.push(id);
                     continue;
                 }
                 // A request on the tip reserve starts at once, whatever it could reclaim.
                 if reserved == 0 && reclaimable > 0 && self.waits_to_reclaim(id, cores, now) {
+                    step.blocked.push((id, Blocker::Reclaiming));
                     left.push(id);
                     continue;
                 }
@@ -345,7 +354,6 @@ impl Ledger {
                 }
             }
             if !left.is_empty() || short > 0 {
-                blocked = true;
                 highest_blocked.get_or_insert(class);
                 if class != Class::Idle {
                     wanted_by_blocked += left.iter().map(|&w| self.want(w)).sum::<u32>() + short;
@@ -369,108 +377,6 @@ impl Ledger {
             step.stop.extend(self.stop_all_idle());
         }
         step
-    }
-
-    /// Shared cores a class can use after respecting other classes' floors and waiters.
-    fn class_room(
-        &self,
-        class: Class,
-        reserve: &BTreeMap<Class, u32>,
-        free: u32,
-        blocked: bool,
-        pressed: bool,
-    ) -> u32 {
-        if pressed {
-            return 0;
-        }
-        let mut usable = if blocked {
-            reserve[&class].min(free)
-        } else {
-            let below: u32 = reserve
-                .iter()
-                .filter(|(c, _)| **c > class)
-                .map(|(_, r)| r)
-                .sum();
-            free.saturating_sub(below)
-        };
-        if class == Class::Idle {
-            usable = if self.draining {
-                0
-            } else {
-                usable.min(self.idle_room())
-            };
-        }
-        // A class that must make progress can take one core of outside load while it holds
-        // none. If Ignite's own grants fill the shared pool, the class waits for those grants.
-        if usable == 0
-            && self.committed_cores() < self.limits.cores
-            && self.guarantees_a_core(class)
-        {
-            usable = 1;
-        }
-        usable
-    }
-
-    /// The waiters of `class` that can start now, by ID in the order they are served
-    /// ([`Ledger::served_order`]), at most `usable` of them (each needs at least one core), and
-    /// the IDs of those that could start but found no core. A request whose resources are all
-    /// held or kept for a waiting tip round request ([`Ledger::kept_for_tip`]), or whose memory
-    /// is not free, is neither. A waiter that takes cores from the tip
-    /// reserve (`from_reserve`) needs no usable core to start.
-    fn pick(
-        &self,
-        class: Class,
-        usable: u32,
-        now: Timestamp,
-        from_reserve: &BTreeMap<u64, u32>,
-    ) -> (Vec<u64>, Vec<u64>) {
-        let mut resources: BTreeMap<&str, u32> = BTreeMap::new();
-        let mut memory = self.free_memory_mb.map(|free| {
-            let unseen: u64 = self
-                .held
-                .values()
-                .filter(|h| h.unseen_memory)
-                .filter_map(|h| h.memory_mb)
-                .sum();
-            free.saturating_sub(unseen)
-        });
-        let (mut picked, mut left) = (Vec::new(), Vec::new());
-        // The picked waiters that need a usable core.
-        let mut sharing = 0;
-        for waiter in self.served_order(class, now) {
-            let fits = waiter.request.resources.iter().all(|name| {
-                let taken = self.resource_held(name)
-                    + resources.get(name.as_str()).unwrap_or(&0)
-                    + self.kept_for_tip(name, waiter, &picked);
-                taken < self.limits.capacity(name)
-            });
-            // Memory delays a command only while something else runs that could free some:
-            // with nothing running, waiting would never end.
-            let alone = self.held.is_empty() && picked.is_empty();
-            let room = match (waiter.request.memory_mb, memory) {
-                (Some(need), Some(free)) => need <= free || alone,
-                _ => true,
-            };
-            if !fits || !room {
-                continue;
-            }
-            let on_reserve = from_reserve.get(&waiter.id).is_some_and(|&r| r > 0);
-            if !on_reserve {
-                if sharing >= usable {
-                    left.push(waiter.id);
-                    continue;
-                }
-                sharing += 1;
-            }
-            for name in &waiter.request.resources {
-                *resources.entry(name).or_default() += 1;
-            }
-            if let (Some(need), Some(free)) = (waiter.request.memory_mb, memory.as_mut()) {
-                *free = free.saturating_sub(need);
-            }
-            picked.push(waiter.id);
-        }
-        (picked, left)
     }
 
     /// Gives `usable` cores to the picked waiters in their order ([`in_order`]). A waiter gets

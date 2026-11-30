@@ -39,6 +39,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Shared;
 use crate::host::Host;
+use crate::steps::Activity;
 use crate::stop::EndVerbProcess;
 
 /// How long a non-resumable verb process may go without progress before it is ended. A tip round
@@ -60,6 +61,8 @@ pub(crate) struct Stall {
     /// The progress last seen, and when it was first seen.
     seen: Progress,
     since: Timestamp,
+    /// The most recent admission decision, sampled separately from progress.
+    admission_waits: Vec<String>,
     /// When `state` was last written, to throttle writes while [`Host::busy`] stays true.
     saved_at: Timestamp,
     /// Set once the process was ended, or could not be, so it is not tried again.
@@ -83,6 +86,8 @@ struct SavedProgress {
     step: Option<String>,
     waits: Vec<String>,
     log_len: u64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    admission_waits: Vec<String>,
 }
 
 impl Stall {
@@ -102,8 +107,8 @@ impl Stall {
         let log = folder.join("verb.log");
         let state = folder.join("stall.json");
         let now = shared.ctx.clock.now();
-        let (seen, since, should_save) = match load_state(&state) {
-            Some(saved) => (
+        let (seen, since, admission_waits, should_save) = if let Some(saved) = load_state(&state) {
+            (
                 Progress {
                     step: saved.step,
                     step_at: None,
@@ -111,9 +116,12 @@ impl Stall {
                     log_len: saved.log_len,
                 },
                 saved.since,
+                saved.admission_waits,
                 false,
-            ),
-            None => (current_progress(shared, handle, &log), now, true),
+            )
+        } else {
+            let (progress, admission_waits) = current_progress(shared, handle, &log);
+            (progress, now, admission_waits, true)
         };
         let stall = Stall {
             limit,
@@ -123,6 +131,7 @@ impl Stall {
             state,
             seen,
             since,
+            admission_waits,
             saved_at: since,
             ended: false,
         };
@@ -138,6 +147,7 @@ impl Stall {
             step: self.seen.step.clone(),
             waits: self.seen.waits.clone(),
             log_len: self.seen.log_len,
+            admission_waits: self.admission_waits.clone(),
         };
         let Ok(bytes) = serde_json::to_vec(&saved) else {
             return;
@@ -191,11 +201,16 @@ impl Stall {
             return;
         }
         let now = shared.ctx.clock.now();
-        let current = current_progress(shared, handle, &self.log);
+        let (current, admission) = current_progress(shared, handle, &self.log);
+        let entered_or_left_queue = admission.is_empty() != self.admission_waits.is_empty();
+        self.admission_waits = admission;
         if self.host.busy(handle) {
             let changed = self.advance(current);
             self.since = now;
-            if changed || now.seconds_since(self.saved_at) >= SAVE_INTERVAL_S {
+            if changed
+                || entered_or_left_queue
+                || now.seconds_since(self.saved_at) >= SAVE_INTERVAL_S
+            {
                 self.saved_at = now;
                 self.save();
             }
@@ -209,8 +224,13 @@ impl Stall {
         }
         let idle = now.seconds_since(self.since);
         if idle < self.limit.as_secs_f64() {
+            if entered_or_left_queue {
+                self.saved_at = now;
+                self.save();
+            }
             return;
         }
+        self.save();
         self.ended = true;
         let verb = shared.row(handle).map_or_else(String::new, |row| row.verb);
         match self.ender.end(handle) {
@@ -226,18 +246,22 @@ impl Stall {
     }
 }
 
-fn current_progress(shared: &Shared, handle: &Handle, log: &Path) -> Progress {
+fn current_progress(shared: &Shared, handle: &Handle, log: &Path) -> (Progress, Vec<String>) {
     let activity = shared.steps.by_handle(handle);
-    let (step, step_at) = match activity.as_ref().and_then(|a| a.timing().1) {
+    let activity = activity.as_deref();
+    let (step, step_at) = match activity.and_then(|a| a.timing().1) {
         Some((text, at)) => (Some(text), Some(at)),
         None => (None, None),
     };
-    Progress {
-        step,
-        step_at,
-        waits: activity.map(|a| a.waits()).unwrap_or_default(),
-        log_len: std::fs::metadata(log).map_or(0, |m| m.len()),
-    }
+    (
+        Progress {
+            step,
+            step_at,
+            waits: activity.map(Activity::waits).unwrap_or_default(),
+            log_len: std::fs::metadata(log).map_or(0, |m| m.len()),
+        },
+        activity.map(Activity::admission_waits).unwrap_or_default(),
+    )
 }
 
 fn load_state(path: &Path) -> Option<SavedProgress> {

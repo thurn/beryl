@@ -53,6 +53,7 @@
 //! - Classes are enforced by grants only. Nothing here changes a process's priority: work run
 //!   at low priority on a loaded machine once got almost no CPU for hours.
 
+mod admission;
 mod express;
 mod ledger;
 mod measured;
@@ -63,7 +64,6 @@ mod urgency;
 mod tests;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write as _;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -81,6 +81,7 @@ use ignite_core::traits::Clock;
 use ignite_os::hostcpu::HostCpu;
 use serde::Serialize;
 
+pub(crate) use admission::Admission;
 pub use ledger::{AGED_SECONDS, Ledger, RECLAIM_SECONDS, SMALL_CORES, Step};
 pub use measured::{LEND_WINDOW_SECONDS, RECENT_SECONDS};
 pub use urgency::Urgency;
@@ -341,6 +342,8 @@ struct State {
     ledger: Ledger,
     /// When the sampler last obtained a CPU reading for dispatch.
     cpu_sample_at: Option<ignite_core::time::Timestamp>,
+    /// Admission decisions observed by the activities whose commands are queued.
+    admission: BTreeMap<u64, Arc<Admission>>,
     /// Grants decided but not yet collected by the thread that asked.
     ready: BTreeMap<u64, Grant>,
     /// Grants asked to stop and not yet released.
@@ -365,6 +368,7 @@ impl Scheduler {
             state: Mutex::new(State {
                 ledger: Ledger::new(limits),
                 cpu_sample_at: None,
+                admission: BTreeMap::new(),
                 ready: BTreeMap::new(),
                 stop: BTreeSet::new(),
                 files: BTreeMap::new(),
@@ -384,60 +388,6 @@ impl Scheduler {
     /// once; a PID that no longer runs counts as nothing.
     pub fn count_as_ignite(&self, roots: Arc<IgniteRoots>) {
         *self.roots.lock().unwrap_or_else(PoisonError::into_inner) = Some(roots);
-    }
-
-    /// Blocks until the request can be granted.
-    pub fn acquire(&self, request: &GrantRequest) -> Grant {
-        self.acquire_until(request, &|| false)
-            .expect("a request that is never cancelled is granted")
-    }
-
-    /// Blocks until the request can be granted, or until `cancelled` returns true, which is
-    /// asked about once every [`CANCEL_RECHECK`]; a cancelled request is withdrawn and gets
-    /// `None`. While it waits, the calling thread's step (see [`crate::steps`]) says what for.
-    pub fn acquire_until(
-        &self,
-        request: &GrantRequest,
-        cancelled: &dyn Fn() -> bool,
-    ) -> Option<Grant> {
-        self.acquire_since(request, self.clock.now(), cancelled)
-    }
-
-    /// [`Self::acquire_until`] for a request first asked for at `since`, which places it in the
-    /// queue (see [`Ledger::enqueue`]) and counts toward its queued time. A verb process that
-    /// asks again for a command after the daemon restarted passes the moment it first asked, so
-    /// it keeps its place.
-    pub fn acquire_since(
-        &self,
-        request: &GrantRequest,
-        since: ignite_core::time::Timestamp,
-        cancelled: &dyn Fn() -> bool,
-    ) -> Option<Grant> {
-        let mut state = self.lock();
-        let id = state.ledger.enqueue(request.clone(), since);
-        self.advance(&mut state);
-        let mut waiting = None;
-        loop {
-            if let Some(grant) = state.ready.remove(&id) {
-                return Some(grant);
-            }
-            if cancelled() {
-                state.ledger.release(id);
-                self.advance(&mut state);
-                return None;
-            }
-            if waiting.is_none() {
-                waiting = Some(crate::steps::waiting_for_cores(waiting_for(
-                    request,
-                    &state.ledger.status(),
-                )));
-            }
-            state = self
-                .changed
-                .wait_timeout(state, CANCEL_RECHECK)
-                .unwrap_or_else(PoisonError::into_inner)
-                .0;
-        }
     }
 
     /// Asks for `request` and returns what is free now without waiting: `None` when nothing
@@ -470,6 +420,7 @@ impl Scheduler {
     pub fn release_id(&self, id: u64) {
         let mut state = self.lock();
         state.ledger.release(id);
+        state.admission.remove(&id);
         state.stop.remove(&id);
         state.files.remove(&id);
         state.groups.remove(&id);
@@ -679,19 +630,19 @@ impl Scheduler {
         self.lock().ledger.limits().cores
     }
 
-    /// What `request` would wait for now, such as `8 cores for land work (2 land commands
-    /// running, 3 waiting)`.
-    pub fn describe(&self, request: &GrantRequest) -> String {
-        waiting_for(request, &self.status())
-    }
-
     fn advance(&self, state: &mut State) {
         let step = state.ledger.step(self.clock.now());
+        for (id, blocker) in step.blocked {
+            if let Some(wait) = state.admission.get(&id) {
+                wait.blocked_by(blocker);
+            }
+        }
         log_overcommit(state);
         if step.granted.is_empty() && step.stop.is_empty() && step.resized.is_empty() {
             return;
         }
         for grant in step.granted {
+            state.admission.remove(&grant.id);
             if let Some(file) = &grant.cores_file {
                 write_cores(file, grant.cores);
                 state.files.insert(grant.id, file.clone());
@@ -749,26 +700,6 @@ fn log_overcommit(state: &mut State) {
         );
     }
     state.over = over;
-}
-
-/// What a waiting request waits for, such as `8 cores for tip work (2 tip commands running, 3
-/// waiting)`, for the step of the work that asked.
-fn waiting_for(request: &GrantRequest, status: &Status) -> String {
-    let class = request.class;
-    let mut text = format!("{} cores for {} work", request.cores.max(1), class.as_str());
-    if let Some(c) = status.classes.iter().find(|c| c.class == class) {
-        let _ = write!(
-            text,
-            " ({} {} commands running, {} waiting)",
-            c.running,
-            class.as_str(),
-            c.waiting
-        );
-    }
-    if !request.resources.is_empty() {
-        let _ = write!(text, " and {}", request.resources.join(", "));
-    }
-    text
 }
 
 /// Writes a grant's size to its cores file by rename, so the command never reads a partial

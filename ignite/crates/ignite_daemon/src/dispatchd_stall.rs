@@ -35,6 +35,8 @@ pub struct RunningVerb {
     pub step: Option<(String, Timestamp)>,
     /// The command blocking a check's build, with the time this wait last made progress.
     pub build_wait: Option<(String, Timestamp)>,
+    /// Why the scheduler has yet to start subprocesses of this verb.
+    pub admission_waits: Vec<String>,
     /// Seconds the verb declared it may run, in place of [`STUCK_COMMAND_S`] when longer: an
     /// `ignite run --hang-limit`. Such a verb is still stuck when its step lasts past
     /// [`STUCK_STEP_S`], and its step is its last progress report.
@@ -107,7 +109,13 @@ fn overdue(verb: &RunningVerb, now: Timestamp) -> Option<Stuck> {
             span(now.seconds_since(*last_at))
         );
     }
-    if verb.verb == "run" && verb.declared_s.is_none() && now >= by_age {
+    if !verb.admission_waits.is_empty() {
+        let _ = write!(
+            what,
+            ". Waiting for scheduler admission. {}",
+            verb.admission_waits.join(". ")
+        );
+    } else if verb.verb == "run" && verb.declared_s.is_none() && now >= by_age {
         what.push_str(
             ". A command that needs longer runs as `ignite run --hang-limit <time such as 8h>` \
              and writes a line of progress at least every 30 minutes to the file that \
@@ -181,13 +189,17 @@ impl HeadlessDispatch {
                     stuck: None,
                     woken: false,
                 });
-                if let Some(stuck) = &stall.stuck {
-                    if !self.same_stuck(session, stuck, now) {
+                if let Some(previous) = &stall.stuck {
+                    let current = self
+                        .stuck(session, now)
+                        .filter(|stuck| stuck.matches(previous));
+                    if current.is_none() {
                         stall.stuck = None;
                         stall.checked_at = now;
                         stall.messaged_at = None;
                         return None;
                     }
+                    stall.stuck = current;
                 } else if answer == SessionCheck::WaitingForVerb {
                     return None;
                 }

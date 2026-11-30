@@ -503,6 +503,7 @@ impl Host for DaemonHost {
                     started,
                     step,
                     build_wait: activity.build_wait(),
+                    admission_waits: activity.admission_waits(),
                     declared_s,
                 })
             })

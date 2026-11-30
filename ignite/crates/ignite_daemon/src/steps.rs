@@ -67,6 +67,7 @@ use ignite_core::protocol::Class;
 use ignite_core::time::Timestamp;
 use ignite_core::traits::Clock;
 
+mod admission;
 mod view;
 pub mod waited;
 
@@ -154,6 +155,7 @@ pub struct Activity {
     /// is not known to be missing.
     adopted: bool,
     state: Mutex<State>,
+    admission: Mutex<Vec<Weak<crate::sched::Admission>>>,
     changed: Condvar,
     keeper: std::sync::OnceLock<Arc<dyn StopKeeper>>,
 }
@@ -187,6 +189,7 @@ impl Activity {
                 finished: false,
                 observers: Vec::new(),
             }),
+            admission: Mutex::default(),
             changed: Condvar::new(),
             keeper: std::sync::OnceLock::new(),
         }

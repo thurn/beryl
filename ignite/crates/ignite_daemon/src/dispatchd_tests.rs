@@ -510,6 +510,7 @@ fn worker_status_tracks_a_daemon_run_after_the_client_wait_ends() {
         started,
         step: None,
         build_wait: None,
+        admission_waits: Vec::new(),
         declared_s: Some(11 * 3600),
     };
     lock(&rig.host.verbs).insert(session(worker), vec![run]);

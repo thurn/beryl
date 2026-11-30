@@ -148,6 +148,7 @@ impl Host for E2eHost {
                 started: gate.started,
                 step: None,
                 build_wait: None,
+                admission_waits: Vec::new(),
                 declared_s: None,
             })
             .collect()

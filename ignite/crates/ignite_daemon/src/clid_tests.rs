@@ -491,6 +491,7 @@ fn a_hung_turn_is_ended_and_its_ticket_released() {
         started: rig.clock.now(),
         step: None,
         build_wait: None,
+        admission_waits: Vec::new(),
         declared_s: None,
     };
     rig.host
