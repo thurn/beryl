@@ -9,12 +9,6 @@
     "rule": "CR 607.2a",
     "text": "+2: Exile the top three cards of target opponent's library.\n−X: Put a creature card with mana value X exiled with Ashiok onto the battlefield under your control. That creature is a Nightmare in addition to its other types."
   },
-  "Guide of Souls": {
-    "mechanic": "a target filter for a creature currently attacking",
-    "rule": "CR 508.1k",
-    "text": "Whenever you attack, you may pay {E}{E}{E}. When you do, put two +1/+1 counters and a flying counter on target attacking creature. It becomes an Angel in addition to its other types.",
-    "partial": true
-  },
   "Mockingbird": {
     "mechanic": "a filter for mana value at most the mana spent to cast this spell",
     "rule": "CR 601.2h",

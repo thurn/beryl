@@ -121,10 +121,10 @@
     ]
   },
   "Guide of Souls": {
-    "reason": "escalated",
-    "note": "The attack ability needs a target filter for a creature currently attacking, as recorded in data/card-escalations.json.",
+    "reason": "wording",
+    "note": "The two instructions put the same counters on the same target in order; the renderer writes them as separate sentences.",
     "diff": [
-      "Guide of Souls: [-whenever you attack , you may pay {E} {E} {E} . when you do , put two +1/+1 counters and a flying counter on target attacking creature . it becomes an Angel in addition to its other types .-]"
+      "Guide of Souls: whenever you attack , you may pay {E} {E} {E} . when you do , put two +1/+1 counters [-and-] {+on target attacking creature . put+} a flying counter on [-target attacking creature-] {+it+} . it becomes an Angel in addition to its other types ."
     ]
   },
   "Gathan Raiders": {
