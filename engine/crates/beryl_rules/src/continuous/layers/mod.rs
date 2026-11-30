@@ -8,10 +8,10 @@ mod copied;
 mod dependency;
 pub(crate) mod entering;
 mod granted;
-mod keyword_counters;
 mod merged;
 mod other_zones;
 mod player_rules;
+mod stored;
 mod text;
 mod together;
 
@@ -31,9 +31,7 @@ use crate::fixed::Full;
 use crate::ids::CardId;
 use crate::layout::{Layout, Queue, index};
 use crate::replacement::event::{Listens, Replaces, Sink};
-use crate::state::{
-    AbilityMask, Derived, Flag, GrantSource, LayerChange, LockedIn, Permanents, Rules, State, Zone,
-};
+use crate::state::{AbilityMask, Derived, Flag, GrantSource, LayerChange, LockedIn, Rules, State};
 use crate::static_ability::{self, Inputs};
 use crate::table::Capability;
 use crate::table::GameTable;
@@ -152,9 +150,9 @@ struct Begun<L: Layout> {
 }
 
 /// The effects one recompute applies: one entry for each effect of the Effects store
-/// ([`crate::state::EFFECTS`], 64 in a fixed layout) and one for each static ability of a
-/// permanent that changes characteristics. A fixed layout's list can fill, with more such
-/// abilities on the battlefield than are left of its 192 places; the recompute then reports
+/// ([`crate::state::EFFECTS`], 64 in a fixed layout), each part of a static ability that
+/// changes characteristics, and each keyword counter grant. A fixed layout's list can fill
+/// if there are more entries than its 192 places. The recompute then reports
 /// [`Full`] and the game stalls into a layout whose list grows.
 type Applying<L> = <L as Layout>::Queue<Apply<L>, 192>;
 
@@ -445,10 +443,7 @@ fn apply_layers<L: Layout>(
     } else {
         text::Changed::default()
     };
-    listed = listed.and(resolved_effects(s, &mut list));
-    if t.can(Capability::KeywordCounters) {
-        listed = listed.and(keyword_counters::list(s, &mut list));
-    }
+    listed = listed.and(stored::list(s, t, &mut list));
     let mut applied = Applied {
         removed: text.removed || omitted,
         land_types: text.land_types || merged,
@@ -736,52 +731,4 @@ fn has_so_far<L: Layout>(s: &Rederive<'_, L>, from: L::Index, a: &Apply<L>) -> b
 #[inline]
 fn position<L: Layout>(i: L::Index) -> usize {
     i.into()
-}
-
-/// Lists the continuous effects of resolved spells and abilities that change a permanent
-/// on the battlefield now, for [`recompute`] to apply with the static abilities' in layer
-/// and timestamp order. The kernel has ended those on objects that left their zone.
-///
-/// An effect is one entry, whether it changes one permanent or a set of them: the list is
-/// as long as the effects are many, whatever the size of a set. [`Full`] if one had no
-/// place.
-#[inline]
-fn resolved_effects<L: Layout>(
-    s: &Rederive<'_, L>,
-    list: &mut Option<Applying<L>>,
-) -> Result<(), Full> {
-    let mut listed = Ok(());
-    for (effect, (e, on, change)) in s.layer_effects().enumerate() {
-        let target = match on {
-            Permanents::One(object) => {
-                let slot = object.slot;
-                if s.object(slot).zone() != Zone::Battlefield {
-                    continue;
-                }
-                let Some(position) = s.battlefield_position(slot) else {
-                    continue;
-                };
-                Target::Position(index::<L>(position))
-            }
-            // One effect on the permanents it locked in, with its one timestamp
-            // (see [CR 613.7](https://yawgatog.com/resources/magic-rules/#R6137)); the members
-            // are read as it applies.
-            Permanents::Set(set) => Target::Set(set),
-        };
-        let pushed = list.get_or_insert_with(Default::default).push(Apply {
-            layer: change.layer(),
-            timestamp: e.timestamp,
-            order: 0,
-            part: 0,
-            target,
-            source: e.source,
-            change,
-            from: None,
-            grant_source: matches!(change, LayerChange::Grant(..))
-                .then(|| GrantSource::Effect(index::<L>(effect))),
-            parts: 1,
-        });
-        listed = listed.and(pushed);
-    }
-    listed
 }
