@@ -8,10 +8,9 @@
 //! not at a corner, so they passed. The checks here are rendered, because only the pixels show
 //! the fault. Each effect is drawn over a grey table, on which both a shadow's darkening and a
 //! glow's light show, at many moments of its run and in every style, and the band along each
-//! side of its quad must show the table unchanged. `sweep` matches every `Vfx` kind, so a new
-//! kind does not compile until it says how this test draws it. The effects that already showed
-//! their sides when the all-effects test was written are listed in `KNOWN`, which may only
-//! shrink.
+//! side of its quad must show the table unchanged. The test visits every kind in `Vfx::ALL`.
+//! The exhaustive `sweep` match requires a draw configuration or skip for each kind. `KNOWN`
+//! lists effects that already showed their sides when this test was written and may only shrink.
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use kit_base::atlas::Tier;
@@ -268,61 +267,6 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
     Some(sweep)
 }
 
-/// Every kind of `Vfx`, in the order of its discriminant. A new kind fails to compile in
-/// `sweep` until it is given a sweep there; add it here as well.
-const KINDS: [Vfx; 50] = [
-    Vfx::Chevron,
-    Vfx::ChevronBlocked,
-    Vfx::ShieldDome,
-    Vfx::LineRibbon,
-    Vfx::LineHead,
-    Vfx::Probe,
-    Vfx::CounterAdd,
-    Vfx::CounterAddNeg,
-    Vfx::CounterRemove,
-    Vfx::ShieldAdd,
-    Vfx::ShieldRemove,
-    Vfx::Settle,
-    Vfx::HighlightShimmer,
-    Vfx::HighlightPop,
-    Vfx::MythicArrival,
-    Vfx::ManaBirth,
-    Vfx::ManaHit,
-    Vfx::StackEnter,
-    Vfx::StackExit,
-    Vfx::MythicStack,
-    Vfx::MythicStackOutro,
-    Vfx::PtPlump,
-    Vfx::BoltBirth,
-    Vfx::Bolt,
-    Vfx::BoltHit,
-    Vfx::Bounce,
-    Vfx::LoyaltyUp,
-    Vfx::LoyaltyDown,
-    Vfx::CombatHit,
-    Vfx::Scry,
-    Vfx::ScryEnd,
-    Vfx::LifeUp,
-    Vfx::LifeLoss,
-    Vfx::TurnFrame,
-    Vfx::DecisionGlow,
-    Vfx::Death,
-    Vfx::DeathEdge,
-    Vfx::ResultBanner,
-    Vfx::SelectBurst,
-    Vfx::Ambient,
-    Vfx::AmbientMote,
-    Vfx::Exile,
-    Vfx::SummoningSickness,
-    Vfx::GraveyardWisps,
-    Vfx::CometOrbit,
-    Vfx::TransformFlare,
-    Vfx::ExileCastWisps,
-    Vfx::ChoiceFlash,
-    Vfx::StackCopy,
-    Vfx::Defeat,
-];
-
 /// How far an effect on `KNOWN` may change the table beyond what it did when listed, in levels
 /// of 255, so that a different GPU's rounding does not fail the test.
 const MARGIN: u8 = 3;
@@ -417,8 +361,12 @@ struct Worst {
 fn every_effect_leaves_the_sides_of_its_quad_untouched() {
     let mut renderer = unbloomed();
     let mut faults = Vec::new();
-    for (code, &kind) in KINDS.iter().enumerate() {
-        assert_eq!(kind as usize, code, "`KINDS` lists {kind:?} out of order");
+    for &kind in Vfx::ALL {
+        assert!(
+            (kind as usize) < Vfx::ALL.len(),
+            "shader codes must be consecutive from zero ({kind:?} has code {})",
+            kind as u16,
+        );
         let Some(sweep) = sweep(kind) else {
             continue;
         };

@@ -2,11 +2,25 @@
 
 use serde::Deserialize;
 
-/// Which procedural effect `Material::Vfx` draws, stored in `Draw::uv[0]`.
-#[repr(u16)]
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum Vfx {
+// Generate the sweep inventory from the declaration so it includes every shader effect.
+macro_rules! vfx_kinds {
+    ($($(#[$attr:meta])* $kind:ident = $code:literal,)*) => {
+        /// Which procedural effect `Material::Vfx` draws, stored in `Draw::uv[0]`.
+        #[repr(u16)]
+        #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+        #[serde(rename_all = "snake_case")]
+        pub enum Vfx {
+            $($(#[$attr])* $kind = $code,)*
+        }
+
+        impl Vfx {
+            /// Every procedural effect, in declaration order.
+            pub const ALL: &[Self] = &[$(Self::$kind,)*];
+        }
+    };
+}
+
+vfx_kinds! {
     /// Unblocked attacking chevron: crimson-ember plasma body with luminous V-rim.
     Chevron = 0,
     /// Blocked attacking chevron: amber-to-gold plasma body with warm ivory V-rim.
