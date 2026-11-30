@@ -3447,7 +3447,7 @@
     },
     {
       "name": "shield-add",
-      "shows": "A diamond flash, teal-cyan energy shockwave, sparks, and glowing shield emblem on the badge with a subtle teal card-rim pulse when a shield counter is added (VFX_SNC_Shield_Counter_Add). A search of the indexed Arena timelines and screen text for shield counters found no gameplay example, so this appearance follows the prefab.",
+      "shows": "A white-cyan flash and shield graphic appear over the card, followed by an expanding ring when a shield counter is added (2poKH9LyehA 45:05.60–45:06.40; VFX_SNC_Shield_Counter_Add). The scry overlay obscures the end of the effect.",
       "layer": "over",
       "values": {
         "duration": 620,
@@ -3477,7 +3477,7 @@
     },
     {
       "name": "shield-remove",
-      "shows": "Ice-white crackle across a deep steel-blue shield emblem on the badge that splits into three flying shards and bits when a shield counter is removed (VFX_SNC_Shield_Counter_Break). A search of the indexed Arena timelines and screen text for shield counters found no gameplay example, so this appearance follows the prefab.",
+      "shows": "A dark blue shield over the card cracks and splits in a bright cyan flash with flying shards when a shield counter is removed (2poKH9LyehA 08:24.35–08:25.10; VFX_SNC_Shield_Counter_Break). Other creatures die at the same time.",
       "layer": "over",
       "values": {
         "duration": 600,
