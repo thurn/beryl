@@ -2242,6 +2242,8 @@ The parts:
   family's record.
 - A check that has never run scores as certain to fail, at its family's median
   cost, so new checks run first.
+  The planner calculates that median once from the family's full history and
+  indexes the records by check name before scoring the listed checks.
 - A check whose own file the change edits always runs, outside the budget. The
   agent's new regression test is never skipped.
 - A check with a product outcome in the previous 14 days runs outside the budget

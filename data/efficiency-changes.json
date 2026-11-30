@@ -1215,5 +1215,10 @@
     "label": "Ignite lets independent compiled products build in the same tree while their shared command locks protect both from disk cleanup.",
     "metric": "ignite.gate-wait-seconds",
     "expect": "down"
+  },
+  {
+    "label": "Ignite indexes a check family's history and calculates its median cost once per gate, reducing planning time for families with thousands of checks.",
+    "metric": "ignite.gate-seconds",
+    "expect": "down"
   }
 ]

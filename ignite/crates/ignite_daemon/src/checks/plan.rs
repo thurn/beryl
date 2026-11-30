@@ -141,26 +141,11 @@ pub(crate) fn class_rates(ctx: &Context) -> ClassRates {
     })
 }
 
-/// What the hub knows of `check`, a check of the regression family `declared`, for scoring in a
-/// gate landing `landing` when it is set, or `None` when the hub has switched it off (see
-/// [`scored_record`]). `reply` is the family's record at the hub.
-pub(crate) fn scored_check(
-    check: &CheckName,
-    declared: &Family,
-    reply: Option<&CheckStatsReply>,
-    regression: Option<TicketId>,
-    landing: Option<&TicketId>,
-) -> Option<GateCheck> {
-    let record = reply.and_then(|r| r.checks.iter().find(|s| s.check == *check));
-    let median = reply.map_or(UNKNOWN_COST, family_median_cost);
-    scored_record(check, declared, reply, record, median, regression, landing)
-}
-
 /// The [`GateCheck`] of `check`, or `None` when the hub has switched it off, unless its open
 /// regression ticket is `landing`: the landing that fixes a switched-off check runs it, so its
 /// worker need not switch it on before landing, which made every tip round without the fix fail
 /// it again.
-fn scored_record(
+pub(super) fn scored_record(
     check: &CheckName,
     declared: &Family,
     reply: Option<&CheckStatsReply>,
@@ -223,20 +208,30 @@ impl GateView {
         };
         let mut hits = hits.iter();
         for prepared in prepared {
-            let declared = family(&prepared.family);
-            let reply = stats.get(&prepared.family);
+            let declared = family(&prepared.family).filter(|f| f.kind == Kind::Regression);
+            let reply = declared.and_then(|_| stats.get(&prepared.family));
+            // History includes checks that this change did not list. Use the whole family's
+            // cost distribution, but calculate its median and index its records only once.
+            let median = reply.map_or(UNKNOWN_COST, family_median_cost);
+            let mut records = HashMap::new();
+            if let Some(reply) = reply {
+                for record in &reply.checks {
+                    records.entry(&record.check).or_insert(record);
+                }
+            }
             for keyed in &prepared.keyed {
                 let hit = hits.next().and_then(Option::as_ref);
-                let Some(declared) = declared.filter(|f| f.kind == Kind::Regression) else {
+                let Some(declared) = declared else {
                     continue;
                 };
                 let check = &keyed.listed.check;
                 let regression = catches.regressions.get(check).cloned();
-                let Some(mut scored) = scored_check(check, declared, reply, regression, landing)
+                let record = records.get(check).copied();
+                let Some(mut scored) =
+                    scored_record(check, declared, reply, record, median, regression, landing)
                 else {
                     continue;
                 };
-                let record = reply.and_then(|r| r.checks.iter().find(|s| s.check == *check));
                 let check_state = record.map_or(CheckState::On, |s| s.state);
                 scored.always = declared.always_for(changed);
                 scored.edited = edited(check, changed);
@@ -403,9 +398,13 @@ const LEAST_CHANCE: f64 = 1e-4;
 /// cheap check likely to fail refuses a landing before a long family starts. A family with no
 /// check to run (all from the cache) is absent and goes first.
 pub(crate) fn run_order(view: &GateView, gate_plan: &GatePlan) -> BTreeMap<String, f64> {
+    let mut checks = HashMap::new();
+    for check in &view.checks {
+        checks.entry(&check.check).or_insert(check);
+    }
     let mut totals: BTreeMap<String, (f64, f64)> = BTreeMap::new();
     for planned in &gate_plan.run {
-        let Some(check) = view.checks.iter().find(|c| c.check == planned.check) else {
+        let Some(check) = checks.get(&planned.check) else {
             continue;
         };
         let cost = check

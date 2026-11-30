@@ -637,9 +637,17 @@ fn a_scored_check_carries_its_familys_start_up() {
         startup_cpu_s: cpu_s,
     };
     let startup = |reply: Option<&CheckStatsReply>| {
-        crate::checks::plan::scored_check(&name("unit:a"), family, reply, None, None)
-            .unwrap()
-            .family_startup
+        crate::checks::plan::scored_record(
+            &name("unit:a"),
+            family,
+            reply,
+            None,
+            Cost::Billions(1.0),
+            None,
+            None,
+        )
+        .unwrap()
+        .family_startup
     };
     assert_eq!(
         startup(Some(&reply(Some(720.0), Some(42.0)))),
