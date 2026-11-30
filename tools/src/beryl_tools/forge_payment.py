@@ -1,4 +1,4 @@
-"""The mana sources Beryl tapped for a payment, as the Forge exporter hands them to the harness."""
+"""The mana sources and cost choices the Forge exporter hands to the harness."""
 
 from __future__ import annotations
 
@@ -8,6 +8,35 @@ from typing import cast
 from .card_facts import Cards, made_by, payment_position, SYMBOLS, Unsupported
 
 JsonObject = dict[str, object]
+
+
+def record_payment_pick(
+    paying: JsonObject | None, answer: JsonObject, purpose: object
+) -> bool:
+    """Put the chosen cards on the cast or activation that pays their cost."""
+    if answer.get("action") != "Answer" or purpose not in (
+        "delve",
+        "exile-cost",
+        "return-to-hand-cost",
+    ):
+        return False
+    if paying is None or paying.get("mana") or answer["player"] != paying["player"]:
+        if purpose == "return-to-hand-cost":
+            raise Unsupported(
+                "a return-to-hand cost outside a scripted cast or non-mana activation"
+            )
+        return False
+    if purpose == "delve" and paying.get("cost") != "Escape":
+        return False
+    if purpose == "exile-cost" and paying.get("cost") not in ("Escape", "Evoke"):
+        return False
+    pick = cast(JsonObject, answer["pick"])
+    if pick["pick"] == "Card":
+        picks = cast(list[JsonObject], paying.setdefault(str(purpose), []))
+        picks.append(pick)
+    elif purpose != "delve" or pick["pick"] != "Done":
+        raise Unsupported(f"a {purpose} payment with a pick other than a card")
+    return True
 
 
 def mixed_mana(

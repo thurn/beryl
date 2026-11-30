@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import cast
 
 from . import card_store, cards, paths
-from .forge_payment import mixed_mana, payment, taps
+from .forge_payment import mixed_mana, payment, record_payment_pick, taps
 from .outlets import refuse_outlet_payments
 from .card_facts import (
     as_their_own,
@@ -31,7 +31,6 @@ from .card_facts import (
     keyword_cost,
     made_by,
     named_cards,
-    payment_position,
 )
 from .trigger_facts import THIS_TRIGGER, trigger_selector
 
@@ -425,7 +424,7 @@ def resolved_in_cast(trace: Sequence[JsonObject], index: int) -> int:
 
 
 def resolve_after_choice(before: JsonObject, after: JsonObject) -> JsonObject | None:
-    """Replay a spell Beryl resolved after its last mode or target choice."""
+    """Replay a spell Beryl resolved after its last casting choice."""
     if after.get("kind") != "Priority" or (before.get("turn"), before.get("step")) != (
         after.get("turn"),
         after.get("step"),
@@ -477,28 +476,6 @@ def advance_to_snapshot(
     return advance_step(position)
 
 
-def record_exile_payment(
-    spell: JsonObject | None, answer: JsonObject, purpose: object
-) -> bool:
-    """Attach the exile picks to the cast, since Forge collects them during payment."""
-    if (
-        spell is None
-        or answer.get("action") != "Answer"
-        or answer["player"] != spell["player"]
-        or purpose not in ("delve", "exile-cost")
-        or purpose == "delve"
-        and spell.get("cost") != "Escape"
-    ):
-        return False
-    pick = cast(JsonObject, answer["pick"])
-    if pick["pick"] == "Card":
-        picks = cast(list[JsonObject], spell.setdefault(str(purpose), []))
-        picks.append(pick)
-    elif purpose != "delve" or pick["pick"] != "Done":
-        raise Unsupported("an exile payment with a pick other than a card")
-    return True
-
-
 def export(
     entries: Sequence[JsonObject], store: Path
 ) -> tuple[list[JsonObject], list[JsonObject]]:
@@ -543,7 +520,7 @@ def export(
             ]
             setup = cast(JsonObject, entry["setup"])
             snapshot_advance = advance_to_snapshot(setup, actions, trace, snapshot)
-            exile_cast: JsonObject | None = None
+            paying: JsonObject | None = None
             for i, action in enumerate(actions):
                 position = trace[i] if i < len(trace) else {}
                 forced_start = len(steps)
@@ -552,7 +529,7 @@ def export(
                 for forced in cast(list[JsonObject], position.get("forced", [])):
                     purpose = forced.get("purpose")
                     answer = as_their_own(forced, forced.get("decides_for"))
-                    if record_exile_payment(exile_cast, answer, purpose):
+                    if record_payment_pick(paying, answer, purpose):
                         continue
                     pick = cast(JsonObject, forced["pick"]).get("pick")
                     # Forge already attacks the opponent by default. An AttackTarget can
@@ -571,14 +548,17 @@ def export(
                     ):
                         steps.append(cast(JsonObject, step(answer, described, purpose)))
                 previous = actions[i - 1].get("kind") if 0 < i < len(trace) else None
-                if previous in ("Mode", "Target"):
+                if previous in ("Mode", "Target") or (
+                    previous == "ChooseObject"
+                    and trace[i - 1].get("purpose") == "return-to-hand-cost"
+                ):
                     replay = resolve_after_choice(trace[i - 1], position)
                     if replay is not None:
                         # The last mode can leave forced targets for this cast.
                         at = len(steps) if previous == "Mode" else forced_start
                         steps.insert(at, replay)
                 if position.get("kind") == "Priority":
-                    exile_cast = None
+                    paying = None
                 flashback = cast(list[str], position.get("flashback", []))
                 if (
                     action["action"] == "Cast"
@@ -590,7 +570,7 @@ def export(
                 purpose = position.get("purpose")
                 if position.get("mana_choices_remaining") is not None:
                     purpose = "resolving-mana-color"
-                if record_exile_payment(exile_cast, action, purpose):
+                if record_payment_pick(paying, action, purpose):
                     continue
                 if (
                     action["action"] == "Answer"
@@ -663,8 +643,9 @@ def export(
                             raise Unsupported(
                                 "escape that needs a card another cost puts in the graveyard"
                             )
-                    if converted.get("cost") in ("Escape", "Evoke"):
-                        exile_cast = converted
+                    paying = (
+                        converted if converted["op"] in ("cast", "activate") else None
+                    )
                     tapped = taps(action, actions, trace, i, described, lands)
                     if tapped:
                         destination = (
@@ -677,13 +658,7 @@ def export(
                         tapped
                     ) == len(payment(action, actions, trace, i))
                     # Mana of several colors leaves the rest of the payment to Forge's AI.
-                    at = payment_position(
-                        actions, [cast(list[str], t.get("taps", [])) for t in trace], i
-                    )
-                    made = (
-                        cast(list[JsonObject], trace[at].get("mana", [])) if at else []
-                    )
-                    mixed_pool = len({m["color"] for m in made}) > 1
+                    mixed_pool = mixed_mana(actions, trace, i)
                 if i == snapshot and snapshot_advance is not None:
                     steps.append(snapshot_advance)
                 if converted is None:

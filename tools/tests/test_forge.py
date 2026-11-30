@@ -431,6 +431,63 @@ def test_spell_payment_replays_asked_and_forced_picks(purpose: str) -> None:
     ]
 
 
+@pytest.mark.parametrize("forced", [False, True])
+def test_return_to_hand_pick_is_attached_to_the_alternate_cast(forced: bool) -> None:
+    entry = dumped()[0]
+    entry["cards"] = {
+        "Daze": {
+            "faces": [
+                {"name": "Daze", "casting": [{"bit": 0, "keyword": "Alternative"}]}
+            ]
+        }
+    }
+    spell: Json = {"action": "Cast", "player": 0, "card": "Daze", "face": 0, "costs": 1}
+    target: Json = {
+        "action": "Answer",
+        "player": 0,
+        "kind": "Target",
+        "pick": {"pick": "Card", "card": "Ornithopter"},
+    }
+    pick = {"pick": "Card", "card": "Breeding Pool"}
+    answer: Json = {
+        "action": "Answer",
+        "player": 0,
+        "kind": "ChooseObject",
+        "pick": pick,
+    }
+    purpose = "return-to-hand-cost"
+    actions: list[Json] = [spell, target]
+    trace: list[Json] = [{"kind": "Priority"}, {"kind": "Target"}]
+    priority: Json = {"kind": "Priority"}
+    if forced:
+        priority["forced"] = [{**answer, "purpose": purpose}]
+    else:
+        actions.append(answer)
+        trace.append({"kind": "ChooseObject", "purpose": purpose})
+    entry["actions"] = [*actions, {"action": "Resolve"}]
+    entry["trace"] = [{"flips": [], **position} for position in [*trace, priority]]
+
+    scenarios, skipped = forge.export([entry], card_store.STORE)
+    assert skipped == []
+    assert steps(scenarios[0]) == [
+        {
+            "op": "cast",
+            "player": 0,
+            "card": "Daze",
+            "cost": "Alternative",
+            purpose: [pick],
+        },
+        {
+            "op": "answer",
+            "player": 0,
+            "kind": "Target",
+            "purpose": None,
+            "pick": target["pick"],
+        },
+        {"op": "resolve"},
+    ]
+
+
 def test_convoke_does_not_float_the_chosen_mana_source() -> None:
     entry = dumped()[0]
     cards = Cards(cast(Json, entry["cards"]))

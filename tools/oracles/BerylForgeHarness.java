@@ -34,6 +34,7 @@ import forge.game.combat.CombatUtil;
 import forge.game.cost.Cost;
 import forge.game.cost.CostExile;
 import forge.game.cost.CostPartWithList;
+import forge.game.cost.CostReturn;
 import forge.game.cost.CostSacrifice;
 import forge.game.cost.CostTap;
 import forge.game.cost.PaymentDecision;
@@ -235,6 +236,7 @@ public final class BerylForgeHarness {
         // The mana sources Beryl tapped to pay for the spell or ability being played, by name.
         JsonArray taps;
         ExilePayment exilePayment;
+        ArrayDeque<JsonObject> returnPayment;
         TypeSelection typeSelection;
 
         record ExilePayment(JsonArray delve, ArrayDeque<JsonObject> exile) {}
@@ -573,7 +575,7 @@ public final class BerylForgeHarness {
                 case "play_land" -> List.of(landPlay(player, step));
                 case "cast" -> {
                     taps = step.getAsJsonArray("taps");
-                    yield List.of(cast(player, step));
+                    yield List.of(withReturnPayment(cast(player, step), step));
                 }
                 case "activate" -> {
                     if (step.has("mana") && step.get("mana").getAsBoolean()) {
@@ -584,7 +586,7 @@ public final class BerylForgeHarness {
                         yield priority(player);
                     }
                     taps = step.getAsJsonArray("taps");
-                    yield List.of(activate(player, step));
+                    yield List.of(withReturnPayment(activate(player, step), step));
                 }
                 default -> throw new StepFailed("unknown step " + step);
             };
@@ -845,18 +847,54 @@ public final class BerylForgeHarness {
                 CardCollection candidates = CardLists.getValidCards(payer.getCardsIn(from),
                         getType().split(";"), payer, ability.getHostCard(), ability);
                 candidates = CardLists.filter(candidates, CardPredicates.canExiledBy(ability, effect));
-                CardCollection chosen = new CardCollection();
-                for (int i = 0; i < getAbilityAmount(ability); i++) {
-                    JsonObject pick = picks.poll();
-                    if (pick == null) {
-                        throw new StepFailed("missing scripted pick for " + this);
-                    }
-                    Card card = (Card) resolvePick(pick, List.copyOf(candidates));
-                    candidates.remove(card);
-                    chosen.add(card);
-                }
-                return super.payAsDecided(payer, PaymentDecision.card(chosen), ability, effect);
+                return super.payAsDecided(payer, scriptedCostCards(this, ability, candidates, picks), ability, effect);
             }
+        }
+
+        SpellAbility withReturnPayment(SpellAbility ability, JsonObject step) {
+            if (!step.has("return-to-hand-cost")) {
+                return ability;
+            }
+            ArrayDeque<JsonObject> picks = new ArrayDeque<>();
+            step.getAsJsonArray("return-to-hand-cost").forEach(pick -> picks.add(pick.getAsJsonObject()));
+            Cost payment = ability.getPayCosts().copy();
+            payment.getCostParts().replaceAll(part -> part instanceof CostReturn returning && !returning.payCostFromSource()
+                    ? new ScriptedReturn(returning, picks) : part);
+            ability.setPayCosts(payment);
+            returnPayment = picks;
+            return ability;
+        }
+
+        /** The AI chooses what to return internally. Use the script's choice when Forge pays. */
+        private final class ScriptedReturn extends CostReturn {
+            private final ArrayDeque<JsonObject> picks;
+
+            ScriptedReturn(CostReturn cost, ArrayDeque<JsonObject> picks) {
+                super(cost.getAmount(), cost.getType(), cost.getTypeDescription());
+                this.picks = picks;
+            }
+
+            @Override
+            public boolean payAsDecided(Player payer, PaymentDecision decision, SpellAbility ability, boolean effect) {
+                CardCollection candidates = CardLists.getValidCards(payer.getCardsIn(ZoneType.Battlefield),
+                        getType().split(";"), payer, ability.getHostCard(), ability);
+                return super.payAsDecided(payer, scriptedCostCards(this, ability, candidates, picks), ability, effect);
+            }
+        }
+
+        PaymentDecision scriptedCostCards(CostPartWithList cost, SpellAbility ability, CardCollection candidates,
+                ArrayDeque<JsonObject> picks) {
+            CardCollection chosen = new CardCollection();
+            for (int i = 0; i < cost.getAbilityAmount(ability); i++) {
+                JsonObject pick = picks.poll();
+                if (pick == null) {
+                    throw new StepFailed("missing scripted pick for " + cost);
+                }
+                Card card = (Card) resolvePick(pick, List.copyOf(candidates));
+                candidates.remove(card);
+                chosen.add(card);
+            }
+            return PaymentDecision.card(chosen);
         }
 
         /**
@@ -1476,8 +1514,12 @@ public final class BerylForgeHarness {
                 if (played && run.exilePayment != null && !run.exilePayment.exile().isEmpty()) {
                     throw new StepFailed("unused exile picks for " + sa);
                 }
+                if (played && run.returnPayment != null && !run.returnPayment.isEmpty()) {
+                    throw new StepFailed("unused return-to-hand picks for " + sa);
+                }
             } finally {
                 run.exilePayment = null;
+                run.returnPayment = null;
             }
             if (!played) {
                 throw new StepFailed("Forge did not play " + sa + " (stack " + before + ")");
