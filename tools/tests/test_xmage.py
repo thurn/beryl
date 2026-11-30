@@ -459,6 +459,45 @@ def test_oracle_needs_the_oracles_built(
     assert oracles.oracle(argparse.Namespace(cards=[])) == deps.CANNOT_RUN
 
 
+def test_revealed_library_card_choice_uses_xmages_target_queue() -> None:
+    source = "Revealer"
+    instruction: card_facts.Json = {"kind": "Dig", "take": "MayTakeRevealed"}
+    ability: card_facts.Json = {
+        "index": "Own 0",
+        "kind": "Spell",
+        "instructions": [instruction],
+    }
+    entry: card_facts.Json = {
+        "setup": {"turn": 1, "active": 0, "step": "PrecombatMain"},
+        "actions": [],
+        "cards": {source: {"faces": [{"name": source, "abilities": [ability]}]}},
+    }
+    export = xmage_java.Export(card=source, scenario="reveal", method="reveal")
+    writer = xmage.Exporter(entry, xmage_java.Faces.load(card_store.STORE), export)
+    position = xmage.Position.of(
+        {
+            "turn": 1,
+            "step": "PrecombatMain",
+            "decider": 0,
+            "kind": "YesNo",
+            "stack": [{"name": source}],
+            "flips": [],
+            "taps": [],
+            "forced": [],
+        }
+    )
+    writer.answer({"player": 0, "kind": "YesNo", "pick": {"pick": "Yes"}}, position)
+    writer.answer(
+        {
+            "player": 0,
+            "kind": "ChooseObject",
+            "pick": {"pick": "Card", "card": "Island"},
+        },
+        position,
+    )
+    assert export.body == ["setChoice(playerA, true);", 'addTarget(playerA, "Island");']
+
+
 def test_untap_shortcut_is_optional_before_explicit_land_picks() -> None:
     # XMage asks to untap all only when tapped lands <= the limit. With three tapped
     # lands and a limit of two, a mandatory No consumes the first land choice.

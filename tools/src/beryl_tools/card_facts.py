@@ -461,12 +461,13 @@ class Cards:
     def may_choose(self, card: str) -> tuple[bool, str] | None:
         """For a resolving ability where Beryl asks whether to choose a card and then which:
         whether XMage asks the yes or no too, and the queue it takes the card from. An
-        optional choice among cards XMage asks once, for up to one card; a look at the top of
-        a library that may reveal one it asks as a yes or no, then a target."""
+        optional choice among cards XMage asks once, for up to one card; a look or reveal of
+        the top of a library with an optional pick it asks as a yes or no, then a target.
+        """
         for i in self.instructions(card):
             if i["kind"] == "Choose" and i.get("optional"):
                 return (False, "setChoice")
-            if i["kind"] == "Dig" and i.get("take") == "MayReveal":
+            if i["kind"] == "Dig" and i.get("take") in ("MayReveal", "MayTakeRevealed"):
                 return (True, "addTarget")
         return None
 
