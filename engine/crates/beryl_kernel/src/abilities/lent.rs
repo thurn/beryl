@@ -51,7 +51,8 @@ impl<L: Layout> State<L> {
     ) -> Option<(L::Card, FaceIx, AbilityIx, &'static Ability)> {
         if !self.is_derived_stale() {
             match self.grants.cached_lent(row, k) {
-                CachedLent::Found(LentAbility { card, face, index }) => {
+                CachedLent::Found(entry) => {
+                    let (card, face, index) = entry.identity();
                     return Some((
                         card,
                         face,
@@ -82,18 +83,13 @@ impl<L: Layout> State<L> {
         let words = self.words_of(lender);
         let matching = pool.filter(|slot| filter.matches(self, t, slot, you, &words));
         let mut remaining = usize::from(k);
-        self.walk_lent(
-            t,
-            matching,
-            spec.which,
-            |LentAbility { card, face, index }, ability| {
-                if remaining == 0 {
-                    return ControlFlow::Break((card, face, index, ability));
-                }
-                remaining -= 1;
-                ControlFlow::Continue(())
-            },
-        )
+        self.walk_lent(t, matching, spec.which, |card, face, index, ability| {
+            if remaining == 0 {
+                return ControlFlow::Break((card, face, index, ability));
+            }
+            remaining -= 1;
+            ControlFlow::Continue(())
+        })
         .ok()
         .flatten()
     }
@@ -137,7 +133,10 @@ impl<L: Layout> State<L> {
                 };
                 let mut mana = false;
                 let full = self
-                    .walk_lent(t, matching, spec.which, |identity, ability| {
+                    .walk_lent(t, matching, spec.which, |card, face, index, ability| {
+                        let Some(identity) = LentAbility::new(card, face, index) else {
+                            return ControlFlow::Break(());
+                        };
                         if lent.len() == LentSpan::MAX_END || lent.push(identity).is_err() {
                             return ControlFlow::Break(());
                         }
@@ -181,7 +180,7 @@ impl<L: Layout> State<L> {
         t: &GameTable,
         matching: Bitboard<L::Slot>,
         which: Lends,
-        mut visit: impl FnMut(LentAbility<L>, &'static Ability) -> ControlFlow<B>,
+        mut visit: impl FnMut(L::Card, FaceIx, AbilityIx, &'static Ability) -> ControlFlow<B>,
     ) -> Result<Option<B>, Full> {
         if matching.is_empty() {
             return Ok(None);
@@ -197,9 +196,7 @@ impl<L: Layout> State<L> {
                 };
                 if matches {
                     let index = AbilityIx::new(u8::try_from(i).expect("abilities under 256"));
-                    if let ControlFlow::Break(value) =
-                        visit(LentAbility { card, face, index }, ability)
-                    {
+                    if let ControlFlow::Break(value) = visit(card, face, index, ability) {
                         return Ok(Some(value));
                     }
                 }

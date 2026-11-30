@@ -52,8 +52,7 @@ impl<L: Layout> Relayout for Grants<L> {
         {
             result.lent = queue(self.lent.as_slice(), |&a| LentAbility {
                 card: card(a.card),
-                face: a.face,
-                index: a.index,
+                face_ability: a.face_ability,
             });
             result.spans = queue(self.spans.as_slice(), |&span| span);
         }
@@ -103,20 +102,46 @@ pub(crate) enum CachedLent<L: Layout> {
     Found(LentAbility<L>),
 }
 
-/// An ability printed on a donor's face, in the order a lending effect grants it.
+/// A cached ability printed on a donor's face, in the order a lending effect grants it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct LentAbility<L: Layout> {
-    pub(crate) card: L::Card,
-    pub(crate) face: FaceIx,
-    pub(crate) index: AbilityIx,
+    card: L::Card,
+    /// Two bits for the face and six for the ability's index within it.
+    face_ability: u8,
+}
+
+const _: () = assert!(size_of::<LentAbility<Small>>() == 2);
+
+impl<L: Layout> LentAbility<L> {
+    pub(crate) fn new(card: L::Card, face: FaceIx, index: AbilityIx) -> Option<Self> {
+        let face = match face {
+            FaceIx::FRONT => 0,
+            FaceIx::BACK => 1,
+            FaceIx::FUSED => 2,
+            FaceIx::DOWN => 3,
+            _ => return None,
+        };
+        // Other faces and ability indices can still be read directly from the donor.
+        (index.get() < 64).then_some(Self {
+            card,
+            face_ability: (face << 6) | index.get(),
+        })
+    }
+
+    #[inline]
+    pub(crate) fn identity(self) -> (L::Card, FaceIx, AbilityIx) {
+        let faces = [FaceIx::FRONT, FaceIx::BACK, FaceIx::FUSED, FaceIx::DOWN];
+        let face = faces[usize::from(self.face_ability >> 6)];
+        let index = AbilityIx::new(self.face_ability & 0x3f);
+        (self.card, face, index)
+    }
 }
 
 impl<L: Layout> Default for LentAbility<L> {
     fn default() -> Self {
         Self {
             card: L::Card::FIRST,
-            face: FaceIx::FRONT,
-            index: AbilityIx::new(0),
+            face_ability: 0,
         }
     }
 }

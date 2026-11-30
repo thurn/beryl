@@ -232,7 +232,7 @@ const _: () = assert!(size_of::<State>() <= 20 * 1024);
   would save about 60 ns per copy, which a rollout pays once, and would not
   change what bounds tree memory, the search's node-storage policy (§19.1). So
   the layout stays generous.
-- Measured, `State<Small>` is 20,392 bytes, asserted exactly against a
+- Measured, `State<Small>` is 20,464 bytes, asserted exactly against a
   20,480-byte budget (**P14**). `beryl_kernel`'s contract lists what holds the
   bytes. What a card creates goes to a store (**K4**), so a mechanism that needs
   a field of its own must first take bytes back elsewhere.

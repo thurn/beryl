@@ -87,13 +87,13 @@ static DONOR_A: CardDef = CardDef {
         power: Some(1),
         toughness: Some(1),
         abilities: &[
-            Ability::activated(Cost::TAP).effect(&add_counters(this(), CounterKind::PlusOne, 1)),
             Ability::static_ability(&LayerSpec {
                 affected: Objects::This,
                 condition: None,
                 modifications: &[Modification::ModifyPt(2, 2)],
             }),
             when_enters(&draw(you(), 1)),
+            Ability::activated(Cost::TAP).effect(&add_counters(this(), CounterKind::PlusOne, 1)),
         ],
         ..Face::EMPTY
     }],
@@ -251,8 +251,12 @@ fn affected_creature_gets_only_activated_abilities_and_unaffected_gets_none() {
     exile_with_cauldron(&mut g, cauldron, donor_a);
     refresh(&mut g);
 
-    // Mine gets ONLY Donor A's activated ability (index 0), not its static (+2/+2) or trigger.
+    // The borrower gets its first lent ability from the third ability on Donor A's face.
     assert_eq!(lent(&g, mine), [ObjectAbility::Lent(0, 0)]);
+    let (_, face, index, _) =
+        g.s.lent_ability(&g.t, mine, ObjectAbility::Lent(0, 0))
+            .unwrap();
+    assert_eq!((face, index.get()), (FaceIx::FRONT, 2));
     assert_eq!(g.s.derived(mine).power, 1);
     assert_eq!(g.s.derived(mine).toughness, 1);
     // Opponent's creature is outside "creatures you control".
