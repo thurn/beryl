@@ -127,6 +127,19 @@ fn that_player_outside_a_for_each_player_is_refused() {
 }
 
 #[test]
+fn that_player_can_refer_to_the_combat_damage_recipient() {
+    const DAMAGE_TO_A_PLAYER: &[Ability] =
+        &[
+            Ability::triggered(&Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER)
+                .effect(&draw(that_player(), 1)),
+        ];
+    const DAMAGE: &[Ability] =
+        &[Ability::triggered(&Trigger::DEALS_DAMAGE).effect(&draw(that_player(), 1))];
+    assert_eq!(checked(DAMAGE_TO_A_PLAYER), Ok(()));
+    assert_eq!(checked(DAMAGE), Err(Malformed::ThatPlayer));
+}
+
+#[test]
 fn a_cost_the_face_cannot_be_cast_with_is_refused() {
     const KICKED: &[Ability] = &[Ability::spell().effect(&if_then(
         Condition::Paid(CastingKind::Kicker),

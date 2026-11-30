@@ -119,7 +119,8 @@ pub const fn its_owner() -> Players {
     Players::OwnerOf(target())
 }
 
-/// "That player", within [`for_each_player`](super::for_each_player): [`Players::ThatPlayer`].
+/// "That player" in a [`for_each_player`](super::for_each_player) or an event that names a
+/// player: [`Players::ThatPlayer`].
 pub const fn that_player() -> Players {
     Players::ThatPlayer
 }

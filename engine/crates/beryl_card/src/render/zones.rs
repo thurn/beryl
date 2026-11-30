@@ -188,9 +188,12 @@ impl Ctx {
         vec![looks, puts]
     }
 
-    /// Exile objects, with the affected player stated for a cast trigger or a library top.
+    /// Exile objects. A combat damage trigger's controller exiles from the damaged player's
+    /// library. A group instruction such as "each player exiles" states the actors.
     pub(super) fn exile_clauses(&mut self, objects: Objects) -> Vec<String> {
-        let clause = if let Objects::LibraryTop { players, .. } = objects {
+        let clause = if let Objects::LibraryTop { players, .. } = objects
+            && (self.group.is_some() || *players != Players::ThatPlayer)
+        {
             self.clause(*players, ("exile", "exiles"), |c| c.objects(objects))
         } else if objects == Objects::TriggeredOnIn(Zone::Stack)
             && self.trigger.is_some_and(|trigger| trigger.event.is_cast())
