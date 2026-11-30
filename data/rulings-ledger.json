@@ -3235,43 +3235,6 @@
       ]
     }
   ],
-  "Ragavan, Nimble Pilferer": [
-    {
-      "published_at": "2021-06-18",
-      "hash": "ff6fde4981b4",
-      "covered": "CastingOption::Dash"
-    },
-    {
-      "published_at": "2021-06-18",
-      "hash": "dddaf04920de",
-      "scenario": [
-        "Dash attacks immediately and casts the damaged player's card",
-        "A normal cast stays in play and an exiled land cannot be played"
-      ]
-    },
-    {
-      "published_at": "2021-06-18",
-      "hash": "e7e88d10409c",
-      "scenario": [
-        "Combat damage to a player with an empty library still makes Treasure"
-      ]
-    },
-    {
-      "published_at": "2021-06-18",
-      "hash": "58379f2f6609",
-      "covered": "Ability::dash"
-    },
-    {
-      "published_at": "2021-06-18",
-      "hash": "70166367e30d",
-      "covered": "CastingOption::Dash"
-    },
-    {
-      "published_at": "2021-06-18",
-      "hash": "7ab73c34c842",
-      "covered": "Ability::dash"
-    }
-  ],
   "Reanimate": [
     {
       "published_at": "2025-09-19",

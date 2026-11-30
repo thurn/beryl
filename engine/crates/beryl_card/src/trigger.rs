@@ -189,9 +189,10 @@ impl TriggerEvent {
         matches!(self, Self::Casts | Self::CastsFrom(_))
     }
 
-    /// Whether the effect may refer to the player named by this event as "that player".
+    /// Whether this trigger is about one player who acted, whom its effect may call "that
+    /// player": the player who cast the spell, or who discarded the card.
     pub const fn names_a_player(self) -> bool {
-        self.is_cast() || matches!(self, Self::Discards | Self::DealsCombatDamageToPlayer(_))
+        self.is_cast() || matches!(self, Self::Discards)
     }
 
     /// Whether this cast trigger accepts a spell cast from `origin`.

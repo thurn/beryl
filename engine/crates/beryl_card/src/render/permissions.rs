@@ -95,7 +95,7 @@ impl Ctx {
         ]
     }
 
-    /// "Until end of turn, you may cast that card", "for as long as that card remains exiled, you may
+    /// "You may cast that card this turn", "for as long as that card remains exiled, you may
     /// play it", and the terms a spell cast this way is cast on.
     pub(super) fn permit_cast(
         &mut self,
@@ -118,15 +118,7 @@ impl Ctx {
                     "",
                 )
             }
-            Duration::EndOfTurn => (
-                "until end of turn, ".to_owned(),
-                if what == "it" {
-                    "that card".to_owned()
-                } else {
-                    what
-                },
-                "",
-            ),
+            Duration::EndOfTurn => (String::new(), what, " this turn"),
             Duration::UntilYourNextTurn => (String::new(), what, " until your next turn"),
         };
         self.may = true;

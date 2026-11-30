@@ -26,8 +26,8 @@ pub enum Malformed {
     /// targets an object ([CR 115.1](https://yawgatog.com/resources/magic-rules/#R1151)).
     Target,
     /// [`Players::ThatPlayer`] outside an [`Effect::ForEachPlayer`] and the body (not the
-    /// condition) of a replacement of draws or an event that names a player: no player the
-    /// instruction can refer to.
+    /// condition) of a replacement of draws, or a cast or discard trigger: no player the
+    /// instruction is being done for.
     ThatPlayer,
     /// [`Condition::Paid`] of a kind of cost its face has no [`crate::CastingOption`] for:
     /// it could never have been paid.
@@ -145,7 +145,7 @@ impl Malformed {
                 "an `Objects::Target(n)` or `Players::Target(n)` has no matching target: give the ability a `TargetSpec` at index n in `.targeting(...)`, of a player kind for `Players::Target` and an object kind for `Objects::Target`, with `count` at least the number required; an ability target's filter is `Filter::Any`, and divided damage needs a `TargetSpec` ranging from one to the fixed damage total"
             }
             Malformed::ThatPlayer => {
-                "`Players::ThatPlayer` names no player here: use it only inside `for_each_player(...)`, in the effect of a replacement of draws or in a cast, discard or combat damage to a player trigger, and otherwise name the player (`you()`, `Players::Target(n)`, `Players::ControllerOf(...)`)"
+                "`Players::ThatPlayer` names no player here: use it only inside `for_each_player(...)`, in the effect of a replacement of draws or in a cast or discard trigger, and otherwise name the player (`you()`, `Players::Target(n)`, `Players::ControllerOf(...)`)"
             }
             Malformed::Paid => {
                 "`Condition::Paid` asks about a cost the face cannot be cast with: add the matching `CastingOption` to the face's `.casting(...)`, or remove the condition"

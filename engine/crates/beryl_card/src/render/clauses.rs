@@ -660,7 +660,7 @@ fn joined_by_then(before: &Effect, after: &Effect) -> bool {
 }
 
 /// Whether Oracle text joins two instructions with "and": a player losing life and you
-/// gaining it, one player gaining life and getting counters, or creating tokens and exiling cards.
+/// gaining it, or one player gaining life and getting counters.
 fn joined_by_and(before: &Effect, after: &Effect) -> bool {
     if let (
         Effect::GainLife { player: first, .. },
@@ -677,12 +677,6 @@ fn joined_by_and(before: &Effect, after: &Effect) -> bool {
                 player: Players::You,
                 ..
             }
-        ) | (
-            Effect::CreateTokens {
-                player: Players::You,
-                ..
-            },
-            Effect::Exile(_)
         )
     )
 }
