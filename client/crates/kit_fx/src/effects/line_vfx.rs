@@ -60,7 +60,7 @@ pub fn write(camera: &Camera, line: &LineDraw, builder: &mut FrameBuilder<'_>) {
     if line.opacity <= 0.0 {
         return;
     }
-    let Some((cuts, whole)) = cut(&line.points, line.style, line.turn_weight) else {
+    let Some((mut cuts, whole)) = cut(&line.points, line.style, line.turn_weight) else {
         return;
     };
     let (base_half, base_head_w) = dimensions(line.style);
@@ -73,6 +73,7 @@ pub fn write(camera: &Camera, line: &LineDraw, builder: &mut FrameBuilder<'_>) {
     let head_len = head_w * vfx::LINE_HEAD_ASPECT;
     let half_scale = ribbon_half * shrink.sqrt();
 
+    let tip_dir = seat_head(&mut cuts, whole, head_len);
     let ribbon_sections = sections(cuts.map(|(at, _, mult)| (at, half_scale * mult)));
     let len_ratio = (whole / half_scale.max(1.0)).max(1.0);
 
@@ -108,14 +109,8 @@ pub fn write(camera: &Camera, line: &LineDraw, builder: &mut FrameBuilder<'_>) {
         );
     }
 
-    // Seat the faceted spearhead right at the curve endpoint along the last ribbon segment so the
-    // head never diverges from the approaching line on tight curves.
-    let tip = line.points[3];
-    let tangent = (tip - cuts[RIBBON - 1].0)
-        .try_normalize()
-        .or_else(|| (line.points[3] - line.points[2]).try_normalize())
-        .or_else(|| (tip - line.points[0]).try_normalize());
-    if let Some(tip_dir) = tangent {
+    if let Some(tip_dir) = tip_dir {
+        let tip = cuts[RIBBON].0;
         let head_centre = tip - tip_dir * (0.5 * head_len);
         let quad_size = Vec2::new(
             head_len * (1.0 + vfx::LINE_HEAD_PAD[0]),
@@ -136,6 +131,36 @@ pub fn write(camera: &Camera, line: &LineDraw, builder: &mut FrameBuilder<'_>) {
             ),
         );
     }
+}
+
+/// The spearhead is straight, so the ribbon needs a straight approach where the two overlap.
+/// On a tight bend, using only the last segment can put the shaft through the head's side.
+fn seat_head(cuts: &mut [Sample; RIBBON + 1], whole: f32, head_len: f32) -> Option<Vec2> {
+    let tip = cuts[RIBBON].0;
+    let last_segment = whole - cuts[RIBBON - 1].1;
+    // Keep room for a bend on short arrows and include the whole final quad.
+    let reach = head_len.min(whole * 0.5).max(last_segment);
+    let transition = (reach * 2.5).min(whole);
+    let axis_arc = whole - f32::midpoint(reach, transition);
+    let [from, to] = cuts
+        .array_windows::<2>()
+        .rfind(|[from, _]| from.1 <= axis_arc)?;
+    let axis_start = from.0.lerp(to.0, (axis_arc - from.1) / (to.1 - from.1));
+    let direction = (tip - axis_start).try_normalize()?;
+
+    // Ease out the sideways offset over the approach. Keep each cut's distance along the
+    // spearhead's axis so straightening the ribbon does not bunch up its segments.
+    for (at, arc, _) in cuts.iter_mut().rev().skip(1) {
+        let back = whole - *arc;
+        if back >= transition {
+            break;
+        }
+        let delta = *at - tip;
+        let straight = tip + direction * delta.dot(direction);
+        let t = ((back - reach) / (transition - reach)).max(0.0);
+        *at = straight.lerp(*at, t * t * (3.0 - 2.0 * t));
+    }
+    Some(direction)
 }
 
 /// Evaluates the cubic Bezier curve `points` at `t` in `[0, 1]`.
@@ -250,5 +275,6 @@ fn cut(
             from.2 + (to.2 - from.2) * share,
         );
     }
+    cuts[RIBBON] = fine[FINE];
     Some((cuts, whole))
 }

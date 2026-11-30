@@ -163,3 +163,92 @@ fn the_landscape_tablet_hand_leaves_more_of_each_card_visible() {
         );
     }
 }
+
+/// The generic checks see the arrow's control points but cannot see where its rendered
+/// ribbon enters the spearhead. Project the actual Enhanced draw records to check that join.
+#[test]
+fn the_battlefield_target_ribbon_meets_the_spearhead() {
+    use glam::{Vec2, Vec4};
+    use kit_frame::frame::{Draw, LineStyle, Material, Role, Vfx, vfx};
+    use kit_scene::SizeClass;
+    use kit_ui::input::Tier;
+
+    for (width, height, layout) in [
+        (1728.0, 1117.0, SizeClass::Regular),
+        (393.0, 759.0, SizeClass::Compact),
+    ] {
+        let mut scene = Scene::open_in_tier(
+            "story/game_play/battlefield-target-arrow",
+            Side::You,
+            Some(layout),
+            Size { width, height },
+            2.0,
+            Tier::Enhanced,
+        )
+        .expect("open the battlefield targeting capture");
+        let frame = scene.frame();
+        let arrow = frame
+            .resolved
+            .iter()
+            .find(|element| element.role == Role::Arrow)
+            .expect("the captured arrow");
+        let draws = |kind: Vfx| {
+            frame.draws.iter().filter(move |draw| {
+                draw.material == Material::Vfx as u8
+                    && draw.uv[0] == kind as u16
+                    && draw.uv[3] == u16::from(LineStyle::HostileTarget as u8)
+                    && draw.tint[3] > 0
+            })
+        };
+        let project = |draw: &Draw, along: f32| {
+            let m = &draw.model;
+            let world = Vec4::new(
+                m[0] * along + m[3],
+                m[4] * along + m[7],
+                m[8] * along + m[11],
+                1.0,
+            );
+            let clip = frame.view_projection * world;
+            let ndc = clip.truncate() / clip.w;
+            Vec2::new((1.0 + ndc.x) * width, (1.0 - ndc.y) * height) * 0.5
+        };
+
+        let head = draws(Vfx::LineHead).next().expect("one spearhead");
+        let end = 0.5 / (1.0 + vfx::LINE_HEAD_PAD[0]);
+        let tip = project(head, end);
+        let rear = project(head, -end);
+        let forward = (tip - rear).normalize();
+        assert!(
+            tip.distance(arrow.corners[3]) < 0.1,
+            "{layout:?}: tip moved"
+        );
+
+        let wings = rear.lerp(tip, 0.32);
+        let mut found_join = false;
+        let mut found_tip = false;
+        for segment in draws(Vfx::LineRibbon) {
+            let start = project(segment, -0.5);
+            let end = project(segment, 0.5);
+            let step = end - start;
+            if end.distance(tip) < 0.1 {
+                found_tip = true;
+                assert!(
+                    step.normalize().dot(forward) > 0.99,
+                    "{layout:?}: the terminal segment points away from the spearhead"
+                );
+            }
+            // At the spearhead's wings, the shaft must run through its spine.
+            let fraction = (wings - start).dot(forward) / step.dot(forward);
+            if (0.0..=1.0).contains(&fraction) {
+                let offset = (start.lerp(end, fraction) - wings).length();
+                assert!(
+                    offset < 1.0,
+                    "{layout:?}: ribbon misses the spine by {offset:.1} points"
+                );
+                found_join = true;
+            }
+        }
+        assert!(found_join, "{layout:?}: no ribbon crosses the head");
+        assert!(found_tip, "{layout:?}: the ribbon stops short of the tip");
+    }
+}
