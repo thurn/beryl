@@ -118,11 +118,9 @@ impl Ctx {
                     "",
                 )
             }
-            Duration::EndOfTurn if cards == Objects::Those && what == "it" => (
-                "until end of turn, ".to_owned(),
-                "that card".to_owned(),
-                "",
-            ),
+            Duration::EndOfTurn if cards == Objects::Those && what == "it" => {
+                ("until end of turn, ".to_owned(), "that card".to_owned(), "")
+            }
             Duration::EndOfTurn => (String::new(), what, " this turn"),
             Duration::UntilYourNextTurn => (String::new(), what, " until your next turn"),
         };
