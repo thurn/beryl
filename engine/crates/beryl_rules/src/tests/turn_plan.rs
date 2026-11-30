@@ -9,11 +9,13 @@ use beryl_kernel::format::Format;
 use beryl_kernel::table::Capability;
 use beryl_kernel::{Placement, TurnPhase};
 
+use crate::bitboard::Bitboard;
 use crate::card::Flow;
 use crate::game::Game;
 use crate::ids::Seat;
 use crate::profile::{NextStop, StepStops, next_step_stop};
 use crate::resolution::Resolution;
+use crate::stack::delayed_triggers;
 use crate::state::{Count, TurnStep, Zone};
 use crate::{
     CardTable, Choice, CustomBody, GameTable, Layout, Observation, Opt, Profile, Replay, Scratch,
@@ -31,12 +33,10 @@ impl CustomBody for Reorder {
     };
 
     fn resolve<L: Layout>(game: &mut Game<'_, L>, resolution: &mut Resolution<'_, L>) -> Flow {
-        crate::stack::delayed_triggers::create(
-            game,
-            resolution,
-            AbilityIx::new(1),
+        game.state.delay_trigger(
+            delayed_triggers::source(resolution, AbilityIx::new(1)),
             0.into(),
-            None,
+            Bitboard::EMPTY,
         )?;
         game.insert_step(TurnStep::Upkeep, Placement::After, TurnStep::Draw)?;
         game.insert_step(TurnStep::Upkeep, Placement::After, TurnStep::Upkeep)?;

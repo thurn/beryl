@@ -74,9 +74,10 @@ fixed in the same session. Newest first.
 
 - **A delayed sacrifice could leave a token behind after a token doubler.** The
   delayed ability saved only the first token from the creation instruction. It
-  now carries each object from that instruction in one trigger and tracks its
-  incarnation. The regression in `beryl_rules/src/tests/delayed.rs` and the
-  Kiki-Jiki scenario check that the end step sacrifices both tokens.
+  now uses `State::delay_trigger`, which takes the full set, captures each
+  incarnation and stores one trigger. The Kiki-Jiki scenario and the regression
+  in `beryl_rules/src/tests/delayed.rs` check that the end step sacrifices both
+  tokens.
 
 - **An Eldrazi Spawn could not pay for a spell or ability.** The table required
   a tap cost on mana abilities that sacrificed their source, and the solver

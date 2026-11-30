@@ -13,6 +13,7 @@ pub(crate) mod plan;
 
 use beryl_card::TurnStep;
 
+use crate::bitboard::Bitboard;
 use crate::decision::Outcome;
 use crate::event::Event;
 use crate::fixed::Full;
@@ -20,7 +21,7 @@ use crate::format::Format;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue, Table};
 use crate::reference::Permanents;
-use crate::stack::{PendingTrigger, TriggerInfo};
+use crate::stack::PendingTrigger;
 use crate::state::{Budgets, State};
 
 /// Where the game is in its turns (architecture §4.4).
@@ -258,11 +259,7 @@ impl<L: Layout> State<L> {
                 self.turn.after_extra = Some(regular);
                 self.turn.active = player;
                 if let Some(of) = trigger {
-                    self.delay_trigger(PendingTrigger {
-                        of,
-                        info: TriggerInfo::default(),
-                        words: None,
-                    })?;
+                    self.delay_trigger(of, L::Count::default(), Bitboard::EMPTY)?;
                 }
             } else {
                 self.turn.after_extra = None;

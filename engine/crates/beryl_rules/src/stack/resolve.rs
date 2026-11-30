@@ -30,7 +30,7 @@ use crate::scratch::Scratch;
 use crate::stack::trigger;
 use crate::state::{
     AbilityRef, CounterKind, DamageShares, Pending, PendingTrigger, StackEntry, StackItem, State,
-    TargetPlaces, TriggerInfo, TriggeredAbility, Zone, hidden_pick_answer, placed,
+    TargetPlaces, TriggeredAbility, Zone, hidden_pick_answer, placed,
 };
 use crate::table::{Capability, GameTable};
 use crate::{interpret, replacement};
@@ -715,20 +715,17 @@ fn settle_cast_memories<L: Layout>(
             if face.casting[index.index()].resolution_trigger().is_some() {
                 // See CR 603.7d: "If a spell creates a delayed triggered ability, the source of that
                 // delayed triggered ability is that spell."
-                s.delay_trigger(PendingTrigger {
-                    of: AbilityRef {
+                s.delay_trigger(
+                    AbilityRef {
                         source: Some(spell),
                         card: entry.card(),
                         face: entry.face(),
                         ability: TriggeredAbility::from_casting(index),
                         controller: entry.controller().into(),
                     },
-                    info: TriggerInfo {
-                        object: Some(permanent.into()),
-                        ..TriggerInfo::default()
-                    },
-                    words: None,
-                })?;
+                    L::Count::default(),
+                    Bitboard::single(permanent.slot()),
+                )?;
             }
         }
     }

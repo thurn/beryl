@@ -9,7 +9,7 @@ use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
 use crate::layout::{Layout, Queue, Small, index};
 use crate::relayout::{Relayout, number};
-use crate::state::{ObjectRef, PendingTrigger, State};
+use crate::state::{AbilityRef, ObjectRef, PendingTrigger, State, TriggeredAbility};
 
 pub(crate) const CARRIED_OBJECTS: usize = 16;
 
@@ -92,11 +92,41 @@ impl<L: Layout> Relayout for CarriedObject<L> {
 }
 
 impl<L: Layout> State<L> {
-    /// Schedules one delayed ability carrying all the given objects. Each reference keeps
-    /// its incarnation (see CR 603.7c).
+    /// Creates one delayed ability and captures the current incarnation of every given object.
+    /// See [CR 603.7]: "An effect may create a delayed triggered ability that can do something
+    /// at a later time." See [CR 603.7c]: "A delayed triggered ability that refers to a
+    /// particular object still affects it even if the object changes characteristics."
+    ///
+    /// [CR 603.7]: https://yawgatog.com/resources/magic-rules/#R6037
+    /// [CR 603.7c]: https://yawgatog.com/resources/magic-rules/#R6037c
+    #[inline]
+    pub fn delay_trigger(
+        &mut self,
+        of: AbilityRef<L, TriggeredAbility>,
+        amount: L::Count,
+        objects: Bitboard<L::Slot>,
+    ) -> Result<(), Full> {
+        let mut trigger = PendingTrigger {
+            of,
+            info: TriggerInfo {
+                amount,
+                ..TriggerInfo::default()
+            },
+            words: None,
+        };
+        let mut slots = objects.iter();
+        if let Some(slot) = slots.next() {
+            if slots.next().is_some() {
+                return self.delay_group(trigger, objects);
+            }
+            trigger.info.object = Some(self.object_ref(slot));
+        }
+        self.delayed.push(trigger)
+    }
+
     #[cold]
     #[inline(never)]
-    pub fn delay_carrying_objects(
+    fn delay_group(
         &mut self,
         mut trigger: PendingTrigger<L>,
         objects: Bitboard<L::Slot>,
@@ -113,7 +143,7 @@ impl<L: Layout> State<L> {
                 object: self.object_ref(slot),
             })
         });
-        let result = added.and_then(|()| self.delay_trigger(trigger));
+        let result = added.and_then(|()| self.delayed.push(trigger));
         if result.is_err() {
             while self.carried_objects.len() > previous_len {
                 self.carried_objects.pop();

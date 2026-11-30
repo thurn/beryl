@@ -12,39 +12,15 @@ use crate::card::{AbilityIx, TriggerEvent};
 use crate::continuous::layers;
 use crate::filter::is_for;
 use crate::fixed::Full;
-use crate::game::Game;
 use crate::ids::Seat;
 use crate::interpret::{Outcome, Run};
 use crate::layout::Layout;
 use crate::resolution::Resolution;
 use crate::stack::trigger;
 use crate::state::{
-    AbilityRef, ObjectRef, PendingTrigger, State, TriggerInfo, TriggeredAbility, TurnStep, Zone,
+    AbilityRef, PendingTrigger, State, TriggerInfo, TriggeredAbility, TurnStep, Zone,
 };
 use crate::table::GameTable;
-
-/// What is resolving creates a delayed triggered ability: the ability at `ability` on its
-/// card, triggering once at the step its delayed [`crate::card::Trigger`] names, controlled
-/// by the controller of what is resolving, carrying `amount` and `object`
-/// ([CR 603.7](https://yawgatog.com/resources/magic-rules/#R6037)).
-pub fn create<L: Layout>(
-    game: &mut Game<'_, L>,
-    resolution: &Resolution<'_, L>,
-    ability: AbilityIx,
-    amount: L::Count,
-    object: Option<ObjectRef<L>>,
-) -> Result<(), Full> {
-    let delayed = PendingTrigger {
-        of: source(resolution, ability),
-        info: TriggerInfo {
-            amount,
-            object,
-            ..TriggerInfo::default()
-        },
-        words: None,
-    };
-    game.state.delay_trigger(delayed)
-}
 
 /// The delayed ability and its source as the spell or ability that creates it resolves
 /// (see CR 603.7d and CR 603.7e).
@@ -100,20 +76,8 @@ pub(crate) fn instruction<L: Layout>(
     })?;
     let objects = object.map_or(Bitboard::EMPTY, |objects| run.scene().objects(objects));
     let (game, resolution) = run.resolving();
-    if objects.count() > 1 {
-        let trigger = PendingTrigger {
-            of: source(resolution, ability),
-            info: TriggerInfo {
-                amount,
-                ..TriggerInfo::default()
-            },
-            words: None,
-        };
-        game.state.delay_carrying_objects(trigger, objects)?;
-    } else {
-        let object = objects.sole().map(|slot| game.state.object_ref(slot));
-        create(game, resolution, ability, amount, object)?;
-    }
+    game.state
+        .delay_trigger(source(resolution, ability), amount, objects)?;
     Ok(Outcome::NOTHING)
 }
 

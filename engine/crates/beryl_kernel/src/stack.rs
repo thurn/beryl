@@ -761,14 +761,6 @@ impl<L: Layout> State<L> {
         self.triggers.clear();
     }
 
-    /// Creates a delayed triggered ability
-    /// (see [CR 603.7](https://yawgatog.com/resources/magic-rules/#R6037)): "An effect may create
-    /// a delayed triggered ability that can do something at a later time."
-    #[inline]
-    pub fn delay_trigger(&mut self, trigger: PendingTrigger<L>) -> Result<(), Full> {
-        self.delayed.push(trigger)
-    }
-
     /// The delayed triggered abilities that `due` says trigger now do, each once, in the
     /// order they were created: they wait with the other triggers to be put on the stack
     /// (see [CR 603.7b](https://yawgatog.com/resources/magic-rules/#R6037b)).

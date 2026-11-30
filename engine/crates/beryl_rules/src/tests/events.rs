@@ -1759,7 +1759,9 @@ fn a_permanent_a_triggered_ability_names_is_not_interchangeable_with_its_twin() 
     assert!(!crate::engine::interchangeable(&waiting, first, second));
 
     let mut delayed = s;
-    delayed.delay_trigger(trigger(&delayed, first)).unwrap();
+    delayed
+        .delay_trigger(trigger(&delayed, first).of, 0, Bitboard::single(first))
+        .unwrap();
     assert!(!crate::engine::interchangeable(&delayed, first, second));
 
     // The source of a waiting ability and its twin, too.
