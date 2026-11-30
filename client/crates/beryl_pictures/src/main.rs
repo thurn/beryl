@@ -64,7 +64,7 @@ const COMMANDS: [Command; 2] = [
         ],
         spec: Spec {
             recording: true,
-            values: &["--crop", "--only", "--region", "--beside"],
+            values: &["--crop", "--only", "--region", "--beside", "--floor"],
             switches: &["--tree"],
         },
         own: &[
@@ -80,6 +80,10 @@ const COMMANDS: [Command; 2] = [
             (
                 "--only <locator>",
                 "draw that element and what is inside it alone, on black",
+            ),
+            (
+                "--floor <name>",
+                "draw cedar, ember, or tideglass on the table",
             ),
             ("--tree", "also print the tree of the same frame"),
         ],
@@ -110,6 +114,7 @@ const COMMANDS: [Command; 2] = [
                 "--crop",
                 "--region",
                 "--beside",
+                "--floor",
             ],
             switches: &[],
         },
@@ -140,6 +145,10 @@ const COMMANDS: [Command; 2] = [
             (
                 "--beside <png>",
                 "that picture on the left of the film, as a bug report's screenshot",
+            ),
+            (
+                "--floor <name>",
+                "draw cedar, ember, or tideglass on the table",
             ),
         ],
         run: film::film,
@@ -249,9 +258,21 @@ fn help(command: &Command) -> String {
 /// The recording `options` names, played in the window, seat and tier they give, with a
 /// renderer made with full limits, which draws the Enhanced tier where the GPU allows it.
 pub(crate) fn open(options: &Options) -> Result<SceneHost, Error> {
+    let floor = match options.value("--floor") {
+        None => None,
+        Some("cedar") => Some(0),
+        Some("ember") => Some(1),
+        Some("tideglass") => Some(2),
+        Some(name) => {
+            return Err(Usage(format!(
+                "unknown floor {name:?}; use cedar, ember, or tideglass"
+            ))
+            .into());
+        }
+    };
     let scene = cli::open(options)?.with_tier(options.tier);
     SceneHost::new(
-        PictureScene(scene),
+        PictureScene::new(scene, floor),
         options.size.width,
         options.size.height,
         &Scans::app(),

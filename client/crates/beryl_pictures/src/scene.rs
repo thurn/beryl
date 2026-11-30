@@ -5,46 +5,78 @@ use std::ops::{Deref, DerefMut};
 use beryl_host::{Assets, Headless, HeadlessPage};
 use beryl_inspect::scene::Scene;
 use beryl_render::Renderer;
+use glam::Affine3A;
 use kit_base::data::lighting::Lighting;
-use kit_frame::frame::Frame;
+use kit_frame::frame::{Draw, Frame, Material};
 
 pub(crate) type SceneHost = Headless<PictureScene>;
 
-pub(crate) struct PictureScene(pub Scene);
+pub(crate) struct PictureScene {
+    scene: Scene,
+    floor: Option<u16>,
+    preview: Option<Frame>,
+}
+
+impl PictureScene {
+    pub(crate) fn new(scene: Scene, floor: Option<u16>) -> Self {
+        Self {
+            scene,
+            floor,
+            preview: None,
+        }
+    }
+}
 
 impl Deref for PictureScene {
     type Target = Scene;
 
     fn deref(&self) -> &Scene {
-        &self.0
+        &self.scene
     }
 }
 
 impl DerefMut for PictureScene {
     fn deref_mut(&mut self) -> &mut Scene {
-        &mut self.0
+        &mut self.scene
     }
 }
 
 impl HeadlessPage for PictureScene {
     fn with_host_atlas(self) -> Self {
-        Self(self.0.with_host_atlas())
+        Self::new(self.scene.with_host_atlas(), self.floor)
     }
 
     fn scale(&self) -> f32 {
-        self.0.scale()
+        self.scene.scale()
     }
 
     fn lighting(&self) -> Lighting {
-        self.0.data().lighting
+        self.scene.data().lighting
     }
 
     fn frame(&mut self) -> &Frame {
-        self.0.frame()
+        let frame = self.scene.frame();
+        let Some(layer) = self.floor else {
+            return frame;
+        };
+        let preview = self.preview.insert(frame.clone());
+        // Keep the table's transform and any screen-space shade from the captured scene.
+        for draw in &mut preview.draws {
+            if draw.material == Material::Table as u8 && draw.params[2] != 0.0 {
+                draw.flags = Draw::tabletop_image(Affine3A::IDENTITY, layer).flags;
+                draw.layer = layer;
+                draw.params[3] = if draw.params[2] > 0.0 {
+                    -draw.params[3].abs()
+                } else {
+                    -1.0
+                };
+            }
+        }
+        preview
     }
 
     fn prepare_assets(&mut self, assets: &mut Assets, renderer: &mut Renderer) {
-        match &mut self.0 {
+        match &mut self.scene {
             Scene::Recording(page) => page.prepare_assets(assets, renderer),
             story @ Scene::Story(_) => {
                 let data = story.story_data().cloned().expect("a story has its tuning");

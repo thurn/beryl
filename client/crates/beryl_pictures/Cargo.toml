@@ -29,11 +29,13 @@ beryl_host = { path = "../beryl_host", features = ["headless"] }
 # The recordings pack and the option parser the text commands use.
 beryl_inspect = { path = "../beryl_inspect" }
 game_probe.workspace = true
+# Supplies transforms for floor previews and rendering tests.
+glam.workspace = true
 [dev-dependencies]
+# Reads the rendered floor crops for pixel checks.
+image = { version = "0.25.10", default-features = false, features = ["png"] }
 # Supplies the atlas format and rasterization counters for rendering tests.
 beryl_assets = { path = "../beryl_assets" }
-# Builds card transforms in the rendering tests.
-glam.workspace = true
 # Supplies the table camera and JSON output for the frame measurement examples.
 game_table.workspace = true
 serde_json.workspace = true

@@ -483,6 +483,8 @@ fn a_picture_at_scale_2_draws_what_its_clips_hold() {
 mod downlevel;
 #[path = "pictures/enhanced_boards.rs"]
 mod enhanced_boards;
+#[path = "pictures/floor.rs"]
+mod floor;
 #[path = "pictures/light.rs"]
 mod light;
 

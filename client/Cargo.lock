@@ -617,6 +617,7 @@ dependencies = [
  "game_probe",
  "game_table",
  "glam",
+ "image",
  "kit_base",
  "kit_frame",
  "kit_probe",

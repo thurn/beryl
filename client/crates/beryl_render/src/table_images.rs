@@ -37,6 +37,7 @@ pub(crate) fn upload(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::Textur
             .expect("the shipped table image is a PNG")
             .into_rgba8();
         assert_eq!(rgba.dimensions(), (WIDTH, HEIGHT), "table image {index}");
+        restore_overscan(&mut rgba);
         feather_edges(&mut rgba);
         queue.write_texture(
             wgpu::TexelCopyTextureInfo {
@@ -61,6 +62,49 @@ pub(crate) fn upload(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::Textur
         dimension: Some(wgpu::TextureViewDimension::D2Array),
         ..Default::default()
     })
+}
+
+// The source paintings were projected onto the table from a 16:9 review image. Beyond
+// the resulting trapezoid, the PNGs contain rows and columns copied from that image's
+// boundary. A taller or wider camera can see this padding even while sampling inside
+// the PNG. Blend the usable painting into unadorned stone sampled from its own centre.
+fn restore_overscan(image: &mut image::RgbaImage) {
+    const TOP: u32 = 45;
+    const BOTTOM: u32 = 894;
+    const TOP_INSET: u32 = 55;
+    const BOTTOM_INSET: u32 = 202;
+    const BLEND: f32 = 36.0;
+
+    let stone = image::imageops::crop_imm(image, 320, 210, 960, 520).to_image();
+    for (y, row) in image.rows_mut().enumerate() {
+        let y = y as u32;
+        let down = y.clamp(TOP, BOTTOM) - TOP;
+        let inset = TOP_INSET + (BOTTOM_INSET - TOP_INSET) * down / (BOTTOM - TOP);
+        let vertical = y.saturating_sub(TOP).min(BOTTOM.saturating_sub(y));
+        let stone_y = mirrored(y, stone.height());
+        for (x, pixel) in row.enumerate() {
+            let x = x as u32;
+            let horizontal = x.min(WIDTH - 1 - x).saturating_sub(inset);
+            let distance = vertical.min(horizontal) as f32;
+            if distance >= BLEND {
+                continue;
+            }
+            let t = distance / BLEND;
+            let weight = t * t * (3.0 - 2.0 * t);
+            let stone = stone.get_pixel(mirrored(x, stone.width()), stone_y);
+            for (channel, base) in pixel.0[..3].iter_mut().zip(stone.0) {
+                *channel = f32::from(base)
+                    .mul_add(1.0 - weight, f32::from(*channel) * weight)
+                    .round() as u8;
+            }
+        }
+    }
+}
+
+// Reflect the quiet stone patch at its ends so that the fill has no tile seams.
+fn mirrored(coordinate: u32, length: u32) -> u32 {
+    let in_pair = coordinate % (length * 2);
+    in_pair.min(length * 2 - 1 - in_pair)
 }
 
 // The table extends beyond the image. Its sampler clamps to the outermost texels, so a
