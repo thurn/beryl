@@ -10,7 +10,7 @@ use crate::decision::{Candidates, Decision, Opt, Refusal, Step};
 use crate::ids::{CardId, SlotId};
 use crate::layout::{Item, Layout, Number, Piles, Queue, Table, index};
 use crate::mana_memory::RememberedMana;
-use crate::object::{AbilityMask as _, Grants};
+use crate::object::AbilityMask as _;
 use crate::pending::{LethalAssignment, hidden_pick_answer, hidden_pick_of};
 use crate::state::{
     AbilityRef, CastStep, Casting, DepartedSpell, Derived, GrantRow, GrantSource, LastKnown,
@@ -192,17 +192,6 @@ impl<L: Layout> Relayout for Derived<L> {
             subtypes: self.subtypes,
             granted: M::AbilityMask::from_bits(self.granted.bits()),
             lost: widen_mask::<L, M>(self.lost),
-        }
-    }
-}
-
-impl<L: Layout> Relayout for Grants<L> {
-    type In<M: Layout> = Grants<M>;
-    fn relayout<M: Layout>(&self) -> Grants<M> {
-        Grants {
-            rows: queue(self.rows.as_slice(), GrantRow::relayout),
-            mana: M::AbilityMask::from_bits(self.mana.bits()),
-            fixed_kinds: self.fixed_kinds,
         }
     }
 }

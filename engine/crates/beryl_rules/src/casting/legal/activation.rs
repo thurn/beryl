@@ -210,13 +210,11 @@ fn activation_mana_payable<L: Layout, const TARGETS: bool>(
                 mana::Paying::NOTHING,
             );
             reduced.map_or(true, |cost| match &payment {
-                Some(payment) => payment.payable(s, t, cost).unwrap_or(true),
+                Some(payment) => payment.payable_with_funds(s, t, funds, cost),
                 None => funds.pays_for(s, t, cost, spent, mana::Paying::NOTHING),
             })
         } else if let Some(payment) = payment {
-            payment
-                .payable(s, t, cost.map_generic(L::Mana::from))
-                .unwrap_or(true)
+            payment.payable_with_funds(s, t, funds, cost.map_generic(L::Mana::from))
         } else {
             funds.pays_for(s, t, cost, spent, mana::Paying::NOTHING)
         }
@@ -240,8 +238,18 @@ pub fn pointless<L: Layout>(
     let Some((source, index)) = activated(s, t, slot, ability) else {
         return false;
     };
-    (source.face(t).ability(index).needs()).is_some_and(|objects| {
-        crate::interpret::names_nothing(s, t, slot, objects, s.ability_words(slot, ability))
+    has_no_effect(s, t, slot, ability, source.face(t).ability(index))
+}
+
+fn has_no_effect<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    id: ObjectAbility,
+    ability: &Ability,
+) -> bool {
+    ability.needs().is_some_and(|objects| {
+        crate::interpret::names_nothing(s, t, slot, objects, s.ability_words(slot, id))
     })
 }
 
@@ -311,7 +319,13 @@ pub(super) fn activation_options<L: Layout, const TARGETS: bool>(
             } else {
                 (!lost || s.has(slot, ability)) && activatable(s, t, now, slot, ability)
             };
-            if legal && !(prunes && pointless(s, t, slot, ability)) {
+            if legal
+                && !(prunes
+                    && printed.map_or_else(
+                        || pointless(s, t, slot, ability),
+                        |a| has_no_effect(s, t, slot, ability, a),
+                    ))
+            {
                 out.push(Opt::Activate { slot, ability })?;
             }
         }

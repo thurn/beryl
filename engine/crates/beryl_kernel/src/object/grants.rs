@@ -5,12 +5,153 @@
 
 use std::hash::Hash;
 
-use beryl_card::GrantIx;
+use beryl_card::{AbilityIx, FaceIx, GrantIx};
 
 use super::{AbilityMask, Derived};
 use crate::ids::CardId;
 use crate::layout::{Layout, Queue, Small};
+use crate::relayout::{Relayout, card, queue};
 use crate::state::GRANTS;
+
+/// The rows the layers assign to borrowers, with an optional index of the abilities of each
+/// lending row. Positions compare and hash by the rows because the index can be rebuilt from
+/// them and the rest of the state.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Grants<L: Layout> {
+    pub(crate) rows: L::Queue<GrantRow<L>, GRANTS>,
+    pub(crate) lent: L::Queue<LentAbility<L>, CACHED_LENT>,
+    pub(crate) spans: L::Queue<LentSpan, GRANTS>,
+    /// The rows that may change a borrower's mana abilities.
+    pub(crate) mana: L::AbilityMask,
+    /// Kinds of unconditional single mana that all mana grants produce, or zero when varied.
+    pub(crate) fixed_kinds: u8,
+    /// Whether all rows lend abilities, so the iterator can begin with the lent rows.
+    pub(crate) only_lent: bool,
+}
+
+/// Typical lending rows fit here. The cache does not limit how many abilities may be lent.
+pub(crate) const CACHED_LENT: usize = 16;
+
+impl Copy for Grants<Small> {}
+
+impl<L: Layout> Relayout for Grants<L> {
+    type In<M: Layout> = Grants<M>;
+
+    fn relayout<M: Layout>(&self) -> Grants<M> {
+        let mut result = Grants {
+            rows: queue(self.rows.as_slice(), GrantRow::relayout),
+            mana: M::AbilityMask::from_bits(self.mana.bits()),
+            only_lent: self.only_lent,
+            fixed_kinds: self.fixed_kinds,
+            ..Grants::default()
+        };
+        // A shrink may fit the grants but have less room for their index. In that case the
+        // queries can read the donors from the zones until the next refresh.
+        if self.lent.len() <= M::Queue::<LentAbility<M>, CACHED_LENT>::CAPACITY
+            && self.spans.len() <= M::Queue::<LentSpan, GRANTS>::CAPACITY
+        {
+            result.lent = queue(self.lent.as_slice(), |&a| LentAbility {
+                card: card(a.card),
+                face: a.face,
+                index: a.index,
+            });
+            result.spans = queue(self.spans.as_slice(), |&span| span);
+        }
+        result
+    }
+}
+
+impl<L: Layout> PartialEq for Grants<L> {
+    fn eq(&self, other: &Self) -> bool {
+        self.rows == other.rows
+    }
+}
+
+impl<L: Layout> Eq for Grants<L> {}
+
+impl<L: Layout> Grants<L> {
+    /// The ability at `k` of a lending row, if the row has a cached result.
+    #[inline]
+    pub(crate) fn cached_lent(&self, row: usize, k: u8) -> CachedLent<L> {
+        let Some(span) = self.spans.as_slice().get(row) else {
+            return CachedLent::Uncached;
+        };
+        let end = span.end & !LentSpan::MANA;
+        if end == LentSpan::UNCACHED {
+            return CachedLent::Uncached;
+        }
+        let at = usize::from(span.start) + usize::from(k);
+        if at < usize::from(end) {
+            CachedLent::Found(self.lent.as_slice()[at])
+        } else {
+            CachedLent::Exhausted
+        }
+    }
+
+    #[inline]
+    pub(crate) fn lent_may_make_mana(&self, row: usize) -> bool {
+        self.spans
+            .as_slice()
+            .get(row)
+            .is_none_or(|span| span.end & LentSpan::MANA != 0)
+    }
+}
+
+pub(crate) enum CachedLent<L: Layout> {
+    Uncached,
+    Exhausted,
+    Found(LentAbility<L>),
+}
+
+/// An ability printed on a donor's face, in the order a lending effect grants it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct LentAbility<L: Layout> {
+    pub(crate) card: L::Card,
+    pub(crate) face: FaceIx,
+    pub(crate) index: AbilityIx,
+}
+
+impl<L: Layout> Default for LentAbility<L> {
+    fn default() -> Self {
+        Self {
+            card: L::Card::FIRST,
+            face: FaceIx::FRONT,
+            index: AbilityIx::new(0),
+        }
+    }
+}
+
+/// Where one row's abilities lie in [`Grants::lent`]. The high bit tracks whether the row
+/// may grant mana. An uncached row always may.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct LentSpan {
+    start: u8,
+    end: u8,
+}
+
+impl LentSpan {
+    const MANA: u8 = 0x80;
+    const UNCACHED: u8 = 0x7f;
+    pub(crate) const MAX_END: usize = Self::UNCACHED as usize - 1;
+
+    pub(crate) fn new(start: usize, end: usize, mana: bool) -> Self {
+        debug_assert!(start <= end && end <= Self::MAX_END);
+        Self {
+            start: u8::try_from(start).expect("a cached start fits in u8"),
+            end: u8::try_from(end).expect("a cached end fits in u8")
+                | if mana { Self::MANA } else { 0 },
+        }
+    }
+}
+
+impl Default for LentSpan {
+    fn default() -> Self {
+        Self {
+            start: 0,
+            end: Self::UNCACHED | Self::MANA,
+        }
+    }
+}
 
 /// An ability one card grants to other objects: the card's game index and the index into its
 /// front face's [`beryl_card::Face::grants`] (§9).
@@ -126,17 +267,6 @@ pub enum GrantSource<L: Layout = Small> {
     Effect(L::Index),
 }
 
-/// The layer results for grants. The masks use the same row numbers as
-/// [`Derived::granted`], so a mana query can skip rows that supply other abilities.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Grants<L: Layout> {
-    pub(crate) rows: L::Queue<GrantRow<L>, GRANTS>,
-    pub(crate) mana: L::AbilityMask,
-    /// The kinds all mana rows produce, when each taps for one mana of the same kinds
-    /// unconditionally. Zero when there is no mana row or when the abilities must be read.
-    pub(crate) fixed_kinds: u8,
-}
-
 impl<L: Layout> Grants<L> {
     /// Classifies mana grants once after the last layer pass.
     pub(crate) fn summarize_mana(&mut self, t: &crate::table::GameTable) {
@@ -144,8 +274,14 @@ impl<L: Layout> Grants<L> {
 
         let mut rows = 0;
         let mut common = None;
+        let mut only_lent = !self.rows.is_empty();
         for (i, &row) in self.rows.iter().enumerate() {
-            let kinds = if row.is_lent() {
+            let lent = row.is_lent();
+            only_lent &= lent;
+            let kinds = if lent {
+                if !self.lent_may_make_mana(i) {
+                    continue;
+                }
                 0
             } else {
                 let a = row.ability(t).expect("a normal grant");
@@ -174,6 +310,7 @@ impl<L: Layout> Grants<L> {
         }
         self.mana = L::AbilityMask::from_bits(rows);
         self.fixed_kinds = common.unwrap_or(0);
+        self.only_lent = only_lent;
     }
 }
 

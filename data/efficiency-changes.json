@@ -1245,5 +1245,10 @@
     "label": "Combat declarations with requirements check blockers against the known attackers and skip attack payment previews when no more attackers can be chosen.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "Rollout decisions share ordered donor abilities across identical lending effects and reuse mana sources when checking activation costs.",
+    "metric": "slow-ci.cpu-seconds-per-run",
+    "expect": "down"
   }
 ]

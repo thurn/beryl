@@ -45,8 +45,25 @@ pub(crate) fn pay<L: Layout>(
     plan: PlanRef<'_, L>,
     paying: Paying<L>,
 ) -> Result<[L::Mana; KINDS], Full> {
+    let sources = Sources::of(s, t, player, exclude, paying)?;
+    pay_from_sources(s, t, sink, player, cost, &sources, plan, paying)
+}
+
+/// Carries out a plan using the same source classes that selected it. A caller previewing
+/// the plan on a copy of its starting position can reuse those classes.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn pay_from_sources<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    player: Seat,
+    cost: ManaCost<impl UnsignedNumber>,
+    sources: &Sources<L>,
+    plan: PlanRef<'_, L>,
+    paying: Paying<L>,
+) -> Result<[L::Mana; KINDS], Full> {
     sink.together();
-    let paid = pay_whole(s, t, sink, player, cost, exclude, plan, paying);
+    let paid = pay_whole(s, t, sink, player, cost, sources, plan, paying);
     sink.apart();
     paid
 }
@@ -83,19 +100,18 @@ fn pay_whole<L: Layout>(
     sink: &mut Sink<L>,
     player: Seat,
     cost: ManaCost<impl UnsignedNumber>,
-    exclude: Bitboard<L::Slot>,
+    sources: &Sources<L>,
     plan: PlanRef<'_, L>,
     paying: Paying<L>,
 ) -> Result<[L::Mana; KINDS], Full> {
     if let Some(sequence) = plan.sequence {
-        return super::rich::pay(s, t, sink, player, exclude, plan.plan, sequence, paying);
+        return super::rich::pay(s, t, sink, player, sources, plan.plan, sequence, paying);
     }
     let plan = plan.plan;
-    let sources = Sources::of(s, t, player, exclude, paying)?;
     if sources.has_memory() {
-        return pay_with_memory(s, t, sink, player, cost, plan, paying, &sources);
+        return pay_with_memory(s, t, sink, player, cost, plan, paying, sources);
     }
-    pay_units::<L, false>(s, t, sink, player, cost, plan, paying, &sources)
+    pay_units::<L, false>(s, t, sink, player, cost, plan, paying, sources)
 }
 
 /// [`pay_whole`] where the plan may spend mana that remembers or tap a source for restricted
@@ -162,7 +178,8 @@ fn pay_units<L: Layout, const MEMORY: bool>(
         }
     }
     let human = s.profile().taps_mana == Some(player);
-    for (i, c) in sources.classes().iter().enumerate() {
+    let classes = sources.classes().iter().enumerate();
+    for (i, c) in classes.filter(|(i, _)| plan.taps[*i] != 0) {
         let tapped: L::Queue<L::Slot, 64> = if human {
             human_taps(s, c.members, c.count(), plan.taps[i])?
         } else {

@@ -126,17 +126,17 @@ impl<L: Layout> PermanentCost<L> {
             Bitboard::EMPTY,
             greedy,
             paying,
-            |plan| {
+            |sources, plan| {
                 let mut after = s.clone();
                 crate::coverage::without_recording(|| {
                     let mut sink = Sink::off();
-                    mana::pay(
+                    mana::pay_from_sources(
                         &mut after,
                         t,
                         &mut sink,
                         self.player,
                         cost,
-                        Bitboard::EMPTY,
+                        sources,
                         plan,
                         paying,
                     )?;

@@ -31,8 +31,8 @@ pub(super) fn granted<'a, L: Layout>(
     } else {
         L::AbilityMask::default()
     };
-    let read_other_abilities =
-        any && (held.bits() & rows.lent != 0 || t.can(crate::table::Capability::Merges));
+    let merges = t.can(crate::table::Capability::Merges);
+    let read_other_abilities = any && (held.bits() & rows.lent != 0 || merges);
     let mut selected = if read_other_abilities {
         L::AbilityMask::default()
     } else {
@@ -53,16 +53,24 @@ pub(super) fn granted<'a, L: Layout>(
         None
     });
     let others = read_other_abilities
-        .then(|| s.abilities(t, slot))
+        .then(|| {
+            if merges {
+                s.abilities(t, slot)
+            } else {
+                s.granted_abilities(t, slot)
+            }
+        })
         .into_iter()
         .flatten()
         .filter(|&(_, a)| a.kind() == AbilityKind::Activated)
-        .filter(move |&(ability, _)| match ability {
+        .filter(move |&(ability, a)| match ability {
             ObjectAbility::Granted(k) => s.first_grant_instance(slot, k),
-            ObjectAbility::Merged(..) | ObjectAbility::Lent(..) => true,
+            ObjectAbility::Merged(..) | ObjectAbility::Lent(..) => {
+                crate::objects::designation::available(s, slot, a)
+            }
             ObjectAbility::Own(_) => false,
         })
-        .map(|(ability, _)| (ability, None));
+        .map(|(ability, a)| (ability, Some(a)));
     printed.chain(others)
 }
 

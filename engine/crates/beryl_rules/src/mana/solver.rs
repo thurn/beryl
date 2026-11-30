@@ -498,14 +498,15 @@ pub(crate) fn plans<L: Layout>(
     greedy: bool,
     paying: Paying<L>,
 ) -> Result<Plans<L>, Full> {
-    plans_accepting::<L, false, false>(s, t, sink, player, cost, exclude, greedy, paying, |_| {
+    plans_accepting::<L, false, false>(s, t, sink, player, cost, exclude, greedy, paying, |_, _| {
         Ok(true)
     })
 }
 
 /// Discards a plan that consumes permanents needed for the rest of the casting cost
-/// before scoring or deduplicating it. With `CHECK_ALL`, even plans that consume no sources
-/// can change the rules for spending the mana.
+/// before scoring or deduplicating it. The validator receives the original classes so it
+/// can replay plans on a copy without scanning the sources again. With `CHECK_ALL`, even plans
+/// that consume no sources can change the rules for spending the mana.
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: bool>(
     s: &State<L>,
@@ -516,7 +517,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
     exclude: Bitboard<L::Slot>,
     greedy: bool,
     paying: Paying<L>,
-    mut accept: impl FnMut(PlanRef<'_, L>) -> Result<bool, Full>,
+    mut accept: impl FnMut(&Sources<L>, PlanRef<'_, L>) -> Result<bool, Full>,
 ) -> Result<Plans<L>, Full> {
     sink.work.solver_runs += 1;
     let sources = Sources::of(s, t, player, exclude, paying)?;
@@ -525,7 +526,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
         if !CHECK_ALL && (!CHECK || sources.sacrificed(p) == 0) {
             return true;
         }
-        if let Ok(allowed) = accept(p) {
+        if let Ok(allowed) = accept(&sources, p) {
             allowed
         } else {
             failed.set(true);

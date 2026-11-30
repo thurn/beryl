@@ -115,6 +115,7 @@ impl<L: Layout> Rederive<'_, L> {
         if !self.0.grants.rows.is_empty() {
             self.0.grants.mana = L::AbilityMask::default();
             self.0.grants.fixed_kinds = 0;
+            self.0.grants.only_lent = false;
             self.0.grants.rows.clear();
         }
     }
@@ -147,8 +148,13 @@ impl<L: Layout> Rederive<'_, L> {
     /// the layers finish in games with a mana grant or an ability that lends abilities.
     #[inline(never)]
     pub fn summarize_granted_mana(&mut self, t: &crate::table::GameTable) -> bool {
+        let lends = self.0.grant_rows().iter().any(|row| row.is_lent());
+        if lends {
+            self.0.index_lent_abilities(t);
+        }
         self.0.grants.summarize_mana(t);
-        !self.0.grants.mana.is_empty()
+        // Keep the same flag across layouts when only one could cache a long lending row.
+        lends || !self.0.grants.mana.is_empty()
     }
 
     /// The layer results to write, one for each permanent, in battlefield order.

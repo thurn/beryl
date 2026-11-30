@@ -231,8 +231,13 @@
 //! ([`state::Derived`] `granted`), which is 36 bytes in `Small`, asserted in its file. The
 //! four two-byte slots the mask replaced cost 512 bytes over the 128 layer results.
 //!
-//! `size_of::<State<Small>>()` is 20,392 bytes, which [`State`] asserts exactly, within a
-//! 20,480-byte budget. A change that grows it reports the new size when it lands. New card state goes to a store,
+//! The table also indexes the abilities lent by each row after the layers run. A row shares
+//! this index across its borrowers. Rows whose filters read live inputs, or whose abilities
+//! do not fit the index, still read their donors from the zones. A mask names the rows that
+//! may grant mana, so the mana solver checks the borrower's mask against it.
+//!
+//! `size_of::<State<Small>>()` is 20,480 bytes, the limit asserted by [`State`]. A
+//! change that grows it reports the new size when it lands. New card state goes to a store,
 //! so a mechanism that needs a field of its own must take bytes back first.
 //!
 //! ### Affected sides and payloads

@@ -435,6 +435,44 @@ fn graveyard_lender_lends_from_all_graveyards() {
     assert!(lent(&g, ooze).is_empty());
 }
 
+/// A graveyard row larger than the Small index still offers every donor in game order.
+#[test]
+fn a_lent_row_that_exceeds_the_cache_keeps_its_order() {
+    let deck = [
+        (2, "Test Ooze"),
+        (2, "Test Donor A"),
+        (10, "Test Donor B"),
+        (12, "Test Land"),
+    ];
+    let mut g = Game::with(&CARDS, &deck, Profile::EXACT);
+    let borrower = g.give(g.me, "Test Ooze", StateZone::Battlefield);
+    for player in [g.me, g.them] {
+        for _ in 0..8 {
+            g.give(player, "Test Donor B", StateZone::Graveyard);
+        }
+    }
+    let first = g.give(g.them, "Test Donor A", StateZone::Graveyard);
+    refresh(&mut g);
+
+    let donors = |g: &Game| {
+        lent(g, borrower)
+            .into_iter()
+            .map(|id| {
+                let (card, ..) = g.s.lent_ability(&g.t, borrower, id).unwrap();
+                g.t.def(card).name
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut expected = vec!["Test Donor B"; 16];
+    expected.insert(0, "Test Donor A");
+    assert_eq!(donors(&g), expected);
+
+    g.s.move_object(&mut Sink::off(), first, StateZone::Exile, Place::Top)
+        .unwrap();
+    refresh(&mut g);
+    assert_eq!(donors(&g), ["Test Donor B"; 16]);
+}
+
 /// 17 lent rows are `Full` in `Small`, and a widened `Small` state equals the `Large` one.
 #[test]
 fn seventeen_lent_rows_are_full_in_small_and_widened_equals_large() {

@@ -14,19 +14,18 @@
 //! [CR 702.140e]: https://yawgatog.com/resources/magic-rules/#R702140e
 //! [CR 613.1f]: https://yawgatog.com/resources/magic-rules/#R6131f
 
-use beryl_card::{
-    Ability, AbilityIx, AbilityKind, FaceIx, Lends, Lent, LentFrom, Modification, ObjectAbility,
-    Zone,
-};
+use beryl_card::{Ability, AbilityIx, FaceIx, ObjectAbility};
 
 use crate::copiable::defines_pt;
-use crate::filter::Evaluate;
 use crate::layout::{Layout, Queue};
-use crate::memos::LinkKind;
 use crate::object::{AbilityMask, Flag, GrantRef, GrantRow, GrantSource};
 use crate::query::Copiable;
 use crate::state::State;
 use crate::table::{Capability, GameTable};
+
+mod lent;
+
+pub(crate) use lent::lent_spec;
 
 impl<L: Layout> State<L> {
     /// Every ability the object in `slot` has now, in a fixed order: the abilities of its
@@ -59,6 +58,32 @@ impl<L: Layout> State<L> {
     #[inline]
     pub fn abilities<'s>(&'s self, t: &'s GameTable, slot: L::Slot) -> Abilities<'s, L> {
         let face = self.definition(slot).face(t).abilities;
+        // The out-of-line part looks up a split card's other half off the stack (see CR 709.4c)
+        // or the other faces of a merged permanent.
+        let place = if t.can(Capability::OtherFaceAbilities) {
+            0
+        } else {
+            OWN_ONLY
+        };
+        self.ability_iter(t, slot, face, place, self.flags.abilities_lost)
+    }
+
+    /// The abilities granted or lent to the permanent in `slot`, in the same order as
+    /// [`State::abilities`]. Callers that already read the face can start at the grant rows.
+    #[inline]
+    pub fn granted_abilities<'s>(&'s self, t: &'s GameTable, slot: L::Slot) -> Abilities<'s, L> {
+        self.ability_iter(t, slot, &[], DONE, false)
+    }
+
+    #[inline]
+    fn ability_iter<'s>(
+        &'s self,
+        t: &'s GameTable,
+        slot: L::Slot,
+        own: &'static [Ability],
+        place: u8,
+        check_lost: bool,
+    ) -> Abilities<'s, L> {
         // In a game where nothing grants an ability, the granted part is empty, and the mask
         // is not read.
         let granted = if t.can(Capability::Grants) {
@@ -69,16 +94,10 @@ impl<L: Layout> State<L> {
         Abilities {
             state: self,
             slot,
-            own: face.iter(),
-            // A split card off the stack has its other half's abilities too (see CR 709.4c),
-            // which the out-of-line part looks up in a game with a split card.
-            place: if t.can(Capability::OtherFaceAbilities) {
-                0
-            } else {
-                OWN_ONLY
-            },
+            own: own.iter(),
+            place,
             index: 0,
-            check_lost: self.flags.abilities_lost,
+            check_lost,
             granted,
             next_grant: 0,
             next_lent: 0,
@@ -112,12 +131,7 @@ impl<L: Layout> State<L> {
     fn has_lent_row(&self, slot: L::Slot, row: u8) -> bool {
         let row_ix = usize::from(row);
         self.granted_to(slot).has_row(row_ix)
-            && self
-                .grants
-                .rows
-                .as_slice()
-                .get(row_ix)
-                .is_some_and(|r| r.is_lent())
+            && self.grant_rows().get(row_ix).is_some_and(|r| r.is_lent())
     }
 
     /// The card, face, ability index and ability that `ability`, an ability lent to the
@@ -133,11 +147,10 @@ impl<L: Layout> State<L> {
             return None;
         };
         let row_ix = usize::from(row);
-        if !self.granted_to(slot).has_row(row_ix) {
+        if !self.has_lent_row(slot, row) {
             return None;
         }
-        let grant_row = *self.grant_rows().get(row_ix)?;
-        lent_in_row(self, t, grant_row, k)
+        self.lent_in_row(t, row_ix, k)
     }
 
     /// Whether the object in `slot` is a merged permanent with a card at `place` under it whose
@@ -316,75 +329,6 @@ impl<L: Layout> State<L> {
     }
 }
 
-/// The [`Lent`] that a lent row of the table of grants names, by its zero-based place among
-/// the lending card's [`Modification::Lend`] parts across all faces.
-pub(crate) fn lent_spec<L: Layout>(t: &GameTable, row: GrantRow<L>) -> Option<&'static Lent> {
-    let target = row.lent_index()?;
-    let mut seen = 0usize;
-    for face in t.def(row.card).faces {
-        for ability in face.abilities {
-            if let Some(spec) = ability.layer() {
-                for modification in spec.modifications {
-                    if let Modification::Lend(lent) = *modification {
-                        if seen == target {
-                            return Some(lent);
-                        }
-                        seen += 1;
-                    }
-                }
-            }
-        }
-    }
-    None
-}
-
-/// The `k`th ability lent by `row`, counting the lending cards in [`State::in_game_order`]
-/// and each card's [`AbilityKind::Activated`] and [`AbilityKind::Mana`] abilities in face order.
-#[inline(never)]
-fn lent_in_row<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    row: GrantRow<L>,
-    k: u8,
-) -> Option<(L::Card, FaceIx, AbilityIx, &'static Ability)> {
-    let lender = row.lender()?;
-    let lent = lent_spec(t, row)?;
-    let you = s.controller(lender);
-    // The lender's own text determines which cards supply abilities.
-    let words = s.words_of(lender);
-    let (pool, filter) = match lent.from {
-        LentFrom::ExiledWithThis(filter) => {
-            (s.linked(LinkKind::ExiledWith, s.object_ref(lender)), filter)
-        }
-        LentFrom::Graveyards(filter) => (s.in_zone(Zone::Graveyard), filter),
-    };
-    let matching = pool.filter(|card_slot| filter.matches(s, t, card_slot, you, &words));
-    if matching.is_empty() {
-        return None;
-    }
-    let ordered = s.in_game_order(t, matching).ok()?;
-    let mut remaining = usize::from(k);
-    for &card_slot in ordered.as_slice() {
-        let (card, face) = s.definition(card_slot).record(t);
-        for (i, ability) in t.def(card).face(face).abilities.iter().enumerate() {
-            let matches_kind = match lent.which {
-                Lends::Activated => {
-                    matches!(ability.kind(), AbilityKind::Activated | AbilityKind::Mana)
-                }
-            };
-            if !matches_kind {
-                continue;
-            }
-            if remaining == 0 {
-                let index = AbilityIx::new(u8::try_from(i).expect("abilities under 256"));
-                return Some((card, face, index, ability));
-            }
-            remaining -= 1;
-        }
-    }
-    None
-}
-
 /// The abilities an object has now, from [`State::abilities`].
 #[derive(Clone)]
 pub struct Abilities<'s, L: Layout> {
@@ -397,7 +341,8 @@ pub struct Abilities<'s, L: Layout> {
     /// Which face `own` walks: 0 or [`OWN_ONLY`] for the face up, [`HALF`] for the other half
     /// of a split card off the stack ([`Copiable::other_half_abilities`]), then `k + 1` for
     /// the merged face at place `k` ([`Copiable::merged_faces`]), and [`DONE`] once none is
-    /// left. [`OWN_ONLY`] is a game with no card that merges and no split card, where no
+    /// left. [`LENDING`] marks that all ordinary grants have been yielded as well.
+    /// [`OWN_ONLY`] is a game with no card that merges and no split card, where no
     /// other half or merged face follows. The other half is a value of this byte rather than a
     /// field of its own, so that making and walking the iterator, which every caller inlines,
     /// does no more work in a game with no split card (a separate flag measured +0.07% on the
@@ -425,6 +370,9 @@ const HALF: u8 = OWN_ONLY - 1;
 
 /// [`Abilities::place`] once no merged face is left.
 const DONE: u8 = u8::MAX;
+
+/// [`Abilities::place`] while walking only lent rows.
+const LENDING: u8 = DONE - 1;
 
 impl<L: Layout> Abilities<'_, L> {
     /// The next ability of the other half of a split card off the stack, in a game with a
@@ -492,6 +440,10 @@ impl<L: Layout> Abilities<'_, L> {
     /// in `granted` ([`Self::next_lent`]).
     #[inline(never)]
     fn next_granted(&mut self) -> Option<(ObjectAbility, &'static Ability)> {
+        if self.state.grants.only_lent {
+            self.place = LENDING;
+            return self.next_lent();
+        }
         let row = self.state.grant_rows()[self.granted.lowest()];
         if let Some(ability) = row.ability(self.table) {
             self.granted = self.granted.without_lowest();
@@ -522,6 +474,7 @@ impl<L: Layout> Abilities<'_, L> {
                 return Some(self.number_grant(ability));
             }
         }
+        self.place = LENDING;
         self.next_lent()
     }
 
@@ -529,11 +482,10 @@ impl<L: Layout> Abilities<'_, L> {
     /// only a game with a lending card comes here.
     #[inline(never)]
     fn next_lent(&mut self) -> Option<(ObjectAbility, &'static Ability)> {
-        let rows = self.state.grant_rows();
         while !self.granted.is_empty() {
             let row = self.granted.lowest();
             let k = self.next_lent;
-            if let Some((_, _, _, ability)) = lent_in_row(self.state, self.table, rows[row], k) {
+            if let Some((_, _, _, ability)) = self.state.lent_in_row(self.table, row, k) {
                 self.next_lent += 1;
                 let row = u8::try_from(row).expect("grant rows under 256");
                 return Some((ObjectAbility::Lent(row, k), ability));
@@ -567,6 +519,10 @@ impl<L: Layout> Iterator for Abilities<'_, L> {
         if self.granted.is_empty() {
             return None;
         }
-        self.next_granted()
+        if self.place == LENDING {
+            self.next_lent()
+        } else {
+            self.next_granted()
+        }
     }
 }

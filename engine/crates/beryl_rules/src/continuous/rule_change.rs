@@ -343,23 +343,23 @@ pub(crate) fn spends_as_any_color<L: Layout>(
     source: L::Slot,
 ) -> bool {
     let of_kind = t.rules_of(RuleKind::SpendAsAnyColor);
-    !of_kind.is_empty() && spends_as_any_color_slow(s, t, of_kind, player, source)
+    if of_kind.is_empty() {
+        return false;
+    }
+    let active = s.rules_for(player).common(of_kind);
+    !active.is_empty() && spends_as_any_color_slow(s, t, active, player, source)
 }
 
-/// Out of line: only a game with a spend-as-any-color rule comes here.
+/// Out of line: only a player with a spend-as-any-color rule in force comes here.
 #[cold]
 #[inline(never)]
 fn spends_as_any_color_slow<L: Layout>(
     s: &State<L>,
     t: &GameTable,
-    of_kind: Rules,
+    active: Rules,
     player: Seat,
     source: L::Slot,
 ) -> bool {
-    let active = s.rules_for(player).common(of_kind);
-    if active.is_empty() {
-        return false;
-    }
     let lost = s.any_abilities_lost();
     s.permanents_with_derived().any(|(maker, d)| {
         let made = player_rules_of(s, t, maker).common(active);

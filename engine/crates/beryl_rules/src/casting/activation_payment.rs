@@ -11,7 +11,7 @@ use crate::decision::{OPTIONS, Opt};
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
-use crate::mana::{self, Paying, Plans};
+use crate::mana::{self, Funds, Paying, Plans};
 use crate::replacement::event::Sink;
 use crate::state::{ObjectRef, RuleKind, StackEntry, StackItem, State};
 use crate::table::{Capability, GameTable};
@@ -136,16 +136,16 @@ impl<L: Layout> ActivationPayment<L> {
             self.exclude,
             greedy,
             paying,
-            |plan| {
+            |sources, plan| {
                 let mut spent = [L::Mana::ZERO; 6];
                 let after = simulate(s, t, |after, sink| {
-                    spent = mana::pay(
+                    spent = mana::pay_from_sources(
                         after,
                         t,
                         sink,
                         self.player,
                         matched,
-                        self.exclude,
+                        sources,
                         plan,
                         paying,
                     )?;
@@ -194,6 +194,38 @@ impl<L: Layout> ActivationPayment<L> {
             Paying::NOTHING,
             &keeps,
         )
+    }
+
+    /// Reuses the decision's funds for a payment in the printed colors. Reserve the
+    /// activation's source if a later part needs it. That payment still works if making
+    /// its mana ends the permission to use other colors.
+    ///
+    /// With no rich sources or source with an alternative sacrifice ability, the funds
+    /// also rule out a cost they cannot cover, even with the spending permission applied.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn payable_with_funds(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        funds: &Funds<L>,
+        cost: ManaCost<L::Mana>,
+    ) -> bool {
+        let mut reserve = self.exclude;
+        if self.needs_source {
+            reserve.insert(self.source.slot);
+        }
+        if funds.pays(s, t, cost, reserve) {
+            return true;
+        }
+        if !t.can_either(Capability::PricedMana, Capability::ManaChanges)
+            && !t.can(Capability::SacrificeAlternative)
+            && let Ok(matched) = self.matching_cost(s, t, cost)
+            && ((!self.needs_source && matched == cost) || !funds.pays(s, t, matched, self.exclude))
+        {
+            return false;
+        }
+        self.payable(s, t, cost).unwrap_or(true)
     }
 
     /// Ask for mana abilities until a whole payment is possible from the pool. Choosing

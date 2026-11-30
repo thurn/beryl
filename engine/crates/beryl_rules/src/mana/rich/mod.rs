@@ -509,12 +509,11 @@ pub(super) fn pay<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    exclude: Bitboard<L::Slot>,
+    sources: &Sources<L>,
     plan: &Plan<L>,
     seq: &Sequence<L::Mana>,
     paying: Paying<L>,
 ) -> Result<[L::Mana; KINDS], Full> {
-    let sources = Sources::of(s, t, player, exclude, paying)?;
     let mut spent = seq.final_spend;
     if plan.remembered != 0 {
         for (i, &(at, kind, _)) in sources.remembered().iter().enumerate().rev() {
