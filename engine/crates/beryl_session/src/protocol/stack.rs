@@ -29,6 +29,7 @@ fn paid_costs<L: Layout>(t: &GameTable, e: &StackEntry<L>, flashback: bool) -> V
             // spell shows its target instead.
             CastingOption::Alternative { .. }
             | CastingOption::Dash(_)
+            | CastingOption::Warp(_)
             | CastingOption::Escape { .. }
             | CastingOption::Mutate { .. }
             | CastingOption::Morph(_)

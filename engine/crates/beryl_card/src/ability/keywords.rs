@@ -1,13 +1,15 @@
 //! Keyword abilities that are a fixed ability of their own: cycling, crew, equip,
-//! offspring, storm, cascade, impending, evoke and dash.
+//! offspring, storm, cascade, impending, evoke, dash and warp.
 
 use crate::characteristics::{Keywords, Types};
 use crate::continuous::{Duration, LayerSpec, Modification};
 use crate::cost::{CastingKind, Cost, CostPart};
 use crate::counter::CounterKind;
-use crate::effect::build::{create_copy_except, if_then, noncreature, return_to_hand};
+use crate::effect::build::{
+    create_copy_except, exile, if_then, noncreature, permit_cast, return_to_hand, sequence,
+};
 use crate::effect::{
-    Amount, Comparison, Condition, Effect, ExileMatch, LibraryPosition, Objects, Players,
+    Amount, CastTerms, Comparison, Condition, Effect, ExileMatch, LibraryPosition, Objects, Players,
 };
 use crate::ids::{TurnStep, Zone, ZoneSet};
 use crate::index::{ExceptIx, SpecIx};
@@ -221,6 +223,29 @@ impl Ability {
         Condition::OnBattlefield(Objects::TriggeredOn),
         &return_to_hand(Objects::TriggeredOn),
     ));
+
+    /// The delayed ability of a spell cast for its warp cost ([CR 702.185a]): "exile the
+    /// permanent this spell becomes at the beginning of the next end step." The exile
+    /// instruction supplies the cards their owners may cast once the turn ends.
+    ///
+    /// [CR 702.185a]: https://yawgatog.com/resources/magic-rules/#R702185a
+    pub const fn warp() -> Ability {
+        const END_STEP: Trigger = Trigger::step(TurnStep::End, Players::EachPlayer).next();
+        const EXILE_AND_PERMIT: Effect = sequence(&[
+            exile(Objects::TriggeredOn),
+            permit_cast(
+                Players::OwnerOf(Objects::Those),
+                Objects::Those,
+                Duration::Indefinite,
+                CastTerms::PLAIN.from_later_turns(),
+            ),
+        ]);
+        const EXILE_IF_PRESENT: Effect = if_then(
+            Condition::OnBattlefield(Objects::TriggeredOn),
+            &EXILE_AND_PERMIT,
+        );
+        Ability::triggered(&END_STEP).effect(&EXILE_IF_PRESENT)
+    }
 
     /// Evoke's triggered ability
     /// ([CR 702.74a](https://yawgatog.com/resources/magic-rules/#R70274a)): "When this

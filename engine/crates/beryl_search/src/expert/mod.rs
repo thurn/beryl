@@ -1441,6 +1441,7 @@ impl<L: Layout> Expert<'_, L> {
                 | CastingOption::Overload { cost: c, .. }
                 | CastingOption::Evoke { cost: c, .. }
                 | CastingOption::Dash(c)
+                | CastingOption::Warp(c)
                 | CastingOption::Alternative { cost: c, .. }
                 | CastingOption::Escape { cost: c, .. }
                 | CastingOption::Mutate { cost: c, .. } => cost = i32::from(c.mana_value()),

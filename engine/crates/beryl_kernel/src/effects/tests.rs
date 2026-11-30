@@ -270,6 +270,7 @@ fn permission(replacement: Option<MoveReplacement>) -> Permission {
         player: Seat::P1,
         increase: 2,
         on_adventure: false,
+        unavailable_on_turn: None,
         replacement,
     }
 }

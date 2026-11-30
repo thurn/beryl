@@ -57,6 +57,8 @@ pub struct CastTerms {
     /// appropriate." For a nonland card the two are the same. The engine has no permission
     /// to play a land from outside a hand, and stops on one (`no_primitive`).
     pub played: bool,
+    /// "On a later turn": the permission starts after the turn that granted it ends.
+    pub later_turns: bool,
 }
 
 impl CastTerms {
@@ -65,7 +67,17 @@ impl CastTerms {
         costs_more: 0,
         exiled_instead: false,
         played: false,
+        later_turns: false,
     };
+
+    /// These terms, with "on a later turn".
+    #[must_use]
+    pub const fn from_later_turns(self) -> CastTerms {
+        CastTerms {
+            later_turns: true,
+            ..self
+        }
+    }
 
     /// These terms, with "a spell cast this way costs {`generic`} more to cast".
     #[must_use]

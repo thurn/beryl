@@ -5,6 +5,7 @@ use super::abilities::{part_of_keyword, sentences};
 use super::effects::says_nothing;
 use super::words::{capitalized, keywords, list, mana_set, mana_text};
 use crate::ability::{Ability, AbilityKind, Behavior};
+use crate::characteristics::Types;
 use crate::cost::{CastingOption, Cost};
 use crate::definition::{CardDef, FaceIx};
 use crate::mana::ManaSet;
@@ -50,7 +51,7 @@ pub fn render_face_read(def: &CardDef, face: FaceIx, words: &Words) -> String {
         ));
     }
     for &option in face.casting {
-        if let Some(line) = casting_line(&mut ctx, option, true) {
+        if let Some(line) = casting_line(&mut ctx, face.types, option, true) {
             lines.push(line);
         }
     }
@@ -129,7 +130,7 @@ pub fn render_face_read(def: &CardDef, face: FaceIx, words: &Words) -> String {
         previous = Some(ability);
     }
     for &option in face.casting {
-        if let Some(line) = casting_line(&mut ctx, option, false) {
+        if let Some(line) = casting_line(&mut ctx, face.types, option, false) {
             lines.push(line);
         }
     }
@@ -200,7 +201,9 @@ pub fn render_chosen_modes(
 pub fn render_casting_option(def: &CardDef, face: FaceIx, option: CastingOption) -> Option<String> {
     let mut ctx = Ctx::of_face(def.face(face), def.face_name(face));
     ctx.meld = def.shape.meld_pair();
-    casting_line(&mut ctx, option, true).or_else(|| casting_line(&mut ctx, option, false))
+    let types = def.face(face).types;
+    casting_line(&mut ctx, types, option, true)
+        .or_else(|| casting_line(&mut ctx, types, option, false))
 }
 
 /// The mana two mana abilities add together, when Oracle text prints them as one: the same
@@ -274,7 +277,7 @@ fn merged(ctx: &mut Ctx, before: &Ability, ability: &Ability) -> Option<String> 
 /// [CR 702.96a](https://yawgatog.com/resources/magic-rules/#R70296a),
 /// [CR 702.74a](https://yawgatog.com/resources/magic-rules/#R70274a),
 /// [CR 118.9](https://yawgatog.com/resources/magic-rules/#R1189)).
-fn casting_line(ctx: &mut Ctx, option: CastingOption, first: bool) -> Option<String> {
+fn casting_line(ctx: &mut Ctx, types: Types, option: CastingOption, first: bool) -> Option<String> {
     let line = match option {
         CastingOption::Fuse => return None,
         CastingOption::Kicker { cost, min_x } => {
@@ -311,6 +314,24 @@ fn casting_line(ctx: &mut Ctx, option: CastingOption, first: bool) -> Option<Str
                 mana_text(cost)
             ),
         ),
+        CastingOption::Warp(cost) => {
+            let permanent = if types.contains(Types::CREATURE) {
+                "creature"
+            } else if types.contains(Types::ENCHANTMENT) {
+                "enchantment"
+            } else {
+                "permanent"
+            };
+            (
+                false,
+                format!(
+                    "Warp {} (You may cast this card from your hand for its warp cost. Exile \
+                     this {permanent} at the beginning of the next end step, then you may cast \
+                     it from exile on a later turn.)",
+                    mana_text(cost)
+                ),
+            )
+        }
         CastingOption::Evoke { cost, parts } => {
             let line = if parts.is_empty() {
                 format!("Evoke {}", mana_text(cost))

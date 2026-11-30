@@ -10,10 +10,11 @@ use crate::decision::Refusal;
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::Layout;
-use crate::state::{RuleKind, State};
+use crate::state::{RuleKind, State, Zone};
 use crate::table::GameTable;
 
 use super::super::costs::From;
+use super::super::start;
 use super::super::timing::instant_speed;
 use super::activation::activatable;
 use super::ways::Ways;
@@ -65,7 +66,16 @@ pub(crate) fn refusal<L: Layout>(
             Ok(land)
         };
     };
+    let zone = s.object(slot).zone();
+    if zone == Zone::Exile
+        && !def
+            .face_ixs()
+            .any(|face| start::permission(s, player, slot, face).is_some())
+    {
+        return Ok(Some(Refusal::Timing { by: None }));
+    }
     let ways = Ways::of(s, t, player, slot, From::Priority);
+    let in_own_hand = zone == Zone::Hand && s.object(slot).owner() == Some(player);
     let mut most = land;
     for f in def.face_ixs() {
         let face = def.face(f);
@@ -77,7 +87,7 @@ pub(crate) fn refusal<L: Layout>(
         } else {
             ways
         };
-        for costs in ways.option_sets(face) {
+        for costs in ways.option_sets(face, in_own_hand) {
             // A cast for escape is under no permission's terms.
             let increase = if costs.escapes() { 0 } else { ways.increase };
             let Some(r) = refused(s, t, &now, slot, f, costs, From::Priority, increase) else {

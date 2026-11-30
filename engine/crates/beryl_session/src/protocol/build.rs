@@ -201,6 +201,7 @@ fn finish_objects<L: Layout>(t: &GameTable, obs: Observation<'_, L>, objects: &m
     objects.sort_by_key(|o| o.slot);
     let graveyard = beryl_engine::castable_from_graveyard(obs.shown(), t, obs.viewer());
     let mut exile = beryl_engine::Bitboard::EMPTY;
+    let mut exile_later = beryl_engine::Bitboard::EMPTY;
     for permission in obs.cast_permissions() {
         let (slot, terms) = (permission.card.slot, permission.terms);
         if terms.player == obs.viewer()
@@ -212,16 +213,24 @@ fn finish_objects<L: Layout>(t: &GameTable, obs: Observation<'_, L>, objects: &m
                 terms.allows_face(ix) && face.playable() && !face.types.intersects(Types::LAND)
             })
         {
-            exile.insert(slot);
+            if terms.available_on(obs.turn().number()) {
+                exile.insert(slot);
+            } else {
+                exile_later.insert(slot);
+            }
         }
     }
+    exile_later &= !exile;
     for object in objects {
         let (marked, castable) = match object.zone {
             super::ZoneName::Graveyard => (&mut object.castable_from_graveyard, graveyard),
             super::ZoneName::Exile => (&mut object.castable_from_exile, exile),
             _ => continue,
         };
-        *marked = L::Slot::from_num(object.slot.0).is_some_and(|slot| castable.contains(slot));
+        if let Some(slot) = L::Slot::from_num(object.slot.0) {
+            *marked = castable.contains(slot);
+            object.castable_from_exile_later = exile_later.contains(slot);
+        }
     }
 }
 
@@ -476,6 +485,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         hidden_pick: obs.hidden_picks().contains(slot),
         castable_from_graveyard: false,
         castable_from_exile: false,
+        castable_from_exile_later: false,
         designations: if on_battlefield {
             designations(t, obs, slot)
         } else {

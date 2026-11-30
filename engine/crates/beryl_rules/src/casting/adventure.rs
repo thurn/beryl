@@ -41,6 +41,7 @@ pub(crate) fn finish_adventure<L: Layout>(
         player: entry.controller(),
         increase: 0,
         on_adventure: true,
+        unavailable_on_turn: None,
         replacement: None,
     };
     let card = s.object_ref(slot);

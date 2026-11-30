@@ -20,6 +20,7 @@ impl Ctx {
             CastingKind::Overload => "overload",
             CastingKind::Evoke => "evoke",
             CastingKind::Dash => "dash",
+            CastingKind::Warp => "warp",
             CastingKind::Alternative => "alternative",
             CastingKind::Mutate => "mutate",
             CastingKind::Escape => {

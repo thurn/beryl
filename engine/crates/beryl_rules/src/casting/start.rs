@@ -262,12 +262,8 @@ fn answer_steps<L: Layout>(
     Ok(())
 }
 
-/// Lets `player` cast the card in `object`'s slot from the zone it is in, for as long as
-/// it stays there, or until end of turn with `this_turn`
-/// ([CR 601.3](https://yawgatog.com/resources/magic-rules/#R6013)): "A player can begin
-/// to cast a spell only if a rule or effect allows that player to cast it". A spell cast
-/// this way costs `extra` generic mana more, and with `exile` it is exiled rather than
-/// put into its owner's graveyard.
+/// Lets the player cast the card while it stays in its zone, or until this turn ends.
+/// The spell costs `extra` more, and with `exile` it is exiled if it would go to a graveyard.
 pub fn allow<L: Layout>(
     game: &mut Game<'_, L>,
     resolution: &Resolution<'_, L>,
@@ -277,18 +273,43 @@ pub fn allow<L: Layout>(
     this_turn: bool,
     exile: bool,
 ) -> Result<(), Full> {
-    let terms = Permission {
-        player,
-        increase: extra,
-        on_adventure: false,
-        replacement: exile.then_some(MoveReplacement::ExileInsteadOfGraveyard),
-    };
-    // It lasts while the card stays where it is, which is no duration: the entry ends
-    // with the card's object.
     let duration = if this_turn {
         Duration::EndOfTurn
     } else {
         Duration::Indefinite
+    };
+    let terms = CastTerms {
+        costs_more: extra,
+        exiled_instead: exile,
+        ..CastTerms::PLAIN
+    };
+    grant(game, resolution, object, player, duration, terms)
+}
+
+/// Lets the player cast this incarnation of the card under the effect's terms
+/// (see [CR 601.3]): "A player can begin to cast a spell only if a rule or effect allows
+/// that player to cast it". Warp uses a window that opens on a later turn (see [CR 702.185a]):
+/// "Its owner may cast this card after the current turn has ended for as long as it
+/// remains exiled."
+///
+/// [CR 601.3]: https://yawgatog.com/resources/magic-rules/#R6013
+/// [CR 702.185a]: https://yawgatog.com/resources/magic-rules/#R702185a
+fn grant<L: Layout>(
+    game: &mut Game<'_, L>,
+    resolution: &Resolution<'_, L>,
+    object: ObjectRef<L>,
+    player: Seat,
+    duration: Duration,
+    terms: CastTerms,
+) -> Result<(), Full> {
+    let terms = Permission {
+        player,
+        increase: terms.costs_more,
+        on_adventure: false,
+        replacement: terms
+            .exiled_instead
+            .then_some(MoveReplacement::ExileInsteadOfGraveyard),
+        unavailable_on_turn: terms.later_turns.then(|| game.state.turn().number()),
     };
     permit(game, resolution, object, terms, duration)
 }
@@ -316,8 +337,12 @@ pub(crate) fn permission<L: Layout>(
     slot: L::Slot,
     face: FaceIx,
 ) -> Option<Permitted<L>> {
-    s.cast_permissions()
-        .find(|p| p.card.slot == slot && p.terms.player == player && p.terms.allows_face(face))
+    s.cast_permissions().find(|p| {
+        p.card.slot == slot
+            && p.terms.player == player
+            && p.terms.allows_face(face)
+            && p.terms.available_on(s.turn().number())
+    })
 }
 
 /// Starts, on `spell`, the terms of the permission it was cast under: its
@@ -378,8 +403,9 @@ pub(crate) fn may_cast_instruction<L: Layout>(
 }
 
 /// [`Effect::PermitCast`](beryl_card::Effect::PermitCast): "[Player] may cast [cards]
-/// [duration]" (CR 601.3), on `terms`: [`allow`], for each card. The permission has one
-/// player. The outcome is the cards.
+/// [duration]" (see CR 601.3), on the stated terms. A permission addressed to the owners
+/// of the affected cards grants each one permission for the cards they own. The outcome
+/// is the cards.
 pub(crate) fn permit_instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
     player: Players,
@@ -387,16 +413,28 @@ pub(crate) fn permit_instruction<L: Layout>(
     duration: beryl_card::Duration,
     terms: CastTerms,
 ) -> Result<Outcome<L>, Full> {
-    let cards = run.scene().objects(cards);
-    let Some(player) = run.one(player) else {
-        return Ok(Outcome::NOTHING);
+    let their_owners = player == Players::OwnerOf(cards);
+    let player = if their_owners {
+        None
+    } else {
+        let Some(player) = run.one(player) else {
+            return Ok(Outcome::NOTHING);
+        };
+        Some(player)
     };
-    let this_turn = match duration {
-        beryl_card::Duration::EndOfTurn => true,
-        beryl_card::Duration::Indefinite => false,
+    let cards = run.scene().objects(cards);
+    let duration = match duration {
+        beryl_card::Duration::EndOfTurn => Duration::EndOfTurn,
+        beryl_card::Duration::Indefinite => Duration::Indefinite,
         beryl_card::Duration::UntilYourNextTurn => no_primitive(&duration),
     };
     for &slot in run.in_game_order(cards)?.iter() {
+        if run.state().card_behind(slot).is_none() {
+            continue;
+        }
+        let player = player
+            .or_else(|| run.state().object(slot).owner())
+            .unwrap_or_else(|| run.taker());
         let card = run.state().object_ref(slot);
         // See CR 701.18b: "To play a card means to play that card as a land or to cast that card
         // as a spell, whichever is appropriate." Only casting is permitted here.
@@ -408,9 +446,8 @@ pub(crate) fn permit_instruction<L: Layout>(
                 no_primitive(&terms);
             }
         }
-        let (extra, exile) = (terms.costs_more, terms.exiled_instead);
         let (game, resolution) = run.resolving();
-        allow(game, resolution, card, player, extra, this_turn, exile)?;
+        grant(game, resolution, card, player, duration, terms)?;
     }
     Ok(Outcome::acted_on(cards))
 }

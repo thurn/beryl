@@ -311,7 +311,8 @@ impl<L: Layout> Policy<'_, L> {
                 // Dash trades a lasting blocker for an immediate attacker and keeps the card.
                 CastingOption::Impending { .. }
                 | CastingOption::Overload { .. }
-                | CastingOption::Dash(_) => -10,
+                | CastingOption::Dash(_)
+                | CastingOption::Warp(_) => -10,
                 // Evoke trades the permanent for its enters ability
                 // ([CR 702.74a](https://yawgatog.com/resources/magic-rules/#R70274a)):
                 // "When this permanent enters, if its evoke cost was paid, its controller

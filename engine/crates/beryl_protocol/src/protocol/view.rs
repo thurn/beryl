@@ -435,9 +435,14 @@ pub struct ObjectView {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub castable_from_graveyard: bool,
     /// In exile: the viewer knows the card's face and has permission to cast a spell face
-    /// from there, regardless of timing or whether they could pay.
+    /// from there this turn, regardless of the current step or whether they could pay.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub castable_from_exile: bool,
+    /// In exile: the viewer knows the card's face and has a casting permission that opens
+    /// after this turn. If another permission is available this turn, the card is marked
+    /// by the current permission instead.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub castable_from_exile_later: bool,
     /// On the battlefield: the designations it has that no counter or status shows, a
     /// Class's level, a solved Case and a prepared creature, in that order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

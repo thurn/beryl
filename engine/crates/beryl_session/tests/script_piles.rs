@@ -133,6 +133,7 @@ fn an_exile_permission_marks_only_known_spells_for_its_holder_and_expires() {
         player: Seat::P0,
         increase: 2,
         on_adventure: false,
+        unavailable_on_turn: None,
         replacement: None,
     };
     let source = state.card_behind(known).unwrap();
@@ -197,6 +198,53 @@ fn an_exile_permission_marks_only_known_spells_for_its_holder_and_expires() {
             .unwrap()
             .castable_from_exile
     );
+}
+
+#[test]
+fn a_later_turn_cast_permission_marks_only_its_holder_and_opens_next_turn() {
+    let scenario = Scenario::new("An exiled spell can be cast on later turns")
+        .at(1, Seat::P0, TurnStep::End)
+        .exile(Seat::P0, &[PORTABLE_HOLE]);
+    let (table, mut state) = beryl_scenario::position(&CARDS, &scenario).unwrap();
+    let slot = state
+        .zone(ZoneKey::Of(Seat::P0, Zone::Exile))
+        .sole()
+        .unwrap();
+    let source = state.card_behind(slot).unwrap();
+    let terms = Permission {
+        player: Seat::P0,
+        increase: 0,
+        on_adventure: false,
+        replacement: None,
+        unavailable_on_turn: Some(state.turn().number()),
+    };
+    state
+        .start_effect(
+            source,
+            Continuous::Cast(state.object_ref(slot), terms),
+            Duration::Indefinite,
+        )
+        .unwrap();
+    let marks = |state: &State, seat| {
+        let view = player_view(
+            &table,
+            Observation::new(state, seat),
+            Moment::Playing,
+            StopsSetting::SMART,
+            &[],
+        );
+        let card = view
+            .objects
+            .iter()
+            .find(|o| o.slot == ObjectId::of(slot))
+            .unwrap();
+        (card.castable_from_exile, card.castable_from_exile_later)
+    };
+    assert_eq!(marks(&state, Seat::P0), (false, true));
+    assert_eq!(marks(&state, Seat::P1), (false, false));
+    state.begin_turn().unwrap();
+    assert_eq!(marks(&state, Seat::P0), (true, false));
+    assert_eq!(marks(&state, Seat::P1), (false, false));
 }
 
 /// `fly` of a card cast from exile: from the pile Elite Spellbinder put it in to the stack.

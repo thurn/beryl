@@ -1,7 +1,7 @@
 //! What a spell or ability costs (CR 601.2f, CR 601.2h): its casting options, X and the total
 //! cost.
 //!
-//! Implements: CR 107.3b, CR 118.9a, CR 702.102c
+//! Implements: CR 107.3b, CR 118.9a, CR 702.102c, CR 702.185a
 
 use crate::bitboard::Bitboard;
 use crate::card::{CastingOption, Castings, FACE_DOWN, Face, ManaCost};
@@ -40,7 +40,16 @@ pub(super) enum From {
 /// ability".
 ///
 /// [CR 719.3]: https://yawgatog.com/resources/magic-rules/#R7193
-pub(super) fn option_sets(face: &Face, alternative: bool) -> impl Iterator<Item = Castings> + '_ {
+///
+/// Warp is a hand-only option ([CR 702.185a]): "You may cast this card from your hand by
+/// paying [cost] rather than its mana cost".
+///
+/// [CR 702.185a]: https://yawgatog.com/resources/magic-rules/#R702185a
+pub(super) fn option_sets<'a>(
+    face: &'a Face,
+    alternative: bool,
+    in_own_hand: impl Fn() -> bool + 'a,
+) -> impl Iterator<Item = Castings> + 'a {
     Castings::subsets(face).filter(move |&costs| {
         if costs.is_empty() {
             return !face.is_prototyped();
@@ -50,6 +59,7 @@ pub(super) fn option_sets(face: &Face, alternative: bool) -> impl Iterator<Item 
         for option in costs.paid(face) {
             match option {
                 CastingOption::Morph(_) | CastingOption::Fuse => return false,
+                CastingOption::Warp(_) if !in_own_hand() => return false,
                 CastingOption::Prototype { .. } => prototyped = true,
                 CastingOption::Kicker { .. }
                 | CastingOption::Offspring(_)
@@ -57,6 +67,7 @@ pub(super) fn option_sets(face: &Face, alternative: bool) -> impl Iterator<Item 
                 | CastingOption::Overload { .. }
                 | CastingOption::Evoke { .. }
                 | CastingOption::Dash(_)
+                | CastingOption::Warp(_)
                 | CastingOption::Alternative { .. }
                 | CastingOption::Escape { .. }
                 | CastingOption::Mutate { .. } => {}
@@ -88,6 +99,7 @@ pub(super) fn x_range_start(face: &Face, costs: Castings, free: bool) -> Option<
                 | CastingOption::Overload { .. }
                 | CastingOption::Evoke { .. }
                 | CastingOption::Dash(_)
+                | CastingOption::Warp(_)
                 | CastingOption::Alternative { .. }
                 | CastingOption::Escape { .. }
                 | CastingOption::Mutate { .. }

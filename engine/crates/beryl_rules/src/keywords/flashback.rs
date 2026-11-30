@@ -32,6 +32,7 @@ pub fn grant<L: Layout>(
         player,
         increase: 0,
         on_adventure: false,
+        unavailable_on_turn: None,
         replacement: Some(MoveReplacement::Flashback),
     };
     start::permit(game, resolution, object, terms, Duration::EndOfTurn)

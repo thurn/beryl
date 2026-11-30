@@ -126,11 +126,17 @@ impl Ways {
     /// The sets of casting options of `face` these ways allow: each set the face's own
     /// options allow, and with escape, each of those that pays none of the face's own
     /// alternative costs, with [`Castings::ESCAPE`].
-    pub(super) fn option_sets(self, face: &Face) -> impl Iterator<Item = Castings> + '_ {
-        let plain = self.plain.then(|| option_sets(face, self.alternative));
+    pub(super) fn option_sets(
+        self,
+        face: &Face,
+        in_own_hand: bool,
+    ) -> impl Iterator<Item = Castings> + '_ {
+        let plain = self
+            .plain
+            .then(|| option_sets(face, self.alternative, move || in_own_hand));
         let escape = self
             .escape
-            .then(|| option_sets(face, true).map(Castings::with_escape));
+            .then(|| option_sets(face, true, || false).map(Castings::with_escape));
         plain
             .into_iter()
             .flatten()
@@ -180,7 +186,7 @@ pub(super) fn cast_sources<L: Layout>(
 ) -> Bitboard<L::Slot> {
     let mut cards = s.zone(ZoneKey::Of(player, Zone::Hand));
     for p in s.cast_permissions() {
-        if p.terms.player == player {
+        if p.terms.player == player && p.terms.available_on(s.turn().number()) {
             cards.insert(p.card.slot);
         }
     }
@@ -227,7 +233,10 @@ pub fn castable_from_graveyard<L: Layout>(
     let graveyard = s.zone(ZoneKey::Of(player, Zone::Graveyard));
     let mut cards = Bitboard::EMPTY;
     for p in s.cast_permissions() {
-        if p.terms.player == player && graveyard.contains(p.card.slot) {
+        if p.terms.player == player
+            && graveyard.contains(p.card.slot)
+            && p.terms.available_on(s.turn().number())
+        {
             cards.insert(p.card.slot);
         }
     }

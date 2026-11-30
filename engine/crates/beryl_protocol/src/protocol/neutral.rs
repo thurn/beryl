@@ -121,6 +121,7 @@ impl ObjectView {
             hidden_pick: false,
             castable_from_graveyard: false,
             castable_from_exile: false,
+            castable_from_exile_later: false,
             designations: Vec::new(),
         }
     }

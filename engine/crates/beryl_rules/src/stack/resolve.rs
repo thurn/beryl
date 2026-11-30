@@ -689,10 +689,12 @@ fn enter_battlefield<L: Layout>(
 /// Updates records that refer to a spell and schedules paid casting options' delayed
 /// abilities as it becomes a permanent ([CR 608.3g]): "that delayed triggered ability is
 /// created as that permanent is put onto the battlefield". Dash refers to "the permanent
-/// this spell becomes" ([CR 702.109a]), so the ability carries the new object's reference.
+/// this spell becomes" ([CR 702.109a]), as does warp (see [CR 702.185a]), so the ability
+/// carries the new object's reference.
 ///
 /// [CR 608.3g]: https://yawgatog.com/resources/magic-rules/#R6083g
 /// [CR 702.109a]: https://yawgatog.com/resources/magic-rules/#R702109a
+/// [CR 702.185a]: https://yawgatog.com/resources/magic-rules/#R702185a
 #[cold]
 #[inline(never)]
 fn settle_cast_memories<L: Layout>(

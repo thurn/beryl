@@ -127,7 +127,12 @@ impl Ctx {
         } else {
             ("cast", "casts")
         };
-        let cast = self.clause(player, verb, |_| format!("{it}{after}"));
+        let timing = if terms.later_turns {
+            " on a later turn"
+        } else {
+            ""
+        };
+        let cast = self.clause(player, verb, |_| format!("{it}{after}{timing}"));
         let mut clauses = vec![format!("{before}{cast}")];
         if terms.costs_more > 0 {
             clauses.push(format!(

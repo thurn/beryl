@@ -15,7 +15,7 @@ use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue, Small};
 use crate::mana::{self, Funds};
-use crate::state::{RuleKind, State};
+use crate::state::{RuleKind, State, Zone};
 use crate::table::{Capability, GameTable};
 
 use super::convoke;
@@ -328,6 +328,10 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
             return Ok(());
         };
         let ways = Ways::of(s, t, player, slot, from);
+        let in_own_hand = || {
+            let object = s.object(slot);
+            object.zone() == Zone::Hand && object.owner() == Some(player)
+        };
         for f in def.face_ixs() {
             let face = def.face(f);
             if !face.playable() || SEARCH && !face.permits_cast_while_searching() {
@@ -339,7 +343,7 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
                 ways
             };
             if ways.plain {
-                for costs in option_sets(face, ways.alternative) {
+                for costs in option_sets(face, ways.alternative, in_own_hand) {
                     if ways.permitted(s, t, player, face, costs)
                         && refused(s, t, now, slot, f, costs, from, ways.increase).is_none()
                     {
@@ -391,7 +395,7 @@ fn escape_options<L: Layout, const TARGETS: bool>(
     out: &mut L::Queue<Opt<L>, OPTIONS>,
 ) -> Result<(), Full> {
     let def_face = s.copiable(slot).turned(t, face).face(t);
-    for costs in option_sets(def_face, true).map(Castings::with_escape) {
+    for costs in option_sets(def_face, true, || false).map(Castings::with_escape) {
         if refused(s, t, now, slot, face, costs, from, 0).is_none() {
             out.push(Opt::Cast { slot, face, costs })?;
         }

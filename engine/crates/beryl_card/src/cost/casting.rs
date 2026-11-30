@@ -98,6 +98,11 @@ pub enum CastingOption {
     ///
     /// [CR 702.109a]: https://yawgatog.com/resources/magic-rules/#R702109a
     Dash(ManaCost),
+    /// Warp ([CR 702.185a]): "You may cast this card from your hand by paying [cost]
+    /// rather than its mana cost". The paid option supplies the delayed ability.
+    ///
+    /// [CR 702.185a]: https://yawgatog.com/resources/magic-rules/#R702185a
+    Warp(ManaCost),
 }
 
 /// The part of a granted escape cost that is not mana ([`CastingOption::Escape`]): "exile
@@ -131,6 +136,7 @@ pub enum CastingKind {
     Escape,
     Mutate,
     Dash,
+    Warp,
 }
 
 impl CastingKind {
@@ -208,6 +214,7 @@ impl CastingOption {
     pub const fn resolution_trigger(self) -> Option<&'static Ability> {
         match self {
             CastingOption::Dash(_) => Some(&Ability::DASH_RETURN),
+            CastingOption::Warp(_) => Some(const { &Ability::warp() }),
             CastingOption::Kicker { .. }
             | CastingOption::Offspring(_)
             | CastingOption::Impending { .. }
@@ -252,6 +259,7 @@ impl CastingOption {
             | CastingOption::Impending { .. }
             | CastingOption::Evoke { .. }
             | CastingOption::Dash(_)
+            | CastingOption::Warp(_)
             | CastingOption::Alternative { .. }
             | CastingOption::Escape { .. }
             | CastingOption::Morph(_)
@@ -270,6 +278,7 @@ impl CastingOption {
             CastingOption::Overload { .. } => CastingKind::Overload,
             CastingOption::Evoke { .. } => CastingKind::Evoke,
             CastingOption::Dash(_) => CastingKind::Dash,
+            CastingOption::Warp(_) => CastingKind::Warp,
             CastingOption::Alternative { .. } => CastingKind::Alternative,
             CastingOption::Escape { .. } => CastingKind::Escape,
             CastingOption::Mutate { .. } => CastingKind::Mutate,
@@ -289,6 +298,7 @@ impl CastingOption {
                 | CastingOption::Overload { .. }
                 | CastingOption::Evoke { .. }
                 | CastingOption::Dash(_)
+                | CastingOption::Warp(_)
                 | CastingOption::Alternative { .. }
                 | CastingOption::Escape { .. }
                 | CastingOption::Mutate { .. }
@@ -305,6 +315,7 @@ impl CastingOption {
             | CastingOption::Overload { cost, .. }
             | CastingOption::Evoke { cost, .. }
             | CastingOption::Dash(cost)
+            | CastingOption::Warp(cost)
             | CastingOption::Alternative { cost, .. }
             | CastingOption::Escape { cost, .. }
             | CastingOption::Mutate { cost, .. } => cost,
@@ -325,6 +336,7 @@ impl CastingOption {
             | CastingOption::Impending { .. }
             | CastingOption::Overload { .. }
             | CastingOption::Dash(_)
+            | CastingOption::Warp(_)
             | CastingOption::Mutate { .. }
             | CastingOption::Morph(_)
             | CastingOption::Fuse

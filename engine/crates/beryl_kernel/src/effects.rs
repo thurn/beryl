@@ -21,7 +21,7 @@
 //!
 //! Implements: none. Stores resolved effects and indexes them by what they do.
 
-use beryl_card::{FaceIx, TextChange};
+use beryl_card::TextChange;
 
 use crate::fixed::Full;
 use crate::ids::{CardId, Seat, SlotId};
@@ -41,6 +41,7 @@ pub mod copy;
 pub mod extra_turn;
 mod mana;
 mod on;
+mod permission;
 pub mod prevention;
 pub mod regeneration;
 mod sets;
@@ -50,6 +51,7 @@ pub mod text;
 pub use change::{Characteristics, LayerChange, read_layer};
 pub use mana::ManaEffect;
 pub use on::EffectsOn;
+pub use permission::{Permission, Permitted};
 pub use prevention::{ChosenSource, Shield, ShieldAt};
 use sets::Sets;
 pub use sets::{LockedIn, SETS};
@@ -252,51 +254,6 @@ pub enum MoveReplacement {
     Flashback,
 }
 
-/// A permission to cast the affected card from the zone it is in, with the terms a spell
-/// cast under it is cast on
-/// (see [CR 601.3](https://yawgatog.com/resources/magic-rules/#R6013)): "A player can begin to
-/// cast a spell only if a rule or effect allows that player to cast it". It is an entry on
-/// one incarnation of the card, so it ends when the card leaves that zone
-/// (see [CR 400.7](https://yawgatog.com/resources/magic-rules/#R4007)), whatever its duration.
-///
-/// The terms are about the spell, which is a new object: as it is cast the rules start
-/// them on it, a [`Continuous::Cost`] for the increase and a [`Continuous::Move`] for the
-/// replacement.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Permission {
-    /// Who may cast the card, which need not be its owner.
-    pub player: Seat,
-    /// Generic mana the spell costs more, as in "A spell cast this way costs {2} more to
-    /// cast."
-    pub increase: u8,
-    /// The permission from resolving an Adventure only allows the card's normal face
-    /// (see [CR 716.3d]): "It can’t be cast as an Adventure this way".
-    ///
-    /// [CR 716.3d]: https://yawgatog.com/resources/magic-rules/#R7163d
-    pub on_adventure: bool,
-    /// Where the spell goes instead as it leaves the stack: "If that spell would be put
-    /// into your graveyard, exile it instead.", or flashback's own.
-    pub replacement: Option<MoveReplacement>,
-}
-
-impl Permission {
-    /// Whether this permission authorizes casting `face`.
-    #[inline]
-    pub fn allows_face(self, face: FaceIx) -> bool {
-        !self.on_adventure || face != FaceIx::BACK
-    }
-
-    /// Whether the card has flashback by it, its flashback cost the card's mana cost
-    /// (see [CR 702.34a](https://yawgatog.com/resources/magic-rules/#R70234a)): "'Flashback
-    /// [cost]' means 'You may cast this card from your graveyard if the resulting spell is an
-    /// instant or sorcery spell by paying [cost] rather than paying its mana cost'". Paying it
-    /// is an alternative cost, so no other can be chosen with it.
-    #[inline]
-    pub fn is_flashback(self) -> bool {
-        self.replacement == Some(MoveReplacement::Flashback)
-    }
-}
-
 /// A change to what the affected spell costs, applied as its total cost is determined
 /// (see [CR 601.2f](https://yawgatog.com/resources/magic-rules/#R6012f)): "The total cost is the
 /// mana cost or alternative cost (as determined in rule 601.2b), plus all additional costs
@@ -305,15 +262,6 @@ impl Permission {
 pub enum CostChange {
     /// It costs this much generic mana more.
     Increase(u8),
-}
-
-/// A permission to cast in force: the card it is about, its terms, and the card whose
-/// spell or ability granted it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Permitted<L: Layout = Small> {
-    pub card: ObjectRef<L>,
-    pub terms: Permission,
-    pub source: L::Card,
 }
 
 /// What a continuous effect does, as an entry keeps it beside its [`Affects`].
@@ -722,7 +670,8 @@ impl<L: Layout> State<L> {
 
     /// The permissions to cast, in the order they began: who may cast which card from a
     /// zone it could not otherwise be cast from, and on what terms. Each names its card's
-    /// current object (the store's invariant). With none live, one AND.
+    /// current object (the store's invariant). A permission whose window has yet to open is
+    /// included. With no entries, one AND.
     #[inline]
     pub fn cast_permissions(&self) -> impl Iterator<Item = Permitted<L>> + '_ {
         self.effects

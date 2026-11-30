@@ -16,6 +16,7 @@ pub enum CastingName {
     Overload,
     Evoke,
     Dash,
+    Warp,
     Alternative,
     /// The escape an effect grants a card in a graveyard ([`Castings::ESCAPE`]).
     ///
@@ -37,6 +38,7 @@ impl From<CastingOption> for CastingName {
             CastingOption::Overload { .. } => CastingName::Overload,
             CastingOption::Evoke { .. } => CastingName::Evoke,
             CastingOption::Dash(_) => CastingName::Dash,
+            CastingOption::Warp(_) => CastingName::Warp,
             CastingOption::Alternative { .. } => CastingName::Alternative,
             CastingOption::Escape { .. } => CastingName::Escape,
             CastingOption::Mutate { .. } => CastingName::Mutate,

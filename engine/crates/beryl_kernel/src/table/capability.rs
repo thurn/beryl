@@ -599,7 +599,8 @@ fn casting_capabilities(face: &Face) -> u64 {
                 | CastingOption::Escape { .. }
                 | CastingOption::Fuse
                 | CastingOption::Prototype { .. }
-                | CastingOption::Dash(_) => 0,
+                | CastingOption::Dash(_)
+                | CastingOption::Warp(_) => 0,
             }
             | option.resolution_trigger().map_or(0, |ability| {
                 Capability::CastResolutionTriggers.bit()
