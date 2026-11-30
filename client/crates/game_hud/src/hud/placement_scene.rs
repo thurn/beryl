@@ -3,6 +3,8 @@
 use std::cell::RefCell;
 use std::sync::Arc;
 
+use beryl_protocol::protocol::Side;
+use game_table::table::HudAnchor;
 use glam::Vec2;
 use kit_base::{geometry::Rect, pose::Pose};
 use kit_frame::frame::{Clearance, ElementId, Role};
@@ -119,6 +121,20 @@ impl PlacementScene {
     #[must_use]
     pub fn phase_query() -> NodeQuery {
         NodeQuery::Node(NodeRef::Id(PHASE))
+    }
+
+    /// Registers the viewer's life orb, which remains visible on a shaded table.
+    pub fn register_viewer_orb(&mut self, bounds: Rect) {
+        self.tree.get_mut().push(Node::screen(
+            HudAnchor::Life(Side::You).id(),
+            "life orb",
+            bounds,
+        ));
+    }
+
+    pub(crate) fn viewer_orb(&self) -> Option<(NodeQuery, Rect)> {
+        let id = HudAnchor::Life(Side::You).id();
+        Some((NodeQuery::Node(NodeRef::Id(id)), self.bounds(id)?))
     }
 
     #[must_use]
@@ -326,6 +342,7 @@ fn obstacles(tree: &Tree, index: u32, of: &[NodeQuery], candidate: Rect) -> Vec<
                     "opponent rows" => "opponent rows",
                     "viewer hand" => "viewer hand",
                     "stack" => "stack",
+                    "life orb" => "life orb",
                     _ => "phase",
                 },
                 bounds,

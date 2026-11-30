@@ -116,10 +116,11 @@ pub(super) fn pill(
     };
     let mut bounds = rect(x, top, width, height);
     if let Some(scene) = slots.scene {
+        let needed = slots.pill_width(asks);
         if matches!(place, PillPlace::Over(_)) {
-            scene.place_named("prompt pill", Vec::new(), [("prompt.asked", bounds.into())]);
+            bounds = over_slot(scene, slots, bounds, needed);
         } else {
-            bounds = pill_slot(scene, slots, bounds, slots.pill_width(asks));
+            bounds = pill_slot(scene, slots, bounds, needed);
         }
     }
     let title = text(asks).style(style).text_align(TextAlign::Center);
@@ -138,10 +139,54 @@ pub(super) fn pill(
     .passes(true);
     pill.style.padding = [padding / 2.0, padding, padding / 2.0, padding];
     pill.anchor = Some(match place {
-        PillPlace::Over(over) => Anchor::Point(Vec2::new(x, over), Vec2::Y),
+        PillPlace::Over(_) => Anchor::Point(Vec2::new(bounds.x, bounds.y + bounds.height), Vec2::Y),
         _ => Anchor::Point(Vec2::new(bounds.x, bounds.y), Vec2::ZERO),
     });
     (pill, bounds)
+}
+
+/// Held cards shade the battlefield. The life total still shows, so a heading that
+/// would cross its artwork moves just above it.
+fn over_slot(scene: &PlacementScene, slots: &PromptSlots, preferred: Rect, needed: f32) -> Rect {
+    let Some((orb_query, orb)) = scene.viewer_orb() else {
+        scene.place_named(
+            "prompt pill",
+            Vec::new(),
+            [("prompt.asked", preferred.into())],
+        );
+        return preferred;
+    };
+    let gap = slots.metrics.asked_gap;
+    let above = Rect {
+        y: orb.y - gap - preferred.height,
+        ..preferred
+    };
+    let candidate = |bounds: Rect| {
+        let extra_line = if bounds.width < needed {
+            bounds.height - slots.metrics.pill_padding
+        } else {
+            0.0
+        };
+        Candidate {
+            bounds,
+            clearance: rect(
+                bounds.x,
+                bounds.y - extra_line,
+                bounds.width,
+                bounds.height + extra_line,
+            ),
+        }
+    };
+    scene
+        .place_named(
+            "prompt pill",
+            vec![orb_query],
+            [
+                ("prompt.asked", candidate(preferred)),
+                ("prompt.asked (above life orb)", candidate(above)),
+            ],
+        )
+        .map_or(above, |(_, bounds)| bounds)
 }
 
 /// Tries the pill at `preferred` and then at the nearest quiet height. Off the middle band,

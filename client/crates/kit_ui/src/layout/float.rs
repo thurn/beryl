@@ -86,6 +86,16 @@ impl Float {
 }
 
 impl Layer {
+    /// The laid-out size of the element currently shown in a float.
+    #[must_use]
+    pub fn float_size(&self, id: FloatId) -> Option<Vec2> {
+        let index = self
+            .floats
+            .binary_search_by_key(&id, |float| float.id)
+            .ok()?;
+        Some(self.floats[index].size())
+    }
+
     /// Copies the element tree currently shown in a float for inspection.
     #[must_use]
     pub fn float_element(&self, id: FloatId) -> Option<Element> {

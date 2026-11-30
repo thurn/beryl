@@ -18,7 +18,7 @@ use std::convert::Infallible;
 
 use crate::art::orb;
 use game_play::notice::{Announced, NoticeRun, Place};
-use game_table::table::{HudAnchor, Layout};
+use game_table::table::{HudAnchor, Table};
 use kit_base::data::profiles::SizeClass;
 use kit_base::tokens::{ratio, size, space};
 use kit_scene::{Context, Feature, StateUpdate};
@@ -147,7 +147,7 @@ pub struct Draw<'a> {
     pub layer: &'a mut Layer,
     pub notices: &'a [Announced],
     pub now: u64,
-    pub layout: &'a Layout,
+    pub table: &'a Table,
     pub visible: bool,
 }
 
@@ -155,13 +155,7 @@ impl StateUpdate<NoticeFloats> for Draw<'_> {
     type Output = ();
 
     fn apply(self, state: &mut NoticeFloats) -> (bool, ()) {
-        state.write(
-            self.layer,
-            self.notices,
-            self.now,
-            self.layout,
-            self.visible,
-        );
+        state.write(self.layer, self.notices, self.now, self.table, self.visible);
         (false, ())
     }
 }
@@ -222,16 +216,17 @@ impl NoticeFloats {
         });
     }
 
-    /// Shows in `layer` the notices of `notices` under way at `now`, placed for `layout`, or none of them unless `visible`. Lays nothing out and allocates
+    /// Shows in `layer` the notices of `notices` under way at `now`, placed for `table`, or none of them unless `visible`. Lays nothing out and allocates
     /// nothing for what `prepare` laid out.
     fn write(
         &mut self,
         layer: &mut Layer,
         notices: &[Announced],
         now: u64,
-        layout: &Layout,
+        table: &Table,
         visible: bool,
     ) {
+        let layout = table.layout();
         for (at, (id, place)) in FLOATS.into_iter().enumerate() {
             let showing = (notices.iter())
                 .rev()
@@ -254,15 +249,34 @@ impl NoticeFloats {
                 1.0
             };
             let slide = Vec2::Y * slide(announced, now) * units;
-            let anchor = match (place, layout.bands.is_some()) {
+            let anchor = match (place, layout.bands) {
                 // In a banded layout banners cross the middle, the coin sits above it,
                 // and a scry's pill sits at the end of its player's lands.
-                (Place::Coin, true) => {
+                (Place::Coin, Some(_)) => {
                     HudAnchor::Middle.at(Vec2::new(0.5, 0.0), Vec2::new(0.5, 1.0), slide)
                 }
-                (Place::Pill(player), true) => {
+                (Place::Pill(player), Some(bands)) => {
                     let end = Vec2::new(1.0, 0.5);
-                    HudAnchor::BackStrip(player).at(end, end, slide)
+                    let back = match player {
+                        Side::You => bands.your_back,
+                        Side::Opponent => bands.opponent_back,
+                    };
+                    let life = table.life_centre(player);
+                    let half =
+                        Vec2::new(orb::ART[2], orb::ART[3]) * layout.play.life.orb_scale / 2.0;
+                    let pill = layer.float_size(id).unwrap_or_default();
+                    // Keep the pill at the end of the lands. If that edge lacks room beside
+                    // the orb, move the pill just past the nearest edge of its artwork.
+                    let delta = back.middle() - life.y;
+                    let clear = half.y + space::S + pill.y / 2.0;
+                    let overlap =
+                        bands.right - pill.x < life.x + half.x + space::S && delta.abs() < clear;
+                    let y = if overlap {
+                        clear.copysign(delta) - delta
+                    } else {
+                        0.0
+                    };
+                    HudAnchor::BackStrip(player).at(end, end, Vec2::Y * y)
                 }
                 (Place::Banner | Place::Coin, _) => {
                     HudAnchor::Middle.at(Vec2::splat(0.5), Vec2::splat(0.5), slide)
@@ -270,7 +284,7 @@ impl NoticeFloats {
                 // The orb is drawn over floats, so a pill must clear the orb's art, not just
                 // the number: it sits on the side of the orb that faces the middle of the
                 // table, above your orb and below the opponent's.
-                (Place::Pill(player), false) => {
+                (Place::Pill(player), None) => {
                     let clear = orb::ART[3] * layout.play.life.orb_scale / 2.0 + space::S;
                     match player {
                         Side::You => HudAnchor::Life(player).at(

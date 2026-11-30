@@ -772,7 +772,7 @@ fn update_hud_features(
         layer,
         notices: show.notices(),
         now: table_now,
-        layout: table.layout(),
+        table,
         visible,
     });
     let manual = features.screen == Screen::Table;
