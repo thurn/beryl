@@ -142,7 +142,7 @@ fn shade_decision_glow(
     let n1 = vfx_noise(vec2<f32>(theta * 7.0, t * 0.55));
     let n2 = vfx_noise(vec2<f32>(theta * 19.0 + 5.0, t * 1.2 + 3.0));
     let rays = pow(n1, 3.0) * 0.8 + pow(n2, 5.0) * 0.6;
-    let len = 0.24 + 0.2 * vfx_noise(vec2<f32>(theta * 5.0 + 11.0, t * 0.4));
+    let len = 0.12 + 0.10 * vfx_noise(vec2<f32>(theta * 5.0 + 11.0, t * 0.4));
     let rise = smoothstep(DECISION_CORE.y * 0.6, DECISION_CORE.y * 1.3, r);
     let fall = exp(-max(r - DECISION_CORE.y, 0.0) / len);
     let streak = rays * rise * fall * fan;
@@ -158,7 +158,7 @@ fn shade_decision_glow(
         let h2 = vfx_hash(vec2<f32>(fi * 2.29 + 7.0, fi * 5.03 + 2.0));
         let age = fract(t / (1.8 + 1.0 * h2) + h);
         let a = (h - 0.5) * 1.6;
-        let dist = DECISION_CORE.y + 0.32 * age;
+        let dist = DECISION_CORE.y + 0.20 * age;
         let at = DECISION_ORIGIN + vec2<f32>(sin(a), -cos(a)) * dist
             + vec2<f32>(0.01 * sin(age * 9.0 + fi), 0.0);
         let d = p - at;
@@ -166,9 +166,9 @@ fn shade_decision_glow(
         motes += exp(-dot(d, d) / (0.005 * 0.005)) * live;
     }
 
-    let light = (mix(amber, hot, fall) * streak * 0.9 + gold * glow * 0.45) * boost
-        + hot * min(motes, 1.5) * 0.7;
+    let light = (mix(amber, hot, fall) * streak * 0.45 + gold * glow * 0.3) * boost
+        + hot * min(motes, 1.5) * 0.4;
     let add = light * edge * tint.a;
-    let alpha = clamp(streak * 0.12 + glow * 0.12, 0.0, 0.3) * edge * tint.a;
+    let alpha = clamp(streak * 0.06 + glow * 0.08, 0.0, 0.3) * edge * tint.a;
     return vec4<f32>(add, alpha);
 }

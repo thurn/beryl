@@ -314,6 +314,28 @@ fn unbloomed() -> beryl_render::Renderer {
     renderer
 }
 
+#[test]
+fn decision_rays_stay_subtle_away_from_the_orb() {
+    // Layout checks cannot see how much light a shader draws. Sample the rendered fan above
+    // the orb over several shimmer phases, where the former long rays were conspicuous.
+    let mut renderer = unbloomed();
+    let size = Vec2::new(WIDTH, WIDTH * 280.0 / 300.0);
+    for step in 0..8 {
+        let time = step as f32 * 0.5;
+        let picture = shade(
+            &mut renderer,
+            (Vfx::DecisionGlow, 0),
+            size,
+            [time, 1.0, 2.0, 280.0 / 300.0],
+        );
+        let change = changed(&picture, size, |_, v| v < 0.35);
+        assert!(
+            change <= 35,
+            "decision rays change the distant table by {change} levels at {time}s"
+        );
+    }
+}
+
 /// The most `kind` changes the table along each of the closed sides of its quad, in any style at
 /// any of the sampled moments, with the style and time of the worst.
 fn worst_on_sides(renderer: &mut beryl_render::Renderer, kind: Vfx, sweep: &Sweep) -> Worst {
