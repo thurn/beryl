@@ -132,7 +132,8 @@ fn path_of(act: &Act, case: Option<&str>, fly: &Fly) -> Path {
         // The opponent's hand lies at the top of the frame. A discard drops from the
         // hand to the graveyard, so it should not rise farther above the table first.
         (ZoneName::Hand, ZoneName::Graveyard)
-            if (case == Some("opponent discard") || !mine) && *why == Why::Discard =>
+            if (matches!(case, Some("opponent discard" | "opponent random discard")) || !mine)
+                && matches!(why, Why::Discard | Why::RandomDiscard) =>
         {
             Path::Straight { rises: false }
         }

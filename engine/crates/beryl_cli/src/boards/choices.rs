@@ -4,11 +4,12 @@ use beryl_card_names::names::{
     AANGS_ICEBERG, ABHORRENT_OCULUS, BRUNA_THE_FADING_LIGHT, COUNTERSPELL, CURRENCY_CONVERTER,
     DAMN, DEMONIC_TUTOR, ELITE_SPELLBINDER, FLOODFARM_VERGE, FOREST, GET_LOST,
     GISELA_THE_BROKEN_BLADE, ISLAND, JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, LIFE_AND_LIMB,
-    MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN, MANA_TITHE, MOUNTAIN, OUST,
+    MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN, MANA_TITHE, MIND_TWIST, MOUNTAIN, OUST,
     PAINTERS_SERVANT, PLAINS, REPRIEVE, SEACHROME_COAST, SINK_INTO_STUPOR, SNAPCASTER_MAGE,
     SPARAS_HEADQUARTERS, STOCK_UP, STRIP_MINE, SUBTLETY, SWAMP, SWIFT_RECONFIGURATION,
     TEFERI_HERO_OF_DOMINARIA, TEFERI_TIME_RAVELER, THE_WANDERING_EMPEROR, THIRST_FOR_DISCOVERY,
-    THUNDERTRAP_TRAINER, TIME_SPIRAL, TRINKET_MAGE, TUNDRA, WINDS_OF_ABANDON, WORLDGORGER_DRAGON,
+    THOUGHTSEIZE, THUNDERTRAP_TRAINER, TIME_SPIRAL, TRINKET_MAGE, TUNDRA, WINDS_OF_ABANDON,
+    WORLDGORGER_DRAGON,
 };
 use beryl_engine::{DecisionKind, TurnStep};
 use beryl_scenario::{Action, P0, P1, Permanent, Pick, Scenario};
@@ -28,6 +29,47 @@ pub(super) const CHOICES: &[Scenario] = &[
         .battlefield(P1, &[THUNDERTRAP_TRAINER, ISLAND, PLAINS])
         .library(P1, LANDS)
         .actions(&[Action::cast(P0, DEMONIC_TUTOR)]),
+    Scenario::new("revealed-hand")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .hand(P0, &[THOUGHTSEIZE])
+        .battlefield(P0, &[SWAMP])
+        .hand(
+            P1,
+            &[
+                ISLAND,
+                PLAINS,
+                MOUNTAIN,
+                OUST,
+                REPRIEVE,
+                COUNTERSPELL,
+                MANA_DRAIN,
+            ],
+        )
+        .library(P0, LANDS)
+        .library(P1, LANDS)
+        .actions(&[
+            Action::cast(P0, THOUGHTSEIZE),
+            Action::answer(P0, DecisionKind::Target, Pick::Player { player: P1 }),
+        ]),
+    Scenario::new("choice-x-wide")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .hand(P0, &[MIND_TWIST])
+        .battlefield(P0, &[SWAMP; 11])
+        .library(P0, LANDS)
+        .library(P1, LANDS)
+        .actions(&[Action::cast(P0, MIND_TWIST)]),
+    Scenario::new("random-discard-three")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .hand(P0, &[MIND_TWIST])
+        .battlefield(P0, &[SWAMP; 11])
+        .hand(P1, &[ISLAND, PLAINS, OUST, REPRIEVE, COUNTERSPELL])
+        .library(P0, LANDS)
+        .library(P1, LANDS)
+        .actions(&[
+            Action::cast(P0, MIND_TWIST),
+            Action::answer(P0, DecisionKind::X, Pick::Number { n: 3 }),
+            Action::answer(P0, DecisionKind::Target, Pick::Player { player: P1 }),
+        ]),
     // Aang's Iceberg is all the human uses; both players have cards in every pile, and the
     // human a hand to fan out and a creature that may attack.
     Scenario::new("choice-scry")

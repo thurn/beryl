@@ -89,7 +89,9 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
             Tally::Stats { .. } => Some("stats change"),
             _ => None,
         },
-        Act::Fly { from, object, .. } => match (from, object.zone) {
+        Act::Fly {
+            from, object, why, ..
+        } => match (from, object.zone) {
             (ZoneName::Hand, ZoneName::Stack) => Some(if object.controller == Side::You {
                 "own spell cast"
             } else {
@@ -120,10 +122,11 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
                     .objects
                     .get(&object.slot)
                     .map_or(object.owner, |was| was.zone_side.unwrap_or(was.owner));
-                Some(if side == Side::You {
-                    "discard"
-                } else {
-                    "opponent discard"
+                Some(match (side, why) {
+                    (Side::You, Why::RandomDiscard) => "random discard",
+                    (Side::Opponent, Why::RandomDiscard) => "opponent random discard",
+                    (Side::You, _) => "discard",
+                    (Side::Opponent, _) => "opponent discard",
                 })
             }
             // Yours, drawn alone during the beginning phase, plays at Arena's slower turn-draw

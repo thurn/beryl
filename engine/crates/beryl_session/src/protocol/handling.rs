@@ -50,7 +50,9 @@ pub(super) fn card_handling<L: Layout>(
                 scry: matches!(d.prompt.purpose, Purpose::Scry | Purpose::Surveil).then_some(true),
             })
         }
-        Zone::Hand => Some(CardHandling::Hand {
+        // A choice from the viewer's hand belongs to the other player. The viewer keeps
+        // their hand on the table while the decision is open.
+        Zone::Hand if player == d.decider => Some(CardHandling::Hand {
             side: side(obs, player),
         }),
         _ => None,

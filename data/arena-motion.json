@@ -265,6 +265,29 @@
           "note": "stagger_ms is start to start from the first discard (about 47.78) to this one (about 48.20), from a 10 fps sheet, so within about 100 ms."
         },
         {
+          "case": "opponent random discard",
+          "recording": "WQiYBv23buw",
+          "time": "1:03:55.1",
+          "span": 1.1,
+          "crop": [
+            660,
+            0,
+            960,
+            275
+          ],
+          "method": "filmstrip",
+          "why": "The moving card leaves the top of the frame and the graveyard changes on each landing.",
+          "command": "just video film WQiYBv23buw 1:03:55.1 --span 1.1 --fps 30 --cols 8 --width 260 --crop 660,0,960,275",
+          "since": "",
+          "duration_ms": 167,
+          "delay_ms": null,
+          "stagger_ms": 300,
+          "peak": null,
+          "path": "Four cards leave the top hand to the right, turn face up and land beside the library. The spell remains on the stack until all four have landed.",
+          "curve": null,
+          "note": "The first visible flight is at 1:03:55.13, followed by launches at about 55.40, 55.73 and 56.03. The first card is at rest by 55.30."
+        },
+        {
           "case": "own spell cast",
           "recording": "SswBO8aOOgc",
           "time": "20:11.0",
@@ -526,7 +549,7 @@
         },
         "delay_ms": null,
         "stagger_ms": {
-          "median": 400,
+          "median": 350,
           "min": 233,
           "max": 420
         },
@@ -599,6 +622,22 @@
               "min": 1.2,
               "max": 1.2
             },
+            "start": null,
+            "curve": null
+          },
+          "opponent random discard": {
+            "duration_ms": {
+              "median": 167,
+              "min": 167,
+              "max": 167
+            },
+            "delay_ms": null,
+            "stagger_ms": {
+              "median": 300,
+              "min": 300,
+              "max": 300
+            },
+            "peak": null,
             "start": null,
             "curve": null
           },

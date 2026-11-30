@@ -20,6 +20,8 @@ pub enum Reason {
     Draw,
     /// Discarded (see CR 701.9a).
     Discard,
+    /// Discarded at random (see CR 701.9b).
+    RandomDiscard,
     /// Destroyed (see CR 701.8a).
     Destroy,
     /// Sacrificed (see CR 701.21a).
@@ -287,7 +289,7 @@ impl<L: Layout> Event<L> {
                 ..
             } => EventKind::Enters,
             Event::ZoneChange {
-                reason: Reason::Discard,
+                reason: Reason::Discard | Reason::RandomDiscard,
                 ..
             } => EventKind::Discard,
             Event::Attack { .. } => EventKind::Attack,

@@ -182,7 +182,10 @@ pub(super) fn discarders<L: Layout, const N: usize>(
     let mut discarders: L::Queue<(L::Slot, Seat), N> = Default::default();
     for &(slot, from, ..) in moves {
         if from == Zone::Hand
-            && reasons.for_slot(slot) == Reason::Discard
+            && matches!(
+                reasons.for_slot(slot),
+                Reason::Discard | Reason::RandomDiscard
+            )
             && let Some(owner) = s.object(slot).owner()
         {
             discarders.push_bounded((slot, owner));

@@ -108,6 +108,12 @@
       "seat": "opponent",
       "shows": "card \"Stock Up\" hand.yours interactive moving"
     },
+    "Your own batch of cards discarded at random": {
+      "recording": "random-discard-three",
+      "seat": "opponent",
+      "at": "end",
+      "shows": "pile \"Your graveyard\""
+    },
     "The opponent's draws and discards": {
       "recording": "verbs-zones-theirs",
       "at": "step:24.0.1",

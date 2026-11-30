@@ -253,7 +253,8 @@ pub enum ShapeBody {
         /// permanents a removal would target (UI Conventions, exception 7). A click on one
         /// picks it and puts the question; the confirm button then answers.
         warned: Vec<Subject>,
-        /// Cards still in the tray that the current picks prevent from being chosen.
+        /// Cards still in the tray that the prompt's filter or current picks prevent from
+        /// being chosen.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         blocked: Vec<ObjectId>,
     },

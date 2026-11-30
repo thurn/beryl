@@ -176,6 +176,12 @@ restore the old behavior.
   planeswalker (SswBO8aOOgc 33:30.5).
 - **Button order.** It follows Arena prompt by prompt; there is no blanket
   "default on the right" (by-ceo3).
+- **Cards discarded at random.** Cards discarded at random fly in the order they
+  were picked, about 0.3 s apart. A card that leaves face down turns face up on
+  its way to the graveyard. The opponent's cards leave their hand in succession
+  and land face up on their graveyard. The spell stays on the stack until the
+  hand finishes discarding. An opponent's spell made the viewer discard one card
+  straight from their own hand (WQiYBv23buw 1:03:55.3, UrGalw_f35w 1:13:56.9).
 - **Cards put on the bottom after a mulligan.** A card clicked in the hand
   glides down into its slot under the hand in a quarter of a second, slowing as
   it arrives, and the cards left in the hand close up in about a sixth of a
@@ -200,6 +206,15 @@ restore the old behavior.
   longer list needs, a creature type or a card name. Mother of Runes' color:
   Choose One over Choose Color, and White, Blue, Black, Red and Green in a
   column, each taken at a click (UrGalw_f35w 45:18.5).
+- **Choosing from a revealed hand.** The player choosing sees the whole hand in
+  a fan with the resolving spell or ability beside it. Cards they can choose are
+  outlined. The other cards are dimmed and can still be inspected. The player
+  whose hand it is watches from the table. Thoughtseize and Grief open Choose
+  One over Choose a nonland card. and Submit 0. Lands stay in the fan with a dim
+  face and no outline. Hovering over a card lifts it above the fan. On the other
+  side, the targeting arc reaches the player's avatar and the chosen card leaves
+  their hand (3SEgIYXJgdQ 6:33.0, 3SEgIYXJgdQ 8:39.0, SswBO8aOOgc 28:07.8,
+  EyXrltZ1IBE 2:41.3).
 - **Choosing how to cast.** A card or permanent with more than one way to cast
   or use it opens a modal, "Choose One", showing the card once per option, with
   Cancel: an adventure, an alternative cost, a land's abilities. A permanent
@@ -217,9 +232,10 @@ restore the old behavior.
 - **Choosing X.** The value of X is set by a step down and a step up beside it,
   over the button that answers, which says the value under its label: "Pay" over
   "X = 1". Beside the value stands the whole cost it makes, and the permanents
-  that would pay it are outlined as the value changes. Beryl has the single
-  steps alone. Mind Twist's X stands under the spell between -5, - and +, +5, on
-  a button that reads Pay over X = 0, with Cancel (0VsYGs88NXA 55:32.0,
+  that would pay it are outlined as the value changes. Beryl adds steps of five
+  when the highest and lowest offered values are at least ten apart. Mind
+  Twist's X stands under the spell between -5, - and +, +5, on a button that
+  reads Pay over X = 0, with Cancel (0VsYGs88NXA 55:32.0, WQiYBv23buw 1:03:49.0,
   3sEoP_s4DQE 25:01.0).
 - **Dividing among targets.** Each target wears its share on its card, between a
   step that raises it and a step that lowers it, under the arrow to it; "Submit"
@@ -951,6 +967,9 @@ recordings do not show them.
   table's holes. Arena names the card's own: Target a creature., Search for a
   basic land card., Exile a blue card., Draw a card? (0VsYGs88NXA 25:33.5,
   I3Te0m1bBFw 36:34.0, TbrYIs2juCw 32:00.5, XYkigNjhINU 1:17:11.0).
+- **Your own batch of cards discarded at random.** Your cards fly face up from
+  your hand to your graveyard at the same interval as the opponent's random
+  discard.
 - **Your own spell returned to hand.** It glides from the stack to the hand,
   turning as it goes. Only the opponent's spells are seen returned (by-e0l).
 

@@ -220,7 +220,7 @@ fn random_discard(seed: u64, x: u8) -> Vec<usize> {
                 object,
                 from: Zone::Hand,
                 to: Zone::Graveyard,
-                reason: Reason::Discard,
+                reason: Reason::RandomDiscard,
                 ..
             } => Some((object.slot, tagged.tag.together)),
             _ => None,

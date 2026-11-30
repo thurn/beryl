@@ -447,7 +447,7 @@ fn random_discard_flights_follow_the_pick_order_and_replay_from_a_save() {
                 matches!(
                     event,
                     GameEvent::ZoneChange {
-                        reason: Why::Discard,
+                        reason: Why::RandomDiscard,
                         ..
                     }
                 )
@@ -476,6 +476,19 @@ fn random_discard_flights_follow_the_pick_order_and_replay_from_a_save() {
         })
         .expect("the seeded game reaches random discard");
 
+    assert_random_discard_flights(&view, game.replay());
+
+    let mut file: ReplayFile =
+        serde_json::from_slice(&serde_json::to_vec(game.replay()).unwrap()).unwrap();
+    for seed in [start.seed, start.seed ^ 0x5eed_0000_0000] {
+        file.seed = seed;
+        let (again, replayed) = Game::from_replay(&CARDS_WITH_DISCARD, &file, SESSION).unwrap();
+        assert_eq!(meaning(again.replay()), meaning(&file));
+        assert_eq!(seen(&replayed), seen(&view));
+    }
+}
+
+fn assert_random_discard_flights(view: &PlayerView, replay: &ReplayFile) {
     let slots: Vec<_> = view
         .events
         .iter()
@@ -484,7 +497,7 @@ fn random_discard_flights_follow_the_pick_order_and_replay_from_a_save() {
                 slot,
                 from: ZoneName::Hand,
                 to: ZoneName::Graveyard,
-                reason: Why::Discard,
+                reason: Why::RandomDiscard,
                 ..
             } => Some(*slot),
             _ => None,
@@ -499,7 +512,7 @@ fn random_discard_flights_follow_the_pick_order_and_replay_from_a_save() {
         .filter_map(|step| match &step.act {
             beryl_session::script::Act::Fly {
                 from: ZoneName::Hand,
-                why: Why::Discard,
+                why: Why::RandomDiscard,
                 object,
                 ..
             } => Some((object.slot, object.name.as_deref().unwrap())),
@@ -507,8 +520,24 @@ fn random_discard_flights_follow_the_pick_order_and_replay_from_a_save() {
         })
         .unzip();
     assert_eq!(flown, slots);
-    let picks: Vec<_> = game
-        .replay()
+    let timings: Vec<_> = script
+        .beats
+        .iter()
+        .flatten()
+        .zip(&script.timing)
+        .filter_map(|(step, timing)| {
+            matches!(
+                step.act,
+                beryl_session::script::Act::Fly {
+                    why: Why::RandomDiscard,
+                    ..
+                }
+            )
+            .then_some((timing.case.as_deref(), timing.stagger))
+        })
+        .collect();
+    assert_eq!(timings, vec![(Some("opponent random discard"), 300.0); 2]);
+    let picks: Vec<_> = replay
         .log
         .iter()
         .filter_map(|entry| match entry {
@@ -517,13 +546,4 @@ fn random_discard_flights_follow_the_pick_order_and_replay_from_a_save() {
         })
         .collect();
     assert_eq!(names, picks);
-
-    let mut file: ReplayFile =
-        serde_json::from_slice(&serde_json::to_vec(game.replay()).unwrap()).unwrap();
-    for seed in [start.seed, start.seed ^ 0x5eed_0000_0000] {
-        file.seed = seed;
-        let (again, replayed) = Game::from_replay(&CARDS_WITH_DISCARD, &file, SESSION).unwrap();
-        assert_eq!(meaning(again.replay()), meaning(&file));
-        assert_eq!(seen(&replayed), seen(&view));
-    }
 }

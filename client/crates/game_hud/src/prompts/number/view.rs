@@ -2,8 +2,8 @@ use crate::hud::HudIn;
 use beryl_protocol::prompt::{Click, PromptView, ShapeBody};
 use kit_base::tokens::{color, size, space, type_style};
 use kit_text::text::TypeStyle;
-use kit_ui::element::{Align, column, row, text};
-use kit_ui::widgets::{icon_button, icons};
+use kit_ui::element::{Align, Element, column, row, text};
+use kit_ui::widgets::{button, icon_button, icons};
 
 use super::Number;
 use crate::prompts::bar::Controls;
@@ -24,12 +24,26 @@ pub(in crate::prompts) fn stepper(prompt: &PromptView, input: &HudIn) -> Option<
     let at = values.iter().position(|n| n == value);
     let below = at.and_then(|at| at.checked_sub(1)).map(|at| values[at]);
     let above = at.and_then(|at| values.get(at + 1).copied());
-    let step = |to: Option<u8>, icon, name: &str| {
-        let element = icon_button(icon, name).enabled(to.is_some());
+    let span = values
+        .first()
+        .zip(values.last())
+        .map_or(0, |(first, last)| last.saturating_sub(*first));
+    let large_steps = span >= 10;
+    let offset = |n: Option<u8>| n.filter(|n| values.contains(n));
+    let step = |element: Element, to: Option<u8>| {
+        let element = element.enabled(to.is_some());
         match to {
             Some(n) => element.on_press(Number::message(Click::Number { n, on: None })),
             None => element,
         }
+    };
+    let jump = |label, to| {
+        let mut element = button(label)
+            .width(size::ICON_BUTTON)
+            .height(size::ICON_BUTTON);
+        element.style.min_width = Some(size::ICON_BUTTON);
+        element.style.padding = [0.0; 4];
+        step(element, offset(to))
     };
     let shown = column()
         .name("value")
@@ -43,9 +57,11 @@ pub(in crate::prompts) fn stepper(prompt: &PromptView, input: &HudIn) -> Option<
         .name("stepper")
         .gap(space::S)
         .align_items(Align::Center)
-        .child(step(below, icons::MINUS, "Less"))
+        .children(large_steps.then(|| jump("-5", value.checked_sub(5))))
+        .child(step(icon_button(icons::MINUS, "Less"), below))
         .child(shown)
-        .child(step(above, icons::PLUS, "More"));
+        .child(step(icon_button(icons::PLUS, "More"), above))
+        .children(large_steps.then(|| jump("+5", value.checked_add(5))));
     Some(Controls {
         element,
         size: input
@@ -58,6 +74,7 @@ pub(in crate::prompts) fn stepper(prompt: &PromptView, input: &HudIn) -> Option<
                     &value.to_string(),
                     detail.as_deref(),
                     metrics.character_width,
+                    large_steps,
                 )
             }),
     })
@@ -68,7 +85,12 @@ pub(in crate::prompts) fn stepper(prompt: &PromptView, input: &HudIn) -> Option<
 /// decides where the stepper stands on the phone. `detail` is a cost, each `{...}` of which is
 /// one mana symbol drawn about as wide as its type is tall, and each other character of which
 /// counts as wide as its type is tall too.
-fn stepper_size(value: &str, detail: Option<&str>, character_width: f32) -> (f32, f32) {
+fn stepper_size(
+    value: &str,
+    detail: Option<&str>,
+    character_width: f32,
+    large_steps: bool,
+) -> (f32, f32) {
     let line = |style: TypeStyle| style.size * style.line_height;
     #[expect(
         clippy::cast_precision_loss,
@@ -88,8 +110,9 @@ fn stepper_size(value: &str, detail: Option<&str>, character_width: f32) -> (f32
         value_width.max(detail_width),
         line(type_style::TITLE) + detail.map_or(0.0, |_| line(type_style::BODY)),
     );
+    let steps: u8 = if large_steps { 4 } else { 2 };
     (
-        2.0 * size::ICON_BUTTON + 2.0 * space::S + shown.0,
+        f32::from(steps) * (size::ICON_BUTTON + space::S) + shown.0,
         size::ICON_BUTTON.max(shown.1),
     )
 }

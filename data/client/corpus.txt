@@ -333,6 +333,7 @@ choice-thirst
 choice-thirst-crowded
 choice-trigger-order
 choice-untap
+choice-x-wide
 chord-of-calling/a-creature-that-entered-this-turn-convokes
 chord-of-calling/a-green-creature-pays-a-green-symbol-and-a-colorless-one-generic-mana
 chord-of-calling/a-mana-creature-convokes-rather-than-tapping-for-mana
@@ -694,6 +695,11 @@ glorious-anthem/anthems-apply-to-your-current-and-later-creatures-0
 gold-myr/generated-1-cast-from-hand
 gold-myr/generated-3-cast-wetland-sambar-paying-beside-island
 greedy-turn-9
+grief/another-creature-entering-does-not-trigger-griefs-evoke-sacrifice
+grief/cast-for-mana-chooses-a-nonland-from-a-revealed-hand
+grief/cast-for-mana-chooses-a-nonland-from-a-revealed-hand-0
+grief/cast-for-mana-chooses-a-nonland-from-a-revealed-hand-ways-0
+grief/evoked-exiles-a-black-card-and-is-sacrificed
 griselbrand/6-life-cannot-pay
 griselbrand/ability-0
 griselbrand/bounced
@@ -1101,6 +1107,10 @@ mind-bend/makes-circle-of-protection-red-a-circle-against-white-ask-2
 mind-bend/makes-circle-of-protection-red-a-circle-against-white-ask-3
 mind-bend/makes-urborg-give-every-land-the-island-type
 mind-bend/on-a-merfolk-doesnt-change-the-islandwalk-the-lord-gave
+mind-twist/an-opponent-casts-mind-twist-for-three
+mind-twist/an-opponent-casts-mind-twist-for-three-1
+mind-twist/discards-three-cards-from-an-opponents-hand
+mind-twist/discards-three-cards-from-an-opponents-hand-0
 mindslaver/ability-0
 mindslaver/an-extra-turn-of-the-controlled-players-is-the-controlled-one
 mindslaver/an-extra-turn-of-the-controlled-players-is-the-controlled-one-next-turn
@@ -1371,6 +1381,7 @@ quicksilver-gargantuan/the-gargantuan-copies-a-marit-lage-token-as-a-77-card
 quicksilver-gargantuan/the-gargantuan-copies-tarmogoyf-as-a-77
 quicksilver-gargantuan/the-gargantuan-enters-as-a-77-copy
 quicksilver-gargantuan/the-gargantuan-enters-as-a-77-copy-0
+random-discard-three
 reflecting-pool/ignores-the-restriction-on-a-lands-mana-ability
 reflecting-pool/makes-unrestricted-mana-of-a-type-cavern-of-souls-makes
 reflecting-pool/reads-a-lands-ability-whose-cost-cannot-be-paid
@@ -1400,6 +1411,7 @@ rest-in-peace/destroyed-by-a-spell-is-exiled-the-spell-is-not
 rest-in-peace/malcolm-finds-the-discarded-creature-that-rest-in-peace-exiled
 rest-in-peace/the-legend-rules-creature-is-exiled-and-doesnt-die
 rest-in-peace/two-rest-in-peace-exile-a-creature-once
+revealed-hand
 reverse-engineer/an-artifact-tapped-for-mana-cannot-also-improvise
 reverse-engineer/an-artifact-that-entered-this-turn-can-improvise
 reverse-engineer/an-attacking-equipped-creature-does-not-tap-its-equipment
@@ -1806,6 +1818,13 @@ thirst-for-discovery/discarding-two-cards-with-a-basic-land-in-hand
 thirst-for-discovery/discarding-two-cards-with-a-basic-land-in-hand-0
 thirst-for-discovery/discarding-two-cards-with-a-basic-land-in-hand-ask-2
 thirst-for-discovery/discarding-two-cards-with-a-basic-land-in-hand-yes-1
+thoughtseize/an-opponent-casts-thoughtseize
+thoughtseize/an-opponent-casts-thoughtseize-1
+thoughtseize/can-target-its-caster
+thoughtseize/chooses-from-an-opponents-hand
+thoughtseize/chooses-from-an-opponents-hand-0
+thoughtseize/chooses-from-an-opponents-hand-ask-2
+thoughtseize/loses-life-when-the-hand-has-only-lands
 thrill-of-possibility/discarding-a-card-pays-for-drawing-two-cards
 thrill-of-possibility/generated-1-cast-from-hand
 thrill-of-possibility/generated-1-cast-from-hand-0

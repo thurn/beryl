@@ -1,6 +1,7 @@
 //! Drawing for game objects that appear as cards.
 
-use beryl_protocol::protocol::{ObjectId, PlayerView, ZoneName};
+use beryl_protocol::prompt::ShapeBody;
+use beryl_protocol::protocol::{ObjectId, PlayerView, Status, ZoneName};
 use beryl_protocol::script::Subject;
 use kit_base::pose::Pose;
 use kit_frame::frame::{
@@ -24,6 +25,21 @@ type Drawn<'a> = (
     (bool, u32),
     (Option<Pose>, bool, (bool, Option<u64>)),
 );
+
+/// Dim a card the tray shows for inspection but the hand choice cannot take.
+fn dim_unavailable_hand_pick(slot: ObjectId, view: &PlayerView, look: &mut Look) {
+    if let Status::Deciding { decision } = &view.status
+        && decision
+            .prompt
+            .from
+            .is_some_and(|lies| lies.zone == ZoneName::Hand)
+        && let ShapeBody::Pick { blocked, .. } = &decision.prompt.body
+        && blocked.contains(&slot)
+    {
+        let dim = kit_base::tokens::ratio::WAY_DISABLED_BRIGHTNESS;
+        look.tint = [(f32::from(u8::MAX) * dim).round() as u8; 3];
+    }
+}
 
 impl Table {
     /// Writes the resolved element and the draw record of the card in `slot`: `object` as
@@ -100,6 +116,9 @@ impl Table {
             &mut look,
         );
         (dress.marks)(on, &mut look);
+        if self.in_tray(slot) {
+            dim_unavailable_hand_pick(shown.slot, shown_view, &mut look);
+        }
         (dress.pointer)(slot, &self.camera, &mut look);
         let (jolt, at) = (
             (dress.jostle, &self.data.shown.jolt),

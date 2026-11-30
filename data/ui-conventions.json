@@ -444,6 +444,24 @@
     },
     {
       "kind": "settled",
+      "name": "Cards discarded at random",
+      "rule": "Cards discarded at random fly in the order they were picked, about 0.3 s apart. A card that leaves face down turns face up on its way to the graveyard.",
+      "arena": {
+        "does": "The opponent's cards leave their hand in succession and land face up on their graveyard. The spell stays on the stack until the hand finishes discarding. An opponent's spell made the viewer discard one card straight from their own hand.",
+        "evidence": [
+          {
+            "recording": "WQiYBv23buw",
+            "time": "1:03:55.3"
+          },
+          {
+            "recording": "UrGalw_f35w",
+            "time": "1:13:56.9"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "Cards put on the bottom after a mulligan",
       "rule": "A card clicked in the hand glides down into its slot under the hand in a quarter of a second, slowing as it arrives, and the cards left in the hand close up in about a sixth of a second. A card clicked in its slot glides back up to its place in the hand the same way. Nothing jumps from one place to the other.",
       "reports": [
@@ -518,6 +536,32 @@
     },
     {
       "kind": "settled",
+      "name": "Choosing from a revealed hand",
+      "rule": "The player choosing sees the whole hand in a fan with the resolving spell or ability beside it. Cards they can choose are outlined. The other cards are dimmed and can still be inspected. The player whose hand it is watches from the table.",
+      "arena": {
+        "does": "Thoughtseize and Grief open Choose One over Choose a nonland card. and Submit 0. Lands stay in the fan with a dim face and no outline. Hovering over a card lifts it above the fan. On the other side, the targeting arc reaches the player's avatar and the chosen card leaves their hand.",
+        "evidence": [
+          {
+            "recording": "3SEgIYXJgdQ",
+            "time": "6:33.0"
+          },
+          {
+            "recording": "3SEgIYXJgdQ",
+            "time": "8:39.0"
+          },
+          {
+            "recording": "SswBO8aOOgc",
+            "time": "28:07.8"
+          },
+          {
+            "recording": "EyXrltZ1IBE",
+            "time": "2:41.3"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "Choosing how to cast",
       "rule": "A card or permanent with more than one way to cast or use it opens a modal, \"Choose One\", showing the card once per option, with Cancel: an adventure, an alternative cost, a land's abilities. A permanent with two or more activated abilities that are not mana abilities, as a planeswalker, opens it on every click, with each of those abilities in the card's order: one it cannot activate now, as a loyalty ability its loyalty cannot pay, is shown dimmed and takes no press.",
       "twice": "mode",
@@ -558,13 +602,17 @@
     {
       "kind": "settled",
       "name": "Choosing X",
-      "rule": "The value of X is set by a step down and a step up beside it, over the button that answers, which says the value under its label: \"Pay\" over \"X = 1\". Beside the value stands the whole cost it makes, and the permanents that would pay it are outlined as the value changes. Beryl has the single steps alone.",
+      "rule": "The value of X is set by a step down and a step up beside it, over the button that answers, which says the value under its label: \"Pay\" over \"X = 1\". Beside the value stands the whole cost it makes, and the permanents that would pay it are outlined as the value changes. Beryl adds steps of five when the highest and lowest offered values are at least ten apart.",
       "arena": {
         "does": "Mind Twist's X stands under the spell between -5, - and +, +5, on a button that reads Pay over X = 0, with Cancel.",
         "evidence": [
           {
             "recording": "0VsYGs88NXA",
             "time": "55:32.0"
+          },
+          {
+            "recording": "WQiYBv23buw",
+            "time": "1:03:49.0"
           },
           {
             "recording": "3sEoP_s4DQE",
@@ -1727,6 +1775,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "Your own batch of cards discarded at random",
+      "rule": "Your cards fly face up from your hand to your graveyard at the same interval as the opponent's random discard."
+    },
+    {
+      "kind": "not-seen",
       "name": "Your own spell returned to hand",
       "rule": "It glides from the stack to the hand, turning as it goes. Only the opponent's spells are seen returned.",
       "reports": [
@@ -1873,6 +1926,18 @@
           "duration": 475,
           "delay": null,
           "stagger": 420,
+          "curve": null
+        },
+        "random discard": {
+          "duration": 165,
+          "delay": null,
+          "stagger": 300,
+          "curve": null
+        },
+        "opponent random discard": {
+          "duration": 167,
+          "delay": null,
+          "stagger": 300,
           "curve": null
         },
         "own spell cast": {

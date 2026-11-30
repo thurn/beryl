@@ -6,11 +6,12 @@ use beryl_engine::{Choice, Decision, GameTable, Layout, Observation, Opt, Zone};
 use beryl_protocol::prompt::ModeSelection;
 
 use super::wording::{
-    Holes, cancel_word, end_words, modal_target_title, mode_subtitle, pile_word, wording,
+    CHOOSE_FROM_HAND, Holes, cancel_word, end_words, modal_target_title, mode_subtitle, pile_word,
+    wording,
 };
 use super::{Lies, PromptView, ShapeBody, Words};
 use crate::protocol::ObjectId;
-use crate::protocol::{division_targets, mana_text, name, shown, side, slots};
+use crate::protocol::{Side, ZoneName, division_targets, mana_text, name, shown, side, slots};
 use crate::script::Subject;
 
 /// The prompt the pick `d` asks belongs to, as the seat `obs` sees for is sent it; `asker`
@@ -82,6 +83,7 @@ pub(crate) fn prompt_view<L: Layout>(
         }),
         ..worded(&d.prompt, shown.map(|card| card.zone()), &holes)
     };
+    word_hand_pick(&mut view, &holes);
     if d.prompt.purpose == Purpose::Modes
         && let Some((_, modal, picks)) = crate::protocol::rules_text::choosing_modes(t, obs)
     {
@@ -126,6 +128,20 @@ pub(crate) fn prompt_view<L: Layout>(
         view.title = modal_target_title(subject.as_deref(), pick, total);
     }
     view
+}
+
+/// The filter stands below the title when the player picks one card from the other hand.
+fn word_hand_pick(view: &mut PromptView, holes: &Holes<'_>) {
+    if view.purpose == Purpose::Choose
+        && holes.most <= 1
+        && view.from
+            == Some(Lies {
+                player: Side::Opponent,
+                zone: ZoneName::Hand,
+            })
+    {
+        view.subtitle = holes.label(CHOOSE_FROM_HAND);
+    }
 }
 
 /// The prompt of a halt ([`DecisionView::halt`](crate::protocol::DecisionView::halt)): a

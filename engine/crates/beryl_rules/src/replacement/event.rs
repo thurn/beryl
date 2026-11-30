@@ -303,7 +303,7 @@ pub(crate) fn discard_in_order<L: Layout>(
 ) -> Result<(), Full> {
     layers::refresh(s, t, sink)?;
     let reasons = MoveReasons {
-        ordinary: Reason::Discard,
+        ordinary: Reason::RandomDiscard,
         sacrifices: None,
     };
     let (to, place, entry) = (Zone::Graveyard, Place::Top, Entry::default());

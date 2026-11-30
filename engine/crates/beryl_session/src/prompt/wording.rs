@@ -92,6 +92,8 @@ const NONE: Wording = Wording {
 /// (`0VsYGs88NXA 25:33.5`, `3sEoP_s4DQE 39:01.5`), "Submit 1" (`0VsYGs88NXA 45:18.0`,
 /// `IHPV6yRaFlk 50:39.5`), "Submit 2" (`5UHzpVvUkfI 27:36.5`, `WCknTZNbraE 24:09.0`).
 const SUBMIT: &str = "Submit {picked}";
+/// The filter under "Choose One" on an opponent's hand (`3SEgIYXJgdQ 6:33.0, 8:39.0`).
+pub(super) const CHOOSE_FROM_HAND: &str = "Choose {what}.";
 
 /// That button with nothing picked, where picking nothing is an answer: "Target up to one
 /// nonland permanent you control." (`IHPV6yRaFlk 35:30.0`), "Untap up to two lands."

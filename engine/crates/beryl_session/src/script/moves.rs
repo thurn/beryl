@@ -209,6 +209,9 @@ impl Builder<'_> {
             }
             return;
         };
+        if was.zone == ZoneName::Hand && was.owner == Side::You {
+            return;
+        }
         let mut zone = was.zone;
         // Where its next move takes it, and whether the view's end still names this card:
         // a library gives a slot another card when it is shuffled.

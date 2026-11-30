@@ -291,7 +291,7 @@ fn zone_change(
         (Zone::Battlefield, Zone::Graveyard, _) => format!("{n} dies"),
         (Zone::Battlefield, Zone::Library, _) => format!("{n} is put into {whose} library"),
         (Zone::Battlefield, Zone::Exile, _) => format!("{n} is exiled"),
-        (Zone::Hand, Zone::Graveyard, Reason::Discard) => match owner {
+        (Zone::Hand, Zone::Graveyard, Reason::Discard | Reason::RandomDiscard) => match owner {
             Some(owner) => format!("P{} discards {n}", owner.get()),
             None => format!("{n} is discarded"),
         },

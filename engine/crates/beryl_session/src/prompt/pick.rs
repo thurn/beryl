@@ -552,7 +552,16 @@ impl Objects {
             .clone_into(&mut view.title);
         // Past the most, a click picks nothing more; with one to pick, it picks another.
         let open = self.most == 1 || self.picked.len() < usize::from(self.most);
-        let blocked: Vec<_> = self.blocked_by_picks(self.matched_types()).collect();
+        let hand = view.from.is_some_and(|lies| lies.zone == ZoneName::Hand);
+        let ineligible = self
+            .tray
+            .iter()
+            .copied()
+            .filter(|&slot| hand && !self.eligible.contains(&card(slot)));
+        let blocked: Vec<_> = self
+            .blocked_by_picks(self.matched_types())
+            .chain(ineligible)
+            .collect();
         view.marks = (self.eligible.iter())
             .filter_map(|&on| {
                 if matches!(on, Subject::Object { slot } if blocked.contains(&slot)) {

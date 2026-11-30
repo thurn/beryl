@@ -8,7 +8,7 @@
 //! as the web's `Prompts.#mark` plays it.
 
 use beryl_protocol::prompt::{Pile, PlaceName, PromptView, Purpose, ShapeBody};
-use beryl_protocol::protocol::ObjectId;
+use beryl_protocol::protocol::{ObjectId, Side, ZoneName};
 use beryl_protocol::script::OwnStep;
 
 use super::{Shown, Steps, begin_spans, end_spans, mark_spans, on_table, ways};
@@ -109,7 +109,16 @@ impl<'a> Piles<'a> {
         };
         let closed_empty = |pile: &Pile| pile.closed && pile.cards.is_empty();
         match &prompt.body {
-            ShapeBody::Pick { tray, .. } if !tray.is_empty() => Some(one(tray, Kind::Pick)),
+            ShapeBody::Pick { tray, .. } if !tray.is_empty() => {
+                let kind = if prompt.from.is_some_and(|lies| {
+                    lies.zone == ZoneName::Hand && lies.player == Side::Opponent
+                }) {
+                    Kind::Fan
+                } else {
+                    Kind::Pick
+                };
+                Some(one(tray, kind))
+            }
             ShapeBody::YesNo { about, .. } if !about.is_empty() => Some(one(about, Kind::Boxes)),
             ShapeBody::Mode { about, .. } if !about.is_empty() && ways(prompt).next().is_none() => {
                 Some(one(about, Kind::Boxes))

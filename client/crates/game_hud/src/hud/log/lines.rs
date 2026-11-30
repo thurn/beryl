@@ -503,7 +503,9 @@ impl Lines<'_> {
             }
             Why::Destroy => return self.say(side, format!("{card} was destroyed")),
             Why::Sacrifice => return self.say(side, format!("{} sacrificed {card}", who(side))),
-            Why::Discard => return self.say(side, format!("{} discarded {card}", who(side))),
+            Why::Discard | Why::RandomDiscard => {
+                return self.say(side, format!("{} discarded {card}", who(side)));
+            }
             Why::StateBased | Why::Exile | Why::Return | Why::Effect => {}
         }
         // Otherwise, by where it went. A card the viewer never saw goes unsaid.

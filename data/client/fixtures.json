@@ -1232,6 +1232,25 @@
       "where": ["resolving Map Token"]
     },
     {
+      "name": "revealed-hand",
+      "board": "revealed-hand",
+      "until": "first chooseObject decision for seat 0",
+      "where": ["resolving Thoughtseize"],
+      "clicks": ["Oust", "press confirm"]
+    },
+    {
+      "name": "random-discard-three",
+      "board": "random-discard-three",
+      "until": "first priority decision for seat 1 from turn 4"
+    },
+    {
+      "name": "choice-x-wide",
+      "board": "choice-x-wide",
+      "until": "first x decision for seat 0",
+      "where": ["casting Mind Twist"],
+      "clicks": ["number 5", "number 0"]
+    },
+    {
       "name": "choice-loot",
       "board": "choice-loot",
       "until": "first chooseObject decision for seat 0",

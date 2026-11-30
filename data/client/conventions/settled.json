@@ -78,9 +78,20 @@
       "shows": "text \"Delve\""
     },
     "Choosing X": {
-      "recording": "stack-x",
+      "recording": "choice-x-wide",
       "at": "prompt:2",
-      "shows": "text \"X = 1\""
+      "do": ["press button \"+5\""],
+      "shows": "text \"X = 5\""
+    },
+    "Choosing from a revealed hand": {
+      "recording": "revealed-hand",
+      "at": "prompt:3",
+      "shows": "text \"Choose a nonland card.\""
+    },
+    "Cards discarded at random": {
+      "recording": "random-discard-three",
+      "at": "end",
+      "shows": "pile \"Opponent's graveyard\""
     },
     "Dividing among targets": {
       "recording": "shape-divide",
