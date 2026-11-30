@@ -1280,5 +1280,10 @@
     "label": "A failed gate on committed ticket work directs workers to Ignite's staging comparison, saving manual baseline reruns and releases for pre-existing failures.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "The face-cache worker test encodes three seed faces and copies their cache files for the larger warm match, reducing repeated ETC2 encoding work.",
+    "metric": "slow-ci.cpu-seconds-per-run",
+    "expect": "down"
   }
 ]

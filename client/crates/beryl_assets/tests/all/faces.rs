@@ -108,44 +108,98 @@ fn the_cache_key_changes_with_the_encoder_version() {
     );
 }
 
+/// Receives each board face once, naming any missing IDs if a worker stalls.
+fn receive_board(results: &Receiver<Prepared>, count: usize, phase: &str) -> BTreeMap<u16, Layer> {
+    let mut layers = BTreeMap::new();
+    while layers.len() < count {
+        let prepared = results.recv_timeout(HANG).unwrap_or_else(|error| {
+            let missing: Vec<_> = (0..count as u16)
+                .filter(|id| !layers.contains_key(id))
+                .collect();
+            panic!("{phase}: {error}; missing face IDs: {missing:?}");
+        });
+        let AssetReady::Face { face, size, layer } = prepared.ready else {
+            panic!("{phase}: a face worker sent an atlas page");
+        };
+        assert_eq!(size, FaceSize::Board, "{phase}");
+        assert_eq!(face, FaceId(layer), "{phase}");
+        assert!(
+            usize::from(layer) < count,
+            "{phase}: unexpected face {face:?}"
+        );
+        assert!(
+            layers
+                .insert(layer, face_layer(&prepared).0.clone())
+                .is_none(),
+            "{phase}: duplicate face {face:?}"
+        );
+        let expected = if phase == "cold" {
+            Source::Encoded
+        } else {
+            Source::Cache
+        };
+        assert_eq!(face_layer(&prepared).1, expected, "{phase}: face {face:?}");
+    }
+    layers
+}
+
 #[test]
 fn a_second_match_reads_every_face_from_the_cache_on_worker_threads() {
     let scratch = Scratch::new("second");
-    let faces = test_faces(21);
-    cache_every_scan(&scratch.0, &faces);
+    let seeds = test_faces(2);
+    cache_every_scan(&scratch.0, &seeds);
+    // A different scan makes the second front's compressed bytes distinguishable.
+    let mut picture = image::load_from_memory(&scan()).unwrap();
+    picture.invert();
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    picture
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .unwrap();
+    fs::write(
+        scratch.0.join("art").join(&seeds.faces[2].scan[1..]),
+        bytes.into_inner(),
+    )
+    .unwrap();
     let formats = [Format::Etc2Rgba8];
-
     let mut first = preparer(&scratch.0);
-    let results = first.prepare_match(faces.clone(), &formats);
-    let count = first.faces().unwrap().faces.len();
-    assert!(count > 20, "only {count} faces listed");
-    let prepared = receive(&results, count);
-    assert!(prepared.iter().all(|p| face_layer(p).1 == Source::Encoded));
+    let results = first.prepare_match(seeds.clone(), &formats);
+    let cold = receive_board(&results, seeds.faces.len(), "cold");
     drop(first);
+    assert_ne!(cold[&1], cold[&2]);
 
-    // The scans go: a face read from anywhere but the compressed cache would be a drawn frame.
+    // Copy real cache files to the larger match's keys without repeating the encodes.
+    let faces = test_faces(21);
+    let cache_file = |face: &MatchFace| {
+        CacheKey {
+            image: &face.key,
+            size: FaceSize::Board,
+            format: Format::Etc2Rgba8,
+            encoder: ENCODER_VERSION,
+        }
+        .file(&scratch.0.join("faces"))
+    };
+    for index in 3..faces.faces.len() {
+        let seed = 1 + index % 2;
+        fs::copy(
+            cache_file(&seeds.faces[seed]),
+            cache_file(&faces.faces[index]),
+        )
+        .unwrap();
+    }
     fs::remove_dir_all(scratch.0.join("art")).unwrap();
     let mut second = preparer(&scratch.0);
-    let results = second.prepare_match(faces, &formats);
-    let again = receive(&results, count);
-    assert!(again.iter().all(|p| face_layer(p).1 == Source::Cache));
-
-    let layers = |faces: &[Prepared]| -> BTreeMap<u16, _> {
-        faces
-            .iter()
-            .map(|p| match p.ready {
-                AssetReady::Face { layer, size, .. } => {
-                    assert_eq!(size, FaceSize::Board);
-                    (layer, face_layer(p).0.clone())
-                }
-                AssetReady::Glyphs { .. } | AssetReady::Icons { .. } => {
-                    panic!("a face worker sent an atlas page")
-                }
-            })
-            .collect()
-    };
-    assert_eq!(layers(&prepared), layers(&again));
-    assert_eq!(layers(&again).len(), count);
+    let results = second.prepare_match(faces.clone(), &formats);
+    let warm = receive_board(&results, faces.faces.len(), "warm");
+    assert!(warm.len() > 20);
+    for index in 0..faces.faces.len() {
+        let seed = if index < 3 { index } else { 1 + index % 2 };
+        assert_eq!(
+            warm[&(index as u16)],
+            cold[&(seed as u16)],
+            "face {index}, key {}",
+            faces.faces[index].key
+        );
+    }
     assert_eq!(faces_built_on_this_thread(), 0);
 }
 
