@@ -3526,7 +3526,7 @@
     },
     {
       "name": "defeat",
-      "shows": "As a player loses the game, their avatar flashes red and scatters fragments during the game-ending dwell. A loss from drawing from an empty library flashes white and blue at the avatar, scatters fragments and sends blue sparks over the library. Baseline uses a red burst and ring at the avatar and a blue burst at the library.",
+      "shows": "As a player loses the game, a red flash at their avatar sends a shock front and tapered sparks outward. The burst clears during the game-ending dwell. A failed draw from an empty library flashes blue-white at the avatar and over the library. Baseline uses a red burst and ring, or blue bursts at the avatar and library for a failed draw.",
       "layer": "over",
       "arena": {
         "does": "The avatar flashes red and throws fragments outward before the result overlay. After a failed draw, it flashes white and blue and scatters dark fragments instead.",

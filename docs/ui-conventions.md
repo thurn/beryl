@@ -1458,14 +1458,14 @@ says what a player may do; an effect says what just happened, and is gone.
   loses after a failed draw. Baseline uses a blue burst. Drawn over its card. A
   blue-white glow remains over the emptied library as its player loses on the
   draw step (IT6nwh6HtYk 15:08.0). Beryl: 1500 ms, linear.
-- **defeat.** As a player loses the game, their avatar flashes red and scatters
-  fragments during the game-ending dwell. A loss from drawing from an empty
-  library flashes white and blue at the avatar, scatters fragments and sends
-  blue sparks over the library. Baseline uses a red burst and ring at the avatar
-  and a blue burst at the library. Drawn over its card. The avatar flashes red
-  and throws fragments outward before the result overlay. After a failed draw,
-  it flashes white and blue and scatters dark fragments instead (UrGalw_f35w
-  38:03.7, IT6nwh6HtYk 15:08.25). Beryl: 1500 ms, linear.
+- **defeat.** As a player loses the game, a red flash at their avatar sends a
+  shock front and tapered sparks outward. The burst clears during the
+  game-ending dwell. A failed draw from an empty library flashes blue-white at
+  the avatar and over the library. Baseline uses a red burst and ring, or blue
+  bursts at the avatar and library for a failed draw. Drawn over its card. The
+  avatar flashes red and throws fragments outward before the result overlay.
+  After a failed draw, it flashes white and blue and scatters dark fragments
+  instead (UrGalw_f35w 38:03.7, IT6nwh6HtYk 15:08.25). Beryl: 1500 ms, linear.
 
 ## Marks
 

@@ -49,6 +49,9 @@
     {
       "kind": "burst",
       "baseline_only": true,
+      "for_amount": {
+        "max": 0
+      },
       "quad": {
         "scale": {
           "from": 1.2,
@@ -65,12 +68,13 @@
             "from": 1,
             "by": -1,
             "start": 0.0,
-            "end": 0.15
+            "end": 0.03
           },
           "fall": {
             "from": 0,
             "by": 1,
-            "start": 0.25
+            "start": 0.05,
+            "end": 0.27
           }
         }
       }
@@ -78,12 +82,15 @@
     {
       "kind": "ring",
       "baseline_only": true,
+      "for_amount": {
+        "max": 0
+      },
       "quad": {
         "scale": {
           "from": 0.6,
           "by": 1.4,
           "start": 0.0,
-          "end": 0.7
+          "end": 0.38
         },
         "tint": [
           255,
@@ -96,13 +103,46 @@
             "from": 1,
             "by": -1,
             "start": 0.0,
-            "end": 0.2
+            "end": 0.07
           },
           "fall": {
             "from": 0,
             "by": 1,
-            "start": 0.3,
-            "end": 0.8
+            "start": 0.10,
+            "end": 0.38
+          }
+        }
+      }
+    },
+    {
+      "kind": "burst",
+      "baseline_only": true,
+      "for_amount": {
+        "min": 1
+      },
+      "quad": {
+        "scale": {
+          "from": 1.2,
+          "by": 1.0
+        },
+        "tint": [
+          155,
+          204,
+          255,
+          230
+        ],
+        "fade": {
+          "rise": {
+            "from": 1,
+            "by": -1,
+            "start": 0.0,
+            "end": 0.04
+          },
+          "fall": {
+            "from": 0,
+            "by": 1,
+            "start": 0.10,
+            "end": 0.44
           }
         }
       }

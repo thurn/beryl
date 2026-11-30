@@ -80,10 +80,15 @@
     "life loss flare": [{"scene": "verbs-combat", "vfx": "life_loss"}],
     "life gain ring": [{"scene": "verbs-combat", "vfx": "life_up", "style": 0}],
     "avatar turn and decision glows": [{"scene": "marks", "vfx": "turn_frame"}, {"scene": "marks", "vfx": "decision_glow"}],
-    "player defeat burst": [{"scene": "game-over", "vfx": "defeat", "style": 0}, {"scene": "game-over-library", "vfx": "defeat", "style": 1}],
+    "player defeat burst": [
+      {"scene": "game-over", "vfx": "defeat", "style": 0},
+      {"scene": "game-over-library", "vfx": "defeat", "style": 1},
+      {"scene": "client:story/game_table/lethal-combat-defeat/you/1728x1117@2", "vfx": "defeat", "style": 0}
+    ],
     "victory and defeat banner": [
       {"scene": "game-over", "vfx": "result_banner"},
-      {"scene": "client:game-over/opponent/375x647", "vfx": "result_banner"}
+      {"scene": "client:game-over/opponent/375x647", "vfx": "result_banner"},
+      {"scene": "client:story/game_table/lethal-combat-defeat/you/1728x1117@2", "vfx": "result_banner"}
     ],
     "eligible highlight": [{"scene": "marks", "vfx": "highlight_shimmer", "style": 0}, {"scene": "marks", "vfx": "highlight_pop", "style": 0}],
     "selected highlight": [

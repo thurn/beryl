@@ -399,6 +399,10 @@ fn the_cause_of_a_loss_picks_the_look_of_the_defeat_burst() {
         let baseline = effect_draws("defeat", defeat, Tier::Baseline, Some(amount));
         assert!(!baseline.is_empty(), "Baseline bursts for cause {amount}");
         assert!(baseline.iter().all(|draw| !draw.is_vfx()));
+        assert!(baseline.iter().all(|draw| {
+            let [red, _, blue, _] = draw.tint;
+            if amount == 0 { red > blue } else { blue > red }
+        }));
     }
 }
 

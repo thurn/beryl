@@ -899,7 +899,7 @@ fn pick_burst_stays_inside_its_quad_runs_gold_and_is_gone_by_its_end() {
 }
 
 #[test]
-fn defeat_burst_stays_inside_its_quad_runs_its_cause_color_and_is_gone_by_its_end() {
+fn defeat_burst_stays_inside_its_quad_runs_its_cause_color_and_clears_during_the_dwell() {
     let mut renderer = enhanced();
     let tf = Affine3A::from_scale_rotation_translation(
         Vec3::new(180.0, 180.0, 1.0),
@@ -919,8 +919,9 @@ fn defeat_burst_stays_inside_its_quad_runs_its_cause_color_and_is_gone_by_its_en
     assert!(r > b, "a loss of life bursts red: {:?}", [r, b]);
     let [r, _, b] = channel_sums(&shade(1, 0.3));
     assert!(b > r, "an empty library runs blue: {:?}", [r, b]);
-    let late = channel_sums(&shade(0, 1.49)).iter().sum::<u64>();
-    assert!(late * 10 < channel_sums(&life).iter().sum::<u64>());
+    // Lethal combat used to leave glowing debris around the loser through the dwell.
+    assert_eq!(channel_sums(&shade(0, 0.40)), [0; 3]);
+    assert_eq!(channel_sums(&shade(1, 0.50)), [0; 3]);
 }
 
 /// The lowest row with a lit pixel in columns `from..to` of a 200 by 200 picture.
