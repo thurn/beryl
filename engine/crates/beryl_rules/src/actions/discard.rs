@@ -189,6 +189,9 @@ pub(crate) fn at_random_instruction<L: Layout>(
     for player in run.in_turn_order(players) {
         let game = run.game();
         let mut hand = game.state.cards_in(player, Hand).slots();
+        crate::chance::track_discard_candidates(
+            game.state, game.table, game.sink, player, hand, count,
+        );
         for _ in 0..count.min(i64::from(hand.count())) {
             let slot = crate::chance::pick_at_random(game.state, game.sink, hand);
             hand.remove(slot);

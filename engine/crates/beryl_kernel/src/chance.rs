@@ -22,7 +22,7 @@
 //!
 //! Implements: none. Records and replays random outcomes.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 
 use crate::bitboard::Bitboard;
 use crate::event::Sink;
@@ -30,6 +30,7 @@ use crate::format::Format;
 use crate::ids::{CardId, LargeCardIx, Seat};
 use crate::layout::Layout;
 use crate::state::{Flag, State, TurnStep, Zone, ZoneKey};
+use crate::table::GameTable;
 
 #[cfg(test)]
 mod tests;
@@ -73,6 +74,8 @@ pub struct Chance {
     replaying: Option<Recorded>,
     /// The first outcome replay could not reproduce.
     mismatch: Option<Mismatch>,
+    /// Names whose zone counts can depend on a random discard, for oracle snapshots.
+    discard_candidates: Option<BTreeSet<(Seat, &'static str)>>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -84,6 +87,21 @@ struct Recorded {
 }
 
 impl Chance {
+    /// Records which cards could be randomly discarded, so an oracle that makes its own
+    /// picks can compare the public facts that are independent of their identities.
+    pub fn tracking_discard_candidates() -> Self {
+        Self {
+            discard_candidates: Some(BTreeSet::new()),
+            ..Self::default()
+        }
+    }
+
+    /// The owner and name of each card that could have been discarded from a hand where
+    /// the choice could change which names were discarded.
+    pub fn discard_candidates(&self) -> Option<&BTreeSet<(Seat, &'static str)>> {
+        self.discard_candidates.as_ref()
+    }
+
     /// Has the outcomes in `record` happen, each kind in order, as chance would have. A
     /// recorded outcome is consumed whether or not it could be reproduced.
     pub fn replay(&mut self, record: impl IntoIterator<Item = Random>) {
@@ -321,6 +339,34 @@ pub fn subgame_starter<L: Layout>(s: &mut State<L>, sink: &mut Sink<L>, format: 
     }
     chance.happened.push(Random::SubgameStarter(starter));
     starter
+}
+
+/// Records the possible names of cards in a partial random discard when requested by the
+/// caller. A whole hand, or a hand of one name, always discards the same names and counts.
+pub fn track_discard_candidates<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    player: Seat,
+    hand: Bitboard<L::Slot>,
+    count: i64,
+) {
+    let Some(candidates) = sink
+        .chance
+        .as_deref_mut()
+        .and_then(|chance| chance.discard_candidates.as_mut())
+    else {
+        return;
+    };
+    if count >= i64::from(hand.count()) {
+        return;
+    }
+    let mut names = hand.iter().map(|slot| s.name(t, slot));
+    if let Some(first) = names.next()
+        && names.any(|name| name != first)
+    {
+        candidates.extend(hand.iter().map(|slot| (player, s.name(t, slot))));
+    }
 }
 
 /// Picks one object uniformly at random from `candidates` (which must be non-empty): one draw

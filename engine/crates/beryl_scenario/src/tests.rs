@@ -592,6 +592,97 @@ fn the_snapshot_keeps_a_spell_on_the_stack_and_unspent_mana() {
 }
 
 #[test]
+fn the_oracle_snapshot_counts_random_discards_without_naming_the_picks() {
+    use crate::prelude::THEM;
+    use beryl_card::prelude::{Amount, TargetSpec, discard_at_random, target_player};
+    use serde_json::json;
+
+    const SPELL: &str = "Test Random Discard";
+    const B: &str = "Test Bear";
+    const O: &str = "Other Land";
+    const C: &str = "Test Cycler";
+    static DISCARD: CardDef = beryl_card::card(
+        SPELL,
+        &[Face::EMPTY
+            .types(Types::SORCERY)
+            .abilities(&[Ability::spell()
+                .target(&TargetSpec::player())
+                .effect(&discard_at_random(target_player(), Amount::Fixed(1)))])],
+    );
+    static SPELLS: CardTable = CardTable::new(&[&LAND, &OTHER, &BEAR, &CYCLER, &ISLAND, &DISCARD]);
+    const S: Scenario = Scenario::new("discard one of two distinct cards")
+        .hand(P0, &[SPELL])
+        .hand(P1, &[B, O])
+        .graveyard(P0, &[B])
+        .graveyard(P1, &[C])
+        .actions(&[
+            ME.casts(SPELL),
+            ME.targets_player(THEM),
+            Action::Resolve,
+            THEM.has_cards(Zone::Hand, 1),
+        ]);
+
+    let mut discarded = std::collections::BTreeSet::new();
+    for seed in 0..16 {
+        let scenario = S.seed(seed);
+        let actual = crate::outcome(&SPELLS, &scenario).unwrap();
+        for assertion in actual {
+            if let Assertion::Count {
+                player: P1,
+                zone: Zone::Graveyard,
+                card: Some(card @ (B | O)),
+                count: 1,
+            } = assertion
+            {
+                discarded.insert(card);
+            }
+        }
+        let dump: serde_json::Value =
+            serde_json::from_str(&to_json(&SPELLS, &[(SPELL, &[scenario])])).unwrap();
+        let entry = &dump[0];
+        assert!(entry.get("failure").is_none(), "{}", entry["failure"]);
+        let actions = entry["actions"].as_array().unwrap();
+        let snapshot = entry["snapshot"].as_u64().unwrap() as usize;
+        assert_eq!(snapshot, S.actions.len());
+        let facts: Vec<_> = actions[snapshot..]
+            .iter()
+            .map(|a| &a["assertion"])
+            .collect();
+        for (player, zone, card, count) in [
+            (1, "Hand", None, 1),
+            (1, "Graveyard", None, 2),
+            (1, "Graveyard", Some(C), 1),
+            (0, "Graveyard", Some(B), 1),
+            (0, "Graveyard", Some(SPELL), 1),
+        ] {
+            assert!(
+                facts.contains(&&json!({"assert": "Count", "player": player, "zone": zone,
+                "card": card, "count": count}))
+            );
+        }
+        assert!(facts.contains(&&json!({"assert": "Life", "player": 1, "life": 20})));
+        assert!(facts.iter().all(|fact| {
+            fact["assert"] != "Count"
+                || fact["player"] != 1
+                || !matches!(fact["card"].as_str(), Some(B | O))
+        }));
+    }
+    assert_eq!(discarded, std::collections::BTreeSet::from([B, O]));
+
+    let same = S.hand(P1, &[B, B]);
+    let facts = crate::run::oracle_outcome(&SPELLS, &same).unwrap();
+    assert!(facts.iter().any(|fact| matches!(
+        fact,
+        Assertion::Count {
+            player: P1,
+            zone: Zone::Graveyard,
+            card: Some(B),
+            count: 1,
+        }
+    )));
+}
+
+#[test]
 fn the_snapshot_can_end_at_a_prompt() {
     const S: Scenario = Scenario::new("before discarding").hand(P0, NINE).actions(&[
         Action::AdvanceTo {

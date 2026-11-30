@@ -2,14 +2,93 @@
 
 use beryl_card::{Ability, Behavior, CostPart, Effect, Players};
 use beryl_engine::card::{AbilityKind, FaceIx, ObjectAbility, Subtypes, Types};
+use beryl_engine::chance::Chance;
 use beryl_engine::chosen::ANOTHER;
 use beryl_engine::event::Event;
 use beryl_engine::state::Flag;
-use beryl_engine::{Choice, Decision, GameTable, Layout, Seat, State, Step, Zone, ZoneKey};
+use beryl_engine::{
+    CardTable, Choice, Decision, GameTable, Large, Layout, Seat, Small, State, Step, Zone, ZoneKey,
+};
 use beryl_scenario_types::{PermanentState, SnapshotRef};
 
-use super::{Runner, answer};
-use crate::{Action, Assertion, StackItem, script};
+use super::{Runner, answer, upcoming};
+use crate::setup::{Slots, with_layout};
+use crate::{Action, Assertion, Failure, Scenario, StackItem, script};
+
+/// Runs a scenario like [`super::run`], and returns its final snapshot: the facts about the position
+/// after its last action (§17.2), empty after the game ends. Two definitions of a card that
+/// pass the same scenario still differ when their snapshots do.
+pub fn outcome(cards: &'static CardTable, scenario: &Scenario) -> Result<Vec<Assertion>, Failure> {
+    outcome_with(cards, scenario, |_, _| {}, |_, _| {})
+}
+
+/// The final snapshot, with each scripted decision and its state available for comparisons
+/// that can use Beryl-specific information, such as the mana left after a scripted payment.
+pub fn outcome_with(
+    cards: &'static CardTable,
+    scenario: &Scenario,
+    small: impl FnMut(&State<Small>, &Step<Small>),
+    large: impl FnMut(&State<Large>, &Step<Large>),
+) -> Result<Vec<Assertion>, Failure> {
+    outcome_for(cards, scenario, false, small, large)
+}
+
+/// The final snapshot for engines that make their own random discards.
+pub(crate) fn oracle_outcome(
+    cards: &'static CardTable,
+    scenario: &Scenario,
+) -> Result<Vec<Assertion>, Failure> {
+    outcome_for(cards, scenario, true, |_, _| {}, |_, _| {})
+}
+
+fn outcome_for(
+    cards: &'static CardTable,
+    scenario: &Scenario,
+    oracle: bool,
+    small: impl FnMut(&State<Small>, &Step<Small>),
+    large: impl FnMut(&State<Large>, &Step<Large>),
+) -> Result<Vec<Assertion>, Failure> {
+    with_layout(
+        cards,
+        scenario,
+        Slots::Dealt,
+        scenario,
+        |t, s, scenario| snapshot_from(Runner::from_position(t, s), scenario, oracle, small),
+        |t, s, scenario| snapshot_from(Runner::from_position(t, s), scenario, oracle, large),
+    )
+}
+
+fn snapshot_from<L: Layout>(
+    mut runner: Runner<L>,
+    scenario: &Scenario,
+    oracle: bool,
+    mut observe: impl FnMut(&State<L>, &Step<L>),
+) -> Result<Vec<Assertion>, Failure> {
+    if oracle {
+        runner
+            .x
+            .events
+            .set_chance(Some(Chance::tracking_discard_candidates()));
+    }
+    let failed = |action, message| Failure {
+        scenario: scenario.name,
+        action,
+        message,
+    };
+    for (i, &action) in scenario.actions.iter().enumerate() {
+        runner.upcoming = upcoming(&scenario.actions[i..]);
+        let fail = |message| failed(Some(i), message);
+        let step = runner.position().map_err(fail)?;
+        observe(&runner.s, &step);
+        runner.act(action).map_err(fail)?;
+    }
+    runner.upcoming = None;
+    let fail = |message| failed(None, message);
+    let snapshot = runner.snapshot().map_err(fail)?;
+    let step = runner.position().map_err(fail)?;
+    observe(&runner.s, &step);
+    Ok(snapshot)
+}
 
 impl<L: Layout> Runner<L> {
     /// Facts about the final public position, while there is an open decision. The oracle
@@ -23,6 +102,12 @@ impl<L: Layout> Runner<L> {
         }
         let payments_may_differ = self.payments_may_differ();
         let s = &self.s;
+        let discard_candidates = self
+            .x
+            .events
+            .chance
+            .as_deref()
+            .and_then(Chance::discard_candidates);
         let mut out = Vec::new();
         let count = |n: usize| u8::try_from(n).unwrap_or(u8::MAX);
         for player in Seat::BOTH {
@@ -44,7 +129,21 @@ impl<L: Layout> Runner<L> {
                 if zone == Zone::Library {
                     continue;
                 }
+                let shared = zone == Zone::Graveyard && s.shares_zones();
                 for card in distinct(&names) {
+                    // A partial random discard can leave different names in hand or move
+                    // them to the graveyard or exile. The total count is still compared.
+                    if discard_candidates.is_some_and(|candidates| {
+                        if shared {
+                            Seat::BOTH
+                                .into_iter()
+                                .any(|seat| candidates.contains(&(seat, card)))
+                        } else {
+                            candidates.contains(&(player, card))
+                        }
+                    }) {
+                        continue;
+                    }
                     // A card only its owner knows was drawn or searched for, and an oracle may
                     // have found another.
                     let known = |slot| Seat::BOTH.into_iter().all(|p| s.knows(p, slot));

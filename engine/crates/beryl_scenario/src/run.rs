@@ -4,8 +4,8 @@ use beryl_engine::card::{FaceIx, ManaColor, Purpose, Types};
 use beryl_engine::event::{Event, Tag};
 use beryl_engine::state::{CastStep, ObjectRef, Pending};
 use beryl_engine::{
-    Breakpoint, CardTable, Choice, Decision, DecisionKind, GameTable, Large, Layout, Opt, Profile,
-    Replay, Scratch, Seat, Small, State, Step, Stops, Zone, ZoneKey, apply, concede, next, view,
+    Breakpoint, CardTable, Choice, Decision, DecisionKind, GameTable, Layout, Opt, Profile, Replay,
+    Scratch, Seat, State, Step, Stops, Zone, ZoneKey, apply, concede, next, view,
 };
 
 mod answer;
@@ -15,12 +15,13 @@ mod live;
 mod snapshot;
 
 use crate::setup::{Slots, setup, with_layout};
-use crate::{Action, Assertion, CoinFlip, Failure, Forced, ManaMade, Pick, Position, Scenario};
+use crate::{Action, CoinFlip, Failure, Forced, ManaMade, Pick, Position, Scenario};
 pub use answer::{answer, describe};
 use answer::{option_index, pick_in, takes, taking};
 pub use layouts::{LayoutComparison, plays_alike_in_both_layouts};
 pub use live::Live;
-pub use snapshot::mana_activation;
+pub(crate) use snapshot::oracle_outcome;
+pub use snapshot::{mana_activation, outcome, outcome_with};
 
 /// The exact profile, except that a question with one answer stops too: the runner answers it
 /// as the engine would have silently, and the trace records the answer.
@@ -40,56 +41,6 @@ pub fn run(cards: &'static CardTable, scenario: &Scenario) -> Result<(), Failure
 /// oracle exporters need to place an action at its turn, step and stack (§17.2).
 pub fn trace(cards: &'static CardTable, scenario: &Scenario) -> Result<Vec<Position>, Failure> {
     trace_with(cards, scenario, Slots::Dealt)
-}
-
-/// Runs a scenario like [`run`], and returns its final snapshot: the facts about the position
-/// after its last action (§17.2), empty after the game ends. Two definitions of a card that
-/// pass the same scenario still differ when their snapshots do.
-pub fn outcome(cards: &'static CardTable, scenario: &Scenario) -> Result<Vec<Assertion>, Failure> {
-    outcome_with(cards, scenario, |_, _| {}, |_, _| {})
-}
-
-/// The oracle snapshot, with each scripted decision and its state available for comparisons
-/// that can use Beryl-specific information, such as the mana left after a scripted payment.
-pub fn outcome_with(
-    cards: &'static CardTable,
-    scenario: &Scenario,
-    small: impl FnMut(&State<Small>, &Step<Small>),
-    large: impl FnMut(&State<Large>, &Step<Large>),
-) -> Result<Vec<Assertion>, Failure> {
-    with_layout(
-        cards,
-        scenario,
-        Slots::Dealt,
-        scenario,
-        |t, s, scenario| snapshot_from(Runner::from_position(t, s), scenario, small),
-        |t, s, scenario| snapshot_from(Runner::from_position(t, s), scenario, large),
-    )
-}
-
-fn snapshot_from<L: Layout>(
-    mut runner: Runner<L>,
-    scenario: &Scenario,
-    mut observe: impl FnMut(&State<L>, &Step<L>),
-) -> Result<Vec<Assertion>, Failure> {
-    let failed = |action, message| Failure {
-        scenario: scenario.name,
-        action,
-        message,
-    };
-    for (i, &action) in scenario.actions.iter().enumerate() {
-        runner.upcoming = upcoming(&scenario.actions[i..]);
-        let fail = |message| failed(Some(i), message);
-        let step = runner.position().map_err(fail)?;
-        observe(&runner.s, &step);
-        runner.act(action).map_err(fail)?;
-    }
-    runner.upcoming = None;
-    let fail = |message| failed(None, message);
-    let snapshot = runner.snapshot().map_err(fail)?;
-    let step = runner.position().map_err(fail)?;
-    observe(&runner.s, &step);
-    Ok(snapshot)
 }
 
 /// Runs a scenario like [`trace`], with each deck's slots numbered as `slots` says: its

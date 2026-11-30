@@ -6,7 +6,8 @@
 //! with the type's fields and the dump's attributes. The compiler holds a mirror to its type:
 //! it reads every field it lists by name, and matches an enum's variants exhaustively.
 
-use crate::{Position, facts, outcome, trace};
+use crate::run::oracle_outcome;
+use crate::{Position, facts, trace};
 use beryl_engine::card::{
     Castings, Colors, FaceIx, Keywords, ManaColor, ObjectAbility, Purpose, Subtype, Subtypes, Types,
 };
@@ -598,8 +599,8 @@ struct Entry<'a> {
 /// The scenarios of every card, each played on `table`, as a JSON array of `{card, name,
 /// setup, actions, snapshot, trace}` objects (`failure` in place of `trace` for a scenario
 /// Beryl fails): what `beryl_scenario dump` writes for the oracle exporters (§17.2). Each
-/// scenario's actions end with the assertions of its final [`Live::snapshot`], so that an
-/// oracle compares the whole public position it ends in, not only what its author asserted.
+/// scenario's actions end with public facts from its final position. Named counts omit cards
+/// whose zones could differ because each engine makes its own random discard picks.
 pub fn to_json(table: &'static CardTable, cards: &[(&str, &[Scenario])]) -> String {
     let entries: Vec<Entry> = cards
         .iter()
@@ -629,7 +630,7 @@ pub fn to_json(table: &'static CardTable, cards: &[(&str, &[Scenario])]) -> Stri
 /// of the first; unchanged where Beryl fails it, which [`trace`] then reports. The longer list
 /// of actions is leaked: the dump is written once.
 fn with_snapshot(table: &'static CardTable, scenario: &Scenario) -> (Scenario, Option<usize>) {
-    match outcome(table, scenario) {
+    match oracle_outcome(table, scenario) {
         Ok(facts) if !facts.is_empty() => {
             let actions: Vec<Action> = scenario
                 .actions
