@@ -38,8 +38,7 @@ EFFECT_WORDS = 3
 # "{2}, {T}: This land becomes ..." does after the cost.
 SELF_REFERENCE: re.Pattern[str] = re.compile(r" [Tt]his \w+")
 
-# The bit of a Cast's `costs` for a cast with the escape an effect grants a card in a
-# graveyard: Beryl's `Castings::ESCAPE`, the last of the eight.
+# The bit of a Cast's `costs` for escape granted in a graveyard: `Castings::ESCAPE`.
 ESCAPE = 1 << 7
 
 # The scenario wire value of Beryl's FaceIx::DOWN.
@@ -420,6 +419,7 @@ class Cards:
                 "Fuse",
                 "Prototype",
                 "Morph",
+                "Warp",
             ):
                 answers.append(("", None))
             elif not option["alternative"]:

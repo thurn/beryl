@@ -536,6 +536,7 @@ SPELL_SUFFIX = {
     "Mutate": " using Mutate",
     "Prototype": " using Prototype",
     "Morph": " using Morph",
+    "Warp": " with Warp",
 }
 
 

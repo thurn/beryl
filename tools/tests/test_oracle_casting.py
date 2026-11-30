@@ -349,3 +349,20 @@ def test_escape_selects_the_graveyard_spell_ability(costs: int) -> None:
     exported, skipped = forge.export([entry], card_store.STORE)
     assert skipped == []
     assert cast(list[Json], exported[0]["steps"])[0]["cost"] == "Escape"
+
+
+@pytest.mark.parametrize("warp", [False, True], ids=["normal", "warp"])
+def test_warp_selects_the_spell_ability(warp: bool) -> None:
+    name = "Quantum Riddler"
+    case = CastingCase(name, name, (name,), "Single", 0, ("Island",) * 3, name)
+    entry = scenario(case)
+    face = cast(list[Json], cast(dict[str, Json], entry["cards"])[name]["faces"])[0]
+    face["casting"] = [{"bit": 0, "keyword": "Warp", "alternative": True}]
+    cast(list[Json], entry["actions"])[0]["costs"] = int(warp)
+
+    faces = xmage_java.Faces.load(card_store.STORE, [name])
+    java = xmage_export.export_one(entry, 1, faces, {name, "Island"})
+    assert java.unsupported is None
+    command = name + (" with Warp" if warp else "")
+    assert f'castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{command}");' in java.body
+    assert not any("setCastCost(" in line for line in java.body)
