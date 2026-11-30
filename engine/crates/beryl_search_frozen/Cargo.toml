@@ -1,0 +1,17 @@
+[package]
+name = "beryl_search_frozen"
+version = "0.1.0"
+description = "The fixed reference opponent for search agents"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+beryl_card_names = { path = "../beryl_card_names" }
+beryl_engine = { path = "../beryl_engine" }
+
+[dev-dependencies]
+beryl_workspace_hack = { path = "../beryl_workspace_hack" }

@@ -434,9 +434,19 @@ dependencies = [
  "beryl_cards",
  "beryl_engine",
  "beryl_scenario",
+ "beryl_search_frozen",
  "beryl_workspace_hack",
  "proptest",
  "serde",
+]
+
+[[package]]
+name = "beryl_search_frozen"
+version = "0.1.0"
+dependencies = [
+ "beryl_card_names",
+ "beryl_engine",
+ "beryl_workspace_hack",
 ]
 
 [[package]]

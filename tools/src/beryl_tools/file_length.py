@@ -26,7 +26,7 @@ SCOPE = (
 SUFFIXES = {".rs", ".py"}
 # Paths from the repository root: a directory (its whole subtree) or a file.
 EXEMPT = (
-    "engine/crates/beryl_search/src/frozen",
+    "engine/crates/beryl_search_frozen/src",
     "engine/crates/beryl_search/src/expert",
     "engine/crates/beryl_search/src/long.rs",
 )

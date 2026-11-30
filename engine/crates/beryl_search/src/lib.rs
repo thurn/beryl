@@ -13,7 +13,6 @@ pub mod decking;
 mod estimate;
 mod eval;
 mod expert;
-mod frozen;
 mod greedy;
 mod long;
 mod mcts;
@@ -30,7 +29,6 @@ use serde::{Deserialize, Serialize};
 
 pub use eval::{FEATURES, Features, NAMES, WEIGHTS, evaluate, features, logit, sigmoid};
 pub use expert::ExpertAgent;
-pub use frozen::FrozenExpertAgent;
 pub use greedy::GreedyAgent;
 pub use long::{
     ANCHOR_ERRORS, ANCHOR_MARGIN, AnchorCheck, EVAL_STEPS, Family, Leaf, LongSearch, Method,
@@ -45,6 +43,37 @@ pub use rollout::{
     rollout_to, soft_rollout, soft_rollout_after, soft_rollout_to,
 };
 pub use values::{CardInfo, CardValues, Knowledge};
+
+/// The fixed reference opponent, retaining the live expert for games that widen.
+pub struct FrozenExpertAgent {
+    frozen: beryl_search_frozen::FrozenExpertAgent,
+    table: GameTable,
+    seed: u64,
+}
+
+impl FrozenExpertAgent {
+    pub fn new(table: &GameTable, seed: u64) -> Self {
+        Self {
+            frozen: beryl_search_frozen::FrozenExpertAgent::new(table),
+            table: table.clone(),
+            seed,
+        }
+    }
+}
+
+impl Agent for FrozenExpertAgent {
+    fn choose(&mut self, obs: Observation<'_>, d: &Decision, at: AgentDecision) -> Choice {
+        self.frozen.choose(obs, d, at.rng(self.seed))
+    }
+}
+
+impl Widen for FrozenExpertAgent {
+    type Large = ExpertAgent<Large>;
+
+    fn widen(&self) -> Self::Large {
+        ExpertAgent::new(&self.table, self.seed)
+    }
+}
 
 /// A decision's index among one agent's own, from 0, unsearched ones included: not its index
 /// in the game, which counts both players' decisions.

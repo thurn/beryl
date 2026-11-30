@@ -1,4 +1,4 @@
-//! `expert-frozen`'s copy of the rollout policy ([`crate::RolloutPolicy`]), as it stood when
+//! `expert-frozen`'s copy of the rollout policy (the live rollout policy), as it stood when
 //! frozen (see the `frozen` module). Never tune it.
 //!
 //! The rollout policy (architecture §19.1, decision D21): one cheap, greedy answer to every

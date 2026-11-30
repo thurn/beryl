@@ -1255,5 +1255,10 @@
     "label": "The hub groups recorded landing, revert and claim events into recovery intervals so delivery reviews can identify dispatch delays without reconstructing each ticket's history by hand.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "The frozen reference opponent builds as a separate crate, so edits to live search reuse its compiled code.",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]

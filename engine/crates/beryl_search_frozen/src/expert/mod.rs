@@ -1,5 +1,4 @@
-//! `expert-frozen`'s copy of the expert ([`crate::ExpertAgent`]), as it stood when frozen (see
-//! the `frozen` module). Never tune it.
+//! `expert-frozen`'s copy of the live expert, as it stood when frozen. Never tune it.
 //!
 //! The expert system (Milestone 1 decision 6): prioritized rules with card knowledge for the
 //! WU Control mirrors, cb8d5d5f's and the Vintage deck's before it. It decides from its
@@ -50,6 +49,7 @@ use beryl_engine::card::{
     Ability, CastingKind, CastingOption, Castings, Face, FaceIx, Keywords, ManaColor,
     ObjectAbility, Purpose, Types,
 };
+use beryl_engine::rng::SplitMix64;
 use beryl_engine::state::{StackEntry, Tracker};
 use beryl_engine::two_player::TwoPlayerSeat as _;
 use beryl_engine::{
@@ -58,7 +58,6 @@ use beryl_engine::{
 };
 
 use super::rollout::{Candidate, Inline, Policy, RolloutPolicy, best};
-use crate::{Agent, AgentDecision, Widen};
 
 /// The most lands we cast Mana Crypt with.
 const CRYPT_LANDS: i32 = 3;
@@ -104,42 +103,27 @@ const MAP_TOKEN: &str = "Map Token";
 const JACE_TELEPATH_UNBOUND: &str = "Jace, Telepath Unbound";
 
 /// The expert, for one game: the table, the rollout policy it builds on and falls back to,
-/// the seed its combat simulations deal hidden cards from, and their working memory.
+/// and the working memory for its combat simulations.
 pub struct ExpertAgent {
     table: GameTable,
     policy: RolloutPolicy,
-    seed: u64,
     x: Scratch,
     plan: combat::Plan,
 }
 
 impl ExpertAgent {
-    pub fn new(t: &GameTable, seed: u64) -> ExpertAgent {
+    pub fn new(t: &GameTable) -> ExpertAgent {
         ExpertAgent {
             table: t.clone(),
             policy: RolloutPolicy::new(t),
-            seed,
             x: Scratch::unchecked(),
             plan: combat::Plan::default(),
         }
     }
-}
 
-/// The frozen expert has no [`Large`](beryl_engine::Large) copy, the engine being generic
-/// only since it froze: in a game widened into `Large`, the current expert plays on from the
-/// frozen one's seed.
-impl Widen for ExpertAgent {
-    type Large = crate::ExpertAgent<beryl_engine::Large>;
-
-    fn widen(&self) -> Self::Large {
-        crate::ExpertAgent::new(&self.table, self.seed)
-    }
-}
-
-impl Agent for ExpertAgent {
-    fn choose(&mut self, obs: Observation<'_>, d: &Decision, at: AgentDecision) -> Choice {
+    /// Answers a decision using the caller's per-decision random stream.
+    pub fn choose(&mut self, obs: Observation<'_>, d: &Decision, mut rng: SplitMix64) -> Choice {
         let t = &self.table;
-        let mut rng = at.rng(self.seed);
         let e = Expert::new(self.policy.view(t, obs, d.player, true));
         match d.kind {
             DecisionKind::Priority => best(d, |c| c.option().map(|o| e.action(o))),

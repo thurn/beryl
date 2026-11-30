@@ -701,7 +701,16 @@ version = "0.1.0"
 dependencies = [
  "beryl_card_names",
  "beryl_engine",
+ "beryl_search_frozen",
  "serde",
+]
+
+[[package]]
+name = "beryl_search_frozen"
+version = "0.1.0"
+dependencies = [
+ "beryl_card_names",
+ "beryl_engine",
 ]
 
 [[package]]

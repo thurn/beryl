@@ -13,6 +13,7 @@ workspace = true
 # The card names its heuristics use, rather than `beryl_cards`, so that an edit to a card file
 # does not recompile the search.
 beryl_card_names = { path = "../beryl_card_names" }
+beryl_search_frozen = { path = "../beryl_search_frozen" }
 beryl_engine = { path = "../beryl_engine" }
 serde = { version = "1.0.229", features = ["derive"] }
 
