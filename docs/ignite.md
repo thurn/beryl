@@ -1555,10 +1555,17 @@ Rules for cores:
   time, under the verb's ticket, session and tree. At each moment the time goes
   to the innermost wait, so the causes add up to the time spent waiting. The
   causes are `cores`, `tree-copy`, `tree-cleanup`, `lease-build`, `build-slot`,
-  `disk-space`, `build-queue`, `landing-tree`, `lock` and `other`
-  (`steps::waited::cause`). The host records actual waits while managing a
-  build. The verb process's mirrored “building” status is excluded from wait
+  `disk-space`, `shared-build`, `build-outputs`, `landing-tree`, `lock` and
+  `other` (`steps::waited::cause`). The host records actual waits while managing
+  a build. The verb process's mirrored “building” status is excluded from wait
   totals so that time spent compiling does not appear under `other`.
+  `shared-build` is time spent waiting for the result of the same build.
+  `build-outputs` is time spent waiting for another build to free overlapping
+  output directories before a different build can run. `lease-build` is the
+  latter wait when speculative prebuilding holds the outputs. Older records use
+  `build-queue` for both sharing and output contention and may include shared
+  speculative builds under `lease-build`. Compare the causes separately when
+  estimating how much time a change to output placement could save.
 
 - A quick command starts at once on one core, without waiting for a grant: one
   whose last five or more runs each used under 2 CPU-seconds, that needs no

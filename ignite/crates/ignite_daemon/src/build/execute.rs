@@ -6,8 +6,8 @@ use std::sync::{Arc, PoisonError};
 use ignite_core::traits::BuildResult;
 
 use super::flight::{FlightGuard, STOP_RECHECK, is_prebuild};
-use super::{BuildManager, Flight, Plan, Usage, lock};
-use crate::steps::waited::waiting_with_progress;
+use super::{BuildManager, Flight, Plan, Request, Usage, lock};
+use crate::steps::waited::{BuildWait, waiting_with_progress};
 use crate::steps::{Activity, Kind, Waiting};
 
 impl BuildManager {
@@ -48,7 +48,11 @@ impl BuildManager {
                 drop(state);
                 drop(waiting.take());
                 let blocker = flight.describe(&plan.request);
-                let _waiting = waiting_with_progress(&blocker, Some(Arc::clone(&flight.progress)));
+                let _waiting = waiting_with_progress(
+                    &blocker,
+                    Some(Arc::clone(&flight.progress)),
+                    Some(BuildWait::Shared),
+                );
                 let result = flight.wait(&cancelled);
                 lock(&self.state).joined -= 1;
                 return result.unwrap_or_else(|| self.stopped_waiting(plan, Some(&blocker)));
@@ -84,19 +88,7 @@ impl BuildManager {
             let Some(((request, _), flight)) = blocker else {
                 break;
             };
-            let reason = format!(
-                "{} to finish before building {}",
-                flight.describe(request),
-                plan.request.product
-            );
-            if let Some(waiting) = &waiting {
-                waiting.update(&reason, Some(&flight.progress));
-            } else {
-                waiting = Some(waiting_with_progress(
-                    &reason,
-                    Some(Arc::clone(&flight.progress)),
-                ));
-            }
+            record_output_wait(&mut waiting, flight, request, &plan.request);
             state.queued += 1;
             // Woken when a build ends, and every `STOP_RECHECK` to check for cancellation.
             state = self
@@ -143,6 +135,33 @@ impl BuildManager {
         // erase the outputs and then have this build record them as current.
         guard.finish(&result, remember);
         result
+    }
+}
+
+fn record_output_wait(
+    waiting: &mut Option<Waiting>,
+    flight: &Flight,
+    held: &Request,
+    requested: &Request,
+) {
+    let reason = format!(
+        "{} to finish before building {}",
+        flight.describe(held),
+        requested.product
+    );
+    let cause = if flight.guess.is_some() {
+        BuildWait::PrebuildOutputs
+    } else {
+        BuildWait::Outputs
+    };
+    if let Some(waiting) = waiting {
+        waiting.update(&reason, Some(&flight.progress), Some(cause));
+    } else {
+        *waiting = Some(waiting_with_progress(
+            &reason,
+            Some(Arc::clone(&flight.progress)),
+            Some(cause),
+        ));
     }
 }
 

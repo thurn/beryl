@@ -74,6 +74,7 @@ fn a_queued_build_reports_the_holder_and_keeps_the_wait_age_when_it_changes() {
     assert!(view.doing().contains("ignite-lease-prebuild"));
     assert_eq!(f.launcher.builds().len(), 2);
 
+    clock.advance(12.0);
     f.launcher.release_one();
     assert!(matches!(second.join().unwrap(), BuildResult::Built { .. }));
     f.launcher.wait_for(|s| s.builds == 3);
@@ -81,6 +82,8 @@ fn a_queued_build_reports_the_holder_and_keeps_the_wait_age_when_it_changes() {
     assert!(matches!(queued.join().unwrap(), BuildResult::Built { .. }));
     assert!(gate.view().waiting_for.is_none());
     assert!(gate.build_wait().is_none());
+    assert_eq!(gate.waited_for("build-outputs"), Some(180.0));
+    assert_eq!(gate.waited_for("lease-build"), Some(12.0));
 }
 
 #[test]
@@ -163,6 +166,10 @@ fn joined_and_queued_requests_follow_build_output_until_the_owner_disappears() {
         BuildResult::Built { .. }
     ));
     assert!(matches!(joining.join().unwrap(), BuildResult::Built { .. }));
+    assert_eq!(joined.waited_for("shared-build"), Some(3_000.0));
+    assert_eq!(joined.waited_for("build-outputs"), None);
+    assert_eq!(queued.waited_for("build-outputs"), Some(3_000.0));
+    assert_eq!(queued.waited_for("shared-build"), None);
 }
 
 /// A command stopped while its build waited, joined to another command's build of the same

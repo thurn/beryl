@@ -114,6 +114,7 @@ struct Wait {
     cores: bool,
     /// Reported by the verb process rather than held by a guard on a daemon thread.
     mirrored: bool,
+    cause: &'static str,
     blocker: Option<waited::BuildBlocker>,
 }
 
@@ -394,6 +395,7 @@ impl Activity {
         what: &str,
         cores: bool,
         build: Option<Arc<crate::build::BuildProgress>>,
+        build_wait: Option<waited::BuildWait>,
     ) -> u64 {
         let at = self.clock.now();
         let mut state = lock(&self.state);
@@ -407,6 +409,7 @@ impl Activity {
             at,
             cores,
             mirrored: false,
+            cause: build_wait.map_or_else(|| waited::cause(what, cores), waited::BuildWait::cause),
             blocker: build.map(|progress| waited::BuildBlocker {
                 progress,
                 since: at,
@@ -473,6 +476,7 @@ impl Activity {
                     at: now,
                     cores: false,
                     mirrored: true,
+                    cause: waited::cause(what, false),
                     blocker: None,
                 }
             };
@@ -706,7 +710,7 @@ pub fn during(text: impl AsRef<str>) -> During {
 /// Shows the calling thread's work as waiting for `what` until the guard is dropped.
 #[must_use = "the wait ends when the guard is dropped"]
 pub fn waiting(what: impl AsRef<str>) -> Waiting {
-    waited::waiting_with_progress(what.as_ref(), None)
+    waited::waiting_with_progress(what.as_ref(), None, None)
 }
 
 /// [`waiting`] for a request waiting in the scheduler's queue for `what`, such as `8 cores for
@@ -716,7 +720,7 @@ pub fn waiting(what: impl AsRef<str>) -> Waiting {
 pub fn waiting_for_cores(what: impl AsRef<str>) -> Waiting {
     Waiting {
         held: current().map(|activity| {
-            let id = activity.push_wait(what.as_ref(), true, None);
+            let id = activity.push_wait(what.as_ref(), true, None, None);
             (activity, id)
         }),
     }

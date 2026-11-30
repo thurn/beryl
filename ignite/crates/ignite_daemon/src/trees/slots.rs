@@ -674,10 +674,10 @@ impl Trees {
             let reason = format!("{blocker} before cleaning build outputs in {tree}{lease_owner}");
             let progress = command.map(|command| command.progress);
             if let Some(waiting) = &waiting {
-                waiting.update(&reason, progress.as_ref());
+                waiting.update(&reason, progress.as_ref(), None);
             } else {
                 waiting = Some(crate::steps::waited::waiting_with_progress(
-                    &reason, progress,
+                    &reason, progress, None,
                 ));
             }
             thread::sleep(std::time::Duration::from_millis(250));

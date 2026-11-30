@@ -1260,5 +1260,10 @@
     "label": "The frozen reference opponent builds as a separate crate, so edits to live search reuse its compiled code.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "Ignite distinguishes waiting for a shared build from waiting for occupied output directories, saving delivery reviews from reconstructing build dependencies in worker transcripts.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

@@ -35,10 +35,7 @@ impl Tally {
         if let (Some(since), Some(innermost)) = (self.since, waits.last())
             && !(innermost.mirrored && innermost.what.starts_with(BUILDING_PREFIX))
         {
-            *self
-                .by
-                .entry(cause(&innermost.what, innermost.cores))
-                .or_default() += now.seconds_since(since).max(0.0);
+            *self.by.entry(innermost.cause).or_default() += now.seconds_since(since).max(0.0);
         }
         self.since = Some(now);
     }
@@ -55,20 +52,35 @@ pub fn cause(what: &str, cores: bool) -> &'static str {
         "tree-copy"
     } else if has("before cleaning build outputs") || has("disk cleanup") {
         "tree-cleanup"
-    } else if has("-prebuild)") {
-        "lease-build"
     } else if has("build slot") {
         "build-slot"
     } else if has("disk space") {
         "disk-space"
-    } else if has("the build of ") {
-        "build-queue"
     } else if has("lease, which another landing holds") {
         "landing-tree"
     } else if has("lock") {
         "lock"
     } else {
         "other"
+    }
+}
+
+/// Waiting for a reusable result costs differently from waiting for a directory
+/// before starting another build. Record the decision where the manager makes it.
+#[derive(Clone, Copy)]
+pub(crate) enum BuildWait {
+    Shared,
+    Outputs,
+    PrebuildOutputs,
+}
+
+impl BuildWait {
+    pub(super) fn cause(self) -> &'static str {
+        match self {
+            Self::Shared => "shared-build",
+            Self::Outputs => "build-outputs",
+            Self::PrebuildOutputs => "lease-build",
+        }
     }
 }
 
@@ -131,16 +143,25 @@ pub(super) struct BuildBlocker {
 }
 
 /// Progress from the blocking command supplies more information than the mirrored host wait text.
-pub(crate) fn waiting_with_progress(what: &str, progress: Option<Arc<BuildProgress>>) -> Waiting {
+pub(crate) fn waiting_with_progress(
+    what: &str,
+    progress: Option<Arc<BuildProgress>>,
+    build_wait: Option<BuildWait>,
+) -> Waiting {
     Waiting {
         held: current().map(|activity| {
-            let id = activity.push_wait(what, false, progress);
+            let id = activity.push_wait(what, false, progress, build_wait);
             (activity, id)
         }),
     }
 }
 
 impl Activity {
+    #[cfg(test)]
+    pub(crate) fn waited_for(&self, cause: &str) -> Option<f64> {
+        lock(&self.state).waited.by.get(cause).copied()
+    }
+
     /// The blocking command and the last progress that can extend the watchdog deadline.
     pub(crate) fn build_wait(&self) -> Option<(String, Timestamp)> {
         let (what, blocker) = lock(&self.state)
@@ -163,7 +184,12 @@ pub struct Waiting {
 
 impl Waiting {
     /// Names a new blocker without restarting the accounting clock of the same wait.
-    pub(crate) fn update(&self, what: &str, progress: Option<&Arc<BuildProgress>>) {
+    pub(crate) fn update(
+        &self,
+        what: &str,
+        progress: Option<&Arc<BuildProgress>>,
+        build_wait: Option<BuildWait>,
+    ) {
         let Some((activity, id)) = &self.held else {
             return;
         };
@@ -188,8 +214,13 @@ impl Waiting {
             Some(_) => (),
             None => state.waits[index].blocker = None,
         }
-        if state.waits[index].what != what {
+        let cause = build_wait.map_or_else(|| cause(what, false), BuildWait::cause);
+        let changed_text = state.waits[index].what != what;
+        if changed_text || state.waits[index].cause != cause {
             state.waited.charge(&state.waits, now);
+            state.waits[index].cause = cause;
+        }
+        if changed_text {
             what.clone_into(&mut state.waits[index].what);
             let line = format!("waiting for {what}");
             state
@@ -225,12 +256,13 @@ mod tests {
         let steps = Steps::new(clock.clone());
         let land = steps.begin(Kind::Verb("land".to_owned()), Work::default());
         let entered = land.enter();
-        let outer = waiting("the build of client in tree-04 (ignite land L-1) to finish");
+        let outer = waiting("the landing-2 lease, which another landing holds");
         clock.advance(10.0);
         let inner = waiting("tail (PID 4) before cleaning build outputs in tree-04");
         clock.advance(600.0);
         inner.update(
             "a build directory copy before cleaning build outputs in tree-04",
+            None,
             None,
         );
         clock.advance(20.0);
@@ -243,7 +275,7 @@ mod tests {
         assert_eq!(
             by.into_iter().collect::<Vec<_>>(),
             [
-                ("build-queue", 15.0),
+                ("landing-tree", 15.0),
                 ("tree-cleanup", 600.0),
                 ("tree-copy", 20.0)
             ]
@@ -264,15 +296,6 @@ mod tests {
                 "tree-cleanup",
             ),
             ("checkout or disk cleanup in tree-04 to end", "tree-cleanup"),
-            (
-                "the build of exhaust-tests in tree-04 (ignite-lease-prebuild) to finish before \
-                 building client",
-                "lease-build",
-            ),
-            (
-                "the build of fixed in tree-01 (ignite check C-1) to finish before building lint",
-                "build-queue",
-            ),
             ("a build slot for tree-04", "build-slot"),
             (
                 "disk space: 20 GB free, under half the tree ceiling (30 GB)",
@@ -300,7 +323,11 @@ mod tests {
         let building = ["building client in tree-01".to_owned()];
         check.report(None, &building, None, None);
         clock.advance(30.0);
-        let queue = waiting("the build of cli in tree-01 to finish before building client");
+        let queue = super::waiting_with_progress(
+            "the build of cli in tree-01 to finish before building client",
+            None,
+            Some(super::BuildWait::Outputs),
+        );
         check.report(None, &building, None, None);
         clock.advance(20.0);
         drop(queue);
@@ -308,6 +335,6 @@ mod tests {
         check.report(None, &[], None, None);
         let by = &lock(&check.state).waited.by;
         assert_eq!(by.len(), 1);
-        assert_eq!(by.get("build-queue"), Some(&20.0));
+        assert_eq!(by.get("build-outputs"), Some(&20.0));
     }
 }
