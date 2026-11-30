@@ -5,12 +5,15 @@
 
 use std::collections::VecDeque;
 
+use crate::play::Play;
+
 use beryl_card::effect::build::{create_tokens, permit_cast, sequence, you};
 use beryl_card::{CastTerms, Duration, Effect};
 use beryl_cards::CARDS;
 use beryl_cards::names::{
-    COUNTERSPELL, DOUBLING_SEASON, ISLAND, KALONIAN_HYDRA, OVERLORD_OF_THE_MISTMOORS, PLAINS,
-    SNAPCASTER_MAGE, STRIP_MINE, WINDS_OF_ABANDON,
+    CABAL_COFFERS, COUNTERSPELL, DARK_RITUAL, DOUBLING_SEASON, ISLAND, KALONIAN_HYDRA, MANA_FLARE,
+    MANA_REFLECTION, OVERLORD_OF_THE_MISTMOORS, PLAINS, SNAPCASTER_MAGE, STRIP_MINE, SWAMP,
+    WINDS_OF_ABANDON,
 };
 use beryl_cards::tokens::TREASURE;
 use beryl_engine::card::{
@@ -25,7 +28,8 @@ use beryl_engine::{
 use beryl_scenario::{Action, P0, P1, Permanent, Scenario};
 use beryl_search::{Agent, AgentDecision, Budget, GameAgent};
 use beryl_session::protocol::{
-    Counter, GameEvent, LossReason, OutcomeView, PlayerView, Side, Status, TargetRef,
+    Candidate, Counter, GameEvent, LossReason, Mana, OutcomeView, PlayerView, Side, Status,
+    TargetRef, ZoneName,
 };
 use beryl_session::{Game, Prepared, Seat, SessionId, StopsSetting};
 
@@ -258,6 +262,76 @@ fn combat_replays_wide_counter_replacements_after_promotion() {
         ),
         "unexpected outcome: {outcome:?}"
     );
+}
+
+/// Cabal Coffers makes 248 black mana under three Mana Reflections. Eight Mana Flares
+/// add the rest, taking the pool past 255 after the activation has already paid and tapped.
+#[test]
+fn priority_mana_activation_promotes_and_funds_a_spell() {
+    const SCENARIO: Scenario = Scenario::new("Cabal Coffers fills the pool past 255")
+        .at(1, P0, TurnStep::PrecombatMain)
+        .battlefield(
+            P0,
+            &[
+                CABAL_COFFERS,
+                ISLAND,
+                MANA_REFLECTION,
+                MANA_REFLECTION,
+                MANA_REFLECTION,
+            ],
+        )
+        .permanents(P0, &[Permanent::new(SWAMP).tapped(); 31])
+        .hand(P0, &[DARK_RITUAL])
+        .library(P0, &[ISLAND; 2])
+        .battlefield(P1, &[MANA_FLARE; 8])
+        .library(P1, &[ISLAND; 2]);
+    let mut play = Play::with(&SCENARIO, None, StopsSetting::EXACT);
+    let island = play.named(ISLAND, ZoneName::Battlefield, Side::You)[0];
+    let coffers = play.named(CABAL_COFFERS, ZoneName::Battlefield, Side::You)[0];
+    let ritual = play.named(DARK_RITUAL, ZoneName::Hand, Side::You)[0];
+
+    play.choose(|c| {
+        *c == Candidate::Mana {
+            slot: island,
+            color: Mana::Blue,
+        }
+    });
+    assert!(
+        play.game.large().is_none(),
+        "the game still fits before Coffers activates"
+    );
+    assert_eq!(play.view.players.you.mana.blue, 16);
+    assert_eq!(play.view.players.you.mana.black, 0);
+
+    play.choose(|c| matches!(c, Candidate::Activate { slot, .. } if *slot == coffers));
+    assert!(play.game.large().is_some(), "Coffers promotes the game");
+    assert!(play.object(coffers).tapped);
+    assert_eq!(
+        play.view.players.you.mana.blue, 14,
+        "Coffers was paid for once"
+    );
+    assert_eq!(play.view.players.you.mana.black, 256);
+    let mut taps = 0;
+    let mut black_mana = 0;
+    for event in &play.view.events {
+        match event {
+            GameEvent::Tap { slot } if *slot == coffers => taps += 1,
+            GameEvent::Mana {
+                player: Side::You,
+                source: Some(slot),
+                color: Mana::Black,
+                amount,
+            } if *slot == coffers => black_mana += u32::from(*amount),
+            _ => {}
+        }
+    }
+    assert_eq!(taps, 1, "the failed attempt left no extra tap event");
+    assert_eq!(black_mana, 256, "only the successful attempt reported mana");
+
+    play.choose(|c| matches!(c, Candidate::Cast { slot, .. } if *slot == ritual));
+    assert_eq!(play.object(ritual).zone, ZoneName::Stack);
+    assert_eq!(play.view.players.you.mana.black, 255);
+    assert_eq!(play.view.players.you.mana.blue, 14);
 }
 
 /// Forty-five Overlords of the Mistmoors attack each turn, and each attack makes two Insect

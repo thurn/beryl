@@ -89,7 +89,9 @@ fixed in the same session. Newest first.
   returns `Full` and uses the layout's mana width for evaluated products and
   payment plans. A regression in `beryl_rules/src/tests/payment.rs` checks
   overflow from multiplication and from a triggered addition, then pays the cost
-  after widening.
+  after widening. The session regression in `beryl_session/tests/promotion.rs`
+  activates Cabal Coffers at priority, checks that promotion preserves all 256
+  black mana and reports the activation once, then casts a spell from that pool.
   [Fix](https://github.com/thurn/beryl/commit/bdf0961d75f377ccf0546453665294a64d577fee).
 
 - **Wild Growth added mana when Reflecting Pool produced none.** The mana solver
