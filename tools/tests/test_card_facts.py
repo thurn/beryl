@@ -5,6 +5,7 @@ stands for a difference between Beryl's questions and XMage's, read from what a 
 import pytest
 
 from beryl_tools.card_facts import Cards, Json, Unsupported, payment_position
+from beryl_tools.trigger_facts import first_trigger_text, trigger_selector
 
 TAP: Json = {"action": "Tap", "of": "This"}
 SACRIFICE: Json = {"action": "Sacrifice", "of": "This"}
@@ -286,14 +287,14 @@ def test_two_triggers_on_one_event_are_told_apart_by_the_written_ones_text() -> 
     keyword = ability(1, "Triggered", does("Sacrifice"), trigger="Enters")
     described: Json = {"Gadget": card(written, keyword, casting=[evoke])}
     cards = Cards(described, {"Gadget": oracle})
-    assert cards.first_trigger_text("Gadget") == "When {this} enters, tap"
+    assert first_trigger_text(cards, "Gadget") == "When {this} enters, tap"
     # Beryl's first is the keyword's trigger: the card's name answers.
     first: Json = {"Gadget": card(keyword, written, casting=[evoke])}
-    assert Cards(first, {"Gadget": oracle}).first_trigger_text("Gadget") is None
+    assert first_trigger_text(Cards(first, {"Gadget": oracle}), "Gadget") is None
     # One trigger per event needs no text; two with no written one cannot be told apart.
-    assert Cards({"Gadget": card(written)}, {}).first_trigger_text("Gadget") is None
+    assert first_trigger_text(Cards({"Gadget": card(written)}, {}), "Gadget") is None
     with pytest.raises(Unsupported):
-        Cards({"Gadget": card(written, written)}, {}).first_trigger_text("Gadget")
+        first_trigger_text(Cards({"Gadget": card(written, written)}, {}), "Gadget")
 
 
 def test_setup_with_linked_exile_is_not_exported_as_plain_cards() -> None:
@@ -302,3 +303,25 @@ def test_setup_with_linked_exile_is_not_exported_as_plain_cards() -> None:
     }
     with pytest.raises(Unsupported, match="cards exiled with a permanent in setup"):
         gadget().refuse_unplaceable_setup(setup)
+
+
+def test_same_source_triggers_are_selected_by_ability_number() -> None:
+    written = ability(2, "Triggered", does("Tap"), trigger="Enters")
+    evoke = ability(1, "Triggered", does("Sacrifice"), trigger="Enters")
+    evoke["trigger_if_paid"] = "Evoke"
+    other = ability(3, "Triggered", does("Tap"), trigger="Enters")
+    oracle = (
+        "When this creature enters, tap target creature.\n"
+        "Evoke {1}\n"
+        "When this creature enters, tap each creature."
+    )
+    cards = Cards({"Gadget": card(evoke, written, other)}, {"Gadget": oracle})
+    assert trigger_selector(cards, "Gadget", 1) == ("Evoke", True)
+    assert trigger_selector(cards, "Gadget", 2) == (
+        "When this creature enters, tap target",
+        False,
+    )
+    assert trigger_selector(cards, "Gadget", 3) == (
+        "When this creature enters, tap each",
+        False,
+    )

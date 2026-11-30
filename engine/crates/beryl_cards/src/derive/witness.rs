@@ -14,7 +14,7 @@
 //! card with that field changed survives every scenario.
 
 use beryl_card::words::Words;
-use beryl_card::{Amount, CostAction, CostPart, CounterKind, Filter, Node, Subtype};
+use beryl_card::{Amount, Colors, CostAction, CostPart, CounterKind, Filter, Node, Subtype};
 use beryl_engine::Zone;
 use beryl_engine::card::{
     Ability, AbilityKind, Behavior, CardDef, Castings, Effect, FaceIx, Objects, Players, Rewrite,
@@ -179,29 +179,77 @@ const OWN_CREATURE: Witness = Witness {
     prelude: &[],
 };
 
-/// A casting option whose cost exiles a card from hand, as Force of Will's or an evoke cost:
-/// another blue card in hand, Timetwister. The starting hand's blue card is the creature
-/// spell player 0 casts for a counterspell to respond to, so without this a counterspell
-/// with such a cost would have no card left to exile.
-const CARD_TO_EXILE: Witness = Witness {
-    words: "with another blue card in hand",
-    mine: &[],
-    theirs: &[],
-    hand: &[props::UNTARGETED_SPELL.card],
-    theirs_graveyard: &[],
-    prelude: &[],
-};
+/// A casting option can exile a card from hand. Supply a card of the color the cost asks
+/// for, separately from the blue creature spell used to set up a response.
+const fn exile_witness(words: &'static str, hand: &'static [&'static str]) -> Witness {
+    Witness {
+        words,
+        hand,
+        mine: &[],
+        theirs: &[],
+        theirs_graveyard: &[],
+        prelude: &[],
+    }
+}
 
-/// Whether a casting option of `def` exiles a card from its caster's hand.
-fn exiles_from_hand(def: &CardDef) -> bool {
-    (def.faces.iter().flat_map(|face| face.casting)).any(|option| {
-        option.parts().iter().any(|part| {
-            matches!(
-                part,
-                CostPart::Chosen(CostAction::Exile, chosen) if chosen.zone == Zone::Hand
-            )
-        })
-    })
+static CARDS_TO_EXILE: [(Colors, Witness); 5] = [
+    (
+        Colors::WHITE,
+        exile_witness("with another white card in hand", &[props::FLIER.card]),
+    ),
+    (
+        Colors::BLUE,
+        exile_witness(
+            "with another blue card in hand",
+            &[props::UNTARGETED_SPELL.card],
+        ),
+    ),
+    (
+        Colors::BLACK,
+        exile_witness(
+            "with another black card in hand",
+            &[props::FLASH_CREATURE.card],
+        ),
+    ),
+    (
+        Colors::RED,
+        exile_witness("with another red card in hand", &[names::LIGHTNING_BOLT]),
+    ),
+    (
+        Colors::GREEN,
+        exile_witness(
+            "with another green card in hand",
+            &[props::GREEN_CREATURE.card],
+        ),
+    ),
+];
+
+fn exile_witnesses(def: &CardDef) -> impl Iterator<Item = &'static Witness> {
+    let mut colors = Colors::NONE;
+    for part in def.faces.iter().flat_map(|face| {
+        face.additional_cost
+            .iter()
+            .chain(face.casting.iter().flat_map(|option| option.parts()))
+    }) {
+        if let CostPart::Chosen(CostAction::Exile, chosen) = part
+            && chosen.zone == Zone::Hand
+        {
+            let mut named = Colors::NONE;
+            chosen.filter.walk(&mut |node| {
+                if let Node::Filter(Filter::ColorWords(word)) = node {
+                    named = named.union(word.read(&Words::NONE));
+                }
+            });
+            colors = colors.union(if named == Colors::NONE {
+                Colors::BLUE
+            } else {
+                named
+            });
+        }
+    }
+    CARDS_TO_EXILE
+        .iter()
+        .filter_map(move |(color, witness)| colors.intersects(*color).then_some(witness))
 }
 
 fn affects_own_creatures(ability: &Ability) -> bool {
@@ -309,9 +357,7 @@ pub(super) fn witnesses(def: &'static CardDef) -> Vec<&'static Witness> {
     }) {
         found.borrow_mut().push(&ATTACHED_AURA);
     }
-    if exiles_from_hand(def) {
-        found.borrow_mut().push(&CARD_TO_EXILE);
-    }
+    found.borrow_mut().extend(exile_witnesses(def));
     if abilities.clone().any(targets_a_creature_card) {
         found.borrow_mut().push(&CREATURE_CARD_IN_GRAVEYARD);
     }

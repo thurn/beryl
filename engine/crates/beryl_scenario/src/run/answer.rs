@@ -3,7 +3,7 @@
 use beryl_engine::card::{ChosenKind, ManaSet, Purpose};
 use beryl_engine::chosen::ChosenValue;
 use beryl_engine::table::{is_sacrificed, is_simple};
-use beryl_engine::{Choice, Decision, GameTable, Layout, Opt, State};
+use beryl_engine::{Choice, Decision, DecisionKind, GameTable, Layout, Opt, State};
 
 use crate::{Action, Pick};
 
@@ -118,6 +118,10 @@ pub(super) fn pick_in<L: Layout>(
                     .is_some_and(|slot| s.name(t, slot) == card)
             });
         }
+        Pick::Trigger { card, ability } if d.kind == DecisionKind::TriggerOrder => {
+            return option_index(d, |o| trigger_identity(t, s, o) == Some((card, ability)));
+        }
+        Pick::Trigger { .. } => return None,
         Pick::Band { card, first } => {
             return option_index(d, |o| {
                 matches!(o, Opt::Attack { slot, band: Some(leader) }
@@ -162,6 +166,19 @@ pub(super) fn pick_in<L: Layout>(
         }
     };
     option_index(d, |o| o == wanted)
+}
+
+/// The face and ability that define the trigger, even if its source has since changed.
+pub(crate) fn trigger_identity<L: Layout>(
+    t: &GameTable,
+    s: &State<L>,
+    option: Opt<L>,
+) -> Option<(&'static str, u8)> {
+    let Opt::Trigger(i) = option else {
+        return None;
+    };
+    let of = s.triggers().get(Into::<usize>::into(i))?.of;
+    Some((t.def(of.card).face_name(of.face), of.ability.number()))
 }
 
 /// A decision as a scenario author reads it.

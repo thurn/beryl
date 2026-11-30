@@ -38,17 +38,6 @@ EFFECT_WORDS = 3
 # "{2}, {T}: This land becomes ..." does after the cost.
 SELF_REFERENCE: re.Pattern[str] = re.compile(r" [Tt]his \w+")
 
-# The triggered abilities casting keywords give a permanent, by keyword, as the one thing each
-# does: CR 702.74a, evoke: "When this permanent enters, if its evoke cost was paid, its
-# controller sacrifices it"; CR 702.175a, offspring: "When this permanent enters, if its
-# offspring cost was paid, create a token that's a copy of it, except it's 1/1".
-KEYWORD_TRIGGERS: dict[str, str] = {"Evoke": "Sacrifice", "Offspring": "CreateCopies"}
-
-# How a triggered ability's Oracle text starts: its trigger word and the card's reference to
-# itself, which XMage's rule text writes as `{this}`.
-TRIGGER_START: re.Pattern[str] = re.compile(r"^(When|Whenever|At) (this \w+|.+?) ")
-
-
 # The bit of a Cast's `costs` for a cast with the escape an effect grants a card in a
 # graveyard: Beryl's `Castings::ESCAPE`, the last of the eight.
 ESCAPE = 1 << 7
@@ -601,41 +590,6 @@ class Cards:
             )
             for a in self.abilities(card)
         )
-
-    def first_trigger_text(self, card: str) -> str | None:
-        """Where `card` has two triggered abilities on one event, which wait together, the
-        start of XMage's text of Beryl's first of them by index, which a TriggerOrder answer
-        naming the card puts on the stack first: XMage tells the two apart by their text. None
-        where the card has no two such triggers, or where Beryl's first is the trigger a
-        casting keyword (`KEYWORD_TRIGGERS`) or prowess gives, which XMage lists first too.
-
-        Otherwise Beryl's first is the card's first written trigger, as triggers that keywords
-        give have no paragraph of their own, and XMage's rule text for it starts as its Oracle
-        text does, with the card's reference to itself written `{this}`. The text runs to the
-        word after the trigger's comma."""
-        triggers = [a for a in self.abilities(card) if a["kind"] == "Triggered"]
-        events = [a.get("trigger") for a in triggers]
-        repeated = [a for a in triggers if events.count(a.get("trigger")) > 1]
-        if not repeated:
-            return None
-        keywords = {cast(str, c["keyword"]) for c in self.casting(card)}
-        made = {KEYWORD_TRIGGERS[k] for k in keywords if k in KEYWORD_TRIGGERS}
-        does = [
-            i["kind"] for i in cast(list[Json], repeated[0].get("instructions", []))
-        ]
-        if any(p.startswith("Prowess") for p in self.oracle.get(card, "").split("\n")):
-            made.add("Modify")
-        if len(does) == 1 and does[0] in made:
-            return None
-        paragraphs = self.oracle.get(card, "").split("\n")
-        written = next((p for p in paragraphs if TRIGGER_START.match(p)), None)
-        if written is None:
-            raise Unsupported(f"ordering two triggers of {card} on one event")
-        text = TRIGGER_START.sub(r"\1 {this} ", written, count=1)
-        trigger, comma, rest = text.partition(", ")
-        if not comma:
-            raise Unsupported(f"ordering two triggers of {card} on one event")
-        return f"{trigger}, {rest.split(' ')[0]}"
 
 
 def named_cards(entries: Iterable[Json]) -> list[str]:

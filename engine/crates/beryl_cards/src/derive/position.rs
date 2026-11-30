@@ -1,9 +1,12 @@
 //! The positions generated scenarios start from: basic lands, the designated props and the
 //! card, which the position holds only where the card starts.
 
+use std::cell::Cell;
+
+use beryl_card::{Amount, CastingOption, LibraryOrder, LibraryRest};
 use beryl_engine::card::{
-    Ability, AbilityKind, CardDef, Cost, Face, FaceIx, ManaColor, Players, Rewrite, Supertypes,
-    TriggerEvent, Types,
+    Ability, AbilityKind, Behavior, CardDef, Cost, Effect, Face, FaceIx, ManaColor, Players,
+    Rewrite, Supertypes, TriggerEvent, Types,
 };
 use beryl_engine::state::CounterKind;
 use beryl_engine::{TurnStep, Zone};
@@ -72,6 +75,43 @@ const LIBRARY: &[&str] = &[
     props::INSTANT.card,
     props::SORCERY.card,
 ];
+
+/// If offspring makes an enters trigger look twice, keep both looks above the cards
+/// the first look puts on the bottom at random. Each oracle randomizes independently.
+fn library_for(def: &CardDef, library: &'static [&'static str]) -> &'static [&'static str] {
+    let needed = Cell::new(library.len());
+    for face in def.faces.iter().filter(|face| {
+        face.casting
+            .iter()
+            .any(|option| matches!(option, CastingOption::Offspring(_)))
+    }) {
+        for ability in face.abilities.iter().filter(|ability| {
+            ability
+                .trigger()
+                .is_some_and(|trigger| matches!(trigger.event, TriggerEvent::Enters))
+        }) {
+            if let Behavior::Data(effect) = ability.body() {
+                effect.any(&|instruction| {
+                    if let Effect::Dig {
+                        look: Amount::Fixed(look),
+                        rest: LibraryRest::Bottom(LibraryOrder::Random),
+                        ..
+                    } = *instruction
+                    {
+                        needed.set(needed.get().max(2 * usize::from(look)));
+                    }
+                    false
+                });
+            }
+        }
+    }
+    if needed.get() == library.len() {
+        return library;
+    }
+    let mut padded = library.to_vec();
+    padded.resize(needed.get(), names::ISLAND);
+    leak(padded)
+}
 
 /// The basic lands a mana source of the card's pays beside, one at a time: whichever its
 /// owner taps, the card pays the rest.
@@ -255,6 +295,7 @@ pub(super) fn start(def: &'static CardDef, place: Place, witness: Option<&Witnes
         Place::Exile => {}
     }
     let library = leak(without(LIBRARY, card));
+    let own_library = library_for(def, library);
     let early = early(def, place);
     // XMage untaps the permanents of the player active as a scenario starts, so in the
     // opponent's turn theirs start untapped.
@@ -292,7 +333,7 @@ pub(super) fn start(def: &'static CardDef, place: Place, witness: Option<&Witnes
             exile,
             sideboard: &[],
             companion: None,
-            library,
+            library: own_library,
         },
         PlayerSetup {
             life: 20,

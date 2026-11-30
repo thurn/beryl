@@ -33,6 +33,7 @@ from .card_facts import (
     named_cards,
     payment_position,
 )
+from .trigger_facts import THIS_TRIGGER, trigger_selector
 
 HARNESS: Path = paths.TOOLS / "oracles" / "BerylForgeHarness.java"
 HARNESS_CLASS = "beryl.BerylForgeHarness"
@@ -333,6 +334,17 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
             raise Unsupported("a choice of the cards an exile cost takes")
         if action["kind"] == "ChooseUpTo" and pick["pick"] == "Cast":
             raise Unsupported("casting while searching a library")
+        if action["kind"] == "TriggerOrder" and pick["pick"] == "Trigger":
+            card = cast(str, pick["card"])
+            selector, keyword = trigger_selector(
+                cards, card, cast(int, pick["ability"])
+            )
+            pick = dict(pick)
+            if keyword:
+                pick["keyword"] = selector
+            else:
+                pick["text"] = selector
+                pick["named_text"] = THIS_TRIGGER.sub(rf"\1 {card} ", selector)
         if action["kind"] == "CastOffer" and pick["pick"] == "Cast":
             card = cast(str, pick["card"])
             if pick["face"] != 0:
@@ -442,15 +454,17 @@ def advance_to_snapshot(
     return advance_step(position)
 
 
-def record_escape_payment(
+def record_exile_payment(
     spell: JsonObject | None, answer: JsonObject, purpose: object
 ) -> bool:
-    """Attach graveyard picks to the cast, since Forge collects them during payment."""
+    """Attach the exile picks to the cast, since Forge collects them during payment."""
     if (
         spell is None
         or answer.get("action") != "Answer"
         or answer["player"] != spell["player"]
         or purpose not in ("delve", "exile-cost")
+        or purpose == "delve"
+        and spell.get("cost") != "Escape"
     ):
         return False
     pick = cast(JsonObject, answer["pick"])
@@ -458,7 +472,7 @@ def record_escape_payment(
         picks = cast(list[JsonObject], spell.setdefault(str(purpose), []))
         picks.append(pick)
     elif purpose != "delve" or pick["pick"] != "Done":
-        raise Unsupported("an escape payment with a pick other than a card")
+        raise Unsupported("an exile payment with a pick other than a card")
     return True
 
 
@@ -506,7 +520,7 @@ def export(
             ]
             setup = cast(JsonObject, entry["setup"])
             snapshot_advance = advance_to_snapshot(setup, actions, trace, snapshot)
-            escape_cast: JsonObject | None = None
+            exile_cast: JsonObject | None = None
             for i, action in enumerate(actions):
                 position = trace[i] if i < len(trace) else {}
                 if 0 < i < len(trace) and actions[i - 1].get("kind") == "Target":
@@ -518,7 +532,7 @@ def export(
                 for forced in cast(list[JsonObject], position.get("forced", [])):
                     purpose = forced.get("purpose")
                     answer = as_their_own(forced, forced.get("decides_for"))
-                    if record_escape_payment(escape_cast, answer, purpose):
+                    if record_exile_payment(exile_cast, answer, purpose):
                         continue
                     pick = cast(JsonObject, forced["pick"]).get("pick")
                     # Forge already attacks the opponent by default. An AttackTarget can
@@ -537,7 +551,7 @@ def export(
                     ):
                         steps.append(cast(JsonObject, step(answer, described, purpose)))
                 if position.get("kind") == "Priority":
-                    escape_cast = None
+                    exile_cast = None
                 flashback = cast(list[str], position.get("flashback", []))
                 if (
                     action["action"] == "Cast"
@@ -547,7 +561,7 @@ def export(
                     # The harness finds Forge's flashback spell but fails to play it.
                     raise Unsupported("casting a spell with flashback")
                 purpose = position.get("purpose")
-                if record_escape_payment(escape_cast, action, purpose):
+                if record_exile_payment(exile_cast, action, purpose):
                     continue
                 if (
                     action["action"] == "Answer"
@@ -615,7 +629,8 @@ def export(
                             raise Unsupported(
                                 "escape that needs a card another cost puts in the graveyard"
                             )
-                        escape_cast = converted
+                    if converted.get("cost") in ("Escape", "Evoke"):
+                        exile_cast = converted
                     tapped = taps(action, actions, trace, i, described, lands)
                     if tapped:
                         destination = (

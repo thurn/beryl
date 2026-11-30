@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 from .card_facts import Json, Unsupported
+from .trigger_facts import THIS_TRIGGER, first_trigger_text, trigger_selector
 from .xmage_java import (
     ANOTHER_CARD,
     CHOICE_KINDS,
@@ -161,9 +162,19 @@ def queue_answer(
         "DamageDivision",
     ):
         exporter.combat.answer(exporter, action, p)
-    elif kind == "TriggerOrder" and card and exporter.cards.first_trigger_text(card):
-        text = java_string(cast(str, exporter.cards.first_trigger_text(card)))
-        exporter.emit(f"setChoice({who}, {text});")
+    elif kind == "TriggerOrder" and what == "Trigger" and card:
+        selector, keyword = trigger_selector(
+            exporter.cards, card, cast(int, pick["ability"])
+        )
+        if keyword:
+            text = f"beryl-trigger\t{card}\tpaid\tits {selector.lower()} cost was paid"
+        else:
+            prefix = THIS_TRIGGER.sub(r"\1 {this} ", selector)
+            text = f"beryl-trigger\t{card}\ttext\t{prefix}"
+        exporter.emit(f"setChoice({who}, {java_string(text)});")
+    elif kind == "TriggerOrder" and card:
+        text = first_trigger_text(exporter.cards, card) or p.object_name(card)
+        exporter.emit(f"setChoice({who}, {java_string(text)});")
     elif action.get("purpose", p.purpose) == "card-name":
         # XMage asks for a name (`ChooseACardNameEffect`); Beryl numbers the game's names.
         exporter.emit(f"setChoice({who}, {java_string(card or ANOTHER_CARD)});")

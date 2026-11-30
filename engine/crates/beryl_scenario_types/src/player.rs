@@ -3,8 +3,8 @@
 //! an `Action::answer(..)` or an `Action::assert(Assertion::..)` struct literal.
 
 use beryl_card::{
-    Castings, Colors, CounterKind, DecisionKind, FaceIx, ManaColor, Seat, Subtype, TextWord,
-    TurnStep, Zone,
+    Castings, Colors, CounterKind, DecisionKind, FaceIx, ManaColor, ObjectAbility, Seat, Subtype,
+    TextWord, TurnStep, Zone,
 };
 
 use crate::{Action, Assertion, Ending, Pick};
@@ -108,7 +108,7 @@ impl Player {
         Action::Activate {
             player: self.0,
             card,
-            ability: crate::ObjectAbility::Lent(row, k),
+            ability: ObjectAbility::Lent(row, k),
         }
     }
 

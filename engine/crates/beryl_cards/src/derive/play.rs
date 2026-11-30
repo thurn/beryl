@@ -9,7 +9,7 @@ use beryl_engine::card::{
 
 use beryl_card::{Players, Seat};
 use beryl_engine::{Decision, DecisionKind, Opt, Outcome, Step, TurnStep, Zone};
-use beryl_scenario::{Action, Assertion, Ending, Live, P0, Scenario};
+use beryl_scenario::{Action, Assertion, Ending, Live, P0, Pick, Scenario};
 
 use super::position::{LAST_TURN, Place, TURN};
 use crate::generate::unambiguous;
@@ -52,9 +52,8 @@ pub(super) struct Run {
     /// Whether the card did anything: it was played or activated, something of its or its
     /// tokens' went on the stack, or, as mana, it was tapped.
     pub(super) touched: bool,
-    /// Whether a question followed an order of the card's own triggers that a pick could name
-    /// only by the card: the oracles may put them on the stack either way, and then ask that
-    /// question of another trigger.
+    /// Whether a question followed an order of triggers that had the same source name and
+    /// ability identity, so an oracle might put a different copy on top.
     pub(super) unordered: bool,
     /// A recipe could not take its prescribed action in this branch.
     pub(super) unavailable: bool,
@@ -312,6 +311,9 @@ pub(super) struct Walk {
     live: Live,
     run: Run,
     next: usize,
+    // Choosing a trigger can change which effect asks the next question. Explore
+    // the answers separately for each distinct order.
+    trigger_order: Vec<(&'static str, u8)>,
 }
 
 impl Walk {
@@ -332,6 +334,7 @@ impl Walk {
                 unavailable: false,
             },
             next: 0,
+            trigger_order: Vec::new(),
         })
     }
 
@@ -511,8 +514,7 @@ pub(super) fn walk(
         } else {
             let mut picks = unambiguous(&walk.live, &d, true);
             if picks.is_empty() && d.kind == DecisionKind::TriggerOrder {
-                // Two triggers of the card's own: a pick names the first by its ability's
-                // index, as the hand-written scenarios answer it.
+                // Copies of the same named trigger may still be indistinguishable.
                 picks.extend(walk.live.picks(&d).first().map(|&(_, action)| action));
                 ordered_by_name = true;
             } else if ordered_by_name {
@@ -521,7 +523,7 @@ pub(super) fn walk(
             if picks.is_empty() {
                 return Err(format!("no scripted answer to a {:?} decision", d.kind));
             }
-            let question = format!("{:?} {picks:?}", d.kind);
+            let question = format!("{:?} {:?} {picks:?}", walk.trigger_order, d.kind);
             let answer = first.take().unwrap_or_else(|| {
                 for other in 1..picks.len() {
                     if taken.insert((question.clone(), other)) {
@@ -535,6 +537,13 @@ pub(super) fn walk(
                 .get(answer)
                 .ok_or_else(|| format!("no answer {answer} to a {:?} decision", d.kind))?
         };
+        if let Action::Answer {
+            pick: Pick::Trigger { card, ability },
+            ..
+        } = action
+        {
+            walk.trigger_order.push((card, ability));
+        }
         if act(&mut walk.live, &mut walk.run.actions, action)? {
             break;
         }

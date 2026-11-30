@@ -10,6 +10,7 @@ use beryl_engine::{Choice, Decision, DecisionKind, GameTable, Layout, Opt, Seat,
 
 use std::fmt::Write;
 
+use crate::run::answer::trigger_identity;
 use crate::{Action, Permanent, Pick, Scenario};
 
 /// The action that takes candidate `c` of `d` in a scenario, where the scenario vocabulary
@@ -88,9 +89,25 @@ pub(crate) fn pick<L: Layout>(
         .object(c)
         .or_else(|| d.candidates.option(c)?.object_named(s));
     if let Some(slot) = named {
-        return Some(Pick::Card {
-            card: s.name(t, slot),
-        });
+        let card = s.name(t, slot);
+        if let Some(identity) = d
+            .candidates
+            .option(c)
+            .and_then(|o| trigger_identity(t, s, o))
+            && (0..d.len() as u16).map(Choice).any(|other| {
+                let Some(option) = d.candidates.option(other) else {
+                    return false;
+                };
+                trigger_identity(t, s, option).is_some_and(|other| other != identity)
+                    && option
+                        .object_named(s)
+                        .is_some_and(|slot| s.name(t, slot) == card)
+            })
+        {
+            let (card, ability) = identity;
+            return Some(Pick::Trigger { card, ability });
+        }
+        return Some(Pick::Card { card });
     }
     Some(match d.candidates.option(c)? {
         Opt::Pass => Pick::Pass,
@@ -216,6 +233,11 @@ pub fn source(action: &Action) -> String {
             "Action::choose({}, DecisionKind::{kind:?}, {card:?})",
             seat(player)
         ),
+        Action::Answer {
+            player,
+            pick: Pick::Trigger { card, ability },
+            ..
+        } => format!("Action::order_trigger({}, {card:?}, {ability})", seat(player)),
         Action::Answer {
             player,
             kind,

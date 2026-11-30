@@ -113,17 +113,6 @@ const UNREACHED: &[(&str, &str)] = &[
         "generated scenarios stop before combat, so they never declare blockers; the card's \
          hand-written scenario exercises it",
     ),
-    (
-        "Thundertrap Trainer: ability 0 (Triggered)",
-        "offspring's trigger goes on the stack with the card's own enters trigger, an order a \
-         script names only by the card, and the look that follows asks a question the oracles \
-         may ask of either trigger",
-    ),
-    (
-        "Thundertrap Trainer: casting option 0 (Offspring(ManaCost { generic: 4, symbols: [0, \
-         0, 0, 0, 0, 0], x: 0 }))",
-        "as offspring's trigger",
-    ),
 ];
 
 /// `check` of each card's generated scenarios, the cards shared among threads: the failures,

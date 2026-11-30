@@ -228,6 +228,10 @@ enum PickDef {
     Card {
         card: &'static str,
     },
+    Trigger {
+        card: &'static str,
+        ability: u8,
+    },
     Band {
         card: &'static str,
         first: Option<&'static str>,

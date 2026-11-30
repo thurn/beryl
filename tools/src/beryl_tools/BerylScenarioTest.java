@@ -8,6 +8,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -336,8 +337,25 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
          */
         @Override
         public TriggeredAbility chooseTriggeredAbility(List<TriggeredAbility> abilities, Game game) {
+            List<String> choices = getChoices();
+            String choice = choices.isEmpty() ? "" : choices.get(0);
+            if (choice.startsWith("beryl-trigger\t")) {
+                String[] selector = choice.split("\t", 4);
+                String expected = selector[3].toLowerCase(Locale.ROOT);
+                List<TriggeredAbility> matches = abilities.stream().filter(ability -> {
+                    MageObject source = ability.getSourceObject(game);
+                    if (source == null || !source.getName().equals(selector[1])) {
+                        return false;
+                    }
+                    String rule = ability.toString().toLowerCase(Locale.ROOT);
+                    return selector[2].equals("paid") ? rule.contains(expected) : rule.startsWith(expected);
+                }).collect(Collectors.toList());
+                Assert.assertEquals("Expected one trigger matching " + choice + " among " + abilities,
+                        1, matches.size());
+                choices.remove(0);
+                return matches.get(0);
+            }
             if (!abilities.isEmpty() && abilities.stream().allMatch(ProwessAbility.class::isInstance)) {
-                String choice = getChoices().isEmpty() ? "" : getChoices().get(0);
                 boolean namesTrigger = !choice.isEmpty() && abilities.stream().anyMatch(ability ->
                         ability.toString().startsWith(choice)
                                 || ability.getSourceObject(game).getName().startsWith(choice));

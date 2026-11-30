@@ -11,7 +11,50 @@ use beryl_engine::{
     ZoneKey, view,
 };
 use beryl_scenario::prelude::{ME, P0, P1, Resolve, THEM, TurnStep, advance_to, stack};
-use beryl_scenario::{DecisionVisitor, Scenario, visit_with_layout};
+use beryl_scenario::{Action, DecisionVisitor, Pick, Scenario, visit_with_layout};
+
+#[test]
+fn generated_evoke_scenarios_answer_the_enters_trigger_in_both_orders() {
+    let card = CARDS.get(names::SUBTLETY).expect("Subtlety is implemented");
+    let generated = beryl_cards::derive::for_card(card);
+    assert!(generated.failures.is_empty(), "{:?}", generated.failures);
+
+    for ability in [0, 1] {
+        assert!(
+            generated.scenarios.iter().any(|scenario| {
+                let ordered = scenario.actions.iter().position(|action| {
+                    matches!(
+                        action,
+                        Action::Answer {
+                            pick: Pick::Trigger { card: names::SUBTLETY, ability: chosen },
+                            ..
+                        } if *chosen == ability
+                    )
+                });
+                let Some(ordered) = ordered else {
+                    return false;
+                };
+                if !scenario.actions[ordered + 1..].iter().any(|action| {
+                    matches!(
+                        action,
+                        Action::Answer {
+                            kind: DecisionKind::YesNo,
+                            ..
+                        }
+                    )
+                }) {
+                    return false;
+                }
+                let mut actions = scenario.actions.to_vec();
+                actions.push(ME.has(Zone::Graveyard, names::SUBTLETY, 1));
+                actions.push(ME.has(Zone::Exile, Prop::UntargetedSpell, 1));
+                actions.push(ME.library_top(&[Prop::Vanilla]));
+                beryl_scenario::run(&CARDS, &scenario.actions(Vec::leak(actions))).is_ok()
+            }),
+            "no evoked Subtlety scenario with ability {ability} stacked first"
+        );
+    }
+}
 
 /// Every decision the scenarios reach, with the state it is asked in. For a question a
 /// resolving spell or ability asks, the state includes the effects resolved so far.

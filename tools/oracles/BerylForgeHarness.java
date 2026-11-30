@@ -69,6 +69,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Predicate;
 import java.util.Map;
 import java.util.Random;
@@ -229,9 +230,9 @@ public final class BerylForgeHarness {
         String keywordCost;
         // The mana sources Beryl tapped to pay for the spell or ability being played, by name.
         JsonArray taps;
-        EscapePayment escapePayment;
+        ExilePayment exilePayment;
 
-        record EscapePayment(JsonArray delve, ArrayDeque<JsonObject> exile) {}
+        record ExilePayment(JsonArray delve, ArrayDeque<JsonObject> exile) {}
 
         Run(JsonObject scenario) {
             this.scenario = scenario;
@@ -771,16 +772,19 @@ public final class BerylForgeHarness {
             chosen.setActivatingPlayer(player);
             Integer divided = step.has("divided") ? step.get("divided").getAsInt() : null;
             prepare(player, chosen, divided);
-            if (escape && step.has("exile-cost")) {
+            if (step.has("exile-cost")) {
+                ZoneType from = escape ? ZoneType.Graveyard : ZoneType.Hand;
                 ArrayDeque<JsonObject> picks = new ArrayDeque<>();
                 step.getAsJsonArray("exile-cost").forEach(pick -> picks.add(pick.getAsJsonObject()));
                 Cost payment = chosen.getPayCosts().copy();
                 payment.getCostParts().replaceAll(part -> part instanceof CostExile exile
-                        && exile.getFrom().equals(List.of(ZoneType.Graveyard)) && exile.zoneRestriction == 1
-                        ? new ScriptedGraveyardExile(exile, picks) : part);
+                        && exile.getFrom().equals(List.of(from)) && exile.zoneRestriction == 1
+                        ? new ScriptedExile(exile, from, picks) : part);
                 chosen.setPayCosts(payment);
-                JsonArray delve = step.has("delve") ? step.getAsJsonArray("delve") : new JsonArray();
-                escapePayment = new EscapePayment(delve, picks);
+                JsonArray delve = escape
+                        ? step.has("delve") ? step.getAsJsonArray("delve") : new JsonArray()
+                        : null;
+                exilePayment = new ExilePayment(delve, picks);
             }
             return chosen;
         }
@@ -796,20 +800,22 @@ public final class BerylForgeHarness {
         }
 
         /**
-         * Forge's AI chooses all cost cards before paying mana. Replay the scripted graveyard
-         * picks when this cost is paid, after Forge has exiled the cards used for delve.
+         * Forge's AI chooses all cost cards before paying mana. Replay the scripted picks
+         * when this cost is paid, after any cards used for delve have been exiled.
          */
-        private final class ScriptedGraveyardExile extends CostExile {
+        private final class ScriptedExile extends CostExile {
             private final ArrayDeque<JsonObject> picks;
+            private final ZoneType from;
 
-            ScriptedGraveyardExile(CostExile cost, ArrayDeque<JsonObject> picks) {
-                super(cost.getAmount(), cost.getType(), cost.getTypeDescription(), ZoneType.Graveyard);
+            ScriptedExile(CostExile cost, ZoneType from, ArrayDeque<JsonObject> picks) {
+                super(cost.getAmount(), cost.getType(), cost.getTypeDescription(), from);
+                this.from = from;
                 this.picks = picks;
             }
 
             @Override
             public boolean payAsDecided(Player payer, PaymentDecision decision, SpellAbility ability, boolean effect) {
-                CardCollection candidates = CardLists.getValidCards(payer.getCardsIn(ZoneType.Graveyard),
+                CardCollection candidates = CardLists.getValidCards(payer.getCardsIn(from),
                         getType().split(";"), payer, ability.getHostCard(), ability);
                 candidates = CardLists.filter(candidates, CardPredicates.canExiledBy(ability, effect));
                 CardCollection chosen = new CardCollection();
@@ -1426,11 +1432,11 @@ public final class BerylForgeHarness {
             try {
                 floatTaps(sa);
                 played = ComputerUtil.handlePlayingSpellAbility(player, sa, null);
-                if (played && run.escapePayment != null && !run.escapePayment.exile().isEmpty()) {
-                    throw new StepFailed("unused graveyard picks for " + sa);
+                if (played && run.exilePayment != null && !run.exilePayment.exile().isEmpty()) {
+                    throw new StepFailed("unused exile picks for " + sa);
                 }
             } finally {
-                run.escapePayment = null;
+                run.exilePayment = null;
             }
             if (!played) {
                 throw new StepFailed("Forge did not play " + sa + " (stack " + before + ")");
@@ -1955,8 +1961,8 @@ public final class BerylForgeHarness {
          */
         @Override
         public CardCollectionView chooseCardsToDelve(int genericAmount, CardCollection grave) {
-            if (run.escapePayment != null) {
-                JsonArray delve = run.escapePayment.delve();
+            if (run.exilePayment != null && run.exilePayment.delve() != null) {
+                JsonArray delve = run.exilePayment.delve();
                 if (delve.size() > genericAmount) {
                     throw new StepFailed("too many scripted delve cards for " + genericAmount + " generic mana");
                 }
@@ -2276,21 +2282,12 @@ public final class BerylForgeHarness {
         }
 
         @Override
-        public List<SpellAbility> orderSimultaneousSa(List<SpellAbility> sas) {
-            if (sas.size() > 1) {
-                // Beryl names the first trigger by its source; these share one, so Forge's order
-                // stands. Forge orders them all at once where Beryl asks once for each trigger
-                // but the last.
-                for (int i = 1; i < sas.size(); i++) {
-                    run.take(player, Set.of("TriggerOrder"), "order " + sas);
-                }
-            }
-            return super.orderSimultaneousSa(sas);
-        }
-
-        @Override
         public void orderAndPlaySimultaneousSa(List<SpellAbility> sas) {
-            for (SpellAbility sa : orderSimultaneousSa(sas)) {
+            List<SpellAbility> remaining = new ArrayList<>(super.orderSimultaneousSa(sas));
+            while (!remaining.isEmpty()) {
+                // Beryl chooses the next trigger and then its targets before ordering
+                // the rest. Put each trigger on the stack before taking another choice.
+                SpellAbility sa = remaining.remove(nextTrigger(remaining));
                 if (sa.isTrigger() && !sa.isCopied() && scriptedTargets(sa)) {
                     run.checkAsserts();
                     run.mode = Run.Mode.PLAY;
@@ -2315,6 +2312,36 @@ public final class BerylForgeHarness {
                     super.orderAndPlaySimultaneousSa(List.of(sa));
                 }
             }
+        }
+
+        int nextTrigger(List<SpellAbility> remaining) {
+            if (remaining.size() == 1) {
+                return 0;
+            }
+            JsonObject pick = run.take(player, Set.of("TriggerOrder"), "order " + remaining);
+            if (pick == null || !pick.get("pick").getAsString().equals("Trigger")) {
+                return 0; // Legacy answers by card name keep Forge's order.
+            }
+            String card = pick.get("card").getAsString();
+            List<SpellAbility> matches = remaining.stream()
+                    .filter(sa -> sa.isTrigger() && Run.named(sa.getHostCard(), card))
+                    .filter(sa -> {
+                        var trigger = sa.getTrigger();
+                        if (pick.has("keyword")) {
+                            return trigger.getKeyword() != null
+                                    && trigger.getKeyword().getKeyword().name()
+                                            .equalsIgnoreCase(pick.get("keyword").getAsString());
+                        }
+                        String text = pick.get("text").getAsString().toLowerCase(Locale.ROOT);
+                        String namedText = pick.get("named_text").getAsString().toLowerCase(Locale.ROOT);
+                        String description = trigger.toString().toLowerCase(Locale.ROOT);
+                        return description.startsWith(text) || description.startsWith(namedText);
+                    })
+                    .toList();
+            if (matches.size() != 1) {
+                throw new StepFailed("Expected one trigger matching " + pick + " among " + remaining);
+            }
+            return remaining.indexOf(matches.get(0));
         }
 
         boolean scriptedTargets(SpellAbility sa) {

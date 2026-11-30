@@ -252,7 +252,7 @@ impl Generator<'_> {
                 pending.extend(branches.into_iter().map(|(w, answer)| (w, Some(answer))));
             }
             // A block among several attackers, which neither oracle's exporter can say,
-            // leaves the run out, as does a question after triggers ordered by name.
+            // leaves the run out, as does a question after indistinguishable triggers.
             let block = |a: &Action| matches!(a, Action::Answer { kind, .. } if *kind == DecisionKind::BlockTarget);
             if run.unavailable || run.unordered || run.actions.iter().any(block) {
                 continue;

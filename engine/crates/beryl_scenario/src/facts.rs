@@ -9,8 +9,8 @@ use std::fmt::Debug;
 
 use beryl_card::definition::Shape as CardShape;
 use beryl_card::{
-    Ability, AbilityKind, Amount, BasicLandTypes, Behavior, CardDef, CastingOption, Cost,
-    CostAction, CostPart, Effect, Face, FaceIx, ManaColor, ManaCost, ManaSet, Measure,
+    Ability, AbilityKind, Amount, BasicLandTypes, Behavior, CardDef, CastingOption, Condition,
+    Cost, CostAction, CostPart, Effect, Face, FaceIx, ManaColor, ManaCost, ManaSet, Measure,
     Modification, Objects, Players, Taken, TargetSpec, Words,
 };
 use beryl_engine::CardTable;
@@ -71,6 +71,9 @@ pub struct AbilityFacts {
     /// A triggered ability's event.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trigger: Option<String>,
+    /// A cast option that must have been paid for this trigger to fire.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trigger_if_paid: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub targets: Vec<TargetFacts>,
     /// Its effect data's instructions, in the order written.
@@ -261,7 +264,7 @@ fn action_card(action: &Action) -> Option<&'static str> {
         | Action::Activate { card, .. }
         | Action::TurnFaceUp { card, .. }
         | Action::Answer {
-            pick: Pick::Cast { card, .. },
+            pick: Pick::Cast { card, .. } | Pick::Trigger { card, .. },
             ..
         } => Some(card),
         _ => None,
@@ -350,6 +353,10 @@ fn ability_facts(index: String, ability: &Ability) -> AbilityFacts {
         conditional: ability.only_if_you_control().is_some(),
         restricted: ability.spend().is_some(),
         trigger: ability.trigger().map(|trigger| variant(&trigger.event)),
+        trigger_if_paid: match ability.condition() {
+            Some(Condition::Paid(kind)) if ability.trigger().is_some() => Some(format!("{kind:?}")),
+            _ => None,
+        },
         targets: ability.targets().iter().map(target_facts).collect(),
         instructions,
         custom,
