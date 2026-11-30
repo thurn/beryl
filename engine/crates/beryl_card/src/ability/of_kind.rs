@@ -22,6 +22,8 @@ pub struct DeckCondition {
 #[derive(Clone, Copy, Debug)]
 pub(super) enum OfKind {
     None,
+    /// Activated abilities: the cycling keyword, including typecycling.
+    Cycling,
     /// Triggered abilities: what they trigger on.
     Trigger(&'static Trigger),
     /// Static abilities: the continuous effect they generate on the battlefield.
@@ -58,6 +60,7 @@ impl OfKind {
         match self {
             OfKind::Mana(filter, spend) => (filter, spend),
             OfKind::None
+            | OfKind::Cycling
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
             | OfKind::Replacement(_)
@@ -109,6 +112,7 @@ impl Ability {
         match self.of_kind {
             OfKind::Companion(condition) => Some(condition),
             OfKind::None
+            | OfKind::Cycling
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
             | OfKind::CastWhileSearching
@@ -141,6 +145,7 @@ impl Ability {
             OfKind::CastFromGraveyard(spells) => Some(spells),
             OfKind::BandsWithOther(_)
             | OfKind::None
+            | OfKind::Cycling
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
             | OfKind::CastWhileSearching
@@ -181,6 +186,7 @@ impl Ability {
         match self.of_kind {
             OfKind::BandsWithOther(quality) => Some(quality),
             OfKind::None
+            | OfKind::Cycling
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
             | OfKind::CastWhileSearching
@@ -253,6 +259,7 @@ impl Ability {
         match self.of_kind {
             OfKind::Trigger(trigger) => Some(trigger),
             OfKind::None
+            | OfKind::Cycling
             | OfKind::Layer(_)
             | OfKind::Replacement(_)
             | OfKind::ManaChange(_)
@@ -271,6 +278,7 @@ impl Ability {
         match self.of_kind {
             OfKind::Replacement(replacement) => Some(replacement),
             OfKind::None
+            | OfKind::Cycling
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
             | OfKind::ManaChange(_)
@@ -289,6 +297,7 @@ impl Ability {
         match self.of_kind {
             OfKind::ManaChange(change) => Some(change),
             OfKind::None
+            | OfKind::Cycling
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
             | OfKind::Replacement(_)
@@ -307,6 +316,7 @@ impl Ability {
         match self.of_kind {
             OfKind::Layer(layer) => Some(layer),
             OfKind::None
+            | OfKind::Cycling
             | OfKind::Trigger(_)
             | OfKind::Replacement(_)
             | OfKind::ManaChange(_)

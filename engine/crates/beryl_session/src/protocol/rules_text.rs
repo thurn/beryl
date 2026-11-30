@@ -335,4 +335,21 @@ mod tests {
             0
         );
     }
+
+    #[test]
+    fn typecycling_reminder_identifies_the_activated_paragraph() {
+        use beryl_card::effect::build::typecycling_search;
+        use beryl_card::{Ability, Filter, ManaCost, Subtype};
+
+        const ABILITY: Ability = Ability::typecycling(
+            ManaCost::generic(1),
+            &typecycling_search(Filter::Subtype(Subtype::Swamp)),
+        );
+        let text = format!(
+            "This land enters tapped.\n{}\n{{T}}: Add {{B}}.",
+            render_ability(&ABILITY)
+        );
+        assert_eq!(paragraphs(&text, at(AbilityClass::Activated)), 2);
+        assert_eq!(paragraphs(&text, at(AbilityClass::Static)), 1);
+    }
 }

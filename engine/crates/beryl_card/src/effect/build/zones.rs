@@ -201,6 +201,62 @@ pub const fn search(player: Players, filter: Filter, found: Found) -> Effect {
     }
 }
 
+/// The search made by a typecycling ability. The ability borrows the effect so it can
+/// use the same instructions as any other library search.
+pub struct TypecyclingSearch(pub(crate) Effect);
+
+/// Search your library for a card of the given type, reveal it, put it into your hand,
+/// then shuffle. Pass a subtype, a single card type or supertype, or a conjunction of
+/// these in the order they appear in the keyword (for example, basic then land).
+///
+/// The rule ([CR 702.29e]): "This type is usually a subtype (as in 'mountaincycling') but can be any
+/// card type, subtype, supertype, or combination thereof (as in 'basic landcycling')."
+///
+/// [CR 702.29e]: https://yawgatog.com/resources/magic-rules/#R70229e
+pub const fn typecycling_search(filter: Filter) -> TypecyclingSearch {
+    assert!(
+        is_typecycling_type(filter),
+        "typecycling searches for a type"
+    );
+    TypecyclingSearch(search(Players::You, filter, Found::RevealToHand))
+}
+
+pub(crate) const fn is_typecycling_type(filter: Filter) -> bool {
+    match filter {
+        Filter::SubtypeWord(_) => true,
+        Filter::Types(types) => types.0.is_power_of_two(),
+        Filter::Supertypes(types) => types.0.is_power_of_two(),
+        Filter::All(parts) => {
+            let mut i = 0;
+            while i < parts.len() {
+                if !is_typecycling_type(parts[i]) {
+                    return false;
+                }
+                i += 1;
+            }
+            i != 0
+        }
+        Filter::Any
+        | Filter::Keywords(_)
+        | Filter::ColorWords(_)
+        | Filter::Whose(_)
+        | Filter::Owned(_)
+        | Filter::Tapped
+        | Filter::AttackedThisTurn
+        | Filter::WithCounter(_)
+        | Filter::Token
+        | Filter::Named(_)
+        | Filter::ManaValueAtMost(_)
+        | Filter::PowerAtMost(_)
+        | Filter::ManaValueAtMostX
+        | Filter::ManaValueAtMostPower
+        | Filter::Not(_)
+        | Filter::AnyOf(_)
+        | Filter::InZone(_)
+        | Filter::Attacking => false,
+    }
+}
+
 /// [`Effect::Draw`]: "[player] draws [count] cards".
 pub const fn draw(player: Players, count: u8) -> Effect {
     Effect::Draw {

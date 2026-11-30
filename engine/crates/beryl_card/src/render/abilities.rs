@@ -6,15 +6,18 @@ use super::Ctx;
 use super::designations::roman;
 use super::filters::Kind;
 use super::words::{
-    colors, keywords, list, mana_text, protection, pt_change, sentence, types, with_article,
+    capitalized, colors, keywords, list, mana_text, protection, pt_change, sentence, supertypes,
+    types, with_article,
 };
 use crate::ability::{Ability, AbilityKind, Behavior, Timing};
 use crate::continuous::{LayerSpec, Modification, Replacement, Rewrite};
 use crate::cost::{CastingKind, Cost, CostPart, ESCAPE_EXILES, Measure};
-use crate::effect::{Amount, Condition, Effect, Objects, Players};
+use crate::effect::{Amount, Condition, Effect, Objects};
+use crate::filter::Filter;
 use crate::ids::{Zone, ZoneSet};
 use crate::index::GrantIx;
 use crate::trigger::{Subject, TriggerEvent};
+use crate::words::Words;
 
 impl Ctx {
     /// One ability as its paragraph of rules text, each clause a sentence.
@@ -51,7 +54,7 @@ impl Ctx {
         if let Some(text) = self.level_symbol_paragraph(ability) {
             return text;
         }
-        if let Some(keyword) = Ctx::keyword_line(ability) {
+        if let Some(keyword) = self.keyword_line(ability, true) {
             return keyword;
         }
         if let Some(condition) = ability.companion_condition() {
@@ -180,7 +183,7 @@ impl Ctx {
     /// {3}", "Dredge 3" ([CR 702.122a](https://yawgatog.com/resources/magic-rules/#R702122a),
     /// [CR 702.29a](https://yawgatog.com/resources/magic-rules/#R70229a),
     /// [CR 702.52a](https://yawgatog.com/resources/magic-rules/#R70252a)).
-    pub(super) fn keyword_line(ability: &Ability) -> Option<String> {
+    fn keyword_line(&self, ability: &Ability, reminder: bool) -> Option<String> {
         if let Some(&Replacement {
             rewrite: Rewrite::Dredge(n),
             ..
@@ -243,15 +246,23 @@ impl Ctx {
         if equips {
             return Some(format!("Equip {}", mana_text(cost.mana)));
         }
-        let draws_one = matches!(
-            ability.body(),
-            Behavior::Data(Effect::Draw {
-                player: Players::You,
-                count: Amount::Fixed(1),
-            })
-        );
-        (cost.parts() == [CostPart::DISCARD] && draws_one)
-            .then(|| format!("Cycling {}", mana_text(cost.mana)))
+        if !ability.is_cycling() {
+            return None;
+        }
+        let mana = mana_text(cost.mana);
+        let Some(filter) = ability.typecycling_filter() else {
+            return Some(format!("Cycling {mana}"));
+        };
+        let quality = typecycling_type(filter, &self.words);
+        let name = capitalized(&quality);
+        if !reminder {
+            return Some(format!("{name}cycling {mana}"));
+        }
+        let card = with_article(&format!("{quality} card"));
+        Some(format!(
+            "{name}cycling {mana} ({mana}, Discard this card: Search your library for {card}, \
+             reveal it, put it into your hand, then shuffle.)"
+        ))
     }
 
     /// A static ability's clauses: what its continuous effect does, or the rule it changes,
@@ -483,7 +494,7 @@ impl Ctx {
     /// it.
     pub(super) fn own_ability(&mut self, ix: crate::AbilityIx) -> String {
         match self.face.and_then(|face| face.abilities.get(ix.index())) {
-            Some(ability) => match Ctx::keyword_line(ability) {
+            Some(ability) => match self.keyword_line(ability, false) {
                 Some(keyword) => super::words::uncapitalized(&keyword),
                 None => match self.enchant(ability) {
                     Some(enchant) => format!("\"{}\"", super::words::uncapitalized(&enchant)),
@@ -509,7 +520,7 @@ impl Ctx {
         if let Some(text) = self.designation_paragraph(ability) {
             return text;
         }
-        if let Some(keyword) = Ctx::keyword_line(ability) {
+        if let Some(keyword) = self.keyword_line(ability, false) {
             return super::words::uncapitalized(&keyword);
         }
         let saved = (
@@ -521,6 +532,41 @@ impl Ctx {
         let text = self.paragraph(ability);
         (self.targets, self.mentioned, self.trigger, self.ability) = saved;
         format!("\"{text}\"")
+    }
+}
+
+/// The type named in a typecycling keyword and its reminder text, in keyword order.
+/// The search reads each subtype through the same text changes ([CR 612.1]).
+///
+/// [CR 612.1]: https://yawgatog.com/resources/magic-rules/#R6121
+fn typecycling_type(filter: Filter, words: &Words) -> String {
+    match filter {
+        Filter::SubtypeWord(word) => word.read(words).name().to_owned(),
+        Filter::Types(card_type) => types(card_type).join(" "),
+        Filter::Supertypes(supertype) => supertypes(supertype).join(" "),
+        Filter::All(parts) => parts
+            .iter()
+            .map(|&part| typecycling_type(part, words))
+            .collect::<Vec<_>>()
+            .join(" "),
+        Filter::Any
+        | Filter::Keywords(_)
+        | Filter::ColorWords(_)
+        | Filter::Whose(_)
+        | Filter::Owned(_)
+        | Filter::Tapped
+        | Filter::AttackedThisTurn
+        | Filter::WithCounter(_)
+        | Filter::Token
+        | Filter::Named(_)
+        | Filter::ManaValueAtMost(_)
+        | Filter::PowerAtMost(_)
+        | Filter::ManaValueAtMostX
+        | Filter::ManaValueAtMostPower
+        | Filter::Not(_)
+        | Filter::AnyOf(_)
+        | Filter::InZone(_)
+        | Filter::Attacking => unreachable!("a typecycling filter names only types"),
     }
 }
 

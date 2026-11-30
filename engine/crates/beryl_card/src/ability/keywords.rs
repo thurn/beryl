@@ -6,18 +6,21 @@ use crate::continuous::{Duration, LayerSpec, Modification};
 use crate::cost::{CastingKind, Cost, CostPart};
 use crate::counter::CounterKind;
 use crate::effect::build::{
-    create_copy_except, exile, if_then, noncreature, permit_cast, return_to_hand, sequence,
+    TypecyclingSearch, create_copy_except, exile, if_then, is_typecycling_type, noncreature,
+    permit_cast, return_to_hand, sequence,
 };
 use crate::effect::{
-    Amount, CastTerms, Comparison, Condition, Effect, ExileMatch, LibraryPosition, Objects, Players,
+    Amount, CastTerms, Comparison, Condition, Effect, ExileMatch, Found, LibraryPosition, Objects,
+    Players,
 };
+use crate::filter::Filter;
 use crate::ids::{TurnStep, Zone, ZoneSet};
 use crate::index::{ExceptIx, SpecIx};
 use crate::mana::ManaCost;
 use crate::target::{TargetKind, TargetSpec};
 use crate::trigger::Trigger;
 
-use super::{Ability, AbilityKind, OfKind};
+use super::{Ability, AbilityKind, Behavior, OfKind, Timing};
 use crate::effect::build::nonland;
 use crate::phrases::creature_you_control;
 
@@ -93,12 +96,63 @@ impl Ability {
     /// is an activated ability that functions only while the card with cycling is in a
     /// player's hand. 'Cycling [cost]' means '[Cost], Discard this card: Draw a card.'"
     pub const fn cycling(mana: ManaCost) -> Ability {
-        Ability::activated(Cost::of(mana, &[CostPart::DISCARD]))
-            .in_zones(ZoneSet::of(Zone::Hand))
-            .effect(&Effect::Draw {
+        Self::cycling_ability(
+            mana,
+            &Effect::Draw {
                 player: Players::You,
                 count: Amount::Fixed(1),
-            })
+            },
+        )
+    }
+
+    /// “[Type]cycling [cost]” ([CR 702.29e]): pay the cost and discard this card to search
+    /// for a card of the type named by [`crate::effect::build::typecycling_search`].
+    ///
+    /// [CR 702.29e]: https://yawgatog.com/resources/magic-rules/#R70229e
+    pub const fn typecycling(mana: ManaCost, search: &'static TypecyclingSearch) -> Ability {
+        Self::cycling_ability(mana, &search.0)
+    }
+
+    const fn cycling_ability(mana: ManaCost, effect: &'static Effect) -> Ability {
+        Ability {
+            of_kind: OfKind::Cycling,
+            ..Ability::activated(Cost::of(mana, &[CostPart::DISCARD]))
+                .in_zones(ZoneSet::of(Zone::Hand))
+                .effect(effect)
+        }
+    }
+
+    /// Whether this ability is cycling, including typecycling ([CR 702.29f]):
+    /// "Typecycling abilities are cycling abilities, and typecycling costs are cycling costs."
+    ///
+    /// [CR 702.29f]: https://yawgatog.com/resources/magic-rules/#R70229f
+    pub const fn is_cycling(&self) -> bool {
+        let hand = ZoneSet::of(Zone::Hand);
+        matches!(self.of_kind, OfKind::Cycling)
+            && self.zones().includes(hand)
+            && self.zones().without(hand).is_empty()
+            && matches!(self.timing(), Timing::Instant)
+            && self.targets().is_empty()
+            && (matches!(
+                self.body(),
+                Behavior::Data(Effect::Draw {
+                    player: Players::You,
+                    count: Amount::Fixed(1),
+                })
+            ) || self.typecycling_filter().is_some())
+    }
+
+    /// The printed type of a typecycling ability that has passed [`Ability::is_cycling`].
+    pub(crate) const fn typecycling_filter(&self) -> Option<Filter> {
+        match self.body() {
+            Behavior::Data(Effect::Search {
+                player: Players::You,
+                filter,
+                count: Amount::Fixed(1),
+                found: Found::RevealToHand,
+            }) if is_typecycling_type(*filter) => Some(*filter),
+            Behavior::Data(_) | Behavior::Custom(_) => None,
+        }
     }
 
     /// Crew N (CR 702.122a), an activated ability any time its controller has priority:

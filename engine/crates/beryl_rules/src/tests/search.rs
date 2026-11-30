@@ -2,15 +2,18 @@
 
 use beryl_card::definition::Shape;
 use beryl_card::effect::build::{
-    draw, gain_life, if_then, if_you_do, may, search, sequence, shuffle, you,
+    draw, gain_life, if_then, if_you_do, may, search, sequence, shuffle, typecycling_search, you,
 };
-use beryl_card::{Ability, CardDef, Cost, Face, Filter, Found, ObjectAbility, Purpose, Types};
+use beryl_card::{
+    Ability, CardDef, Cost, Face, Filter, Found, ManaCost, ObjectAbility, Purpose, Subtype,
+    TextWord, Types, Words,
+};
 
 use super::LAND;
-use super::cast::{Game, ISLAND};
+use super::cast::{Game, ISLAND, index_of};
 use crate::ids::Slot;
 use crate::replacement::event::{Event, Reason};
-use crate::state::{Zone, ZoneKey};
+use crate::state::{Continuous, Duration, Zone, ZoneKey};
 use crate::{CardTable, Decklist, Opt, Profile, Scratch};
 
 static DEVICE: CardDef = CardDef {
@@ -45,7 +48,20 @@ static DEVICE: CardDef = CardDef {
     tokens: &[],
 };
 
-static CARDS: CardTable = CardTable::new(&[&LAND, &ISLAND, &DEVICE]);
+static CYCLER: CardDef = CardDef {
+    name: "Test Cycler",
+    faces: &[Face {
+        types: Types::ARTIFACT,
+        abilities: &[Ability::typecycling(
+            ManaCost::generic(1),
+            &typecycling_search(Filter::Subtype(Subtype::Plains)),
+        )],
+        ..Face::EMPTY
+    }],
+    ..DEVICE
+};
+
+static CARDS: CardTable = CardTable::new(&[&LAND, &ISLAND, &DEVICE, &CYCLER]);
 const DECK: &Decklist = &[
     (39, "Test Land"),
     (1, "Test Island"),
@@ -218,5 +234,151 @@ fn library_search_and_shuffle_render_their_oracle_clauses() {
         "You may shuffle.",
     ] {
         assert!(rendered.contains(expected), "{rendered}");
+    }
+}
+
+#[test]
+fn typecycling_discards_from_hand_and_searches_for_the_type_it_reads() {
+    const DECK: &Decklist = &[
+        (2, "Test Land"),
+        (1, "Test Island"),
+        (37, "Test Library Device"),
+        (2, "Test Cycler"),
+    ];
+    for changed in [false, true] {
+        let mut game = Game::with(&CARDS, DECK, Profile::EXACT);
+        game.x = Scratch::recording();
+        let source = game.give(game.me, CYCLER.name, Zone::Hand);
+        let permanent = game.give(game.me, CYCLER.name, Zone::Battlefield);
+        let ability = ObjectAbility::own(0);
+        let cycle = Opt::Activate {
+            slot: source,
+            ability,
+        };
+        assert!(index_of(&game.current(), cycle).is_none());
+        // Leave one Plains and one Island in the library so each has a distinct choice.
+        game.give(game.me, LAND.name, Zone::Battlefield);
+        let plains = game.on_top(game.me, LAND.name);
+        let island = game.on_top(game.me, ISLAND.name);
+        assert!(
+            index_of(
+                &game.current(),
+                Opt::Activate {
+                    slot: permanent,
+                    ability
+                }
+            )
+            .is_none()
+        );
+
+        let (matching, other) = if changed {
+            let change = TextWord::LandType(Subtype::Plains)
+                .to(TextWord::LandType(Subtype::Island))
+                .unwrap();
+            let card = game.s.definition(source).record(&game.t).0;
+            let effect = Continuous::Text(game.s.object_ref(source), change);
+            game.s
+                .start_effect(card, effect, Duration::Indefinite)
+                .unwrap();
+            (island, plains)
+        } else {
+            (plains, island)
+        };
+
+        game.pick(cycle);
+        assert_eq!(game.s.graveyard(game.me), &[source]);
+        assert_eq!(game.s.stack().len(), 1);
+        game.pass_both();
+        let choice = game.current();
+        assert_eq!(choice.prompt.purpose, Purpose::Search);
+        assert!(
+            index_of(&choice, Opt::Object(matching)).is_some(),
+            "changed={changed}, expected {matching:?}, excluded {other:?}: {choice:?}"
+        );
+        assert!(index_of(&choice, Opt::Object(other)).is_none());
+        assert!(index_of(&choice, Opt::Done).is_some());
+        game.pick(Opt::Object(matching));
+
+        assert_eq!(
+            game.s.zone(ZoneKey::Of(game.me, Zone::Hand)).sole(),
+            Some(matching)
+        );
+        let events: Vec<_> = game
+            .x
+            .events
+            .drain()
+            .filter(|event| matches!(event, Event::Reveal { .. } | Event::LibraryShuffled { .. }))
+            .collect();
+        assert_eq!(
+            events,
+            [
+                Event::Reveal {
+                    player: game.me,
+                    slot: matching
+                },
+                Event::LibraryShuffled { player: game.me },
+            ]
+        );
+    }
+}
+
+#[test]
+fn typecycling_and_ordinary_cycling_have_keyword_identity_and_text() {
+    use beryl_card::Supertypes;
+    use beryl_card::render::{render_ability, render_ability_read};
+
+    const SEARCH: beryl_card::Effect =
+        search(you(), Filter::Subtype(Subtype::Plains), Found::RevealToHand);
+    const CASES: &[(&beryl_card::effect::build::TypecyclingSearch, &str)] = &[
+        (
+            &typecycling_search(Filter::Subtype(Subtype::Wizard)),
+            "Wizardcycling {1}",
+        ),
+        (
+            &typecycling_search(Filter::Types(Types::ARTIFACT)),
+            "Artifactcycling {1}",
+        ),
+        (
+            &typecycling_search(Filter::All(&[
+                Filter::Supertypes(Supertypes::BASIC),
+                Filter::Types(Types::LAND),
+            ])),
+            "Basic landcycling {1}",
+        ),
+        (
+            &typecycling_search(Filter::All(&[
+                Filter::Types(Types::ARTIFACT),
+                Filter::Types(Types::LAND),
+            ])),
+            "Artifact landcycling {1}",
+        ),
+    ];
+
+    let typecycling = &CYCLER.front().abilities[0];
+    let mana = ManaCost::generic(1);
+    let cycling = Ability::cycling(mana);
+    let search = Ability::activated(Cost::of(mana, &[beryl_card::CostPart::DISCARD]))
+        .in_zones(beryl_card::ZoneSet::of(Zone::Hand))
+        .effect(&SEARCH);
+    assert!(typecycling.is_cycling());
+    assert!(cycling.is_cycling());
+    assert!(!search.is_cycling());
+    assert!(render_ability(&search).starts_with("{1}, Discard"));
+    assert_eq!(render_ability(&cycling), "Cycling {1}");
+    assert_eq!(
+        render_ability(typecycling),
+        "Plainscycling {1} ({1}, Discard this card: Search your library for a Plains card, \
+         reveal it, put it into your hand, then shuffle.)"
+    );
+    let change = TextWord::LandType(Subtype::Plains)
+        .to(TextWord::LandType(Subtype::Island))
+        .unwrap();
+    assert_eq!(
+        render_ability_read(typecycling, &Words::NONE.changing(change)),
+        "Islandcycling {1} ({1}, Discard this card: Search your library for an Island card, \
+         reveal it, put it into your hand, then shuffle.)"
+    );
+    for &(search, keyword) in CASES {
+        assert!(render_ability(&Ability::typecycling(mana, search)).starts_with(keyword));
     }
 }
