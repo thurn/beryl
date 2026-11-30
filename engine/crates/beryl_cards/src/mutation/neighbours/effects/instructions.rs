@@ -1,6 +1,6 @@
 //! The neighbouring values of a single effect instruction, with its children left alone.
 
-use beryl_card::{Condition, Effect, Filter, Regeneration};
+use beryl_card::{Condition, Effect, Regeneration};
 
 use super::super::continuous::rules;
 use super::super::operands::{
@@ -15,6 +15,7 @@ mod damage;
 mod faces;
 mod modify;
 mod phases;
+mod search;
 mod turn;
 
 /// The neighbours of the node `effect` itself, its children unchanged.
@@ -293,46 +294,7 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                 &mut add,
             );
         }
-        Effect::Wish { filter } => {
-            if filter != Filter::Any {
-                add(
-                    Kind::SearchFilter,
-                    "filter Filter::Any".to_owned(),
-                    beryl_card::prelude::wish(Filter::Any),
-                );
-            }
-        }
-        Effect::Search {
-            player,
-            filter,
-            count,
-            found,
-        } => {
-            if filter != Filter::Any {
-                add(
-                    Kind::SearchFilter,
-                    "filter Filter::Any".to_owned(),
-                    Effect::Search {
-                        player,
-                        filter: Filter::Any,
-                        count,
-                        found,
-                    },
-                );
-            }
-            for (name, count) in amounts(count) {
-                add(
-                    Kind::Amount,
-                    name,
-                    Effect::Search {
-                        player,
-                        filter,
-                        count,
-                        found,
-                    },
-                );
-            }
-        }
+        Effect::Wish { .. } | Effect::Search { .. } => search::neighbours(*effect, &mut add),
         Effect::Draw { player, count } => {
             player_count(
                 player,
