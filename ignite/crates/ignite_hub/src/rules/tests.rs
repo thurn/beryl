@@ -456,6 +456,28 @@ fn repeated_command_files_nothing_when_the_kinds_run_it_alike() {
 }
 
 #[test]
+fn repeated_command_ignores_automatic_wait_breakdowns() {
+    let mut conn = hub::open_in_memory().unwrap();
+    tickets_with_runs(&conn, 2, 2);
+    for n in 0..6 {
+        let id = format!("tsonnet{n}");
+        for _ in 0..8 {
+            record(
+                &conn,
+                &Run {
+                    verb: "wait",
+                    family: Some("test:build-queue"),
+                    ticket: Some(&id),
+                    wall_s: 600.0,
+                    ..Run::default()
+                },
+            );
+        }
+    }
+    assert!(evaluate(&mut conn, now()).filed.is_empty());
+}
+
+#[test]
 fn slow_verb_names_a_verb_over_a_second_at_the_median() {
     let mut conn = hub::open_in_memory().unwrap();
     for n in 0..3000 {

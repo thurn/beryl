@@ -1,7 +1,8 @@
 //! `repeated-command`: a command that tickets of one kind run far more often than the other
 //! tickets do. Its ticket asks why those tickets repeat it and how to need it less.
 //!
-//! - A command is a record's verb with its check family, such as `test rust`.
+//! - A command is a record's verb with its check family, such as `test rust`. Automatic
+//!   `wait` records describe time inside a command and are not commands themselves.
 //! - A ticket's kind is its `tier:` label, the setting Ignite chooses work by, or `none`.
 //! - Over the last week, the runs per ticket of each kind are compared with the runs per ticket
 //!   of every other ticket (the cohort). Both groups need at least five tickets, and the kind
@@ -134,7 +135,8 @@ fn week(conn: &Connection, now: Timestamp) -> rusqlite::Result<Week> {
     let mut statement = conn.prepare(
         "SELECT r.ticket, r.verb, r.family, r.wall_s, t.labels FROM records r
          LEFT JOIN tickets t ON t.id = r.ticket
-         WHERE r.class = 'agent' AND r.ticket IS NOT NULL AND r.at >= ?1 AND r.at <= ?2",
+         WHERE r.class = 'agent' AND r.verb != 'wait' AND r.ticket IS NOT NULL
+           AND r.at >= ?1 AND r.at <= ?2",
     )?;
     let rows = statement.query_map(params![since, now.to_string()], |row| {
         Ok((
