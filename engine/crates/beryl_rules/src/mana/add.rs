@@ -2,15 +2,16 @@
 //!
 //! Implements: CR 106.3
 
-use beryl_card::{Amount, Players};
+use beryl_card::{Amount, ChosenKind, Players, Prompt};
+use beryl_kernel::{Number, chosen::ChosenValue};
 
 use crate::bitboard::Bitboard;
-use crate::card::{ManaColor, ManaSet};
+use crate::card::{ManaColor, ManaSet, Stop};
 use crate::fixed::Full;
 use crate::game::Game;
 use crate::ids::Seat;
-use crate::interpret::{Outcome, Run};
-use crate::layout::Layout;
+use crate::interpret::{Outcome, Run, choices};
+use crate::layout::{Layout, Queue};
 use crate::state::ObjectRef;
 
 /// Adds mana to a player's mana pool, as an effect of `source`
@@ -124,4 +125,52 @@ pub(crate) fn add_of_kind_instruction<L: Layout>(
         added += u32::from(amount);
     }
     Outcome::of(Bitboard::EMPTY, added)
+}
+
+/// [`Effect::AddManaInAnyCombination`](beryl_card::Effect::AddManaInAnyCombination):
+/// the player chooses the color of each mana as the effect is applied (see [CR 608.2d]):
+/// "the player announces these while applying the effect."
+///
+/// If several players add mana, they choose in turn order before any of it is added
+/// (see [CR 101.4]): "Then the actions happen simultaneously." The resolution's answer
+/// record replays the choices when the spell resumes.
+///
+/// [CR 101.4]: https://yawgatog.com/resources/magic-rules/#R1014
+/// [CR 608.2d]: https://yawgatog.com/resources/magic-rules/#R6082d
+#[cold]
+#[inline(never)]
+pub(crate) fn add_in_any_combination_instruction<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    players: Players,
+    amount: Amount,
+) -> Result<Outcome<L>, Stop> {
+    let amount = run.scene().amount(amount)?.to_layout::<u32>().ok_or(Full)?;
+    let source = run.resolution().entry.object();
+    let about = source
+        .filter(|&object| run.state().is_current(object))
+        .map_or(Bitboard::EMPTY, |object| Bitboard::single(object.slot));
+    let kind = ChosenKind::Color;
+    // Prompt counts are optional byte-sized display hints. The effect can still add
+    // more mana in Large, where its amount and the answer record have room.
+    let count = u8::try_from(amount).unwrap_or_default();
+    let prompt = Prompt::new(kind.purpose()).count(count);
+    let mut picks = L::Queue::<(Seat, usize), 32>::default();
+    let mut outcome = Outcome::NOTHING;
+    for player in run.in_turn_order(players) {
+        outcome = outcome.with(Outcome::of(Bitboard::EMPTY, amount)?)?;
+        for remaining in (1..=amount).rev() {
+            let prompt = prompt.most(u8::try_from(remaining).unwrap_or_default());
+            let (game, resolution) = run.resolving();
+            let ChosenValue::Color(color) =
+                choices::catalog_among(game, resolution, player, kind, prompt, about, |_| true)?
+            else {
+                unreachable!("an answer among the five colors");
+            };
+            picks.push((player, color.0.trailing_zeros() as usize))?;
+        }
+    }
+    for &(player, kind) in picks.as_slice() {
+        add(run.game(), player, source, ManaColor::ALL[kind], 1)?;
+    }
+    Ok(outcome)
 }

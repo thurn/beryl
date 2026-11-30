@@ -51,8 +51,8 @@ pub enum Malformed {
     Copy,
     /// [`Effect::AddMana`] or [`Effect::AddProduct`] outside a mana ability, whose activator
     /// chooses the kind
-    /// ([CR 605.1a](https://yawgatog.com/resources/magic-rules/#R6051a)): any other ability
-    /// names the kind it adds ([`Effect::AddManaOfKind`]).
+    /// ([CR 605.1a](https://yawgatog.com/resources/magic-rules/#R6051a)). Other effects use
+    /// [`Effect::AddManaOfKind`] or ask on resolution with [`Effect::AddManaInAnyCombination`].
     AddMana,
     /// [`Effect::EndTurn`] in a replacement ability, where no spell or ability is resolving.
     EndTurn,
@@ -169,7 +169,7 @@ impl Malformed {
                 "a copy names a `CopyException` past the face's `.excepts(...)`, or a `CopyChange::Has(ix)` names an ability past its `.grants(...)`: add the exception or the ability to the face, or fix the index"
             }
             Malformed::AddMana => {
-                "`Effect::AddMana` and `Effect::AddProduct` let the activator choose the kind, which only a mana ability (`Ability::mana`, `Ability::mana_of`) can do: in any other spell or ability, use `Effect::AddManaOfKind` with the kind it adds"
+                "`Effect::AddMana` and `Effect::AddProduct` let the activator choose the kind, which only a mana ability (`Ability::mana`, `Ability::mana_of`) can do: use `Effect::AddManaOfKind` for a fixed kind or `Effect::AddManaInAnyCombination` to ask on resolution"
             }
             Malformed::NewGame => {
                 "`Effect::RestartGame` and `Effect::Subgame` belong in a spell or an activated or triggered ability: move them out of the replacement or mana ability"

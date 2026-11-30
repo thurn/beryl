@@ -362,6 +362,10 @@ fn chosen_with<L: Layout>(
 }
 
 /// The filter of the first prevention instruction in `effect` that names one.
+#[expect(
+    clippy::too_many_lines,
+    reason = "the exhaustive match classifies each effect instruction"
+)]
 fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
     match *effect {
         Effect::PreventDamage {
@@ -440,6 +444,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         | Effect::DoubleCounters { .. }
         | Effect::AddMana { .. }
         | Effect::AddManaOfKind { .. }
+        | Effect::AddManaInAnyCombination { .. }
         | Effect::AddProduct { .. }
         | Effect::Modify { .. }
         | Effect::ChangeText { .. }

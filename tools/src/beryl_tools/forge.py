@@ -588,6 +588,8 @@ def export(
                     # The harness finds Forge's flashback spell but fails to play it.
                     raise Unsupported("casting a spell with flashback")
                 purpose = position.get("purpose")
+                if position.get("mana_choices_remaining") is not None:
+                    purpose = "resolving-mana-color"
                 if record_exile_payment(exile_cast, action, purpose):
                     continue
                 if (
@@ -627,7 +629,6 @@ def export(
                         )
                     )
                 ):
-                    # Which colors Forge's AI spends, so what is left over, is its choice.
                     unchecked += 1
                     continue
                 if (

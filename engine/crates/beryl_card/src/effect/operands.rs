@@ -231,6 +231,10 @@ impl Effect {
                 player,
                 amount: count,
                 ..
+            }
+            | Effect::AddManaInAnyCombination {
+                player,
+                amount: count,
             } => Operands::of_players(player).amount(count),
             Effect::CreateAttackingTokens {
                 player,

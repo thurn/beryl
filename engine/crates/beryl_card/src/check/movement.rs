@@ -82,6 +82,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::DoubleCounters { .. }
         | Effect::AddMana { .. }
         | Effect::AddManaOfKind { .. }
+        | Effect::AddManaInAnyCombination { .. }
         | Effect::AddProduct { .. }
         | Effect::Modify { .. }
         | Effect::ChangeText { .. }

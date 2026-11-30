@@ -107,6 +107,7 @@ impl Effect {
             | Effect::DoubleCounters { .. }
             | Effect::AddMana { .. }
             | Effect::AddManaOfKind { .. }
+            | Effect::AddManaInAnyCombination { .. }
             | Effect::AddProduct { .. }
             | Effect::Modify { .. }
             | Effect::ChangeText { .. }
@@ -237,6 +238,7 @@ impl Effect {
             | Effect::DoubleCounters { .. }
             | Effect::AddMana { .. }
             | Effect::AddManaOfKind { .. }
+            | Effect::AddManaInAnyCombination { .. }
             | Effect::AddProduct { .. }
             | Effect::ChangeText { .. }
             | Effect::ExchangeControl(..)
@@ -397,6 +399,7 @@ impl Effect {
             | Effect::DoubleCounters { .. }
             | Effect::AddMana { .. }
             | Effect::AddManaOfKind { .. }
+            | Effect::AddManaInAnyCombination { .. }
             | Effect::AddProduct { .. }
             | Effect::Modify { .. }
             | Effect::ChangeText { .. }

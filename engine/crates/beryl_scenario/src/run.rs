@@ -647,6 +647,12 @@ impl<L: Layout> Runner<L> {
                 Step::Decide(d) if d.prompt.purpose == Purpose::TakeByType => Some(d.prompt.most),
                 _ => None,
             },
+            mana_choices_remaining: match step {
+                Step::Decide(d) if d.prompt.purpose == Purpose::Color && d.prompt.count != 0 => {
+                    Some(d.prompt.most)
+                }
+                _ => None,
+            },
             convoke_color: None,
             paying_objects: matches!(shown_pending, Pending::Casting(cast) if matches!(cast.step, CastStep::Objects(_))),
             graveyard_cards: Seat::BOTH.map(|player| {

@@ -345,6 +345,7 @@ fn discards_of<L: Layout>(
         | Effect::DoubleCounters { .. }
         | Effect::AddMana { .. }
         | Effect::AddManaOfKind { .. }
+        | Effect::AddManaInAnyCombination { .. }
         | Effect::AddProduct { .. }
         | Effect::Modify { .. }
         | Effect::ChangeText { .. }

@@ -39,7 +39,10 @@ use crate::layout::Layout;
 use crate::layout::Small;
 
 pub use add::add;
-pub(crate) use add::{add_instruction, add_of_kind_instruction, add_product_instruction};
+pub(crate) use add::{
+    add_in_any_combination_instruction, add_instruction, add_of_kind_instruction,
+    add_product_instruction,
+};
 pub(crate) use manual::{manual_candidates, manual_float, manual_options, manual_pay};
 pub(crate) use outlet::{activate_paid as activate_outlet, answer_outlet, outlet_decision};
 pub(crate) use pay::{activate, pay};

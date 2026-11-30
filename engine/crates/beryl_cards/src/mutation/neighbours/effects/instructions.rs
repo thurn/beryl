@@ -567,6 +567,15 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                 );
             }
         }
+        Effect::AddManaInAnyCombination { player, amount } => {
+            for (name, amount) in amounts(amount) {
+                add(
+                    Kind::Amount,
+                    name,
+                    Effect::AddManaInAnyCombination { player, amount },
+                );
+            }
+        }
         Effect::Modify { .. } => modify::modify(effect, &mut add),
         Effect::ChangeText { .. } => modify::change_text(effect, &mut add),
         Effect::ExchangeControl(first, second) => {

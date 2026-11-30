@@ -274,6 +274,9 @@ impl Ctx {
                 kind,
                 amount,
             } => self.add_mana_of_kind(player, kind, amount),
+            Effect::AddManaInAnyCombination { player, amount } => {
+                self.add_mana_in_any_combination(player, amount)
+            }
             Effect::UntapUpTo {
                 player,
                 count,

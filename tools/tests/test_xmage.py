@@ -526,6 +526,46 @@ def test_revealed_library_card_choice_uses_xmages_target_queue() -> None:
     assert export.body == ["setChoice(playerA, true);", 'addTarget(playerA, "Island");']
 
 
+@pytest.mark.parametrize(
+    ("second", "amounts"), [(1, "1, 1, 0, 0, 0"), (0, "2, 0, 0, 0, 0")]
+)
+def test_resolving_mana_colors_export_as_one_distribution(
+    second: int, amounts: str
+) -> None:
+    entry: card_facts.Json = {
+        "setup": {"turn": 1, "active": 0, "step": "PrecombatMain"},
+        "actions": [],
+        "cards": {},
+    }
+    export = xmage_java.Export(card="Test", scenario="mana colors", method="colors")
+    writer = xmage.Exporter(entry, xmage_java.Faces.load(card_store.STORE), export)
+    position = xmage.Position(
+        turn=1,
+        step="PrecombatMain",
+        decider=0,
+        kind="ChooseObject",
+        purpose="color",
+        stack=[],
+        flips=[],
+        taps=[],
+        forced=[],
+        flashback=[],
+        face_down=[],
+        creatures=[0, 0],
+        mana_choices_remaining=2,
+    )
+    writer.answer(
+        {"player": 0, "kind": "ChooseObject", "pick": {"pick": "Number", "n": 0}},
+        position,
+    )
+    assert export.body == []
+    writer.answer(
+        {"player": 0, "kind": "ChooseObject", "pick": {"pick": "Number", "n": second}},
+        replace(position, mana_choices_remaining=1),
+    )
+    assert export.body == [f"setChoiceAmount(playerA, {amounts});"]
+
+
 def test_untap_shortcut_is_optional_before_explicit_land_picks() -> None:
     # XMage asks to untap all only when tapped lands <= the limit. With three tapped
     # lands and a limit of two, a mandatory No consumes the first land choice.

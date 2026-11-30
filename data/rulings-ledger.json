@@ -2331,6 +2331,13 @@
       "covered": "Effect::Unless"
     }
   ],
+  "Manamorphose": [
+    {
+      "published_at": "2020-08-07",
+      "hash": "aac53161d84f",
+      "scenario": ["Manamorphose chooses two mana colors before drawing"]
+    }
+  ],
   "Master of the Hunt": [
     {
       "published_at": "2004-10-04",

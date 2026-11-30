@@ -28,6 +28,7 @@ impl Effect {
             | Effect::CreateAttackingTokens { .. }
             | Effect::Choose { .. }
             | Effect::ChooseValue { .. }
+            | Effect::AddManaInAnyCombination { .. }
             // The two words are chosen as it resolves.
             | Effect::ChangeText { .. }
             | Effect::PutBack { .. }
@@ -160,6 +161,10 @@ impl Effect {
     }
 
     /// The candidates of a pick, whether it is optional, and whether it is hidden.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the exhaustive match classifies each effect instruction"
+    )]
     pub(super) const fn choice(&self) -> Option<(Objects, bool, bool)> {
         match *self {
             Effect::Choose {
@@ -238,6 +243,7 @@ impl Effect {
             | Effect::DoubleCounters { .. }
             | Effect::AddMana { .. }
             | Effect::AddManaOfKind { .. }
+            | Effect::AddManaInAnyCombination { .. }
             | Effect::AddProduct { .. }
             | Effect::Modify { .. }
             | Effect::ChangeText { .. }

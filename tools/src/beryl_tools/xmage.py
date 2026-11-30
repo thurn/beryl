@@ -95,6 +95,8 @@ class Exporter:
         self.index = 0
         self.taken: set[int] = set()
         self.modes: list[tuple[str, int]] = []
+        # XMage takes all five color amounts in one choice.
+        self.mana_distribution: list[int] = []
         # Each player's payments, which XMage may pay with sources of its own choosing.
         player_cards: dict[str, set[str]] = {}
         for seat, p in enumerate(cast(list[Json], setup.get("players", []))):
@@ -218,6 +220,8 @@ class Exporter:
             if not p.stack or not (kept or action["action"] in ("Assert", "Resolve")):
                 self.retargeted = None
         self.queue_modes()
+        if self.mana_distribution:
+            raise Unsupported("a partial choice of mana colors")
         self.end_scry()
         if self.take_pending is not None:
             raise Unsupported(f"{self.take_pending} putting cards into a hand unasked")

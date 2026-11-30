@@ -768,6 +768,9 @@ pub enum Effect {
     DiscardAtRandom { player: Players, count: Amount },
     /// "[Player] shuffles their library" (see CR 701.24a).
     Shuffle { player: Players },
+    /// "[Player] adds [amount] mana in any combination of colors". The player chooses
+    /// the color of each mana as the effect resolves (CR 608.2d).
+    AddManaInAnyCombination { player: Players, amount: Amount },
 }
 
 impl Effect {

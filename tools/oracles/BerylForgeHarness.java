@@ -445,6 +445,17 @@ public final class BerylForgeHarness {
             return null;
         }
 
+        /** Answers a prompt of this purpose, checking intervening assertions while it is open. */
+        JsonObject takeFor(Player player, String purpose) {
+            if (mode == Mode.ADVANCE || !isAnswerFor(peekPastAsserts(), player, purpose)) {
+                return null;
+            }
+            checkAsserts();
+            mode = Mode.PLAY;
+            stopped = false;
+            return steps.get(next++).getAsJsonObject("pick");
+        }
+
         /** Takes the next answer only if its prompt is for `purpose`, without checking asserts first. */
         JsonObject takeFollowingFor(Player player, String purpose) {
             if (next < steps.size() && isAnswerFor(steps.get(next), player, purpose)) {
@@ -1755,8 +1766,10 @@ public final class BerylForgeHarness {
         public byte chooseColor(String message, SpellAbility sa, forge.card.ColorSet colors) {
             String word = scriptedWord();
             if (word == null) {
-                // The color of mana an ability makes (its purpose "color").
-                JsonObject pick = run.takeFollowingFor(player, "color");
+                JsonObject pick = run.takeFor(player, "resolving-mana-color");
+                if (pick == null) {
+                    pick = run.takeFollowingFor(player, "color");
+                }
                 if (pick == null) {
                     return super.chooseColor(message, sa, colors);
                 }

@@ -165,6 +165,40 @@ impl Ctx {
         })]
     }
 
+    /// "Add two mana in any combination of colors".
+    pub(super) fn add_mana_in_any_combination(
+        &mut self,
+        player: Players,
+        amount: Amount,
+    ) -> Vec<String> {
+        vec![self.clause(player, ("add", "adds"), |c| match amount {
+            Amount::Fixed(1) => "one mana of any color".to_owned(),
+            Amount::Fixed(n) => format!("{} mana in any combination of colors", number(n)),
+            Amount::X => "X mana in any combination of colors".to_owned(),
+            other @ (Amount::ThatMany
+            | Amount::Carried
+            | Amount::ThoseOf(_)
+            | Amount::Count(_)
+            | Amount::Times(..)
+            | Amount::Half { .. }
+            | Amount::Plus(..)
+            | Amount::CardTypesAmong(_)
+            | Amount::Power(_)
+            | Amount::Toughness(_)
+            | Amount::ManaValue(_)
+            | Amount::Counters(..)
+            | Amount::PlayerCounters(..)
+            | Amount::Life(_)
+            | Amount::Most(..)
+            | Amount::SpellsCast(_)
+            | Amount::CardsDrawn(_)
+            | Amount::SpellsCastBefore) => format!(
+                "X mana in any combination of colors, where X is {}",
+                c.amount(other)
+            ),
+        })]
+    }
+
     /// "Add one mana of any color", the kinds a mana ability's activator chooses from.
     pub(super) fn add_mana(&mut self, player: Players, mana: crate::ManaSet) -> Vec<String> {
         vec![self.clause(player, ("add", "adds"), |_| mana_set(mana))]

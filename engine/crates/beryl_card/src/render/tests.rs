@@ -2,6 +2,8 @@
 //! a trigger, a static ability and a target's filter. Each definition here is written the
 //! way that card's file writes it; the expected text is the card's Oracle text.
 
+mod mana;
+
 use super::{render, render_ability};
 use crate::CounterKind;
 use crate::ability::{Ability, Behavior, Custom, Says};

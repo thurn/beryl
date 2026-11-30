@@ -179,6 +179,7 @@ impl Effect {
             | Effect::DoubleCounters { .. }
             | Effect::AddMana { .. }
             | Effect::AddManaOfKind { .. }
+            | Effect::AddManaInAnyCombination { .. }
             | Effect::AddProduct { .. }
             | Effect::ChangeText { .. }
             | Effect::ExchangeControl(..)

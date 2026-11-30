@@ -94,7 +94,8 @@
 //! question asked as the effect is applied (see CR 608.2d). The first is
 //! [`Effect::AddMana`](beryl_card::Effect::AddMana), a mana ability's alone, and the second
 //! [`Effect::AddManaOfKind`](beryl_card::Effect::AddManaOfKind), a spell's or any other
-//! ability's; the third comes with its question, when a card first needs it.
+//! ability's. [`Effect::AddManaInAnyCombination`](beryl_card::Effect::AddManaInAnyCombination)
+//! asks for each color as the spell or ability resolves.
 //!
 //! ## How a resolution stops
 //!

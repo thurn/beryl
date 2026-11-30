@@ -247,6 +247,9 @@ impl<L: Layout> Run<'_, '_, L> {
                 kind,
                 amount,
             } => mana::add_of_kind_instruction(self, player, kind, amount)?,
+            Effect::AddManaInAnyCombination { player, amount } => {
+                mana::add_in_any_combination_instruction(self, player, amount)?
+            }
             Effect::Modify {
                 objects,
                 modifications,
@@ -362,6 +365,7 @@ pub(super) fn at_once(effect: &Effect) -> bool {
             | Effect::DoubleCounters { .. }
             | Effect::AddMana { .. }
             | Effect::AddManaOfKind { .. }
+            | Effect::AddManaInAnyCombination { .. }
             | Effect::AddProduct { .. }
             | Effect::Untap(_)
             | Effect::UntapUpTo { .. }

@@ -182,8 +182,18 @@ def queue_answer(
         # XMage asks for a name (`ChooseACardNameEffect`); Beryl numbers the game's names.
         exporter.emit(f"setChoice({who}, {java_string(card or ANOTHER_CARD)});")
     elif action.get("purpose", p.purpose) == "color" and what == "Number":
-        # XMage names the color (`ChoiceColor`); Beryl numbers it as CR 105.1 does.
-        exporter.emit(f"setChoice({who}, {java_string(COLORS[cast(int, pick['n'])])});")
+        color = cast(int, pick["n"])
+        if p.mana_choices_remaining is None:
+            # XMage names an ordinary color choice; Beryl numbers it as CR 105.1 does.
+            exporter.emit(f"setChoice({who}, {java_string(COLORS[color])});")
+        else:
+            exporter.mana_distribution.append(color)
+            if p.mana_choices_remaining == 1:
+                amounts = ", ".join(
+                    str(exporter.mana_distribution.count(n)) for n in range(len(COLORS))
+                )
+                exporter.emit(f"setChoiceAmount({who}, {amounts});")
+                exporter.mana_distribution.clear()
     elif action.get("purpose", p.purpose) == "creature-type" and what == "Named":
         exporter.emit(f"setChoice({who}, {java_string(creature_type(pick['name']))});")
     elif action.get("purpose", p.purpose) == "mutate" and what in ("Yes", "No"):
