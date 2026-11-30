@@ -188,25 +188,14 @@ class Cards:
         return "Discard your hand"
 
     def tap_mana_text(self, card: str, how: str, index: int) -> str | None:
-        """The text selecting a mana ability that costs only tapping its source. Use the
-        mana symbols for a fixed product, or the shared prefix for a single ability whose
-        product depends on the game."""
+        """The text `{T}: Add` and what it makes of a mana ability of `card` that costs only
+        tapping it and makes one kind of mana, which a scenario activates at priority to stop
+        with its mana in the pool. None for any other, or where the Oracle text offers a
+        choice of color, "{T}: Add {W} or {U}.", which Forge writes as one ability."""
         ability = self.ability(card, how, index)
-        if ability is None or ability["kind"] != "Mana":
-            return None
-        source = self.written_on(card, how)
-        tap_add = [p for p in self.paragraphs(source) if p.startswith("{T}: Add ")]
-        product = cast(Json, ability["produces"])
-        if (
-            how == "Own"
-            and product["amount"] == 0
-            and ability.get("cost") == {"parts": [{"action": "Tap", "of": "This"}]}
-            and len(tap_add) == 1
-            and sum(a["kind"] == "Mana" for a in self.abilities(card)) == 1
-        ):
-            return "{T}: Add"
-        text = tap_text(ability)
-        offers = [p for p in tap_add if " or " in p]
+        text = tap_text(ability) if ability and ability["kind"] == "Mana" else None
+        written = self.paragraphs(self.written_on(card, how))
+        offers = [p for p in written if p.startswith("{T}: Add ") and " or " in p]
         if text is None or any(text[-3:] in p for p in offers):
             return None
         return text
@@ -474,10 +463,7 @@ class Cards:
         whether XMage asks the yes or no too, and the queue it takes the card from. An
         optional choice among cards XMage asks once, for up to one card; a look or reveal of
         the top of a library with an optional pick it asks as a yes or no, then a target.
-        An optional imprint asks yes or no, then uses the choice queue for the hand card.
         """
-        if any(i.get("may") for i in self.hand_exile_choices(card)):
-            return (True, "setChoice")
         for i in self.instructions(card):
             if i["kind"] == "Choose" and i.get("optional"):
                 return (False, "setChoice")
@@ -523,24 +509,17 @@ class Cards:
     def choices_as_targets(self, card: str) -> bool:
         """Whether XMage takes the choices resolving `card` from the target queue.
 
-        A mandatory choice of a card to exile from hand uses the target queue.
+        A player choosing a card to exile from their hand fills XMage's hand target
+        queue, just as a library search fills its library target queue.
         """
-        return any(
-            i["kind"] in CHOICES_AS_TARGETS for i in self.instructions(card)
-        ) or any(not i.get("may") for i in self.hand_exile_choices(card))
-
-    def hand_exile_choices(self, card: str) -> Iterable[Json]:
-        """The choices of cards from hand that the same ability exiles and links."""
-        for ability in self.abilities(card):
-            instructions = cast(list[Json], ability.get("instructions", []))
-            for choose, exile in pairwise(instructions):
-                if (
-                    choose["kind"] == "Choose"
-                    and choose.get("objects") == "InZoneOf Hand"
-                    and exile["kind"] == "ExileLinked"
-                    and exile.get("objects") == "Those"
-                ):
-                    yield choose
+        instructions = self.instructions(card)
+        return any(i["kind"] in CHOICES_AS_TARGETS for i in instructions) or any(
+            choose["kind"] == "Choose"
+            and choose.get("objects") == "InZoneOf Hand"
+            and exile["kind"] == "ExileLinked"
+            and exile.get("objects") == "Those"
+            for choose, exile in pairwise(instructions)
+        )
 
     def refuse_unplaceable_setup(self, setup: Json) -> None:
         """The oracle setup formats cannot flip cards, reveal companions or link exiled cards."""

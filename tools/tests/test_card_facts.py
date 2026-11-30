@@ -84,21 +84,6 @@ def test_a_full_cost_goes_on_with_the_first_words_of_its_oracle_text() -> None:
     assert Cards(described, {}).ability_text("Gadget", "Own", 0) is None
 
 
-def test_a_single_dynamic_tap_mana_ability_uses_its_prefix() -> None:
-    dynamic = mana(0, amount=0)
-    oracle = {"Gadget": "{T}: Add one mana of any of the exiled card's colors."}
-    assert (
-        Cards({"Gadget": card(dynamic)}, oracle).tap_mana_text("Gadget", "Own", 0)
-        == "{T}: Add"
-    )
-    assert (
-        Cards({"Gadget": card(dynamic, mana(1, "Blue"))}, oracle).tap_mana_text(
-            "Gadget", "Own", 0
-        )
-        is None
-    )
-
-
 def test_keyword_costs_are_written_as_their_keyword() -> None:
     discard = {"mana": "{2}", "parts": [{"action": "Discard", "of": "This"}]}
     bend = {"action": "Tap", "of": "Chosen", "for_generic": 4}
@@ -273,20 +258,6 @@ def test_choices_among_cards_go_to_the_queue_their_instruction_says() -> None:
     assert take.takes("Gadget") == 2
     put_back = gadget(ability(0, "Loyalty", does("PutBack", count=2)))
     assert put_back.choices_as_targets("Gadget")
-
-
-def test_linked_exile_from_hand_uses_xmages_optional_or_mandatory_queue() -> None:
-    choose = does("Choose", player="You", objects="InZoneOf Hand")
-    exile = does("ExileLinked", objects="Those")
-    mandatory = gadget(ability(0, "Loyalty", choose, exile))
-    assert mandatory.choices_as_targets("Gadget")
-    assert mandatory.may_choose("Gadget") is None
-
-    optional = gadget(
-        ability(0, "Triggered", choose | {"may": True}, exile | {"may": True})
-    )
-    assert not optional.choices_as_targets("Gadget")
-    assert optional.may_choose("Gadget") == (True, "setChoice")
 
 
 def test_searches_are_told_apart_by_who_searches_and_whether_they_may() -> None:
