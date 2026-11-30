@@ -1046,10 +1046,22 @@ fn decision_glow_fans_up_and_flares_as_it_comes_on() {
         above > below * 3,
         "the rays fan up: {above} a row above, {below} below"
     );
-    let flare = channel_sums(&shade(0.05)).iter().sum::<u64>();
+    // The opening rays are shorter, so total image light also measures their area.
+    // Compare their brightest pixel to check the flare independently of that area.
+    let peak = |picture: &Picture| {
+        picture
+            .pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|pixel| u32::from(pixel[0]) + u32::from(pixel[1]) + u32::from(pixel[2]))
+            .max()
+            .unwrap()
+    };
+    let flare = shade(0.05);
     assert!(
-        flare > channel_sums(&settled).iter().sum::<u64>(),
-        "it flares as it comes on"
+        peak(&flare) > peak(&settled),
+        "the opening flare is brighter at its peak"
     );
 }
 
