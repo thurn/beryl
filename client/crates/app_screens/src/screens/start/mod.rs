@@ -233,7 +233,7 @@ impl Default for State {
             agent: None,
             effort: DEFAULT_EFFORT,
             deck: 0,
-            fair: false,
+            fair: true,
             confirming: false,
             seed: String::new(),
             waiting: Waiting::Nothing,

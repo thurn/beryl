@@ -108,6 +108,7 @@ fn pressing_start_plays_the_first_agent_at_the_effort_the_slider_sets() {
     page.press("slider \"AI effort\"");
     page.still();
     page.find("text \"20M\"");
+    page.press("toggle \"Fair deal\"");
     page.press(START);
     page.still();
     // A start for any other agent or work would not match the recorded request and fail the
@@ -136,8 +137,11 @@ fn choosing_the_shared_deck_sends_its_key_and_keeps_the_fair_deal() {
             .has(StateBits::SELECTED)
     );
     page.find("text \"WU Control mirror\"");
-    page.find("toggle \"Fair deal\"");
-    page.press("toggle \"Fair deal\"");
+    assert!(
+        page.find("toggle \"Fair deal\"")
+            .states()
+            .has(StateBits::SELECTED)
+    );
     page.press("toggle \"Dandân\"");
     page.still();
     assert!(
@@ -151,11 +155,59 @@ fn choosing_the_shared_deck_sends_its_key_and_keeps_the_fair_deal() {
         "{}",
         page.tree()
     );
-    page.find("toggle \"Fair deal\"");
+    assert!(
+        page.find("toggle \"Fair deal\"")
+            .states()
+            .has(StateBits::SELECTED)
+    );
     page.press(START);
     page.still();
     // A request without the shared deck key or fair deal would not match the recording.
     assert_eq!(replies(&page), 1, "the start was sent and answered");
+}
+
+#[test]
+fn fresh_games_default_to_fair_and_can_opt_out_for_either_deck() {
+    for (deck, key) in [
+        ("WU Control", beryl_protocol::default_deck()),
+        ("Dandân", "forgetful-fish".to_owned()),
+    ] {
+        for fair in [true, false] {
+            let expected = StartRequest {
+                deck: key.clone(),
+                fair,
+                ..request("random")
+            };
+            let mut page = page(vec![
+                FixtureMessage::response(LIST_AGENTS, &agents()),
+                FixtureMessage::asked(START_GAME, &expected, &()),
+            ]);
+            assert!(
+                page.find("toggle \"Fair deal\"")
+                    .states()
+                    .has(StateBits::SELECTED)
+            );
+            page.press(&format!("toggle \"{deck}\""));
+            page.still();
+            assert!(
+                page.find("toggle \"Fair deal\"")
+                    .states()
+                    .has(StateBits::SELECTED)
+            );
+            if !fair {
+                page.press("toggle \"Fair deal\"");
+                assert!(
+                    !page
+                        .find("toggle \"Fair deal\"")
+                        .states()
+                        .has(StateBits::SELECTED)
+                );
+            }
+            page.press(START);
+            page.still();
+            assert_eq!(replies(&page), 1, "start for {deck}, fair={fair}");
+        }
+    }
 }
 
 #[test]
@@ -222,6 +274,7 @@ fn with_a_game_in_progress_the_start_button_concedes_it_first() {
         FixtureMessage::asked(START_GAME, &request("random"), &()),
     ]);
     page.find("button \"Return to Game\"");
+    page.press("toggle \"Fair deal\"");
     page.press("button \"New Game\"");
     page.still();
     assert_eq!(replies(&page), 0, "the first press only asks to confirm");
@@ -259,7 +312,6 @@ fn a_fair_start_keeps_the_start_screen_until_the_new_game_sends_a_view() {
     ]);
     page.press("button \"New Game\"");
     page.still();
-    page.press("toggle \"Fair deal\"");
     page.press(START);
     page.still();
     assert_eq!(replies(&page), 1, "the start was sent and answered");

@@ -177,6 +177,7 @@ fn the_start_screen_fits_each_compact_and_starts_with_the_first_agent_and_the_se
         page.type_text("field \"seed\"", "1234");
         page.still();
         assert_eq!(page.field("seed").text, "1234");
+        page.press("toggle \"Fair deal\"");
         // A start with any other agent or seed would not match the recorded request.
         page.press("button \"Start\"");
         page.still();
