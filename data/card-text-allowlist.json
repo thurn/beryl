@@ -190,6 +190,13 @@
       "Scute Swarm: [-landfall —-] whenever a land you control enters , [-create a 1/1 green Insect creature token .-] if you control six or more lands , create a token that's a copy of ~ [-instead-] . {+otherwise , create a 1/1 green Insect creature token .+}"
     ]
   },
+  "Solitude": {
+    "reason": "wording",
+    "note": "The renderer says \"its controller\" for the controller of the creature just exiled, the same creature Oracle names.",
+    "diff": [
+      "Solitude: when ~ enters , exile up to one other target creature . [-that creature's-] {+its+} controller gains life equal to its power ."
+    ]
+  },
   "Sphinx of False Conclusions": {
     "reason": "wording",
     "note": "Oracle says \"it\" for the Sphinx where the renderer names the card.",
