@@ -172,12 +172,19 @@ impl Verb for CheckVerb {
                 && let Some(rerun) = rerun_command(&gated.run)
             {
                 lines.push(("rerun".to_owned(), rerun));
-                lines.push((
-                    "next".to_owned(),
+                // Landing can compare these failures with the baseline itself. A check on a
+                // dirty tree or outside a ticket cannot take that route.
+                let next = if gated.confirmed_failures().is_some()
+                    && crate::steps::current().is_some_and(|a| a.work().ticket.is_some())
+                    && ignite_git::save::uncommitted(&tree.path).is_ok_and(|paths| paths.is_empty())
+                {
+                    "run `ignite land` with your landing note to compare these failures with the \
+                     staging baseline. Follow its verdict to identify which failures to fix"
+                } else {
                     "fix the failures and pass `ignite test` on them (plus clippy for any \
                      edited crate) before running `ignite check` again"
-                        .to_owned(),
-                ));
+                };
+                lines.push(("next".to_owned(), next.to_owned()));
             }
             lines.extend(super::verdict::store_lines(ctx, &checks, &tree, &gated));
             return reply(&gated.run, render(&lines));

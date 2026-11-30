@@ -404,6 +404,11 @@ The verbs an agent uses while working:
   the `[express] paths`, as `ignite land` does (see
   [Landing by verdict](#landing-by-verdict)).
 
+  In a clean ticket tree, if confirmed check failures are the gate's only
+  faults, the reply directs the worker to `ignite land` for comparison with the
+  staging baseline. The check still reports failure. The landing verdict
+  identifies which failures the change must fix.
+
   A worker can lose its ticket if `ignite check` or `ignite test` stays on one
   reported step for 30 minutes, followed by 15 more minutes without progress. If
   the verb has no reported step, the first limit is 45 minutes from its start.

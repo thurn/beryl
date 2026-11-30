@@ -50,7 +50,7 @@ use ignite_core::protocol::tickets::LandedWork;
 use ignite_core::traits::{Error, Push, Rebase};
 
 use super::args::LandArgs;
-use super::base::{MovedTip, confirmed_failures, partial_passed, without_failed_families};
+use super::base::{MovedTip, partial_passed, without_failed_families};
 use super::env::{GateTree, TicketTree};
 use super::express::section_in;
 use super::lease::HeldLease;
@@ -344,7 +344,7 @@ impl Landing {
                             *partial
                         }
                         Ok(gated) => {
-                            let failed = confirmed_failures(&gated).unwrap_or_default();
+                            let failed = gated.confirmed_failures().unwrap_or_default();
                             without_failed_families(gated, &failed)
                         }
                     };

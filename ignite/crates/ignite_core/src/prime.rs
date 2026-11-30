@@ -114,8 +114,8 @@ flaky-checks` for a flaky, hung or never-catching check. Every command prints a 
 - Ordinary difficulty is the job: failing tests, confusing code, conflicts. Never wait for
   a person, for another ticket, for another machine or for verification. When the ticket needs
   something outside itself, finish what you can and land, or `ignite release` with a note.
-- A refused landing's verdict says whose failure it is. Do what its `next` line says
-  (`ignite guide blocked`); never decide yourself that a failure is unrelated.
+- Follow `next` after `check` or `land`. The landing verdict says whose failure it is
+  (`ignite guide blocked`). You must never decide yourself that a failure is unrelated.
 {turn_rule}- A ticket you file names a deterministic, observable acceptance (what was built, a decision,
   a file); a timing on a shared machine is never the gate. File `run X, see Y` after running X.
 - Never work in another session's tree, take its ticket or change another ticket's scope.

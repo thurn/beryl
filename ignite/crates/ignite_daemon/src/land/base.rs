@@ -84,7 +84,8 @@ impl Landing {
             };
             // A check left out as known to fail still runs when the change edits its own
             // file, and then its failure is the change's.
-            let Some(failed) = confirmed_failures(&gated)
+            let Some(failed) = gated
+                .confirmed_failures()
                 .filter(|failed| !failed.iter().any(|c| excused.contains_key(c)))
             else {
                 return Ok(gated);
@@ -321,17 +322,6 @@ pub(super) fn partial_passed(
     partial: GateRun,
 ) -> Option<Passed> {
     (!partial.scoped.is_empty()).then(|| Passed::new(head.clone(), changed.to_vec(), partial))
-}
-
-/// The checks whose failures the gate's rerun confirmed, when they are its only faults; `None`
-/// for a gate that passed or that a build, a listing or an incomplete check refused.
-pub(super) fn confirmed_failures(gated: &GateRun) -> Option<Vec<CheckName>> {
-    let run = &gated.run;
-    let only_failures = run.build_failures.is_empty()
-        && run.incomplete_families.is_empty()
-        && !run.failures.is_empty()
-        && run.failures.iter().all(|f| f.outcome == Outcome::Fail);
-    (!run.passed() && only_failures).then(|| run.failures.iter().map(|f| f.check.clone()).collect())
 }
 
 /// Files the confirmed failure and returns the ticket that holds it. The hub queues the

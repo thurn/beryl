@@ -1275,5 +1275,10 @@
     "label": "The client skips draw records for glyphs outside their clip, reducing frame work while scrolling the card-name picker.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "A failed gate on committed ticket work directs workers to Ignite's staging comparison, saving manual baseline reruns and releases for pre-existing failures.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

@@ -180,6 +180,73 @@ fn check_failure_names_all_failing_checks_in_rerun_and_next() {
     );
 }
 
+#[test]
+fn confirmed_gate_failures_in_a_clean_ticket_tree_refer_to_landing() {
+    let manifest = family("zlint", "");
+    let world = world(&manifest, &["src/a.py"], FakeHistory::default());
+    let git = |args: &[&str]| {
+        let result = std::process::Command::new("git")
+            .args(args)
+            .current_dir(&world.dir)
+            .output()
+            .unwrap();
+        assert!(result.status.success(), "{:?}", result.stderr);
+    };
+    git(&["init", "-q"]);
+    // The fake launcher writes logs in this checkout. Only the draft represents work.
+    fs::write(world.dir.join(".git/info/exclude"), "/*\n!/draft\n").unwrap();
+    git(&[
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.com",
+        "commit",
+        "--allow-empty",
+        "-qm",
+        "base",
+    ]);
+
+    let steps = crate::steps::Steps::new(world.ctx.clock.clone());
+    let activity = steps.begin(
+        crate::steps::Kind::Verb("check".to_owned()),
+        crate::steps::Work {
+            ticket: Some("tk.7".parse().unwrap()),
+            ..crate::steps::Work::default()
+        },
+    );
+    let _entered = activity.enter();
+    let verb = verbs::CheckVerb {
+        checks: Arc::clone(&world.checks),
+        express: None,
+    };
+    let req = Request {
+        verb: "check".to_owned(),
+        args: vec!["--rerun".to_owned()],
+        cwd: world.dir.clone(),
+        session: None,
+        wait_s: 30,
+        pid: None,
+    };
+    *world.launcher.listing.lock().unwrap() = "{\"check\": \"zlint:a\"}\n".to_owned();
+    for dirty in [false, true] {
+        if dirty {
+            fs::write(world.dir.join("draft"), "uncommitted").unwrap();
+        }
+        world
+            .launcher
+            .script("zlint:a", &[Some("fail"), Some("fail")]);
+        let reply = verb.run(&world.ctx, &req);
+        assert_eq!(reply.exit, Exit::CheckFailed, "{}", reply.text);
+        assert_eq!(
+            reply.text.contains("next     run `ignite land`"),
+            !dirty,
+            "{}",
+            reply.text
+        );
+        assert!(world.hub.stored_verdicts().is_empty());
+    }
+}
+
 /// The history of a family in which each check costs `cost` billion instructions.
 fn history(family: &str, checks: &[&str], cost: f64) -> CheckStatsReply {
     CheckStatsReply {

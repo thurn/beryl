@@ -25,9 +25,9 @@ Rules, and why:
   <command>. That command must write a line of progress, such as "game 37 of
   2000", to the file that IGNITE_PROGRESS_FILE names at least every 30 minutes,
   or it counts as stuck. It is ended when its hang limit runs out.
-- After an ignite check or ignite land failure, fix the failures and pass
-  ignite test on every failing check (plus clippy for any crate you edited)
-  before running ignite check or ignite land again.
+- Follow the next line after a failed ignite check or ignite land. For each
+  failure it asks you to fix, pass ignite test on that check (plus clippy
+  for any crate you edited) before retrying.
 - A turn may also end while an ignite verb of yours still runs. The daemon
   resumes you when the verb ends, with its result.
 - Leave fleet settings to the operator, incident commander or justiciar.

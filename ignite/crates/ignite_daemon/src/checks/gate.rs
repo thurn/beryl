@@ -404,6 +404,17 @@ impl Checks {
 }
 
 impl GateRun {
+    /// The confirmed check failures when they are the gate's only faults.
+    pub(crate) fn confirmed_failures(&self) -> Option<Vec<CheckName>> {
+        let run = &self.run;
+        let only_failures = run.build_failures.is_empty()
+            && run.incomplete_families.is_empty()
+            && !run.failures.is_empty()
+            && run.failures.iter().all(|f| f.outcome == Outcome::Fail);
+        (!run.passed() && only_failures)
+            .then(|| run.failures.iter().map(|f| f.check.clone()).collect())
+    }
+
     /// Counts the seconds since `opening`, when the gate began opening its tree, as the gate's
     /// first stage and in its total.
     pub(crate) fn opened(&mut self, ctx: &Context, opening: Stopwatch) {
