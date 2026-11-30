@@ -427,6 +427,7 @@ pub const DEEP_SEER: Family = Family {
         fitroot: false,
         race: false,
         cede: false,
+        scale_worlds: false,
     },
 };
 
@@ -441,15 +442,13 @@ fn deep_searcher(t: &GameTable, seed: u64, _budget: Budget) -> Box<dyn GameAgent
     deep_family(t, seed, APP_OPPONENT, DEEP_WORK)
 }
 
-/// The family the desktop and phone apps play against. It is [`DEEP_SEARCHER`] with `cede`,
-/// which stops the search once greedy's default move can no longer be overturned, so the
-/// opponent stops pausing for seconds at decisions where every candidate scores alike. The
-/// ladder has not yet measured `cede` (`docs/ai-plan.md` §6.11): it is played here ahead of its
-/// match, and the ladder's tools keep playing [`DEEP_SEARCHER`] as the champion. When the
-/// match promotes `cede` or fails it, this becomes [`DEEP_SEARCHER`] again.
+/// The family the desktop and phone apps play against. It adds `cede` to stop tree search
+/// once the default is secure, and `scale-worlds` so the effort slider also changes how many
+/// worlds turn search can score. The ladder's champion still uses [`DEEP_SEARCHER`].
 pub const APP_OPPONENT: Family = Family {
     options: Options {
         cede: true,
+        scale_worlds: true,
         ..DEEP_SEARCHER.options
     },
     ..DEEP_SEARCHER
@@ -492,6 +491,7 @@ pub const DEEP_SEARCHER: Family = Family {
         fitroot: false,
         race: false,
         cede: false,
+        scale_worlds: false,
     },
 };
 

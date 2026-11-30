@@ -149,9 +149,12 @@ family.
 turnbudget72/hidden/rollout/tuned/anchor+guard+hold+waste+combat+sure+paired+walker+bonus
 ```
 
-The desktop and phone apps use `APP_OPPONENT`, which adds `cede` and spends up
-to 30M engine steps per decision across available cores. The champion's budget
-varies with the match. The fixed reference is
+The desktop and phone apps use `APP_OPPONENT`, which adds `cede` and
+`scale-worlds`. The effort slider sets both the engine-step budget and the
+maximum number of worlds scored in a turn search. At its default of 75%, those
+limits are 30M steps and 4,096 worlds. At 10M steps, the world limit is 1,365.
+
+The champion's budget varies with the match. The fixed reference is
 `pimc72/hidden/rollout/tuned/anchor+guard`, the November 12 champion.
 `expert-frozen`, `greedy`, the expert-anchored search, and the omniscient Deep
 Seer remain comparison agents.

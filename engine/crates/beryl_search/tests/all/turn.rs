@@ -3,12 +3,15 @@
 //! the opponent's turn it searches as the plain hidden-information search does.
 
 use beryl_cards::{CARDS, names};
-use beryl_engine::Choice;
 use beryl_engine::GameTable;
 use beryl_engine::rng::SplitMix64;
+use beryl_engine::{Choice, Small};
 use beryl_engine::{Observation, Opt, Replay, Scratch, Step, TurnStep, apply, next};
 use beryl_scenario::{P0, P1, Permanent, Scenario, position};
-use beryl_search::{Agent, AgentDecision, Family, LongSearch, Search, Settings};
+use beryl_search::{
+    Agent, AgentDecision, Budget, DEEP_WORK, Family, LongSearch, Search, Settings, agent_at_work,
+    champion_at,
+};
 
 const FAMILY: &str = "turn72/hidden/rollout/tuned/anchor+guard";
 const ISLAND: Permanent = Permanent::new(names::ISLAND);
@@ -152,6 +155,45 @@ const LETHAL: Scenario = Scenario::new("lethal attack")
     .battlefield(P0, &[names::GURMAG_ANGLER])
     .library(P0, LIBRARY)
     .library(P1, LIBRARY);
+
+#[test]
+fn app_effort_scales_whole_turn_search() {
+    // Both roots lead to lethal this turn, so the engine-step budget leaves room to score
+    // every world. The recorded family name predates the proportional world limit.
+    let (t, mut state) = position(&CARDS, &LETHAL.hand(P0, &[names::PLAINS])).unwrap();
+    let Step::Decide(d) = next(&mut state, &t, &mut Scratch::new(), &mut Replay) else {
+        panic!("priority in main");
+    };
+    let obs = Observation::new(&state, d.decider);
+    let mut recorded = agent_at_work(
+        "turnbudget72/hidden/rollout/tuned/anchor+guard+hold+waste+combat+sure+paired+walker+bonus+cede@10M",
+        &t,
+        11,
+    )
+    .unwrap();
+    recorded.choose(obs, &d, AgentDecision(0));
+    let recorded = Agent::<Small>::last_search(&*recorded).unwrap();
+    assert_eq!(recorded.turn.unwrap().worlds, 4_096);
+
+    for (work, worlds) in [
+        (2_000_000, 273),
+        (10_000_000, 1_365),
+        (DEEP_WORK, 4_096),
+        (40_000_000, 5_461),
+    ] {
+        let name = champion_at(work);
+        let mut opponent = agent_at_work(&name, &t, 11)
+            .or_else(|| beryl_search::agent(&name).map(|a| (a.new)(&t, 11, Budget::default())))
+            .unwrap();
+        opponent.choose(obs, &d, AgentDecision(0));
+        let report = Agent::<Small>::last_search(&*opponent).unwrap();
+        assert_eq!(report.turn.unwrap().worlds, worlds, "{name}");
+        assert!(report.work <= work, "{name}");
+        if work == DEEP_WORK {
+            assert_eq!(report, recorded);
+        }
+    }
+}
 
 /// Searches the first decision of `scenario` with `family` and returns the choice, the
 /// default greedy's answer, and the search's report.

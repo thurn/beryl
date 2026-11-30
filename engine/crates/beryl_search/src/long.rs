@@ -214,6 +214,9 @@ pub struct Options {
     /// those decisions spent the whole budget to play the default. Requires `paired` and
     /// excludes `means`, whose choice is not the candidate visited most.
     pub cede: bool,
+    /// Scales the budgeted turn search's scoring world limit with the engine-step budget.
+    /// At [`crate::DEEP_WORK`], it scores up to 4,096 worlds.
+    pub scale_worlds: bool,
 }
 
 /// A searcher's settings.
@@ -350,9 +353,9 @@ impl FromStr for Family {
                  hidden, hands or omniscient; \
                  rollout, cutN or eval; estimate, tuned or fitted; options anchor, expert, \
                  guard, mid, means, hold, waste, combat, order, sure, paired, first, walker, prior, bonus, \
-                 fitroll, fitroot, race and cede joined by + in that order; expert, guard, sure and \
+                 fitroll, fitroot, race, cede and scale-worlds joined by + in that order; expert, guard, sure and \
                  paired require anchor; first requires paired; walker requires combat; fitroll \
-                 and fitroot require tuned, one at a time; race requires turnbudget72)"
+                 and fitroot require tuned, one at a time; race and scale-worlds require turnbudget72)"
             )
         };
         let parts: Vec<&str> = s.split('/').collect();
@@ -385,14 +388,12 @@ impl FromStr for Family {
                         "fitroot" => &mut o.fitroot,
                         "race" => &mut o.race,
                         "cede" => &mut o.cede,
+                        "scale-worlds" => &mut o.scale_worlds,
                         _ => return Err(bad()),
                     };
-                    if *flag {
-                        return Err(bad());
-                    }
                     *flag = true;
                 }
-                // One spelling per family, so that a name read back prints as it was given.
+                // The canonical spelling also rejects repeated or out-of-order options.
                 if o.to_name() != *named
                     || ((o.expert || o.guard || o.sure || o.paired) && !o.anchor)
                     || (o.first && !o.paired)
@@ -448,9 +449,8 @@ impl FromStr for Family {
 }
 
 /// Checks that [`Options::fitroll`] and [`Options::fitroot`] in the family named `s` are
-/// set on `tuned` knowledge, and not both, and that [`Options::race`] is set only on
-/// `turnbudget72`, and [`Options::cede`] only with `paired` and without `means`, with an
-/// error that says why.
+/// set on `tuned` knowledge, and not both. [`Options::race`] and [`Options::scale_worlds`]
+/// require `turnbudget72`. [`Options::cede`] requires `paired` and excludes `means`.
 fn requirements(
     s: &str,
     options: Options,
@@ -461,6 +461,12 @@ fn requirements(
         return Err(format!(
             "{s:?}: race drops losing root moves from the budgeted turn search's scoring \
              worlds, so it requires the method turnbudget72"
+        ));
+    }
+    if options.scale_worlds && method != Method::TurnBudget {
+        return Err(format!(
+            "{s:?}: scale-worlds changes the budgeted turn search's scoring world limit, \
+             so it requires the method turnbudget72"
         ));
     }
     if options.cede && (!options.paired || options.means) {
@@ -489,7 +495,7 @@ fn requirements(
 impl Options {
     /// The options as a family's name spells them, joined by `+` in this order:
     /// `anchor+expert+guard+mid+means+hold+waste+combat+order+sure+paired+first+walker+prior`
-    /// `+bonus+fitroll+fitroot+race+cede`; empty for none.
+    /// `+bonus+fitroll+fitroot+race+cede+scale-worlds`; empty for none.
     fn to_name(self) -> String {
         [
             (self.anchor, "anchor"),
@@ -511,6 +517,7 @@ impl Options {
             (self.fitroot, "fitroot"),
             (self.race, "race"),
             (self.cede, "cede"),
+            (self.scale_worlds, "scale-worlds"),
         ]
         .into_iter()
         .filter_map(|(on, name)| on.then_some(name))

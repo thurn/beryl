@@ -30,7 +30,7 @@ use wide::{Choices, Propose};
 
 const PROPOSAL_WORLDS: u64 = 24;
 const MIN_SCORING_WORLDS: u16 = 48;
-const MAX_SCORING_WORLDS: u16 = 4_096;
+const DEFAULT_SCORING_WORLDS: u16 = 4_096;
 const WIDTH: usize = 8;
 
 /// Deterministic work and line counts for one turn search.
@@ -699,10 +699,18 @@ impl<L: Layout> TurnSearch<'_, L> {
         let default = roots[0];
         let mut racing = roots.to_vec();
         let leaf = agent.settings.family.leaf;
-        let worlds = if agent.settings.family.method == Method::TurnBudget {
-            MAX_SCORING_WORLDS
-        } else {
+        let worlds = if agent.settings.family.method != Method::TurnBudget {
             MIN_SCORING_WORLDS
+        } else if agent.settings.family.options.scale_worlds {
+            let scaled = limit
+                .saturating_mul(u64::from(DEFAULT_SCORING_WORLDS))
+                .saturating_add(crate::DEEP_WORK / 2)
+                / crate::DEEP_WORK;
+            u16::try_from(scaled)
+                .unwrap_or(u16::MAX)
+                .max(MIN_SCORING_WORLDS)
+        } else {
+            DEFAULT_SCORING_WORLDS
         };
         for scored in 0..worlds {
             if race
