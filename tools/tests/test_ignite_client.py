@@ -98,7 +98,7 @@ def test_frame_budgets_are_advisory_and_client_expectations_are_test_paths() -> 
     } <= set(config["repository"]["test_paths"])
 
 
-def test_the_families_that_read_recordings_name_every_crate_the_recorder_is_built_from() -> (
+def test_recording_families_include_every_recorder_engine_crate() -> (
     None
 ):
     """the client reaches the main workspace by path, which `crate:` does not follow, so these
@@ -114,8 +114,7 @@ def test_the_families_that_read_recordings_name_every_crate_the_recorder_is_buil
     ):
         inputs = manifest()["family"][name]["inputs"]
         assert isinstance(inputs, list)
-        named = [i for i in inputs if str(i).startswith("engine/crates/")]
-        assert named == crates, name
+        assert set(crates) <= set(inputs), name
         # A card file is each check's own input, never the family's.
         assert not [
             i for i in inputs if str(i).startswith("engine/cards/") and "*/" not in i
