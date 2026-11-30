@@ -9,6 +9,9 @@ use beryl_engine::card::{Ability, Behavior, FaceIx, SpecIx, Takes};
 
 /// Whether `ability` counters what is chosen for one of its targets.
 fn counters(ability: &Ability) -> bool {
+    if let Some(modal) = ability.modes() {
+        return modal.modes.iter().any(|mode| counters(&mode.ability()));
+    }
     (0..ability.targets().len()).any(|target| {
         let target = u8::try_from(target).expect("a few targets");
         ability.takes_target(SpecIx::new(target), Takes::Counter)

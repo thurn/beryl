@@ -16,7 +16,7 @@ use beryl_engine::state::Pending;
 use beryl_engine::two_player::TwoPlayerSeat as _;
 use beryl_engine::{Decision, GameTable, Layout, Observation, Scratch, State, view};
 use beryl_scenario::{DecisionVisitor, Scenario, visit_with_layout};
-use beryl_session::prompt::{Lies, PlaceName, PromptView, ShapeBody, shape_name};
+use beryl_session::prompt::{Lies, PlaceName, PromptView, shape_name};
 use beryl_session::protocol::{CardHandling, DecisionView, Moment, Side, player_view};
 use beryl_session::{DecisionId, SessionId, Status, StopsSetting};
 use scenarios::{
@@ -496,9 +496,8 @@ fn a_subgame_mulligan_prompt_counts_the_subgame_hand() {
 }
 
 /// Every prompt the cards' scenarios reach is sent whole, whatever card asks it and whatever
-/// it is for: the shape its purpose fixes, and a title with every hole filled. No list of the
-/// purposes reached or of their titles is kept here, so a card with a new question, or a new
-/// purpose, changes nothing in this file.
+/// it is for: the shape its purpose fixes, and a title with every hole filled. Prompts that
+/// carry progress from the rules already have a body in a position view.
 #[test]
 fn every_prompt_the_scenarios_reach_is_sent_with_its_shape_and_a_whole_title() {
     let shapes: BTreeMap<&str, &str> = (Purpose::ALL.iter())
@@ -508,17 +507,20 @@ fn every_prompt_the_scenarios_reach_is_sent_with_its_shape_and_a_whole_title() {
     for &(card, scenarios) in beryl_cards::scenarios() {
         for decision in decisions(scenarios) {
             let prompt = *decision.prompt;
-            // The state is the game's to add: a view of a position has none.
-            assert_eq!(
-                (prompt.revision, &prompt.body),
-                (0, &ShapeBody::Candidates),
-                "{card}"
-            );
+            let purpose = prompt.purpose.name();
+            // The session has yet to add the revision, marks and buttons. The rules
+            // supply the picks already announced for modes and damage division.
+            assert_eq!(prompt.revision, 0, "{card}: {purpose}");
             assert!(
                 prompt.marks.is_empty() && prompt.buttons.is_empty(),
-                "{card}"
+                "{card}: {purpose}"
             );
-            let purpose = prompt.purpose.name();
+            let body_shape = match prompt.purpose {
+                Purpose::Modes => Some(Shape::Mode),
+                Purpose::DivideDamage => Some(Shape::Divide),
+                _ => None,
+            };
+            assert_eq!(prompt.body.shape(), body_shape, "{card}: {purpose}");
             assert_eq!(
                 Some(&shape_name(prompt.shape())),
                 shapes.get(purpose),

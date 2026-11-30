@@ -241,8 +241,7 @@ fn pick(
         (card.name != source.name
             && !used(card.name)
             && is_permanent(face)
-            && !face.subtypes.read(&Words::NONE).contains(Subtype::Aura)
-            && !face.types.intersects(Types::PLANESWALKER))
+            && !face.subtypes.read(&Words::NONE).contains(Subtype::Aura))
         .then(|| {
             let permanent = Permanent::new(card.name);
             [Some(permanent), can_tap.then_some(permanent.tapped())]
