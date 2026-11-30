@@ -144,7 +144,9 @@
       "engine/crates/beryl_search_frozen/Cargo.toml",
       "engine/crates/beryl_session/Cargo.toml",
       "engine/crates/beryl_table/Cargo.toml",
-      "engine/crates/beryl_table_session/Cargo.toml"
+      "engine/crates/beryl_table_session/Cargo.toml",
+      "ignite/checks/client.toml",
+      "data/pytest-reads.json"
     ],
     "tools/src/beryl_tools/ignite/windows_parity.py": [
       "ignite.toml",

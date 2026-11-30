@@ -148,6 +148,30 @@ def main_crates(repo: Path = paths.REPO) -> list[str]:
     ]
 
 
+RECORDING_FAMILIES = (
+    "client-interface", FRAME_LIMITS_FAMILY, "client-corpus", "client-gate",
+    "client-frame-counts", "client-frame-trend",
+)
+
+
+def recording_inputs(repo: Path) -> list[str]:
+    """Report missing recorder inputs and manifest reads before a recording check runs."""
+    manifest = tomllib.loads((repo / "ignite/checks/client.toml").read_text())
+    reads = json.loads((repo / "data/pytest-reads.json").read_text())["reads"]
+    recorded = set(reads.get("tools/src/beryl_tools/ignite/client.py", []))
+    found = []
+    for crate in recorder_crates(repo):
+        path = (crate / "Cargo.toml").relative_to(repo).as_posix()
+        if path not in recorded:
+            found.append(f"data/pytest-reads.json: add {path} for ignite/client.py")
+    crates = set(main_crates(repo))
+    for name in RECORDING_FAMILIES:
+        inputs = set(manifest["family"][name]["inputs"])
+        for missing in sorted(crates - inputs):
+            found.append(f"ignite/checks/client.toml: {name} is missing {missing}")
+    return found
+
+
 # The deck a fixture names `wu-control`: `decks::WU_CONTROL` is this list's main deck.
 WU_CONTROL: Path = DECKS / "2025-11-18-17lands-cb8d5d5f-wu-control.txt"
 
@@ -570,7 +594,7 @@ def clippy_run(checks: list[str]) -> list[Result]:
 def source_run(checks: list[str]) -> list[Result]:
     results: list[Result] = []
     for name in asked("client-source", checks):
-        rule = purity.SOURCE_RULES.get(name)
+        rule = SOURCE_RULES.get(name)
         if rule is None:
             continue
         found = rule(paths.REPO)
@@ -625,6 +649,8 @@ def budget_sample_run(family: str, check: str) -> Result:
     return Result(check, outcome, message)
 
 
+SOURCE_RULES = {**purity.SOURCE_RULES, "recording-inputs": recording_inputs}
+
 LISTS: dict[str, Callable[[], list[Listed]]] = {
     "client-format": lambda: [
         Listed(f"client-format:{n}", [f"{d}/**"]) for n, d in package_dirs().items()
@@ -633,8 +659,12 @@ LISTS: dict[str, Callable[[], list[Listed]]] = {
         Listed(f"client-clippy:{n}", [f"crate:{n}"]) for n in packages()
     ],
     "client-source": lambda: [
-        Listed(f"client-source:{n}", purity.SOURCE_INPUTS.get(n, []))
-        for n in purity.SOURCE_RULES
+        Listed(f"client-source:{n}", purity.SOURCE_INPUTS.get(n, []) + (
+            ["ignite/checks/client.toml", "data/pytest-reads.json",
+             "engine/crates/*/Cargo.toml", "engine/cards/*/Cargo.toml"]
+            if n == "recording-inputs" else []
+        ))
+        for n in SOURCE_RULES
     ],
     "client-validation": client_validation.checks,
     INTERFACE_FAMILY: interface_list,

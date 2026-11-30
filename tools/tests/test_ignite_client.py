@@ -121,6 +121,36 @@ def test_recording_families_include_every_recorder_engine_crate() -> None:
         ]
 
 
+
+def test_recording_input_source_check_reports_missing_transitive_crate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def write(path: str, text: str) -> None:
+        target = tmp_path / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text)
+
+    write("client/crates/beryl_record/Cargo.toml", '[dependencies]\nnew = { path = "../../../engine/crates/new" }\n')
+    write("client/crates/beryl_inspect/Cargo.toml", "")
+    write("engine/crates/new/Cargo.toml", "")
+    write("ignite/checks/client.toml", "\n".join(
+        f'[family.{name}]\ninputs = []' for name in adapter.RECORDING_FAMILIES
+    ))
+    write("data/pytest-reads.json", json.dumps({"reads": {}}))
+    monkeypatch.setattr(adapter.paths, "REPO", tmp_path)
+    (result,) = adapter.source_run(["client-source:recording-inputs"])
+    assert result.outcome == "fail"
+    assert "data/pytest-reads.json: add engine/crates/new/Cargo.toml" in result.message
+    for name in adapter.RECORDING_FAMILIES:
+        assert f"{name} is missing engine/crates/new/**" in result.message
+
+
+def test_recording_input_source_check_accepts_current_declarations() -> None:
+    assert adapter.recording_inputs(paths.REPO) == []
+    checks = {entry.check for entry in adapter.LISTS["client-source"]()}
+    assert "client-source:recording-inputs" in checks
+
+
 def test_a_recording_reads_the_cards_either_seat_saw_and_no_other() -> None:
     names = {
         "Counterspell": "engine/cards/a/lea/counterspell.rs",
