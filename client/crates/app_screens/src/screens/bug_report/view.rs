@@ -201,9 +201,7 @@ fn describe(
         description.style.max_height = Some(metrics.description_most);
     }
     let submit = primary(if saving { "Saving…" } else { "Submit" });
-    let mut submit = submit
-        .enabled(ready)
-        .on_press(Message::Save(input.window.size));
+    let mut submit = submit.enabled(ready).on_press(Message::Save);
     // `size="small"`: shorter, with smaller type, and only as wide as its label.
     submit.style.height = Some(size::BUTTON_HEIGHT * ratio::SMALL_SCALE);
     submit.style.text.size = type_style::BUTTON.size * ratio::SMALL_SCALE;

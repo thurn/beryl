@@ -49,7 +49,7 @@ pub(super) fn bug_report(client: &mut Client, pressed: Pressed) -> Option<KeyRes
             && matches!(client.features.bug().stage, BugStage::Describe { .. }) =>
         {
             Some(if pressed.first {
-                KeyResponse::Action(Action::new(bug_report::Message::Save(client.window.size)))
+                KeyResponse::Action(Action::new(bug_report::Message::Save))
             } else {
                 KeyResponse::Handled
             })

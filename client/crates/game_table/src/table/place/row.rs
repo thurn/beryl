@@ -620,7 +620,12 @@ pub(super) fn lay_blockers_again(
     for group in blocking_rows(zones) {
         let objects = members(zones, group);
         laid += objects.len();
-        lay(group, &objects, (zones, piles, rules, None), placement);
+        lay(
+            group,
+            &objects,
+            (zones, piles, rules, None, None),
+            placement,
+        );
     }
     laid
 }

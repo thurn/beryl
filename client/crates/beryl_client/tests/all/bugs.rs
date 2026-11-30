@@ -107,6 +107,12 @@ fn a_report_saved_from_a_replay_holds_the_picture_the_tree_and_the_logs() {
     // The window is the app's 1600 by 900 points at the scale of a run with no window.
     let window = std::fs::read(first.join("window.png")).expect("the picture");
     let scale = u32::from(beryl_client::options::WINDOWLESS_SCALE);
+    assert!(
+        report.contains(&format!(
+            "viewport: landscape, 1600×900 points at {scale}× scale"
+        )),
+        "{report}"
+    );
     let size = [1600 * scale, 900 * scale].map(u32::to_be_bytes).concat();
     assert_eq!(&window[16..24], size.as_slice(), "a 1600 by 900 point PNG");
     let second_report =
@@ -116,6 +122,107 @@ fn a_report_saved_from_a_replay_holds_the_picture_the_tree_and_the_logs() {
     // Keep stdout open until the app stops.
     drop(app);
     let _ = std::fs::remove_dir_all(&temp);
+}
+
+#[test]
+fn a_replayed_report_keeps_the_orientation_and_scale_of_its_frozen_frame() {
+    use app_client::{Client, Config, Input};
+    use beryl_client::{bugs::Bugs, fixture};
+    use kit_ui::input::{Input as Device, Insets, Rect, Size};
+
+    let folder = tempfile::tempdir().expect("report directory");
+    let fixture_path = folder.path().join("pay-default.json");
+    fixture::write("pay-default", &fixture_path).expect("fixture writes");
+    let mut recording =
+        fixture::Fixture::read(folder.path(), "pay-default").expect("fixture reads");
+    let reports = folder.path().join("reports");
+    let mut bugs = Bugs::new(reports.clone());
+    let (sender, receiver) = std::sync::mpsc::channel();
+    bugs.attach(beryl_host::Inbox::new(sender, || true));
+    let mut client = Client::new(crate::test_data::data(), Config::LARGEST);
+    if let Some(cards) = recording.cards() {
+        client.handle(Input::Cards(Box::new(cards)));
+    }
+    for update in recording.due(0) {
+        let input = Input::Update(Box::new(update));
+        bugs.seen(&input);
+        client.handle(input);
+    }
+
+    let portrait = Size {
+        width: 393.0,
+        height: 852.0,
+    };
+    let landscape = Size {
+        width: 852.0,
+        height: 393.0,
+    };
+    let surface = |size, scale| {
+        Input::Device(Device::Surface {
+            size,
+            scale,
+            safe_area: Insets::default(),
+        })
+    };
+    for (time, description, orientation, captured, rotated, scale) in [
+        (0, "First capture", "portrait", portrait, landscape, 3.0),
+        (1, "Second capture", "landscape", landscape, portrait, 2.0),
+    ] {
+        client.handle(surface(captured, scale));
+        client.frame(time);
+        bugs.freeze(Some(recording.replayed_at(time)));
+        assert!(bugs.capture_wanted(false));
+        bugs.after(&client);
+
+        client.handle(surface(rotated, 1.0));
+        client.frame(time + 1);
+        bugs.save(
+            &app_client::command::Request::SaveBug {
+                description: description.to_owned(),
+                ai: false,
+                region: Rect {
+                    width: captured.width,
+                    height: captured.height,
+                    ..Rect::default()
+                },
+                window: captured,
+            },
+            None,
+            None,
+        );
+        let saved = receiver.recv_timeout(std::time::Duration::from_secs(30));
+        assert!(matches!(saved, Ok(Input::BugSaved(Ok(())))), "{saved:?}");
+
+        let directory = std::fs::read_dir(&reports)
+            .expect("saved reports")
+            .map(|entry| entry.expect("report entry").path())
+            .find(|path| {
+                std::fs::read_to_string(path.join("report.md"))
+                    .is_ok_and(|text| text.contains(description))
+            })
+            .expect("saved report");
+        let markdown = std::fs::read_to_string(directory.join("report.md")).expect("report text");
+        let viewport = format!(
+            "{orientation}, {}×{} points at {scale}× scale",
+            captured.width, captured.height
+        );
+        assert!(
+            markdown.contains(&format!("viewport: {viewport}\n")),
+            "{markdown}"
+        );
+        assert!(
+            markdown.contains(&format!("- Viewport: {viewport}\n")),
+            "{markdown}"
+        );
+        let ui = std::fs::read_to_string(directory.join("ui.json")).expect("report capture");
+        let ui: serde_json::Value = serde_json::from_str(&ui).expect("valid JSON");
+        assert_eq!(ui["log"]["recording"], "pay-default");
+        assert_eq!(ui["log"]["seat"], "you");
+        let page = &ui["page"];
+        assert_eq!(page["width"], f64::from(captured.width));
+        assert_eq!(page["height"], f64::from(captured.height));
+        assert_eq!(page["scale"], f64::from(scale));
+    }
 }
 
 /// Collects saves and filing outcomes together because either thread can print first.

@@ -37,6 +37,45 @@ fn narrow_rows_keep_room_for_a_tapped_card() {
     }
 }
 
+/// The story exercises reachability on the reported board. The generic checks allow
+/// a smaller card farther from the edge, so assert the resting size and position here.
+#[test]
+fn a_portrait_stack_uses_the_open_space_at_the_right_edge() {
+    use beryl_protocol::protocol::{CardType, ZoneName};
+    use beryl_protocol::testing::ViewBuilder;
+    use game_table::table::Table;
+    use kit_scene::hit::corner_bounds;
+    use kit_ui::input::Insets;
+
+    let window = Window {
+        size: Size {
+            width: 393.0,
+            height: 852.0,
+        },
+        safe_area: Insets {
+            top: 59.0,
+            bottom: 34.0,
+            ..Insets::default()
+        },
+        scale: 3.0,
+        ..Window::default()
+    };
+    let table = Table::new(crate::test_data::data(), window);
+    let mut builder = ViewBuilder::new();
+    builder
+        .card(ZoneName::Battlefield, Side::You, "Dandân")
+        .types = vec![CardType::Creature];
+    let spell = builder
+        .card(ZoneName::Stack, Side::Opponent, "Brainstorm")
+        .slot;
+    let placement = table.placement(&builder.build(), &[]);
+    let rest = placement.get(spell).expect("the spell is on the stack");
+    let bounds = corner_bounds(table.camera().card_corners(rest.pose.transform()));
+    assert!(rest.visible && bounds.width >= 100.0, "{bounds:?}");
+    let gap = window.size.width - bounds.x - bounds.width;
+    assert!((0.0..=16.0).contains(&gap), "right margin {gap}");
+}
+
 /// On the desktop the stack stands beside the creatures' row, which still ends left of it.
 #[test]
 fn creatures_end_left_of_the_stack_column() {

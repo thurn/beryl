@@ -156,6 +156,17 @@ pub(super) fn markdown(m: &Markdown<'_>) -> String {
             "{}×{} CSS px at {}× scale",
             page.width, page.height, page.scale
         )
+    } else if m.report.page.url == "client" {
+        let page = &m.report.page;
+        let orientation = if page.width > page.height {
+            "landscape"
+        } else {
+            "portrait"
+        };
+        format!(
+            "{orientation}, {}×{} points at {}× scale",
+            page.width, page.height, page.scale
+        )
     } else {
         String::new()
     };
@@ -218,6 +229,9 @@ pub(super) fn markdown(m: &Markdown<'_>) -> String {
     }
     if m.report.spec.is_none() {
         writeln!(out, "- The reported screen: `{}`", m.report.page.url).expect("writes");
+        if !viewport.is_empty() {
+            writeln!(out, "- Viewport: {viewport}").expect("writes");
+        }
     }
     out.push_str("\n## Files\n\n");
     for (name, about) in m.files {

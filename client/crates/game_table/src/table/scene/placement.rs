@@ -97,7 +97,7 @@ impl Table {
         &self,
         (zones, ids, piles): (&Zones, &NameIds<'_>, &PileRules),
         group: Group,
-        output: (&mut Placement, &mut HandFits),
+        output: (&mut Placement, &mut HandFits, &Placement),
         placed: &mut Vec<ObjectId>,
     ) {
         let layout = self.layout_for(zones.shared);

@@ -204,15 +204,26 @@ pub(super) fn solve_zones(
         decisions,
         ..Placement::default()
     };
-    for (group, objects) in Group::ALL.into_iter().zip(zone_members(zones)) {
+    let mut members = zone_members(zones);
+    let stack = std::mem::take(&mut members[Group::Stack.index()]);
+    for (group, objects) in Group::ALL.into_iter().zip(members) {
+        if group == Group::Stack {
+            continue;
+        }
         lay(
             group,
             &objects,
-            (zones, &piles, rules, None),
+            (zones, &piles, rules, None, None),
             &mut placement,
         );
     }
     row::lay_blockers_again((zones, &piles, rules), &mut placement);
+    lay(
+        Group::Stack,
+        &stack,
+        (zones, &piles, rules, None, None),
+        &mut placement,
+    );
     placement
 }
 
@@ -241,8 +252,14 @@ pub(crate) fn place_reusing(
     );
     placement.zooms = zooms(zones, &piles, rules);
     let zoomed = placement.zooms != zooms(known_zones, &known_piles, rules);
-    let groups = Group::ALL.into_iter().zip(zone_members(zones));
+    let mut members = zone_members(zones);
+    let fit_stack = rules.0.stack_follows_battlefield() && zones.has_stack();
+    let stack = fit_stack.then(|| std::mem::take(&mut members[Group::Stack.index()]));
+    let groups = Group::ALL.into_iter().zip(members);
     for ((group, objects), was) in groups.zip(zone_members(known_zones)) {
+        if group == Group::Stack && fit_stack {
+            continue;
+        }
         let same = objects.len() == was.len()
             && objects.iter().zip(&was).all(|(a, b)| a == b)
             && (group != Group::Stack || zones.stack == known_zones.stack)
@@ -270,12 +287,21 @@ pub(crate) fn place_reusing(
             lay(
                 group,
                 &objects,
-                (zones, &piles, rules, None),
+                (zones, &piles, rules, None, None),
                 &mut placement,
             );
         }
     }
     laid += row::lay_blockers_again((zones, &piles, rules), &mut placement);
+    if let Some(stack) = stack {
+        laid += stack.len();
+        lay(
+            Group::Stack,
+            &stack,
+            (zones, &piles, rules, None, None),
+            &mut placement,
+        );
+    }
     (placement, laid)
 }
 
@@ -285,7 +311,7 @@ pub(crate) fn place_group(
     (zones, piles): (&Zones, &PileRules),
     group: Group,
     rules: Rules,
-    (placement, hands): (&mut Placement, &mut HandFits),
+    (placement, hands, known): (&mut Placement, &mut HandFits, &Placement),
     placed: &mut Vec<ObjectId>,
 ) {
     let objects = members(zones, group);
@@ -294,7 +320,7 @@ pub(crate) fn place_group(
     lay(
         group,
         &objects,
-        (zones, piles, rules, Some(hands)),
+        (zones, piles, rules, Some(hands), Some(known)),
         placement,
     );
 }
@@ -483,7 +509,12 @@ impl<'a> Zones<'a> {
             .chain(by_slot.into_iter().flatten())
     }
 
-    /// The object in `slot`, if the table holds one there.
+    /// Whether there are spells or abilities to place on the stack.
+    #[must_use]
+    pub fn has_stack(&self) -> bool {
+        !self.stack.is_empty()
+    }
+
     /// The object at `slot`, if it is present in the zones.
     pub fn get(&self, slot: ObjectId) -> Option<&'a ObjectView> {
         self.slots.get(usize::from(slot.0)).copied().flatten()
@@ -663,7 +694,13 @@ pub fn zone_members<'a>(zones: &Zones<'a>) -> Vec<Vec<&'a ObjectView>> {
 fn lay(
     group: Group,
     objects: &[&ObjectView],
-    (zones, piles, rules, hands): (&Zones, &PileRules, Rules, Option<&mut HandFits>),
+    (zones, piles, rules, hands, known): (
+        &Zones,
+        &PileRules,
+        Rules,
+        Option<&mut HandFits>,
+        Option<&Placement>,
+    ),
     placement: &mut Placement,
 ) {
     let (layout, camera, scroll, fits, ids, lift) = rules;
@@ -697,12 +734,20 @@ fn lay(
                 (ids, piles.for_group(group)),
             );
         }
-        Group::Stack => place_stack(
-            placement,
-            objects,
-            &zones.stack,
-            (layout, camera, scroll.stack),
-        ),
+        Group::Stack => {
+            let arranged = super::stack::arrange(
+                layout,
+                camera,
+                (zones.stack.len(), scroll.stack),
+                zones.battlefield.iter().filter_map(|&slot| {
+                    placement
+                        .get(slot)
+                        .or_else(|| known.and_then(|known| known.get(slot)))
+                        .copied()
+                }),
+            );
+            place_stack(placement, objects, &zones.stack, (layout, camera), arranged);
+        }
     }
     lifted::lay(
         zones.handling.as_ref(),

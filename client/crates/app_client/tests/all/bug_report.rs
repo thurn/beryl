@@ -611,6 +611,15 @@ fn a_click_takes_the_whole_window_and_cmd_return_submits_an_ai_play() {
     page.give_input(Input::Device(DeviceInput::Text(
         kit_ui::input::TextChange::Insert("attacked into a wrath".to_owned()),
     )));
+    page.give_input(Input::Device(DeviceInput::Surface {
+        size: Size {
+            width: SIZE.height,
+            height: SIZE.width,
+        },
+        scale: 2.0,
+        safe_area: Insets::default(),
+    }));
+    page.still();
     page.chord("Cmd+Return");
     assert_eq!(
         saves(&mut page),

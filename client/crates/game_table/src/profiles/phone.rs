@@ -22,13 +22,12 @@
 //!   its cards overlap and scroll.
 //! - The middle band, between the two creatures' rows, is 50 millimetres of table: 44 points at
 //!   375 by 647, as tall as the web's middle while the stack is empty. The stack's items stand
-//!   about its middle and reach over the creatures' rows; the rows never move when a spell is
-//!   cast and the camera stays where it is. Where the profile gives the stack a column at the
-//!   right (`banded::Stack::side_width`), as the phone's does, its items stand centred in that
-//!   column, else across the band. Either way an item keeps the profile's size (80 points wide
-//!   on the phone) where the band is tall enough, and is smaller where it is not
-//!   (`stack_height`), so that a tapped creature keeps an uncovered strip a press can reach. The items stand in one row, and
-//!   a stack too long for it scrolls as a battlefield row does (`kit_space::arrange::Cascade`).
+//!   about its middle. In portrait the front card sits near the right edge. Its width
+//!   and the space for the cards behind it are fitted against the visible battlefield.
+//!   When the cards could not fit beside the battlefield, a shorter stack leaves each
+//!   creature a strip wide enough to press (`stack_height`). The rows and camera stay
+//!   in place when a spell is cast. A stack too long for the band scrolls horizontally
+//!   (`kit_space::arrange::Cascade`).
 //! - A hand too large for one row takes further rows above it, which stand in the viewer's
 //!   strip. Where the profile asks for it (`banded::Hand::clear_piles`), each starts right of
 //!   the viewer's piles and the Mana button (`back_left`) and holds the newest cards. Otherwise,
@@ -534,6 +533,8 @@ fn centred_stack(
     CentredStack {
         middle,
         height: stack_height(camera, middle, (data.stack.width, creatures_y, target)),
+        preferred_width: (camera.window.size.width <= camera.window.size.height)
+            .then_some(data.stack.width),
         step: data.stack.step,
         left,
         right,

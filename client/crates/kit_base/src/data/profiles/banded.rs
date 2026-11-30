@@ -130,8 +130,8 @@ fn centres<'de, D: Deserializer<'de>>(de: D) -> Result<Vec3, D::Error> {
 #[serde(deny_unknown_fields)]
 pub struct Stack {
     /// The width of a column at the right of the battlefield, in logical points, in which the
-    /// stack's items stand centred over the rows, or 0 to centre them across the middle band.
-    /// Either way they are `width` wide unless that would leave a creature no strip to press.
+    /// stack's items stand, or 0 to use the whole middle band.
+    /// Portrait places the top card at the right edge when the cards fit beside the battlefield.
     #[serde(default, deserialize_with = "nonnegative")]
     pub side_width: f32,
     /// The room the column keeps free at its right, in logical points, where the HUD's phase

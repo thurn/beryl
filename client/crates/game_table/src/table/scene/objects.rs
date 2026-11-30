@@ -1,7 +1,11 @@
 //! The scene objects of a view: each card, and each ability on the stack, at its resting place,
 //! with the cards lying on the table that contact shadows fall on (`Floors`).
 
-use beryl_protocol::protocol::{PlayerView, StackItem};
+use beryl_protocol::protocol::{PlayerView, StackItem, ZoneName};
+use glam::Vec2;
+
+use crate::table::Camera;
+use crate::table::stack::card_bounds;
 
 use super::{Objects, Place, SceneObject, Table};
 use crate::table::place::Placement;
@@ -12,6 +16,33 @@ impl Objects {
     #[must_use]
     pub fn ability_numbers(&self) -> &[u32] {
         &self.numbers
+    }
+
+    pub(crate) fn visible_stack_bounds(&self, camera: &Camera) -> Option<(Vec2, Vec2)> {
+        let mut bounds = self
+            .cards
+            .iter()
+            .flatten()
+            .chain(self.abilities.iter().map(|(_, object)| object))
+            .filter(|object| {
+                object.visible
+                    && matches!(
+                        object.place,
+                        Place::Card {
+                            zone: ZoneName::Stack,
+                            ..
+                        }
+                    )
+            })
+            .map(|object| {
+                let rect = card_bounds(camera, object.pose);
+                (
+                    Vec2::new(rect.x, rect.y),
+                    Vec2::new(rect.x + rect.width, rect.y + rect.height),
+                )
+            });
+        let first = bounds.next()?;
+        Some(bounds.fold(first, |(low, high), (a, b)| (low.min(a), high.max(b))))
     }
 
     /// The table container of a card, including when a screen box shows it.

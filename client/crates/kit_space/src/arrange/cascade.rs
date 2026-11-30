@@ -83,14 +83,14 @@ fn window(count: usize, capacity: usize, offset: usize, axis: ScrollAxis) -> Gro
 }
 
 impl Cascade {
-    /// Arrange a horizontal cascade centred in `span`. When all the items do not fit, keep
-    /// `gutter` free at both ends for the counts of items outside the window.
+    /// Arrange a horizontal cascade. When all the items do not fit, keep `gutter`
+    /// free at both ends for the counts of items outside the window.
     #[must_use]
-    pub fn centred(
+    pub fn horizontal(
         self,
         (left, right, middle): (f32, f32, f32),
         size: Vec2,
-        (target, gutter): (f32, f32),
+        (target, gutter, align_right): (f32, f32, bool),
         (count, offset): (usize, usize),
     ) -> CascadeLayout {
         let step = self.step.max(target);
@@ -107,6 +107,13 @@ impl Cascade {
         };
         let window = window(count, capacity, offset, ScrollAxis::Horizontal);
         let step = Vec2::X * self.direction.x.signum() * step;
+        let span = step * window.shown.saturating_sub(1) as f32;
+        let front = if align_right {
+            let edge = right - if count > capacity { gutter } else { 0.0 };
+            edge - size.x / 2.0 - span.x.max(0.0)
+        } else {
+            f32::midpoint(left, right) - span.x / 2.0
+        };
         CascadeLayout {
             window,
             size,
@@ -115,8 +122,7 @@ impl Cascade {
             } else {
                 Overflow::FullSize
             },
-            origin: Vec2::new(f32::midpoint(left, right), middle)
-                - step * (window.shown.saturating_sub(1) as f32 / 2.0),
+            origin: Vec2::new(front, middle),
             step,
             wrap: None,
         }

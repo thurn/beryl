@@ -672,6 +672,12 @@ impl Client {
         self.commands.pop_front()
     }
 
+    /// The surface the client last laid out, in logical points.
+    #[must_use]
+    pub fn surface_size(&self) -> kit_ui::input::Size {
+        self.window.size
+    }
+
     /// Physical pixels per logical point, used to prepare icons and prewarm text for the surface.
     #[must_use]
     pub fn surface_scale(&self) -> f32 {

@@ -54,6 +54,8 @@ pub struct Bugs {
     /// whether the report asked for it.
     takers: VecDeque<(bool, bool)>,
     picture: Option<Picture>,
+    /// Logical size and scale of the frame requested for the report.
+    capture: Option<(Size, f32)>,
     tree: Option<String>,
     /// The latest views, oldest first.
     views: VecDeque<GameUpdate>,
@@ -87,6 +89,7 @@ impl Bugs {
             tree_due: false,
             takers: VecDeque::new(),
             picture: None,
+            capture: None,
             tree: None,
             views: VecDeque::new(),
             replayed: None,
@@ -150,6 +153,7 @@ impl Bugs {
         self.wanted = true;
         self.replayed = replayed;
         self.picture = None;
+        self.capture = None;
         self.tree = None;
     }
 
@@ -187,6 +191,7 @@ impl Bugs {
     /// After a frame: keeps the element tree of the report's picture.
     pub fn after(&mut self, client: &Client) {
         if std::mem::take(&mut self.tree_due) {
+            self.capture = Some((client.surface_size(), client.surface_scale()));
             let printed = tree(client.last_frame(), &TreeOptions::default());
             self.tree = Some(printed.unwrap_or_else(|error| error.to_string()));
         }
@@ -220,6 +225,7 @@ impl Bugs {
             folder: self.folder.clone(),
             environment: self.environment.clone(),
             picture: self.picture.take(),
+            capture: self.capture.take(),
             tree: self.tree.take(),
             frame_log,
             views: self.views.iter().cloned().collect(),
@@ -270,6 +276,7 @@ struct Saving {
 
 /// A report to write, off the frame thread.
 pub struct Job {
+    capture: Option<(Size, f32)>,
     saving: Saving,
     folder: PathBuf,
     environment: Environment,
@@ -309,11 +316,21 @@ impl Job {
         manual: Option<TableReportSnapshot>,
     ) -> Result<(), String> {
         let saving = &self.saving;
-        let window = saving.window;
-        // The picture's pixels to one logical point.
-        let scale = (self.picture.as_ref())
-            .map_or(1.0, |picture| picture.width as f32 / window.width.max(1.0));
-        let region = saving.region;
+        let (window, scale) = self.capture.unwrap_or((saving.window, 1.0));
+        // The region is selected on the current surface. If it was rotated after the
+        // readback, map the selection onto the frozen picture.
+        let region = if window == saving.window {
+            saving.region
+        } else {
+            let x = window.width / saving.window.width.max(1.0);
+            let y = window.height / saving.window.height.max(1.0);
+            Rect {
+                x: saving.region.x * x,
+                y: saving.region.y * y,
+                width: saving.region.width * x,
+                height: saving.region.height * y,
+            }
+        };
         let png = |picture: &Picture| picture.png();
         let screenshot = (self.picture.as_ref())
             .map(|picture| {
@@ -350,8 +367,7 @@ impl Job {
         }
         let mut report = build_bug_report(
             saving,
-            window,
-            scale,
+            (window, scale, region),
             self.replayed.as_ref(),
             &self.views,
             manual,
@@ -383,14 +399,12 @@ impl Job {
 
 fn build_bug_report(
     saving: &Saving,
-    window: Size,
-    scale: f32,
+    (window, scale, region): (Size, f32, Rect),
     replayed: Option<&Replayed>,
     views: &[GameUpdate],
     manual: Option<TableReportSnapshot>,
     attached: &mut Vec<Attached>,
 ) -> BugReport {
-    let region = saving.region;
     let manual = manual.map(|table| {
         if let Some(save) = table.save {
             attached.push(Attached {

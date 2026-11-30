@@ -176,6 +176,27 @@ def fake_ignite(
     return ignite
 
 
+@pytest.mark.parametrize(
+    "viewport",
+    ["portrait, 393×852 points at 3× scale", "landscape, 852×393 points at 2× scale"],
+)
+def test_a_filed_native_report_includes_the_captured_viewport(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, viewport: str
+) -> None:
+    monkeypatch.setenv("BERYL_BUGS", str(tmp_path))
+    folder = report(tmp_path)
+    md = folder / "report.md"
+    md.write_text(
+        md.read_text(encoding="utf-8").replace(
+            "status: open\n", f"status: open\nviewport: {viewport}\n"
+        ),
+        encoding="utf-8",
+    )
+    ignite = fake_ignite(monkeypatch)
+    assert cli.main(["bugs", "file"]) == 0
+    assert f"- Viewport: {viewport}\n" in ignite.tickets[0]["body"]
+
+
 def test_file_and_done(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("BERYL_BUGS", str(tmp_path))
     folder = report(tmp_path)

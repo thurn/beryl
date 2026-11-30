@@ -335,10 +335,10 @@ def ticket_description(report: Report) -> str:
     )
     viewer = (
         f"- Spec moment and seat: `{f.get('spec', '')}`\n"
-        f"- Viewport: {f.get('viewport', '')}\n"
         if report.kind == "spec-viewer"
         else ""
     )
+    viewport = f"- Viewport: {f['viewport']}\n" if f.get("viewport") else ""
     card, _, variant = f.get("playground", "").partition("/")
     playground = (
         f"- Playground example: card `{card}`, variant `{variant}` (reopen it from the "
@@ -355,7 +355,7 @@ def ticket_description(report: Report) -> str:
         f"- Game: {game or 'none (not in a game)'}\n"
         f"- Built from: {f.get('commit', 'unknown')}\n"
         f"- Page: {f.get('url', '')}\n"
-        f"{viewer}{playground}\n"
+        f"{viewer}{viewport}{playground}\n"
         f"## What the player said\n\n{description(report)}\n{pictures}"
     )
 

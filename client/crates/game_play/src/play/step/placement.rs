@@ -124,6 +124,12 @@ impl<'a> Motion<'a> {
         }
         let fit = (table, &zones, &self.piles, &self.names);
         zoom(&mut self.fresh.zooms, fit, &mut dirty);
+        if table.layout().stack_follows_battlefield() && zones.has_stack() {
+            dirty[Group::Stack.index()] |= !self.reposed.is_empty()
+                || Group::ALL
+                    .into_iter()
+                    .any(|group| matches!(group, Group::Row { .. }) && dirty[group.index()]);
+        }
         let output = (&mut self.fresh, &mut self.hands, &mut self.next[..]);
         let input = (&zones, &self.names, &self.piles, &self.rests);
         place_dirty(table, input, output, &mut dirty);
@@ -275,8 +281,8 @@ fn place_dirty(
     // By index, which `dirty` and `next` share with `Group::ALL`: zipping the groups with their
     // lists cost about 300 instructions a step.
     for (index, next) in next.iter_mut().enumerate() {
-        if dirty[index] {
-            let output = (&mut *fresh, &mut *hands);
+        if dirty[index] && index != Group::Stack.index() {
+            let output = (&mut *fresh, &mut *hands, rests);
             table.place_group((zones, names, piles), Group::ALL[index], output, next);
         }
     }
@@ -293,8 +299,18 @@ fn place_dirty(
     for group in blocking_rows(zones).filter(|_| relay) {
         let index = group.index();
         dirty[index] = true;
-        let output = (&mut *fresh, &mut *hands);
+        let output = (&mut *fresh, &mut *hands, rests);
         table.place_group((zones, names, piles), group, output, &mut next[index]);
+    }
+    let stack = Group::Stack.index();
+    if dirty[stack] {
+        let output = (&mut *fresh, &mut *hands, rests);
+        table.place_group(
+            (zones, names, piles),
+            Group::Stack,
+            output,
+            &mut next[stack],
+        );
     }
     // A lent place is given back unless its row was placed after all, which replaced it.
     for attacker in lent {

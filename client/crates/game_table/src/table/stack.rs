@@ -9,7 +9,9 @@ use glam::{Quat, Vec2};
 use super::place::{Placement, Rest, turn};
 use super::{Camera, Layout, Place, RowWindow, StackData, Table};
 use kit_base::pose::Pose;
-use kit_space::arrange::{AnchoredCascade, Cascade, CascadeLayout};
+use kit_scene::hit::{CELL, corner_bounds};
+use kit_space::arrange::{AnchoredCascade, Cascade, CascadeLayout, Overflow};
+use kit_ui::input::Rect;
 
 /// The fitted stack's cascade region and the depth of its cards.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -23,6 +25,9 @@ pub(crate) enum StackPlacement {
 pub(crate) struct CentredStack {
     pub middle: f32,
     pub height: f32,
+    /// In portrait, first try this width at the right edge with the actual
+    /// battlefield cards clear. The conservative height is used on crowded boards.
+    pub preferred_width: Option<f32>,
     pub step: f32,
     pub left: f32,
     pub right: f32,
@@ -99,10 +104,10 @@ pub(super) fn place_stack(
     placement: &mut Placement,
     spells: &[&ObjectView],
     stack: &[OnStack],
-    (layout, camera, scroll): (&Layout, &Camera, usize),
+    (layout, camera): (&Layout, &Camera),
+    (arranged, units): (CascadeLayout, ProjectedUnits),
 ) {
     let count = stack.len();
-    let (arranged, units) = arrange(layout, camera, (count, scroll));
     if let Some(decisions) = placement.decisions.as_mut() {
         decisions.stack = Some(super::place::ContainerDecision {
             items: count,
@@ -184,17 +189,18 @@ pub(super) fn place_stack(
     placement.abilities.sort_unstable_by_key(|(id, _)| *id);
 }
 
-enum ProjectedUnits {
+pub(super) enum ProjectedUnits {
     /// Logical points with the origin at the top left.
     Points,
     /// Half the window's height with the origin at the centre and y pointing up.
     HalfWindowHeight,
 }
 
-fn arrange(
+pub(super) fn arrange(
     layout: &Layout,
     camera: &Camera,
     items: (usize, usize),
+    obstacles: impl Iterator<Item = Rest>,
 ) -> (CascadeLayout, ProjectedUnits) {
     match &layout.stack {
         StackPlacement::Centred(data) => {
@@ -203,19 +209,39 @@ fn arrange(
             } else {
                 data.ends
             };
-            let placed = Cascade {
+            let ratio = camera.data.card.width / camera.data.card.height;
+            let left = data.left + ends;
+            let right = data.right - ends;
+            let cascade = Cascade {
                 direction: Vec2::NEG_X,
                 step: data.step,
-            }
-            .centred(
-                (data.left + ends, data.right - ends, data.middle),
-                Vec2::new(
-                    data.height * (camera.data.card.width / camera.data.card.height),
-                    data.height,
-                ),
-                (layout.target, data.count_room),
+            };
+            let preferred = data.preferred_width.filter(|_| items.0 != 0);
+            let width = preferred.and_then(|width| {
+                portrait_width(
+                    (left, right, data.middle),
+                    (width, ratio, layout.target),
+                    (items.0, data.step, data.count_room),
+                    obstacles
+                        .filter(|rest| rest.visible)
+                        .map(|rest| card_bounds(camera, rest.pose)),
+                )
+            });
+            let size = width.map_or_else(
+                || Vec2::new(data.height * ratio, data.height),
+                |width| Vec2::new(width, width / ratio),
+            );
+            let mut placed = cascade.horizontal(
+                (left, right, data.middle),
+                size,
+                (layout.target, data.count_room, width.is_some()),
                 items,
             );
+            if placed.overflow == Overflow::FullSize
+                && preferred.is_some_and(|width| size.x < width)
+            {
+                placed.overflow = Overflow::Scaled;
+            }
             (placed, ProjectedUnits::Points)
         }
         StackPlacement::Anchored(data) => {
@@ -228,15 +254,59 @@ fn arrange(
     }
 }
 
+/// The widest stack that fits from the right while leaving every visible permanent clear.
+fn portrait_width(
+    (left, right, middle): (f32, f32, f32),
+    (preferred, ratio, target): (f32, f32, f32),
+    (count, step, gutter): (usize, f32, f32),
+    obstacles: impl Iterator<Item = Rect>,
+) -> Option<f32> {
+    let step = step.max(target);
+    let least = target + 2.0 * CELL;
+    let gaps = count.saturating_sub(1) as f32 * step;
+    let scrolling = right - left - gaps < least;
+    let (left, right) = if scrolling {
+        (left + gutter, right - gutter)
+    } else {
+        (left, right)
+    };
+    let gaps = if scrolling {
+        ((right - left - least).max(0.0) / step).floor() * step
+    } else {
+        gaps
+    };
+    let card_left_limit = right - gaps;
+    let width = obstacles.fold(preferred.min(card_left_limit - left), |width, obstacle| {
+        if obstacle.x - CELL >= right {
+            return width;
+        }
+        // Smaller cards can clear an obstacle either horizontally or vertically.
+        // A hit-test cell fits between their edges.
+        let across = card_left_limit - (obstacle.x + obstacle.width) - CELL;
+        let above_or_below = (obstacle.y - middle).max(middle - obstacle.y - obstacle.height);
+        let vertical = 2.0 * ratio * (above_or_below - CELL);
+        width.min(across.max(vertical))
+    });
+    (width >= least).then_some(width)
+}
+
+pub(super) fn card_bounds(camera: &Camera, pose: Pose) -> Rect {
+    corner_bounds(camera.card_corners(pose.transform()))
+}
+
 impl Table {
     /// The box of the stack's visible window, in logical points from the screen's top left.
     #[must_use]
     pub fn stack_bounds(&self) -> Option<(Vec2, Vec2)> {
+        if self.layout().stack_follows_battlefield() {
+            return self.objects().visible_stack_bounds(self.camera());
+        }
         let window = self.rows().stack;
         let (arranged, units) = arrange(
             self.layout(),
             self.camera(),
             (window.shown() + window.last(), window.after()),
+            std::iter::empty(),
         );
         let (low, high) = arranged.bounds()?;
         Some(match units {
@@ -272,6 +342,12 @@ fn anchored(data: &StackData, camera: &Camera, target: f32) -> (Cascade, Anchore
 }
 
 impl Layout {
+    /// Whether placement of the stack reads the battlefield's visible cards.
+    #[must_use]
+    pub fn stack_follows_battlefield(&self) -> bool {
+        matches!(self.stack, StackPlacement::Centred(data) if data.preferred_width.is_some())
+    }
+
     /// The stack's clearance rectangle, even when it is empty, from top left to bottom right
     /// in logical points. Layouts that place the stack over other content reserve no space.
     #[must_use]

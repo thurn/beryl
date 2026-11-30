@@ -55,6 +55,7 @@ pub struct State {
     behind: u64,
     from: Option<Vec2>,
     whole: bool,
+    selection_window: Size,
 }
 
 impl Default for State {
@@ -68,6 +69,7 @@ impl Default for State {
             behind: 0,
             from: None,
             whole: false,
+            selection_window: Size::default(),
         }
     }
 }
@@ -99,7 +101,11 @@ impl State {
         }
     }
 
-    fn choose(&mut self, region: Rect, context: &mut Effects<'_>) {
+    fn choose(&mut self, region: Rect, window: Rect, context: &mut Effects<'_>) {
+        self.selection_window = Size {
+            width: window.width,
+            height: window.height,
+        };
         self.stage = BugStage::Describe {
             region,
             saving: false,
@@ -127,7 +133,7 @@ impl State {
                 self.from = None;
                 let region = span(from, at);
                 let click = region.width < CLICK || region.height < CLICK;
-                self.choose(if click { window } else { region }, context);
+                self.choose(if click { window } else { region }, window, context);
             }
             (PointerPhase::Cancel | PointerPhase::Leave, Some(_)) => {
                 self.from = None;
@@ -146,7 +152,7 @@ impl State {
             BugStage::Capturing { .. } => {
                 self.stage = BugStage::Select { drag: None };
                 if self.whole {
-                    self.choose(window, context);
+                    self.choose(window, window, context);
                 }
                 return true;
             }
@@ -181,7 +187,7 @@ pub enum Message {
     Whole(Rect),
     Ai,
     Description(String),
-    Save(Size),
+    Save,
     Saved(Result<(), String>),
     Export,
 }
@@ -269,7 +275,7 @@ impl Feature for BugReport {
             Message::Whole(window) => match state.stage {
                 BugStage::Capturing { .. } => state.whole = true,
                 BugStage::Select { .. } => {
-                    state.choose(*window, context);
+                    state.choose(*window, *window, context);
                     return true;
                 }
                 _ => {}
@@ -279,7 +285,7 @@ impl Feature for BugReport {
                 return true;
             }
             Message::Description(text) => state.description.clone_from(text),
-            Message::Save(window) => {
+            Message::Save => {
                 let BugStage::Describe {
                     region,
                     saving: false,
@@ -300,7 +306,7 @@ impl Feature for BugReport {
                     description: state.description.clone(),
                     ai: state.ai,
                     region,
-                    window: *window,
+                    window: state.selection_window,
                 });
                 return true;
             }

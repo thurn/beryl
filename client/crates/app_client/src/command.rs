@@ -137,10 +137,9 @@ pub enum Request {
     /// tree of that frame beside it. The client keeps drawing that frame unchanged until the
     /// picture has been taken (`screens::BugStage::Capturing`).
     FreezeFrame,
-    /// Save a bug report saying `description` about `region` of the frozen window, in logical
-    /// points of a window of `window`'s size, flagged as a questionable play of the AI's if
-    /// `ai`, with the picture and tree `FreezeFrame` took. The host answers with
-    /// `Input::BugSaved`.
+    /// Save a bug report saying `description` about `region`, in logical points of the
+    /// selection window. Include the picture and tree `FreezeFrame` took, and flag an AI play
+    /// when `ai` is true. The host answers with `Input::BugSaved`.
     SaveBug {
         description: String,
         ai: bool,
