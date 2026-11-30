@@ -1,5 +1,5 @@
-//! A landing pushed replayed over landings its gate never saw is reverted at once when the
-//! combination fails a check (`[revert] replayed`, see `tip::replayed`).
+//! A failure of a protected check or one with a product catch can revert a landing pushed
+//! over changes its gate never saw (`[revert] replayed`, see `tip::replayed`).
 
 use ignite_core::traits::RevertOutcome;
 
@@ -51,13 +51,10 @@ fn verify(world: &World, ctx: &Context, tip: &Commit) {
         .unwrap();
 }
 
-/// On 2026-11-28 a landing of phone fixes passed its gate on one base and was pushed over a
-/// landing that changed the effects its checks read. The combination failed seven phone
-/// checks that had no recorded product catch, so only a regression was filed, and `master`
-/// stood still for over four hours.
 #[test]
-fn a_landing_replayed_over_a_change_to_the_checks_inputs_is_reverted_at_once() {
+fn a_product_catch_allows_an_immediate_revert_when_the_replay_breaks_the_check() {
     let (world, ctx, tip, failing) = replayed("src/a/effects.rs", Some("aaaa000"));
+    world.work.set_proven(&failing.check);
 
     verify(&world, &ctx, &tip);
 
@@ -73,8 +70,34 @@ fn a_landing_replayed_over_a_change_to_the_checks_inputs_is_reverted_at_once() {
 }
 
 #[test]
+fn a_protected_check_can_revert_a_replayed_landing_without_a_product_catch() {
+    let (world, mut ctx, tip, failing) = replayed("src/a/effects.rs", Some("aaaa000"));
+    ctx.config.rules.protected.push(failing.check.to_string());
+
+    verify(&world, &ctx, &tip);
+
+    assert_eq!(staging_pushes(&world), [commit("cccc000")]);
+    assert!(world.hub.regressions().is_empty());
+}
+
+#[test]
+fn an_unproven_check_reports_the_replay_failure_without_reverting_the_landing() {
+    let (world, ctx, tip, failing) = replayed("src/a/effects.rs", Some("aaaa000"));
+
+    verify(&world, &ctx, &tip);
+
+    assert!(staging_pushes(&world).is_empty());
+    assert!(world.hub.reverted_landings().is_empty());
+    let reports = world.hub.regressions();
+    assert_eq!(reports.len(), 1);
+    assert_eq!(reports[0].check, failing.check);
+    assert_eq!(reports[0].caused_by, Some(ticket("tk.40")));
+}
+
+#[test]
 fn a_landing_whose_gate_ran_on_its_parent_is_reported() {
-    let (world, ctx, tip, _) = replayed("src/a/effects.rs", None);
+    let (world, ctx, tip, failing) = replayed("src/a/effects.rs", None);
+    world.work.set_proven(&failing.check);
 
     verify(&world, &ctx, &tip);
 
@@ -87,7 +110,8 @@ fn a_landing_whose_gate_ran_on_its_parent_is_reported() {
 /// change is what fails, as its gate could have seen.
 #[test]
 fn a_landing_replayed_over_unrelated_changes_is_reported() {
-    let (world, ctx, tip, _) = replayed("docs/notes.md", Some("aaaa000"));
+    let (world, ctx, tip, failing) = replayed("docs/notes.md", Some("aaaa000"));
+    world.work.set_proven(&failing.check);
 
     verify(&world, &ctx, &tip);
 
@@ -97,7 +121,8 @@ fn a_landing_replayed_over_unrelated_changes_is_reported() {
 
 #[test]
 fn without_the_setting_a_replayed_landing_is_reported() {
-    let (world, mut ctx, tip, _) = replayed("src/a/effects.rs", Some("aaaa000"));
+    let (world, mut ctx, tip, failing) = replayed("src/a/effects.rs", Some("aaaa000"));
+    world.work.set_proven(&failing.check);
     ctx.config.revert.replayed = false;
 
     verify(&world, &ctx, &tip);

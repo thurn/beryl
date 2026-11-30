@@ -6,21 +6,11 @@
 //! without running anything again. When the landings in between changed what a check reads,
 //! the pushed commit is a combination of code that no gate ran.
 //!
-//! On 2026-11-28 a landing of phone layout fixes passed every `client-interface` check on base
-//! `d9a0a6e` and was pushed over one landing (`7e97768`, new mana effects and their timing)
-//! that had landed while its gate ran. The next tip failed seven phone checks, and the culprit
-//! search found that each passed at `7e97768` and failed at the landing. Those checks had no
-//! recorded product catch, so the stall rule could not revert, and `master` did not move for
-//! more than four hours while four regression tickets fixed the checks one at a time. In the
-//! seven days before, 15 regressions had the same shape: the culprit's own gate had passed the
-//! failing check, and the culprit had been pushed replayed over 1 to 14 landings.
-//!
-//! Such a failure says nothing against the check: both sides of the combination passed it. It
-//! says the landing on `staging` is not the code its gate passed. The round reverts it at once,
-//! with the module `revert`'s other conditions (one culprit, the check fails again at the tip
-//! without its cache and passes at the revert, the revert builds). That takes `staging` back to
-//! commits that each passed a gate, and the reopened ticket lands again with its tree rebased
-//! onto the tip for real and the gate run there, so the conflict is found before `staging`.
+//! A replay explains why two changes passed their gates separately and failed in combination.
+//! Only protected checks and checks with a recorded product catch can revert that combination.
+//! An unproven check follows the usual regression and upkeep path. A revert still requires one
+//! culprit, a fresh tip failure and a revert that passes the check and builds. The reopened
+//! ticket rebases onto the tip and runs the gate there before landing again.
 
 use std::collections::BTreeSet;
 

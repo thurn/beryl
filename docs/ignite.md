@@ -3269,20 +3269,14 @@ A landing by verdict runs its gate on its tree's base and then pushes the change
 replayed onto the tip without running anything, so the commit on `staging` can
 be a combination that no gate ran. The landing records the base its gate passed
 on as `gated_base` in its landed work when the replay moved it, and the hub
-returns it with each landed commit. With `[revert] replayed = true`, a non-build
-failure, of any check and with no stall, qualifies for a revert when a landing
-between `master` and the tip was replayed over landings that changed what the
-check reads, the check is not already an open regression, and the search ends at
-that replayed landing. Both sides of the combination passed the check (the
-landings before the culprit at the search's last good commit, and the culprit in
-its gate), so the failure says nothing against the check, only that the landing
-on `staging` is not the code its gate passed. The other conditions below still
-apply. The reopened ticket's note says which base its gate passed on and which
-landings it was replayed over, and it lands again with its tree rebased onto the
-tip for real and the gate run there, so the conflict is found before `staging`.
-On 2026-11-28 a landing of phone fixes, pushed over one landing that changed the
-effects its checks read, failed seven phone checks and held `master` for more
-than four hours while regression tickets fixed them one by one.
+returns it with each landed commit. With `[revert] replayed = true`, a failing
+non-build check qualifies for an immediate revert if it is protected or has a
+recorded product catch, has no open regression, and the culprit search ends at
+a landing replayed over changes to what the check reads. An unproven check goes
+through ordinary regression reporting and can be deferred by upkeep after an
+hour. The reopened ticket's note gives the base its gate passed on and the
+landings it was replayed over. Its next landing rebases onto the tip and runs
+the gate there before pushing.
 
 An eligible failure reverts its culprit when all of these hold, and otherwise
 gets a regression ticket:

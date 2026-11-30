@@ -326,9 +326,8 @@ pub trait TipWork: Send + Sync {
     ) -> Result<HashMap<CheckName, ignite_core::protocol::hub::CheckState>> {
         Ok(HashMap::new())
     }
-    /// Checks with a recorded product-defect catch outside `[rules] budgets`. Non-build stall
-    /// auto-revert applies only to `[rules] protected` checks and checks in this set; unproven
-    /// checks are left to `upkeep::unproven_holds` to switch off instead of reverting landings.
+    /// Checks with a recorded product-defect catch outside `[rules] budgets`. Non-build failures
+    /// can revert a landing only for `[rules] protected` checks and checks in this set.
     fn proven_checks(&self, _rules: &ignite_core::config::Rules) -> BTreeSet<CheckName> {
         BTreeSet::new()
     }

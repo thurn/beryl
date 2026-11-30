@@ -328,7 +328,7 @@ pub struct Scoring {
 
 impl super::Checks {
     /// Checks with a recorded product-defect catch outside `[rules] budgets`, for deciding
-    /// whether a stalled non-build failure may auto-revert a product landing.
+    /// whether a non-build failure may auto-revert a landing.
     pub(crate) fn proven_checks(&self, rules: &ignite_core::config::Rules) -> BTreeSet<CheckName> {
         self.history.product_fixes().map_or_else(
             |error| {

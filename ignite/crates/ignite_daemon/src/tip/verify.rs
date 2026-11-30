@@ -554,28 +554,27 @@ impl TipVerifier {
                     && check.runnable
                     && (!split.is_after(check) || regressions.contains(&check.check))
             };
-            // Non-build stall auto-revert applies only to protected checks and checks with a
-            // recorded product-defect catch. Unproven checks are deferred by
-            // `upkeep::unproven_holds` instead of reverting product landings; without this guard,
-            // an unrelated prior stall past `stall_minutes` reverts product landings on the first
-            // failure of any unproven check before `unproven_holds` can act.
-            let has_non_build_candidate = failed
-                .iter()
-                .any(|check| !check.is_build() && can_revert(check));
-            let proven = if has_non_build_candidate && ctx.config.revert.stall_minutes.is_some() {
+            // Unproven checks are reported so upkeep can defer them. Replaying over a newer
+            // base explains how a check missed a failure, but does not establish its value.
+            let protected = |check: &TipCheck| ctx.config.rules.is_protected(check.check.as_str());
+            let revert = &ctx.config.revert;
+            let proven = if (revert.replayed || revert.stall_minutes.is_some())
+                && failed
+                    .iter()
+                    .any(|check| !check.is_build() && can_revert(check) && !protected(check))
+            {
                 self.work.proven_checks(&ctx.config.rules)
             } else {
                 BTreeSet::new()
             };
-            let can_stall_revert = |check: &TipCheck| {
+            let can_revert_non_build = |check: &TipCheck| {
                 !check.is_build()
                     && can_revert(check)
-                    && (ctx.config.rules.is_protected(check.check.as_str())
-                        || proven.contains(&check.check))
+                    && (protected(check) || proven.contains(&check.check))
             };
             let stall_at = failed
                 .iter()
-                .any(|check| can_stall_revert(check))
+                .any(|check| can_revert_non_build(check))
                 .then(|| self.stall_revert_at(ctx, last, tip))
                 .flatten();
             let now = ctx.clock.now();
@@ -586,7 +585,7 @@ impl TipVerifier {
                 last,
                 tip,
                 failed.iter().copied().filter(|check| {
-                    !check.is_build() && can_revert(check) && !regressions.contains(&check.check)
+                    can_revert_non_build(check) && !regressions.contains(&check.check)
                 }),
             );
 
@@ -605,9 +604,9 @@ impl TipVerifier {
                             && ctx.config.revert.broken_build
                             && ctx.config.repository.green.is_some()
                     } else {
-                        (stalled && can_stall_revert(check)) || replayed.contains(&check.check)
+                        (stalled && can_revert_non_build(check)) || replayed.contains(&check.check)
                     },
-                    replayed_only: !(check.is_build() || stalled && can_stall_revert(check))
+                    replayed_only: !(check.is_build() || stalled && can_revert_non_build(check))
                         && replayed.contains(&check.check),
                 })
                 .collect();

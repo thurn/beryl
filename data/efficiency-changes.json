@@ -1285,5 +1285,10 @@
     "label": "The face-cache worker test encodes three seed faces and copies their cache files for the larger warm match, reducing repeated ETC2 encoding work.",
     "metric": "slow-ci.cpu-seconds-per-run",
     "expect": "down"
+  },
+  {
+    "label": "Only protected checks and checks with a recorded product catch can immediately revert a replayed landing, so an unproven check leaves the landing in place while upkeep handles the failure.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]
