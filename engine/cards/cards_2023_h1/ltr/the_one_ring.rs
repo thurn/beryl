@@ -1,0 +1,73 @@
+// Generated from the card store by `just card header`: notes go below the end marker.
+//! The One Ring {4}
+//! Legendary Artifact
+//!
+//! Indestructible
+//! When The One Ring enters, if you cast it, you gain protection from everything until your next
+//! turn.
+//! At the beginning of your upkeep, you lose 1 life for each burden counter on The One Ring.
+//! {T}: Put a burden counter on The One Ring, then draw a card for each burden counter on The One
+//! Ring.
+// End of the generated card header.
+
+use crate::prelude::*;
+
+const BURDENS: Amount = Amount::Counters(Objects::This, CounterKind::Burden);
+
+pub static CARD: CardDef = Printed::TheOneRing
+    .keywords(Keywords::INDESTRUCTIBLE)
+    .abilities(&[
+        when_enters(&change_rule(
+            &RuleChange {
+                players: Players::You,
+                what: Governed::Player(PlayerRules::PROTECTION_FROM_EVERYTHING),
+                when: When::AsUsual,
+            },
+            Duration::UntilYourNextTurn,
+        ))
+        .only_if(&Condition::Cast(Objects::This)),
+        Ability::triggered(&Trigger::step(TurnStep::Upkeep, Players::You)).effect(
+            &Effect::LoseLife {
+                player: Players::You,
+                amount: BURDENS,
+            },
+        ),
+        Ability::activated(Cost::TAP).effect(&sequence(&[
+            add_counters(this(), CounterKind::Burden, 1),
+            Effect::Draw {
+                player: Players::You,
+                count: BURDENS,
+            },
+        ])),
+    ])
+    .card();
+
+#[cfg(feature = "scenarios")]
+pub mod scenarios {
+    use crate::prelude::*;
+    const RING: &str = Card::TheOneRing;
+    pub const SCENARIOS: &[Scenario] =
+        &[
+            Scenario::new("The One Ring is cast, tapped twice, and costs life")
+                .hand(P0, &[RING])
+                .battlefield(P0, &[Card::Island; 4])
+                .library(P0, &[Card::Island; 8])
+                .library(P1, &[Card::Island; 8])
+                .actions(&[
+                    ME.casts(RING),
+                    Resolve,
+                    Resolve,
+                    ME.activates(RING, 2),
+                    Resolve,
+                    advance_to(3, TurnStep::Upkeep),
+                    Resolve,
+                    ME.life(19),
+                    advance_to(3, TurnStep::PrecombatMain),
+                    ME.activates(RING, 2),
+                    Resolve,
+                    advance_to(5, TurnStep::Upkeep),
+                    Resolve,
+                    ME.life(17),
+                ]),
+        ];
+}

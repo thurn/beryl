@@ -220,6 +220,29 @@
       "Swift Reconfiguration: {+enchanted permanent has crew 5 .+}"
     ]
   },
+  "Overlord of the Balemurk": {
+    "reason": "wording",
+    "note": "The optional choice is made after milling and returns the chosen card from its owner's graveyard to that owner's hand. The renderer separates the ordered instructions and repeats card.",
+    "diff": [
+      "Overlord of the Balemurk: whenever ~ enters or attacks , mill four cards [-, then-] {+.+} you may [-return-] {+choose+} a non-Avatar creature card or [-a-] planeswalker card [-from-] {+card in+} your graveyard {+. return it+} to [-your-] {+its owner's+} hand ."
+    ]
+  },
+  "Stormchaser's Talent": {
+    "reason": "wording",
+    "note": "The renderer names the Class where Oracle refers to it as this Class; both identify the source of the enters trigger.",
+    "diff": [
+      "Stormchaser's Talent: when [-this Class-] {+~+} enters , create a 1/1 blue and red Otter creature token with prowess ."
+    ]
+  },
+  "The One Ring": {
+    "reason": "wording",
+    "note": "The duration applies to the same protection, each burden counter contributes one life or card, and the instructions resolve in order despite the renderer using separate sentences.",
+    "diff": [
+      "The One Ring: when ~ enters , if you cast it , {+until your next turn ,+} you gain protection from everything [-until your next turn-] .",
+      "The One Ring: at the beginning of your upkeep , you lose [-1-] life [-for each-] {+equal to the number of+} burden [-counter-] {+counters+} on ~ .",
+      "The One Ring: {T} : put a burden counter on ~ [-, then-] {+.+} draw a [-card for each-] {+number of cards equal to the number of+} burden [-counter-] {+counters+} on ~ ."
+    ]
+  },
   "The Wandering Emperor": {
     "reason": "wording",
     "note": "Oracle says \"its\" for the Emperor where the renderer names the card.",
