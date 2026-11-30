@@ -149,11 +149,7 @@ impl Parts {
                     .version()
                     .map_or_else(|| version.clone(), |commit| commit.to_string());
                 let pool = headless_dispatch.pool();
-                if let Err(error) =
-                    crate::dispatchd::post_usage(pool, ctx.hub.as_ref(), &ctx.machine)
-                {
-                    crate::hubclient::HUB_WRITES.failed("plan usage not sent", &error);
-                }
+                report_usage(pool, &ctx);
                 let now = ctx.clock.now();
                 let reply = samples.send(
                     now,
@@ -202,18 +198,24 @@ impl Parts {
                 ticker.round(|| {
                     let sent = crate::outbox::tick(&db, ctx.hub.as_ref(), &beat);
                     titles.report_holders(&ctx, &db);
-                    landing.deliver_pending(
-                        &ctx,
-                        |landed, next| {
-                            headless_dispatch.chain(&ctx, &landed.ticket, next, landed.fresh);
-                        },
-                        || Ok(headless_dispatch.pressure(ctx.clock.now())),
-                    );
-                    if let Err(error) = update.poll_release() {
+                    crate::loop_health::phase("landing delivery", || {
+                        landing.deliver_pending(
+                            &ctx,
+                            |landed, next| {
+                                headless_dispatch.chain(&ctx, &landed.ticket, next, landed.fresh);
+                            },
+                            || Ok(headless_dispatch.pressure(ctx.clock.now())),
+                        );
+                    });
+                    if let Err(error) =
+                        crate::loop_health::phase("release polling", || update.poll_release())
+                    {
                         eprintln!("ignite: the release branch was not checked: {error}");
                     }
                     update.after_heartbeat(hub_version.borrow().as_deref(), busy(server.steps()));
-                    reporter.tick(&ctx, sent.is_ok());
+                    crate::loop_health::phase("fault reporting", || {
+                        reporter.tick(&ctx, sent.is_ok());
+                    });
                     sent
                 });
                 // Between rounds, transcript lines go out as soon as they are queued, so someone
@@ -221,15 +223,33 @@ impl Parts {
                 // a send flushes the whole outbox, which only sends other entries sooner; the
                 // heartbeat and the rest of the round keep their period.
                 update.nap(SEND_EVERY, |most| {
-                    if crate::outbox::wait_for_transcripts(most)
-                        && let Err(error) = crate::outbox::flush(&db, ctx.hub.as_ref())
-                    {
-                        crate::hubclient::HUB_WRITES.failed("outbox not sent", &error);
+                    if crate::outbox::wait_for_transcripts(most) {
+                        ticker.side_round(|| flush_transcripts(&db, ctx.hub.as_ref()));
                     }
                 });
             }
         });
     }
+}
+
+fn report_usage(pool: &crate::pool::Pool, ctx: &crate::server::Context) {
+    if let Err(error) = crate::loop_health::phase("usage reporting", || {
+        crate::dispatchd::post_usage(pool, ctx.hub.as_ref(), &ctx.machine)
+    }) {
+        crate::hubclient::HUB_WRITES.failed("plan usage not sent", &error);
+    }
+}
+
+fn flush_transcripts(
+    db: &Connection,
+    hub: &dyn ignite_core::traits::Hub,
+) -> std::result::Result<(), String> {
+    crate::loop_health::phase("outbox flush", || crate::outbox::flush(db, hub))
+        .map(|_| ())
+        .map_err(|error| {
+            crate::hubclient::HUB_WRITES.failed("outbox not sent", &error);
+            format!("outbox not sent: {error}")
+        })
 }
 
 /// What runs that a restart waits for: a verb in a part that may not be cut short, and any

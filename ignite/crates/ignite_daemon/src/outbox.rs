@@ -108,7 +108,9 @@ pub fn flush(conn: &Connection, hub: &dyn Hub) -> Result<u32> {
             .take_while(|entry| entry.kind == first.kind)
             .collect();
         let last = run.last().map_or(first.seq, |entry| entry.seq);
-        match send(hub, &first.kind, &run) {
+        match crate::loop_health::phase(&format!("outbox {} batch", first.kind), || {
+            send(hub, &first.kind, &run)
+        }) {
             Ok(()) => {
                 sent += u32::try_from(run.len()).unwrap_or(u32::MAX);
                 limit = BATCH;
@@ -169,15 +171,23 @@ fn bad_file(conn: &Connection, entry: &rows::OutboxEntry) -> Option<PathBuf> {
 
 fn send(hub: &dyn Hub, kind: &str, run: &[&rows::OutboxEntry]) -> Result<()> {
     match kind {
-        RECORD => hub.records(&parse::<Record>(run)?),
-        RESULT => hub.store(&parse::<NewResult>(run)?),
-        FLAKY => hub.flaky_batch(&parse::<FlakyReport>(run)?),
+        RECORD => crate::loop_health::phase("outbox record request", || {
+            hub.records(&parse::<Record>(run)?)
+        }),
+        RESULT => crate::loop_health::phase("outbox result request", || {
+            hub.store(&parse::<NewResult>(run)?)
+        }),
+        FLAKY => crate::loop_health::phase("outbox flaky request", || {
+            hub.flaky_batch(&parse::<FlakyReport>(run)?)
+        }),
         FLAKY_BATCH => parse::<Vec<FlakyReport>>(run)?
             .iter()
-            .try_for_each(|reports| hub.flaky_batch(reports)),
-        METRICS => parse::<MetricsImport>(run)?
-            .iter()
-            .try_for_each(|import| hub.metrics(import)),
+            .try_for_each(|reports| {
+                crate::loop_health::phase("outbox flaky-batch request", || hub.flaky_batch(reports))
+            }),
+        METRICS => parse::<MetricsImport>(run)?.iter().try_for_each(|import| {
+            crate::loop_health::phase("outbox metrics request", || hub.metrics(import))
+        }),
         TRANSCRIPT => {
             // One request for the run: its entries are appends of one machine, in order.
             let appends = parse::<TranscriptAppend>(run)?;
@@ -195,10 +205,12 @@ fn send(hub: &dyn Hub, kind: &str, run: &[&rows::OutboxEntry]) -> Result<()> {
                     sessions.push(session);
                 }
             }
-            hub.transcripts(&TranscriptAppend {
-                machine,
-                lines,
-                sessions,
+            crate::loop_health::phase("outbox transcript request", || {
+                hub.transcripts(&TranscriptAppend {
+                    machine,
+                    lines,
+                    sessions,
+                })
             })
         }
         other => Err(Error::Invalid(format!("unknown outbox kind {other:?}"))),
@@ -226,11 +238,11 @@ pub fn tick(
     beat: &dyn Fn() -> Result<()>,
 ) -> std::result::Result<(), String> {
     let mut failures = Vec::new();
-    if let Err(error) = flush(conn, hub) {
+    if let Err(error) = crate::loop_health::phase("outbox flush", || flush(conn, hub)) {
         crate::hubclient::HUB_WRITES.failed("outbox not sent", &error);
         failures.push(format!("outbox not sent: {error}"));
     }
-    if let Err(error) = beat() {
+    if let Err(error) = crate::loop_health::phase("heartbeat", beat) {
         crate::hubclient::HUB_WRITES.failed("heartbeat not sent", &error);
         failures.push(format!("heartbeat not sent: {error}"));
     } else {

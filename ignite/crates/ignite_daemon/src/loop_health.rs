@@ -9,6 +9,7 @@
 //! round does is recorded as it goes, down to the build or the cores it waits for, and a loop
 //! given a class with [`LoopTicker::with_class`] runs its builds in that class.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -41,6 +42,8 @@ pub struct LoopReport {
     pub consecutive_errors: u32,
     /// What the round in progress is doing, if one is.
     pub doing: Option<View>,
+    /// The phases of the last round that exceeded its deadline.
+    pub last_slow_round: Option<String>,
 }
 
 impl LoopReport {
@@ -187,6 +190,7 @@ impl LoopHealth {
             rounds: 0,
             consecutive_errors: 0,
             doing: None,
+            last_slow_round: None,
         };
         self.lock().insert(name.to_owned(), report);
         LoopTicker {
@@ -261,6 +265,15 @@ impl LoopTicker {
 
     /// Runs one round of the loop, which says what went wrong as text, and records it.
     pub fn round<T>(&self, work: impl FnOnce() -> Result<T, String>) -> Option<T> {
+        self.run_round(work, true)
+    }
+
+    /// Reports work between rounds without changing the regular round's health counters.
+    pub fn side_round<T>(&self, work: impl FnOnce() -> Result<T, String>) -> Option<T> {
+        self.run_round(work, false)
+    }
+
+    fn run_round<T>(&self, work: impl FnOnce() -> Result<T, String>, regular: bool) -> Option<T> {
         let round = self.health.steps.begin(
             Kind::Loop(self.name.clone()),
             Work {
@@ -278,11 +291,39 @@ impl LoopTicker {
             report.last_started = Some(now);
         });
         let entered = round.enter();
+        PHASES.with(|phases| {
+            *phases.borrow_mut() = Some((self.health.clock.clone(), BTreeMap::new()));
+        });
         let outcome = work();
+        let phases = PHASES.with(|phases| phases.borrow_mut().take());
         drop(entered);
         round.finish();
+        let mut slow_diagnostic = None;
         let finished = self.health.update(&self.name, |report, now| {
+            if now.seconds_since(report.last_started.unwrap_or(now)) > report.stall_after_s {
+                let details = phases
+                    .as_ref()
+                    .map(|(_, phases)| {
+                        phases
+                            .iter()
+                            .map(|(name, (count, longest))| {
+                                format!("{name}: {count} calls, longest {}", span(*longest))
+                            })
+                            .collect::<Vec<_>>()
+                            .join("; ")
+                    })
+                    .unwrap_or_default();
+                let diagnostic = format!(
+                    "slow round ({}): {details}",
+                    span(now.seconds_since(report.last_started.unwrap_or(now)))
+                );
+                report.last_slow_round = Some(diagnostic.clone());
+                slow_diagnostic = Some(diagnostic);
+            }
             report.in_round = false;
+            if !regular {
+                return;
+            }
             report.last_finished = Some(now);
             report.rounds += 1;
             match &outcome {
@@ -293,6 +334,12 @@ impl LoopTicker {
                 }
             }
         });
+        if let Some(diagnostic) = slow_diagnostic {
+            eprintln!("ignite: {}: {diagnostic}", self.name);
+            if let Some(home) = &self.health.daemon_home {
+                crate::daemon_log::record(home, finished, &self.name, format_args!("{diagnostic}"));
+            }
+        }
         if let (Err(error), Some(home)) = (&outcome, &self.health.daemon_home) {
             crate::daemon_log::record(
                 home,
@@ -303,6 +350,29 @@ impl LoopTicker {
         }
         outcome.ok()
     }
+}
+
+type PhaseTimes = BTreeMap<String, (u64, f64)>;
+thread_local! {
+    static PHASES: RefCell<Option<(Arc<dyn Clock>, PhaseTimes)>> = RefCell::new(None);
+}
+
+/// Names an operation while it runs and retains its longest duration within the round.
+pub(crate) fn phase<T>(name: &str, work: impl FnOnce() -> T) -> T {
+    let _step = crate::steps::during(name);
+    let started = PHASES.with(|phases| phases.borrow().as_ref().map(|(clock, _)| clock.now()));
+    let result = work();
+    if let Some(started) = started {
+        PHASES.with(|phases| {
+            if let Some((clock, times)) = phases.borrow_mut().as_mut() {
+                let elapsed = clock.now().seconds_since(started);
+                let entry = times.entry(name.to_owned()).or_default();
+                entry.0 += 1;
+                entry.1 = entry.1.max(elapsed);
+            }
+        });
+    }
+    result
 }
 
 #[cfg(test)]
@@ -338,6 +408,18 @@ mod tests {
         assert_eq!(health.problems().len(), 1);
         ticker.round(|| Ok::<_, String>(()));
         assert!(health.problems().is_empty());
+    }
+
+    #[test]
+    fn side_round_does_not_clear_regular_round_failures() {
+        let (_, health) = health();
+        let ticker = health.register("ignite-sender", Duration::from_secs(600));
+        ticker.round(|| Err::<(), _>("heartbeat failed".to_owned()));
+        ticker.side_round(|| Ok::<_, String>(()));
+        let report = &health.reports()[0];
+        assert_eq!(report.rounds, 1);
+        assert_eq!(report.consecutive_errors, 1);
+        assert_eq!(report.last_error.as_deref(), Some("heartbeat failed"));
     }
 
     #[test]

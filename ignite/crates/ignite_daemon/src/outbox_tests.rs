@@ -191,3 +191,43 @@ fn a_run_too_large_as_a_whole_is_sent_in_halves() {
     let expected: Vec<String> = (0..8).map(|n| format!("r{n}")).collect();
     assert_eq!(sent, expected, "every record arrives once, in order");
 }
+
+#[test]
+fn slow_sender_diagnostic_distinguishes_one_request_from_many_batches() {
+    use crate::loop_health::LoopHealth;
+    use ignite_core::fakes::FakeClock;
+    use std::sync::Arc;
+
+    for (records, seconds_per_request, expected_count, expected_longest) in
+        [(1, 21.0, 1, "21 s"), (401, 8.0, 3, "8 s")]
+    {
+        let clock = Arc::new(FakeClock::new(Timestamp::EPOCH));
+        let health = LoopHealth::new(clock.clone());
+        let ticker = health.register("ignite-sender", Duration::from_secs(20));
+        let conn = open_in_memory().unwrap();
+        for _ in 0..records {
+            push_record(&conn, &record("test"), Timestamp::EPOCH).unwrap();
+        }
+        let hub_clock = clock.clone();
+        let hub = FakeHttpHub::start(move |_, _, _| {
+            hub_clock.advance(seconds_per_request);
+            (200, "{}".to_owned())
+        });
+        ticker.round(|| tick(&conn, &hub.client(), &|| Ok(())));
+        let diagnostic = health.reports()[0].last_slow_round.clone().unwrap();
+        assert!(
+            diagnostic.contains(&format!(
+                "outbox record batch: {expected_count} calls, longest {expected_longest}"
+            )),
+            "{diagnostic}"
+        );
+        assert!(
+            diagnostic.contains(&format!(
+                "outbox record request: {expected_count} calls, longest {expected_longest}"
+            )),
+            "{diagnostic}"
+        );
+        assert!(diagnostic.contains("outbox flush: 1 calls"), "{diagnostic}");
+        assert!(diagnostic.contains("heartbeat: 1 calls"), "{diagnostic}");
+    }
+}
