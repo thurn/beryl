@@ -421,7 +421,7 @@ impl Ctx {
         match trigger.event {
             // "When this creature becomes the target of a spell or ability, sacrifice it."
             TriggerEvent::BecomesTarget if matches!(trigger.subject, Subject::This) => "it",
-            TriggerEvent::Discards | TriggerEvent::Draws => "that card",
+            TriggerEvent::Discards | TriggerEvent::Draws(_) => "that card",
             TriggerEvent::Casts
             | TriggerEvent::CastsFrom(_)
             | TriggerEvent::BecomesTargetOfSpell => "that spell",

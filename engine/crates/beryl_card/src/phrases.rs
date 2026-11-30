@@ -1,7 +1,38 @@
 //! Prelude functions that compose the card vocabulary.
 
 use crate::effect::build::{its_controller, unless_pays};
-use crate::{Ability, Cost, CostPart, Effect, Filter, ManaCost, Players, Trigger, Types};
+use crate::{
+    Ability, Amount, CardDef, Cost, CostPart, Effect, Filter, ManaCost, Players, Subtype,
+    SubtypeWord, Trigger, Types,
+};
+
+/// The creature subtype and the printed 0/0 black Army token for an amass instruction.
+#[derive(Clone, Copy, Debug)]
+pub struct Army {
+    /// The subtype the chosen Army gains if it lacks it.
+    pub subtype: SubtypeWord,
+    /// The predefined token created when the player controls no Army.
+    pub token: &'static CardDef,
+}
+
+impl Army {
+    /// Pairs a creature subtype with the token that amassing that subtype creates.
+    pub const fn new(subtype: Subtype, token: &'static CardDef) -> Self {
+        Self {
+            subtype: SubtypeWord::new(subtype),
+            token,
+        }
+    }
+}
+
+/// Amass the given subtype, putting `n` +1/+1 counters on the Army you choose.
+pub const fn amass(army: Army, n: u8) -> Effect {
+    Effect::Amass {
+        player: Players::You,
+        army,
+        count: Amount::Fixed(n),
+    }
+}
 
 /// Matches an instant or sorcery spell or card.
 pub const fn instant_or_sorcery() -> Filter {

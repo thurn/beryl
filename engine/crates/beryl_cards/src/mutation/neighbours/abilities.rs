@@ -241,7 +241,12 @@ fn triggers(trigger: &Trigger) -> Vec<(&'static str, Kind, String, Trigger)> {
         | Event::Mutates
         | Event::TurnedFaceUp => Event::BecomesTarget,
         Event::FirstStep(step) => Event::Step(step),
-        Event::Step(TurnStep::Upkeep) | Event::Draws => Event::Step(TurnStep::Draw),
+        Event::Step(TurnStep::Upkeep) | Event::Draws(beryl_card::Draws::Each) => {
+            Event::Step(TurnStep::Draw)
+        }
+        Event::Draws(beryl_card::Draws::ExceptFirstInDrawStep) => {
+            Event::Draws(beryl_card::Draws::Each)
+        }
         Event::Step(_) => Event::Step(TurnStep::Upkeep),
         Event::MainPhase => Event::Step(TurnStep::PrecombatMain),
         Event::ClassLevel(level) => Event::ClassLevel(if level == u8::MAX {

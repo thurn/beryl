@@ -288,10 +288,10 @@ impl crate::Ability {
     }
 }
 
-/// Which of a player's draws a replacement of draws ([`Replaced::Draw`]) replaces.
+/// Which of a player's draws a replacement or triggered ability listens for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Draws {
-    /// Every card they would draw.
+    /// Every card drawn, or every would-be draw for a replacement effect.
     Each,
     /// Every card but the first one they draw in each of their draw steps
     /// ([CR 504.1](https://yawgatog.com/resources/magic-rules/#R5041)): "First, the active

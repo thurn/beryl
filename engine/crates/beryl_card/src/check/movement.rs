@@ -63,6 +63,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::Surveil { .. }
         | Effect::Explore(_)
         | Effect::ManifestDread(_)
+        | Effect::Amass { .. }
         | Effect::Subgame
         | Effect::FlipCoin(_)
         | Effect::DealDamage { .. }

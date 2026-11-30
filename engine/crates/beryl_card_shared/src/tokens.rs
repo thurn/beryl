@@ -4,7 +4,9 @@
 
 use crate::Token;
 use beryl_card::effect::build::{gain_life, you};
-use beryl_card::{Ability, CardDef, Cost, CostPart, ManaColor, ManaCost, ManaSet, card};
+use beryl_card::{
+    Ability, Army, CardDef, Cost, CostPart, ManaColor, ManaCost, ManaSet, Subtype, card,
+};
 
 /// A token's name where the effect creating it gives none
 /// ([CR 111.4](https://yawgatog.com/resources/magic-rules/#R1114)): "If the spell or ability
@@ -62,3 +64,14 @@ pub static ELDRAZI_SPAWN: CardDef = Token::EldraziSpawnToken
         ManaSet::one(ManaColor::Colorless),
     )])
     .card();
+
+/// The 0/0 black Orc Army token created by amass Orcs.
+pub static ORC_ARMY: CardDef = Token::OrcArmyToken.card();
+/// The 0/0 black Zombie Army token created by amass Zombies.
+pub static ZOMBIE_ARMY: CardDef = Token::ZombieArmyToken.card();
+/// The 0/0 black Goblin Army token created by amass Goblins.
+pub static GOBLIN_ARMY: CardDef = Token::GoblinArmyToken.card();
+
+pub const ORCS: Army = Army::new(Subtype::Orc, &ORC_ARMY);
+pub const ZOMBIES: Army = Army::new(Subtype::Zombie, &ZOMBIE_ARMY);
+pub const GOBLINS: Army = Army::new(Subtype::Goblin, &GOBLIN_ARMY);

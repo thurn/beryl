@@ -99,6 +99,7 @@ impl Effect {
             | Effect::LookAt { .. }
             | Effect::ChooseValue { .. }
             | Effect::ManifestDread(_)
+            | Effect::Amass { .. }
             | Effect::CreateAttackingTokens { .. }
             | Effect::ReturnToBattlefield(_)
             | Effect::PutOntoBattlefield(_)

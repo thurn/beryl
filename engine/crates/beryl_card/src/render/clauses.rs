@@ -309,7 +309,11 @@ impl Ctx {
                 last.push_str(" and ");
                 last.push_str(&more.remove(0));
             }
-            if then_unless && let Some(first) = more.first_mut() {
+            let amass_after_another_instruction =
+                previous.is_some() && matches!(effect, Effect::Amass { .. });
+            if (then_unless || amass_after_another_instruction)
+                && let Some(first) = more.first_mut()
+            {
                 *first = format!("then {first}");
             }
             clauses.extend(more);
@@ -716,6 +720,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::AddPlayerCounters { player, .. }
         | Effect::MayPayCounters { player, .. }
         | Effect::GetEmblem { player, .. }
+        | Effect::Amass { player, .. }
         | Effect::ManifestDread(player)
         | Effect::FlipCoin(player)
         | Effect::WinGame(player)

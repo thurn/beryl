@@ -118,7 +118,7 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
             (EventKind::Cast, About::Filtered, true)
         }
         TriggerEvent::Discards => (EventKind::Discard, About::Filtered, true),
-        TriggerEvent::Draws => (EventKind::Draw, About::Nothing, true),
+        TriggerEvent::Draws(_) => (EventKind::Draw, About::Nothing, true),
         TriggerEvent::State(_) => (EventKind::State, About::Nothing, false),
         TriggerEvent::BecomesTarget | TriggerEvent::BecomesTargetOfSpell => {
             (EventKind::Targeted, About::Either, true)
@@ -452,7 +452,7 @@ mod tests {
             // A subject where the event is about no object.
             Trigger::of(TriggerEvent::Step(TurnStep::Upkeep), creature),
             Trigger::of(TriggerEvent::MainPhase, Subject::This),
-            Trigger::of(TriggerEvent::Draws, creature),
+            Trigger::of(TriggerEvent::Draws(beryl_card::Draws::Each), creature),
         ] {
             assert_eq!(
                 listens_to(&trigger, B),

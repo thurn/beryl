@@ -4,15 +4,21 @@
 
 use beryl_card::definition::Shape;
 use beryl_card::{
-    Ability, AbilityKind, Amount, Behavior, CardDef, Condition, CostPart, CounterKind, Designation,
-    Draws, Effect, FACE_DOWN, Face, Filter, Keywords, Modification, Node, Objects, Replaced,
-    Replacement, Rewrite, Subtype, Words, Zone,
+    Ability, AbilityKind, Behavior, CardDef, CostPart, CounterKind, Designation, Draws, Effect,
+    FACE_DOWN, Face, Keywords, Modification, Objects, Replaced, Replacement, Rewrite, Subtype,
+    Words, Zone,
 };
+
+#[cfg(doc)]
+use beryl_card::{Amount, Condition};
+
+mod facts;
 
 use crate::event::Listens;
 use crate::rule_changes::RuleKind;
 use crate::static_ability::Inputs;
 use crate::subtypes::SubtypeNumbers;
+use facts::{facts_read_by, is_counter_payment};
 
 /// Something a game's cards may make the stores keep (architecture §6.4, the crate's
 /// contract, "Stores"), found once per game from every face of every card it can contain.
@@ -44,9 +50,8 @@ pub enum Capability {
     /// is counted for each player.
     CardsDrawn,
     /// A card asks whether a player has drawn the first card of their draw step this turn
-    /// ([`Condition::DrewInDrawStep`]), or replaces every draw but that one
-    /// ([`Draws::ExceptFirstInDrawStep`]), so the cards each player draws in their own draw
-    /// step are counted.
+    /// ([`Condition::DrewInDrawStep`]), or triggers on or replaces every draw but that one
+    /// ([`Draws::ExceptFirstInDrawStep`]). Count each card drawn in a player's own draw step.
     DrewInDrawStep,
     /// A card grants another permanent an ability, so the abilities an object has
     /// ([`crate::State::abilities`]) include those its layer results say it was granted.
@@ -623,10 +628,6 @@ fn casting_capabilities(face: &Face) -> u64 {
     })
 }
 
-fn is_counter_payment(part: &CostPart) -> bool {
-    matches!(part, CostPart::PayCounters(..))
-}
-
 /// The capabilities needed by the instructions a spell or ability can carry out.
 fn body_capabilities(body: Behavior) -> u64 {
     match body {
@@ -722,46 +723,6 @@ fn body_capabilities(body: Behavior) -> u64 {
         }
         Behavior::Custom(_) => 0,
     }
-}
-
-/// The facts an ability reads, whether they appear in its body or in its conditions.
-fn facts_read_by(ability: &Ability) -> u64 {
-    let mut found = 0;
-    if ability.copies_permanent_source() {
-        found |= Capability::CopiesPermanentSource.bit();
-    }
-    if ability
-        .trigger()
-        .is_some_and(|trigger| trigger.cast_number.is_some())
-    {
-        found |= Capability::SpellsCast.bit();
-    }
-    if ability.cost().parts().iter().any(is_counter_payment) {
-        found |= Capability::PlayerCounters.bit();
-    }
-    let works_on_stack =
-        ability.kind() == AbilityKind::Triggered && ability.zones().contains(Zone::Stack);
-    ability.walk(&mut |node| {
-        found |= match node {
-            Node::Condition(Condition::EnteredThisTurn(_)) => Capability::EnteredThisTurn.bit(),
-            Node::Amount(Amount::SpellsCast(_) | Amount::SpellsCastBefore) => {
-                Capability::SpellsCast.bit()
-            }
-            Node::Amount(Amount::ManaValue(Objects::This)) if works_on_stack => {
-                Capability::ReadsDepartedSpell.bit()
-            }
-            Node::Amount(Amount::PlayerCounters(..)) => Capability::PlayerCounters.bit(),
-            Node::Amount(Amount::CardsDrawn(_)) => Capability::CardsDrawn.bit(),
-            Node::Condition(Condition::DrewInDrawStep(_)) => Capability::DrewInDrawStep.bit(),
-            Node::Condition(Condition::AttackedThisTurn(_)) => Capability::AttackersDeclared.bit(),
-            Node::Filter(Filter::AttackedThisTurn) => Capability::AttackedThisTurn.bit(),
-            Node::Condition(Condition::Cast(_)) => Capability::RemembersCast.bit(),
-            Node::Filter(Filter::ManaValueAtMostPower) => Capability::ReadsSourcePower.bit(),
-            Node::Objects(Objects::Convoked) => Capability::ReadsConvokers.bit(),
-            Node::Filter(_) | Node::Amount(_) | Node::Condition(_) | Node::Objects(_) => 0,
-        };
-    });
-    found
 }
 
 /// Whether `effect`, or an instruction it holds, copies the spell whose ability it is.

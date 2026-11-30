@@ -24,6 +24,7 @@
 //!
 //! Implements: none. Groups keyword actions and coin flips.
 
+pub(crate) mod amass;
 pub mod attach;
 pub mod coins;
 pub mod counter;

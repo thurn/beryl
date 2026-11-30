@@ -640,5 +640,11 @@
     "card": "Soul Warden",
     "scenario": "Soul Warden sees three creatures returning alongside it",
     "gap": "XMage asks for another ordering choice for the three identical triggers; Beryl elides that choice, so the exporter has no answer to send."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Orcish Bowmasters",
+    "scenario": "An opponent's Brainstorm triggers three times and grows the same Army",
+    "gap": "XMage asks for the order of the three identical draw triggers. Beryl elides that choice, so the exporter has no answer to send."
   }
 ]

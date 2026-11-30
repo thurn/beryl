@@ -103,7 +103,7 @@ impl CardDef {
 impl CardDef {
     /// Calls `visit` with every token and emblem the effect data of the card's faces
     /// creates ([`Effect::CreateTokens`], [`Effect::CreateAttackingTokens`],
-    /// [`Effect::GetEmblem`]): what the card must list among what it creates
+    /// [`Effect::Amass`], [`Effect::GetEmblem`]): what the card must list among what it creates
     /// ([`CardDef::tokens`]) for a game to have them.
     pub fn creates(&self, visit: &mut dyn FnMut(&'static CardDef)) {
         let visit = std::cell::RefCell::new(visit);
@@ -115,6 +115,10 @@ impl CardDef {
                 effect.any(&|instruction| {
                     if let Effect::CreateTokens { token: made, .. }
                     | Effect::CreateAttackingTokens { token: made, .. }
+                    | Effect::Amass {
+                        army: crate::Army { token: made, .. },
+                        ..
+                    }
                     | Effect::GetEmblem { emblem: made, .. } = *instruction
                     {
                         (visit.borrow_mut())(made);
@@ -520,6 +524,11 @@ impl Effect {
                     {
                         *found = found.union(given);
                     }
+                }
+                Effect::Amass { army, .. } => {
+                    *found = found
+                        .with(crate::Subtype::Army)
+                        .with(army.subtype.read(&Words::NONE));
                 }
                 Effect::ChangeText { words, .. } if words.land_types() => {
                     *found = (BasicLandTypes::ALL.subtypes()).fold(*found, Subtypes::with);

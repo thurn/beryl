@@ -186,6 +186,16 @@ impl Ctx {
                     }),
                 ]
             }
+            Effect::Amass {
+                player,
+                army,
+                count,
+            } => {
+                let subtype = super::words::plural(army.subtype.read(&self.words).name());
+                vec![self.clause(player, ("amass", "amasses"), |c| {
+                    format!("{subtype} {}", c.amount(count))
+                })]
+            }
             // What a player gets, loses or counts out.
             Effect::Draw { player, count } => vec![self.cards(player, ("draw", "draws"), count)],
             Effect::Discard { player, count } => self.discard(player, count),

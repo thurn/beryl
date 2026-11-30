@@ -83,6 +83,7 @@ pub use index::{AbilityIx, CastingIx, ExceptIx, GrantIx, ModeIx, SpecIx};
 pub use mana::{
     Hybrid, INTRINSIC_MANA, Kinds, ManaColor, ManaCost, ManaRestriction, ManaSet, Term, mana,
 };
+pub use phrases::Army;
 pub use prompt::{Part, Place, Prompt, Purpose, Shape};
 pub use target::{Abilities, Takes, TargetKind, TargetSpec};
 pub use trigger::{CastNumber, CombatDamageRecipient, Subject, Trigger, TriggerEvent};
@@ -97,11 +98,11 @@ pub use words::{
 pub mod prelude {
     pub use crate::effect::build::*;
     pub use crate::phrases::{
-        creature_you_control, instant_or_sorcery, tap_and_sacrifice, unless_its_controller_pays,
-        when_enters, whenever_attacks,
+        amass, creature_you_control, instant_or_sorcery, tap_and_sacrifice,
+        unless_its_controller_pays, when_enters, whenever_attacks,
     };
     pub use crate::{
-        Ability, Added, Amount, BasicLandTypes, CardDef, CastFace, CastNumber, CastTerms,
+        Ability, Added, Amount, Army, BasicLandTypes, CardDef, CastFace, CastNumber, CastTerms,
         CastingKind, CastingOption, Castings, ChosenKind, Colors, Comparison, Condition,
         CopyChange, CopyException, Cost, CostAction, CostPart, CounterKind, DeckCondition,
         Duration, Effect, ExceptIx, ExileMatch, Face, FaceIx, Filter, Found, Governed, GrantIx,

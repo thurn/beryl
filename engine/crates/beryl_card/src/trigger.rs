@@ -1,6 +1,7 @@
 //! Triggers: what a triggered ability triggers on, said as an event, the object it is about
 //! and the player it happens to or who does it.
 
+use crate::continuous::Draws;
 use crate::effect::{Condition, Players};
 use crate::filter::Filter;
 use crate::ids::{TurnStep, Zone};
@@ -119,8 +120,8 @@ pub enum TriggerEvent {
     /// player is instructed to draw multiple cards, that player performs that many individual
     /// card draws." A draw that a replacement effect replaced never happens
     /// ([CR 614.6](https://yawgatog.com/resources/magic-rules/#R6146)), so it triggers nothing.
-    /// No subject.
-    Draws,
+    /// No subject. The trigger may exclude the first card drawn in each draw step.
+    Draws(Draws),
     /// "Whenever [subject] becomes the target of a spell or ability" ([CR 603.2e]): "Some
     /// trigger events use the word 'becomes' ... These trigger only at the time the named
     /// event happens". It happens as a spell or ability is put on the stack with the object
@@ -210,6 +211,7 @@ impl PartialEq for TriggerEvent {
             TriggerEvent::DealsCombatDamageToPlayer(a) => {
                 matches!(other, TriggerEvent::DealsCombatDamageToPlayer(b) if a == b)
             }
+            TriggerEvent::Draws(a) => matches!(other, TriggerEvent::Draws(b) if a == b),
             TriggerEvent::CastsFrom(a) => matches!(other, TriggerEvent::CastsFrom(b) if a == b),
             TriggerEvent::FirstStep(a) => matches!(other, TriggerEvent::FirstStep(b) if a == b),
             TriggerEvent::ClassLevel(a) => matches!(other, TriggerEvent::ClassLevel(b) if a == b),
@@ -228,7 +230,6 @@ impl PartialEq for TriggerEvent {
             | TriggerEvent::CreatesTokens
             | TriggerEvent::Casts
             | TriggerEvent::Discards
-            | TriggerEvent::Draws
             | TriggerEvent::BecomesTarget
             | TriggerEvent::BecomesTargetOfSpell
             | TriggerEvent::Mutates
@@ -253,6 +254,7 @@ impl std::hash::Hash for TriggerEvent {
             TriggerEvent::DealsCombatDamageToPlayer(recipient) => recipient.hash(h),
             TriggerEvent::ClassLevel(level) => level.hash(h),
             TriggerEvent::CastsFrom(zone) => zone.hash(h),
+            TriggerEvent::Draws(draws) => draws.hash(h),
             TriggerEvent::Chapter { first, last } => (first, last).hash(h),
             TriggerEvent::Enters
             | TriggerEvent::EntersUntapped
@@ -265,7 +267,6 @@ impl std::hash::Hash for TriggerEvent {
             | TriggerEvent::CreatesTokens
             | TriggerEvent::Casts
             | TriggerEvent::Discards
-            | TriggerEvent::Draws
             | TriggerEvent::BecomesTarget
             | TriggerEvent::BecomesTargetOfSpell
             | TriggerEvent::Mutates
@@ -407,9 +408,20 @@ impl Trigger {
         Trigger::of(TriggerEvent::Discards, Subject::A(Filter::Any)).whose(whose)
     }
 
+    /// Excludes the first card the player actually draws in each of their own draw steps.
+    /// This modifier applies to a trigger built with [`Trigger::draws`].
+    #[must_use]
+    pub const fn except_first_in_draw_step(self) -> Trigger {
+        assert!(matches!(self.event, TriggerEvent::Draws(_)));
+        Trigger {
+            event: TriggerEvent::Draws(Draws::ExceptFirstInDrawStep),
+            ..self
+        }
+    }
+
     /// "Whenever [whose] draw a card."
     pub const fn draws(whose: Players) -> Trigger {
-        Trigger::of(TriggerEvent::Draws, Subject::A(Filter::Any)).whose(whose)
+        Trigger::of(TriggerEvent::Draws(Draws::Each), Subject::A(Filter::Any)).whose(whose)
     }
 
     /// "When [condition]", a state trigger (CR 603.8).

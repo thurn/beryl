@@ -345,6 +345,20 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
             |player, count| Effect::Surveil { player, count },
             &mut add,
         ),
+        Effect::Amass {
+            player,
+            army,
+            count,
+        } => player_count(
+            player,
+            count,
+            |player, count| Effect::Amass {
+                player,
+                army,
+                count,
+            },
+            &mut add,
+        ),
         Effect::ManifestDread(player) => {
             for (name, player) in players(player) {
                 add(Kind::EffectPlayers, name, Effect::ManifestDread(player));

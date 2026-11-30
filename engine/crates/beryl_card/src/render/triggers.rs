@@ -5,6 +5,7 @@ use super::Ctx;
 use super::designations::roman;
 use super::filters::Kind;
 use super::words::step_name;
+use crate::continuous::Draws;
 use crate::effect::{Amount, Comparison, Condition, Objects, Players};
 use crate::trigger::{CombatDamageRecipient, Subject, Trigger, TriggerEvent};
 
@@ -99,7 +100,10 @@ impl Ctx {
                 };
                 format!("whenever {} {card}", player_verb("discard"))
             }
-            TriggerEvent::Draws => format!("whenever {} a card", player_verb("draw")),
+            TriggerEvent::Draws(draws) => {
+                let except = draw_exception(draws, trigger.whose);
+                format!("whenever {} a card{except}", player_verb("draw"))
+            }
             // "When Dark Depths has no ice counters on it": the object is the subject.
             TriggerEvent::State(&Condition::Compare(
                 Amount::Counters(Objects::This, kind),
@@ -199,7 +203,7 @@ impl Ctx {
             | TriggerEvent::Casts
             | TriggerEvent::CastsFrom(_)
             | TriggerEvent::Discards
-            | TriggerEvent::Draws
+            | TriggerEvent::Draws(_)
             | TriggerEvent::ClassLevel(_)
             | TriggerEvent::Chapter { .. }
             | TriggerEvent::Reflexive
@@ -239,6 +243,19 @@ impl Ctx {
             (Players::EachOpponent, false) => format!("each opponent's {step}"),
             (Players::EachPlayer, false) => format!("each {step}"),
             (other, false) => format!("{} {step}", self.possessive(other)),
+        }
+    }
+}
+
+/// The part of a draw trigger that names the exempt draw, when there is one.
+fn draw_exception(draws: Draws, whose: Players) -> &'static str {
+    match (draws, whose) {
+        (Draws::Each, _) => "",
+        (Draws::ExceptFirstInDrawStep, Players::You) => {
+            " except the first one you draw in each of your draw steps"
+        }
+        (Draws::ExceptFirstInDrawStep, _) => {
+            " except the first one they draw in each of their draw steps"
         }
     }
 }

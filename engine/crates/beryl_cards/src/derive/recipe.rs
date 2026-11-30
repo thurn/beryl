@@ -5,8 +5,8 @@ use std::cell::RefCell;
 
 use beryl_card::{
     Ability, AbilityKind, Amount, Behavior, CardDef, CastNumber, Comparison, Condition,
-    CounterKind, Designation, Effect, Filter, Governed, Modification, Node, Objects, Players,
-    Replaced, Rewrite, Seat, Subject, TargetKind, Trigger, TriggerEvent,
+    CounterKind, Designation, Draws, Effect, Filter, Governed, Modification, Node, Objects,
+    Players, Replaced, Rewrite, Seat, Subject, TargetKind, Trigger, TriggerEvent,
 };
 use beryl_engine::{TurnStep, Zone};
 use beryl_scenario::{Counters, P0, P1};
@@ -173,7 +173,12 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
             })
         }
         TriggerEvent::Discards => on(event, |player| Recipe::Discard(player, filter)),
-        TriggerEvent::Draws => on(event, Recipe::Draw),
+        TriggerEvent::Draws(Draws::Each) => on(event, Recipe::Draw),
+        TriggerEvent::Draws(Draws::ExceptFirstInDrawStep) => {
+            let mut recipes = on(event, Recipe::Draw);
+            recipes.extend(on(event, |player| Recipe::Step(player, TurnStep::Draw)));
+            recipes
+        }
         TriggerEvent::BecomesTarget | TriggerEvent::BecomesTargetOfSpell => {
             vec![Recipe::TargetSource]
         }
@@ -447,7 +452,7 @@ mod tests {
             TriggerEvent::CreatesTokens,
             TriggerEvent::Casts,
             TriggerEvent::Discards,
-            TriggerEvent::Draws,
+            Trigger::draws(Players::EachPlayer).event,
             TriggerEvent::BecomesTarget,
             TriggerEvent::Mutates,
             TriggerEvent::State(&Condition::Did),

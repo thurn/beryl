@@ -1,0 +1,62 @@
+//! The game facts tracked for an ability that reads them.
+//!
+//! Implements: none. Finds the state a game's abilities read.
+
+use beryl_card::{
+    Ability, AbilityKind, Amount, Condition, CostPart, Draws, Filter, Node, Objects, TriggerEvent,
+    Zone,
+};
+
+use super::Capability;
+
+/// The facts an ability reads, whether they appear in its body or in its conditions.
+pub(super) fn facts_read_by(ability: &Ability) -> u64 {
+    let mut found = 0;
+    if ability.copies_permanent_source() {
+        found |= Capability::CopiesPermanentSource.bit();
+    }
+    if ability
+        .trigger()
+        .is_some_and(|trigger| trigger.cast_number.is_some())
+    {
+        found |= Capability::SpellsCast.bit();
+    }
+    if ability.trigger().is_some_and(|trigger| {
+        matches!(
+            trigger.event,
+            TriggerEvent::Draws(Draws::ExceptFirstInDrawStep)
+        )
+    }) {
+        found |= Capability::DrewInDrawStep.bit();
+    }
+    if ability.cost().parts().iter().any(is_counter_payment) {
+        found |= Capability::PlayerCounters.bit();
+    }
+    let works_on_stack =
+        ability.kind() == AbilityKind::Triggered && ability.zones().contains(Zone::Stack);
+    ability.walk(&mut |node| {
+        found |= match node {
+            Node::Condition(Condition::EnteredThisTurn(_)) => Capability::EnteredThisTurn.bit(),
+            Node::Amount(Amount::SpellsCast(_) | Amount::SpellsCastBefore) => {
+                Capability::SpellsCast.bit()
+            }
+            Node::Amount(Amount::ManaValue(Objects::This)) if works_on_stack => {
+                Capability::ReadsDepartedSpell.bit()
+            }
+            Node::Amount(Amount::PlayerCounters(..)) => Capability::PlayerCounters.bit(),
+            Node::Amount(Amount::CardsDrawn(_)) => Capability::CardsDrawn.bit(),
+            Node::Condition(Condition::DrewInDrawStep(_)) => Capability::DrewInDrawStep.bit(),
+            Node::Condition(Condition::AttackedThisTurn(_)) => Capability::AttackersDeclared.bit(),
+            Node::Filter(Filter::AttackedThisTurn) => Capability::AttackedThisTurn.bit(),
+            Node::Condition(Condition::Cast(_)) => Capability::RemembersCast.bit(),
+            Node::Filter(Filter::ManaValueAtMostPower) => Capability::ReadsSourcePower.bit(),
+            Node::Objects(Objects::Convoked) => Capability::ReadsConvokers.bit(),
+            Node::Filter(_) | Node::Amount(_) | Node::Condition(_) | Node::Objects(_) => 0,
+        };
+    });
+    found
+}
+
+pub(super) fn is_counter_payment(part: &CostPart) -> bool {
+    matches!(part, CostPart::PayCounters(..))
+}

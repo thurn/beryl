@@ -3,7 +3,7 @@
 //!
 //! Implements: CR 107.3m, CR 603.2, CR 603.3, CR 603.4, CR 603.6a, CR 603.8, CR 603.10
 
-use beryl_card::CombatDamageRecipient;
+use beryl_card::{CombatDamageRecipient, Draws};
 use beryl_kernel::Number as _;
 
 use crate::PlayerSet;
@@ -26,6 +26,7 @@ use crate::state::{
 use crate::table::{Capability, GameTable};
 
 mod cast_number;
+mod draw;
 mod other_zones;
 mod state;
 mod step;
@@ -243,10 +244,13 @@ fn fire_through<L: Layout>(
         };
         let a = ability(t, &of);
         if crate::interpret::condition_holds_through(s, t, &pending, a, words) {
-            if let Some(words) = words {
+            let times = times(s, trigger, e);
+            if let Some(words) = words
+                && times != 0
+            {
                 pending.words = Some(s.capture_ability_words(words)?);
             }
-            for _ in 0..times(e) {
+            for _ in 0..times {
                 s.queue_trigger(pending)?;
             }
         }
@@ -259,8 +263,16 @@ fn fire_through<L: Layout>(
 /// event occurs. However, it can trigger repeatedly if one event contains multiple occurrences."
 ///
 /// [CR 603.2c]: https://yawgatog.com/resources/magic-rules/#R6032c
-fn times<L: Layout>(e: &Event<L>) -> u8 {
+fn times<L: Layout>(s: &State<L>, trigger: &Trigger, e: &Event<L>) -> u8 {
     match *e {
+        Event::Draw { player, cards }
+            if matches!(
+                trigger.event,
+                TriggerEvent::Draws(Draws::ExceptFirstInDrawStep)
+            ) =>
+        {
+            draw::extra_draws(s, player, cards)
+        }
         Event::Draw { cards, .. } => cards,
         Event::ZoneChange { .. }
         | Event::Damage { .. }
@@ -469,7 +481,7 @@ fn fires<L: Layout>(
                 .filter(|&discarder| whose(discarder) && subject.matches(object, words))
                 .map(|discarder| info(Some(object), discarder, L::Count::ZERO))
         }
-        (TriggerEvent::Draws, &Event::Draw { player, .. }) if whose(player) => {
+        (TriggerEvent::Draws(_), &Event::Draw { player, .. }) if whose(player) => {
             Some(info(None, player, L::Count::ZERO))
         }
         (

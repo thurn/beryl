@@ -35,7 +35,7 @@ pub(in crate::stack) fn begins(
         | TriggerEvent::Casts
         | TriggerEvent::CastsFrom(_)
         | TriggerEvent::Discards
-        | TriggerEvent::Draws
+        | TriggerEvent::Draws(_)
         | TriggerEvent::BecomesTarget
         | TriggerEvent::BecomesTargetOfSpell
         | TriggerEvent::Mutates

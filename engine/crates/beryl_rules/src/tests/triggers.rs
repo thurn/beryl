@@ -102,6 +102,11 @@ listener!(
 );
 // "Whenever a player draws a card".
 listener!(ARCHIVE, "Test Archive", Trigger::draws(Players::EachPlayer));
+listener!(
+    EXTRA_DRAWS,
+    "Test Extra Draws",
+    Trigger::draws(Players::EachPlayer).except_first_in_draw_step()
+);
 // "Whenever you attack with one or more Knights".
 listener!(
     MARSHAL,
@@ -159,8 +164,19 @@ static MOURNER: CardDef = CardDef {
 };
 
 static CARDS: CardTable = CardTable::new(&[
-    &LAND, &BEAR, &KNIGHT, &HECKLER, &PURIST, &ARTIFACT, &METRONOME, &ARCHIVE, &MARSHAL, &KEEPSAKE,
-    &MOURNER, &CAPTAIN,
+    &LAND,
+    &BEAR,
+    &KNIGHT,
+    &HECKLER,
+    &PURIST,
+    &ARTIFACT,
+    &METRONOME,
+    &ARCHIVE,
+    &MARSHAL,
+    &KEEPSAKE,
+    &MOURNER,
+    &CAPTAIN,
+    &EXTRA_DRAWS,
 ]);
 
 const DECK: &Decklist = &[
@@ -175,7 +191,8 @@ const DECK: &Decklist = &[
     (1, "Test Captain"),
     (1, "Test Keepsake"),
     (2, "Test Mourner"),
-    (28, "Test Land"),
+    (1, "Test Extra Draws"),
+    (27, "Test Land"),
 ];
 
 /// A game in the starting player's first main phase, each player with a land in hand so
@@ -321,6 +338,20 @@ fn a_draw_trigger_fires_once_for_each_card_whoever_draws() {
     }
     let drew: Vec<Seat> = s.triggers().iter().map(|tr| tr.info.player()).collect();
     assert_eq!(drew, [p, p.opponent(), p.opponent()]);
+}
+
+#[test]
+fn a_draw_batch_can_include_the_exempt_first_draw() {
+    let mut g = super::cast::Game::with(&CARDS, DECK, Profile::EXACT);
+    g.give(g.me, EXTRA_DRAWS.name, Zone::Battlefield);
+    g.at(g.them, TurnStep::Draw);
+    let mut game = RunningGame::new(&mut g.s, &g.t, &mut g.x.events);
+    crate::zones::drawing::draw(&mut game, g.them, 3).unwrap();
+    // An extra draw in the same step and a draw by the nonactive player both count.
+    crate::zones::drawing::draw(&mut game, g.them, 1).unwrap();
+    crate::zones::drawing::draw(&mut game, g.me, 1).unwrap();
+    let drew: Vec<Seat> = g.s.triggers().iter().map(|tr| tr.info.player()).collect();
+    assert_eq!(drew, [g.them, g.them, g.them, g.me]);
 }
 
 #[test]

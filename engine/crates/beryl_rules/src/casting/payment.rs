@@ -326,6 +326,7 @@ fn discards_of<L: Layout>(
         | Effect::Surveil { .. }
         | Effect::Explore(_)
         | Effect::ManifestDread(_)
+        | Effect::Amass { .. }
         | Effect::Subgame
         | Effect::FlipCoin(_)
         | Effect::DealDamage { .. }

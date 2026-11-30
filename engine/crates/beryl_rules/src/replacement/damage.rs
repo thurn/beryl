@@ -425,6 +425,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         | Effect::Surveil { .. }
         | Effect::Explore(_)
         | Effect::ManifestDread(_)
+        | Effect::Amass { .. }
         | Effect::Subgame
         | Effect::FlipCoin(_)
         | Effect::DealDamage { .. }

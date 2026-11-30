@@ -9,7 +9,7 @@ use crate::characteristics::Types;
 use crate::cost::{CastingOption, Cost, CostPart};
 use crate::definition::{CardDef, FaceIx};
 use crate::mana::{ManaCost, ManaSet};
-use crate::trigger::Subject;
+use crate::trigger::{Subject, TriggerEvent};
 use crate::words::Words;
 
 /// A card's rules text in Oracle's style: each face's text ([`render_face`]), a blank line
@@ -253,12 +253,29 @@ fn merged(ctx: &mut Ctx, before: &Ability, ability: &Ability) -> Option<String> 
         | (Behavior::Custom(_), Behavior::Data(_) | Behavior::Custom(_)) => false,
     };
     let of_this = matches!(first.subject, Subject::This) && matches!(second.subject, Subject::This);
-    if !same_effect || !of_this || before.condition().is_some() || ability.condition().is_some() {
+    if !same_effect
+        || before.targets() != ability.targets()
+        || before.condition().is_some()
+        || ability.condition().is_some()
+    {
+        return None;
+    }
+    let enters_and_draws =
+        first.is_this(TriggerEvent::Enters) && matches!(second.event, TriggerEvent::Draws(_));
+    if !of_this && !enters_and_draws {
         return None;
     }
     ctx.begin(ability.targets(), ability.trigger());
-    let (one, other) = (ctx.event_verb(first), ctx.event_verb(second));
-    let lead = format!("whenever {} {one} or {other}", ctx.this);
+    let lead = if of_this {
+        let (one, other) = (ctx.event_verb(first), ctx.event_verb(second));
+        format!("whenever {} {one} or {other}", ctx.this)
+    } else {
+        format!(
+            "{} and {}",
+            ctx.trigger_text(first),
+            ctx.trigger_text(second)
+        )
+    };
     let mut clauses = ctx.body(ability.body());
     match clauses.first_mut() {
         Some(clause) => *clause = format!("{lead}, {clause}"),

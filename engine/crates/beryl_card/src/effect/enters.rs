@@ -111,6 +111,7 @@ impl Effect {
             | Effect::Surveil { .. }
             | Effect::Explore(_)
             | Effect::ManifestDread(_)
+            | Effect::Amass { .. }
             | Effect::FlipCoin(_)
             | Effect::DealDamage { .. }
             | Effect::PreventDamage { .. }
