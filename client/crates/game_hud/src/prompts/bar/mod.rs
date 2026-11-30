@@ -3,6 +3,7 @@
 mod browser;
 mod heading;
 mod question;
+mod title;
 mod view;
 
 use beryl_protocol::prompt::ButtonId;
@@ -11,8 +12,9 @@ use kit_ui::element::{Element, holder};
 
 use super::feature::{Command, Details, Inputs, ViewKey};
 
+pub use title::title;
 pub(super) use view::Controls;
-pub use view::{captioned, captioned_dock, dock_sized, draws_phase, title, turn_action};
+pub use view::{captioned, captioned_dock, dock_sized, draws_phase, turn_action};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Message {

@@ -3,14 +3,13 @@
 //! pressed are the session's.
 
 use kit_base::data::profiles::SlotName;
-use std::borrow::Cow;
 
 use beryl_protocol::prompt::{ButtonId, PromptButton, PromptView, Purpose, ShapeBody};
 use beryl_protocol::protocol::{Side, Status};
 use glam::Vec2;
 
-use super::Message;
 use super::question::{bar_column, fit_question_dock, question_title};
+use super::{Message, title};
 use crate::hud::HudIn;
 use crate::hud::phase::{clear_of_shared_piles, phase_box};
 use crate::hud::placement_scene::{Group, PlacementScene, inset, rect};
@@ -34,23 +33,6 @@ use pill::{PillPlace, pill};
 pub(in crate::prompts) struct Controls {
     pub element: Element,
     pub size: (f32, f32),
-}
-
-/// The prompt title with the side and any remaining amount the bar displays.
-#[must_use]
-pub fn title(prompt: &PromptView, acting_for: bool) -> Cow<'_, str> {
-    let asks = match (acting_for, prompt.title.is_empty()) {
-        (false, _) => Cow::Borrowed(prompt.title.as_str()),
-        (true, true) => Cow::Borrowed("For opponent"),
-        (true, false) => Cow::Owned(format!("For opponent: {}", prompt.title)),
-    };
-    match &prompt.body {
-        ShapeBody::Pay { cost, left } if super::super::pay::shows_remaining(prompt, cost, left) => {
-            Cow::Owned(format!("{asks} ({left})"))
-        }
-        ShapeBody::Divide { left, .. } => Cow::Owned(format!("{asks} ({left})")),
-        _ => asks,
-    }
 }
 
 /// The prompt bar for `prompt`: on the desktop, the action dock (`captioned_dock`), with what the prompt
