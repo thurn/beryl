@@ -232,10 +232,10 @@ const _: () = assert!(size_of::<State>() <= 20 * 1024);
   would save about 60 ns per copy, which a rollout pays once, and would not
   change what bounds tree memory, the search's node-storage policy (§19.1). So
   the layout stays generous.
-- Measured, `State<Small>` is 20,472 bytes against the assertion at 20,480
-  (**P14**). `beryl_kernel`'s contract lists what holds the bytes. What a card
-  creates goes to a store (**K4**), so a mechanism that needs a field of its own
-  must first take bytes back elsewhere.
+- Measured, `State<Small>` is 20,392 bytes, asserted exactly against a
+  20,480-byte budget (**P14**). `beryl_kernel`'s contract lists what holds the
+  bytes. What a card creates goes to a store (**K4**), so a mechanism that needs
+  a field of its own must first take bytes back elsewhere.
 
 The engine is generic over the storage layout, `State<L: Layout>`, resolved at
 compile time. The struct above is `Small`, the layout search and rollouts run
@@ -287,9 +287,9 @@ object in a slot:
   position, which closes the leak Arcana found when it allocated IDs in decklist
   order.
 
-- **Tokens and spell copies** share the remaining slots, about 130 of them,
-  allocated from a free bitboard and recycled once they cease to exist. The
-  incarnation counter makes a stale reference to a recycled slot detectable.
+- **Tokens and spell copies** share the remaining 135 slots, allocated from a
+  free bitboard and recycled once they cease to exist. The incarnation counter
+  makes a stale reference to a recycled slot detectable.
 
 - **Emblems** are not objects: each player holds up to four, as game-table
   indices of their definitions. The continuous-effect machinery treats an emblem
@@ -310,6 +310,7 @@ object in a slot:
   | Locked-in sets of an effect              | 4        |
   | Memos                                    | 32       |
   | Rows of counters                         | 32       |
+  | Rows of ability grants                   | 16       |
   | Targets per stack entry                  | 8        |
   | Choice record per process                | 32       |
   | Source classes per payment               | 16       |
@@ -889,13 +890,13 @@ For each event a primitive builds:
 1. **Proposal** (**R6**). Each replaceable happening builds a typed value before
    it changes the state: a move with how a permanent enters
    (`replacement::Move`), one card drawn, damage (`replacement::Damage`, with
-   whether it can be prevented) and a destruction. Replacement effects rewrite
-   that value; there is no general hook on events. A per-kind mask (`Replaces`,
-   at three levels: the game's cards, the battlefield now, one face) names who
-   could replace it, so with none the proposal is returned as built. The sources
-   are static abilities of objects in a zone where they work, entries of the
-   Effects store (prevention and regeneration shields) and the entering object's
-   own.
+   whether it can be prevented), a destruction, token creation and counter
+   placement. Replacement effects rewrite that value; there is no general hook
+   on events. A per-kind mask (`Replaces`, at three levels: the game's cards,
+   the battlefield now, one face) names who could replace it, so with none the
+   proposal is returned as built. The sources are static abilities of objects in
+   a zone where they work, entries of the Effects store (prevention and
+   regeneration shields) and the entering object's own.
 2. **Ordering** (CR 616.1). Self-replacement effects apply first. Within a
    class, effects whose rewrites are the same data are one candidate; if more
    than one is left, the affected player or the affected object's controller
@@ -989,6 +990,18 @@ pub struct Derived {
   bit. Two rows of one card's same grant are two instances of the ability (CR
   113.2c), offered for activation once.
 
+- **Granted and lent abilities.** Granted mana abilities participate in payment,
+  and granted battlefield triggers participate in trigger matching. A grant can
+  lend activated abilities from cards in a graveyard or linked exile to a
+  filtered permanent; the borrowed ability retains its identity on the stack.
+  Filters can depend on counters, and a resolving ability can create a reflexive
+  trigger.
+
+- **Widths.** Power, toughness, counters, damage, mana and life use
+  layout-dependent widths. When a value exceeds `Small`, the operation stalls
+  for replay in `Large` rather than silently truncating it. Layout widths do not
+  by themselves guarantee that every intermediate calculation is checked.
+
 - Any mutation that can change a layer result sets `derived_dirty`: a permanent
   entering or leaving, a counter, a floating effect starting or ending, a
   control change, a transform, a chosen color. A static ability may also read
@@ -1010,11 +1023,11 @@ pub struct Derived {
   straight copy of base: one branch.
 
 - **Ability removal.** `State::has_ability` is the one question every rules
-  reader asks: trigger matching, activation, the static scan, the replacement
-  lookups, the rule changes and the mana solver. With no removal in effect it is
-  one test of a flag the recompute stores. An effect that removes abilities also
-  clears the keywords and grants applied before it. A removal past the mask's
-  width stalls the game into `Large`.
+  reader asks about printed abilities: trigger matching, activation, the static
+  scan, the replacement lookups, the rule changes and the mana solver. With no
+  removal in effect it is one test of a flag the recompute stores. An effect
+  that removes abilities also clears the keywords and grants applied before it.
+  A removal past the mask's width stalls the game into `Large`.
 
 - **Dependencies** (CR 613.8). In a layer with two or more effects, A depends on
   B when applying B changes whether A exists, what it applies to or what it
@@ -1093,6 +1106,23 @@ timing restriction stops it paying for a spell being cast). A color-count
 prefilter answers "payable at all" for every card in hand on each priority, and
 an exact matching runs only for candidates that pass.
 
+Mana products can contain several terms, and an activation can have a mana price
+or tap or sacrifice another permanent. The capability-gated rich solver plans a
+legal order of activations, paying each price before producing its mana. An
+outlet that consumes another permanent is offered as a separate pick, with the
+permanent and any color chosen before payment resumes. Outlets are not available
+during attack costs, face-up costs, or payment of another mana ability's
+priority activation price. Effects can add mana when a qualifying ability
+produces mana or multiply its product; a query of what a source could produce
+does not include triggered additions.
+
+Convoke taps creatures to pay generic or matching colored symbols; improvise
+taps artifacts to pay generic mana. Their picks and ordinary mana sources are
+checked together against the remaining cost. The tapped creatures are recorded
+for effects that refer to them. `KeepMostPayable` compares plans while
+preserving later options, `Greedy` selects a legal inexpensive plan, and
+`Manual` offers individual activations and spending choices.
+
 A cost holds its two-color hybrid symbols in `ManaCost::hybrid`, a count of
 three bits for each of the ten pairs. The prefilter and the matching treat a
 hybrid symbol as one that mana of either of its two colors pays, and each hybrid
@@ -1169,12 +1199,15 @@ Combat is factored into single picks with legality-aware candidates:
 
 - **Attackers**, one at a time: a creature, then its defender only when a
   planeswalker makes that a real choice, then "done". "Done" is withheld while a
-  creature that must attack still legally can, and restrictions are checked on
-  each pick, so every completed declaration satisfies CR 508.1.
+  legal completion would satisfy more requirements, and restrictions are checked
+  on each pick. Attack costs are paid during declaration. `Opt::AttackAll`
+  selects all interchangeable attackers when the profile permits it, except when
+  a defending planeswalker or a combat rule makes grouping unsafe.
 - **Blockers**, one at a time: a blocker, then the attacker it blocks. Evasion
   (flying and reach, shadow, menace, landwalk, Questing Beast's restriction)
-  prunes the candidates; a menace attacker is offered only while two blockers
-  remain possible, so the declaration never dead-ends.
+  prunes the candidates. Requirements are maximized among legal completions,
+  including restrictions and menace, so each offered pick preserves a
+  completion.
 - **Damage.** Current rules have no damage assignment order: a blocked
   attacker's controller divides damage among blockers freely, and trample needs
   lethal assigned to every blocker before any reaches the player. A lone blocker
@@ -1569,6 +1602,9 @@ and in rollouts, shrink it:
   before a draw, are lost unless the stop set adds them.
 - The default damage division, all triggers ordered by rule, X capped, and
   attacks on the player only.
+- Per-seat `group_picks` groups interchangeable attackers;
+  `passes_identical_triggers` passes priority between identical triggers. Search
+  enables both; a human seat does not.
 - In rollouts only, mid-resolution choices answered inline by the rollout policy
   (§7.3).
 
@@ -2016,8 +2052,8 @@ card is worth both faces, a transforming or flipping card the mean of its two,
 and a split, modal or prototype card its best face. The engine offers one cast
 option for each face and set of casting options of each card that is not
 interchangeable with another, and a search keys each option by its face and
-options. A rollout that runs out of `Small` scores as a draw, so a game whose
-cards record mana spent on X is misjudged by search until it has widened.
+options. When a search iteration or rollout stalls on `Small` capacity, search
+replays it in `Large` (`wide.rs`, `mcts/tree.rs`).
 
 **Node storage** beyond replay from the root is a later decision. At about
 10,000 new nodes per second per thread, a 20 KiB state in every node would be
@@ -2324,63 +2360,74 @@ with its numbers; and each rules question ("does this object have this ability",
 
 A keystone is a card chosen because it forces one of the decisions above. A
 partner is a card its scenarios need, or the second half of a classic
-interaction. Every keystone and partner is listed in the rulings ledger and in a
-family of `beryl_card_names::KEYSTONE_FAMILIES`.
+interaction. Keystone families are listed in
+`beryl_card_names::KEYSTONE_FAMILIES`; the rulings ledger records the rulings
+covered for those cards.
 
-| Group                | Keystone                  | What it forces                                                                        | Partners                                                   |
-| -------------------- | ------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Layers               | Blood Moon                | Layer 4 over a filtered set; a type change that removes abilities; a dependency       | Urborg, Tomb of Yawgmoth; Dryad Arbor; Glorious Anthem     |
-| Layers               | Humility                  | Ability removal and base power and toughness over every creature                      | Tarmogoyf, Dress Down                                      |
-| Layers               | Opalescence               | With Humility, the classic test of timestamps and CR 613.6                            |                                                            |
-| Layers               | Oko, Thief of Crowns      | One effect across layers 4, 5, 6 and 7b on a locked-in object; an exchange of control | Leonin Scimitar                                            |
-| Replacement          | Chains of Mephistopheles  | A draw replaced by instructions that themselves draw                                  | Notion Thief, Griselbrand                                  |
-| Replacement          | Life from the Loam        | Dredge: an optional replacement that works from the graveyard                         |                                                            |
-| Replacement          | Rest in Peace             | A replacement of every move to a graveyard                                            | Tarmogoyf                                                  |
-| Replacement          | Containment Priest        | A replacement that asks how the object got there                                      | Flickerwisp                                                |
-| Replacement          | Mother of Runes           | Protection: prevention, targeting, blocking and attachment at once                    | Circle of Protection: Red, Furnace of Rath, Lightning Bolt |
-| Other zones and text | Painter's Servant         | A color given to cards in every zone; a value chosen as it enters                     | Force of Will, Circle of Protection: Red                   |
-| Other zones and text | Mind Bend                 | A text change to color words and land types                                           | Dandân, Crystal Spray, Lord of Atlantis                    |
-| Other zones and text | Underworld Breach         | An ability given to cards in a graveyard; a cost that exiles other cards; a long loop | Lion's Eye Diamond, Brain Freeze                           |
-| Copies               | Phantasmal Image          | Entering as a copy; exceptions that become copiable values; a copy of a copy          | Quicksilver Gargantuan                                     |
-| Copies               | Thespian's Stage          | Becoming a copy while keeping an ability; a state trigger                             | Dark Depths                                                |
-| Copies               | Fork                      | A copy of a spell with its choices, new targets and a changed color                   | Tendrils of Agony, Braingeyser                             |
-| Costs                | Trinisphere               | The whole order of CR 601.2f                                                          | Thalia, Guardian of Thraben; Force of Will; Gurmag Angler  |
-| Costs                | Pithing Needle            | A card named from an open-ended set; a "can't" keyed on the chosen name               |                                                            |
-| Costs                | Cavern of Souls           | Mana that carries a restriction and a rider to the spell it pays for                  |                                                            |
-| Identity             | Stifle                    | Abilities on the stack as targets                                                     |                                                            |
-| Identity             | Animate Dead              | An Aura on a card in a graveyard; a mandatory loop                                    | Worldgorger Dragon                                         |
-| Identity             | Gemrazer                  | Mutate: one permanent made of several cards                                           |                                                            |
-| Identity             | Teferi's Protection       | Phasing; a life total that can't change; protection for a player                      |                                                            |
-| Decisions            | Show and Tell             | A pick hidden from the other player until both have made one                          | Griselbrand                                                |
-| Decisions            | Mindslaver                | The player who answers a decision is not the player it belongs to                     |                                                            |
-| Turn and game        | Time Stop                 | Ending the turn                                                                       | Sundial of the Infinite                                    |
-| Turn and game        | Paradox Haze              | An additional step; an Aura on a player                                               | Stasis                                                     |
-| Turn and game        | Relentless Assault        | An additional combat and main phase                                                   |                                                            |
-| Turn and game        | Time Vault                | Skipping a turn                                                                       | Final Fortune                                              |
-| Turn and game        | Karn Liberated            | Restarting the game                                                                   |                                                            |
-| Turn and game        | Shahrazad                 | A subgame                                                                             |                                                            |
-| Casting              | Bloodbraid Elf            | Cascade: casting inside a resolution                                                  |                                                            |
-| Casting              | Panglacial Wurm           | Casting during a library search                                                       | Sylvan Scrying                                             |
-| Casting              | Knowledge Pool            | A cast from exile replacing a cast from hand                                          | Possibility Storm                                          |
-| Combat               | Benalish Hero             | Banding: who assigns combat damage                                                    | Benalish Infantry, Palace Guard, Fencing Ace               |
-| Combat               | Master of the Hunt        | "Bands with other"                                                                    |                                                            |
-| Card shapes          | Fire // Ice               | A split card                                                                          |                                                            |
-| Card shapes          | Wear // Tear              | Fuse                                                                                  |                                                            |
-| Card shapes          | Bonecrusher Giant         | An Adventure                                                                          |                                                            |
-| Card shapes          | Adventurous Eater         | A prepared permanent                                                                  |                                                            |
-| Card shapes          | Valakut Awakening         | A modal double-faced card                                                             |                                                            |
-| Card shapes          | Delver of Secrets         | Transforming in place                                                                 |                                                            |
-| Card shapes          | Erayo, Soratami Ascendant | Flipping                                                                              |                                                            |
-| Card shapes          | Gisela, the Broken Blade  | Meld                                                                                  | Bruna, the Fading Light; Brisela                           |
-| Card shapes          | The Eldest Reborn         | A Saga                                                                                |                                                            |
-| Card shapes          | Wizard Class              | A Class                                                                               |                                                            |
-| Card shapes          | Case of the Crimson Pulse | A Case                                                                                |                                                            |
-| Card shapes          | Student of Warfare        | Level up                                                                              |                                                            |
-| Card shapes          | Arcane Proxy              | Prototype                                                                             |                                                            |
-| Face down            | Exalted Angel             | Morph: a face-down spell                                                              | Gathan Raiders                                             |
-| Face down            | Illusionary Mask          | Casting any creature face down; mana spent on X                                       |                                                            |
-| Outside the game     | Burning Wish              | A wish from the sideboard                                                             |                                                            |
-| Outside the game     | Lurrus of the Dream-Den   | A companion                                                                           |                                                            |
+| Group                | Keystone                  | What it forces                                                                        | Partners                                                                                                                                                                                                     |
+| -------------------- | ------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Layers               | Blood Moon                | Layer 4 over a filtered set; a type change that removes abilities; a dependency       | Urborg, Tomb of Yawgmoth; Dryad Arbor; Glorious Anthem                                                                                                                                                       |
+| Layers               | Humility                  | Ability removal and base power and toughness over every creature                      | Tarmogoyf, Dress Down                                                                                                                                                                                        |
+| Layers               | Opalescence               | With Humility, the classic test of timestamps and CR 613.6                            |                                                                                                                                                                                                              |
+| Layers               | Oko, Thief of Crowns      | One effect across layers 4, 5, 6 and 7b on a locked-in object; an exchange of control | Leonin Scimitar                                                                                                                                                                                              |
+| Replacement          | Chains of Mephistopheles  | A draw replaced by instructions that themselves draw                                  | Notion Thief, Griselbrand                                                                                                                                                                                    |
+| Replacement          | Life from the Loam        | Dredge: an optional replacement that works from the graveyard                         |                                                                                                                                                                                                              |
+| Replacement          | Rest in Peace             | A replacement of every move to a graveyard                                            | Tarmogoyf                                                                                                                                                                                                    |
+| Replacement          | Containment Priest        | A replacement that asks how the object got there                                      | Flickerwisp                                                                                                                                                                                                  |
+| Replacement          | Mother of Runes           | Protection: prevention, targeting, blocking and attachment at once                    | Circle of Protection: Red, Furnace of Rath, Lightning Bolt                                                                                                                                                   |
+| Other zones and text | Painter's Servant         | A color given to cards in every zone; a value chosen as it enters                     | Force of Will, Circle of Protection: Red                                                                                                                                                                     |
+| Other zones and text | Mind Bend                 | A text change to color words and land types                                           | Dandân, Crystal Spray, Lord of Atlantis                                                                                                                                                                      |
+| Other zones and text | Underworld Breach         | An ability given to cards in a graveyard; a cost that exiles other cards; a long loop | Lion's Eye Diamond, Brain Freeze                                                                                                                                                                             |
+| Copies               | Phantasmal Image          | Entering as a copy; exceptions that become copiable values; a copy of a copy          | Quicksilver Gargantuan                                                                                                                                                                                       |
+| Copies               | Thespian's Stage          | Becoming a copy while keeping an ability; a state trigger                             | Dark Depths                                                                                                                                                                                                  |
+| Copies               | Fork                      | A copy of a spell with its choices, new targets and a changed color                   | Tendrils of Agony, Braingeyser                                                                                                                                                                               |
+| Costs                | Trinisphere               | The whole order of CR 601.2f                                                          | Thalia, Guardian of Thraben; Force of Will; Gurmag Angler                                                                                                                                                    |
+| Costs                | Pithing Needle            | A card named from an open-ended set; a "can't" keyed on the chosen name               |                                                                                                                                                                                                              |
+| Costs                | Cavern of Souls           | Mana that carries a restriction and a rider to the spell it pays for                  |                                                                                                                                                                                                              |
+| Identity             | Stifle                    | Abilities on the stack as targets                                                     |                                                                                                                                                                                                              |
+| Identity             | Animate Dead              | An Aura on a card in a graveyard; a mandatory loop                                    | Worldgorger Dragon                                                                                                                                                                                           |
+| Identity             | Gemrazer                  | Mutate: one permanent made of several cards                                           |                                                                                                                                                                                                              |
+| Identity             | Teferi's Protection       | Phasing; a life total that can't change; protection for a player                      |                                                                                                                                                                                                              |
+| Decisions            | Show and Tell             | A pick hidden from the other player until both have made one                          | Griselbrand                                                                                                                                                                                                  |
+| Decisions            | Mindslaver                | The player who answers a decision is not the player it belongs to                     |                                                                                                                                                                                                              |
+| Turn and game        | Time Stop                 | Ending the turn                                                                       | Sundial of the Infinite                                                                                                                                                                                      |
+| Turn and game        | Paradox Haze              | An additional step; an Aura on a player                                               | Stasis                                                                                                                                                                                                       |
+| Turn and game        | Relentless Assault        | An additional combat and main phase                                                   |                                                                                                                                                                                                              |
+| Turn and game        | Time Vault                | Skipping a turn                                                                       | Final Fortune                                                                                                                                                                                                |
+| Turn and game        | Karn Liberated            | Restarting the game                                                                   |                                                                                                                                                                                                              |
+| Turn and game        | Shahrazad                 | A subgame                                                                             |                                                                                                                                                                                                              |
+| Casting              | Bloodbraid Elf            | Cascade: casting inside a resolution                                                  |                                                                                                                                                                                                              |
+| Casting              | Panglacial Wurm           | Casting during a library search                                                       | Sylvan Scrying                                                                                                                                                                                               |
+| Casting              | Knowledge Pool            | A cast from exile replacing a cast from hand                                          | Possibility Storm                                                                                                                                                                                            |
+| Combat               | Benalish Hero             | Banding: who assigns combat damage                                                    | Benalish Infantry, Palace Guard, Fencing Ace                                                                                                                                                                 |
+| Combat               | Master of the Hunt        | "Bands with other"                                                                    |                                                                                                                                                                                                              |
+| Card shapes          | Fire // Ice               | A split card                                                                          |                                                                                                                                                                                                              |
+| Card shapes          | Wear // Tear              | Fuse                                                                                  |                                                                                                                                                                                                              |
+| Card shapes          | Bonecrusher Giant         | An Adventure                                                                          |                                                                                                                                                                                                              |
+| Card shapes          | Adventurous Eater         | A prepared permanent                                                                  |                                                                                                                                                                                                              |
+| Card shapes          | Valakut Awakening         | A modal double-faced card                                                             |                                                                                                                                                                                                              |
+| Card shapes          | Delver of Secrets         | Transforming in place                                                                 |                                                                                                                                                                                                              |
+| Card shapes          | Erayo, Soratami Ascendant | Flipping                                                                              |                                                                                                                                                                                                              |
+| Card shapes          | Gisela, the Broken Blade  | Meld                                                                                  | Bruna, the Fading Light; Brisela                                                                                                                                                                             |
+| Card shapes          | The Eldest Reborn         | A Saga                                                                                |                                                                                                                                                                                                              |
+| Card shapes          | Wizard Class              | A Class                                                                               |                                                                                                                                                                                                              |
+| Card shapes          | Case of the Crimson Pulse | A Case                                                                                |                                                                                                                                                                                                              |
+| Card shapes          | Student of Warfare        | Level up                                                                              |                                                                                                                                                                                                              |
+| Card shapes          | Arcane Proxy              | Prototype                                                                             |                                                                                                                                                                                                              |
+| Face down            | Exalted Angel             | Morph: a face-down spell                                                              | Gathan Raiders                                                                                                                                                                                               |
+| Face down            | Illusionary Mask          | Casting any creature face down; mana spent on X                                       |                                                                                                                                                                                                              |
+| Outside the game     | Burning Wish              | A wish from the sideboard                                                             |                                                                                                                                                                                                              |
+| Outside the game     | Lurrus of the Dream-Den   | A companion                                                                           |                                                                                                                                                                                                              |
+| Performance          | Scute Swarm               | Many tokens and grouped attacker picks                                                | Monastery Mentor; Monastery Swiftspear; Young Pyromancer; Soul Warden; Blood Artist; Twisted Image; Diminish                                                                                                 |
+| Performance          | Monastery Mentor          | Many triggers and temporary effects                                                   | Scute Swarm; Monastery Swiftspear; Young Pyromancer; Soul Warden                                                                                                                                             |
+| Mana                 | Krark-Clan Ironworks      | Sacrifice outlets as payment picks                                                    | Mystic Gate; Cabal Coffers; Phyrexian Altar; Springleaf Drum; Myr Retriever; Urborg, Tomb of Yawgmoth; Shrapnel Blast; Mana Crypt; Gold Myr; Trinisphere                                                     |
+| Mana                 | Azorius Signet            | Mana abilities with mana prices and multiple products                                 | Mystic Gate; Krark-Clan Ironworks; Springleaf Drum                                                                                                                                                           |
+| Mana                 | High Tide                 | Effects that change mana production                                                   | Mana Flare; Wild Growth; Mana Reflection; Reflecting Pool; Tundra; Magical Hack; Blood Moon; Time Spiral                                                                                                     |
+| Mana                 | Chord of Calling          | Convoke alongside mana payment                                                        | Stoke the Flames; Venerated Loxodon; Reverse Engineer; Thalia, Guardian of Thraben; Trinisphere; Helm of Awakening; Mana Tithe; Gold Myr                                                                     |
+| Abilities            | Gemhide Sliver            | Granted mana and triggered abilities                                                  | Muscle Sliver; Necrotic Sliver; Harmonic Sliver; Hibernation Sliver; Acidic Sliver; Cryptolith Rite; Chromatic Lantern; Humility; Oko, Thief of Crowns; Blood Moon; Pithing Needle; Stifle; Phantasmal Image |
+| Abilities            | Agatha's Soul Cauldron    | Activated abilities lent from other zones                                             | Necrotic Ooze; Mother of Runes; Griselbrand; Gold Myr; Student of Warfare; Drudge Skeletons; Rest in Peace; Humility; Pithing Needle                                                                         |
+| Combat               | Lure                      | Maximum requirements under restrictions and costs                                     | Propaganda; Taunting Elf; Emergent Growth; Silent Arbiter; Mogg Flunkies; Bloodrock Cyclops; Alley Strangler; Palace Guard; Jace, the Mind Sculptor; Gold Myr; Vigilance                                     |
+| Replacement          | Doubling Season           | Token and counter replacement proposals                                               | Parallel Lives; Hardened Scales; Kalonian Hydra; Jace, the Mind Sculptor; The Eldest Reborn; Dark Depths; Vampire Hexmage                                                                                    |
 
 ### Measurements behind Part II
 
@@ -2558,3 +2605,24 @@ Some kinds are broader than one vocabulary entry (`ChangeZone` covers return,
 exile and put-into-library), so they stay uncovered until a single entry
 matches. The keystones built mechanisms, not breadth, so the first three rows
 are still the levers.
+
+### Performance keystone decisions and measurements
+
+| Decision                                                                                | Reason                                                                                |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Each token has its own slot; capacity overflow replays in `Large`.                      | A large board preserves object identity without raising the fast layout's capacities. |
+| Search groups interchangeable attackers and passes between identical triggers per seat. | Wide boards cost fewer decisions while human seats retain their choices.              |
+| Priced mana, changes to mana, grants and combat requirements use gated paths.           | Games without those mechanisms avoid their work.                                      |
+| Grants use a shared table and per-permanent masks; lending uses the same table.         | Many recipients share an ability without a per-object list.                           |
+| Combat choices preserve a legal completion satisfying the maximum requirements.         | Requirements and restrictions can interact with menace and attack costs.              |
+| Token and counter replacements rewrite typed proposals.                                 | Replacement ordering is decided before the state changes.                             |
+
+An audit of the 2026-11-30 staging snapshot measured `State<Small>` at 20,392
+bytes and `Derived<Small>` at 36, down from 20,472 and 40. Ordinary rollout
+instructions fell from 356,396,901 to 337,817,115 (5.21%); this comparison
+includes other intervening changes. The present-cost ratios were 0.994 for
+`swarm`, 1.003 for `priced-mana`, 1.248 for `mana-changes`, 1.396 for `convoke`,
+2.370 for `grants`, 3.415 for `lent-abilities`, 2.615 for `combat-requirements`,
+and 0.971 for `doubling`. Four exceeded the 1.25 target. The audit counted 266
+retained new or renamed handwritten scenarios; all ten keystone card checks
+passed, with some oracle cases unsupported.

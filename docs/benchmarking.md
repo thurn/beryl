@@ -163,11 +163,14 @@ it is in play. The present-cost gate measures what it costs while one is:
   Hero, Palace Guard, Fencing Ace and Master of the Hunt (and Forests, so the
   last can be cast), and `mana-changes` High Tide, Mana Flare, Wild Growth, Mana
   Reflection and Reflecting Pool (and Mountains and Forests, so the first four
-  can be cast). This family includes sources that make more of one kind and
-  sources that can add mana of several kinds. A stand-in drops abilities and
-  keywords, not a card's shape, so these families measure what the cards'
-  abilities cost in play; the cost of the shape itself, which every card pays
-  through `State::copiable`, is in the absent-cost count.
+  can be cast). The `mana-changes` family includes sources that make more of one
+  kind and sources that can add mana of several kinds. The `priced-mana`,
+  `grants`, `lent-abilities`, `convoke`, `combat-requirements` and `doubling`
+  families measure their namesake mechanisms; their swaps are in
+  `family::FAMILIES`. A stand-in drops abilities and keywords, not a card's
+  shape, so these families measure what the cards' abilities cost in play; the
+  cost of the shape itself, which every card pays through `State::copiable`, is
+  in the absent-cost count.
 - **Its corpus** is cut from seeded games between greedy agents playing the
   family's deck in both seats: the first decision with a card of the family on
   the battlefield, on the stack or the source of an effect in force, which is

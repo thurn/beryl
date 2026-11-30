@@ -231,8 +231,8 @@
 //! ([`state::Derived`] `granted`), which is 36 bytes in `Small`, asserted in its file. The
 //! four two-byte slots the mask replaced cost 512 bytes over the 128 layer results.
 //!
-//! `size_of::<State<Small>>()` is 20,392 bytes of the 20,480 that [`State`] asserts. A
-//! change that grows it reports the new size when it lands. New card state goes to a store,
+//! `size_of::<State<Small>>()` is 20,392 bytes, which [`State`] asserts exactly, within a
+//! 20,480-byte budget. A change that grows it reports the new size when it lands. New card state goes to a store,
 //! so a mechanism that needs a field of its own must take bytes back first.
 //!
 //! ### Affected sides and payloads
@@ -564,7 +564,7 @@
 //! permanent's effect is a bit of the [`state::Derived`] `granted` mask naming a row of the
 //! table of grants, which [`State::has_ability`] does not answer for; the `k`th granted
 //! ability ([`beryl_card::ObjectAbility::Granted`]) is that of the `k`th set bit
-//! ([`State::granted_ability`]). Trigger matching reads no granted ability.
+//! ([`State::granted_ability`]). Trigger matching also reads granted battlefield abilities.
 //!
 //! A [`Copiable`] is a definition, the face of it that is up and the exceptions of the copy
 //! effects that made it ([`copiable::additions::Addition`], see CR 707.9b): three in `Small`, a fourth
