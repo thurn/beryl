@@ -1,6 +1,6 @@
 //! The neighbouring values of a single effect instruction, with its children left alone.
 
-use beryl_card::{Condition, Effect, Filter, Players, PutOnto, Regeneration};
+use beryl_card::{Condition, Effect, Filter, Regeneration};
 
 use super::super::continuous::rules;
 use super::super::operands::{
@@ -8,6 +8,7 @@ use super::super::operands::{
 };
 use super::super::{Kind, LINKED, Neighbours, leak, leak_slice};
 
+mod battlefield;
 mod casting;
 mod counters;
 mod damage;
@@ -215,60 +216,7 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
         Effect::ReturnTransformedUnder { cards, controller } => {
             faces::return_under(cards, controller, &mut add);
         }
-        Effect::PutOntoBattlefield(onto) => {
-            let mut put = |kind, name: String, changed: PutOnto| {
-                add(kind, name, Effect::PutOntoBattlefield(leak(changed)));
-            };
-            for (name, objects) in objects(onto.objects) {
-                put(Kind::EffectObjects, name, PutOnto { objects, ..*onto });
-            }
-            match onto.under {
-                Some(player) => {
-                    put(
-                        Kind::PutController,
-                        "under owners".to_owned(),
-                        PutOnto {
-                            under: None,
-                            ..*onto
-                        },
-                    );
-                    for (name, player) in players(player) {
-                        put(
-                            Kind::PutController,
-                            name,
-                            PutOnto {
-                                under: Some(player),
-                                ..*onto
-                            },
-                        );
-                    }
-                }
-                None => put(
-                    Kind::PutController,
-                    "under Players::You".to_owned(),
-                    PutOnto {
-                        under: Some(Players::You),
-                        ..*onto
-                    },
-                ),
-            }
-            put(
-                Kind::PutTapped,
-                format!("tapped {}", !onto.tapped),
-                PutOnto {
-                    tapped: !onto.tapped,
-                    ..*onto
-                },
-            );
-            put(
-                Kind::PutLink,
-                format!("{LINKED}{}", !onto.linked),
-                PutOnto {
-                    linked: !onto.linked,
-                    ..*onto
-                },
-            );
-        }
+        Effect::PutOntoBattlefield(onto) => battlefield::put_onto(onto, &mut add),
         Effect::GainFlashback(o) => objects_of(o, Effect::GainFlashback, &mut add),
         Effect::PutIntoLibrary {
             objects: which,
