@@ -1,13 +1,17 @@
 //! Scripted positions for definition changes the generated scenarios do not yet reach.
 
-use beryl_card::{Castings, Colors, DecisionKind, FaceIx, Subtype, TurnStep, Zone};
+use beryl_card::{
+    AbilityKind, CardDef, Castings, Colors, CostAction, DecisionKind, FaceIx, Subtype, TurnStep,
+    Zone,
+};
 use beryl_scenario::{Action, P0, P1, Permanent, Scenario};
 use beryl_scenario_types::{ME, Resolve, THEM, advance_to};
 
 use crate::{names::*, props::Prop, tokens::*};
 
-pub(super) fn for_card(card: &'static str) -> Vec<Scenario> {
-    match card {
+pub(super) fn for_card(def: &'static CardDef) -> Vec<Scenario> {
+    let card = def.name;
+    let mut out = match card {
         DRESS_DOWN | FIEND_HUNTER | PORTABLE_HOLE | SNAPCASTER_MAGE | TRINKET_MAGE
         | WORLDGORGER_DRAGON => {
             let mut out = vec![other_permanent_enters(card)];
@@ -34,7 +38,37 @@ pub(super) fn for_card(card: &'static str) -> Vec<Scenario> {
         TORMODS_CRYPT => vec![tapped_cost(TORMODS_CRYPT, TORMODS_CRYPT)],
         UNDERWORLD_BREACH => vec![OPPONENT_GRAVEYARD],
         _ => Vec::new(),
+    };
+    let sources =
+        std::iter::once((def, false)).chain(def.tokens.iter().map(|&token| (token, true)));
+    for (source, token) in sources {
+        for (face, ix) in source.faces.iter().zip([FaceIx::FRONT, FaceIx::BACK]) {
+            if face.abilities.iter().any(|a| {
+                a.kind() == AbilityKind::Mana
+                    && a.cost().does(CostAction::Tap)
+                    && a.cost().does(CostAction::Sacrifice)
+            }) {
+                let permanent = Permanent {
+                    token,
+                    face: ix,
+                    ..Permanent::new(source.name)
+                };
+                out.push(tapped_mana_cost(card, permanent));
+            }
+        }
     }
+    out
+}
+
+/// The tapped source is the only possible way to pay for the Equipment. Dropping {T} as a cost
+/// lets its controller cast the Equipment. The land keeps a priority decision open either way.
+fn tapped_mana_cost(maker: &'static str, source: Permanent) -> Scenario {
+    const ACTIONS: &[Action] = &[ME.deciding(DecisionKind::Priority, 2)];
+    Scenario::new("a tapped source cannot pay for a spell with tap-and-sacrifice mana")
+        .permanents(P0, leak(vec![source.tapped()]))
+        .hand(P0, &[PLAINS, LEONIN_SCIMITAR])
+        .hand(P1, leak(vec![maker]))
+        .actions(ACTIONS)
 }
 
 fn other_permanent_enters(card: &'static str) -> Scenario {

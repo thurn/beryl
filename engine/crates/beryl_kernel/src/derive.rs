@@ -121,11 +121,12 @@ impl<L: Layout> Rederive<'_, L> {
     /// lends abilities from other cards, any of which may be a mana ability.
     #[inline]
     pub fn has_granted_mana(&self, t: &crate::table::GameTable) -> bool {
-        self.0
-            .grants
-            .as_slice()
-            .iter()
-            .any(|row| row.is_lent() || row.ability(t).is_some_and(crate::table::is_simple))
+        self.0.grants.as_slice().iter().any(|row| {
+            row.is_lent()
+                || row
+                    .ability(t)
+                    .is_some_and(|a| crate::table::is_simple(a) || crate::table::is_sacrificed(a))
+        })
     }
 
     /// The layer results to write, one for each permanent, in battlefield order.

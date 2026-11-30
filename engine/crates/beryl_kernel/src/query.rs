@@ -293,7 +293,11 @@ impl<L: Layout> State<L> {
         while !bits.is_empty() {
             let row = bits.lowest();
             bits = bits.without_lowest();
-            if rows[row].is_lent() || rows[row].ability(t).is_some_and(crate::table::is_simple) {
+            if rows[row].is_lent()
+                || rows[row]
+                    .ability(t)
+                    .is_some_and(|a| crate::table::is_simple(a) || crate::table::is_sacrificed(a))
+            {
                 return true;
             }
         }

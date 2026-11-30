@@ -408,7 +408,7 @@ fn push_hybrid<L: Layout>(hybrid: Hybrid, symbols: &mut L::Queue<u8, 64>) -> Res
     Ok(())
 }
 
-/// Activates a source's mana ability for one kind of mana: taps it and adds the mana.
+/// Activates a source's mana ability for one kind of mana: pays its cost and adds the mana.
 ///
 /// [CR 605.3b](https://yawgatog.com/resources/magic-rules/#R6053b): "An activated mana
 /// ability doesn't go on the stack, so it can't be targeted, countered, or otherwise
@@ -468,9 +468,12 @@ fn activate_as<L: Layout, const RESTRICTED: bool>(
     let (card, face) = s.definition(slot).record(t);
     // The ability found is the permanent's own, one of a card under a merged permanent (see
     // CR 702.140e), or a plain mana ability granted or lent to it in layer 6 (see CR 613.1f).
-    let find = |preferred: bool| {
+    let find = |preferred: bool, can_tap: bool| {
         s.abilities(t, slot)
-            .filter(move |&(_, a)| !preferred || is_sacrificed(a) == consume)
+            .filter(move |&(_, a)| {
+                (can_tap || !a.cost().does(CostAction::Tap))
+                    && (!preferred || is_sacrificed(a) == consume)
+            })
             .find_map(|(ability, a)| {
                 let entry = match ability {
                     ObjectAbility::Own(i)
@@ -493,12 +496,22 @@ fn activate_as<L: Layout, const RESTRICTED: bool>(
                 entry.map(|entry| (entry, Some(ability)))
             })
     };
-    // The ability `consume` names first, then any other: a Treasure has only the one that
-    // sacrifices it. A game with no source of both kinds has nothing to prefer.
-    let printed = if t.can(Capability::SacrificeAlternative) {
-        find(true).or_else(|| find(false))
+    let alternatives = t.can(Capability::SacrificeAlternative);
+    let can_tap =
+        !alternatives || super::sources::can_tap(s, s.controller(slot), slot, s.derived(slot));
+    let intrinsic = || can_tap && s.intrinsic_mana(t, slot) & (1 << color.index()) != 0;
+    // A source can have only a sacrifice ability, so fall back to it for a regular
+    // mana option if there is no tap ability that makes the chosen color.
+    let printed = if alternatives {
+        find(true, can_tap).or_else(|| {
+            if !consume && intrinsic() {
+                None
+            } else {
+                find(false, can_tap)
+            }
+        })
     } else {
-        find(false)
+        find(false, true)
     };
     if printed.is_none()
         && (restricted || s.intrinsic_mana(t, slot) & (1 << color.index()) == 0)
@@ -528,7 +541,7 @@ fn activate_as<L: Layout, const RESTRICTED: bool>(
     // none: the ability adds its mana with no resolution that would read one.
     let ((card, face, trigger_ability, ability), object_ability) = printed
         .or_else(|| {
-            (s.intrinsic_mana(t, slot) & (1 << color.index()) != 0).then(|| {
+            intrinsic().then(|| {
                 let intrinsic = &INTRINSIC_MANA[color.index()];
                 (
                     (

@@ -172,11 +172,9 @@ pub enum Capability {
     /// chooses nothing (see CR 303.4f), so only a body that puts a permanent onto the
     /// battlefield may ask.
     ChoosesAsSpellResolves,
-    /// A card has a mana ability that costs {T} and sacrificing its source
-    /// ([`crate::table::is_sacrificed`]) on a face that also makes mana for {T} alone, as
-    /// "{T}: Add {U}." and "{T}, Sacrifice this land: Add {U}{U}." do, so the mana solver
-    /// looks at each source it may tap for a second way to make mana
-    /// (`beryl_rules`' `mana::sources`).
+    /// A mana ability sacrifices its source without {T}, or a face has both a mana ability
+    /// that sacrifices it and one that taps it. The mana solver checks which costs the
+    /// permanent can pay now and plans either activation when both are available.
     SacrificeAlternative,
     /// A card asks whether a player declared an attacker this turn
     /// ([`Condition::AttackedThisTurn`]), so each attacker declared is counted for its player.
@@ -339,7 +337,11 @@ impl Capability {
         if face.grants.iter().any(|a| a.layer().is_some()) {
             found |= Capability::GrantsLayerEffect.bit();
         }
-        if face.grants.iter().any(crate::table::is_simple) {
+        if face
+            .grants
+            .iter()
+            .any(|a| crate::table::is_simple(a) || crate::table::is_sacrificed(a))
+        {
             found |= Capability::GrantsMana.bit();
         }
         for a in face.abilities.iter().chain(face.grants) {
@@ -463,6 +465,9 @@ fn mana_capabilities(a: &Ability) -> u64 {
     }
     if crate::table::is_priced(a) {
         found |= Capability::PricedMana.bit();
+    }
+    if super::mana_abilities::is_sacrifice_only(a) {
+        found |= Capability::SacrificeAlternative.bit();
     }
     // Only an ability `Ability::mana_of` makes has a product no set says.
     if a.produces() == beryl_card::ManaSet::NONE {

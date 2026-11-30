@@ -67,10 +67,9 @@ pub fn is_priced(a: &Ability) -> bool {
                 .any(|part| matches!(part, CostPart::Chosen(..))))
 }
 
-/// Whether an ability is a mana ability whose whole cost is {T} and sacrificing its source, as a
-/// Treasure's (see [CR 111.10a]): "{T}, Sacrifice this token: Add one mana of any color." Spending the
-/// permanent is a resource a plan consumes (§10): the solver taps such a source only when the cost
-/// needs it, or when sacrificing it keeps more later costs payable.
+/// Whether a mana ability's whole cost is sacrificing its source, with an optional {T}.
+/// A Treasure pays both (see [CR 111.10a]): "{T}, Sacrifice this token: Add one mana of any
+/// color." A payment plan consumes the source in either case.
 ///
 /// [CR 111.10a]: https://yawgatog.com/resources/magic-rules/#R11110a
 #[inline]
@@ -85,8 +84,13 @@ pub fn is_sacrificed(a: &Ability) -> bool {
             ] | [
                 CostPart::This(CostAction::Sacrifice),
                 CostPart::This(CostAction::Tap)
-            ]
+            ] | [CostPart::This(CostAction::Sacrifice)]
         )
+}
+
+/// Whether a mana ability sacrifices its source without tapping it.
+pub(super) fn is_sacrifice_only(a: &Ability) -> bool {
+    is_sacrificed(a) && !a.cost().does(CostAction::Tap)
 }
 
 /// Refuses any [`beryl_card::ManaChange`] variant that the engine does not implement yet.

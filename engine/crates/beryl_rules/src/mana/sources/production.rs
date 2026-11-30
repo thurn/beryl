@@ -2,7 +2,7 @@
 //!
 //! Implements: none. Classifies the production of available mana abilities.
 
-use crate::card::{AbilityIx, Face, ObjectAbility};
+use crate::card::{AbilityIx, CostAction, Face, ManaSet, ObjectAbility, Timing};
 use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::state::{Derived, State};
@@ -11,7 +11,7 @@ use crate::table::{Capability, GameTable, ManaFace, has_other_ability, is_sacrif
 use super::super::changes;
 use super::{allowed, can_tap};
 
-/// What an untapped source `player` controls makes, if the permanent in `slot`, whose derived
+/// What a source `player` controls makes, if the permanent in `slot`, whose derived
 /// characteristics are `d`, is one: the kinds of mana, how much, whether it has another
 /// ability, and whether making it sacrifices the source.
 #[inline]
@@ -55,8 +55,16 @@ pub(in crate::mana) fn source_unless_changed<L: Layout>(
             || read_source(s, t, player, slot, face(), mana).is_none(),
         "a face the table calls no source makes mana"
     );
-    if (mana == ManaFace::Not && card_mana()) || !can_tap(s, player, slot, d) {
+    if mana == ManaFace::Not && card_mana() {
         return None;
+    }
+    if !can_tap(s, player, slot, d) {
+        return if t.can(Capability::SacrificeAlternative) && d.controller == player {
+            sacrifice_without_tap(s, t, player, slot)
+                .map(|(_, made)| (made.colors, made.amount, false, true))
+        } else {
+            None
+        };
     }
     if changes_mana() {
         return None;
@@ -100,6 +108,25 @@ pub fn mana_contribution<L: Layout>(
     slot: L::Slot,
 ) -> Option<(u8, bool)> {
     source(s, t, player, slot, s.derived(slot)).map(|(_, amount, _, consumed)| (amount, consumed))
+}
+
+/// The fixed production of a source that can sacrifice itself without tapping.
+#[cold]
+#[inline(never)]
+pub(in crate::mana) fn sacrifice_without_tap<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+) -> Option<(ObjectAbility, ManaSet)> {
+    let (ability, a) = s.abilities(t, slot).find(|&(ability, a)| {
+        is_sacrificed(a)
+            && a.timing() != Timing::AsInstant
+            && !a.cost().does(CostAction::Tap)
+            && a.produces().colors != 0
+            && allowed(s, t, a, player, &s.ability_words(slot, ability))
+    })?;
+    Some((ability, a.produces()))
 }
 
 /// What [`source`] finds, read from the face of an untapped source `player` controls that may
@@ -149,9 +176,11 @@ fn read_source<L: Layout>(
         }
     }
     if kinds == 0 {
-        // A Treasure: its one mana ability sacrifices it.
+        // The source's available mana ability sacrifices it.
         let (_, a) = abilities.find(|&(ability, a)| {
-            is_sacrificed(a) && allowed(s, t, a, player, &s.ability_words(slot, ability))
+            is_sacrificed(a)
+                && a.timing() != Timing::AsInstant
+                && allowed(s, t, a, player, &s.ability_words(slot, ability))
         })?;
         debug_assert!(
             a.produces().amount == 1 || a.produces().colors.is_power_of_two(),

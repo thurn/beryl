@@ -647,7 +647,16 @@ pub(super) fn activate_extra_step<L: Layout>(
     } else {
         super::changes::MatchingChanges::default()
     };
-    event::set_tapped(s, t, sink, permanent, true)?;
+    let ability = act.ability.map(|id| {
+        s.abilities(t, slot)
+            .find(|&(candidate, _)| candidate == id)
+            .map(|(_, a)| a)
+            .expect("activated mana ability")
+    });
+    let (card, face) = s.definition(slot).record(t);
+    if ability.is_none_or(|a| a.cost().does(crate::card::CostAction::Tap)) {
+        event::set_tapped(s, t, sink, permanent, true)?;
+    }
     if act.consumed {
         event::move_one(
             s,
@@ -659,8 +668,7 @@ pub(super) fn activate_extra_step<L: Layout>(
         )?;
     }
     let source: crate::state::ObjectRef<L> = permanent.into();
-    let (card, face) = s.definition(slot).record(t);
-    match act.ability {
+    match ability {
         None => {
             let color_ix = act.terms()[0].kinds.trailing_zeros() as usize;
             let color = ManaColor::ALL[color_ix];
@@ -701,12 +709,7 @@ pub(super) fn activate_extra_step<L: Layout>(
             }
             Ok(())
         }
-        Some(obj_ability) => {
-            let ability = s
-                .abilities(t, slot)
-                .find(|&(id, _)| id == obj_ability)
-                .map(|(_, a)| a)
-                .expect("activated mana ability");
+        Some(ability) => {
             crate::coverage::hit(ability);
             if act.restricted {
                 for (k, &n) in restricted_made.iter().enumerate() {

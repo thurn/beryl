@@ -6,6 +6,13 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **An Eldrazi Spawn could not pay for a spell or ability.** The table required
+  a tap cost on mana abilities that sacrificed their source, and the solver
+  checked whether each source could tap. The engine now checks the actual cost
+  and counts the source as spent. The regression in `tests/sacrifice_mana.rs`
+  creates a Spawn token and spends or floats its colorless mana while the token
+  is tapped or newly controlled.
+
 - **A flying counter left a creature able to be blocked by a ground creature.**
   Counter placement recorded the marker, but layer 6 never applied its ability.
   Keyword counters now participate in layer 6 at their own timestamps. The

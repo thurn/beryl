@@ -54,7 +54,7 @@ struct OutletCost {
 struct Permanent<L: Layout> {
     slot: L::Slot,
     can_tap: bool,
-    taps: Vec<(Activation, bool)>,
+    own_mana: Vec<(Activation, bool, bool)>,
     outlets: Vec<OutletCost>,
 }
 
@@ -129,7 +129,7 @@ fn permanent<L: Layout>(
         && o.is_summoning_sick()
         && !d.keywords.contains(Keywords::HASTE));
     let (extra_terms, type_produced, multiplier) = live_mana_changes(s, t, slot)?;
-    let mut taps = Vec::new();
+    let mut own_mana = Vec::new();
     let intrinsic = s.intrinsic_mana(t, slot);
     for k in (0..6).map(|k| 1u8 << k).filter(|k| intrinsic & k != 0) {
         let mut terms = vec![(k, multiplier, false)];
@@ -137,7 +137,7 @@ fn permanent<L: Layout>(
         if type_produced > 0 {
             terms.push((k, type_produced, false));
         }
-        taps.push((Activation::of(ManaCost::NONE, &terms), false));
+        own_mana.push((Activation::of(ManaCost::NONE, &terms), true, false));
     }
     let mut outlets = Vec::new();
     for (ability, a) in s.abilities(t, slot) {
@@ -165,12 +165,12 @@ fn permanent<L: Layout>(
             multiplier,
             words,
         )?;
-        taps.push((activation, sacrifices));
+        own_mana.push((activation, a.cost().does(CostAction::Tap), sacrifices));
     }
     Some(Permanent {
         slot,
         can_tap,
-        taps,
+        own_mana,
         outlets,
     })
 }
@@ -256,9 +256,11 @@ impl<L: Layout> Brute<'_, L> {
             };
         let permanents = self.permanents;
         for (i, p) in permanents.iter().enumerate() {
-            // Its own mana abilities with {T}.
-            if status[i] == UNTAPPED && p.can_tap {
-                for (activation, sacrifices) in &p.taps {
+            if status[i] != GONE {
+                for (activation, taps, sacrifices) in &p.own_mana {
+                    if *taps && (status[i] != UNTAPPED || !p.can_tap) {
+                        continue;
+                    }
                     for left in payments(&pool, activation.price) {
                         for (made, only_cost) in &activation.makes {
                             let mut next = status.to_vec();

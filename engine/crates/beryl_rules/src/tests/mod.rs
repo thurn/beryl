@@ -53,6 +53,7 @@ mod remembered_mana;
 mod replace;
 mod replay;
 mod rules;
+mod sacrifice_mana;
 mod saga;
 mod shared_zones;
 mod shroud;

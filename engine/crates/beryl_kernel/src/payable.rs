@@ -18,9 +18,9 @@ use crate::table::{is_sacrificed, is_tap_for_mana};
 pub enum Unpayable {
     /// A part of a cost that no code pays.
     Part(CostPart),
-    /// A mana ability whose cost is neither {T} (with optional mana, no {X}), {T} and
-    /// sacrificing its source, nor one battlefield permanent sacrificed or tapped (with or
-    /// without {T} and no mana): the mana solver and priority activate no other.
+    /// A mana ability whose cost is outside the supported forms: {T} with optional mana
+    /// other than {X}, sacrificing its source with optional {T}, or choosing one battlefield
+    /// permanent to sacrifice or tap with optional {T}.
     ManaAbility,
     /// An effect or an intervening "if" names what a cost took
     /// ([`beryl_card::Objects::Paid`]), which the engine does not keep.
@@ -94,8 +94,8 @@ pub fn pays_for_spell(part: &CostPart) -> bool {
 }
 
 /// Whether the engine pays the cost of this ability. A mana ability is paid by the mana
-/// solver, which taps its source (with optional mana, hybrid included, and no {X}) or taps and
-/// sacrifices it ([`is_tap_for_mana`], restricted or not, and [`is_sacrificed`]), or is
+/// solver, which taps its source (with optional mana, hybrid included, and no {X}) or
+/// sacrifices it with optional {T} ([`is_tap_for_mana`] and [`is_sacrificed`]), or is
 /// activated at priority as an instant-only mana ability ([`is_instant_mana`]) or an outlet
 /// ([`is_outlet_mana`]).
 fn ability(a: &Ability) -> Result<(), Unpayable> {

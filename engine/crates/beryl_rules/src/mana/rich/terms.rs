@@ -13,7 +13,7 @@ use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::objects::linked::exiled_colors;
 use crate::state::{Derived, State};
-use crate::table::{GameTable, is_sacrificed};
+use crate::table::{Capability, GameTable, is_sacrificed};
 
 use super::super::changes::{self, MatchingChanges};
 use super::super::remembered::{self, Paying};
@@ -230,16 +230,22 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
     extras: &mut Vec<Extra<L>>,
     activations: &mut Vec<RichActivation<L::Mana>>,
 ) -> Result<bool, Full> {
-    if !can_tap(s, player, slot, d) {
+    let can_tap = can_tap(s, player, slot, d);
+    if !can_tap && (d.controller != player || !t.can(Capability::SacrificeAlternative)) {
         return Ok(false);
     }
     let changes = match changes {
+        _ if !can_tap => MatchingChanges::default(),
         Some(changes) => changes?,
         None if s.has_mana_changes() => changes::matching(s, t, slot)?,
         None => MatchingChanges::default(),
     };
     activations.clear();
-    let intrinsic = s.intrinsic_mana(t, slot);
+    let intrinsic = if can_tap {
+        s.intrinsic_mana(t, slot)
+    } else {
+        0
+    };
     for k in 0..KINDS {
         if intrinsic & (1 << k) != 0 {
             let mut terms = [EvaluatedTerm::default(); 8];
@@ -267,6 +273,7 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
     let mut has_restricted = false;
     for (obj_ability, a) in s.abilities(t, slot) {
         if a.kind() != AbilityKind::Mana
+            || (!can_tap && a.cost().does(CostAction::Tap))
             || a.timing() == Timing::AsInstant
             || !allowed(s, t, a, player, &s.ability_words(slot, obj_ability))
         {

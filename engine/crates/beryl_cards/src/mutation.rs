@@ -311,7 +311,7 @@ fn killed_as(
 /// Plays every mutant of `def` against its scenarios.
 #[cfg(test)]
 fn check(def: &'static CardDef) -> Report {
-    let witnesses = witnesses::for_card(def.name);
+    let witnesses = witnesses::for_card(def);
     let written = crate::written_scenarios_for(def.name);
     let shared = crate::library::by_card();
     let generated = crate::derive::all().iter().copied();

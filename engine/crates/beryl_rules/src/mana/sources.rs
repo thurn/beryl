@@ -7,13 +7,15 @@ mod fixed;
 mod production;
 
 pub use production::mana_contribution;
-pub(super) use production::{may_have_rich_mana, source, source_unless_changed};
+pub(super) use production::{
+    may_have_rich_mana, sacrifice_without_tap, source, source_unless_changed,
+};
 
 use crate::bitboard::Bitboard;
 use crate::card::AbilityKind;
 #[cfg(doc)]
 use crate::card::ManaColor;
-use crate::card::{Keywords, ObjectAbility, Types};
+use crate::card::{CostAction, Keywords, ObjectAbility, Types};
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue, Small, Table};
@@ -177,9 +179,9 @@ pub(super) fn controlled<L: Layout>(
         .filter(move |(_, d)| d.controller == player)
 }
 
-/// The second way an untapped source `player` controls makes mana, the permanent in `slot`,
-/// which [`source`] found makes mana for {T} alone: its mana ability that costs {T} and
-/// sacrificing it ([`is_sacrificed`]), as "{T}, Sacrifice this land: Add {U}{U}." beside
+/// The second way a source `player` controls makes mana, the permanent in `slot`,
+/// which [`source`] found makes mana for {T} alone: its mana ability that sacrifices it
+/// ([`is_sacrificed`]), as "{T}, Sacrifice this land: Add {U}{U}." beside
 /// "{T}: Add {U}.". The kinds of mana it makes and how much. Each is a mana ability of its own,
 /// and its controller chooses which to activate (see
 /// [CR 605.3a](https://yawgatog.com/resources/magic-rules/#R6053a)): "A player may activate an
@@ -220,22 +222,25 @@ pub(super) fn alternative_ability<L: Layout>(
     find_alternative(s, t, s.controller(slot), slot).map(|(ability, _)| ability)
 }
 
-/// The first mana ability of the permanent in `slot` that costs {T} and sacrificing it and
-/// that `player` may activate now, and the mana it makes.
+/// The first mana ability that sacrifices the permanent in `slot` and that `player` may
+/// activate now, and the mana it makes.
 fn find_alternative<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
     slot: L::Slot,
 ) -> Option<(ObjectAbility, crate::card::ManaSet)> {
-    let words = s.words_of(slot);
     s.abilities(t, slot)
-        .find(|&(_, a)| is_sacrificed(a) && allowed(s, t, a, player, &words))
+        .find(|&(ability, a)| {
+            is_sacrificed(a)
+                && (!a.cost().does(CostAction::Tap) || can_tap(s, player, slot, s.derived(slot)))
+                && allowed(s, t, a, player, &s.ability_words(slot, ability))
+        })
         .map(|(ability, a)| (ability, a.produces()))
 }
 
 /// Whether `ability` of the permanent in `slot` is the mana ability [`sacrifice_alternative`]
-/// finds: one that costs {T} and sacrificing it, of a source that also makes mana for {T}
+/// finds: one that sacrifices its source, which also makes mana for {T}
 /// alone, which priority offers as an option of its own.
 pub(crate) fn is_alternative<L: Layout>(
     s: &State<L>,
@@ -265,7 +270,7 @@ pub(super) fn capacity(kinds: u8, amount: u8, twin: Option<(u8, u8)>) -> (u8, u8
 }
 
 impl<L: Layout> Sources<L> {
-    /// The untapped sources `player` controls, but those in `exclude`, for a payment of what
+    /// The usable sources `player` controls, but those in `exclude`, for a payment of what
     /// `paying` is for.
     #[allow(clippy::too_many_lines)]
     pub(crate) fn of(

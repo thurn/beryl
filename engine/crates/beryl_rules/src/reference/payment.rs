@@ -51,8 +51,8 @@ pub(super) fn unrestricted_units<L: Layout>(
 }
 
 /// The units of mana `player` could spend now on what `paying` is for, each as the set of
-/// kinds it may be: their floating mana, and one tap of each untapped permanent they control
-/// with a mana ability whose only costs are {T} and perhaps sacrificing it, read from its face
+/// kinds it may be: their floating mana, and one activation per permanent they control
+/// with a mana ability whose only costs are {T}, sacrificing it, or both, read from its face
 /// up, excluding the permanents in `exclude`. Restricted mana counts only if its restriction
 /// accepts the spell being paid for (see [CR 106.6]). Returns `None` where a
 /// permanent's mana abilities make different amounts, which units cannot say, or where there
@@ -91,24 +91,27 @@ fn reference_units<L: Layout>(
     for &slot in s.battlefield() {
         let d = s.derived(slot);
         let o = s.object(slot);
-        if d.controller != player || o.is_tapped() || exclude.contains(slot) {
+        if d.controller != player || exclude.contains(slot) {
             continue;
         }
-        if d.types.intersects(Types::CREATURE)
-            && o.is_summoning_sick()
-            && !d.keywords.contains(Keywords::HASTE)
-        {
-            continue;
-        }
+        let can_tap = !(o.is_tapped()
+            || (d.types.intersects(Types::CREATURE)
+                && o.is_summoning_sick()
+                && !d.keywords.contains(Keywords::HASTE)));
         // The intrinsic mana abilities of its basic land types make one mana each (see CR 305.6).
-        let mut kinds = s.intrinsic_mana(t, slot);
+        let mut kinds = if can_tap {
+            s.intrinsic_mana(t, slot)
+        } else {
+            0
+        };
         let mut amount = (kinds != 0).then_some(1);
         // A permanent that lost the ability has none to tap (see CR 613.1f).
         for (ability, a) in s.abilities(t, slot) {
-            // {T}, or {T} and sacrificing it, and nothing else.
-            let tap_only = a.cost().mana.is_zero()
-                && a.cost().does(CostAction::Tap)
-                && a.cost().parts().iter().all(|part| {
+            let parts = a.cost().parts();
+            let payable = a.cost().mana.is_zero()
+                && !parts.is_empty()
+                && (can_tap || !a.cost().does(CostAction::Tap))
+                && parts.iter().all(|part| {
                     matches!(
                         part,
                         CostPart::This(CostAction::Tap | CostAction::Sacrifice)
@@ -116,7 +119,8 @@ fn reference_units<L: Layout>(
                 });
             // Restricted mana pays only for what its restriction accepts (see CR 106.6).
             if a.kind() != AbilityKind::Mana
-                || !tap_only
+                || !payable
+                || a.timing() == crate::card::Timing::AsInstant
                 || !spendable(s, t, paying, slot, a)
                 || !controls(s, t, player, a, &s.ability_words(slot, ability))
             {

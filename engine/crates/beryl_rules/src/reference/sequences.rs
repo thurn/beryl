@@ -145,7 +145,7 @@ pub(super) fn reference_sequences_with<L: Layout>(
     sequences_pay_with(&pool, &permanents, cost, &spare)
 }
 
-/// The mana abilities each untapped permanent `player` controls could be tapped for now, read
+/// The mana abilities each permanent `player` controls could activate now, read
 /// from the abilities it has, with the intrinsic ones of its basic land types (see CR 305.6).
 /// Restricted mana is left out unless `paying` accepts it (see CR 106.6), and so is a mana
 /// ability activated only as an instant, which no payment activates, and every permanent in
@@ -165,17 +165,23 @@ fn activations<L: Layout>(
     let mut permanents = Vec::new();
     for &slot in s.battlefield() {
         let (d, o) = (s.derived(slot), s.object(slot));
-        if d.controller != player
-            || o.is_tapped()
-            || exclude.contains(slot)
-            || (d.types.intersects(Types::CREATURE)
-                && o.is_summoning_sick()
-                && !d.keywords.contains(Keywords::HASTE))
-        {
+        if d.controller != player || exclude.contains(slot) {
             continue;
         }
-        let (extra_terms, type_produced, multiplier) = live_mana_changes(s, t, slot)?;
-        let intrinsic = s.intrinsic_mana(t, slot);
+        let can_tap = !(o.is_tapped()
+            || (d.types.intersects(Types::CREATURE)
+                && o.is_summoning_sick()
+                && !d.keywords.contains(Keywords::HASTE)));
+        let (extra_terms, type_produced, multiplier) = if can_tap {
+            live_mana_changes(s, t, slot)?
+        } else {
+            (Vec::new(), 0, 1)
+        };
+        let intrinsic = if can_tap {
+            s.intrinsic_mana(t, slot)
+        } else {
+            0
+        };
         let mut options: Vec<Activation> = (0..6)
             .map(|k| 1u8 << k)
             .filter(|k| intrinsic & k != 0)
@@ -193,6 +199,7 @@ fn activations<L: Layout>(
         for (ability, a) in s.abilities(t, slot) {
             let words = s.ability_words(slot, ability);
             if a.kind() != AbilityKind::Mana
+                || (!can_tap && a.cost().does(CostAction::Tap))
                 || a.timing() == Timing::AsInstant
                 || super::outlets::is_outlet(a)
                 || !spendable(s, t, paying, slot, a)
@@ -315,16 +322,23 @@ pub(super) fn activation_on<L: Layout>(
     multiplier: u8,
     words: Words,
 ) -> Option<Activation> {
-    let tap_only = a.cost().does(CostAction::Tap)
+    let tapped = a.cost().does(CostAction::Tap);
+    let payable = (tapped || a.cost().mana.is_zero())
+        && !a.cost().parts().is_empty()
         && a.cost().parts().iter().all(|part| {
             matches!(
                 part,
                 CostPart::This(CostAction::Tap | CostAction::Sacrifice)
             )
         });
-    if !tap_only {
+    if !payable {
         return None;
     }
+    let (extra_terms, type_produced, multiplier) = if tapped {
+        (extra_terms, type_produced, multiplier)
+    } else {
+        (&[][..], 0, 1)
+    };
     let mut own_terms = Vec::new();
     for term in a.product() {
         let n = if let Amount::Fixed(n) = term.amount {
