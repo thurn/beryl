@@ -63,21 +63,31 @@ pub(crate) fn begin_cast<L: Layout>(
     let Opt::Cast { slot, face, costs } = option else {
         unreachable!("a cast option");
     };
+    let from = s.object(slot).zone();
+    let escaped = from == Zone::Graveyard
+        && !costs.is_empty()
+        && costs.pays_escape(s.copiable(slot).turned(t, face).face(t));
     // An immediate cast uses the resolving effect's permission (see CR 608.2g).
     // A cast for escape uses its own alternative cost (see CR 118.9a), so a flashback
     // permission the card also has does nothing to it.
-    let permission = if resolving.is_none() && !costs.escapes() {
+    let permission = if resolving.is_none() && !escaped {
         start::permission(s, player, slot, face)
     } else {
         None
     };
-    if cfg!(debug_assertions) && costs.escapes() {
-        hit_escape(s, t, slot);
+    if cfg!(debug_assertions) && escaped {
+        if costs.escapes() {
+            hit_escape(s, t, slot);
+        } else {
+            let face = s.copiable(slot).turned(t, face).face(t);
+            if let Some(ability) = face.abilities.iter().find(|ability| ability.is_escape()) {
+                crate::coverage::hit(ability);
+            }
+        }
     }
     // CR 702.37c: "Put it onto the stack (as a face-down spell with the same characteristics)".
     // CR 708.4: "Objects that are cast face down are turned face down before they are put
     // onto the stack". The stack record carries only the public characteristics.
-    let from = s.object(slot).zone();
     let down = (face == FaceIx::DOWN).then(|| s.who_knows(slot));
     // The player who casts a card from a shared library or graveyard takes it.
     event::move_one_by(s, t, sink, player, slot, Zone::Stack, Reason::Cast)?;
@@ -133,7 +143,7 @@ pub(crate) fn begin_cast<L: Layout>(
         from,
         from_graveyard_permission: resolving.is_none()
             && permission.is_none()
-            && !costs.escapes()
+            && !escaped
             && from == Zone::Graveyard
             && t.can(Capability::CastsFromGraveyard),
         ..Casting::new(player, kind, step)

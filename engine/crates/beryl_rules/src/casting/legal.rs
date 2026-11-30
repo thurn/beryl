@@ -350,7 +350,7 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
                 ways
             };
             if ways.plain {
-                for costs in option_sets(face, ways.alternative, in_own_hand) {
+                for costs in option_sets::<false>(face, ways.alternative, in_own_hand) {
                     if ways.permitted(s, t, player, face, costs)
                         && refused(s, t, now, slot, f, costs, from, ways.increase).is_none()
                     {
@@ -362,8 +362,8 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
                     }
                 }
             }
-            if ways.escape {
-                escape_options(s, t, now, slot, f, from, out)?;
+            if ways.granted_escape || ways.printed_escape {
+                escape_options(s, t, now, slot, f, ways, out)?;
             }
         }
         if special {
@@ -383,9 +383,8 @@ fn has_morph(face: &Face) -> bool {
         .any(|o| matches!(o, CastingOption::Morph(_)))
 }
 
-/// Appends the casts of face `face` of the card in `slot` with the escape an effect grants it
-/// ([`Castings::ESCAPE`]), with each set of the face's own options that pays none of its
-/// alternative costs. Out of line: only a card that has escape comes here.
+/// Appends the casts of `face` with any printed or granted escape cost and the allowed
+/// additional costs. Out of line: only a card that has escape comes here.
 #[cold]
 #[inline(never)]
 #[allow(
@@ -398,12 +397,12 @@ fn escape_options<L: Layout, const TARGETS: bool>(
     now: &Situation<L, TARGETS>,
     slot: L::Slot,
     face: FaceIx,
-    from: From,
+    ways: Ways,
     out: &mut L::Queue<Opt<L>, OPTIONS>,
 ) -> Result<(), Full> {
     let def_face = s.copiable(slot).turned(t, face).face(t);
-    for costs in option_sets(def_face, true, || false).map(Castings::with_escape) {
-        if refused(s, t, now, slot, face, costs, from, 0).is_none() {
+    for costs in ways.escape_sets(def_face) {
+        if refused(s, t, now, slot, face, costs, From::Priority, 0).is_none() {
             out.push(Opt::Cast { slot, face, costs })?;
         }
     }

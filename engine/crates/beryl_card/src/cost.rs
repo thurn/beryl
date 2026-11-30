@@ -214,6 +214,19 @@ impl CostPart {
         )
     }
 
+    /// "Exile N other [filter] cards from your [zone]".
+    pub const fn exile_other(count: u8, zone: Zone, filter: Filter) -> CostPart {
+        CostPart::Chosen(
+            CostAction::Exile,
+            Chosen {
+                zone,
+                filter,
+                other: true,
+                measure: Measure::Count(count),
+            },
+        )
+    }
+
     /// "Sacrifice a [filter]".
     pub const fn sacrifice(filter: Filter) -> CostPart {
         CostPart::Chosen(

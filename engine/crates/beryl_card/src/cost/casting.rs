@@ -2,7 +2,7 @@
 //! costs, and which of them a cast paid.
 
 use crate::Ability;
-use crate::cost::{Chosen, Cost, CostAction, CostPart, Measure};
+use crate::cost::{Cost, CostPart};
 use crate::definition::Face;
 use crate::filter::Filter;
 use crate::ids::Zone;
@@ -52,11 +52,10 @@ pub enum CastingOption {
     },
     /// Escape ([CR 702.138a]): "Escape represents a static ability that functions while the
     /// card with escape is in a player's graveyard. 'Escape [cost]' means 'You may cast this
-    /// card from your graveyard by paying [cost] rather than paying its mana cost.'" No face
-    /// lists it: it is the escape an effect grants a card in a graveyard, whose cost is the
-    /// card's mana cost and `parts`, as Underworld Breach's "The escape cost is equal to the
-    /// card's mana cost plus exile three other cards from your graveyard." A cast for it
-    /// carries [`Castings::ESCAPE`], and [`Castings::paid`] yields it.
+    /// card from your graveyard by paying [cost] rather than paying its mana cost.'" A face
+    /// lists its printed escape cost here, with [`crate::Ability::escape`] for the keyword
+    /// ability. For escape granted by an effect, [`Castings::ESCAPE`] selects the face's
+    /// mana cost and [`ESCAPE_EXILES`].
     ///
     /// [CR 702.138a]: https://yawgatog.com/resources/magic-rules/#R702138a
     Escape {
@@ -108,15 +107,7 @@ pub enum CastingOption {
 /// The part of a granted escape cost that is not mana ([`CastingOption::Escape`]): "exile
 /// three other cards from your graveyard". The one card that grants escape says three, so the
 /// number is fixed here rather than carried by every cast.
-pub static ESCAPE_EXILES: [CostPart; 1] = [CostPart::Chosen(
-    CostAction::Exile,
-    Chosen {
-        zone: Zone::Graveyard,
-        filter: Filter::Any,
-        other: true,
-        measure: Measure::Count(3),
-    },
-)];
+pub static ESCAPE_EXILES: [CostPart; 1] = [CostPart::exile_other(3, Zone::Graveyard, Filter::Any)];
 
 /// Which keyword a [`CastingOption`] is, as an effect asks whether its cost was paid
 /// ([`crate::Condition::Paid`]).
@@ -410,6 +401,15 @@ impl Castings {
     /// Whether it is a cast with the escape an effect grants ([`Castings::ESCAPE`]).
     pub const fn escapes(self) -> bool {
         self.0 & Castings::ESCAPE.0 != 0
+    }
+
+    /// Whether it pays either a printed or a granted escape cost.
+    pub fn pays_escape(self, face: &Face) -> bool {
+        self.escapes()
+            || (!self.is_empty()
+                && self
+                    .paid(face)
+                    .any(|option| matches!(option, CastingOption::Escape { .. })))
     }
 
     /// Whether it has the option at `option` in [`Face::casting`].

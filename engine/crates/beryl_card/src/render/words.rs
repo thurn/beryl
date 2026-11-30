@@ -120,7 +120,32 @@ pub(super) fn sentence(text: &str) -> String {
 /// before the other colored symbols, as most printed costs that have both write them
 /// ("{2}{W/B}{U}").
 pub fn mana_text(cost: ManaCost<impl Into<u32>>) -> String {
-    let cost = cost.map_generic(Into::into);
+    mana_text_in_order(cost.map_generic(Into::into), ManaColor::ALL)
+}
+
+/// Prints a two-color cost in the same color order as the corresponding hybrid symbol.
+pub(super) fn mana_text_in_pair_order(cost: ManaCost) -> String {
+    use ManaColor::{Blue, Green, Red, White};
+
+    let mut order = ManaColor::ALL;
+    if order[..5]
+        .iter()
+        .filter(|color| cost.symbols[color.index()] > 0)
+        .count()
+        == 2
+    {
+        // These pairs run opposite to WUBRG order (CR 107.4).
+        for (first, second) in [(Red, White), (Green, White), (Green, Blue)] {
+            if cost.symbols[first.index()] > 0 && cost.symbols[second.index()] > 0 {
+                order.swap(first.index(), second.index());
+                break;
+            }
+        }
+    }
+    mana_text_in_order(cost.map_generic(u32::from), order)
+}
+
+fn mana_text_in_order(cost: ManaCost<u32>, colors: [ManaColor; 6]) -> String {
     let mut text = "{X}".repeat(usize::from(cost.x));
     if cost.generic > 0 || (cost.x == 0 && cost.symbols == [0; 6] && cost.hybrid.is_empty()) {
         text.push('{');
@@ -130,8 +155,8 @@ pub fn mana_text(cost: ManaCost<impl Into<u32>>) -> String {
     for (colors, count) in cost.hybrid.pairs() {
         text.push_str(&hybrid_symbol(colors).repeat(usize::from(count)));
     }
-    for (color, &count) in ManaColor::ALL.iter().zip(&cost.symbols) {
-        text.push_str(&symbol(*color).repeat(usize::from(count)));
+    for color in colors {
+        text.push_str(&symbol(color).repeat(usize::from(cost.symbols[color.index()])));
     }
     text
 }

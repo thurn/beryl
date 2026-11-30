@@ -27,6 +27,7 @@ mod divided_damage;
 mod effects;
 mod entering;
 mod entering_together;
+mod escape;
 mod events;
 mod game;
 mod grants;

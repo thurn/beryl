@@ -35,7 +35,7 @@ use super::events::{put, with_game};
 use super::{LAND, decide};
 
 /// "If a card or token would be put into a graveyard from anywhere, exile it instead."
-static REST: CardDef = CardDef {
+pub(super) static REST: CardDef = CardDef {
     name: "Test Rest",
     shape: beryl_card::definition::Shape::Single,
     faces: &[Face {

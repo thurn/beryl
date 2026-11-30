@@ -241,8 +241,8 @@ pub(crate) fn given(def: &CardDef) -> Result<Listens, Unmatched> {
 /// that states which zones it functions in functions only from those zones." A triggered
 /// ability is matched on the battlefield and in the zones of [`AWAY`] ([`listens_to`]).
 /// Priority decisions find activated abilities on the battlefield and in hands, graveyards,
-/// and exile. A search finds the casting permissions of cards in the library. Other
-/// abilities are found in the usual zone for their kind.
+/// and exile, and printed escape in graveyards. A search finds the casting permissions
+/// of cards in the library. Other abilities are found in the usual zone for their kind.
 ///
 /// [CR 113.6b]: https://yawgatog.com/resources/magic-rules/#R1136b
 pub fn found_where_it_works(ability: &Ability) -> bool {
@@ -260,6 +260,7 @@ pub fn found_where_it_works(ability: &Ability) -> bool {
             ability.works_where_its_kind_does()
                 || (ability.permits_cast_while_searching()
                     && ability.zones() == ZoneSet::of(Zone::Library))
+                || (ability.is_escape() && ability.zones() == ZoneSet::GRAVEYARD)
                 // A companion ability works outside the game, which is no zone: the rules read
                 // it of the sideboard's cards before the game begins.
                 || (ability.companion_condition().is_some() && ability.zones().is_empty())

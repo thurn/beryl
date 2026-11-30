@@ -28,6 +28,8 @@ pub(super) enum OfKind {
     Layer(&'static LayerSpec),
     /// Static abilities: permission to cast this card while searching its owner's library.
     CastWhileSearching,
+    /// Static abilities: the escape permission whose cost is on the face.
+    Escape,
     /// Companion, a keyword ability that works outside the game: what every card of its
     /// owner's starting deck must be ([`Ability::companion`]).
     Companion(&'static DeckCondition),
@@ -61,6 +63,7 @@ impl OfKind {
             | OfKind::Replacement(_)
             | OfKind::ManaChange(_)
             | OfKind::CastWhileSearching
+            | OfKind::Escape
             | OfKind::Companion(_)
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_) => (None, None),
@@ -109,6 +112,7 @@ impl Ability {
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
             | OfKind::CastWhileSearching
+            | OfKind::Escape
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
             | OfKind::Replacement(_)
@@ -140,6 +144,7 @@ impl Ability {
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
             | OfKind::CastWhileSearching
+            | OfKind::Escape
             | OfKind::Companion(_)
             | OfKind::Replacement(_)
             | OfKind::ManaChange(_)
@@ -179,6 +184,7 @@ impl Ability {
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
             | OfKind::CastWhileSearching
+            | OfKind::Escape
             | OfKind::Companion(_)
             | OfKind::CastFromGraveyard(_)
             | OfKind::Replacement(_)
@@ -252,6 +258,7 @@ impl Ability {
             | OfKind::ManaChange(_)
             | OfKind::Mana(..)
             | OfKind::CastWhileSearching
+            | OfKind::Escape
             | OfKind::Companion(_)
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_) => None,
@@ -269,6 +276,7 @@ impl Ability {
             | OfKind::ManaChange(_)
             | OfKind::Mana(..)
             | OfKind::CastWhileSearching
+            | OfKind::Escape
             | OfKind::Companion(_)
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_) => None,
@@ -286,6 +294,7 @@ impl Ability {
             | OfKind::Replacement(_)
             | OfKind::Mana(..)
             | OfKind::CastWhileSearching
+            | OfKind::Escape
             | OfKind::Companion(_)
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_) => None,
@@ -303,6 +312,7 @@ impl Ability {
             | OfKind::ManaChange(_)
             | OfKind::Mana(..)
             | OfKind::CastWhileSearching
+            | OfKind::Escape
             | OfKind::Companion(_)
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_) => None,

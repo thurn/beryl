@@ -15,7 +15,7 @@ use beryl_card::{Face, Words};
 use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::state::{Memo, State, Zone};
-use crate::table::{Capability, GameTable};
+use crate::table::GameTable;
 
 /// The permanent whose unused permission lets `player` cast `face` from their graveyard with
 /// `x` as the value of X, if one does: the first such permanent in battlefield order. None
@@ -40,21 +40,6 @@ pub(super) fn permitter<L: Layout>(
                 })
             })
     })
-}
-
-/// Whether the card in `slot` is in `player`'s own graveyard while a card of the game gives
-/// such permissions, so that casting it at priority without another permission relies on
-/// one. A card in a shared graveyard is in each player's ([`State::holds`]).
-#[inline]
-pub(super) fn relies_on_permission<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    player: Seat,
-    slot: L::Slot,
-) -> bool {
-    t.can(Capability::CastsFromGraveyard) && {
-        s.object(slot).zone() == Zone::Graveyard && s.holds(player, slot)
-    }
 }
 
 /// The cards in `player`'s graveyard while it is their turn and they control a permanent

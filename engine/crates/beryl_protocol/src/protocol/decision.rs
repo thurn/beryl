@@ -18,9 +18,7 @@ pub enum CastingName {
     Dash,
     Warp,
     Alternative,
-    /// The escape an effect grants a card in a graveyard ([`Castings::ESCAPE`]).
-    ///
-    /// [`Castings::ESCAPE`]: beryl_engine::card::Castings::ESCAPE
+    /// A printed or granted escape cost.
     Escape,
     Mutate,
     Morph,

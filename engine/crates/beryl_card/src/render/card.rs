@@ -3,12 +3,12 @@
 use super::Ctx;
 use super::abilities::{part_of_keyword, sentences};
 use super::effects::says_nothing;
-use super::words::{capitalized, keywords, list, mana_set, mana_text};
+use super::words::{capitalized, keywords, list, mana_set, mana_text, mana_text_in_pair_order};
 use crate::ability::{Ability, AbilityKind, Behavior};
 use crate::characteristics::Types;
-use crate::cost::{CastingOption, Cost};
+use crate::cost::{CastingOption, Cost, CostPart};
 use crate::definition::{CardDef, FaceIx};
-use crate::mana::ManaSet;
+use crate::mana::{ManaCost, ManaSet};
 use crate::trigger::Subject;
 use crate::words::Words;
 
@@ -237,7 +237,7 @@ fn printed(ability: &Ability) -> bool {
         && says_nothing(ability.body())
         && ability.targets().is_empty()
         && ability.modes().is_none();
-    !(part_of_keyword(ability) || delayed || silent)
+    !(ability.is_escape() || part_of_keyword(ability) || delayed || silent)
 }
 
 /// Two triggered abilities of the object with one effect, printed as one paragraph:
@@ -364,15 +364,25 @@ fn casting_line(ctx: &mut Ctx, types: Types, option: CastingOption, first: bool)
             true,
             format!("Prototype {} \u{2014} {power}/{toughness}", mana_text(cost)),
         ),
-        // CR 702.138a: "Escape [cost]". No face lists it, but a line for one reads so.
-        CastingOption::Escape { cost, parts } => {
-            let mut actions = ctx.cost_actions(Cost::of_parts(parts));
-            actions.insert(0, mana_text(cost));
-            (
-                false,
-                format!("Escape\u{2014}{}.", capitalized(&list(&actions, ", "))),
-            )
-        }
+        CastingOption::Escape { cost, parts } => (false, escape_line(ctx, cost, parts)),
     };
     (line.0 == first).then_some(line.1)
+}
+
+/// "Escape [cost]" and its reminder text (CR 702.138a).
+fn escape_line(ctx: &mut Ctx, cost: ManaCost, parts: &'static [CostPart]) -> String {
+    let mana = mana_text_in_pair_order(cost);
+    let price = if parts.is_empty() {
+        format!(" {mana}")
+    } else {
+        let mut actions = ctx.cost_actions(Cost::of_parts(parts));
+        if let Some(first) = actions.first_mut() {
+            *first = capitalized(first);
+        }
+        if !cost.is_zero() {
+            actions.insert(0, mana);
+        }
+        format!("—{}.", actions.join(", "))
+    };
+    format!("Escape{price} (You may cast this card from your graveyard for its escape cost.)")
 }

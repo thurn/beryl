@@ -1,6 +1,6 @@
 //! Casting permissions and other ways a player can cast a card at priority.
 //!
-//! Implements: CR 702.102a
+//! Implements: CR 702.102a, CR 702.138a
 
 use beryl_kernel::reference::Graveyard;
 
@@ -35,7 +35,9 @@ pub(super) struct Ways {
     /// Generic mana the casting permission adds to this face's cost.
     pub(super) increase: u8,
     /// With the escape an effect grants a card in a graveyard ([`Castings::ESCAPE`]).
-    pub(super) escape: bool,
+    pub(super) granted_escape: bool,
+    /// With a cost printed on a face of a card in a graveyard.
+    pub(super) printed_escape: bool,
     /// Casting it relies on a permanent's permission to cast from a graveyard once each turn
     /// ([`Ways::permitted`]).
     pub(super) graveyard: bool,
@@ -59,27 +61,34 @@ impl Ways {
                 plain: true,
                 alternative: free,
                 increase: 0,
-                escape: false,
+                granted_escape: false,
+                printed_escape: false,
                 graveyard: false,
                 on_adventure: false,
             },
             From::Priority => {
                 let permission = start::permission(s, player, slot, FaceIx::FRONT);
-                // See CR 702.138a: escape "functions while the card with escape is in a player's
-                // graveyard", and lets its owner cast it from there. A card in a shared
-                // graveyard is in each player's, so either may ([`State::holds`]).
-                let escape =
-                    s.reaches_elsewhere() && s.holds(player, slot) && has_escape(s, t, slot);
-                let graveyard =
-                    permission.is_none() && graveyard::relies_on_permission(s, t, player, slot);
+                // CR 702.138a: escape "functions while the card with escape is in a player's
+                // graveyard". A card in a shared graveyard is in each player's, so either may
+                // cast it ([`State::holds`]).
+                let granted_escape = s.reaches_elsewhere()
+                    && s.holds(player, slot)
+                    && has_granted_escape(s, t, slot);
+                let (graveyard, printed_escape) =
+                    if t.can_either(Capability::CastsFromGraveyard, Capability::PrintedEscape) {
+                        graveyard_ways(s, t, player, slot, permission.is_none())
+                    } else {
+                        (false, false)
+                    };
                 Ways {
-                    plain: !escape
+                    plain: !(granted_escape || printed_escape)
                         || graveyard
                         || permission.is_some()
                         || s.object(slot).zone() == Zone::Hand,
                     alternative: permission.is_some_and(|p| p.terms.is_flashback()),
                     increase: permission.map_or(0, |p| p.terms.increase),
-                    escape,
+                    granted_escape,
+                    printed_escape,
                     graveyard,
                     on_adventure: permission.is_some_and(|p| p.terms.on_adventure),
                 }
@@ -123,31 +132,78 @@ impl Ways {
     ///
     /// [CR 702.109a]: https://yawgatog.com/resources/magic-rules/#R702109a
     ///
-    /// The sets of casting options of `face` these ways allow: each set the face's own
-    /// options allow, and with escape, each of those that pays none of the face's own
-    /// alternative costs, with [`Castings::ESCAPE`].
+    /// The casting options `face` may use and the mana each permission adds to them.
     pub(super) fn option_sets(
         self,
         face: &Face,
         in_own_hand: bool,
-    ) -> impl Iterator<Item = Castings> + '_ {
-        let plain = self
-            .plain
-            .then(|| option_sets(face, self.alternative, move || in_own_hand));
-        let escape = self
-            .escape
-            .then(|| option_sets(face, true, || false).map(Castings::with_escape));
+    ) -> impl Iterator<Item = (Castings, u8)> + '_ {
+        let plain = self.plain.then(|| {
+            option_sets::<false>(face, self.alternative, move || in_own_hand)
+                .map(move |costs| (costs, self.increase))
+        });
         plain
             .into_iter()
             .flatten()
-            .chain(escape.into_iter().flatten())
+            .chain(self.escape_sets(face).map(|costs| (costs, 0)))
+    }
+
+    /// Escape ways for this face. A printed cost is a face option; the granted cost uses
+    /// [`Castings::ESCAPE`]. Each can be combined with the face's additional costs.
+    pub(super) fn escape_sets(self, face: &Face) -> impl Iterator<Item = Castings> + '_ {
+        let granted = self
+            .granted_escape
+            .then(|| option_sets::<false>(face, true, || false).map(Castings::with_escape));
+        let printed = self
+            .printed_escape
+            .then(|| option_sets::<true>(face, false, || false));
+        granted
+            .into_iter()
+            .flatten()
+            .chain(printed.into_iter().flatten())
     }
 }
 
 /// Whether the card in `slot` is a card in a graveyard that an effect gives escape.
-pub(super) fn has_escape<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
+fn has_granted_escape<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
     s.card_in(s.object_ref(slot), Graveyard)
         .is_some_and(|card| s.escape_from(t, card).is_some())
+}
+
+/// Whether the cast may use a permanent's permission or a printed escape cost. Both
+/// require the card to be in the caster's graveyard.
+#[cold]
+#[inline(never)]
+fn graveyard_ways<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    needs_permission: bool,
+) -> (bool, bool) {
+    if s.object(slot).zone() != Zone::Graveyard || !s.holds(player, slot) {
+        return (false, false);
+    }
+    (
+        needs_permission && t.can(Capability::CastsFromGraveyard),
+        t.can(Capability::PrintedEscape) && has_printed_escape(s, t, slot),
+    )
+}
+
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads the printed costs of the playable faces"
+)]
+fn has_printed_escape<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
+    s.card_def(t, slot).is_some_and(|def| {
+        def.face_ixs().map(|f| def.face(f)).any(|face| {
+            face.playable()
+                && face
+                    .casting
+                    .iter()
+                    .any(|cost| matches!(cost, CastingOption::Escape { .. }))
+        })
+    })
 }
 
 /// A player announces fuse during casting. [CR 702.102a]: "If a player casts a split card
@@ -176,8 +232,8 @@ pub(super) fn can_fuse<L: Layout>(
 
 /// The cards `player` can cast at priority: their hand, the cards a permission names, the
 /// cards in their graveyard that have escape, and while they control a permanent that lets
-/// them cast from their graveyard, the cards there. Their graveyard is looked at only while an
-/// effect reaches cards off the battlefield, which a game without one tests once.
+/// them cast from their graveyard, the cards there. Only a game with a permission that can
+/// apply to a card in a graveyard scans that zone.
 #[inline]
 pub(super) fn cast_sources<L: Layout>(
     s: &State<L>,
@@ -191,21 +247,48 @@ pub(super) fn cast_sources<L: Layout>(
         }
     }
     if s.reaches_elsewhere() {
-        cards |= escaping(s, t, player);
+        cards |= granted_escape_sources(s, t, player);
     }
-    if t.can(Capability::CastsFromGraveyard) {
-        cards |= graveyard::sources(s, t, player);
+    if t.can_either(Capability::CastsFromGraveyard, Capability::PrintedEscape) {
+        cards |= graveyard_sources(s, t, player);
     }
     cards
 }
 
-/// The cards in `player`'s graveyard that have escape. Out of line: only while an effect
-/// reaches cards off the battlefield.
+/// The cards in `player`'s graveyard that an effect gives escape.
 #[cold]
 #[inline(never)]
-fn escaping<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Bitboard<L::Slot> {
+fn granted_escape_sources<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+) -> Bitboard<L::Slot> {
     s.zone(ZoneKey::Of(player, Zone::Graveyard))
-        .filter(|slot| has_escape(s, t, slot))
+        .filter(|slot| has_granted_escape(s, t, slot))
+}
+
+/// The cards in `player`'s graveyard that could be cast for their printed escape cost or
+/// under a permanent's permission. Games without either skip the scan.
+#[cold]
+#[inline(never)]
+fn graveyard_sources<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Bitboard<L::Slot> {
+    let mut cards = Bitboard::EMPTY;
+    if t.can(Capability::CastsFromGraveyard) {
+        cards |= graveyard::sources(s, t, player);
+    }
+    if t.can(Capability::PrintedEscape) {
+        cards |= printed_escape_sources(s, t, player);
+    }
+    cards
+}
+
+fn printed_escape_sources<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+) -> Bitboard<L::Slot> {
+    s.zone(ZoneKey::Of(player, Zone::Graveyard))
+        .filter(|slot| has_printed_escape(s, t, slot))
 }
 
 /// The cards in `player`'s graveyard that they may cast from there, whatever the step and
@@ -241,7 +324,10 @@ pub fn castable_from_graveyard<L: Layout>(
         }
     }
     if s.reaches_elsewhere() {
-        cards |= escaping(s, t, player);
+        cards |= granted_escape_sources(s, t, player);
+    }
+    if t.can(Capability::PrintedEscape) {
+        cards |= printed_escape_sources(s, t, player);
     }
     if t.can(Capability::CastsFromGraveyard) {
         cards |= graveyard::sources(s, t, player).filter(|slot| {

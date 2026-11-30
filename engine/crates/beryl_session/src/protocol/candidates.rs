@@ -449,10 +449,11 @@ fn cast_candidate<L: Layout>(
         casting_kinds.push(CastingName::Morph);
         " face down".to_owned()
     } else if let Some(card) = obs.card(slot) {
-        let options = costs.paid(t.def(card).face(face));
+        let face = t.def(card).face(face);
+        let options = costs.paid(face);
         // A flashback permission refers to this incarnation of the card. Escape uses
         // its own cost instead even when a flashback permission also exists.
-        let flashback = !costs.escapes()
+        let flashback = !costs.pays_escape(face)
             && obs.cast_permissions().any(|p| {
                 p.card.slot == slot && p.terms.player == obs.viewer() && p.terms.is_flashback()
             });
@@ -515,8 +516,8 @@ fn casting_options(options: impl Iterator<Item = CastingOption>) -> String {
                 }));
                 format!(" for {}", words.join(", "))
             }
-            // CR 702.138a: escape is a cast from the graveyard, its cost the card's mana cost
-            // and the cards it exiles.
+            // CR 702.138a: escape lets a player cast a card from their graveyard for its
+            // escape cost, whether printed or granted.
             CastingOption::Escape { .. } => " with escape".to_owned(),
             CastingOption::Mutate { cost, .. } => format!(" with mutate {}", mana_text(cost)),
             CastingOption::Morph(_) => " face down".to_owned(),

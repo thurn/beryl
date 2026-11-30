@@ -1,5 +1,5 @@
 //! Keyword abilities that are a fixed ability of their own: cycling, crew, equip,
-//! offspring, storm, cascade, impending, evoke, dash and warp.
+//! offspring, storm, cascade, impending, evoke, dash, warp and escape.
 
 use crate::characteristics::{Keywords, Types};
 use crate::continuous::{Duration, LayerSpec, Modification};
@@ -17,7 +17,7 @@ use crate::mana::ManaCost;
 use crate::target::{TargetKind, TargetSpec};
 use crate::trigger::Trigger;
 
-use super::Ability;
+use super::{Ability, AbilityKind, OfKind};
 use crate::effect::build::nonland;
 use crate::phrases::creature_you_control;
 
@@ -245,6 +245,24 @@ impl Ability {
             &EXILE_AND_PERMIT,
         );
         Ability::triggered(&END_STEP).effect(&EXILE_IF_PRESENT)
+    }
+
+    /// The escape keyword ability ([CR 702.138a]): "You may cast this card from your
+    /// graveyard by paying [cost] rather than paying its mana cost." The face supplies
+    /// the cost in [`crate::CastingOption::Escape`].
+    ///
+    /// [CR 702.138a]: https://yawgatog.com/resources/magic-rules/#R702138a
+    pub const fn escape() -> Ability {
+        Ability {
+            of_kind: OfKind::Escape,
+            zones: ZoneSet::of(Zone::Graveyard),
+            ..Ability::of(AbilityKind::Static)
+        }
+    }
+
+    /// Whether this ability is the face's escape keyword.
+    pub const fn is_escape(&self) -> bool {
+        matches!(self.of_kind, OfKind::Escape)
     }
 
     /// Evoke's triggered ability

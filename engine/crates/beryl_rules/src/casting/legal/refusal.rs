@@ -87,9 +87,7 @@ pub(crate) fn refusal<L: Layout>(
         } else {
             ways
         };
-        for costs in ways.option_sets(face, in_own_hand) {
-            // A cast for escape is under no permission's terms.
-            let increase = if costs.escapes() { 0 } else { ways.increase };
+        for (costs, increase) in ways.option_sets(face, in_own_hand) {
             let Some(r) = refused(s, t, &now, slot, f, costs, From::Priority, increase) else {
                 return Ok(None);
             };

@@ -247,13 +247,13 @@ pub enum Capability {
     Shroud,
     /// An ability has a damage division that can require announcing shares.
     DividesDamage,
-    /// After blockers are declared, banding may spread blocks after checking requirements,
-    /// or a "blocks" ability may trigger. Both share the same check in combat.
+    /// A "blocks" ability can trigger or banding can spread blocks after requirements.
     BlockDeclarationRules,
+    /// A card has a printed escape cost, so priority decisions look in graveyards for it.
+    PrintedEscape,
 }
 
-// The game keeps its capabilities in a `u64`.
-const _: () = assert!((Capability::BlockDeclarationRules as u32) < u64::BITS);
+const _: () = assert!((Capability::PrintedEscape as u32) < u64::BITS);
 
 impl Capability {
     /// The capabilities of every face and subtype the game can contain.
@@ -603,13 +603,13 @@ fn casting_capabilities(face: &Face) -> u64 {
             | match option {
                 CastingOption::Mutate { .. } => Capability::Merges.bit(),
                 CastingOption::Morph(_) => Capability::Morph.bit(),
+                CastingOption::Escape { .. } => Capability::PrintedEscape.bit(),
                 CastingOption::Kicker { .. }
                 | CastingOption::Offspring(_)
                 | CastingOption::Impending { .. }
                 | CastingOption::Overload { .. }
                 | CastingOption::Evoke { .. }
                 | CastingOption::Alternative { .. }
-                | CastingOption::Escape { .. }
                 | CastingOption::Fuse
                 | CastingOption::Prototype { .. }
                 | CastingOption::Dash(_)

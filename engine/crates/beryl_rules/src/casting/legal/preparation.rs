@@ -29,7 +29,7 @@ pub(super) fn casts<L: Layout, const TARGETS: bool>(
         collapse(s, s.prepare_spells_for(now.player)),
         |out, slot| {
             let face = FaceIx::BACK;
-            for costs in option_sets(s.copiable(slot).face(t), false, || false) {
+            for costs in option_sets::<false>(s.copiable(slot).face(t), false, || false) {
                 if refused(s, t, now, slot, face, costs, From::Priority, 0).is_none() {
                     out.push(Opt::Cast { slot, face, costs })?;
                 }
@@ -52,7 +52,7 @@ pub(super) fn refusal<L: Layout>(
     slot: L::Slot,
 ) -> Result<Option<Refusal<L>>, Full> {
     let mut most = None;
-    for costs in option_sets(s.copiable(slot).face(t), false, || false) {
+    for costs in option_sets::<false>(s.copiable(slot).face(t), false, || false) {
         let Some(reason) = refused(s, t, now, slot, FaceIx::BACK, costs, From::Priority, 0) else {
             return Ok(None);
         };

@@ -31,7 +31,8 @@ pub(super) enum From {
 /// ([CR 118.9a](https://yawgatog.com/resources/magic-rules/#R1189a)): "Only one alternative
 /// cost can be applied to any one spell as it's being cast." Casting without paying the mana
 /// cost is itself an alternative cost, and so is a flashback cost, so `alternative` (one of
-/// them is paid) excludes the face's own.
+/// them is paid) excludes the face's own. Escape requires its own permission from the
+/// graveyard (see CR 702.138a), so only the printed escape path requires and accepts it.
 ///
 /// A prototype card's printed face and its prototyped face list the same options. A cast of
 /// the prototyped face chooses [`CastingOption::Prototype`] and a cast of the printed face
@@ -45,22 +46,25 @@ pub(super) enum From {
 /// paying [cost] rather than its mana cost".
 ///
 /// [CR 702.185a]: https://yawgatog.com/resources/magic-rules/#R702185a
-pub(super) fn option_sets<'a>(
+pub(super) fn option_sets<'a, const PRINTED_ESCAPE: bool>(
     face: &'a Face,
     alternative: bool,
     in_own_hand: impl Fn() -> bool + 'a,
 ) -> impl Iterator<Item = Castings> + 'a {
     Castings::subsets(face).filter(move |&costs| {
         if costs.is_empty() {
-            return !face.is_prototyped();
+            return !PRINTED_ESCAPE && !face.is_prototyped();
         }
         let mut alternatives = 0;
         let mut prototyped = false;
+        let mut escaped = false;
         for option in costs.paid(face) {
             match option {
                 CastingOption::Morph(_) | CastingOption::Fuse => return false,
                 CastingOption::Warp(_) if !in_own_hand() => return false,
                 CastingOption::Prototype { .. } => prototyped = true,
+                CastingOption::Escape { .. } if !PRINTED_ESCAPE => return false,
+                CastingOption::Escape { .. } => escaped = true,
                 CastingOption::Kicker { .. }
                 | CastingOption::Offspring(_)
                 | CastingOption::Impending { .. }
@@ -69,12 +73,13 @@ pub(super) fn option_sets<'a>(
                 | CastingOption::Dash(_)
                 | CastingOption::Warp(_)
                 | CastingOption::Alternative { .. }
-                | CastingOption::Escape { .. }
                 | CastingOption::Mutate { .. } => {}
             }
             alternatives += usize::from(option.is_alternative());
         }
-        alternatives <= usize::from(!alternative) && prototyped == face.is_prototyped()
+        alternatives <= usize::from(!alternative)
+            && prototyped == face.is_prototyped()
+            && escaped == PRINTED_ESCAPE
     })
 }
 
