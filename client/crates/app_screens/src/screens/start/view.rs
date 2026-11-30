@@ -204,7 +204,11 @@ fn start_column(state: &State, input: &Inputs, layout: ScreenColumn) -> Element 
             Some(layout),
         ))
         .child(layout.action(export));
-    layout.scrolling("start", input.window, content)
+    // The start screen can cover a game in progress. Keep the background fixed behind the
+    // scrolling controls so their labels remain legible over the table.
+    layout
+        .scrolling("start", input.window, content)
+        .background(color::START_PANEL)
 }
 
 /// The AI's effort: its label, the slider at `level` and the engine steps a decision that

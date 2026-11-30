@@ -147,8 +147,19 @@ fn start_in(size: Size, safe: Insets, agent: &str, seed: Option<u32>) -> Page {
 
 #[test]
 fn the_start_screen_fits_each_compact_and_starts_with_the_first_agent_and_the_seed() {
-    for size in PHONES {
+    for size in PHONES.into_iter().chain([Size {
+        width: 393.0,
+        height: 852.0,
+    }]) {
         let mut page = start(size, "random", Some(1234));
+        // The generic layout checks cannot detect a transparent screen over the game.
+        assert!(
+            page.frame().draws.iter().any(|draw| {
+                draw.material == kit_frame::frame::Material::Panel as u8
+                    && draw.tint == kit_base::tokens::color::START_PANEL
+            }),
+            "the start screen has a dark background at {size:?}"
+        );
         assert_eq!(layout_faults(&mut page), Vec::<String>::new(), "{size:?}");
         for locator in [
             "slider \"AI effort\"",
@@ -208,6 +219,14 @@ fn with_the_keyboard_up_the_seed_stays_in_view_and_the_rest_scrolls_into_reach()
             modifiers: Modifiers::default(),
         })));
         page.still();
+        // The generic layout checks cannot detect a transparent screen over the game.
+        assert!(
+            page.frame().draws.iter().any(|draw| {
+                draw.material == kit_frame::frame::Material::Panel as u8
+                    && draw.tint == kit_base::tokens::color::START_PANEL
+            }),
+            "the start screen has a dark background at {size:?}"
+        );
         for locator in [
             "button \"Start\"",
             "button \"Solo table\"",
