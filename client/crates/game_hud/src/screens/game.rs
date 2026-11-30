@@ -58,6 +58,7 @@ pub fn game(
         .then(|| middle(input, views.band_full_control.take(), true))
         .flatten();
     let mut furniture = Vec::with_capacity(layout.table.len());
+    let mut phase_drawer = None;
 
     if !viewing && (!is_opening || layout.table_under_opening) {
         for &piece in &layout.table {
@@ -81,13 +82,23 @@ pub fn game(
         // stops on its table: the button shows them, and the step row's view is there only
         // while they are open.
         if layout.table.contains(&Piece::Phase) && !is_opening {
-            let open = views.steps.is_some();
-            furniture.extend(views.steps.take());
-            furniture.extend(
-                input
-                    .view
-                    .and_then(|view| phase::corner(view, input.profile, open)),
-            );
+            let panel = views.steps.take();
+            if let Some(button) = input
+                .view
+                .and_then(|view| phase::corner(view, input.profile, panel.is_some()))
+            {
+                if let Some(panel) = panel {
+                    let mut drawer = holder()
+                        .name("phase drawer")
+                        .modal()
+                        .child(panel)
+                        .child(button);
+                    drawer.anchor = Some(Anchor::Point(Vec2::ZERO, Vec2::ZERO));
+                    phase_drawer = Some(drawer);
+                } else {
+                    furniture.push(button);
+                }
+            }
         }
     }
     if !is_opening
@@ -111,6 +122,7 @@ pub fn game(
     }
     game.children.extend(shade);
     game.children.extend(views.tools.take());
+    game.children.extend(phase_drawer);
     game.children.extend(overlays);
     if layout.anchored_to_window {
         game.anchor = Some(Anchor::Point(Vec2::ZERO, Vec2::ZERO));

@@ -21,9 +21,11 @@ removes an entry; nothing else does.
 
 1. **Phase icons.** Twelve icons, two rows of three on each side of the life
    total, filled where a stop is set, the same rows for both seats. On the phone
-   they open under the phase icon, each player's twelve in two rows of six
-   (by-2o5, by-42v, by-sjp, by-cio). Arena shows one row above the action
-   button.
+   they open under the phase icon, each player's twelve in two rows of six. The
+   drawer names the current step. A finger resting on an icon shows its name in
+   a tooltip until the finger lifts or drags away. Tapping outside the drawer
+   closes it and consumes the tap (by-2o5, by-42v, by-sjp, by-cio). Arena shows
+   one row above the action button.
 2. **Full cards that tap.** A permanent is its whole card and turns when it
    taps. Each row stands its permanents apart with a gap, and a crowded row
    shrinks them, to no less than three fifths of their size, before it lays one
@@ -828,23 +830,23 @@ recordings do not show them.
   menu button opens the settings with the log and the bug report in them. Full
   control's mark stands at the end of the middle band. The phase icon stands
   under the menu button, unlit; a touch on it opens both players' stops in a
-  panel under it, and another touch closes it. Unspent mana lies beside its
-  player's life total, and the combat damage on its way on the total's rim. A
-  touch on a graveyard, or on a library with a known card, lists its cards; a
-  touch on a card shows it whole, and a touch beside it puts it away. A finger
-  resting on any card shows it whole until the finger lifts or carries the card
-  away. The turn's banner crosses the middle band, a combat step's lies under
-  the opponent's strip, and a scry's pill beside its player's lands, past the
-  end of their row; a coin is tossed just above the middle band. A prompt picked
-  on the table is the desktop's: the button it puts forward stands in the
-  player's strip where the turn button is, with the one that passes on beside
-  it; what it asks is a pill on the middle band's line, as Arena writes it
-  across the middle of the table, or at the nearest height clear of every card
-  where the stack lies on that line, and over the strip while the table is
-  shaded under cards the prompt holds up; its other buttons are stacked over the
-  turn button. A touch on a card the prompt can use uses it, and one it has no
-  use for shows the card whole; a card in your hand is read by a touch and
-  played by carrying it out of the hand. The Revealed Cards lie in the
+  panel under it. A touch outside the panel or on the phase icon closes it.
+  Unspent mana lies beside its player's life total, and the combat damage on its
+  way on the total's rim. A touch on a graveyard, or on a library with a known
+  card, lists its cards; a touch on a card shows it whole, and a touch beside it
+  puts it away. A finger resting on any card shows it whole until the finger
+  lifts or carries the card away. The turn's banner crosses the middle band, a
+  combat step's lies under the opponent's strip, and a scry's pill beside its
+  player's lands, past the end of their row; a coin is tossed just above the
+  middle band. A prompt picked on the table is the desktop's: the button it puts
+  forward stands in the player's strip where the turn button is, with the one
+  that passes on beside it; what it asks is a pill on the middle band's line, as
+  Arena writes it across the middle of the table, or at the nearest height clear
+  of every card where the stack lies on that line, and over the strip while the
+  table is shaded under cards the prompt holds up; its other buttons are stacked
+  over the turn button. A touch on a card the prompt can use uses it, and one it
+  has no use for shows the card whole; a card in your hand is read by a touch
+  and played by carrying it out of the hand. The Revealed Cards lie in the
   opponent's strip beside their graveyard, at a pile's size with no pill, and a
   touch opens them as it opens a pile. The bug reporter freezes the whole page
   and saves both that frame and the region the player selects. On a phone, the

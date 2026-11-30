@@ -458,6 +458,7 @@ impl Client {
             self.show_screen();
         }
         self.layer.point_at(None, None);
+        self.layer.hover_target(None, None);
     }
 
     /// Delivers the routed event to the feature using the captured node.
@@ -468,6 +469,9 @@ impl Client {
             return;
         }
         self.show.pointer_mut().observe(&pointer);
+        if self.dismiss_phase_drawer(point) {
+            return;
+        }
         // A press outside an open context menu dismisses it.
         if pointer.phase == PointerPhase::Down
             && pointer.button == Button::Primary
@@ -546,7 +550,8 @@ impl Client {
         self.layer.hover_target(
             flat.filter(|flat| flat.role == Role::MenuItem)
                 .map(|flat| flat.id),
-            flat.and_then(|flat| Some((flat.tooltip?, flat.id))),
+            flat.filter(|_| self.phase_tip_visible(point))
+                .and_then(|flat| Some((flat.tooltip?, flat.id))),
         );
     }
 

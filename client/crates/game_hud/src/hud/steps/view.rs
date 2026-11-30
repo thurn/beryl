@@ -21,8 +21,9 @@
 //!   step by step. Until the table has shown a view, it is the latest view's step.
 //! - On the phone layout the icons are too small to touch about the orbs, so they are not shown
 //!   there. A press on the phone's phase button (`phase::corner`) opens them in a panel under it
-//!   instead (`panel`), each icon as large as the touch target, and a second press closes it.
-//!   They are hidden while a pile's viewer is open over the table.
+//!   instead (`panel`), each icon as large as the touch target. The drawer names the
+//!   current step and a tooltip names the icon under a resting finger. They are hidden
+//!   while a pile's viewer is open over the table.
 //! - On the manual table (`table_tracks`) the icons are the step track: none is a stop, the
 //!   table's phase lights in the active player's rows, and a press on an icon sends
 //!   `TablePress::Step`, which sets the phase (`manual::turn`).
@@ -156,7 +157,14 @@ fn panel(input: &Inputs, (active, step): (Side, Step), corner: Vec2) -> Element 
         .radius(size::MENU_RADIUS)
         .box_shadow(shadow::LIFTED.to_vec());
     panel.anchor = Some(Anchor::Point(corner, Vec2::new(1.0, 0.0)));
-    let mut line: i16 = 1;
+    let mut line: i16 = 2;
+    panel = panel.child(
+        text(drawer_step_title(step))
+            .style(type_style::MENU_TITLE)
+            .color(color::TEXT)
+            .grid_column((1, 7))
+            .grid_row((1, 2)),
+    );
     for (side_of, set, heading) in [
         (Side::Opponent, input.stops.theirs, "Opponent's turn"),
         (Side::You, input.stops.yours, "Your turn"),
@@ -184,7 +192,21 @@ fn panel(input: &Inputs, (active, step): (Side, Step), corner: Vec2) -> Element 
                 .justify_content(Justify::Center)
                 .grid_column((column, column + 1))
                 .grid_row((row, row + 1));
-            panel = panel.child(icon);
+            let icon_step = stop.steps.last().copied().unwrap_or(if at == 0 {
+                Step::Untap
+            } else {
+                Step::Cleanup
+            });
+            let tip = hover_tip(
+                drawer_step_title(icon_step).to_owned(),
+                &name,
+                input.tooltip,
+                TipPlacement {
+                    target: icon.role,
+                    side: TipSide::Above,
+                },
+            );
+            panel = panel.child(icon).child(tip);
         }
         line += 3;
     }
@@ -312,6 +334,22 @@ const fn step_title(step: Step) -> &'static str {
         Step::PostcombatMain => "Main 2",
         Step::End => "End step",
         Step::Cleanup => "Cleanup",
+    }
+}
+
+/// The drawer uses Arena's short phase and combat labels where the recordings show them.
+const fn drawer_step_title(step: Step) -> &'static str {
+    match step {
+        Step::PrecombatMain => "First Main",
+        Step::PostcombatMain => "Second Main",
+        Step::BeginningOfCombat => "Beginning of Combat",
+        Step::DeclareAttackers => "Declare Attackers",
+        Step::DeclareBlockers => "Declare Blockers",
+        Step::FirstStrikeDamage => "First-Strike Damage",
+        Step::CombatDamage => "Combat Damage",
+        Step::EndOfCombat => "End of Combat",
+        Step::End => "End Step",
+        _ => step_title(step),
     }
 }
 

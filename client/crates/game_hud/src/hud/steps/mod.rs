@@ -24,12 +24,12 @@ mod view;
 use view::game_steps;
 pub use view::table_tracks;
 
-/// A press on a stop in the turn step display, or on the phone's phase icon, which shows the
-/// stops or hides them again (`Open`).
+/// A stop toggle or a press that opens or closes the phone's phase drawer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Message {
     Toggle { step: Step, theirs: bool },
     Open,
+    Close,
 }
 
 /// Kept between frames so playback can swap in a row without building one.
@@ -76,8 +76,10 @@ impl Feature for StepRow {
         message: &Message,
         context: &mut Context<'_, Infallible, Message>,
     ) -> bool {
-        if *message == Message::Open {
-            state.open = !state.open;
+        match message {
+            Message::Open => state.open = !state.open,
+            Message::Close => state.open = false,
+            Message::Toggle { .. } => {}
         }
         context.request(*message);
         false

@@ -214,6 +214,14 @@ impl Drive {
                 self.pointer(at, PointerPhase::Down, point, Button::Primary);
                 self.pointer(at, PointerPhase::Up, point, Button::Primary);
             }
+            Action::Touch(phase, locator) => {
+                let pointer = Pointer {
+                    kind: PointerKind::Touch,
+                    ..mouse(*phase, point(locator)?, Button::Primary)
+                };
+                self.pending
+                    .push_back((at, Input::Device(DeviceInput::Pointer(pointer))));
+            }
             Action::Menu(locator) => {
                 let point = point(locator)?;
                 self.pointer(at, PointerPhase::Down, point, Button::Secondary);

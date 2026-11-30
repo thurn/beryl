@@ -389,6 +389,7 @@ impl Page {
     pub fn try_act(&mut self, action: &Action) -> Result<(), DriverError> {
         let locators: Vec<&str> = match action {
             Action::Press(locator)
+            | Action::Touch(_, locator)
             | Action::Hover(locator)
             | Action::Menu(locator)
             | Action::Type(locator, _)
@@ -422,6 +423,19 @@ impl Page {
     pub fn act(&mut self, action: &Action) {
         match action {
             Action::Press(locator) => self.press(locator),
+            Action::Touch(phase, locator) => {
+                let position = self.point(locator);
+                self.give(Input::Device(DeviceInput::Pointer(Pointer {
+                    id: 0,
+                    kind: PointerKind::Touch,
+                    phase: *phase,
+                    position,
+                    button: Button::Primary,
+                    wheel: Vec2::ZERO,
+                    modifiers: Modifiers::default(),
+                })));
+                self.render();
+            }
             Action::Hover(locator) => self.hover(locator),
             Action::Menu(locator) => self.click(locator, Button::Secondary),
             Action::Drag(from, to) => self.drag(from, to),

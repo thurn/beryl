@@ -9,10 +9,38 @@ use game_hud::hud::counts::CountFloats;
 use game_hud::hud::inspector::{self, Inspector};
 use game_hud::hud::notices::NoticeFloats;
 use game_hud::hud::piles::PileCounts;
+use game_hud::hud::steps;
 use kit_scene::StateUpdate;
+use kit_ui::element::Action;
+use kit_ui::input::PointerKind;
 use std::convert::Infallible;
 
+use super::super::input::{Node, ScenePoint};
 use super::{Client, Features, Mounted, Placement, Registration, SlotOwner};
+
+impl Client {
+    /// An outside tap is captured by the modal drawer until it lifts. The table
+    /// never receives either end of the tap.
+    pub(in crate::client) fn dismiss_phase_drawer(&mut self, point: &ScenePoint) -> bool {
+        if self.features.steps().open
+            && point
+                .released_by(|target| target.node)
+                .map(|target| target.node)
+                == Some(Node::Blocked)
+        {
+            self.dispatch(&Action::new(steps::Message::Close));
+            return true;
+        }
+        false
+    }
+
+    /// A finger resting on a phase icon shows its tip until it starts to drag.
+    pub(in crate::client) fn phase_tip_visible(&self, point: &ScenePoint) -> bool {
+        point.pointer.kind != PointerKind::Touch
+            || !self.features.steps().open
+            || (point.pressed == point.target && point.drag.is_none())
+    }
+}
 
 impl Registration {
     pub(super) const fn floating<F: Mounted + FloatFeature>(id: &'static str) -> Self {

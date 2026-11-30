@@ -66,6 +66,10 @@ fn every_action_name_is_a_line_run_accepts() {
             "press button \"Auto Pay\"",
             Action::Press("button \"Auto Pay\"".to_owned()),
         ),
+        (
+            "touch down card #8",
+            Action::Touch(kit_ui::input::PointerPhase::Down, "card #8".to_owned()),
+        ),
         ("hover card #8", Action::Hover("card #8".to_owned())),
         ("menu card #8", Action::Menu("card #8".to_owned())),
         (

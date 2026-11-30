@@ -4,7 +4,7 @@
 use glam::Vec2;
 
 use super::moment::{Duration, ParseError};
-use kit_ui::input::{KeyCode, Modifiers};
+use kit_ui::input::{KeyCode, Modifiers, PointerPhase};
 
 /// One action. Wherever an action takes a locator, it also takes a point of the window,
 /// `<x>,<y>` in logical points (`point`), so that a drag can start on the empty table, where no
@@ -13,6 +13,8 @@ use kit_ui::input::{KeyCode, Modifiers};
 pub enum Action {
     /// `press <locator>`
     Press(String),
+    /// `touch <down|move|up|cancel> <locator>` for a single finger.
+    Touch(PointerPhase, String),
     /// `hover <locator>`
     Hover(String),
     /// `menu <locator>`: a right click on the element, which opens a context menu where it
@@ -107,7 +109,7 @@ impl std::str::FromStr for Action {
         let line = line.trim();
         let actions = "The actions are press <locator>, hover <locator>, menu <locator>, drag <locator> to \
                        <locator>, hold <locator> over <locator>, type <locator> \"<text>\", key \
-                       <name>, move <x>,<y>, wheel <locator> <x>,<y>, step <duration> and still. A \
+                       <name>, touch <down|move|up|cancel> <locator>, move <x>,<y>, wheel <locator> <x>,<y>, step <duration> and still. A \
                        point <x>,<y> may stand in place of a locator";
         let expected =
             |why: &str| ParseError(format!("'{line}' is not an action: {why}. {actions}"));
@@ -122,6 +124,20 @@ impl std::str::FromStr for Action {
         };
         match verb {
             "press" => needs("a locator").map(Self::Press),
+            "touch" => {
+                let (phase, locator) = rest
+                    .split_once(' ')
+                    .filter(|(_, locator)| !locator.trim().is_empty())
+                    .ok_or_else(|| expected("touch needs a phase and a locator"))?;
+                let phase = match phase {
+                    "down" => PointerPhase::Down,
+                    "move" => PointerPhase::Move,
+                    "up" => PointerPhase::Up,
+                    "cancel" => PointerPhase::Cancel,
+                    _ => return Err(expected("touch phase must be down, move, up or cancel")),
+                };
+                Ok(Self::Touch(phase, locator.trim().to_owned()))
+            }
             "hover" => needs("a locator").map(Self::Hover),
             "menu" => needs("a locator").map(Self::Menu),
             "drag" => {

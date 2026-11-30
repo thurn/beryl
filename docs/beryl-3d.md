@@ -456,8 +456,9 @@ Mac. Those figures describe that build, before the current crate division.
 Use durations such as `850ms`, or moments from `info` such as `end` and
 `prompt:2`. A locator can be copied from a tree line, for example
 `button "Auto Pay"`, with a parent or ID to distinguish duplicates. A drive
-action such as `press button "Auto Pay"` uses the same locator. Failed locators
-report what the frame contained.
+action such as `press button "Auto Pay"` uses the same locator. Use
+`touch down`, `touch move`, `touch up`, and `touch cancel` with a locator or
+point to drive a single finger. Failed locators report what the frame contained.
 
 ### What is printed
 

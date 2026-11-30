@@ -20,7 +20,7 @@ use kit_frame::frame::GradientEntry;
 use super::flat_layer::{centre, client, deciding, edges, find, pointer, prompt, prompt_button};
 
 /// Whether `frame` has an element of `role` named `name`.
-fn has(frame: &Frame, role: Role, name: &str) -> bool {
+pub(super) fn has(frame: &Frame, role: Role, name: &str) -> bool {
     (frame.resolved.iter()).any(|element| element.role == role && frame.name(element.name) == name)
 }
 
@@ -89,7 +89,7 @@ fn press_toggle(client: &mut app_client::Client, now: u64, name: &str) {
 }
 
 /// The stops commands the client has queued.
-fn stops_sent(client: &mut app_client::Client) -> Vec<StopsSetting> {
+pub(super) fn stops_sent(client: &mut app_client::Client) -> Vec<StopsSetting> {
     std::iter::from_fn(|| client.next_command())
         .filter_map(|command| match command {
             SessionCommand::SetStops(_, stops) => Some(stops),
@@ -269,7 +269,7 @@ fn phase_hover_names_the_current_turn_and_leaves_fixed_icons_dim() {
     assert_eq!(stops_sent(&mut client), []);
 }
 
-fn tooltip_words(frame: &Frame, tip: usize) -> &str {
+pub(super) fn tooltip_words(frame: &Frame, tip: usize) -> &str {
     let tip = u32::try_from(tip).expect("a frame index fits in u32");
     let line = frame
         .lines
