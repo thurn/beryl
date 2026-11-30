@@ -148,6 +148,8 @@ pub struct Style {
     pub translation: Vec2,
     /// Uniform visual scale about the element's scale origin.
     pub scale: f32,
+    /// The visual scale to use while the pointer is over this element or its control.
+    pub scale_on_hover: Option<(f32, Timing)>,
     /// The point within the element its visual scale keeps fixed, as fractions of its size.
     pub scale_origin: Vec2,
     /// How changes to individual properties are drawn. The first entry for a property wins.
@@ -269,6 +271,7 @@ impl Default for Style {
             opaque_on_hover: None,
             translation: Vec2::ZERO,
             scale: 1.0,
+            scale_on_hover: None,
             scale_origin: Vec2::splat(0.5),
             transition: &[],
             opacity_transition: None,

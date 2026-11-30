@@ -18,6 +18,8 @@ use beryl_engine::{Decision, GameTable, Layout, State};
 
 use self::taps::Due;
 use super::held::{Clicked, Run, Step, Table, Want, button};
+use super::mode::Mode;
+use super::open::act_prompt;
 use super::{ButtonId, Click, Marked, PartName, PromptView, ShapeBody};
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, DecisionView, mana_text};
@@ -28,7 +30,7 @@ use crate::script::{Mark, Subject};
 pub(crate) struct Pay {
     how: How,
     /// The permanents picked to pay, in the order they were.
-    picked: Vec<ObjectId>,
+    picked: Vec<Pick>,
     /// What the picks come to.
     now: Outlook,
     /// The whole cost, as the screen writes it.
@@ -37,6 +39,21 @@ pub(crate) struct Pay {
     /// such button, and the pick that pays the cost in full answers.
     confirm: String,
     auto: String,
+    /// The payment under the chooser and the open chooser, if a source pays in two ways.
+    base: PromptView,
+    choosing: Option<(ObjectId, PromptView)>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Pick {
+    slot: ObjectId,
+    role: Option<PaymentRole>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PaymentRole {
+    Improvise,
+    Mana,
 }
 
 /// How the engine takes the payment.
@@ -94,6 +111,8 @@ impl Pay {
             cost: mana.unwrap_or_else(|| table.record.count.to_string()),
             confirm: prompt.words.confirm.clone(),
             auto: prompt.words.auto.clone(),
+            base: (**prompt).clone(),
+            choosing: None,
         })
     }
 
@@ -103,10 +122,13 @@ impl Pay {
         s: &State<L>,
         t: &GameTable,
         d: &Decision<L>,
-        picked: &[ObjectId],
+        picked: &[Pick],
     ) -> Option<Outlook> {
         match &self.how {
-            How::Plans(plans) => plans.outlook(picked),
+            How::Plans(plans) => {
+                let slots: Vec<_> = picked.iter().map(|pick| pick.slot).collect();
+                plans.outlook(&slots)
+            }
             How::Taps(due) => taps::outlook(s, t, d, due, picked),
         }
     }
@@ -119,31 +141,63 @@ impl Pay {
         d: &Decision<L>,
         click: Click,
     ) -> Clicked {
+        if let Some((slot, _)) = self.choosing {
+            let role = match click {
+                Click::Button {
+                    button: ButtonId::Option { index: 0 },
+                } => PaymentRole::Improvise,
+                Click::Button {
+                    button: ButtonId::Option { index: 1 },
+                } => PaymentRole::Mana,
+                Click::Button {
+                    button: ButtonId::Decline,
+                } => {
+                    self.choosing = None;
+                    return Clicked::Changed;
+                }
+                _ => return Clicked::Same,
+            };
+            let mut picked = self.picked.clone();
+            picked.push(Pick {
+                slot,
+                role: Some(role),
+            });
+            self.choosing = None;
+            return self.select(s, t, d, picked);
+        }
         match click {
             Click::On {
                 on: Subject::Object { slot },
             } => {
                 let mut picked = self.picked.clone();
-                if let Some(at) = picked.iter().position(|&picked| picked == slot) {
+                if let Some(at) = picked.iter().position(|pick| pick.slot == slot) {
                     picked.remove(at);
                 } else if self.now.eligible.contains(&slot) || self.now.suggested.contains(&slot) {
-                    picked.push(slot);
+                    if let How::Taps(due) = &self.how
+                        && let Some(mana) = due.improvise_alternative(slot)
+                        && [PaymentRole::Improvise, PaymentRole::Mana]
+                            .into_iter()
+                            .all(|role| {
+                                picked.push(Pick {
+                                    slot,
+                                    role: Some(role),
+                                });
+                                let available = self.outlook(s, t, d, &picked).is_some();
+                                picked.pop();
+                                available
+                            })
+                    {
+                        let mut prompt = act_prompt(slot, None);
+                        let mode = Mode::improvise(slot, &mana, &prompt.words.cancel);
+                        mode.show(&mut prompt);
+                        self.choosing = Some((slot, prompt));
+                        return Clicked::Changed;
+                    }
+                    picked.push(Pick { slot, role: None });
                 } else {
                     return Clicked::Same;
                 }
-                let Some(now) = self.outlook(s, t, d, &picked) else {
-                    return Clicked::Same;
-                };
-                let adds = picked.len() > self.picked.len();
-                self.picked = picked;
-                self.now = now;
-                // Without a button to confirm it, the pick that pays the cost answers.
-                match &self.now.run {
-                    Some(run) if adds && self.now.paid && self.confirm.is_empty() => {
-                        Clicked::Answers(run.clone())
-                    }
-                    _ => Clicked::Changed,
-                }
+                self.select(s, t, d, picked)
             }
             Click::Button {
                 button: ButtonId::Auto,
@@ -157,7 +211,42 @@ impl Pay {
         }
     }
 
+    fn select<L: Layout>(
+        &mut self,
+        s: &State<L>,
+        t: &GameTable,
+        d: &Decision<L>,
+        picked: Vec<Pick>,
+    ) -> Clicked {
+        let Some(now) = self.outlook(s, t, d, &picked) else {
+            return Clicked::Same;
+        };
+        let adds = picked.len() > self.picked.len();
+        self.picked = picked;
+        self.now = now;
+        // Without a button to confirm it, the pick that pays the cost answers.
+        match &self.now.run {
+            Some(run) if adds && self.now.paid && self.confirm.is_empty() => {
+                Clicked::Answers(run.clone())
+            }
+            _ => Clicked::Changed,
+        }
+    }
+
     pub(crate) fn show(&self, view: &mut PromptView) {
+        let prompt = self
+            .choosing
+            .as_ref()
+            .map_or(&self.base, |(_, prompt)| prompt);
+        if view.purpose != prompt.purpose {
+            *view = PromptView {
+                revision: view.revision,
+                ..prompt.clone()
+            };
+        }
+        if self.choosing.is_some() {
+            return;
+        }
         let marked = |mark: Mark| {
             move |&slot: &ObjectId| Marked {
                 on: Subject::Object { slot },
@@ -165,7 +254,10 @@ impl Pay {
             }
         };
         let eligible = (self.now.eligible.iter()).filter(|slot| !self.now.suggested.contains(slot));
-        view.marks = (self.picked.iter().map(marked(Mark::Paying)))
+        view.marks = self
+            .picked
+            .iter()
+            .map(|pick| marked(Mark::Paying)(&pick.slot))
             .chain(self.now.suggested.iter().map(marked(Mark::Suggested)))
             .chain(eligible.map(marked(Mark::Eligible)))
             .collect();

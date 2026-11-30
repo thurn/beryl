@@ -369,6 +369,7 @@ fn the_ways_to_use_a_card_draw_one_face_each_and_a_disabled_way_sends_nothing() 
         ShapeBody::Mode {
             about: vec![teferi],
             selection: None,
+            displays: Vec::new(),
         },
     );
     let candidates = vec![CandidateView {

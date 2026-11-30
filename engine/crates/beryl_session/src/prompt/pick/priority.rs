@@ -5,7 +5,7 @@ use beryl_engine::{Layout, Scratch, SlotId as _, observe};
 
 use super::button;
 use crate::prompt::held::{Clicked, Run, Step, Table};
-use crate::prompt::mode::{Chosen, Mode, Way};
+use crate::prompt::mode::{Chosen, Mode, Offered, Way};
 use crate::prompt::open::act_prompt;
 use crate::prompt::wording::{PassLeads, pass_words};
 use crate::prompt::{ButtonId, Click, Marked, PromptButton, PromptView, ShapeBody, TapPreview};
@@ -30,8 +30,8 @@ pub(crate) struct Priority {
     buttons: Vec<PromptButton>,
     /// The priority's prompt as it opened, which the choice among a card's ways lies over.
     base: PromptView,
-    /// The candidates' labels, by index: what each way to use a card is called.
-    labels: Vec<String>,
+    /// The candidates' display information, by index.
+    offered: Vec<Offered>,
     /// The choice open among the ways to use a card with several.
     acting: Option<Acting>,
 }
@@ -140,9 +140,7 @@ impl Priority {
             word: decision.prompt.words.decline.clone(),
             buttons: Vec::new(),
             base: (*decision.prompt).clone(),
-            labels: (decision.candidates.iter())
-                .map(|candidate| candidate.label.clone())
-                .collect(),
+            offered: decision.candidates.iter().map(Offered::from).collect(),
             acting: None,
         };
         priority.reword(decision);
@@ -210,7 +208,7 @@ impl Priority {
                 // Several ways to use it: the choice among them opens over the priority.
                 Some(card) => {
                     let prompt = act_prompt(slot, card.name.as_deref());
-                    let mode = Mode::act(&self.labels, slot, &card.ways, &prompt.words.cancel);
+                    let mode = Mode::act(&self.offered, slot, &card.ways, &prompt.words.cancel);
                     let trade = (card.slot != card.offered).then_some((card.slot, card.offered));
                     self.acting = Some(Acting {
                         prompt,

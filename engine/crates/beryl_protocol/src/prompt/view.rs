@@ -3,7 +3,7 @@
 use beryl_card::{Part, Place, Purpose, Shape};
 use serde::{Deserialize, Serialize};
 
-use crate::protocol::{DecisionId, ObjectId, Side, ZoneName};
+use crate::protocol::{CastingCost, DecisionId, ObjectId, Side, ZoneName};
 use crate::script::{Arrow, Mark, Subject};
 
 /// The open prompt as its seat sees it: what the decision's pick belongs to, and everything
@@ -234,6 +234,25 @@ pub enum ButtonId {
     Ability { nth: u8 },
 }
 
+/// What an option shows above its card face in the "Choose One" prompt.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WayDisplay {
+    pub button: ButtonId,
+    /// Empty for a face left to speak for itself.
+    pub captions: Vec<WayCaption>,
+}
+
+/// Two lines above a face. The second is the keyword followed by any mana symbols.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WayCaption {
+    pub heading: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub casting: Option<CastingCost>,
+}
+
 /// What a prompt's player has put together so far, tagged by its [`Shape`]; or that the
 /// session holds no state for the prompt.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -288,6 +307,9 @@ pub enum ShapeBody {
         /// Progress for a spell that asks which modes it will use.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         selection: Option<ModeSelection>,
+        /// Options with a face-specific display instead of a label below the face.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        displays: Vec<WayDisplay>,
     },
     /// One entry of a list.
     Catalog {

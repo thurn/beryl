@@ -171,6 +171,49 @@ pub(super) fn entry_pays<L: Layout>(
     ))
 }
 
+/// For each artifact already offered for improvise, also offer a mana ability whose
+/// activation leaves the spell payable. This choice precedes the first improvised tap (see
+/// [CR 601.2g](https://yawgatog.com/resources/magic-rules/#R6012g): "Mana abilities must be
+/// activated before costs are paid.").
+#[cold]
+#[inline(never)]
+pub(super) fn improvise_mana<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    cast: &Casting<L>,
+    remaining: ManaCost<L::Mana>,
+    tappers: &L::Queue<Opt<L>, OPTIONS>,
+    out: &mut L::Queue<Opt<L>, OPTIONS>,
+) -> Result<(), Full> {
+    let tappers: Bitboard<L::Slot> = tappers
+        .iter()
+        .filter_map(|&option| {
+            let Opt::Object(slot) = option else {
+                return None;
+            };
+            Some(slot)
+        })
+        .collect();
+    let mut activations: L::Queue<Opt<L>, OPTIONS> = Default::default();
+    mana::waterbend_mana_options(s, t, cast.player, &mut activations);
+    for &option in activations.iter() {
+        let Opt::Mana { slot, color } = option else {
+            continue;
+        };
+        if !tappers.contains(slot) {
+            continue;
+        }
+        let after = super::outlets::simulate(s, t, |after, sink| {
+            let source = after.permanent_at(slot).expect("an offered mana source");
+            mana::activate(after, t, sink, source, color)
+        })?;
+        if entry_pays(&after, t, cast, remaining)? {
+            out.push(option)?;
+        }
+    }
+    Ok(())
+}
+
 /// Whether `chosen` is improvise's, which taps for generic mana as a waterbend cost does but is
 /// asked with its own prompt.
 pub(super) fn improvises(action: CostAction, chosen: &Chosen) -> bool {

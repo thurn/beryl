@@ -16,10 +16,11 @@
 use beryl_engine::card::Purpose;
 
 use super::held::{Clicked, Run, Step, button};
+use super::wording::{KICKER_OPTIONS, cast_caption, improvise_caption};
 use super::{ButtonId, Click, PromptButton, PromptView, ShapeBody};
 use crate::protocol::ObjectId;
-use crate::protocol::{Candidate, DecisionView};
-use beryl_protocol::prompt::ModeSelection;
+use crate::protocol::{Candidate, CandidateView, CastingCost, CastingName, DecisionView};
+use beryl_protocol::prompt::{ModeSelection, WayDisplay};
 
 /// The state of a prompt of the mode shape.
 #[derive(Clone, Debug)]
@@ -31,6 +32,26 @@ pub(crate) struct Mode {
     about: Vec<ObjectId>,
     buttons: Vec<PromptButton>,
     selection: Option<ModeSelection>,
+    displays: Vec<WayDisplay>,
+}
+
+/// The projection of a candidate needed when the player asks how to use a card.
+#[derive(Clone, Debug)]
+pub(super) struct Offered {
+    label: String,
+    casting: Option<Vec<CastingCost>>,
+}
+
+impl From<&CandidateView> for Offered {
+    fn from(candidate: &CandidateView) -> Self {
+        Self {
+            label: candidate.label.clone(),
+            casting: match &candidate.option {
+                Candidate::Cast { casting_costs, .. } => Some(casting_costs.clone()),
+                _ => None,
+            },
+        }
+    }
 }
 
 /// A way to use a card, on the choice among them.
@@ -97,29 +118,75 @@ impl Mode {
             about: decision.prompt.about.clone(),
             buttons,
             selection,
+            displays: Vec::new(),
         }
     }
 
-    /// The choice among `ways` to use the card in `slot`, at a priority whose candidates are
-    /// called `labels`: a button for each, under its candidate's label or, for an ability the
-    /// priority does not offer, its own and never enabled; and `cancel` to go back.
-    pub(crate) fn act(labels: &[String], slot: ObjectId, ways: &[Way], cancel: &str) -> Mode {
-        let way = |way: &Way| match *way {
+    /// The choice among the ways to use a card at priority. When each way is to cast, the
+    /// face can stand on its own or carry the caption of the cost it will pay.
+    pub(super) fn act(offered: &[Offered], slot: ObjectId, ways: &[Way], cancel: &str) -> Mode {
+        let option = |way: &Way| match *way {
             Way::Offered(index) => {
-                let label = &labels[usize::from(index)];
+                let label = &offered[usize::from(index)].label;
                 button(ButtonId::Option { index }, label, true, false)
             }
             Way::Unusable { nth, ref label } => {
                 button(ButtonId::Ability { nth }, label, false, false)
             }
         };
+        let casts_only = ways.iter().all(|way| {
+            matches!(*way, Way::Offered(index) if offered[usize::from(index)].casting.is_some())
+        });
+        let displays = (ways.iter())
+            .filter_map(|way| {
+                let Way::Offered(index) = *way else {
+                    return None;
+                };
+                let costs = offered[usize::from(index)].casting.as_ref()?;
+                let captions: Vec<_> = costs.iter().filter_map(cast_caption).collect();
+                // An option without a known caption still needs its ordinary label when the
+                // cost is the only way to tell it apart.
+                (if costs.is_empty() {
+                    casts_only
+                } else {
+                    !captions.is_empty()
+                })
+                .then_some(WayDisplay {
+                    button: ButtonId::Option { index },
+                    captions,
+                })
+            })
+            .collect();
         Mode {
             answers: Purpose::Priority,
             about: vec![slot],
             selection: None,
-            buttons: (ways.iter().map(way))
+            displays,
+            buttons: (ways.iter().map(option))
                 .chain([button(ButtonId::Decline, cancel, true, false)])
                 .collect(),
+        }
+    }
+
+    /// A payment choice returns to the cost with one of the permanent's roles selected.
+    pub(super) fn improvise(slot: ObjectId, mana: &str, cancel: &str) -> Mode {
+        use super::wording::TAP_FOR_IMPROVISE;
+
+        let improvise = ButtonId::Option { index: 0 };
+        let mana_option = ButtonId::Option { index: 1 };
+        Mode {
+            answers: Purpose::Improvise,
+            about: vec![slot],
+            selection: None,
+            displays: vec![WayDisplay {
+                button: improvise,
+                captions: vec![improvise_caption()],
+            }],
+            buttons: vec![
+                button(improvise, TAP_FOR_IMPROVISE, true, false),
+                button(mana_option, mana, true, false),
+                button(ButtonId::Decline, cancel, true, false),
+            ],
         }
     }
 
@@ -151,9 +218,23 @@ impl Mode {
     pub(crate) fn show(&self, view: &mut PromptView) {
         view.marks = Vec::new();
         view.buttons.clone_from(&self.buttons);
+        if self
+            .displays
+            .iter()
+            .flat_map(|way| &way.captions)
+            .any(|caption| {
+                caption
+                    .casting
+                    .as_ref()
+                    .is_some_and(|cost| cost.kind == CastingName::Kicker)
+            })
+        {
+            KICKER_OPTIONS.clone_into(&mut view.subtitle);
+        }
         view.body = ShapeBody::Mode {
             about: self.about.clone(),
             selection: self.selection.clone(),
+            displays: self.displays.clone(),
         };
     }
 }

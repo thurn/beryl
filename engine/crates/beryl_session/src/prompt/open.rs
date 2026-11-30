@@ -97,6 +97,7 @@ pub(crate) fn prompt_view<L: Layout>(
                     .map(|index| picks.count(ModeIx::new(index)))
                     .collect(),
             }),
+            displays: Vec::new(),
         };
     }
     if d.prompt.purpose == Purpose::DivideDamage

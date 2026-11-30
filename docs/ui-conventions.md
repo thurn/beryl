@@ -216,19 +216,30 @@ restore the old behavior.
   their hand (3SEgIYXJgdQ 6:33.0, 3SEgIYXJgdQ 8:39.0, SswBO8aOOgc 28:07.8,
   EyXrltZ1IBE 2:41.3).
 - **Choosing how to cast.** A card or permanent with more than one way to cast
-  or use it opens a modal, "Choose One", showing the card once per option, with
-  Cancel: an adventure, an alternative cost, a land's abilities. A permanent
-  with two or more activated abilities that are not mana abilities, as a
-  planeswalker, opens it on every click, with each of those abilities in the
-  card's order: one it cannot activate now, as a loyalty ability its loyalty
-  cannot pay, is shown dimmed and takes no press (by-lzl, by-9fb). Brazen
-  Borrower, Bonecrusher Giant and Force of Will open it from hand, Wasteland on
-  the battlefield. Liliana of the Veil at 3 loyalty opens it with all three
-  loyalty abilities, the +1 and −2 outlined and the −6 without the outline,
-  dimmed (SN9QFe2kM4Y 42:44.2, 3sEoP_s4DQE 50:44.3, 3sEoP_s4DQE 46:50.2,
-  MnhyzykajXw 35:43, 2VW6ZzmS8U4 6:24.5, TbrYIs2juCw 1:10:20.5). The cards a
-  `mode` prompt is about are the one thing on screen twice: the duplicate audit
-  allows them while it is open.
+  or use it opens "Choose One" with one face per option and a Cancel button.
+  Kicker says "Choose options." and the other casting and payment choices shown
+  here say "Click an option below to select it." The alternate casting face has
+  "Cast With" over "Kicker", "Dash", "Warp", "Impending" or "Evoke", with mana
+  symbols when the option has a mana cost. The ordinary cast and the two
+  distinct Adventure faces have no such caption. An artifact that can pay by
+  improvising or making mana opens the same chooser during payment. The left
+  option reads "Pay With" over "Improvise", and the right shows the mana the
+  artifact makes. A permanent with two or more non-mana activated abilities
+  shows them in their card's order on every click, with an unusable ability
+  dimmed and unpressable (by-lzl, by-9fb). Brazen Borrower, Bonecrusher Giant
+  and Force of Will open it from hand, Wasteland on the battlefield. Liliana of
+  the Veil at 3 loyalty shows its +1 and −2 outlined and its −6 dimmed. Kicker
+  and Warp show the mana symbols beside their keyword. Dash and Impending show
+  the symbols on the modified face instead, and the Evoke example exiles a card.
+  Vault of Whispers offers both Improvise and its mana ability during payment.
+  The opponent sees the resulting cast without being shown the chooser
+  (SN9QFe2kM4Y 42:44.2, 3sEoP_s4DQE 50:44.3, 3sEoP_s4DQE 46:50.2, MnhyzykajXw
+  35:43, 2VW6ZzmS8U4 6:24.5, TbrYIs2juCw 1:10:20.5, FHDdnadkX70 10:59.0,
+  mO8wiR8IHXU 24:56.66, EyXrltZ1IBE 4:56.0, 6aai5sMxV1o 4:23.9, rjPyWNcNT_Y
+  17:27.15, hLEgbzXzmhM 9:15.0, MnhyzykajXw 31:19.7, IHPV6yRaFlk 26:50.7,
+  SswBO8aOOgc 22:20.7, FGsR_FGChOU 7:08.2, hLEgbzXzmhM 9:19.4, EyXrltZ1IBE
+  4:05.6). The cards a `mode` prompt is about are the one thing on screen twice:
+  the duplicate audit allows them while it is open.
 - **Choosing X.** The value of X is set by a step down and a step up beside it,
   over the button that answers, which says the value under its label: "Pay" over
   "X = 1". Beside the value stands the whole cost it makes, and the permanents
@@ -736,6 +747,11 @@ recordings do not show them.
   "Copy" label where a token shows "Token" (the phone, which shows neither
   label, shows the copied card's scan). Its inspection panel names the card it
   really is.
+- **Cycling while a land play is available.** A land that can either be played
+  or cycled opens "Choose One". In the recordings Triomes cycle straight to the
+  stack. Whether the land could still be played is unknown (by-lzl, by-9fb).
+  Arena shows no chooser before these cycles (RwKoGGUmw2k 19:23.5, WQiYBv23buw
+  45:29.5).
 - **Dealing a fair game.** With Fair deal ticked, Start leaves the start screen
   up while the session judges candidate deals, which takes a few seconds. The
   start button is disabled and reads "Dealing…" until the new game's first view
@@ -743,11 +759,6 @@ recordings do not show them.
 - **Equipment.** It flies to the creature it becomes attached to. The equip
   ability leaves the stack with a flash at the creature; the equipment's own
   move is not seen (krskVfn2v5Q 46:10.45).
-- **Evoke and cycling.** A card with evoke, or a land with cycling, opens the
-  same "Choose One" modal. No evoke is seen; Triomes cycle straight to the
-  stack, but whether a land could still be played is not shown (by-lzl, by-9fb).
-  Arena shows no chooser before these cycles (RwKoGGUmw2k 19:23.5, WQiYBv23buw
-  45:29.5).
 - **FPS monitor.** Settings can show a read-only panel at the top left of the
   native client. It reports current FPS, the lowest frame rate implied by a
   frame gap in the last minute, the app’s target, the display link’s rate when

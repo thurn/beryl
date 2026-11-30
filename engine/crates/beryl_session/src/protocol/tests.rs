@@ -280,6 +280,7 @@ fn modal_spell_choices_and_stack_text_from_both_seats() {
                         repeat: true,
                         picked: picked.to_vec(),
                     }),
+                    displays: Vec::new(),
                 }
             );
             let watching = player_view(

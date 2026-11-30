@@ -65,13 +65,10 @@
       "at": "end",
       "shows": "text \"Choose the bottom card.\""
     },
-    "Evoke and cycling": {
-      "recording": "choice-evoke",
+    "Cycling while a land play is available": {
+      "recording": "shape-cycle",
       "at": "end",
-      "shows": "button \"Cast Subtlety with evoke, exile a blue card\" interactive",
-      "do": [
-        "press card \"Subtlety\""
-      ]
+      "shows": "region \"ways\""
     },
     "Known cards in a library": {
       "recording": "jace-the-mind-sculptor/0-draws-three-and-puts-two-back-in-the-order-chosen",

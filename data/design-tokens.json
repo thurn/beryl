@@ -1924,6 +1924,10 @@
         "value": 1.1,
         "note": "The brightness multiplier for an action button under the pointer, including the pass-on button's face in `ui/src/screens/styles/controls.css`."
       },
+      "WAY_HOVER_SCALE": {
+        "value": 1.15,
+        "note": "The maximum enlargement of a casting or payment choice under the desktop pointer. The tray leaves room for the grown face."
+      },
       "WAY_FACE_RADIUS": {
         "value": 0.0475,
         "note": "The mode chooser's hover ring rounds by this share of its card's width."

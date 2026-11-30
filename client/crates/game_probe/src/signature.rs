@@ -223,7 +223,35 @@ impl Measure {
                 ])
             })
             .collect();
-        let body = match &prompt.body {
+        let body = self.prompt_body(&prompt.body);
+        let mut marks = BTreeMap::<String, usize>::new();
+        for marked in &prompt.marks {
+            let key = json!([subject_kind(marked.on), marked.mark]).to_string();
+            *marks.entry(key).or_default() += 1;
+        }
+        let previews: Vec<_> = prompt
+            .previews
+            .iter()
+            .map(|preview| preview.taps.len())
+            .collect();
+        json!([
+            shape_name(prompt.shape()),
+            purpose,
+            prompt.part,
+            prompt.count,
+            prompt.about.len(),
+            prompt.from,
+            marks,
+            previews,
+            buttons,
+            prompt.body.shape().map(shape_name),
+            body,
+            self.words.prompt(&prompt_title(prompt, acting_for)),
+        ])
+    }
+
+    fn prompt_body(&mut self, body: &ShapeBody) -> Value {
+        match body {
             ShapeBody::Pick {
                 tray,
                 least,
@@ -258,7 +286,34 @@ impl Measure {
                 values.len(),
                 detail.as_deref().map(|words| self.words.prompt(words))
             ]),
-            ShapeBody::Mode { about, .. } => json!(about.len()),
+            ShapeBody::Mode {
+                about, displays, ..
+            } => {
+                if displays.is_empty() {
+                    json!(about.len())
+                } else {
+                    let captions: Vec<_> = displays
+                        .iter()
+                        .map(|display| {
+                            display
+                                .captions
+                                .iter()
+                                .map(|caption| {
+                                    json!([
+                                        self.words.prompt(&caption.heading),
+                                        self.words.prompt(&caption.name),
+                                        caption
+                                            .casting
+                                            .as_ref()
+                                            .map(|cost| self.words.prompt(&cost.mana))
+                                    ])
+                                })
+                                .collect::<Vec<_>>()
+                        })
+                        .collect();
+                    json!([about.len(), captions])
+                }
+            }
             ShapeBody::Catalog { entries, chosen } => json!([entries.len(), chosen.is_some()]),
             ShapeBody::Divide {
                 total,
@@ -277,31 +332,7 @@ impl Measure {
                 aiming,
             } => json!([arrow, pairs.len(), lined, aiming.len()]),
             ShapeBody::Candidates => Value::Null,
-        };
-        let mut marks = BTreeMap::<String, usize>::new();
-        for marked in &prompt.marks {
-            let key = json!([subject_kind(marked.on), marked.mark]).to_string();
-            *marks.entry(key).or_default() += 1;
         }
-        let previews: Vec<_> = prompt
-            .previews
-            .iter()
-            .map(|preview| preview.taps.len())
-            .collect();
-        json!([
-            shape_name(prompt.shape()),
-            purpose,
-            prompt.part,
-            prompt.count,
-            prompt.about.len(),
-            prompt.from,
-            marks,
-            previews,
-            buttons,
-            prompt.body.shape().map(shape_name),
-            body,
-            self.words.prompt(&prompt_title(prompt, acting_for)),
-        ])
     }
 }
 

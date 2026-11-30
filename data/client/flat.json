@@ -1,6 +1,7 @@
 {
   "transition_ms": 180,
   "browser_motion_ms": 150,
+  "way_hover_ms": 100,
   "menu_edge": 8,
   "tooltip": {
     "delay_ms": 500,

@@ -10,6 +10,9 @@ pub struct Flat {
     #[serde(deserialize_with = "nonnegative")]
     pub transition_ms: f32,
     pub browser_motion_ms: u32,
+    /// How long a chooser face takes to grow or shrink when the pointer moves.
+    #[serde(default, deserialize_with = "nonnegative")]
+    pub way_hover_ms: f32,
     #[serde(deserialize_with = "nonnegative")]
     pub menu_edge: f32,
     pub tooltip: Tooltip,

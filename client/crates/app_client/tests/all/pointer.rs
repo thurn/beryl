@@ -509,6 +509,7 @@ fn a_hovered_hand_card_falls_back_when_choose_one_opens() {
             ShapeBody::Mode {
                 about: vec![hand_slot],
                 selection: None,
+                displays: Vec::new(),
             },
         ),
     );

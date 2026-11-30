@@ -9,9 +9,10 @@ use crate::play;
 
 use beryl_cards::CARDS;
 use beryl_cards::names::{
-    AANGS_ICEBERG, CURRENCY_CONVERTER, DANDAN, ELITE_SPELLBINDER, ISLAND, JACE_VRYNS_PRODIGY,
-    MAGICAL_HACK, MANA_CRYPT, PLAINS, SNAPCASTER_MAGE, STAFF_OF_THE_STORYTELLER, STOCK_UP,
-    SVYELUNITE_TEMPLE, SWIFT_RECONFIGURATION, THIEVING_SKYDIVER, TRINKET_MAGE,
+    AANGS_ICEBERG, CURRENCY_CONVERTER, DANDAN, ELITE_SPELLBINDER, GOLD_MYR, ISLAND,
+    JACE_VRYNS_PRODIGY, MAGICAL_HACK, MANA_CRYPT, PLAINS, REVERSE_ENGINEER, SNAPCASTER_MAGE,
+    STAFF_OF_THE_STORYTELLER, STOCK_UP, SVYELUNITE_TEMPLE, SWIFT_RECONFIGURATION,
+    THIEVING_SKYDIVER, TRINKET_MAGE,
 };
 use beryl_cards::tokens::TREASURE_TOKEN;
 use beryl_engine::card::{Castings, Part, Purpose};
@@ -22,7 +23,7 @@ use beryl_engine::{
 };
 use beryl_scenario::{P0, P1, Permanent, Scenario};
 use beryl_session::StopsSetting;
-use beryl_session::prompt::{ButtonId, Click, Clicked, Held};
+use beryl_session::prompt::{ButtonId, Click, Clicked, Held, ShapeBody};
 use beryl_session::protocol::ObjectId;
 use beryl_session::protocol::{Candidate, Side, ZoneName};
 use beryl_session::replay::Entry;
@@ -423,6 +424,69 @@ fn permanents_are_tapped_in_place_of_mana_and_auto_pay_pays_the_rest() {
     assert_eq!(play.game.replay().log, picked.game.replay().log);
     for slot in [staff, jace, plains] {
         assert!(play.object(slot).tapped);
+    }
+}
+
+/// Improvise and the artifact's own mana ability are legal ways to pay one generic mana.
+#[test]
+fn an_artifact_can_choose_whether_to_improvise_or_make_mana() {
+    let board = Scenario::new("an artifact with two payment roles")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .hand(P0, &[REVERSE_ENGINEER])
+        .battlefield(P0, &[GOLD_MYR, ISLAND, ISLAND, ISLAND, ISLAND])
+        .library(P0, &[ISLAND; 6])
+        .library(P1, &[ISLAND; 6]);
+    for (index, makes_mana) in [(0, false), (1, true)] {
+        let mut play = Play::scenario(&board);
+        let myr = permanent(&play, GOLD_MYR);
+        let engineer = play.named(REVERSE_ENGINEER, ZoneName::Hand, Side::You)[0];
+        play.on(engineer);
+        assert!(play.decision().prompt.is(Purpose::Improvise));
+        let from = play.game.replay().log.len();
+        let expected = play
+            .decision()
+            .candidates
+            .iter()
+            .position(|candidate| {
+                if makes_mana {
+                    matches!(candidate.option, Candidate::Mana { slot, .. } if slot == myr)
+                } else {
+                    candidate.option == Candidate::Object { slot: myr }
+                }
+            })
+            .expect("that role is offered");
+
+        play.on(myr).expect("the source opens a chooser");
+        let prompt = &play.decision().prompt;
+        assert!(prompt.is(Purpose::Act));
+        let ShapeBody::Mode { displays, .. } = &prompt.body else {
+            panic!("expected two ways");
+        };
+        assert_eq!(displays[0].captions[0].heading, "Pay With");
+        assert_eq!(displays[0].captions[0].name, "Improvise");
+        assert!(matches!(
+            play.game.opponent_view().status,
+            beryl_session::Status::Thinking
+        ));
+
+        play.press(ButtonId::Decline).expect("return to payment");
+        assert!(play.decision().prompt.is(Purpose::Improvise));
+        assert!(!play.object(myr).tapped);
+        play.on(myr).expect("open the chooser again");
+        play.press(ButtonId::Option { index })
+            .expect("other mana is still owed");
+        assert!(play.decision().prompt.is(Purpose::Improvise));
+        assert!(marked(&play, Mark::Paying).contains(&myr));
+        assert_eq!(play.press(ButtonId::Auto), None);
+
+        let chosen = play.game.replay().log[from..]
+            .iter()
+            .find_map(|entry| match entry {
+                Entry::Choice(chosen) => Some(chosen.index),
+                _ => None,
+            });
+        assert_eq!(chosen.map(usize::from), Some(expected));
+        assert!(play.object(myr).tapped);
     }
 }
 

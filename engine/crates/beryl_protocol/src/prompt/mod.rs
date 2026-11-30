@@ -11,5 +11,6 @@ pub use crate::protocol::ObjectId;
 pub use beryl_card::{Purpose, Shape};
 pub use view::{
     ButtonId, Click, ClickReply, ClickRequest, Lies, Marked, ModeSelection, Pair, PartName, Pile,
-    PlaceName, PromptButton, PromptView, ShapeBody, Share, TapPreview, Words, shape_name,
+    PlaceName, PromptButton, PromptView, ShapeBody, Share, TapPreview, WayCaption, WayDisplay,
+    Words, shape_name,
 };

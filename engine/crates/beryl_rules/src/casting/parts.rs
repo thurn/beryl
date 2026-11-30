@@ -497,15 +497,12 @@ fn substitute_options<L: Layout>(
             Ok(())
         })?;
     }
-    // With only generic symbols, activating a mana source keeps at least as much payment
-    // available as it did untapped. Activate before tapping any permanent to pay. Delve's
-    // cards are chosen before any mana is made, as Arena opens its chooser before any land
-    // taps (UI Conventions, "Additional costs").
-    let manual_mana = action == CostAction::Tap
-        && s.profile().taps_mana == Some(c.player)
-        && c.substituted == 0
-        && cost.symbols.iter().all(|&n| n == 0)
-        && cost.hybrid.is_empty();
+    // Delve chooses cards before making mana. With only generic symbols, tapping a source
+    // for mana preserves at least as much payment as leaving it untapped.
+    let may_activate =
+        action == CostAction::Tap && s.profile().taps_mana == Some(c.player) && c.substituted == 0;
+    let manual_mana =
+        may_activate && cost.symbols.iter().all(|&n| n == 0) && cost.hybrid.is_empty();
     if objects.is_empty() && !manual_mana {
         return Ok(out);
     }
@@ -518,6 +515,8 @@ fn substitute_options<L: Layout>(
     // Append the mana choices so existing candidate indices hold.
     if manual_mana {
         mana::waterbend_mana_options(s, t, c.player, &mut out);
+    } else if may_activate && !objects.is_empty() && convoke::improvises(action, chosen) {
+        convoke::improvise_mana(s, t, c, cost, &objects, &mut out)?;
     }
     if out.as_slice() == [Opt::Done] {
         return Ok(Default::default());

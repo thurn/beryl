@@ -34,12 +34,9 @@
       "shows": "button \"View Browser\""
     },
     "Choosing how to cast": {
-      "recording": "shape-mode",
-      "at": "prompt:1",
-      "do": [
-        "press card \"Sink into Stupor\" #5"
-      ],
-      "shows": "region \"ways\""
+      "recording": "ways-impending",
+      "at": "end",
+      "shows": "text \"Cast With\""
     },
     "A finished ability": {
       "recording": "walkers",

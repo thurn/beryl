@@ -254,6 +254,7 @@ fn play_or_draw() -> Worked {
             ShapeBody::Mode {
                 about: Vec::new(),
                 selection: None,
+                displays: Vec::new(),
             },
         ),
         "mode play-or-draw: Play or Draw?\n\

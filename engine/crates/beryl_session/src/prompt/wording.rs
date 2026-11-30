@@ -49,7 +49,11 @@ use beryl_engine::card::{Part, Place, Prompt, Purpose, Shape};
 use crate::protocol::Step;
 
 mod holes;
+mod ways;
 pub(crate) use holes::Holes;
+pub(super) use ways::{
+    KICKER_OPTIONS, TAP_FOR_IMPROVISE, cast_caption, improvise_caption, improvise_mana_label,
+};
 
 /// A purpose's words: templates, each empty where the prompt has no such thing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

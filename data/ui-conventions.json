@@ -563,14 +563,14 @@
     {
       "kind": "settled",
       "name": "Choosing how to cast",
-      "rule": "A card or permanent with more than one way to cast or use it opens a modal, \"Choose One\", showing the card once per option, with Cancel: an adventure, an alternative cost, a land's abilities. A permanent with two or more activated abilities that are not mana abilities, as a planeswalker, opens it on every click, with each of those abilities in the card's order: one it cannot activate now, as a loyalty ability its loyalty cannot pay, is shown dimmed and takes no press.",
+      "rule": "A card or permanent with more than one way to cast or use it opens \"Choose One\" with one face per option and a Cancel button. Kicker says \"Choose options.\" and the other casting and payment choices shown here say \"Click an option below to select it.\" The alternate casting face has \"Cast With\" over \"Kicker\", \"Dash\", \"Warp\", \"Impending\" or \"Evoke\", with mana symbols when the option has a mana cost. The ordinary cast and the two distinct Adventure faces have no such caption. An artifact that can pay by improvising or making mana opens the same chooser during payment. The left option reads \"Pay With\" over \"Improvise\", and the right shows the mana the artifact makes. A permanent with two or more non-mana activated abilities shows them in their card's order on every click, with an unusable ability dimmed and unpressable.",
       "twice": "mode",
       "reports": [
         "by-lzl",
         "by-9fb"
       ],
       "arena": {
-        "does": "Brazen Borrower, Bonecrusher Giant and Force of Will open it from hand, Wasteland on the battlefield. Liliana of the Veil at 3 loyalty opens it with all three loyalty abilities, the +1 and −2 outlined and the −6 without the outline, dimmed.",
+        "does": "Brazen Borrower, Bonecrusher Giant and Force of Will open it from hand, Wasteland on the battlefield. Liliana of the Veil at 3 loyalty shows its +1 and −2 outlined and its −6 dimmed. Kicker and Warp show the mana symbols beside their keyword. Dash and Impending show the symbols on the modified face instead, and the Evoke example exiles a card. Vault of Whispers offers both Improvise and its mana ability during payment. The opponent sees the resulting cast without being shown the chooser.",
         "evidence": [
           {
             "recording": "SN9QFe2kM4Y",
@@ -595,6 +595,54 @@
           {
             "recording": "TbrYIs2juCw",
             "time": "1:10:20.5"
+          },
+          {
+            "recording": "FHDdnadkX70",
+            "time": "10:59.0"
+          },
+          {
+            "recording": "mO8wiR8IHXU",
+            "time": "24:56.66"
+          },
+          {
+            "recording": "EyXrltZ1IBE",
+            "time": "4:56.0"
+          },
+          {
+            "recording": "6aai5sMxV1o",
+            "time": "4:23.9"
+          },
+          {
+            "recording": "rjPyWNcNT_Y",
+            "time": "17:27.15"
+          },
+          {
+            "recording": "hLEgbzXzmhM",
+            "time": "9:15.0"
+          },
+          {
+            "recording": "MnhyzykajXw",
+            "time": "31:19.7"
+          },
+          {
+            "recording": "IHPV6yRaFlk",
+            "time": "26:50.7"
+          },
+          {
+            "recording": "SswBO8aOOgc",
+            "time": "22:20.7"
+          },
+          {
+            "recording": "FGsR_FGChOU",
+            "time": "7:08.2"
+          },
+          {
+            "recording": "hLEgbzXzmhM",
+            "time": "9:19.4"
+          },
+          {
+            "recording": "EyXrltZ1IBE",
+            "time": "4:05.6"
           }
         ]
       }
@@ -1506,27 +1554,8 @@
     },
     {
       "kind": "not-seen",
-      "name": "Dealing a fair game",
-      "rule": "With Fair deal ticked, Start leaves the start screen up while the session judges candidate deals, which takes a few seconds. The start button is disabled and reads \"Dealing…\" until the new game's first view arrives, and then the game screen opens. Arena has no fair deal."
-    },
-    {
-      "kind": "not-seen",
-      "name": "Equipment",
-      "rule": "It flies to the creature it becomes attached to.",
-      "arena": {
-        "does": "The equip ability leaves the stack with a flash at the creature; the equipment's own move is not seen",
-        "evidence": [
-          {
-            "recording": "krskVfn2v5Q",
-            "time": "46:10.45"
-          }
-        ]
-      }
-    },
-    {
-      "kind": "not-seen",
-      "name": "Evoke and cycling",
-      "rule": "A card with evoke, or a land with cycling, opens the same \"Choose One\" modal. No evoke is seen; Triomes cycle straight to the stack, but whether a land could still be played is not shown.",
+      "name": "Cycling while a land play is available",
+      "rule": "A land that can either be played or cycled opens \"Choose One\". In the recordings Triomes cycle straight to the stack. Whether the land could still be played is unknown.",
       "reports": [
         "by-lzl",
         "by-9fb"
@@ -1541,6 +1570,25 @@
           {
             "recording": "WQiYBv23buw",
             "time": "45:29.5"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not-seen",
+      "name": "Dealing a fair game",
+      "rule": "With Fair deal ticked, Start leaves the start screen up while the session judges candidate deals, which takes a few seconds. The start button is disabled and reads \"Dealing…\" until the new game's first view arrives, and then the game screen opens. Arena has no fair deal."
+    },
+    {
+      "kind": "not-seen",
+      "name": "Equipment",
+      "rule": "It flies to the creature it becomes attached to.",
+      "arena": {
+        "does": "The equip ability leaves the stack with a flash at the creature; the equipment's own move is not seen",
+        "evidence": [
+          {
+            "recording": "krskVfn2v5Q",
+            "time": "46:10.45"
           }
         ]
       }

@@ -19,7 +19,7 @@ use beryl_engine::{
     interchangeable, mana_contribution, next,
 };
 
-use super::Outlook;
+use super::{Outlook, PaymentRole, Pick};
 use crate::preview::tapped;
 use crate::prompt::ahead::forced;
 use crate::prompt::held::{self, Run, Want, options};
@@ -165,6 +165,22 @@ impl Due {
         }
     }
 
+    /// The mana action to show beside improvise when this artifact can do both.
+    pub(super) fn improvise_alternative(&self, slot: ObjectId) -> Option<String> {
+        if self.purpose != Purpose::Improvise {
+            return None;
+        }
+        let roles = self.sources.get(&slot)?;
+        roles.iter().find(|role| role.mana.is_none())?;
+        let role = roles.iter().find(|role| role.mana.is_some())?;
+        let mut mana = ManaCost::NONE;
+        mana.symbols[role.mana?.color.index()] = u8::try_from(role.amount).ok()?;
+        Some(super::super::wording::improvise_mana_label(
+            &mana_text(mana),
+            role.consumed,
+        ))
+    }
+
     /// Whether any permanent could pay toward the cost.
     pub(super) fn is_payable(&self) -> bool {
         !self.sources.is_empty() || self.mana_pays
@@ -197,7 +213,7 @@ type Selection = (u8, u8, Vec<Contribution>);
 /// reach a total with a given smallest contribution. A set can overpay with a source of
 /// several units only when omitting even its smallest contribution would leave it short.
 fn roles(
-    selected: &[ObjectId],
+    selected: &[Pick],
     sources: &BTreeMap<ObjectId, Vec<Contribution>>,
     need: u16,
 ) -> Option<Vec<Contribution>> {
@@ -205,13 +221,21 @@ fn roles(
         return None;
     }
     let mut ways = BTreeMap::from([((0, u16::MAX), (0, 0, Vec::new()))]);
-    for (i, slot) in selected.iter().enumerate() {
-        if selected[..i].contains(slot) {
+    for (i, pick) in selected.iter().enumerate() {
+        if selected[..i].iter().any(|other| other.slot == pick.slot) {
             return None;
         }
         let mut next: BTreeMap<_, Selection> = BTreeMap::new();
         for (&(total, least), (consumed, tapped, plan)) in &ways {
-            for role in sources.get(slot)? {
+            for role in sources.get(&pick.slot)? {
+                let kind = if role.mana.is_some() {
+                    PaymentRole::Mana
+                } else {
+                    PaymentRole::Improvise
+                };
+                if pick.role.is_some_and(|chosen| chosen != kind) {
+                    continue;
+                }
                 let total = total + role.amount;
                 let least = least.min(role.amount);
                 if total - least >= need {
@@ -246,17 +270,17 @@ fn roles(
 /// The way each of `selected` pays toward `need` where permanents alone pay, each by being
 /// tapped: none once the picks before the last pay it all, as the engine asks for no more.
 fn in_turn(
-    selected: &[ObjectId],
+    selected: &[Pick],
     sources: &BTreeMap<ObjectId, Vec<Contribution>>,
     need: u16,
 ) -> Option<Vec<Contribution>> {
     let mut total = 0;
     let mut roles = Vec::new();
-    for (i, slot) in selected.iter().enumerate() {
-        if selected[..i].contains(slot) || total >= need {
+    for (i, pick) in selected.iter().enumerate() {
+        if total >= need || selected[..i].iter().any(|other| other.slot == pick.slot) {
             return None;
         }
-        let role = (sources.get(slot)?.iter()).find(|role| role.mana.is_none())?;
+        let role = (sources.get(&pick.slot)?.iter()).find(|role| role.mana.is_none())?;
         total += role.amount;
         roles.push(role.clone());
     }
@@ -322,9 +346,9 @@ pub(super) fn outlook<L: Layout>(
     t: &GameTable,
     first: &Decision<L>,
     due: &Due,
-    picked: &[ObjectId],
+    picked: &[Pick],
 ) -> Option<Outlook> {
-    let ways = |picked: &[ObjectId]| {
+    let ways = |picked: &[Pick]| {
         if due.mana_pays {
             roles(picked, &due.sources, due.need)
         } else {
@@ -333,20 +357,21 @@ pub(super) fn outlook<L: Layout>(
     };
     // The picks as the engine takes them, each permanent's mana before any is tapped
     // otherwise, if it takes them all: whatever pays the rest.
-    let taken = |picked: &[ObjectId]| {
+    let taken = |picked: &[Pick]| {
         let roles = ways(picked)?;
         let activations: Vec<_> = roles.iter().filter_map(|r| r.mana).collect();
         let taps: Vec<_> = (picked.iter().zip(&roles))
-            .filter_map(|(&slot, role)| role.mana.is_none().then_some(slot))
+            .filter_map(|(pick, role)| role.mana.is_none().then_some(pick.slot))
             .collect();
         line(before, t, first, &taps, &activations, None)?;
         Some((roles, activations, taps))
     };
     let (roles, activations, mut taps) = taken(picked)?;
+    let slots: Vec<_> = picked.iter().map(|pick| pick.slot).collect();
     let mut eligible = Vec::new();
     let mut extra = picked.to_vec();
-    for &slot in due.sources.keys().filter(|slot| !picked.contains(slot)) {
-        extra.push(slot);
+    for &slot in due.sources.keys().filter(|slot| !slots.contains(slot)) {
+        extra.push(Pick { slot, role: None });
         if taken(&extra).is_some() {
             eligible.push(slot);
         }
@@ -356,7 +381,7 @@ pub(super) fn outlook<L: Layout>(
     let line = if due.mana_pays {
         automatic(before, t, first, &taps, &activations, remaining)
     } else {
-        cover(before, due, picked, remaining).and_then(|more| {
+        cover(before, due, &slots, remaining).and_then(|more| {
             taps.extend(more);
             line(before, t, first, &taps, &activations, Some(0))
         })
@@ -377,7 +402,7 @@ pub(super) fn outlook<L: Layout>(
         // Of interchangeable permanents the engine taps the one it offers: the one picked
         // shows as paying, and the one tapped for it is not the default's.
         suggested: (line.tapped.iter().copied())
-            .filter(|slot| !picked.contains(slot) && !line.stood.contains(slot))
+            .filter(|slot| !slots.contains(slot) && !line.stood.contains(slot))
             .collect(),
         paid: line.tapped.len() == picked.len(),
         left,

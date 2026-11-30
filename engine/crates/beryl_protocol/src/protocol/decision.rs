@@ -47,6 +47,15 @@ impl From<CastingOption> for CastingName {
     }
 }
 
+/// A casting option chosen for a spell, with the mana part of its cost in Oracle notation.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CastingCost {
+    pub kind: CastingName,
+    /// Empty for an option with no mana payment, such as exiling a card for evoke.
+    pub mana: String,
+}
+
 /// The viewer's decision, its candidates in the order a [`CandidateIndex`] counts them.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -265,9 +274,9 @@ pub enum Candidate {
         slot: ObjectId,
         face: u8,
         costs: Vec<u8>,
-        /// Named casting options for the chooser, including a permission's flashback cost.
+        /// The chosen casting options, including a permission's flashback cost.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        casting_kinds: Vec<CastingName>,
+        casting_costs: Vec<CastingCost>,
     },
     /// The ability at index `ability` among the object's own, when `granted` among those
     /// other objects grant it, or, with `merged`, among those of the face of the card at

@@ -4,11 +4,11 @@
 
 use beryl_card_names::names::{
     AANGS_ICEBERG, ABHORRENT_OCULUS, BEZA_THE_BOUNDING_SPRING, COUNTERSPELL, CURRENCY_CONVERTER,
-    DAMN, ELITE_SPELLBINDER, ISLAND, JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY,
-    JACE_WIELDER_OF_MYSTERIES, MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN, OUST, PLAINS,
-    REMOTE_ISLE, REPRIEVE, SINK_INTO_STUPOR, SNAPCASTER_MAGE, STOCK_UP, SWIFT_RECONFIGURATION,
-    THE_WANDERING_EMPEROR, THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER,
-    TRINKET_MAGE, TUNDRA,
+    DAMN, ELITE_SPELLBINDER, GOLD_MYR, ISLAND, JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY,
+    JACE_WIELDER_OF_MYSTERIES, MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN, OUST,
+    OVERLORD_OF_THE_MISTMOORS, PLAINS, REMOTE_ISLE, REPRIEVE, REVERSE_ENGINEER, SINK_INTO_STUPOR,
+    SNAPCASTER_MAGE, STOCK_UP, SWIFT_RECONFIGURATION, THE_WANDERING_EMPEROR, THIEVING_SKYDIVER,
+    THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER, TRINKET_MAGE, TUNDRA,
 };
 use beryl_engine::state::CounterKind;
 use beryl_engine::{DecisionKind, Seat, TurnStep};
@@ -324,6 +324,29 @@ const fn cycle(name: &'static str) -> Scenario {
         .library(P1, LANDS)
 }
 
+/// Both costs of the Overlord are affordable.
+const fn impending() -> Scenario {
+    Scenario::new("ways-impending")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .hand(P0, &[OVERLORD_OF_THE_MISTMOORS])
+        .permanents(P0, &[PLAINS_; 7])
+        .permanents(P1, &[ISLAND_, ISLAND_])
+        .library(P0, LANDS)
+        .library(P1, LANDS)
+}
+
+/// Gold Myr can pay one generic mana in either of two ways.
+const fn improvise() -> Scenario {
+    const SOURCES: &[Permanent] = &[Permanent::new(GOLD_MYR), ISLAND_, ISLAND_, ISLAND_, ISLAND_];
+    Scenario::new("ways-improvise")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .hand(P0, &[REVERSE_ENGINEER])
+        .permanents(P0, SOURCES)
+        .permanents(P1, &[ISLAND_, ISLAND_])
+        .library(P0, LANDS)
+        .library(P1, LANDS)
+}
+
 pub(super) const SHAPES: &[Scenario] = &[
     // The fixtures' clicks play these.
     yes("shape-yes"),
@@ -399,6 +422,8 @@ pub(super) const SHAPES: &[Scenario] = &[
     // The fixtures' clicks play these.
     pick("shape-pick"),
     cycle("shape-cycle"),
+    impending(),
+    improvise(),
     // The same play, for the seat across the table to watch.
     pick("shape-pick-theirs").actions(&[
         play_land(P0, ISLAND),

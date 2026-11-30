@@ -17,7 +17,8 @@ use crate::script::Subject;
 
 use super::ObjectId;
 use super::{
-    Candidate, CandidateView, CastingName, Mana, Side, ability_order, face_name, name, side,
+    Candidate, CandidateView, CastingCost, CastingName, Mana, Side, ability_order, face_name, name,
+    side,
 };
 
 /// A division's remaining recipients in announcement order. The decision's object set alone
@@ -444,9 +445,12 @@ fn cast_candidate<L: Layout>(
         },
     )
     .unwrap_or("a hidden card");
-    let mut casting_kinds = Vec::new();
+    let mut casting_costs = Vec::new();
     let options = if face == FaceIx::DOWN {
-        casting_kinds.push(CastingName::Morph);
+        casting_costs.push(CastingCost {
+            kind: CastingName::Morph,
+            mana: mana_text(ManaCost::generic(3)),
+        });
         " face down".to_owned()
     } else if let Some(card) = obs.card(slot) {
         let face = t.def(card).face(face);
@@ -458,11 +462,27 @@ fn cast_candidate<L: Layout>(
                 p.card.slot == slot && p.terms.player == obs.viewer() && p.terms.is_flashback()
             });
         if flashback {
-            casting_kinds.push(CastingName::Flashback);
-            casting_kinds.extend(options.map(CastingName::from));
+            casting_costs.push(CastingCost {
+                kind: CastingName::Flashback,
+                mana: mana_text(face.cost),
+            });
+        }
+        let options = options.inspect(|&option| {
+            let cost = option.cost();
+            casting_costs.push(CastingCost {
+                kind: option.into(),
+                mana: if cost == ManaCost::NONE {
+                    String::new()
+                } else {
+                    mana_text(cost)
+                },
+            });
+        });
+        if flashback {
+            options.for_each(drop);
             " with flashback".to_owned()
         } else {
-            casting_options(options.inspect(|&option| casting_kinds.push(option.into())))
+            casting_options(options)
         }
     } else {
         String::new()
@@ -473,7 +493,7 @@ fn cast_candidate<L: Layout>(
             slot: ObjectId::of(slot),
             face: face.get(),
             costs: costs.indices().map(CastingIx::get).collect(),
-            casting_kinds,
+            casting_costs,
         },
     )
 }

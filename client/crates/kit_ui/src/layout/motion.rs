@@ -194,11 +194,18 @@ impl Node {
 
     pub(super) fn set_hovering(&mut self, hovering: bool) {
         let style = &self.element.style;
-        let old = Vec4::splat(self.opacity_target(style));
+        let old_opacity = Vec4::splat(self.opacity_target(style));
+        let old_scale = Vec4::splat(self.scale_target(style));
         self.hovering = hovering;
-        let new = Vec4::splat(self.opacity_target(style));
-        if old != new {
-            self.change_track(Property::Opacity, old, new, style.opaque_on_hover);
+        let new_opacity = Vec4::splat(self.opacity_target(style));
+        let new_scale = Vec4::splat(self.scale_target(style));
+        let opacity_timing = style.opaque_on_hover;
+        let scale_timing = style.scale_on_hover.map(|(_, timing)| timing);
+        if old_opacity != new_opacity {
+            self.change_track(Property::Opacity, old_opacity, new_opacity, opacity_timing);
+        }
+        if old_scale != new_scale {
+            self.change_track(Property::Scale, old_scale, new_scale, scale_timing);
         }
     }
 
@@ -211,7 +218,17 @@ impl Node {
 
     pub(super) fn scale(&self) -> f32 {
         self.property(Property::Scale)
-            .map_or(self.element.style.scale, |value| value.x)
+            .map_or_else(|| self.scale_target(&self.element.style), |value| value.x)
+    }
+
+    fn scale_target(&self, style: &Style) -> f32 {
+        if self.hovering
+            && let Some((scale, _)) = style.scale_on_hover
+        {
+            scale
+        } else {
+            style.scale
+        }
     }
 
     pub(super) fn paint_color(&self, property: Property) -> Option<[u8; 4]> {
@@ -261,17 +278,12 @@ impl Node {
     pub(super) fn update_tracks(&mut self, next: &Style, anchored: bool, animate: bool) {
         let timing = |property| animate.then(|| timing(next, property, anchored)).flatten();
         for property in LOOK_PROPERTIES {
-            let (old, new) = if property == Property::Opacity {
-                (
-                    Vec4::splat(self.opacity_target(&self.element.style)),
-                    Vec4::splat(self.opacity_target(next)),
-                )
-            } else {
-                (
-                    style_value(&self.element.style, property),
-                    style_value(next, property),
-                )
+            let value = |style: &Style| match property {
+                Property::Opacity => Vec4::splat(self.opacity_target(style)),
+                Property::Scale => Vec4::splat(self.scale_target(style)),
+                _ => style_value(style, property),
             };
+            let (old, new) = (value(&self.element.style), value(next));
             if old != new {
                 self.change_track(property, old, new, timing(property));
             }

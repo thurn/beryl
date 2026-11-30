@@ -14,9 +14,9 @@ use beryl_engine::card::Purpose;
 use beryl_engine::state::CounterKind;
 use beryl_engine::{Seat, TurnStep};
 use beryl_scenario::{P0, P1, Permanent, Scenario};
-use beryl_session::prompt::{ButtonId, Click};
+use beryl_session::prompt::{ButtonId, Click, ShapeBody};
 use beryl_session::protocol::ObjectId;
-use beryl_session::protocol::{Candidate, Kind, Side, ZoneName};
+use beryl_session::protocol::{Candidate, CastingName, Kind, Side, ZoneName};
 use beryl_session::replay::Entry;
 use beryl_session::save::Kind as SavedKind;
 use beryl_session::{StartGame, StopsSetting};
@@ -82,6 +82,19 @@ fn a_card_with_several_ways_opens_the_choice_among_them() {
          decline[Cancel]\n"
     );
     assert_eq!(play.on(diver).as_deref(), Some(ways.as_str()));
+    let prompt = &play.decision().prompt;
+    assert_eq!(prompt.subtitle, "Choose options.");
+    let ShapeBody::Mode { displays, .. } = &prompt.body else {
+        panic!("expected two ways");
+    };
+    assert_eq!(displays[0].button, option(plain));
+    assert!(displays[0].captions.is_empty());
+    assert_eq!(displays[1].button, option(kicked));
+    let caption = &displays[1].captions[0];
+    assert_eq!(caption.heading, "Cast With");
+    let cost = caption.casting.as_ref().unwrap();
+    assert_eq!(cost.kind, CastingName::Kicker);
+    assert_eq!(cost.mana, "{X}");
     // The choice takes every click while it is open: the card again and a button it does not
     // have change nothing.
     assert_eq!(play.on(diver).as_deref(), Some(ways.as_str()));

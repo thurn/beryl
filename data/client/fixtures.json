@@ -1576,6 +1576,18 @@
       ]
     },
     {
+      "name": "ways-impending",
+      "board": "ways-impending",
+      "until": "first priority decision for seat 0",
+      "clicks": ["Overlord of the Mistmoors"]
+    },
+    {
+      "name": "ways-improvise",
+      "board": "ways-improvise",
+      "until": "first priority decision for seat 0",
+      "clicks": ["Reverse Engineer", "Gold Myr"]
+    },
+    {
       "name": "shape-cycle",
       "board": "shape-cycle",
       "until": "first priority decision for seat 0",
