@@ -51,6 +51,7 @@ pub mod scenarios {
         Scenario::new("Balemurk cast normally returns a creature")
             .hand(P0, &[OVERLORD])
             .battlefield(P0, &[Card::Swamp; 5])
+            .graveyard(P1, &[Prop::Flier])
             .library(
                 P0,
                 &[
@@ -67,6 +68,30 @@ pub mod scenarios {
                 Resolve,
                 ME.yes(),
                 ME.has(Zone::Hand, Prop::Vanilla, 1),
+                THEM.has(Zone::Graveyard, Prop::Flier, 1),
+            ]),
+        Scenario::new("Balemurk returns a creature when it attacks")
+            .battlefield(P0, &[OVERLORD])
+            .graveyard(P1, &[Prop::Flier])
+            .library(
+                P0,
+                &[
+                    Prop::Vanilla,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                ],
+            )
+            .library(P1, &[Card::Island; 5])
+            .actions(&[
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(OVERLORD),
+                Resolve,
+                ME.yes(),
+                ME.has(Zone::Hand, Prop::Vanilla, 1),
+                THEM.has(Zone::Graveyard, Prop::Flier, 1),
             ]),
         Scenario::new("Balemurk cast for impending loses its time counters")
             .hand(P0, &[OVERLORD])

@@ -46,28 +46,66 @@ pub static CARD: CardDef = Printed::TheOneRing
 pub mod scenarios {
     use crate::prelude::*;
     const RING: &str = Card::TheOneRing;
-    pub const SCENARIOS: &[Scenario] =
-        &[
-            Scenario::new("The One Ring is cast, tapped twice, and costs life")
-                .hand(P0, &[RING])
-                .battlefield(P0, &[Card::Island; 4])
-                .library(P0, &[Card::Island; 8])
-                .library(P1, &[Card::Island; 8])
-                .actions(&[
-                    ME.casts(RING),
-                    Resolve,
-                    Resolve,
-                    ME.activates(RING, 2),
-                    Resolve,
-                    advance_to(3, TurnStep::Upkeep),
-                    Resolve,
-                    ME.life(19),
-                    advance_to(3, TurnStep::PrecombatMain),
-                    ME.activates(RING, 2),
-                    Resolve,
-                    advance_to(5, TurnStep::Upkeep),
-                    Resolve,
-                    ME.life(17),
-                ]),
-        ];
+    pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("The One Ring is cast, tapped twice, and costs life")
+            .hand(P0, &[RING])
+            .battlefield(P0, &[Card::Island; 4])
+            .library(P0, &[Card::Island; 8])
+            .library(P1, &[Card::Island; 8])
+            .actions(&[
+                ME.casts(RING),
+                Resolve,
+                Resolve,
+                ME.activates(RING, 2),
+                Resolve,
+                advance_to(3, TurnStep::Upkeep),
+                Resolve,
+                ME.life(19),
+                advance_to(3, TurnStep::PrecombatMain),
+                ME.activates(RING, 2),
+                Resolve,
+                advance_to(5, TurnStep::Upkeep),
+                Resolve,
+                ME.life(17),
+            ]),
+        Scenario::new("The Ring protects only its caster and still allows life loss")
+            .interaction(&[Card::LightningBolt, Card::NightsWhisper])
+            .hand(
+                P0,
+                &[
+                    RING,
+                    Card::LightningBolt,
+                    Card::NightsWhisper,
+                    Prop::Equipment,
+                ],
+            )
+            .battlefield(
+                P0,
+                &[
+                    Card::Swamp,
+                    Card::Swamp,
+                    Card::Mountain,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                ],
+            )
+            .library(P0, &[Card::Island; 8])
+            .actions(&[
+                ME.casts(RING),
+                Resolve,
+                Resolve,
+                ME.casts(Card::NightsWhisper),
+                Resolve,
+                ME.life(18),
+                ME.casts(Card::LightningBolt),
+                Resolve,
+                THEM.life(17),
+                ME.casts(Prop::Equipment),
+                Resolve,
+                stack(0),
+            ]),
+    ];
 }
