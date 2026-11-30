@@ -14,6 +14,10 @@ use crate::checks::GateRun;
 use crate::checks::verbs::{built_lines, gate_lines, render};
 use crate::server::Context;
 
+pub(super) const RETRY_REGRESSION_FILING: &str = "run `ignite land` again to retry filing the staging regressions. \
+            If filing fails again, `ignite release` with a note naming the checks, the tip \
+            commit and the hub error. See `ignite guide blocked`";
+
 /// The `next` line of a refused landing. When the hub could not file a regression, another
 /// landing attempt retries the write. The worker fixes any failures that passed at the base
 /// before retrying.
@@ -32,11 +36,8 @@ fn refused_next(gated: &GateRun) -> String {
          record; see `ignite guide blocked`"
             .to_owned()
     } else if !gated.unfiled_regressions.is_empty() {
-        let retry = "run `ignite land` again to retry filing the staging regressions. \
-            If filing fails again, `ignite release` with a note naming the checks, the tip \
-            commit and the hub error. See `ignite guide blocked`";
         if gated.passes_at_base.is_empty() {
-            retry.to_owned()
+            RETRY_REGRESSION_FILING.to_owned()
         } else {
             let checks = gated
                 .passes_at_base
@@ -44,7 +45,7 @@ fn refused_next(gated: &GateRun) -> String {
                 .map(CheckName::as_str)
                 .collect::<Vec<_>>()
                 .join(", ");
-            format!("fix {checks} in your tree, then {retry}")
+            format!("fix {checks} in your tree, then {RETRY_REGRESSION_FILING}")
         }
     } else if tip_unknown {
         "run the failing check once with `ignite test <check>`; if it passes, land again, \

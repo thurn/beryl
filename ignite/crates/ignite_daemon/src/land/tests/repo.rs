@@ -2,7 +2,7 @@
 //! the integration branch's linear history, and what each tree has checked out.
 
 use std::collections::hash_map::DefaultHasher;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -51,6 +51,8 @@ pub struct Repo {
     pub base: HashMap<PathBuf, Commit>,
     pub edits: HashMap<PathBuf, BTreeMap<String, Oid>>,
     pub conflicts: HashMap<PathBuf, Vec<String>>,
+    /// Merged blobs supplied by a test for paths both sides edited, one set per replay.
+    pub replay_merges: VecDeque<BTreeMap<String, Oid>>,
     pub pushes: Vec<(PathBuf, Commit)>,
     /// Commits pushed to a branch other than the integration branch, by branch.
     pub branch_pushes: Vec<(String, Commit)>,
@@ -139,11 +141,14 @@ impl Repo {
             head.clone()
         } else {
             let (old, new) = (&self.files[&base], &self.files[head]);
-            let changes: BTreeMap<String, Oid> = new
+            let mut changes: BTreeMap<String, Oid> = new
                 .iter()
                 .filter(|(path, oid)| old.get(*path) != Some(*oid))
                 .map(|(path, oid)| (path.clone(), oid.clone()))
                 .collect();
+            if let Some(merged) = self.replay_merges.pop_front() {
+                changes.extend(merged);
+            }
             self.commit(Some(tip), &changes)
         };
         Rebase::Clean {

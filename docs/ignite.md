@@ -2436,11 +2436,18 @@ The steps, in order:
    check that still fails is filed and left out. (The reply once said to run
    `ignite sync`, which rebases onto `green`, often the same old base, so
    workers released finished tickets and the pool gave them to new workers.)
-4. Rebase the commits onto the tip in git's object database (`Git::replay`),
-   take the hub's short `staging` lease, check that the tip has not moved, write
-   the landing record and push the rebased commit. When the tip moves or the
-   remote rejects the push, rebase again in the object database and run nothing,
-   20 times at most. A conflict exits with code 3 and the files.
+4. Rebase the commits onto the tip in git's object database (`Git::replay`). If
+   the ticket and the change from its gated base to the new tip touch a common
+   file, run the checks in `[land] recheck_on_overlap` on the replayed commit in
+   a landing tree. The list defaults to empty. In this repository it contains
+   `source:file-length` because separate edits to one file can each pass the
+   line limit and exceed it when combined. A new failure or an incomplete result
+   refuses the push and names the check. A check that also fails on the
+   candidate's parent is attributed to staging as in the regular gate. Then take
+   the hub's short `staging` lease, confirm the tip, write the landing record
+   and push. If the tip moves or the remote rejects the push, repeat the replay
+   and any overlapping checks on the new candidate, with up to 20 attempts. A
+   conflict exits with code 3 and lists the files.
 5. Tell the hub, record the commits and the files they touch on the ticket with
    the agent's note, close the ticket, and release the ticket tree parked at its
    own `HEAD`, which is what its builds match: the pushed commit exists only in

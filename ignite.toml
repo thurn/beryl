@@ -148,12 +148,14 @@ rules = [
 # 7 passes: each time another landing moved the tip, the landing rebased, rebuilt what had landed
 # and gated again, and none of the 23 passes lost that way found a failure. In `verdict` mode the
 # gate's pass on the change's own base is stored, and the landing rebases onto the tip in git's
-# object database and pushes without checking again. A base more than `max_base_age_hours` old is
-# rebased for real first, so a verdict never rests on code half a day older than the tip.
+# object database. A base more than `max_base_age_hours` old is rebased for real first, so a
+# verdict never rests on code half a day older than the tip.
 # `mode = "strict"` restores checking on the exact tip.
 [land]
   mode = "verdict"
   max_base_age_hours = 12
+  # Separate edits to one file can each pass the line limit and exceed it after replay.
+  recheck_on_overlap = ["source:file-length"]
 
 # Landing by verdict can leave a tip that does not compile: two changes that each build alone.
 # Until it is fixed `green` cannot move and later landings pile onto it, and a fix written by an

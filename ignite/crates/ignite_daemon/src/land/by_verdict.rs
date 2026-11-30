@@ -20,9 +20,10 @@
 //!    and the gate runs again there, where such a check is filed as a regression and left out.
 //!    A ticket that holds checks the hub has switched off skips the lookup, so its gate runs
 //!    them (see [`crate::claim::off_checks`]).
-//! 4. Rebases the change onto the tip in git's object database ([`Git::replay`]), takes the
-//!    lease, and pushes the rebased commit. When the tip moves, or the remote rejects the push,
-//!    it rebases again in the object database and runs nothing. A conflict exits with code 3.
+//! 4. Rebases the change onto the tip in git's object database ([`Git::replay`]). If the ticket
+//!    and the commits since its gated base change a common path, runs `recheck_on_overlap` on
+//!    the replayed commit. Then takes the lease and pushes. When the tip moves or the remote
+//!    rejects the push, it starts again with the new tip. A conflict exits with code 3.
 //! 5. Tells the hub and releases the ticket tree parked at its own `HEAD`, which is what its
 //!    builds match: the pushed commit exists only in the object database.
 //!
@@ -37,6 +38,7 @@
 //! source with files outside the `[express] paths` is refused, by `ignite land` and by
 //! `ignite check` ([`refuse_mixed`]), so that every change to Ignite stays an express landing.
 
+use std::collections::HashSet;
 use std::path::Path;
 
 use serde_json::json;
@@ -66,8 +68,10 @@ use crate::server::{Context, error_reply};
 use crate::steps;
 use crate::update::scope::{Source, checks_dir, ignite_change};
 
-/// The passes after which a landing by verdict gives up. A pass runs nothing, so it may lose
-/// the race for the tip more often than a strict landing before giving up.
+mod recheck;
+
+/// The passes after which a landing by verdict gives up. Most passes reuse the gate, so a
+/// verdict landing can retry more often than a strict landing before giving up.
 const MAX_PASSES: u32 = 20;
 
 /// The ticket's metadata key that a tip round sets when it reverts the ticket's landing.
@@ -263,7 +267,17 @@ impl Landing {
             if at.head == at.onto {
                 return Err(nothing_to_land(&staging));
             }
+            changed = ctx.git.changed(&at.onto, &at.head).map_err(io)?;
         }
+
+        let options = RunOptions {
+            verb: "land".to_owned(),
+            class: Class::Land,
+            rerun: false,
+            ticket: Some(ticket.clone()),
+            session: Some(session.clone()),
+            reserve: None,
+        };
 
         // Step 3: the verdict for the tree as it is now, or the gate run in it. When every
         // failure fails at a base older than the tip as well, the ticket tree is rebased onto
@@ -294,14 +308,6 @@ impl Landing {
             let tree = GateTree {
                 tree: held.tree.clone(),
                 path: held.path.clone(),
-            };
-            let options = RunOptions {
-                verb: "land".to_owned(),
-                class: Class::Land,
-                rerun: false,
-                ticket: Some(ticket.clone()),
-                session: Some(session.clone()),
-                reserve: None,
             };
             let carried = match &last_passed {
                 Some(earlier) => earlier.carried(ctx, &at.head, &changed).map_err(io)?,
@@ -381,7 +387,13 @@ impl Landing {
         };
 
         let switch_on = off.switch_on(&ticket)?;
-        // Step 4: rebase in the object database, take the lease, push; again when the tip moves.
+        let replay_checks = &ctx.config.land.recheck_on_overlap;
+        let ticket_paths: HashSet<&str> = if replay_checks.is_empty() {
+            HashSet::new()
+        } else {
+            changed.iter().map(String::as_str).collect()
+        };
+        // Step 4: replay, check overlapping edits, then take the lease and push.
         let mut passes = 0;
         let mut last_cause = String::new();
         loop {
@@ -419,6 +431,30 @@ impl Landing {
             if steps::stop_requested() {
                 return Err(stopped());
             }
+            let mut replay_lines = Vec::new();
+            if at.onto != onto
+                && !ticket_paths.is_empty()
+                && ctx
+                    .git
+                    .changed(&at.onto, &onto)
+                    .map_err(io)?
+                    .iter()
+                    .any(|path| ticket_paths.contains(path.as_str()))
+            {
+                let candidate = Rebased {
+                    onto: onto.clone(),
+                    head: replayed.clone(),
+                    landed_since,
+                };
+                match self.check_replay(ctx, &holder, &candidate, &options, &switch_on)? {
+                    recheck::Checked::Ready(lines) => replay_lines = lines,
+                    recheck::Checked::Moved(now) => {
+                        last_cause =
+                            format!("the tip moved from {} to {}", short(&tip), short(&now));
+                        continue;
+                    }
+                }
+            }
             let lease: HeldLease = self.acquire(ctx, &holder, &ticket).map_err(io)?;
             if !lease.still_held() {
                 last_cause = format!("the {staging} lease was lost to another landing");
@@ -446,8 +482,8 @@ impl Landing {
                     .map_err(io)?,
                 files,
                 note: note.clone(),
-                // The gate passed on `at.onto`; a replay onto a newer tip pushes a combination
-                // with the commits since then that no gate ran, which a tip round may revert
+                // The full gate passed on `at.onto`. A tip round may revert the combination
+                // with newer commits for a check that was not run on the replay
                 // (`[revert] replayed`).
                 gated_base: (at.onto != onto).then(|| at.onto.clone()),
             };
@@ -510,6 +546,7 @@ impl Landing {
                     short(&at.onto)
                 ),
             ));
+            lines.extend(replay_lines);
             if let Some(formatted) = &formatted {
                 lines.extend(formatted.line());
                 lines.extend(formatted.warnings());

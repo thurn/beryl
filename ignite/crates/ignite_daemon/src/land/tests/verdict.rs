@@ -1,5 +1,5 @@
 //! Landing by verdict (`[land] mode = "verdict"`): a gate that passed for the same files on the
-//! same base lands the change without checking again, however often the tip moves.
+//! same base is reused, with selected checks run again on overlapping replays.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -21,6 +21,8 @@ use super::{World, ticket_titled, world, world_with_checks};
 use crate::land::attribution::AttributionVerb;
 use crate::land::records::RecordState;
 use crate::server::Verb;
+
+mod recheck;
 
 const TREE: &str = "/ignite-test-trees/tree-01";
 

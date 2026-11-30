@@ -171,12 +171,8 @@ impl Landing {
             short(onto)
         ));
         let holder = format!("{}:base", pass.holder);
-        let free = self.trees.lease_landing(&holder, onto);
-        if let Ok(Some(tree)) = free {
-            let compared = self.gate.run_checks(ctx, &tree, checks, pass.options);
-            if let Err(error) = self.trees.release_landing(&tree.tree, Some(onto)) {
-                eprintln!("ignite: landing tree {} not freed: {error}", tree.tree);
-            }
+        if let Ok(compared) = self.checks_in_landing_tree(ctx, &holder, onto, checks, pass.options)
+        {
             return Ok(compared);
         }
         if !pass.borrowable {
@@ -202,6 +198,26 @@ impl Landing {
                 pass.tree.tree
             )),
         }
+    }
+
+    /// Runs the selected checks at `commit` in a landing tree and frees the tree afterward.
+    pub(super) fn checks_in_landing_tree(
+        &self,
+        ctx: &Context,
+        holder: &str,
+        commit: &Commit,
+        checks: &[CheckName],
+        options: &RunOptions,
+    ) -> Result<Vec<CheckVerdict>, Error> {
+        let tree = self
+            .trees
+            .lease_landing(holder, commit)?
+            .ok_or_else(|| Error::Conflict("no landing tree is free".to_owned()))?;
+        let verdicts = self.gate.run_checks(ctx, &tree, checks, options);
+        if let Err(error) = self.trees.release_landing(&tree.tree, Some(commit)) {
+            eprintln!("ignite: landing tree {} not freed: {error}", tree.tree);
+        }
+        Ok(verdicts)
     }
 }
 
@@ -262,7 +278,7 @@ fn verified_ancestor(ctx: &Context, tip: &Commit) -> Result<Commit, Error> {
     Ok(verified)
 }
 
-enum ConfirmError {
+pub(super) enum ConfirmError {
     Moved(Commit),
     TipError(Error),
 }
@@ -270,7 +286,7 @@ enum ConfirmError {
 /// Checks whether staging advanced in a way that could have fixed a confirmed failure, and
 /// otherwise files each confirmed failure with the hub. Records successful filings in
 /// `excused` and returns the errors for the rest.
-fn file_confirmed_failures(
+pub(super) fn file_confirmed_failures(
     ctx: &Context,
     onto: &Commit,
     confirmed: &[&CheckVerdict],

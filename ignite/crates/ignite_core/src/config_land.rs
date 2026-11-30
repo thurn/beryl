@@ -5,6 +5,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::ids::CheckName;
+
 /// How `ignite land` lands a change that touches none of Ignite's own source.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -13,13 +15,13 @@ pub enum LandMode {
     #[default]
     Strict,
     /// Land by a verdict: a gate that passed for the same files on the same base. The commits
-    /// are rebased onto the tip in git's object database and pushed without checking again,
-    /// unless the rebase conflicts or the base is older than `max_base_age_hours`.
+    /// are rebased onto the tip in git's object database. An overlapping replay runs the
+    /// checks in `recheck_on_overlap` before pushing.
     Verdict,
 }
 
 /// `[land]`.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Land {
     #[serde(default)]
     pub mode: LandMode,
@@ -27,6 +29,10 @@ pub struct Land {
     /// checked again before the change lands.
     #[serde(default = "default_max_base_age_hours")]
     pub max_base_age_hours: f64,
+    /// Checks to run on the replayed commit when the ticket and the commits since its
+    /// gated base change a common path.
+    #[serde(default)]
+    pub recheck_on_overlap: Vec<CheckName>,
 }
 
 impl Default for Land {
@@ -34,6 +40,7 @@ impl Default for Land {
         Self {
             mode: LandMode::default(),
             max_base_age_hours: default_max_base_age_hours(),
+            recheck_on_overlap: Vec::new(),
         }
     }
 }
@@ -88,6 +95,7 @@ threshold = 0.004
         assert!(unknown.is_empty(), "{unknown:?}");
         assert_eq!(config.land.mode, super::LandMode::Strict);
         assert!((config.land.max_base_age_hours - 12.0).abs() < f64::EPSILON);
+        assert!(config.land.recheck_on_overlap.is_empty());
         assert!(!config.revert.broken_build);
         assert_eq!(config.repository.green, None);
     }
@@ -97,13 +105,17 @@ threshold = 0.004
         let text = MINIMAL.replace(
             "checks = \"checks\"",
             "checks = \"checks\"\ngreen = \"green\"",
-        ) + "\n[land]\nmode = \"verdict\"\nmax_base_age_hours = 6\n\n\
+        ) + "\n[land]\nmode = \"verdict\"\nmax_base_age_hours = 6\nrecheck_on_overlap = [\"lint:size\"]\n\n\
              [revert]\nbroken_build = true\n";
         let (config, unknown) = Config::parse_with_unknown("ignite.toml", &text).unwrap();
         assert!(unknown.is_empty(), "{unknown:?}");
         assert_eq!(config.repository.green.as_deref(), Some("green"));
         assert_eq!(config.land.mode, super::LandMode::Verdict);
         assert!((config.land.max_base_age_hours - 6.0).abs() < f64::EPSILON);
+        assert_eq!(
+            config.land.recheck_on_overlap,
+            ["lint:size".parse().unwrap()]
+        );
         assert!(config.revert.broken_build);
     }
 

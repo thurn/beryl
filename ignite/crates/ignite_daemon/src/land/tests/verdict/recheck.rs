@@ -1,0 +1,254 @@
+//! The selected checks on verdict replays that combine edits to the same path.
+
+use std::path::PathBuf;
+use std::sync::atomic::Ordering;
+
+use ignite_core::protocol::client::Exit;
+use ignite_core::protocol::{Class, Outcome};
+use ignite_core::traits::Hub;
+
+use super::super::fakes::edits;
+use super::{World, base_of, checked_out, in_verdict_mode, store_verdict, world};
+use crate::checks::RunOptions;
+use crate::land::env::{GateTree, LandGate};
+
+const OTHER_EDIT: &str = "top\nseparator\nextra bottom\nbottom\n";
+const BOTH_EDITS: &str = "top\nextra top\nseparator\nextra bottom\nbottom\n";
+
+fn recheck_world(check: &str) -> World {
+    let mut world = in_verdict_mode(world());
+    world.ctx.config.land.recheck_on_overlap = vec![check.parse().unwrap()];
+    world
+}
+
+fn hold_one_edit(world: &World) {
+    world.hold(
+        "tree-01",
+        "t.1",
+        "local_a",
+        &[("a.txt", "top\nextra top\nseparator\nbottom\n")],
+    );
+    store_verdict(world, &world.git.tip_now());
+}
+
+fn overlapping_replay(check: &str) -> World {
+    let world = recheck_world(check);
+    world
+        .git
+        .land_other(&[("a.txt", "top\nseparator\nbottom\n")]);
+    hold_one_edit(&world);
+    world.git.land_other(&[("a.txt", OTHER_EDIT)]);
+    queue_merged_file(&world);
+    world
+}
+
+fn queue_merged_file(world: &World) {
+    world
+        .git
+        .repo
+        .lock()
+        .unwrap()
+        .replay_merges
+        .push_back(edits(&[("a.txt", BOTH_EDITS)]));
+}
+
+#[test]
+fn separately_passing_edits_that_fail_after_replay_leave_staging_alone() {
+    let world = overlapping_replay("unit:a");
+    world
+        .gate
+        .broken_by
+        .lock()
+        .unwrap()
+        .push(("unit:a", "a.txt", BOTH_EDITS));
+    let tip = world.git.tip_now();
+    let head = checked_out(&world);
+    let tree = GateTree {
+        tree: "probe".parse().unwrap(),
+        path: PathBuf::from("/ignite-test-trees/probe"),
+    };
+    let options = RunOptions {
+        verb: "test".to_owned(),
+        class: Class::Land,
+        rerun: false,
+        ticket: None,
+        session: None,
+        reserve: None,
+    };
+    for commit in [&head, &tip] {
+        world.git.check_out(&tree.path, commit);
+        let checked = world.gate.run_checks(
+            &world.ctx,
+            &tree,
+            &world.ctx.config.land.recheck_on_overlap,
+            &options,
+        );
+        assert_eq!(checked[0].outcome, Outcome::Pass);
+    }
+
+    let reply = world.land_as("tree-01", "local_a");
+
+    assert_eq!(reply.exit, Exit::CheckFailed, "{}", reply.text);
+    assert_eq!(reply.json.unwrap()["failures"][0]["check"], "unit:a");
+    assert!(reply.text.contains("passes on staging"), "{}", reply.text);
+    assert_eq!(world.git.tip_now(), tip);
+    assert_eq!(checked_out(&world), head);
+    assert!(world.git.pushes().is_empty());
+    assert!(world.landings().is_empty());
+    assert!(world.landing.records.all().unwrap().is_empty());
+    assert!(world.hub.hub.regressions().is_empty());
+}
+
+#[test]
+fn a_passing_overlapping_replay_pushes_the_commit_checked_in_the_landing_tree() {
+    let world = overlapping_replay("unit:a");
+    let head = checked_out(&world);
+
+    let reply = world.land_as("tree-01", "local_a");
+
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    assert!(reply.text.contains("unit:a passed"), "{}", reply.text);
+    let runs = world.gate.checks_runs.lock().unwrap();
+    assert_eq!(runs.len(), 1);
+    assert_eq!(runs[0].1, ["unit:a"]);
+    let pushes = world.git.pushes();
+    assert_eq!(
+        world.git.repo.lock().unwrap().checked_out[&runs[0].0],
+        pushes[0].1
+    );
+    assert_eq!(checked_out(&world), head);
+}
+
+#[test]
+fn a_configured_check_is_skipped_on_the_gated_base_and_on_disjoint_replays() {
+    for disjoint in [false, true] {
+        let world = recheck_world("unit:a");
+        hold_one_edit(&world);
+        if disjoint {
+            world.git.land_other(&[("c.txt", "other")]);
+        }
+
+        let reply = world.land_as("tree-01", "local_a");
+
+        assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+        assert!(world.gate.checks_runs.lock().unwrap().is_empty());
+        assert!(world.trees.leased.lock().unwrap().is_empty());
+        assert_eq!(world.git.pushes().len(), 1);
+    }
+}
+
+#[test]
+fn a_rejected_push_checks_the_replacement_overlapping_replay() {
+    let world = overlapping_replay("unit:both");
+    queue_merged_file(&world);
+    world
+        .git
+        .landed_before_push
+        .lock()
+        .unwrap()
+        .push_back(vec![("b.txt", "new input")]);
+
+    let reply = world.land_as("tree-01", "local_a");
+
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    assert_eq!(reply.json.unwrap()["passes"], 2);
+    let runs = world.gate.checks_runs.lock().unwrap();
+    assert_eq!(runs.len(), 2);
+    assert!(runs.iter().all(|(_, checks)| checks == &["unit:both"]));
+    let pushes = world.git.pushes();
+    assert_eq!(pushes.len(), 1);
+    assert_eq!(
+        world.git.repo.lock().unwrap().checked_out[&runs[1].0],
+        pushes[0].1
+    );
+}
+
+#[test]
+fn a_missing_replay_result_refuses_the_push_and_names_the_check() {
+    let world = overlapping_replay("unit:missing");
+    let tip = world.git.tip_now();
+
+    let reply = world.land_as("tree-01", "local_a");
+
+    assert_eq!(reply.exit, Exit::CheckFailed, "{}", reply.text);
+    let failures = &reply.json.as_ref().unwrap()["failures"];
+    assert_eq!(failures[0]["check"], "unit:missing");
+    assert_eq!(failures[0]["outcome"], "incomplete");
+    assert_eq!(world.git.tip_now(), tip);
+    assert!(world.git.pushes().is_empty());
+}
+
+#[test]
+fn a_replay_check_that_already_fails_on_staging_is_filed_against_its_parent() {
+    let world = overlapping_replay("unit:a");
+    world.gate.broken_by.lock().unwrap().extend([
+        ("unit:a", "a.txt", BOTH_EDITS),
+        ("unit:a", "a.txt", OTHER_EDIT),
+    ]);
+    let tip = world.git.tip_now();
+
+    let reply = world.land_as("tree-01", "local_a");
+
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    assert!(
+        reply.text.contains("unit:a already fails on staging"),
+        "{}",
+        reply.text
+    );
+    let reports = world.hub.hub.regressions();
+    assert_eq!(reports.len(), 1);
+    assert_eq!(reports[0].first_bad, tip);
+    assert_eq!(world.git.pushes().len(), 1);
+}
+
+#[test]
+fn a_failed_regression_filing_on_replay_reports_the_hub_error_and_can_be_retried() {
+    let world = overlapping_replay("unit:a");
+    world.enable_regression_routes();
+    let verified = base_of(&world);
+    world
+        .git
+        .repo
+        .lock()
+        .unwrap()
+        .other_tips
+        .insert("master".to_owned(), verified);
+    world.gate.broken_by.lock().unwrap().extend([
+        ("unit:a", "a.txt", BOTH_EDITS),
+        ("unit:a", "a.txt", OTHER_EDIT),
+    ]);
+    let tip = world.git.tip_now();
+    world
+        .hub
+        .landing_regression_down
+        .store(true, Ordering::SeqCst);
+
+    let reply = world.land_as("tree-01", "local_a");
+
+    assert_eq!(reply.exit, Exit::CheckFailed, "{}", reply.text);
+    assert!(reply.text.contains("unit:a"), "{}", reply.text);
+    assert!(
+        reply.text.contains("regression write timed out"),
+        "{}",
+        reply.text
+    );
+    assert!(
+        reply.text.contains("retry filing the staging regressions"),
+        "{}",
+        reply.text
+    );
+    assert!(world.git.pushes().is_empty());
+    assert_eq!(world.git.tip_now(), tip);
+
+    world
+        .hub
+        .landing_regression_down
+        .store(false, Ordering::SeqCst);
+    queue_merged_file(&world);
+    let retried = world.land_as("tree-01", "local_a");
+
+    assert_eq!(retried.exit, Exit::Success, "{}", retried.text);
+    let filed = world.hub.next_landing_attribution().unwrap().unwrap();
+    assert_eq!(filed.baseline.report.first_bad, tip);
+    assert_eq!(world.git.pushes().len(), 1);
+}
