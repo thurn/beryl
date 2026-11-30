@@ -7,8 +7,8 @@ use beryl_cards::{CARDS, names};
 use beryl_engine::card::{Part, Place, Purpose, Shape};
 use beryl_engine::layout::Queue;
 use beryl_engine::{
-    Bitboard, Candidates, Decision, DecisionKind, GameTable, Layout, Opt, Scratch, Seat, State, Zone,
-    ZoneKey, view,
+    Bitboard, Candidates, Decision, DecisionKind, GameTable, Layout, Opt, Scratch, Seat, State,
+    Zone, ZoneKey, view,
 };
 use beryl_scenario::prelude::{ME, P0, P1, Resolve, THEM, TurnStep, advance_to, stack};
 use beryl_scenario::{Action, DecisionVisitor, Pick, Scenario, visit_with_layout};
@@ -119,7 +119,8 @@ impl DecisionVisitor for CheckPrompt<'_> {
         // A card drawn after a yes/no can itself be discarded. The discard choice must wait
         // until that card is in the hand, so the questions cannot be folded into one.
         let drew_before_discard = d.prompt.purpose == Purpose::Discard
-            && previous_hand.is_some_and(|(player, count)| player == d.player && hand_count > count);
+            && previous_hand
+                .is_some_and(|(player, count)| player == d.player && hand_count > count);
         // UI Conventions, exception 3 ("No question before a choice"): a standalone yes/no
         // ("may") must not be followed directly by a choice that the same ability makes
         // (`Search` is excluded here because declining to search skips the shuffle).
