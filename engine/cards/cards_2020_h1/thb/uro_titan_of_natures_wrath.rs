@@ -26,8 +26,10 @@ const EFFECT: Effect = sequence(&[
 
 pub static CARD: CardDef = Printed::UroTitanOfNaturesWrath
     .abilities(&[
-        when_enters(&sacrifice(this()))
-            .only_if(&Condition::Not(&Condition::Paid(CastingKind::Escape))),
+        when_enters(&if_then(
+            Condition::Not(&Condition::Paid(CastingKind::Escape)),
+            &sacrifice(this()),
+        )),
         when_enters(&EFFECT),
         whenever_attacks(&EFFECT).in_paragraph_before(),
         Ability::escape(),
@@ -57,7 +59,7 @@ pub mod scenarios {
             .library(P0, &[Card::Plains, Card::Island])
             .actions(&[
                 Action::Cast { player: P0, card: URO, face: FaceIx::FRONT, costs: Castings::only(0) },
-                ME.picks(Prop::Artifact), Resolve, Resolve, ME.yes(),
+                ME.picks(Prop::Artifact), Resolve, Action::order_trigger(P0, URO, 0), Resolve, ME.yes(), Resolve,
                 ME.life(23), ME.controls(URO, 1), ME.has_cards(Zone::Exile, 5),
             ]),
     ];
