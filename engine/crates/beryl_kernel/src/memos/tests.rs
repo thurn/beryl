@@ -65,7 +65,7 @@ fn derive<L: Layout>(t: &GameTable, s: &mut State<L>) {
         Default::default(),
         crate::static_ability::Inputs::NONE,
         false,
-        false,
+        crate::derive::ManaChanges::default(),
     );
 }
 

@@ -21,6 +21,7 @@ mod block_list;
 mod grants;
 pub use ability_mask::AbilityMask;
 pub use block_list::{BlockList, SlotSet};
+pub(crate) use grants::Grants;
 pub use grants::{GrantRef, GrantRow, GrantSource};
 
 /// A status an object keeps in its [`ObjectFlags`]. Each variant's value is its bit.

@@ -303,8 +303,8 @@ impl<L: Layout> State<L> {
             ),
             (
                 "the effects that grant abilities",
-                grants.len(),
-                capacity(|s: &State<M>| &s.grants),
+                grants.rows.len(),
+                capacity(|s: &State<M>| &s.grants.rows),
             ),
         ];
         for (list, len, capacity) in lists {

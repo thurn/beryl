@@ -75,7 +75,7 @@ impl<L: Layout> State<L> {
     /// Each row of the table of grants names an ability its card grants, and each
     /// permanent's mask of granted abilities names only rows the table has.
     fn check_grants(&self, t: &GameTable) -> Result<(), Violation> {
-        let rows = self.grants.as_slice();
+        let rows = self.grant_rows();
         for row in rows {
             check(row.card.index() < t.len(), "a grant of no such card", None)?;
             if row.is_lent() {

@@ -22,7 +22,7 @@ pub(crate) use entering::{entered, lost_entering};
 pub(crate) use together::order_may_matter;
 
 use beryl_card::MODIFY_PARTS;
-use beryl_kernel::derive::Rederive;
+use beryl_kernel::derive::{ManaChanges, Rederive};
 
 use crate::bitboard::Bitboard;
 use crate::card::{Ability, AbilityIx, Colors, FaceIx, Layer, LayerSpec, Objects, Words};
@@ -344,7 +344,8 @@ fn recompute<L: Layout>(s: &mut State<L>, t: &GameTable, trials: &mut u64) -> Re
     } else {
         Inputs::NONE
     };
-    let mana_changed = land_types || (t.can(Capability::GrantsMana) && s.has_granted_mana(t));
+    let granted_mana = t.can(Capability::GrantsMana) && s.summarize_granted_mana(t);
+    let mana_changed = ManaChanges::new(removed || land_types, granted_mana);
     s.finish(listening, replacing, rules, inputs, removed, mana_changed);
     listed
 }

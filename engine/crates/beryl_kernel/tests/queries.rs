@@ -201,7 +201,7 @@ fn derive(t: &GameTable, s: &mut State, boost: i8) {
         Default::default(),
         beryl_kernel::static_ability::Inputs::NONE,
         false,
-        false,
+        beryl_kernel::derive::ManaChanges::default(),
     );
 }
 

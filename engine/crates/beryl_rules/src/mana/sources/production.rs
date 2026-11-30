@@ -48,7 +48,7 @@ pub(in crate::mana) fn source_unless_changed<L: Layout>(
     // mana: they must say what reading it would. One that lost an ability, or whose land
     // types an effect changed, is read ability by ability (see CR 613.1f, see CR 305.7), as is a
     // merged permanent, which has the abilities of the cards under it too (see CR 702.140e).
-    let card_mana = || s.makes_card_mana(t, slot);
+    let card_mana = || s.makes_card_mana_with(slot, d);
     debug_assert!(
         mana != ManaFace::Not
             || !card_mana()
@@ -68,6 +68,15 @@ pub(in crate::mana) fn source_unless_changed<L: Layout>(
     }
     if changes_mana() {
         return None;
+    }
+    if mana == ManaFace::Not
+        && !t.can_either(Capability::PricedMana, Capability::ManaChanges)
+        && !merged(s, t, slot)
+        && let Some(kinds) = s.fixed_mana_granted(d)
+    {
+        let plain = Some((kinds, 1, has_other_ability(face()), false));
+        debug_assert_eq!(plain, read_source(s, t, player, slot, face(), mana));
+        return plain;
     }
     if let ManaFace::Plain {
         kinds,
@@ -194,7 +203,7 @@ fn read_source<L: Layout>(
     );
     // A merged permanent's other cards may have other abilities: it is a class of its own.
     let face_other = facts.other().unwrap_or_else(|| has_other_ability(face));
-    let other = face_other || (!s.makes_card_mana(t, slot) && merged(s, t, slot));
+    let other = face_other || merged(s, t, slot);
     Some((kinds, amount, conditional || other, false))
 }
 

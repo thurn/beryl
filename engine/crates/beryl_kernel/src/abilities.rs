@@ -114,15 +114,10 @@ impl<L: Layout> State<L> {
         self.granted_to(slot).has_row(row_ix)
             && self
                 .grants
+                .rows
                 .as_slice()
                 .get(row_ix)
                 .is_some_and(|r| r.is_lent())
-    }
-
-    /// Whether the object in `slot` has any row in the table of grants (granted or lent).
-    #[inline]
-    pub fn has_any_grant(&self, slot: L::Slot) -> bool {
-        !self.granted_to(slot).is_empty()
     }
 
     /// The card, face, ability index and ability that `ability`, an ability lent to the
@@ -141,7 +136,7 @@ impl<L: Layout> State<L> {
         if !self.granted_to(slot).has_row(row_ix) {
             return None;
         }
-        let grant_row = *self.grants.as_slice().get(row_ix)?;
+        let grant_row = *self.grant_rows().get(row_ix)?;
         lent_in_row(self, t, grant_row, k)
     }
 
@@ -212,12 +207,13 @@ impl<L: Layout> State<L> {
 
     /// The rows of the table of grants that grant the object in `slot` an ability, row `k`
     /// in bit `k`: none off the battlefield.
-    fn granted_to(&self, slot: L::Slot) -> L::AbilityMask {
-        if self.object(slot).on_battlefield() {
-            self.derived(slot).granted
-        } else {
-            L::AbilityMask::default()
-        }
+    #[inline]
+    pub fn granted_to(&self, slot: L::Slot) -> L::AbilityMask {
+        self.battlefield_position(slot)
+            .map_or_else(L::AbilityMask::default, |i| {
+                debug_assert!(!self.flags.derived_dirty, "derived read while dirty");
+                self.derived[i].granted
+            })
     }
 
     /// The effects in effect that grant an ability, in the order their layer 6 changes
@@ -225,7 +221,7 @@ impl<L: Layout> State<L> {
     /// whose [`crate::object::Derived::granted`] has bit `k`.
     #[inline]
     pub fn grant_rows(&self) -> &[GrantRow<L>] {
-        self.grants.as_slice()
+        self.grants.rows.as_slice()
     }
 
     /// The row of the table of grants that the object in `slot`'s `k`th granted ability
@@ -234,7 +230,7 @@ impl<L: Layout> State<L> {
     #[inline]
     pub fn granted_row(&self, slot: L::Slot, k: u8) -> Option<(usize, GrantRow<L>)> {
         let mut bits = self.granted_to(slot);
-        let rows = self.grants.as_slice();
+        let rows = self.grant_rows();
         let mut left = k;
         while !bits.is_empty() {
             let row = bits.lowest();
@@ -248,6 +244,31 @@ impl<L: Layout> State<L> {
             left -= 1;
         }
         None
+    }
+
+    /// Whether the `k`th grant of this object is the first from that card and grant index
+    /// with the same wording. An activation picker can offer that instance for all of them.
+    pub fn first_grant_instance(&self, slot: L::Slot, k: u8) -> bool {
+        self.granted_row(slot, k)
+            .is_some_and(|(at, _)| self.first_grant_at(at, self.granted_to(slot)))
+    }
+
+    /// Whether a grant is the first of its card, grant index and wording among the
+    /// selected rows. Only rows before `at` can duplicate it.
+    pub fn first_grant_at(&self, at: usize, selected: L::AbilityMask) -> bool {
+        let rows = self.grant_rows();
+        let grant = rows[at];
+        let mut earlier = L::AbilityMask::from_bits(selected.bits() & ((1 << at) - 1));
+        while !earlier.is_empty() {
+            let previous = rows[earlier.lowest()];
+            earlier = earlier.without_lowest();
+            if previous.as_grant_ref() == Some(grant.grant_ref())
+                && self.grant_words(previous) == self.grant_words(grant)
+            {
+                return false;
+            }
+        }
+        true
     }
 
     /// The ability the object in `slot`'s `k`th granted ability ([`ObjectAbility::Granted`])
@@ -471,21 +492,35 @@ impl<L: Layout> Abilities<'_, L> {
     /// in `granted` ([`Self::next_lent`]).
     #[inline(never)]
     fn next_granted(&mut self) -> Option<(ObjectAbility, &'static Ability)> {
-        let rows = self.state.grants.as_slice();
-        let mut scan = self.granted;
+        let row = self.state.grant_rows()[self.granted.lowest()];
+        if let Some(ability) = row.ability(self.table) {
+            self.granted = self.granted.without_lowest();
+            return Some(self.number_grant(ability));
+        }
+        self.next_grant_past_lent()
+    }
+
+    /// Assigns the ordinal among normal grants, counting each instance.
+    #[inline]
+    fn number_grant(&mut self, ability: &'static Ability) -> (ObjectAbility, &'static Ability) {
+        let k = self.next_grant;
+        self.next_grant += 1;
+        (ObjectAbility::Granted(k), ability)
+    }
+
+    /// Keeps the leading lent rows for later while looking for the next normal grant.
+    #[cold]
+    #[inline(never)]
+    fn next_grant_past_lent(&mut self) -> Option<(ObjectAbility, &'static Ability)> {
+        let rows = self.state.grant_rows();
+        let mut scan = self.granted.without_lowest();
         while !scan.is_empty() {
             let row = scan.lowest();
             scan = scan.without_lowest();
-            let grant = rows[row];
-            if grant.is_lent() {
-                continue;
+            if let Some(ability) = rows[row].ability(self.table) {
+                self.granted = self.granted.without_row(row);
+                return Some(self.number_grant(ability));
             }
-            self.granted = self.granted.without_row(row);
-            let k = self.next_grant;
-            self.next_grant += 1;
-            // A granted ability is printed on its granting card's front face (§9).
-            let ability = &self.table.def(grant.card).front().grants[grant.grant.index()];
-            return Some((ObjectAbility::Granted(k), ability));
         }
         self.next_lent()
     }
@@ -494,7 +529,7 @@ impl<L: Layout> Abilities<'_, L> {
     /// only a game with a lending card comes here.
     #[inline(never)]
     fn next_lent(&mut self) -> Option<(ObjectAbility, &'static Ability)> {
-        let rows = self.state.grants.as_slice();
+        let rows = self.state.grant_rows();
         while !self.granted.is_empty() {
             let row = self.granted.lowest();
             let k = self.next_lent;

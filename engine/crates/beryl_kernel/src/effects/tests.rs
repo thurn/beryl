@@ -494,7 +494,7 @@ fn derive_alike(s: &mut State) {
         Default::default(),
         crate::static_ability::Inputs::NONE,
         false,
-        false,
+        crate::derive::ManaChanges::default(),
     );
 }
 

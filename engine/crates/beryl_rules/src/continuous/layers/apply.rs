@@ -364,15 +364,69 @@ impl<L: Layout> SoFar<'_, '_, L> {
         passes(self.s, self.t, filter, i, self.by)
     }
 
-    /// The permanents that pass `filter`.
+    /// The permanents that pass `filter`. Resolve a subtype word once for the whole
+    /// battlefield so each permanent only tests its subtype bits.
     fn select(&self, filter: Filter) -> Bitboard<L::Slot> {
-        let mut members = Bitboard::EMPTY;
-        for i in 0..self.s.battlefield().len() {
-            if self.passes_at(filter, i) {
-                members.insert(self.s.battlefield()[i]);
+        match filter {
+            Filter::SubtypeWord(word) => {
+                let has = self.t.subtypes().has(word.read(&self.by.words));
+                self.select_rows(|row| has.of(row.subtypes))
             }
+            Filter::Types(types) => self.select_rows(|row| row.types.intersects(types)),
+            Filter::All(
+                [Filter::Types(types), Filter::SubtypeWord(word)]
+                | [Filter::SubtypeWord(word), Filter::Types(types)],
+            ) => {
+                let has = self.t.subtypes().has(word.read(&self.by.words));
+                self.select_rows(|row| row.types.intersects(*types) && has.of(row.subtypes))
+            }
+            Filter::All(filters) => match filters.split_first() {
+                Some((&first, rest)) => rest.iter().fold(self.select(first), |members, &f| {
+                    if members.is_empty() {
+                        members
+                    } else {
+                        members & self.select(f)
+                    }
+                }),
+                None => self.select_rows(|_| true),
+            },
+            Filter::Any
+            | Filter::Keywords(_)
+            | Filter::Supertypes(_)
+            | Filter::ColorWords(_)
+            | Filter::Whose(_)
+            | Filter::Owned(_)
+            | Filter::Tapped
+            | Filter::AttackedThisTurn
+            | Filter::WithCounter(_)
+            | Filter::Token
+            | Filter::Named(_)
+            | Filter::ManaValueAtMost(_)
+            | Filter::PowerAtMost(_)
+            | Filter::ManaValueAtMostX
+            | Filter::ManaValueAtMostPower
+            | Filter::Not(_)
+            | Filter::AnyOf(_)
+            | Filter::InZone(_)
+            | Filter::Attacking => self
+                .s
+                .battlefield()
+                .iter()
+                .copied()
+                .enumerate()
+                .filter_map(|(i, slot)| self.passes_at(filter, i).then_some(slot))
+                .collect(),
         }
-        members
+    }
+
+    fn select_rows(&self, matches: impl Fn(&Derived<L>) -> bool) -> Bitboard<L::Slot> {
+        self.s
+            .battlefield()
+            .iter()
+            .copied()
+            .zip(self.s.rows())
+            .filter_map(|(slot, row)| matches(row).then_some(slot))
+            .collect()
     }
 }
 

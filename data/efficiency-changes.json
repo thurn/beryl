@@ -1230,5 +1230,10 @@
     "label": "Ignite lets independent compiled products build in the same tree while their shared command locks protect both from disk cleanup.",
     "metric": "ignite.gate-wait-seconds",
     "expect": "down"
+  },
+  {
+    "label": "The granted-ability benchmark runs fewer instructions because the layers resolve subtype filters once per selection and priority scans use the grants that can affect each choice.",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]

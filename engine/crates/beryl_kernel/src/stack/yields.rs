@@ -28,7 +28,7 @@ impl std::hash::Hash for Flags {
             yielded,
             repeats,
         } = self;
-        (derived_dirty, abilities_lost, mana_changed, face_down).hash(h);
+        (derived_dirty, abilities_lost, mana_changed.any(), face_down).hash(h);
         if yielded.contains(&true) || *repeats {
             (yielded, repeats).hash(h);
         }

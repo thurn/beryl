@@ -9,7 +9,8 @@ use beryl_card::GrantIx;
 
 use super::{AbilityMask, Derived};
 use crate::ids::CardId;
-use crate::layout::{Layout, Small};
+use crate::layout::{Layout, Queue, Small};
+use crate::state::GRANTS;
 
 /// An ability one card grants to other objects: the card's game index and the index into its
 /// front face's [`beryl_card::Face::grants`] (§9).
@@ -123,6 +124,57 @@ pub enum GrantSource<L: Layout = Small> {
     Permanent(L::Slot),
     /// The zero-based index of a resolved effect from [`crate::state::State::layer_effects`].
     Effect(L::Index),
+}
+
+/// The layer results for grants. The masks use the same row numbers as
+/// [`Derived::granted`], so a mana query can skip rows that supply other abilities.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Grants<L: Layout> {
+    pub(crate) rows: L::Queue<GrantRow<L>, GRANTS>,
+    pub(crate) mana: L::AbilityMask,
+    /// The kinds all mana rows produce, when each taps for one mana of the same kinds
+    /// unconditionally. Zero when there is no mana row or when the abilities must be read.
+    pub(crate) fixed_kinds: u8,
+}
+
+impl<L: Layout> Grants<L> {
+    /// Classifies mana grants once after the last layer pass.
+    pub(crate) fn summarize_mana(&mut self, t: &crate::table::GameTable) {
+        use crate::table::{has_dynamic_kinds, is_sacrificed, is_simple};
+
+        let mut rows = 0;
+        let mut common = None;
+        for (i, &row) in self.rows.iter().enumerate() {
+            let kinds = if row.is_lent() {
+                0
+            } else {
+                let a = row.ability(t).expect("a normal grant");
+                if is_simple(a) {
+                    let makes = a.produces();
+                    if a.only_if_you_control().is_none()
+                        && makes.amount == 1
+                        && !has_dynamic_kinds(a)
+                    {
+                        makes.colors
+                    } else {
+                        0
+                    }
+                } else if is_sacrificed(a) {
+                    0
+                } else {
+                    continue;
+                }
+            };
+            rows |= 1 << i;
+            common = Some(match common {
+                None => kinds,
+                Some(previous) if previous == kinds => kinds,
+                Some(_) => 0,
+            });
+        }
+        self.mana = L::AbilityMask::from_bits(rows);
+        self.fixed_kinds = common.unwrap_or(0);
+    }
 }
 
 /// The fields in order, as a derived `Hash` would, but that a permanent granted nothing

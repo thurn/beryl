@@ -165,7 +165,7 @@ pub struct Flags {
     /// result for it ([`State::makes_card_mana`]).
     ///
     /// [CR 305.7]: https://yawgatog.com/resources/magic-rules/#R3057
-    pub(crate) mana_changed: bool,
+    pub(crate) mana_changed: crate::derive::ManaChanges,
     /// Some permanent was face down (see [CR 708.2]) as the layers last applied: without one,
     /// [`State::any_face_down`] answers no with no walk of the battlefield.
     ///
@@ -298,7 +298,7 @@ pub struct State<L: Layout = Small> {
     /// applied, as the layers last applied: one row for each, whose bit the permanents it
     /// grants the ability to have in their [`Derived::granted`]. Stored with the layer
     /// results, and empty in a game with no card that grants an ability.
-    pub(crate) grants: L::Queue<GrantRow<L>, GRANTS>,
+    pub(crate) grants: crate::object::Grants<L>,
     pub(crate) turn_plan: crate::turn::plan::TurnPlan<L>,
     /// Sideboard occurrences that have already entered the game.
     pub(crate) sideboard_taken: crate::sideboard::Taken,
@@ -409,8 +409,8 @@ impl<L: Layout> State<L> {
         derived.hash(h);
         // Empty in a game where nothing grants an ability, which hashes as it did before the
         // table. The masks of the layer results name its rows, so it is hashed with them.
-        if !grants.is_empty() {
-            grants.hash(h);
+        if !grants.rows.is_empty() {
+            grants.rows.hash(h);
         }
         listening.hash(h);
         replacing.hash(h);

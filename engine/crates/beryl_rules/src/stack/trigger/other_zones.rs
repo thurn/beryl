@@ -105,21 +105,27 @@ pub(super) fn match_granted<L: Layout>(
     k: EventKind,
     e: &Event<L>,
 ) -> Result<(), Full> {
+    let mut listening = 0;
+    for (i, row) in s.grant_rows().iter().enumerate() {
+        if !row.is_lent()
+            && t.granted_trigger(row.card, row.grant)
+                .is_some_and(|l| l.kind == k)
+        {
+            listening |= 1 << i;
+        }
+    }
+    if listening == 0 {
+        return Ok(());
+    }
     for i in 0..s.battlefield().len() {
         let slot = s.battlefield()[i];
-        let mut rows = s.derived(slot).granted;
+        let mut rows = L::AbilityMask::from_bits(s.layer_results()[i].granted.bits() & listening);
         while !rows.is_empty() {
             let row = s.grant_rows()[rows.lowest()];
             rows = rows.without_lowest();
-            if row.is_lent() {
-                continue;
-            }
-            let Some(l) = t.granted_trigger(row.card, row.grant) else {
-                continue;
-            };
-            if l.kind != k {
-                continue;
-            }
+            let l = t
+                .granted_trigger(row.card, row.grant)
+                .expect("a listening grant");
             let ability = TriggeredAbility::of(FaceAbility::Grant(row.grant));
             let of = of_permanent(s, slot, row.card, FaceIx::FRONT, ability);
             fire_through(s, t, l.trigger, of, e, Some(s.grant_words(row)))?;

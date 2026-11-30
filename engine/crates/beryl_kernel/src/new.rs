@@ -12,7 +12,7 @@ use crate::fixed::Full;
 use crate::format::{Format, StartingPlayer, ZoneRule};
 use crate::ids::{Seat, SlotId};
 use crate::layout::{Layout, PileCards, Piles, Queue, Table};
-use crate::object::{Derived, Object};
+use crate::object::{Derived, Grants, Object};
 use crate::pending::Pending;
 use crate::player::{ManaPool, MulliganStatus, Player};
 use crate::player_counters::PlayerCounters;
@@ -307,7 +307,7 @@ impl<L: Layout> State<L> {
             counters: CounterTable::empty(),
             player_counters: PlayerCounters::default(),
             elsewhere: Default::default(),
-            grants: Default::default(),
+            grants: Grants::default(),
             sideboard_taken: crate::sideboard::Taken::default(),
             turn_plan: TurnPlan::default(),
             trackers: Trackers::empty(),

@@ -261,47 +261,44 @@ impl<L: Layout> State<L> {
     /// [CR 305.7]: https://yawgatog.com/resources/magic-rules/#R3057
     /// [CR 613.1f]: https://yawgatog.com/resources/magic-rules/#R6131f
     #[inline]
-    pub fn makes_card_mana(&self, t: &crate::table::GameTable, slot: L::Slot) -> bool {
-        !self.flags.mana_changed || self.keeps_card_mana(t, slot)
+    pub fn makes_card_mana(&self, _: &crate::table::GameTable, slot: L::Slot) -> bool {
+        !self.flags.mana_changed.any()
+            || self
+                .battlefield_position(slot)
+                .is_none_or(|i| self.makes_card_mana_with(slot, &self.derived[i]))
     }
 
-    /// [`State::makes_card_mana`] when some effect changed abilities, land types, or granted a
-    /// mana ability, or a merged permanent is on the battlefield. Out of line: most games
-    /// never come here.
+    /// [`State::makes_card_mana`] when a source scan already has the layer result for `slot`.
+    #[inline]
+    pub fn makes_card_mana_with(&self, slot: L::Slot, d: &crate::object::Derived<L>) -> bool {
+        debug_assert!(!self.flags.derived_dirty, "derived read while dirty");
+        !self.flags.mana_changed.any()
+            || (d.granted.bits() & self.grants.mana.bits() == 0
+                && (!self.flags.mana_changed.printed() || self.keeps_printed_mana(slot, d)))
+    }
+
     #[cold]
     #[inline(never)]
-    fn keeps_card_mana(&self, t: &crate::table::GameTable, slot: L::Slot) -> bool {
-        self.battlefield_position(slot).is_none_or(|i| {
-            debug_assert!(!self.flags.derived_dirty, "derived read while dirty");
-            let d = self.derived[i];
-            let merged = self.object(slot).flags.has(Flag::Copy)
-                && self.copiable(slot).merged_face(0).is_some();
-            let granted_mana = t.can(crate::table::Capability::GrantsMana)
-                && self.has_granted_mana_row(t, d.granted);
-            { d.lost }.is_empty()
-                && { d.keywords }.intrinsic_mana() == 0
-                && !merged
-                && !granted_mana
-        })
+    fn keeps_printed_mana(&self, slot: L::Slot, d: &crate::object::Derived<L>) -> bool {
+        d.lost.is_empty()
+            && d.keywords.intrinsic_mana() == 0
+            && (!self.object(slot).flags.has(Flag::Copy)
+                || self.copiable(slot).merged_face(0).is_none())
     }
 
-    /// Whether any bit set in `bits` names a row of the table of grants whose ability is a
-    /// mana ability, or a lent row, whose abilities may be mana abilities: the cards it lends
-    /// from change without the layers running, so the permanent is read ability by ability.
-    fn has_granted_mana_row(&self, t: &crate::table::GameTable, mut bits: L::AbilityMask) -> bool {
-        let rows = self.grant_rows();
-        while !bits.is_empty() {
-            let row = bits.lowest();
-            bits = bits.without_lowest();
-            if rows[row].is_lent()
-                || rows[row]
-                    .ability(t)
-                    .is_some_and(|a| crate::table::is_simple(a) || crate::table::is_sacrificed(a))
-            {
-                return true;
-            }
-        }
-        false
+    /// The mana kinds a permanent whose face makes no mana can tap for from its grants,
+    /// when they all tap unconditionally for one mana of the same kinds. An effect that
+    /// might have added other mana or changed which printed abilities the permanent keeps
+    /// leaves the source to the general mana reader.
+    #[inline]
+    pub fn fixed_mana_granted(&self, d: &crate::object::Derived<L>) -> Option<u8> {
+        let kinds = self.grants.fixed_kinds;
+        (kinds != 0
+            && d.granted.bits() & self.grants.mana.bits() != 0
+            && d.lost.is_empty()
+            && d.keywords.intrinsic_mana() == 0
+            && !self.changes_text())
+        .then_some(kinds)
     }
 
     /// The kinds of mana the intrinsic mana abilities of the basic land types of the object
@@ -323,7 +320,7 @@ impl<L: Layout> State<L> {
     #[inline]
     pub fn intrinsic_mana(&self, t: &crate::table::GameTable, slot: L::Slot) -> u8 {
         let printed = self.definition(slot).facts(t).land_mana;
-        if !self.flags.mana_changed {
+        if !self.flags.mana_changed.printed() {
             return printed;
         }
         self.changed_intrinsic_mana(t, slot, printed)

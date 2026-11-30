@@ -24,6 +24,28 @@ use crate::static_ability::Inputs;
 /// borrows.
 pub struct Rederive<'a, L: Layout>(&'a mut State<L>);
 
+/// Which layer results may change the mana their permanents can make.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ManaChanges(u8);
+
+impl ManaChanges {
+    /// `printed` covers losses, changes to intrinsic mana, and merged faces.
+    /// `granted` covers rows in the grants table that can supply a mana ability.
+    pub fn new(printed: bool, granted: bool) -> Self {
+        Self(u8::from(printed) | (u8::from(granted) << 1))
+    }
+
+    #[inline]
+    pub(crate) fn any(self) -> bool {
+        self.0 != 0
+    }
+
+    #[inline]
+    pub(crate) fn printed(self) -> bool {
+        self.0 & 1 != 0
+    }
+}
+
 impl<L: Layout> State<L> {
     /// Lends the derived cache to be filled, if a change since it was last stored may have
     /// changed a layer result; otherwise nothing, and the cache is current.
@@ -90,7 +112,11 @@ impl<L: Layout> Rederive<'_, L> {
     /// ([`State::grant_rows`]).
     #[inline]
     pub fn clear_grants(&mut self) {
-        self.0.grants.clear();
+        if !self.0.grants.rows.is_empty() {
+            self.0.grants.mana = L::AbilityMask::default();
+            self.0.grants.fixed_kinds = 0;
+            self.0.grants.rows.clear();
+        }
     }
 
     /// Adds `row` to the table of grants, after those so far, and returns its place: the bit
@@ -100,11 +126,11 @@ impl<L: Layout> Rederive<'_, L> {
     /// [`Full`]: crate::fixed::Full
     #[inline]
     pub fn add_grant(&mut self, row: GrantRow<L>) -> Result<usize, crate::fixed::Full> {
-        let k = self.0.grants.len();
+        let k = self.0.grants.rows.len();
         if k >= L::AbilityMask::WIDTH {
             return Err(crate::fixed::Full);
         }
-        self.0.grants.push(row)?;
+        self.0.grants.rows.push(row)?;
         Ok(k)
     }
 
@@ -112,21 +138,17 @@ impl<L: Layout> Rederive<'_, L> {
     /// effect, which puts the results back as they were ([`Rederive::results`]).
     #[inline]
     pub fn truncate_grants(&mut self, len: usize) {
-        while self.0.grants.len() > len {
-            self.0.grants.pop();
+        while self.0.grants.rows.len() > len {
+            self.0.grants.rows.pop();
         }
     }
 
-    /// Whether any row written to the table of grants so far grants a plain mana ability, or
-    /// lends abilities from other cards, any of which may be a mana ability.
-    #[inline]
-    pub fn has_granted_mana(&self, t: &crate::table::GameTable) -> bool {
-        self.0.grants.as_slice().iter().any(|row| {
-            row.is_lent()
-                || row
-                    .ability(t)
-                    .is_some_and(|a| crate::table::is_simple(a) || crate::table::is_sacrificed(a))
-        })
+    /// Stores which grant rows can make mana and returns whether any do. Called after
+    /// the layers finish in games with a mana grant or an ability that lends abilities.
+    #[inline(never)]
+    pub fn summarize_granted_mana(&mut self, t: &crate::table::GameTable) -> bool {
+        self.0.grants.summarize_mana(t);
+        !self.0.grants.mana.is_empty()
     }
 
     /// The layer results to write, one for each permanent, in battlefield order.
@@ -141,8 +163,8 @@ impl<L: Layout> Rederive<'_, L> {
     /// and `rules`, the rules their static abilities change for each
     /// player, by seat ([`State::rule_applies`]), `inputs`, what the permanents' static
     /// abilities read that no layer writes ([`Inputs`]), `removed`, whether an effect that
-    /// removes abilities applied, for [`State::has_ability`], and `land_types`, whether an
-    /// effect that changes a land's land types applied, for [`State::makes_card_mana`].
+    /// removes abilities applied, for [`State::has_ability`], and `mana_changes`, which layer
+    /// results can change a permanent's mana, for [`State::makes_card_mana`].
     /// It notes whether any permanent is face down, for [`State::any_face_down`], and that the
     /// state triggers are due to be matched ([`State::states_due`]).
     /// Control is settled now, so each face-down
@@ -158,7 +180,7 @@ impl<L: Layout> Rederive<'_, L> {
         rules: PerSeat<Rules>,
         inputs: Inputs,
         removed: bool,
-        land_types: bool,
+        mana_changes: ManaChanges,
     ) {
         let s = self.0;
         s.listening = listening;
@@ -178,7 +200,7 @@ impl<L: Layout> Rederive<'_, L> {
             }
         }
         s.flags.abilities_lost = removed;
-        s.flags.mana_changed = removed || land_types;
+        s.flags.mana_changed = mana_changes;
         s.flags.face_down = face_down;
         s.flags.derived_dirty = false;
         // A stored result may change a state trigger's condition ([`State::states_due`]).

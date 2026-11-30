@@ -23,7 +23,7 @@ use super::super::parts;
 use super::super::targets::{Itself, targetable_through};
 use super::super::timing::{activated, sorcery_timing};
 use super::Situation;
-use super::others::{granted, has_others};
+use super::others::{ActivationRows, activation_rows, granted, has_others};
 
 /// The permanents that pay for an ability with themselves, and so cannot also tap for its
 /// mana.
@@ -60,15 +60,23 @@ pub(super) fn activatable<L: Layout, const TARGETS: bool>(
     slot: L::Slot,
     ability: ObjectAbility,
 ) -> bool {
-    let player = now.player;
-    let o = s.object(slot);
     let Some((source, index)) = activated(s, t, slot, ability) else {
         return false;
     };
     let a = source.face(t).ability(index);
-    if a.kind() != AbilityKind::Activated {
-        return false;
-    }
+    a.kind() == AbilityKind::Activated && activatable_printed(s, t, now, slot, ability, a)
+}
+
+fn activatable_printed<L: Layout, const TARGETS: bool>(
+    s: &State<L>,
+    t: &GameTable,
+    now: &Situation<L, TARGETS>,
+    slot: L::Slot,
+    ability: ObjectAbility,
+    a: &Ability,
+) -> bool {
+    let player = now.player;
+    let o = s.object(slot);
     // See CR 113.6b: "An ability that states which zones it functions in functions only from
     // those zones."
     if !a.zones().contains(o.zone()) {
@@ -167,6 +175,11 @@ fn activation_mana_payable<L: Layout, const TARGETS: bool>(
 ) -> bool {
     let player = now.player;
     let cost = a.cost().mana.with_x(0);
+    // The activation's nonmana costs have already been checked. A zero mana cost needs
+    // no source scan, even if some of its other costs consume potential mana sources.
+    if cost.is_zero() {
+        return true;
+    }
     let color_rule = activation_payment::has_rule(t)
         && s.object(slot).on_battlefield()
         && activation_payment::has_colored_symbols(cost);
@@ -265,7 +278,13 @@ pub(super) fn activation_options<L: Layout, const TARGETS: bool>(
     // Abilities that are not those of the face up: granted ones, and those of the cards under
     // a merged permanent, in a game with a card that grants one or merges.
     let others = t.can_either(Capability::Grants, Capability::Merges);
-    let objects = objects.filter(|slot| facts(slot).activates() || (others && has_others(s, slot)));
+    let rows = if others {
+        activation_rows(s, t)
+    } else {
+        ActivationRows::default()
+    };
+    let extra = |slot| others && has_others(s, t, slot, rows);
+    let objects = objects.filter(|slot| facts(slot).activates() || extra(slot));
     // CR 602.5: "A player can't begin to activate an ability that's prohibited from being
     // activated." Asked once of the player, and of the objects only while such a rule change
     // is in force for them.
@@ -284,14 +303,15 @@ pub(super) fn activation_options<L: Layout, const TARGETS: bool>(
         let lost = !s.has_every_ability(slot);
         let abilities = facts(slot)
             .activated()
-            .map(ObjectAbility::Own)
-            .chain(granted(s, t, slot, others));
-        for ability in abilities {
-            if lost && !s.has(slot, ability) {
-                continue;
-            }
-            if activatable(s, t, now, slot, ability) && !(prunes && pointless(s, t, slot, ability))
-            {
+            .map(|i| (ObjectAbility::Own(i), None))
+            .chain(granted(s, t, slot, extra(slot), rows));
+        for (ability, printed) in abilities {
+            let legal = if let Some(a) = printed {
+                activatable_printed(s, t, now, slot, ability, a)
+            } else {
+                (!lost || s.has(slot, ability)) && activatable(s, t, now, slot, ability)
+            };
+            if legal && !(prunes && pointless(s, t, slot, ability)) {
                 out.push(Opt::Activate { slot, ability })?;
             }
         }
