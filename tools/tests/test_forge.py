@@ -68,6 +68,33 @@ def test_burden_counter_assertion_is_exported() -> None:
     )
 
 
+def test_player_counter_assertion_is_exported_for_the_correct_seat() -> None:
+    entry = dumped()[2]
+    actions = cast(list[Json], entry["actions"])
+    action = next(
+        a
+        for a in actions
+        if cast(Json, a.get("assertion", {})).get("assert") == "Counters"
+    )
+    action["assertion"] = {
+        "assert": "PlayerCounters",
+        "player": 1,
+        "kind": "Energy",
+        "count": 3,
+    }
+    scenarios, skipped = forge.export([entry], card_store.STORE)
+    assert skipped == []
+    assert {
+        "op": "assert",
+        "assertion": {
+            "assert": "PlayerCounters",
+            "player": 1,
+            "kind": "ENERGY",
+            "count": 3,
+        },
+    } in steps(scenarios[0])
+
+
 def test_steps_carry_forge_names() -> None:
     skydiver = steps(exported()["Thieving Skydiver"])
     assert skydiver[0] == {

@@ -70,6 +70,10 @@ COUNTERS: Mapping[str, str] = {
     "Chorus": "CHORUS",
     "Level": "LEVEL",
     "Burden": "BURDEN",
+    "Energy": "ENERGY",
+    "Experience": "EXPERIENCE",
+    "Poison": "POISON",
+    "Rad": "RAD",
 }
 
 # Beryl's Zone variants as Forge's ZoneType names.
@@ -380,6 +384,13 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
                 raise Unsupported("a mana value assertion outside the battlefield")
         if assertion["assert"] == "Counters":
             assertion["kind"] = COUNTERS[cast(str, assertion["kind"])]
+        if assertion["assert"] == "PlayerCounters":
+            counter = COUNTERS.get(cast(str, assertion["kind"]))
+            if counter is None:
+                raise Unsupported(
+                    f"Forge cannot check {assertion['kind']} counters on a player"
+                )
+            assertion["kind"] = counter
         if assertion["assert"] == "Mana":
             assertion["color"] = COLORS[cast(str, assertion["color"])]
         return {"op": "assert", "assertion": assertion}

@@ -1091,6 +1091,11 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
         Assert.assertEquals(type.getName() + " counters on " + name, count, found);
     }
 
+    protected void assertPlayerCounters(Player player, CounterType type, long count) {
+        Assert.assertEquals(type.getName() + " counters on " + player.getName(), count,
+                player.getCountersCount(type));
+    }
+
     protected void assertStackSize(int count) {
         Assert.assertEquals("stack size", count, currentGame.getStack().size());
     }

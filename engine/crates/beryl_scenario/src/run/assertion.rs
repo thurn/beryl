@@ -194,6 +194,14 @@ impl<L: Layout> Runner<L> {
             Assertion::Life { player, life } => {
                 (s.player(player).life().to_string(), life.to_string())
             }
+            Assertion::PlayerCounters {
+                player,
+                kind,
+                count,
+            } => (
+                s.player_counters_of(player, kind).to_string(),
+                count.to_string(),
+            ),
             Assertion::Count {
                 player,
                 zone,
@@ -280,11 +288,10 @@ impl<L: Layout> Runner<L> {
             }
         };
         if actual == expected {
-            Ok(())
-        } else {
-            Err(format!(
-                "{assertion:?}: expected {expected}, found {actual}"
-            ))
+            return Ok(());
         }
+        Err(format!(
+            "{assertion:?}: expected {expected}, found {actual}"
+        ))
     }
 }

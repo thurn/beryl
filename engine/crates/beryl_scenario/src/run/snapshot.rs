@@ -7,7 +7,8 @@ use beryl_engine::chosen::ANOTHER;
 use beryl_engine::event::Event;
 use beryl_engine::state::Flag;
 use beryl_engine::{
-    CardTable, Choice, Decision, GameTable, Large, Layout, Seat, Small, State, Step, Zone, ZoneKey,
+    CardTable, Choice, Decision, GameTable, Large, Layout, Seat, Small, State, Step,
+    UnsignedNumber, Zone, ZoneKey,
 };
 use beryl_scenario_types::{PermanentState, SnapshotRef};
 
@@ -95,7 +96,8 @@ impl<L: Layout> Runner<L> {
     /// exporters compare these at the positions their harnesses can reach. The snapshot
     /// leaves out the identity of cards drawn in secret and which mana sources paid: it counts
     /// a player's tapped mana sources only where each makes one mana
-    /// ([`Assertion::TappedMana`]), so that the count is the same whichever paid.
+    /// ([`Assertion::TappedMana`]), so that the count is the same whichever paid. It includes
+    /// each counter kind a player has at least one of.
     pub(super) fn snapshot(&mut self) -> Result<Vec<Assertion>, String> {
         if !matches!(self.position()?, Step::Decide(_)) {
             return Ok(Vec::new());
@@ -115,6 +117,14 @@ impl<L: Layout> Runner<L> {
                 player,
                 life: beryl_engine::SignedNumber::to_i16_saturating(s.player(player).life()),
             });
+            out.extend(
+                s.player_counters(player)
+                    .map(|(kind, count)| Assertion::PlayerCounters {
+                        player,
+                        kind,
+                        count: count.to_u32(),
+                    }),
+            );
         }
         for player in Seat::BOTH {
             for zone in [Zone::Hand, Zone::Graveyard, Zone::Exile, Zone::Library] {

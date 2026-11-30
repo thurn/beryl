@@ -424,6 +424,13 @@ enum AssertionDef {
         kind: CounterKind,
         count: u8,
     },
+    PlayerCounters {
+        #[serde(serialize_with = "seat")]
+        player: Seat,
+        #[serde(serialize_with = "variant")]
+        kind: CounterKind,
+        count: u32,
+    },
     Colors {
         #[serde(serialize_with = "seat")]
         player: Seat,

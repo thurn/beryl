@@ -81,6 +81,10 @@ COUNTERS: dict[str, str] = {
     "Chorus": "CHORUS",
     "Level": "LEVEL",
     "Burden": "BURDEN",
+    "Energy": "ENERGY",
+    "Experience": "EXPERIENCE",
+    "Poison": "POISON",
+    "Rad": "RAD",
 }
 MANA: dict[str, str] = {
     "White": "WHITE",
@@ -318,6 +322,11 @@ def assertion_code(a: Json, player: Callable[[object], str], cards: Cards) -> st
     if what == "Counters":
         kind = COUNTERS[cast(str, a["kind"])]
         return f"assertCountersOn({who}, {name}, CounterType.{kind}, {count})"
+    if what == "PlayerCounters":
+        kind = COUNTERS.get(cast(str, a["kind"]))
+        if kind is None:
+            raise Unsupported(f"XMage cannot check {a['kind']} counters on a player")
+        return f"assertPlayerCounters({who}, CounterType.{kind}, {count}L)"
     if what == "Colors":
         zone = xmage_zone(cast(str, a["zone"]))
         colors = "".join(f", {java_string(c)}" for c in cast(list[str], a["colors"]))

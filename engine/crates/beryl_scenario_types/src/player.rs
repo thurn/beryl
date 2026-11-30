@@ -360,6 +360,15 @@ impl Player {
         })
     }
 
+    /// They have `count` counters of `kind`.
+    pub const fn player_counters(self, kind: CounterKind, count: u32) -> Action {
+        Action::assert(Assertion::PlayerCounters {
+            player: self.0,
+            kind,
+            count,
+        })
+    }
+
     /// The first permanent named `card` they control has `count` loyalty counters. (Not
     /// `loyalty`: the card build refuses `.loyalty(` in a card file, which would type a
     /// printed characteristic.)

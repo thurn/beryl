@@ -351,6 +351,12 @@ pub enum Assertion {
         kind: CounterKind,
         count: u8,
     },
+    /// How many counters of `kind` the player has.
+    PlayerCounters {
+        player: Seat,
+        kind: CounterKind,
+        count: u32,
+    },
     /// The colors of the first object named `card` in `zone`: a permanent `player` controls
     /// on the battlefield, a spell they control on the stack, or a card they own anywhere
     /// else.

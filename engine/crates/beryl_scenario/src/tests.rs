@@ -683,6 +683,80 @@ fn the_oracle_snapshot_counts_random_discards_without_naming_the_picks() {
 }
 
 #[test]
+fn player_counter_assertions_and_snapshots_distinguish_seats_kinds_and_counts() {
+    use beryl_card::CounterKind::{Energy, Experience};
+    use beryl_card::effect::build::{add_player_counters, each_opponent, sequence, you};
+    use serde_json::json;
+
+    use crate::prelude::THEM;
+
+    const SPELL: &str = "Test Player Counters";
+    static COUNTERS: CardDef = beryl_card::card(
+        SPELL,
+        &[Face::EMPTY
+            .types(Types::SORCERY)
+            .abilities(&[Ability::spell().effect(&sequence(&[
+                add_player_counters(you(), Energy, 2),
+                add_player_counters(you(), Experience, 1),
+                add_player_counters(each_opponent(), Energy, 3),
+            ]))])],
+    );
+    static SPELLS: CardTable = CardTable::new(&[&ISLAND, &COUNTERS]);
+    const PLAY: &[Action] = &[ME.casts(SPELL), Action::Resolve];
+    const S: Scenario = Scenario::new("gain different counters")
+        .hand(P0, &[SPELL])
+        .actions(PLAY);
+    let checks = [
+        ME.player_counters(Energy, 2),
+        ME.player_counters(Experience, 1),
+        THEM.player_counters(Energy, 3),
+        THEM.player_counters(Experience, 0),
+    ];
+    let actions = Vec::leak([PLAY, &checks].concat());
+    run(&SPELLS, &S.actions(actions)).unwrap();
+    for wrong in [
+        THEM.player_counters(Energy, 2),
+        ME.player_counters(Experience, 2),
+        ME.player_counters(Energy, 1),
+    ] {
+        let actions = Vec::leak([PLAY, &[wrong]].concat());
+        let failure = run(&SPELLS, &S.actions(actions)).unwrap_err();
+        assert_eq!(failure.action, Some(PLAY.len()));
+        assert!(failure.message.contains("PlayerCounters"), "{failure}");
+    }
+
+    let counters: Vec<_> = crate::outcome(&SPELLS, &S)
+        .unwrap()
+        .into_iter()
+        .filter_map(|fact| match fact {
+            Assertion::PlayerCounters {
+                player,
+                kind,
+                count,
+            } => Some((player, kind, count)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        counters,
+        [(P0, Energy, 2), (P0, Experience, 1), (P1, Energy, 3)]
+    );
+
+    let dump: serde_json::Value =
+        serde_json::from_str(&to_json(&SPELLS, &[(SPELL, &[S])])).unwrap();
+    let entry = &dump[0];
+    assert!(entry.get("failure").is_none(), "{}", entry["failure"]);
+    assert_eq!(entry["snapshot"], PLAY.len());
+    let dumped = entry["actions"].as_array().unwrap();
+    for (player, kind, count) in [(0, "Energy", 2), (0, "Experience", 1), (1, "Energy", 3)] {
+        assert!(dumped[PLAY.len()..].contains(&json!({
+            "action": "Assert",
+            "assertion": {"assert": "PlayerCounters", "player": player, "kind": kind, "count": count},
+        })));
+    }
+}
+
+#[test]
 fn the_snapshot_can_end_at_a_prompt() {
     const S: Scenario = Scenario::new("before discarding").hand(P0, NINE).actions(&[
         Action::AdvanceTo {

@@ -61,6 +61,29 @@ def test_burden_counter_assertion_is_exported() -> None:
     assert any("CounterType.BURDEN, 2)" in line for line in export.body)
 
 
+def test_player_counter_assertion_is_exported_for_the_correct_seat() -> None:
+    entry = json.loads(FIXTURE.read_text())[0]
+    action = next(
+        a
+        for a in entry["actions"]
+        if a.get("assertion", {}).get("assert") == "Counters"
+    )
+    action["assertion"] = {
+        "assert": "PlayerCounters",
+        "player": 1,
+        "kind": "Energy",
+        "count": 3,
+    }
+    faces = xmage_java.Faces.load(card_store.STORE)
+    (export,) = xmage_export.export_all([entry], faces, XMAGE_CARDS)
+    assert export.unsupported is None
+    # Seat 1 is the active player of the setup, which XMage calls playerA.
+    assert any(
+        "assertPlayerCounters(playerA, CounterType.ENERGY, 3L)" in line
+        for line in export.body
+    )
+
+
 def test_the_setups_active_player_is_player_a_on_turn_1() -> None:
     # Beryl's turn 2 with player 1 active: Timetwister's caster is playerA, Mana Drain's
     # playerB, and Beryl's turn 3 is XMage's turn 2.

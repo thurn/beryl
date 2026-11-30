@@ -1266,6 +1266,11 @@ public final class BerylForgeHarness {
                         CounterType type = CounterEnumType.valueOf(a.get("kind").getAsString());
                         actual = first(player(a), a.get("card").getAsString(), null).getCounters(type);
                     }
+                    case "PlayerCounters" -> {
+                        expected = a.get("count").getAsLong();
+                        CounterType type = CounterEnumType.valueOf(a.get("kind").getAsString());
+                        actual = (long) player(a).getCounters(type);
+                    }
                     case "Colors" -> {
                         List<String> colors = new ArrayList<>();
                         for (JsonElement color : a.getAsJsonArray("colors")) {
