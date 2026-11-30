@@ -3271,8 +3271,8 @@ be a combination that no gate ran. The landing records the base its gate passed
 on as `gated_base` in its landed work when the replay moved it, and the hub
 returns it with each landed commit. With `[revert] replayed = true`, a failing
 non-build check qualifies for an immediate revert if it is protected or has a
-recorded product catch, has no open regression, and the culprit search ends at
-a landing replayed over changes to what the check reads. An unproven check goes
+recorded product catch, has no open regression, and the culprit search ends at a
+landing replayed over changes to what the check reads. An unproven check goes
 through ordinary regression reporting and can be deferred by upkeep after an
 hour. The reopened ticket's note gives the base its gate passed on and the
 landings it was replayed over. Its next landing rebases onto the tip and runs
