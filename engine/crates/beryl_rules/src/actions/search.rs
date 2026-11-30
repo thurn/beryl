@@ -2,7 +2,7 @@
 //!
 //! Implements: CR 701.23
 
-use beryl_card::{Amount, Found, Players};
+use beryl_card::{Amount, Found, Players, prompt};
 
 use crate::actions::{reveal, shuffle};
 use crate::bitboard::Bitboard;
@@ -15,7 +15,7 @@ use crate::ids::Seat;
 use crate::interpret::choices;
 use crate::interpret::{Outcome, Run};
 use crate::layout::{Layout, Queue};
-use crate::replacement::event::Reason;
+use crate::replacement::event::{Event, Reason};
 use crate::resolution::Resolution;
 use crate::state::{Zone, ZoneKey};
 use crate::table::Capability;
@@ -127,8 +127,8 @@ fn search_with_casts<L: Layout>(
 }
 
 /// [`Effect::Search`](beryl_card::Effect::Search): "[Player] searches their library for
-/// [count] [filter] cards, [puts them somewhere], then shuffles" (CR 701.23a). The cards
-/// found are revealed where the effect says so
+/// [count] [filter] cards" (CR 701.23a). [`Found`] says where they go and when the
+/// library is shuffled. The cards found are revealed where the effect says so
 /// ([CR 701.23e](https://yawgatog.com/resources/magic-rules/#R70123e)): "If the effect that
 /// contains the search instruction doesn't also contain instructions to reveal the found
 /// card(s), then they're not revealed." A player who finds nothing shuffles all the same
@@ -170,9 +170,52 @@ pub(crate) fn instruction<L: Layout>(
             Found::OntoBattlefieldTapped => {
                 zones::put_onto_battlefield_tapped(game, player, cards)?;
             }
+            Found::IntoGraveyard => {
+                zones::move_all_by(game, player, cards, Zone::Graveyard, Reason::Effect)?;
+            }
+            Found::OnTopAfterShuffle => {
+                all |= shuffle_then_put_on_top(game, resolution, player, cards)?;
+                continue;
+            }
         }
         shuffle::shuffle(game, player)?;
         all |= cards;
     }
     Ok(Outcome::acted_on(all))
+}
+
+/// The selected cards stay in the library while the others are shuffled.
+/// See [CR 701.24b]: "all the cards in that library except those are shuffled."
+/// The player orders multiple picks themselves. See [CR 401.4]: "That library's
+/// owner doesn't reveal the order in which the cards go into the library."
+///
+/// [CR 701.24b]: https://yawgatog.com/resources/magic-rules/#R70124b
+/// [CR 401.4]: https://yawgatog.com/resources/magic-rules/#R4014
+#[cold]
+#[inline(never)]
+fn shuffle_then_put_on_top<L: Layout>(
+    game: &mut Game<'_, L>,
+    resolution: &mut Resolution<'_, L>,
+    player: Seat,
+    cards: Bitboard<L::Slot>,
+) -> Result<Bitboard<L::Slot>, Stop> {
+    if cards.is_empty() {
+        shuffle::shuffle(game, player)?;
+        return Ok(cards);
+    }
+    if cards.count() > 1 {
+        let prompt = Prompt::new(Purpose::Arrange).places(prompt::Place::Top, prompt::Place::Top);
+        let mut unordered = cards;
+        zones::library::order_on_top(game, resolution, player, &mut unordered, prompt, None)?;
+    }
+    let placed = game.state.shuffle_library_under(player, cards)?;
+    game.sink.note(Event::LibraryShuffled { player });
+    // Emit from the bottom up, so each card lands above the ones already placed.
+    let library = game.state.library(player);
+    let start = library.len() - usize::try_from(placed.count()).expect("library count fits usize");
+    for &slot in &library[start..] {
+        game.sink
+            .note(Event::LibraryCardPlacedOnTop { player, slot });
+    }
+    Ok(placed)
 }

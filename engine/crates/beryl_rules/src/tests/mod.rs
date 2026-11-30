@@ -55,6 +55,7 @@ mod replay;
 mod rules;
 mod sacrifice_mana;
 mod saga;
+mod search;
 mod shared_zones;
 mod shroud;
 mod spell_costs;

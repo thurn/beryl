@@ -156,6 +156,9 @@ impl Builder<'_> {
             return;
         }
         self.declare(next.slot);
+        if self.record_face_down_arrival(next) {
+            return;
+        }
         if now.tapped != next.tapped {
             now.tapped = next.tapped;
             now.combat.clone_from(&next.combat);
@@ -253,6 +256,29 @@ impl Builder<'_> {
             let fact = Fact::Object { object };
             self.emit(Act::Set { fact }, None);
         }
+    }
+
+    /// The view may name a card that arrived face down on top of a library. Update the
+    /// record without turning the card over or giving the flight a face.
+    fn record_face_down_arrival(&mut self, next: &ObjectView) -> bool {
+        let arrived_face_down = next.zone == ZoneName::Library
+            && self.touched.get(&next.slot).is_some_and(|&(beat, step)| {
+                matches!(
+                    self.beats[beat][step].act,
+                    Act::Fly {
+                        from: ZoneName::Library,
+                        origin: Some(_),
+                        ..
+                    }
+                )
+            });
+        if arrived_face_down {
+            let fact = Fact::Object {
+                object: next.clone(),
+            };
+            self.emit(Act::Set { fact }, None);
+        }
+        arrived_face_down
     }
 
     /// Each pile and the battlefield in the view's order.

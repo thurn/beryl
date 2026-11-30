@@ -145,6 +145,7 @@ impl Effect {
                 players: player, ..
             }
             | Effect::PutAnyOnBottom { player }
+            | Effect::Shuffle { player }
             | Effect::AddMana { player, .. }
             | Effect::AddProduct { player, .. }
             | Effect::GetEmblem { player, .. }

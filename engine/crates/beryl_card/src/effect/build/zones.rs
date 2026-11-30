@@ -122,6 +122,11 @@ pub const fn put_any_on_bottom(player: Players) -> Effect {
     Effect::PutAnyOnBottom { player }
 }
 
+/// [`Effect::Shuffle`]: "[player] shuffles their library".
+pub const fn shuffle(player: Players) -> Effect {
+    Effect::Shuffle { player }
+}
+
 /// [`Effect::ShuffleInto`]: "[player] shuffles [cards] into their library".
 pub const fn shuffle_into(player: Players, cards: Objects) -> Effect {
     Effect::ShuffleInto { player, cards }
@@ -186,8 +191,7 @@ pub const fn wish(filter: Filter) -> Effect {
     Effect::Wish { filter }
 }
 
-/// [`Effect::Search`] for one card: "[player] searches their library for a [filter] card,
-/// [puts it somewhere], then shuffles".
+/// [`Effect::Search`] for one card. [`Found`] says where it goes and when to shuffle.
 pub const fn search(player: Players, filter: Filter, found: Found) -> Effect {
     Effect::Search {
         player,

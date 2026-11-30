@@ -141,6 +141,15 @@ impl Ctx {
             }
             Effect::PutBack { player, count } => self.put_from_hand(player, Some(count)),
             Effect::PutAnyOnBottom { player } => self.put_from_hand(player, None),
+            Effect::Shuffle { player } => {
+                vec![self.clause(player, ("shuffle", "shuffles"), |c| {
+                    if player == Players::You {
+                        String::new()
+                    } else {
+                        format!("{} library", c.possessive(player))
+                    }
+                })]
+            }
             Effect::ShuffleInto { player, cards } => {
                 vec![self.clause(player, ("shuffle", "shuffles"), |c| {
                     let cards = c.objects(cards);

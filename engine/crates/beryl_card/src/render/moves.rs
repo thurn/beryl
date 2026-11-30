@@ -143,24 +143,29 @@ impl Ctx {
             let cards = c.count_of(count, &one, &many);
             let library = c.possessive(player);
             let it = if several { "them" } else { "it" };
+            let that = if several { "those cards" } else { "that card" };
+            let shuffle = c.verb("shuffle", "shuffles");
+            let put = c.verb("put", "puts");
             let found = match found {
-                Found::ToHand => {
-                    let that = if several { "those cards" } else { "that card" };
-                    format!("{} {that} into {library} hand", c.verb("put", "puts"))
+                Found::OnTopAfterShuffle => {
+                    return format!(
+                        "{library} library for {cards}, then {shuffle} and {put} {that} on top"
+                    );
                 }
+                Found::IntoGraveyard => format!("{put} {that} into {library} graveyard"),
+                Found::ToHand => format!("{put} {that} into {library} hand"),
                 Found::RevealToHand => format!(
                     "{} {it}, {} {it} into {library} hand",
                     c.verb("reveal", "reveals"),
-                    c.verb("put", "puts")
+                    put
                 ),
                 Found::OntoBattlefield => {
-                    format!("{} {it} onto the battlefield", c.verb("put", "puts"))
+                    format!("{put} {it} onto the battlefield")
                 }
                 Found::OntoBattlefieldTapped => {
-                    format!("{} {it} onto the battlefield tapped", c.verb("put", "puts"))
+                    format!("{put} {it} onto the battlefield tapped")
                 }
             };
-            let shuffle = c.verb("shuffle", "shuffles");
             format!("{library} library for {cards}, {found}, then {shuffle}")
         })]
     }

@@ -309,6 +309,7 @@ fn discards_of<L: Layout>(
         | Effect::PutIntoLibrary { .. }
         | Effect::PutBack { .. }
         | Effect::PutAnyOnBottom { .. }
+        | Effect::Shuffle { .. }
         | Effect::ShuffleInto { .. }
         | Effect::Dig { .. }
         | Effect::ExileUntil { .. }

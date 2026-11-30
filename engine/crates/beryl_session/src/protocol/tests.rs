@@ -531,3 +531,78 @@ fn surveil_shows_kept_cards_only_to_the_looking_seat() {
     );
     assert_surveil_flight(&screen.script(&after, &Heard::default()), sent_id, kept_id);
 }
+
+#[test]
+fn search_result_returns_to_the_library_as_a_card_back_for_both_seats() {
+    use super::{Moment, ObjectId, StopsSetting, ZoneName, player_view};
+    use crate::script::{Act, Fact, Heard, Screen};
+    use beryl_engine::event::{Event, Sink};
+    use beryl_engine::{Bitboard, Observation, Seat, SlotId};
+
+    let (table, mut before) = counter_game();
+    let player = Seat::P0;
+    let old_top = *before.library(player).last().unwrap();
+    let picked = Bitboard::single(old_top);
+    for viewer in Seat::BOTH {
+        before.look(&mut Sink::off(), viewer, picked);
+    }
+    let mut after = before;
+    let top = after
+        .shuffle_library_under(player, picked)
+        .unwrap()
+        .sole()
+        .unwrap();
+    let top_id = ObjectId(top.num());
+    let events = [
+        Event::LibraryShuffled { player },
+        Event::LibraryCardPlacedOnTop { player, slot: top },
+    ];
+
+    for viewer in Seat::BOTH {
+        let view = |state, events| {
+            player_view(
+                &table,
+                Observation::new(state, viewer),
+                Moment::Playing,
+                StopsSetting::default(),
+                events,
+            )
+        };
+        let mut screen = Screen::default();
+        screen.script(&view(&before, &[]), &Heard::default());
+        let view = view(&after, &events);
+        let top = view
+            .objects
+            .iter()
+            .find(|card| card.slot == top_id)
+            .unwrap();
+        assert_eq!(top.name.is_some(), viewer == player);
+
+        let script = screen.script(&view, &Heard::default());
+        let steps: Vec<_> = script
+            .beats
+            .iter()
+            .flatten()
+            .map(|step| &step.act)
+            .collect();
+        let shuffle = steps
+            .iter()
+            .position(|act| {
+                matches!(
+                    act,
+                    Act::Set {
+                        fact: Fact::ShuffledLibrary { .. }
+                    }
+                )
+            })
+            .unwrap();
+        let flight = steps.iter().position(|act| matches!(
+            act, Act::Fly { from: ZoneName::Library, object, .. }
+                if object.zone == ZoneName::Library && object.slot == top_id && object.name.is_none()
+        )).unwrap();
+        assert!(shuffle < flight);
+        assert!(!steps.iter().any(|act| matches!(
+            act, Act::Flip { object } if object.slot == top_id
+        )));
+    }
+}

@@ -298,13 +298,15 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                 add(Kind::EffectPlayers, name, Effect::PutAnyOnBottom { player });
             }
         }
+        Effect::Shuffle { player } => {
+            for (name, player) in players(player) {
+                add(Kind::EffectPlayers, name, Effect::Shuffle { player });
+            }
+        }
         Effect::ShuffleInto { player, cards } => {
             for (name, player) in players(player) {
-                add(
-                    Kind::EffectPlayers,
-                    name,
-                    Effect::ShuffleInto { player, cards },
-                );
+                let shuffled = Effect::ShuffleInto { player, cards };
+                add(Kind::EffectPlayers, name, shuffled);
             }
         }
         Effect::Dig {

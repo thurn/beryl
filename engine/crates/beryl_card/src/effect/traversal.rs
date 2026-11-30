@@ -72,6 +72,7 @@ impl Effect {
             | Effect::PutIntoLibrary { .. }
             | Effect::PutBack { .. }
             | Effect::PutAnyOnBottom { .. }
+            | Effect::Shuffle { .. }
             | Effect::ShuffleInto { .. }
             | Effect::Dig { .. }
             | Effect::Fateseal { .. }
@@ -200,6 +201,7 @@ impl Effect {
             | Effect::PutIntoLibrary { .. }
             | Effect::PutBack { .. }
             | Effect::PutAnyOnBottom { .. }
+            | Effect::Shuffle { .. }
             | Effect::ShuffleInto { .. }
             | Effect::Dig { .. }
             | Effect::ExileUntil { .. }
@@ -359,6 +361,7 @@ impl Effect {
             | Effect::PutIntoLibrary { .. }
             | Effect::PutBack { .. }
             | Effect::PutAnyOnBottom { .. }
+            | Effect::Shuffle { .. }
             | Effect::ShuffleInto { .. }
             | Effect::Dig { .. }
             | Effect::ExileUntil { .. }

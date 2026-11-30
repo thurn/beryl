@@ -97,6 +97,7 @@ impl Effect {
             | Effect::PutIntoLibrary { .. }
             | Effect::PutBack { .. }
             | Effect::PutAnyOnBottom { .. }
+            | Effect::Shuffle { .. }
             | Effect::ShuffleInto { .. }
             | Effect::Fateseal { .. }
             | Effect::Wish { .. }

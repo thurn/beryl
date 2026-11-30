@@ -103,6 +103,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::EndTurn
         | Effect::AdditionalStep(_)
         | Effect::AdditionalPhases { .. }
+        | Effect::Shuffle { .. }
         | Effect::ExtraTurn(..) => None,
     }
 }

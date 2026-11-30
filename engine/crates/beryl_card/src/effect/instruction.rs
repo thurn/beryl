@@ -298,8 +298,8 @@ pub enum Effect {
         library: Players,
         count: Amount,
     },
-    /// "[Player] searches their library for [count] [filter] cards, [puts them somewhere],
-    /// then shuffles" ([`Found`] says where)
+    /// "[Player] searches their library for [count] [filter] cards" ([`Found`] says
+    /// where the cards go and when the library is shuffled)
     /// ([CR 701.23a](https://yawgatog.com/resources/magic-rules/#R70123a)): "To search for a
     /// card in a zone, look at all cards in that zone (even if it's a hidden zone) and find
     /// a card that matches the given description." When the search states a quality (a filter
@@ -766,6 +766,8 @@ pub enum Effect {
     },
     /// "[Player] discards [count] cards at random" (see CR 701.9b).
     DiscardAtRandom { player: Players, count: Amount },
+    /// "[Player] shuffles their library" (see CR 701.24a).
+    Shuffle { player: Players },
 }
 
 impl Effect {

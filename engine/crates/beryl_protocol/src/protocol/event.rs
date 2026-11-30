@@ -66,6 +66,11 @@ pub enum GameEvent {
     LibraryShuffled {
         player: Side,
     },
+    /// A card was put on top after a search and shuffle. Its slot is the new library handle.
+    LibraryCardPlacedOnTop {
+        player: Side,
+        slot: ObjectId,
+    },
     /// The card in `slot` was revealed to every player
     /// ([CR 701.20a](https://yawgatog.com/resources/magic-rules/#R70120a)): "To reveal a card,
     /// show that card to all players for a brief time."

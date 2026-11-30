@@ -381,7 +381,7 @@ fn may_take_from_look<L: Layout>(
 
 /// Picks `count` cards (or all of `left` when `count` is `None`) from `left` from the top
 /// down and puts them on top of their owner's library in that order ([CR 401.4]).
-fn order_on_top<L: Layout>(
+pub(crate) fn order_on_top<L: Layout>(
     game: &mut Game<'_, L>,
     resolution: &mut Resolution<'_, L>,
     player: Seat,

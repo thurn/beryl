@@ -349,6 +349,11 @@ pub enum Event<L: Layout = Small> {
     },
     /// The previous game ended by restarting. Views start over with the next game.
     GameRestarted,
+    /// A searched card was put on top after the shuffle. Its slot is the new library handle.
+    LibraryCardPlacedOnTop {
+        player: Seat,
+        slot: L::Slot,
+    },
 }
 
 impl Copy for Event<Small> {}

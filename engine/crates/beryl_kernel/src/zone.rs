@@ -22,6 +22,8 @@ use crate::state::{
 use crate::store::{Store, Stored};
 use beryl_card::FaceIx;
 
+mod shuffle;
+
 /// What [`State::signature`] compares two objects by: the object, for a permanent its layer
 /// results and what is tracked of it, and what the stores hold about it: its memos, the
 /// counters it keeps in no field and the continuous effects on it.
@@ -535,11 +537,16 @@ impl<L: Layout> State<L> {
             o.card = card;
             o.incarnation += 1;
         }
-        self.forget_all_stored(rebound);
-        for k in self.knowledge.as_mut_slice() {
-            *k &= !rebound;
-        }
+        self.forget_rebound(rebound);
         Ok(())
+    }
+
+    #[inline]
+    fn forget_rebound(&mut self, rebound: Bitboard<L::Slot>) {
+        self.forget_all_stored(rebound);
+        for known in self.knowledge.as_mut_slice() {
+            *known &= !rebound;
+        }
     }
 
     /// A token in a zone other than the battlefield ceases to exist, and its slot returns to the

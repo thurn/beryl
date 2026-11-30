@@ -561,6 +561,7 @@ impl Effect {
                 | Effect::PutIntoLibrary { .. }
                 | Effect::PutBack { .. }
                 | Effect::PutAnyOnBottom { .. }
+                | Effect::Shuffle { .. }
                 | Effect::ShuffleInto { .. }
                 | Effect::Dig { .. }
                 | Effect::ExileUntil { .. }

@@ -99,6 +99,7 @@ impl Effect {
             | Effect::PutIntoLibrary { .. }
             | Effect::GainFlashback(_)
             | Effect::PermitCast { .. }
+            | Effect::Shuffle { .. }
             | Effect::ShuffleInto { .. }
             | Effect::Draw { .. }
             | Effect::Mill { .. }
@@ -203,6 +204,7 @@ impl Effect {
             | Effect::PutIntoLibrary { .. }
             | Effect::PutBack { .. }
             | Effect::PutAnyOnBottom { .. }
+            | Effect::Shuffle { .. }
             | Effect::ShuffleInto { .. }
             | Effect::Dig { .. }
             | Effect::ExileUntil { .. }

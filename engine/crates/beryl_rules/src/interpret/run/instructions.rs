@@ -153,6 +153,7 @@ impl<L: Layout> Run<'_, '_, L> {
             Effect::PutAnyOnBottom { player } => {
                 library::put_any_on_bottom_instruction(self, player)?
             }
+            Effect::Shuffle { player } => shuffle::instruction(self, player)?,
             Effect::ShuffleInto { player, cards } => {
                 shuffle::into_instruction(self, player, cards)?
             }
@@ -340,6 +341,7 @@ pub(super) fn at_once(effect: &Effect) -> bool {
             | Effect::ReturnToBattlefield(_)
             | Effect::PutOntoBattlefield(_)
             | Effect::PutIntoLibrary { .. }
+            | Effect::Shuffle { .. }
             | Effect::ShuffleInto { .. }
             | Effect::Discard { .. }
             | Effect::DiscardCards(_)

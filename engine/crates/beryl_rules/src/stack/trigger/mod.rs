@@ -271,6 +271,7 @@ fn times<L: Layout>(e: &Event<L>) -> u8 {
         | Event::ValueChosen { .. }
         | Event::PermanentAffected { .. }
         | Event::LibraryShuffled { .. }
+        | Event::LibraryCardPlacedOnTop { .. }
         | Event::Reveal { .. }
         | Event::LifeGain { .. }
         | Event::LifeLoss { .. }

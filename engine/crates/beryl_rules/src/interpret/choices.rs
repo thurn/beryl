@@ -525,6 +525,7 @@ pub(crate) fn may_instruction<L: Layout>(
         | Effect::PutIntoLibrary { .. }
         | Effect::PutBack { .. }
         | Effect::PutAnyOnBottom { .. }
+        | Effect::Shuffle { .. }
         | Effect::ShuffleInto { .. }
         | Effect::Dig { .. }
         | Effect::ExileUntil { .. }

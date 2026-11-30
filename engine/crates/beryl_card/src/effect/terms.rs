@@ -241,6 +241,11 @@ pub enum Found {
     /// "Put it onto the battlefield tapped", under the control of the player searching
     /// ([CR 110.2a](https://yawgatog.com/resources/magic-rules/#R1102a)).
     OntoBattlefieldTapped,
+    /// "Put that card into your graveyard, then shuffle."
+    IntoGraveyard,
+    /// "Then shuffle and put that card on top." The card stays hidden and is set
+    /// aside from the shuffle (see CR 701.24b).
+    OnTopAfterShuffle,
 }
 
 /// "Put [objects] onto the battlefield", or "return" them there from a graveyard or exile:

@@ -3,10 +3,11 @@
 
 use super::build::Builder;
 use super::hear::{Cause, Copied};
-use super::{Act, Subject};
+use super::{Act, Fact, Subject};
 use crate::protocol::ObjectId;
 use crate::protocol::{
     Counter, CounterView, Facing, GameEvent, ObjectView, Side, StackItem, TargetRef, Why, ZoneName,
+    ZoneRef,
 };
 
 /// The order a view lists an object's counters in.
@@ -41,6 +42,57 @@ pub(super) fn set_counters(counters: &mut Vec<CounterView>, kind: Counter, count
 }
 
 impl Builder<'_> {
+    /// A library is shuffled: its order is the view's end's, with the cards that leave it
+    /// meanwhile on top, where a draw takes them from.
+    pub(super) fn shuffle(&mut self, i: usize, player: Side, cause: Option<Subject>) {
+        let order = self.library_ahead(player);
+        let set_aside: Vec<_> = self.events[i + 1..]
+            .iter()
+            .map_while(|event| match *event {
+                GameEvent::LibraryCardPlacedOnTop { player: who, slot } if who == player => {
+                    Some(slot)
+                }
+                _ => None,
+            })
+            .collect();
+        let fact = if set_aside.is_empty() {
+            Fact::Library { player, order }
+        } else {
+            let owner = self.table.holder(ZoneName::Library, player);
+            let cards = order
+                .into_iter()
+                .filter(|slot| !set_aside.contains(slot))
+                .map(|slot| ObjectView::hidden(slot, ZoneName::Library, owner, owner))
+                .collect();
+            Fact::ShuffledLibrary { player, cards }
+        };
+        self.emit(Act::Set { fact }, cause);
+    }
+
+    /// The search result goes back as a card back. The slot's old record belonged to a
+    /// different binding of the library and was retired by the shuffle.
+    pub(super) fn place_on_library(
+        &mut self,
+        player: Side,
+        slot: ObjectId,
+        cause: Option<Subject>,
+    ) {
+        let zone = ZoneName::Library;
+        let owner = self.table.holder(zone, player);
+        let object = ObjectView::hidden(slot, zone, owner, owner);
+        self.emit(
+            Act::Fly {
+                from: zone,
+                why: Why::Effect,
+                object,
+                at: None,
+                item: None,
+                origin: Some(ZoneRef { side: owner, zone }),
+            },
+            cause,
+        );
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(super) fn zone_change(
         &mut self,

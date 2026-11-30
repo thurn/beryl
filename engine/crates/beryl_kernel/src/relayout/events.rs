@@ -207,6 +207,13 @@ impl<L: Layout> Relayout for Event<L> {
             },
             Event::AbilityFinished => Event::AbilityFinished,
             Event::GameRestarted => Event::GameRestarted,
+            &Event::LibraryCardPlacedOnTop {
+                player,
+                slot: placed,
+            } => Event::LibraryCardPlacedOnTop {
+                player,
+                slot: slot(placed),
+            },
             Event::StackArrival { entry } => Event::StackArrival {
                 entry: entry.relayout(),
             },

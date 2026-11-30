@@ -167,6 +167,10 @@ fn library_event<L: Layout>(obs: Observation<'_, L>, e: &Event<L>) -> GameEvent 
         Event::LibraryShuffled { player } => GameEvent::LibraryShuffled {
             player: side(player),
         },
+        Event::LibraryCardPlacedOnTop { player, slot } => GameEvent::LibraryCardPlacedOnTop {
+            player: side(player),
+            slot: ObjectId(slot.num()),
+        },
         _ => unreachable!("not a library event"),
     }
 }
@@ -327,7 +331,8 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
         | Event::Scry { .. }
         | Event::Surveil { .. }
         | Event::TopOrBottom { .. }
-        | Event::LibraryShuffled { .. } => library_event(obs, e),
+        | Event::LibraryShuffled { .. }
+        | Event::LibraryCardPlacedOnTop { .. } => library_event(obs, e),
         Event::DrawCard { .. } => unreachable!("draw slots are grouped with their draw"),
         Event::Reveal { player, slot } => GameEvent::Reveal {
             player: side(player),

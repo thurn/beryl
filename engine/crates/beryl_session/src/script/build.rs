@@ -424,7 +424,10 @@ impl<'a> Builder<'a> {
                     self.emit(Act::Announce { notice }, cause);
                 }
             }
-            &GameEvent::LibraryShuffled { player } => self.shuffle(player, cause),
+            &GameEvent::LibraryShuffled { player } => self.shuffle(i, player, cause),
+            &GameEvent::LibraryCardPlacedOnTop { player, slot } => {
+                self.place_on_library(player, slot, cause);
+            }
             &GameEvent::Reveal { player, slot } => self.reveal(i, player, slot, cause),
             &GameEvent::Mana {
                 player,
@@ -531,14 +534,6 @@ impl<'a> Builder<'a> {
                 cause,
             );
         }
-    }
-
-    /// A library is shuffled: its order is the view's end's, with the cards that leave it
-    /// meanwhile on top, where a draw takes them from.
-    fn shuffle(&mut self, player: Side, cause: Option<Subject>) {
-        let order = self.library_ahead(player);
-        let fact = Fact::Library { player, order };
-        self.emit(Act::Set { fact }, cause);
     }
 
     /// `player`'s library in the view's end's order, with the cards that leave it meanwhile

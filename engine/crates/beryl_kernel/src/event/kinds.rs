@@ -309,6 +309,7 @@ impl<L: Layout> Event<L> {
             | Event::ValueChosen { .. }
             | Event::PermanentAffected { .. }
             | Event::LibraryShuffled { .. }
+            | Event::LibraryCardPlacedOnTop { .. }
             | Event::Reveal { .. }
             | Event::LifeGain { .. }
             | Event::LifeLoss { .. }
