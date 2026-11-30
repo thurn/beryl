@@ -86,9 +86,6 @@ pub enum Filter {
     /// only names objects in a zone needs none, so only an effect that reaches every zone
     /// ([`crate::Objects::Everywhere`]) says one.
     InZone(Zone),
-    /// Is currently attacking. This includes creatures that entered the battlefield
-    /// attacking and ends when the creature leaves combat.
-    Attacking,
 }
 
 impl Filter {
@@ -116,7 +113,6 @@ impl Filter {
             | Filter::Whose(_)
             | Filter::Owned(_)
             | Filter::Tapped
-            | Filter::Attacking
             | Filter::AttackedThisTurn
             | Filter::WithCounter(_)
             | Filter::Token
@@ -139,7 +135,6 @@ impl Filter {
             | Filter::ColorWords(_)
             | Filter::Whose(_)
             | Filter::Owned(_)
-            | Filter::Attacking
             | Filter::AttackedThisTurn
             | Filter::WithCounter(_)
             | Filter::Tapped
@@ -178,7 +173,6 @@ impl Filter {
             | Filter::Supertypes(_)
             | Filter::SubtypeWord(_)
             | Filter::ColorWords(_)
-            | Filter::Attacking
             | Filter::AttackedThisTurn
             | Filter::WithCounter(_)
             | Filter::Tapped

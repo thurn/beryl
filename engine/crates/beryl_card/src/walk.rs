@@ -357,7 +357,6 @@ impl Filter {
             | Filter::Supertypes(_)
             | Filter::SubtypeWord(_)
             | Filter::ColorWords(_)
-            | Filter::Attacking
             | Filter::AttackedThisTurn
             | Filter::WithCounter(_)
             | Filter::Tapped

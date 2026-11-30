@@ -82,7 +82,6 @@ fn mentions_tapped(filter: Filter) -> bool {
         | Filter::ColorWords(_)
         | Filter::Whose(_)
         | Filter::Owned(_)
-        | Filter::Attacking
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Token
@@ -111,7 +110,6 @@ fn mentions_counter(filter: Filter) -> bool {
         | Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Tapped
-        | Filter::Attacking
         | Filter::AttackedThisTurn
         | Filter::Token
         | Filter::Named(_)
@@ -466,13 +464,11 @@ pub fn read_by_the_layers(filter: Filter) -> bool {
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
         | Filter::InZone(_) => true,
-        // The layers have no resolution X input and do not watch changes to combat roles or
-        // attack history. Reading power in earlier layers requires dependency ordering because
-        // layer 7 writes power.
+        // The layers have no resolution X or attack history input. Reading power in earlier
+        // layers requires dependency ordering because layer 7 writes power.
         Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower
         | Filter::PowerAtMost(_)
-        | Filter::Attacking
         | Filter::AttackedThisTurn => false,
         Filter::Not(filter) => read_by_the_layers(*filter),
         Filter::All(filters) | Filter::AnyOf(filters) => {

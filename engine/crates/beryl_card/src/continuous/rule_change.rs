@@ -473,7 +473,6 @@ fn spells(filter: Filter) -> &'static str {
         | Filter::ColorWords(_)
         | Filter::Whose(_)
         | Filter::Owned(_)
-        | Filter::Attacking
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped

@@ -662,7 +662,6 @@ pub(super) fn mentions_owner(filter: Filter) -> bool {
         | Filter::SubtypeWord(_)
         | Filter::ColorWords(_)
         | Filter::Owned(_)
-        | Filter::Attacking
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped
@@ -704,7 +703,6 @@ fn zone_of(filter: Filter) -> Option<Zone> {
         | Filter::ColorWords(_)
         | Filter::Whose(_)
         | Filter::Owned(_)
-        | Filter::Attacking
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped

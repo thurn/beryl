@@ -209,7 +209,6 @@ pub(crate) fn accepts(filter: Filter, face: &Face) -> bool {
         | Filter::ColorWords(_)
         | Filter::Whose(_)
         | Filter::Owned(_)
-        | Filter::Attacking
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped
@@ -247,7 +246,6 @@ fn accepts_composed(filter: Filter, face: &Face) -> bool {
         Filter::Named(name) => face.name == name,
         Filter::Whose(_)
         | Filter::Owned(_)
-        | Filter::Attacking
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped

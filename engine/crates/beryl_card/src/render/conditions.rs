@@ -468,7 +468,6 @@ fn without_you(filter: Filter) -> Option<Filter> {
         | Filter::ColorWords(_)
         | Filter::Whose(_)
         | Filter::Owned(_)
-        | Filter::Attacking
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped

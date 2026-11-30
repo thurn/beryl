@@ -514,7 +514,6 @@ fn of_a_spells_characteristics(filter: Filter) -> bool {
         | Filter::ManaValueAtMost(_) => true,
         Filter::Whose(_)
         | Filter::Owned(_)
-        | Filter::Attacking
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped

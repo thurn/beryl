@@ -141,13 +141,6 @@ impl Evaluate for Filter {
                     || (s.zones.mask == 0 && owned_by_all(s, slot, players, you))
             }
             Filter::Tapped => o.flags.has(Flag::Tapped),
-            // See CR 508.1k: "Each chosen creature still controlled by the active player
-            // becomes an attacking creature." See CR 508.4: creatures put onto the
-            // battlefield attacking "remain attacking creatures until they're removed
-            // from combat or the combat phase ends".
-            // See CR 506.4: a creature removed from combat "stops being an attacking,
-            // blocking, blocked, and/or unblocked creature."
-            Filter::Attacking => o.is_attacking(),
             Filter::AttackedThisTurn => s.tracked(crate::trackers::Tracker::AttackedThisTurn, slot),
             Filter::WithCounter(kind) => !crate::layout::Number::is_zero(s.counters_of(slot, kind)),
             Filter::Token => o.is_token(),
@@ -189,7 +182,6 @@ fn combined<L: Layout>(
         | Filter::ColorWords(_)
         | Filter::Whose(_)
         | Filter::Owned(_)
-        | Filter::Attacking
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped
@@ -233,7 +225,6 @@ pub(crate) fn passes_so_far<L: Layout>(
         Filter::Any
         | Filter::Whose(_)
         | Filter::Owned(_)
-        | Filter::Attacking
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped
@@ -320,8 +311,7 @@ fn matches_printed(
         Filter::Not(f) => !passes(f),
         Filter::All(fs) => fs.iter().all(passes),
         Filter::AnyOf(fs) => fs.iter().any(passes),
-        Filter::Attacking
-        | Filter::AttackedThisTurn
+        Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped
         | Filter::Token

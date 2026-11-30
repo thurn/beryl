@@ -18,7 +18,6 @@ fn requires_basic(filter: Filter) -> bool {
         | Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Tapped
-        | Filter::Attacking
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Token
