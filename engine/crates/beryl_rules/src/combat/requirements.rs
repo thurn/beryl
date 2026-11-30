@@ -28,7 +28,7 @@ use crate::table::{Capability, GameTable};
 use beryl_card::Governed;
 
 mod blocks;
-use blocks::{best_block, can_finish_block};
+use blocks::BlockBoard;
 
 /// Populates the legal attacker picks (including `Opt::Done` and banding options) when
 /// [`Capability::CombatRequirements`] is set ([CR 508.1c], [CR 508.1d]).
@@ -44,18 +44,87 @@ pub(super) fn attack_options<L: Layout>(
 ) -> Result<(), Full> {
     let costs = AttackCosts::of(s, t)?;
     let costs = costs.as_ref();
-    let goal = best_attack(s, t, None, costs)?.unwrap_or(0);
-    if can_finish_attack(s, t, goal, costs) {
-        list.push(Opt::Done)?;
-    }
     let attackers = collapse(s, eligible_attackers::<L, false>(s, t).collect());
-    let mut kept = Bitboard::EMPTY;
-    for &slot in s.battlefield() {
-        if attackers.contains(slot)
-            && best_attack(s, t, Some(slot), costs)?.is_some_and(|obeyed| obeyed >= goal)
-        {
-            kept.insert(slot);
+    let limit = usize::from(attack_limit(s, t, s.turn().active()));
+    let declared = attack_cost::attacking(s);
+    let has_alone = !t.rules_of(RuleKind::Alone).is_empty();
+    let has_requirement =
+        !t.rules_of(RuleKind::MustAttack).is_empty() && !costs.is_some_and(AttackCosts::waives);
+    let count = usize::try_from(declared.count()).expect("all slots fit in usize");
+
+    // With neither an individual requirement nor a restriction on attacking alone,
+    // only the player limit and the cost to attack can rule out a pick.
+    let (done, kept) = if !has_alone && !has_requirement {
+        let mut kept = Bitboard::EMPTY;
+        if count < limit {
+            match costs {
+                None => kept = attackers,
+                Some(costs) => {
+                    let paying =
+                        attack_cost::attacking_the_player(s) + u32::from(costs.new_attackers_pay());
+                    for &slot in s
+                        .battlefield()
+                        .iter()
+                        .filter(|&&slot| attackers.contains(slot))
+                    {
+                        let mut with_pick = declared;
+                        with_pick.insert(slot);
+                        if costs.pays(s, t, paying, with_pick)? {
+                            kept.insert(slot);
+                        }
+                    }
+                }
+            }
         }
+        (count <= limit, kept)
+    } else {
+        let rules = |slot| {
+            let required = if has_requirement {
+                must_attack_count(s, t, slot)
+            } else {
+                0
+            };
+            let alone = has_alone && cant_attack_alone(s, t, slot);
+            AttackPick {
+                slot,
+                required,
+                alone,
+            }
+        };
+        let mut chosen = Chosen::default();
+        for &slot in s
+            .battlefield()
+            .iter()
+            .filter(|&&slot| declared.contains(slot))
+        {
+            let pick = rules(slot);
+            chosen = chosen.with(pick.required, pick.alone);
+        }
+        let board = AttackBoard {
+            declared,
+            chosen,
+            limit,
+            paying: costs.map_or(0, |_| attack_cost::attacking_the_player(s)),
+            eligible: eligible_attackers::<L, false>(s, t).map(rules).collect(),
+        };
+        let goal = board.best(s, t, None, costs)?.unwrap_or(0);
+        let done = chosen.count <= limit
+            && !(chosen.count == 1 && chosen.sole_alone)
+            && chosen.obeyed >= u16::from(goal);
+        let mut kept = Bitboard::EMPTY;
+        for &pick in &board.eligible {
+            if attackers.contains(pick.slot)
+                && board
+                    .best(s, t, Some(pick), costs)?
+                    .is_some_and(|n| n >= goal)
+            {
+                kept.insert(pick.slot);
+            }
+        }
+        (done, kept)
+    };
+    if done {
+        list.push(Opt::Done)?;
     }
     Candidates::<L>::extend_options(list, kept, |out, slot| out.push(Opt::attack(slot)))?;
     if t.can(Capability::Banding) {
@@ -72,7 +141,7 @@ pub(super) fn attack_options<L: Layout>(
             ) {
                 return Ok(true);
             }
-            let mut attackers = attack_cost::attacking(s);
+            let mut attackers = declared;
             attackers.insert(slot);
             costs.pays(s, t, attack_cost::attacking_the_player(s) + 1, attackers)
         })?;
@@ -92,18 +161,11 @@ pub(super) fn block_options<L: Layout>(
     t: &GameTable,
     list: &mut L::Queue<Opt<L>, OPTIONS>,
 ) -> Result<(), Full> {
-    let goal = best_block(s, t, None, None, 0).unwrap_or(0);
-    if can_finish_block(s, t, goal) {
-        list.push(Opt::Done)?;
-    }
+    let board = BlockBoard::of(s, t);
     let able = collapse(s, eligible_blockers(s, t).collect());
-    let mut kept = Bitboard::EMPTY;
-    for &blocker in s.battlefield() {
-        if able.contains(blocker)
-            && best_block(s, t, Some(blocker), None, goal).is_some_and(|obeyed| obeyed >= goal)
-        {
-            kept.insert(blocker);
-        }
+    let (done, kept) = board.options(s, t, able);
+    if done {
+        list.push(Opt::Done)?;
     }
     Candidates::<L>::extend_options(list, kept, |out, slot| out.push(Opt::Block(slot)))
 }
@@ -122,18 +184,7 @@ pub(super) fn block_targets<L: Layout>(
     attackers: Bitboard<L::Slot>,
 ) -> Bitboard<L::Slot> {
     let attackers = attackers.filter(|attacker| blocks_only_allows(s, t, blocker, attacker));
-    let collapsed = collapse(s, attackers);
-    let goal = best_block(s, t, Some(blocker), None, 0).unwrap_or(0);
-    let mut kept = Bitboard::EMPTY;
-    for &attacker in s.battlefield() {
-        if collapsed.contains(attacker)
-            && best_block(s, t, None, Some((blocker, attacker)), goal)
-                .is_some_and(|obeyed| obeyed >= goal)
-        {
-            kept.insert(attacker);
-        }
-    }
-    kept
+    BlockBoard::of(s, t).targets(s, t, blocker, collapse(s, attackers))
 }
 
 /// The maximum number of attackers `player` may declare this combat ([CR 508.1c]).
@@ -208,35 +259,6 @@ fn cant_block_alone<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bo
         .any(|id| matches!(t.rule(id).what, Governed::Alone { block: true, .. }))
 }
 
-/// Whether finishing the attack declaration right now (`Opt::Done`) is legal and obeys at
-/// least `goal` requirements. Every pick offered kept the cost to attack payable, so the
-/// declaration as it stands can be paid for.
-#[cold]
-#[inline(never)]
-fn can_finish_attack<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    goal: u8,
-    costs: Option<&AttackCosts<L>>,
-) -> bool {
-    let limit = usize::from(attack_limit(s, t, s.turn().active()));
-    let waived = costs.is_some_and(AttackCosts::waives);
-    let mut chosen = Chosen::default();
-    for &slot in s.battlefield() {
-        if s.object(slot).is_attacking() {
-            let required = if waived {
-                0
-            } else {
-                must_attack_count(s, t, slot)
-            };
-            chosen = chosen.with(required, cant_attack_alone(s, t, slot));
-        }
-    }
-    chosen.count <= limit
-        && !(chosen.count == 1 && chosen.sole_alone)
-        && chosen.obeyed >= u16::from(goal)
-}
-
 /// The creatures a declaration of attackers already has, as the requirements solver counts
 /// them: how many, whether the first can't attack alone, and how many requirements they obey.
 #[derive(Clone, Copy, Default)]
@@ -261,56 +283,63 @@ impl Chosen {
     }
 }
 
-/// Maximum requirements any legal attack declaration extending `s` (plus optional `extra`
-/// attacker) can obey, or `None` if no legal completion exists. With a cost to attack in force
-/// (`costs`), a completion must also be one its controller can pay for
-/// ([`best_paid_attack`]).
-#[cold]
-#[inline(never)]
-fn best_attack<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    extra: Option<L::Slot>,
-    costs: Option<&AttackCosts<L>>,
-) -> Result<Option<u8>, Full> {
-    let limit = usize::from(attack_limit(s, t, s.turn().active()));
-    let waived = costs.is_some_and(AttackCosts::waives);
-    let required = |slot| {
-        if waived {
-            0
-        } else {
-            must_attack_count(s, t, slot)
-        }
-    };
-    let mut chosen = Chosen::default();
-    let mut attackers = Bitboard::EMPTY;
-    for &slot in s.battlefield() {
-        if s.object(slot).is_attacking() || extra == Some(slot) {
-            chosen = chosen.with(required(slot), cant_attack_alone(s, t, slot));
-            attackers.insert(slot);
-        }
-    }
-    let eligible: Vec<L::Slot> = eligible_attackers::<L, false>(s, t)
-        .filter(|&slot| extra != Some(slot))
-        .collect();
-    let best = match costs {
-        None => {
-            let optional = eligible
-                .iter()
-                .map(|&slot| (required(slot), cant_attack_alone(s, t, slot)))
-                .collect();
-            best_of(limit, chosen, optional)
-        }
-        Some(costs) => {
-            let paying = attack_cost::attacking_the_player(s)
-                + u32::from(extra.is_some() && costs.new_attackers_pay());
-            best_paid_attack(s, t, costs, limit, chosen, attackers, paying, &eligible)?
-        }
-    };
-    Ok(best.map(|v| u8::try_from(v).unwrap_or(u8::MAX)))
+/// An eligible attacker and the rules that apply if it is selected.
+#[derive(Clone, Copy)]
+struct AttackPick<S> {
+    slot: S,
+    required: u8,
+    alone: bool,
 }
 
-/// [`best_attack`] with a cost to attack in force: `chosen` and `attackers` are the creatures
+/// The parts of an attack declaration shared by every proposed pick of the same decision.
+struct AttackBoard<S: SlotId> {
+    declared: Bitboard<S>,
+    chosen: Chosen,
+    limit: usize,
+    paying: u32,
+    eligible: Vec<AttackPick<S>>,
+}
+
+impl<S: SlotId> AttackBoard<S> {
+    /// Maximum requirements a legal completion with the optional extra attacker can obey.
+    #[cold]
+    #[inline(never)]
+    fn best<L: Layout<Slot = S>>(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        extra: Option<AttackPick<S>>,
+        costs: Option<&AttackCosts<L>>,
+    ) -> Result<Option<u8>, Full> {
+        let mut chosen = self.chosen;
+        let mut attackers = self.declared;
+        if let Some(pick) = extra {
+            chosen = chosen.with(pick.required, pick.alone);
+            attackers.insert(pick.slot);
+        }
+        let remaining = self
+            .eligible
+            .iter()
+            .copied()
+            .filter(|pick| extra.is_none_or(|extra| pick.slot != extra.slot));
+        let best = match costs {
+            None => best_of(
+                self.limit,
+                chosen,
+                remaining.map(|pick| (pick.required, pick.alone)).collect(),
+            ),
+            Some(costs) => {
+                let paying = self.paying + u32::from(extra.is_some() && costs.new_attackers_pay());
+                best_paid_attack(
+                    s, t, costs, self.limit, chosen, attackers, paying, remaining,
+                )?
+            }
+        };
+        Ok(best.map(|v| u8::try_from(v).unwrap_or(u8::MAX)))
+    }
+}
+
+/// [`AttackBoard::best`] with a cost to attack in force: `chosen` and `attackers` are the creatures
 /// declared with the candidate, of which `paying` attack the defending player and so pay.
 ///
 /// With no planeswalker to attack instead, every requirement is waived, so the question is
@@ -333,7 +362,7 @@ fn best_paid_attack<L: Layout>(
     chosen: Chosen,
     attackers: Bitboard<L::Slot>,
     paying: u32,
-    eligible: &[L::Slot],
+    eligible: impl Iterator<Item = AttackPick<L::Slot>>,
 ) -> Result<Option<u16>, Full> {
     if chosen.count > limit {
         return Ok(None);
@@ -349,9 +378,9 @@ fn best_paid_attack<L: Layout>(
             if limit < 2 {
                 return Ok(None);
             }
-            for &other in eligible {
+            for other in eligible {
                 let mut with_other = attackers;
-                with_other.insert(other);
+                with_other.insert(other.slot);
                 if costs.pays(s, t, paying + 1, with_other)? {
                     return Ok(Some(0));
                 }
@@ -361,10 +390,7 @@ fn best_paid_attack<L: Layout>(
         return Ok(Some(0));
     }
     if paying == 0 {
-        let optional = eligible
-            .iter()
-            .map(|&slot| (must_attack_count(s, t, slot), cant_attack_alone(s, t, slot)))
-            .collect();
+        let optional = eligible.map(|pick| (pick.required, pick.alone)).collect();
         return Ok(best_of(limit, chosen, optional));
     }
     if !costs.pays(s, t, paying, attackers)? {
@@ -373,8 +399,7 @@ fn best_paid_attack<L: Layout>(
 
     let mut classes: Vec<SourceClass<L::Slot>> = Vec::new();
     let mut free = Vec::new();
-    for &slot in eligible {
-        let required = must_attack_count(s, t, slot);
+    for AttackPick { slot, required, .. } in eligible {
         let Some(source) = costs.tapped_source(s, t, slot) else {
             free.push((required, false));
             continue;

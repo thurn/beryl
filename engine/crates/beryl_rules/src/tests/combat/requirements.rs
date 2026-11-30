@@ -553,6 +553,35 @@ fn three_blocker_minimum_applies_before_maximizing_requirements() {
 }
 
 #[test]
+fn the_one_allowed_blocker_can_choose_another_target_if_it_can_block_again() {
+    let deck: &Decklist = &[
+        (1, "ArbiterBlk1"),
+        (1, "Guard"),
+        (1, "Lured"),
+        (1, "Reach"),
+        (12, "Vanilla"),
+    ];
+    let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [deck, deck]).unwrap();
+    let mut g = Game::with_table(t, 1);
+    let lured = g.put(g.attacker, "Lured");
+    let plain = g.put(g.attacker, "Vanilla");
+    let guard = g.put(g.defender(), "Guard");
+    let reach = g.put(g.defender(), "Reach");
+    g.put(g.defender(), "ArbiterBlk1");
+    ask_for_blocks(&mut g, &[lured, plain]);
+    verify_all_paths(&g.s, &g.t);
+
+    for (blocker, can_block_plain) in [(guard, true), (reach, false)] {
+        let aim = combat::block_decision(&g.s, &g.t, Some(blocker)).unwrap();
+        let Candidates::Objects(targets) = aim.candidates else {
+            panic!("expected block targets");
+        };
+        assert!(targets.contains(lured));
+        assert_eq!(targets.contains(plain), can_block_plain);
+    }
+}
+
+#[test]
 fn a_blocker_restricted_to_fliers_cannot_block_a_ground_attacker() {
     let deck: &Decklist = &[(1, "FlierGuard"), (1, "Flier"), (12, "Vanilla")];
     let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [deck, deck]).unwrap();

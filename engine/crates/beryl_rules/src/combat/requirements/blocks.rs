@@ -1,4 +1,4 @@
-//! Blocker branch-and-bound solver for [`super::best`] and [`super::completes`] (see
+//! Blocker branch-and-bound solver for blocker picks and targets (see
 //! [CR 509.1b], see [CR 509.1c], [CR 702.111b]).
 //!
 //! [CR 509.1b]: https://yawgatog.com/resources/magic-rules/#R5091b
@@ -19,6 +19,9 @@ use crate::state::{AttackTarget, RuleKind, Rules, State};
 use crate::table::GameTable;
 use beryl_card::Governed;
 
+mod single;
+use single::SingleAttacker;
+
 /// Menace sets a minimum of two blockers (CR 702.111b: "A creature with menace
 /// can't be blocked except by two or more creatures."). All restrictions apply, so
 /// the strongest minimum governs a blocked attacker (see CR 509.1b).
@@ -28,15 +31,14 @@ fn minimum_blockers<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     attacker: L::Slot,
-    rules: Rules,
+    minimum: Rules,
 ) -> u16 {
     let menace = if has(s, attacker, Keywords::MENACE) {
         2
     } else {
         1
     };
-    rules
-        .common(t.rules_of(RuleKind::BlockedByAtLeast))
+    minimum
         .iter()
         .map(|id| {
             let Governed::BlockedByAtLeast { blockers, .. } = t.rule(id).what else {
@@ -47,48 +49,206 @@ fn minimum_blockers<L: Layout>(
         .fold(menace, u16::max)
 }
 
-/// Whether finishing the block declaration right now (`Opt::Done`) is legal and obeys at
-/// least `goal` requirements.
-#[cold]
-#[inline(never)]
-pub(super) fn can_finish_block<L: Layout>(s: &State<L>, t: &GameTable, goal: u8) -> bool {
-    let Some(defender) = s.players_in_turn_order(s.defending_players()).next() else {
-        return true;
-    };
-    let limit = usize::from(block_limit(s, t, defender));
-    let mut blocker_count = 0usize;
-    let mut sole_alone = false;
-    for &slot in s.battlefield() {
-        if s.object(slot).is_blocking() {
-            blocker_count += 1;
-            if blocker_count == 1 {
-                sole_alone = cant_block_alone(s, t, slot);
+/// The attackers and already declared blockers, which are the same for every proposed pick.
+pub(super) struct BlockBoard<L: Layout> {
+    tracked: Vec<(L::Slot, TrackedAttacker)>,
+    plain: Bitboard<L::Slot>,
+    declared: Bitboard<L::Slot>,
+    limit: u16,
+    has_alone_rule: bool,
+}
+
+impl<L: Layout> BlockBoard<L> {
+    #[cold]
+    #[inline(never)]
+    pub(super) fn of(s: &State<L>, t: &GameTable) -> Self {
+        let limit = s
+            .players_in_turn_order(s.defending_players())
+            .next()
+            .map_or(u8::MAX, |defender| block_limit(s, t, defender));
+        let must_block = t.rules_of(RuleKind::MustBlock);
+        let must_be_blocked = t.rules_of(RuleKind::MustBeBlocked);
+        let minimum = t.rules_of(RuleKind::BlockedByAtLeast);
+        let kinds = must_block.union(must_be_blocked).union(minimum);
+        let mut board = Self {
+            tracked: Vec::new(),
+            plain: Bitboard::EMPTY,
+            declared: Bitboard::EMPTY,
+            limit: u16::from(limit),
+            has_alone_rule: !t.rules_of(RuleKind::Alone).is_empty(),
+        };
+        for &slot in s.battlefield() {
+            if s.object(slot).is_blocking() {
+                board.declared.insert(slot);
+            }
+            if !matches!(
+                s.object(slot).attack_target(),
+                Some(AttackTarget::Player(_) | AttackTarget::Planeswalker(_))
+            ) {
+                continue;
+            }
+            let rules = if kinds.is_empty() {
+                Rules::NONE
+            } else {
+                combat_rules_on(s, t, slot)
+            };
+            let mb = u16::try_from(rules.common(must_block).iter().count()).unwrap_or(u16::MAX);
+            let mbb =
+                u16::try_from(rules.common(must_be_blocked).iter().count()).unwrap_or(u16::MAX);
+            let minimum = minimum_blockers(s, t, slot, rules.common(minimum));
+            if mb != 0 || mbb != 0 || minimum > 1 {
+                board.tracked.push((
+                    slot,
+                    TrackedAttacker {
+                        mb,
+                        mbb,
+                        minimum,
+                        already: 0,
+                    },
+                ));
+            } else {
+                board.plain.insert(slot);
+            }
+        }
+        for (attacker, data) in &mut board.tracked {
+            data.already = u16::try_from(
+                board
+                    .declared
+                    .filter(|blocker| s.object(blocker).blocks(*attacker))
+                    .count(),
+            )
+            .expect("all blockers fit on the battlefield");
+        }
+        board
+    }
+
+    /// Whether finishing now is legal and obeys the most requirements.
+    fn can_finish(&self, s: &State<L>, t: &GameTable, goal: u8) -> bool {
+        let count = self.declared.count();
+        if count > u32::from(self.limit)
+            || (count == 1
+                && self.has_alone_rule
+                && self.declared.any(|slot| cant_block_alone(s, t, slot)))
+        {
+            return false;
+        }
+        let mut obeyed = 0u16;
+        for (_, attacker) in &self.tracked {
+            if attacker.already != 0 {
+                if attacker.already < attacker.minimum {
+                    return false;
+                }
+                obeyed += attacker.mb * attacker.already + attacker.mbb;
+            }
+        }
+        obeyed >= u16::from(goal)
+    }
+
+    /// The done option and candidate blockers from which a maximal declaration is reachable.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn options(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        able: Bitboard<L::Slot>,
+    ) -> (bool, Bitboard<L::Slot>) {
+        let count = self.declared.count();
+        if self.tracked.is_empty() && !self.has_alone_rule {
+            let able = self.within_limit(able);
+            let kept = if t.rules_of(RuleKind::BlocksOnly).is_empty() {
+                able
+            } else {
+                able.filter(|blocker| legal_targets(s, t, blocker).next().is_some())
+            };
+            return (count <= u32::from(self.limit), kept);
+        }
+        let solve = self.completions(s, t);
+        let goal = solve(None, None).unwrap_or(0);
+        let able = self.within_limit(able);
+        let kept = able.filter(|blocker| {
+            let targets = collapse(s, legal_targets(s, t, blocker).collect());
+            targets.any(|attacker| {
+                solve(Some((blocker, attacker)), Some(goal)).is_some_and(|n| n >= goal)
+            })
+        });
+        (self.can_finish(s, t, goal), kept)
+    }
+
+    /// The prospective targets for a chosen blocker that reach its best legal completion.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn targets(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        blocker: L::Slot,
+        attackers: Bitboard<L::Slot>,
+    ) -> Bitboard<L::Slot> {
+        if !self
+            .within_limit(Bitboard::single(blocker))
+            .contains(blocker)
+        {
+            return Bitboard::EMPTY;
+        }
+        if self.tracked.is_empty() && !self.has_alone_rule {
+            return attackers;
+        }
+        let solve = self.completions(s, t);
+        let mut best = None;
+        let mut kept = Bitboard::EMPTY;
+        for &attacker in s
+            .battlefield()
+            .iter()
+            .filter(|&&slot| attackers.contains(slot))
+        {
+            let Some(score) = solve(Some((blocker, attacker)), None) else {
+                continue;
+            };
+            if best.is_none_or(|n| score > n) {
+                best = Some(score);
+                kept = Bitboard::EMPTY;
+            }
+            if best == Some(score) {
+                kept.insert(attacker);
+            }
+        }
+        kept
+    }
+
+    /// Builds the data that even different proposed blocks can share.
+    fn completions<'a>(
+        &'a self,
+        s: &'a State<L>,
+        t: &'a GameTable,
+    ) -> impl Fn(Option<(L::Slot, L::Slot)>, Option<u8>) -> Option<u8> + 'a {
+        let single = SingleAttacker::of(self, s, t);
+        move |extra, goal| {
+            if let Some(single) = &single {
+                single.best(extra)
+            } else {
+                best_block(self, s, t, extra, goal)
             }
         }
     }
-    if blocker_count > limit || (blocker_count == 1 && sole_alone) {
-        return false;
-    }
-    let must_block = t.rules_of(RuleKind::MustBlock);
-    let must_be_blocked = t.rules_of(RuleKind::MustBeBlocked);
-    let mut obeyed = 0u16;
-    for &attacker in s.battlefield() {
-        if !is_blockable_attacker(s, attacker) {
-            continue;
-        }
-        let blockers = declared_blockers_count(s, attacker);
-        let rules = combat_rules_on(s, t, attacker);
-        if blockers > 0 && blockers < minimum_blockers(s, t, attacker, rules) {
-            return false;
-        }
-        let mb = u16::try_from(rules.common(must_block).iter().count()).unwrap_or(u16::MAX);
-        let mbb = u16::try_from(rules.common(must_be_blocked).iter().count()).unwrap_or(u16::MAX);
-        obeyed += mb * blockers;
-        if blockers >= 1 {
-            obeyed += mbb;
+
+    fn within_limit(&self, able: Bitboard<L::Slot>) -> Bitboard<L::Slot> {
+        match self.declared.count().cmp(&u32::from(self.limit)) {
+            std::cmp::Ordering::Less => able,
+            std::cmp::Ordering::Equal => able & self.declared,
+            std::cmp::Ordering::Greater => Bitboard::EMPTY,
         }
     }
-    obeyed >= u16::from(goal)
+}
+
+fn legal_targets<'a, L: Layout>(
+    s: &'a State<L>,
+    t: &'a GameTable,
+    blocker: L::Slot,
+) -> impl Iterator<Item = L::Slot> + 'a {
+    s.battlefield().iter().copied().filter(move |&attacker| {
+        !s.object(blocker).blocks(attacker) && can_block_restricted(s, t, blocker, attacker)
+    })
 }
 
 /// Whether one pair passes both ordinary evasion and the blocker's restrictions
@@ -104,30 +264,8 @@ fn can_block_restricted<L: Layout>(
     can_block(s, t, blocker, attacker) && blocks_only_allows(s, t, blocker, attacker)
 }
 
-/// Whether `slot` is an attacking creature attacking a player or planeswalker.
-#[cold]
-#[inline(never)]
-fn is_blockable_attacker<L: Layout>(s: &State<L>, slot: L::Slot) -> bool {
-    matches!(
-        s.object(slot).attack_target(),
-        Some(AttackTarget::Player(_) | AttackTarget::Planeswalker(_))
-    )
-}
-
-/// Number of creatures currently declared as blocking `attacker`.
-#[cold]
-#[inline(never)]
-fn declared_blockers_count<L: Layout>(s: &State<L>, attacker: L::Slot) -> u16 {
-    u16::try_from(
-        s.battlefield()
-            .iter()
-            .filter(|&&b| s.object(b).blocks(attacker))
-            .count(),
-    )
-    .unwrap_or(u16::MAX)
-}
-
 /// An attacker with a blocking requirement or a restriction on its number of blockers.
+#[derive(Clone, Copy)]
 struct TrackedAttacker {
     mb: u16,
     mbb: u16,
@@ -162,7 +300,7 @@ struct BlockSearch {
     any: Vec<AnyClass>,
     limit: u16,
     has_any_alone: bool,
-    goal: u16,
+    goal: Option<u16>,
     best: Option<u16>,
     /// Upper bound on total `MustBlock` gain from normal classes `idx..`.
     normal_suffix_max: Vec<u16>,
@@ -170,86 +308,33 @@ struct BlockSearch {
     any_suffix_max: Vec<u16>,
 }
 
-/// Maximum requirements any legal block declaration extending `s` can obey, or `None` if no
-/// legal completion exists.
-///
-/// - If `must_aim` is `Some(blocker)`, `blocker` must be assigned at least one new attacker
-///   (used both for `Pending::DeclareBlockers { blocker: Some(b) }` and to test `Opt::Block(b)`).
-/// - If `extra_block` is `Some((blocker, attacker))`, that pair is treated as already declared.
-/// - If `goal > 0`, the search stops as soon as it finds a legal completion obeying `>= goal`.
+/// Maximum requirements a legal completion can obey with the proposed block already
+/// declared. When given a goal, stop as soon as a legal completion reaches it.
 #[cold]
 #[inline(never)]
 #[allow(clippy::too_many_lines)]
-pub(super) fn best_block<L: Layout>(
+fn best_block<L: Layout>(
+    board: &BlockBoard<L>,
     s: &State<L>,
     t: &GameTable,
-    must_aim: Option<L::Slot>,
     extra_block: Option<(L::Slot, L::Slot)>,
-    goal: u8,
+    goal: Option<u8>,
 ) -> Option<u8> {
-    if let Some(blocker) = must_aim {
-        let mut best: Option<u8> = None;
-        let mut legal_attackers = Bitboard::EMPTY;
-        for &attacker in s.battlefield() {
-            if !s.object(blocker).blocks(attacker) && can_block_restricted(s, t, blocker, attacker)
-            {
-                legal_attackers.insert(attacker);
-            }
-        }
-        let collapsed = collapse(s, legal_attackers);
-        for &attacker in s.battlefield() {
-            if !collapsed.contains(attacker) {
-                continue;
-            }
-            if let Some(obeyed) = best_block(s, t, None, Some((blocker, attacker)), goal) {
-                best = Some(best.map_or(obeyed, |cur| cur.max(obeyed)));
-                if goal > 0 && obeyed >= goal {
-                    return best;
-                }
-            }
-        }
-        return best;
-    }
-
-    let Some(defender) = s.players_in_turn_order(s.defending_players()).next() else {
-        return Some(0);
-    };
-    let limit = u16::from(block_limit(s, t, defender));
+    let limit = board.limit;
     let defending = s.defending_players();
-    let must_block = t.rules_of(RuleKind::MustBlock);
-    let must_be_blocked = t.rules_of(RuleKind::MustBeBlocked);
-
-    let mut tracked_slots: Vec<L::Slot> = Vec::new();
-    let mut tracked_attackers: Vec<TrackedAttacker> = Vec::new();
-    let mut plain_attackers: Vec<L::Slot> = Vec::new();
-
-    for &attacker in s.battlefield() {
-        if !is_blockable_attacker(s, attacker) {
-            continue;
-        }
-        let rules = combat_rules_on(s, t, attacker);
-        let mb = u16::try_from(rules.common(must_block).iter().count()).unwrap_or(u16::MAX);
-        let mbb = u16::try_from(rules.common(must_be_blocked).iter().count()).unwrap_or(u16::MAX);
-        let minimum = minimum_blockers(s, t, attacker, rules);
-        if mb > 0 || mbb > 0 || minimum > 1 {
-            let mut already = declared_blockers_count(s, attacker);
-            if let Some((eb, ea)) = extra_block
-                && ea == attacker
-                && !s.object(eb).blocks(attacker)
+    let mut tracked_attackers: Vec<_> = board
+        .tracked
+        .iter()
+        .map(|&(slot, mut data)| {
+            if let Some((blocker, attacker)) = extra_block
+                && attacker == slot
+                && !s.object(blocker).blocks(attacker)
             {
-                already += 1;
+                data.already += 1;
             }
-            tracked_slots.push(attacker);
-            tracked_attackers.push(TrackedAttacker {
-                mb,
-                mbb,
-                minimum,
-                already,
-            });
-        } else {
-            plain_attackers.push(attacker);
-        }
-    }
+            data
+        })
+        .collect();
 
     let mut already_blockers_count = 0u16;
     let mut already_alone = false;
@@ -265,7 +350,7 @@ pub(super) fn best_block<L: Layout>(
         let is_blocking = o.is_blocking() || is_extra_blocker;
         if is_blocking {
             already_blockers_count += 1;
-            let alone = cant_block_alone(s, t, slot);
+            let alone = board.has_alone_rule && cant_block_alone(s, t, slot);
             if already_blockers_count == 1 {
                 already_alone = alone;
             }
@@ -277,7 +362,7 @@ pub(super) fn best_block<L: Layout>(
                 && rule_change::can_block_any_number(s, t, slot)
                 && !rule_change::cant_block(s, t, slot)
             {
-                for (i, &atk) in tracked_slots.iter().enumerate() {
+                for (i, &(atk, _)) in board.tracked.iter().enumerate() {
                     let already_blocks = o.blocks(atk) || extra_block == Some((slot, atk));
                     if !already_blocks && can_block_restricted(s, t, slot, atk) {
                         if tracked_attackers[i].minimum > 1 {
@@ -299,18 +384,16 @@ pub(super) fn best_block<L: Layout>(
             continue;
         }
         let mut tracked: Vec<usize> = Vec::new();
-        for (i, &atk) in tracked_slots.iter().enumerate() {
+        for (i, &(atk, _)) in board.tracked.iter().enumerate() {
             if can_block_restricted(s, t, slot, atk) {
                 tracked.push(i);
             }
         }
-        let can_block_plain = plain_attackers
-            .iter()
-            .any(|&atk| can_block_restricted(s, t, slot, atk));
+        let can_block_plain = board.plain.any(|atk| can_block_restricted(s, t, slot, atk));
         if tracked.is_empty() && !can_block_plain {
             continue;
         }
-        let alone = cant_block_alone(s, t, slot);
+        let alone = board.has_alone_rule && cant_block_alone(s, t, slot);
         has_any_alone |= alone;
         let any_number = multiple && rule_change::can_block_any_number(s, t, slot);
         if any_number {
@@ -399,7 +482,7 @@ pub(super) fn best_block<L: Layout>(
         any,
         limit,
         has_any_alone,
-        goal: u16::from(goal),
+        goal: goal.map(u16::from),
         best: None,
         normal_suffix_max,
         any_suffix_max,
@@ -441,11 +524,11 @@ impl BlockSearch {
         ub + self.normal_suffix_max[normal_idx] + self.any_suffix_max[any_idx]
     }
 
-    /// Whether the search has already proven `goal` (when `goal > 0`).
+    /// Whether the search has already found a legal completion reaching the goal.
     #[cold]
     #[inline(never)]
     fn hit_goal(&self) -> bool {
-        self.goal > 0 && self.best.is_some_and(|b| b >= self.goal)
+        self.goal.is_some_and(|g| self.best.is_some_and(|b| b >= g))
     }
 
     /// Branch over normal blocker classes, assigning counts of creatures from each class.
@@ -479,7 +562,7 @@ impl BlockSearch {
         }
         let left = if opt_idx == 0 {
             let ub = self.upper_bound(class_idx, 0, counts, any_restricted);
-            if self.best.is_some_and(|b| ub <= b) || (self.goal > 0 && ub < self.goal) {
+            if self.best.is_some_and(|b| ub <= b) || self.goal.is_some_and(|g| ub < g) {
                 return;
             }
             self.normal[class_idx].count
@@ -612,7 +695,7 @@ impl BlockSearch {
             return;
         }
         let ub = self.upper_bound(self.normal.len(), any_idx, counts, any_restricted);
-        if self.best.is_some_and(|b| ub <= b) || (self.goal > 0 && ub < self.goal) {
+        if self.best.is_some_and(|b| ub <= b) || self.goal.is_some_and(|g| ub < g) {
             return;
         }
         let rem_limit = self.limit - total_blockers;

@@ -32,7 +32,7 @@ use crate::mana::{self, Funds};
 use crate::objects::face_down;
 use crate::profile::Payment;
 use crate::replacement::event::Sink;
-use crate::state::{AttackTarget, Pending, State};
+use crate::state::{AttackTarget, Pending, RuleKind, State};
 use crate::table::{Capability, GameTable};
 
 /// The cost to attack in force this declaration, with what the active player could pay it
@@ -63,6 +63,9 @@ impl<L: Layout> AttackCosts<L> {
     #[cold]
     #[inline(never)]
     pub(super) fn of(s: &State<L>, t: &GameTable) -> Result<Option<AttackCosts<L>>, Full> {
+        if t.rules_of(RuleKind::AttackCost).is_empty() {
+            return Ok(None);
+        }
         let Some(defending) = defending(s) else {
             return Ok(None);
         };

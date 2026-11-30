@@ -1235,5 +1235,10 @@
     "label": "The granted-ability benchmark runs fewer instructions because the layers resolve subtype filters once per selection and priority scans use the grants that can affect each choice.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "Combat declarations share their board and rule reads across candidate picks and count completions directly when only one attacker's blocker count matters.",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]
