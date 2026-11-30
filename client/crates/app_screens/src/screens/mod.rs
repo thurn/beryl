@@ -73,6 +73,8 @@ pub struct ScreenIn<'a> {
     pub turn: Option<Turn>,
     /// The open prompt, if any.
     pub prompt: Option<&'a PromptView>,
+    /// The player has put the current prompt's card browser aside.
+    pub browser_hidden: bool,
     /// Whether full control is enabled.
     pub full_control: bool,
     /// Where the player stops with the stack empty.
@@ -110,6 +112,7 @@ impl<'a> ScreenIn<'a> {
             played: self.played,
             turn: self.turn,
             prompt: self.prompt,
+            browser_hidden: self.browser_hidden,
             stops: StopsSetting {
                 full_control: self.full_control,
                 ..self.stops

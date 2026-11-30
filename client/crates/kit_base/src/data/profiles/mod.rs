@@ -578,6 +578,7 @@ impl ProfileData {
             | SlotName::PlayerOpponent
             | SlotName::PlayerYou
             | SlotName::PromptBar
+            | SlotName::PromptBrowser
             | SlotName::Result
             | SlotName::ResultDock
             | SlotName::SettingsSheet

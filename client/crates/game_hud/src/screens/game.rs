@@ -49,7 +49,7 @@ pub fn game(
         .prompt
         .filter(|_| !opening::choosing_start(input) && !viewing);
     let shade = prompt.as_ref().and_then(|_| prompts::question_shade(input));
-    let covers = input.prompt.is_some_and(prompts::covers_table);
+    let covers = !input.browser_hidden && input.prompt.is_some_and(prompts::covers_table);
     let overlays = overlays(input, log, result, views.viewer);
     let mut menu = Some(menu);
     let mut game = holder().name("game");

@@ -318,6 +318,7 @@ choice-enter-order
 choice-evoke
 choice-explore
 choice-jace
+choice-library-search
 choice-look
 choice-loot
 choice-loot-full

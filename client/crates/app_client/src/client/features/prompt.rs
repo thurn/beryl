@@ -83,7 +83,7 @@ impl Features {
             prompts::Inputs { hud, bar: None },
             explaining,
         )?;
-        let Some(prompt) = hud.prompt else {
+        let Some(prompt) = hud.prompt.filter(|_| !hud.browser_hidden) else {
             return Some(bar);
         };
         let placement = prompt_placement(&prompt.body)?;
@@ -125,6 +125,17 @@ fn route_prompt<F: PromptSlotOwner>(client: &mut Client, action: &Action) -> Opt
         match effect {
             Effect::Command(prompts::Command::Click(click)) => client.click(click),
             Effect::Command(prompts::Command::Undo) => client.undo(),
+            Effect::Command(prompts::Command::ToggleBrowser) => {
+                if client
+                    .features
+                    .prompts
+                    .toggle_browser(client.views, &client.show)
+                {
+                    client.cancel_gesture();
+                    client.prepare_counts();
+                    changed = true;
+                }
+            }
             Effect::Request(never) => match never {},
             Effect::Message(action) => {
                 changed |= client.route_feature(&action).unwrap_or(false);

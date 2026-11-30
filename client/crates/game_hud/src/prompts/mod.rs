@@ -95,7 +95,8 @@ fn shade(input: &HudIn) -> Element {
 /// The yes/no tray's shade belongs above the HUD. Its card and buttons draw above it.
 pub(crate) fn question_shade(input: &HudIn) -> Option<Element> {
     let prompt = input.prompt?;
-    if !matches!(prompt.body, ShapeBody::YesNo { .. }) || Piles::of(prompt).is_none() {
+    if input.browser_hidden || !matches!(prompt.body, ShapeBody::YesNo { .. }) || !holds_up(prompt)
+    {
         return None;
     }
     let mut shade = shade(input).waits();
@@ -107,9 +108,12 @@ pub(crate) fn question_shade(input: &HudIn) -> Option<Element> {
 /// at full size (`Faces::want_full`): those of the ways to use a card (`choose`).
 #[must_use]
 pub fn faces(input: &HudIn) -> Vec<FaceId> {
-    input.prompt.map_or_else(Vec::new, |prompt| {
-        mode::way_faces(prompt, input).flatten().collect()
-    })
+    input
+        .prompt
+        .filter(|_| !input.browser_hidden)
+        .map_or_else(Vec::new, |prompt| {
+            mode::way_faces(prompt, input).flatten().collect()
+        })
 }
 
 /// Whether `prompt` lists what it asks about over the table on a shade of its own, so that the
@@ -129,6 +133,12 @@ pub fn covers_table(prompt: &PromptView) -> bool {
 #[must_use]
 pub fn holds_up(prompt: &PromptView) -> bool {
     Piles::of(prompt).is_some()
+}
+
+/// Whether the prompt has a card browser the player can put aside.
+#[must_use]
+pub fn has_browser(prompt: &PromptView) -> bool {
+    holds_up(prompt) || ways(prompt).next().is_some()
 }
 
 /// Whether the pointer on `button` of `prompt`, or a touch held on it, shows what the prompt
@@ -392,6 +402,7 @@ pub struct Steps<'a> {
     /// The tray's step, if one of the steps lifts the prompt's cards into its tray or lets them
     /// go: its shape, when it plays, and its curve. The client moves the cards (`Table::lift`).
     tray: Option<(OwnStep, Interval, Curve)>,
+    browser_motion_ms: Option<u32>,
 }
 
 /// One step a prompt made itself, as the timeline prints it: the number of views the client
@@ -436,6 +447,7 @@ impl<'a> Steps<'a> {
             played: 0,
             record,
             tray: None,
+            browser_motion_ms: None,
         }
     }
 
@@ -468,7 +480,18 @@ impl<'a> Steps<'a> {
         let timing = (self.timings.entries.iter())
             .find(|entry| entry.step == step)
             .map(|entry| &entry.timing);
-        let over = if let Some(timing) = timing {
+        // The toggle moves an existing chooser between its pile and tray in about 150 ms
+        // (9-iWvWANENU 34:27.74 and 34:30.07), independently of the prompt's opening timing.
+        let browser_ms = self
+            .browser_motion_ms
+            .filter(|_| verb == Verb::Lift)
+            .map(f64::from);
+        let over = if let Some(ms) = browser_ms {
+            Interval {
+                from: self.now,
+                to: self.now + (ms * NS_PER_MS) as u64,
+            }
+        } else if let Some(timing) = timing {
             let held = timing
                 .hold
                 .zip(ends.and_then(|span| self.lit.whole_since(span)))
@@ -489,7 +512,13 @@ impl<'a> Steps<'a> {
                 beat: 0,
                 index: self.played,
                 verb,
-                timing: timing.cloned(),
+                timing: timing.cloned().map(|mut timing| {
+                    if let Some(ms) = browser_ms {
+                        timing.duration = ms;
+                        timing.delay = 0.0;
+                    }
+                    timing
+                }),
                 from: over.from.saturating_sub(self.now),
                 to: over.to.saturating_sub(self.now),
             });

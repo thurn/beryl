@@ -23,6 +23,7 @@ pub struct HudIn<'a> {
     pub played: Option<&'a PlayerView>,
     pub turn: Option<Turn>,
     pub prompt: Option<&'a PromptView>,
+    pub browser_hidden: bool,
     /// The stops and full control preferences used to draw the game controls.
     pub stops: StopsSetting,
     pub sheet: Option<Sheet>,

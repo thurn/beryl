@@ -28,6 +28,11 @@
       "still": false,
       "shows": "card \"Snapcaster Mage\" graveyard.yours moving faded"
     },
+    "Looking at the table during a prompt": {
+      "recording": "choice-library-search",
+      "at": "end",
+      "shows": "button \"View Browser\""
+    },
     "Choosing how to cast": {
       "recording": "shape-mode",
       "at": "prompt:1",

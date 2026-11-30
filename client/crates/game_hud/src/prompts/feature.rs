@@ -31,7 +31,7 @@ pub struct Inputs<'a> {
 #[derive(PartialEq)]
 pub struct ViewKey {
     window: Window,
-    slots: [Option<Rect>; 10],
+    slots: [Option<Rect>; 11],
     floating: Option<FloatingPrompt>,
     show_phase: bool,
     target_points: f32,
@@ -49,6 +49,7 @@ pub(super) enum Details {
     #[default]
     None,
     Bar {
+        browser_hidden: bool,
         acting_for: bool,
         opponent_acts: bool,
         shared: Option<bool>,
@@ -83,6 +84,7 @@ impl ViewKey {
                 .profile
                 .slots([
                     SlotName::PromptBar,
+                    SlotName::PromptBrowser,
                     SlotName::PromptDock,
                     SlotName::PromptStacked,
                     SlotName::PromptClearance,
@@ -127,6 +129,7 @@ impl<F> Message<F> {
 pub enum Command {
     Click(Click),
     Undo,
+    ToggleBrowser,
 }
 
 type Update<F> = (

@@ -91,6 +91,9 @@ pub(super) fn prompt_bar(client: &mut Client, pressed: Pressed) -> Option<KeyRes
             .focused_press(client.features.layer_open)
             .map(KeyResponse::Action);
     }
+    if prompts.browser_hidden() {
+        return None;
+    }
     let button = prompt.buttons.iter().find(|button| button.primary)?;
     button
         .enabled

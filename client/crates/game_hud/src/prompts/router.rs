@@ -21,6 +21,10 @@ pub struct Router {
     prompt: Option<(DecisionId, PromptView)>,
     was: Option<(DecisionId, PromptView)>,
     own_due: bool,
+    browser_hidden: bool,
+    presented_hidden: bool,
+    /// The tray's fan order and its two possible scroll offsets when the browser is hidden.
+    parked_tray: Option<(Held, [f32; 2])>,
     suggesting: Suggesting,
     /// Each reply consumes the oldest click, even if its decision has closed.
     /// Keep those entries when a view opens the next decision.
@@ -71,7 +75,17 @@ impl Router {
         }
         let decision = self.prompt.as_ref().map(|(decision, _)| *decision);
         if let Some((_, closed)) = self.was.take_if(|(was, _)| Some(*was) != decision) {
-            self.own_beat((now, self.was_view), None, Some(&closed), show, timings);
+            if !self.presented_hidden {
+                self.own_beat(
+                    (now, self.was_view),
+                    None,
+                    Some(&closed),
+                    false,
+                    show,
+                    timings,
+                );
+            }
+            self.presented_hidden = false;
         }
         if self.prompt.is_some() && !show.settled() {
             return;
@@ -81,13 +95,23 @@ impl Router {
         let was = self.was.take();
         self.own_beat(
             (now, views),
-            shown.as_ref().map(|(_, prompt)| prompt),
-            was.as_ref().map(|(_, prompt)| prompt),
+            shown
+                .as_ref()
+                .filter(|_| !self.browser_hidden)
+                .map(|(_, prompt)| prompt),
+            was.as_ref()
+                .filter(|_| !self.presented_hidden)
+                .map(|(_, prompt)| prompt),
+            self.browser_hidden != self.presented_hidden,
             show,
             timings,
         );
         self.prompt = shown;
         self.was = was;
+        self.presented_hidden = self.browser_hidden;
+        if !self.browser_hidden {
+            self.parked_tray = None;
+        }
     }
 
     /// Plays one beat of `prompts::own` from `was` to `shown` at `now`, written under the view
@@ -97,11 +121,14 @@ impl Router {
         (now, view): (u64, usize),
         shown: Option<&PromptView>,
         was: Option<&PromptView>,
+        toggling_browser: bool,
         show: &mut Show,
         timings: &OwnTimings,
     ) {
         let record = (self.record.as_mut()).map(|record| (view, record));
         let recorded = record.as_ref().map_or(0, |(_, record)| record.len());
+        let browser_motion_ms =
+            toggling_browser.then(|| show.table().data().flat.browser_motion_ms);
         let (latest, lit) = show.latest_and_lit_mut();
         let shown = shown.map(|prompt| prompts::Shown {
             prompt,
@@ -118,6 +145,7 @@ impl Router {
             carried: self.was_carried,
         });
         let mut steps = prompts::Steps::new(lit, timings, now, record);
+        steps.browser_motion_ms = browser_motion_ms;
         prompts::own(shown, was, &mut steps);
         let tray = steps.tray_step();
         if let Some(record) = &self.record {
@@ -136,8 +164,9 @@ impl Router {
         // A closed prompt's tray lets its cards go in the beat of the answer's script that
         // `Show::place_let_go` finds, as the web interface lets it go as a step of that script
         // (`lowered` in `ui/src/stage/prompt.ts`), not after the ends of its marks.
-        let answer = (shown.is_none() && !matches!(step, OwnStep::TrayLifts { .. }))
-            .then_some(self.was_given);
+        let answer =
+            (!toggling_browser && shown.is_none() && !matches!(step, OwnStep::TrayLifts { .. }))
+                .then_some(self.was_given);
         if let Some(record) = &self.record {
             if answer.is_some() {
                 // The tray's step is the last of its beat (`prompts::own`).
@@ -150,6 +179,11 @@ impl Router {
         if let OwnStep::TrayLifts { .. } = step {
             if let Some((held, poses)) = self.lift.take() {
                 show.lift_tray(held, poses, (over.from, over.to), curve);
+                if toggling_browser && let Some((_, offsets)) = self.parked_tray.take() {
+                    for (grid, offset) in offsets.into_iter().enumerate() {
+                        show.scroll_tray(grid, offset);
+                    }
+                }
             }
         } else {
             let rests = std::mem::take(&mut self.rests);
@@ -196,6 +230,21 @@ impl Router {
     /// left.
     fn set_prompt(&mut self, prompt: Option<(DecisionId, PromptView)>, views: usize, show: &Show) {
         let changed = self.prompt != prompt;
+        if self.browser_hidden {
+            let same_browser = self.prompt.as_ref().zip(prompt.as_ref()).is_some_and(
+                |((was, old), (next, new))| {
+                    was == next
+                        && old.purpose == new.purpose
+                        && old.part == new.part
+                        && old.body.shape() == new.body.shape()
+                        && prompts::has_browser(new)
+                },
+            );
+            if !same_browser {
+                self.browser_hidden = false;
+                self.parked_tray = None;
+            }
+        }
         let was = std::mem::replace(&mut self.prompt, prompt);
         if changed {
             let suggesting = self.suggesting.now
@@ -322,6 +371,38 @@ impl Router {
         self.prompt.as_ref().map(|(_, prompt)| prompt)
     }
 
+    /// The open prompt when its controls are available to accept an answer.
+    #[must_use]
+    pub fn answerable_prompt(&self) -> Option<&PromptView> {
+        self.current().filter(|_| !self.browser_hidden)
+    }
+
+    #[must_use]
+    pub fn browser_hidden(&self) -> bool {
+        self.browser_hidden
+    }
+
+    /// Puts aside or restores the browser of the current prompt. Its picks and revision
+    /// stay in the session's prompt, and there is no click to send.
+    pub fn toggle_browser(&mut self, views: usize, show: &Show) -> bool {
+        if !show.settled() || !self.current().is_some_and(prompts::has_browser) {
+            return false;
+        }
+        self.browser_hidden = !self.browser_hidden;
+        if self.browser_hidden {
+            let table = show.table();
+            self.parked_tray = table.held().cloned().map(|held| {
+                let offsets = std::array::from_fn(|grid| {
+                    table.tray_viewport(grid).map_or(0.0, |view| view.offset.y)
+                });
+                (held, offsets)
+            });
+        }
+        let was = self.prompt.clone();
+        self.changed_prompt(was, false, views, show);
+        true
+    }
+
     #[must_use]
     pub fn due(&self) -> bool {
         self.own_due
@@ -392,8 +473,11 @@ impl Router {
         }
         self.suggesting.now = suggesting;
         self.own_due = true;
-        let piles = (self.prompt.as_ref()).and_then(|(_, prompt)| prompts::Piles::of(prompt));
-        let up = show.table().held();
+        let piles = self.answerable_prompt().and_then(prompts::Piles::of);
+        let up = show
+            .table()
+            .held()
+            .or(self.parked_tray.as_ref().map(|(held, _)| held));
         self.lift = piles.map(|piles| {
             let held = piles.held(up);
             let poses = show.table().tray_poses(&held);
@@ -409,9 +493,7 @@ impl Router {
     /// line their aim will draw. A touch has no pointer to follow, and nothing follows the
     /// pointer while a tray holds cards up over the table. Allocates nothing.
     pub fn set_aims(&self, show: &mut Show, open: bool, mouse: Option<Vec2>) {
-        let prompt = (self.prompt.as_ref())
-            .filter(|_| open)
-            .map(|(_, prompt)| prompt);
+        let prompt = self.answerable_prompt().filter(|_| open);
         let (target, arrow, aiming): (_, _, &[ObjectId]) = match prompt.map(|p| (p, &p.body)) {
             Some((prompt, ShapeBody::Pick { .. })) => (
                 self.source.filter(|_| prompts::pick::seeks_target(prompt)),
@@ -438,9 +520,10 @@ impl Router {
     /// Which players, the viewer first, the open prompt marks, and so picks by a press on their
     /// life total, while it is `open`.
     pub fn targets(&self, open: bool) -> [bool; 2] {
-        let marks = (self.prompt.as_ref())
+        let marks = self
+            .answerable_prompt()
             .filter(|_| open)
-            .map_or(&[][..], |(_, prompt)| &prompt.marks[..]);
+            .map_or(&[][..], |prompt| &prompt.marks[..]);
         [Side::You, Side::Opponent].map(|player| {
             marks
                 .iter()

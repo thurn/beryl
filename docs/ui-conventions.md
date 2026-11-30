@@ -250,6 +250,15 @@ restore the old behavior.
   (jD7VqaT8VC8 45:26.77, SswBO8aOOgc 21:02.75, IEXcjBn3BXk 18:06.62, jD7VqaT8VC8
   45:27.5, SswBO8aOOgc 21:02.0, pE4XSNi-nZc 34:21.0, jD7VqaT8VC8 17:34.0,
   IT6nwh6HtYk 9:17.93, IT6nwh6HtYk 9:18.2).
+- **Looking at the table during a prompt.** View Battlefield puts the prompt's
+  cards aside and uncovers the table. View Browser restores the prompt with its
+  picks. Answer controls stay in the browser. The instruction for picking cards
+  to exile as a cost remains at mid-table. The upper-right button switches
+  between View Battlefield and View Browser as the shade changes. The cards
+  return to their zone or rise back into the chooser in about 150 ms. Submit,
+  Decline and Cancel leave with the chooser. Psychic Frog's exile cost keeps its
+  instruction over the table (0VsYGs88NXA 26:48.0, 3SEgIYXJgdQ 8:40.9,
+  9-iWvWANENU 34:27.7, 9-iWvWANENU 34:30.1, 6aai5sMxV1o 4:33.4).
 - **Mana into what it pays for.** Each tapped land bursts in the color of its
   mana ("mana-birth") and sends one streak of that color straight to the spell
   on the stack, which flares as they land ("mana-hit"), in about 0.3 s. Mana
@@ -744,6 +753,11 @@ recordings do not show them.
   "Library" browser ("9 Cards") lists the cards top first in a row, three
   unknown ones as backs and then the known ones face up (SN9QFe2kM4Y 38:16.5,
   gIhJjyoJ0_M 29:48, SswBO8aOOgc 20:15).
+- **Looking at the table during a prompt on a phone.** The browser toggle sits
+  beside the menu in the opponent's strip, with a 40-point touch target. The
+  desktop recordings do not show where the phone puts it or how a browser's
+  existing picks look on the exposed table. Beryl keeps the picks in the
+  browser.
 - **Mana spent from a pool.** It streaks from its player's pool into the spell
   or ability it pays for, as from a land. No floating mana is seen.
 - **Milled cards.** They fly from the library to the graveyard face up, one

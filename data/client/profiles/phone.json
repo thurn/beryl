@@ -295,6 +295,14 @@
       "align_x": "center",
       "align_y": "center"
     },
+    "prompt.browser": {
+      "region": "opponent_strip",
+      "inset": [0, 52, 0, 0],
+      "max_width": 110,
+      "max_height": 40,
+      "align_x": "end",
+      "align_y": "center"
+    },
     "prompt.bar": {
       "region": "prompt_area"
     },

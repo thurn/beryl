@@ -1,5 +1,6 @@
 //! The prompt bar and the buttons the game offers outside of a shape's controls.
 
+mod browser;
 mod heading;
 mod question;
 mod view;
@@ -17,6 +18,7 @@ pub use view::{captioned, captioned_dock, dock_sized, draws_phase, title, turn_a
 pub enum Message {
     Button(ButtonId),
     Undo,
+    ToggleBrowser,
 }
 
 pub struct PromptBar;
@@ -41,6 +43,7 @@ impl Feature for PromptBar {
                 Command::Click(beryl_protocol::prompt::Click::Button { button })
             }
             Message::Undo => Command::Undo,
+            Message::ToggleBrowser => Command::ToggleBrowser,
         });
         false
     }
@@ -48,6 +51,7 @@ impl Feature for PromptBar {
     fn view_key((): &(), inputs: &Inputs<'_>) -> ViewKey {
         let view = inputs.hud.view;
         let details = Details::Bar {
+            browser_hidden: inputs.hud.browser_hidden,
             acting_for: view.is_some_and(view::acting_for),
             opponent_acts: view.is_some_and(view::opponent_acts),
             shared: view.map(|view| view.shared.is_some()),
@@ -62,7 +66,12 @@ impl Feature for PromptBar {
     fn view((): &(), inputs: Inputs<'_>) -> Element {
         let hud = &inputs.hud;
         if let Some(prompt) = hud.prompt {
-            view::bar(prompt, hud, super::number::stepper(prompt, hud))
+            if hud.browser_hidden {
+                browser::battlefield(prompt, hud)
+            } else {
+                view::bar(prompt, hud, super::number::stepper(prompt, hud))
+                    .children(browser::toggle(prompt, hud))
+            }
         } else {
             view::waiting(hud).unwrap_or_else(holder)
         }

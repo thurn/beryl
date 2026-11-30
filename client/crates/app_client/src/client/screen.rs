@@ -308,6 +308,7 @@ impl Client {
             played,
             turn: self.features.steps().turn,
             prompt: None,
+            browser_hidden: self.features.prompts.browser_hidden(),
             stops: beryl_protocol::StopsSetting {
                 full_control: self.settings.full_control,
                 ..self.settings.stops
@@ -359,6 +360,7 @@ impl Client {
                 .prompts
                 .current()
                 .filter(|_| !self.opening_spinning()),
+            browser_hidden: self.features.prompts.browser_hidden(),
             full_control: self.settings.full_control,
             stops: self.settings.stops,
             sheet: self.features.sheet,
@@ -518,7 +520,10 @@ impl Client {
     /// click is waiting for its answer, as the web's `StageBoard` shows its undo button.
     pub(super) fn undoable(&self) -> Option<DecisionId> {
         let decision = self.open_decision()?;
-        (decision.undo > 0 && !self.features.prompts.waiting_for_reply()).then_some(decision.id)
+        (decision.undo > 0
+            && !self.features.prompts.browser_hidden()
+            && !self.features.prompts.waiting_for_reply())
+        .then_some(decision.id)
     }
 
     /// Takes back the viewer's latest answer, one for each press of undo or Cmd+Z, across the

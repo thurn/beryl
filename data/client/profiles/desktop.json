@@ -282,6 +282,14 @@
       "align_x": "center",
       "align_y": "center"
     },
+    "prompt.browser": {
+      "region": "safe_area",
+      "inset": [104, 82, 0, 0],
+      "max_width": 208,
+      "max_height": 48,
+      "align_x": "end",
+      "align_y": "start"
+    },
     "prompt.bar": {
       "region": "safe_area",
       "inset": [0, 39, 87, 0],

@@ -63,6 +63,7 @@ mod phase_drawer;
 mod piles;
 mod pointer;
 mod primary_key;
+mod prompt_browser;
 mod prompts;
 mod report_captures;
 mod revealed;

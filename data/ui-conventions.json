@@ -643,6 +643,36 @@
     },
     {
       "kind": "settled",
+      "name": "Looking at the table during a prompt",
+      "rule": "View Battlefield puts the prompt's cards aside and uncovers the table. View Browser restores the prompt with its picks. Answer controls stay in the browser. The instruction for picking cards to exile as a cost remains at mid-table.",
+      "arena": {
+        "does": "The upper-right button switches between View Battlefield and View Browser as the shade changes. The cards return to their zone or rise back into the chooser in about 150 ms. Submit, Decline and Cancel leave with the chooser. Psychic Frog's exile cost keeps its instruction over the table.",
+        "evidence": [
+          {
+            "recording": "0VsYGs88NXA",
+            "time": "26:48.0"
+          },
+          {
+            "recording": "3SEgIYXJgdQ",
+            "time": "8:40.9"
+          },
+          {
+            "recording": "9-iWvWANENU",
+            "time": "34:27.7"
+          },
+          {
+            "recording": "9-iWvWANENU",
+            "time": "34:30.1"
+          },
+          {
+            "recording": "6aai5sMxV1o",
+            "time": "4:33.4"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "Mana into what it pays for",
       "rule": "Each tapped land bursts in the color of its mana (\"mana-birth\") and sends one streak of that color straight to the spell on the stack, which flares as they land (\"mana-hit\"), in about 0.3 s. Mana does not stop at a pool.",
       "reports": [
@@ -1517,6 +1547,11 @@
           }
         ]
       }
+    },
+    {
+      "kind": "not-seen",
+      "name": "Looking at the table during a prompt on a phone",
+      "rule": "The browser toggle sits beside the menu in the opponent's strip, with a 40-point touch target. The desktop recordings do not show where the phone puts it or how a browser's existing picks look on the exposed table. Beryl keeps the picks in the browser."
     },
     {
       "kind": "not-seen",

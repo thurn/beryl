@@ -9,6 +9,7 @@ use super::tuning::{fraction, nonnegative, positive};
 pub struct Flat {
     #[serde(deserialize_with = "nonnegative")]
     pub transition_ms: f32,
+    pub browser_motion_ms: u32,
     #[serde(deserialize_with = "nonnegative")]
     pub menu_edge: f32,
     pub tooltip: Tooltip,

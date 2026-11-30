@@ -375,10 +375,11 @@ fn floating_bar(
 /// the icon and the bar's buttons can be too narrow for the longest word of what it asks.
 #[must_use]
 pub fn draws_phase(input: &HudIn) -> bool {
-    input.prompt.is_some_and(|prompt| {
-        let held = holds_up(prompt) || covers_table(prompt);
-        !held && PromptSlots::new(input, held).is_some_and(|slots| slots.phase_icon.is_some())
-    })
+    !input.browser_hidden
+        && input.prompt.is_some_and(|prompt| {
+            let held = holds_up(prompt) || covers_table(prompt);
+            !held && PromptSlots::new(input, held).is_some_and(|slots| slots.phase_icon.is_some())
+        })
 }
 
 /// Resolves the slots used by a prompt whose controls can move around the cards.

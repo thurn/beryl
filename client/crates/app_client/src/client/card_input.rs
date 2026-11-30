@@ -40,6 +40,9 @@ impl Client {
     /// Clicks the open prompt, naming the decision and the prompt's state the click was made
     /// on. Does nothing while no prompt is open.
     pub(super) fn click(&mut self, click: Click) {
+        if self.features.prompts.browser_hidden() {
+            return;
+        }
         if matches!(
             click,
             Click::Button {
@@ -119,13 +122,13 @@ impl Client {
     }
 
     pub(super) fn order_version(&self) -> Option<(DecisionId, u32)> {
-        let prompt = self.features.prompts.current()?;
+        let prompt = self.features.prompts.answerable_prompt()?;
         prompts::ordered_cards(prompt)?;
         Some((self.features.prompts.decision()?, prompt.revision))
     }
 
     fn arrange_from(&self, slot: usize) -> Option<Arrange> {
-        let cards = prompts::ordered_cards(self.features.prompts.current()?)?;
+        let cards = prompts::ordered_cards(self.features.prompts.answerable_prompt()?)?;
         let from = cards.iter().position(|card| usize::from(card.0) == slot)?;
         Some(Arrange {
             version: self.order_version()?,
@@ -305,7 +308,7 @@ impl Client {
         let Some(prompt) = self
             .features
             .prompts
-            .current()
+            .answerable_prompt()
             .filter(|_| self.features.layer_open)
         else {
             return false;
@@ -337,7 +340,7 @@ impl Client {
         let Some(prompt) = self
             .features
             .prompts
-            .current()
+            .answerable_prompt()
             .filter(|_| self.features.layer_open)
         else {
             return false;
@@ -368,7 +371,7 @@ impl Client {
         let Some(prompt) = self
             .features
             .prompts
-            .current()
+            .answerable_prompt()
             .filter(|_| self.features.layer_open)
         else {
             return;

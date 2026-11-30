@@ -381,7 +381,11 @@ impl Client {
     /// cards, which a press there would reach through it.
     pub(super) fn prompt_covers_table(&self) -> bool {
         self.table_open()
-            && ((self.features.prompts.current()).is_some_and(game_hud::prompts::covers_table)
+            && (self
+                .features
+                .prompts
+                .answerable_prompt()
+                .is_some_and(game_hud::prompts::covers_table)
                 || self.step_inputs().in_panel())
     }
 }

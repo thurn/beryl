@@ -1,5 +1,11 @@
 {
   "entries": {
+    "Looking at the table during a prompt on a phone": {
+      "recording": "choice-library-search",
+      "at": "end",
+      "layout": "phone",
+      "shows": "button \"View Browser\""
+    },
     "Auto Tap on a manual table": {
       "recording": "table-auto-tap-preview",
       "at": "end",
