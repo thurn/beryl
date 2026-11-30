@@ -37,10 +37,7 @@ impl Flight {
         Self {
             outputs,
             owner,
-            progress: Arc::new(BuildProgress {
-                owner: activity.map(Arc::downgrade),
-                observed: Mutex::default(),
-            }),
+            progress: Arc::new(BuildProgress::new(activity)),
             guess: activity.filter(|owner| is_prebuild(owner)).cloned(),
             result: Mutex::default(),
             done: Condvar::new(),
@@ -96,10 +93,11 @@ impl Flight {
     }
 }
 
-/// Evidence specific to one output reservation. A waiter can still name the owner after
-/// it disappears, but only a live build can advance the waiter's stall clock.
+/// Evidence specific to a build reservation or supervised command. A waiter can still name
+/// the owner after it disappears, but only a live owner can advance the stall clock.
 pub(crate) struct BuildProgress {
     owner: Option<Weak<Activity>>,
+    run: Option<crate::supervise::Run>,
     observed: Mutex<Observed>,
 }
 
@@ -107,6 +105,7 @@ pub(crate) struct BuildProgress {
 struct Observed {
     units: Option<GrowingFile>,
     output: Option<GrowingFile>,
+    report: Option<(PathBuf, Option<String>)>,
     started: bool,
     finished: bool,
     last_at: Option<Timestamp>,
@@ -137,6 +136,37 @@ impl GrowingFile {
 }
 
 impl BuildProgress {
+    fn new(owner: Option<&Arc<Activity>>) -> Self {
+        Self {
+            owner: owner.map(Arc::downgrade),
+            run: None,
+            observed: Mutex::default(),
+        }
+    }
+
+    pub(crate) fn supervised(
+        run: &crate::supervise::Run,
+        spec: &crate::supervise::SpecFile,
+    ) -> Self {
+        let path = |key| {
+            spec.env
+                .iter()
+                .find(|(name, _)| name == key)
+                .map(|(_, path)| PathBuf::from(path))
+        };
+        let progress = Self {
+            run: Some(run.clone()),
+            ..Self::new(None)
+        };
+        if let Some(units) = path(super::UNITS_ENV) {
+            progress.watch_units(&units);
+        }
+        progress.watch_output(&run.output_path());
+        lock(&progress.observed).report =
+            path(crate::supervise::PROGRESS_ENV).map(|path| (path, None));
+        progress
+    }
+
     pub(super) fn watch_units(&self, path: &Path) {
         let mut observed = lock(&self.observed);
         observed.units = Some(GrowingFile::new(path));
@@ -152,6 +182,7 @@ impl BuildProgress {
     pub(crate) fn last_at(&self, now: Timestamp) -> Option<Timestamp> {
         let mut observed = lock(&self.observed);
         if observed.finished
+            || self.run.as_ref().is_some_and(|run| !run.is_running())
             || self
                 .owner
                 .as_ref()
@@ -162,7 +193,15 @@ impl BuildProgress {
         let started = std::mem::take(&mut observed.started);
         let output = observed.output.as_mut().is_some_and(GrowingFile::grew);
         let units = observed.units.as_mut().is_some_and(GrowingFile::grew);
-        if started || output || units {
+        let reported = observed.report.as_mut().is_some_and(|(path, old)| {
+            let line = crate::supervise::read_progress(path);
+            if line.is_none() || line == *old {
+                return false;
+            }
+            *old = line;
+            true
+        });
+        if started || output || units || reported {
             observed.last_at = Some(now);
         }
         observed.last_at
@@ -199,6 +238,13 @@ impl<'a> FlightGuard<'a> {
 
     pub(super) fn progress(&self) -> &BuildProgress {
         &self.flight.progress
+    }
+
+    pub(super) fn command_owner(&self) -> crate::trees::CommandOwner {
+        crate::trees::CommandOwner::new(
+            self.flight.describe(&self.request),
+            self.flight.progress.clone(),
+        )
     }
 
     /// Frees the output directories and removes the flight, in `state`.

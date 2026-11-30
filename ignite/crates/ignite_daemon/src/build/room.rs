@@ -12,9 +12,11 @@ use ignite_core::ids::TreeId;
 use ignite_core::protocol::host::ExpressBuildStage;
 use ignite_core::traits::{BuildResult, Error, Result};
 
-use super::flight::STOP_RECHECK;
+use super::flight::{FlightGuard, STOP_RECHECK};
 use super::{BuildManager, NOT_STARTED, Plan};
-use crate::trees::{BuildSlot, Trees, ceiling_bytes, command_lock, volume_space};
+use crate::trees::{
+    BuildSlot, CommandOwner, SharedCommandLock, Trees, ceiling_bytes, command_lock, volume_space,
+};
 
 const DISK_WAIT: &str = "disk space:";
 pub(super) const RECHECK: Duration = Duration::from_secs(10);
@@ -28,7 +30,7 @@ pub trait DiskRoom: Send + Sync {
 /// A build slot and the shared tree lock that excludes cleanup until the result is recorded.
 pub(super) struct PreparedBuild {
     _slot: BuildSlot,
-    _command_lock: File,
+    _command_lock: SharedCommandLock,
 }
 
 pub(super) struct NativeRoom;
@@ -83,6 +85,7 @@ impl BuildManager {
     pub(super) fn prepare_space(
         &self,
         plan: &Plan,
+        flight: &FlightGuard<'_>,
         stopped: &dyn Fn() -> bool,
     ) -> std::result::Result<Option<PreparedBuild>, BuildResult> {
         let trees = self
@@ -91,7 +94,13 @@ impl BuildManager {
             .and_then(crate::trees::TreeBuildControl::trees);
         let result = match trees.as_ref() {
             Some(trees) if self.tracks_compiled_outputs(plan) => self
-                .prepare_compiled(trees, &plan.request.tree, &plan.product.outputs, stopped)
+                .prepare_compiled(
+                    trees,
+                    &plan.request.tree,
+                    &plan.product.outputs,
+                    Some(flight.command_owner()),
+                    stopped,
+                )
                 .map(Some),
             _ if self.room.is_some() => self
                 .wait_for_room(
@@ -116,6 +125,7 @@ impl BuildManager {
         trees: &Trees,
         tree: &TreeId,
         outputs: &[String],
+        owner: Option<CommandOwner>,
         stopped: &dyn Fn() -> bool,
     ) -> Result<PreparedBuild> {
         let slot = Self::wait_for_slot(trees, tree, outputs, stopped)?;
@@ -132,9 +142,10 @@ impl BuildManager {
         let path = trees
             .path(tree)
             .ok_or_else(|| Error::NotFound(format!("build tree {tree}")))?;
+        let lock = shared_build_lock(&path, tree, stopped)?;
         Ok(PreparedBuild {
             _slot: slot,
-            _command_lock: shared_build_lock(&path, tree, stopped)?,
+            _command_lock: trees.hold_command_lock(&path, lock, owner),
         })
     }
 
@@ -185,7 +196,7 @@ impl BuildManager {
                         .as_ref()
                         .is_some_and(|activity| activity.cancelled())
                 };
-                let _slot = self.prepare_compiled(&trees, &tree, &[], &cancelled)?;
+                let _slot = self.prepare_compiled(&trees, &tree, &[], None, &cancelled)?;
                 if cancelled() {
                     return Err(Error::Conflict(format!(
                         "the express build in {tree} was stopped"

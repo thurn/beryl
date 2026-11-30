@@ -231,7 +231,7 @@ pub fn machinery(base: &Base, setup: TreeSetup) -> Result<Machinery> {
     );
     builds.attach_trees(&trees);
     supervised.attach_trees(&trees);
-    trees.remember_legacy_commands(&unfinished);
+    trees.remember_supervised_commands(&unfinished);
     builds.rejoin(unfinished, &reset);
     super::startup_step(&base.options.home.root, "marking unfinished trees");
     let unfinished = trees.mark_unfinished()?;

@@ -12,7 +12,14 @@ use std::path::{Path, PathBuf};
 use ignite_core::ids::Handle;
 use ignite_core::protocol::host::{REQUEST_VARIABLE, RequestId};
 
-use super::{COLLECTED, Run, SPEC, SpecFile, SupervisedLauncher};
+use super::{COLLECTED, GROUP, Run, SPEC, SpecFile, SupervisedLauncher};
+
+impl Run {
+    /// The group is written after the supervisor takes the shared tree lock.
+    pub(crate) fn holds_tree_lock(&self) -> bool {
+        self.dir.join(GROUP).is_file() && self.is_running()
+    }
+}
 
 /// The request ID a run's spec names, if a verb process's `host-run` started it.
 pub fn request_of(spec: &SpecFile) -> Option<&str> {

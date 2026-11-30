@@ -33,7 +33,7 @@ pub struct RunningVerb {
     pub started: Timestamp,
     /// The verb's current step and when it began, if it reported one.
     pub step: Option<(String, Timestamp)>,
-    /// The build blocking a check, with the time this wait last made progress.
+    /// The command blocking a check's build, with the time this wait last made progress.
     pub build_wait: Option<(String, Timestamp)>,
     /// Seconds the verb declared it may run, in place of [`STUCK_COMMAND_S`] when longer: an
     /// `ignite run --hang-limit`. Such a verb is still stuck when its step lasts past
@@ -79,8 +79,8 @@ fn overdue(verb: &RunningVerb, now: Timestamp) -> Option<Stuck> {
     let is_check = matches!(verb.verb.as_str(), "check" | "test");
     let build_wait = verb.build_wait.as_ref().filter(|_| is_check);
     let at = match build_wait.or(verb.step.as_ref()) {
-        // A check can take many steps. A reservation wait proceeds on the build's clock,
-        // even if the verb mirrors a different step while the build holds its outputs.
+        // A check can take many steps. A build waits on the blocker's clock even when
+        // the verb mirrors a different step while that blocker holds the tree or its outputs.
         Some((_, began)) if is_check => began.plus_seconds(STUCK_STEP_S),
         Some((_, began)) => by_age.min(began.plus_seconds(STUCK_STEP_S)),
         None => by_age,

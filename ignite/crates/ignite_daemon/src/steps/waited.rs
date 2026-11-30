@@ -123,25 +123,25 @@ pub(super) fn emit(finished: FinishedVerb) {
     }
 }
 
-/// The blocking build's reservation and when this wait first depended on it.
+/// The blocking command's progress and when this wait first depended on it.
 #[derive(Clone)]
 pub(super) struct BuildBlocker {
     pub(super) progress: Arc<BuildProgress>,
     pub(super) since: Timestamp,
 }
 
-/// A local build reservation supplies more information than the mirrored host wait text.
-pub(crate) fn waiting_for_build(what: &str, progress: Arc<BuildProgress>) -> Waiting {
+/// Progress from the blocking command supplies more information than the mirrored host wait text.
+pub(crate) fn waiting_with_progress(what: &str, progress: Option<Arc<BuildProgress>>) -> Waiting {
     Waiting {
         held: current().map(|activity| {
-            let id = activity.push_wait(what, false, Some(progress));
+            let id = activity.push_wait(what, false, progress);
             (activity, id)
         }),
     }
 }
 
 impl Activity {
-    /// The blocking build and the last progress that can extend the watchdog deadline.
+    /// The blocking command and the last progress that can extend the watchdog deadline.
     pub(crate) fn build_wait(&self) -> Option<(String, Timestamp)> {
         let (what, blocker) = lock(&self.state)
             .waits
@@ -173,16 +173,20 @@ impl Waiting {
         let Some(index) = state.waits.iter().position(|wait| wait.id == *id) else {
             return;
         };
-        if let Some(progress) = progress
-            && state.waits[index]
-                .blocker
-                .as_ref()
-                .is_none_or(|old| !Arc::ptr_eq(&old.progress, progress))
-        {
-            state.waits[index].blocker = Some(BuildBlocker {
-                progress: Arc::clone(progress),
-                since: now,
-            });
+        match progress {
+            Some(progress)
+                if state.waits[index]
+                    .blocker
+                    .as_ref()
+                    .is_none_or(|old| !Arc::ptr_eq(&old.progress, progress)) =>
+            {
+                state.waits[index].blocker = Some(BuildBlocker {
+                    progress: Arc::clone(progress),
+                    since: now,
+                });
+            }
+            Some(_) => (),
+            None => state.waits[index].blocker = None,
         }
         if state.waits[index].what != what {
             state.waited.charge(&state.waits, now);

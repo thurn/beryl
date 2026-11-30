@@ -7,7 +7,7 @@ use ignite_core::traits::BuildResult;
 
 use super::flight::{FlightGuard, STOP_RECHECK, is_prebuild};
 use super::{BuildManager, Flight, Plan, Usage, lock};
-use crate::steps::waited::waiting_for_build;
+use crate::steps::waited::waiting_with_progress;
 use crate::steps::{Activity, Kind, Waiting};
 
 impl BuildManager {
@@ -48,7 +48,7 @@ impl BuildManager {
                 drop(state);
                 drop(waiting.take());
                 let blocker = flight.describe(&plan.request);
-                let _waiting = waiting_for_build(&blocker, Arc::clone(&flight.progress));
+                let _waiting = waiting_with_progress(&blocker, Some(Arc::clone(&flight.progress)));
                 let result = flight.wait(&cancelled);
                 lock(&self.state).joined -= 1;
                 return result.unwrap_or_else(|| self.stopped_waiting(plan, Some(&blocker)));
@@ -92,7 +92,10 @@ impl BuildManager {
             if let Some(waiting) = &waiting {
                 waiting.update(&reason, Some(&flight.progress));
             } else {
-                waiting = Some(waiting_for_build(&reason, Arc::clone(&flight.progress)));
+                waiting = Some(waiting_with_progress(
+                    &reason,
+                    Some(Arc::clone(&flight.progress)),
+                ));
             }
             state.queued += 1;
             // Woken when a build ends, and every `STOP_RECHECK` to check for cancellation.
@@ -124,7 +127,7 @@ impl BuildManager {
         guard: FlightGuard<'_>,
         cancelled: &dyn Fn() -> bool,
     ) -> BuildResult {
-        let mut prepared = match self.prepare_space(plan, cancelled) {
+        let mut prepared = match self.prepare_space(plan, &guard, cancelled) {
             Ok(prepared) => prepared,
             Err(result) => {
                 guard.finish(&result, false);
@@ -134,7 +137,7 @@ impl BuildManager {
         let (result, remember) = if cancelled() {
             (self.stopped_waiting(plan, None), false)
         } else {
-            self.run(plan, guard.progress(), &mut prepared, cancelled)
+            self.run(plan, &guard, &mut prepared, cancelled)
         };
         // Publish what the tree holds before releasing its lock, so cleanup cannot
         // erase the outputs and then have this build record them as current.

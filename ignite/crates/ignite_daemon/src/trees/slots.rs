@@ -20,8 +20,11 @@ use ignite_store::local::{rows, trees as store};
 use super::{Inner, Kind, Locked, Seeding, Trees, disk, store_error};
 use crate::supervise::Run;
 
+mod commands;
 mod evict;
 mod occupancy;
+
+pub(crate) use commands::{CommandOwner, SharedCommandLock};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct BuildSlots {
@@ -44,6 +47,7 @@ pub(super) struct BuildSpace {
     reclaiming: bool,
     last_cleanup: Option<(Timestamp, String)>,
     legacy_commands: Vec<(PathBuf, Run)>,
+    commands: commands::CommandOwners,
 }
 
 #[derive(Clone)]
@@ -155,11 +159,18 @@ pub(crate) fn caller_processes(caller: Option<u32>) -> BTreeSet<u32> {
 
 impl Trees {
     /// Commands across the first restart still run under their original supervisor.
-    pub(crate) fn remember_legacy_commands(&self, runs: &[Run]) {
-        self.lock().build_space.legacy_commands = runs
-            .iter()
-            .filter_map(|run| run.legacy_cwd().map(|path| (path, run.clone())))
-            .collect();
+    pub(crate) fn remember_supervised_commands(&self, runs: &[Run]) {
+        let mut legacy = Vec::new();
+        for run in runs {
+            if let Some(spec) = run.spec() {
+                if spec.tree_path.is_some() {
+                    self.remember_supervised_command(run, &spec);
+                } else if run.is_running() {
+                    legacy.push((spec.cwd, run.clone()));
+                }
+            }
+        }
+        self.lock().build_space.legacy_commands = legacy;
     }
 
     pub(super) fn legacy_command_in(locked: &Locked, tree: &Path) -> bool {
@@ -588,43 +599,7 @@ impl Trees {
         if measured.bytes? <= ceiling {
             return Ok(());
         }
-        let path = Path::new(&row.path);
-        let mut waiting = None;
-        let mut guard = loop {
-            if stopped() {
-                return Err(Error::Conflict(format!(
-                    "stopped waiting to clean the build outputs in {tree}"
-                )));
-            }
-            let legacy = Self::legacy_command(&self.lock(), path).cloned();
-            let blocker = if Seeding::involves(path) {
-                "a build directory copy".to_owned()
-            } else if let Some(run) = legacy {
-                format!("supervised run {}", run.dir().display())
-            } else {
-                let guard = try_exclusive(path)?;
-                let occupants = self.tree_occupants(tree, path)?;
-                match (guard, occupants.as_slice()) {
-                    (Some(guard), []) => break guard,
-                    (None, []) => "the shared tree command lock".to_owned(),
-                    (_, processes) => processes
-                        .iter()
-                        .map(describe_occupant)
-                        .collect::<Vec<_>>()
-                        .join(", "),
-                }
-            };
-            if waiting.as_ref().is_none_or(|(old, _)| old != &blocker) {
-                let owner = row
-                    .owner
-                    .as_deref()
-                    .map_or_else(String::new, |owner| format!(", leased to {owner}"));
-                let reason = format!("{blocker} before cleaning build outputs in {tree}{owner}");
-                waiting = Some((blocker, crate::steps::waiting(reason)));
-            }
-            thread::sleep(std::time::Duration::from_millis(250));
-        };
-        drop(waiting);
+        let mut guard = self.lock_for_cleanup(tree, &row, stopped)?;
         let dirs = self.directories(&self.lock(), &row);
         // Another build may have cleaned while this one waited for the lock.
         if disk::size(&dirs)? <= ceiling {
@@ -649,6 +624,64 @@ impl Trees {
             ));
         })?;
         Ok(())
+    }
+
+    /// Waits until an over-ceiling tree is safe to clean, naming the command in its way.
+    fn lock_for_cleanup(
+        &self,
+        tree: &TreeId,
+        row: &rows::Tree,
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<File> {
+        let path = Path::new(&row.path);
+        let mut waiting: Option<crate::steps::Waiting> = None;
+        let lease_owner = row
+            .owner
+            .as_deref()
+            .map_or_else(String::new, |owner| format!(", leased to {owner}"));
+        loop {
+            if stopped() {
+                return Err(Error::Conflict(format!(
+                    "stopped waiting to clean the build outputs in {tree}"
+                )));
+            }
+            let legacy = Self::legacy_command(&self.lock(), path).cloned();
+            let mut command = None;
+            let blocker = if Seeding::involves(path) {
+                "a build directory copy".to_owned()
+            } else if let Some(run) = legacy {
+                format!("supervised run {}", run.dir().display())
+            } else {
+                let guard = try_exclusive(path)?;
+                if guard.is_none() {
+                    command = self.command_owner(path);
+                }
+                if let Some(command) = &command {
+                    command.description.clone()
+                } else {
+                    let occupants = self.tree_occupants(tree, path)?;
+                    match (guard, occupants.as_slice()) {
+                        (Some(guard), []) => return Ok(guard),
+                        (None, []) => "the shared tree command lock".to_owned(),
+                        (_, processes) => processes
+                            .iter()
+                            .map(describe_occupant)
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                    }
+                }
+            };
+            let reason = format!("{blocker} before cleaning build outputs in {tree}{lease_owner}");
+            let progress = command.map(|command| command.progress);
+            if let Some(waiting) = &waiting {
+                waiting.update(&reason, progress.as_ref());
+            } else {
+                waiting = Some(crate::steps::waited::waiting_with_progress(
+                    &reason, progress,
+                ));
+            }
+            thread::sleep(std::time::Duration::from_millis(250));
+        }
     }
 
     fn report_cleanup(&self, text: String) {

@@ -706,12 +706,7 @@ pub fn during(text: impl AsRef<str>) -> During {
 /// Shows the calling thread's work as waiting for `what` until the guard is dropped.
 #[must_use = "the wait ends when the guard is dropped"]
 pub fn waiting(what: impl AsRef<str>) -> Waiting {
-    Waiting {
-        held: current().map(|activity| {
-            let id = activity.push_wait(what.as_ref(), false, None);
-            (activity, id)
-        }),
-    }
+    waited::waiting_with_progress(what.as_ref(), None)
 }
 
 /// [`waiting`] for a request waiting in the scheduler's queue for `what`, such as `8 cores for

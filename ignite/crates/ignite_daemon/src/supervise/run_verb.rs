@@ -275,7 +275,7 @@ fn watch_progress(path: &Path, activity: &Activity, finished: &Receiver<()>) {
 }
 
 /// The last line of the progress file that is not blank, cut to [`PROGRESS_CHARS`].
-fn read_progress(path: &Path) -> Option<String> {
+pub(crate) fn read_progress(path: &Path) -> Option<String> {
     let text = std::fs::read_to_string(path).ok()?;
     let line = text.lines().map(str::trim).rfind(|line| !line.is_empty())?;
     Some(line.chars().take(PROGRESS_CHARS).collect())

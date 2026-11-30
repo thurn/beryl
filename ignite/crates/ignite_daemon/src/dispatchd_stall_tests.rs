@@ -8,6 +8,21 @@ use super::*;
 use crate::clid::{FakeCliPool, SessionCheck};
 use ignite_core::traits::Clock;
 
+#[test]
+#[ignore = "run as the supervisor and its command by the cleanup watchdog test"]
+fn cleanup_command_process() {
+    use std::io::Write as _;
+    use std::path::Path;
+
+    let arg = std::env::args().next_back().unwrap();
+    if arg.ends_with("spec.json") {
+        println!();
+        std::io::stdout().flush().unwrap();
+        std::process::exit(crate::supervise::supervise(Path::new(&arg)));
+    }
+    crate::test_process::ChildGate::wait(&arg);
+}
+
 /// A rig whose one worker holds `T.1` and last ran a command at the start.
 fn silent_worker() -> (super::tests::Rig, Arc<FakeCliPool>) {
     let rig = rig(&["cli-claude-00000001"]);
@@ -217,6 +232,140 @@ fn a_check_keeps_its_ticket_while_its_blocking_build_progresses() {
     assert_eq!(*cause, ReleaseCause::TakenBack);
     assert!(reason.contains(blocker), "{reason}");
     assert!(reason.contains("no progress for 45 min"), "{reason}");
+}
+
+#[test]
+fn the_watchdog_follows_the_managed_run_blocking_tree_cleanup() {
+    use std::fs;
+    use std::time::Duration;
+
+    use crate::steps::{Kind, Steps, Work};
+    use crate::trees::tests::Fixture;
+
+    let (rig, fake) = waiting_on_test("test", Some("building tests in tree-01"));
+    let worker = session("cli-claude-00000001");
+    fake.set_check(&worker, SessionCheck::WaitingForVerb);
+    lock(&rig.host.commands).get_mut(&worker).unwrap().running = false;
+    rig.headless_dispatch
+        .note_turn_end(&worker, true, rig.clock.now());
+
+    let fixture = Fixture::new(1, 1);
+    let lease = fixture.lease("T.1", false);
+    let output = lease.path.join("out/compiled");
+    fs::create_dir_all(output.parent().unwrap()).unwrap();
+    fs::write(&output, "larger than the build ceiling").unwrap();
+    let progress = fixture.repo.join("progress.txt");
+    let (run, gate) = hold_tree_with_run(&fixture, &lease, &progress);
+
+    let steps = Steps::new(rig.clock.clone());
+    let waiter = steps.begin(Kind::Verb("test".to_owned()), Work::default());
+    let waits = waiter.subscribe();
+    let cleanup = {
+        let (trees, waiter) = (fixture.trees.clone(), waiter.clone());
+        std::thread::spawn(move || {
+            let _entered = waiter.enter();
+            trees.prepare_build(&lease.tree, 10, &crate::steps::stop_requested)
+        })
+    };
+    let waiting = waits.recv_timeout(Duration::from_secs(15)).unwrap();
+    assert!(waiting.contains("ignite run R-1"), "{waiting}");
+    assert!(
+        waiting.contains("before cleaning build outputs in tree-01"),
+        "{waiting}"
+    );
+    assert!(output.is_file());
+    let refresh = || {
+        let (what, at) = waiter.build_wait().unwrap();
+        lock(&rig.host.verbs).get_mut(&worker).unwrap()[0].build_wait = Some((what, at));
+        at
+    };
+    assert_eq!(refresh(), rig.clock.now());
+    // Rewriting a progress file with a new line of the same length still advances the run.
+    for line in ["game 1", "game 2"] {
+        rig.clock.advance(STUCK_STEP_S - 60.0);
+        fs::write(&progress, line).unwrap();
+        assert_eq!(refresh(), rig.clock.now());
+        tick(&rig);
+        assert_eq!(rig.state_of(worker.as_str()), "working");
+    }
+
+    let last_progress = rig.clock.now();
+    rig.clock.advance(STUCK_STEP_S - 60.0);
+    assert_eq!(refresh(), last_progress);
+    tick(&rig);
+    assert_eq!(rig.state_of(worker.as_str()), "working");
+    rig.clock.advance(60.0);
+    tick(&rig);
+    assert_eq!(rig.state_of(worker.as_str()), "stalled");
+    assert!(lock(&rig.host.releases).is_empty());
+    rig.clock.advance(IDLE_AFTER_MESSAGE_S);
+    tick(&rig);
+    let reasons = lock(&rig.host.release_reasons);
+    let (reason, cause) = &reasons[0];
+    assert_eq!(*cause, ReleaseCause::TakenBack);
+    assert!(reason.contains("ignite run R-1"), "{reason}");
+    assert!(reason.contains("no progress for 45 min"), "{reason}");
+
+    gate.release();
+    assert_eq!(run.wait().exit, Some(0));
+    cleanup.join().unwrap().unwrap();
+    assert!(waiter.build_wait().is_none());
+    assert!(!output.exists());
+}
+
+fn hold_tree_with_run(
+    fixture: &crate::trees::tests::Fixture,
+    lease: &crate::trees::TreeLease,
+    progress: &std::path::Path,
+) -> (crate::supervise::Started, crate::test_process::ChildGate) {
+    use ignite_core::protocol::Class;
+    use ignite_core::traits::CommandSpec;
+
+    use crate::supervise::{PROGRESS_ENV, SupervisedLauncher};
+    use crate::test_process::ChildGate;
+
+    let mut role = vec![
+        std::env::current_exe()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned(),
+        "--exact".to_owned(),
+        "dispatchd::stall_tests::cleanup_command_process".to_owned(),
+        "--ignored".to_owned(),
+        "--nocapture".to_owned(),
+        "--".to_owned(),
+    ];
+    let launcher = SupervisedLauncher::with_command(role.clone(), fixture.repo.join("runs"));
+    launcher.attach_trees(&fixture.trees);
+    let gate = ChildGate::new();
+    role.push(gate.address().to_string());
+    let run = launcher
+        .start(
+            &CommandSpec {
+                args: role,
+                cwd: lease.path.clone(),
+                env: vec![
+                    (crate::adopt::HANDLE_VARIABLE.to_owned(), "R-1".to_owned()),
+                    (
+                        PROGRESS_ENV.to_owned(),
+                        progress.to_string_lossy().into_owned(),
+                    ),
+                ],
+                class: Class::Agent,
+                cores: 1,
+                resources: Vec::new(),
+                grows: false,
+                tree: Some(lease.tree.clone()),
+                ticket: None,
+                hang_limit_s: None,
+                reserve: None,
+            },
+            Vec::new(),
+            0.0,
+        )
+        .unwrap();
+    gate.wait_started();
+    (run, gate)
 }
 
 #[test]

@@ -80,8 +80,8 @@ use peaks::Peaks;
 use priority::AgentPriority;
 pub use requests::{request_of, requests_in, unfinished_of_in};
 pub use retain::{KEEP_JUDGED_S, KEEP_S, keep};
-pub(crate) use run_verb::duplicate_run_reply;
 pub use run_verb::{DEFAULT_HANG_LIMIT_S, PROGRESS_ENV, RunVerb, declared_limit_s};
+pub(crate) use run_verb::{duplicate_run_reply, read_progress};
 
 /// The line a supervisor prints on its standard output once it holds its run's lock. The
 /// launcher reads lines until it sees this one, so other output before it does no harm.
@@ -270,13 +270,15 @@ impl SupervisedLauncher {
     ) -> io::Result<Started> {
         let mut all_env = spec.env.clone();
         all_env.extend(env);
+        let trees = self
+            .tree_control
+            .get()
+            .and_then(crate::trees::TreeBuildControl::trees);
         let file = SpecFile {
             args: spec.args.clone(),
             cwd: spec.cwd.clone(),
-            tree_path: self
-                .tree_control
-                .get()
-                .and_then(crate::trees::TreeBuildControl::trees)
+            tree_path: trees
+                .as_ref()
                 .and_then(|trees| trees.tree_at(&spec.cwd).and_then(|tree| trees.path(&tree))),
             env: all_env,
             queued_s,
@@ -304,7 +306,11 @@ impl SupervisedLauncher {
                 .lines()
                 .map_while(Result::ok)
                 .any(|line| line == READY);
-            if !ready {
+            if ready {
+                if let Some(trees) = &trees {
+                    trees.remember_supervised_command(&Run::at(dir.clone()), &file);
+                }
+            } else {
                 // It exited without taking the lock; the run reads as lost.
                 let _ = child.wait();
             }
@@ -447,12 +453,6 @@ impl Run {
 
     pub fn dir(&self) -> &Path {
         &self.dir
-    }
-
-    /// A pre-upgrade supervisor that never acquired the tree command lock.
-    pub(crate) fn legacy_cwd(&self) -> Option<PathBuf> {
-        let spec: SpecFile = serde_json::from_slice(&fs::read(self.dir.join(SPEC)).ok()?).ok()?;
-        (spec.tree_path.is_none() && self.is_running()).then_some(spec.cwd)
     }
 
     pub(crate) fn is_running(&self) -> bool {

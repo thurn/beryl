@@ -632,7 +632,7 @@ impl BuildManager {
     pub(super) fn run(
         &self,
         plan: &Plan,
-        progress: &super::BuildProgress,
+        flight: &super::flight::FlightGuard<'_>,
         prepared: &mut Option<PreparedBuild>,
         cancelled: &dyn Fn() -> bool,
     ) -> (BuildResult, bool) {
@@ -645,7 +645,7 @@ impl BuildManager {
         for target in &targets {
             clear_if_suspect(target);
         }
-        let (first, units_file) = match self.run_once(plan, progress) {
+        let (first, units_file) = match self.run_once(plan, flight.progress()) {
             Ok(ran) => ran,
             Err(failed) => return (failed, false),
         };
@@ -670,14 +670,14 @@ impl BuildManager {
         );
         // The next admission may need to clean the tree under the exclusive lock.
         drop(prepared.take());
-        *prepared = match self.prepare_space(plan, cancelled) {
+        *prepared = match self.prepare_space(plan, flight, cancelled) {
             Ok(prepared) => prepared,
             Err(failed) => return (failed, false),
         };
         if cancelled() {
             return (self.stopped_waiting(plan, None), false);
         }
-        let (second, units_file) = match self.run_once(plan, progress) {
+        let (second, units_file) = match self.run_once(plan, flight.progress()) {
             Ok(ran) => ran,
             Err(failed) => return (failed, false),
         };

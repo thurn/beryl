@@ -165,7 +165,7 @@ impl SupervisedLauncher {
 
 impl Run {
     /// The spec this run was started with, if its file can still be read.
-    pub(super) fn spec(&self) -> Option<SpecFile> {
+    pub(crate) fn spec(&self) -> Option<SpecFile> {
         serde_json::from_slice(&fs::read(self.dir().join(super::SPEC)).ok()?).ok()
     }
 }
