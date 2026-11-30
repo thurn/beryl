@@ -6,14 +6,14 @@ use client::Input;
 use kit_ui::input::Input as DeviceInput;
 use std::sync::Arc;
 
-use super::{Duration, Page, REPLY_DELAY, STILL_LIMIT};
+use super::{DriverError, Duration, Moment, Page, REPLY_DELAY, STILL_LIMIT, TICK};
 use kit_frame::frame::Wake;
-use kit_ui::input::Pointer;
+use kit_ui::input::{Button, Modifiers, Pointer, PointerKind, PointerPhase};
 
 #[derive(Default)]
 pub(super) struct Cues {
     moves: Arc<[(u64, Pointer)]>,
-    after_last_view: bool,
+    pub(super) end_press: Option<String>,
     pub(super) next: usize,
     pause: Option<(usize, Duration)>,
 }
@@ -22,7 +22,7 @@ impl Cues {
     pub(super) fn fresh(&self) -> Self {
         Self {
             moves: Arc::clone(&self.moves),
-            after_last_view: self.after_last_view,
+            end_press: self.end_press.clone(),
             next: 0,
             pause: self.pause,
         }
@@ -46,18 +46,47 @@ impl Page {
 
     /// Adds mouse events in time order, all after the initial frame.
     pub fn set_pointer_moves(&mut self, moves: Vec<(u64, Pointer)>) {
-        self.set_moves(moves, false);
+        self.set_moves(moves, None);
     }
 
-    /// Adds mouse events after the recording's last view. They cannot advance the clock past
-    /// an earlier view's reply while the driver is finding the recording's check times.
-    pub fn set_end_pointer_moves(&mut self, moves: Vec<(u64, Pointer)>) {
-        self.set_moves(moves, true);
+    /// Schedules a mouse press once the final view is at rest. Resolving the locator in the
+    /// current window lets a captured story replay the press in any window.
+    ///
+    /// # Errors
+    /// If the locator cannot be reached at the end of the recording.
+    pub fn set_end_press(&mut self, locator: &str) -> Result<(), DriverError> {
+        let end = "end".parse::<Moment>().expect("end is a named moment");
+        self.seek(&end)?;
+        let rect = self.try_find(locator)?.rect;
+        let position = [rect.x + rect.width / 2.0, rect.y + rect.height / 2.0].into();
+        let start = self.now;
+        self.seek(&Moment::At(Duration(0)))?;
+
+        let moves = [PointerPhase::Down, PointerPhase::Up]
+            .into_iter()
+            .enumerate()
+            .map(|(i, phase)| {
+                (
+                    start + (i as u64 + 1) * TICK.0,
+                    Pointer {
+                        id: 0,
+                        kind: PointerKind::Mouse,
+                        phase,
+                        position,
+                        button: Button::Primary,
+                        wheel: [0.0; 2].into(),
+                        modifiers: Modifiers::default(),
+                    },
+                )
+            })
+            .collect();
+        self.set_moves(moves, Some(locator.to_owned()));
+        Ok(())
     }
 
-    fn set_moves(&mut self, moves: Vec<(u64, Pointer)>, after_last_view: bool) {
+    fn set_moves(&mut self, moves: Vec<(u64, Pointer)>, end_press: Option<String>) {
         self.cues.moves = moves.into();
-        self.cues.after_last_view = after_last_view;
+        self.cues.end_press = end_press;
         self.cues.next = 0;
         self.moments = None;
         self.steps = None;
@@ -76,7 +105,7 @@ impl Page {
     }
 
     fn next_pointer(&self) -> Option<(u64, Pointer)> {
-        if self.cues.after_last_view && self.released < self.views.len() {
+        if self.cues.end_press.is_some() && self.released < self.views.len() {
             return None;
         }
         self.cues.moves.get(self.cues.next).copied()

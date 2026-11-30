@@ -162,6 +162,14 @@ fn a_written_story_preserves_motion_and_the_selected_seat() {
         "--no-catch-up",
     ]);
     round_trip(&["stress-stack", "--at", "end"]);
+    round_trip(&[
+        "choice-library-search",
+        "--at",
+        "end",
+        "--layout",
+        "phone",
+        "--no-catch-up",
+    ]);
     round_trip(&["verbs-zones", "--at", "end", "--profile", "landscape"]);
 }
 

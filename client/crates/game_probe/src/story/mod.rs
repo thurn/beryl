@@ -46,6 +46,8 @@ pub struct Capture {
     pub messages: Vec<FixtureMessage>,
     /// The story sources supplied by the host. Older captures omit this input.
     pub story_catalog: Option<Arc<[Source]>>,
+    /// The fixture control pressed after the last recorded view comes to rest.
+    pub end_press: Option<String>,
     /// Driver actions taken at the captured moment before drawing the story.
     pub actions: Vec<String>,
 }
@@ -219,6 +221,14 @@ impl Capture {
         } else {
             None
         };
+        let end_press = if let Some((&(_, line), rest)) = inputs.split_first()
+            && let Some(locator) = line.strip_prefix("end-press ")
+        {
+            inputs = rest;
+            Some(locator.to_owned())
+        } else {
+            None
+        };
         let (actions, messages) = inputs.split_at(
             inputs
                 .iter()
@@ -238,6 +248,7 @@ impl Capture {
             catch_up,
             messages,
             story_catalog,
+            end_press,
             actions,
         })
     }
@@ -283,6 +294,9 @@ impl Capture {
                 "story-catalog {}",
                 serde_json::to_string(sources.as_ref())?
             );
+        }
+        if let Some(locator) = &self.end_press {
+            let _ = writeln!(text, "end-press {locator}");
         }
         for action in &self.actions {
             let _ = writeln!(text, "action {action}");

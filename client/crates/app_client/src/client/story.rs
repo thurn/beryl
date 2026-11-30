@@ -81,12 +81,15 @@ impl Playback {
                 Self::recorded(page, None, window, data, true)?
             }
             Body::Capture { feature, capture } => {
-                let mut page = base(capture.messages, capture.seat)?
-                    .named(&capture.source)
-                    .with_catch_up(capture.catch_up);
+                let mut page = base(capture.messages, capture.seat)?.named(&capture.source);
                 if let Some(stories) = capture.story_catalog {
                     page = page.with_stories(stories);
                 }
+                if let Some(locator) = &capture.end_press {
+                    page.set_end_press(locator)
+                        .map_err(|error| error.to_string())?;
+                }
+                page = page.with_catch_up(capture.catch_up);
                 page.seek(&Moment::At(Duration(capture.at)))
                     .map_err(|why| why.to_string())?;
                 page.story_actions(&capture.actions)?;

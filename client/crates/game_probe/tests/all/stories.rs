@@ -75,6 +75,7 @@ script {script}
         catch_up: true,
         messages: table.messages(),
         story_catalog: None,
+        end_press: Some("button \"View Table\"".to_owned()),
         actions: Vec::new(),
     };
     assert_eq!(capture.messages.len(), 3);

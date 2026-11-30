@@ -101,6 +101,7 @@ fn compile(name: &str, text: String) -> Result<(String, bool), String> {
         catch_up: false,
         messages: table.messages(),
         story_catalog: None,
+        end_press: None,
         actions: table.actions,
     };
     capture

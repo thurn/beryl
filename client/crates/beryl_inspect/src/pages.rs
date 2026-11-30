@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
-use app_client::driver::{Duration, Moment, Page, RECORDINGS, Recording, TICK};
+use app_client::driver::{Duration, Page, RECORDINGS, Recording, TICK};
 use beryl_protocol::Seat;
 use beryl_protocol::ipc::FixtureMessage;
 use beryl_protocol::protocol::Side;
@@ -214,7 +214,8 @@ pub(crate) fn page_with_profile(
     if seat == Side::You
         && let Some(locator) = client_end_presses()?.get(name)
     {
-        press_after_recording(&mut page, locator)?;
+        page.set_end_press(locator)
+            .map_err(|error| error.to_string())?;
     }
     Ok(page)
 }
@@ -237,40 +238,6 @@ fn client_end_presses() -> Result<&'static BTreeMap<String, String>, String> {
         })
         .as_ref()
         .map_err(Clone::clone)
-}
-
-/// The final view is already idle when its local control is pressed. Schedule real pointer
-/// events so a replay checks the original prompt, its motion and the exposed table.
-fn press_after_recording(page: &mut Page, locator: &str) -> Result<(), String> {
-    let end = "end".parse::<Moment>().expect("end is a named moment");
-    page.seek(&end).map_err(|error| error.to_string())?;
-    let toggle = page.try_find(locator).map_err(|error| error.to_string())?;
-    let rect = toggle.rect;
-    let position = [rect.x + rect.width / 2.0, rect.y + rect.height / 2.0].into();
-    let start = page.now();
-    page.seek(&Moment::At(Duration(0)))
-        .map_err(|error| error.to_string())?;
-    page.set_end_pointer_moves(
-        [PointerPhase::Down, PointerPhase::Up]
-            .into_iter()
-            .enumerate()
-            .map(|(i, phase)| {
-                (
-                    start + (i as u64 + 1) * TICK.0,
-                    Pointer {
-                        id: 0,
-                        kind: PointerKind::Mouse,
-                        phase,
-                        position,
-                        button: Button::Primary,
-                        wheel: [0.0; 2].into(),
-                        modifiers: Modifiers::default(),
-                    },
-                )
-            })
-            .collect(),
-    );
-    Ok(())
 }
 
 pub(crate) fn scene_window(

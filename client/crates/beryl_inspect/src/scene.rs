@@ -152,9 +152,12 @@ impl Scene {
                         Arc::clone(&data),
                         window,
                         capture.story_catalog.clone(),
-                    )?
-                    .with_catch_up(capture.catch_up)
-                    .with_tier(tier);
+                    )?;
+                    if let Some(locator) = &capture.end_press {
+                        page.set_end_press(locator)
+                            .map_err(|error| error.to_string())?;
+                    }
+                    page = page.with_catch_up(capture.catch_up).with_tier(tier);
                     let moment = Moment::At(Duration(capture.at));
                     page.seek(&moment).map_err(|error| error.to_string())?;
                     page.story_actions(&capture.actions)?;

@@ -90,6 +90,7 @@ mod playback {
                 catch_up: self.catch_up,
                 messages: self.recording.0.clone(),
                 story_catalog: Some(self.stories.clone()),
+                end_press: self.cues.end_press.clone(),
                 actions: Vec::new(),
             }
         }
