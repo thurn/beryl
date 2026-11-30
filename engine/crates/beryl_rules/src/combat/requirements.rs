@@ -15,9 +15,9 @@
 //! Implements: CR 702.111b
 
 use super::attack_cost::{self, AttackCosts, AttackSource};
-use super::{banding, eligible_attackers, eligible_blockers};
+use super::{banding, can_block, eligible_attackers, eligible_blockers_with};
 use crate::bitboard::Bitboard;
-use crate::continuous::combat_rules::{blocks_only_allows, combat_rules_for, combat_rules_on};
+use crate::continuous::combat_rules::{combat_rules_for, combat_rules_on};
 use crate::decision::{Candidates, OPTIONS, Opt};
 use crate::engine::{collapse, interchangeable};
 use crate::fixed::Full;
@@ -37,20 +37,31 @@ use blocks::BlockBoard;
 /// [CR 508.1d]: https://yawgatog.com/resources/magic-rules/#R5081d
 #[cold]
 #[inline(never)]
+#[allow(
+    clippy::too_many_lines,
+    reason = "The fast path, requirements search and banding picks share the declaration inputs."
+)]
 pub(super) fn attack_options<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     list: &mut L::Queue<Opt<L>, OPTIONS>,
 ) -> Result<(), Full> {
-    let costs = AttackCosts::of(s, t)?;
-    let costs = costs.as_ref();
     let attackers = collapse(s, eligible_attackers::<L, false>(s, t).collect());
     let limit = usize::from(attack_limit(s, t, s.turn().active()));
     let declared = attack_cost::attacking(s);
     let has_alone = !t.rules_of(RuleKind::Alone).is_empty();
+    let count = usize::try_from(declared.count()).expect("all slots fit in usize");
+    // With no room for another attacker, the requirements already obeyed are maximal.
+    if !has_alone && (count >= limit || attackers.is_empty()) {
+        if count <= limit {
+            list.push(Opt::Done)?;
+        }
+        return Ok(());
+    }
+    let costs = AttackCosts::of(s, t)?;
+    let costs = costs.as_ref();
     let has_requirement =
         !t.rules_of(RuleKind::MustAttack).is_empty() && !costs.is_some_and(AttackCosts::waives);
-    let count = usize::try_from(declared.count()).expect("all slots fit in usize");
 
     // With neither an individual requirement nor a restriction on attacking alone,
     // only the player limit and the cost to attack can rule out a pick.
@@ -60,8 +71,8 @@ pub(super) fn attack_options<L: Layout>(
             match costs {
                 None => kept = attackers,
                 Some(costs) => {
-                    let paying =
-                        attack_cost::attacking_the_player(s) + u32::from(costs.new_attackers_pay());
+                    let paying = attack_cost::attacking_the_player(s, declared)
+                        + u32::from(costs.new_attackers_pay());
                     for &slot in s
                         .battlefield()
                         .iter()
@@ -104,7 +115,7 @@ pub(super) fn attack_options<L: Layout>(
             declared,
             chosen,
             limit,
-            paying: costs.map_or(0, |_| attack_cost::attacking_the_player(s)),
+            paying: costs.map_or(0, |_| attack_cost::attacking_the_player(s, declared)),
             eligible: eligible_attackers::<L, false>(s, t).map(rules).collect(),
         };
         let goal = board.best(s, t, None, costs)?.unwrap_or(0);
@@ -143,7 +154,12 @@ pub(super) fn attack_options<L: Layout>(
             }
             let mut attackers = declared;
             attackers.insert(slot);
-            costs.pays(s, t, attack_cost::attacking_the_player(s) + 1, attackers)
+            costs.pays(
+                s,
+                t,
+                attack_cost::attacking_the_player(s, declared) + 1,
+                attackers,
+            )
         })?;
     }
     Ok(())
@@ -162,7 +178,7 @@ pub(super) fn block_options<L: Layout>(
     list: &mut L::Queue<Opt<L>, OPTIONS>,
 ) -> Result<(), Full> {
     let board = BlockBoard::of(s, t);
-    let able = collapse(s, eligible_blockers(s, t).collect());
+    let able = collapse(s, blockers_against(s, t, board.attackers).collect());
     let (done, kept) = board.options(s, t, able);
     if done {
         list.push(Opt::Done)?;
@@ -181,10 +197,43 @@ pub(super) fn block_targets<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     blocker: L::Slot,
-    attackers: Bitboard<L::Slot>,
 ) -> Bitboard<L::Slot> {
-    let attackers = attackers.filter(|attacker| blocks_only_allows(s, t, blocker, attacker));
-    BlockBoard::of(s, t).targets(s, t, blocker, collapse(s, attackers))
+    let board = BlockBoard::of(s, t);
+    let attackers = collapse(s, board.legal_targets(s, t, blocker));
+    board.targets(s, t, blocker, attackers)
+}
+
+/// Checks whether to open the block declaration using the same ordinary eligibility check
+/// as the declaration without walking the whole battlefield for each defender.
+#[cold]
+pub(super) fn can_declare_blockers<L: Layout>(s: &State<L>, t: &GameTable) -> bool {
+    let attackers = s
+        .battlefield()
+        .iter()
+        .copied()
+        .filter(|&slot| is_blockable(s.object(slot).attack_target()))
+        .collect();
+    blockers_against(s, t, attackers).next().is_some()
+}
+
+fn is_blockable<L: Layout>(target: Option<AttackTarget<L>>) -> bool {
+    matches!(
+        target,
+        Some(AttackTarget::Player(_) | AttackTarget::Planeswalker(_))
+    )
+}
+
+fn blockers_against<'a, L: Layout>(
+    s: &'a State<L>,
+    t: &'a GameTable,
+    attackers: Bitboard<L::Slot>,
+) -> impl Iterator<Item = L::Slot> + 'a {
+    eligible_blockers_with(s, t, move |blocker, already_blocking| {
+        attackers.any(|attacker| {
+            (!already_blocking || !s.object(blocker).blocks(attacker))
+                && can_block(s, t, blocker, attacker)
+        })
+    })
 }
 
 /// The maximum number of attackers `player` may declare this combat ([CR 508.1c]).

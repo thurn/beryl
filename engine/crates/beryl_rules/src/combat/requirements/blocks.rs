@@ -7,7 +7,7 @@
 //!
 //! Implements: none. Blocker search helper for `combat::requirements`.
 
-use super::{block_limit, cant_block_alone};
+use super::{block_limit, cant_block_alone, is_blockable};
 use crate::bitboard::Bitboard;
 use crate::card::{Keywords, Types};
 use crate::combat::{can_block, has};
@@ -15,12 +15,14 @@ use crate::continuous::combat_rules::{blocks_only_allows, combat_rules_on};
 use crate::continuous::rule_change;
 use crate::engine::collapse;
 use crate::layout::Layout;
-use crate::state::{AttackTarget, RuleKind, Rules, State};
+use crate::state::{RuleKind, Rules, State};
 use crate::table::GameTable;
 use beryl_card::Governed;
 
 mod single;
 use single::SingleAttacker;
+
+type BlockPair<S> = (S, S);
 
 /// Menace sets a minimum of two blockers (CR 702.111b: "A creature with menace
 /// can't be blocked except by two or more creatures."). All restrictions apply, so
@@ -51,6 +53,7 @@ fn minimum_blockers<L: Layout>(
 
 /// The attackers and already declared blockers, which are the same for every proposed pick.
 pub(super) struct BlockBoard<L: Layout> {
+    pub(super) attackers: Bitboard<L::Slot>,
     tracked: Vec<(L::Slot, TrackedAttacker)>,
     plain: Bitboard<L::Slot>,
     declared: Bitboard<L::Slot>,
@@ -71,6 +74,7 @@ impl<L: Layout> BlockBoard<L> {
         let minimum = t.rules_of(RuleKind::BlockedByAtLeast);
         let kinds = must_block.union(must_be_blocked).union(minimum);
         let mut board = Self {
+            attackers: Bitboard::EMPTY,
             tracked: Vec::new(),
             plain: Bitboard::EMPTY,
             declared: Bitboard::EMPTY,
@@ -78,15 +82,14 @@ impl<L: Layout> BlockBoard<L> {
             has_alone_rule: !t.rules_of(RuleKind::Alone).is_empty(),
         };
         for &slot in s.battlefield() {
-            if s.object(slot).is_blocking() {
+            let object = s.object(slot);
+            if object.is_blocking() {
                 board.declared.insert(slot);
             }
-            if !matches!(
-                s.object(slot).attack_target(),
-                Some(AttackTarget::Player(_) | AttackTarget::Planeswalker(_))
-            ) {
+            if !is_blockable(object.attack_target()) {
                 continue;
             }
+            board.attackers.insert(slot);
             let rules = if kinds.is_empty() {
                 Rules::NONE
             } else {
@@ -159,7 +162,7 @@ impl<L: Layout> BlockBoard<L> {
             let kept = if t.rules_of(RuleKind::BlocksOnly).is_empty() {
                 able
             } else {
-                able.filter(|blocker| legal_targets(s, t, blocker).next().is_some())
+                able.filter(|blocker| !self.legal_targets(s, t, blocker).is_empty())
             };
             return (count <= u32::from(self.limit), kept);
         }
@@ -167,7 +170,7 @@ impl<L: Layout> BlockBoard<L> {
         let goal = solve(None, None).unwrap_or(0);
         let able = self.within_limit(able);
         let kept = able.filter(|blocker| {
-            let targets = collapse(s, legal_targets(s, t, blocker).collect());
+            let targets = collapse(s, self.legal_targets(s, t, blocker));
             targets.any(|attacker| {
                 solve(Some((blocker, attacker)), Some(goal)).is_some_and(|n| n >= goal)
             })
@@ -185,10 +188,8 @@ impl<L: Layout> BlockBoard<L> {
         blocker: L::Slot,
         attackers: Bitboard<L::Slot>,
     ) -> Bitboard<L::Slot> {
-        if !self
-            .within_limit(Bitboard::single(blocker))
-            .contains(blocker)
-        {
+        let candidate = Bitboard::single(blocker);
+        if !self.within_limit(candidate).contains(blocker) {
             return Bitboard::EMPTY;
         }
         if self.tracked.is_empty() && !self.has_alone_rule {
@@ -221,7 +222,7 @@ impl<L: Layout> BlockBoard<L> {
         &'a self,
         s: &'a State<L>,
         t: &'a GameTable,
-    ) -> impl Fn(Option<(L::Slot, L::Slot)>, Option<u8>) -> Option<u8> + 'a {
+    ) -> impl Fn(Option<BlockPair<L::Slot>>, Option<u8>) -> Option<u8> + 'a {
         let single = SingleAttacker::of(self, s, t);
         move |extra, goal| {
             if let Some(single) = &single {
@@ -239,16 +240,17 @@ impl<L: Layout> BlockBoard<L> {
             std::cmp::Ordering::Greater => Bitboard::EMPTY,
         }
     }
-}
 
-fn legal_targets<'a, L: Layout>(
-    s: &'a State<L>,
-    t: &'a GameTable,
-    blocker: L::Slot,
-) -> impl Iterator<Item = L::Slot> + 'a {
-    s.battlefield().iter().copied().filter(move |&attacker| {
-        !s.object(blocker).blocks(attacker) && can_block_restricted(s, t, blocker, attacker)
-    })
+    pub(super) fn legal_targets(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        blocker: L::Slot,
+    ) -> Bitboard<L::Slot> {
+        self.attackers.filter(|attacker| {
+            !s.object(blocker).blocks(attacker) && can_block_restricted(s, t, blocker, attacker)
+        })
+    }
 }
 
 /// Whether one pair passes both ordinary evasion and the blocker's restrictions
@@ -317,7 +319,7 @@ fn best_block<L: Layout>(
     board: &BlockBoard<L>,
     s: &State<L>,
     t: &GameTable,
-    extra_block: Option<(L::Slot, L::Slot)>,
+    extra_block: Option<BlockPair<L::Slot>>,
     goal: Option<u8>,
 ) -> Option<u8> {
     let limit = board.limit;

@@ -405,6 +405,20 @@ fn eligible_blockers<'a, L: Layout>(
     s: &'a State<L>,
     t: &'a GameTable,
 ) -> impl Iterator<Item = L::Slot> + 'a {
+    eligible_blockers_with(s, t, move |blocker, already_blocking| {
+        s.battlefield().iter().copied().any(|attacker| {
+            (!already_blocking || !s.object(blocker).blocks(attacker))
+                && can_block(s, t, blocker, attacker)
+        })
+    })
+}
+
+/// Applies the defending creature's restrictions before asking whether it has a target.
+fn eligible_blockers_with<'a, L: Layout>(
+    s: &'a State<L>,
+    t: &'a GameTable,
+    has_target: impl Fn(L::Slot, bool) -> bool + 'a,
+) -> impl Iterator<Item = L::Slot> + 'a {
     let defending = s.defending_players();
     s.permanents_with_derived()
         .filter_map(move |(slot, derived)| {
@@ -414,10 +428,11 @@ fn eligible_blockers<'a, L: Layout>(
             let o = s.object(slot);
             let can = !o.is_tapped()
                 && if o.is_blocking() {
-                    rule_change::multiple_blocks_possible(t) && can_block_again(s, t, slot)
+                    rule_change::multiple_blocks_possible(t)
+                        && can_block_again(s, t, slot)
+                        && has_target(slot, true)
                 } else {
-                    !rule_change::cant_block(s, t, slot)
-                        && s.battlefield().iter().any(|&a| can_block(s, t, slot, a))
+                    !rule_change::cant_block(s, t, slot) && has_target(slot, false)
                 };
             can.then_some(slot)
         })
@@ -427,16 +442,15 @@ fn eligible_blockers<'a, L: Layout>(
 #[cold]
 #[inline(never)]
 fn can_block_again<L: Layout>(s: &State<L>, t: &GameTable, blocker: L::Slot) -> bool {
-    rule_change::can_block_any_number(s, t, blocker)
-        && !rule_change::cant_block(s, t, blocker)
-        && s.battlefield().iter().any(|&attacker| {
-            !s.object(blocker).blocks(attacker) && can_block(s, t, blocker, attacker)
-        })
+    rule_change::can_block_any_number(s, t, blocker) && !rule_change::cant_block(s, t, blocker)
 }
 
 /// Whether the defending player has a creature that can block now, so that declaring blockers
 /// is a decision.
 pub(crate) fn can_declare_blockers<L: Layout>(s: &State<L>, t: &GameTable) -> bool {
+    if t.can(Capability::CombatRequirements) {
+        return requirements::can_declare_blockers(s, t);
+    }
     eligible_blockers(s, t).next().is_some()
 }
 
@@ -461,19 +475,19 @@ pub(crate) fn block_decision<L: Layout>(
 ) -> Result<Decision<L>, Full> {
     if let Some(blocker) = blocker {
         let player = s.controller(blocker);
-        let legal = s
-            .battlefield()
-            .iter()
-            .copied()
-            .filter(|&a| can_block(s, t, blocker, a));
-        let attackers = if rule_change::multiple_blocks_possible(t) {
-            legal.filter(|&a| !s.object(blocker).blocks(a)).collect()
-        } else {
-            legal.collect()
-        };
         let candidates = if t.can(Capability::CombatRequirements) {
-            requirements::block_targets(s, t, blocker, attackers)
+            requirements::block_targets(s, t, blocker)
         } else {
+            let legal = s
+                .battlefield()
+                .iter()
+                .copied()
+                .filter(|&a| can_block(s, t, blocker, a));
+            let attackers = if rule_change::multiple_blocks_possible(t) {
+                legal.filter(|&a| !s.object(blocker).blocks(a)).collect()
+            } else {
+                legal.collect()
+            };
             collapse(s, attackers)
         };
         return Ok(Decision {

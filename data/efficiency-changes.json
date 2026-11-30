@@ -1240,5 +1240,10 @@
     "label": "Combat declarations share their board and rule reads across candidate picks and count completions directly when only one attacker's blocker count matters.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "Combat declarations with requirements check blockers against the known attackers and skip attack payment previews when no more attackers can be chosen.",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]

@@ -78,10 +78,11 @@ impl<S: SlotId> SingleAttacker<S> {
         })
     }
 
-    /// See [CR 509.1c]: "the maximum possible number of requirements that could be obeyed
-    /// without disobeying any restrictions." With one tracked attacker, every other block
-    /// can be left out unless it is the proposed pick. Add as many blocks of that attacker
-    /// as the limit allows. A blocker that can block again uses no additional place.
+    /// Under [CR 509.1c], an assignment that obeys fewer than "the maximum possible number of
+    /// requirements that could be obeyed without disobeying any restrictions" is illegal.
+    /// With one tracked attacker, every other block can be left out unless it is the proposed
+    /// pick. Add as many blocks of that attacker as the limit allows. A blocker that can block
+    /// again uses no additional place.
     ///
     /// [CR 509.1c]: https://yawgatog.com/resources/magic-rules/#R5091c
     #[cold]

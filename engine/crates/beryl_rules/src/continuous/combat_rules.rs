@@ -171,13 +171,16 @@ fn attack_cost_of_makers<L: Layout>(
     let lost = s.any_abilities_lost();
     let mut total = ManaCost::NONE;
     for (maker, d) in s.permanents_with_derived() {
+        // The card table accepts attack costs only for the controller of the ability.
+        if d.controller != defending {
+            continue;
+        }
         for id in object_rules(s, t, maker).common(in_force).iter() {
             let rule = t.rule(id);
             let Governed::AttackCost(cost) = rule.what else {
                 unreachable!("a rule change of the kind that makes attacking cost mana");
             };
-            if crate::filter::is_for(&rule.players, defending, d.controller)
-                && (!lost || maker_of(s, t, maker, id).is_some())
+            if (!lost || maker_of(s, t, maker, id).is_some())
                 && own_condition_holds(s, t, maker, id)
             {
                 total = add_checked(total, cost)?;

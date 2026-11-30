@@ -174,16 +174,15 @@ pub(super) fn tapping<L: Layout>(s: &State<L>, attackers: Bitboard<L::Slot>) -> 
 
 /// The creatures attacking the defending player itself, which pay the cost, rather than a
 /// planeswalker.
-pub(super) fn attacking_the_player<L: Layout>(s: &State<L>) -> u32 {
-    let n = (s.battlefield().iter())
-        .filter(|&&slot| {
+pub(super) fn attacking_the_player<L: Layout>(s: &State<L>, attackers: Bitboard<L::Slot>) -> u32 {
+    attackers
+        .filter(|slot| {
             matches!(
                 s.object(slot).attack_target(),
                 Some(AttackTarget::Player(_))
             )
         })
-        .count();
-    u32::try_from(n).expect("fewer attackers than slots")
+        .count()
 }
 
 /// The creatures attacking.
@@ -210,7 +209,8 @@ pub(super) fn keep_payable_targets<L: Layout>(
         return Ok(());
     };
     // The creature just chosen attacks the player until another target is chosen for it.
-    if costs.pays(s, t, attacking_the_player(s), attacking(s))? {
+    let attackers = attacking(s);
+    if costs.pays(s, t, attacking_the_player(s, attackers), attackers)? {
         return Ok(());
     }
     let mut kept: L::Queue<Opt<L>, OPTIONS> = Default::default();
@@ -229,11 +229,15 @@ pub(super) fn keep_payable_targets<L: Layout>(
 /// [CR 508.1h]: https://yawgatog.com/resources/magic-rules/#R5081h
 #[cold]
 #[inline(never)]
-fn total<L: Layout>(s: &State<L>, t: &GameTable) -> Result<ManaCost, Full> {
+fn total<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    attackers: Bitboard<L::Slot>,
+) -> Result<ManaCost, Full> {
     let Some(defending) = defending(s) else {
         return Ok(ManaCost::NONE);
     };
-    let n = attacking_the_player(s);
+    let n = attacking_the_player(s, attackers);
     if n == 0 {
         return Ok(ManaCost::NONE);
     }
@@ -249,8 +253,12 @@ pub(super) fn pay_then_announce<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
 ) -> Result<(), Full> {
-    let owed = total(s, t)?;
-    if !owed.is_zero() && !begin_payment(s, t, sink, owed)? {
+    let attackers = attacking(s);
+    let owed = total(s, t, attackers)?;
+    if owed.is_zero() {
+        return super::finish::announce_attack(s, t, sink, attackers);
+    }
+    if !begin_payment(s, t, sink, owed)? {
         return Ok(());
     }
     super::finish::announce_attack(s, t, sink, attacking(s))
