@@ -394,6 +394,7 @@ struct PromptSlots<'a> {
     scene: Option<&'a PlacementScene>,
     held: bool,
     opening: bool,
+    split_gap: Option<Rect>,
     phase: (f32, f32),
     /// The phase icon the bar draws in the middle band, with the view whose phase it shows.
     phase_icon: Option<(&'a beryl_protocol::PlayerView, Rect)>,
@@ -451,6 +452,7 @@ impl<'a> PromptSlots<'a> {
             scene: input.placement_scene,
             held,
             opening,
+            split_gap: pill::split_gap(input, bar, metrics.asked_gap),
             phase,
             phase_icon,
         })
