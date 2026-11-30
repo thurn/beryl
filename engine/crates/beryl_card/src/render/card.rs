@@ -5,9 +5,9 @@ use super::abilities::{part_of_keyword, sentences};
 use super::effects::says_nothing;
 use super::words::{capitalized, keywords, list, mana_set, mana_text, mana_text_in_pair_order};
 use crate::ability::{Ability, AbilityKind, Behavior};
-use crate::characteristics::Types;
+use crate::characteristics::{Keywords, Types};
 use crate::cost::{CastingOption, Cost, CostPart};
-use crate::definition::{CardDef, FaceIx};
+use crate::definition::{CardDef, Face, FaceIx};
 use crate::mana::{ManaCost, ManaSet};
 use crate::trigger::{Subject, TriggerEvent};
 use crate::words::Words;
@@ -42,27 +42,7 @@ pub fn render_face_read(def: &CardDef, face: FaceIx, words: &Words) -> String {
     let mut ctx = Ctx::of_face(face, name);
     ctx.words = *words;
     ctx.meld = def.shape.meld_pair();
-    let mut lines = Vec::new();
-    if !face.additional_cost.is_empty() {
-        let actions = ctx.cost_actions(Cost::of_parts(face.additional_cost));
-        lines.push(format!(
-            "As an additional cost to cast this spell, {}.",
-            list(&actions, "and")
-        ));
-    }
-    for &option in face.casting {
-        if let Some(line) = casting_line(&mut ctx, face.types, option, true) {
-            lines.push(line);
-        }
-    }
-    let mut keywords = keywords(words.landwalk(face.keywords));
-    if keywords.first().is_some_and(|k| k == "flash") {
-        keywords.remove(0);
-        lines.push("Flash".to_owned());
-    }
-    if !keywords.is_empty() {
-        lines.push(capitalized(&keywords.join(", ")));
-    }
+    let mut lines = opening_paragraphs(&mut ctx, face);
     let overloaded: Vec<usize> = face
         .casting
         .iter()
@@ -138,6 +118,35 @@ pub fn render_face_read(def: &CardDef, face: FaceIx, words: &Words) -> String {
         lines.push("Fuse".to_owned());
     }
     lines.join("\n")
+}
+
+/// The rules text before the face's numbered abilities, in Oracle order.
+fn opening_paragraphs(ctx: &mut Ctx, face: &Face) -> Vec<String> {
+    let mut lines = Vec::new();
+    if face.keywords.contains(Keywords::DEVOID) {
+        lines.push("Devoid (This card has no color.)".to_owned());
+    }
+    if !face.additional_cost.is_empty() {
+        let actions = ctx.cost_actions(Cost::of_parts(face.additional_cost));
+        lines.push(format!(
+            "As an additional cost to cast this spell, {}.",
+            list(&actions, "and")
+        ));
+    }
+    for &option in face.casting {
+        if let Some(line) = casting_line(ctx, face.types, option, true) {
+            lines.push(line);
+        }
+    }
+    let mut keywords = keywords(ctx.words.landwalk(face.keywords.minus(Keywords::DEVOID)));
+    if keywords.first().is_some_and(|k| k == "flash") {
+        keywords.remove(0);
+        lines.push("Flash".to_owned());
+    }
+    if !keywords.is_empty() {
+        lines.push(capitalized(&keywords.join(", ")));
+    }
+    lines
 }
 
 /// One ability's rules text, for an ability with no card to read: it refers to itself as

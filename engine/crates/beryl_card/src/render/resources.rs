@@ -335,7 +335,7 @@ impl Ctx {
             .map(crate::Subtype::name)
             .collect();
         let (one, many) = if let (Some(power), Some(toughness)) = (face.power, face.toughness) {
-            let colors = super::words::colors(face.colors);
+            let colors = super::words::colors(face.defined_colors());
             let colors = if colors.is_empty() {
                 "colorless".to_owned()
             } else {

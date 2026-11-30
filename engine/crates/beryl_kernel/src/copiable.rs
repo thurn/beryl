@@ -10,6 +10,7 @@ use beryl_card::{
 };
 
 pub mod additions;
+mod colors;
 mod flip;
 mod meld;
 mod split;
@@ -659,43 +660,6 @@ impl<L: Layout> Copiable<L> {
             Some((power, _)) => power,
             None => self.face(t).power.unwrap_or(0),
         }
-    }
-
-    /// Colors (see [CR 105.2]): "An object can be one or more of the five colors, or it can be no
-    /// color at all." The face's, or those the last exception that sets colors sets (CR
-    /// 707.9b), as Fork's copy is red whatever its mana cost says.
-    ///
-    /// [CR 105.2]: https://yawgatog.com/resources/magic-rules/#R1052
-    #[inline]
-    pub fn colors(self, t: &GameTable) -> Colors {
-        if self.additions.is_empty() {
-            self.printed_colors(t)
-        } else {
-            self.colors_of_additions(t)
-        }
-    }
-
-    /// [`Copiable::colors`] of values with exceptions. An exception's color words read as
-    /// printed, or as the copier's text changes read them when it made the copy
-    /// ([`ReadColors`]).
-    #[cold]
-    #[inline(never)]
-    fn colors_of_additions(self, t: &GameTable) -> Colors {
-        let changes = (self.additions.iter().enumerate())
-            .flat_map(|(place, addition)| addition.changes(t).iter().map(move |c| (place, c)));
-        changes.fold(
-            self.printed_colors(t),
-            |colors, (place, change)| match *change {
-                CopyChange::Colors(set) => {
-                    (self.read.at(place)).unwrap_or_else(|| set.read(&Words::NONE))
-                }
-                CopyChange::PowerToughness(..)
-                | CopyChange::AddSubtype(_)
-                | CopyChange::WithoutSupertypes(_)
-                | CopyChange::Has(_)
-                | CopyChange::AddKeywords(_) => colors,
-            },
-        )
     }
 
     /// Toughness, 0 where the face has none (see CR 208.1): "the second is its toughness".

@@ -20,7 +20,7 @@
 //!
 //! [CR 613.1]: https://yawgatog.com/resources/magic-rules/#R6131
 
-use beryl_card::{Colors, Filter, Objects, Supertypes, Types};
+use beryl_card::{Colors, Filter, Layer, Objects, Supertypes, Types};
 
 use crate::chosen::ChosenValue;
 
@@ -29,7 +29,7 @@ use crate::layout::{Layout, Queue};
 use crate::reference::{CardIn, Graveyard};
 use crate::state::State;
 use crate::subtypes::GameSubtypes;
-use crate::table::GameTable;
+use crate::table::{Capability, GameTable};
 
 /// How many effects that reach other zones the list holds in a fixed layout. A fifth is
 /// [`crate::fixed::Full`], and the game stalls into a layout whose list grows.
@@ -110,10 +110,15 @@ impl<L: Layout> State<L> {
             types: what.types(t),
             supertypes: what.supertypes(t),
             subtypes: what.subtypes(t),
-            colors: what.colors(t),
+            colors: what.base_colors(t),
         };
+        let mut defines_color = t.can(Capability::DefinesColor);
         for &reach in self.elsewhere.iter() {
             let (filter, change) = self.reach_change(t, reach);
+            if defines_color && change.layer() >= Layer::Color {
+                so_far.colors = what.keywords(t).define_colors(so_far.colors);
+                defines_color = false;
+            }
             // Escape is an ability, read by `escapes`: no characteristic here.
             if change == LayerChange::GrantEscape {
                 continue;
@@ -124,6 +129,9 @@ impl<L: Layout> State<L> {
             if crate::filter::passes_so_far(&filter, self, t, slot, you, &words, &so_far) {
                 apply(t, &mut so_far, change);
             }
+        }
+        if defines_color {
+            so_far.colors = what.keywords(t).define_colors(so_far.colors);
         }
         so_far
     }

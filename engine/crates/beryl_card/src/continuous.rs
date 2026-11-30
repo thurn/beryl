@@ -350,18 +350,20 @@ pub const MODIFY_PARTS: usize = 8;
 /// applied by choosing the copiable values before any of these.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Layer {
-    Control = 2,
-    Type = 4,
-    Color = 5,
-    Ability = 6,
+    Control,
+    Type,
+    /// Layer 5 starts with characteristic-defining abilities (see CR 613.3).
+    ColorDefining,
+    Color,
+    Ability,
     /// 7a: characteristic-defining abilities that define power and toughness.
-    PtDefining = 7,
+    PtDefining,
     /// 7b: effects that set power and toughness to a number or value.
-    PtSetting = 8,
+    PtSetting,
     /// 7c: effects and counters that modify power and toughness.
-    PtModifying = 9,
+    PtModifying,
     /// 7d: effects that switch power and toughness.
-    PtSwitching = 10,
+    PtSwitching,
 }
 
 impl Modification {

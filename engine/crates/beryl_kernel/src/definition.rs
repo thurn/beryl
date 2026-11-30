@@ -163,17 +163,10 @@ impl<L: Layout> State<L> {
     ) -> Result<(), Full> {
         let values = self.copiable(slot);
         let pt = values.excepted_pt(t);
-        // see CR 702.140e: "A mutated permanent has all abilities of each card and token that
-        // represents it", its keywords among them.
-        let keywords = values
-            .merged_faces(t)
-            .fold(printed.keywords, |k, (card, face)| {
-                k.union(t.def(card).face(face).keywords)
-            });
-        printed.colors = values.colors(t);
+        printed.colors = values.base_colors(t);
         printed.subtypes = values.excepted_subtypes(t);
         printed.supertypes = values.excepted_supertypes(t);
-        printed.keywords = values.with_keyword_additions(t, keywords);
+        printed.keywords = values.keywords(t);
         if let Some((power, toughness)) = pt {
             printed.power = L::Pt::from(power);
             printed.toughness = L::Pt::from(toughness);
@@ -195,7 +188,7 @@ impl<L: Layout> State<L> {
         if o.flags.has(Flag::Copy) {
             return self.excepted_colors(t, slot);
         }
-        Copiable::of_object(o).face(t).colors
+        Copiable::of_object(o).face(t).defined_colors()
     }
 
     /// [`State::copiable_colors`] of an object with a copy effect on it.

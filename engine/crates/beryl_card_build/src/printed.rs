@@ -183,18 +183,10 @@ fn strength(value: &str) -> Option<i8> {
     value.parse().ok()
 }
 
-/// Whether `face`'s rules text has changeling, a characteristic-defining ability that holds in
-/// every zone ([CR 702.73a]): "Changeling is a characteristic-defining ability. 'Changeling'
-/// means 'This object is every creature type.' This ability works everywhere, even outside the
-/// game." So the face's printed subtypes are every creature type. A card file could not say
-/// that, since it never types a subtype. The card file still writes `Keywords::CHANGELING`,
-/// which its rules text shows.
-///
-/// [CR 702.73a]: https://yawgatog.com/resources/magic-rules/#R70273a
-fn is_changeling(face: &Face) -> bool {
-    let text = crate::complete::without_reminders(face.oracle_text.as_deref().unwrap_or_default());
+/// Whether the rules text without reminders has the keyword as a separate ability.
+fn has_keyword(text: &str, keyword: &str) -> bool {
     text.split(['\n', ','])
-        .any(|words| words.trim().eq_ignore_ascii_case("changeling"))
+        .any(|words| words.trim().eq_ignore_ascii_case(keyword))
 }
 
 /// The second set of characteristics a prototype card prints in its inset frame, read from
@@ -288,7 +280,10 @@ pub fn face_source(face: &Face, index: usize, subtypes: &Subtypes) -> Result<Str
         .collect();
     let of = (!variants.is_empty())
         .then(|| format!("beryl_card::Subtypes::of(&[{}])", variants.join(", ")));
-    match (is_changeling(face), of) {
+    let text = crate::complete::without_reminders(face.oracle_text.as_deref().unwrap_or_default());
+    // Changeling defines the face's subtypes in every zone (see CR 702.73a). The
+    // generated face lists the subtypes, and the card's keyword renders the ability.
+    match (has_keyword(&text, "changeling"), of) {
         (true, of) => {
             let every = "beryl_card::Subtypes::every(beryl_card::Types::CREATURE)";
             let all = of.map_or(every.to_string(), |of| format!("{every}.union({of})"));
@@ -307,7 +302,17 @@ pub fn face_source(face: &Face, index: usize, subtypes: &Subtypes) -> Result<Str
         .iter()
         .map(String::as_str)
         .collect();
-    if let Some(c) = flags("Colors", &COLORS, &colors) {
+    if face.color_indicator.is_none() && has_keyword(&text, "devoid") {
+        // The store already applies devoid (see CR 702.114a). Recover the colors of the
+        // mana cost so the layers have the printed value before layer 5 (see CR 202.2).
+        if let Some(cost) = face.mana_cost.as_deref().filter(|cost| !cost.is_empty()) {
+            write!(
+                out,
+                "\n    .colors(beryl_card::Colors(beryl_card::mana({cost:?}).color_bits()))"
+            )
+            .unwrap();
+        }
+    } else if let Some(c) = flags("Colors", &COLORS, &colors) {
         write!(out, "\n    .colors({c})").unwrap();
     }
     if let (Some(power), Some(toughness)) = (&face.power, &face.toughness) {

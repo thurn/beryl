@@ -492,7 +492,9 @@ impl<L: Layout> State<L> {
         let o = self.object(slot);
         if o.on_battlefield() {
             self.derived(slot).colors
-        } else if !self.reaches_elsewhere() && t.can(Capability::Split) {
+        } else if !self.reaches_elsewhere()
+            && t.can_either(Capability::Split, Capability::DefinesColor)
+        {
             self.copiable(slot).colors(t)
         } else if !self.reaches_elsewhere() && !o.flags.has(Flag::Copy) {
             self.definition(slot).face(t).colors

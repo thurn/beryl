@@ -24,6 +24,7 @@ pub struct Face {
     pub types: Types,
     /// Its type line's subtypes, words of its text ([`crate::words`]).
     pub subtypes: SubtypeWords,
+    /// The colors from the mana cost or color indicator, before characteristic-defining abilities.
     pub colors: Colors,
     pub power: Option<i8>,
     pub toughness: Option<i8>,
@@ -86,6 +87,11 @@ impl FaceUse {
 }
 
 impl Face {
+    /// The face's colors in the absence of other effects.
+    pub const fn defined_colors(&self) -> Colors {
+        self.keywords.define_colors(self.colors)
+    }
+
     /// The combined spell of a split card with fuse. Supply its spell ability with the
     /// left half's targets first and both halves' instructions in resolution order.
     /// The name is the whole card's display name. Rules queries read both half names.

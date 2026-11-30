@@ -5,7 +5,7 @@
 
 pub use beryl_card::Filter;
 use beryl_card::definition::Shape;
-use beryl_card::{CardDef, Face, FaceIx, Players, Words};
+use beryl_card::{CardDef, Colors, Face, FaceIx, Keywords, Players, Words};
 
 use crate::bitboard::Bitboard;
 use crate::ids::Seat;
@@ -310,7 +310,11 @@ fn matches_printed(
             .contains(keywords),
         Filter::ColorWords(colors) => {
             let colors = colors.read(words);
-            front.colors.intersects(colors) || back.is_some_and(|f| f.colors.intersects(colors))
+            let combined = front.colors.union(back.map_or(Colors::NONE, |f| f.colors));
+            let keywords = front
+                .keywords
+                .union(back.map_or(Keywords::NONE, |f| f.keywords));
+            keywords.define_colors(combined).intersects(colors)
         }
         Filter::Whose(players) | Filter::Owned(players) => is_for(players, owner, owner),
         Filter::ManaValueAtMost(n) => mana_value() <= u32::from(n),

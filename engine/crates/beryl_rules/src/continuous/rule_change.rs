@@ -237,7 +237,7 @@ fn accepts_composed(filter: Filter, face: &Face) -> bool {
             .subtypes
             .read(&Words::NONE)
             .contains(word.read(&Words::NONE)),
-        Filter::ColorWords(colors) => face.colors.intersects(colors.read(&Words::NONE)),
+        Filter::ColorWords(colors) => face.defined_colors().intersects(colors.read(&Words::NONE)),
         Filter::Not(filter) => !accepts_composed(*filter, face),
         Filter::All(filters) => filters.iter().all(|&filter| accepts_composed(filter, face)),
         Filter::AnyOf(filters) => filters.iter().any(|&filter| accepts_composed(filter, face)),

@@ -211,7 +211,7 @@ pub(in crate::derive) fn printed(
                 || (face.keywords.contains(beryl_card::Keywords::CHANGELING)
                     && word.read(&Words::NONE).card_type() == Types::CREATURE)
         }
-        Filter::ColorWords(words) => face.colors.intersects(words.read(&Words::NONE)),
+        Filter::ColorWords(words) => face.defined_colors().intersects(words.read(&Words::NONE)),
         Filter::Tapped => permanent.tapped,
         Filter::Attacking | Filter::AttackedThisTurn | Filter::WithCounter(_) => false,
         Filter::Token => permanent.token,

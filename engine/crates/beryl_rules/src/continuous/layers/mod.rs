@@ -4,6 +4,7 @@
 //! Implements: CR 611.3, CR 613.1, CR 613.2a, CR 613.3, CR 613.6
 
 mod apply;
+mod color_definitions;
 mod copied;
 mod dependency;
 pub(crate) mod entering;
@@ -255,10 +256,10 @@ pub(crate) fn listening<L: Layout>(
 /// applicable continuous effects are applied in a series of layers in the following order".
 ///
 /// Within a layer, effects apply in timestamp order (see [CR 613.7]): "An effect with an earlier
-/// timestamp is applied before an effect with a later timestamp." A characteristic-defining ability
-/// defines power alone and sits in layer 7a with no other effect, so "apply effects from
-/// characteristic-defining abilities first" (CR 613.3) holds by the layer order. An effect
-/// that depends on another in its layer waits for it (see [CR 613.8], [`dependency`]).
+/// timestamp is applied before an effect with a later timestamp." Effects from
+/// characteristic-defining abilities come first (CR 613.3), in their own group in
+/// layer 5 or in layer 7a. An effect that depends on another in its layer waits for it
+/// (see [CR 613.8], [`dependency`]).
 ///
 /// The layers apply one at a time: every effect of a layer is applied to every permanent
 /// before any effect of the next. A static ability whose set is chosen by a filter, or whose
@@ -424,6 +425,9 @@ fn apply_layers<L: Layout>(
             };
             listed = listed.and(list_static(s, &mut list, on, ability, spec));
         }
+    }
+    if t.can(Capability::DefinesColor) {
+        listed = listed.and(color_definitions::list(s, &mut list));
     }
     if let Some(granted) = granted {
         listed = listed.and(granted::list_static_effects(s, &mut list, t, granted));

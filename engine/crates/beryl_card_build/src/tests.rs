@@ -414,3 +414,18 @@ fn a_changeling_face_is_every_creature_type() {
         "{source}"
     );
 }
+
+#[test]
+fn a_devoid_face_keeps_its_mana_colors_for_the_layers() {
+    let face: beryl_card_store::Face = serde_json::from_str(&face(
+        "Test Creature",
+        "Creature",
+        r#","mana_cost":"{1}{G}","colors":[],"oracle_text":"Devoid (This card has no color.)""#,
+    ))
+    .unwrap();
+    let source = face_source(&face, 0, &subtypes()).unwrap();
+    assert!(
+        source.contains(r#".colors(beryl_card::Colors(beryl_card::mana("{1}{G}").color_bits()))"#),
+        "{source}"
+    );
+}

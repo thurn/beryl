@@ -256,9 +256,11 @@ pub enum Capability {
     BlockDeclarationRules,
     /// A card has a printed escape cost, so priority decisions look in graveyards for it.
     PrintedEscape,
+    /// A face or a copy exception gives an object a characteristic-defining color ability.
+    DefinesColor,
 }
 
-const _: () = assert!((Capability::PrintedEscape as u32) < u64::BITS);
+const _: () = assert!((Capability::DefinesColor as u32) < u64::BITS);
 
 impl Capability {
     /// The capabilities of every face and subtype the game can contain.
@@ -550,6 +552,9 @@ fn keyword_capabilities(keywords: Keywords) -> u64 {
     }
     if keywords.contains(Keywords::BANDING) {
         found |= Capability::Banding.bit();
+    }
+    if keywords.color_definition().is_some() {
+        found |= Capability::DefinesColor.bit();
     }
     found | granted_keyword_capabilities(keywords)
 }

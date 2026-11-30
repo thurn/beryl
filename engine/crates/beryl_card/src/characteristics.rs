@@ -251,6 +251,9 @@ bitset! {
         /// [CR 702.18a](https://yawgatog.com/resources/magic-rules/#R70218a): “This permanent
         /// or player can’t be the target of spells or abilities.”
         SHROUD = 29,
+        /// [CR 702.114a](https://yawgatog.com/resources/magic-rules/#R702114a): "Devoid is a
+        /// characteristic-defining ability. 'Devoid' means 'This object is colorless.'"
+        DEVOID = 30,
     }
 }
 
@@ -258,6 +261,24 @@ bitset! {
 const INTRINSIC_MANA_SHIFT: u32 = 24;
 
 impl Keywords {
+    /// A color defined by the object's copiable keyword abilities. A keyword granted in
+    /// layer 6 is too late to define a color in layer 5 (see CR 613.1e, CR 613.1f).
+    pub const fn color_definition(self) -> Option<Colors> {
+        if self.0 & Self::DEVOID.0 != 0 {
+            Some(Colors::NONE)
+        } else {
+            None
+        }
+    }
+
+    /// The object's colors once its characteristic-defining keyword abilities apply.
+    pub const fn define_colors(self, colors: Colors) -> Colors {
+        match self.color_definition() {
+            Some(defined) => defined,
+            None => colors,
+        }
+    }
+
     /// Every intrinsic mana ability of a basic land type ([`Keywords::PLAINS_MANA`]).
     pub const INTRINSIC_MANA: Keywords = BasicLandTypes::ALL.mana();
 

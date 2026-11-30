@@ -60,7 +60,8 @@ impl<L: Layout> Copiable<L> {
     }
 
     /// The copiable keyword abilities, including those of both halves where they exist
-    /// (see CR 709.4c) and those added by a copy exception (see CR 707.9a).
+    /// (see CR 709.4c), merged components (see CR 702.140e), and copy exceptions
+    /// (see CR 707.9a).
     pub fn keywords(self, t: &GameTable) -> Keywords {
         let keywords = self.face(t).keywords;
         let keywords = self
@@ -69,12 +70,26 @@ impl<L: Layout> Copiable<L> {
         self.with_keyword_additions(t, keywords)
     }
 
-    /// Adds the keywords granted by the copy exceptions (see CR 707.9a).
+    /// Reads copy exceptions and merged components in order. A color exception omits the
+    /// characteristic-defining abilities that define color (see [CR 707.9d]). A later copy
+    /// exception or merge can add one.
+    ///
+    /// [CR 707.9d]: https://yawgatog.com/resources/magic-rules/#R7079d
     #[cold]
     #[inline(never)]
-    pub(crate) fn with_keyword_additions(self, t: &GameTable, mut keywords: Keywords) -> Keywords {
+    fn with_keyword_additions(self, t: &GameTable, mut keywords: Keywords) -> Keywords {
         for addition in self.additions() {
-            for change in addition.changes(t) {
+            if addition.is_every_ability() {
+                keywords = keywords.union(t.def(addition.card()).face(addition.face()).keywords);
+            }
+            let changes = addition.changes(t);
+            if changes
+                .iter()
+                .any(|change| matches!(change, CopyChange::Colors(_)))
+            {
+                keywords = keywords.minus(Keywords::DEVOID);
+            }
+            for change in changes {
                 if let CopyChange::AddKeywords(added) = *change {
                     keywords = keywords.union(added);
                 }
