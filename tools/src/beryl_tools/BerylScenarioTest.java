@@ -336,9 +336,17 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
          */
         @Override
         public boolean chooseTarget(Outcome outcome, Cards cards, TargetCard target, Ability source, Game game) {
-            if (target instanceof mage.target.common.TargetCardInLibrary
-                    && target.possibleTargets(target.getAffectedAbilityControllerId(getId()), source, game, cards).isEmpty()) {
-                return false;
+            if (target instanceof mage.target.common.TargetCardInLibrary) {
+                if (target.possibleTargets(target.getAffectedAbilityControllerId(getId()), source, game, cards).isEmpty()) {
+                    return false;
+                }
+                // An activated ability may search for a card with a stated quality and find
+                // none (CR 701.23b), even when XMage's search target has a minimum of one.
+                if (source != null && source.getAbilityType() == AbilityType.ACTIVATED_NONMANA
+                        && !getTargets().isEmpty() && getTargets().get(0).equals(TARGET_SKIP)) {
+                    getTargets().remove(0);
+                    return false;
+                }
             }
             return super.chooseTarget(outcome, cards, target, source, game);
         }

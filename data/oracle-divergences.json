@@ -474,5 +474,12 @@
     "scenario": "generated 5: activate ability 0 on the battlefield with filter partners",
     "cr": "CR 701.19b (https://yawgatog.com/resources/magic-rules/#R70119b): \"If the effect of a static ability regenerates a permanent, it replaces destruction with an alternate effect each time that permanent would be destroyed. In this case, 'Regenerate [permanent]' means 'Instead remove all damage marked on [permanent] and its controller taps it. If it's an attacking or blocking creature, remove it from combat.'\"",
     "reason": "A player searching a hidden zone for a card with a stated quality may find nothing."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Generated",
+    "scenario": "Generated 72",
+    "cr": "CR 614.12 (https://yawgatog.com/resources/magic-rules/#R61412): \"Some replacement effects modify how a permanent enters the battlefield. (See rules 614.1c-d.) Such effects may come from the permanent itself if they affect only that permanent (as opposed to a general subset of permanents that includes it). They may also come from other sources. To determine which replacement effects apply and how they apply, check the characteristics of the permanent as it would exist on the battlefield, taking into account replacement effects that have already modified how it enters the battlefield (see rule 616.1), continuous effects from the permanent's own static abilities that would apply to it once it's on the battlefield, and continuous effects that already exist and would apply to the permanent.\"",
+    "reason": "XMage lets Hedge Maze enter the battlefield and surveil even though Life and Limb makes it a creature as it enters and Containment Priest exiles it instead."
   }
 ]

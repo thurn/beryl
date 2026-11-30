@@ -582,6 +582,7 @@ public final class BerylForgeHarness {
                         activateMana(player, step);
                         // A mana ability does not use the stack (CR 605.3b): the player keeps
                         // priority.
+                        stopped = true;
                         yield priority(player);
                     }
                     taps = step.getAsJsonArray("taps");
@@ -2305,6 +2306,11 @@ public final class BerylForgeHarness {
             }
             top.addAll(rest);
             return ImmutablePair.of(top, new CardCollection(bottom));
+        }
+
+        @Override
+        public ImmutablePair<CardCollection, CardCollection> arrangeForSurveil(CardCollection topN) {
+            return arrangeForScry(topN);
         }
 
         @Override
