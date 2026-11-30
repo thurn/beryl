@@ -131,6 +131,23 @@ def test_compare_matches_through_every_normalization() -> None:
     assert render_diff.compare("Jace, the Mind Sculptor", oracle, rendered).matches
 
 
+def test_token_ability_wording_preserves_the_cost_and_product() -> None:
+    card = "Elf"
+    oracle = [
+        Face(
+            card, 'Create a 1/1 creature token. It has "Sacrifice this token: Add {C}."'
+        )
+    ]
+    rendered = 'Create a 1/1 creature token with "Sacrifice ~: Add {C}."'
+    assert render_diff.compare(card, oracle, [Face(card, rendered)]).matches
+    assert not render_diff.compare(
+        card, oracle, [Face(card, rendered.replace("Sacrifice ~", "{T}, Sacrifice ~"))]
+    ).matches
+    assert not render_diff.compare(
+        card, oracle, [Face(card, rendered.replace("{C}", "{W}"))]
+    ).matches
+
+
 def test_compare_shows_each_differing_paragraph_as_a_word_diff() -> None:
     oracle = [Face("Elf", "Flying\nWhen this creature enters, you may play it.")]
     rendered = [Face("Elf", "Flying\nWhen this creature enters, you may cast it.")]

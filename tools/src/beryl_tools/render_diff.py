@@ -130,6 +130,24 @@ def unify_punctuation(text: str, context: Context) -> str:
     return re.sub(r" *— *", "—", text)
 
 
+def unify_token_ability(text: str, context: Context) -> str:
+    """Uses one wording for the quoted ability of a creature token being created.
+
+    Oracle may print 'creature token. It has "..."' or 'creature token with "..."'.
+    Inside that ability, "this token" refers to the token the ability belongs to.
+    """
+
+    def ability(match: re.Match[str]) -> str:
+        written = re.sub(r"\bthis token\b", SELF, match[2], flags=re.IGNORECASE)
+        return f'{match[1]} with "{written}"'
+
+    return re.sub(
+        r'\b(creature tokens?)(?: with|\. It has|\. They have) "([^"\n]+)"',
+        ability,
+        text,
+    )
+
+
 def unify_whitespace(text: str, context: Context) -> str:
     """Collapses runs of spaces and trims each line, and drops empty lines: Oracle has none
     within a face, and the removal of reminder text can leave them. "Flying  \\n\\n" becomes
@@ -277,6 +295,7 @@ NORMALIZATIONS: list[Normalization] = [
     unify_whitespace,
     strip_loyalty_brackets,
     unify_self_reference,
+    unify_token_ability,
     neuter_pronouns,
     share_spell_noun,
     sort_mana_choices,
