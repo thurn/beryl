@@ -8,18 +8,19 @@
 //! received a command record within the last 30 minutes. On a slow machine a card's landing
 //! gate alone can run for hours, and a justiciar that read a six-hour report on such a ticket
 //! released it while its landing gate was passing. The next worker then started again hours
-//! later, from nothing. An active session is left alone until the day-long limit, which still
+//! later, from nothing. An active session gets one report per claim after a day, which still
 //! catches one that loops.
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::Value;
 
+use ignite_core::ids::SessionId;
 use ignite_core::protocol::tickets::{Graph, Status, TicketFields, TicketType};
 use ignite_core::time::Timestamp;
 use ignite_store::Result;
 use ignite_store::hub::{fleet, session_titles, tickets};
 
-use crate::upkeep::filing::{self, Filing, UPKEEP};
+use crate::upkeep::filing::{self, Filed, Filing, UPKEEP};
 use crate::upkeep::parse_time;
 use crate::upkeep::signature::Signature;
 
@@ -29,8 +30,8 @@ pub const HELD_SECONDS: f64 = 6.0 * 3_600.0;
 /// How long a ticket may stay in progress with a stopped or idle session, in seconds.
 pub const STOPPED_SECONDS: f64 = 30.0 * 60.0;
 
-/// How long upkeep waits before re-filing a `held` ticket for the same subject after a session
-/// closes one without releasing the held ticket, in seconds.
+/// How long upkeep waits before reporting the same stalled claim again after a session closes
+/// its report, in seconds.
 pub const HELD_REFILE_COOLDOWN_SECONDS: f64 = 2.0 * 3_600.0;
 
 /// The mark a session puts at the start of its title when it stops unfinished.
@@ -44,9 +45,10 @@ const JUSTICIAR: &str = ignite_core::dispatch::JUSTICIAR;
 
 /// Why a ticket in progress is reported.
 enum HeldFor {
-    /// It has been in progress for more than [`HELD_SECONDS`] with a session that is not
-    /// active, or for more than [`ACTIVE_HELD_SECONDS`].
-    Long,
+    /// It has been in progress for more than [`ACTIVE_HELD_SECONDS`] and is still active.
+    Active,
+    /// It has been in progress for more than [`HELD_SECONDS`] without recent worker activity.
+    Inactive,
     /// Its session's title starts with the stopped mark.
     Stopped,
     /// Its session has been idle for more than [`STOPPED_SECONDS`].
@@ -56,6 +58,7 @@ enum HeldFor {
 /// A ticket in progress too long: see [`HeldFor`].
 pub(super) struct Held {
     pub(super) ticket: String,
+    claimed: Timestamp,
     title: String,
     minutes: u64,
     session: String,
@@ -75,16 +78,19 @@ pub(super) fn find_held(conn: &Connection, graph: &Graph, now: Timestamp) -> Res
         else {
             continue;
         };
-        let session = ticket.session.as_ref().map(ToString::to_string);
-        let last_command = match &session {
+        let held = now.seconds_since(claimed);
+        if held <= STOPPED_SECONDS {
+            continue;
+        }
+        let session = ticket.session.as_ref().map(SessionId::as_str);
+        let last_command = match session {
             Some(session) => minutes_since_command(conn, session, claimed, now)?,
             None => None,
         };
-        let held = now.seconds_since(claimed);
-        let reason = if held > ACTIVE_HELD_SECONDS {
-            Some(HeldFor::Long)
+        let reason = if let Some(reason) = stopped_or_idle(conn, session, now)? {
+            Some(reason)
         } else if held > HELD_SECONDS {
-            let active = match &session {
+            let active = match session {
                 Some(session) => active(
                     conn,
                     session,
@@ -95,18 +101,22 @@ pub(super) fn find_held(conn: &Connection, graph: &Graph, now: Timestamp) -> Res
                 )?,
                 None => false,
             };
-            (!active).then_some(HeldFor::Long)
-        } else if held > STOPPED_SECONDS {
-            stopped_or_idle(conn, session.clone(), now)?
+            if active {
+                (held > ACTIVE_HELD_SECONDS).then_some(HeldFor::Active)
+            } else {
+                Some(HeldFor::Inactive)
+            }
         } else {
             None
         };
         let Some(reason) = reason else { continue };
         found.push(Held {
             ticket: ticket.id.to_string(),
+            claimed,
             title: ticket.title.clone(),
             minutes: (held / 60.0) as u64,
             session: session
+                .map(str::to_owned)
                 .or_else(|| ticket.assignee.clone())
                 .unwrap_or_else(|| "unknown".to_owned()),
             machine: ticket
@@ -163,21 +173,77 @@ fn minutes_since_command(
     ))
 }
 
-/// Whether a session (not upkeep) closed the latest `held` ticket for `subject` within
-/// [`HELD_REFILE_COOLDOWN_SECONDS`] of `now`, so upkeep waits before re-filing it.
-pub(super) fn held_recently_closed(
+/// The age alert stays acknowledged for this claim. A stalled worker can be reported again
+/// after the cooldown, scoped to the claim and the condition previously reported.
+pub(super) fn file_held(
+    conn: &mut Connection,
+    held: &Held,
+    now: Timestamp,
+) -> Result<Option<Filed>> {
+    let filing = held_filing(held);
+    let key = filing.signature.key();
+    let claimed = held.claimed.to_string();
+    let active_after = held.claimed.plus_seconds(ACTIVE_HELD_SECONDS).to_string();
+    filing::file_if(conn, UPKEEP, &filing, now, |tx| {
+        let still_claimed = tx.query_row(
+            "SELECT EXISTS (SELECT 1 FROM tickets
+             WHERE id = ?1 AND status = 'in_progress' AND claimed_at = ?2)",
+            params![held.ticket, claimed],
+            |row| row.get::<_, bool>(0),
+        )?;
+        if !still_claimed {
+            return Ok(false);
+        }
+        if matches!(held.reason, HeldFor::Active) {
+            // Older reports always used the age limit after a day, even without checking
+            // whether the session was still active.
+            let reported = tx.query_row(
+                "SELECT EXISTS (SELECT 1 FROM tickets
+                 WHERE json_extract(metadata, '$.ignite_signature') = ?1
+                   AND (EXISTS (SELECT 1 FROM json_each(metadata, '$.ignite_sightings')
+                                WHERE value = ?2)
+                        OR (created_at > ?3
+                            AND json_extract(metadata, '$.ignite_sightings[0]') = 'held')))",
+                params![key, filing.evidence, active_after],
+                |row| row.get::<_, bool>(0),
+            )?;
+            Ok(!reported)
+        } else {
+            Ok(!held_recently_closed(
+                tx,
+                &key,
+                &filing.evidence,
+                &claimed,
+                &active_after,
+                now,
+            )?)
+        }
+    })
+}
+
+/// Reports written before evidence named the claim and condition used the single sighting
+/// `held`. Keep their cooldown for stalled work if they were filed before the claim's day-long
+/// limit, when an alert could only come from a stalled session.
+fn held_recently_closed(
     conn: &Connection,
-    subject: &str,
+    key: &str,
+    evidence: &str,
+    claimed: &str,
+    active_after: &str,
     now: Timestamp,
 ) -> Result<bool> {
-    let key = Signature::of_subject(subject, "held").key();
     let newest: Option<(String, String, Option<String>)> = conn
         .query_row(
             "SELECT id, closed_at, metadata FROM tickets
              WHERE json_extract(metadata, '$.ignite_signature') = ?1
                AND status = 'closed' AND closed_at IS NOT NULL
+               AND (EXISTS (SELECT 1 FROM json_each(metadata, '$.ignite_sightings')
+                            WHERE value = ?2)
+                    OR (created_at BETWEEN ?3 AND ?4
+                        AND json_extract(metadata, '$.ignite_sightings[0]') = 'held'
+                        AND json_array_length(metadata, '$.ignite_sightings') = 1))
              ORDER BY closed_at DESC, id DESC LIMIT 1",
-            [key],
+            [key, evidence, claimed, active_after],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .optional()?;
@@ -206,7 +272,7 @@ pub(super) fn held_recently_closed(
 /// idle, for more than [`STOPPED_SECONDS`].
 fn stopped_or_idle(
     conn: &Connection,
-    session: Option<String>,
+    session: Option<&str>,
     now: Timestamp,
 ) -> Result<Option<HeldFor>> {
     let Some(session) = session else {
@@ -215,13 +281,13 @@ fn stopped_or_idle(
     let longer = |since: &str| -> Result<bool> {
         Ok(now.seconds_since(parse_time(since)?) > STOPPED_SECONDS)
     };
-    if let Some((title, updated)) = session_titles::get(conn, &session)?
+    if let Some((title, updated)) = session_titles::get(conn, session)?
         && title.starts_with(STOPPED_MARK)
         && longer(&updated)?
     {
         return Ok(Some(HeldFor::Stopped));
     }
-    if let Some(since) = fleet::idle_since(conn, &session)?
+    if let Some(since) = fleet::idle_since(conn, session)?
         && longer(&since)?
     {
         return Ok(Some(HeldFor::Idle));
@@ -229,9 +295,10 @@ fn stopped_or_idle(
     Ok(None)
 }
 
-pub(super) fn held_filing(held: &Held) -> Filing {
+fn held_filing(held: &Held) -> Filing {
     let Held {
         ticket,
+        claimed,
         title,
         minutes,
         session,
@@ -240,12 +307,19 @@ pub(super) fn held_filing(held: &Held) -> Filing {
         last_command,
     } = held;
     let hours = minutes / 60;
-    let (heading, how) = match reason {
-        HeldFor::Long => (
+    let (condition, heading, how) = match reason {
+        HeldFor::Active => (
+            "active",
+            format!("Ticket {ticket} is still active after {hours} hours"),
+            format!("held for {hours} hours by an active session: {session} on machine {machine}"),
+        ),
+        HeldFor::Inactive => (
+            "inactive",
             format!("Ticket {ticket} has been in progress for {hours} hours"),
             format!("held for {hours} hours by session {session} on machine {machine}"),
         ),
         HeldFor::Stopped => (
+            "stopped",
             format!("Ticket {ticket} is held by a stopped session"),
             format!(
                 "held {minutes} min by a session titled {STOPPED_MARK}: {session} on machine \
@@ -253,6 +327,7 @@ pub(super) fn held_filing(held: &Held) -> Filing {
             ),
         ),
         HeldFor::Idle => (
+            "idle",
             format!("Ticket {ticket} is held by an idle session"),
             format!("held {minutes} min by an idle session: {session} on machine {machine}"),
         ),
@@ -261,16 +336,18 @@ pub(super) fn held_filing(held: &Held) -> Filing {
         Some(minutes) => format!(" Its session last recorded a command {minutes} min ago."),
         None => " Its session has recorded no command.".to_owned(),
     };
+    let action = if matches!(reason, HeldFor::Active) {
+        "Check whether the session is still making progress."
+    } else {
+        "A session that stopped, a worker that lost the ticket or a ticket too large for one \
+         session leaves it so. Find out which, and release, split or finish the ticket."
+    };
     Filing {
         signature: Signature::of_subject(ticket, "held"),
-        evidence: "held".to_owned(),
+        evidence: format!("{condition}:{claimed}"),
         fields: TicketFields {
             title: Some(heading),
-            body: Some(format!(
-                "{ticket} ({title}) is {how}.{last} A session that stopped, a worker that lost the \
-                 ticket or a ticket too large for one session leaves it so. Find out which, and \
-                 release, split or finish the ticket."
-            )),
+            body: Some(format!("{ticket} ({title}) is {how}.{last} {action}")),
             ticket_type: Some(TicketType::Task),
             priority: Some(1),
             labels: Some(vec![JUSTICIAR.to_owned()]),

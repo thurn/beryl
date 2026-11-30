@@ -43,7 +43,7 @@ mod held;
 mod incomplete;
 
 pub use held::{ACTIVE_HELD_SECONDS, HELD_REFILE_COOLDOWN_SECONDS, HELD_SECONDS, STOPPED_SECONDS};
-use held::{find_held, held_filing, held_recently_closed};
+use held::{file_held, find_held};
 
 pub use incomplete::{ROUND_LIMIT, incomplete};
 
@@ -308,14 +308,13 @@ pub fn stuck_epics(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> 
         .map(|(epic, lines)| epic_filing(&epic, &lines))
         .collect();
     filings.extend(find_cycles(&graph).iter().map(|cycle| cycle_filing(cycle)));
-    for held in find_held(conn, &graph, now)? {
-        if !held_recently_closed(conn, &held.ticket, now)? {
-            filings.push(held_filing(&held));
-        }
-    }
+    let held = find_held(conn, &graph, now)?;
     let mut filed = Vec::with_capacity(filings.len());
     for filing in &filings {
         filed.push(filing::file(conn, UPKEEP, filing, now)?);
+    }
+    for held in &held {
+        filed.extend(file_held(conn, held, now)?);
     }
     Ok(filed)
 }

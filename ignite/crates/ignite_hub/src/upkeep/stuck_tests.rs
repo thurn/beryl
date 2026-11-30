@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use ignite_core::config::Os;
 use ignite_core::protocol::hub::{Heartbeat, MachineRegister, WorkerRole, WorkerState};
 use ignite_core::protocol::tickets::{EdgeKind, Operation, Status, TicketType};
+use ignite_core::time::Timestamp;
 use ignite_core::traits::Clock;
 use ignite_store::hub::{self, edges};
 
@@ -490,20 +491,103 @@ fn a_ticket_whose_session_still_runs_commands_waits_a_day() {
     let held = held_by_s1(&mut conn, clock.now());
     set_title(&conn, "⚒️ [T1] working", clock.now());
     set_worker(&conn, &held, "working", clock.now());
-    for _ in 0..23 {
-        clock.advance(3_600.0);
-        record_command(&conn, clock.now());
-        assert!(filed(&mut upkeep, &mut conn, clock.now()).is_empty());
-    }
+    clock.advance(23.0 * 3_600.0);
+    record_command(&conn, clock.now());
+    assert!(filed(&mut upkeep, &mut conn, clock.now()).is_empty());
     clock.advance(3_600.0 + 60.0);
+    record_command(&conn, clock.now().plus_seconds(-60.0));
     let report = filed(&mut upkeep, &mut conn, clock.now());
     assert_eq!(report.len(), 1);
     let body = ticket(&conn, &report[0]).body;
-    assert!(body.contains("held for 24 hours"), "{body}");
     assert!(
-        body.contains("last recorded a command 61 min ago"),
+        body.contains("held for 24 hours by an active session"),
         "{body}"
     );
+    assert!(body.contains("last recorded a command 1 min ago"), "{body}");
+}
+
+fn close_reviewed_report(conn: &mut rusqlite::Connection, id: &str, now: Timestamp) {
+    apply(
+        conn,
+        vec![Operation::Close {
+            id: id.to_owned(),
+            reason: "The worker is still making progress".to_owned(),
+            include_ready: false,
+        }],
+        now,
+    );
+}
+
+#[test]
+fn an_active_age_report_is_filed_once_per_claim() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let mut upkeep = Upkeep::new(None).unwrap();
+    let held = held_by_s1(&mut conn, clock.now());
+    set_worker(&conn, &held, "working", clock.now());
+    clock.advance(25.0 * 3_600.0);
+    record_command(&conn, clock.now());
+    let first = filed(&mut upkeep, &mut conn, clock.now());
+    assert_eq!(first.len(), 1);
+    close_reviewed_report(&mut conn, &first[0], clock.now());
+
+    clock.advance(3.0 * 3_600.0);
+    record_command(&conn, clock.now());
+    let mut upkeep = Upkeep::new(None).unwrap();
+    assert!(filed(&mut upkeep, &mut conn, clock.now()).is_empty());
+
+    conn.execute(
+        "UPDATE tickets SET metadata = json_set(metadata, '$.ignite_sightings', json('[\"held\"]'))
+         WHERE id = ?1",
+        [&first[0]],
+    )
+    .unwrap();
+    assert!(filed(&mut upkeep, &mut conn, clock.now()).is_empty());
+
+    conn.execute(
+        "UPDATE tickets SET claimed_at = ?2 WHERE id = ?1",
+        rusqlite::params![held, clock.now().to_string()],
+    )
+    .unwrap();
+    clock.advance(25.0 * 3_600.0);
+    record_command(&conn, clock.now());
+    let second = filed(&mut upkeep, &mut conn, clock.now());
+    assert_eq!(second.len(), 1);
+    assert_ne!(first, second);
+    assert!(ticket(&conn, &second[0]).title.contains("still active"));
+}
+
+#[test]
+fn a_closed_active_age_report_does_not_delay_a_stalled_worker_report() {
+    for (condition, title) in [
+        ("stopped", "held by a stopped session"),
+        ("idle", "held by an idle session"),
+        ("inactive", "has been in progress"),
+    ] {
+        let clock = start();
+        let mut conn = hub::open_in_memory().unwrap();
+        let mut upkeep = Upkeep::new(None).unwrap();
+        let held = held_by_s1(&mut conn, clock.now());
+        set_worker(&conn, &held, "working", clock.now());
+        clock.advance(25.0 * 3_600.0);
+        record_command(&conn, clock.now());
+        let first = filed(&mut upkeep, &mut conn, clock.now());
+        assert_eq!(first.len(), 1);
+        close_reviewed_report(&mut conn, &first[0], clock.now());
+
+        match condition {
+            "stopped" => set_title(&conn, "⛔ stopped", clock.now()),
+            "idle" => set_worker(&conn, &held, "idle", clock.now()),
+            _ => {}
+        }
+        clock.advance(31.0 * 60.0);
+        let second = filed(&mut upkeep, &mut conn, clock.now());
+        assert_eq!(second.len(), 1, "{condition}");
+        assert!(
+            ticket(&conn, &second[0]).title.contains(title),
+            "{condition}"
+        );
+    }
 }
 
 #[test]
@@ -654,15 +738,7 @@ fn a_held_ticket_closed_by_a_session_waits_for_cooldown_before_refiling() {
     clock.advance(7.0 * 3_600.0);
     let first = upkeep.pass(&mut conn, clock.now()).unwrap().tickets_filed;
     assert_eq!(first.len(), 1);
-    apply(
-        &mut conn,
-        vec![Operation::Close {
-            id: first[0].clone(),
-            reason: "worker is actively running ignite check".to_owned(),
-            include_ready: false,
-        }],
-        clock.now(),
-    );
+    close_reviewed_report(&mut conn, &first[0], clock.now());
     clock.advance(3_600.0);
     assert!(
         upkeep
