@@ -94,6 +94,10 @@ pub struct Position {
     /// effect's.
     #[serde(serialize_with = "json::optional_purpose")]
     pub purpose: Option<Purpose>,
+    /// The maximum number of cards in a distinct-type pick. Reaching it ends the pick
+    /// without a Done answer, even if another prompt of the same purpose follows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub take_by_type_limit: Option<u8>,
     /// The color picked when a convoking creature could pay more than one color.
     #[serde(
         serialize_with = "json::optional_variant",

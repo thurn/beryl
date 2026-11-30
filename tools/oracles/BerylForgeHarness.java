@@ -67,6 +67,7 @@ import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -231,8 +232,10 @@ public final class BerylForgeHarness {
         // The mana sources Beryl tapped to pay for the spell or ability being played, by name.
         JsonArray taps;
         ExilePayment exilePayment;
+        TypeSelection typeSelection;
 
         record ExilePayment(JsonArray delve, ArrayDeque<JsonObject> exile) {}
+        record TypeSelection(SpellAbility ability, Map<String, Card> byType) {}
 
         Run(JsonObject scenario) {
             this.scenario = scenario;
@@ -275,6 +278,7 @@ public final class BerylForgeHarness {
                         throw new StepFailed("stuck before step " + next + ": " + describeNext());
                     }
                 }
+                finishTypeSelection();
                 // The game is over: the remaining steps can only be asserts about the end.
                 while (next < steps.size()) {
                     JsonObject step = steps.get(next++);
@@ -446,9 +450,17 @@ public final class BerylForgeHarness {
             return null;
         }
 
+        void finishTypeSelection() {
+            if (typeSelection != null && !typeSelection.byType().isEmpty()) {
+                throw new StepFailed("Forge did not offer the remaining choices " + typeSelection.byType());
+            }
+            typeSelection = null;
+        }
+
         // ---- Priority ----
 
         List<SpellAbility> priority(Player player) {
+            finishTypeSelection();
             PhaseHandler phases = game.getPhaseHandler();
             boolean active = phases.getPlayerTurn() == player;
             if (System.getenv("BERYL_FORGE_TRACE") != null) {
@@ -1386,6 +1398,7 @@ public final class BerylForgeHarness {
     /** The AI's controller, with the script's answers where it has them. */
     static final class ScriptedController extends PlayerControllerAi {
         private static final Set<String> YES_NO = Set.of("YesNo");
+        private static final Set<String> TAKE_BY_TYPE = Set.of("TakeByType");
         private static final Set<String> DAMAGE_DIVISION = Set.of("DamageDivision");
         /** The colors by Beryl's number for each, as Forge names them in lower case. */
         private static final String[] COLORS = {"white", "blue", "black", "red", "green"};
@@ -1933,8 +1946,75 @@ public final class BerylForgeHarness {
 
         @Override
         public CardCollectionView chooseCardsForEffect(CardCollectionView options, SpellAbility sa, String title, int min, int max, boolean isOptional, Map<String, Object> params) {
+            if (isOptional && max == 1 && sa != null && sa.getApi() == ApiType.ChooseCard
+                    && "Library".equals(sa.getParam("ChoiceZone"))
+                    && "Card.ChosenType+YouOwn+IsImprinted".equals(sa.getParam("Choices"))) {
+                CardCollectionView picked = chooseRevealedCardOfType(options, sa);
+                if (picked != null) {
+                    return picked;
+                }
+            }
             List<Card> picked = pickMany(List.copyOf(options), isOptional ? 0 : min, max, "choose " + title);
             return picked != null ? new CardCollection(picked) : super.chooseCardsForEffect(options, sa, title, min, max, isOptional, params);
+        }
+
+        /**
+         * Forge offers one type at a time from the revealed cards, which the host holds as
+         * imprinted cards during these callbacks. Beryl offers one set, so assign each
+         * scripted card a distinct type before answering Forge's first prompt.
+         */
+        private CardCollectionView chooseRevealedCardOfType(CardCollectionView options, SpellAbility sa) {
+            if (run.typeSelection == null || run.typeSelection.ability() != sa) {
+                run.finishTypeSelection();
+                JsonObject head = run.peekPastAsserts();
+                if (run.mode == Run.Mode.ADVANCE || !run.isAnswer(head, player, TAKE_BY_TYPE)) {
+                    return null;
+                }
+                int limit = head.has("limit") ? head.get("limit").getAsInt() : Integer.MAX_VALUE;
+                List<Card> revealed = new ArrayList<>(sa.getHostCard().getImprintedCards());
+                Map<String, Card> byType = new LinkedHashMap<>();
+                while (byType.size() < limit && run.isAnswer(run.peekPastAsserts(), player, TAKE_BY_TYPE)) {
+                    JsonObject pick = run.take(player, TAKE_BY_TYPE, "choose cards of distinct types");
+                    if (pick.get("pick").getAsString().equals("Done")) {
+                        break;
+                    }
+                    Card card = (Card) run.resolvePick(pick, revealed);
+                    revealed.remove(card);
+                    if (!assignType(card, byType, new HashSet<>())) {
+                        throw new StepFailed("no distinct type for " + card + " with " + byType);
+                    }
+                }
+                run.typeSelection = new Run.TypeSelection(sa, byType);
+            }
+            String type = sa.getHostCard().getChosenType();
+            if (type == null || type.isEmpty()) {
+                throw new StepFailed("Forge offered a revealed-card choice without a card type");
+            }
+            Card card = run.typeSelection.byType().remove(type.toLowerCase(Locale.ROOT));
+            CardCollection picked = new CardCollection();
+            if (card != null) {
+                if (!options.contains(card)) {
+                    throw new StepFailed("Forge did not offer " + card + " as " + type + " among " + options);
+                }
+                picked.add(card);
+                lastPicks.add(card);
+            }
+            return picked;
+        }
+
+        /** Try another type for an earlier card if this card needs its current type. */
+        private static boolean assignType(Card card, Map<String, Card> byType, Set<String> tried) {
+            for (var type : card.getType().getCoreTypes()) {
+                String name = type.name().toLowerCase(Locale.ROOT);
+                if (tried.add(name)) {
+                    Card previous = byType.get(name);
+                    if (previous == null || assignType(previous, byType, tried)) {
+                        byType.put(name, card);
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         @Override

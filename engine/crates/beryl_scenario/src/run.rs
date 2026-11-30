@@ -643,6 +643,10 @@ impl<L: Layout> Runner<L> {
             decides_for,
             kind,
             purpose,
+            take_by_type_limit: match step {
+                Step::Decide(d) if d.prompt.purpose == Purpose::TakeByType => Some(d.prompt.most),
+                _ => None,
+            },
             convoke_color: None,
             paying_objects: matches!(shown_pending, Pending::Casting(cast) if matches!(cast.step, CastStep::Objects(_))),
             graveyard_cards: Seat::BOTH.map(|player| {

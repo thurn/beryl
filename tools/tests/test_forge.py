@@ -83,6 +83,48 @@ def test_steps_carry_forge_names() -> None:
     assert exported()["Thieving Skydiver"]["unchecked"] == 1
 
 
+@pytest.mark.parametrize("stop_early", [True, False])
+def test_distinct_type_picks_are_separate_from_ordinary_card_picks(
+    stop_early: bool,
+) -> None:
+    entry = dumped()[0]
+    entry.pop("snapshot", None)
+    picks = [
+        {"pick": "Card", "card": "Gold Myr"},
+        {"pick": "Card", "card": "Wetland Sambar"},
+    ]
+    if stop_early:
+        picks.append({"pick": "Done"})
+    limit = 3 if stop_early else 2
+    entry["actions"] = [
+        {"action": "Answer", "kind": "ChooseUpTo", "player": 0, "pick": pick}
+        for pick in [{"pick": "Done"}, *picks]
+    ]
+    entry["trace"] = [
+        {"purpose": "search", "flips": []},
+        *[
+            {"purpose": "take-by-type", "take_by_type_limit": limit, "flips": []}
+            for _ in picks
+        ],
+    ]
+    scenarios, skipped = forge.export([entry], card_store.STORE)
+    assert skipped == []
+    ordinary, *by_type = steps(scenarios[0])
+    assert ordinary["kind"] == "ChooseUpTo"
+    assert "limit" not in ordinary
+    assert by_type == [
+        {
+            "op": "answer",
+            "kind": "TakeByType",
+            "player": 0,
+            "purpose": "take-by-type",
+            "pick": pick,
+            "limit": limit,
+        }
+        for pick in picks
+    ]
+
+
 def test_spell_resolved_after_its_last_target_before_the_next_assertion() -> None:
     entry = dumped()[0]
     entry["actions"] = [

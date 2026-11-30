@@ -359,7 +359,9 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
         return {
             "op": "answer",
             "player": action["player"],
-            "kind": action["kind"],
+            # Forge asks once per card type. Keep these answers apart from ordinary
+            # ChooseUpTo so earlier prompts cannot take the first pick or Done.
+            "kind": "TakeByType" if purpose == "take-by-type" else action["kind"],
             "purpose": purpose,
             "pick": pick,
         }
@@ -615,6 +617,12 @@ def export(
                     unchecked += 1
                     continue
                 converted = step(action, described, purpose)
+                if (
+                    converted is not None
+                    and converted.get("kind") == "TakeByType"
+                    and "take_by_type_limit" in position
+                ):
+                    converted["limit"] = position["take_by_type_limit"]
                 if converted is not None and (
                     converted["op"] in ("cast", "activate")
                     or converted.get("kind") == "CastOffer"
