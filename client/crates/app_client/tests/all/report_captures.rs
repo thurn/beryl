@@ -1,7 +1,6 @@
 //! Moments of games that players saved with the app's bug button, replayed from their capture
 //! stories under `game_table/stories`, each checked for what the player reported. The generic
-//! interface checks cannot say any of these: each is about which cards the table shows apart,
-//! not whether they overlap anything they should not.
+//! interface checks cannot express these observations, including card grouping and contrast.
 
 use app_client::driver::{Page, Recording};
 use beryl_protocol::protocol::{RowName, Side, ZoneName};
@@ -72,4 +71,38 @@ fn three_alike_creatures_stand_apart() {
         spans.windows(2).all(|pair| pair[0].1 <= pair[1].0),
         "no creature covers another: {spans:?}"
     );
+}
+
+/// The generic interface checks cannot measure text contrast over a changing card face. The
+/// captured catalog must draw an opaque selected face with enough contrast for its light text.
+#[test]
+fn selected_catalog_entry_stays_readable_over_a_card() {
+    use kit_base::tokens::color;
+    use kit_frame::frame::{Material, StateBits};
+
+    let mut page = captured("catalog-selected-report");
+    let frame = page.frame();
+    assert!(
+        (frame.resolved.iter()).any(|element| {
+            element.role == Role::Button && element.state.has(StateBits::SELECTED)
+        })
+    );
+    let face = (frame.draws.iter())
+        .find(|draw| draw.material == Material::Panel as u8 && draw.tint == color::ENTRY_CHOSEN)
+        .expect("the chosen entry's face is drawn")
+        .tint;
+    assert_eq!(face[3], 255, "the card cannot show through the face");
+    let luminance = |rgb: [u8; 4]| {
+        let linear = |channel: u8| {
+            let s = f64::from(channel) / 255.0;
+            if s <= 0.04045 {
+                s / 12.92
+            } else {
+                ((s + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * linear(rgb[0]) + 0.7152 * linear(rgb[1]) + 0.0722 * linear(rgb[2])
+    };
+    let contrast = (luminance(color::TEXT) + 0.05) / (luminance(face) + 0.05);
+    assert!(contrast >= 4.5, "selected text contrast is {contrast:.2}");
 }

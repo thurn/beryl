@@ -442,7 +442,12 @@ fn colors(chosen: Option<u16>) -> PromptView {
     prompt(
         Purpose::Choose,
         "Choose a color.",
-        Vec::new(),
+        vec![button(
+            ButtonId::Confirm,
+            "Submit 1",
+            true,
+            chosen.is_some(),
+        )],
         ShapeBody::Catalog {
             entries: entries.map(str::to_owned).to_vec(),
             chosen,
@@ -475,6 +480,27 @@ fn a_catalog_lists_its_entries_in_order_and_lights_the_one_chosen() {
     };
     assert!(lit("Black"), "the reply lights the entry chosen");
     assert!(!lit("Blue"), "and no other");
+    let blue = centre(frame, find(frame, Role::Button, "Blue"));
+    assert_eq!(press(&mut client, blue), Some(Click::Entry { index: 1 }));
+    client.handle(deciding(&builder, colors(Some(1)), Vec::new()));
+    let frame = client.frame(2 * MS);
+    assert!(
+        frame.resolved[find(frame, Role::Button, "Blue")]
+            .state
+            .has(StateBits::SELECTED)
+    );
+    assert!(
+        !frame.resolved[find(frame, Role::Button, "Black")]
+            .state
+            .has(StateBits::SELECTED)
+    );
+    let submit = centre(frame, find(frame, Role::Button, "Submit 1"));
+    assert_eq!(
+        press(&mut client, submit),
+        Some(Click::Button {
+            button: ButtonId::Confirm
+        })
+    );
 }
 
 #[test]

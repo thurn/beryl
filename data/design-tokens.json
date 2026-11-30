@@ -1717,8 +1717,8 @@
         "note": "A catalog entry's rim: `.stage-entry`'s `border`."
       },
       "ENTRY_CHOSEN": {
-        "value": "rgb(233 173 74 / 26%)",
-        "note": "The face of the catalog entry chosen: `.stage-entry[aria-pressed=\"true\"]`'s `background`; its rim is `gold`."
+        "value": "#523d20",
+        "note": "The opaque warm face of a chosen catalog entry, with a gold rim and readable light text."
       },
       "LOG": {
         "value": "rgb(24 21 19 / 62%)",
