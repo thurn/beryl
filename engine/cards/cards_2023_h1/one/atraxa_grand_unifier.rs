@@ -32,6 +32,7 @@ pub mod scenarios {
 
     pub const SCENARIOS: &[Scenario] =
         &[Scenario::new("Atraxa reveals cards with overlapping types")
+            .interaction(&[Card::GoldMyr])
             .hand(P0, &[Card::AtraxaGrandUnifier])
             .battlefield(
                 P0,
