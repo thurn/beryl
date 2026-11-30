@@ -66,7 +66,20 @@
     }
   },
   "cap_lines": 12000,
-  "cap_allowances": {},
+  "cap_allowances": {
+    "game_hud": {
+      "lines": 13362,
+      "reason": "The HUD grew to 13,362 lines as prompts, the card viewer and avatar effects were added. Splitting prompts into a sibling crate would first require extracting HudIn and the shared placement helpers used by both prompts and the HUD."
+    },
+    "game_play": {
+      "lines": 13774,
+      "reason": "Script playback grew to 13,774 lines as card motion and light effects were added. The verbs and light modules both depend on playback scene types and on each other, so separating either requires extracting their shared inputs first."
+    },
+    "game_table": {
+      "lines": 13631,
+      "reason": "Table placement grew to 13,631 lines as phone layouts, card placement and stack handling were added. The profile modules depend on table layout types, so extracting profiles requires separating those types from placement first."
+    }
+  },
   "protocol_literals": {},
   "profile_words": {},
   "web_citations": {
@@ -81,7 +94,7 @@
     "game_play": 37,
     "game_probe": 4,
     "game_table": 37,
-    "kit_base": 15,
+    "kit_base": 14,
     "kit_text": 0,
     "kit_ui": 21
   }
