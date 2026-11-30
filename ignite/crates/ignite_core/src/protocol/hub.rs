@@ -310,6 +310,9 @@ pub struct TicketBrief {
     /// each.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attachments: Vec<crate::protocol::attachments::Attachment>,
+    /// Selected verbatim sections of the parent epic, when the child names any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub epic_design: Option<crate::protocol::tickets::EpicDesign>,
 }
 
 /// `POST /landed`.

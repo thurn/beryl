@@ -44,7 +44,7 @@ use ignite_core::protocol::hub::Reservation;
 use ignite_core::time::Timestamp;
 use ignite_core::traits::{Clock, CommandSpec, Error, Result};
 use ignite_store::local::cli_slots as store;
-use ignite_store::local::rows::{CliMessage, CliSlot, CliTurn};
+use ignite_store::local::rows::{CliSlot, CliTurn};
 use rusqlite::Connection;
 
 use crate::dispatchd::Host;
@@ -65,6 +65,8 @@ pub mod health;
 pub mod messages;
 #[path = "clid_read.rs"]
 pub mod read;
+#[path = "clid_resume.rs"]
+mod resume;
 #[path = "clid_start.rs"]
 pub mod start;
 #[cfg(test)]
@@ -555,59 +557,6 @@ impl CliDaemon {
             )?;
             Ok(())
         })
-    }
-
-    /// The slot's next turn, not yet recorded, and the IDs of the messages it delivers: its
-    /// prompt is the one the slot waits to start with followed by every undelivered message.
-    /// `None` when there is nothing to say.
-    fn next_turn(&self, row: &CliSlot) -> Result<Option<(CliTurn, Vec<i64>)>> {
-        let session = row.session.clone().unwrap_or_default();
-        let waiting = self.database(|conn| store::undelivered(conn, &session))?;
-        let planned = row.next_prompt.clone().unwrap_or_default();
-        // A prompt `decide` built already holds the messages it was told of; any that came
-        // later are added to it. An urgent one goes before it, so an order opens the prompt
-        // rather than following a note that says to continue; others go after it. Every
-        // waiting message is delivered by this turn.
-        let (urgent, other): (Vec<&CliMessage>, Vec<&CliMessage>) = waiting
-            .iter()
-            .filter(|m| !planned.contains(&m.text))
-            .partition(|m| m.urgent != 0);
-        let texts = |messages: Vec<&CliMessage>| -> Vec<String> {
-            messages.into_iter().map(|m| m.text.clone()).collect()
-        };
-        let parts: Vec<String> = [
-            (self.rules.prompt)(&texts(urgent)),
-            Some(planned).filter(|p| !p.is_empty()),
-            (self.rules.prompt)(&texts(other)),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
-        let prompt = parts.join("\n\n");
-        if prompt.is_empty() {
-            return Ok(None);
-        }
-        let turn = CliTurn {
-            session,
-            turn: row.turn + 1,
-            app: row.app.clone(),
-            slot: row.slot,
-            ticket: row.ticket.clone(),
-            prompt,
-            state: "starting".to_owned(),
-            run: None,
-            started_at: Some(self.now().to_string()),
-            ended_at: None,
-            exit: None,
-            end_kind: None,
-            transcript: None,
-            model: None,
-            cli_version: None,
-            cost_usd: None,
-            lines_applied: 0,
-        };
-        let deliver = waiting.iter().map(|m: &CliMessage| m.id).collect();
-        Ok(Some((turn, deliver)))
     }
 
     /// Starts the slot's recorded turn, whose row says it is starting.

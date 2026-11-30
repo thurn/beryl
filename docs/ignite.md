@@ -3914,6 +3914,28 @@ ignite ticket update MAB12 --every 2d
   edits in place like any other value, and when the next copy falls due under
   "Next copy". A copy's page links to its meta-ticket under "Schedule".
 
+### Show a child the relevant parts of an epic
+
+In the epic's Design field, give each section a unique ID in a level-two heading
+such as `## dash. Dash casting`. Use letters, digits, hyphens or underscores in
+IDs. Use `## common. Epic-wide rules` for the rules every child must follow. A
+section includes its subheadings and ends at the next level-one or level-two
+heading. Keep the common section short enough to show with each child.
+
+Add a `design:dash` label to the child. For a child that also uses a shared
+casting contract headed `## casting. Shared casting contract`, give it both
+labels. A batch can set them in the child’s `fields`.
+
+```json
+{"labels": ["tier:high", "design:dash", "design:casting"]}
+```
+
+Use the exact case of the heading IDs. The labels refer to the immediate
+parent's Design field. `ignite start` and `ignite brief` show the child's own
+instructions, the common section if present, and the selected sections from the
+current parent design. A missing or duplicate ID is reported with the command
+for opening the full epic. Tickets without these labels get the standard brief.
+
 ## Workers and the pool
 
 The daemon runs each worker as a headless CLI process, one `claude -p` or
@@ -4016,21 +4038,22 @@ A turn:
   line that is not JSON, and an event of an unknown type, is skipped.
 - Codex workers use `ignite --detach` before a long `run`, `test`, `check` or
   `land` to get a handle in the first tool call. A running reply exits with code
-  5\. The worker can end its turn and collect the result with
-  `ignite wait <handle>` when the daemon resumes it.
+  5\. The worker can end its turn and continue from the exit status and bounded
+  output in the resume prompt. `ignite --detach wait <handle>` returns the full
+  reply if ready, or exits with code 5 immediately while it runs.
 
 What follows a turn's end:
 
 1. The ticket is no longer held (landed, released or closed): the slot is free.
 2. The turn ended normally with the ticket held. If an `ignite` verb of the
    session still runs, the daemon resumes the worker when the verb ends. The
-   resume prompt also names handles from this turn whose results were ready and
-   uncollected when the turn ended. If there is no work to wait for, the daemon
-   resumes immediately when it has a result or message to deliver. On an idle
-   end it resumes once with the text that `ignite turn-ended` blocks with. A
-   second idle end releases the ticket with the worker's last message as the
-   note. Claude's `Stop` hook runs in a headless turn too and gives the same
-   block inside the process. This rule covers Codex and a hook that fails.
+   resume prompt includes results from this turn that the worker has yet to
+   collect. If there is no work to wait for, the daemon resumes immediately when
+   it has a result or message to deliver. On an idle end it resumes once with
+   the text that `ignite turn-ended` blocks with. A second idle end releases the
+   ticket with the worker's last message as the note. Claude's `Stop` hook runs
+   in a headless turn too and gives the same block inside the process. This rule
+   covers Codex and a hook that fails.
 3. The turn was interrupted: it printed no result, because the process crashed,
    was killed, the machine rebooted, or the daemon ended a hung turn. The daemon
    resumes it at once and tells the worker its last tool call may not have

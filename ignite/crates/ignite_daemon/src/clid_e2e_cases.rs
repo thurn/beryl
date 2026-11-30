@@ -160,7 +160,7 @@ fn cli_e2e_a_stalled_gate_finishing_during_release_keeps_the_claim() {
     let prompt = rig.prompt(2);
     assert_eq!(
         prompt,
-        format!("`ignite check {handle}` finished. Run `ignite wait {handle}`.")
+        format!("`ignite check {handle}` finished (exit 0).\nCommand output:\n    the gate passed")
     );
     assert_eq!(rig.host.holders()[&session].as_str(), TICKET);
 }

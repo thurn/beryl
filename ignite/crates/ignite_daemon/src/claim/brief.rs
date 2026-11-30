@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use ignite_core::ids::{Commit, Handle, TicketId, TreeId};
 use ignite_core::protocol::client::{Exit, Reply};
 use ignite_core::protocol::hub::{DependencyNote, TicketBrief};
-use ignite_core::protocol::tickets::Ticket;
+use ignite_core::protocol::tickets::{EpicDesign, Ticket};
 use ignite_core::traits::Error;
 
 use super::{Resumed, Saved};
@@ -313,7 +313,38 @@ pub fn render(brief: &TicketBrief, tree: &TreeView) -> String {
         }
         .to_owned(),
     ));
-    lines(&rows)
+    let mut text = lines(&rows);
+    if let Some(design) = &brief.epic_design {
+        append_scoped_design(&mut text, ticket, design);
+    }
+    text
+}
+
+fn append_scoped_design(text: &mut String, ticket: &Ticket, design: &EpicDesign) {
+    use std::fmt::Write as _;
+
+    for (label, value) in [
+        ("Task", &ticket.body),
+        ("Acceptance", &ticket.acceptance),
+        ("Ticket design", &ticket.design),
+        ("Notes", &ticket.notes),
+    ] {
+        if !value.is_empty() {
+            let _ = writeln!(text, "\n{label}\n{}", value.trim_end());
+        }
+    }
+    if !design.text.is_empty() {
+        let _ = writeln!(text, "\nDesign from {}\n{}", design.epic, design.text);
+    }
+    if !design.unresolved.is_empty() {
+        let _ = writeln!(
+            text,
+            "\n{} has no unique design section for {}. Read the full design with `ignite ticket show {}`.",
+            design.epic,
+            design.unresolved.join(", "),
+            design.epic
+        );
+    }
 }
 
 /// For a ticket whose landing a tip round reverted: the revert commit, the checks that failed
@@ -338,6 +369,7 @@ fn reverted_line(ticket: &Ticket) -> Option<String> {
 pub fn json(brief: &TicketBrief, tree: &TreeView) -> Value {
     json!({
         "ticket": brief.ticket,
+        "epic_design": brief.epic_design,
         "needs": brief.needs,
         "tree": tree.tree,
         "path": tree.path,

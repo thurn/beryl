@@ -25,6 +25,7 @@ use ignite_store::hub::{edges, feed, findings, fleet, machine_asks, session_titl
 
 use super::{Request, Response};
 use crate::upkeep::regressions;
+mod epic_design;
 
 #[path = "dispatch_machines.rs"]
 mod machines;
@@ -406,6 +407,7 @@ fn brief(conn: &Connection, id: &str) -> Result<TicketBrief, Response> {
         .map(str::to_owned);
     let attachments = ignite_store::hub::attachments::list(conn, id);
     Ok(TicketBrief {
+        epic_design: epic_design::for_ticket(conn, &ticket)?,
         ticket,
         needs,
         saved_branch,

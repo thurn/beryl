@@ -118,28 +118,19 @@ fn hold(reason: HoldReason, message: &str, facts: &Facts) -> Action {
 
 /// A clean end with the ticket held.
 fn clean(slot: &Slot, facts: &Facts) -> Action {
-    let completed: Vec<_> = facts.completed_verbs.iter().map(finished_prompt).collect();
     if let Some(verb) = facts.running_verbs.first() {
-        return wait_for(verb, &completed);
+        return wait_for(verb);
     }
-    if !facts.messages.is_empty() || !completed.is_empty() {
-        let prompt = facts
-            .messages
-            .iter()
-            .chain(&completed)
-            .map(String::as_str)
-            .collect::<Vec<_>>()
-            .join("\n\n");
+    if !facts.messages.is_empty() || !facts.completed_verbs.is_empty() {
         if facts.hold.is_some()
             && let Some(verb) = facts.completed_verbs.first()
         {
-            // Keep the result prompt queued. A waiting slot starts only after the hold lifts.
-            return Action::WaitForVerb {
-                handle: verb.handle.clone(),
-                prompt,
-            };
+            // A waiting slot starts with its results after the hold lifts.
+            return wait_for(verb);
         }
-        return Action::Resume { prompt };
+        return Action::Resume {
+            prompt: facts.messages.join("\n\n"),
+        };
     }
     if facts.previous == PreviousAnswer::BlockSent {
         return Action::Release {
@@ -178,24 +169,18 @@ fn interrupted(facts: &Facts) -> Action {
     }
 }
 
-/// Waiting for `verb`, and the prompt that tells the worker it finished.
-fn wait_for(verb: &Verb, completed: &[String]) -> Action {
+/// For handled commands the daemon reads the results when it is ready to resume the worker.
+fn wait_for(verb: &Verb) -> Action {
     Action::WaitForVerb {
         handle: verb.handle.clone(),
-        prompt: with_messages(&finished_prompt(verb), completed),
-    }
-}
-
-fn finished_prompt(verb: &Verb) -> String {
-    match &verb.handle {
-        Some(handle) => format!(
-            "`ignite {} {handle}` finished. Run `ignite wait {handle}`.",
-            verb.command
-        ),
-        None => format!(
-            "`ignite {}` finished. Run `ignite status` and continue.",
-            verb.command
-        ),
+        prompt: if verb.handle.is_some() {
+            String::new()
+        } else {
+            format!(
+                "`ignite {}` finished. Run `ignite status` and continue.",
+                verb.command
+            )
+        },
     }
 }
 
@@ -209,7 +194,7 @@ fn guard_ending(chosen: Action, facts: &Facts) -> Action {
         .iter()
         .find(|verb| verb.command.split_whitespace().next() == Some("land"))
     {
-        Some(land) => wait_for(land, &[]),
+        Some(land) => wait_for(land),
         None => Action::Park {
             report: "a verb that ends the session's ticket runs, but no land is listed as \
                      running, so the ticket was not released"

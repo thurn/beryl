@@ -1,4 +1,4 @@
-//! Handles a CLI worker was given and has yet to collect in this turn.
+//! Handles a CLI worker was given and has yet to collect or see in its resume prompt.
 
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -50,11 +50,38 @@ pub fn completed(conn: &Connection, session: &str, turn: i64) -> Result<Vec<(Str
     Ok(results)
 }
 
-/// Forget the turn's handoffs when its next action is recorded.
+/// Forget the handoffs after their prompt is recorded or when the turn will not deliver them.
 pub fn end_turn(conn: &Connection, session: &str, turn: i64) -> Result<()> {
     conn.execute(
         "DELETE FROM cli_verb_results WHERE session = ?1 AND turn = ?2",
         params![session, turn],
     )?;
     Ok(())
+}
+
+/// Forget outstanding handoffs when this session leaves the pool.
+pub fn discard(conn: &Connection, session: &str) -> Result<()> {
+    conn.execute("DELETE FROM cli_verb_results WHERE session = ?1", [session])?;
+    Ok(())
+}
+
+/// The actual replies of the turn's finished, uncollected handles, in launch order.
+pub fn replies(
+    conn: &Connection,
+    session: &str,
+    turn: i64,
+) -> Result<Vec<(String, String, String)>> {
+    let mut statement = conn.prepare(
+        "SELECT handles.id, handles.verb, handles.reply FROM cli_verb_results
+         JOIN handles ON handles.id = cli_verb_results.handle
+         WHERE cli_verb_results.session = ?1 AND cli_verb_results.turn = ?2
+           AND handles.state <> 'running' AND handles.reply IS NOT NULL
+         ORDER BY handles.started_at, handles.id",
+    )?;
+    let results = statement
+        .query_map(params![session, turn], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(results)
 }

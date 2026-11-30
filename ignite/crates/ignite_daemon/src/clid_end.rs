@@ -286,7 +286,11 @@ impl CliDaemon {
         self.database(|conn| {
             let transaction = conn.transaction()?;
             store::update_turn(&transaction, &turn)?;
-            cli_verb_results::end_turn(&transaction, &turn.session, turn.turn)?;
+            if state != SlotState::WaitingVerb
+                && (state != SlotState::BackingOff || *end != TurnEnd::Clean)
+            {
+                cli_verb_results::end_turn(&transaction, &turn.session, turn.turn)?;
+            }
             if requeue {
                 store::requeue_messages(&transaction, &turn.session, turn.turn)?;
             }

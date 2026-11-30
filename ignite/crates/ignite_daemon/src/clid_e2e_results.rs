@@ -104,7 +104,7 @@ fn cli_e2e_a_detached_test_finishing_before_turn_end_resumes_the_warned_worker()
 
     assert_eq!(
         rig.prompt(3),
-        format!("`ignite test {handle}` finished. Run `ignite wait {handle}`.")
+        format!("`ignite test {handle}` finished (exit 0).\nCommand output:\n    passed")
     );
     assert!(rig.releases().is_empty());
     assert_eq!(rig.host.holders()[&session].as_str(), TICKET);
@@ -148,7 +148,7 @@ fn cli_e2e_an_earlier_turns_uncollected_result_does_not_resume_the_worker_again(
     rig.wait_started(2);
     assert_eq!(
         rig.prompt(2),
-        format!("`ignite test {handle}` finished. Run `ignite wait {handle}`.")
+        format!("`ignite test {handle}` finished (exit 0).\nCommand output:\n    passed")
     );
 
     // The worker leaves the reply in the database and ends two more turns idle.

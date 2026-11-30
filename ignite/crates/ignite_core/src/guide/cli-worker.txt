@@ -13,9 +13,9 @@ Rules, and why:
 - In Codex, use ignite --detach before a long run, test, check or land.
   Exit code 5 gives you a handle. If blocked on its result, end the turn
   and name the handle. Do not poll the shell tool or repeat status checks.
-  After Ignite resumes you, collect the result with ignite wait <handle>.
-  Use the original handle if the resume prompt omits it because the
-  operation finished just before your turn ended.
+  Use the exit status and output in the resume prompt. For details, or to
+  check whether a handle is ready, run ignite --detach wait <handle>.
+  If that returns exit code 5, end the turn when blocked on the result.
 - Pass --class batch on multi-minute ignite run commands (such as fuzzing) so
   they do not starve builds, and never launch a second ignite run of a command
   already running.

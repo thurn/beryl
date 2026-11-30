@@ -69,10 +69,10 @@ fn message() -> String {
     "Message about TQ44S.9: rebase first.".to_owned()
 }
 
-fn wait_on(command: &str, handle: &str) -> Action {
+fn wait_on(handle: &str) -> Action {
     Action::WaitForVerb {
         handle: Some(handle.parse().unwrap()),
-        prompt: format!("`ignite {command} {handle}` finished. Run `ignite wait {handle}`."),
+        prompt: String::new(),
     }
 }
 
@@ -127,7 +127,7 @@ fn every_rule_and_boundary_chooses_its_action() {
                 previous: PreviousAnswer::BlockSent,
                 ..facts()
             },
-            Is(wait_on("test", "T-12")),
+            Is(wait_on("T-12")),
         ),
         (
             "clean end, a result is ready during a hold: keep its prompt waiting",
@@ -139,7 +139,7 @@ fn every_rule_and_boundary_chooses_its_action() {
                 hold: Some(on_hold()),
                 ..facts()
             },
-            Is(wait_on("test", "T-12")),
+            Is(wait_on("T-12")),
         ),
         (
             "clean end, messages wait: resume with them",
@@ -191,7 +191,7 @@ fn every_rule_and_boundary_chooses_its_action() {
                 running_verbs: vec![verb("land", "L-5521")],
                 ..facts()
             },
-            Is(wait_on("land", "L-5521")),
+            Is(wait_on("L-5521")),
         ),
         (
             "clean end with the ticket held but none on the slot: park",
@@ -243,7 +243,7 @@ fn every_rule_and_boundary_chooses_its_action() {
                 running_verbs: vec![verb("test", "T-1"), verb("land", "L-7")],
                 ..facts()
             },
-            Is(wait_on("land", "L-7")),
+            Is(wait_on("L-7")),
         ),
         (
             "a push has begun but no land is listed: park, never release",
@@ -348,7 +348,7 @@ fn every_rule_and_boundary_chooses_its_action() {
                 running_verbs: vec![verb("test", "T-3")],
                 ..facts()
             },
-            Is(wait_on("test", "T-3")),
+            Is(wait_on("T-3")),
         ),
         (
             "unknown end: park",

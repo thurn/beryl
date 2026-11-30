@@ -1212,13 +1212,23 @@
     "expect": "down"
   },
   {
-    "label": "Ignite lets independent compiled products build in the same tree while their shared command locks protect both from disk cleanup.",
-    "metric": "ignite.gate-wait-seconds",
+    "label": "Ignite includes exit status and bounded command output in CLI worker resume prompts, saving a model call to collect a ready result (398 calls processed 46 million input tokens on jarvis on 2026-11-29).",
+    "metric": "bead.dollars[provider=codex]",
     "expect": "down"
   },
   {
     "label": "Ignite indexes a check family's history and calculates its median cost once per gate, reducing planning time for families with thousands of checks.",
     "metric": "ignite.gate-seconds",
+    "expect": "down"
+  },
+  {
+    "label": "Child tickets can label the sections of the parent epic that they need. Ignite shows those sections and the common rules in the ticket brief, saving a lookup that otherwise reads unrelated parts of the epic into the worker's context.",
+    "metric": "bead.dollars",
+    "expect": "down"
+  },
+  {
+    "label": "Ignite lets independent compiled products build in the same tree while their shared command locks protect both from disk cleanup.",
+    "metric": "ignite.gate-wait-seconds",
     "expect": "down"
   }
 ]

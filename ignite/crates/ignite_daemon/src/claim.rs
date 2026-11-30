@@ -663,8 +663,9 @@ impl Claims {
 
     fn brief_reply(&self, held: &Held, staging: &str) -> Reply {
         let brief = match &held.brief {
-            Some(brief) => brief.clone(),
-            None => match self.desk.brief(&held.ticket, &held.session) {
+            Some(brief) if brief.epic_design.is_none() => brief.clone(),
+            // The common rules and selected sections can change without editing the child.
+            _ => match self.desk.brief(&held.ticket, &held.session) {
                 Ok(brief) => {
                     let mut state = lock(&self.state);
                     if let Some(h) = state.held.get_mut(&held.tree) {

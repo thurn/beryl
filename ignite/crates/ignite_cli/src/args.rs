@@ -15,7 +15,7 @@ pub struct Cli {
     /// Print the result as one JSON object.
     #[arg(long, global = true)]
     pub json: bool,
-    /// Return a handle without waiting for a run, test, check or land.
+    /// Return immediately for a run, test, check, land or wait.
     #[arg(long)]
     pub detach: bool,
     #[command(subcommand)]

@@ -184,6 +184,7 @@ pub fn list(conn: &Connection) -> Result<Vec<CliSlot>> {
 
 /// Deletes the worker row while keeping its turn and transcript history.
 pub fn remove(conn: &Connection, session: &str) -> Result<()> {
+    super::cli_verb_results::discard(conn, session)?;
     conn.execute("DELETE FROM cli_slots WHERE session = ?1", [session])?;
     Ok(())
 }
@@ -234,6 +235,7 @@ pub fn by_reservation(conn: &Connection, ticket: &str, code: &str) -> Result<Opt
 pub fn record_turn_start(conn: &mut Connection, turn: &CliTurn, deliver: &[i64]) -> Result<()> {
     let transaction = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     record_in(&transaction, turn, deliver)?;
+    super::cli_verb_results::end_turn(&transaction, &turn.session, turn.turn - 1)?;
     transaction.commit()?;
     Ok(())
 }

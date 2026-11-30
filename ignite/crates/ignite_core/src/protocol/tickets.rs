@@ -424,6 +424,16 @@ pub struct Blocker {
     pub rule: u8,
 }
 
+/// The parts of a parent epic's design that a child explicitly asks to see.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EpicDesign {
+    pub epic: TicketId,
+    pub text: String,
+    /// Section IDs with no unique heading in the design.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unresolved: Vec<String>,
+}
+
 /// `GET /tickets/<id>`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TicketDetail {
