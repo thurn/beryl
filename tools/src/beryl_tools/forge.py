@@ -58,7 +58,7 @@ PHASES: Mapping[str, str] = {
     "Cleanup": "CLEANUP",
 }
 
-# Beryl's CounterKind variants as Forge's CounterEnumType names.
+# Beryl's CounterKind variants as Forge's counter names.
 COUNTERS: Mapping[str, str] = {
     "PlusOne": "P1P1",
     "MinusOne": "M1M1",
@@ -74,6 +74,7 @@ COUNTERS: Mapping[str, str] = {
     "Experience": "EXPERIENCE",
     "Poison": "POISON",
     "Rad": "RAD",
+    "Flying": "Flying",
 }
 
 # Beryl's Zone variants as Forge's ZoneType names.

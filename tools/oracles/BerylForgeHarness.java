@@ -1263,7 +1263,7 @@ public final class BerylForgeHarness {
                     }
                     case "Counters" -> {
                         expected = a.get("count").getAsInt();
-                        CounterType type = CounterEnumType.valueOf(a.get("kind").getAsString());
+                        CounterType type = CounterType.getType(a.get("kind").getAsString());
                         actual = first(player(a), a.get("card").getAsString(), null).getCounters(type);
                     }
                     case "PlayerCounters" -> {

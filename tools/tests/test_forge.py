@@ -50,7 +50,10 @@ def test_setup_is_a_game_state_with_loyalty_spelled_out() -> None:
     assert state["p0hand"] == ""
 
 
-def test_burden_counter_assertion_is_exported() -> None:
+@pytest.mark.parametrize(
+    ("kind", "oracle_kind"), [("Burden", "BURDEN"), ("Flying", "Flying")]
+)
+def test_counter_assertion_is_exported(kind: str, oracle_kind: str) -> None:
     entry = dumped()[2]
     actions = cast(list[Json], entry["actions"])
     assertion = next(
@@ -58,11 +61,11 @@ def test_burden_counter_assertion_is_exported() -> None:
         for a in actions
         if cast(Json, a.get("assertion", {})).get("assert") == "Counters"
     )
-    assertion.update(kind="Burden", count=2)
+    assertion.update(kind=kind, count=2)
     scenarios, skipped = forge.export([entry], card_store.STORE)
     assert skipped == []
     assert any(
-        cast(Json, s.get("assertion", {})).get("kind") == "BURDEN"
+        cast(Json, s.get("assertion", {})).get("kind") == oracle_kind
         and cast(Json, s["assertion"])["count"] == 2
         for s in steps(scenarios[0])
     )
