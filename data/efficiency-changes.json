@@ -1270,5 +1270,10 @@
     "label": "Rich mana payment skips tap counts that cannot pay and reuses work when several sources make the same mana.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "The client skips draw records for glyphs outside their clip, reducing frame work while scrolling the card-name picker.",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]

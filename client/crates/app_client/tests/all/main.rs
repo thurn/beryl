@@ -26,6 +26,7 @@ fn reference() -> &'static game_table::table::Layout {
 mod ability_printings;
 mod avatar_glow;
 mod bug_report;
+mod catalog_scroll;
 mod checks;
 mod collapsed_row;
 #[path = "../common/mod.rs"]

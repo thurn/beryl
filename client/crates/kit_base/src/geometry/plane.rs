@@ -34,6 +34,12 @@ impl ScreenPlane {
         self.window.scale
     }
 
+    /// The pixels covered by `rect` after applying this plane's visual scale.
+    #[must_use]
+    pub fn pixel_rect(&self, rect: Rect) -> Rect {
+        zoom_rect(self.zoom.rect(rect), (Vec2::ZERO, self.scale()))
+    }
+
     /// This plane with the flat layer scaled by `scale` about `pivot`, a point of the window in
     /// logical points, as CSS `scale` scales an element about its centre.
     #[must_use]

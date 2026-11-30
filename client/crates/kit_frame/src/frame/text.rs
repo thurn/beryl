@@ -1,5 +1,6 @@
 //! Writing laid-out text into a frame: a panel record for the disc of each inline symbol, then a
-//! glyph record for each glyph of a block that an atlas page holds (docs/beryl-3d.md, "Text").
+//! glyph record for each visible glyph of a block that an atlas page holds
+//! (docs/beryl-3d.md, "Text").
 //! A glyph no page holds at its size is drawn from the nearest size a page holds, scaled, and
 //! one no page holds at all draws nothing; nothing else moves when its page arrives. It
 //! allocates nothing.
@@ -34,6 +35,22 @@ pub struct BlockLook<'a> {
     pub shadows: &'a [Shadow],
 }
 
+impl BlockLook<'_> {
+    /// Tests the ink's quad after applying the same scale used to draw it. The renderer
+    /// rounds the scissor out to pixel boundaries, so retain quads within a pixel of it.
+    fn may_draw(&self, builder: &FrameBuilder, rect: Rect) -> bool {
+        if self.clip == 0 {
+            return true;
+        }
+        let clip = builder.frame.clips[usize::from(self.clip)];
+        let pixels = self.camera.pixel_rect(rect);
+        pixels.x + pixels.width >= clip.x - 1.0
+            && pixels.x <= clip.x + clip.width + 1.0
+            && pixels.y + pixels.height >= clip.y - 1.0
+            && pixels.y <= clip.y + clip.height + 1.0
+    }
+}
+
 /// Writes the symbols and glyphs of `block` whose top left corner, in logical points of the
 /// window, is at `origin`. Returns how many of its glyphs had no atlas cell at their own key,
 /// each drawn from another size of itself or not at all, for the "drawn" check.
@@ -49,6 +66,9 @@ pub fn write_block(
             y: origin.y + symbol.rect.y,
             ..symbol.rect
         };
+        if !look.may_draw(builder, rect) {
+            continue;
+        }
         let mut draw = Draw::panel(
             look.camera.layer_transform(rect),
             faded(symbol.color, look.opacity),
@@ -111,6 +131,9 @@ fn write_glyph(
         width: f32::from(width) * points,
         height: f32::from(height) * points,
     };
+    if !look.may_draw(builder, rect) {
+        return missing;
+    }
     let mut draw = Draw::glyph(
         look.camera.layer_transform(rect),
         tint,
