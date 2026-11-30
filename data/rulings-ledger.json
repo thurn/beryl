@@ -3218,6 +3218,35 @@
       ]
     }
   ],
+  "Reanimate": [
+    {
+      "published_at": "2025-09-19",
+      "hash": "13cb366af745",
+      "scenario": [
+        "Reanimate uses the card's mana value in the graveyard before it copies"
+      ]
+    },
+    {
+      "published_at": "2025-09-19",
+      "hash": "b0525c0113fb",
+      "covered": "Effect::Sequence"
+    },
+    {
+      "published_at": "2025-09-19",
+      "hash": "dc472002667e",
+      "untestable": "This ruling needs a multiplayer game that continues after a player leaves. Beryl's supported matches have two players."
+    },
+    {
+      "published_at": "2025-09-19",
+      "hash": "e79a37e18ade",
+      "covered": "PlayerRules::LIFE_CANT_CHANGE"
+    },
+    {
+      "published_at": "2025-09-19",
+      "hash": "0d2543fadcd0",
+      "covered": "Amount::ManaValue"
+    }
+  ],
   "Reflecting Pool": [
     {
       "published_at": "2025-07-25",

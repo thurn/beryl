@@ -62,6 +62,8 @@ pub enum Amount {
     Toughness(Objects),
     /// "Its mana value" ([CR 202.3]): "The mana value of an object is a number equal to the total
     /// amount of mana in its mana cost, regardless of color." Or their total mana value.
+    /// A target this effect has already moved is read as it last was in its previous zone
+    /// (CR 608.2h). X in a mana cost counts as zero outside the stack (CR 202.3e).
     ///
     /// [CR 202.3]: https://yawgatog.com/resources/magic-rules/#R2023
     ManaValue(Objects),

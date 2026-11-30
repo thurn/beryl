@@ -190,6 +190,13 @@
       "Necrotic Ooze: [-as long as-] ~ [-is on the battlefield , it-] has all activated abilities of all creature cards in all graveyards ."
     ]
   },
+  "Reanimate": {
+    "reason": "wording",
+    "note": "Both possessives refer to the targeted creature card. The amount reads the card's mana value as it last was in the graveyard.",
+    "diff": [
+      "Reanimate: put target creature card from a graveyard onto the battlefield under your control . you lose life equal to [-that card's-] {+its+} mana value ."
+    ]
+  },
   "Rest in Peace": {
     "reason": "wording",
     "note": "\"Exile all graveyards\" means exiling every card in every graveyard; the renderer says \"all cards in all graveyards\". Same instruction.",

@@ -6,6 +6,12 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **Reanimate returned a creature without costing its caster life.** The
+  battlefield-entry instruction moved the target without saving its last-known
+  information. It now records the target's characteristics before the move. The
+  differential scenarios check picks from either graveyard and a creature that
+  enters as a copy with a different mana value.
+
 - **A mana ability could not charge mana and sacrifice its own source.** The
   table treated mana prices and self-sacrifice as separate cost shapes. The rich
   solver now pays the price from other sources or the pool, and standalone
