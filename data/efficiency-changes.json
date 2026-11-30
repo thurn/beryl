@@ -1267,7 +1267,7 @@
     "expect": "down"
   },
   {
-    "label": "Rich mana payment skips tap counts that cannot make enough mana before enumerating their color choices.",
+    "label": "Rich mana payment skips tap counts that cannot pay and reuses work when several sources make the same mana.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
   }

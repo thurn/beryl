@@ -34,11 +34,12 @@ pub(super) struct Free<M> {
 impl<M: UnsignedNumber> Free<M> {
     pub(super) fn of<L: Layout<Mana = M>>(sources: &Sources<L>) -> Result<Vec<Self>, Full> {
         let mut free: Vec<Self> = Vec::new();
+        let mut made_by: Vec<(FreeOutcome<M>, u8)> = Vec::new();
         for (ei, extra) in sources.extras.iter().enumerate() {
             if !is_free(sources, ei) {
                 continue;
             }
-            let mut made_by: Vec<(FreeOutcome<M>, u8)> = Vec::new();
+            made_by.clear();
             extra.each_outcome(|outcome| {
                 let act = &extra.activations[usize::from(outcome.activation)];
                 let key = (outcome.unrestricted, outcome.restricted, act.rider);
@@ -48,12 +49,12 @@ impl<M: UnsignedNumber> Free<M> {
             })?;
             made_by.sort_unstable();
             let consumed = extra.activations.iter().any(|a| a.consumed);
-            let outcomes: Vec<FreeOutcome<M>> = made_by.iter().map(|&(m, _)| m).collect();
             let acts: Vec<u8> = made_by.iter().map(|&(_, a)| a).collect();
             let member = (u8::try_from(ei).expect("fits u8"), acts);
+            let outcomes = made_by.iter().map(|&(made, _)| made);
             if let Some(group) = free
                 .iter_mut()
-                .find(|g| g.outcomes == outcomes && g.consumed == consumed)
+                .find(|g| g.consumed == consumed && g.outcomes.iter().copied().eq(outcomes.clone()))
             {
                 group.members.push(member);
                 continue;
@@ -61,7 +62,7 @@ impl<M: UnsignedNumber> Free<M> {
             if extra.most > 0 {
                 free.push(Free {
                     members: vec![member],
-                    outcomes,
+                    outcomes: outcomes.collect(),
                     most: extra.most,
                     consumed,
                 });
@@ -422,11 +423,15 @@ fn choose_class_colors<L: Layout>(
         }
         let rest_mask = kinds & !((1u8 << (k + 1)).wrapping_sub(1));
         let min_n = if rest_mask == 0 { left } else { 0 };
+        let color = u8::try_from(k).expect("fits u8");
         for n in (min_n..=left).rev() {
-            for _ in 0..n {
-                ch.plain.push((ci, u8::try_from(k).expect("fits u8")));
-            }
-            let cont = choose_class_colors(ci, kinds, k + 1, left - n, ch, f);
+            ch.plain
+                .extend(std::iter::repeat_n((ci, color), usize::from(n)));
+            let cont = if n == left {
+                f(ch)
+            } else {
+                choose_class_colors(ci, kinds, k + 1, left - n, ch, f)
+            };
             ch.plain.truncate(base);
             if !cont {
                 return false;
@@ -458,23 +463,36 @@ fn choose_outcomes<L: Layout>(
     } else {
         0
     };
-    // Remove one tap between branches to reuse their shared prefix.
+    // Take the first unused members in order. Every tap from the same extra class
+    // uses the same activation, so it can add its steps together.
     let base = ch.steps.len();
-    for _ in 0..left {
-        let &(extra, ref acts) = fr
-            .members
-            .iter()
-            .find(|&&(e, _)| ch.extra_used[usize::from(e)] < sources.extras[usize::from(e)].count)
-            .expect("an unused member");
-        ch.extra_used[usize::from(extra)] += 1;
-        ch.steps.push(Step {
-            extra,
-            activation: acts[from],
-            price_spend: [0; KINDS],
-            made,
-            restricted_made,
-        });
+    let used_before = ch.extra_used;
+    let mut unassigned = left;
+    for &(extra, ref acts) in &fr.members {
+        let ei = usize::from(extra);
+        let used = &mut ch.extra_used[ei];
+        let count = unassigned.min(sources.extras[ei].count - *used);
+        if count == 0 {
+            continue;
+        }
+        *used += count;
+        ch.steps.extend(std::iter::repeat_n(
+            Step {
+                extra,
+                activation: acts[from],
+                price_spend: [0; KINDS],
+                made,
+                restricted_made,
+            },
+            usize::from(count),
+        ));
+        unassigned -= count;
+        if unassigned == 0 {
+            break;
+        }
     }
+    debug_assert_eq!(unassigned, 0, "enough unused members");
+    // Remove one tap between branches to reuse their shared prefix.
     let mut n = left;
     loop {
         let cont = if n == left {
@@ -483,10 +501,8 @@ fn choose_outcomes<L: Layout>(
             choose_outcomes(sources, fr, from + 1, left - n, ch, f)
         };
         if !cont || n == min_n {
-            while ch.steps.len() > base {
-                let step = ch.steps.pop().expect("a step chosen here");
-                ch.extra_used[usize::from(step.extra)] -= 1;
-            }
+            ch.steps.truncate(base);
+            ch.extra_used = used_before;
             return cont;
         }
         let step = ch.steps.pop().expect("one step between consecutive counts");
