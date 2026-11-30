@@ -7,7 +7,7 @@ use beryl_card::{
 use beryl_engine::{DecisionKind, TurnStep, Zone};
 use beryl_scenario::{Action, P0, P1, Permanent, Scenario};
 
-use super::{Recipe, players};
+use super::{CombatAction, Recipe, players};
 use crate::derive::play::Stimulus;
 use crate::derive::position::{LAST_TURN, Place, TURN, preamble, printed, start};
 use crate::{CARDS, names, props};
@@ -185,6 +185,29 @@ pub(super) fn open_recipe(def: &'static CardDef, place: Place, recipe: Recipe) -
         Recipe::PlaySource => return None,
         Recipe::Chapter(chapter) => return chapter_opening(def, place, chapter),
         Recipe::ClassLevel(level) => return super::designation::reach_level(def, place, level),
+        Recipe::TargetAttacker(attacker, action) => {
+            let (turn, label) = if attacker == P0 {
+                (TURN, "target an attacker on your turn")
+            } else {
+                (LAST_TURN, "target an attacker on the opponent's turn")
+            };
+            let mut out = new(label);
+            // The opponent already starts with creatures. Give the source's controller
+            // one too, then let the walk explore the attacker choices.
+            if attacker == P0 {
+                out.permanent(P0, props::VANILLA.card);
+            }
+            let action = match action {
+                CombatAction::Cast => Action::cast(P0, source),
+                CombatAction::Activate(index) => Action::activate(P0, source, index),
+            };
+            out.stimuli.extend([
+                Stimulus::PassUntil(turn, TurnStep::DeclareAttackers),
+                Stimulus::PassPriorityTo(P0),
+                Stimulus::Try(action),
+            ]);
+            out
+        }
         Recipe::Attack(_) | Recipe::AttackWithout(_) => {
             let player = match recipe {
                 Recipe::Attack(player) => player,

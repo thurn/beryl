@@ -39,6 +39,8 @@ pub(super) enum Stimulus {
     /// [`Action::AdvanceTo`], it lets every question on the way be asked: an attacker to
     /// declare, a trigger's target.
     PassUntil(u16, TurnStep),
+    /// Pass any earlier priority in this step so this player can act.
+    PassPriorityTo(Seat),
     /// Stop here, whatever is on the stack.
     Hold,
     /// Keep this run even if the source acted through a rule or replacement.
@@ -443,7 +445,13 @@ pub(super) fn walk(
             // Done, unless what was done triggered something not yet on the stack.
             (
                 true,
-                None | Some(Stimulus::PassUntil(..) | Stimulus::Keep | Stimulus::CastFrom(..)),
+                None
+                | Some(
+                    Stimulus::PassUntil(..)
+                    | Stimulus::PassPriorityTo(_)
+                    | Stimulus::Keep
+                    | Stimulus::CastFrom(..),
+                ),
             ) => Action::pass(P0),
             (true, Some(Stimulus::Act(action) | Stimulus::Try(action) | Stimulus::Aim(action)))
             | (false, Some(Stimulus::Respond(action))) => action,
@@ -473,6 +481,13 @@ pub(super) fn walk(
                 Some(Stimulus::Respond(action)) if stack && d.player == P0 => (action, true),
                 _ if stack => (Action::Resolve, false),
                 Some(Stimulus::Act(action)) => (action, true),
+                Some(Stimulus::PassPriorityTo(player)) => {
+                    if d.player == player {
+                        walk.next += 1;
+                        continue;
+                    }
+                    (Action::pass(d.decider), false)
+                }
                 Some(Stimulus::PassUntil(turn, step)) => {
                     if (now.number(), now.step() as u8) >= (turn, step as u8) {
                         walk.next += 1;

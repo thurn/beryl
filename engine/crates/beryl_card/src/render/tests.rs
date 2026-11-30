@@ -436,6 +436,26 @@ fn with_counter_filter_renders_singular_and_plural() {
     );
 }
 
+#[test]
+fn combat_status_renders_in_the_target_subject() {
+    static ATTACKER: Filter = Filter::All(&[Filter::Types(Types::CREATURE), Filter::Attacking]);
+    static NONATTACKER: Filter = Filter::All(&[
+        Filter::Types(Types::CREATURE),
+        Filter::Not(&Filter::Attacking),
+    ]);
+    let subject = |filter| {
+        super::render_target_subject(
+            TargetSpec::one(TargetKind::Permanent, filter),
+            &crate::Words::NONE,
+        )
+    };
+    assert_eq!(subject(ATTACKER).as_deref(), Some("an attacking creature"));
+    assert_eq!(
+        subject(NONATTACKER).as_deref(),
+        Some("a nonattacking creature")
+    );
+}
+
 /// A mana ability's product of several terms ([`Ability::mana_of`]), as Oracle text writes
 /// each: fixed symbols run together, a counted term says what it counts, and units chosen
 /// apart list every choice.

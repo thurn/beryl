@@ -3,8 +3,8 @@
 
 use beryl_card::{
     Ability, AbilityKind, Amount, Behavior, CardDef, CastNumber, Comparison, Condition,
-    CounterKind, Designation, Effect, Filter, Governed, Modification, Objects, Players, Replaced,
-    Rewrite, Seat, Subject, TargetKind, Trigger, TriggerEvent,
+    CounterKind, Designation, Effect, Filter, Governed, Modification, Node, Objects, Players,
+    Replaced, Rewrite, Seat, Subject, TargetKind, Trigger, TriggerEvent,
 };
 use beryl_engine::{TurnStep, Zone};
 use beryl_scenario::{P0, P1};
@@ -21,6 +21,7 @@ enum Recipe {
     PlaySource,
     Attack(Seat),
     AttackWithout(Filter),
+    TargetAttacker(Seat, CombatAction),
     Step(Seat, TurnStep),
     BeginTurnWithTappedSource,
     Chapter(u8),
@@ -49,6 +50,12 @@ enum Recipe {
     WithoutPermanent(Filter),
     ObserveState,
     EmptyHand,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum CombatAction {
+    Cast,
+    Activate(u8),
 }
 
 fn players(whose: Players) -> &'static [Seat] {
@@ -209,7 +216,8 @@ fn recipes(def: &'static CardDef, place: Place) -> Vec<Recipe> {
         Place::Mana(..) => return vec![],
     };
     let mut recipes = Vec::new();
-    for ability in face.abilities {
+    for (index, ability) in face.abilities.iter().enumerate() {
+        recipes.extend(attacker_target_recipes(place, ability, index));
         if let Designation::LevelUp(level) = ability.designation()
             && matches!(place, Place::Battlefield(_))
         {
@@ -302,6 +310,35 @@ fn recipes(def: &'static CardDef, place: Place) -> Vec<Recipe> {
         }
     }
     unique
+}
+
+/// Try a spell or activated ability that targets an attacker during each player's combat.
+fn attacker_target_recipes(
+    place: Place,
+    ability: &Ability,
+    index: usize,
+) -> impl Iterator<Item = Recipe> {
+    let action = match (place, ability.kind()) {
+        (Place::Hand, AbilityKind::Spell) => Some(CombatAction::Cast),
+        (Place::Battlefield(_), AbilityKind::Activated)
+            if ability.zones().contains(Zone::Battlefield) =>
+        {
+            u8::try_from(index).ok().map(CombatAction::Activate)
+        }
+        _ => None,
+    };
+    action
+        .filter(|_| {
+            ability.targets().iter().any(|target| {
+                let mut attacking = false;
+                target.filter.walk(&mut |node| {
+                    attacking |= matches!(node, Node::Filter(Filter::Attacking));
+                });
+                attacking
+            })
+        })
+        .into_iter()
+        .flat_map(|action| Seat::BOTH.map(|seat| Recipe::TargetAttacker(seat, action)))
 }
 
 /// Permissions are created by playing the granting ability. An object set up in a zone

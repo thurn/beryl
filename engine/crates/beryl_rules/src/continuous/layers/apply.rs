@@ -617,10 +617,9 @@ fn defined<L: Layout>(
     })
 }
 
-/// Whether the permanent at battlefield position `i` passes `filter`, read by `by`: what
-/// [`Filter`]'s evaluation says of a permanent, of the layer results so far, which the state
-/// does not yet hold. Whether it is tapped and its mana value are the object's, which no
-/// layer changes.
+/// Whether the permanent at battlefield position `i` passes `filter` using the layer
+/// results so far. Layers do not change tapped status or mana value, so read those
+/// from the object.
 fn passes<L: Layout>(
     s: &Rederive<'_, L>,
     t: &GameTable,
@@ -654,6 +653,7 @@ fn passes<L: Layout>(
         Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower
         | Filter::PowerAtMost(_)
+        | Filter::Attacking
         | Filter::AttackedThisTurn => {
             unreachable!("the card table refuses a filter the layers cannot read")
         }
@@ -668,6 +668,7 @@ pub(crate) fn filter_reads(filter: Filter) -> Characteristics {
         Filter::Any
         | Filter::Owned(_)
         | Filter::Tapped
+        | Filter::Attacking
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Token
