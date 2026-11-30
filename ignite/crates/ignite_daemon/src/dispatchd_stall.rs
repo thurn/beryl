@@ -16,7 +16,7 @@ use crate::clid::{CliPool, SessionCheck};
 use crate::loop_health::span;
 use crate::server::Context;
 
-/// Seconds a verb may run before it counts as stuck.
+/// Seconds a verb may run before it counts as stuck by age alone.
 pub const STUCK_COMMAND_S: f64 = 2700.0;
 /// Seconds one step of a verb may last before the verb counts as stuck.
 pub const STUCK_STEP_S: f64 = 1800.0;
@@ -67,7 +67,7 @@ fn stuck_message(what: &str) -> String {
     )
 }
 
-/// When `verb` crossed a limit and what it is doing, or `None` while it is within both.
+/// When `verb` crossed its applicable limit and what it is doing, or `None` while in time.
 fn overdue(verb: &RunningVerb, now: Timestamp) -> Option<Stuck> {
     #[allow(clippy::cast_precision_loss)]
     let limit = verb.declared_s.map_or(STUCK_COMMAND_S, |declared| {
@@ -75,6 +75,11 @@ fn overdue(verb: &RunningVerb, now: Timestamp) -> Option<Stuck> {
     });
     let by_age = verb.started.plus_seconds(limit);
     let at = match &verb.step {
+        // A check can take many steps, including listing and building different families.
+        // Starting another step is progress even after the whole verb has run for 45 minutes.
+        Some((_, began)) if matches!(verb.verb.as_str(), "check" | "test") => {
+            began.plus_seconds(STUCK_STEP_S)
+        }
         Some((_, began)) => by_age.min(began.plus_seconds(STUCK_STEP_S)),
         None => by_age,
     };
@@ -272,16 +277,16 @@ impl HeadlessDispatch {
                 Self::watch_stuck(state, &session, stuck, now);
                 continue;
             }
-            if self.watch_waiting(state, &session, now) {
-                continue;
-            }
             if let Some(stall) = state.stalls.get_mut(&session)
                 && stall.stuck.take().is_some()
             {
-                // A finished command gives the worker a new turn. Start the silence clock here
-                // even if a restart left the last command time pointing to when the gate began.
+                // The command made progress or finished. Reset the silence clock even if a
+                // restart left the last command time pointing to when the gate began.
                 stall.checked_at = now;
                 stall.messaged_at = None;
+            }
+            if self.watch_waiting(state, &session, now) {
+                continue;
             }
             let since = match self.host.command(&session) {
                 Some(command) if command.running => {

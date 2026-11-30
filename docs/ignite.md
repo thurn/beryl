@@ -404,6 +404,10 @@ The verbs an agent uses while working:
   the `[express] paths`, as `ignite land` does (see
   [Landing by verdict](#landing-by-verdict)).
 
+  A worker can lose its ticket if `ignite check` or `ignite test` stays on one
+  reported step for 30 minutes, followed by 15 more minutes without progress. If
+  the verb has no reported step, the first limit is 45 minutes from its start.
+
 - `ignite sync` rebases the tree's branch onto the tip, or onto `green` when
   `repository.green` is set and the ref exists.
 
@@ -417,7 +421,7 @@ The verbs an agent uses while working:
   daemon, and records it. A `cargo` on the tree's `PATH` does the same for plain
   `cargo` calls.
 
-  A worker's verb counts as stuck after 45 minutes, and the worker's ticket is
+  A worker's run counts as stuck after 45 minutes, and the worker's ticket is
   released 15 minutes after that. A run that needs longer, such as a match of
   several hours, passes `--hang-limit <time>` (seconds, or with `s`, `m` or
   `h`): the command is ended at that limit, and until then it counts as stuck

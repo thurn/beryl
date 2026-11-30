@@ -132,6 +132,44 @@ fn an_idle_worker_with_a_stuck_step_gets_one_message_and_is_released_15_minutes_
 }
 
 #[test]
+fn a_check_with_a_recent_step_keeps_its_ticket_past_the_command_limit() {
+    let (rig, fake) = waiting_on_test("check", Some("building tests"));
+    let worker = session("cli-claude-00000001");
+    fake.set_check(&worker, SessionCheck::WaitingForVerb);
+    lock(&rig.host.commands).get_mut(&worker).unwrap().running = false;
+    lock(&rig.host.verbs).get_mut(&worker).unwrap()[0].verb = "check".to_owned();
+    rig.headless_dispatch
+        .note_turn_end(&worker, true, rig.clock.now());
+    rig.clock.advance(STUCK_STEP_S);
+    tick(&rig);
+    assert_eq!(rig.state_of("cli-claude-00000001"), "stalled");
+
+    rig.clock.advance(IDLE_AFTER_MESSAGE_S - 60.0);
+    lock(&rig.host.verbs).get_mut(&worker).unwrap()[0].step =
+        Some(("listing family script".to_owned(), rig.clock.now()));
+    rig.clock.advance(60.0);
+    tick(&rig);
+    assert_eq!(rig.state_of("cli-claude-00000001"), "working");
+    assert!(lock(&rig.host.releases).is_empty());
+
+    rig.clock.advance(IDLE_AFTER_MESSAGE_S);
+    tick(&rig);
+    assert!(fake.sent().is_empty());
+    assert!(lock(&rig.host.releases).is_empty());
+
+    rig.clock
+        .advance(STUCK_STEP_S - IDLE_AFTER_MESSAGE_S - 60.0);
+    tick(&rig);
+    assert_eq!(rig.state_of("cli-claude-00000001"), "stalled");
+    rig.clock.advance(IDLE_AFTER_MESSAGE_S);
+    tick(&rig);
+    assert_eq!(
+        lock(&rig.host.releases).as_slice(),
+        [(worker, ticket_id("T.1"))]
+    );
+}
+
+#[test]
 fn a_finished_command_gives_the_resumed_worker_a_new_silence_period() {
     let (rig, fake) = waiting_on_test("check", None);
     let worker = session("cli-claude-00000001");
