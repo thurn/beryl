@@ -155,9 +155,9 @@ combat-requirements = 1.25
 mana-changes = 1.25
 priced-mana = 1.25
 
-# Jarvis. Two runs at this revision measured 379,282,830 instructions against the existing bar.
+# Jarvis. Two runs at this revision measured 343,230,758 instructions.
 [profile.m-cf83bfb6]
-revision = "481adb013660976156f9163e63297f2ef5f6bb2d"
+revision = "16ee17a154f2c6983aad2cabd06c0c8fbd39ebaf"
 fixture = "wu-control-rollout-and-present-cost/v1"
 
 [profile.m-cf83bfb6.runtime]
@@ -171,7 +171,7 @@ rustc = "rustc 1.98.1 (48a229cea 2026-09-01)"
 gungraun = "gungraun-runner 0.20.0"
 
 [profile.m-cf83bfb6.limits]
-instructions = 348_665_705
+instructions = 343_230_758
 
 [profile.m-cf83bfb6.limits.family]
 doubling = 1.25
