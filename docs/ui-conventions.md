@@ -1426,10 +1426,12 @@ says what a player may do; an effect says what just happened, and is gone.
   with a visible burst at its badge (gIhJjyoJ0_M 48:12.5 and 48:15.0); the
   footage does not resolve every particle in the prefab. Drawn over its card.
   Beryl: 560 ms, linear.
-- **shield-add.** A white-cyan flash and shield graphic appear over the card,
-  followed by an expanding ring when a shield counter is added (2poKH9LyehA
-  45:05.60–45:06.40; VFX_SNC_Shield_Counter_Add). The scry overlay obscures the
-  end of the effect. Drawn over its card. Beryl: 620 ms, linear.
+- **shield-add.** A diamond flash, teal-cyan energy shockwave, sparks, and
+  glowing shield emblem on the badge with a subtle teal card-rim pulse when a
+  shield counter is added (VFX_SNC_Shield_Counter_Add). A search of the indexed
+  Arena timelines and screen text for shield counters found no gameplay example,
+  so this appearance follows the prefab. Drawn over its card. Beryl: 620 ms,
+  linear.
 - **loyalty-up.** Five gold-white glow bits rise from the loyalty shield on a
   planeswalker's bottom-right corner along a thin vertical beam, with the
   shield's glow pulsing twice, when its loyalty goes up (0VsYGs88NXA 31:09.5;
@@ -1440,10 +1442,12 @@ says what a player may do; an effect says what just happened, and is gone.
   planeswalker's loyalty goes down (0VsYGs88NXA 31:09.5;
   VFX_Planeswalker_Loyalty_Decrease). Drawn over its card. Beryl: 600 ms,
   linear.
-- **shield-remove.** A dark blue shield over the card cracks and splits in a
-  bright cyan flash with flying shards when a shield counter is removed
-  (2poKH9LyehA 08:24.35–08:25.10; VFX_SNC_Shield_Counter_Break). Other creatures
-  die at the same time. Drawn over its card. Beryl: 600 ms, linear.
+- **shield-remove.** Ice-white crackle across a deep steel-blue shield emblem on
+  the badge that splits into three flying shards and bits when a shield counter
+  is removed (VFX_SNC_Shield_Counter_Break). A search of the indexed Arena
+  timelines and screen text for shield counters found no gameplay example, so
+  this appearance follows the prefab. Drawn over its card. Beryl: 600 ms,
+  linear.
 - **choice-helpful.** A blue-white flash and curling wisps mark each permanent
   affected by a resolving effect. The group flashes together (FGsR_FGChOU
   11:50.87–11:52.12); sacrifice overlaps the departure (WMK0KcVqdS8
