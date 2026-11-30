@@ -185,3 +185,26 @@ pub const PUT_BACK_IN_ORDER: &[Scenario] =
                 ME.has_loyalty(JACE, 3),
             ]),
     ];
+
+/// Surveil puts a chosen card into its owner's graveyard or leaves it on top of the library.
+pub const SURVEIL: &[Scenario] = &[
+    Scenario::new("Surveil puts the top card into the graveyard")
+        .hand(P0, &[names::UNDERCITY_SEWERS])
+        .library(P0, &[names::PLAINS, names::ISLAND])
+        .actions(&[
+            ME.plays(names::UNDERCITY_SEWERS),
+            Resolve,
+            ME.picks_up_to(names::PLAINS),
+            ME.has(Zone::Graveyard, names::PLAINS, 1),
+            ME.library_top(&[names::ISLAND]),
+        ]),
+    Scenario::new("Surveil keeps the top card on the library")
+        .hand(P0, &[names::UNDERCITY_SEWERS])
+        .library(P0, &[names::PLAINS, names::ISLAND])
+        .actions(&[
+            ME.plays(names::UNDERCITY_SEWERS),
+            Resolve,
+            ME.done_picking(),
+            ME.library_top(&[names::PLAINS, names::ISLAND]),
+        ]),
+];

@@ -370,5 +370,77 @@
     "card": "Mystic Gate",
     "scenario": "Mystic Gate filters one blue mana into two",
     "gap": "The exporter cannot select Mystic Gate’s priced mana ability because the land has two mana abilities, and XMage cannot find the required payment on its own."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Undercity Sewers",
+    "scenario": "Surveil puts the top card into the graveyard",
+    "gap": "The oracle harness does not script the choice of cards to put into the graveyard when surveilling."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Undercity Sewers",
+    "scenario": "Surveil keeps the top card on the library",
+    "gap": "The oracle harness does not script the choice of cards to put into the graveyard when surveilling."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Undercity Sewers",
+    "scenario": "generated 1: play from hand",
+    "gap": "The oracle harness does not script the choice of cards to put into the graveyard when surveilling."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Undercity Sewers",
+    "scenario": "generated 2: play from hand",
+    "gap": "The oracle harness does not script the choice of cards to put into the graveyard when surveilling."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Hedge Maze",
+    "scenario": "generated 1: play from hand",
+    "gap": "The oracle harness does not script the choice of cards to put into the graveyard when surveilling."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Hedge Maze",
+    "scenario": "generated 2: play from hand",
+    "gap": "The oracle harness does not script the choice of cards to put into the graveyard when surveilling."
+  },
+  {
+    "oracle": "forge",
+    "card": "Undercity Sewers",
+    "scenario": "Surveil puts the top card into the graveyard",
+    "gap": "The oracle harness does not script the choice of cards to put into the graveyard when surveilling."
+  },
+  {
+    "oracle": "forge",
+    "card": "Undercity Sewers",
+    "scenario": "Surveil keeps the top card on the library",
+    "gap": "The oracle harness does not script the choice of cards to put into the graveyard when surveilling."
+  },
+  {
+    "oracle": "forge",
+    "card": "Undercity Sewers",
+    "scenario": "generated 1: play from hand",
+    "gap": "The oracle harness does not script the choice of cards to put into the graveyard when surveilling."
+  },
+  {
+    "oracle": "forge",
+    "card": "Undercity Sewers",
+    "scenario": "generated 2: play from hand",
+    "gap": "The oracle harness does not script the choice of cards to put into the graveyard when surveilling."
+  },
+  {
+    "oracle": "forge",
+    "card": "Hedge Maze",
+    "scenario": "generated 1: play from hand",
+    "gap": "The oracle harness does not script the choice of cards to put into the graveyard when surveilling."
+  },
+  {
+    "oracle": "forge",
+    "card": "Hedge Maze",
+    "scenario": "generated 2: play from hand",
+    "gap": "The oracle harness does not script the choice of cards to put into the graveyard when surveilling."
   }
 ]

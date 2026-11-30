@@ -34,6 +34,7 @@ pub mod zones;
 /// Every entry's scenarios: the library module, the card that has the effect, and the
 /// scenarios, which the oracles play as that card's.
 pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
+    ("library", names::UNDERCITY_SEWERS, library::SURVEIL),
     (
         "actions::counter",
         names::MANA_TITHE,
