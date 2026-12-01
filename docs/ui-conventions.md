@@ -388,6 +388,18 @@ restore the old behavior.
   row each take about a sixth of a second. A narrow left strip stays visible
   when the host turns (Qrd11-wXZrk 16:00.80, krskVfn2v5Q 45:41.84, IHPV6yRaFlk
   37:43.70).
+- **Exiled and returned transformed.** A permanent that exiles itself and
+  returns transformed vanishes from the battlefield when exiled (0.42 s on your
+  turn, 0.21 s on the opponent's) and returns to its new battlefield row from
+  exile (0.8 s on your turn, 0.4 s on the opponent's). Inspecting a transformed
+  permanent on the battlefield shows its front face beside it under "Transformed
+  From". Tamiyo, Inquisitive Student (the opponent's) is swallowed by a dark
+  vortex on the battlefield, a wisp flies to exile, and about 2.6 s later
+  Tamiyo, Seasoned Scholar appears in the planeswalker row with a transform
+  flare. Fable of the Mirror-Breaker dissolves in golden pixels and Reflection
+  of Kiki-Jiki appears in the creature row about 0.4 s later. Hovering
+  Reflection of Kiki-Jiki shows a second panel headed "Transformed From" with
+  the Saga (FGsR_FGChOU 33:52.2, GMOLhMTuijg 7:27.8, Jid9FrYiQSs 12:33.5).
 - **Hover inspection.** A hovered card in hand rises upright and grows in place,
   with no inspector beside it: about 0.3 of the table's height wide, its foot on
   the bottom edge, less where it would cover a card a prompt asks you to pick.

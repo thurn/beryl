@@ -287,6 +287,12 @@
       "recording": "mishras-bauble/looks-at-the-opponents-library-and-draws-for-you",
       "at": "1150ms",
       "shows": "button \"Done\""
+    },
+    "Exiled and returned transformed": {
+      "recording": "jace-vryns-prodigy/looting-to-five-cards-in-the-graveyard-transforms-him",
+      "at": "7952ms",
+      "still": false,
+      "shows": "card \"Jace, Telepath Unbound\" battlefield.yours.others interactive moving"
     }
   }
 }
