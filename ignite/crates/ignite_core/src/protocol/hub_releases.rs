@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::ids::{MachineId, SessionId, TicketId};
+use crate::ids::{MachineId, Seq, SessionId, TicketId, TreeId};
 
 /// `POST /release`: a session gives a ticket back without landing it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,6 +22,16 @@ pub struct Release {
     /// Why the ticket was given back, which decides whether the hub counts the release.
     #[serde(default)]
     pub cause: ReleaseCause,
+    /// The lease a daemon observed before saving an absent worker's work.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recovery: Option<ClaimRecovery>,
+}
+
+/// A ticket version identifies the claim even if the same session claims it again.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClaimRecovery {
+    pub tree: TreeId,
+    pub version: Seq,
 }
 
 /// `POST /close`: `ignite close` closes a ticket that needs no landing and frees its worker.
@@ -56,6 +66,8 @@ pub enum ReleaseCause {
     CliHold,
     /// The worker's machine went offline.
     Offline,
+    /// The machine is reporting, but the worker has no resumable slot.
+    WorkerGone,
     /// An emergency pause ended the work.
     Emergency,
     /// A landings-only emergency refused the landing. Dispatch waits until the ticket can land.
@@ -90,6 +102,7 @@ impl ReleaseCause {
             ReleaseCause::PlanLimit => "plan-limit",
             ReleaseCause::CliHold => "cli-hold",
             ReleaseCause::Offline => "offline",
+            ReleaseCause::WorkerGone => "worker-gone",
             ReleaseCause::Emergency => "emergency",
             ReleaseCause::LandingFreeze => "landing-freeze",
             ReleaseCause::AwaitTip => "await-tip",
@@ -112,6 +125,7 @@ mod tests {
             ReleaseCause::PlanLimit,
             ReleaseCause::CliHold,
             ReleaseCause::Offline,
+            ReleaseCause::WorkerGone,
             ReleaseCause::Emergency,
             ReleaseCause::LandingFreeze,
             ReleaseCause::AwaitTip,

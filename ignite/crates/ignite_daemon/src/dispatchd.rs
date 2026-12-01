@@ -174,6 +174,20 @@ pub trait Host: Send + Sync {
         let _ = (session, ticket);
         Ok(None)
     }
+    /// Gives back an absent CLI worker's ticket if its slot and ticket-ending verbs stay gone.
+    fn recover_claim(
+        &self,
+        session: &SessionId,
+        ticket: &TicketId,
+        reason: &str,
+        still_orphaned: &dyn Fn() -> bool,
+    ) -> Result<bool> {
+        if !still_orphaned() {
+            return Ok(false);
+        }
+        self.release(session, ticket, reason, ReleaseCause::WorkerGone)?;
+        Ok(true)
+    }
     /// Gives back a stalled session's ticket if the stall still holds when the lease is returned.
     fn release_if(
         &self,

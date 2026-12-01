@@ -11,7 +11,7 @@ use ignite_core::dispatch::label;
 use ignite_core::ids::{MachineId, SessionId, TicketId};
 use ignite_core::protocol::hub::{
     AdhocClaim, Claim, Close, DependencyNote, FixOutcome, Heartbeat, Landed, LandedReply,
-    MachineFree, NextReply, Pause, Release, SessionTitle, TicketBrief,
+    MachineFree, NextReply, Pause, SessionTitle, TicketBrief,
 };
 use ignite_core::protocol::tickets::{
     BatchRequest, CLI_LANDING_KEY, CliLanding, Operation, OperationResult, Status, Ticket,
@@ -88,6 +88,7 @@ pub fn handle(
         | "/claims"
         | "/landed"
         | "/release"
+        | "/release/recover"
         | "/close"
         | "/pause"
         | "/shed"
@@ -183,12 +184,7 @@ fn route(
             parsed.ticket = canonical(conn, &parsed.ticket)?;
             landed(conn, &parsed, now, test_paths)
         }
-        "/release" => {
-            let mut parsed: Release = body(request)?;
-            same_machine(request, &parsed.machine)?;
-            parsed.ticket = canonical(conn, &parsed.ticket)?;
-            releasing::release(conn, &parsed, now)
-        }
+        "/release" | "/release/recover" => releasing::route(conn, request, now),
         "/close" => {
             let mut parsed: Close = body(request)?;
             same_machine(request, &parsed.machine)?;

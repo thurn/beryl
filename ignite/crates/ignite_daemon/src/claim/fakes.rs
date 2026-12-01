@@ -254,6 +254,14 @@ impl TicketDesk for FakeDesk {
             }
         };
         self.assign(&ticket, Some(&claim.session));
+        let at = self.tick();
+        if let Some(detail) = lock(&self.details).get_mut(&ticket) {
+            let ticket = &mut detail.ticket;
+            ticket.machine = Some(claim.machine.clone());
+            ticket.tree = Some(claim.tree.clone());
+            ticket.session = Some(claim.session.clone());
+            ticket.claimed_at = Some(at);
+        }
         self.brief_of(&ticket)
     }
 
@@ -270,6 +278,15 @@ impl TicketDesk for FakeDesk {
             )));
         }
         self.refuse_not_held(&release.ticket, &release.session)?;
+        if let Some(recovery) = &release.recovery {
+            let ticket = self.brief_of(&release.ticket)?.ticket;
+            if ticket.version != recovery.version
+                || ticket.tree.as_ref() != Some(&recovery.tree)
+                || ticket.machine.as_ref() != Some(&release.machine)
+            {
+                return Err(Error::Conflict("the claim changed".to_owned()));
+            }
+        }
         self.assign(&release.ticket, None);
         lock(&self.releases).push(release.clone());
         Ok(())
@@ -379,6 +396,20 @@ impl TreeDesk for FakeTrees {
             commits: u32::from(!files.is_empty()),
             uncommitted: files,
         })
+    }
+
+    fn save_for_recovery(
+        &self,
+        tree: &TreeId,
+        ticket: &TicketId,
+        _session: &SessionId,
+        still_orphaned: &dyn Fn() -> Result<bool>,
+    ) -> Result<Option<Saved>> {
+        if still_orphaned()? {
+            self.save(tree, ticket).map(Some)
+        } else {
+            Ok(None)
+        }
     }
 
     fn reset(&self, tree: &TreeId, _caller: Option<u32>) -> Result<()> {

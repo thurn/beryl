@@ -54,6 +54,19 @@ pub(super) fn landing_retry_blocked(ticket: &Ticket, freeze: Option<&Emergency>)
     })
 }
 
+pub(super) fn route(conn: &mut Connection, request: &super::Request, now: Timestamp) -> Answer {
+    let mut parsed: Release = super::body(request)?;
+    if (request.path == "/release/recover") != parsed.recovery.is_some() {
+        return Err(failure(
+            400,
+            "a claim version is required on /release/recover",
+        ));
+    }
+    super::same_machine(request, &parsed.machine)?;
+    parsed.ticket = super::canonical(conn, &parsed.ticket)?;
+    release(conn, &parsed, now)
+}
+
 /// Gives a ticket back to the queue with the note as a comment, records the branch its work was
 /// saved to and, with `needs`, records what it needs: `person` labels it `needs:person`, which
 /// sets it aside for a person; an operating system sets the system it needs; a machine's name
@@ -66,6 +79,7 @@ pub(super) fn release(conn: &mut Connection, release: &Release, now: Timestamp) 
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(sql_failure)?;
     let ticket = load(&tx, id)?;
+    verify_recovery(&ticket, release)?;
     let awaiting_tip = release.cause == ReleaseCause::AwaitTip;
     if !awaiting_tip && ticket.assignee.as_deref() != Some(release.session.as_str()) {
         let dropped = tx
@@ -178,6 +192,23 @@ fn release_update(ticket: &Ticket, release: &Release) -> Result<Operation, super
         set_meta,
         unset_meta,
     })
+}
+
+/// An old recovery request must never release a new claim or change its saved work.
+fn verify_recovery(ticket: &Ticket, release: &Release) -> Result<(), super::Response> {
+    if let Some(recovery) = &release.recovery
+        && (ticket.status != Status::InProgress
+            || ticket.assignee.as_deref() != Some(release.session.as_str())
+            || ticket.machine.as_ref() != Some(&release.machine)
+            || ticket.tree.as_ref() != Some(&recovery.tree)
+            || ticket.version != recovery.version)
+    {
+        return Err(super::conflict(
+            &format!("The claim of {} changed before recovery", ticket.id),
+            Some(ticket),
+        ));
+    }
+    Ok(())
 }
 
 /// Records the saved branch and whether its worker tried to land during a freeze.

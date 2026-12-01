@@ -203,3 +203,79 @@ fn a_machine_may_pause_itself_or_every_machine_but_not_another_alone() {
     assert_eq!(pause_as(&mut conn, "m-1", json!("m-1")), 200);
     assert_eq!(pause_as(&mut conn, "m-1", Value::Null), 200);
 }
+
+#[test]
+fn claim_recovery_requires_the_owning_machine_and_the_same_claim_version() {
+    use super::tests::release;
+
+    let mut conn = open();
+    let ids = file(&mut conn, &[("work", &[], &[])]);
+    let id = ids[0].as_str();
+    let session = "cli-codex-test";
+    let current = claim(id, session);
+    assert_eq!(post(&mut conn, "/claims", &current, start()).0, 200);
+    let load = |conn: &Connection| tickets::load(conn, id).unwrap().unwrap();
+    let first = load(&conn);
+
+    let mut recovery = release(id, session);
+    recovery["recovery"] = json!({"tree": first.tree, "version": first.version});
+    recovery["cause"] = json!("worker-gone");
+    recovery["branch"] = json!("refs/ignite/tickets/recovered");
+    // The owning machine is still reporting, while the other machine has no local
+    // worker or landing handle for this claim.
+    let (_, registered) = post(
+        &mut conn,
+        "/machines/register",
+        &registration("m-1"),
+        start(),
+    );
+    assert!(registered["token"].is_string());
+    let beat = json!({"machine": "m-1", "version": "d97ed0e", "workers": [{
+        "session": session, "app": "codex", "role": "worker", "state": "working", "ticket": id,
+        "files": [], "command": "land", "command_running": true
+    }]});
+    assert_eq!(
+        post(&mut conn, "/machines/heartbeat", &beat, at(1.0)).0,
+        200
+    );
+    assert!(
+        crate::upkeep::offline::release_claims(&mut conn, at(1.0))
+            .unwrap()
+            .is_empty()
+    );
+    recovery["machine"] = json!("m-2");
+    assert_eq!(
+        post(&mut conn, "/release/recover", &recovery, at(1.0)).0,
+        409
+    );
+    assert_eq!(load(&conn), first);
+
+    let mut original_release = release(id, session);
+    original_release["branch"] = json!("refs/ignite/tickets/newer");
+    assert_eq!(
+        post(&mut conn, "/release", &original_release, at(2.0)).0,
+        200
+    );
+    assert_eq!(post(&mut conn, "/claims", &current, at(3.0)).0, 200);
+    let replacement = load(&conn);
+    assert_ne!(replacement.version, first.version);
+    recovery["machine"] = json!("m-1");
+    assert_eq!(
+        post(&mut conn, "/release/recover", &recovery, at(4.0)).0,
+        409
+    );
+    assert_eq!(load(&conn), replacement);
+    assert_eq!(
+        replacement.metadata[super::SAVED_BRANCH],
+        original_release["branch"]
+    );
+
+    recovery["recovery"]["version"] = json!(replacement.version);
+    assert_eq!(
+        post(&mut conn, "/release/recover", &recovery, at(5.0)).0,
+        200
+    );
+    let recovered = load(&conn);
+    assert!(recovered.assignee.is_none());
+    assert_eq!(recovered.metadata[super::SAVED_BRANCH], recovery["branch"]);
+}

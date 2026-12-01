@@ -199,3 +199,42 @@ fn main_checkout_repairs_branch_upstream_and_leaves_other_remotes_alone() {
         Some(("upstream".to_owned(), "refs/heads/other".to_owned()))
     );
 }
+
+#[test]
+fn recovery_cannot_replace_a_saved_ref_that_changed_after_it_was_observed() {
+    let scratch = Scratch::new("save-race");
+    let (_, clone) = remote_and_clone(&scratch);
+    let branch = "refs/ignite/tickets/T1";
+    let saved = save::save(&clone, "origin", branch, "saved").unwrap();
+
+    write(&clone, "next.txt", "newer worker's edits\n");
+    let next = save::save(&clone, "origin", branch, "newer work").unwrap();
+    write(&clone, "next.txt", "stale worker's edits\n");
+    for expected in [None, Some(&saved.commit)] {
+        assert!(matches!(
+            save::save_if(&clone, "origin", branch, "recovery", expected, &|| Ok(true)),
+            Err(Error::Conflict(_))
+        ));
+        assert_eq!(
+            refs::remote_tip(&clone, "origin", branch).unwrap(),
+            next.commit
+        );
+    }
+
+    assert!(
+        save::save_if(
+            &clone,
+            "origin",
+            branch,
+            "recovery",
+            Some(&next.commit),
+            &|| Ok(false)
+        )
+        .unwrap()
+        .is_none()
+    );
+    assert_eq!(
+        refs::remote_tip(&clone, "origin", branch).unwrap(),
+        next.commit
+    );
+}

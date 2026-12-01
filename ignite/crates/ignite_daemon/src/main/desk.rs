@@ -105,7 +105,7 @@ impl TicketDesk for HubDesk {
     }
 
     fn release(&self, release: &ReleaseRequest) -> Result<()> {
-        self.hub.release(&Release {
+        let request = Release {
             ticket: release.ticket.clone(),
             machine: release.machine.clone(),
             session: release.session.clone(),
@@ -113,7 +113,15 @@ impl TicketDesk for HubDesk {
             needs: release.needs.clone(),
             branch: Some(release.saved.branch.clone()).filter(|branch| !branch.is_empty()),
             cause: release.cause,
-        })
+            recovery: release.recovery.clone(),
+        };
+        if request.recovery.is_some() {
+            // An older hub does not have this route, so it cannot ignore the lease guard.
+            let _: serde_json::Value = self.hub.post("/release/recover", &request)?;
+            Ok(())
+        } else {
+            self.hub.release(&request)
+        }
     }
 
     fn close(
@@ -177,6 +185,17 @@ impl TreeDeskOver {
             Err(Error::NotFound(_)) => Ok(None),
             Err(error) => Err(error),
         }
+    }
+
+    fn saved(&self, path: &Path, saved: save::Saved) -> Result<Saved> {
+        let base = ignite_core::refname::tracking_ref(self.remote(), &self.staging);
+        let range = format!("{base}..{}", saved.commit);
+        let count = git(path, &["rev-list", "--count", &range])?;
+        Ok(Saved {
+            branch: saved.branch,
+            commits: count.trim().parse().unwrap_or(0),
+            uncommitted: saved.uncommitted,
+        })
     }
 
     fn resumed(&self, tip: &Commit, saved: &Commit) -> Result<Resumed> {
@@ -300,14 +319,38 @@ impl TreeDesk for TreeDeskOver {
         let message = format!("wip: {ticket} saved at release\n\n{}", trees::SAVED_TRAILER);
         let branch = self.trees.config().save_branch(ticket);
         let saved = save::save(&path, self.remote(), &branch, &message)?;
-        let base = ignite_core::refname::tracking_ref(self.remote(), &self.staging);
-        let range = format!("{base}..{}", saved.commit);
-        let count = git(&path, &["rev-list", "--count", &range])?;
-        Ok(Saved {
-            branch,
-            commits: count.trim().parse().unwrap_or(0),
-            uncommitted: saved.uncommitted,
-        })
+        self.saved(&path, saved)
+    }
+
+    fn save_for_recovery(
+        &self,
+        tree: &TreeId,
+        ticket: &TicketId,
+        session: &SessionId,
+        still_orphaned: &dyn Fn() -> Result<bool>,
+    ) -> Result<Option<Saved>> {
+        let lease = self.trees.row(tree)?;
+        let expected = self.saved_head(ticket)?;
+        let path = Path::new(&lease.path);
+        let branch = self.trees.config().save_branch(ticket);
+        let message = format!("wip: {ticket} saved at release\n\n{}", trees::SAVED_TRAILER);
+        save::save_if(
+            path,
+            self.remote(),
+            &branch,
+            &message,
+            expected.as_ref(),
+            &|| {
+                let row = self.trees.row(tree)?;
+                Ok(row.state == "leased"
+                    && row.ticket.as_deref() == Some(ticket.as_str())
+                    && row.session.as_deref() == Some(session.as_str())
+                    && row.leased_at == lease.leased_at
+                    && still_orphaned()?)
+            },
+        )?
+        .map(|saved| self.saved(path, saved))
+        .transpose()
     }
 
     /// Frees the tree without depending on the network: the tip comes from a fetch if one works,
@@ -614,6 +657,17 @@ impl Host for DaemonHost {
 
     fn free_lost(&self, session: &SessionId, ticket: &TicketId) -> Result<Option<String>> {
         self.claims.free_lost(session, ticket)
+    }
+
+    fn recover_claim(
+        &self,
+        session: &SessionId,
+        ticket: &TicketId,
+        reason: &str,
+        still_orphaned: &dyn Fn() -> bool,
+    ) -> Result<bool> {
+        self.claims
+            .recover_session(&self.ctx, session, ticket, reason, still_orphaned)
     }
 
     fn release_if(

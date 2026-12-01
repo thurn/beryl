@@ -112,6 +112,8 @@ fn stalled_gate(rig: &Rig, finish_on_release: bool) -> (SessionId, Handle) {
     let handles = Handles::open(rig.clock.clone(), database.clone()).unwrap();
     let handle = handles.create("check", Some(&session), None);
     *lock(&rig.host.gate) = Some(Gate {
+        verb: "check",
+        activity_visible: true,
         session: session.clone(),
         handle: handle.clone(),
         started: rig.clock.now(),

@@ -515,7 +515,7 @@ impl CliDaemon {
             }
             SlotState::Running => self.watch(row),
             SlotState::WaitingVerb => {
-                if !self.verbs_of(&session).is_empty() {
+                if self.host.ending_ticket(&session) || !self.verbs_of(&session).is_empty() {
                     return Ok(());
                 }
                 if slot

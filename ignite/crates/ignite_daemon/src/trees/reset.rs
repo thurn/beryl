@@ -213,7 +213,7 @@ impl Trees {
         );
     }
 
-    pub(super) fn row(&self, tree: &TreeId) -> Result<rows::Tree> {
+    pub(crate) fn row(&self, tree: &TreeId) -> Result<rows::Tree> {
         store::get(&self.lock().db, tree.as_str())
             .map_err(|e| store_error(&e))?
             .ok_or_else(|| Error::NotFound(format!("tree {tree}")))

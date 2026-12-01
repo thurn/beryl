@@ -134,18 +134,13 @@ pub(super) struct DueRelease {
     session: SessionId,
     ticket: TicketId,
     reason: &'static str,
-    stuck: Option<Stuck>,
+    when: ReleaseWhen,
 }
 
-impl DueRelease {
-    fn new(session: &SessionId, ticket: TicketId, reason: &'static str) -> Self {
-        Self {
-            session: session.clone(),
-            ticket,
-            reason,
-            stuck: None,
-        }
-    }
+enum ReleaseWhen {
+    WorkerGone,
+    Stuck(Stuck),
+    Idle,
 }
 
 impl HeadlessDispatch {
@@ -158,6 +153,9 @@ impl HeadlessDispatch {
         answer: SessionCheck,
     ) -> Option<DueRelease> {
         let now = ctx.clock.now();
+        if self.host.ending_ticket(session) {
+            return None;
+        }
         let holding = self.host.holders().get(session).cloned();
         match answer {
             SessionCheck::Running => {
@@ -179,7 +177,12 @@ impl HeadlessDispatch {
                 let _ = self.pool.update(session, |m| m.down = true);
                 state.stalls.remove(session);
                 state.reserved.remove(session);
-                holding.map(|ticket| DueRelease::new(session, ticket, "the session is gone"))
+                holding.map(|ticket| DueRelease {
+                    session: session.clone(),
+                    ticket,
+                    reason: "the CLI worker has no resumable slot",
+                    when: ReleaseWhen::WorkerGone,
+                })
             }
             SessionCheck::Idle | SessionCheck::WaitingForVerb => {
                 let ticket = holding?;
@@ -234,9 +237,15 @@ impl HeadlessDispatch {
                         } else {
                             "the session stayed idle after a reminder"
                         };
-                        let mut due = DueRelease::new(session, ticket, reason);
-                        due.stuck.clone_from(&stall.stuck);
-                        Some(due)
+                        Some(DueRelease {
+                            session: session.clone(),
+                            ticket,
+                            reason,
+                            when: stall
+                                .stuck
+                                .clone()
+                                .map_or(ReleaseWhen::Idle, ReleaseWhen::Stuck),
+                        })
                     }
                     Some(_) => None,
                 }
@@ -247,28 +256,33 @@ impl HeadlessDispatch {
     /// Gives a ticket back, and returns the outcome for the daemon log.
     pub(super) fn release(&self, ctx: &Context, pool: &dyn CliPool, due: &DueRelease) -> String {
         let (session, ticket, reason) = (&due.session, &due.ticket, due.reason);
-        let detail = due.stuck.as_ref().map(|stuck| {
+        let detail = if let ReleaseWhen::Stuck(stuck) = &due.when {
             let handle = stuck
                 .handle
                 .as_ref()
                 .map_or_else(String::new, |handle| format!(" (handle {handle})"));
-            format!(
+            Some(format!(
                 "{reason} on machine {}: {}{handle}",
                 ctx.machine, stuck.what
-            )
-        });
+            ))
+        } else {
+            None
+        };
         let reason = detail.as_deref().unwrap_or(reason);
-        let released = match &due.stuck {
-            Some(stuck) => self.host.release_if(session, ticket, reason, &|| match pool
-                .check(session)
-            {
-                SessionCheck::Running => false,
-                SessionCheck::Gone => true,
-                SessionCheck::Idle | SessionCheck::WaitingForVerb => {
-                    self.same_stuck(session, stuck, ctx.clock.now())
-                }
+        let released = match &due.when {
+            ReleaseWhen::WorkerGone => self.host.recover_claim(session, ticket, reason, &|| {
+                pool.check(session) == SessionCheck::Gone && !self.host.ending_ticket(session)
             }),
-            None => self
+            ReleaseWhen::Stuck(stuck) => {
+                self.host
+                    .release_if(session, ticket, reason, &|| match pool.check(session) {
+                        SessionCheck::Running | SessionCheck::Gone => false,
+                        SessionCheck::Idle | SessionCheck::WaitingForVerb => {
+                            self.same_stuck(session, stuck, ctx.clock.now())
+                        }
+                    })
+            }
+            ReleaseWhen::Idle => self
                 .host
                 .release(session, ticket, reason, ReleaseCause::TakenBack)
                 .map(|()| true),
@@ -278,7 +292,7 @@ impl HeadlessDispatch {
                 self.note_released(session, ticket);
                 format!("released {ticket} from {session}: {reason}")
             }
-            Ok(false) => format!("kept {ticket} with {session}: its command stall cleared"),
+            Ok(false) => format!("kept {ticket} with {session}: the release conditions changed"),
             Err(error) => format!("could not release {ticket} from {session}: {error}"),
         }
     }
@@ -294,6 +308,12 @@ impl HeadlessDispatch {
             .cloned()
             .collect();
         for session in sessions {
+            // After a restart the handle can be live without a current client command.
+            // Check the slot when that handle settles, even if the worker already disappeared.
+            if self.host.ending_ticket(&session) {
+                state.waiting.entry(session).or_insert(now);
+                continue;
+            }
             if let Some(stuck) = self.stuck(&session, now) {
                 Self::watch_stuck(state, &session, stuck, now);
                 continue;

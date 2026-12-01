@@ -25,6 +25,7 @@ mod activity;
 mod base;
 mod brief;
 mod finish;
+pub use finish::{CloseVerb, ReleaseVerb};
 pub(crate) mod off_checks;
 mod parse;
 mod watch;
@@ -104,6 +105,7 @@ pub struct ReleaseRequest {
     pub saved: Saved,
     /// Why the ticket is given back, which decides whether the hub counts the release.
     pub cause: ReleaseCause,
+    pub recovery: Option<ignite_core::protocol::hub::ClaimRecovery>,
 }
 
 /// The hub's hand-off routes as this module needs them.
@@ -176,6 +178,14 @@ pub trait TreeDesk: Send + Sync {
     /// Commits whatever the tree holds as one commit marked as saved at release and pushes it
     /// as the ticket's saved work (`repository.saved`). A failed push is an error and leaves the tree as it was.
     fn save(&self, tree: &TreeId, ticket: &TicketId) -> Result<Saved>;
+    /// Saves only while the claim is still recoverable and the remote ref has not moved.
+    fn save_for_recovery(
+        &self,
+        tree: &TreeId,
+        ticket: &TicketId,
+        session: &SessionId,
+        still_orphaned: &dyn Fn() -> Result<bool>,
+    ) -> Result<Option<Saved>>;
     /// Ends the tree's processes, resets it to a clean checkout and frees it. `caller` is the
     /// `ignite` client asking, whose process is spared so that it can print the reply.
     fn reset(&self, tree: &TreeId, caller: Option<u32>) -> Result<()>;
@@ -775,31 +785,5 @@ impl Verb for BriefVerb {
             Ok(held) => self.0.brief_reply(&held, &ctx.config.repository.staging),
             Err(reply) => reply,
         }
-    }
-}
-
-/// `ignite release`: saves the tree's work, gives the ticket back and frees its tree.
-pub struct ReleaseVerb(pub Arc<Claims>);
-
-impl Verb for ReleaseVerb {
-    fn name(&self) -> &'static str {
-        "release"
-    }
-
-    fn run(&self, ctx: &Context, req: &Request) -> Reply {
-        self.0.release(ctx, req)
-    }
-}
-
-/// `ignite close`: closes a ticket that needs no landing and frees its tree.
-pub struct CloseVerb(pub Arc<Claims>);
-
-impl Verb for CloseVerb {
-    fn name(&self) -> &'static str {
-        "close"
-    }
-
-    fn run(&self, ctx: &Context, req: &Request) -> Reply {
-        self.0.close(ctx, req)
     }
 }

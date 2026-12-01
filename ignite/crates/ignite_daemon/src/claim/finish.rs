@@ -9,9 +9,11 @@
 //! that never tries. Until it did, a reopened regression stayed held by its old tree, and every
 //! other worker's `ignite start` of it was refused as held by another session.
 
+use std::sync::Arc;
+
 use ignite_core::ids::{SessionId, TicketId, TreeId};
 use ignite_core::protocol::client::{Reply, Request};
-use ignite_core::protocol::hub::ReleaseCause;
+use ignite_core::protocol::hub::{ClaimRecovery, ReleaseCause};
 use ignite_core::protocol::returning::awaits_return;
 use ignite_core::protocol::tickets::Status;
 use ignite_core::traits::{Error, Result};
@@ -19,7 +21,7 @@ use ignite_store::local::{shown, trees as tree_rows};
 
 use super::parse::{failure, parse_close, parse_release};
 use super::{Claims, Held, ReleaseRequest, Saved, brief, lock, off_checks};
-use crate::server::Context;
+use crate::server::{Context, Verb};
 
 /// What a release gave back.
 pub(super) struct Given {
@@ -117,6 +119,7 @@ impl Claims {
             needs: None,
             saved: Saved::default(),
             cause,
+            recovery: None,
         };
         let given = self.give_back(&held, release, None)?;
         if let Some(error) = given.reset {
@@ -138,19 +141,6 @@ impl Claims {
         cause: ReleaseCause,
     ) -> Result<ReleaseRequest> {
         let saved = self.trees.save(&held.tree, &held.ticket)?;
-        let row = tree_rows::get(&lock(&self.db), held.tree.as_str())
-            .map_err(|e| Error::Io(e.to_string()))?;
-        let cause = if cause != ReleaseCause::AwaitTip
-            && row.is_some_and(|row| {
-                row.landing_refused_by_freeze
-                    && row.state == tree_rows::State::Leased.as_str()
-                    && row.ticket.as_deref() == Some(held.ticket.as_str())
-                    && row.session.as_deref() == Some(held.session.as_str())
-            }) {
-            ReleaseCause::LandingFreeze
-        } else {
-            cause
-        };
         Ok(ReleaseRequest {
             ticket: held.ticket.clone(),
             machine: ctx.machine.clone(),
@@ -158,8 +148,95 @@ impl Claims {
             note: note(&saved),
             needs,
             saved,
-            cause,
+            cause: self.release_cause(held, cause)?,
+            recovery: None,
         })
+    }
+
+    fn release_cause(&self, held: &Held, cause: ReleaseCause) -> Result<ReleaseCause> {
+        let row = tree_rows::get(&lock(&self.db), held.tree.as_str())
+            .map_err(|e| Error::Io(e.to_string()))?;
+        let refused = row.is_some_and(|row| {
+            row.landing_refused_by_freeze
+                && row.state == tree_rows::State::Leased.as_str()
+                && row.ticket.as_deref() == Some(held.ticket.as_str())
+                && row.session.as_deref() == Some(held.session.as_str())
+        });
+        Ok(if refused && cause != ReleaseCause::AwaitTip {
+            ReleaseCause::LandingFreeze
+        } else {
+            cause
+        })
+    }
+
+    /// Returns an absent worker's claim after saving its tree. The local supervisor and
+    /// handle checks apply only to a lease held here. The hub compares the ticket version
+    /// in the release transaction so a later claim, even by the same session, stays held.
+    pub(crate) fn recover_session(
+        &self,
+        ctx: &Context,
+        session: &SessionId,
+        ticket: &TicketId,
+        reason: &str,
+        still_orphaned: &dyn Fn() -> bool,
+    ) -> Result<bool> {
+        let held = lock(&self.state)
+            .held
+            .values()
+            .find(|held| &held.session == session && &held.ticket == ticket)
+            .cloned();
+        let Some(held) = held.filter(|_| still_orphaned()) else {
+            return Ok(false);
+        };
+        if super::is_placeholder(ticket) {
+            return self.release_session_if(
+                ctx,
+                session,
+                ticket,
+                reason,
+                ReleaseCause::WorkerGone,
+                still_orphaned,
+            );
+        }
+        let current = self.desk.detail(ticket)?.ticket;
+        if current.status != Status::InProgress
+            || current.assignee.as_deref() != Some(session.as_str())
+            || current.machine.as_ref() != Some(&ctx.machine)
+            || current.tree.as_ref() != Some(&held.tree)
+        {
+            return Ok(false);
+        }
+        let Some(saved) = self
+            .trees
+            .save_for_recovery(&held.tree, ticket, session, &|| {
+                Ok(still_orphaned() && self.desk.detail(ticket)?.ticket.version == current.version)
+            })?
+        else {
+            return Ok(false);
+        };
+        if !still_orphaned() {
+            return Ok(false);
+        }
+        self.desk.release(&ReleaseRequest {
+            ticket: ticket.clone(),
+            machine: ctx.machine.clone(),
+            session: session.clone(),
+            note: format!("{reason} Its work is saved as {}.", saved.branch),
+            needs: None,
+            saved,
+            cause: self.release_cause(&held, ReleaseCause::WorkerGone)?,
+            recovery: Some(ClaimRecovery {
+                tree: held.tree.clone(),
+                version: current.version,
+            }),
+        })?;
+        if let Some(error) = self.free(&held, None) {
+            eprintln!(
+                "ignite: recovered {ticket}, but {} not reset: {error}",
+                held.tree
+            );
+        }
+        Ok(true)
     }
 
     /// Returns the lease at the hub, then frees the tree. A refusal that proves the hub
@@ -385,5 +462,31 @@ impl Claims {
                 self.forget_activity(&tree);
             }
         }
+    }
+}
+
+/// `ignite release`: saves the tree's work, gives the ticket back and frees its tree.
+pub struct ReleaseVerb(pub Arc<Claims>);
+
+impl Verb for ReleaseVerb {
+    fn name(&self) -> &'static str {
+        "release"
+    }
+
+    fn run(&self, ctx: &Context, req: &Request) -> Reply {
+        self.0.release(ctx, req)
+    }
+}
+
+/// `ignite close`: closes a ticket that needs no landing and frees its tree.
+pub struct CloseVerb(pub Arc<Claims>);
+
+impl Verb for CloseVerb {
+    fn name(&self) -> &'static str {
+        "close"
+    }
+
+    fn run(&self, ctx: &Context, req: &Request) -> Reply {
+        self.0.close(ctx, req)
     }
 }

@@ -12,9 +12,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use ignite_core::ids::Commit;
 use ignite_core::refname;
-use ignite_core::traits::{Error, Result};
+use ignite_core::traits::{Error, Push, Result};
 
-use crate::cmd;
+use crate::{cmd, push};
 
 /// Gives each temporary index in this process a distinct name.
 static NEXT_INDEX: AtomicU64 = AtomicU64::new(0);
@@ -38,13 +38,8 @@ pub struct Saved {
 /// earlier session may have rewritten it. A push the remote refuses is [`Error::Conflict`]; a
 /// remote that cannot be reached is [`Error::Unreachable`].
 pub fn save(tree: &Path, remote: &str, branch: &str, message: &str) -> Result<Saved> {
-    let head = cmd::commit(&cmd::run(tree, ["rev-parse", "--verify", "HEAD^{commit}"])?)?;
-    let uncommitted = uncommitted(tree)?;
-    let commit = if uncommitted.is_empty() {
-        head
-    } else {
-        commit_working_tree(tree, &head, message)?
-    };
+    let saved = snapshot(tree, branch, message)?;
+    let commit = &saved.commit;
     let target = refname::remote_ref(branch);
     let refspec = format!("+{commit}:{target}");
     let mut push = cmd::git(tree, ["push", "--porcelain", remote, &refspec]);
@@ -61,13 +56,46 @@ pub fn save(tree: &Path, remote: &str, branch: &str, message: &str) -> Result<Sa
             "the remote refused {branch}: {}",
             line.split('\t').nth(2).unwrap_or(line)
         ))),
-        Some(_) if out.status.success() => Ok(Saved {
-            commit,
-            branch: branch.to_owned(),
-            uncommitted,
-        }),
+        Some(_) if out.status.success() => Ok(saved),
         _ => Err(Error::Unreachable(cmd::failure(&push, &out))),
     }
+}
+
+/// Saves against the remote ref the caller observed. With no observed ref, the push can
+/// only create it. The caller rechecks the claim after the snapshot and before the push.
+pub fn save_if(
+    tree: &Path,
+    remote: &str,
+    branch: &str,
+    message: &str,
+    expected: Option<&Commit>,
+    ready: &dyn Fn() -> Result<bool>,
+) -> Result<Option<Saved>> {
+    let saved = snapshot(tree, branch, message)?;
+    if !ready()? {
+        return Ok(None);
+    }
+    match push::replace_observed(tree, remote, &saved.commit, branch, expected)? {
+        Push::Pushed { .. } => Ok(Some(saved)),
+        Push::Rejected { reason } => Err(Error::Conflict(format!(
+            "the saved branch {branch} changed during recovery: {reason}"
+        ))),
+    }
+}
+
+fn snapshot(tree: &Path, branch: &str, message: &str) -> Result<Saved> {
+    let head = cmd::commit(&cmd::run(tree, ["rev-parse", "--verify", "HEAD^{commit}"])?)?;
+    let uncommitted = uncommitted(tree)?;
+    let commit = if uncommitted.is_empty() {
+        head
+    } else {
+        commit_working_tree(tree, &head, message)?
+    };
+    Ok(Saved {
+        commit,
+        branch: branch.to_owned(),
+        uncommitted,
+    })
 }
 
 /// The paths `git status` lists, untracked files included and ignored ones left out.

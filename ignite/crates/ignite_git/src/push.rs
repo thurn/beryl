@@ -33,6 +33,18 @@ pub fn replace(
     branch: &str,
     expected: &Commit,
 ) -> Result<Push> {
+    replace_observed(tree, remote, commit, branch, Some(expected))
+}
+
+/// Like [`replace`], with no expected commit meaning the remote ref must be absent.
+pub(crate) fn replace_observed(
+    tree: &Path,
+    remote: &str,
+    commit: &Commit,
+    branch: &str,
+    expected: Option<&Commit>,
+) -> Result<Push> {
+    let expected = expected.map_or("", Commit::as_str);
     push_with(tree, remote, commit, branch, Some(expected))
 }
 
@@ -41,7 +53,7 @@ fn push_with(
     remote: &str,
     commit: &Commit,
     branch: &str,
-    expected: Option<&Commit>,
+    expected: Option<&str>,
 ) -> Result<Push> {
     let target = refname::remote_ref(branch);
     let refspec = format!("{commit}:{target}");

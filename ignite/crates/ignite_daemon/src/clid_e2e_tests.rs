@@ -104,6 +104,8 @@ struct E2eHost {
 }
 
 struct Gate {
+    verb: &'static str,
+    activity_visible: bool,
     session: SessionId,
     handle: Handle,
     started: Timestamp,
@@ -134,15 +136,15 @@ impl Host for E2eHost {
     fn command(&self, _session: &SessionId) -> Option<SessionCommand> {
         None
     }
-    fn quiet_since(&self, _session: &SessionId) -> Option<Timestamp> {
-        None
+    fn quiet_since(&self, session: &SessionId) -> Option<Timestamp> {
+        lock(&self.claims).as_ref()?.claims.quiet_since(session)
     }
     fn running_verbs(&self, session: &SessionId) -> Vec<RunningVerb> {
         lock(&self.gate)
             .iter()
-            .filter(|gate| &gate.session == session)
+            .filter(|gate| gate.activity_visible && &gate.session == session)
             .map(|gate| RunningVerb {
-                verb: "check".to_owned(),
+                verb: gate.verb.to_owned(),
                 ticket: None,
                 handle: Some(gate.handle.clone()),
                 started: gate.started,
@@ -152,6 +154,12 @@ impl Host for E2eHost {
                 declared_s: None,
             })
             .collect()
+    }
+    fn ending_ticket(&self, session: &SessionId) -> bool {
+        lock(&self.gate).as_ref().is_some_and(|gate| {
+            gate.handles
+                .running_for(session, crate::dispatchd::TICKET_ENDING_VERBS)
+        })
     }
     fn verb_finished(&self, handle: &Handle) -> bool {
         lock(&self.gate)
@@ -177,6 +185,26 @@ impl Host for E2eHost {
         lock(&self.releases).push((cause, reason.to_owned()));
         Ok(())
     }
+    fn recover_claim(
+        &self,
+        session: &SessionId,
+        ticket: &TicketId,
+        reason: &str,
+        still_orphaned: &dyn Fn() -> bool,
+    ) -> Result<bool> {
+        let claims = lock(&self.claims);
+        let world = claims.as_ref().expect("recovery uses a claimed tree");
+        if !world
+            .claims
+            .recover_session(&world.ctx, session, ticket, reason, still_orphaned)?
+        {
+            return Ok(false);
+        }
+        lock(&self.holders).remove(session);
+        lock(&self.releases).push((ReleaseCause::WorkerGone, reason.to_owned()));
+        Ok(true)
+    }
+
     fn release_if(
         &self,
         session: &SessionId,

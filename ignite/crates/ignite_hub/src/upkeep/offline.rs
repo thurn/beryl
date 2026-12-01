@@ -35,8 +35,10 @@ const ACTOR: &str = super::filing::UPKEEP.actor;
 
 /// Releases the claims of machines silent for [`OFFLINE_SECONDS`]. Returns the tickets released.
 pub fn release_claims(conn: &mut Connection, now: Timestamp) -> Result<Vec<String>> {
+    // Keep the heartbeat and claim generation we read current until the releases commit.
+    let mut tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let held = {
-        let mut select = conn.prepare(
+        let mut select = tx.prepare(
             "SELECT t.id, t.assignee, t.tree, m.id, m.name, m.last_seen, t.session, t.provider
              FROM tickets t JOIN machines m ON m.id = t.machine
              WHERE t.status != 'closed' AND t.assignee IS NOT NULL ORDER BY t.id",
@@ -99,10 +101,8 @@ pub fn release_claims(conn: &mut Connection, now: Timestamp) -> Result<Vec<Strin
             }],
             ops,
         };
-        let mut tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         match batch::apply_in(&mut tx, &request, ACTOR, super::filing::UPKEEP.machine, now)? {
             BatchOutcome::Applied(_) => {}
-            // Someone changed the ticket since it was read; the next pass looks again.
             BatchOutcome::Conflict(_) => continue,
         }
         let cleared = ["session", "tree", "machine", "claimed_at", "provider"]
@@ -112,9 +112,9 @@ pub fn release_claims(conn: &mut Connection, now: Timestamp) -> Result<Vec<Strin
             "UPDATE workers SET ticket = NULL, state = 'idle' WHERE machine = ?1 AND ticket = ?2",
             rusqlite::params![machine, id],
         )?;
-        tx.commit()?;
         released.push(id);
     }
+    tx.commit()?;
     Ok(released)
 }
 

@@ -352,7 +352,7 @@ pub use cost::ResultCost;
 // tests.
 #[path = "hub_releases.rs"]
 mod releases;
-pub use releases::{Close, Release, ReleaseCause};
+pub use releases::{ClaimRecovery, Close, Release, ReleaseCause};
 
 #[path = "hub_shed.rs"]
 pub mod shed;
