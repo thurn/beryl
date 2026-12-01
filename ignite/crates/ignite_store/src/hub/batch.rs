@@ -28,7 +28,7 @@ use ignite_core::protocol::tickets::{
 use ignite_core::time::Timestamp;
 
 use crate::hub::fix_outcomes::{self, LandingFix};
-use crate::hub::{feed, findings, flaky_triage, fleet, placement_deferrals, tickets};
+use crate::hub::{feed, findings, flaky_triage, fleet, placement_deferrals, releases, tickets};
 use crate::{Result, StoreError};
 
 mod ancestors;
@@ -724,6 +724,8 @@ impl<'a> Run<'a> {
             // Whoever closes the ticket, an improvement's finding for it is then closed too.
             let id = before.id.as_str();
             findings::close_ticket(self.conn, id, self.now)?;
+            // A closed justiciar ticket for a held-back ticket lets the pool take it again.
+            releases::forget_for_closed(self.conn, &before.metadata)?;
             let landing = self
                 .landing
                 .filter(|(ticket, _)| *ticket == id)

@@ -4,11 +4,13 @@
 //! ticket back (`ReleaseCause::counts`), and once [`HOLD_AFTER_SESSIONS`] different sessions
 //! have released a ticket it is held back: the dispatch queue no longer offers it, and a
 //! justiciar ticket asks for the ticket to be fixed. Changing the ticket's body or acceptance,
-//! or a person releasing it again, forgets its releases ([`reset`]).
+//! or a person releasing it again, forgets its releases ([`reset`]), and so does closing the
+//! justiciar ticket ([`forget_for_closed`]).
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use rusqlite::{Connection, params};
+use serde_json::Value;
 
 use ignite_core::ids::TicketId;
 use ignite_core::protocol::hub::ReleaseCause;
@@ -18,6 +20,11 @@ use crate::Result;
 
 /// How many different sessions must have released a ticket before it is held back.
 pub const HOLD_AFTER_SESSIONS: usize = 2;
+
+/// The subject a held-back ticket's justiciar ticket is filed under, followed by `:` and the
+/// held-back ticket's ID. The hub stores it at `ignite_fault.subject` in the justiciar ticket's
+/// metadata.
+pub const RELEASED_SUBJECT: &str = "released-repeatedly";
 
 /// One counted release.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,7 +66,8 @@ impl Releases {
         self.held_back().then(|| {
             format!(
                 "released {} times by {} sessions ({}), so the pool is not offered it until its \
-                 body or acceptance changes or a person releases it again",
+                 body or acceptance changes, a person releases it again or its justiciar ticket \
+                 closes",
                 self.releases.len(),
                 self.sessions().len(),
                 self.sessions().join(", ")
@@ -107,6 +115,26 @@ pub fn of(conn: &Connection, ticket: &str) -> Result<Releases> {
 /// Forgets the releases of `ticket`, so it is offered again. Returns whether it had any.
 pub fn reset(conn: &Connection, ticket: &str) -> Result<bool> {
     Ok(conn.execute("DELETE FROM ticket_releases WHERE ticket = ?1", [ticket])? > 0)
+}
+
+/// Forgets the releases of the ticket that a justiciar ticket with `metadata` was filed about,
+/// when that justiciar ticket closes. Returns whether that ticket had any.
+///
+/// A justiciar who fixes the obstacle somewhere else, such as by landing a refactor that the
+/// held-back ticket's landing needed, changes neither the held-back ticket's body nor its
+/// acceptance. Without this, closing the justiciar ticket left the ticket held back with no open
+/// ticket asking anyone to release it.
+pub fn forget_for_closed(conn: &Connection, metadata: &BTreeMap<String, Value>) -> Result<bool> {
+    let subject = metadata
+        .get("ignite_fault")
+        .and_then(|fault| fault.get("subject"))
+        .and_then(Value::as_str)
+        .and_then(|subject| subject.strip_prefix(RELEASED_SUBJECT))
+        .and_then(|rest| rest.strip_prefix(':'));
+    match subject {
+        Some(ticket) => reset(conn, ticket),
+        None => Ok(false),
+    }
 }
 
 /// The tickets that are held back.

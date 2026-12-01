@@ -76,7 +76,8 @@ pub const MASTER_LAG_SECONDS: f64 = 2.0 * 3600.0;
 const LAG_HORIZON_SECONDS: f64 = 7.0 * 86_400.0;
 
 /// The subject of the signature [`released_repeatedly`] files under, followed by the ticket.
-pub const RELEASED_SUBJECT: &str = "released-repeatedly";
+/// Closing that justiciar ticket forgets the ticket's releases (see `releases`).
+pub use ignite_store::hub::releases::RELEASED_SUBJECT;
 
 /// The ticket fields of a justiciar ticket.
 fn fields(title: String, body: String) -> TicketFields {
@@ -656,8 +657,8 @@ pub fn released_repeatedly(
          too.\n\n{notes}Read `ignite guide justiciar`, then fix the ticket so that a worker can \
          complete it: rewrite its acceptance, split it into tickets that can each be done, remove \
          a dependency it cannot have, or label it `needs:person` with an interim path. Changing \
-         its body or acceptance, or `ignite ticket update {ticket} --release`, lets the pool take \
-         it again.",
+         its body or acceptance, `ignite ticket update {ticket} --release`, or closing this \
+         ticket lets the pool take it again.",
         releases.releases.len(),
         releases.sessions().len(),
     );

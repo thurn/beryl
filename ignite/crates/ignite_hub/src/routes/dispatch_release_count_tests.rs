@@ -267,6 +267,23 @@ fn releasing_the_ticket_again_offers_it_again() {
     assert!(shown(&mut conn, id)["held_back"].is_null());
 }
 
+/// A justiciar who fixed the obstacle elsewhere (a refactor the ticket's landing needed) and
+/// closed the justiciar ticket left the ticket held back, with no open ticket to say so.
+#[test]
+fn closing_the_justiciar_ticket_offers_the_ticket_again() {
+    let mut conn = open();
+    let id = file(&mut conn, &[("too long", &[], &[])]).remove(0);
+    let id = id.as_str();
+    work_and_release(&mut conn, id, "local_a", "first", None, at(0.0));
+    work_and_release(&mut conn, id, "local_b", "second", None, at(10.0));
+    let justiciar = justiciar_tickets(&conn).remove(0).0;
+    assert!(shown(&mut conn, id)["held_back"].is_string());
+
+    update(&mut conn, &justiciar, &json!({"status": "closed"}));
+    assert!(shown(&mut conn, id)["held_back"].is_null());
+    assert_eq!(offered(&mut conn, "local_z", at(22.0)).as_deref(), Some(id));
+}
+
 fn regression(conn: &mut Connection, check: &str, seconds: f64) -> String {
     let report = RegressionReport {
         check: check.parse().unwrap(),
