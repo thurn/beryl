@@ -2134,8 +2134,8 @@ fixed in the same session. Newest first.
   `Observation::controller_or_owner` exposes the same query to the rollout
   policy. When scoring a target in a shared zone, the policy can treat the card
   as belonging to either side. `beryl_kernel/tests/queries.rs` checks that the
-  observation reports `Seat::P1` after a claim and no player again on return
-  to the shared graveyard.
+  observation reports `Seat::P1` after a claim and no player again on return to
+  the shared graveyard.
 
 - **`without_floating` panicked on a source that can sacrifice itself for
   mana.** `beryl_session::game::playing::without_floating` asserts that every
