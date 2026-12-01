@@ -123,6 +123,7 @@ impl Display for PromptButton {
             ButtonId::Cancel => f.write_str("cancel")?,
             ButtonId::Auto => f.write_str("auto")?,
             ButtonId::PassOn => f.write_str("passOn")?,
+            ButtonId::ShowGraveyard { player } => write!(f, "graveyard{player:?}")?,
             ButtonId::Option { index } => write!(f, "{index}")?,
             ButtonId::Ability { nth } => write!(f, "ability{nth}")?,
             ButtonId::Face { face } => write!(f, "face{face}")?,

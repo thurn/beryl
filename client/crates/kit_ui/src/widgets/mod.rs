@@ -5,6 +5,7 @@
 mod button;
 pub mod card_chooser;
 mod check;
+mod dock;
 mod field;
 mod icon_button;
 pub mod icon_shadows;
@@ -22,6 +23,7 @@ mod wheel;
 
 pub use button::{button, pass_on, primary};
 pub use check::check_mark;
+pub use dock::{captioned, captioned_dock, dock_action, dock_sized, fit_dock_to_stage};
 pub use field::{FieldState, Fields, field};
 pub use icon_button::icon_button;
 pub use icons::IconId;

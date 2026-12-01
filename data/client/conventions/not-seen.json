@@ -130,10 +130,9 @@
       "shows": "card \"Wetland Sambar\" revealed"
     },
     "Cards leaving a graveyard": {
-      "recording": "animate-dead/destroyed-the-creature-is-sacrificed",
-      "at": "step:5.0.0",
-      "still": false,
-      "shows": "card \"Wetland Sambar\" battlefield.yours.creatures interactive moving"
+      "recording": "haunted-fengraf/returns-a-creature-card-from-your-graveyard-to-your-hand",
+      "at": "end",
+      "shows": "card \"Wetland Sambar\" hand.yours"
     },
     "An ability with no source on the battlefield": {
       "recording": "bloodghast/a-land-entering-returns-it-from-the-graveyard",

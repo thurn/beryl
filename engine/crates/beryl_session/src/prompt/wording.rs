@@ -46,10 +46,13 @@
 use beryl_engine::Zone;
 use beryl_engine::card::{Part, Place, Prompt, Purpose};
 
+mod chooser;
 mod holes;
 mod piles;
 mod priority;
 mod ways;
+use chooser::SUBMIT;
+pub(super) use chooser::{GRAVEYARD_AURA_TARGET, GRAVEYARD_TABS, GRAVEYARD_TARGET, SUBMIT_NONE};
 pub(crate) use holes::Holes;
 pub(crate) use piles::{end_words, pile_word};
 pub(crate) use priority::{PassLeads, pass_words};
@@ -95,17 +98,8 @@ const NONE: Wording = Wording {
     auto: "",
 };
 
-/// The button under a prompt that picks, which counts what is picked: "Submit 0"
-/// (`0VsYGs88NXA 25:33.5`, `3sEoP_s4DQE 39:01.5`), "Submit 1" (`0VsYGs88NXA 45:18.0`,
-/// `IHPV6yRaFlk 50:39.5`), "Submit 2" (`5UHzpVvUkfI 27:36.5`, `WCknTZNbraE 24:09.0`).
-const SUBMIT: &str = "Submit {picked}";
 /// The filter under "Choose One" on an opponent's hand (`3SEgIYXJgdQ 6:33.0, 8:39.0`).
 pub(super) const CHOOSE_FROM_HAND: &str = "Choose {what}.";
-
-/// That button with nothing picked, where picking nothing is an answer: "Target up to one
-/// nonland permanent you control." (`IHPV6yRaFlk 35:30.0`), "Untap up to two lands."
-/// (`gIhJjyoJ0_M 20:07.0`).
-const SUBMIT_NONE: &str = "Submit 0";
 
 /// The button under a browser that arranges: a scry (`IHPV6yRaFlk 19:58.0`), an order of
 /// triggers (`UrGalw_f35w 56:30.5`), a mulligan's cards (`0VsYGs88NXA 54:21.5`).

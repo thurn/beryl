@@ -7,6 +7,7 @@
 //! takes. A division of combat damage is a pick of the blockers that die ([`Damage`]).
 
 mod damage;
+mod graveyards;
 mod priority;
 mod untap;
 mod zone;
@@ -16,6 +17,7 @@ use beryl_engine::card::{Part, Purpose, Types};
 use beryl_engine::{Layout, SlotId as _, target_takes};
 
 use self::damage::Damage;
+use self::graveyards::Graveyards;
 use self::priority::Priority;
 use super::held::{Clicked, Run, Step, Table, Want, button, offered};
 use super::wording::{AIMED, Holes, OWN_TARGET, RETARGET_PLAYER, Wording};
@@ -121,6 +123,8 @@ pub(crate) struct Objects {
     eligible: Vec<Subject>,
     /// The cards laid out to pick from; empty when they are picked where they lie.
     tray: Vec<ObjectId>,
+    /// The active pile when targets are chosen from either player's graveyard.
+    graveyards: Option<Graveyards>,
     /// The card types of each pick in a choice that takes one card of each type.
     type_picks: Vec<(ObjectId, Types)>,
     least: u16,
@@ -180,6 +184,24 @@ fn card(slot: ObjectId) -> Subject {
 
 fn object(view: &[ObjectView], slot: ObjectId) -> Option<&ObjectView> {
     view.iter().find(|o| o.slot == slot)
+}
+
+/// Lay out targets in piles, where the table shows only the top card or no cards.
+fn target_tray(eligible: &[Subject], objects: &[ObjectView]) -> Vec<ObjectId> {
+    eligible
+        .iter()
+        .filter_map(|&on| {
+            let Subject::Object { slot } = on else {
+                return None;
+            };
+            let zone = object(objects, slot)?.zone;
+            (!matches!(
+                zone,
+                ZoneName::Battlefield | ZoneName::Stack | ZoneName::Hand
+            ))
+            .then_some(slot)
+        })
+        .collect()
 }
 
 impl Objects {
@@ -250,17 +272,12 @@ impl Objects {
         } else {
             prompt.title.clone()
         };
-        // A target in a pile is laid out to be picked: the table shows a graveyard's top card
-        // alone, and no card of an exile or a library.
-        let piled = |zone| {
-            !matches!(
-                zone,
-                ZoneName::Battlefield | ZoneName::Stack | ZoneName::Hand
-            )
-        };
-        let tray = (eligible.iter())
-            .filter_map(|&on| of(on).filter(|o| piled(o.zone)).map(|o| o.slot))
-            .collect();
+        let tray = target_tray(&eligible, objects);
+        let graveyards = (tray.len() == eligible.len())
+            .then(|| Graveyards::open(table, &tray))
+            .flatten();
+        let cancel =
+            (graveyards.is_some() && decision.cancellable).then(|| prompt.words.cancel.clone());
         let may_target = !counted
             && !retarget
             && least == 1
@@ -273,6 +290,7 @@ impl Objects {
             title,
             eligible,
             tray,
+            graveyards,
             type_picks: Vec::new(),
             least,
             most,
@@ -286,7 +304,7 @@ impl Objects {
             aimed,
             confirm: prompt.words.confirm.clone(),
             several: prompt.words.counted.clone(),
-            cancel: None,
+            cancel,
             decline: if may_target {
                 "Decline".to_owned()
             } else {
@@ -338,6 +356,7 @@ impl Objects {
             title: prompt.title.clone(),
             eligible,
             tray,
+            graveyards: None,
             type_picks: Vec::new(),
             least: if ends { 0 } else { most },
             most,
@@ -470,7 +489,12 @@ impl Objects {
     }
 
     fn pick(&mut self, on: Subject) -> Clicked {
-        if !self.eligible.contains(&on) {
+        if !self.eligible.contains(&on)
+            || self
+                .graveyards
+                .as_ref()
+                .is_some_and(|piles| !piles.shows(on))
+        {
             return Clicked::Same;
         }
         if let Some(at) = self.picked.iter().position(|&p| p == on) {
@@ -503,6 +527,12 @@ impl Objects {
     fn click(&mut self, click: Click) -> Clicked {
         match click {
             Click::On { on } => self.pick(on),
+            Click::Button {
+                button: ButtonId::ShowGraveyard { player },
+            } => self
+                .graveyards
+                .as_mut()
+                .map_or(Clicked::Same, |piles| piles.switch(player)),
             Click::Button {
                 button: ButtonId::Confirm,
             } if self.asking().is_some() || (!self.answers_by_click() && self.ready()) => {
@@ -583,18 +613,27 @@ impl Objects {
             .clone_into(&mut view.title);
         // Past the most, a click picks nothing more; with one to pick, it picks another.
         let open = self.most == 1 || self.picked.len() < usize::from(self.most);
+        let tray = self
+            .graveyards
+            .as_ref()
+            .map_or(self.tray.as_slice(), Graveyards::cards);
         let hand = view.from.is_some_and(|lies| lies.zone == ZoneName::Hand);
-        let ineligible = self
-            .tray
-            .iter()
-            .copied()
-            .filter(|&slot| hand && !self.eligible.contains(&card(slot)));
+        let ineligible = tray.iter().copied().filter(|&slot| {
+            (hand || self.graveyards.is_some()) && !self.eligible.contains(&card(slot))
+        });
         let blocked: Vec<_> = self
             .blocked_by_picks(self.matched_types())
             .chain(ineligible)
             .collect();
         view.marks = (self.eligible.iter())
             .filter_map(|&on| {
+                if self
+                    .graveyards
+                    .as_ref()
+                    .is_some_and(|piles| !piles.shows(on))
+                {
+                    return None;
+                }
                 if matches!(on, Subject::Object { slot } if blocked.contains(&slot)) {
                     return None;
                 }
@@ -616,8 +655,11 @@ impl Objects {
         } else {
             self.buttons()
         };
+        if let Some(piles) = &self.graveyards {
+            piles.show(view, self.answers_by_click());
+        }
         view.body = ShapeBody::Pick {
-            tray: self.tray.clone(),
+            tray: tray.to_vec(),
             least: self.least,
             most: self.most,
             picked: self.picked.clone(),

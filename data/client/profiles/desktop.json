@@ -296,6 +296,11 @@
       "align_x": "end",
       "align_y": "start"
     },
+    "prompt.graveyards": {
+      "inset": [0, 0, 0, 24],
+      "max_width": 160,
+      "align_y": "center"
+    },
     "prompt.bar": {
       "region": "safe_area",
       "inset": [0, 39, 87, 0],

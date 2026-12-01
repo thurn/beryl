@@ -103,6 +103,11 @@ restore the old behavior.
   while making their own choice. Both chosen cards start entering together, and
   the opponent's card joins Revealed Cards (AhTcvQ-lQQQ 29:08.5, AhTcvQ-lQQQ
   29:10.6, AhTcvQ-lQQQ 29:11.4, FGsR_FGChOU 39:03.0, 3SEgIYXJgdQ 40:44.5).
+- **A card returned from a graveyard to the battlefield.** The card flies face
+  up from its graveyard directly to its controller's row and flashes at the
+  landing. The flight takes about one sixth of a second from both seats. The
+  next card in the graveyard is exposed as the creature departs (WQiYBv23buw
+  36:03.42, SN9QFe2kM4Y 33:49.69, XYkigNjhINU 34:22.57).
 - **A card you may cast from outside your hand.** While you may cast a card from
   your graveyard (flashback, escape, or a permanent that lets you) or from exile
   (Ragavan, Elite Spellbinder, adventures, or warp), it lies at the right end of
@@ -235,6 +240,14 @@ restore the old behavior.
   over the library pile for about 0.7 s. A dark smoky dust puff with pale specks
   expands over the library pile for about 0.7 s (XQi0k3X_Zu0 17:14.0,
   3SEgIYXJgdQ 15:34.0, TbrYIs2juCw 1:01:49.0).
+- **A target in either graveyard.** Each graveyard tab shows the cards in its
+  pile and marks the eligible targets. Picks stay selected when the other tab is
+  shown. On portrait phones, the tabs sit below the fan, beside the stack.
+  Choose One opens on Opponent Graveyard over the shaded table. The two tabs sit
+  to the left of the fan, with the open tab filled. Every card of that graveyard
+  can be read and legal targets have an outline. A click on the one target
+  closes the chooser and an arrow connects the stack entry to its graveyard
+  (WQiYBv23buw 35:54.3, WQiYBv23buw 35:55.5, 2VW6ZzmS8U4 6:13.7).
 - **A Vehicle.** A Vehicle on the battlefield uses the noncreature row while it
   is not a creature. The battlefield power and toughness plaque appears as it
   joins the creature row and disappears as it returns. An attack chevron
@@ -896,10 +909,10 @@ recordings do not show them.
   their hand; the rest are never seen to move (Arena's Stock Up, 3sEoP_s4DQE
   46:04.0, 0VsYGs88NXA 1:13:06.3, WCknTZNbraE 1:22:28.2). Your own look's cards
   put back are not filmed (by-ubgt, by-o5fn).
-- **Cards leaving a graveyard.** A card returned to the battlefield or to your
-  hand flies there from its pile; one returned to the opponent's hand swings up
-  to a readable apex beside the stack before gliding to their hand (jD7VqaT8VC8
-  46:23.2). Returning to the battlefield or to your own hand is not seen.
+- **Cards leaving a graveyard.** A card returned to your hand flies there from
+  its pile. That return is not seen in the recordings. A card returned to the
+  opponent's hand swings up to a readable apex beside the stack before gliding
+  to their hand (jD7VqaT8VC8 46:23.2).
 - **Cards moving to and from the shared piles.** A card drawn, milled, put back
   or looked at in a shared-deck game uses the `fly` and `lift` motions a
   per-player game uses, starting or ending at the shared pile. A draw rises off

@@ -43,6 +43,7 @@ mod fuzz;
 mod game_over;
 mod game_structure;
 mod games_ledger;
+mod graveyard_tabs;
 mod hidden_picks;
 mod mana_prompts;
 mod modes;

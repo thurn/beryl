@@ -31,7 +31,7 @@ pub struct Inputs<'a> {
 #[derive(PartialEq)]
 pub struct ViewKey {
     window: Window,
-    slots: [Option<Rect>; 13],
+    slots: [Option<Rect>; 14],
     floating: Option<FloatingPrompt>,
     show_phase: bool,
     target_points: f32,
@@ -87,6 +87,7 @@ impl ViewKey {
                     SlotName::PromptBar,
                     SlotName::PromptBrowser,
                     SlotName::PromptDock,
+                    SlotName::PromptGraveyards,
                     SlotName::PromptStacked,
                     SlotName::PromptClearance,
                     SlotName::PromptAsked,

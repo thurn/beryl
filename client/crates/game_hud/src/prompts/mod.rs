@@ -196,14 +196,14 @@ pub fn ways(prompt: &PromptView) -> impl Iterator<Item = &PromptButton> {
     })
 }
 
-/// The buttons of `prompt` that belong in the prompt bar: everything except `ways` (which stand
-/// over the table) and the regular "Mulligan" button when a "Free Mulligan" is offered (a regular
-/// mulligan while a free one is on offer is never better).
+/// The buttons of `prompt` that belong in the action dock. Ways and graveyard tabs have their
+/// own controls. A regular "Mulligan" is hidden when "Free Mulligan" is offered.
 pub fn bar_buttons(prompt: &PromptView) -> impl Iterator<Item = &PromptButton> {
     let has_free_mulligan = prompt.is(Purpose::Mulligan)
         && (prompt.buttons.iter()).any(|button| button.label == "Free Mulligan");
     (prompt.buttons.iter())
         .filter(|button| !ways(prompt).any(|way| way.id == button.id))
+        .filter(|button| !matches!(button.id, ButtonId::ShowGraveyard { .. }))
         .filter(move |button| !(has_free_mulligan && button.label == "Mulligan"))
 }
 

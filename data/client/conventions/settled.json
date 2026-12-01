@@ -206,6 +206,17 @@
       "at": "end",
       "shows": "region \"{B}3 {C}1\""
     },
+    "A target in either graveyard": {
+      "recording": "reanimate/targets-a-creature-in-your-graveyard-0",
+      "at": "end",
+      "shows": "button \"Opponent Graveyard\""
+    },
+    "A card returned from a graveyard to the battlefield": {
+      "recording": "animate-dead/destroyed-the-creature-is-sacrificed",
+      "at": "step:5.0.0",
+      "still": false,
+      "shows": "card \"Wetland Sambar\" battlefield.yours.creatures interactive moving"
+    },
     "Mana into what it pays for": {
       "recording": "tokens",
       "at": "step:3.0.2",

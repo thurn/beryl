@@ -149,6 +149,7 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
                 Some("library to battlefield")
             }
             (ZoneName::Library, ZoneName::Battlefield) => Some("opponent library to battlefield"),
+            (ZoneName::Graveyard, ZoneName::Battlefield) => Some("graveyard to battlefield"),
             (ZoneName::Graveyard, ZoneName::Hand)
                 if object.owner == Side::Opponent && object.name.is_some() =>
             {

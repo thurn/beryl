@@ -119,6 +119,7 @@ impl Objects {
             title: prompt.title.clone(),
             eligible: takes.iter().copied().map(card).collect(),
             tray,
+            graveyards: None,
             type_picks,
             least: if ends || opens == Opens::Whether {
                 0

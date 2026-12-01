@@ -39,8 +39,8 @@ pub struct PromptView {
     /// The objects the question is about, in candidate order: what a yes then picks among,
     /// the creatures being aimed, the cards a yes or no or a mode asks about.
     pub about: Vec<ObjectId>,
-    /// Whose cards the prompt is among and the zone they lie in: those of the first of
-    /// `about`, or else of the first object the decision offers. None where it has neither.
+    /// Whose pile is in the tray for a prompt with pile buttons. Otherwise, whose cards the
+    /// prompt is among and where they lie, taken from `about` or the first offered object.
     pub from: Option<Lies>,
     /// The mark on each card, ability and player that has one, at most one each, in no
     /// order.
@@ -224,6 +224,8 @@ pub enum ButtonId {
     Auto,
     /// Passes priority on to the viewer's next stop in a later step.
     PassOn,
+    /// Shows this player's graveyard in the chooser and keeps the targets already picked.
+    ShowGraveyard { player: Side },
     /// One of the answers a mode, a yes or no or a number offers as buttons: a candidate of
     /// the open decision, by index.
     Option { index: u16 },

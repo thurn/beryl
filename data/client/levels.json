@@ -68,8 +68,8 @@
   "cap_lines": 12000,
   "cap_allowances": {
     "game_hud": {
-      "lines": 14268,
-      "reason": "The HUD owns the game inputs and placement for player counters, floating mana, protection, the mana wheel, and the surveil heading. The wheel geometry and card chooser widgets live in kit_ui. Moving more prompt behavior would require separating HudIn, click routing, and profile placement. Counted conditions use the card inspector's layout. The HUD also places the companion line and builds its inspector and payment action. The paw artwork lives in game_art. The companion inspector reads HudIn for the current view, decision and layout profile."
+      "lines": 14260,
+      "reason": "The desktop dock layout, mana wheel geometry and card chooser widgets live in kit_ui. The graveyard tabs, mana wheel and surveil controls share HudIn, prompt action routing and profile placement. Counted conditions use the card inspector's layout, and player counters and protection share the life display and inspector. The HUD places the companion line and builds its inspector and payment action from the current view, decision and layout profile. The paw artwork lives in game_art."
     },
     "game_play": {
       "lines": 13772,
@@ -89,7 +89,7 @@
     "beryl_assets": 8,
     "beryl_inspect": 2,
     "beryl_render": 1,
-    "game_hud": 65,
+    "game_hud": 64,
     "game_manual": 55,
     "game_play": 35,
     "game_probe": 4,

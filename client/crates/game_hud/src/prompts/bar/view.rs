@@ -7,20 +7,18 @@ use kit_base::data::profiles::SlotName;
 use beryl_protocol::prompt::{ButtonId, PromptButton, PromptView, Purpose, ShapeBody};
 use glam::Vec2;
 
-use super::question::{bar_column, fit_question_dock, question_title};
-use super::{Message, acting_for, opponent_acts, title};
+use super::question::{bar_column, question_title};
+use super::{Message, acting_for, dock_sized, opponent_acts, title};
 use crate::hud::HudIn;
 use crate::hud::phase::{clear_of_shared_piles, phase_box};
 use crate::hud::placement_scene::{Group, PlacementScene, inset, rect};
 use crate::prompts::{bar_buttons, covers_table, holds_up};
 use kit_base::data::profiles::{FloatingPrompt, Piece};
 use kit_base::geometry::Rect;
-use kit_base::tokens::{color, shadow, size, space, type_style};
+use kit_base::tokens::{shadow, size, type_style};
 use kit_scene::NodeQuery;
 use kit_text::text::TypeStyle;
-use kit_ui::element::{
-    Align, Anchor, Element, LayerDepth, Position, TextAlign, column, holder, row, text,
-};
+use kit_ui::element::{Align, Anchor, Element, LayerDepth, TextAlign, column, holder, row, text};
 use kit_ui::widgets::{self, button, icon_button, icons};
 
 mod modes;
@@ -135,7 +133,7 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
             )
         }));
     if fitted_dock {
-        return fit_question_dock(dock, input.profile);
+        return widgets::fit_dock_to_stage(dock, input.profile.fitted_stage());
     }
     dock
 }
@@ -155,80 +153,14 @@ pub(super) fn subtitle(prompt: &PromptView, size: f32) -> Option<Element> {
     })
 }
 
-/// The desktop's action dock, as the web's `.dock` in `ui/src/screens/styles/controls.css`
-/// lays it out in the window's bottom right corner (`layout::DOCK_RIGHT` and `DOCK_BOTTOM`): a
-/// column of buttons of one width, at least a turn button's (`--button-width`), with what the
-/// prompt asks over them and the turn button at the foot. It draws no panel of its own, as the
-/// web's dock draws none.
-pub fn captioned_dock() -> Element {
-    column()
-        .name("prompt")
-        .gap(space::M)
-        .align_items(Align::Stretch)
-        .min_width(size::BUTTON_WIDTH)
-        .max_width(size::DOCK_MAX_WIDTH)
-        .background([0; 4])
-        .border(([0; 4], 0.0))
-}
-
-/// `element`, a button of the dock, as wide as the dock (`.dock .button`: `min-width: 0;
-/// width: 100%`).
-pub fn dock_sized(mut element: Element) -> Element {
-    element.style.min_width = Some(0.0);
-    element.align_self(Align::Stretch)
-}
-
-/// The turn button `pressed` at the dock's foot, as the web's `.turn-action` stands it: the
-/// round button that passes on, `pass_on`, to its left, and what it says under its label,
-/// `caption`, centred under it. Neither takes room in the dock's column, so the turn button
-/// stands at the same place whatever is beside or under it.
+/// Place the optional pass button at the turn action's left and its caption below.
 pub fn turn_action(pressed: Element, pass_on: Option<&PromptButton>, caption: &str) -> Element {
-    let gap = space::M;
-    let height = size::BUTTON_HEIGHT;
     let pass_on = pass_on.map(|button_view| {
-        // `.dock .turn-action .pass-on-button`: a circle as tall as the turn button, its right
-        // edge the dock's gap left of the turn button's left edge.
-        widgets::pass_on(&button_view.label, height)
+        widgets::pass_on(&button_view.label, size::BUTTON_HEIGHT)
             .enabled(button_view.enabled)
             .on_press(Message::Button(button_view.id))
-            .position(Position::Absolute)
-            .inset([Some(0.0), None, None, Some(-(height + gap))])
     });
-    let caption = (!caption.is_empty()).then(|| {
-        text(caption)
-            .style(type_style::TURN_CAPTION)
-            .color(color::TURN_CAPTION)
-            .text_align(TextAlign::Center)
-            .position(Position::Absolute)
-            .inset([Some(height + size::TURN_CAPTION_GAP), None, None, None])
-    });
-    column()
-        .name("turn action")
-        .align_items(Align::Center)
-        .child(pressed)
-        .children(pass_on)
-        .children(caption)
-}
-
-/// The primary button `pressed` with what it says under its label, `caption`, beneath it, as
-/// the web's `.turn-action` stands a `.turn-caption` under the turn button: where a pass leads
-/// ("Next" over "To Combat"), or the value an X is set to ("Pay" over "X = 1"). A button with
-/// no caption stands alone.
-pub fn captioned(pressed: Element, caption: &str) -> Element {
-    if caption.is_empty() {
-        return pressed;
-    }
-    column()
-        .name("turn action")
-        .gap(space::S)
-        .align_items(Align::Center)
-        .child(pressed)
-        .child(
-            text(caption)
-                .style(type_style::TURN_CAPTION)
-                .color(color::TURN_CAPTION)
-                .text_align(TextAlign::Center),
-        )
+    widgets::dock_action(pressed, pass_on, caption)
 }
 
 /// The prompt bar on the phone layout, as the web interface's `PhonePromptDock` and

@@ -9,8 +9,8 @@ use beryl_protocol::protocol::{Side, ZoneName};
 use beryl_protocol::script::Subject;
 use glam::{Vec2, Vec3};
 
-use super::Message;
-use super::view::{Controls, captioned_dock, dock_sized, subtitle, turn_action};
+use super::view::{Controls, subtitle, turn_action};
+use super::{Message, captioned_dock, dock_sized};
 use crate::hud::HudIn;
 use crate::prompts::bar_buttons;
 use game_table::profiles::Profile;

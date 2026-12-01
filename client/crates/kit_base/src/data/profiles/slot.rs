@@ -41,6 +41,7 @@ pub enum SlotName {
     PromptCatalog,
     PromptClearance,
     PromptDock,
+    PromptGraveyards,
     PromptStacked,
     PromptWays,
     PromptWheel,
@@ -55,7 +56,7 @@ pub enum SlotName {
 
 impl SlotName {
     /// Every slot name, in the order of their spellings.
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 43] = [
         Self::BugHint,
         Self::BugSheet,
         Self::BugTools,
@@ -88,6 +89,7 @@ impl SlotName {
         Self::PromptCatalog,
         Self::PromptClearance,
         Self::PromptDock,
+        Self::PromptGraveyards,
         Self::PromptStacked,
         Self::PromptWays,
         Self::PromptWheel,
@@ -136,6 +138,7 @@ impl SlotName {
             Self::PromptCatalog => "prompt.catalog",
             Self::PromptClearance => "prompt.clearance",
             Self::PromptDock => "prompt.dock",
+            Self::PromptGraveyards => "prompt.graveyards",
             Self::PromptStacked => "prompt.stacked",
             Self::PromptWays => "prompt.ways",
             Self::PromptWheel => "prompt.wheel",

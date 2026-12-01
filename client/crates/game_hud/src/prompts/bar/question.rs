@@ -1,13 +1,12 @@
 //! The desktop question dock, sized and placed in Beryl web's stage coordinates.
 
-use super::view::captioned_dock;
+use super::captioned_dock;
 use crate::hud::players::face_centre;
 use beryl_protocol::protocol::Side;
 use game_table::profiles::Profile;
-use glam::Vec2;
 use kit_base::data::profiles::{Piece, SlotName};
 use kit_base::tokens::{color, shadow, size, space, type_style};
-use kit_ui::element::{Anchor, Element, LayerDepth, TextAlign, text};
+use kit_ui::element::{Element, TextAlign, text};
 use kit_ui::layout::{DOCK_BOTTOM, DOCK_RIGHT};
 
 /// The question wraps above the standard-width dock. Long questions extend to its left.
@@ -31,23 +30,6 @@ pub(super) fn question_title(asks: &str, title_length: usize) -> Element {
         // The two wider web shadows fill the glyph atlas at Retina scale and leave
         // no room for the question, buttons and reporter text.
         .drop_shadow(shadow::QUESTION_TITLE.to_vec())
-}
-
-/// Fits the desktop dock to the same stage as the web table. Its bottom right stays put as
-/// the contents change size or wrap.
-pub(super) fn fit_question_dock(mut dock: Element, profile: Profile) -> Element {
-    dock.layer_depth = LayerDepth::AboveCards;
-    if let Some((stage, scale)) = profile.fitted_stage() {
-        let corner = Vec2::new(
-            stage.x + stage.width - DOCK_RIGHT * scale,
-            stage.y + stage.height - DOCK_BOTTOM * scale,
-        );
-        dock.anchor = Some(Anchor::Point(corner, Vec2::ONE));
-        dock.style.inset = [None; 4];
-        dock.style.scale = scale;
-        dock.style.scale_origin = Vec2::ONE;
-    }
-    dock
 }
 
 pub(super) fn bar_column(profile: Profile) -> Element {

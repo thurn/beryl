@@ -675,11 +675,57 @@
           "path": "The opposing Greaves leave the artifact row on the right, rise slightly above their starting row, cross left and drop into the left edge of the target.",
           "curve": "ease-out",
           "note": "The artifact starts moving by 42:00.56 and the left strip is exposed by 42:00.99. The creature stays tilted while the Greaves stay level."
+        },
+        {
+          "case": "graveyard to battlefield",
+          "recording": "WQiYBv23buw",
+          "time": "36:03.12",
+          "span": 0.65,
+          "crop": [
+            0,
+            385,
+            1320,
+            695
+          ],
+          "method": "filmstrip",
+          "why": "The card changes from its graveyard face to a battlefield card as it leaves, and the adjacent creature moves to make room.",
+          "command": "just video film WQiYBv23buw 36:03.12 --span 0.65 --fps 30 --cols 6 --width 515 --crop 0,385,1320,695",
+          "since": "",
+          "duration_ms": 167,
+          "delay_ms": null,
+          "stagger_ms": null,
+          "peak": null,
+          "path": "The card flies up and right from the viewer's graveyard to the viewer's creature row, face up and growing to battlefield size.",
+          "curve": "ease-out",
+          "note": "The face is still on the pile at 36:03.39 and the card is in flight at 36:03.42. It reaches the row at about 36:03.55. The adjacent creature moves left and a glow follows the landing."
+        },
+        {
+          "case": "graveyard to battlefield",
+          "recording": "SN9QFe2kM4Y",
+          "time": "33:49.57",
+          "span": 0.48,
+          "crop": [
+            1070,
+            0,
+            1260,
+            665
+          ],
+          "method": "filmstrip",
+          "why": "The next face on the graveyard and the changing battlefield card are both visible when the card leaves.",
+          "command": "just video film SN9QFe2kM4Y 33:49.57 --span 0.48 --fps 60 --cols 7 --width 440 --crop 1070,0,1260,665",
+          "since": "",
+          "duration_ms": 167,
+          "delay_ms": null,
+          "stagger_ms": null,
+          "peak": null,
+          "path": "The card glides down and left from the opponent's graveyard to the middle of their creature row. Its shadow follows across the table and a ring forms around the landing.",
+          "curve": "ease-out",
+          "note": "The card is first in flight at 33:49.69 and is in its slot by about 33:49.85. A white glow grows around the card after it arrives."
         }
       ],
       "summary": {
         "duration_ms": {
-          "median": 500,
+          "median": 480,
           "min": 130,
           "max": 1117
         },
@@ -890,6 +936,18 @@
             "curve": "ease-out"
           },
           "attachment returns to row": {
+            "duration_ms": {
+              "median": 167,
+              "min": 167,
+              "max": 167
+            },
+            "delay_ms": null,
+            "stagger_ms": null,
+            "peak": null,
+            "start": null,
+            "curve": "ease-out"
+          },
+          "graveyard to battlefield": {
             "duration_ms": {
               "median": 167,
               "min": 167,
