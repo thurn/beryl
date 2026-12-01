@@ -398,11 +398,13 @@ pub(crate) const fn wording(prompt: &Prompt, _zone: Option<Zone>) -> Wording {
         // Frog says "Exile three cards." (`9-iWvWANENU 34:25.7`); escape says
         // "Exile five other cards." (`T83EnnSBzLA 8:58.1`). A hand cost names the card's
         // color (`TbrYIs2juCw 32:00.5`, `3sEoP_s4DQE 58:07.5`, `rjPyWNcNT_Y 17:28.5`).
-        Purpose::ExileCost => if most <= 1 {
-            picks_named(Some("Exile {what}."), "Exile a card.")
-        } else {
-            picks("Exile {most:words} cards.")
-        },
+        Purpose::ExileCost => {
+            if most <= 1 {
+                picks_named(Some("Exile {what}."), "Exile a card.")
+            } else {
+                picks("Exile {most:words} cards.")
+            }
+        }
         // Composed for one other card; Arena shows escape's five other cards above.
         Purpose::ExileOtherCost => picks(if most <= 1 {
             "Exile another card."
