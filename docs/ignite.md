@@ -670,34 +670,34 @@ How the executable is installed and kept current:
   `self_update.cap_seconds` (30) from the first release it waits with, counted
   from when its build started. While a landing holds it, the limit is
   `self_update.landing_cap_seconds` (3600) instead: such a restart stops the
-  landing and runs it again from the start, and on a slow machine one gated
-  pass takes over an hour. Releases that land one after another therefore
-  cause one restart into the newest: a release that lands while another builds
-  is built as soon as that build ends, and replaces it as the one to restart
-  into. The restart also waits, up to the same cap, until the main checkout
-  holds the release: the daemon fast-forwards the checkout's integration
-  branches itself, without waiting for the 30-second fast-forward loop, and asks
-  whether the commit checked out there contains the release. The new daemon then
-  reads the `ignite.toml` that came with the release. On 2026-11-20 a release
-  that changed both `[repository]` and the daemon's code restarted every daemon
-  two seconds before its checkout was fast-forwarded, so each kept the old names
-  until a later release. A checkout with local edits cannot be fast-forwarded,
-  so the daemon restarts at the cap on the `ignite.toml` it has. A push in
-  progress holds the restart even past the cap. It never waits for running
-  commands or verb processes, which survive it. Before it restarts, the daemon
-  answers every new request, except the calls of verb processes, with a reply
-  that says it is restarting, which the client sends again, and waits up to 30
-  seconds for the verbs running on its own threads, such as a `release`. It does
-  not wait for a `start` that only waits for a free tree: the new daemon runs
-  that `start` again under its handle, and the rerun claims the tree if one was
-  leased to the session meanwhile. Daemons fetch the ref every five minutes, so
-  a fix pushed to it by hand (`git push origin <commit>:refs/ignite/release`)
-  deploys too. A landing on the machine moves the release ref from a worktree of
-  the main checkout, which updates the checkout's copy of the ref. The sender
-  loop runs a round every 10 seconds, but it reads that copy every second
-  between rounds and starts a round as soon as the ref moves, a release build
-  finishes, or a landing names a release candidate (below). Before 2026-11-19
-  each of those waited for the next round, up to 10 s.
+  landing and runs it again from the start, and on a slow machine one gated pass
+  takes over an hour. Releases that land one after another therefore cause one
+  restart into the newest: a release that lands while another builds is built as
+  soon as that build ends, and replaces it as the one to restart into. The
+  restart also waits, up to the same cap, until the main checkout holds the
+  release: the daemon fast-forwards the checkout's integration branches itself,
+  without waiting for the 30-second fast-forward loop, and asks whether the
+  commit checked out there contains the release. The new daemon then reads the
+  `ignite.toml` that came with the release. On 2026-11-20 a release that changed
+  both `[repository]` and the daemon's code restarted every daemon two seconds
+  before its checkout was fast-forwarded, so each kept the old names until a
+  later release. A checkout with local edits cannot be fast-forwarded, so the
+  daemon restarts at the cap on the `ignite.toml` it has. A push in progress
+  holds the restart even past the cap. It never waits for running commands or
+  verb processes, which survive it. Before it restarts, the daemon answers every
+  new request, except the calls of verb processes, with a reply that says it is
+  restarting, which the client sends again, and waits up to 30 seconds for the
+  verbs running on its own threads, such as a `release`. It does not wait for a
+  `start` that only waits for a free tree: the new daemon runs that `start`
+  again under its handle, and the rerun claims the tree if one was leased to the
+  session meanwhile. Daemons fetch the ref every five minutes, so a fix pushed
+  to it by hand (`git push origin <commit>:refs/ignite/release`) deploys too. A
+  landing on the machine moves the release ref from a worktree of the main
+  checkout, which updates the checkout's copy of the ref. The sender loop runs a
+  round every 10 seconds, but it reads that copy every second between rounds and
+  starts a round as soon as the ref moves, a release build finishes, or a
+  landing names a release candidate (below). Before 2026-11-19 each of those
+  waited for the next round, up to 10 s.
 - An express landing builds its release before it lands. After its rebase and
   formatting, it points the local ref `refs/ignite/release-candidate` at the
   commit it is about to check. The daemon reads the ref, and when the commit
