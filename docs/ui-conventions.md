@@ -910,7 +910,9 @@ recordings do not show them.
 - **Copies.** A permanent that is a copy shows the copied card's face with a
   "Copy" label where a token shows "Token" (the phone, which shows neither
   label, shows the copied card's scan). Its inspection panel names the card it
-  really is.
+  really is. Reflection of Kiki-Jiki copies a Goblin Shaman token. The new token
+  is drawn like the original; the dark overlay and curved arrow icon are on the
+  tapped Reflection (Jid9FrYiQSs 12:39.5).
 - **Cycling while a land play is available.** A land that can either be played
   or cycled opens "Choose One". In the recordings Triomes cycle straight to the
   stack. Whether the land could still be played is unknown (by-lzl, by-9fb).

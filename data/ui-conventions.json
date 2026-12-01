@@ -2089,7 +2089,16 @@
     {
       "kind": "not-seen",
       "name": "Copies",
-      "rule": "A permanent that is a copy shows the copied card's face with a \"Copy\" label where a token shows \"Token\" (the phone, which shows neither label, shows the copied card's scan). Its inspection panel names the card it really is."
+      "rule": "A permanent that is a copy shows the copied card's face with a \"Copy\" label where a token shows \"Token\" (the phone, which shows neither label, shows the copied card's scan). Its inspection panel names the card it really is.",
+      "arena": {
+        "does": "Reflection of Kiki-Jiki copies a Goblin Shaman token. The new token is drawn like the original; the dark overlay and curved arrow icon are on the tapped Reflection.",
+        "evidence": [
+          {
+            "recording": "Jid9FrYiQSs",
+            "time": "12:39.5"
+          }
+        ]
+      }
     },
     {
       "kind": "not-seen",
