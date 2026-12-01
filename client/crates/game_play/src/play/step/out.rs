@@ -93,7 +93,7 @@ impl StepOut<'_> {
                 slot: usize::from(slot.0),
                 at,
                 step: self.number,
-                record: RecordAt::After,
+                record: Some(RecordAt::After),
                 place: None,
             });
         }
@@ -145,7 +145,7 @@ impl StepOut<'_> {
         let (Ok(beat), Ok(index)) = (u16::try_from(beat), u16::try_from(index)) else {
             return;
         };
-        let record = RecordAt::Step { beat, index };
+        let record = Some(RecordAt::Step { beat, index });
         if let Act::Flip { object } = act {
             let slot = usize::from(object.slot.0);
             let place = place_of(slot);

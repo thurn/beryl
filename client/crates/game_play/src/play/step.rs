@@ -2,7 +2,7 @@
 //! and what a verb is given (`StepIn`, `Places`) and what it writes (`StepOut`)
 //! (docs/beryl-3d.md, "Verbs").
 
-use beryl_protocol::protocol::{ObjectId, PlayerView, ZoneName};
+use beryl_protocol::protocol::{ObjectId, PlayerView};
 use beryl_protocol::script::{Act, Step, StepTiming, Subject, Table as Played, Verb, mover_of};
 
 use super::compile::nanoseconds;
@@ -11,7 +11,6 @@ use super::record::{Cause, SegmentRecord};
 use crate::beat::Laid;
 use crate::named_curve;
 use crate::verbs::{self, Interval};
-use game_table::table::Place;
 use game_table::table::lifted::Look;
 use game_table::table::{Group, HandFits, NameIds, PileRules, Placement, Rest, Table, Zones};
 use kit_base::pose::{Curve, Pose, Segment};
@@ -19,6 +18,7 @@ use kit_space::motion::Track;
 
 mod abilities;
 mod fade;
+mod follow;
 mod hidden;
 mod out;
 mod placement;
@@ -28,9 +28,8 @@ mod settle;
 mod still;
 mod tracks;
 
-use fade::{Regrouped, regroup_fade, retarget};
 pub(crate) use hidden::restore_hidden;
-use room::{only_height, room_of};
+use room::room_of;
 use tracks::difference;
 pub(crate) use tracks::{add, numbers_of};
 
@@ -546,112 +545,6 @@ impl<'a> Motion<'a> {
         for closing in self.closing.iter().flatten().chain(&self.stack_closing) {
             let entry = &mut closes[closing.number - first];
             *entry = Some(entry.map_or(closing.end, |end| end.max(closing.end)));
-        }
-    }
-
-    /// Carries a follower to its new resting pose over the step's room interval, or moves
-    /// it at the start of the step when it appears, leaves or takes an instant change.
-    fn follow(
-        &mut self,
-        table: &Table,
-        slot: usize,
-        number: usize,
-        own: Interval,
-        (room, regroup): (Interval, Option<Interval>),
-        still: bool,
-    ) {
-        if self.show_or_hide(slot, number, own) {
-            return;
-        }
-        let before = self
-            .rests
-            .rests
-            .get(slot)
-            .and_then(Option::as_ref)
-            .map(|rest| &rest.pose);
-        let after = self.fresh.rests.get(slot).and_then(Option::as_ref);
-        let regroup = regroup.filter(|_| {
-            after.is_some_and(|rest| {
-                matches!(
-                    rest.place,
-                    Place::Card {
-                        zone: ZoneName::Hand,
-                        ..
-                    }
-                )
-            })
-        });
-        let after = after.map(|rest| &rest.pose);
-        if still && regroup.is_none() {
-            if let Some((segment, cause)) =
-                self.change(slot, (before.copied(), after.copied()), number, own)
-            {
-                self.push(slot, segment, cause);
-            }
-            return;
-        }
-        let (segment, cause) = match (before, after) {
-            (Some(&before), Some(&after)) => {
-                if still && before == after {
-                    return;
-                }
-                let room = self.slide_room(slot, own, regroup.unwrap_or(room));
-                let track = self.tracks.get_mut(slot);
-                if regroup.is_some() {
-                    match regroup_fade(track, &mut self.segments, slot, room, &before, &after) {
-                        Regrouped::No => {}
-                        Regrouped::Moved => return,
-                        Regrouped::Split(slide, rest) => {
-                            self.push(slot, slide, Cause::Slide(number));
-                            self.push(slot, rest, Cause::Slide(number));
-                            return;
-                        }
-                    }
-                }
-                let track = self.tracks.get_mut(slot);
-                if retarget(track, &mut self.segments, slot, room.from, &before, &after) {
-                    let tracks = (&mut self.tracks[..], &mut self.segments[..]);
-                    verbs::fly::reseparate_retargeted(tracks, (slot, room.from), table);
-                    self.hide_on_arrival(slot);
-                    return;
-                }
-                if self.settles(slot) {
-                    return;
-                }
-                let from = self.placed(slot, room.from).unwrap_or(before);
-                // A change in draw height alone does not count towards the beat's duration.
-                if only_height(from, after) {
-                    (
-                        verbs::instant(from, after, room.from),
-                        Cause::Change(number),
-                    )
-                } else {
-                    (verbs::slide(from, after, room), Cause::Slide(number))
-                }
-            }
-            (Some(_), None) => {
-                let from = self.pose(slot, own.from);
-                let gone = Pose {
-                    opacity: 0.0,
-                    ..from
-                };
-                (verbs::instant(from, gone, own.from), Cause::Change(number))
-            }
-            (None, Some(after)) => {
-                let unseen = Pose {
-                    opacity: 0.0,
-                    ..*after
-                };
-                (
-                    verbs::instant(unseen, *after, own.from),
-                    Cause::Change(number),
-                )
-            }
-            _ => return,
-        };
-        self.push(slot, segment, cause);
-        if matches!(cause, Cause::Slide(_)) && segment.end() > own.to {
-            self.note_closing(Some(slot), segment.end(), number);
         }
     }
 

@@ -58,14 +58,15 @@ pub enum RecordAt {
     After,
 }
 
-/// From `at` on the script's clock, the card in `slot` shows `record` and rests at `place`
-/// (keeping its previous place when `place` is `None`). Sorted by `(slot, at, step)`.
+/// From `at` on the script's clock, the card in `slot` shows `record` (keeping its previous
+/// record when `record` is `None`) and rests at `place` (keeping its previous place when
+/// `place` is `None`). Sorted by `(slot, at, step)`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Turn {
     pub slot: usize,
     pub at: u64,
     pub step: usize,
-    pub record: RecordAt,
+    pub record: Option<RecordAt>,
     pub place: Option<Place>,
 }
 
@@ -91,24 +92,18 @@ impl PileCount {
 }
 
 impl<'a> Motion<'a> {
-    /// The latest turn this script has applied to `slot` by its time.
-    pub(super) fn state(&self, slot: usize) -> Option<Turn> {
-        let end = self
-            .turns
-            .partition_point(|turn| (turn.slot, turn.at) <= (slot, self.t));
-        self.turns[..end]
-            .last()
-            .filter(|turn| turn.slot == slot)
-            .copied()
-    }
-
-    /// The latest resting place this script has applied to `slot` by its time.
-    pub(super) fn place_at(&self, slot: usize) -> Option<Place> {
+    /// The turns this script has applied to `slot` by its time, in chronological order.
+    fn turns_for(&self, slot: usize) -> &[Turn] {
         let first = self.turns.partition_point(|turn| turn.slot < slot);
         let end = self
             .turns
             .partition_point(|turn| (turn.slot, turn.at) <= (slot, self.t));
-        self.turns[first.min(end)..end]
+        &self.turns[first.min(end)..end]
+    }
+
+    /// The latest resting place this script has applied to `slot` by its time.
+    pub(super) fn place_at(&self, slot: usize) -> Option<Place> {
+        self.turns_for(slot)
             .iter()
             .rev()
             .find_map(|turn| turn.place)
@@ -152,8 +147,10 @@ impl<'a> Motion<'a> {
     /// The `ObjectView` currently shown for `slot` at this script time, if a step has set one.
     #[must_use]
     pub fn record_at(&self, slot: usize) -> Option<&'a ObjectView> {
-        let turn = self.state(slot)?;
-        self.record_for(slot, turn.record)
+        self.turns_for(slot)
+            .iter()
+            .rev()
+            .find_map(|turn| turn.record.and_then(|record| self.record_for(slot, record)))
     }
 
     /// The last two zone changes this script has begun for the card in `slot` by its time, the
