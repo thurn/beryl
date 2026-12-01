@@ -80,6 +80,7 @@ impl Wanted {
 /// client without changing it, so they are kept in cells.
 #[derive(Clone, Debug, Default)]
 pub struct AvatarGlows {
+    // Each glow reverses its fade when its desired state changes.
     turn: [Cell<Fade>; 2],
     combat: [Cell<Fade>; 2],
     decision: [Cell<Fade>; 2],
