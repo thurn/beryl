@@ -54,7 +54,8 @@ pub mod scenarios {
             ]),
         Scenario::new("Daze returning an Island when cast for its alternative cost")
             .at(2, P1, TurnStep::PrecombatMain)
-            .battlefield(P0, &[Card::Island, Card::Island])
+            .library(P0, &[Prop::Vanilla; 10])
+            .battlefield(P0, &[Card::Island, Card::Tundra])
             .hand(P0, &[Card::Daze])
             .battlefield(P1, &[Card::Plains, Card::Plains])
             .hand(P1, &[Prop::Artifact])

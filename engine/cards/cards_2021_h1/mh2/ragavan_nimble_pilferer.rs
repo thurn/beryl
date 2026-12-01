@@ -138,7 +138,7 @@ pub mod scenarios {
             .battlefield(P0, &[RAGAVAN])
             .library(P0, &[Card::Island, Card::Mountain])
             .battlefield(P1, &[Card::Island])
-            .hand(P1, &[Card::Opt])
+            .hand(P1, &[Card::Brainstorm])
             .library(P1, &[Card::PortableHole, Card::Plains])
             .actions(&[
                 advance_to(1, TurnStep::BeginningOfCombat),
