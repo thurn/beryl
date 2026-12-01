@@ -183,6 +183,13 @@
       "Master of the Hunt: {2} {G} {G} : create {+Wolves of the Hunt ,+} a 1/1 green Wolf creature token [-named Wolves of the Hunt . it has-] {+with+} \" bands with other creatures named Wolves of the Hunt . \""
     ]
   },
+  "Mishra's Bauble": {
+    "reason": "wording",
+    "note": "The renderer puts the timing clause before the draw instruction. Both wordings schedule the draw for the next turn's upkeep.",
+    "diff": [
+      "Mishra's Bauble: {T} , Sacrifice ~ : look at the top card of target player's library . [-draw a card-] at the beginning of the next turn's upkeep {+, draw a card+} ."
+    ]
+  },
   "Necrotic Ooze": {
     "reason": "wording",
     "note": "A static ability on a permanent applies only while that permanent is on the battlefield (CR 611.3b), so \"As long as ~ is on the battlefield, it has...\" and \"~ has...\" have the same effect.",
