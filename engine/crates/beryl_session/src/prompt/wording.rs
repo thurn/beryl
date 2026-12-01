@@ -227,7 +227,7 @@ const fn picks_named(named: Option<&'static str>, plain: &'static str) -> Wordin
 
 /// The words of the prompt `prompt` belongs to, whose cards lie in `zone`.
 #[allow(clippy::too_many_lines)]
-pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
+pub(crate) const fn wording(prompt: &Prompt, _zone: Option<Zone>) -> Wording {
     let Prompt {
         purpose,
         part,
@@ -395,14 +395,20 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
                 "Sacrifice {most:words} permanents."
             },
         ),
-        // From a graveyard, "Exile three other cards." (`XYkigNjhINU 29:38.0`,
-        // `krskVfn2v5Q 19:52.5`). From a hand Arena names the card's color, "Exile a blue
-        // card." (`TbrYIs2juCw 32:00.5`, `3sEoP_s4DQE 58:07.5`, `rjPyWNcNT_Y 17:28.5`).
-        Purpose::ExileCost => match (zone, most) {
-            (_, 0 | 1) => picks_named(Some("Exile {what}."), "Exile a card."),
-            (Some(Zone::Graveyard), _) => picks("Exile {most:words} other cards."),
-            _ => picks("Exile {most:words} cards."),
+        // Frog says "Exile three cards." (`9-iWvWANENU 34:25.7`); escape says
+        // "Exile five other cards." (`T83EnnSBzLA 8:58.1`). A hand cost names the card's
+        // color (`TbrYIs2juCw 32:00.5`, `3sEoP_s4DQE 58:07.5`, `rjPyWNcNT_Y 17:28.5`).
+        Purpose::ExileCost => if most <= 1 {
+            picks_named(Some("Exile {what}."), "Exile a card.")
+        } else {
+            picks("Exile {most:words} cards.")
         },
+        // Composed for one other card; Arena shows escape's five other cards above.
+        Purpose::ExileOtherCost => picks(if most <= 1 {
+            "Exile another card."
+        } else {
+            "Exile {most:words} other cards."
+        }),
         // "Assign Damage", over "Drag creatures to pre-assign damage." (`WCknTZNbraE 1:25:28.5`,
         // `krskVfn2v5Q 20:20.5`).
         Purpose::CombatDamage => Wording {

@@ -4,7 +4,9 @@
 use std::ptr;
 
 use super::{draws, draws_to_read};
-use crate::protocol::{CardType, Counter, Side, StackItem, Step as TurnStep, Why, ZoneName};
+use crate::protocol::{
+    CardType, Counter, PaidCost, Side, StackItem, Step as TurnStep, Why, ZoneName,
+};
 use crate::script::{
     Act, AffectTone, Arrow, Fact, Mark, Notice, Span, Stream, Subject, Table, Tally,
 };
@@ -112,8 +114,15 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
             _ => None,
         },
         Act::Fly {
-            from, object, why, ..
+            from,
+            object,
+            why,
+            item,
+            ..
         } => match (from, object.zone) {
+            (ZoneName::Graveyard, ZoneName::Stack) if matches!(item, Some(StackItem::Spell { paid, .. }) if paid.contains(&PaidCost::Escape)) => {
+                Some("escape")
+            }
             (ZoneName::Hand, ZoneName::Stack) => Some(if object.controller == Side::You {
                 "own spell cast"
             } else {

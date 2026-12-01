@@ -48,7 +48,7 @@ pub(super) fn battlefield(prompt: &PromptView, input: &HudIn<'_>) -> Element {
 /// The exile cost keeps its instruction across the table while its chooser is put aside
 /// (9-iWvWANENU 34:28.0). Hand and graveyard choices hide their heading and subtitle.
 fn instruction(prompt: &PromptView, input: &HudIn<'_>) -> Option<Element> {
-    if !prompt.is(Purpose::ExileCost) {
+    if !prompt.is(Purpose::ExileCost) && !prompt.is(Purpose::ExileOtherCost) {
         return None;
     }
     let area = input.profile.slot(SlotName::Phase).map_or_else(

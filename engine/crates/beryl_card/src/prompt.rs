@@ -395,6 +395,8 @@ purposes! {
     Sacrifice = "sacrifice" => Pick,
     /// A copy's target may be changed or kept (see CR 707.10c). The first option keeps it.
     Retarget = "retarget" => Pick,
+    /// Other cards to exile to pay a cost (see CR 601.2h).
+    ExileOtherCost = "exile-other-cost" => Pick,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

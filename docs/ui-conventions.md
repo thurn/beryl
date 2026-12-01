@@ -109,7 +109,8 @@ restore the old behavior.
   turn." and "May Play Until End of Turn". After Expressive Iteration, Inti sits
   at the right of the hand with dark wisps before being cast (tovCPHl-gOM
   9:07.75, tovCPHl-gOM 15:02.5, IT6nwh6HtYk 6:07.0, 3sEoP_s4DQE 35:47.5,
-  IHPV6yRaFlk 28:03.8, mO8wiR8IHXU 25:12.5, Q-Hlet3WXig 13:15.7).
+  IHPV6yRaFlk 28:03.8, mO8wiR8IHXU 25:12.5, Q-Hlet3WXig 13:15.7, T83EnnSBzLA
+  8:50.0).
 - **A Class's level.** A Class shows which levels it has reached. On the table
   its numbered badges brighten from the first level through the current one, and
   its inspector names the current level. The level changes when the level
@@ -218,8 +219,11 @@ restore the old behavior.
 - **Additional costs.** A chooser that lowers the mana to pay (Delve) opens
   before mana taps; a sacrifice cost is chosen after the lands tap (by-jqd).
   Treasure Cruise's Delve chooser opens before any land taps; Natural Order's
-  lands send their mana, then "Sacrifice a green creature." opens (5UHzpVvUkfI
-  47:31.0, RwKoGGUmw2k 39:26.0, RwKoGGUmw2k 1:07:02.25).
+  lands send their mana, then "Sacrifice a green creature." opens. Uro sends
+  mana before the five-card escape chooser; Psychic Frog puts its ability on the
+  stack before its three-card graveyard chooser (5UHzpVvUkfI 47:31.0,
+  RwKoGGUmw2k 39:26.0, RwKoGGUmw2k 1:07:02.25, T83EnnSBzLA 8:57.7, 9-iWvWANENU
+  34:25.7).
 - **An ability word's progress.** Inspecting a permanent shows its ability word,
   when it has one, with the current count and the threshold. A count of distinct
   card types also lists the types, using the graveyard the ability refers to.
@@ -1083,13 +1087,14 @@ recordings do not show them.
   (UrGalw_f35w 21:13.5, 5UHzpVvUkfI 27:36.5, IHPV6yRaFlk 28:19.5, 0VsYGs88NXA
   56:48.5).
 - **Words: prompts the recordings lack.** Each is composed from the nearest
-  prompt Arena shows. The subtitle for several distinct modes: "{most} options
-  remaining". A discard to hand size: "Discard {most} cards." A mulligan of more
-  than one card: "Return {most} Cards". Manifest dread: "Manifest one of them."
-  Cards put back from a hand: "Put a card on top.", "Put {most:words} cards on
-  top." A fateseal: "Top of Library", answered "BOTTOM" or "TOP" as a scry's
-  piles are named. A card that goes on top or bottom with no asker to name: "Top
-  or Bottom?". Looked-at cards sent to a graveyard or the battlefield: "Put
+  prompt Arena shows. One other card to exile as a cost: "Exile another card."
+  The subtitle for several distinct modes: "{most} options remaining". A discard
+  to hand size: "Discard {most} cards." A mulligan of more than one card:
+  "Return {most} Cards". Manifest dread: "Manifest one of them." Cards put back
+  from a hand: "Put a card on top.", "Put {most:words} cards on top." A
+  fateseal: "Top of Library", answered "BOTTOM" or "TOP" as a scry's piles are
+  named. A card that goes on top or bottom with no asker to name: "Top or
+  Bottom?". Looked-at cards sent to a graveyard or the battlefield: "Put
   {most:words} of them into your graveyard.", "Put {most:words} of them onto the
   battlefield." One card a filter names, looked at and sent somewhere Arena's
   recordings do not show: "Put {what} into your hand.", "Put {what} into your
@@ -1207,7 +1212,8 @@ plays that timing. `just client check` checks the motion in a recording, and
   mill-end as it ends (mill) (on the library), stack-enter as it ends (own spell
   cast), stack-enter as it ends (opponent spell cast), stack-enter as it ends
   (exile to stack), settle as it ends (permanent resolves) (into the
-  battlefield), stack-exit as it begins (permanent resolves).
+  battlefield), stack-exit as it begins (permanent resolves), escape as it
+  begins (escape).
 - **appear.** A card comes to be at its place with no flight: a token, the
   opening hand, a card a look put in the graveyard, a permanent put into a
   library. Its row makes room in its delay, so it shows at a place already open.
@@ -1699,6 +1705,9 @@ says what a player may do; an effect says what just happened, and is gone.
   avatar flashes red and throws fragments outward before the result overlay.
   After a failed draw, it flashes white and blue and scatters dark fragments
   instead (UrGalw_f35w 38:03.7, IT6nwh6HtYk 15:08.25). Beryl: 1500 ms, linear.
+- **escape.** A chain falls away as a card is cast with escape, with a brief
+  pale flash. Enhanced draws the breaking chain; Baseline draws a fading ring
+  (XYkigNjhINU 1:17:46.7). Drawn over its card. Beryl: 500 ms, linear.
 
 ## Marks
 

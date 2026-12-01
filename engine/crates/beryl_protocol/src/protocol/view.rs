@@ -688,6 +688,8 @@ pub enum PaidCost {
     /// Cast from a graveyard for its flashback cost
     /// ([CR 702.34a](https://yawgatog.com/resources/magic-rules/#R70234a)).
     Flashback,
+    /// Cast from a graveyard for a printed or granted escape cost.
+    Escape,
 }
 
 /// A player or an object, as a target or a recipient of damage.

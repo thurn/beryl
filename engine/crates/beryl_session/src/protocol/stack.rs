@@ -15,7 +15,9 @@ fn paid_costs<L: Layout>(t: &GameTable, e: &StackEntry<L>, flashback: bool) -> V
     if flashback {
         return vec![PaidCost::Flashback];
     }
-    e.costs()
+    let face = t.def(e.card()).face(e.face());
+    let mut paid: Vec<_> = e
+        .costs()
         .paid(t.def(e.card()).face(e.face()))
         .filter_map(|option| match option {
             CastingOption::Kicker { .. } => Some(PaidCost::Kicker),
@@ -24,9 +26,8 @@ fn paid_costs<L: Layout>(t: &GameTable, e: &StackEntry<L>, flashback: bool) -> V
             CastingOption::Overload { .. } => Some(PaidCost::Overload),
             CastingOption::Evoke { .. } => Some(PaidCost::Evoke),
             // No keyword names it, so Arena tags nothing: Force of Will cast for its
-            // alternative cost is a plain Force of Will on the stack. An escaped spell is
-            // tagged nothing either, as no tag of the views says escape, and a mutating
-            // spell shows its target instead.
+            // alternative cost is a plain Force of Will on the stack. A mutating spell
+            // shows its target instead.
             CastingOption::Alternative { .. }
             | CastingOption::Dash(_)
             | CastingOption::Warp(_)
@@ -36,7 +37,11 @@ fn paid_costs<L: Layout>(t: &GameTable, e: &StackEntry<L>, flashback: bool) -> V
             | CastingOption::Fuse
             | CastingOption::Prototype { .. } => None,
         })
-        .collect()
+        .collect();
+    if e.costs().pays_escape(face) {
+        paid.push(PaidCost::Escape);
+    }
+    paid
 }
 
 /// A spell or ability on the stack as the viewer of `obs` sees it. Whether a flashback

@@ -5,6 +5,7 @@ use beryl_cards::CARDS;
 use beryl_cards::decks::WU_CONTROL;
 use beryl_engine::Seat;
 use beryl_engine::card::Purpose;
+use beryl_session::prompt::ButtonId;
 use beryl_session::protocol::{Candidate, Kind, StackItem};
 use beryl_session::replay::Entry;
 use beryl_session::{
@@ -250,6 +251,14 @@ fn exile_cost_picker_follows_mana_and_cancel_restores_payment() {
             choosing = answer(&mut game, &choosing, 0);
         }
         assert!(deciding(&choosing).unwrap().prompt.is(Purpose::ExileCost));
+        assert!(
+            deciding(&choosing)
+                .unwrap()
+                .prompt
+                .buttons
+                .iter()
+                .any(|b| b.id == ButtonId::Cancel)
+        );
         assert_eq!(
             choosing
                 .objects
@@ -367,6 +376,14 @@ fn cancelling_an_activation_restores_the_cards_available_to_pay_it() {
             )
             .unwrap();
         let mut choosing = answer(&mut game, &before, activate);
+        assert!(
+            deciding(&choosing)
+                .unwrap()
+                .prompt
+                .buttons
+                .iter()
+                .any(|b| b.id == ButtonId::Cancel)
+        );
         if purpose == Purpose::ExileCost {
             assert!(deciding(&choosing).unwrap().prompt.is(purpose));
             // With four cards for three picks, choosing the oldest still leaves a choice.

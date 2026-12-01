@@ -7,8 +7,8 @@ use std::collections::BTreeSet;
 use super::conventions::DATA;
 use super::{case_of, time_script, timing_of};
 use crate::protocol::{
-    CardHandling, Counter, Mana, ObjectId, ObjectView, Side, StackItem, Step as TurnStep, Why,
-    ZoneName,
+    CardHandling, Counter, Mana, ObjectId, ObjectView, PaidCost, Side, StackItem, Step as TurnStep,
+    Why, ZoneName,
 };
 use crate::script::{
     Act, AffectTone, Arrow, Entry, Fact, Mark, Notice, Script, Span, Step, Stream, Subject, Table,
@@ -97,6 +97,31 @@ fn data_cases() -> BTreeSet<String> {
         }
     }
     cases
+}
+
+#[test]
+fn escape_case_requires_a_graveyard_cast_with_escape_paid() {
+    let table = Table::empty(20);
+    let mut act = fly(
+        ZoneName::Graveyard,
+        Why::Cast,
+        card(1, ZoneName::Stack, Side::You),
+    );
+    let Act::Fly { ref mut item, .. } = act else {
+        unreachable!()
+    };
+    *item = Some(StackItem::Spell {
+        slot: ObjectId(1),
+        targets: vec![],
+        x: 0,
+        paid: vec![PaidCost::Escape],
+    });
+    assert_eq!(case_of(&act, &table, &[&act]), Some("escape"));
+    let Act::Fly { ref mut item, .. } = act else {
+        unreachable!()
+    };
+    *item = Some(StackItem::spell(ObjectId(1)));
+    assert_eq!(case_of(&act, &table, &[&act]), None);
 }
 
 /// One hand-built act for each case the data names, each found as that case; the cases of
@@ -311,6 +336,24 @@ fn each_case_of_the_data_is_found_on_one_act() {
         (
             "exile to stack",
             fly(ZoneName::Exile, Why::Cast, card(1, ZoneName::Stack, you)),
+            &table,
+            vec![],
+        ),
+        (
+            "escape",
+            Act::Fly {
+                from: ZoneName::Graveyard,
+                why: Why::Cast,
+                object: card(1, ZoneName::Stack, you),
+                at: None,
+                item: Some(StackItem::Spell {
+                    slot: ObjectId(1),
+                    targets: vec![],
+                    x: 0,
+                    paid: vec![PaidCost::Escape],
+                }),
+                origin: None,
+            },
             &table,
             vec![],
         ),

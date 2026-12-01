@@ -606,6 +606,7 @@ pub(crate) fn purpose(action: CostAction, chosen: &Chosen) -> Purpose {
         }
         (CostAction::Tap, Measure::ForGeneric(_)) => Purpose::Waterbend,
         (CostAction::Exile, Measure::ForGeneric(_)) => Purpose::Delve,
+        (CostAction::Exile, Measure::Count(_)) if chosen.other => Purpose::ExileOtherCost,
         (CostAction::Exile, Measure::Count(_)) => Purpose::ExileCost,
         (CostAction::ReturnToHand, Measure::Count(_)) => Purpose::ReturnToHandCost,
         (CostAction::Sacrifice | CostAction::Tap, Measure::Count(_)) => Purpose::Choose,

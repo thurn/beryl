@@ -215,7 +215,8 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
         | Vfx::FallingSparks
         | Vfx::StackEnter
         | Vfx::StackExit
-        | Vfx::Amass => Sweep::once(1, 1.4),
+        | Vfx::Amass
+        | Vfx::Escape => Sweep::once(1, 1.4),
         Vfx::Settle => Sweep::once(6, SETTLE_ASPECT),
         Vfx::PrismaticArrival => Sweep::once(1, SETTLE_ASPECT),
         Vfx::HighlightShimmer => Sweep::looped(3, 1.32),

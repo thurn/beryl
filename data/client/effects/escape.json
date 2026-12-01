@@ -1,0 +1,51 @@
+{
+  "name": "escape",
+  "target": "subject",
+  "layers": [
+    {
+      "kind": "ring",
+      "baseline_only": true,
+      "quad": {
+        "scale": {
+          "from": 0.9,
+          "by": 0.3
+        },
+        "tint": [
+          206,
+          216,
+          228,
+          180
+        ],
+        "fade": {
+          "from": 0,
+          "by": 1
+        },
+        "record": {
+          "scale": 1,
+          "opacity": {
+            "from": 0.65,
+            "by": -0.65
+          }
+        }
+      }
+    },
+    {
+      "kind": "vfx",
+      "enhanced_only": true,
+      "vfx": "escape",
+      "size": 1.7,
+      "aspect": 1.4,
+      "tint": [
+        206,
+        216,
+        228,
+        255
+      ],
+      "fade": {
+        "from": 0,
+        "by": 1,
+        "start": 0.7
+      }
+    }
+  ]
+}

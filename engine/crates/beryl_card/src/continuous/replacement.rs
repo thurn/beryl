@@ -402,6 +402,7 @@ impl ChosenKind {
             | Purpose::Untap
             | Purpose::ManifestDread
             | Purpose::ExileCost
+            | Purpose::ExileOtherCost
             | Purpose::ReturnToHandCost
             | Purpose::CombatDamage
             | Purpose::TriggerOrder

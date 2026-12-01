@@ -390,13 +390,17 @@ fn state(input: &CardInputs<'_>) -> Vec<String> {
         if x > 0 {
             lines.push(format!("X = {x}"));
         }
+        let paid: Vec<_> = paid
+            .iter()
+            .filter(|cost| **cost != PaidCost::Escape)
+            .collect();
         if !paid.is_empty() {
             let mut words = String::from("Cast with ");
             for (at, cost) in paid.iter().enumerate() {
                 if at > 0 {
                     words.push_str(", ");
                 }
-                let _ = write!(words, "{}", paid_word(*cost));
+                let _ = write!(words, "{}", paid_word(**cost));
             }
             lines.push(words);
         }
@@ -413,6 +417,7 @@ fn paid_word(cost: PaidCost) -> &'static str {
         PaidCost::Overload => "overload",
         PaidCost::Evoke => "evoke",
         PaidCost::Flashback => "flashback",
+        PaidCost::Escape => "escape",
     }
 }
 

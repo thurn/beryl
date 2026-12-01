@@ -299,7 +299,7 @@ fn decision_what<L: Layout>(
 ) -> Option<String> {
     if matches!(
         d.prompt.purpose,
-        Purpose::ReturnToHandCost | Purpose::ExileCost
+        Purpose::ReturnToHandCost | Purpose::ExileCost | Purpose::ExileOtherCost
     ) {
         return beryl_engine::chosen_cost_being_paid(obs.shown(), t).and_then(
             |(action, chosen, words)| match (d.prompt.purpose, action) {
@@ -310,7 +310,7 @@ fn decision_what<L: Layout>(
                     };
                     render_cost_permanents(chosen, &words)
                 }
-                (Purpose::ExileCost, CostAction::Exile) => {
+                (Purpose::ExileCost | Purpose::ExileOtherCost, CostAction::Exile) => {
                     Some(render_card_filter(chosen.filter, &words))
                 }
                 _ => None,

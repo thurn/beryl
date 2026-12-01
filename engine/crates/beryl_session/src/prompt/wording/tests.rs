@@ -226,6 +226,24 @@ fn holes_are_filled_from_the_record_and_the_view() {
     assert_eq!(Holes::default().title(&unless), "Pay {0}.");
 }
 
+#[test]
+fn exile_cost_words_follow_whether_the_cost_excludes_its_source() {
+    let holes = Holes {
+        most: 3,
+        ..Holes::default()
+    };
+    let plain = Prompt::new(Purpose::ExileCost).most(3);
+    let other = Prompt::new(Purpose::ExileOtherCost).most(3);
+    assert_eq!(
+        holes.title(&wording(&plain, Some(Zone::Graveyard))),
+        "Exile three cards."
+    );
+    assert_eq!(
+        holes.title(&wording(&other, Some(Zone::Graveyard))),
+        "Exile three other cards."
+    );
+}
+
 const STEPS: [Step; 13] = [
     Step::Untap,
     Step::Upkeep,

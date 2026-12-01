@@ -321,7 +321,7 @@ impl RolloutPolicy {
                     let o = obs.object(slot);
                     match d.prompt.purpose {
                         Purpose::Crew => -p.value(slot),
-                        Purpose::ExileCost => -p.in_hand(slot),
+                        Purpose::ExileCost | Purpose::ExileOtherCost => -p.in_hand(slot),
                         _ if o.zone() == Zone::Hand && o.owner() == Some(p.me) => -p.in_hand(slot),
                         _ => p.value(slot),
                     }

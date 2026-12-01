@@ -46,3 +46,5 @@ mod viewer_zoom;
 
 mod report_fixture;
 mod stories;
+
+mod effect_escape;

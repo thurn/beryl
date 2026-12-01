@@ -147,6 +147,8 @@ vfx_kinds! {
     MillEnd = 52,
     /// Amass burst on a subject as its counters arrive (`vfx_LTR_amassorc_counter`).
     Amass = 53,
+    /// A chain breaking away from a spell cast with escape.
+    Escape = 54,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

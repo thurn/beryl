@@ -189,6 +189,9 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
         case VFX_MILL_END: {
             return shade_mill_end(uv, time_s, seed, aspect, tint);
         }
+        case VFX_ESCAPE: {
+            return shade_escape(uv, time_s, seed, aspect, tint);
+        }
         case VFX_SCRY: {
             return shade_scry(uv, time_s, seed, aspect, tint);
         }
@@ -352,6 +355,9 @@ fn vfx_bloom_gain(kind: u32, style: u32) -> f32 {
         }
         case VFX_MILL, VFX_MILL_END: {
             return 0.35;
+        }
+        case VFX_ESCAPE: {
+            return 0.2;
         }
         case VFX_SCRY: {
             return BLOOM_GAIN_SCRY;

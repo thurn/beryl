@@ -76,7 +76,8 @@ impl Pick {
             // A yes or no before the picks, and cards of a hand or a library: looked over
             // and confirmed (`zone.rs`). A cost's cards are too, whose graveyard the engine
             // takes them from in its own order.
-            (_, PartName::Whether | PartName::Instead) | (Purpose::ExileCost, _) => from_zone(),
+            (_, PartName::Whether | PartName::Instead)
+            | (Purpose::ExileCost | Purpose::ExileOtherCost, _) => from_zone(),
             (_, PartName::Pick) if hidden => from_zone(),
             (_, PartName::Pick) => Some(Pick::Objects(Box::new(Objects::on_table(
                 table, purpose, decision,
@@ -342,7 +343,7 @@ impl Objects {
             picked,
             opens: Opens::Picks,
             ends,
-            confirmed: matches!(purpose, Purpose::ReturnToHandCost | Purpose::ExileCost),
+            confirmed: matches!(purpose, Purpose::ReturnToHandCost | Purpose::ExileCost | Purpose::ExileOtherCost),
             pile: None,
             friendly: None,
             warned: Vec::new(),
@@ -350,7 +351,7 @@ impl Objects {
             confirm: prompt.words.confirm.clone(),
             several: prompt.words.counted.clone(),
             decline: prompt.words.decline.clone(),
-            cancel: (matches!(purpose, Purpose::ReturnToHandCost | Purpose::ExileCost)
+            cancel: (matches!(purpose, Purpose::ReturnToHandCost | Purpose::ExileCost | Purpose::ExileOtherCost)
                 && decision.cancellable)
                 .then(|| prompt.words.cancel.clone()),
             may_target: false,
