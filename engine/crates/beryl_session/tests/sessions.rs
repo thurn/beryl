@@ -734,11 +734,9 @@ fn views_agree<L: Layout>(
         {
             add_previews(&mut theirs, &det, t, d);
         }
-        // The state the prompt opens in, from the redealt state as well.
-        let asked = d.as_ref().filter(|d| d.player == Seat::P0);
-        add_opening_state(&mut theirs, &det, t, asked);
         // Who won the opening flip, whether a cast can be taken back, and whether the
-        // turn can, are the session's to say, not the position's.
+        // turn can, are the session's to say, not the position's. Copy `cancellable` before
+        // `add_opening_state` because `Pay::open` reads it for Crew prompts.
         theirs.turn.flip_winner = view.turn.flip_winner;
         if let (Status::Deciding { decision: a }, Status::Deciding { decision: b }) =
             (&mut theirs.status, &view.status)
@@ -747,6 +745,9 @@ fn views_agree<L: Layout>(
             a.undo = b.undo;
             a.undo_depth = b.undo_depth;
         }
+        // The state the prompt opens in, from the redealt state as well.
+        let asked = d.as_ref().filter(|d| d.player == Seat::P0);
+        add_opening_state(&mut theirs, &det, t, asked);
         assert_eq!(&theirs, view, "seed {seed}");
         return Some(view.events.len());
     }

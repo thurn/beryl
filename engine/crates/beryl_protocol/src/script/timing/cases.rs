@@ -314,17 +314,16 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
 /// Crew resolves on the permanent that supplied the ability while it remains in play.
 pub(super) fn crew_source(act: &Act, found: &Table) -> Option<Subject> {
     let Act::Vanish {
-        subject: subject @ Subject::Ability { .. },
+        subject: Subject::Ability { id },
         why: Why::Resolve,
         ..
     } = act
     else {
         return None;
     };
-    let entry = found
-        .stack
-        .iter()
-        .find(|entry| entry.subject() == *subject)?;
+    // `Table::of` leaves engine abilities unnumbered (`id == None`), so match `entry.id` directly
+    // instead of calling `Entry::subject`.
+    let entry = found.stack.iter().find(|entry| entry.id == Some(*id))?;
     let StackItem::Ability {
         crew: Some(_),
         source: Some(slot),
