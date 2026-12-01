@@ -4,8 +4,8 @@
 //! Implements: none. Builds card and deck indexes for a game.
 
 use beryl_card::{
-    AbilityIx, AbilityKind, BasicLandTypes, CardDef, Condition, Face, FaceIx, ManaRestriction,
-    RuleChange, Words, Zone, ZoneSet,
+    AbilityKind, BasicLandTypes, CardDef, Condition, Face, FaceIx, ManaRestriction, RuleChange,
+    Words, Zone, ZoneSet,
 };
 
 use crate::event::{Listens, Replaces};
@@ -17,13 +17,14 @@ use crate::mana_memory;
 use crate::payable::{self, Unpayable};
 use crate::replacement::{self, Unreplaced};
 use crate::rule_changes::{self, RuleChanges, RuleId, RuleKind, Rules, Unchecked};
-use crate::static_ability::{self, Inputs, Unapplied};
+use crate::static_ability::{self, Unapplied};
 use crate::subtypes::{GameSubtypes, SubtypeNumbers};
 use listeners::{Indexed, found_where_they_work};
 use lists::{gather_extra, gather_lists};
 
 mod capability;
 mod cards;
+mod face_facts;
 mod listeners;
 mod lists;
 mod mana_abilities;
@@ -32,6 +33,7 @@ mod names;
 pub use crate::payable::{ANY_COLOR, is_instant_mana, is_outlet_mana, outlet_part};
 pub use capability::Capability;
 pub use cards::CardTable;
+pub use face_facts::FaceFacts;
 pub use mana_abilities::{
     has_dynamic_kinds, has_other_ability, is_priced, is_sacrificed, is_simple, is_tap_for_mana,
     is_tap_with_mana_price,
@@ -191,6 +193,8 @@ pub struct GameTable {
     additional_face_names: Vec<&'static str>,
     /// Per game index, the printed subtypes of its first two faces by those numbers.
     face_subtypes: Vec<[GameSubtypes; 2]>,
+    /// The abilities of each face whose presence depends on a Class level or solved Case.
+    designated: Vec<[u64; 2]>,
 }
 
 /// A card's replacement mask ([`Replaces`]), with the rule changes its abilities name numbered
@@ -357,6 +361,7 @@ impl GameTable {
         if listens_anywhere.intersects(Listens::LEAVING) {
             capabilities |= Capability::LooksBackOnLeaving.bit();
         }
+        let designated = face_facts::designated_by_face(&defs, capabilities);
         Ok(Self {
             format,
             cards,
@@ -386,6 +391,7 @@ impl GameTable {
             restrictions,
             subtypes,
             face_subtypes,
+            designated,
             names,
             additional_face_names,
         })
@@ -618,87 +624,6 @@ struct GameIndex;
 
 impl PerLayout for GameIndex {
     type Of<L: Layout> = L::Card;
-}
-
-/// What the engine's scans over every permanent read of a face, found once per game rather
-/// than from its abilities each time.
-#[derive(Clone, Copy, Debug)]
-pub struct FaceFacts {
-    /// What it makes as a mana source.
-    pub mana: ManaFace,
-    /// The kinds of mana the intrinsic abilities of its basic land types make that its
-    /// abilities do not write out, a bit per [`beryl_card::ManaColor`] ([`land_mana`]).
-    pub land_mana: u8,
-    /// Whether the face has a `{T}` mana ability whose mana is restricted (`Ability::spend`).
-    pub has_restricted_mana: bool,
-    /// Whether the face has a mana-changing ability ([`AbilityKind::ManaChange`]).
-    pub has_mana_change: bool,
-    /// What its static abilities read as the layers apply that no layer writes.
-    pub inputs: Inputs,
-    /// A bit per [`AbilityIx`] of its activated abilities.
-    activated: u64,
-}
-
-impl FaceFacts {
-    /// No face: never read, as no object has it up.
-    const NONE: FaceFacts = FaceFacts {
-        mana: ManaFace::Read { other: false },
-        land_mana: 0,
-        has_restricted_mana: false,
-        has_mana_change: false,
-        inputs: Inputs::NONE,
-        activated: 0,
-    };
-
-    /// Whether it has an activated ability (see [CR 602.1]): "Activated abilities have a cost and an
-    /// effect."
-    ///
-    /// [CR 602.1]: https://yawgatog.com/resources/magic-rules/#R6021
-    #[inline]
-    pub fn activates(self) -> bool {
-        self.activated != 0
-    }
-
-    /// Its activated abilities, in the face's order.
-    #[inline]
-    pub fn activated(self) -> impl Iterator<Item = AbilityIx> {
-        let mut left = self.activated;
-        std::iter::from_fn(move || {
-            (left != 0).then(|| {
-                let i = u8::try_from(left.trailing_zeros()).expect("an ability bit fits in u8");
-                left &= left - 1;
-                AbilityIx::new(i)
-            })
-        })
-    }
-
-    /// Out of line: [`GameTable::facts`] is inlined into the engine's scans of every
-    /// permanent, and this is its rare path (a face past the second, or face down). Inlined
-    /// there it costs the rollout benchmark 1.6% of its instructions.
-    #[inline(never)]
-    fn of(face: &Face) -> FaceFacts {
-        assert!(face.abilities.len() <= 64, "a face of at most 64 abilities");
-        let mut facts = FaceFacts {
-            mana: ManaFace::of(face),
-            land_mana: land_mana(face, &Words::NONE),
-            has_restricted_mana: face
-                .abilities
-                .iter()
-                .any(|a| is_tap_for_mana(a) && a.spend().is_some()),
-            has_mana_change: face
-                .abilities
-                .iter()
-                .any(|a| a.kind() == AbilityKind::ManaChange),
-            inputs: Inputs::of(face),
-            activated: 0,
-        };
-        for (i, a) in face.abilities.iter().enumerate() {
-            if a.kind() == AbilityKind::Activated {
-                facts.activated |= 1 << i;
-            }
-        }
-        facts
-    }
 }
 
 /// What a face makes as a source, found once per game ([`GameTable::facts`]) for the

@@ -79,8 +79,12 @@ pub(super) fn apply_to_members<L: Layout>(
     }
     let each = reads_each::<L>(t, source, change);
     let change = settle(s, t, source, change, by)?;
+    let positions = match members.sole().and_then(|slot| s.battlefield_position(slot)) {
+        Some(i) => i..i + 1,
+        None => 0..s.battlefield().len(),
+    };
     let mut applied = Ok(());
-    for i in 0..s.battlefield().len() {
+    for i in positions {
         let slot = s.battlefield()[i];
         if members.contains(slot) {
             let change = if each {

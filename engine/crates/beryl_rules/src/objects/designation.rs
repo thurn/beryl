@@ -5,7 +5,7 @@
 use beryl_card::Designation;
 use beryl_kernel::derive::Rederive;
 
-use crate::card::{Ability, AbilityIx};
+use crate::card::{Ability, AbilityKind};
 use crate::continuous::layers;
 use crate::fixed::Full;
 use crate::layout::Layout;
@@ -21,6 +21,7 @@ use crate::table::GameTable;
 ///
 /// [CR 717.2a]: https://yawgatog.com/resources/magic-rules/#R7172a
 /// [CR 720.3c]: https://yawgatog.com/resources/magic-rules/#R7203c
+#[inline]
 pub(crate) fn available<L: Layout>(s: &State<L>, slot: L::Slot, ability: &Ability) -> bool {
     match ability.designation() {
         Designation::AtLevel(level) => s.class_level(slot) >= level,
@@ -32,8 +33,10 @@ pub(crate) fn available<L: Layout>(s: &State<L>, slot: L::Slot, ability: &Abilit
     }
 }
 
-/// Records unavailable abilities alongside the abilities missing from the face after layer
-/// 1. Continuous effects still remove the remaining abilities in layer 6 (see [CR 613.1f]).
+/// Records unavailable abilities alongside those the face lost in layer 1. Continuous
+/// effects still remove the remaining abilities in layer 6 (see [CR 613.1f]).
+///
+/// Reports whether any ability is unavailable and whether one is a mana ability.
 ///
 /// [CR 613.1f]: https://yawgatog.com/resources/magic-rules/#R6131f
 #[cold]
@@ -41,20 +44,32 @@ pub(crate) fn available<L: Layout>(s: &State<L>, slot: L::Slot, ability: &Abilit
     clippy::disallowed_methods,
     reason = "the layers read a permanent's printed face up, by each ability's place on it"
 )]
-pub(crate) fn withhold<L: Layout>(s: &mut Rederive<'_, L>, t: &GameTable) -> Result<bool, Full> {
+pub(crate) fn withhold<L: Layout>(
+    s: &mut Rederive<'_, L>,
+    t: &GameTable,
+) -> Result<(bool, bool), Full> {
     let mut missing = false;
+    let mut missing_mana = false;
     for i in 0..s.battlefield().len() {
         let slot = s.battlefield()[i];
+        let definition = s.definition(slot);
+        let (card, face) = definition.record(t);
+        let Some(designated) = t.designated_abilities(card, face) else {
+            continue;
+        };
+        let abilities = definition.face(t).abilities;
         let mut lost = s.rows()[i].lost;
-        for (ability, index) in s.definition(slot).face(t).abilities.iter().zip(0..) {
+        for index in designated {
+            let ability = &abilities[index.index()];
             if !available(s, slot, ability) {
-                lost = lost.with(AbilityIx::new(index)).ok_or(Full)?;
+                lost = lost.with(index).ok_or(Full)?;
                 missing = true;
+                missing_mana |= ability.kind() == AbilityKind::Mana;
             }
         }
         s.results()[i].lost = lost;
     }
-    Ok(missing)
+    Ok((missing, missing_mana))
 }
 
 /// "[Cost]: This Class’s level becomes N. Activate only if this Class is level N-1 and

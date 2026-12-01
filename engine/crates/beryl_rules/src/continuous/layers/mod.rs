@@ -308,7 +308,7 @@ fn recompute<L: Layout>(s: &mut State<L>, t: &GameTable, trials: &mut u64) -> Re
     };
     let Applied {
         removed,
-        land_types,
+        printed_mana_changed,
         protection,
     } = applied;
     let (listening, mut replacing) = if removed {
@@ -344,7 +344,7 @@ fn recompute<L: Layout>(s: &mut State<L>, t: &GameTable, trials: &mut u64) -> Re
         Inputs::NONE
     };
     let granted_mana = t.can(Capability::GrantsMana) && s.summarize_granted_mana(t);
-    let mana_changed = ManaChanges::new(removed || land_types, granted_mana);
+    let mana_changed = ManaChanges::new(printed_mana_changed, granted_mana);
     s.finish(listening, replacing, rules, inputs, removed, mana_changed);
     listed
 }
@@ -355,10 +355,9 @@ fn recompute<L: Layout>(s: &mut State<L>, t: &GameTable, trials: &mut u64) -> Re
 struct Applied {
     /// An effect that removes abilities.
     removed: bool,
-    /// An effect that changes a land's land types, or a merged permanent with the abilities
-    /// of cards under its top card: either makes a permanent's mana other than its card's
+    /// A change to land types or printed abilities that can change a permanent's mana
     /// ([`State::makes_card_mana`]).
-    land_types: bool,
+    printed_mana_changed: bool,
     /// An effect that gives protection ([`Replaces::PROTECTION`]).
     protection: bool,
 }
@@ -381,6 +380,8 @@ fn apply_layers<L: Layout>(
     let mut listed = Ok(());
     let mut merged = false;
     let mut omitted = false;
+    let mut withheld = false;
+    let mut withheld_mana = false;
     // The rows of the table of grants are written again as the changes that grant apply.
     s.clear_grants();
     for i in 0..s.battlefield().len() {
@@ -434,7 +435,10 @@ fn apply_layers<L: Layout>(
     }
     if t.can(Capability::DesignatedAbilities) {
         match crate::objects::designation::withhold(s, t) {
-            Ok(missing) => omitted |= missing,
+            Ok((missing, mana)) => {
+                withheld = missing;
+                withheld_mana = mana;
+            }
             Err(full) => listed = Err(full),
         }
     }
@@ -449,8 +453,8 @@ fn apply_layers<L: Layout>(
     };
     listed = listed.and(stored::list(s, t, &mut list));
     let mut applied = Applied {
-        removed: text.removed || omitted,
-        land_types: text.land_types || merged,
+        removed: text.removed || omitted || withheld,
+        printed_mana_changed: text.land_types || text.removed || omitted || merged || withheld_mana,
         protection: false,
     };
     match &mut list {
@@ -465,11 +469,10 @@ fn apply_layers<L: Layout>(
             let second = apply_in_order(s, t, after, &mut begun, trials);
             listed = listed.and(first).and(counters_res).and(second);
             for a in list.iter() {
-                applied.removed |= a.change.removes_abilities();
-                applied.land_types |= matches!(
-                    a.change,
-                    LayerChange::SetLandTypes(_) | LayerChange::AddSubtype(_)
-                );
+                let removes_abilities = a.change.removes_abilities();
+                applied.removed |= removes_abilities;
+                applied.printed_mana_changed |=
+                    removes_abilities || matches!(a.change, LayerChange::AddSubtype(_));
                 applied.protection |= matches!(a.change, LayerChange::AddProtection(_));
             }
         }
@@ -557,29 +560,23 @@ fn list_static<L: Layout>(
     let words = text::words_for(s, slot, on.grant_source);
     let parts = u8::try_from(spec.modifications.len())
         .expect("a layer spec has at most MODIFY_PARTS parts");
-    let mut changes: [LayerChange<L>; MODIFY_PARTS] = [LayerChange::SwitchPt; MODIFY_PARTS];
-    for (&modification, part) in spec.modifications.iter().zip(0..parts) {
+    let resolve = |modification, part| -> Result<LayerChange<L>, Full> {
         // A static ability that changes control names `you` here, its permanent's base
         // controller, and is read again as layer 2 applies (`apply::settle`).
         // "The chosen color" is the one chosen for this permanent. An amount read as its
         // layer applies is named by the ability that says it. The card table refuses a
         // granted ability with one (`Unapplied::GrantedAmount`).
-        changes[usize::from(part)] =
+        Ok(
             LayerChange::resolve(modification, you, &words, || s.chosen_color(slot))?
                 .unwrap_or_else(|| {
                     debug_assert_eq!(on.order & GRANTED, 0);
                     let ability = AbilityIx::new(on.order & !merged::MERGED);
                     granted::unresolved_static_change(modification, on.face, ability, part)
-                });
-    }
-    let changes = &changes[..usize::from(parts)];
-    // The part in the earliest layer, where the effect begins: the first said of those.
-    let first = (0..changes.len())
-        .min_by_key(|&part| (changes[part].layer(), part))
-        .unwrap_or(0);
-    let mut listed = Ok(());
-    for (&change, part) in changes.iter().zip(0..parts) {
-        let pushed = list.get_or_insert_with(Default::default).push(Apply {
+                }),
+        )
+    };
+    let mut push = |change: LayerChange<L>, part, first| {
+        list.get_or_insert_with(Default::default).push(Apply {
             layer: change.layer(),
             timestamp: o.timestamp(),
             order: on.order,
@@ -587,11 +584,26 @@ fn list_static<L: Layout>(
             target,
             source: on.source,
             change,
-            from: Some((index::<L>(i), usize::from(part) == first)),
+            from: Some((index::<L>(i), part == first)),
             grant_source: on.grant_source,
             parts,
-        });
-        listed = listed.and(pushed);
+        })
+    };
+    if let [only] = spec.modifications {
+        return push(resolve(*only, 0)?, 0, 0);
+    }
+    let mut changes: [LayerChange<L>; MODIFY_PARTS] = [LayerChange::SwitchPt; MODIFY_PARTS];
+    for (&modification, part) in spec.modifications.iter().zip(0..parts) {
+        changes[usize::from(part)] = resolve(modification, part)?;
+    }
+    let changes = &changes[..usize::from(parts)];
+    // The part in the earliest layer, where the effect begins: the first said of those.
+    let first = (0..parts)
+        .min_by_key(|&part| (changes[usize::from(part)].layer(), part))
+        .unwrap_or(0);
+    let mut listed = Ok(());
+    for (&change, part) in changes.iter().zip(0..parts) {
+        listed = listed.and(push(change, part, first));
     }
     listed
 }

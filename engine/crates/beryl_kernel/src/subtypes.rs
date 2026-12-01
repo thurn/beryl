@@ -52,6 +52,8 @@ pub struct SubtypeNumbers {
     tests: Vec<HasSubtype>,
     /// Per number, its subtype.
     subtypes: Vec<Subtype>,
+    /// Each card type's subtypes, including the every-creature-type bit where applicable.
+    by_type: [GameSubtypes; u16::BITS as usize],
 }
 
 impl SubtypeNumbers {
@@ -79,8 +81,21 @@ impl SubtypeNumbers {
             return Err(subtypes.len());
         }
         let mut numbers = vec![UNNUMBERED; Subtype::ALL.len()];
+        let mut by_type = [GameSubtypes::NONE; u16::BITS as usize];
+        for &(ty, _) in Types::NAMED {
+            let index = ty.0.trailing_zeros() as usize;
+            if ty.intersects(CREATURE_TYPES) {
+                by_type[index] = by_type[index].with_bit(EVERY_CREATURE_TYPE);
+            }
+        }
         for (n, &subtype) in subtypes.iter().enumerate() {
             numbers[subtype.index()] = u8::try_from(n).expect("at most 127 numbers");
+            for &(ty, _) in Types::NAMED {
+                if ty.intersects(subtype.card_type()) {
+                    let index = ty.0.trailing_zeros() as usize;
+                    by_type[index] = by_type[index].with_bit(n);
+                }
+            }
         }
         let tests = Subtype::ALL
             .iter()
@@ -101,6 +116,7 @@ impl SubtypeNumbers {
             numbers,
             tests,
             subtypes,
+            by_type,
         })
     }
 
@@ -229,16 +245,13 @@ impl GameSubtypes {
     /// ([CR 205.3c](https://yawgatog.com/resources/magic-rules/#R2053c)).
     #[must_use]
     pub fn of_types(self, numbers: &SubtypeNumbers, types: Types) -> GameSubtypes {
-        let mut kept = GameSubtypes::NONE;
-        if self.has_bit(EVERY_CREATURE_TYPE) && types.intersects(CREATURE_TYPES) {
-            kept = kept.with_bit(EVERY_CREATURE_TYPE);
+        let mut mask = GameSubtypes::NONE;
+        let mut remaining = types.0;
+        while remaining != 0 {
+            mask = mask.union(numbers.by_type[remaining.trailing_zeros() as usize]);
+            remaining &= remaining - 1;
         }
-        for (n, subtype) in numbers.subtypes.iter().enumerate() {
-            if self.has_bit(n) && types.intersects(subtype.card_type()) {
-                kept = kept.with_bit(n);
-            }
-        }
-        kept
+        GameSubtypes([self.0[0] & mask.0[0], self.0[1] & mask.0[1]])
     }
 
     /// The members correlated with none of `types`

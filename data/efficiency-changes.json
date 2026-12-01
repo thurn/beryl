@@ -1335,5 +1335,10 @@
     "label": "Antigravity workers keep a single cache-warming budget per Ignite operation, detach operations expected to outlast it, and end the turn when they need the result of a running handle.",
     "metric": "bead.dollars[provider=agy-gemini]",
     "expect": "down"
+  },
+  {
+    "label": "Layer recomputes index Class and Case abilities by face, apply single-part effects directly, and use precomputed masks when retaining subtypes.",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]

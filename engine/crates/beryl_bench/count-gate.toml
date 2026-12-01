@@ -139,7 +139,7 @@ ratio = 1.25
 ratio = 1.25
 
 [family.sagas-and-classes]
-ratio = 1.35
+ratio = 1.25
 
 [family.equipment-and-vehicles]
 ratio = 1.25
@@ -198,7 +198,7 @@ library-moves = 1.25
 surveil = 1.25
 player-states = 1.25
 amass = 1.25
-sagas-and-classes = 1.35
+sagas-and-classes = 1.25
 equipment-and-vehicles = 1.25
 
 # Jarvis. Two runs at this revision measured 343,230,758 instructions.
@@ -255,7 +255,7 @@ library-moves = 1.25
 surveil = 1.25
 player-states = 1.25
 amass = 1.25
-sagas-and-classes = 1.35
+sagas-and-classes = 1.25
 equipment-and-vehicles = 1.25
 
 [family.evoke]

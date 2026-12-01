@@ -559,10 +559,11 @@ pub fn reads_results(condition: &Condition) -> bool {
     match condition {
         Condition::Is(..) => true,
         Condition::Compare(left, _, right) => [left, right].into_iter().any(|amount| {
-            matches!(
-                counted(amount),
-                Some(Counted::Permanents(_) | Counted::Hand | Counted::GraveyardTypes(_))
-            )
+            matches!(amount, Amount::Count(_) | Amount::CardTypesAmong(_))
+                && matches!(
+                    counted(amount),
+                    Some(Counted::Permanents(_) | Counted::Hand | Counted::GraveyardTypes(_))
+                )
         }),
         Condition::Not(condition) => reads_results(condition),
         Condition::All(conditions) | Condition::Any(conditions) => {
@@ -746,6 +747,11 @@ pub fn holds<L: Layout>(
             Comparison::AtLeast,
             Amount::Fixed(1),
         ) => results.any(*filter),
+        Condition::Compare(Amount::Counters(Objects::This, kind), cmp, Amount::Fixed(n)) => {
+            use crate::layout::Number as _;
+            let count = s.counters_of(s.battlefield()[at], *kind).to_i64();
+            cmp.holds(i32::try_from(count).unwrap_or(i32::MAX), i32::from(*n))
+        }
         Condition::Compare(left, comparison, right) => {
             comparison.holds(amount(left), amount(right))
         }
