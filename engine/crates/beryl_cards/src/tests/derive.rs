@@ -335,6 +335,119 @@ fn generated_scenarios_pay_for_a_targeted_reflexive_ability() {
 }
 
 #[test]
+fn generated_scenarios_resolve_delays_created_by_spells_and_activations() {
+    use beryl_card::prelude::*;
+    use beryl_engine::{CardTable, Zone};
+    use beryl_scenario::{Action, Pick, prelude::ME};
+
+    static SPELL: CardDef = Face::EMPTY
+        .named("Test Spell with a Delayed Draw")
+        .types(Types::SORCERY)
+        .cost(mana("{U}"))
+        .abilities(&[
+            Ability::spell().effect(&may(you(), &delay(1))),
+            Ability::triggered(&Trigger::step(TurnStep::Upkeep, Players::You).next())
+                .effect(&draw(you(), 1)),
+        ])
+        .card();
+    static ARTIFACT: CardDef = Face::EMPTY
+        .named("Test Artifact with a Delayed Draw")
+        .types(Types::ARTIFACT)
+        .abilities(&[
+            Ability::activated(tap_and_sacrifice()).effect(&may(you(), &delay(1))),
+            Ability::triggered(&Trigger::next_turn_step(TurnStep::Upkeep)).effect(&draw(you(), 1)),
+        ])
+        .card();
+    static TEST_CARDS: &[&CardDef] = &[&SPELL, &ARTIFACT];
+    let cards = Box::leak(Box::new(CardTable::overriding(&CARDS, TEST_CARDS)));
+    for (def, upkeep) in [(&SPELL, 5), (&ARTIFACT, 4)] {
+        let generated = derive::for_card_with(cards, def);
+        assert!(generated.failures.is_empty(), "{:?}", generated.failures);
+        let mut accepted = false;
+        let mut declined = false;
+        for scenario in generated.scenarios {
+            let Some(pick) = scenario.actions.iter().find_map(|action| match action {
+                Action::Answer {
+                    pick: pick @ (Pick::Yes | Pick::No),
+                    ..
+                } => Some(pick),
+                _ => None,
+            }) else {
+                continue;
+            };
+            let mut actions = scenario.actions.to_vec();
+            let paid = matches!(pick, Pick::Yes);
+            let casts = actions
+                .iter()
+                .filter(|a| matches!(a, Action::Cast { .. }))
+                .count();
+            let hand = scenario.setup.players[0].hand.len() - casts + usize::from(paid);
+            actions.push(ME.has_cards(Zone::Hand, u8::try_from(hand).unwrap()));
+            let trace =
+                beryl_scenario::trace(cards, &scenario.actions(Vec::leak(actions))).unwrap();
+            let end = trace.last().unwrap();
+            if paid {
+                assert_eq!(
+                    (end.turn, end.step),
+                    (upkeep, TurnStep::Upkeep),
+                    "{}",
+                    scenario.name
+                );
+                accepted = true;
+            } else {
+                assert_eq!(
+                    (end.turn, end.step),
+                    (scenario.setup.turn, scenario.setup.step),
+                    "{}",
+                    scenario.name
+                );
+                declined = true;
+            }
+        }
+        assert!(accepted && declined, "{}", def.name);
+    }
+}
+
+#[test]
+fn a_next_turn_delay_waits_through_an_additional_upkeep_this_turn() {
+    use beryl_card::prelude::*;
+    use beryl_engine::CardTable;
+    use beryl_scenario::prelude::{ME, P0, Resolve, advance_to};
+
+    const NAME: &str = "Test Additional Upkeep with a Next-Turn Delay";
+    static SPELL: CardDef = Face::EMPTY
+        .named(NAME)
+        .types(Types::INSTANT)
+        .cost(mana("{U}"))
+        .abilities(&[
+            Ability::spell().effect(&sequence(&[
+                Effect::AdditionalStep(TurnStep::Upkeep),
+                delay(1),
+            ])),
+            Ability::triggered(&Trigger::next_turn_step(TurnStep::Upkeep))
+                .effect(&gain_life(you(), 1)),
+        ])
+        .card();
+    const SCENARIO: Scenario =
+        Scenario::new("The next turn's upkeep follows an extra upkeep this turn")
+            .at(3, P0, TurnStep::Upkeep)
+            .battlefield(P0, &[crate::names::ISLAND])
+            .hand(P0, &[NAME])
+            .actions(&[
+                ME.casts(NAME),
+                Resolve,
+                advance_to(3, TurnStep::Draw),
+                ME.life(20),
+                advance_to(4, TurnStep::Upkeep),
+                Resolve,
+                ME.life(21),
+            ]);
+    static TEST_CARDS: &[&CardDef] = &[&SPELL];
+    let cards = Box::leak(Box::new(CardTable::overriding(&CARDS, TEST_CARDS)));
+    beryl_scenario::run(cards, &SCENARIO).unwrap();
+}
+
+#[test]
 fn generated_casts_return_each_named_payment_candidate() {
     use beryl_card::prelude::*;
     use beryl_engine::{CardTable, DecisionKind};

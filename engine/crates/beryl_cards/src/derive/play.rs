@@ -12,11 +12,15 @@ use beryl_engine::{CardTable, Decision, DecisionKind, Opt, Outcome, Step, TurnSt
 use beryl_scenario::{Action, Assertion, Ending, Live, P0, Pick, Scenario};
 
 use super::position::{LAST_TURN, Place, TURN};
+use super::recipe::next_delayed_step;
 use crate::generate::unambiguous;
 use crate::props;
 
 /// The most actions one run takes before it is cut off, a bound no card reaches today.
 const MOST_ACTIONS: usize = 80;
+
+/// A delay created on the last regular turn can wait for the same player's next turn.
+const LAST_DELAYED_TURN: u16 = LAST_TURN + 2;
 
 /// Answers given, each as a question (its kind and the actions that answer it) and the index
 /// of the answer.
@@ -110,6 +114,7 @@ fn wait_for_step_trigger(def: &CardDef, place: Place) -> Option<Stimulus> {
         .iter()
         .flat_map(|face| face.abilities)
         .filter_map(Ability::trigger)
+        .filter(|t| !t.delayed || t.exact_turn)
         .filter(|t| {
             matches!(
                 t.event,
@@ -314,6 +319,7 @@ pub(super) struct Walk {
     live: Live,
     run: Run,
     next: usize,
+    last_turn: u16,
     // Choosing a trigger can change which effect asks the next question. Explore
     // the answers separately for each distinct order.
     trigger_order: Vec<(&'static str, u8)>,
@@ -341,6 +347,7 @@ impl Walk {
                 unavailable: false,
             },
             next: 0,
+            last_turn: LAST_TURN,
             trigger_order: Vec::new(),
         })
     }
@@ -433,7 +440,7 @@ pub(super) fn walk(
     let mut ordered_by_name = false;
     for _ in 0..MOST_ACTIONS {
         let s = walk.live.state();
-        if s.outcome().is_some() || s.turn().number() > LAST_TURN {
+        if s.outcome().is_some() || s.turn().number() > walk.last_turn {
             break;
         }
         let pending = stimuli.get(walk.next).copied();
@@ -467,7 +474,7 @@ pub(super) fn walk(
         };
         walk.run.touched |= ours(&walk.live);
         let now = *walk.live.state().turn();
-        if now.number() > LAST_TURN {
+        if now.number() > walk.last_turn {
             break;
         }
         if walk.try_stimulus(pending, &d) {
@@ -478,6 +485,14 @@ pub(super) fn walk(
         }
         let action = if d.kind == DecisionKind::Priority {
             let stack = !walk.live.state().stack().is_empty();
+            // Only follow a delay once the opening's actions and their effects have finished.
+            // This lets the same opening stop earlier on a branch that created no delay.
+            let delayed = if pending.is_none() && !stack {
+                next_delayed_step(&walk.live, def).filter(|&(turn, _)| turn <= LAST_DELAYED_TURN)
+            } else {
+                None
+            };
+            let pending = pending.or(delayed.map(|(turn, step)| Stimulus::PassUntil(turn, step)));
             // The action to take, and whether it carries out the pending stimulus.
             let (action, done) = match pending {
                 Some(Stimulus::Respond(action)) if stack && d.player == P0 => (action, true),
@@ -491,18 +506,22 @@ pub(super) fn walk(
                     (Action::pass(d.decider), false)
                 }
                 Some(Stimulus::PassUntil(turn, step)) => {
-                    if (now.number(), now.step() as u8) >= (turn, step as u8) {
+                    let later = (now.number(), now.step()) < (turn, step);
+                    if !later && delayed.is_none() {
                         walk.next += 1;
                         continue;
                     }
+                    walk.last_turn = walk.last_turn.max(turn);
                     // Straight there where nobody is asked anything on the way, which a copy
                     // of the game finds out; else one pass at a time.
                     let advance = Action::AdvanceTo { turn, step };
                     let mut trial = walk.live.clone();
-                    if trial.act(advance).is_ok() && trial.state().outcome().is_none() {
+                    if later && trial.act(advance).is_ok() && trial.state().outcome().is_none() {
                         walk.live = trial;
                         walk.run.actions.push(advance);
-                        walk.next += 1;
+                        if delayed.is_none() {
+                            walk.next += 1;
+                        }
                         continue;
                     }
                     let pass = Action::pass(d.decider);
@@ -715,6 +734,7 @@ mod tests {
             },
             live,
             next: 0,
+            last_turn: super::LAST_TURN,
             trigger_order: Vec::new(),
         };
         let mut actions = walk(

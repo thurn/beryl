@@ -235,6 +235,9 @@ impl Ctx {
         if trigger.exact_turn {
             return format!("that turn's {step}");
         }
+        if trigger.next_turn {
+            return format!("the next turn's {step}");
+        }
         match (trigger.whose, trigger.delayed) {
             (Players::You, true) => format!("your next {step}"),
             (Players::EachPlayer, true) => format!("the next {step}"),

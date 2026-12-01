@@ -754,7 +754,7 @@ impl<L: Layout> Relayout for State<L> {
             stack_damage: queue(stack_damage.as_slice(), |&row| row),
             captured_words: queue(captured_words.as_slice(), |&w| w),
             triggers: queue(triggers.as_slice(), PendingTrigger::relayout),
-            delayed: queue(delayed.as_slice(), PendingTrigger::relayout),
+            delayed: queue(delayed.as_slice(), Relayout::relayout),
             carried_objects: queue(carried_objects.as_slice(), Relayout::relayout),
             last_known: queue(last_known.as_slice(), LastKnown::relayout),
             departed_spells: queue(departed_spells.as_slice(), DepartedSpell::relayout),

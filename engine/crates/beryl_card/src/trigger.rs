@@ -35,6 +35,8 @@ pub struct Trigger {
     /// triggered ability will trigger only once--the next time its trigger event
     /// occurs--unless it has a stated duration".
     pub delayed: bool,
+    /// Whether a delayed step trigger waits for the next turn's occurrence of that step.
+    pub next_turn: bool,
     /// Whether this delayed ability can trigger only in the extra turn an effect schedules.
     pub exact_turn: bool,
     /// The ordinal and scope of a cast event, if this trigger counts spells this turn.
@@ -345,6 +347,7 @@ impl Trigger {
             subject,
             whose: Players::EachPlayer,
             delayed: false,
+            next_turn: false,
             exact_turn: false,
             cast_number: None,
         }
@@ -441,6 +444,14 @@ impl Trigger {
         Trigger {
             delayed: true,
             ..self
+        }
+    }
+
+    /// "At the beginning of the next turn's [step]", even if this turn has another such step.
+    pub const fn next_turn_step(step: TurnStep) -> Trigger {
+        Trigger {
+            next_turn: true,
+            ..Trigger::step(step, Players::EachPlayer).next()
         }
     }
 

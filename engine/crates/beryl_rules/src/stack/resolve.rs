@@ -725,6 +725,7 @@ fn settle_cast_memories<L: Layout>(
                     },
                     L::Count::default(),
                     Bitboard::single(permanent.slot()),
+                    None,
                 )?;
             }
         }

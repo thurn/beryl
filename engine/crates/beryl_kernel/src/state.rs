@@ -26,9 +26,9 @@ pub use crate::pending::{
 };
 pub use crate::player::{ManaPool, MulliganStatus, Player};
 pub use crate::stack::{
-    AS_PRINTED, AbilityController, AbilityRef, AbilityTarget, DamageShares, ManaAmounts,
-    PendingTrigger, READ_NOW, Spent, SpentMana, StackEntry, StackItem, TARGETS, Target,
-    TargetPlace, TargetPlaces, TriggerInfo, TriggeredAbility, placed,
+    AS_PRINTED, AbilityController, AbilityRef, AbilityTarget, DamageShares, DelayedTrigger,
+    ManaAmounts, PendingTrigger, READ_NOW, Spent, SpentMana, StackEntry, StackItem, TARGETS,
+    Target, TargetPlace, TargetPlaces, TriggerInfo, TriggeredAbility, placed,
 };
 pub use crate::store::{Duration, Stored};
 pub use crate::trackers::{Count, Tracked, Tracker, Trackers};
@@ -267,7 +267,7 @@ pub struct State<L: Layout = Small> {
     pub(crate) triggers: L::Queue<PendingTrigger<L>, 64>,
     /// Delayed triggered abilities waiting for their moment (see CR 603.7), which their
     /// ability's [`beryl_card::Trigger`], a delayed one, names.
-    pub(crate) delayed: L::Queue<PendingTrigger<L>, 32>,
+    pub(crate) delayed: L::Queue<DelayedTrigger<L>, 32>,
     /// Objects kept by delayed abilities that carry more than one object.
     pub(crate) carried_objects:
         L::Queue<crate::stack::CarriedObject<L>, { crate::stack::CARRIED_OBJECTS }>,

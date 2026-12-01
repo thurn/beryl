@@ -1760,7 +1760,12 @@ fn a_permanent_a_triggered_ability_names_is_not_interchangeable_with_its_twin() 
 
     let mut delayed = s;
     delayed
-        .delay_trigger(trigger(&delayed, first).of, 0, Bitboard::single(first))
+        .delay_trigger(
+            trigger(&delayed, first).of,
+            0,
+            Bitboard::single(first),
+            None,
+        )
         .unwrap();
     assert!(!crate::engine::interchangeable(&delayed, first, second));
 

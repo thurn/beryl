@@ -316,6 +316,7 @@ fn every_time(face: &Face, index: usize, ability: &Ability) -> Option<Face> {
     }
     let standing = beryl_card::Trigger {
         delayed: false,
+        next_turn: false,
         ..*trigger
     };
     let changed = preserve(ability, Ability::triggered(leak(standing)));

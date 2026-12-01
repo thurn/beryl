@@ -88,6 +88,14 @@ enum About {
 ///
 /// [CR 113.6k]: https://yawgatog.com/resources/magic-rules/#R1136k
 pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>, Unmatched> {
+    if trigger.next_turn
+        && !(trigger.delayed
+            && !trigger.exact_turn
+            && matches!(trigger.event, TriggerEvent::Step(_))
+            && trigger.whose == Players::EachPlayer)
+    {
+        return Err(Unmatched::Delayed);
+    }
     if let Some(number) = trigger.cast_number
         && (!matches!(trigger.event, TriggerEvent::Casts)
             || matches!(

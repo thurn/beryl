@@ -32,7 +32,7 @@ use crate::layout::{Layout, Queue, Small};
 use crate::object::{Derived, ObjectRef};
 use crate::query::Copiable;
 use crate::reference::{Permanent, Spell};
-use crate::state::{PendingTrigger, StackEntry, State};
+use crate::state::{StackEntry, State};
 use crate::table::{Capability, GameTable};
 
 /// The rows a [`Small`] game holds: a sweeper that kills more creatures with abilities that
@@ -308,10 +308,14 @@ impl<L: Layout> State<L> {
     #[inline(never)]
     fn forget_unnamed_rows(&mut self) {
         let named = |r: ObjectRef<L>| {
-            let names =
-                |tr: &PendingTrigger<L>| tr.of.source == Some(r) || tr.info.object == Some(r);
-            self.triggers.iter().any(names)
-                || self.delayed.iter().any(names)
+            let names = |source, object| source == Some(r) || object == Some(r);
+            self.triggers
+                .iter()
+                .any(|tr| names(tr.of.source, tr.info.object))
+                || self
+                    .delayed
+                    .iter()
+                    .any(|tr| names(tr.of.source, tr.info.object))
                 || self.stack.iter().any(|entry| {
                     entry.source() == Some(r) || entry.info().is_some_and(|i| i.object == Some(r))
                 })

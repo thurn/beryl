@@ -323,8 +323,12 @@ impl<L: Layout> State<L> {
                 return Err(Misfit::SpentOnX);
             }
         }
-        for pending in triggers.iter().chain(delayed.iter()) {
-            fits_number::<M::Count>("trigger amount", pending.info.amount.to_i64())?;
+        let amounts = triggers
+            .iter()
+            .map(|tr| tr.info.amount)
+            .chain(delayed.iter().map(|tr| tr.info.amount));
+        for amount in amounts {
+            fits_number::<M::Count>("trigger amount", amount.to_i64())?;
         }
         for row in last_known.iter() {
             row.copiable.fits::<M>()?;

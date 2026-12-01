@@ -21,7 +21,7 @@ use crate::interpret::{Outcome, Run};
 use crate::layout::{Layout, Queue};
 use crate::replacement::event::Recipient;
 use crate::state::{
-    ChosenSource, Continuous, Duration, ObjectRef, PendingTrigger, Shield, StackEntry, Subject,
+    ChosenSource, Continuous, DelayedTrigger, Duration, ObjectRef, Shield, StackEntry, Subject,
     ZoneKey,
 };
 use crate::table::Capability;
@@ -360,7 +360,7 @@ fn sources<L: Layout>(
         .chain(
             s.delayed()
                 .iter()
-                .flat_map(PendingTrigger::object_references),
+                .flat_map(DelayedTrigger::object_references),
         )
         .chain(s.replacement_references());
     for object in referred.filter(|&object| s.is_current(object)) {

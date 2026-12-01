@@ -6,6 +6,12 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A delayed trigger for the next turn's upkeep could fire in an extra upkeep
+  of the current turn.** The trigger vocabulary now distinguishes the next
+  step from that step on the next turn. The regression adds an upkeep to the
+  turn that creates the trigger and checks that the effect waits for the next
+  turn.
+
 - **A combat damage trigger could not refer to the damaged player.** The card
   validator rejected `that_player()` even though the trigger stored the damage
   recipient. Ragavan's scenarios verify that the ability exiles the damaged

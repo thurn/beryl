@@ -28,8 +28,8 @@ mod places;
 mod spent;
 mod transform;
 mod yields;
-pub use carried::TriggerInfo;
 pub(crate) use carried::{CARRIED_OBJECTS, CarriedObject};
+pub use carried::{DelayedTrigger, TriggerInfo};
 pub use damage::DamageShares;
 pub(crate) use damage::{STACK_DAMAGE_ROWS, StackDamage};
 pub use places::{TargetPlace, TargetPlaces, placed};
@@ -553,7 +553,7 @@ impl<L: Layout> State<L> {
             named |= entry.names();
         }
         for trigger in self.delayed.iter() {
-            named |= trigger.names();
+            named |= trigger.object_references().map(|r| r.slot).collect();
         }
         named
     }
@@ -571,7 +571,7 @@ impl<L: Layout> State<L> {
     /// The delayed triggered abilities waiting for their moment
     /// (see [CR 603.7](https://yawgatog.com/resources/magic-rules/#R6037)).
     #[inline]
-    pub fn delayed(&self) -> &[PendingTrigger<L>] {
+    pub fn delayed(&self) -> &[DelayedTrigger<L>] {
         self.delayed.as_slice()
     }
 
@@ -767,14 +767,18 @@ impl<L: Layout> State<L> {
     #[inline]
     pub fn fire_delayed(
         &mut self,
-        mut due: impl FnMut(&PendingTrigger<L>) -> bool,
+        mut due: impl FnMut(&DelayedTrigger<L>) -> bool,
     ) -> Result<(), Full> {
         let mut i = 0;
         while i < self.delayed.len() {
             let d = self.delayed.as_slice()[i];
             if due(&d) {
                 self.delayed.remove(i);
-                self.triggers.push(d)?;
+                self.triggers.push(PendingTrigger {
+                    of: d.of,
+                    info: d.info,
+                    words: None,
+                })?;
             } else {
                 i += 1;
             }

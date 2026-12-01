@@ -5,6 +5,8 @@
 //!
 //! Implements: CR 603.7, CR 603.12
 
+use std::num::NonZeroU16;
+
 use beryl_card::{Amount, Condition, Objects};
 
 use crate::bitboard::Bitboard;
@@ -43,12 +45,9 @@ pub(crate) fn source<L: Layout>(
 /// trigger event occurs—unless it has a stated duration, such as “this turn.”"
 ///
 /// [CR 603.7b]: https://yawgatog.com/resources/magic-rules/#R6037b
-pub(crate) fn end_turn<L: Layout>(s: &mut State<L>, t: &GameTable) {
-    s.retain_delayed(|d| {
-        !trigger::ability(t, &d.of)
-            .trigger()
-            .is_some_and(|trigger| trigger.exact_turn)
-    });
+pub(crate) fn end_turn<L: Layout>(s: &mut State<L>) {
+    let ending = s.turn().number();
+    s.retain_delayed(|d| d.turn.is_none_or(|turn| turn.get() > ending));
 }
 
 /// [`Effect::Delay`](beryl_card::Effect::Delay): "[When], [effect]", said by a resolving
@@ -76,8 +75,14 @@ pub(crate) fn instruction<L: Layout>(
     })?;
     let objects = object.map_or(Bitboard::EMPTY, |objects| run.scene().objects(objects));
     let (game, resolution) = run.resolving();
-    game.state
-        .delay_trigger(source(resolution, ability), amount, objects)?;
+    let of = source(resolution, ability);
+    // See CR 614.10a: "Anything scheduled for the “next” occurrence of something waits for
+    // the first occurrence that isn’t skipped." Only a turn that actually begins gets a number.
+    let turn = trigger::ability(game.table, &of)
+        .trigger()
+        .filter(|trigger| trigger.next_turn)
+        .and_then(|_| NonZeroU16::new(game.state.turn().number() + 1));
+    game.state.delay_trigger(of, amount, objects, turn)?;
     Ok(Outcome::NOTHING)
 }
 
@@ -159,9 +164,11 @@ pub(crate) fn fire_step<L: Layout>(
     step: TurnStep,
     active: Seat,
 ) -> Result<(), Full> {
+    let turn = s.turn().number();
     s.fire_delayed(|d| match trigger::ability(t, &d.of).trigger() {
         Some(trigger) if trigger.delayed => {
-            trigger::begins(trigger.event, step, || false)
+            d.turn.is_none_or(|due| turn == due.get())
+                && trigger::begins(trigger.event, step, || false)
                 && is_for(&trigger.whose, active, d.of.controller.seat())
         }
         _ => unreachable!("a delayed trigger's ability is a delayed one"),

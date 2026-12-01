@@ -678,9 +678,12 @@ fn keep_copy_sources<L: Layout>(
             continue;
         };
         let source = Some(permanent.into());
-        let waiting = s.triggers().iter().chain(s.delayed()).any(|pending| {
-            pending.of.source == source && ability(t, &pending.of).copies_permanent_source()
-        });
+        let waiting = s
+            .triggers()
+            .iter()
+            .map(|pending| &pending.of)
+            .chain(s.delayed().iter().map(|delayed| &delayed.of))
+            .any(|of| of.source == source && ability(t, of).copies_permanent_source());
         if waiting
             || s.stack().iter().any(|entry| {
                 entry.source() == source

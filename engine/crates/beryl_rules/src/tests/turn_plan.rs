@@ -37,6 +37,7 @@ impl CustomBody for Reorder {
             delayed_triggers::source(resolution, AbilityIx::new(1)),
             0.into(),
             Bitboard::EMPTY,
+            None,
         )?;
         game.insert_step(TurnStep::Upkeep, Placement::After, TurnStep::Draw)?;
         game.insert_step(TurnStep::Upkeep, Placement::After, TurnStep::Upkeep)?;

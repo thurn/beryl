@@ -107,7 +107,7 @@ fn take_turn<L: Layout>(
     untaps: &[ObjectRef<L>],
 ) -> Result<(), Full> {
     if !s.delayed().is_empty() {
-        crate::stack::delayed_triggers::end_turn(s, t);
+        crate::stack::delayed_triggers::end_turn(s);
     }
     let active = s.begin_turn()?;
     // See CR 611.2a: an effect lasts "as long as stated by the spell or ability creating it";

@@ -2,6 +2,7 @@
 //! Implements: none. Stores the objects carried by delayed abilities.
 
 use std::hash::{Hash, Hasher};
+use std::num::NonZeroU16;
 
 use crate::bitboard::Bitboard;
 use crate::fit::{Misfit, room};
@@ -9,9 +10,38 @@ use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
 use crate::layout::{Layout, Queue, Small, index};
 use crate::relayout::{Relayout, number};
-use crate::state::{AbilityRef, ObjectRef, PendingTrigger, State, TriggeredAbility};
+use crate::state::{AbilityRef, ObjectRef, State, TriggeredAbility};
 
 pub(crate) const CARRIED_OBJECTS: usize = 16;
+
+/// An ability waiting for its trigger event. Its turn restriction occupies the space that
+/// a queued [`crate::state::PendingTrigger`] uses to record captured wording.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct DelayedTrigger<L: Layout = Small> {
+    pub of: AbilityRef<L, TriggeredAbility>,
+    pub info: TriggerInfo<L>,
+    /// The only turn in which the event can fire this ability, if specified.
+    pub turn: Option<NonZeroU16>,
+}
+
+impl<L: Layout> DelayedTrigger<L> {
+    /// Its source and the object the ability carries, if any.
+    pub fn object_references(&self) -> impl Iterator<Item = ObjectRef<L>> {
+        [self.of.source, self.info.object].into_iter().flatten()
+    }
+}
+
+impl<L: Layout> Relayout for DelayedTrigger<L> {
+    type In<M: Layout> = DelayedTrigger<M>;
+
+    fn relayout<M: Layout>(&self) -> DelayedTrigger<M> {
+        DelayedTrigger {
+            of: self.of.relayout(),
+            info: self.info.relayout(),
+            turn: self.turn,
+        }
+    }
+}
 
 /// What a triggered ability triggered on: the object and player the event involved, and an
 /// amount. A delayed ability can instead carry a group of objects to use when it resolves.
@@ -106,14 +136,15 @@ impl<L: Layout> State<L> {
         of: AbilityRef<L, TriggeredAbility>,
         amount: L::Count,
         objects: Bitboard<L::Slot>,
+        turn: Option<NonZeroU16>,
     ) -> Result<(), Full> {
-        let mut trigger = PendingTrigger {
+        let mut trigger = DelayedTrigger {
             of,
             info: TriggerInfo {
                 amount,
                 ..TriggerInfo::default()
             },
-            words: None,
+            turn,
         };
         let mut slots = objects.iter();
         if let Some(slot) = slots.next() {
@@ -129,7 +160,7 @@ impl<L: Layout> State<L> {
     #[inline(never)]
     fn delay_group(
         &mut self,
-        mut trigger: PendingTrigger<L>,
+        mut trigger: DelayedTrigger<L>,
         objects: Bitboard<L::Slot>,
     ) -> Result<(), Full> {
         let group = (Seat::BOTH.len()..=usize::from(u16::MAX))
@@ -174,8 +205,9 @@ impl<L: Layout> State<L> {
             let refers = |info: &TriggerInfo<L>| info.subject == row.group;
             self.delayed
                 .iter()
-                .chain(self.triggers.iter())
-                .any(|tr| refers(&tr.info))
+                .map(|tr| &tr.info)
+                .chain(self.triggers.iter().map(|tr| &tr.info))
+                .any(refers)
                 || self
                     .stack
                     .iter()

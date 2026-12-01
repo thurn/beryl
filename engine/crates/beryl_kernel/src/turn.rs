@@ -13,6 +13,8 @@ pub(crate) mod plan;
 
 use beryl_card::TurnStep;
 
+use std::num::NonZeroU16;
+
 use crate::bitboard::Bitboard;
 use crate::decision::Outcome;
 use crate::event::Event;
@@ -21,7 +23,7 @@ use crate::format::Format;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue, Table};
 use crate::reference::Permanents;
-use crate::stack::PendingTrigger;
+use crate::stack::DelayedTrigger;
 use crate::state::{Budgets, State};
 
 /// Where the game is in its turns (architecture §4.4).
@@ -259,7 +261,8 @@ impl<L: Layout> State<L> {
                 self.turn.after_extra = Some(regular);
                 self.turn.active = player;
                 if let Some(of) = trigger {
-                    self.delay_trigger(of, L::Count::default(), Bitboard::EMPTY)?;
+                    let turn = NonZeroU16::new(self.turn.number + 1);
+                    self.delay_trigger(of, L::Count::default(), Bitboard::EMPTY, turn)?;
                 }
             } else {
                 self.turn.after_extra = None;
@@ -284,7 +287,7 @@ impl<L: Layout> State<L> {
     }
 
     /// Drops delayed abilities whose stated duration has expired (see CR 603.7b).
-    pub fn retain_delayed(&mut self, keep: impl Fn(&PendingTrigger<L>) -> bool) {
+    pub fn retain_delayed(&mut self, keep: impl Fn(&DelayedTrigger<L>) -> bool) {
         self.delayed.retain(keep);
     }
 
