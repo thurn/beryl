@@ -58,7 +58,7 @@ fn instruction(prompt: &PromptView, input: &HudIn<'_>) -> Element {
         },
         |s| (s.rect, s.rect.y + s.rect.height / 2.0),
     );
-    let acting_for = input.view.is_some_and(super::view::acting_for);
+    let acting_for = input.view.is_some_and(super::acting_for);
     let words = match (prompt.subtitle.as_str(), acting_for) {
         ("", _) => super::title(prompt, acting_for),
         (sub, true) => Cow::Owned(format!("For opponent: {sub}")),

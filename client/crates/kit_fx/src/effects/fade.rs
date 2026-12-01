@@ -26,6 +26,7 @@ impl Fade {
     }
 
     /// The fade after this frame, when the glow is `wanted` at `now`.
+    #[must_use]
     pub fn update(self, wanted: bool, now: u64, times: (f32, f32)) -> Self {
         if wanted == self.on {
             return self;
