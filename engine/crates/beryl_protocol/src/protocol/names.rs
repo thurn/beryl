@@ -134,6 +134,39 @@ impl Counter {
     pub fn named(name: &str) -> Option<Self> {
         CounterKind::named(name).map(Self::from)
     }
+
+    /// Its name in the rules, as in `"burden"` or `"+1/+1"`.
+    pub fn name(self) -> &'static str {
+        CounterKind::from(self).name()
+    }
+
+    /// The count and kind in Arena's inspector wording: `"1 Burden Counter"`, `"2 Burden Counters"`.
+    pub fn count_label(self, count: i32) -> String {
+        let name = match self.name() {
+            "+1/+1" => "+1/+1".to_owned(),
+            "-1/-1" => "\u{2212}1/\u{2212}1".to_owned(),
+            other => title_case_words(other),
+        };
+        let noun = if count == 1 { "Counter" } else { "Counters" };
+        format!("{count} {name} {noun}")
+    }
+}
+
+fn title_case_words(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for (index, word) in text.split(' ').enumerate() {
+        if index > 0 {
+            out.push(' ');
+        }
+        let mut chars = word.chars();
+        if let Some(first) = chars.next() {
+            for upper in first.to_uppercase() {
+                out.push(upper);
+            }
+            out.push_str(chars.as_str());
+        }
+    }
+    out
 }
 
 mirror! {
@@ -188,4 +221,25 @@ impl CardType {
         (Types::PLANESWALKER, CardType::Planeswalker),
         (Types::SORCERY, CardType::Sorcery),
     ];
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Counter;
+
+    #[test]
+    fn counter_count_label_uses_arena_singular_and_plural_names() {
+        assert_eq!(Counter::Burden.count_label(1), "1 Burden Counter");
+        assert_eq!(Counter::Burden.count_label(2), "2 Burden Counters");
+        assert_eq!(Counter::Charge.count_label(2), "2 Charge Counters");
+        assert_eq!(
+            Counter::FirstStrike.count_label(1),
+            "1 First Strike Counter"
+        );
+        assert_eq!(Counter::PlusOne.count_label(1), "1 +1/+1 Counter");
+        assert_eq!(
+            Counter::MinusOne.count_label(2),
+            "2 \u{2212}1/\u{2212}1 Counters"
+        );
+    }
 }

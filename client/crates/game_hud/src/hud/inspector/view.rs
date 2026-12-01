@@ -375,13 +375,7 @@ fn state(input: &CardInputs<'_>) -> Vec<String> {
             ));
         }
         for counter in object.counters.iter().filter(|counter| counter.count != 0) {
-            let kind = format!("{:?}", counter.kind);
-            let kind = match kind.as_str() {
-                "PlusOne" => "+1/+1",
-                "MinusOne" => "\u{2212}1/\u{2212}1",
-                other => other,
-            };
-            lines.push(format!("{kind}: {}", counter.count));
+            lines.push(counter.kind.count_label(counter.count));
         }
         if object.damage > 0 {
             lines.push(format!("Damage: {}", object.damage));

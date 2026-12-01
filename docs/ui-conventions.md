@@ -345,6 +345,15 @@ restore the old behavior.
   Twist's X stands under the spell between -5, - and +, +5, on a button that
   reads Pay over X = 0, with Cancel (0VsYGs88NXA 55:32.0, WQiYBv23buw 1:03:49.0,
   3sEoP_s4DQE 25:01.0).
+- **Counters and their names.** A permanent's counters appear as round discs
+  down the card's right edge just below the name bar, green for +1/+1, red for
+  -1/-1, and neutral grey for every other kind. Hovering the permanent lists
+  each counter in the inspector by count and kind, singular or plural, such as
+  "1 Burden Counter" or "2 Burden Counters". A round badge stands at the card's
+  upper right edge just below the name bar (grey for burden and charge counters,
+  blue for +1/+1 counters), and the hovered card's side panel names the count
+  and kind: "1 Burden Counter", "2 Charge Counters" (uzg_P976qhc 42:19.0,
+  FHDdnadkX70 7:31.0, G-0349Izc0U 13:52.0).
 - **Dividing among targets.** Each target wears its share on its card, between a
   step that raises it and a step that lowers it, under the arrow to it; "Submit"
   answers once everything is given out. The prompt says after what it asks how
