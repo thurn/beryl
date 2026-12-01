@@ -1330,5 +1330,10 @@
     "label": "Dispatch gives saved landings priority as soon as a freeze lets them proceed, including landings refused before the first check ran.",
     "metric": "bead.lead-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Antigravity workers keep a single cache-warming budget per Ignite operation, detach operations expected to outlast it, and end the turn when they need the result of a running handle.",
+    "metric": "bead.dollars[provider=agy-gemini]",
+    "expect": "down"
   }
 ]
