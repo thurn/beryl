@@ -117,10 +117,17 @@ fn seed(conn: &Connection) {
             '2026-11-16T00:00:00.000Z', '2026-11-16T00:00:00.000Z', 'x', 1),
            ('p1', NULL, 'Choose a vendor', 'task', 'open', '[\"needs:person\"]', 'Pick one by Friday',
             NULL, NULL, NULL, NULL, '2026-11-16T00:00:00.000Z', '2026-11-16T00:00:00.000Z', 'x', 1),
+           ('pe', NULL, 'Parked epic', 'epic', 'pending_approval', '[]', '', NULL, NULL, NULL, NULL,
+            '2026-11-16T00:00:00.000Z', '2026-11-16T00:00:00.000Z', 'x', 1),
+           ('pe.1', 'pe', 'Parked step', 'task', 'pending_approval', '[\"needs:person\"]', '', NULL, NULL, NULL, NULL,
+            '2026-11-16T00:00:00.000Z', '2026-11-16T00:00:00.000Z', 'x', 1),
+           ('b1', NULL, 'Blocked step', 'task', 'open', '[\"needs:person\"]', '', NULL, NULL, NULL, NULL,
+            '2026-11-16T00:00:00.000Z', '2026-11-16T00:00:00.000Z', 'x', 1),
            ('o1', NULL, 'Pinned elsewhere', 'task', 'open', '[\"machine:plan9\"]', '', NULL, NULL, NULL, NULL,
             '2026-11-16T00:00:00.000Z', '2026-11-16T00:00:00.000Z', 'x', 1),
            ('r1', NULL, 'Fix kernel-test', 'bug', 'open', '[]', '', NULL, NULL, NULL, NULL,
             '2026-11-16T00:00:00.000Z', '2026-11-16T00:00:00.000Z', 'x', 1);
+         INSERT INTO edges (src, dst, kind) VALUES ('b1', 'e1.4', 'blocks');
          UPDATE tickets SET landed_at = '2026-11-17T10:00:00.000Z',
            landed = '{\"commits\":[\"0123456789abcdef\"],\"files\":[],\"note\":\"done\"}',
            claimed_at = '2026-11-17T09:00:00.000Z' WHERE id = 'e1.5';
@@ -428,6 +435,9 @@ fn the_home_page_shows_attention_cards_above_active() {
     let ticket = ticket.split("</a>").next().unwrap();
     assert!(ticket.contains("<h3 class=\"c-card-title\">Choose a vendor</h3>"));
     assert!(ticket.contains("Pick one by Friday"));
+    // A person ticket waiting on a live dependency, or under a parked epic, is not shown.
+    assert!(!section.contains("href=\"/b1\""));
+    assert!(!section.contains("href=\"/pe.1\""));
     assert!(section.contains("class=\"c-card c-card-static\""));
     assert!(section.contains("cygnus is checks-only (set by operator)"));
     assert!(section.contains("The regression in kernel-test"));

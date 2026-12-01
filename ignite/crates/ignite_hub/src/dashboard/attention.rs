@@ -3,11 +3,13 @@
 // the allocation-free forms these lints suggest.
 #![allow(clippy::format_collect, clippy::format_push_string)]
 
+use std::collections::HashMap;
+
 use rusqlite::Connection;
 
 use ignite_core::fleet::{FleetSettings, MachineState};
 use ignite_core::time::Timestamp;
-use ignite_store::hub::{fleet, fleet_settings, tip_coverage};
+use ignite_store::hub::{fleet, fleet_settings, tickets, tip_coverage};
 
 use super::common::{SITE_ICONS, brand};
 use super::components::{self as c, Feed, PageOptions, Tone, esc};
@@ -91,8 +93,11 @@ pub fn seconds_since(now: Timestamp, iso: Option<&str>) -> Option<f64> {
     Some(now.seconds_since(then))
 }
 
-/// Cards linking to tickets marked `needs:person`, with their notes.
-fn person_cards(conn: &Connection, root: &str) -> Result<Vec<String>, ReadError> {
+/// Cards linking to tickets marked `needs:person`, with their notes. A ticket is left out
+/// while a person could do nothing about it yet: when it waits on a live dependency (its own,
+/// or one of an ancestor's), or when an ancestor epic is still `pending_approval`, which the
+/// dashboard shows as parked.
+fn person_cards(conn: &Connection, root: &str, now: Timestamp) -> Result<Vec<String>, ReadError> {
     let mut person = conn.prepare(
         "SELECT id, title, notes FROM tickets
          WHERE status != 'closed' AND EXISTS
@@ -108,7 +113,45 @@ fn person_cards(conn: &Connection, root: &str) -> Result<Vec<String>, ReadError>
             ))
         })?
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(waiting
+    let mut parents = conn.prepare("SELECT id, parent, status FROM tickets")?;
+    let parents: HashMap<String, (Option<String>, String)> = parents
+        .query_map([], |row| Ok((row.get(0)?, (row.get(1)?, row.get(2)?))))?
+        .collect::<Result<_, _>>()?;
+    let parked = |id: &str| {
+        let mut next = parents.get(id).and_then(|(parent, _)| parent.as_deref());
+        let mut steps = 0;
+        while let Some(ancestor) = next {
+            let Some((parent, status)) = parents.get(ancestor) else {
+                return false;
+            };
+            if status == "pending_approval" {
+                return true;
+            }
+            steps += 1;
+            if steps > parents.len() {
+                return false;
+            }
+            next = parent.as_deref();
+        }
+        false
+    };
+    let mut ready = Vec::new();
+    for (id, title, notes) in waiting {
+        if parked(&id) {
+            continue;
+        }
+        let blocked = match tickets::load(conn, &id)? {
+            Some(ticket) => tickets::readiness(conn, &[ticket], now)?
+                .remove(0)
+                .iter()
+                .any(|blocker| blocker.rule == 2 || blocker.rule == 3),
+            None => false,
+        };
+        if !blocked {
+            ready.push((id, title, notes));
+        }
+    }
+    Ok(ready
         .into_iter()
         .map(|(id, title, notes)| {
             let notes = notes.trim();
@@ -340,7 +383,7 @@ pub(super) fn cards(
     root: &str,
     now: Timestamp,
 ) -> Result<Vec<String>, ReadError> {
-    let mut cards = person_cards(conn, root)?;
+    let mut cards = person_cards(conn, root, now)?;
     cards.extend(warning_items(conn, root, now)?.into_iter().map(|(tone, text)| {
         format!(
             "<div class=\"c-card c-card-static\"><div class=\"c-card-top\">{}</div><div>{text}</div></div>",
