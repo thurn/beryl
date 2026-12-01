@@ -143,6 +143,25 @@ fn ninth_player_counter_row_is_full_in_small_and_fits_in_large() {
     assert_eq!(large.player_counters(game.me).count(), 9);
     assert_eq!(large.player_counters_of(game.me, ninth), 1);
     assert!(large.fits::<crate::layout::Small>(&game.t).is_err());
+
+    // Removing the ninth row down to zero lets the state narrow back to Small, while a count
+    // above Small's byte limit still requires Large until spent back into range.
+    large.remove_player_counters(game.me, ninth, 1);
+    assert_eq!(large.player_counters_of(game.me, ninth), 0);
+    assert_eq!(large.player_counters(game.me).count(), 8);
+    assert!(large.fits::<crate::layout::Small>(&game.t).is_ok());
+    let narrowed = large.try_relayout::<crate::layout::Small>(&game.t).unwrap();
+    assert_eq!(narrowed.player_counters(game.me).count(), 8);
+    assert_eq!(narrowed.player_counters_of(game.me, CounterKind::ALL[0]), 1);
+
+    let first = CounterKind::ALL[0];
+    large
+        .add_player_counters(game.me, first, u32::from(u8::MAX))
+        .unwrap();
+    assert_eq!(large.player_counters_of(game.me, first), 256);
+    assert!(large.fits::<crate::layout::Small>(&game.t).is_err());
+    large.remove_player_counters(game.me, first, 1);
+    assert!(large.fits::<crate::layout::Small>(&game.t).is_ok());
 }
 
 #[test]
