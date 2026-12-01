@@ -700,7 +700,10 @@ impl Client {
         if !catalog::is_searchable(prompt) {
             return false;
         }
-        let ShapeBody::Catalog { entries, chosen } = &prompt.body else {
+        let ShapeBody::Catalog {
+            entries, chosen, ..
+        } = &prompt.body
+        else {
             return false;
         };
         let query = self.layer.fields().get(catalog::FIELD).text;

@@ -191,7 +191,9 @@ impl Display for ShapeBody {
                 }
                 f.write_str("\n")
             }
-            ShapeBody::Catalog { entries, chosen } => {
+            ShapeBody::Catalog {
+                entries, chosen, ..
+            } => {
                 f.write_str("catalog")?;
                 for (i, entry) in entries.iter().enumerate() {
                     let star = if *chosen == u16::try_from(i).ok() {

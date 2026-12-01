@@ -1239,8 +1239,11 @@ mana-tithe/lands-left-after-paying-for-the-spell-pay-1
 mana-tithe/the-controller-pays-1
 mana-tithe/the-controller-pays-1-1
 mana-tithe/the-controller-pays-1-no-2
+mana-wheel-linked-exile
+mana-wheel-sacrifice
 manamorphose/chooses-two-mana-colors-before-drawing
 manamorphose/chooses-two-mana-colors-before-drawing-0
+manamorphose/chooses-two-mana-colors-before-drawing-ask-2
 marks
 marks-damage
 master-of-the-hunt/a-copy-of-a-wolf-has-its-name-and-bands-with-it

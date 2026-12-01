@@ -1157,6 +1157,18 @@
         "value": 3,
         "note": "The most spell modes shown in one row on a compact landscape screen."
       },
+      "MANA_WHEEL_BUTTON": {
+        "value": 40,
+        "note": "Minimum diameter of a mana wheel button, including the phone touch target."
+      },
+      "MANA_WHEEL_PROGRESS": {
+        "value": 26,
+        "note": "Diameter of a progress slot above the mana wheel."
+      },
+      "MANA_WHEEL_PROGRESS_SYMBOL": {
+        "value": 18,
+        "note": "Symbol size inside a mana progress slot. The smaller symbol leaves room for the slot's rim."
+      },
       "CATALOG_SEARCH_MAX_WIDTH": {
         "value": 360,
         "note": "The widest the framed card-name search panel is on a wide screen."
@@ -1875,6 +1887,22 @@
       }
     },
     "ratio": {
+      "MANA_WHEEL_RADIUS": {
+        "value": 1.15,
+        "note": "The radius of the ring of button centers in button diameters. Adjacent square press targets stay separate."
+      },
+      "MANA_WHEEL_RADIUS_WITH_COLORLESS": {
+        "value": 1.5,
+        "note": "The radius in button diameters when a colorless button also needs a press target in the center."
+      },
+      "MANA_WHEEL_HOVER_BRIGHTNESS": {
+        "value": 1.24,
+        "note": "The brightness of an enabled mana wheel button under the pointer."
+      },
+      "MANA_WHEEL_DISABLED_OPACITY": {
+        "value": 0.42,
+        "note": "The opacity of a mana color the player cannot choose."
+      },
       "TURN_BANNER_COMPACT_SCALE": {
         "value": 0.45,
         "note": "The fraction of desktop size at which `.phone-announce` draws a turn banner."

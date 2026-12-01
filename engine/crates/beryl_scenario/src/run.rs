@@ -577,12 +577,12 @@ impl<L: Layout> Runner<L> {
             .collect();
         let turn = self.s.turn();
         let stack = self.stack_items().collect();
-        let (decider, decides_for, kind, purpose) = match step {
+        let (decider, decides_for, kind, prompt) = match step {
             Step::Decide(d) => (
                 Some(d.decider),
                 (d.player != d.decider).then_some(d.player),
                 Some(d.kind),
-                Some(d.prompt.purpose),
+                Some(&d.prompt),
             ),
             Step::Over(_) => (None, None, None, None),
         };
@@ -642,17 +642,13 @@ impl<L: Layout> Runner<L> {
             decider,
             decides_for,
             kind,
-            purpose,
-            take_by_type_limit: match step {
-                Step::Decide(d) if d.prompt.purpose == Purpose::TakeByType => Some(d.prompt.most),
-                _ => None,
-            },
-            mana_choices_remaining: match step {
-                Step::Decide(d) if d.prompt.purpose == Purpose::Color && d.prompt.count != 0 => {
-                    Some(d.prompt.most)
-                }
-                _ => None,
-            },
+            purpose: prompt.map(|p| p.purpose),
+            take_by_type_limit: prompt
+                .filter(|p| p.purpose == Purpose::TakeByType)
+                .map(|p| p.most),
+            mana_choices_remaining: prompt
+                .filter(|p| p.purpose == Purpose::ManaColor && p.count != 0)
+                .map(|p| p.most),
             convoke_color: None,
             paying_objects: matches!(shown_pending, Pending::Casting(cast) if matches!(cast.step, CastStep::Objects(_))),
             graveyard_cards: Seat::BOTH.map(|player| {

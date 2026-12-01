@@ -274,6 +274,7 @@ fn color() -> Worked {
                 entries: ["White", "Blue", "Black", "Red", "Green"]
                     .map(str::to_owned)
                     .into(),
+                mana: None,
                 chosen: Some(1),
             },
         ),

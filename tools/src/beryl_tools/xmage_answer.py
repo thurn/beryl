@@ -184,7 +184,9 @@ def queue_answer(
     elif action.get("purpose", p.purpose) == "card-name":
         # XMage asks for a name (`ChooseACardNameEffect`); Beryl numbers the game's names.
         exporter.emit(f"setChoice({who}, {java_string(card or ANOTHER_CARD)});")
-    elif action.get("purpose", p.purpose) == "color" and what == "Number":
+    elif (
+        action.get("purpose", p.purpose) in ("color", "mana-color") and what == "Number"
+    ):
         color = cast(int, pick["n"])
         if p.mana_choices_remaining is None:
             # XMage names an ordinary color choice; Beryl numbers it as CR 105.1 does.

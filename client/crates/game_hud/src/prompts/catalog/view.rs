@@ -21,7 +21,16 @@ use kit_ui::widgets::{field, list};
 /// the catalog over the shade.
 pub(super) fn view(state: &State, prompt: &PromptView, input: &HudIn, bar: Element) -> Element {
     let mut bar = bar;
-    if let ShapeBody::Catalog { entries, chosen } = &prompt.body {
+    if let ShapeBody::Catalog {
+        entries,
+        chosen,
+        mana,
+    } = &prompt.body
+    {
+        if let Some(mana) = mana {
+            bar.children.push(super::wheel::view(mana, input));
+            return bar;
+        }
         let catalog = if is_searchable(prompt) {
             searchable_panel(state, entries, *chosen, input)
         } else {

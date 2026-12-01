@@ -101,11 +101,13 @@ pub(crate) fn decision<L: Layout>(
         )?
         .about(Bitboard::single(slot))),
         // The question is about the permanent whose mana ability is being activated.
-        Pending::ManaColor { slot, .. } => catalog::decision(
+        Pending::ManaColor { slot, .. } => catalog::decision_among(
             t,
             s.controller(slot),
             ChosenKind::Color,
+            Prompt::new(Purpose::ManaColor),
             Bitboard::single(slot),
+            |_| true,
         ),
         Pending::Outlet {
             slot,
@@ -116,15 +118,17 @@ pub(crate) fn decision<L: Layout>(
             source,
             player,
             kinds,
+            remaining,
             ..
         }) => {
             let slot = source.slot;
+            let prompt = Prompt::new(Purpose::ManaColor).most(remaining);
             if kinds & (1 << crate::card::ManaColor::Colorless.index()) == 0 {
                 catalog::decision_among(
                     t,
                     player,
                     ChosenKind::Color,
-                    Prompt::new(ChosenKind::Color.purpose()),
+                    prompt,
                     Bitboard::single(slot),
                     |n| kinds & (1 << n) != 0,
                 )
@@ -135,13 +139,10 @@ pub(crate) fn decision<L: Layout>(
                         list.push(Opt::Mana { slot, color })?;
                     }
                 }
-                Ok(Decision::options(
-                    player,
-                    DecisionKind::ChooseObject,
-                    list,
-                    Prompt::new(ChosenKind::Color.purpose()),
+                Ok(
+                    Decision::options(player, DecisionKind::ChooseObject, list, prompt)
+                        .about(Bitboard::single(slot)),
                 )
-                .about(Bitboard::single(slot)))
             }
         }
         Pending::ManaPrice {

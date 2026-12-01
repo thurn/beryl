@@ -260,7 +260,9 @@ fn decision_source<L: Layout>(
 ) -> Option<ObjectId> {
     let slot = match (d.kind, d.prompt.purpose) {
         // The source is the land entering or the creature assigning damage.
-        (_, Purpose::PayLife) | (DecisionKind::DamageDivision, _) => d.about.sole(),
+        (_, Purpose::PayLife | Purpose::ManaColor) | (DecisionKind::DamageDivision, _) => {
+            d.about.sole()
+        }
         (
             DecisionKind::Priority
             | DecisionKind::Attacker

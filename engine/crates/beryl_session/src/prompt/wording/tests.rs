@@ -109,14 +109,15 @@ fn every_purpose_and_button_has_words() {
     for &purpose in Purpose::ALL {
         assert!(!cancel_word(purpose).is_empty(), "{purpose:?}");
         for entry in entries(purpose) {
-            // The turn button is the priority prompt, and says where passing leads.
+            // The priority uses its turn button. The mana wheel uses symbols alone.
             assert_eq!(
                 entry.title.is_empty(),
-                purpose == Purpose::Priority,
+                matches!(purpose, Purpose::Priority | Purpose::ManaColor),
                 "{purpose:?}"
             );
             let shown: &[(&str, &str)] = match purpose.shape() {
                 _ if purpose == Purpose::Priority => &[("decline", entry.decline)],
+                _ if purpose == Purpose::ManaColor => &[],
                 Shape::Order | Shape::Split | Shape::Number | Shape::Catalog | Shape::Divide => {
                     &[("confirm", entry.confirm)]
                 }

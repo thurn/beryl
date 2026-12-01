@@ -6,6 +6,7 @@
 //! types stay a plain column of entries.
 
 mod view;
+mod wheel;
 
 use std::convert::Infallible;
 

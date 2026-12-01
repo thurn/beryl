@@ -596,8 +596,30 @@
     },
     {
       "kind": "settled",
+      "name": "Choosing a colour of mana",
+      "rule": "Mana symbols form a wheel in white, blue, black, red and green order, clockwise from the top. Unavailable colors are dimmed. A press takes the color immediately. When a resolving effect asks for several colors, the slots above the wheel show the picks made so far and the picks left. A colorless option, when offered, sits in the hub.",
+      "arena": {
+        "does": "The player adding mana sees five wedges over the table, with no title or submit button. Chromatic Star's wheel appears over the source and Manamorphose's under the stack. The two slots above Manamorphose's wheel fill one at a time as the player chooses.",
+        "evidence": [
+          {
+            "recording": "tovCPHl-gOM",
+            "time": "44:03.17"
+          },
+          {
+            "recording": "IHPV6yRaFlk",
+            "time": "23:04.40"
+          },
+          {
+            "recording": "2VW6ZzmS8U4",
+            "time": "6:17.03"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "Choosing from a list",
-      "rule": "The entries stand in a column over the shaded table. A press lights an entry and \"Submit 1\" answers with it, where Arena takes a color at the press: no card asks for an entry yet, and the prompt is the one a longer list needs, a creature type or a card name.",
+      "rule": "The entries stand in a column over the shaded table. A press lights an entry and \"Submit 1\" answers with it. A choice of color for a card effect keeps this column. A choice of mana uses the wheel.",
       "arena": {
         "does": "Mother of Runes' color: Choose One over Choose Color, and White, Blue, Black, Red and Green in a column, each taken at a click.",
         "evidence": [

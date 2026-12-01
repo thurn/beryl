@@ -3,7 +3,7 @@
 use beryl_card::{Part, Place, Purpose, Shape};
 use serde::{Deserialize, Serialize};
 
-use crate::protocol::{CastingCost, DecisionId, ObjectId, Side, ZoneName};
+use crate::protocol::{CastingCost, DecisionId, Mana, ObjectId, Side, ZoneName};
 use crate::script::{Arrow, Mark, Subject};
 
 /// The open prompt as its seat sees it: what the decision's pick belongs to, and everything
@@ -316,6 +316,9 @@ pub enum ShapeBody {
         entries: Vec<String>,
         /// The entry chosen, by index.
         chosen: Option<u16>,
+        /// The catalog is a one-press mana choice when this is present.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        mana: Option<ManaSelection>,
     },
     /// An amount divided among recipients.
     Divide {
@@ -370,6 +373,18 @@ impl ShapeBody {
             ShapeBody::Candidates => return None,
         })
     }
+}
+
+/// The options and progress of a mana choice.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManaSelection {
+    /// The mana kind at each corresponding catalog entry index.
+    pub choices: Vec<Mana>,
+    /// Earlier picks in this run in the order they were made.
+    pub picked: Vec<Mana>,
+    /// How many picks remain, including this one, when the prompt shows progress.
+    pub remaining: Option<u8>,
 }
 
 /// A modal spell's choices, indexed by the modes' printed order.

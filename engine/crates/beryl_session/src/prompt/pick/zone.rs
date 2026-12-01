@@ -5,7 +5,7 @@
 
 use std::collections::VecDeque;
 
-use beryl_engine::card::Purpose;
+use beryl_engine::card::{Place, Purpose};
 use beryl_engine::{Layout, SlotId as _};
 
 use super::{Objects, Opens, card};
@@ -33,7 +33,8 @@ impl Objects {
     ///   ([CR 701.62a](https://yawgatog.com/resources/magic-rules/#R70162a): "Look at the top
     ///   two cards of your library. Manifest one of them").
     ///
-    /// A lone card a look or a search can take opens picked.
+    /// A lone card a look or a search can take opens picked, except an optional exile
+    /// from the player's own hand.
     pub(super) fn from_zone<L: Layout>(
         table: &Table<'_, L>,
         purpose: Purpose,
@@ -94,7 +95,13 @@ impl Objects {
         } else {
             cards.clone()
         };
-        let lone = matches!(purpose, Purpose::Look | Purpose::Search) && takes.len() == 1;
+        let optional_hand_exile = own_hand
+            && purpose == Purpose::Look
+            && table.record.places[0] == Place::Exile
+            && (ends || opens == Opens::Whether);
+        let lone = matches!(purpose, Purpose::Look | Purpose::Search)
+            && takes.len() == 1
+            && !optional_hand_exile;
         let pile = (opens == Opens::Picks && purpose == Purpose::ExileCost && in_graveyard)
             .then(|| Pile::of(table, &cards));
         let type_picks = if purpose == Purpose::TakeByType {

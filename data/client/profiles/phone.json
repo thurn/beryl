@@ -248,6 +248,7 @@
     }
   },
   "slots": {
+    "prompt.wheel": {"region": "play_area", "max_width": 208, "max_height": 220, "align_x": "center", "align_y": "center"},
     "player.you": { "region": "your_strip" },
     "player.opponent": { "region": "opponent_strip" },
     "opening": {

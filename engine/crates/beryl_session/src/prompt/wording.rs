@@ -317,7 +317,8 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
         },
         // Taking none is asked first (Part::Whether) and folded into the look, whose Decline
         // then stands beside Submit (`IHPV6yRaFlk 28:19.5`, `qF4GF-vfc8Y 30:13.0`). A look
-        // that takes one card the filter describes names it.
+        // that takes one card the filter describes names it, as in "Exile a nonartifact, nonland
+        // card?" (3SEgIYXJgdQ 15:20.80).
         Purpose::Look => {
             let asks = matches!(part, Part::Whether);
             let named = if most <= 1 { of_what(to, asks) } else { None };
@@ -519,6 +520,8 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
         // a click; Creature Type, which no card asks yet, is composed on it. Card Name is
         // Arena's exact heading ("(Pithing Needle) Choose a card name.", `xc8o0M3H124 8:47.0`).
         Purpose::Color => picks("Choose Color"),
+        // The wheel has no words or submit button (tovCPHl-gOM 44:03.17, IHPV6yRaFlk 23:04.40).
+        Purpose::ManaColor => NONE,
         Purpose::CreatureType => picks("Choose Creature Type"),
         Purpose::CardName => picks("Choose a card name."),
         Purpose::Wish => picks("Choose a Card"),

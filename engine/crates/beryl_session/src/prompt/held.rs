@@ -123,7 +123,7 @@ impl Held {
             Shape::YesNo => Shaped::YesNo(YesNo::open(&table, purpose, decision)?),
             Shape::Number => Shaped::Number(Number::open(purpose, decision)?),
             Shape::Mode => Shaped::Mode(Mode::open(purpose, decision)),
-            Shape::Catalog => Shaped::Catalog(Catalog::open(purpose, decision)?),
+            Shape::Catalog => Shaped::Catalog(Catalog::open(&table, decision)?),
             Shape::Divide => Shaped::Divide(Divide::open(&table, purpose, decision)?),
             Shape::Pay => Shaped::Pay(Box::new(Pay::open(&table, purpose, decision)?)),
             Shape::Declare => Shaped::Declare(Declare::open(&table, purpose, decision)?),

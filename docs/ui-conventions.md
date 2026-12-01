@@ -227,12 +227,21 @@ restore the old behavior.
   (by-pv6p, by-yfb2, by-nva). No card is enlarged (IHPV6yRaFlk 52:54.6,
   IHPV6yRaFlk 53:31.2, qF4GF-vfc8Y 52:59.9, IEXcjBn3BXk 33:32.3, 9-iWvWANENU
   14:01.3).
+- **Choosing a colour of mana.** Mana symbols form a wheel in white, blue,
+  black, red and green order, clockwise from the top. Unavailable colors are
+  dimmed. A press takes the color immediately. When a resolving effect asks for
+  several colors, the slots above the wheel show the picks made so far and the
+  picks left. A colorless option, when offered, sits in the hub. The player
+  adding mana sees five wedges over the table, with no title or submit button.
+  Chromatic Star's wheel appears over the source and Manamorphose's under the
+  stack. The two slots above Manamorphose's wheel fill one at a time as the
+  player chooses (tovCPHl-gOM 44:03.17, IHPV6yRaFlk 23:04.40, 2VW6ZzmS8U4
+  6:17.03).
 - **Choosing from a list.** The entries stand in a column over the shaded table.
-  A press lights an entry and "Submit 1" answers with it, where Arena takes a
-  color at the press: no card asks for an entry yet, and the prompt is the one a
-  longer list needs, a creature type or a card name. Mother of Runes' color:
-  Choose One over Choose Color, and White, Blue, Black, Red and Green in a
-  column, each taken at a click (UrGalw_f35w 45:18.5).
+  A press lights an entry and "Submit 1" answers with it. A choice of color for
+  a card effect keeps this column. A choice of mana uses the wheel. Mother of
+  Runes' color: Choose One over Choose Color, and White, Blue, Black, Red and
+  Green in a column, each taken at a click (UrGalw_f35w 45:18.5).
 - **Choosing from a revealed hand.** The player choosing sees the whole hand in
   a fan with the resolving spell or ability beside it. Cards they can choose are
   outlined. The other cards are dimmed and can still be inspected. The player

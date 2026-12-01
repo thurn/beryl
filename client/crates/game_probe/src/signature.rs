@@ -314,7 +314,12 @@ impl Measure {
                     json!([about.len(), captions])
                 }
             }
-            ShapeBody::Catalog { entries, chosen } => json!([entries.len(), chosen.is_some()]),
+            ShapeBody::Catalog {
+                mana: Some(mana), ..
+            } => json!(mana),
+            ShapeBody::Catalog {
+                entries, chosen, ..
+            } => json!([entries.len(), chosen.is_some()]),
             ShapeBody::Divide {
                 total,
                 left,

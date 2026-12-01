@@ -104,9 +104,15 @@ fn question_of(recorded: &[String]) -> Vec<&str> {
         .iter()
         .map(String::as_str)
         .filter(|c| {
-            ["decision ", "prompt ", "resolving ", "casting "]
-                .iter()
-                .any(|p| c.starts_with(p))
+            [
+                "decision ",
+                "prompt ",
+                "resolving ",
+                "casting ",
+                "mana choices remaining ",
+            ]
+            .iter()
+            .any(|p| c.starts_with(p))
         })
         .collect()
 }

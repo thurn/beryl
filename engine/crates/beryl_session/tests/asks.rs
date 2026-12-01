@@ -526,9 +526,12 @@ fn every_prompt_the_scenarios_reach_is_sent_with_its_shape_and_a_whole_title() {
                 shapes.get(purpose),
                 "{card}: {purpose}"
             );
-            // The turn button is the priority prompt: it has no title.
             let title = &prompt.title;
-            assert_eq!(title.is_empty(), purpose == "priority", "{card}: {purpose}");
+            assert_eq!(
+                title.is_empty(),
+                matches!(prompt.purpose, Purpose::Priority | Purpose::ManaColor),
+                "{card}: {purpose}"
+            );
             // A hole left unfilled is a lowercase word in braces; a mana symbol is not.
             let unfilled = (title.split('{').skip(1))
                 .any(|rest| rest.starts_with(|c: char| c.is_ascii_lowercase()));

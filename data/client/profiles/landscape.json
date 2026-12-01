@@ -243,6 +243,7 @@
     }
   },
   "slots": {
+    "prompt.wheel": {"region": "play_area", "inset": [0, 24, 0, 0], "max_width": 208, "max_height": 220, "align_x": "end", "align_y": "center"},
     "player.you": {
       "region": "your_strip"
     },

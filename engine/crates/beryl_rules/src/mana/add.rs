@@ -6,7 +6,7 @@ use beryl_card::{Amount, ChosenKind, Players, Prompt};
 use beryl_kernel::{Number, chosen::ChosenValue};
 
 use crate::bitboard::Bitboard;
-use crate::card::{ManaColor, ManaSet, Stop};
+use crate::card::{ManaColor, ManaSet, Purpose, Stop};
 use crate::fixed::Full;
 use crate::game::Game;
 use crate::ids::Seat;
@@ -153,7 +153,7 @@ pub(crate) fn add_in_any_combination_instruction<L: Layout>(
     // Prompt counts are optional byte-sized display hints. The effect can still add
     // more mana in Large, where its amount and the answer record have room.
     let count = u8::try_from(amount).unwrap_or_default();
-    let prompt = Prompt::new(kind.purpose()).count(count);
+    let prompt = Prompt::new(Purpose::ManaColor).count(count);
     let mut picks = L::Queue::<(Seat, usize), 32>::default();
     let mut outcome = Outcome::NOTHING;
     for player in run.in_turn_order(players) {

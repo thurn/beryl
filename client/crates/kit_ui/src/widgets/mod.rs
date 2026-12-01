@@ -17,6 +17,7 @@ mod slider;
 pub mod start_panel;
 mod toggle;
 mod tooltip;
+mod wheel;
 
 pub use button::{button, pass_on, primary};
 pub use check::check_mark;
@@ -28,6 +29,7 @@ pub use menu::{MenuGroup, MenuPage, MenuRow, context_menu, menu, sheet_menu};
 pub use slider::{STEP, level_at, slider};
 pub use toggle::toggle;
 pub use tooltip::{hover_tip, tip_label, tooltip};
+pub use wheel::choice_wheel;
 
 mod catalog;
 pub use catalog::Widget;

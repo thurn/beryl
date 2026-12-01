@@ -380,6 +380,7 @@ mod milestone_three {
             },
             ShapeBody::Catalog {
                 entries: vec!["Plains".to_owned()],
+                mana: None,
                 chosen: None,
             },
             ShapeBody::Divide {

@@ -585,6 +585,7 @@ impl ProfileData {
             | SlotName::PlayerYou
             | SlotName::PromptBar
             | SlotName::PromptBrowser
+            | SlotName::PromptWheel
             | SlotName::Result
             | SlotName::ResultDock
             | SlotName::SettingsSheet

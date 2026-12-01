@@ -1,6 +1,7 @@
 //! What holds at a moment's first live decision.
 
 use beryl_engine::card::{CardDef, Purpose};
+use beryl_session::prompt::{PromptView, ShapeBody};
 use beryl_session::protocol::ObjectId;
 use beryl_session::protocol::{Candidate as Offer, PlayerView, Side, StackItem, Status, ZoneName};
 use serde_json::json;
@@ -34,15 +35,7 @@ pub fn snapshot(view: &PlayerView, def: &'static CardDef) -> Vec<String> {
         if !decision.halt {
             out.push(format!("decision {}", protocol(json!(decision.kind))));
         }
-        // A priority's kind says it all.
-        let prompt = &decision.prompt;
-        if !prompt.is(Purpose::Priority) {
-            let part = match protocol(json!(prompt.part)).as_str() {
-                "pick" => String::new(),
-                part => format!(" {part}"),
-            };
-            out.push(format!("prompt {}{part}", prompt.purpose.name()));
-        }
+        prompt_conditions(&decision.prompt, &mut out);
         if json!(decision.kind) != json!("priority") {
             out.push(format!("{} candidates", decision.candidates.len()));
         }
@@ -113,6 +106,28 @@ pub fn snapshot(view: &PlayerView, def: &'static CardDef) -> Vec<String> {
         "a recorded condition does not hold: {out:?}"
     );
     out
+}
+
+/// The prompt's part and mana progress distinguish consecutive choices of the same shape.
+fn prompt_conditions(prompt: &PromptView, out: &mut Vec<String>) {
+    if !prompt.is(Purpose::Priority) {
+        let part = json!(prompt.part);
+        let part = part.as_str().expect("prompt parts serialize by name");
+        let purpose = prompt.purpose.name();
+        let condition = if part == "pick" {
+            format!("prompt {purpose}")
+        } else {
+            format!("prompt {purpose} {part}")
+        };
+        out.push(condition);
+    }
+    if let ShapeBody::Catalog {
+        mana: Some(mana), ..
+    } = &prompt.body
+        && let Some(remaining) = mana.remaining
+    {
+        out.push(format!("mana choices remaining {remaining}"));
+    }
 }
 
 /// The stack's top, and where the card and its tokens are.

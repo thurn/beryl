@@ -1,5 +1,6 @@
 //! The conditions on the view a recording stops at.
 
+use beryl_session::prompt::ShapeBody;
 use beryl_session::protocol::ObjectId;
 use beryl_session::protocol::{
     Candidate, CardType, Combat, Counter, Kind, ObjectView, PlayerDesignation, Side, StackItem,
@@ -31,6 +32,8 @@ pub(crate) enum Condition {
     /// The human's open decision is a pick of a prompt of this purpose and, if it says, this
     /// part of it ([`beryl_session::prompt::PromptView`]'s, as on the wire: "arrange first").
     Prompt(String),
+    /// The number of choices left in a mana selection that shows progress.
+    ManaChoices(u8),
     /// The human's open decision has this many candidates.
     Candidates(usize),
     /// A permanent of this name the human controls is tapped.
@@ -188,7 +191,7 @@ impl Condition {
     /// mark "+1/+1 counters", "damage", "summoning sickness" or "story or time counters".
     /// Specs add "turn <n>", "your turn", "their turn", "decision <kind>", "prompt <purpose> [<part>]",
     /// "<n> candidates", "tapped <card>", "controls <n> <card>", "they control <n> <card>", "offers <card> ability <n>",
-    /// "<n> exiled with <card>" and "not <condition>".
+    /// "<n> exiled with <card>", "mana choices remaining <n>" and "not <condition>".
     pub(crate) fn parse(text: &str) -> Result<Condition, String> {
         if let Some(rest) = text.strip_prefix("not ") {
             return Ok(Condition::Not(Box::new(Condition::parse(rest)?)));
@@ -263,6 +266,8 @@ impl Condition {
     fn parse_parameterized(text: &str) -> Result<Self, String> {
         let condition = if let Some(n) = text.strip_prefix("turn ") {
             Condition::Turn(number(text, n)?)
+        } else if let Some(n) = text.strip_prefix("mana choices remaining ") {
+            Condition::ManaChoices(number(text, n)?)
         } else if let Some(kind) = text.strip_prefix("decision ") {
             Condition::Decision(
                 serde_json::from_value(json!(kind))
@@ -441,6 +446,10 @@ impl Condition {
                 let (purpose, part) = asked.split_once(' ').unwrap_or((asked, ""));
                 d.prompt.purpose.name() == purpose
                     && (part.is_empty() || json!(d.prompt.part) == part)
+            }),
+            Condition::ManaChoices(n) => decision.is_some_and(|d| {
+                matches!(&d.prompt.body, ShapeBody::Catalog { mana: Some(mana), .. }
+                    if mana.remaining == Some(*n))
             }),
             Condition::Candidates(n) => decision.is_some_and(|d| d.candidates.len() == *n),
             Condition::Tapped(card) => mine(view, card).any(|o| o.tapped),

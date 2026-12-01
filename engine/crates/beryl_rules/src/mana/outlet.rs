@@ -8,7 +8,7 @@
 
 use crate::bitboard::Bitboard;
 use crate::card::{
-    Ability, AbilityIx, Chosen, ChosenKind, CostAction, ManaColor, ObjectAbility, Prompt,
+    Ability, AbilityIx, Chosen, ChosenKind, CostAction, ManaColor, ObjectAbility, Prompt, Purpose,
 };
 use crate::decision::{Candidates, Decision, DecisionKind, Opt};
 use crate::fixed::Full;
@@ -114,11 +114,13 @@ pub(crate) fn outlet_decision<L: Layout>(
 ) -> Result<Decision<L>, Full> {
     let player = s.controller(slot);
     if paid.is_some() {
-        return crate::interpret::catalog::decision(
+        return crate::interpret::catalog::decision_among(
             t,
             player,
             ChosenKind::Color,
+            Prompt::new(Purpose::ManaColor),
             Bitboard::single(slot),
+            |_| true,
         );
     }
     let printed = s

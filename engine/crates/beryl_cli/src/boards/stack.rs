@@ -1,14 +1,14 @@
 //! Boards that cast spells and abilities, and pay for them.
 
 use beryl_card_names::names::{
-    AANGS_ICEBERG, ABHORRENT_OCULUS, COUNTERSPELL, CURRENCY_CONVERTER, DAMN, DARK_RITUAL,
-    ELITE_SPELLBINDER, ISLAND, JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY,
+    AANGS_ICEBERG, ABHORRENT_OCULUS, CHROMATIC_STAR, CHROME_MOX, COUNTERSPELL, CURRENCY_CONVERTER,
+    DAMN, DARK_RITUAL, ELITE_SPELLBINDER, ISLAND, JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY,
     JACE_WIELDER_OF_MYSTERIES, LEONIN_SCIMITAR, MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_TITHE,
-    NO_MORE_LIES, OUST, PLAINS, PORTABLE_HOLE, REPRIEVE, SINK_INTO_STUPOR, SNAPCASTER_MAGE,
-    SPARAS_HEADQUARTERS, SPHINX_OF_FALSE_CONCLUSIONS, STAFF_OF_THE_STORYTELLER, STOCK_UP, SUBTLETY,
-    SWAMP, SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA, TEFERI_TIME_RAVELER,
-    THE_WANDERING_EMPEROR, THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER,
-    TRINKET_MAGE, TUNDRA,
+    MANAMORPHOSE, NO_MORE_LIES, OUST, PLAINS, PORTABLE_HOLE, REPRIEVE, SINK_INTO_STUPOR,
+    SNAPCASTER_MAGE, SPARAS_HEADQUARTERS, SPHINX_OF_FALSE_CONCLUSIONS, STAFF_OF_THE_STORYTELLER,
+    STOCK_UP, SUBTLETY, SWAMP, SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA,
+    TEFERI_TIME_RAVELER, THE_WANDERING_EMPEROR, THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY,
+    THUNDERTRAP_TRAINER, TRINKET_MAGE, TUNDRA,
 };
 use beryl_engine::{DecisionKind, TurnStep};
 use beryl_scenario::{Action, P0, P1, Permanent, Pick, Scenario};
@@ -277,6 +277,21 @@ pub(super) const STACK: &[Scenario] = &[
         .hand(P0, &[REPRIEVE])
         .library(P0, LANDS)
         .permanents(P1, &[ISLAND_, PLAINS_])
+        .library(P1, LANDS),
+    Scenario::new("mana-wheel-sacrifice")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .battlefield(P0, &[CHROMATIC_STAR, ISLAND])
+        .hand(P0, &[ISLAND])
+        .library(P0, LANDS)
+        .library(P1, LANDS),
+    Scenario::new("mana-wheel-linked-exile")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .permanents(
+            P0,
+            &[Permanent::new(CHROME_MOX).exiled_with(&[MANAMORPHOSE])],
+        )
+        .hand(P0, &[ISLAND])
+        .library(P0, LANDS)
         .library(P1, LANDS),
     // Currency Converter is asked whether to exile Thirst for Discovery's first discard; has
     // exiled both; and puts one of the two back.

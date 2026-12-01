@@ -1635,6 +1635,18 @@
       "after": 1
     },
     {
+      "name": "mana-wheel-sacrifice",
+      "board": "mana-wheel-sacrifice",
+      "until": "first priority decision for seat 0",
+      "clicks": ["Chromatic Star"]
+    },
+    {
+      "name": "mana-wheel-linked-exile",
+      "board": "mana-wheel-linked-exile",
+      "until": "first priority decision for seat 0",
+      "clicks": ["Chrome Mox"]
+    },
+    {
       "name": "shape-catalog",
       "board": "shape-stand",
       "prop": "color",

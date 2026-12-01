@@ -569,6 +569,7 @@ fn a_fading_notice_pill_stays_under_a_stacked_prompt_button() {
                 entries: ["White", "Blue", "Black", "Red", "Green"]
                     .map(str::to_owned)
                     .to_vec(),
+                mana: None,
                 chosen: None,
             },
         )) else {

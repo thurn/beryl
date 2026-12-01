@@ -385,7 +385,7 @@ impl ChosenKind {
     /// The kind a question with `purpose` asks for, if it asks for a chosen value.
     pub const fn of_purpose(purpose: Purpose) -> Option<ChosenKind> {
         match purpose {
-            Purpose::Color => Some(ChosenKind::Color),
+            Purpose::Color | Purpose::ManaColor => Some(ChosenKind::Color),
             Purpose::CreatureType => Some(ChosenKind::CreatureType),
             Purpose::CardName => Some(ChosenKind::CardName),
             Purpose::ReplaceWord | Purpose::NewWord => Some(ChosenKind::Word),

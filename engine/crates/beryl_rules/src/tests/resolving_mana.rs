@@ -46,7 +46,7 @@ fn colored_mana_choices_can_mix_or_repeat_before_the_draw() {
 
         for (remaining, color) in [(2, ManaColor::White), (1, second)] {
             let decision = game.current();
-            assert_eq!(decision.prompt.purpose, Purpose::Color);
+            assert_eq!(decision.prompt.purpose, Purpose::ManaColor);
             assert_eq!(decision.prompt.count, 2);
             assert_eq!(decision.prompt.most, remaining);
             assert_eq!(decision.len(), 5);

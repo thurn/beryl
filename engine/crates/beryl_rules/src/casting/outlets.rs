@@ -497,7 +497,7 @@ fn color_decision<L: Layout>(
     colors: u8,
     about: Bitboard<L::Slot>,
 ) -> Result<Decision<L>, Full> {
-    let prompt = Prompt::new(ChosenKind::Color.purpose());
+    let prompt = Prompt::new(Purpose::ManaColor);
     catalog::decision_among(t, player, ChosenKind::Color, prompt, about, |n| {
         matches!(ChosenValue::<L>::of_number(ChosenKind::Color, n),
             Some(ChosenValue::Color(c)) if c.0 & colors != 0)
