@@ -6,7 +6,7 @@ use beryl_engine::card::{
 };
 use beryl_engine::state::StackEntry;
 use beryl_engine::two_player::TwoPlayerSeat as _;
-use beryl_engine::{Layout, Opt, Seat, TurnStep, Zone};
+use beryl_engine::{Layout, Opt, Seat, TurnStep};
 
 use super::Candidate;
 use super::policy::{Policy, index_of, whose};
@@ -169,17 +169,12 @@ impl<L: Layout> Policy<'_, L> {
             Candidate::Option(Opt::Player(p)) => (p, 0),
             Candidate::Option(Opt::Done) => return 500,
             _ => match c.object() {
-                Some(slot) => {
-                    let o = self.obs.object(slot);
-                    // A card in a shared library or graveyard has no owner: it is in both
-                    // players' zones, so it counts as on the wanted side.
-                    let controller = if matches!(o.zone(), Zone::Battlefield | Zone::Stack) {
-                        self.obs.controller(slot)
-                    } else {
-                        o.owner().unwrap_or(side)
-                    };
-                    (controller, self.value(slot))
-                }
+                // A card in a shared library or graveyard belongs to neither player.
+                // The policy counts it on the wanted side for either player.
+                Some(slot) => (
+                    self.obs.controller_or_owner(slot).unwrap_or(side),
+                    self.value(slot),
+                ),
                 None => return 0,
             },
         };

@@ -40,7 +40,7 @@ impl Agent for Observer {
             (
                 o.zone(),
                 o.owner(),
-                obs.controller(slot),
+                obs.controller_or_owner(slot),
                 o.face(),
                 o.flags(),
             )

@@ -2131,9 +2131,11 @@ fixed in the same session. Newest first.
   which the kernel's power query, effect resolution and off-battlefield triggers
   handle according to their rules. The trigger matcher constructs each
   off-battlefield ability with the player it is checking as its controller.
-  `beryl_kernel/tests/queries.rs` checks that the optional query reports
-  `Seat::P1` after a claim and no player again on return to the shared
-  graveyard.
+  `Observation::controller_or_owner` exposes the same query to the rollout
+  policy. When scoring a target in a shared zone, the policy can treat the card
+  as belonging to either side. `beryl_kernel/tests/queries.rs` checks that the
+  observation reports `Seat::P1` after a claim and no player again on return
+  to the shared graveyard.
 
 - **`without_floating` panicked on a source that can sacrifice itself for
   mana.** `beryl_session::game::playing::without_floating` asserts that every

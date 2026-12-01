@@ -491,15 +491,16 @@ fn a_shared_card_has_no_controller_or_owner_until_claimed() {
     let mut s = State::new(&t, 7, Profile::EXACT).unwrap();
     let card = s.library(Seat::P0)[0];
     let mut sink = Sink::off();
+    let observed = |s: &State| Observation::new(s, Seat::P1).controller_or_owner(card);
 
-    assert_eq!(s.controller_or_owner(card), None);
+    assert_eq!(observed(&s), None);
     s.claim(card, Seat::P1);
-    assert_eq!(s.controller_or_owner(card), Some(Seat::P1));
+    assert_eq!(observed(&s), Some(Seat::P1));
     s.move_object(&mut sink, card, Hand, Place::Top).unwrap();
-    assert_eq!(s.controller_or_owner(card), Some(Seat::P1));
+    assert_eq!(observed(&s), Some(Seat::P1));
     s.move_object(&mut sink, card, Graveyard, Place::Top)
         .unwrap();
-    assert_eq!(s.controller_or_owner(card), None);
+    assert_eq!(observed(&s), None);
 }
 
 #[test]

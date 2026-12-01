@@ -114,9 +114,18 @@ impl<'a, L: Layout> Observation<'a, L> {
 
     /// Who controls an object: for a permanent the layer-2 result, otherwise its base
     /// controller (see [CR 109.4](https://yawgatog.com/resources/magic-rules/#R1094)). Public:
-    /// control is never hidden.
+    /// control is never hidden. Use [`Observation::controller_or_owner`] for a slot that
+    /// may hold an unclaimed shared card.
     pub fn controller(&self, slot: L::Slot) -> Seat {
         self.state.controller(slot)
+    }
+
+    /// The public controller of a permanent or spell, or the owner of a card elsewhere.
+    /// An unclaimed card in a shared library or graveyard and an empty slot return `None`
+    /// (see [`State::controller_or_owner`]).
+    #[inline]
+    pub fn controller_or_owner(&self, slot: L::Slot) -> Option<Seat> {
+        self.state.controller_or_owner(slot)
     }
 
     pub fn player(&self, player: Seat) -> &'a Player<L> {
