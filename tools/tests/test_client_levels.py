@@ -197,3 +197,23 @@ def test_web_source_citations_can_only_decrease(root: Path) -> None:
     assert "web_citations.game_table measured 1, below 2" in stale
     assert purity.levels(root, update=True) == []
     assert json.loads(path.read_text())["web_citations"] == {"game_table": 1}
+
+
+def test_levels_keeps_all_the_named_diagnostics_in_crate_order(root: Path) -> None:
+    write(root, f"{KIT}/Cargo.toml", "[dependencies]\ngame_table.workspace = true\n")
+    write(root, f"{KIT}/src/lib.rs", "// battlefield\n" + "// a line\n" * 5)
+    write(root, f"{KIT}/stories/check.story", 'button "View Exile"\n')
+    write(root, f"{GAME}/tests/extra.rs", "// ui/src/game/Stage.tsx\n")
+
+    (dependency,) = purity.SOURCE_RULES["crate-dependencies"](root)
+    vocabulary = purity.SOURCE_RULES["toolkit-vocabulary"](root)
+    (size,) = purity.SOURCE_RULES["crate-size"](root)
+    (citation,) = purity.SOURCE_RULES["web-citations"](root)
+    assert "depends upward on game_table" in dependency
+    assert vocabulary == [
+        f"{KIT}/src/lib.rs:1: toolkit source names battlefield",
+        f"{KIT}/stories/check.story:1: toolkit source names exile",
+    ]
+    assert "over the 5-line cap" in size
+    assert "web_citations.game_table measured 1, above 0" in citation
+    assert purity.levels(root) == [dependency, *vocabulary, size, citation]

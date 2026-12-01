@@ -658,6 +658,17 @@ SOURCE_RULES: dict[str, Callable[[Path], list[str]]] = {
     "recording-inputs": recording_inputs,
 }
 
+SOURCE_INPUTS: dict[str, list[str]] = {
+    **purity.SOURCE_INPUTS,
+    "recording-inputs": [
+        "ignite/checks/client.toml",
+        "data/pytest-reads.json",
+        purity.CRATE_MANIFESTS,
+        "engine/crates/*/Cargo.toml",
+        "engine/cards/*/Cargo.toml",
+    ],
+}
+
 LISTS: dict[str, Callable[[], list[Listed]]] = {
     "client-format": lambda: [
         Listed(f"client-format:{n}", [f"{d}/**"]) for n, d in package_dirs().items()
@@ -666,21 +677,7 @@ LISTS: dict[str, Callable[[], list[Listed]]] = {
         Listed(f"client-clippy:{n}", [f"crate:{n}"]) for n in packages()
     ],
     "client-source": lambda: [
-        Listed(
-            f"client-source:{n}",
-            purity.SOURCE_INPUTS.get(n, [])
-            + (
-                [
-                    "ignite/checks/client.toml",
-                    "data/pytest-reads.json",
-                    "engine/crates/*/Cargo.toml",
-                    "engine/cards/*/Cargo.toml",
-                ]
-                if n == "recording-inputs"
-                else []
-            ),
-        )
-        for n in SOURCE_RULES
+        Listed(f"client-source:{name}", SOURCE_INPUTS[name]) for name in SOURCE_RULES
     ],
     "client-validation": client_validation.checks,
     INTERFACE_FAMILY: interface_list,

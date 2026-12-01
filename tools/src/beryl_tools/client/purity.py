@@ -7,10 +7,20 @@ import json
 import re
 import sys
 import tomllib
+from functools import partial
 from pathlib import Path
-from typing import Callable, NamedTuple, NotRequired, TypedDict, cast
+from typing import Callable, NamedTuple
 
 from .. import paths
+from .crate_levels import (
+    IDENTIFIER_PART,
+    LEVELS_FILE as LEVELS_FILE,
+    CrateRule,
+    check_crates,
+    crate_levels,
+    crates as crates,
+    read_levels,
+)
 
 SCENE_CRATES: set[str] = {
     "kit_base",
@@ -100,10 +110,6 @@ ENGINE_CRATES: tuple[str, ...] = (
     "beryl_rules",
 )
 ENGINE_USERS: frozenset[str] = frozenset({"beryl_client", RECORD})
-
-
-def crates(root: Path) -> Path:
-    return root / "client" / "crates"
 
 
 def code_lines(path: Path) -> list[tuple[int, str]]:
@@ -360,41 +366,6 @@ def scene_literals(root: Path) -> list[str]:
     return found
 
 
-LEVELS_FILE = "data/client/levels.json"
-PROTOCOL = "beryl_protocol"
-# These Magic-specific names belong at the game level. Match words and identifier parts
-# so the rule covers types, fields, labels, test data and comments.
-MAGIC_WORDS = {
-    "battlefield",
-    "exile",
-    "graveyard",
-    "library",
-    "mana",
-    "creature",
-    "planeswalker",
-}
-DEPENDENCY_TABLES = ("dependencies", "dev-dependencies", "build-dependencies")
-
-
-class CrateLevel(TypedDict):
-    level: str
-    order: int
-
-
-class CapAllowance(TypedDict):
-    lines: int
-    reason: str
-
-
-class Levels(TypedDict):
-    crates: dict[str, CrateLevel]
-    cap_lines: int
-    cap_allowances: dict[str, CapAllowance]
-    protocol_literals: dict[str, int]
-    profile_words: NotRequired[dict[str, int]]
-    web_citations: NotRequired[dict[str, int]]
-
-
 class RustToken(NamedTuple):
     text: str
     offset: int
@@ -429,23 +400,6 @@ def rust_tokens(source: str, *, comments: bool = False) -> list[RustToken]:
         elif comments or match.lastgroup != "comment":
             tokens.append(RustToken(match[0], match.start()))
     return tokens
-
-
-def upwards(config: Levels, source: str, target: str) -> bool:
-    """Apply the dependency order to client crates."""
-    order = config["crates"]
-    if source in order and order[source]["level"] == "toolkit":
-        if target.startswith(("game_", "app_")) or (
-            target in order and order[target]["level"] in {"game", "app"}
-        ):
-            return True
-    if source in {"beryl_assets", "beryl_render"} and target in order:
-        return order[target]["level"] != "toolkit"
-    return (
-        source in order
-        and target in order
-        and order[target]["order"] > order[source]["order"]
-    )
 
 
 def line_starts(source: str) -> list[int]:
@@ -485,7 +439,7 @@ def protocol_literal_lines(source: str) -> list[tuple[int, str]]:
 
 def protocol_literals(root: Path) -> list[str]:
     """Hold The client's direct protocol literals to the legacy stories' counts."""
-    config = cast(Levels, json.loads((root / LEVELS_FILE).read_text()))
+    config = read_levels(root)
     limits = config["protocol_literals"]
     measured: dict[str, list[tuple[int, str]]] = {}
     for path in sorted(crates(root).rglob("*.rs")):
@@ -509,11 +463,6 @@ def protocol_literals(root: Path) -> list[str]:
     return found
 
 
-IDENTIFIER_PART: re.Pattern[str] = re.compile(
-    r"[A-Z]+(?=[A-Z][a-z]|[^A-Za-z]|$)|[A-Z]?[a-z]+"
-)
-
-
 def profile_word_counts(root: Path) -> dict[str, int]:
     """Count layout names in Rust identifiers outside profile modules, by crate."""
     counts: dict[str, int] = {}
@@ -535,7 +484,7 @@ def profile_word_counts(root: Path) -> dict[str, int]:
 
 def profile_words(root: Path) -> list[str]:
     """Keep knowledge of particular layout names inside profile modules."""
-    config = cast(Levels, json.loads((root / LEVELS_FILE).read_text()))
+    config = read_levels(root)
     return compare_levels(
         "profile_words",
         profile_word_counts(root),
@@ -559,125 +508,6 @@ def web_citation_counts(root: Path) -> dict[str, int]:
         if count:
             counts[crate.name] = count
     return counts
-
-
-def dependency_names(
-    manifest: dict[str, object], inherited: dict[str, object]
-) -> set[str]:
-    """Find package names behind direct, target-specific and inherited dependencies."""
-    sections = [manifest]
-    targets = manifest.get("target")
-    if isinstance(targets, dict):
-        sections.extend(targets.values())
-    names: set[str] = set()
-    for section in sections:
-        for kind in DEPENDENCY_TABLES:
-            table = section.get(kind)
-            if not isinstance(table, dict):
-                continue
-            for alias, spec in table.items():
-                if isinstance(spec, dict) and spec.get("workspace"):
-                    spec = inherited.get(alias)
-                names.add(
-                    spec.get("package", alias) if isinstance(spec, dict) else alias
-                )
-    return names
-
-
-def check_cap(config: Levels, name: str, lines: int, update: bool) -> str | None:
-    cap = config["cap_lines"]
-    allowances = config["cap_allowances"]
-    allowance = allowances.get(name)
-    if allowance is None:
-        if lines > cap:
-            return (
-                f"{name} has {lines:,} source lines, over the {cap:,}-line cap. "
-                f"Look for a natural seam first. If there is none, add a cap allowance with a "
-                f"reason in {LEVELS_FILE}."
-            )
-        return None
-    reason = allowance.get("reason", "")
-    if not isinstance(reason, str) or not reason.strip():
-        return f"{LEVELS_FILE}: cap_allowances.{name} needs a non-empty reason"
-    limit = allowance.get("lines")
-    if type(limit) is not int or limit < 0:
-        return f"{LEVELS_FILE}: cap_allowances.{name} needs a non-negative line count"
-    if lines > cap and lines > limit:
-        return f"{name} has {lines:,} source lines, above its {limit:,}-line allowance"
-    if lines <= cap or lines < limit:
-        if not update:
-            return f"{name} has {lines:,} source lines; run `just client levels --update` to adjust its cap allowance"
-        if lines <= cap:
-            del allowances[name]
-        else:
-            allowance["lines"] = lines
-    return None
-
-
-def toolkit_words(root: Path, path: Path, source: str) -> list[str]:
-    """Report names the toolkit source or story obtains from game concepts."""
-    found: list[str] = []
-    relative = path.relative_to(root).as_posix()
-    for number, line in enumerate(source.splitlines(), 1):
-        # This is the standard macOS location for supplemental system fonts.
-        line = line.replace("/System/Library/Fonts/Supplemental", "")
-        words = {word.lower() for word in IDENTIFIER_PART.findall(line)}
-        for word in sorted(words & MAGIC_WORDS):
-            found.append(f"{relative}:{number}: toolkit source names {word}")
-        if re.search(r"\bberyl_protocol\b", line):
-            found.append(f"{relative}:{number}: toolkit source names {PROTOCOL}")
-    return found
-
-
-def crate_levels(root: Path, config: Levels, found: list[str], update: bool) -> None:
-    """Check dependency edges, source budgets and toolkit vocabulary."""
-    base = crates(root)
-    workspace = base.parent / "Cargo.toml"
-    inherited = (
-        tomllib.loads(workspace.read_text())
-        .get("workspace", {})
-        .get("dependencies", {})
-        if workspace.is_file()
-        else {}
-    )
-    order = config["crates"]
-    for name in sorted(config["cap_allowances"].keys() - order.keys()):
-        found.append(f"{LEVELS_FILE}: cap_allowances.{name} names an unknown crate")
-    for name in order:
-        if not (base / name / "Cargo.toml").is_file():
-            found.append(
-                f"{LEVELS_FILE}: {name} has no Cargo.toml in {base.relative_to(root).as_posix()}"
-            )
-    for manifest in sorted(base.glob("*/Cargo.toml")):
-        name = manifest.parent.name
-        dependencies = dependency_names(tomllib.loads(manifest.read_text()), inherited)
-        relative = manifest.relative_to(root).as_posix()
-        for dependency in sorted(dependencies):
-            if upwards(config, name, dependency):
-                found.append(f"{relative}: {name} depends upward on {dependency}")
-        if name not in order:
-            if name.startswith("kit_"):
-                found.append(f"{relative}: register {name} as toolkit in {LEVELS_FILE}")
-            continue
-        toolkit = order[name]["level"] == "toolkit"
-        if name.startswith("kit_") and not toolkit:
-            found.append(f"{relative}: register {name} as toolkit in {LEVELS_FILE}")
-        if toolkit and PROTOCOL in dependencies:
-            found.append(f"{relative}: toolkit crate {name} depends on {PROTOCOL}")
-        lines = 0
-        src = manifest.parent / "src"
-        sources = manifest.parent if toolkit else src
-        for path in sorted(sources.rglob("*.rs")):
-            source = path.read_text()
-            if path.is_relative_to(src):
-                lines += len(source.splitlines())
-            if toolkit:
-                found.extend(toolkit_words(root, path, source))
-        if toolkit:
-            for path in sorted((manifest.parent / "stories").rglob("*.story")):
-                found.extend(toolkit_words(root, path, path.read_text()))
-        if problem := check_cap(config, name, lines, update):
-            found.append(f"{src.relative_to(root).as_posix()}: {problem}")
 
 
 def compare_levels(
@@ -704,15 +534,20 @@ def compare_levels(
     return found
 
 
+def check_web_citations(root: Path, limits: dict[str, int], update: bool) -> list[str]:
+    return compare_levels("web_citations", web_citation_counts(root), limits, update)
+
+
+def web_citations(root: Path) -> list[str]:
+    return check_web_citations(root, read_levels(root).get("web_citations", {}), False)
+
+
 def levels(root: Path, *, update: bool = False, verbose: bool = False) -> list[str]:
     """Hold The client's client core to its dependency order and source budgets."""
     path = root / LEVELS_FILE
-    config = cast(Levels, json.loads(path.read_text()))
+    config = read_levels(root)
     before = json.dumps(config, indent=2) + "\n"
-    found: list[str] = []
-    if "protocol" in config:
-        found.append(f"{LEVELS_FILE}: remove the toolkit protocol allowance")
-    crate_levels(root, config, found, update)
+    found = crate_levels(root, config, update=update)
     if verbose:
         for name, allowance in sorted(config["cap_allowances"].items()):
             print(
@@ -727,14 +562,7 @@ def levels(root: Path, *, update: bool = False, verbose: bool = False) -> list[s
                 update,
             )
         )
-    found.extend(
-        compare_levels(
-            "web_citations",
-            web_citation_counts(root),
-            config.get("web_citations", {}),
-            update,
-        )
-    )
+    found.extend(check_web_citations(root, config.get("web_citations", {}), update))
     after = json.dumps(config, indent=2) + "\n"
     if update and after != before:
         path.write_text(after)
@@ -769,7 +597,10 @@ def report(name: str, found: list[str]) -> int:
 SOURCE_RULES: dict[str, Callable[[Path], list[str]]] = {
     "scene-purity": scene_purity,
     "client-state": client_state,
-    "levels": levels,
+    "crate-dependencies": partial(check_crates, rule=CrateRule.DEPENDENCIES),
+    "crate-size": partial(check_crates, rule=CrateRule.SIZE),
+    "toolkit-vocabulary": partial(check_crates, rule=CrateRule.VOCABULARY),
+    "web-citations": web_citations,
     "lints-match": lints_match,
     "data-names": data_names,
     "scene-literals": scene_literals,
@@ -777,10 +608,36 @@ SOURCE_RULES: dict[str, Callable[[Path], list[str]]] = {
     "profile-words": profile_words,
     "guides": guides,
 }
+CRATE_MANIFESTS = "client/crates/*/Cargo.toml"
+CRATE_RUST = "client/crates/**/*.rs"
+
 SOURCE_INPUTS: dict[str, list[str]] = {
-    "client-state": ["tools/src/beryl_tools/client/client_state.py"],
-    "data-names": ["tools/src/beryl_tools/client/tuning_names.py"],
+    "scene-purity": [CRATE_MANIFESTS, CRATE_RUST],
+    "client-state": [
+        "client/crates/app_client/src/client/**",
+        "tools/src/beryl_tools/client/client_state.py",
+    ],
+    "crate-dependencies": [LEVELS_FILE, "client/Cargo.toml", CRATE_MANIFESTS],
+    "crate-size": [LEVELS_FILE, CRATE_MANIFESTS, "client/crates/*/src/**/*.rs"],
+    # Hash the directory so adding the first toolkit story is covered too.
+    "toolkit-vocabulary": [LEVELS_FILE, "client/crates/**"],
+    "web-citations": [LEVELS_FILE, CRATE_RUST],
+    "lints-match": ["client/Cargo.toml", "engine/Cargo.toml"],
+    "data-names": [
+        "data/ui-conventions.json",
+        "data/client/verbs.json",
+        "data/client/effects/**",
+        "tools/src/beryl_tools/client/tuning_names.py",
+    ],
+    "scene-literals": ["client/crates/*/src/**/*.rs"],
+    "protocol-literals": [LEVELS_FILE, CRATE_RUST],
+    "profile-words": [LEVELS_FILE, CRATE_RUST],
     "guides": [
+        LEVELS_FILE,
+        "client/AGENTS.md",
+        "client/crates/*/AGENTS.md",
+        "client/crates/*/CLAUDE.md",
+        "client/crates/beryl_inspect/src/cli/map.rs",
         "tools/src/beryl_tools/client/guides.py",
         "tools/src/beryl_tools/client/new.py",
         "tools/src/beryl_tools/client/new_files.py",
@@ -788,6 +645,7 @@ SOURCE_INPUTS: dict[str, list[str]] = {
         "tools/src/beryl_tools/system.py",
     ],
 }
+
 
 if __name__ == "__main__":
     name: str = sys.argv[1]

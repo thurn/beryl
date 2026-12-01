@@ -95,6 +95,7 @@ inputs = [
   "tools/src/beryl_tools/client/gate.py",
   "tools/src/beryl_tools/client/pack.py",
   "tools/src/beryl_tools/client/paths.py",
+  "tools/src/beryl_tools/client/crate_levels.py",
   "tools/src/beryl_tools/client/purity.py",
   "tools/src/beryl_tools/card.py",
   "tools/src/beryl_tools/card_crates.py",
@@ -183,6 +184,7 @@ inputs = [
   "tools/src/beryl_tools/client/gate.py",
   "tools/src/beryl_tools/client/pack.py",
   "tools/src/beryl_tools/client/paths.py",
+  "tools/src/beryl_tools/client/crate_levels.py",
   "tools/src/beryl_tools/client/purity.py",
   "tools/src/beryl_tools/card.py",
   "tools/src/beryl_tools/card_crates.py",
@@ -206,7 +208,8 @@ inputs = [
 ]
 
 # The source rules of tools/src/beryl_tools/client/purity.py inspect the checkout without
-# building the client. One check per rule.
+# building the client. One check per rule, with the checkout paths it reads
+# declared by its listing. The shared inputs cover the adapter and its imports.
 [family.client-source]
 kind = "regression"
 adapter = "jsonl"
@@ -216,14 +219,7 @@ always = true
 list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-source list"
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-source run {checks}"
 inputs = [
-  "client/**",
-  "engine/Cargo.toml",
-  "data/client/*.json",
-  "data/client/conventions/**",
-  "data/client/corpus.txt",
-  "data/client/effects/**",
-  "data/client/profiles/**",
-  "data/ui-conventions.json",
+  "tools/src/beryl_tools/client/crate_levels.py",
   "tools/src/beryl_tools/client/purity.py",
   "tools/src/beryl_tools/ignite/__init__.py",
   "tools/src/beryl_tools/ignite/client.py",
@@ -276,6 +272,7 @@ inputs = [
   "tools/src/beryl_tools/__init__.py",
   "tools/src/beryl_tools/client/__init__.py",
   "tools/src/beryl_tools/client/gate.py",
+  "tools/src/beryl_tools/client/crate_levels.py",
   "tools/src/beryl_tools/client/purity.py",
   "tools/src/beryl_tools/card_files.py",
   "tools/src/beryl_tools/card_store.py",
@@ -404,6 +401,7 @@ inputs = [
   "tools/src/beryl_tools/client/gate.py",
   "tools/src/beryl_tools/client/pack.py",
   "tools/src/beryl_tools/client/paths.py",
+  "tools/src/beryl_tools/client/crate_levels.py",
   "tools/src/beryl_tools/client/purity.py",
   "tools/src/beryl_tools/card.py",
   "tools/src/beryl_tools/card_crates.py",
@@ -493,6 +491,7 @@ inputs = [
   "tools/src/beryl_tools/client/gate.py",
   "tools/src/beryl_tools/client/pack.py",
   "tools/src/beryl_tools/client/paths.py",
+  "tools/src/beryl_tools/client/crate_levels.py",
   "tools/src/beryl_tools/client/purity.py",
   "tools/src/beryl_tools/card.py",
   "tools/src/beryl_tools/card_crates.py",
@@ -590,6 +589,7 @@ inputs = [
   "tools/src/beryl_tools/client/gate.py",
   "tools/src/beryl_tools/client/pack.py",
   "tools/src/beryl_tools/client/paths.py",
+  "tools/src/beryl_tools/client/crate_levels.py",
   "tools/src/beryl_tools/client/purity.py",
   "tools/src/beryl_tools/card.py",
   "tools/src/beryl_tools/card_crates.py",
@@ -683,6 +683,7 @@ inputs = [
   "tools/src/beryl_tools/client/__init__.py",
   "tools/src/beryl_tools/client/pack.py",
   "tools/src/beryl_tools/client/paths.py",
+  "tools/src/beryl_tools/client/crate_levels.py",
   "tools/src/beryl_tools/client/purity.py",
   "tools/src/beryl_tools/card.py",
   "tools/src/beryl_tools/card_crates.py",

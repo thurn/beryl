@@ -1305,5 +1305,10 @@
     "label": "Upkeep keeps a released freeze recovery ticket while the repaired tip is progressing, so workers do not repeat the same triage.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Independent client source verdicts let Ignite land separate fixes for toolkit vocabulary, crate size, dependency and citation failures.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]
