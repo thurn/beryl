@@ -573,11 +573,13 @@ days-undoing/cast-on-an-opponents-turn-goes-to-the-graveyard-and-does-not-end-th
 days-undoing/draw-triggers-from-days-undoing-cease-to-exist-when-the-turn-ends
 days-undoing/draw-triggers-from-days-undoing-cease-to-exist-when-the-turn-ends-2
 days-undoing/shuffles-both-hands-and-the-shared-graveyard-draws-alternately-and-exiles-itself
+daze/alternative-cost-under-thalia-costs-one-mana
+daze/alternative-cost-under-thalia-costs-one-mana-1
+daze/alternative-cost-under-trinisphere-costs-three-mana
 daze/for-mana-when-the-spells-controller-pays
 daze/for-mana-when-the-spells-controller-pays-1
 daze/for-mana-when-the-spells-controller-pays-no-2
 daze/returning-an-island-when-cast-for-its-alternative-cost
-daze/returning-an-island-when-cast-for-its-alternative-cost-1
 daze/returning-an-island-when-cast-for-its-alternative-cost-ask-3
 daze/returning-an-island-when-cast-for-its-alternative-cost-ways-1
 daze/returning-an-island-when-cast-for-its-alternative-cost-yes-3
@@ -771,10 +773,11 @@ furnace-of-rath/preventing-first-mending-hands-stops-a-bolt-under-furnace-of-rat
 furnace-of-rath/two-furnaces-of-rath-multiply-lightning-bolts-damage-by-4
 fury/another-creature-entering-does-not-trigger-furys-evoke-sacrifice
 fury/cast-for-mana-can-choose-zero-targets
-fury/cast-for-mana-can-choose-zero-targets-0
-fury/cast-for-mana-can-choose-zero-targets-ways-0
+fury/divides-damage-between-a-creature-and-jace
+fury/divides-damage-between-a-creature-and-jace-ways-0
 fury/divides-four-damage-among-two-creatures-and-a-planeswalker
 fury/evoked-exiles-a-red-card-deals-four-damage-and-is-sacrificed
+fury/flickerwisp-exiles-evoked-fury-before-its-sacrifice-0
 game-over
 game-over-jace
 game-over-library
@@ -835,6 +838,7 @@ grief/cast-for-mana-chooses-a-nonland-from-a-revealed-hand
 grief/cast-for-mana-chooses-a-nonland-from-a-revealed-hand-0
 grief/cast-for-mana-chooses-a-nonland-from-a-revealed-hand-ways-0
 grief/evoked-exiles-a-black-card-and-is-sacrificed
+grief/stifle-counters-the-sacrifice-trigger-of-evoked-grief-0
 griselbrand/6-life-cannot-pay
 griselbrand/ability-0
 griselbrand/bounced
@@ -2279,6 +2283,8 @@ trinket-mage/finds-mana-crypt-no-1
 trinket-mage/finds-nothing-although-mana-crypt-is-there
 trinket-mage/finds-portable-hole
 trinket-mage/searches-with-a-known-library-top
+troll-of-khazad-dm/palace-guard-alone-cannot-block-troll-of-khazad-dm
+troll-of-khazad-dm/palace-guard-and-two-creatures-block-troll-of-khazad-dm
 troll-of-khazad-dm/swampcycling-troll-on-the-opponents-turn
 troll-of-khazad-dm/swampcycling-troll-on-your-turn-costs-one-mana
 troll-of-khazad-dm/swampcycling-troll-on-your-turn-costs-one-mana-0

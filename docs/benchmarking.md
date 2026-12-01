@@ -166,7 +166,8 @@ it is in play. The present-cost gate measures what it costs while one is:
   can be cast). The `mana-changes` family includes sources that make more of one
   kind and sources that can add mana of several kinds. The `priced-mana`,
   `grants`, `lent-abilities`, `convoke`, `combat-requirements` and `doubling`
-  families measure their namesake mechanisms; their swaps are in
+  families measure their namesake mechanisms; the `evoke` family includes Fury,
+  Grief, Solitude, Daze and Troll of Khazad-dûm. Their swaps are in
   `family::FAMILIES`. A stand-in drops abilities and keywords, not a card's
   shape, so these families measure what the cards' abilities cost in play; the
   cost of the shape itself, which every card pays through `State::copiable`, is

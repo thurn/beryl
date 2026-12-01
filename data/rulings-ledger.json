@@ -1029,6 +1029,13 @@
       ]
     }
   ],
+  "Daze": [
+    {
+      "published_at": "2026-03-20",
+      "hash": "65c4054043d6",
+      "covered": "CastingOption::Alternative"
+    }
+  ],
   "Deathrite Shaman": [
     {
       "published_at": "2016-06-08",
@@ -1462,6 +1469,28 @@
       ]
     }
   ],
+  "Fury": [
+    {
+      "published_at": "2021-06-18",
+      "hash": "ff36344feb44",
+      "covered": "Recipients::Divided"
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "3d10a8a815d6",
+      "covered": "CastingOption::Evoke"
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "d88047d5d856",
+      "covered": "Recipients::Divided"
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "12049a8e23ba",
+      "covered": "Ability::evoke"
+    }
+  ],
   "Gathan Raiders": [
     {
       "published_at": "2021-03-19",
@@ -1493,6 +1522,18 @@
   ],
   "Glorious Anthem": [],
   "Gold Myr": [],
+  "Grief": [
+    {
+      "published_at": "2021-06-18",
+      "hash": "12049a8e23ba",
+      "covered": "Ability::evoke"
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "3d10a8a815d6",
+      "covered": "CastingOption::Evoke"
+    }
+  ],
   "Griselbrand": [
     {
       "published_at": "2012-05-01",
@@ -3555,6 +3596,18 @@
     }
   ],
   "Silent Arbiter": [],
+  "Solitude": [
+    {
+      "published_at": "2021-06-18",
+      "hash": "3d10a8a815d6",
+      "covered": "CastingOption::Evoke"
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "12049a8e23ba",
+      "covered": "Ability::evoke"
+    }
+  ],
   "Soul Warden": [
     {
       "published_at": "2025-01-24",
@@ -4201,6 +4254,18 @@
       "scenario": [
         "Trinisphere still raises the cost when sacrificed to cast Shrapnel Blast"
       ]
+    }
+  ],
+  "Troll of Khazad-dûm": [
+    {
+      "published_at": "2023-06-16",
+      "hash": "420e85fdc75e",
+      "covered": "Ability::typecycling"
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "f88ed115da36",
+      "covered": "Ability::typecycling"
     }
   ],
   "Tundra": [

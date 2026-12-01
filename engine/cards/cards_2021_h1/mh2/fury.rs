@@ -33,6 +33,80 @@ pub mod scenarios {
     use crate::prelude::*;
 
     pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Flickerwisp exiles evoked Fury before its sacrifice")
+            .interaction(&[Card::Flickerwisp, Card::ChordOfCalling])
+            .battlefield(P0, &[Card::Forest; 6])
+            .hand(P0, &[Card::Fury, Card::Fury, Card::ChordOfCalling])
+            .library(P0, &[Card::Flickerwisp, Card::Forest])
+            .actions(&[
+                Action::Cast {
+                    player: P0,
+                    card: Card::Fury,
+                    face: FaceIx::FRONT,
+                    costs: Castings::only(0),
+                },
+                Resolve,
+                ME.chooses(DecisionKind::TriggerOrder, Card::Fury),
+                ME.target_count(0),
+                ME.casts(Card::ChordOfCalling),
+                ME.x(3),
+                ME.answers(DecisionKind::ManaPayment, Pick::Done),
+                Resolve,
+                ME.picks_up_to(Card::Flickerwisp),
+                ME.targets(Card::Fury),
+                Resolve,
+                Resolve,
+                Resolve,
+                advance_to(1, TurnStep::End),
+                Resolve,
+                ME.target_count(0),
+                Resolve,
+                ME.controls(Card::Fury, 1),
+            ]),
+        Scenario::new("Phantasmal Image copying evoked Fury was not evoked")
+            .interaction(&[Card::PhantasmalImage, Card::ChordOfCalling])
+            .battlefield(P0, &[Card::Forest; 5])
+            .hand(P0, &[Card::Fury, Card::Fury, Card::ChordOfCalling])
+            .library(P0, &[Card::PhantasmalImage, Card::Forest])
+            .actions(&[
+                Action::Cast {
+                    player: P0,
+                    card: Card::Fury,
+                    face: FaceIx::FRONT,
+                    costs: Castings::only(0),
+                },
+                Resolve,
+                ME.chooses(DecisionKind::TriggerOrder, Card::Fury),
+                ME.target_count(0),
+                ME.casts(Card::ChordOfCalling),
+                ME.x(2),
+                ME.answers(DecisionKind::ManaPayment, Pick::Done),
+                Resolve,
+                ME.picks_up_to(Card::PhantasmalImage),
+                ME.picks_up_to(Card::Fury),
+                ME.target_count(0),
+                Resolve,
+                Resolve,
+                Resolve,
+                ME.controls(Card::Fury, 1),
+                ME.has(Zone::Graveyard, Card::Fury, 1),
+            ]),
+        Scenario::new("Fury divides damage between a creature and Jace")
+            .interaction(&[])
+            .battlefield(P0, &[Card::Mountain; 5])
+            .hand(P0, &[Card::Fury])
+            .battlefield(P1, &[Prop::Flier, Card::JaceTheMindSculptor])
+            .actions(&[
+                ME.casts(Card::Fury),
+                Resolve,
+                ME.target_count(2),
+                ME.targets(Prop::Flier),
+                ME.targets(Card::JaceTheMindSculptor),
+                ME.answers(DecisionKind::ChooseObject, Pick::Number { n: 2 }),
+                Resolve,
+                THEM.has(Zone::Graveyard, Prop::Flier, 1),
+                THEM.has_loyalty(Card::JaceTheMindSculptor, 1),
+            ]),
         Scenario::new("Fury cast for mana can choose zero targets")
             .battlefield(P0, &[Card::Mountain; 5])
             .hand(P0, &[Card::Fury])

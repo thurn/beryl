@@ -31,6 +31,32 @@ pub mod scenarios {
     use crate::prelude::*;
 
     pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Palace Guard alone cannot block Troll of Khazad-dûm")
+            .interaction(&[Card::PalaceGuard])
+            .battlefield(P0, &[Card::TrollOfKhazadDum])
+            .battlefield(P1, &[Card::PalaceGuard])
+            .actions(&[
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(Card::TrollOfKhazadDum),
+                advance_to(1, TurnStep::EndOfCombat),
+                THEM.life(14),
+            ]),
+        Scenario::new("Palace Guard and two creatures block Troll of Khazad-dûm")
+            .interaction(&[Card::PalaceGuard])
+            .battlefield(P0, &[Card::TrollOfKhazadDum])
+            .battlefield(P1, &[Card::PalaceGuard, Prop::Vanilla, Prop::GreenCreature])
+            .actions(&[
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(Card::TrollOfKhazadDum),
+                THEM.chooses(DecisionKind::Blocker, Card::PalaceGuard),
+                THEM.chooses(DecisionKind::Blocker, Prop::Vanilla),
+                ME.chooses(DecisionKind::DamageDivision, Card::PalaceGuard),
+                ME.chooses(DecisionKind::DamageDivision, Prop::Vanilla),
+                advance_to(1, TurnStep::EndOfCombat),
+                THEM.life(20),
+            ]),
         Scenario::new("Two creatures cannot block Troll of Khazad-dûm")
             .battlefield(P0, &[Card::TrollOfKhazadDum])
             .battlefield(P1, &[Prop::Vanilla, Prop::GreenCreature])

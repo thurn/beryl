@@ -4,6 +4,20 @@ use beryl_engine::table::Capability;
 
 use crate::rollout::stable_hash;
 
+/// The evoke workload must reach a creature whose enter and evoke abilities are measured.
+#[test]
+fn evoke_corpus_reaches_an_incarnation() {
+    let w = FamilyWorkload::new("evoke");
+    let names = [names::FURY, names::GRIEF, names::SOLITUDE];
+    assert_eq!(w.positions.len(), POSITIONS);
+    assert!(
+        w.positions.iter().all(|s| s
+            .permanents_with_derived()
+            .any(|(slot, _)| names.contains(&s.definition_name(&w.table, slot)))),
+        "no evoke creature reached the battlefield"
+    );
+}
+
 /// The swarm workload must include the landfall copy threshold and both token makers that
 /// trigger on noncreature spells, rather than measuring only their early casts.
 #[test]

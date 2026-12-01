@@ -23,6 +23,79 @@ pub mod scenarios {
     use crate::prelude::*;
 
     pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Daze alternative cost under Thalia costs one mana")
+            .interaction(&[Card::ThaliaGuardianOfThraben])
+            .at(2, P1, TurnStep::PrecombatMain)
+            .battlefield(P0, &[Card::Plains, Card::ThaliaGuardianOfThraben])
+            .permanents(P0, &[Permanent::new(Card::Island).tapped()])
+            .hand(P0, &[Card::Daze])
+            .battlefield(
+                P1,
+                &[
+                    Card::Plains,
+                    Card::Plains,
+                    Card::Plains,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                ],
+            )
+            .hand(P1, &[Prop::Artifact, Card::Counterspell])
+            .actions(&[
+                THEM.casts(Prop::Artifact),
+                THEM.passes(),
+                Action::Cast {
+                    player: P0,
+                    card: Card::Daze,
+                    face: FaceIx::FRONT,
+                    costs: Castings::only(0),
+                },
+                THEM.passes(),
+                ME.tapped(Card::Plains, 1),
+                ME.has(Zone::Hand, Card::Island, 1),
+                THEM.no(),
+                THEM.has(Zone::Graveyard, Prop::Artifact, 1),
+            ]),
+        Scenario::new("Daze alternative cost under Trinisphere costs three mana")
+            .interaction(&[Card::Trinisphere])
+            .at(2, P1, TurnStep::PrecombatMain)
+            .battlefield(
+                P0,
+                &[Card::Plains, Card::Plains, Card::Plains, Card::Trinisphere],
+            )
+            .permanents(P0, &[Permanent::new(Card::Island).tapped()])
+            .hand(P0, &[Card::Daze])
+            .battlefield(
+                P1,
+                &[
+                    Card::Plains,
+                    Card::Plains,
+                    Card::Plains,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                ],
+            )
+            .hand(P1, &[Prop::Artifact, Card::Counterspell])
+            .actions(&[
+                THEM.casts(Prop::Artifact),
+                THEM.passes(),
+                Action::Cast {
+                    player: P0,
+                    card: Card::Daze,
+                    face: FaceIx::FRONT,
+                    costs: Castings::only(0),
+                },
+                THEM.passes(),
+                ME.tapped(Card::Plains, 3),
+                ME.has(Zone::Hand, Card::Island, 1),
+                THEM.no(),
+                THEM.has(Zone::Graveyard, Prop::Artifact, 1),
+            ]),
         Scenario::new("Daze for mana when the spell's controller pays")
             .battlefield(P0, &[Card::Plains, Card::Plains])
             .hand(P0, &[Prop::Artifact])

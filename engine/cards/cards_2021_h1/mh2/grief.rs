@@ -41,6 +41,25 @@ pub mod scenarios {
     use crate::prelude::*;
 
     pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Stifle counters the sacrifice trigger of evoked Grief")
+            .interaction(&[Card::Stifle])
+            .battlefield(P0, &[Card::Island])
+            .hand(P0, &[Card::Grief, Prop::FlashCreature, Card::Stifle])
+            .hand(P1, &[Card::Island])
+            .actions(&[
+                Action::Cast {
+                    player: P0,
+                    card: Card::Grief,
+                    face: FaceIx::FRONT,
+                    costs: Castings::only(0),
+                },
+                Resolve,
+                Action::order_trigger(P0, Card::Grief, 1),
+                Resolve,
+                ME.casts(Card::Stifle),
+                Resolve,
+                ME.controls(Card::Grief, 1),
+            ]),
         Scenario::new("Grief cast for mana chooses a nonland from a revealed hand")
             .battlefield(P0, &[Card::Swamp; 4])
             .hand(P0, &[Card::Grief])

@@ -4,6 +4,21 @@ use super::Family;
 use beryl_cards::names;
 
 pub const FAMILIES: &[Family] = &[
+    // Evoke creatures and Troll exercise their triggered and combat abilities; Daze is a
+    // counterspell with an alternative cost. Mountains and Swamps pay creature mana costs.
+    Family {
+        name: "evoke",
+        board_groups: &[&[names::FURY, names::GRIEF, names::SOLITUDE]],
+        swaps: &[
+            (1, names::FURY, names::BEZA_THE_BOUNDING_SPRING),
+            (1, names::GRIEF, names::ABHORRENT_OCULUS),
+            (1, names::SOLITUDE, names::TRINKET_MAGE),
+            (1, names::TROLL_OF_KHAZAD_DUM, names::JACE_VRYNS_PRODIGY),
+            (1, names::DAZE, names::COUNTERSPELL),
+            (2, names::MOUNTAIN, names::PLAINS),
+            (2, names::SWAMP, names::ISLAND),
+        ],
+    },
     // Multiple artifacts give the Ironworks sacrifices and the Signet a mana source.
     Family {
         name: "priced-mana",

@@ -230,6 +230,12 @@ fn every_family_together() {
 
 #[test]
 #[ignore = "random games of one family: `just fuzz` plays them"]
+fn evoke() {
+    family("evoke");
+}
+
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
 fn priced_mana() {
     family("priced-mana");
 }

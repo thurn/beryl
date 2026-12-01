@@ -31,6 +31,7 @@ fn measure(w: &FamilyWorkload, side: TransitionSide) -> u64 {
 
 #[cfg(target_os = "linux")]
 #[library_benchmark]
+#[bench::evoke(FamilyWorkload::new("evoke"))]
 #[bench::priced_mana(FamilyWorkload::new("priced-mana"))]
 #[bench::doubling(FamilyWorkload::new("doubling"))]
 #[bench::swarm(FamilyWorkload::new("swarm"))]
@@ -61,6 +62,7 @@ fn present(w: FamilyWorkload) -> u64 {
 
 #[cfg(target_os = "linux")]
 #[library_benchmark]
+#[bench::evoke(FamilyWorkload::new("evoke"))]
 #[bench::priced_mana(FamilyWorkload::new("priced-mana"))]
 #[bench::doubling(FamilyWorkload::new("doubling"))]
 #[bench::swarm(FamilyWorkload::new("swarm"))]
