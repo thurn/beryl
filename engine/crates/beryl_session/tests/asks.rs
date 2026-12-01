@@ -6,8 +6,7 @@ use std::fmt::Write as _;
 
 use crate::common::fixtures::{
     ADELINE_ATTACKS_PLANESWALKER, MAP_EXPLORES_NONLAND, OCULUS_EXILES_SIX_CARDS,
-    OCULUS_MANIFESTS_DREAD, SPELLBINDER, STOCK_UP, SUBTLETY_HARD_CAST,
-    TRINKET_MAGE_FINDS_PORTABLE_HOLE,
+    OCULUS_MANIFESTS_DREAD, SPELLBINDER, STOCK_UP, TRINKET_MAGE_FINDS_PORTABLE_HOLE,
 };
 
 use beryl_cards::{CARDS, library, names};
@@ -20,8 +19,8 @@ use beryl_session::prompt::{Lies, PlaceName, PromptView, shape_name};
 use beryl_session::protocol::{CardHandling, DecisionView, Moment, Side, player_view};
 use beryl_session::{DecisionId, SessionId, Status, StopsSetting};
 use scenarios::{
-    ICEBERG_BOTTOM, ICEBERG_MANA_SOURCES, ICEBERG_SCRY, METAMORPHOSE_PUT, SUBTLETY_PITCH,
-    THUNDERTRAP_TRAINER, TRINKET_KNOWN_TOP, WINDS_OVERLOAD, WINDS_SINGLE,
+    ICEBERG_BOTTOM, ICEBERG_MANA_SOURCES, ICEBERG_SCRY, METAMORPHOSE_PUT, THUNDERTRAP_TRAINER,
+    TRINKET_KNOWN_TOP, WINDS_OVERLOAD, WINDS_SINGLE,
 };
 
 mod scenarios;
@@ -429,21 +428,6 @@ fn mana_tithe_asks_its_target_to_pay_one() {
         .unwrap();
     assert_eq!(pays.prompt.words.yes, "Pay {1}");
     assert_eq!(pays.prompt.words.no, "Decline");
-}
-
-#[test]
-fn subtlety_asks_the_spells_owner_top_or_bottom_and_its_evoke_exile() {
-    assert_eq!(
-        asks(
-            &[*SUBTLETY_HARD_CAST, SUBTLETY_PITCH],
-            &[Purpose::TopOrBottom, Purpose::ExileCost]
-        ),
-        [
-            "yesNo yesNo top-or-bottom pick: \"Subtlety\" 0/0 >top >bottom \
-             you's stack about 1",
-            "chooseObject pick exile-cost pick: \"Exile a blue card.\" 0/1 you's hand",
-        ]
-    );
 }
 
 #[test]

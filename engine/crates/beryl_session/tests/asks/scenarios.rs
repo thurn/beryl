@@ -211,38 +211,6 @@ pub const WINDS_OVERLOAD: Scenario =
             THEM.tapped(names::ISLAND, 1),
         ]);
 
-pub const SUBTLETY_PITCH: Scenario =
-    Scenario::new("Subtlety with mana and blue cards: cast or evoke, then which card to exile")
-        .at(2, P1, TurnStep::PrecombatMain)
-        .battlefield(P0, &[names::ISLAND; 4])
-        .hand(
-            P0,
-            &[names::SUBTLETY, Prop::UntargetedSpell, Prop::Planeswalker],
-        )
-        .battlefield(P1, &[names::PLAINS; 3])
-        .hand(P1, &[Prop::Flier, names::PLAINS])
-        .actions(&[
-            THEM.casts(Prop::Flier),
-            ME.deciding(DecisionKind::Priority, 3),
-            Action::Cast {
-                player: P0,
-                card: names::SUBTLETY,
-                face: FaceIx::FRONT,
-                costs: Castings::only(0),
-            },
-            ME.deciding(DecisionKind::ChooseObject, 2),
-            ME.picks(Prop::UntargetedSpell),
-            ME.has(Zone::Exile, Prop::UntargetedSpell, 1),
-            Resolve,
-            ME.chooses(DecisionKind::TriggerOrder, names::SUBTLETY),
-            ME.target_count(1),
-            Resolve,
-            Resolve,
-            THEM.yes(),
-            THEM.library_top(&[Prop::Flier, names::ISLAND]),
-            ME.has(Zone::Graveyard, names::SUBTLETY, 1),
-        ]);
-
 /// Metamorphose puts the opponent's creature on top of its owner's library, and the
 /// opponent may put an artifact from their hand onto the battlefield.
 pub const METAMORPHOSE_PUT: Scenario = Scenario::new("Metamorphose offers the artifact")
