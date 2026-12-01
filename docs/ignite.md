@@ -1260,12 +1260,17 @@ Rules for trees:
   the last traced Cargo build, then incremental caches, and finally whole build
   directories. The daemon logs what it deleted and shows the latest cleanup in
   `ignite status`. It forgets recorded builds before deletion and holds off
-  cleanup while a command is using the tree. A process that only waits on Ignite
-  does not count as using it: an `ignite` client inside the tree, its ancestors,
-  the other processes of its command line (its process group), and the same for
-  the caller of the command that needs the cleanup. A process running an
-  executable from inside the tree always counts. On 2026-11-28 a landing waited
-  ten minutes to clean a tree because the agent waited on it with
+  cleanup while a command is using the tree. When the tree is busy, cleanup is
+  deferred rather than blocking the build as long as the tree is within 150% of
+  its ceiling and the volume has at least one ceiling of free space; the next
+  build on an idle tree cleans it immediately. Above 150% of the ceiling or
+  under low disk headroom, the build waits for the tree to clear before
+  cleaning. A process that only waits on Ignite does not count as using it: an
+  `ignite` client inside the tree, its ancestors, the other processes of its
+  command line (its process group), and the same for the caller of the command
+  that needs the cleanup. A process running an executable from inside the tree
+  always counts. On 2026-11-28 a landing waited ten minutes to clean a tree
+  because the agent waited on it with
   `cd <tree> && ignite wait <handle> | tail`, and the cleanup went ahead only
   when the agent's shell timed out.
 - Before starting a build, the daemon checks free space on the volume holding

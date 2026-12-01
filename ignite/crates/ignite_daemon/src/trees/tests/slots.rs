@@ -518,3 +518,81 @@ fn a_tree_leased_to_a_ticket_the_hub_lacks_is_saved_and_reclaimed_for_a_build_sl
     assert_eq!(f.trees.row(&gone.tree).unwrap().state, "free");
     assert!(active.path.join("out/compiled").is_file());
 }
+
+#[test]
+fn a_busy_tree_under_the_hard_ceiling_defers_cleanup_until_idle() {
+    let f = Fixture::new(1, 1);
+    let lease = f.lease("T.1", false);
+    let output = lease.path.join("out/compiled");
+    // 14 bytes is above the 10-byte soft ceiling and within the 15-byte hard ceiling.
+    write(&lease.path, "out/compiled", "fourteen bytes");
+    let command = command_lock(&lease.path).unwrap();
+    command.lock_shared().unwrap();
+
+    f.trees
+        .prepare_build_with_headroom(&lease.tree, 10, true, &|| false)
+        .unwrap();
+    assert!(
+        output.is_file(),
+        "cleanup should be deferred while another command holds the shared lock"
+    );
+    assert!(f.trees.last_disk_cleanup_at().is_none());
+
+    drop(command);
+    // Another test in this process may have forked while `command` was open and not yet
+    // finished `exec` to close the inherited descriptor; wait for that OS lock to clear.
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    while crate::trees::slots::try_exclusive(&lease.path)
+        .unwrap()
+        .is_none()
+    {
+        assert!(std::time::Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    f.trees
+        .prepare_build_with_headroom(&lease.tree, 10, true, &|| false)
+        .unwrap();
+    assert!(
+        !output.exists(),
+        "once the tree is idle, the next build cleans it immediately"
+    );
+    assert!(f.trees.last_disk_cleanup_at().is_some());
+}
+
+#[test]
+fn a_busy_tree_waits_for_cleanup_when_the_volume_lacks_headroom() {
+    let f = Fixture::new(1, 1);
+    let lease = f.lease("T.1", false);
+    let output = lease.path.join("out/compiled");
+    // Within the 15-byte hard ceiling, but low volume headroom forces cleanup to wait.
+    write(&lease.path, "out/compiled", "fourteen bytes");
+    let command = command_lock(&lease.path).unwrap();
+    command.lock_shared().unwrap();
+    let (waiting, reached) = mpsc::sync_channel(0);
+    let trees = &f.trees;
+    let task = std::thread::scope(|scope| {
+        let build = scope.spawn(move || {
+            let waiting = std::cell::RefCell::new(Some(waiting));
+            let attempts = std::cell::Cell::new(0);
+            trees.prepare_build_with_headroom(&lease.tree, 10, false, &|| {
+                attempts.set(attempts.get() + 1);
+                if attempts.get() == 2
+                    && let Some(waiting) = waiting.borrow_mut().take()
+                {
+                    let _ = waiting.send(());
+                }
+                false
+            })
+        });
+        let observed_wait = reached.recv_timeout(Duration::from_secs(15));
+        let kept = output.is_file();
+        drop(reached);
+        drop(command);
+        let result = build.join().unwrap();
+        observed_wait.unwrap();
+        assert!(kept);
+        result
+    });
+    task.unwrap();
+    assert!(!output.exists());
+}

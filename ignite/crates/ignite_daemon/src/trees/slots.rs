@@ -565,6 +565,20 @@ impl Trees {
         ceiling: u64,
         stopped: &dyn Fn() -> bool,
     ) -> Result<()> {
+        let has_headroom = self.volume_has_headroom(ceiling);
+        self.prepare_build_with_headroom(tree, ceiling, has_headroom, stopped)
+    }
+
+    /// Defers cleanup when another command is using the tree and neither the tree nor the
+    /// volume is close to its limit, so concurrent builds in one tree and active `ignite run`
+    /// commands do not serialize behind an exclusive cleanup lock.
+    pub(super) fn prepare_build_with_headroom(
+        &self,
+        tree: &TreeId,
+        ceiling: u64,
+        has_headroom: bool,
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<()> {
         let (row, dirs, measured) = {
             let mut locked = self.lock();
             let row = store::get(&locked.db, tree.as_str())
@@ -596,10 +610,18 @@ impl Trees {
         } else {
             disk::Measurement::read(&dirs, None)
         };
-        if measured.bytes? <= ceiling {
+        let bytes = measured.bytes?;
+        if bytes <= ceiling {
             return Ok(());
         }
-        let mut guard = self.lock_for_cleanup(tree, &row, stopped)?;
+        let mut guard = if bytes <= hard_ceiling(ceiling) && has_headroom {
+            match self.probe_cleanup_lock(tree, &row, "")? {
+                CleanupLock::Acquired(guard) => guard,
+                CleanupLock::Busy { .. } => return Ok(()),
+            }
+        } else {
+            self.lock_for_cleanup(tree, &row, stopped)?
+        };
         let dirs = self.directories(&self.lock(), &row);
         // Another build may have cleaned while this one waited for the lock.
         if disk::size(&dirs)? <= ceiling {
@@ -626,6 +648,50 @@ impl Trees {
         Ok(())
     }
 
+    fn volume_has_headroom(&self, ceiling: u64) -> bool {
+        let (root, _) = self.build_volume();
+        volume_space(&root).is_none_or(|disk| disk.available >= ceiling)
+    }
+
+    fn probe_cleanup_lock(
+        &self,
+        tree: &TreeId,
+        row: &rows::Tree,
+        lease_owner: &str,
+    ) -> Result<CleanupLock> {
+        let path = Path::new(&row.path);
+        let legacy = Self::legacy_command(&self.lock(), path).cloned();
+        let mut command = None;
+        let blocker = if Seeding::involves(path) {
+            "a build directory copy".to_owned()
+        } else if let Some(run) = legacy {
+            format!("supervised run {}", run.dir().display())
+        } else {
+            let guard = try_exclusive(path)?;
+            if guard.is_none() {
+                command = self.command_owner(path);
+            }
+            if let Some(command) = &command {
+                command.description.clone()
+            } else {
+                let occupants = self.tree_occupants(tree, path)?;
+                match (guard, occupants.as_slice()) {
+                    (Some(guard), []) => return Ok(CleanupLock::Acquired(guard)),
+                    (None, []) => "the shared tree command lock".to_owned(),
+                    (_, processes) => processes
+                        .iter()
+                        .map(describe_occupant)
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                }
+            }
+        };
+        Ok(CleanupLock::Busy {
+            reason: format!("{blocker} before cleaning build outputs in {tree}{lease_owner}"),
+            progress: command.map(|command| command.progress),
+        })
+    }
+
     /// Waits until an over-ceiling tree is safe to clean, naming the command in its way.
     fn lock_for_cleanup(
         &self,
@@ -633,7 +699,6 @@ impl Trees {
         row: &rows::Tree,
         stopped: &dyn Fn() -> bool,
     ) -> Result<File> {
-        let path = Path::new(&row.path);
         let mut waiting: Option<crate::steps::Waiting> = None;
         let lease_owner = row
             .owner
@@ -645,42 +710,19 @@ impl Trees {
                     "stopped waiting to clean the build outputs in {tree}"
                 )));
             }
-            let legacy = Self::legacy_command(&self.lock(), path).cloned();
-            let mut command = None;
-            let blocker = if Seeding::involves(path) {
-                "a build directory copy".to_owned()
-            } else if let Some(run) = legacy {
-                format!("supervised run {}", run.dir().display())
-            } else {
-                let guard = try_exclusive(path)?;
-                if guard.is_none() {
-                    command = self.command_owner(path);
-                }
-                if let Some(command) = &command {
-                    command.description.clone()
-                } else {
-                    let occupants = self.tree_occupants(tree, path)?;
-                    match (guard, occupants.as_slice()) {
-                        (Some(guard), []) => return Ok(guard),
-                        (None, []) => "the shared tree command lock".to_owned(),
-                        (_, processes) => processes
-                            .iter()
-                            .map(describe_occupant)
-                            .collect::<Vec<_>>()
-                            .join(", "),
+            match self.probe_cleanup_lock(tree, row, &lease_owner)? {
+                CleanupLock::Acquired(guard) => return Ok(guard),
+                CleanupLock::Busy { reason, progress } => {
+                    if let Some(waiting) = &waiting {
+                        waiting.update(&reason, progress.as_ref(), None);
+                    } else {
+                        waiting = Some(crate::steps::waited::waiting_with_progress(
+                            &reason, progress, None,
+                        ));
                     }
+                    thread::sleep(std::time::Duration::from_millis(250));
                 }
-            };
-            let reason = format!("{blocker} before cleaning build outputs in {tree}{lease_owner}");
-            let progress = command.map(|command| command.progress);
-            if let Some(waiting) = &waiting {
-                waiting.update(&reason, progress.as_ref(), None);
-            } else {
-                waiting = Some(crate::steps::waited::waiting_with_progress(
-                    &reason, progress, None,
-                ));
             }
-            thread::sleep(std::time::Duration::from_millis(250));
         }
     }
 
@@ -688,6 +730,18 @@ impl Trees {
         eprintln!("ignite: {text}");
         self.lock().build_space.last_cleanup = Some((self.inner.clock.now(), text));
     }
+}
+
+enum CleanupLock {
+    Acquired(File),
+    Busy {
+        reason: String,
+        progress: Option<std::sync::Arc<crate::build::BuildProgress>>,
+    },
+}
+
+fn hard_ceiling(ceiling: u64) -> u64 {
+    ceiling.saturating_add(ceiling / 2)
 }
 
 fn describe_occupant(process: &Occupant) -> String {
