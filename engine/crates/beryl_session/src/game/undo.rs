@@ -50,7 +50,6 @@ pub(super) struct UndoPoint {
     /// to: the agent is asked that decision again.
     pub(super) agent: AgentDecision,
     pub(super) hurt_by: [Option<ObjectRef<Large>>; 2],
-    pub(super) exiled_this_turn: (u16, Vec<crate::protocol::ObjectId>),
     /// The printings the visible cards showed then, which go back with the state: a card
     /// drawn again after an undo shows the art it showed before.
     pub(super) printings: Printings,
@@ -158,7 +157,6 @@ impl Game {
         self.seen = point.seen;
         self.before_cast = point.before_cast;
         self.hurt_by = point.hurt_by;
-        self.exiled_this_turn = point.exiled_this_turn;
         self.passing = None;
         self.agent_next = point.agent;
         self.replay.log.push(Entry::Undo);
@@ -206,7 +204,6 @@ impl Game {
             before_cast: self.before_cast.clone(),
             agent: self.agent_next,
             hurt_by: self.hurt_by,
-            exiled_this_turn: self.exiled_this_turn.clone(),
             printings: self.printings.clone(),
         });
         if self.undo.len() > UNDO_POINTS {
