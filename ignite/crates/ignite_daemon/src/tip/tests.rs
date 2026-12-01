@@ -10,7 +10,6 @@ use ignite_core::protocol::hub::{
 };
 use ignite_core::protocol::tickets::LandedWork;
 use ignite_core::time::Timestamp;
-use ignite_core::tipround::UNMEASURED_BATCH;
 use ignite_core::traits::{Git, Hub};
 
 use super::*;
@@ -186,55 +185,6 @@ fn a_tip_whose_results_are_all_cached_is_verified_without_running_anything() {
         world.hub.tip_states().last().unwrap().state,
         TipState::Verified
     );
-}
-
-#[test]
-fn two_machines_never_run_the_same_batch() {
-    let world = World::new();
-    let tip = commit("bbbb000");
-    world.land(&tip);
-    let checks: Vec<TipCheck> = (0..UNMEASURED_BATCH + 10)
-        .map(|i| {
-            let mut c = check(&format!("t{i:03}"), 'c');
-            c.key.hash = InputHash::new(format!("{i:064x}")).unwrap();
-            c
-        })
-        .collect();
-    world.work.set_checks(&tip, checks);
-    // Machine m-2 has claimed the first batch and is still running it.
-    let first = TipClaim {
-        commit: tip.clone(),
-        family: "unit".to_owned(),
-        batch: 0,
-        machine: MachineId::new("m-2").unwrap(),
-    };
-    assert!(world.hub.tip_claim(&first).unwrap().granted);
-
-    let one = world.verifier().verify(&world.ctx("m-1"), &tip).unwrap();
-    let TipOutcome::Waiting {
-        checks: waiting, ..
-    } = one
-    else {
-        panic!("expected m-1 to wait, got {one:?}");
-    };
-    assert_eq!(waiting.len(), UNMEASURED_BATCH);
-    assert_eq!(world.master(), commit("aaaa000"));
-
-    let two = world.verifier().verify(&world.ctx("m-2"), &tip).unwrap();
-    assert_eq!(two, TipOutcome::Verified);
-    assert_eq!(world.master(), tip);
-
-    let runs = world.work.runs();
-    let ran_by = |machine: &str| -> Vec<CheckName> {
-        runs.iter()
-            .filter(|r| r.0.as_str() == machine)
-            .flat_map(|r| r.2.clone())
-            .collect()
-    };
-    let (by_one, by_two) = (ran_by("m-1"), ran_by("m-2"));
-    assert_eq!(by_one.len(), 10);
-    assert_eq!(by_two.len(), UNMEASURED_BATCH);
-    assert!(by_one.iter().all(|c| !by_two.contains(c)));
 }
 
 #[test]
@@ -802,6 +752,7 @@ fn an_output_path_in_a_cached_result_is_printed_and_not_opened() {
 
 mod budget;
 mod confirm;
+mod cooperation_tests;
 mod coverage;
 mod culprit;
 mod culprit_batch;

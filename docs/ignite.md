@@ -3802,6 +3802,114 @@ While the hub cannot be reached:
   and reports it in the daemon's log.
 - Claims and landings exit with code 4, because both need the hub.
 
+#### Moving the hub to another host
+
+The hub is the fleet's single writer. Move it in a maintenance window that
+allows a period with no writer. Choose an always-on host and check that its
+Ignite service and private network endpoint recover after a reboot without
+Jarvis. If the service starts at login, arrange for that login after a reboot.
+
+**Prepare the replacement.** Inventory the following while the current hub is
+serving.
+
+- Run `ignite doctor` and `ignite status` on the machines. Record the URL, hub
+  and daemon versions, mirror feed positions, and the remote values of
+  `staging`, `master`, `green` and the release ref. On the hub host, confirm
+  that the private Serve endpoint forwards to `IGNITE_HUB_LISTEN` and the public
+  Funnel, if used, forwards to `IGNITE_HUB_PUBLIC_LISTEN`. Read the newest
+  completed snapshot timestamp from `$IGNITE_HOME/hub/backups/*/manifest.json`
+  and the latest date in `$IGNITE_HOME/hub/backups/exports`. The default Ignite
+  home is `~/.config/ignite`.
+- Provision the same release executable on the replacement and a checkout of the
+  same repository. The hub reads `ignite.toml` and uses the project and aliases,
+  check manifests, rules, dashboard actions and wordmark from it and the
+  checkout. Give the service account access to those files and a private Ignite
+  home. If a daemon on that host will keep `bin/current` and the checkout up to
+  date, provision its own machine registration and Git access to the configured
+  remote, release ref and integration refs. A hub without a local daemon needs
+  an explicit release update procedure.
+- Carry the hub database, its sibling `attachments/` directory, and the retained
+  backups and exports. The database includes machine registrations, write-token
+  hashes, tickets, claims, tip state and the change feed. The existing machines
+  keep their own `machine.json`, local databases and outboxes. Use a secure
+  transfer for hub data and provision the replacement's Tailnet identity and
+  access policy separately. Check that the private proxy supplies the trusted
+  dashboard identity headers and that the public proxy can reach only the
+  read-only listener. Keep credentials and backup contents out of command output
+  and tickets.
+- In a leased tree, run
+  `ignite run -- cargo nextest run --manifest-path ignite/Cargo.toml --locked -p ignite_daemon -E 'test(two_verifiers_publish_a_passing_tip_after_hub_migration)'`.
+  The test creates a disposable hub and an hourly-format snapshot, restores the
+  archive on another loopback endpoint, and uses the original two registration
+  tokens to claim separate check batches and publish a verified tip. The
+  original endpoint is unavailable during verification.
+
+To restore an hourly snapshot, use a fresh private directory. Decompress
+`hub.sqlite.zst` with `zstd -d` into `hub.db`, compute the restored file's
+SHA-256 and compare it with `sha256` in `manifest.json`. Run
+`sqlite3 -readonly hub.db 'PRAGMA integrity_check'` and require `ok`. Read the
+feed position with `SELECT value FROM meta WHERE key = 'seq'` and compare it
+with `seq` in the manifest. An hourly snapshot is an outage recovery point. For
+a planned move, take a final copy after fencing the source so writes since the
+snapshot are included.
+
+**Cut over.**
+
+1. Record the current hand-off setting and pause with `ignite pool pause --all`.
+   Land the change to `[hub] url` through Ignite while the old hub can still
+   record the landing. Save the commit before the endpoint change for rollback.
+   Drain in-flight landings, tip rounds and client outboxes while the old hub is
+   available. Suspend the fleet monitors and stop the daemons so no new tip
+   round or landing can start. Record the feed position and remote refs
+   immediately before the handoff.
+2. Take the old private and public routes out of service. Stop the hub and fence
+   its auto-start. On macOS, boot out `ignite.hub` and move its Launch Agent
+   definition out of `~/Library/LaunchAgents` to a private rollback location.
+   Merely booting it out leaves the daemon able to bootstrap it again. Check
+   that the old hub process and listeners have exited and that the old daemon's
+   environment has no legacy `IGNITE_HUB_LISTEN` fallback.
+3. With the source stopped, take a fresh SQLite backup using the SQLite shell's
+   `.backup` command against `hub.db`, so committed transactions in the WAL are
+   included. Transfer it to `$IGNITE_HOME/hub/hub.db` on the replacement, along
+   with `attachments/` and `backups/` beside it. Use a fresh hub directory to
+   avoid inheriting a WAL from an earlier database. Compare database SHA-256
+   values before startup, run `PRAGMA integrity_check`, compare the final feed
+   position with the source, and verify an attachment. Keep the source data and
+   retain a protected copy of the handoff.
+4. Start `ignite hub` from the matching release on the replacement under its
+   service manager, with loopback-only private and public listen addresses.
+   Publish the verified private and public routes to their respective listeners.
+   Verify that the old route has no writable backend. Repoint the clients by
+   updating their recorded checkouts to the landed configuration and restarting
+   their daemons. A running daemon captures the hub URL at startup.
+5. From at least two fleet machines, check `ignite doctor` and `ignite status`
+   for the replacement URL, successful heartbeats and mirror catch-up. Check the
+   expected ticket, feed position, fleet settings, attachment and refs, and
+   verify that the public listener refuses writes. Observe a legitimate
+   verification round publish its results and a passing tip at the replacement.
+   Re-enable the monitors, confirm that snapshot and export upkeep is running,
+   and restore the recorded hand-off setting with `ignite pool resume --all` if
+   the fleet had been dispatching work.
+
+**Roll back.** Pause hand-offs and stop the fleet daemons and their monitors
+again. Withdraw the new routes, stop the replacement and fence its auto-start.
+If it accepted writes, take a fresh SQLite backup of its stopped database and
+copy its attachments back, then verify that copy as in the forward handoff. If
+it never started writing, use the retained final source data. Treat an
+unavailable replacement that may have accepted writes as a data recovery
+incident before reopening the source. Use ticket mirrors to recover tickets.
+Recover other state from SQLite backups or reconstruct it from the machines.
+Keep both copies for diagnosis.
+
+Restore the old service and routes after fencing the replacement. If the
+integration branches still name the replacement, switch a clean recorded
+checkout to the saved pre-change commit in detached mode and start its daemon.
+Use that daemon to land the inverse URL change through the restored hub. Once
+the rollback commit is available, switch back to the integration branch,
+fast-forward the fleet's recorded checkouts to the rollback and restart their
+daemons. Repeat the fleet, tip and backup verification before resuming
+hand-offs.
+
 ### Dashboard actions
 
 The dashboard's settings menu (the gear at the right of the header) can hold
