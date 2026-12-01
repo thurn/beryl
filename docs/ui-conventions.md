@@ -761,12 +761,14 @@ recordings do not show them.
   cards off its ends: a row shrinks its cards far enough that it scrolls only on
   a board far larger than any game reaches. On the landscape layout a crowded
   row collapses into one pile instead ("A crowded row on the landscape layout").
-- **A card picked face down.** While the other player still has to pick, as for
-  Show and Tell, a card a player has picked from their hand lies apart from that
-  hand where the cards a player handles lie: face up for its player, face down
-  for the other. On the phone it lies beside its owner's library, toward the
-  table, as the cards the opponent looks at do. Arena's recordings show no such
-  pick.
+- **A card picked face down.** While the other player still has to pick, a card
+  a player has picked from their hand lies apart from that hand: face up for its
+  player and face down for the other. On the phone it lies beside its owner's
+  library, toward the table. The recordings do not show which opposing card was
+  picked while that player waits. After submitting a card, the picker still sees
+  it in their hand while the other player chooses. The opponent sees no card
+  separated from the hand while making their own choice (AhTcvQ-lQQQ 29:08.5,
+  FGsR_FGChOU 39:03.0, 3SEgIYXJgdQ 40:44.5).
 - **A card turning face up.** A face-down permanent turning face up enlarges in
   place and flips; one leaving reveals its face during its flight, and one that
   leaves for a hand or a library, where no face shows, joins the Revealed Cards
@@ -1073,11 +1075,13 @@ recordings do not show them.
   and then put where its face shows (a graveyard, exile, the battlefield, the
   stack) is not held up, since its flight shows it, and the face of a card put
   into a library leaves the pile as the card goes, since a shuffle gives its
-  place another card. The pile opens into the viewer every pile opens into. The
-  recordings show the pile with one effect's cards at a time, dismissed before
-  the next. One spell's four revealed cards lie in the pile together; the next
-  reveal seen comes after the pile was dismissed (I3Te0m1bBFw 22:08.8,
-  I3Te0m1bBFw 29:45.5).
+  place another card. The pile opens into the viewer every pile opens into.
+  Beryl does not hold up a card put onto the battlefield from the opponent's
+  hand with Show and Tell. One spell's four revealed cards lie in the pile
+  together; the next reveal seen comes after the pile was dismissed. A card the
+  opponent puts onto the battlefield from their hand with Show and Tell also
+  appears in the pile (I3Te0m1bBFw 22:08.8, I3Te0m1bBFw 29:45.5, AhTcvQ-lQQQ
+  29:11.4).
 - **Why a creature can't attack.** During Choose attackers, clicking or tapping
   a creature you control that cannot attack plays the refusal sound and opens
   the inspector with the reason under its face: "Tapped", "Summoning sickness",
