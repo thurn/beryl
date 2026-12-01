@@ -449,6 +449,18 @@ fn each_case_of_the_data_is_found_on_one_act() {
             vec![],
         ),
         ("damage", streak(Stream::Damage), &table, vec![]),
+        ("energy", streak(Stream::Energy), &table, vec![]),
+        (
+            "player counters",
+            Act::Count {
+                tally: Tally::PlayerCounters {
+                    player: you,
+                    counters: vec![],
+                },
+            },
+            &table,
+            vec![],
+        ),
         ("life loss", life(17), &table, vec![]),
         ("life gain", life(23), &table, vec![]),
         ("counter", counters(Counter::PlusOne), &table, vec![]),

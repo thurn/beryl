@@ -84,6 +84,7 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
                     std::cmp::Ordering::Equal => None,
                 }
             }
+            Tally::PlayerCounters { .. } => Some("player counters"),
             // A creature's power or toughness changed (Arena's `PropertyUpdateVFX` on the
             // power and toughness properties).
             Tally::Stats { .. } => Some("stats change"),
@@ -252,6 +253,7 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
         }
         Act::Streak { stream, .. } => Some(match stream {
             Stream::Mana { .. } => "mana",
+            Stream::Energy => "energy",
             Stream::Damage => "damage",
         }),
         Act::Announce { notice } => match notice {

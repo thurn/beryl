@@ -175,6 +175,7 @@
     },
     "life": {
       "orb_scale": 0.95693785,
+      "counter_offsets": [[172, 0], [172, 0]],
       "text": "life",
       "opening_hides_viewer": false,
       "change": "beside_orb"

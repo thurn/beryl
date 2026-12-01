@@ -101,6 +101,24 @@ impl Scene<'_> {
     /// colors and player-anchor sizing resolved at `ago == 0`.
     #[must_use]
     pub fn effect_reach(&self, target: kit_frame::frame::EffectTarget, ago: u64) -> Option<Reach> {
+        for side in [Side::You, Side::Opponent] {
+            if target == game_table::effect::player_counters(side) {
+                let table = self.table();
+                let pose = table.counter_pose(side);
+                let mut edge = pose;
+                table.camera().move_in_screen(
+                    &mut edge,
+                    Vec2::X * kit_base::tokens::size::PLAYER_COUNTER_WIDTH / 2.0,
+                );
+                return Some(Reach {
+                    pose,
+                    half: Vec2::splat(edge.position.distance(pose.position)),
+                    colors: kit_base::data::effect::SubjectColors::NONE,
+                    settle: kit_base::data::effect::SettleKind::Small,
+                    emphasized: false,
+                });
+            }
+        }
         let side = match target {
             kit_frame::frame::EffectTarget::Label("your-library") => Some(Side::You),
             kit_frame::frame::EffectTarget::Label("opponent-library") => Some(Side::Opponent),

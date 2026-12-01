@@ -1549,6 +1549,7 @@ platinum-emperion/force-of-wills-alternative-cost-is-not-offered
 platinum-emperion/griselbrands-controller-cant-pay-7-life
 platinum-emperion/lifelink-damage-to-its-controller-still-gains-life
 platinum-emperion/lightning-bolt-to-its-controller-changes-no-life-total
+player-counters
 polluted-delta/a-tapped-polluted-delta-cannot-be-activated
 polluted-delta/a-tapped-polluted-delta-cannot-be-activated-next-turn
 polluted-delta/a-tapped-polluted-delta-cannot-be-activated-pass
@@ -1630,6 +1631,13 @@ quicksilver-gargantuan/the-gargantuan-copies-a-marit-lage-token-as-a-77-card
 quicksilver-gargantuan/the-gargantuan-copies-tarmogoyf-as-a-77
 quicksilver-gargantuan/the-gargantuan-enters-as-a-77-copy
 quicksilver-gargantuan/the-gargantuan-enters-as-a-77-copy-0
+ragavan-nimble-pilferer/a-normal-cast-stays-in-play-and-an-exiled-land-cannot-be-played
+ragavan-nimble-pilferer/a-normal-cast-stays-in-play-and-an-exiled-land-cannot-be-played-0
+ragavan-nimble-pilferer/a-tapped-treasure-cannot-pay-for-the-exiled-spell
+ragavan-nimble-pilferer/combat-damage-to-a-player-with-an-empty-library-still-makes-treasure
+ragavan-nimble-pilferer/dash-attacks-immediately-and-casts-the-damaged-players-card
+ragavan-nimble-pilferer/dash-attacks-immediately-and-casts-the-damaged-players-card-0
+ragavan-nimble-pilferer/dash-attacks-immediately-and-casts-the-damaged-players-card-ways-0
 random-discard-three
 reanimate/targets-a-creature-in-the-opponents-graveyard
 reanimate/targets-a-creature-in-your-graveyard

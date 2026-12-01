@@ -11,12 +11,13 @@
 
 use std::sync::Arc;
 
-use beryl_protocol::protocol::{LossReason, Mana, PlayerView, StackItem};
+use beryl_protocol::protocol::{LossReason, PlayerView, StackItem};
 use beryl_protocol::script::{
     Act, Edge, Script, Step, StepTiming, Stream, Subject, Table as Played, Tally, Verb, mover_of,
     replay,
 };
 
+use super::affect::carried_colors;
 use super::record::{MoveKey, Plant, Planted, SegmentRecord, StepRecord};
 use super::relay::settle;
 use super::step::{Motion, add, numbers_of, restore_hidden};
@@ -29,7 +30,7 @@ use crate::play::TurnChange;
 use crate::sound::{SoundRun, Sounds};
 use crate::verbs::{self, Interval};
 use game_table::table::{Objects, PileCount, Table, Turn, ZoneChange};
-use kit_base::data::effect::{Effects, SubjectColors, Target};
+use kit_base::data::effect::{Effects, Target};
 use kit_base::pose::Segment;
 use kit_fx::effects::EffectRun;
 use kit_space::motion::Track;
@@ -641,6 +642,19 @@ fn effects_of(
             continue;
         }
         let target = match (definition.target, on) {
+            (_, Subject::Player { player })
+                if matches!(
+                    &step.act,
+                    Act::Count {
+                        tally: Tally::PlayerCounters { .. }
+                    } | Act::Streak {
+                        stream: Stream::Energy,
+                        ..
+                    }
+                ) =>
+            {
+                game_table::effect::player_counters(player)
+            }
             (Target::Mapped, Subject::Player { player }) => {
                 kit_frame::frame::EffectTarget::Label(match player {
                     beryl_protocol::protocol::Side::You => "your-library",
@@ -697,37 +711,14 @@ fn carried_amount(act: &Act, played: Option<&Played>) -> Option<u32> {
     }
 }
 
-/// The colors `act` carries for its effects' `"subject_colors"` tints, in place of the colors of
-/// what they are on: a streak of mana brings its mana's color to the source it leaves and to what
-/// it pays for, so that a land of two colors tapped for blue glows blue. Colorless mana carries no
-/// color and is tinted colorless.
-fn carried_colors(act: &Act) -> Option<SubjectColors> {
-    let Act::Streak {
-        stream: Stream::Mana { color },
-        ..
-    } = act
-    else {
-        return None;
-    };
-    Some(match color {
-        Mana::White => SubjectColors::WHITE,
-        Mana::Blue => SubjectColors::BLUE,
-        Mana::Black => SubjectColors::BLACK,
-        Mana::Red => SubjectColors::RED,
-        Mana::Green => SubjectColors::GREEN,
-        Mana::Colorless => SubjectColors::NONE,
-    })
-}
-
 /// What the effects of `act` are on where they name nothing themselves, as the web stage's
 /// `litBy` (ui/src/stage/tracks.ts) has it: what a count's number is on, a player's life total
-/// or a card, and otherwise what the act moves. A count of a pool or of a player's counters
-/// lights nothing.
+/// or a card, and otherwise what the act moves. A count of a pool lights nothing.
 fn lit_by(act: &Act) -> Option<Subject> {
     match act {
         Act::Affect { subject, .. } | Act::Dwell { subject, .. } => Some(*subject),
         Act::Count {
-            tally: Tally::Life { player, .. },
+            tally: Tally::Life { player, .. } | Tally::PlayerCounters { player, .. },
         } => Some(Subject::Player { player: *player }),
         Act::Count { .. } => act
             .object()

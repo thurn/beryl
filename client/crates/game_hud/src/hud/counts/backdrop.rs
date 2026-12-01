@@ -1,6 +1,9 @@
 //! How the opening hand dims the life totals drawn over its backdrop.
 
+use beryl_protocol::protocol::Side;
+use game_table::table::Table;
 use glam::Vec2;
+use kit_base::tokens::ratio;
 
 /// How much of what lies under the opening's backdrop it hides at `y` points down a window
 /// `height` points tall, from 0 to 1: its gradient's opacity there
@@ -26,4 +29,15 @@ pub(super) fn backdrop_cover(y: f32, height: f32) -> f32 {
         1.0
     };
     alpha(next - 1) + (alpha(next) - alpha(next - 1)) * share
+}
+/// The life total floats above the opening backdrop and needs the same dimming as the orb.
+pub(super) fn total_opacity(table: &Table, side: Side, offset: f32, dimmed: bool) -> f32 {
+    if !dimmed {
+        return 1.0;
+    }
+    let cover = backdrop_cover(
+        table.life_centre(side).y + offset,
+        table.camera().window.size.height,
+    );
+    ratio::OPENING_HUD_OPACITY * (1.0 - cover)
 }

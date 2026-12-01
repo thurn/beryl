@@ -421,6 +421,23 @@ fn object_shape(object: &ObjectView, words: &mut Words) -> Value {
     ])
 }
 
+/// The row can lay out a symbol or the first six characters of a counter's name and its count.
+fn player_counter_shape(counters: &[beryl_protocol::protocol::NamedCounter<i64>]) -> Value {
+    let mut row: Vec<_> = counters
+        .iter()
+        .filter(|counter| counter.count != 0)
+        .map(|counter| {
+            (
+                counter.name != "energy",
+                counter.name.chars().count().min(6),
+                counter.count.unsigned_abs().ilog10(),
+            )
+        })
+        .collect();
+    row.sort_by_key(|&(named, _, _)| named);
+    json!(row)
+}
+
 fn player_shape(player: &PlayerState, damage: Option<i32>) -> Value {
     let mana = player.mana;
     let floating = [
@@ -435,7 +452,7 @@ fn player_shape(player: &PlayerState, damage: Option<i32>) -> Value {
     json!([
         player.mulligan,
         player.emblems.len(),
-        player.named_counters.len(),
+        player_counter_shape(&player.named_counters),
         floating,
         // The badge adds a minus sign for positive damage and a glow for lethal damage.
         damage.map(|damage| (damage.checked_ilog10(), damage > 0 && damage >= player.life)),
@@ -533,6 +550,10 @@ fn script_shape(script: &Script, words: &mut Words) -> Value {
                         Act::Mark { span, mark, on } => json!([span, mark, subject_kind(*on)]),
                         Act::Lift { span, handling } => json!([span, handling]),
                         Act::Announce { notice } => notice_shape(notice),
+                        Act::Count {
+                            tally:
+                                beryl_protocol::script::Tally::PlayerCounters { player, counters },
+                        } => json!([player, player_counter_shape(counters)]),
                         _ => Value::Null,
                     };
                     json!([

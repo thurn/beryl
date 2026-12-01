@@ -29,6 +29,7 @@
     "trail": "verbs-combat",
     "mana-birth": "verbs-zones",
     "mana-hit": "verbs-zones",
+    "energy": "guide-of-souls/three-creatures-provide-energy-for-an-attacking-angel",
     "stack-enter": "verbs-zones",
     "stack-exit": "verbs-zones",
     "bolt-birth": "verbs-zones",
@@ -59,6 +60,10 @@
       {"scene": "story/kit_fx/choice-harmful", "vfx": "choice_flash"}
     ],
     "mythic arrival": [{"scene": "cast-oculus", "vfx": "prismatic_arrival"}],
+    "energy transfer": [
+      {"scene": "guide-of-souls/three-creatures-provide-energy-for-an-attacking-angel", "vfx": "bolt"},
+      {"scene": "guide-of-souls/three-creatures-provide-energy-for-an-attacking-angel", "vfx": "pulse_impact"}
+    ],
     "mana tap and hit": [{"scene": "verbs-zones", "vfx": "pulse_release"}, {"scene": "verbs-zones", "vfx": "pulse_impact"}],
     "stack enter and exit flares": [{"scene": "verbs-zones", "vfx": "stack_enter"}, {"scene": "verbs-zones", "vfx": "stack_exit"}],
     "mythic stack aura and outro": [

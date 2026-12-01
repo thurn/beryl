@@ -173,6 +173,7 @@ impl Show {
         let count = part.advance(&self.table, &mut compiled, 0);
         self.count_compiled(count);
         let mut waiting = Waiting {
+            rest_counts: super::Counts::from_view(&update.view),
             number,
             update: Rc::clone(update),
             timings: timings.cloned(),
@@ -217,6 +218,7 @@ impl Show {
         compiled.finals = finals_at(&update.view, &played, &self.table);
         self.played = Some(played);
         Waiting {
+            rest_counts: super::Counts::from_view(&update.view),
             number,
             update,
             timings,

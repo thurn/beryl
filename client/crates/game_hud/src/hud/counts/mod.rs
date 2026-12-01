@@ -1,14 +1,14 @@
 //! Prepared life totals, mana pools and changes to life.
 
 use beryl_protocol::prompt::Click;
-use beryl_protocol::protocol::{ManaPool, PlayerView, Side};
+use beryl_protocol::protocol::{ManaPool, Side};
 use beryl_protocol::script::Subject;
 use glam::Vec2;
 
 use game_table::table::{HALF_LIFE, HudAnchor, Table};
 use kit_base::data::effect::NumberOrigin;
 use kit_base::data::profiles::{Life, LifeChange, LifeText};
-use kit_base::tokens::{color, ratio, size, type_style};
+use kit_base::tokens::{color, size, type_style};
 use kit_fx::effects::{self, EffectRun, NumberLook};
 use kit_scene::{Context, Feature, StateUpdate};
 use kit_ui::element::{Element, FloatId, floats};
@@ -21,6 +21,7 @@ pub use game_play::hud::counts::{Count, CountChange, Counts, PlayerCounts, index
 use crate::art::orb;
 
 mod backdrop;
+mod counters;
 pub mod players;
 mod view;
 use view::{life_change, life_total, pool_text};
@@ -32,6 +33,7 @@ struct Shown {
     /// through (`CountFloats::passes`).
     life: Option<(i32, bool, bool)>,
     pool: Option<ManaPool>,
+    counters: Option<u64>,
     change: Option<i32>,
 }
 
@@ -106,6 +108,7 @@ impl super::FloatFeature for CountFloats {
             .into_iter()
             .chain(floats::LIFE_CHANGE)
             .chain(floats::POOL)
+            .chain(floats::PLAYER_COUNTERS)
     }
 }
 
@@ -122,7 +125,7 @@ pub struct Prepare<'a, Coming> {
 
 impl<'a, Coming> StateUpdate<CountFloats> for Prepare<'_, Coming>
 where
-    Coming: Iterator<Item = (&'a [CountChange], &'a PlayerView)>,
+    Coming: Iterator<Item = (&'a [CountChange], &'a Counts)>,
 {
     type Output = ();
 
@@ -180,13 +183,14 @@ impl CountFloats {
         &mut self,
         layer: &mut Layer,
         counts: &Counts,
-        coming: impl Iterator<Item = (&'a [CountChange], &'a PlayerView)>,
+        coming: impl Iterator<Item = (&'a [CountChange], &'a Counts)>,
         (targets, style): ([bool; 2], LifeText),
     ) {
         // What each player's floats will show, as the scripts play out.
         let mut lives: [Vec<i32>; 2] = Default::default();
         let mut changes: [Vec<i32>; 2] = Default::default();
         let mut pools: [Vec<ManaPool>; 2] = Default::default();
+        let mut rows: [Vec<_>; 2] = Default::default();
         let mut note = |state: &Counts| {
             for side in [Side::You, Side::Opponent] {
                 if let Some(counts) = state.player(side) {
@@ -194,17 +198,22 @@ impl CountFloats {
                     lives[at].push(counts.life);
                     changes[at].push(counts.change);
                     pools[at].push(counts.pool);
+                    if self.pools
+                        && let Some(row) = &counts.counters
+                    {
+                        rows[at].push(std::rc::Rc::clone(row));
+                    }
                 }
             }
         };
-        let mut state = *counts;
+        let mut state = counts.clone();
         note(&state);
-        for (changes, view) in coming {
+        for (changes, rest) in coming {
             for change in changes {
                 state.apply(change);
                 note(&state);
             }
-            state.take_view(view);
+            state.take_rest(rest);
             note(&state);
         }
         for side in [Side::You, Side::Opponent] {
@@ -235,6 +244,7 @@ impl CountFloats {
                     Self::view(self, Inputs::Change(side, by))
                 });
             }
+            counters::prepare(layer, side, &rows[at]);
             let id = floats::POOL[at];
             pools[at].retain(|pool| *pool != ManaPool::default());
             layer.forget_prepared(id, |key| {
@@ -277,12 +287,16 @@ impl CountFloats {
                 })
                 .find_map(|run| effects::text(run, now, tier, color::LIFE))
                 .unwrap_or_default();
-            let want = Shown {
+            let row = counts
+                .filter(|_| self.pools)
+                .and_then(|counts| counts.counters.as_deref());
+            let mut want = Shown {
                 life: counts.map(|counts| (counts.life, target, passes)),
                 pool: counts
                     .filter(|_| self.pools)
                     .map(|counts| counts.pool)
                     .filter(|pool| *pool != ManaPool::default()),
+                counters: self.shown[at].counters,
                 change: counts.zip(effect.number).map(|(counts, _)| counts.change),
             };
             let shown = self.shown[at];
@@ -312,21 +326,10 @@ impl CountFloats {
                         .map(|by| Self::view(self, Inputs::Change(side, by)))
                 });
             }
-            self.shown[at] = want;
             let art_offset = orb::face_offset(side) * life_style.orb_scale;
             let offset = Vec2::new(0.0, art_offset);
             let life = HudAnchor::Life(side);
-            // The float draws above the backdrop, so apply both the orb's opening opacity
-            // and the backdrop's dimming to the number.
-            let opacity = if dimmed {
-                let cover = backdrop::backdrop_cover(
-                    table.life_centre(side).y + art_offset,
-                    table.camera().window.size.height,
-                );
-                ratio::OPENING_HUD_OPACITY * (1.0 - cover)
-            } else {
-                1.0
-            };
+            let opacity = backdrop::total_opacity(table, side, art_offset, dimmed);
             layer.anchor_float(
                 floats::LIFE[at],
                 life.at(Vec2::ZERO, Vec2::splat(0.5), offset),
@@ -341,6 +344,15 @@ impl CountFloats {
                 HudAnchor::Pool(side).at(Vec2::ZERO, table.pool_align(), Vec2::ZERO),
                 FloatLook::default(),
             );
+            counters::write(
+                layer,
+                side,
+                row,
+                &mut want.counters,
+                (table, opacity),
+                (effects, now),
+            );
+            self.shown[at] = want;
             if let Some(number) = effect.number {
                 let by = counts.map_or(0, |counts| counts.change);
                 let (align, drift) =

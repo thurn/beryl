@@ -279,6 +279,9 @@ pub enum LifeChange {
 pub struct Life {
     #[serde(deserialize_with = "positive")]
     pub orb_scale: f32,
+    /// The first counter badge relative to each orb, the viewer's first.
+    #[serde(default)]
+    pub counter_offsets: [[f32; 2]; 2],
     /// Minimum diameter of the life orb's target outline, in logical points.
     pub mark_minimum: Option<f32>,
     pub text: LifeText,

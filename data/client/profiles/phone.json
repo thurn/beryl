@@ -172,6 +172,7 @@
     },
     "life": {
       "orb_scale": 0.5,
+      "counter_offsets": [[37, 0], [37, 28]],
       "text": "title",
       "opening_hides_viewer": true,
       "change": "around_total"

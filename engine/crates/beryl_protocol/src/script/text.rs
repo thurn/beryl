@@ -327,6 +327,7 @@ impl Display for Act {
                 }
                 match stream {
                     Stream::Mana { color } => write!(f, " {} {amount}", wire(color)),
+                    Stream::Energy => write!(f, " energy {amount}"),
                     Stream::Damage => write!(f, " damage {amount}"),
                 }
             }

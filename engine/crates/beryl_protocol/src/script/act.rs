@@ -229,7 +229,11 @@ pub enum AffectTone {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Stream {
-    Mana { color: Mana },
+    Mana {
+        color: Mana,
+    },
+    /// Energy between a spell or ability and the player's counter badge.
+    Energy,
     Damage,
 }
 

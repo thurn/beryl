@@ -6,7 +6,7 @@
 use beryl_protocol::script::{Act, Tally};
 
 use super::{StepIn, StepOut};
-use crate::hud::counts::Count;
+use crate::hud::counts::{Count, counter_row};
 
 pub const BUILT: bool = true;
 
@@ -18,6 +18,9 @@ pub fn play(step: &StepIn<'_>, out: &mut StepOut<'_>) {
         Act::Count {
             tally: Tally::Pool { player, mana },
         } => out.count(*player, Count::Pool(*mana)),
+        Act::Count {
+            tally: Tally::PlayerCounters { player, counters },
+        } => out.count(*player, Count::Counters(counter_row(counters))),
         _ => out.instant(),
     }
 }

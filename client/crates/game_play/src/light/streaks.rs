@@ -61,19 +61,23 @@ pub fn write(lit: &Lit, now: u64, scene: &Scene<'_>, builder: &mut FrameBuilder<
         if now < run.over.from || now >= run.over.to {
             continue;
         }
-        let (Some(from), Some(target)) = (
-            source(run, scene, builder),
-            scene.light_target(run.to, builder),
-        ) else {
+        let energy = run.flow == Flow::Stream(Stream::Energy);
+        let target = match run.to {
+            Subject::Player { player } if energy => {
+                scene.effect_reach(game_table::effect::player_counters(player), 0)
+            }
+            to => scene.light_target(to, builder).map(|target| target.reach),
+        };
+        let (Some(from), Some(target)) = (source(run, scene, builder), target) else {
             continue;
         };
         let to = if matches!(run.to, Subject::Player { .. }) {
             Reach {
                 half: Vec2::ZERO,
-                ..target.reach
+                ..target
             }
         } else {
-            target.reach
+            target
         };
         let nth = runs[..index]
             .iter()
@@ -99,7 +103,7 @@ pub fn write(lit: &Lit, now: u64, scene: &Scene<'_>, builder: &mut FrameBuilder<
         let comet = Comet::new(from, to, through, run.amount, nth, faces, tuning);
         let eye = scene.table().camera().eye;
         let tint = match run.flow {
-            Flow::Stream(stream) => tint(stream),
+            Flow::Stream(stream) => tint(stream, scene),
             Flow::Bolt => {
                 let colors = run
                     .from
@@ -110,12 +114,13 @@ pub fn write(lit: &Lit, now: u64, scene: &Scene<'_>, builder: &mut FrameBuilder<
         // The glow where it left, in its color with a hot middle, which fades as its head
         // goes: the web's `flash` glint `orb` times the head's width at the curve's start,
         // at `1.1 * (1 - through)^0.7`.
-        let orb = 1.1 * (1.0 - through).powf(0.7);
+        let birth = if energy { ENERGY_SOURCE_GLOW } else { 1.0 };
+        let orb = 1.1 * birth * (1.0 - through).powf(0.7);
         let source = comet.a;
         // A bolt's source flashes in its own effect, `bolt-birth`. In the Enhanced tier the
         // bolt is its procedural head, which draws its own trail and core, and sparks.
         let bolt = run.flow == Flow::Bolt;
-        let own_head = bolt && builder.tier() == Tier::Enhanced;
+        let own_head = (bolt || energy) && builder.tier() == Tier::Enhanced;
         let orbs = if bolt { 0 } else { 2 };
         for (size, color) in [(tuning.orb, tint), (tuning.orb * 0.5, hot(tint))]
             .into_iter()
@@ -134,11 +139,18 @@ pub fn write(lit: &Lit, now: u64, scene: &Scene<'_>, builder: &mut FrameBuilder<
         }
         if own_head {
             write_sparks(&comet, through, (run, tint), eye, builder);
+            let half = if energy {
+                // Size the effect from the stack item in both directions. Using the badge's
+                // width makes the same energy streak almost disappear on its way to the badge.
+                from.half.x.max(target.half.x) * ENERGY_HEAD_SHARE
+            } else {
+                target.half.x
+            };
             write_bolt_head(
                 &comet,
                 through,
                 (run, tint),
-                (to, eye, BOLT_LIFT * to.half.x),
+                (half, eye, BOLT_LIFT * half),
                 builder,
             );
             continue;
@@ -310,8 +322,12 @@ const BOLT_WIDE: f32 = 0.55;
 /// it flies to: enough that the table's depth cuts none of it.
 const BOLT_LIFT: f32 = 0.8;
 
-/// Draws a bolt's Enhanced head (`Vfx::Bolt`): a quad square to the line of sight, long along
-/// the way the head goes as the eye sees it, its front at the head. The bolt falls from the
+/// Energy's head is narrower than a removal bolt, and its source glint leaves the badge legible.
+const ENERGY_HEAD_SHARE: f32 = 0.7;
+const ENERGY_SOURCE_GLOW: f32 = 0.45;
+
+/// Draws the Enhanced head (`Vfx::Bolt`) on a quad facing the camera, oriented along
+/// the flight path with its front at the head. The bolt falls from the
 /// stack, close to the eye, to the table, so a quad along its way in the table's space would be
 /// seen end on, and one lying flat would point askew; and it is drawn `lift` toward the eye, so
 /// that the table's depth does not cut the half of it below the head. Its size is a share of
@@ -320,10 +336,9 @@ fn write_bolt_head(
     comet: &Comet,
     through: f32,
     (run, tint): (&StreakRun, [u8; 4]),
-    (to, eye, lift): (Reach, Vec3, f32),
+    (half, eye, lift): (f32, Vec3, f32),
     builder: &mut FrameBuilder<'_>,
 ) {
-    let half = to.half.x;
     let (long, wide) = (BOLT_LONG * half, BOLT_WIDE * half);
     let at = comet.at(through);
     let sight = (eye - at).normalize_or(Vec3::Z);
@@ -375,7 +390,11 @@ fn fade(tint: [u8; 4], by: f32) -> [u8; 4] {
 fn source(run: &StreakRun, scene: &Scene<'_>, builder: &FrameBuilder<'_>) -> Option<Reach> {
     match run.from? {
         Subject::Player { player } => Some(Reach {
-            pose: scene.table().pool_pose(player),
+            pose: if run.flow == Flow::Stream(Stream::Energy) {
+                scene.table().counter_pose(player)
+            } else {
+                scene.table().pool_pose(player)
+            },
             half: Vec2::ZERO,
             colors: kit_base::data::effect::SubjectColors::NONE,
             settle: kit_base::data::effect::SettleKind::Small,
@@ -403,9 +422,15 @@ fn beside(
 }
 
 /// The tint of a streak of `stream`.
-fn tint(stream: Stream) -> [u8; 4] {
+fn tint(stream: Stream, scene: &Scene<'_>) -> [u8; 4] {
     match stream {
         Stream::Damage => color::DAMAGE,
+        Stream::Energy => scene
+            .table()
+            .data()
+            .effects
+            .palette()
+            .resolve(SubjectColors::NONE),
         Stream::Mana { color: mana } => match mana {
             Mana::White => color::STREAK_WHITE,
             Mana::Blue => color::STREAK_BLUE,

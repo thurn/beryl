@@ -199,6 +199,19 @@ impl Table {
         self.anchor_pose(anchor)
     }
 
+    /// The centre of the first player counter badge at the HUD's depth.
+    #[must_use]
+    pub fn counter_pose(&self, side: Side) -> Pose {
+        let point = self.life_centre(side) + self.counter_offset(side);
+        self.anchor_pose(self.camera.window.size.ndc(point.x, point.y))
+    }
+
+    /// The position of the first counter badge relative to its orb.
+    #[must_use]
+    pub fn counter_offset(&self, side: Side) -> Vec2 {
+        Vec2::from_array(self.layout.play.life.counter_offsets[super::place::side_index(side)])
+    }
+
     fn anchor(&self, side: Side) -> &PlayerAnchor {
         &self.layout.players[match side {
             Side::You => 0,

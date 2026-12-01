@@ -385,7 +385,7 @@ impl<'a> Builder<'a> {
                 name,
                 count,
             } => {
-                self.player_counters(*player, name, *count, cause);
+                self.player_counters(*player, name, *count, said);
             }
             &GameEvent::LifeGain { player, amount } => self.life(player, i16::from(amount), cause),
             &GameEvent::LifeLoss { player, amount } => {
@@ -596,9 +596,11 @@ impl<'a> Builder<'a> {
         self.emit(Act::Count { tally }, cause);
     }
 
-    fn player_counters(&mut self, player: Side, name: &str, count: u32, cause: Option<Subject>) {
+    fn player_counters(&mut self, player: Side, name: &str, count: u32, said: Cause) {
         let mut counters = self.table.player(player).named_counters.clone();
-        match counters.binary_search_by(|counter| counter.name.as_str().cmp(name)) {
+        let index = counters.binary_search_by(|counter| counter.name.as_str().cmp(name));
+        let previous = index.map_or(0, |i| counters[i].count);
+        match index {
             Ok(i) if count == 0 => {
                 counters.remove(i);
             }
@@ -611,6 +613,28 @@ impl<'a> Builder<'a> {
                 },
             ),
             Err(_) => return,
+        }
+        let cause = said.subject();
+        if name == "energy"
+            && previous != i64::from(count)
+            && let Some(source) = said.entry().filter(|source| self.stacked(*source))
+        {
+            let pool = Subject::Player { player };
+            let (from, to) = if previous < i64::from(count) {
+                (source, pool)
+            } else {
+                (pool, source)
+            };
+            self.emit(
+                Act::Streak {
+                    from: Some(from),
+                    to,
+                    stream: Stream::Energy,
+                    amount: u8::try_from(previous.abs_diff(i64::from(count))).unwrap_or(u8::MAX),
+                    object: None,
+                },
+                cause,
+            );
         }
         let tally = Tally::PlayerCounters { player, counters };
         self.emit(Act::Count { tally }, cause);

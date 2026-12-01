@@ -12,7 +12,7 @@ use beryl_card_names::names::{
 };
 use beryl_engine::state::CounterKind;
 use beryl_engine::{DecisionKind, TurnStep};
-use beryl_scenario::{Action, P0, P1, Permanent, Pick, Scenario};
+use beryl_scenario::{Action, Counters, P0, P1, Permanent, Pick, Scenario};
 
 use super::shorthand::{
     ISLAND_, JACE_TELEPATH_UNBOUND, LANDS, PLAINS_, cast_with_option, choose, play_land,
@@ -37,6 +37,34 @@ const CROWDED_LANDS: &[Permanent] = &[
 
 /// Boards that show the table itself: its piles, marks, signals and permanents.
 pub(super) const TABLE: &[Scenario] = &[
+    Scenario::new("player-counters")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .battlefield(P0, &[PLAINS])
+        .battlefield(P1, &[ISLAND])
+        .hand(P0, &[PLAINS])
+        .hand(P1, &[ISLAND])
+        .library(P0, LANDS)
+        .library(P1, LANDS)
+        .player_counters(
+            P0,
+            &[
+                Counters {
+                    kind: CounterKind::Energy,
+                    count: 3,
+                },
+                Counters {
+                    kind: CounterKind::Experience,
+                    count: 1,
+                },
+            ],
+        )
+        .player_counters(
+            P1,
+            &[Counters {
+                kind: CounterKind::Energy,
+                count: 12,
+            }],
+        ),
     // The human casts Thundertrap Trainer and takes nothing; in the opponent's turn they play
     // a land and Stock Up, and the human has nothing to do until their next main phase.
     Scenario::new("opponent-turn")

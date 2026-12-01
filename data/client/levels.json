@@ -68,16 +68,16 @@
   "cap_lines": 12000,
   "cap_allowances": {
     "game_hud": {
-      "lines": 13668,
-      "reason": "The HUD grew to 13,668 lines with the compact spell mode chooser. Splitting prompts into a sibling crate would first require extracting HudIn and the shared placement helpers used by both prompts and the HUD."
+      "lines": 13862,
+      "reason": "The HUD is 13,862 lines with player counter badges and life-orb inspection. The badges share prepared float updates with life totals and mana, and their inspector shares the game's player UI. Splitting the prompts would first require extracting HudIn and shared placement helpers."
     },
     "game_play": {
-      "lines": 13774,
-      "reason": "Script playback grew to 13,774 lines as card motion and light effects were added. The verbs and light modules both depend on playback scene types and on each other, so separating either requires extracting their shared inputs first."
+      "lines": 13893,
+      "reason": "Script playback is 13,893 lines with timed player counter changes and energy streaks. The count changes use playback's queued views and clock, and streaks use the same scene reach as other lights. Separating verbs or light effects would first require extracting their shared inputs."
     },
     "game_table": {
-      "lines": 13650,
-      "reason": "Table placement grew to 13,650 lines as phone layouts, card placement and stack handling were added. The profile modules depend on table layout types, so extracting profiles requires separating those types from placement first."
+      "lines": 13672,
+      "reason": "Table placement is 13,672 lines with the player counter anchors. The anchors share the life orb's arranged position on both layouts. Extracting the profile modules would first require separating the table layout types from placement."
     }
   },
   "protocol_literals": {},

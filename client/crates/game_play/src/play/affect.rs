@@ -2,6 +2,10 @@
 
 use std::sync::Arc;
 
+use beryl_protocol::protocol::Mana;
+use beryl_protocol::script::{Act, Stream};
+use kit_base::data::effect::SubjectColors;
+
 use super::relay::settle;
 use super::{LIGHTS, Playing};
 use crate::verbs::Interval;
@@ -56,4 +60,35 @@ fn begin(effects: &mut Vec<EffectRun>, run: EffectRun) {
     {
         *first = run;
     }
+}
+
+/// The colors `act` carries for its effects' `"subject_colors"` tints, in place of the colors of
+/// what they are on: a streak of mana brings its mana's color to the source it leaves and to what
+/// it pays for, so that a land of two colors tapped for blue glows blue. Colorless mana carries no
+/// color and is tinted colorless.
+pub(super) fn carried_colors(act: &Act) -> Option<SubjectColors> {
+    if matches!(
+        act,
+        Act::Streak {
+            stream: Stream::Energy,
+            ..
+        }
+    ) {
+        return Some(SubjectColors::NONE);
+    }
+    let Act::Streak {
+        stream: Stream::Mana { color },
+        ..
+    } = act
+    else {
+        return None;
+    };
+    Some(match color {
+        Mana::White => SubjectColors::WHITE,
+        Mana::Blue => SubjectColors::BLUE,
+        Mana::Black => SubjectColors::BLACK,
+        Mana::Red => SubjectColors::RED,
+        Mana::Green => SubjectColors::GREEN,
+        Mana::Colorless => SubjectColors::NONE,
+    })
 }

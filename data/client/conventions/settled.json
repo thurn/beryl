@@ -1,5 +1,10 @@
 {
   "entries": {
+    "A player's counters": {
+      "recording": "player-counters",
+      "at": "end",
+      "shows": "region \"energy counter: 3\""
+    },
     "Tokens": {
       "recording": "tokens",
       "at": "step:3.4.0",

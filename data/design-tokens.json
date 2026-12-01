@@ -1074,6 +1074,18 @@
         "value": 27,
         "note": "A wide desktop life loss starts this far below the orb's face centre, clearing the step stops above and the step banner's detail line below after drifting."
       },
+      "PLAYER_COUNTER_WIDTH": {
+        "value": 22,
+        "note": "The least width of a player counter badge in logical points."
+      },
+      "PLAYER_COUNTER_GAP": {
+        "value": 4,
+        "note": "The gap between player counter badges in logical points."
+      },
+      "PLAYER_COUNTER_RADIUS": {
+        "value": 4,
+        "note": "The radius of a player counter badge in logical points."
+      },
       "ORB_WIDTH": {
         "value": 98,
         "note": "The width of a life orb's core: twice `CORE.rx` in `ui/src/components/Player.tsx`, at `--orb` 1px."
@@ -1863,6 +1875,10 @@
       "SMALL_SCALE": {
         "value": 0.75,
         "note": "`button-small`: a small button is this share of a button's height and type size."
+      },
+      "PLAYER_COUNTER_PULSE": {
+        "value": 0.12,
+        "note": "How much a player counter badge grows at the start of its pulse, as a share of its resting size."
       },
       "OPENING_HUD_OPACITY": {
         "value": 0.22,

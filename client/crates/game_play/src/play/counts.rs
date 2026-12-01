@@ -30,16 +30,27 @@ impl Show {
 
     /// The count changes still to come, in the order they play, each script's with the view
     /// it leads to: the rest of the playing script's, then each waiting script's.
-    pub fn coming_counts(&self) -> impl Iterator<Item = (&[CountChange], &PlayerView)> {
-        let playing = self.playing.as_ref().and_then(|playing| {
-            // A script that moves nothing shows its view as it starts.
-            let view = (playing.update.as_deref())
-                .or(self.shown.as_deref())
-                .map(|update| &update.view)?;
-            Some((&playing.compiled.counts[playing.counts_given..], view))
+    pub fn coming_counts(&self) -> impl Iterator<Item = (&[CountChange], &Counts)> {
+        let playing = self.playing.as_ref().map(|playing| {
+            (
+                &playing.compiled.counts[playing.counts_given..],
+                &playing.rest_counts,
+            )
         });
-        let waiting = (self.waiting.iter())
-            .map(|waiting| (waiting.compiled.counts.as_slice(), &waiting.update.view));
+        let waiting = self
+            .waiting
+            .iter()
+            .map(|waiting| (waiting.compiled.counts.as_slice(), &waiting.rest_counts));
         playing.into_iter().chain(waiting)
+    }
+
+    /// The views still to be shown, in playback order.
+    pub fn coming_views(&self) -> impl Iterator<Item = &PlayerView> {
+        self.playing
+            .as_ref()
+            .and_then(|playing| playing.update.as_ref())
+            .map(|update| &update.view)
+            .into_iter()
+            .chain(self.waiting.iter().map(|waiting| &waiting.update.view))
     }
 }

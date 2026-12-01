@@ -233,6 +233,7 @@ fn pair(act: &Act, found: &Found<'_>) -> [Option<Cue>; 2] {
         // Mana sounds as it leaves its source; damage hits as its streak lands.
         Act::Streak { stream, .. } => match stream {
             Stream::Mana { .. } => at(Edge::Start, Some("mana")),
+            Stream::Energy => at(Edge::Start, None),
             Stream::Damage => at(Edge::End, Some("hit")),
         },
         Act::Count { tally } => count(tally, found),

@@ -19,6 +19,7 @@ pub(super) struct Waiting {
     /// How many scripts the show was given before this one.
     pub(super) number: usize,
     pub(super) update: Rc<GameUpdate>,
+    pub(super) rest_counts: Counts,
     /// Overrides the timings in the update where a caller supplies its own.
     pub(super) timings: Option<Rc<[StepTiming]>>,
     /// The table the script before it ended with, which it is played from.
@@ -40,6 +41,7 @@ pub(super) struct Playing {
     /// Its update, until the table shows it. A script that moves nothing (a reset, the first
     /// view) shows its view as it starts and then only holds the time its beats take.
     pub(super) update: Option<Rc<GameUpdate>>,
+    pub(super) rest_counts: Counts,
     /// Overrides the timings in the update where a caller supplies its own.
     pub(super) timings: Option<Rc<[StepTiming]>>,
     /// The table the script before it ended with, which it is played from.
@@ -85,6 +87,7 @@ impl Playing {
         Self {
             number: waiting.number,
             update: Some(waiting.update),
+            rest_counts: waiting.rest_counts,
             timings: waiting.timings,
             from: waiting.from,
             compiled: waiting.compiled,

@@ -312,7 +312,7 @@ impl Client {
         let (text, glyphs) = self.layer.text_and_glyphs();
         self.show.shape_badges(text, glyphs, self.window.scale);
         let shown = self.show.shown().map(|update| &update.view);
-        let coming = self.show.coming_counts().map(|(_, view)| view);
+        let coming = self.show.coming_views();
         let table = self.show.table();
         self.features.update_piles(piles::Prepare {
             layer: &mut self.layer,

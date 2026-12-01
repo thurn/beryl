@@ -38,3 +38,12 @@ pub fn subject(target: EffectTarget) -> Option<Subject> {
         _ => None,
     }
 }
+
+/// The first badge in a player's counter row.
+#[must_use]
+pub const fn player_counters(side: Side) -> EffectTarget {
+    EffectTarget::Label(match side {
+        Side::You => "your-counters",
+        Side::Opponent => "opponent-counters",
+    })
+}

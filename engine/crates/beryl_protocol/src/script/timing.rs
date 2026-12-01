@@ -306,6 +306,17 @@ fn motion(
         return snap();
     }
     let own = data.timing(act.verb(), case);
+    // The badge changes after the energy has crossed the table. A resolving ability
+    // that leaves in this beat also stays in place long enough to show the transfer.
+    if matches!(
+        act,
+        Act::Streak {
+            stream: Stream::Energy,
+            ..
+        }
+    ) {
+        return StepTiming { leads: true, ..own };
+    }
     // A permanent that taps and then leaves in one beat (a Treasure, tapped and sacrificed for
     // mana: its payment is one event of the rules) has done turning as it begins to go, and
     // leaves from where it lay turned (UI Conventions, "streak": "Mana leaves as its source

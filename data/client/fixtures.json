@@ -5,6 +5,11 @@
   },
   "fixtures": [
     {
+      "name": "player-counters",
+      "board": "player-counters",
+      "until": "first priority decision for seat 0"
+    },
+    {
       "name": "table-opening",
       "table": {
         "deck": "2025-11-18-17lands-cb8d5d5f-wu-control.txt",

@@ -505,6 +505,7 @@ impl Show {
         self.unplaced += compiled.unplaced;
         self.write_record(number, &compiled);
         self.waiting.push_back(Waiting {
+            rest_counts: Counts::from_view(&update.view),
             number,
             update,
             timings,
@@ -672,9 +673,10 @@ impl Show {
             "a script compiled over frames does not end before it is whole"
         );
         self.show_playing();
-        self.playing = None;
+        if let Some(playing) = self.playing.take() {
+            self.counts.take_rest(&playing.rest_counts);
+        }
         if let Some(shown) = &self.shown {
-            self.counts.take_view(&shown.view);
             self.turn = Some(playing::turn_of(&shown.view));
         }
     }

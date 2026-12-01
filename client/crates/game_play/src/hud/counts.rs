@@ -1,21 +1,33 @@
 //! The numbers a `count` step changes that are not on a card: each player's life total and
-//! unspent mana (docs/beryl-3d.md, "Effects" and "Floats").
+//! unspent mana and counters (docs/beryl-3d.md, "Effects" and "Floats").
 //!
-//! - The verb writes each `Tally::Life` and `Tally::Pool` as a `CountChange` at the start of its
-//!   step, and the show applies the change to its `Counts` when the script's clock reaches it.
+//! - The verb writes `Tally::Life`, `Tally::Pool` and `Tally::PlayerCounters` as a `CountChange` at
+//!   the start of the step, and the show applies the change to its `Counts` when the script's clock reaches it.
 //!   As a script ends, `Counts` takes the numbers of the view it leads to. So a total changes as
 //!   its step begins, not when the view that holds it arrives.
-use beryl_protocol::protocol::{ManaPool, PlayerView, Side};
+use std::rc::Rc;
+
+use beryl_protocol::protocol::{ManaPool, NamedCounter, PlayerView, Side};
 
 /// A number a `count` step sets.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Count {
     Life(i32),
     Pool(ManaPool),
+    Counters(CounterRow),
+}
+
+/// Counters prepared during script compilation or update handling. Sharing the row lets a
+/// playback frame change which counters it shows without allocating.
+pub type CounterRow = Option<Rc<[NamedCounter<i64>]>>;
+
+/// Shares a nonempty row of counters with playback.
+pub fn counter_row(counters: &[NamedCounter<i64>]) -> CounterRow {
+    (!counters.is_empty()).then(|| Rc::from(counters))
 }
 
 /// One player's number set at `at`: on the script's clock as a verb writes it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CountChange {
     pub player: Side,
     pub count: Count,
@@ -25,17 +37,18 @@ pub struct CountChange {
 }
 
 /// One player's numbers as the table shows them.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PlayerCounts {
     pub life: i32,
     pub pool: ManaPool,
+    pub counters: CounterRow,
     /// How much the last change to `life` changed it by, which a `loss` or `gain` shows.
     pub change: i32,
 }
 
 /// Both players' numbers as the table shows them, the viewer's first; none before the first
 /// script has ended.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Counts {
     players: Option<[PlayerCounts; 2]>,
 }
@@ -47,17 +60,31 @@ impl Counts {
         Some(&self.players.as_ref()?[index(side)])
     }
 
-    /// Takes the life totals and pools of `view`, which the table now shows at rest. The last
-    /// change is kept, because the `loss` or `gain` that shows it may outlast its script.
-    pub fn take_view(&mut self, view: &PlayerView) {
-        let players = self.players.get_or_insert_default();
-        for (counts, state) in players
-            .iter_mut()
-            .zip([&view.players.you, &view.players.opponent])
-        {
-            counts.life = state.life;
-            counts.pool = state.mana;
+    /// Prepares the values a script leaves on the table.
+    #[must_use]
+    pub fn from_view(view: &PlayerView) -> Self {
+        Self {
+            players: Some(
+                [&view.players.you, &view.players.opponent].map(|player| PlayerCounts {
+                    life: player.life,
+                    pool: player.mana,
+                    counters: counter_row(&player.named_counters),
+                    change: 0,
+                }),
+            ),
         }
+    }
+
+    /// Takes the prepared totals at rest and keeps the last life change, whose effect may
+    /// outlast its script.
+    pub fn take_rest(&mut self, rest: &Self) {
+        let mut next = rest.clone();
+        if let (Some(was), Some(now)) = (&self.players, &mut next.players) {
+            for (was, now) in was.iter().zip(now) {
+                now.change = was.change;
+            }
+        }
+        *self = next;
     }
 
     /// Applies one change a `count` step wrote.
@@ -66,12 +93,13 @@ impl Counts {
             return;
         };
         let counts = &mut players[index(change.player)];
-        match change.count {
+        match &change.count {
             Count::Life(life) => {
-                counts.change = life - counts.life;
-                counts.life = life;
+                counts.change = *life - counts.life;
+                counts.life = *life;
             }
-            Count::Pool(mana) => counts.pool = mana,
+            Count::Pool(mana) => counts.pool = *mana,
+            Count::Counters(row) => counts.counters.clone_from(row),
         }
     }
 }

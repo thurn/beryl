@@ -152,6 +152,14 @@ restore the old behavior.
   (`VFX_Stack_Mythic_Tier2_outro_LUT`). Sheoldred, the Apocalypse glows violet;
   Ugin, Eye of the Storms, which is colorless, is wrapped in pale smoke
   (9-iWvWANENU 28:46.0, 0VsYGs88NXA 1:11:36).
+- **A player's counters.** A player's counters stand to the right of their life
+  total. Energy has a lightning symbol and a count. Each other kind uses the
+  same badge with an abbreviated name. The phone puts the counters beside the
+  life total in its resource area. Inspecting the life orb names the counters.
+  Both seats show the same dark lightning badge to the right of the life orb,
+  with the count at the lower right. The count changes as an energy streak
+  reaches its destination (2VW6ZzmS8U4 28:51.0, bJQDi6NIrZA 20:47.0, g_Oit-lEcs4
+  12:29.5).
 - **Additional costs.** A chooser that lowers the mana to pay (Delve) opens
   before mana taps; a sacrifice cost is chosen after the lands tap (by-jqd).
   Treasure Cruise's Delve chooser opens before any land taps; Natural Order's
@@ -1156,28 +1164,30 @@ plays that timing. `just client check` checks the motion in a recording, and
   row toward the middle of the table on a low arc, a bright head with a tail
   behind it, a hot core down its middle and sparks shed behind its head,
   gathering as it leaves and quickening all the way, and its tail is drawn in as
-  it lands. Mana leaves as its source begins to turn, several into one spell
-  together, and has left the row before the row closes up; the mana of a pile of
-  lands fans out to either side. A source with no place left on the table sends
-  none: what its mana pays for only flashes. Each tapped land sends one streak
-  of its color to the spell on the stack in about 0.3 s. A burn spell or ability
-  glows, and a streak of fire crosses to its target in about 0.25 s, with a
-  burst where it lands; the spell leaves after (TbrYIs2juCw 33:32.45,
-  3sEoP_s4DQE 45:30.85, pE4XSNi-nZc 22:00.6, IEXcjBn3BXk 20:40.88, IEXcjBn3BXk
-  38:36.7, I3Te0m1bBFw 31:37.8). Beryl: 250 ms, 100 ms after its cause, ease-in.
-  Effects: mana-birth as it begins (mana) (on what it leaves), mana-hit as it
-  ends (mana) (on what it strikes), glow as it begins (damage) (on what it
-  leaves), impact as it ends (damage) (on what it strikes).
-- **count.** A number changes and shows that it did: a life total, a kind of
-  counter, a power and toughness, a mana pool. A life total jumps to its new
-  value in a burst of about 0.4 s; a loss's red number drifts down from the
-  opponent's avatar, and a gain's green one rises for about 0.5 s. A counter's
-  badge settles onto its permanent after a flash. A planeswalker's loyalty
-  changes about a second after its ability reaches the stack (IEXcjBn3BXk
-  22:25.7, IEXcjBn3BXk 25:55.6, sMpAJ0HKDdg 54:54.5, 0VsYGs88NXA 31:13.25,
-  5UHzpVvUkfI 19:59.25). Beryl: 400 ms, 125 ms after its cause, ease-out.
-  Effects: pulse as it begins (but not life loss, life gain, counter add,
-  counter add negative, counter remove, shield counter add, shield counter
+  it lands. Energy streaks between the stack and the player counter badge in the
+  direction of the transfer. Mana leaves as its source begins to turn, several
+  into one spell together, and has left the row before the row closes up; the
+  mana of a pile of lands fans out to either side. A source with no place left
+  on the table sends none: what its mana pays for only flashes. Each tapped land
+  sends one streak of its color to the spell on the stack in about 0.3 s. A burn
+  spell or ability glows, and a streak of fire crosses to its target in about
+  0.25 s, with a burst where it lands; the spell leaves after (TbrYIs2juCw
+  33:32.45, 3sEoP_s4DQE 45:30.85, pE4XSNi-nZc 22:00.6, IEXcjBn3BXk 20:40.88,
+  IEXcjBn3BXk 38:36.7, I3Te0m1bBFw 31:37.8). Beryl: 250 ms, 100 ms after its
+  cause, ease-in. Effects: energy as it ends (energy) (on what it strikes),
+  mana-birth as it begins (mana) (on what it leaves), mana-hit as it ends (mana)
+  (on what it strikes), glow as it begins (damage) (on what it leaves), impact
+  as it ends (damage) (on what it strikes).
+- **count.** A number changes and shows that it did: a life total, a permanent
+  or player counter, a power and toughness, a mana pool. A life total jumps to
+  its new value in a burst of about 0.4 s; a loss's red number drifts down from
+  the opponent's avatar, and a gain's green one rises for about 0.5 s. A
+  counter's badge settles onto its permanent after a flash. A planeswalker's
+  loyalty changes about a second after its ability reaches the stack
+  (IEXcjBn3BXk 22:25.7, IEXcjBn3BXk 25:55.6, sMpAJ0HKDdg 54:54.5, 0VsYGs88NXA
+  31:13.25, 5UHzpVvUkfI 19:59.25). Beryl: 400 ms, 125 ms after its cause,
+  ease-out. Effects: pulse as it begins (but not life loss, life gain, counter
+  add, counter add negative, counter remove, shield counter add, shield counter
   remove, stats change), pt-plump as it begins (stats change), counter-add as it
   begins (counter add), counter-add-neg as it begins (counter add negative),
   counter-remove as it begins (counter remove), shield-add as it begins (shield
@@ -1383,6 +1393,14 @@ says what a player may do; an effect says what just happened, and is gone.
   of its mana's color round the tap symbol, with sparks and a dark under-glow,
   as its streak rises out of it (3sEoP_s4DQE 45:30.85, TbrYIs2juCw 33:32.45).
   Beryl: 600 ms, linear.
+- **energy.** Energy leaves a spell or ability on a curved streak and flashes at
+  the player's badge as it lands. A payment reverses the direction. The streak
+  and flash use the colorless palette. Enhanced draws a procedural head and
+  flash. Baseline uses the streak, sparks and a soft flash. Drawn over its card.
+  An electric blue streak curls between the stack and a seat's lightning badge.
+  It starts with a bright point and scatters sparks in a flash at the
+  destination (g_Oit-lEcs4 12:28.5, 2VW6ZzmS8U4 28:49.2, bJQDi6NIrZA 20:46.5).
+  Beryl: 320 ms, linear.
 - **mana-hit.** As mana lands on the spell or ability it pays for, a white
   four-point flare with long side rays flashes over it, light and wisps in the
   mana's color spread across it, and sparks of that color scatter outward, all
@@ -1437,9 +1455,9 @@ says what a player may do; an effect says what just happened, and is gone.
   quarter of its time, narrows to a streak and fades, with a bloom on the card's
   edge where it leaves and gold sparks hanging along the way behind it. Drawn
   over its card. Beryl: 300 ms, linear.
-- **pulse.** A ring of light round a card's frame while its numbers swell and
-  settle: a counter put on it or taken off, its loyalty, its power and
-  toughness. Drawn over its card. Beryl: 320 ms, ease-out.
+- **pulse.** A ring of light while a number swells and settles: a counter on a
+  player, or a card's counters, loyalty, power and toughness. Drawn over its
+  card. Beryl: 320 ms, ease-out.
 - **loss.** A life total drops: a dark red flare throws a hot white-gold core, a
   four-pointed star flare, sharp rays and sparks outward from the avatar, then
   fades, while the number that says how much it lost sinks away from it and

@@ -31,10 +31,13 @@ use crate::screens::opening;
 use game_table::profiles::Profile;
 use kit_base::data::hud::IncomingStyle;
 use kit_base::data::profiles::Incoming;
-use kit_base::tokens::ratio;
+use kit_base::tokens::{ratio, size};
 use kit_text::text::TypeStyle;
 use kit_text::text::fonts::Font;
-use kit_ui::element::{Anchor, Element, Position, Shadow, Shown, TextAlign, holder, text};
+use kit_ui::element::{
+    Anchor, Element, Position, Shadow, Shown, TextAlign, TipPlacement, TipSide, holder, text,
+};
+use kit_ui::widgets::hover_tip;
 
 /// Both orbs once a game has a view. The opening fades them like the web's
 /// `.table-dimmed[data-opening] [data-life]` rule, before the backdrop is drawn over them.
@@ -50,7 +53,12 @@ pub fn players(input: &HudIn) -> Option<Element> {
         holder()
             .name("players")
             .opacity(opacity)
-            .children([Side::You, Side::Opponent].map(|side| orb(view, side, input))),
+            .children([Side::You, Side::Opponent].map(|side| orb(view, side, input)))
+            .children(
+                [Side::You, Side::Opponent]
+                    .into_iter()
+                    .filter_map(|side| inspect_counters(view, side, input)),
+            ),
     )
 }
 
@@ -96,6 +104,53 @@ fn orb(view: &PlayerView, side: Side, input: &HudIn) -> Element {
         middle,
     ));
     element
+}
+
+/// Inspection of the orb names the counters without reserving room for their full names.
+fn inspect_counters(view: &PlayerView, side: Side, input: &HudIn) -> Option<Element> {
+    if opening::shown(input) {
+        return None;
+    }
+    let player = match side {
+        Side::You => &view.players.you,
+        Side::Opponent => &view.players.opponent,
+    };
+    let listed = player
+        .named_counters
+        .iter()
+        .filter(|counter| counter.count != 0)
+        .map(|counter| format!("{} {}", counter.count, counter.name))
+        .collect::<Vec<_>>();
+    (!listed.is_empty()).then(|| {
+        let name = match side {
+            Side::You => "inspect your life total",
+            Side::Opponent => "inspect opponent's life total",
+        };
+        let role = kit_frame::frame::Role::Region;
+        let scale = input.profile.data().play.life.orb_scale;
+        let mut target = holder()
+            .name(name)
+            .width(size::ORB_WIDTH * scale)
+            .height(size::ORB_HEIGHT * scale)
+            .passes(true)
+            .child(hover_tip(
+                listed.join(" · "),
+                name,
+                input.data.flat.tooltip,
+                TipPlacement {
+                    target: role,
+                    side: match side {
+                        Side::You => TipSide::Above,
+                        Side::Opponent => TipSide::Below,
+                    },
+                },
+            ));
+        target.anchor = Some(Anchor::Object(
+            anchor_target(Subject::Player { player: side }),
+            Vec2::splat(0.5),
+        ));
+        target
+    })
 }
 
 /// The middle of `side`'s core in a window, in logical points: where the life total and the
