@@ -79,9 +79,10 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
         return super::heading::browser(prompt, &asks, input);
     }
     if let Some(heading) = input.profile.data().hud.heading.filter(|_| {
-        input
-            .view
-            .is_some_and(|v| super::heading::picks_in_hand(prompt, v))
+        (question && !held_up)
+            || input
+                .view
+                .is_some_and(|v| super::heading::picks_in_hand(prompt, v))
     }) {
         return super::heading::bar(prompt, &asks, input, controls, heading);
     }

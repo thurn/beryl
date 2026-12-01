@@ -298,6 +298,53 @@ fn a_yes_or_no_holds_its_card_up_and_its_yes_sends_the_first_option() {
 }
 
 #[test]
+fn a_table_yes_or_no_centers_its_question_in_the_heading_with_buttons_in_the_dock() {
+    // Generic layout checks catch overlap and off-screen placement, not whether a question sits
+    // in the centered table heading instead of over the right-hand dock.
+    let mut builder = ViewBuilder::sample();
+    builder.script(ScriptBuilder::reset().build());
+    let question = prompt(
+        Purpose::MayShuffle,
+        "Shuffle?",
+        vec![
+            button(ButtonId::Option { index: 0 }, "Take Action", true, true),
+            button(ButtonId::Option { index: 1 }, "Decline", false, true),
+        ],
+        ShapeBody::YesNo {
+            about: Vec::new(),
+            places: None,
+        },
+    );
+    let mut client = client();
+    client.handle(Input::Update(Box::new(builder.update())));
+    client.frame(0);
+    client.handle(deciding(&builder, question, Vec::new()));
+    let frame = client.frame(MS);
+    let heading = find(frame, Role::Region, "prompt heading");
+    let heading_centre = centre(frame, heading);
+    assert!(
+        (heading_centre.x - SIZE.width / 2.0).abs() < 2.0,
+        "table yes/no heading should be horizontally centered at {}, got {heading_centre}",
+        SIZE.width / 2.0
+    );
+    let asks = centre(frame, find(frame, Role::Text, "Shuffle?"));
+    assert!(
+        (asks.x - SIZE.width / 2.0).abs() < 2.0,
+        "table yes/no question text should be horizontally centered, got {asks}"
+    );
+    let take_action = centre(frame, find(frame, Role::Button, "Take Action"));
+    let decline = centre(frame, find(frame, Role::Button, "Decline"));
+    assert!(
+        take_action.x > SIZE.width * 0.75 && decline.x > SIZE.width * 0.75,
+        "buttons should remain in the right-hand dock: take_action={take_action}, decline={decline}"
+    );
+    assert!(
+        decline.y < take_action.y,
+        "Decline should stand above Take Action: decline={decline}, take_action={take_action}"
+    );
+}
+
+#[test]
 fn a_numbers_steps_send_the_values_beside_it() {
     let mut builder = ViewBuilder::sample();
     builder.script(ScriptBuilder::reset().build());

@@ -30,8 +30,8 @@ pub struct Hud {
     pub incoming: Incoming,
     /// Controls in this bar may move to keep the cards and phase icon clear.
     pub floating_prompt: Option<FloatingPrompt>,
-    /// Where a prompt that picks cards in the viewer's hand writes what it asks, across the
-    /// middle of the table, as Arena does. Without it, the prompt bar says it.
+    /// Where a centered prompt writes what it asks across the middle of the table. Without it,
+    /// the prompt bar says it.
     #[serde(default)]
     pub heading: Option<Heading>,
     pub opening: Opening,
@@ -83,9 +83,9 @@ pub struct FloatingPrompt {
     pub pill_padding: f32,
 }
 
-/// The line across the middle of the table on which a prompt that picks cards in the viewer's
-/// hand writes what it asks, with a dark band behind it that fades toward its ends. Each value
-/// is a share of the window less its safe area, as read off Arena's whole-table frames.
+/// The line across the middle of the table on which a centered prompt writes what it asks, with a
+/// dark band behind it that fades toward its ends. Each value is a share of the window less its
+/// safe area, as read off Arena's whole-table frames.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Heading {

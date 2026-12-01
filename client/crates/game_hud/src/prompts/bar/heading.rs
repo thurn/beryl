@@ -1,9 +1,7 @@
-//! A prompt that picks cards in the viewer's hand, on the desktop: what it asks is written across
-//! the middle of the table and its buttons stand in the dock in the window's bottom right corner,
-//! as Arena lays out "Put an artifact, creature, enchantment, or land card onto the battlefield?"
-//! and "Discard a card." (`3SEgIYXJgdQ 40:41.5`, `sybcO8S7x6A 26:34.5`, `nBj2ikeYCtk 17:02.5`,
-//! `5UHzpVvUkfI 41:56.5`, `3sEoP_s4DQE 39:01.5`). The hand stays where it is, so nothing of the
-//! prompt stands over a card the player may pick.
+//! Prompts whose question is written across the middle of the table on the desktop, with their
+//! buttons in the bottom-right dock: hand-pick prompts (`3SEgIYXJgdQ 40:41.5`, `sybcO8S7x6A 26:34.5`,
+//! `nBj2ikeYCtk 17:02.5`, `5UHzpVvUkfI 41:56.5`, `3sEoP_s4DQE 39:01.5`) and table yes/no questions
+//! that hold no cards up (`AhTcvQ-lQQQ 2:04`, `XQi0k3X_Zu0 17:12`, `UrGalw_f35w 57:17.0`).
 
 use beryl_protocol::PlayerView;
 use beryl_protocol::prompt::{ButtonId, PromptButton, PromptView, Purpose, ShapeBody};
@@ -112,10 +110,8 @@ pub(super) fn picks_in_hand(prompt: &PromptView, view: &PlayerView) -> bool {
     })
 }
 
-/// The prompt bar for a prompt that picks in the hand: the heading with what it asks, `asks`,
-/// and the dock with its buttons. Submit stands at the dock's foot, where Arena's stands, and
-/// each other button over it, the first lowest; each wears the face the session gives it, so a
-/// Decline put forward while Submit can't be pressed stands out over it, as Arena's does.
+/// Prompt bar with a centered table heading and bottom-right button dock (Submit or primary at
+/// the foot, other buttons stacked above it).
 pub(super) fn bar(
     prompt: &PromptView,
     asks: &str,
