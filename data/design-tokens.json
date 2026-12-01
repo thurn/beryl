@@ -1126,6 +1126,10 @@
         "value": 260,
         "note": "The least width of a catalog entry: `.stage-entry`'s `min-width`."
       },
+      "MODE_LANDSCAPE_COLUMNS": {
+        "value": 3,
+        "note": "The most spell modes shown in one row on a compact landscape screen."
+      },
       "CATALOG_SEARCH_MAX_WIDTH": {
         "value": 360,
         "note": "The widest the framed card-name search panel is on a wide screen."

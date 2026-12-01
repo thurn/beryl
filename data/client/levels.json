@@ -68,8 +68,8 @@
   "cap_lines": 12000,
   "cap_allowances": {
     "game_hud": {
-      "lines": 13533,
-      "reason": "The HUD grew to 13,533 lines as prompts, the card viewer and avatar effects were added. Splitting prompts into a sibling crate would first require extracting HudIn and the shared placement helpers used by both prompts and the HUD."
+      "lines": 13668,
+      "reason": "The HUD grew to 13,668 lines with the compact spell mode chooser. Splitting prompts into a sibling crate would first require extracting HudIn and the shared placement helpers used by both prompts and the HUD."
     },
     "game_play": {
       "lines": 13774,

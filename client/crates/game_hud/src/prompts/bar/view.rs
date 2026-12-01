@@ -24,6 +24,7 @@ use kit_ui::element::{
 };
 use kit_ui::widgets::{self, button, icon_button, icons, primary};
 
+mod modes;
 mod pill;
 use pill::{PillPlace, pill};
 
@@ -57,6 +58,10 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
     let held_up = holds_up(prompt);
     let question = matches!(prompt.body, ShapeBody::YesNo { .. });
     if let Some(slots) = PromptSlots::new(input, held_up || covers_table(prompt)) {
+        if prompt.is(Purpose::Modes) {
+            let window = input.window.size;
+            return modes::view(prompt, &asks, &slots, window.width > window.height);
+        }
         let mut bar = floating_bar(prompt, &asks, controls, &slots, held_up);
         if question && held_up {
             bar.layer_depth = LayerDepth::AboveCards;
