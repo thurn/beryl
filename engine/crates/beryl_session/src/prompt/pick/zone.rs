@@ -46,6 +46,7 @@ impl Objects {
         let offered = offered(decision);
         let about = |&slot: &ObjectId| prompt.about.contains(&slot);
         let in_graveyard = lies.zone == ZoneName::Graveyard;
+        let exile_cost = matches!(purpose, Purpose::ExileCost | Purpose::ExileOtherCost);
         let (opens, takes) = match prompt.part {
             // A yes picks among the cards the question is about.
             PartName::Whether => (
@@ -58,10 +59,7 @@ impl Objects {
                 cards.clone(),
             ),
             // A cost takes any of a graveyard's cards, whichever the engine offers first.
-            PartName::Pick
-                if matches!(purpose, Purpose::ExileCost | Purpose::ExileOtherCost)
-                    && in_graveyard =>
-            {
+            PartName::Pick if exile_cost && in_graveyard => {
                 (Opens::Picks, cards.clone())
             }
             PartName::Pick => (Opens::Picks, table.takes(&cards, &offered)),
@@ -105,9 +103,7 @@ impl Objects {
         let lone = matches!(purpose, Purpose::Look | Purpose::Search)
             && takes.len() == 1
             && !optional_hand_exile;
-        let pile = (opens == Opens::Picks
-            && matches!(purpose, Purpose::ExileCost | Purpose::ExileOtherCost)
-            && in_graveyard)
+        let pile = (opens == Opens::Picks && exile_cost && in_graveyard)
             .then(|| Pile::of(table, &cards));
         let type_picks = if purpose == Purpose::TakeByType {
             takes
@@ -147,11 +143,7 @@ impl Objects {
             confirm: prompt.words.confirm.clone(),
             several: prompt.words.counted.clone(),
             decline: prompt.words.decline.clone(),
-            cancel: (decision.cancellable
-                && matches!(
-                    purpose,
-                    Purpose::Discard | Purpose::ExileCost | Purpose::ExileOtherCost
-                ))
+            cancel: (decision.cancellable && (purpose == Purpose::Discard || exile_cost))
             .then(|| prompt.words.cancel.clone()),
             may_target: false,
         })
