@@ -456,11 +456,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
                 .map(|&(_, k)| k)
                 .collect()
         }),
-        condition_progress: if on_battlefield && o.face() != FaceIx::DOWN && !o.is_phased_out() {
-            super::progress::of(t, obs, slot)
-        } else {
-            Vec::new()
-        },
+        condition_progress: super::progress::of(t, obs, slot),
         mana_ability: on_battlefield && has_mana_ability(t, obs, slot),
         attached_to: o.attached_to().map(ObjectId::of),
         exiled_by: obs.memos(slot).exiled_until().map(ObjectId::of),

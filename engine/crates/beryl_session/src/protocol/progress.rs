@@ -1,6 +1,6 @@
 //! Public counts shown when either player inspects a permanent.
 
-use beryl_card::{Ability, Amount, Condition, Filter, Objects, Players};
+use beryl_card::{Ability, Amount, Condition, FaceIx, Filter, Objects, Players};
 use beryl_engine::filter::Evaluate as _;
 use beryl_engine::static_ability::{GraveyardScope, state_condition};
 use beryl_engine::{
@@ -14,6 +14,11 @@ pub(super) fn of<L: Layout>(
     obs: Observation<'_, L>,
     slot: L::Slot,
 ) -> Vec<ConditionProgress> {
+    let object = obs.object(slot);
+    if object.zone() != Zone::Battlefield || object.face() == FaceIx::DOWN || object.is_phased_out()
+    {
+        return Vec::new();
+    }
     let mut progress: Vec<(Amount, bool, ConditionProgress)> = Vec::new();
     let controller = obs.controller(slot);
     for (id, ability) in obs.shown().abilities(t, slot) {
@@ -148,7 +153,7 @@ fn graveyard_types<L: Layout>(
             _ => "No card types in the graveyards.".to_owned(),
         }
     } else if place == "your graveyard" {
-        let noun = if types.0.count_ones() == 1 {
+        let noun = if types.0.is_power_of_two() {
             "type"
         } else {
             "types"
