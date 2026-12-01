@@ -203,16 +203,16 @@ fn families_name_themselves() {
     assert_eq!(f.to_string(), "ismcts18/hidden/rollout/estimate");
     let previous = Family {
         options: Options {
-            bonus: false,
+            cede: false,
             ..DEEP_SEARCHER.options
         },
         ..DEEP_SEARCHER
     };
     let name = previous.to_string();
     assert_eq!(name.parse::<Family>().unwrap(), previous);
-    let with_bonus = format!("{name}+bonus");
-    assert_eq!(with_bonus.parse::<Family>().unwrap(), DEEP_SEARCHER);
-    assert_eq!(DEEP_SEARCHER.to_string(), with_bonus);
+    let with_cede = format!("{name}+cede");
+    assert_eq!(with_cede.parse::<Family>().unwrap(), DEEP_SEARCHER);
+    assert_eq!(DEEP_SEARCHER.to_string(), with_cede);
 }
 
 /// `fitroll` and `fitroot` each print back as given, and each requires `tuned` knowledge

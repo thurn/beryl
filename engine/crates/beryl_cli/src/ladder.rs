@@ -726,7 +726,7 @@ mod tests {
         );
         assert_eq!(
             resolve(&DEEP_SEARCHER.to_string(), 3_000_000).unwrap(),
-            "turnbudget72/hidden/rollout/tuned/anchor+guard+hold+waste+combat+sure+paired+walker+bonus@3M"
+            "turnbudget72/hidden/rollout/tuned/anchor+guard+hold+waste+combat+sure+paired+walker+bonus+cede@3M"
         );
         assert_eq!(
             resolve("pimc18/hidden/rollout/tuned@10M", 3_000_000).unwrap(),

@@ -1345,5 +1345,10 @@
     "label": "A pool worker's landing on a machine less than half as fast as an active peer with worker room and a build slot stops before its gate; the release that follows is not counted and its saved work is offered first, so the faster machine lands it instead of the slow machine gating for hours.",
     "metric": "bead.lead-minutes",
     "expect": "down"
+  },
+  {
+    "label": "The ladder champion stops tree search when the default move has a secure lead, saving 6.6% of engine steps per game in the measured match.",
+    "metric": "bead.core-minutes[lane=ladder]",
+    "expect": "down"
   }
 ]

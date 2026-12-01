@@ -3,7 +3,7 @@
 Beryl's opponent uses general rules to avoid obvious blunders and
 hidden-information search to find stronger moves. Its strength measurements come
 from the WU Control mirror. This record includes the November 29, 2026 strength
-campaign and describes the configuration in the app and on the ladder.
+campaign and the December 1 `cede` match.
 
 ## 1. Current results
 
@@ -15,8 +15,8 @@ campaign and describes the configuration in the app and on the ladder.
 
 The suite and reference audit both cleared their targets in the mirror. Nine
 human games leave the rate of new blunders uncertain. The November 29 audit
-measured the champion before the `bonus` promotion. The current champion with
-`bonus` has a 3M head-to-head result (§2.3).
+measured the champion before the `bonus` promotion. The `bonus` comparison has a
+3M head-to-head result (§2.3).
 
 ## 2. What the experiments showed
 
@@ -146,13 +146,13 @@ The ladder champion, `beryl_search::DEEP_SEARCHER`, resolves to the following
 family.
 
 ```text
-turnbudget72/hidden/rollout/tuned/anchor+guard+hold+waste+combat+sure+paired+walker+bonus
+turnbudget72/hidden/rollout/tuned/anchor+guard+hold+waste+combat+sure+paired+walker+bonus+cede
 ```
 
-The desktop and phone apps use `APP_OPPONENT`, which adds `cede` and
-`scale-worlds`. The effort slider sets both the engine-step budget and the
-maximum number of worlds scored in a turn search. At its default of 75%, those
-limits are 30M steps and 4,096 worlds. At 10M steps, the world limit is 1,365.
+The desktop and phone apps use `APP_OPPONENT`, which adds `scale-worlds`. The
+effort slider sets both the engine-step budget and the maximum number of worlds
+scored in a turn search. At its default of 75%, those limits are 30M steps and
+4,096 worlds. At 10M steps, the world limit is 1,365.
 
 The champion's budget varies with the match. The fixed reference is
 `pimc72/hidden/rollout/tuned/anchor+guard`, the November 12 champion.
@@ -174,8 +174,9 @@ Seer remain comparison agents.
 - **Overrides.** `anchor+guard` protects the default at selected decisions,
   including own-hand picks and certain casts the policy scores at zero or less.
   `combat` protects the planner's combat answers. At guarded PIMC decisions,
-  `paired` checks a challenger against the default in matching worlds.
-  Whole-turn search compares candidate lines in matching scoring worlds.
+  `paired` checks a challenger against the default in matching worlds. `cede`
+  stops tree search early when the default's lead is secure (§6.11). Whole-turn
+  search compares candidate lines in matching scoring worlds.
 - **Rollouts.** The policy's softmax at temperature 10 samples moves to the end
   of the game. The tuned card values come from tables, including a deck overlay.
   `bonus` applies the per-turn factor of 0.98 to 2% of the reward. Speed can
@@ -222,9 +223,11 @@ budget. An entry is fixed when at least 19 of its 20 runs pass.
 The Champion column below describes the `turnbudget72` promotion comparison.
 Staff of the Storyteller before combat damage was the remaining open entry. In
 the campaign, the champion with `bonus` passed 397/400 and kept 19 entries
-fixed. The Policy column is one run of `greedy+hold+waste+combat`. The best
-measured column preserves the 10-seed results from November 12–13 where
-recorded.
+fixed. In the December 1 comparison, the pre-`bonus` champion with and without
+`cede` passed 398/400 each on these entries and 20/20 each on the added Dandân
+entry, `unsubstantiate-own-dandan`. The Policy column is one run of
+`greedy+hold+waste+combat`. The best measured column preserves the 10-seed
+results from November 12–13 where recorded.
 
 | Entry                              | Greedy | Policy | Champion | Best measured   | Associated options |
 | ---------------------------------- | ------ | ------ | -------- | --------------- | ------------------ |
@@ -362,9 +365,17 @@ champion and the app use the bounded discount after the campaign (§2.3).
 At some decisions the standard anchored search spent its last four rounds with
 the default already leading and then played the default. `cede` stops once the
 rest of the first twelve rounds cannot overturn the default's visit lead, and
-skips the final four rounds if the default is still leading. It is enabled in
-the app and absent from the ladder champion. The strength campaign did not
-include a `cede` match.
+skips the final four rounds if the default is still leading.
+
+The December 1 match tested `cede` against the champion that preceded `bonus`.
+It scored 49.5% [47.3%, 51.7%] over 2,000 games at 3M steps and ended undecided
+at the cap. Both agents passed 418/420 suite runs. `cede` spent 206.46M engine
+steps per game against the champion's 221.04M, a saving of 6.6%. A screen on 20
+fresh champion self-play games found 0.75 changed decisions per game and
+estimated a cost of 0.0011 ± 0.0010 per game. The capped score cleared the 49%
+promotion threshold for this speed change, and every suite entry tied. The
+ladder now uses `cede` alongside `bonus`, as the app already did.
+[Ladder results](ladder.md)
 
 ## 7. A policy model trained on search decisions
 
@@ -398,8 +409,8 @@ winner-prediction test did not measure.
 - Does the strength gain from 3M to 10M persist beyond 10M? The 30M match left
   the gain uncertain. The reference audit was for the pre-`bonus` champion.
 - How often does `bonus` change the reported odd play in decided positions? The
-  match and suite measured game outcomes and known blunders. The app also
-  enables `cede`, which the campaign did not include.
+  match and suite measured game outcomes and known blunders. The app and ladder
+  now also enable `cede`, measured separately (§6.11).
 - The campaign left `hold`'s isolated strength and the cause of the earlier
   `snapcaster-sorcery-speed` regression unmeasured. It also left open whether a
   broader set of candidate attacks and blocks would help the combat planner.

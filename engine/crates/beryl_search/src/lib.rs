@@ -436,18 +436,15 @@ pub const DEEP_SEER: Family = Family {
 /// every other decision it deals 72 worlds as PIMC does. It spends up to 30M engine steps a
 /// decision across all cores, regardless of the caller's `budget`.
 ///
-/// It plays [`APP_OPPONENT`], which is the ladder's champion or a rung being tried in the app
-/// ahead of its match.
+/// It plays the ladder champion with the app's effort slider settings ([`APP_OPPONENT`]).
 fn deep_searcher(t: &GameTable, seed: u64, _budget: Budget) -> Box<dyn GameAgent + Send> {
     deep_family(t, seed, APP_OPPONENT, DEEP_WORK)
 }
 
-/// The family the desktop and phone apps play against. It adds `cede` to stop tree search
-/// once the default is secure, and `scale-worlds` so the effort slider also changes how many
-/// worlds turn search can score. The ladder's champion still uses [`DEEP_SEARCHER`].
+/// The desktop and phone opponent adds `scale-worlds` to [`DEEP_SEARCHER`] so the effort
+/// slider also changes how many worlds turn search can score.
 pub const APP_OPPONENT: Family = Family {
     options: Options {
-        cede: true,
         scale_worlds: true,
         ..DEEP_SEARCHER.options
     },
@@ -466,6 +463,8 @@ pub const APP_OPPONENT: Family = Family {
 /// and 52.6% over 1,200 more at 3M steps, while the suite rose from 376 to 398 of 400.
 /// It added `bonus` to limit the effect of speed on the score after a 48.9% match over
 /// 746 games at 3M steps and 397 of 400 suite passes against the champion's 398.
+/// It added `cede` after a pre-`bonus` comparison scored 49.5% over 2,000 games at 3M
+/// steps, tied the blunder suite, and used 6.6% fewer engine steps per game.
 pub const DEEP_SEARCHER: Family = Family {
     method: Method::TurnBudget,
     sight: Sight::Hidden,
@@ -490,7 +489,7 @@ pub const DEEP_SEARCHER: Family = Family {
         fitroll: false,
         fitroot: false,
         race: false,
-        cede: false,
+        cede: true,
         scale_worlds: false,
     },
 };
