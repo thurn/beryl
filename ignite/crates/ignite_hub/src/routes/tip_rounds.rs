@@ -213,6 +213,7 @@ mod tests {
             checks_s: 600.0 - listing_s,
             listing_s,
             listing_alone_s: None,
+            sleep_s: None,
             building_s: 0.0,
             waiting_s: 0.0,
             budget: None,

@@ -373,6 +373,8 @@ crate::tables! {
         budget: Option<String>,
         /// Listing with nothing else running, NULL from a daemon built before it was measured.
         listing_alone_s: Option<f64>,
+        /// Time the machine spent suspended, NULL when the daemon did not measure it.
+        sleep_s: Option<f64>,
     }
 
     /// A check a landing found failing at a tip, which tip verification had missed.

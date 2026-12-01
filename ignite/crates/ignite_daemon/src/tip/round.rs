@@ -73,6 +73,7 @@ pub struct TipRoundVerb {
     pub memory: Option<PathBuf>,
     /// How often a running batch's claim is renewed.
     pub renew_every: Duration,
+    clocks: Option<super::meter::Clocks>,
 }
 
 impl TipRoundVerb {
@@ -88,14 +89,23 @@ impl TipRoundVerb {
             host: host.into(),
             memory,
             renew_every: families::RENEW_EVERY,
+            clocks: None,
         }
+    }
+
+    /// Measures elapsed and awake time on the machine running the round.
+    #[must_use]
+    pub fn with_native_clocks(mut self) -> Self {
+        self.clocks = Some(super::meter::Clocks::native());
+        self
     }
 
     /// A verifier with the memory the last round saved.
     pub fn verifier(&self) -> TipVerifier {
-        let verifier = TipVerifier::new(self.work.clone(), self.ignite.clone())
+        let mut verifier = TipVerifier::new(self.work.clone(), self.ignite.clone())
             .with_host(self.host.clone())
             .renewing_claims_every(self.renew_every);
+        verifier.clocks.clone_from(&self.clocks);
         let Some(path) = &self.memory else {
             return verifier;
         };

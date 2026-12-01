@@ -33,6 +33,19 @@ impl Clock for AwakeClock {
     }
 }
 
+/// A monotonic clock for elapsed time, including host sleep and hibernation.
+pub struct ContinuousClock;
+
+impl Clock for ContinuousClock {
+    fn now(&self) -> Timestamp {
+        #[cfg(not(windows))]
+        let millis = macos::continuous_millis();
+        #[cfg(windows)]
+        let millis = windows::continuous_millis();
+        Timestamp::from_millis(millis)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DiskSpace {
     pub total: u64,

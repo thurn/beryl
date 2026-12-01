@@ -320,6 +320,9 @@ pub struct TipRound {
     pub at: Timestamp,
     /// The round's wall time, from listing the tip to its verdict.
     pub wall_s: f64,
+    /// Host suspend time within the round. Absent on executables that did not measure it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sleep_s: Option<f64>,
     /// Checks the round ran, counting each rerun once.
     pub ran: u32,
     /// Checks the result cache answered.
@@ -455,10 +458,15 @@ impl TipRound {
     /// The round's time not accounted for by commands and builds: its wall time beyond the
     /// sum of the measured parts, or zero when families running at once add up to more.
     pub fn other_s(&self) -> f64 {
-        (self.wall_s - self.checks_s - self.listing_s - self.building_s - self.waiting_s).max(0.0)
+        (self.awake_s() - self.checks_s - self.listing_s - self.building_s - self.waiting_s)
+            .max(0.0)
     }
 
-    /// The whole of the round's time: the measured parts and the rest.
+    fn awake_s(&self) -> f64 {
+        (self.wall_s - self.sleep_s.unwrap_or(0.0)).max(0.0)
+    }
+
+    /// The sum of time the round could spend working, waiting, or both.
     pub fn total_s(&self) -> f64 {
         self.checks_s + self.listing_s + self.building_s + self.waiting_s + self.other_s()
     }
@@ -479,10 +487,10 @@ impl TipRound {
     /// waits whatever the round does. The wait still shows in [`TipRound::summary`].
     pub fn overhead(&self) -> Option<(Overhead, f64)> {
         let (listing, whole) = match self.listing_alone_s {
-            Some(alone) => (alone, self.wall_s),
+            Some(alone) => (alone, self.awake_s()),
             None => (self.listing_s, self.total_s()),
         };
-        if self.wall_s < SMALLEST_ROUND_S || whole <= 0.0 {
+        if self.awake_s() < SMALLEST_ROUND_S || whole <= 0.0 {
             return None;
         }
         let parts = [
@@ -512,9 +520,15 @@ impl TipRound {
             ),
             None => format!("{} listing", minutes(self.listing_s)),
         };
+        let sleep = self
+            .sleep_s
+            .filter(|seconds| *seconds > 0.0)
+            .map_or_else(String::new, |seconds| {
+                format!(", {} asleep", minutes(seconds))
+            });
         format!(
             "{} checks run, {} cached; minutes: {} checks, {listing}, {} building, {} waiting \
-             for cores, {} other, {} in all",
+             for cores, {} other{sleep}, {} in all",
             self.ran,
             self.cached,
             minutes(self.checks_s),
@@ -674,6 +688,7 @@ mod tests {
             checks_s: wall_s - listing_s,
             listing_s,
             listing_alone_s: None,
+            sleep_s: None,
             building_s: 0.0,
             waiting_s: 0.0,
             budget: None,
@@ -710,6 +725,20 @@ mod tests {
         assert!((share - 180.0 / 1188.0).abs() < 1e-9, "{share}");
         // A record from a daemon that did not measure it keeps the summed rule.
         assert_eq!(observed.overhead().unwrap().0, Overhead::Listing);
+    }
+
+    #[test]
+    fn host_sleep_is_reported_separately_from_overhead() {
+        let suspended = TipRound {
+            wall_s: 3_600.0,
+            sleep_s: Some(3_300.0),
+            listing_alone_s: Some(0.0),
+            ..round(300.0, 0.0)
+        };
+
+        assert!(suspended.other_s().abs() < f64::EPSILON);
+        assert_eq!(suspended.overhead(), None);
+        assert!(suspended.summary().contains("55.0 asleep, 60.0 in all"));
     }
 
     #[test]

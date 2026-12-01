@@ -408,7 +408,8 @@ pub fn verb_side(
         base.options.version.clone(),
         base.options.hostname.clone(),
         Some(base.home("daemon.db")),
-    );
+    )
+    .with_native_clocks();
     verbs.push((Box::new(round), false));
     Ok((ctx, verbs))
 }

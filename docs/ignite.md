@@ -3146,9 +3146,12 @@ single listing and the families run at once above, prevent it:
 - **A round reports where its time went.** Its record holds the minutes spent
   running checks, listing, building and waiting for cores, each summed over the
   families that ran at once, and the minutes during which a family was being
-  listed and nothing else of the round ran. When more than 10% of a round's wall
-  time goes to that lone listing and Ignite's own work between commands, the
-  round files an improvement ticket. Listing beside a build or another family's
+  listed and nothing else of the round ran. It also records any time the host
+  was asleep. Sleep is measured once for the round and excluded from build
+  time, listing time that delayed the round, and the overhead calculation.
+  When more than 10% of the round's awake time goes to that lone listing and
+  Ignite's own work between commands, the round files an improvement ticket.
+  Listing beside a build or another family's
   checks delays nothing, so it never counts. Waiting for cores is shown but
   never files a ticket: the round's commands run in the `tip` class, which
   yields to landings and agents by design. For a week after a person closes that

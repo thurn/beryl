@@ -397,6 +397,7 @@ pub struct Culprit {
 /// a loop on its own thread.
 pub struct TipVerifier {
     work: Arc<dyn TipWork>,
+    clocks: Option<meter::Clocks>,
     /// The Ignite commit that records name.
     ignite: String,
     /// This machine's hostname, which the hub's tickets about its checks name. Empty when not
@@ -478,6 +479,7 @@ impl TipVerifier {
     pub fn new(work: Arc<dyn TipWork>, ignite: impl Into<String>) -> Self {
         Self {
             work,
+            clocks: None,
             ignite: ignite.into(),
             host: String::new(),
             since: Seq(0),

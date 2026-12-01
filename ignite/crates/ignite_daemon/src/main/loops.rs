@@ -182,6 +182,7 @@ impl Parts {
             self.hostname.clone(),
             Some(self.home.root.join("daemon.db")),
         )
+        .with_native_clocks()
     }
 
     /// See [`super::Daemon::verify_tip`].

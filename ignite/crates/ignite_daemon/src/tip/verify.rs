@@ -71,7 +71,7 @@ impl TipVerifier {
             self.save(ctx);
             return Ok(outcome);
         }
-        let (meter, metered) = meter::Meter::start(ctx);
+        let (meter, metered) = meter::Meter::start(ctx, self.clocks.clone());
         let mut tally = meter::Tally::default();
         let outcome =
             self.verify_round(&metered, &last, tip, &scope, &mut tally, failed_descendant);

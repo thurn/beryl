@@ -1295,5 +1295,10 @@
     "label": "A failed tip's extra checks yield between batches when the hub selects another candidate, freeing the verifier to run checks that can move master.",
     "metric": "ignite.gate-wait-seconds",
     "expect": "down"
+  },
+  {
+    "label": "Tip verification records host sleep separately from active build time so delivery patrols can identify hub and verifier outages without reconstructing machine power logs.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

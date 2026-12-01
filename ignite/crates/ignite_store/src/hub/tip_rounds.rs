@@ -133,8 +133,8 @@ pub fn record(conn: &Connection, round: &TipRound) -> Result<()> {
         .map_err(|e| StoreError::Invalid(e.to_string()))?;
     conn.execute(
         "INSERT INTO tip_rounds (commit_sha, machine, at, wall_s, ran, cached, checks_s,
-                                 listing_s, building_s, waiting_s, budget, listing_alone_s)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                                 listing_s, building_s, waiting_s, budget, listing_alone_s, sleep_s)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
         params![
             round.commit.as_str(),
             round.machine.as_str(),
@@ -147,7 +147,8 @@ pub fn record(conn: &Connection, round: &TipRound) -> Result<()> {
             round.building_s,
             round.waiting_s,
             budget,
-            round.listing_alone_s
+            round.listing_alone_s,
+            round.sleep_s
         ],
     )?;
     Ok(())
@@ -157,7 +158,7 @@ pub fn record(conn: &Connection, round: &TipRound) -> Result<()> {
 pub fn recent(conn: &Connection, limit: u32) -> Result<Vec<TipRound>> {
     let mut select = conn.prepare(
         "SELECT commit_sha, machine, at, wall_s, ran, cached, checks_s, listing_s, building_s,
-                waiting_s, budget, listing_alone_s
+                waiting_s, budget, listing_alone_s, sleep_s
          FROM tip_rounds ORDER BY at DESC, id DESC LIMIT ?1",
     )?;
     let rows = select
@@ -175,13 +176,16 @@ pub fn recent(conn: &Connection, limit: u32) -> Result<Vec<TipRound>> {
                 ],
                 (row.get::<_, u32>(4)?, row.get::<_, u32>(5)?),
                 row.get::<_, Option<String>>(10)?,
-                row.get::<_, Option<f64>>(11)?,
+                (
+                    row.get::<_, Option<f64>>(11)?,
+                    row.get::<_, Option<f64>>(12)?,
+                ),
             ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     rows.into_iter()
         .map(
-            |(commit, machine, at, seconds, (ran, cached), budget, listing_alone_s)| {
+            |(commit, machine, at, seconds, (ran, cached), budget, (listing_alone_s, sleep_s))| {
                 let [wall_s, checks_s, listing_s, building_s, waiting_s] = seconds;
                 let budget = budget
                     .map(|json| serde_json::from_str(&json))
@@ -192,6 +196,7 @@ pub fn recent(conn: &Connection, limit: u32) -> Result<Vec<TipRound>> {
                     machine: parse("machine", &machine)?,
                     at: parse("time", &at)?,
                     wall_s,
+                    sleep_s,
                     ran,
                     cached,
                     checks_s,
@@ -309,12 +314,14 @@ mod tests {
             checks_s: 400.0,
             listing_s: 180.0,
             listing_alone_s: None,
+            sleep_s: None,
             building_s: 10.0,
             waiting_s: 5.0,
             budget: None,
         };
         record(&conn, &round("abcd", 10.0)).unwrap();
         let mut newest = round("ef01", 20.0);
+        newest.sleep_s = Some(150.0);
         newest.budget = Some(ignite_core::tipround::RoundBudget {
             seconds: 300.0,
             rate: 39.5,

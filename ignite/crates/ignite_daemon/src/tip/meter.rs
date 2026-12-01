@@ -7,8 +7,9 @@
 //! - a command that is given a results file (`IGNITE_RESULTS`) or nextest's JSON output runs
 //!   checks, and any other command the round launches lists a family;
 //! - the time a command waited for cores is its `queued_s`, apart from the time it ran;
-//! - a build counts from when it was asked for until it is current, by the `Clock` trait, so a
-//!   build joined while another command runs it counts too;
+//! - a build counts the time the host was awake from when it was asked for until it is current,
+//!   so a build joined while another command runs it counts too;
+//! - host sleep is the difference between elapsed and awake time, measured once per round;
 //! - listing alone is the wall time during which some `list` command was running and no check
 //!   command and no build was. Only that part counts towards a slow round, because a listing
 //!   that runs beside a build or another family's checks delays nothing. A `list` command
@@ -74,26 +75,83 @@ enum Activity {
     Other,
 }
 
+/// Clocks that measure the awake portion and the elapsed duration of a round.
+#[derive(Clone)]
+pub(super) struct Clocks {
+    awake: Arc<dyn Clock>,
+    continuous: Arc<dyn Clock>,
+}
+
+impl Clocks {
+    pub(super) fn native() -> Self {
+        Self {
+            awake: Arc::new(ignite_os::system::AwakeClock),
+            continuous: Arc::new(ignite_os::system::ContinuousClock),
+        }
+    }
+}
+
+struct RoundTime {
+    clocks: Clocks,
+    awake_start: Timestamp,
+    continuous_start: Timestamp,
+}
+
+impl RoundTime {
+    fn start(clocks: Clocks) -> Self {
+        // Bracket the elapsed interval with awake readings so a scheduling delay
+        // between the clock reads cannot be mistaken for sleep.
+        Self {
+            awake_start: clocks.awake.now(),
+            continuous_start: clocks.continuous.now(),
+            clocks,
+        }
+    }
+
+    fn elapsed(&self) -> (f64, f64) {
+        let elapsed = self
+            .clocks
+            .continuous
+            .now()
+            .seconds_since(self.continuous_start)
+            .max(0.0);
+        let awake = self
+            .clocks
+            .awake
+            .now()
+            .seconds_since(self.awake_start)
+            .max(0.0);
+        // Ignore small differences between readings of the two clocks on an awake host.
+        let sleep = (elapsed - awake).max(0.0);
+        (elapsed, if sleep >= 0.5 { sleep } else { 0.0 })
+    }
+}
+
 /// Counts one round's time. See the module documentation.
 pub(super) struct Meter {
     start: Timestamp,
-    clock: Arc<dyn Clock>,
+    time: RoundTime,
     parts: Mutex<Parts>,
     running: Mutex<Running>,
 }
 
 impl Meter {
     /// Starts counting now, and returns the meter with the context the round runs with.
-    pub(super) fn start(ctx: &Context) -> (Arc<Meter>, Context) {
+    pub(super) fn start(ctx: &Context, clocks: Option<Clocks>) -> (Arc<Meter>, Context) {
         let start = ctx.clock.now();
+        let time = RoundTime::start(clocks.unwrap_or_else(|| Clocks {
+            awake: ctx.clock.clone(),
+            continuous: ctx.clock.clone(),
+        }));
+        let awake_start = time.awake_start;
         let meter = Arc::new(Meter {
             start,
-            clock: ctx.clock.clone(),
+            time,
             parts: Mutex::new(Parts::default()),
             running: Mutex::new(Running {
                 listing: 0,
                 other: 0,
-                since: start,
+                since: awake_start,
                 listing_alone_s: 0.0,
             }),
         });
@@ -116,8 +174,8 @@ impl Meter {
     /// Records that `activity` started (`+1`) or ended (`-1`) now, first adding the stretch
     /// since the last change to listing alone when only listing was running through it.
     fn shift(&self, activity: Activity, step: i32) {
-        let now = self.clock.now();
         let mut running = self.running.lock().unwrap_or_else(PoisonError::into_inner);
+        let now = self.time.clocks.awake.now();
         if running.listing > 0 && running.other == 0 {
             running.listing_alone_s += now.seconds_since(running.since).max(0.0);
         }
@@ -154,6 +212,7 @@ impl Meter {
         // Closes the stretch since the last change, so a listing still running counts.
         self.shift(Activity::Listing, 0);
         let now = ctx.clock.now();
+        let (wall_s, sleep_s) = self.time.elapsed();
         let parts = *self.parts.lock().unwrap_or_else(PoisonError::into_inner);
         let listing_alone_s = self
             .running
@@ -164,7 +223,8 @@ impl Meter {
             commit: tip.clone(),
             machine: ctx.machine.clone(),
             at: now,
-            wall_s: now.seconds_since(self.start).max(0.0),
+            wall_s,
+            sleep_s: Some(sleep_s),
             ran: tally.ran,
             cached: tally.cached,
             checks_s: parts.checks_s,
@@ -244,9 +304,10 @@ struct MeteredBuilds {
 
 impl MeteredBuilds {
     fn timed(&self, build: impl FnOnce() -> BuildResult) -> BuildResult {
-        let start = self.meter.clock.now();
+        let clock = &self.meter.time.clocks.awake;
+        let start = clock.now();
         let result = self.meter.during(Activity::Other, build);
-        let seconds = self.meter.clock.now().seconds_since(start).max(0.0);
+        let seconds = clock.now().seconds_since(start).max(0.0);
         self.meter.add(|parts| parts.building_s += seconds);
         result
     }
@@ -299,7 +360,10 @@ mod tests {
         let start = clock.now();
         Meter {
             start,
-            clock: clock.clone(),
+            time: RoundTime::start(Clocks {
+                awake: clock.clone(),
+                continuous: clock.clone(),
+            }),
             parts: Mutex::new(Parts::default()),
             running: Mutex::new(Running {
                 listing: 0,
@@ -323,6 +387,29 @@ mod tests {
         let requested = ["core".to_owned()];
 
         assert!(builds.selected(&tree, "tests", &requested).is_empty());
+    }
+
+    #[test]
+    fn a_round_counts_sleep_once_and_only_charges_awake_time_to_builds() {
+        let awake = Arc::new(FakeClock::new(Timestamp::from_millis(55_000)));
+        let continuous = Arc::new(FakeClock::new(Timestamp::from_millis(95_000)));
+        let mut meter = meter(&awake);
+        meter.time = RoundTime::start(Clocks {
+            awake: awake.clone(),
+            continuous: continuous.clone(),
+        });
+        let builds = MeteredBuilds {
+            inner: Arc::new(FakeBuilds::default()),
+            meter: Arc::new(meter),
+        };
+        let tree = TreeId::new("landing-1").unwrap();
+        builds.timed(|| {
+            continuous.advance(910.0);
+            awake.advance(10.0);
+            builds.inner.ensure(&tree, "tests", &[])
+        });
+        assert_eq!(builds.meter.time.elapsed(), (910.0, 900.0));
+        assert!((builds.meter.parts.lock().unwrap().building_s - 10.0).abs() < 1e-9);
     }
 
     fn alone(meter: &Meter) -> f64 {

@@ -358,6 +358,11 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("landing_recoveries.sql"),
         code: None,
     },
+    Migration {
+        version: 60,
+        sql: include_str!("tip_round_sleep.sql"),
+        code: None,
+    },
 ];
 
 /// Opens (creating if needed) and migrates the hub's database.
