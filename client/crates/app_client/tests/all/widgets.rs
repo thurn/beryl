@@ -211,7 +211,7 @@ fn an_icon_button_in_an_inset_compact_window_stays_inside_the_safe_area() {
     );
     assert_eq!(on_screen(&frame, &compact), Vec::new());
     assert_eq!(minimum_sizes(&frame, &compact), Vec::new());
-    let narrow = frame_of(43.0);
+    let narrow = frame_of(compact.checks.target_points - 1.0);
     assert_eq!(on_screen(&narrow, &compact), Vec::new());
     let faults = minimum_sizes(&narrow, &compact);
     assert_eq!(faults.len(), 1, "{faults:?}");

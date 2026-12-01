@@ -307,7 +307,7 @@ fn a_card_clicked_in_the_row_while_putting_on_the_bottom_clicks_the_prompt_on_it
         assert!(face.distance(host) < 1.0, "{card:?} {boxed:?}");
     }
     let centre = card.corners[0].midpoint(card.corners[2]);
-    for phase in [PointerPhase::Down, PointerPhase::Up] {
+    for phase in [PointerPhase::Down, PointerPhase::Up, PointerPhase::Leave] {
         client.handle(Input::Device(DeviceInput::Pointer(Pointer {
             id: 0,
             kind: PointerKind::Mouse,
@@ -365,7 +365,8 @@ fn a_card_clicked_in_the_row_while_putting_on_the_bottom_clicks_the_prompt_on_it
     assert!(
         left.midpoint(right)
             .distance(Vec2::new(SIZE.width / 2.0, left.y))
-            < 1.0
+            < 1.0,
+        "left={left:?} right={right:?} turns=({left_turn}, {right_turn})"
     );
     assert!((left_turn + 5.0).abs() < 0.1 && (right_turn - 5.0).abs() < 0.1);
     let (picked, picked_turn) = edge(ObjectId(8));

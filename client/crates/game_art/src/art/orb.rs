@@ -479,19 +479,14 @@ const fn orientation(side: Side) -> Orientation {
 
 /// The atlas scales for automatic layouts and an explicit preview.
 pub fn atlas_scales(profiles: &Profiles) -> impl Iterator<Item = f32> {
-    let automatic = profiles
-        .iter()
-        .rev()
-        .map(|profile| profile.play.life.orb_scale);
-    let preview = profiles
-        .preview()
-        .map(|profile| profile.play.life.orb_scale)
-        .filter(|preview| {
-            !profiles
-                .iter()
-                .any(|profile| profile.play.life.orb_scale.to_bits() == preview.to_bits())
-        });
-    automatic.chain(preview)
+    let mut scales: Vec<f32> = Vec::new();
+    for profile in profiles.iter().rev().chain(profiles.preview()) {
+        let scale = profile.play.life.orb_scale;
+        if !scales.iter().any(|seen| seen.to_bits() == scale.to_bits()) {
+            scales.push(scale);
+        }
+    }
+    scales.into_iter()
 }
 
 /// All profiles share these masks. The atlas packs them at a fixed density so they fit on

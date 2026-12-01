@@ -208,17 +208,34 @@ fn with_the_keyboard_up_the_seed_stays_in_view_and_the_rest_scrolls_into_reach()
         page.still();
         let seed = page.find("field \"seed\"").rect();
         assert!(inside_of(seed, size, KEYBOARD_SAFE), "{seed:?} in {size:?}");
-        // The column scrolls to its foot, which brings every action under the seed into view.
-        page.give_input(Input::Device(DeviceInput::Pointer(Pointer {
-            kind: PointerKind::Mouse,
-            phase: PointerPhase::Wheel,
-            position: glam::Vec2::new(size.width / 2.0, seed.y),
-            button: Button::None,
-            wheel: glam::Vec2::new(0.0, -2000.0),
-            id: 0,
-            modifiers: Modifiers::default(),
-        })));
-        page.still();
+        // Scrolling down brings every action under the seed into view in turn, even on a
+        // short phone where the actions together are taller than the space above the keyboard.
+        let mut reached = [false; 3];
+        let locators = [
+            "button \"Start\"",
+            "button \"Solo table\"",
+            "button \"Export Bug Reports\"",
+        ];
+        for _ in 0..40 {
+            for (flag, locator) in reached.iter_mut().zip(locators) {
+                if !*flag && inside_of(page.find(locator).rect(), size, KEYBOARD_SAFE) {
+                    *flag = true;
+                }
+            }
+            if reached.iter().all(|&found| found) {
+                break;
+            }
+            page.give_input(Input::Device(DeviceInput::Pointer(Pointer {
+                kind: PointerKind::Mouse,
+                phase: PointerPhase::Wheel,
+                position: glam::Vec2::new(size.width / 2.0, seed.y),
+                button: Button::None,
+                wheel: glam::Vec2::new(0.0, -60.0),
+                id: 0,
+                modifiers: Modifiers::default(),
+            })));
+            page.still();
+        }
         // The generic layout checks cannot detect a transparent screen over the game.
         assert!(
             page.frame().draws.iter().any(|draw| {
@@ -227,15 +244,11 @@ fn with_the_keyboard_up_the_seed_stays_in_view_and_the_rest_scrolls_into_reach()
             }),
             "the start screen has a dark background at {size:?}"
         );
-        for locator in [
-            "button \"Start\"",
-            "button \"Solo table\"",
-            "button \"Export Bug Reports\"",
-        ] {
-            let rect = page.find(locator).rect();
+        for (found, locator) in reached.into_iter().zip(locators) {
             assert!(
-                inside_of(rect, size, KEYBOARD_SAFE),
-                "{locator} {rect:?} in {size:?}"
+                found,
+                "{locator} {:?} never scrolled into {size:?}",
+                page.find(locator).rect()
             );
         }
     }
@@ -405,7 +418,15 @@ fn describing(size: Size) -> Page {
         inside(whole, size),
         "the tools stand in the safe area: {whole:?}"
     );
-    assert!(whole.width >= 44.0 && whole.height >= 44.0, "{whole:?}");
+    let min_target = crate::test_data::data()
+        .profiles
+        .for_size_class(crate::COMPACT)
+        .checks
+        .target_points;
+    assert!(
+        whole.width >= min_target && whole.height >= min_target,
+        "{whole:?}"
+    );
     page.press("button \"Whole window\"");
     page.still();
     page
@@ -425,7 +446,7 @@ fn the_bug_report_is_a_sheet_at_the_foot_that_keeps_its_draft_when_the_keyboard_
         let panel = page.find("region \"Report bug\"").rect();
         assert!(
             (panel.width - size.width).abs() < 1.0
-                && (panel.y + panel.height - size.height).abs() < 1.0,
+                && (panel.y + panel.height - (size.height - SAFE.bottom)).abs() < 1.0,
             "a sheet as wide as the window at its foot: {panel:?} at {size:?}"
         );
         // The game's own controls around the report are the game screen's to place.

@@ -616,7 +616,12 @@ fn enhanced_combat_emits_vfx_sparks_and_ambient_motion_and_steps_down_cleanly() 
         200 * MS,
     );
     let blocked_vfx: Vec<Draw> = blocked.draws.iter().copied().filter(combat_vfx).collect();
-    assert_eq!(blocked_vfx.len(), 1);
+    assert_eq!(
+        blocked_vfx.len(),
+        1,
+        "blocked vfx uv[0]s: {:?}",
+        blocked_vfx.iter().map(|d| d.uv[0]).collect::<Vec<_>>()
+    );
     assert_eq!(blocked_vfx[0].uv[0], Vfx::ChevronBlocked as u16);
     assert!(blocked.load.particles > 0 && blocked.load.particles < unblocked_sparks);
 
@@ -644,11 +649,16 @@ fn enhanced_combat_emits_vfx_sparks_and_ambient_motion_and_steps_down_cleanly() 
     assert_eq!(marks(&stepped, sprites::CRESCENT).len(), 1);
 }
 
-/// A procedural Enhanced record other than the table's ambient light and motes, which every
-/// Enhanced frame draws (`game_table::table::ambient`).
+/// A procedural Enhanced record other than the table's ambient light, motes and life-orb glows,
+/// which Enhanced frames draw regardless of combat (`game_table::table::ambient`, `game_art`).
 fn combat_vfx(draw: &Draw) -> bool {
-    let ambient = [Vfx::Ambient as u16, Vfx::AmbientMote as u16];
-    draw.is_vfx() && !ambient.contains(&draw.uv[0])
+    let background = [
+        Vfx::Ambient as u16,
+        Vfx::AmbientMote as u16,
+        Vfx::TurnFrame as u16,
+        Vfx::DecisionGlow as u16,
+    ];
+    draw.is_vfx() && !background.contains(&draw.uv[0])
 }
 
 fn relative_luminance([r, g, b, _]: [u8; 4]) -> f32 {

@@ -1040,6 +1040,8 @@ fn roll_tray(client: &mut Client, at: Vec2, distance: f32) {
     };
     wheel.wheel = Vec2::new(0.0, -distance);
     client.handle(Input::Device(DeviceInput::Pointer(wheel)));
+    // Clear the synthetic mouse hover so a card under `at` does not rise over its right neighbour.
+    client.handle(pointer(PointerPhase::Leave, at));
 }
 
 fn assert_scrolled_reorder(

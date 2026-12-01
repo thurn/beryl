@@ -117,7 +117,7 @@ fn the_explicit_profile_plays_only_fixtures_in_its_own_window() {
     let listed = run(&["test", "--profile", "landscape", "--list"]);
     assert_eq!(listed.code, 0, "{}", listed.stderr);
     let names: Vec<_> = listed.stdout.lines().collect();
-    assert!(names.contains(&"client:pay-default/you/667x375"));
+    assert!(names.contains(&"client:pay-default/you/667x375@2"));
     let fixtures: Value = serde_json::from_str(
         &beryl_test_files::read_to_string("data/client/fixtures.json").expect("fixture list"),
     )
@@ -126,7 +126,7 @@ fn the_explicit_profile_plays_only_fixtures_in_its_own_window() {
     assert!(names.iter().all(|name| {
         let (recording, window) = name.rsplit_once('/').expect("test window");
         let (recording, _) = recording.rsplit_once('/').expect("test seat");
-        ["852x393", "667x375"].contains(&window)
+        ["852x393@3", "667x375@2"].contains(&window)
             && fixtures
                 .iter()
                 .any(|fixture| fixture["name"].as_str() == recording.strip_prefix("client:"))

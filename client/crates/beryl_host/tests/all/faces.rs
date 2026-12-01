@@ -165,6 +165,9 @@ fn held_faces_are_uploaded_one_a_frame_before_it() {
     assert_eq!(host.renderer.waiting(), 0);
     while host.renderer.waiting() < count {
         host.wait_for_delivery();
+        // `prepare_faces` marks the client needing a frame when the arrays are made, so draw
+        // an idle frame before `AfterFrame` records `client.wake()` as a real host does.
+        host.client.frame(0);
         host.deliver(When::AfterFrame);
     }
     assert_eq!(host.renderer.waiting(), count);

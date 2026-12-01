@@ -219,10 +219,10 @@ pub(super) fn verbs() -> Vec<Entry> {
                 verb.name().replace('-', "_")
             ));
             let built = game_play::verbs::built(verb);
-            let path = if !built && !recordings::root().join(&path).exists() {
-                crate_path("game_play/src/verbs/mod.rs")
-            } else {
+            let path = if recordings::root().join(&path).exists() {
                 path
+            } else {
+                crate_path("game_play/src/verbs/mod.rs")
             };
             Entry::new(
                 verb.name(),

@@ -138,9 +138,7 @@ fn ns(ms: f32) -> u64 {
 }
 
 impl Client {
-    /// Opens the viewer of `viewed`, or closes the viewer with `None`. A pile with no card opens
-    /// no viewer. A viewer that opens starts with an empty search, in the pile's order and
-    /// ungrouped, showing no look at a library (`manual::viewers::PileViewer`).
+    /// Opens `viewed` (resetting viewer search and order), or closes the viewer with `None`.
     pub(super) fn view(&mut self, viewed: Option<Viewed>) {
         let mut revealed = Vec::new();
         if viewed == Some(Viewed::Revealed) {
@@ -160,6 +158,7 @@ impl Client {
         self.features.screen_cards.row_prompt = self.prompt_key();
         self.features.show_viewer(viewed, revealed);
         self.show_screen();
+        self.wake = kit_frame::frame::Wake::Now;
     }
 
     /// The purpose and part of the open prompt, which say when it ends.

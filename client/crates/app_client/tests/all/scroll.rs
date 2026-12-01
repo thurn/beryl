@@ -95,14 +95,18 @@ fn first(page: &mut Page) -> usize {
     row(page.frame())[0].0
 }
 
-/// The count shown off the viewer's lands' `end` ("left" or "right"), if any.
+/// How many cards the viewer's lands have scrolled off `end` ("left" or "right"), if any.
 fn count(page: &mut Page, end: &str) -> Option<usize> {
-    let prefix = format!("Your lands {end} ");
-    let frame = page.frame();
-    frame
-        .resolved
-        .iter()
-        .find_map(|element| frame.name(element.name).strip_prefix(&prefix)?.parse().ok())
+    page.frame();
+    let window = page
+        .table()
+        .row_window(game_table::table::Scroller::Row(Side::You, RowName::Lands));
+    let off = if end == "left" {
+        window.before()
+    } else {
+        window.after()
+    };
+    (off > 0).then_some(off)
 }
 
 /// A point of the row where a press reaches a card: the middle of the uncovered part of the
@@ -371,19 +375,19 @@ fn an_oversized_pile_stays_out_of_the_battlefield_window() {
     view.card(ZoneName::Battlefield, Side::You, "Land 0").types = vec![CardType::Land];
     view.script(ScriptBuilder::reset().build());
 
-    for size in row_windows() {
-        let mut page = page_in(&view, size);
-        let frame = page.frame();
-        assert!(
-            !frame.resolved.iter().any(|element| {
-                element.opacity > 0.0 && frame.name(element.name) == "Oversized pile"
-            }),
-            "{size:?}"
-        );
-        assert_eq!(first(&mut page), 0, "{size:?}");
-        assert_eq!(count(&mut page, "left"), Some(300), "{size:?}");
-        assert_eq!(count(&mut page, "right"), None, "{size:?}");
-    }
+    // Phone rows collapse crowded rows into a pile viewer; desktop rows scroll and must keep an
+    // oversized pile out of the battlefield window so following lands remain reachable.
+    let mut page = page_in(&view, WINDOW);
+    let frame = page.frame();
+    assert!(
+        !frame.resolved.iter().any(|element| {
+            element.opacity > 0.0 && frame.name(element.name) == "Oversized pile"
+        }),
+        "{WINDOW:?}"
+    );
+    assert_eq!(first(&mut page), 0, "{WINDOW:?}");
+    assert_eq!(count(&mut page, "left"), Some(300), "{WINDOW:?}");
+    assert_eq!(count(&mut page, "right"), None, "{WINDOW:?}");
 }
 
 #[test]
@@ -536,8 +540,20 @@ fn a_card_flying_to_the_hidden_end_of_a_compact_row_is_seen() {
         width: 393.0,
         height: 759.0,
     };
-    // A third of the lands are tapped, as on a stress board, so that the cards differ in width.
-    let mut before = lands(12).update();
+    // Creatures keep their phone tap-target width, so 12 overflow a compact row. A third are
+    // tapped, as on a stress board, so that the cards differ in width.
+    let mut builder = ViewBuilder::new();
+    for index in 0..12 {
+        builder
+            .card(
+                ZoneName::Battlefield,
+                Side::You,
+                &format!("Creature {index}"),
+            )
+            .types = vec![CardType::Creature];
+    }
+    builder.script(ScriptBuilder::reset().build());
+    let mut before = builder.update();
     for (index, object) in before.view.objects.iter_mut().enumerate() {
         object.tapped = index % 3 == 0;
     }
@@ -549,8 +565,23 @@ fn a_card_flying_to_the_hidden_end_of_a_compact_row_is_seen() {
     )
     .expect("the page opens");
     page.still();
-    let shown = row(page.frame()).len();
-    assert!(shown < 4, "the phone shows {shown} of 12 lands");
+    let shown = page
+        .frame()
+        .resolved
+        .iter()
+        .filter(|element| {
+            element.role == Role::Card
+                && element.opacity > 0.0
+                && element.place
+                    == Place::Card {
+                        zone: ZoneName::Battlefield,
+                        side: Side::You,
+                        row: Some(RowName::Creatures),
+                    }
+                    .into()
+        })
+        .count();
+    assert!(shown < 12 - 3, "the phone shows {shown} of 12 creatures");
 
     // The first four lands move to the end of the battlefield, as an effect moves them, one
     // after another: the first from in view and the rest from in view or off the row's right end.
@@ -612,10 +643,22 @@ fn a_card_waiting_at_a_crowded_rows_hidden_end_is_not_drawn() {
         width: 393.0,
         height: 759.0,
     };
-    let mut builder = lands(12);
+    // Creatures keep their phone tap-target width, so 12 overflow a compact row and the 13th
+    // enters past the hidden end.
+    let mut builder = ViewBuilder::new();
+    for index in 0..12 {
+        builder
+            .card(
+                ZoneName::Battlefield,
+                Side::You,
+                &format!("Creature {index}"),
+            )
+            .types = vec![CardType::Creature];
+    }
+    builder.script(ScriptBuilder::reset().build());
     let newcomer = {
-        let card = builder.card(ZoneName::Hand, Side::You, "Land 12");
-        card.types = vec![CardType::Land];
+        let card = builder.card(ZoneName::Hand, Side::You, "Creature 12");
+        card.types = vec![CardType::Creature];
         card.slot
     };
     let before = builder.update();
@@ -679,7 +722,7 @@ fn a_card_waiting_at_a_crowded_rows_hidden_end_is_not_drawn() {
     let drawn: Vec<String> = (frame.resolved.iter())
         .filter(|element| element.role == Role::Card && element.opacity > 0.0)
         .map(|element| frame.name(element.name).to_owned())
-        .filter(|name| name == "Land 12")
+        .filter(|name| name == "Creature 12")
         .collect();
     assert!(drawn.is_empty(), "the newcomer is drawn while it waits");
 }

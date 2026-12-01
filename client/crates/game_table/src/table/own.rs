@@ -517,17 +517,17 @@ impl<'b, 'f> Marks<'b, 'f> {
         self.builder.draw(self.band, draw);
     }
 
-    /// The wedge of an attacker or the crescent of a blocker on `edge`, `age` milliseconds
-    /// after its record first said it fights. A block changes the attacker's color without
-    /// replaying its entrance. Baseline draws the lightweight atlas sprites; Enhanced draws the
-    /// procedural plasma chevron or golden crescent shield in `Band::Glows` (for bloom) plus
-    /// looping ember sparks in `Band::Particles`.
+    /// The attacker wedge or blocker crescent on `edge`, `age` ms after fighting began.
+    /// Baseline draws atlas sprites; Enhanced draws procedural VFX and sparks.
     fn fight(&mut self, slot: usize, fighting: Fighting, edge: &Edge, age: f32, time_s: f32) {
         let fade = (age / self.own.fade_ms).clamp(0.0, 1.0);
         let turn = edge.axis.y.atan2(edge.axis.x) - PI / 2.0;
         if self.builder.tier() == Tier::Enhanced {
             self.fight_enhanced(slot, fighting, edge, (age, time_s, fade, turn));
             return;
+        }
+        if age < self.own.fade_ms {
+            self.builder.animate_ambient();
         }
         if let Fighting::Attacks { blocked } = fighting {
             let pop = (-age / self.own.wedge.pop_ms).exp();

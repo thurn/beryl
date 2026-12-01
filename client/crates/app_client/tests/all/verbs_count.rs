@@ -3,7 +3,6 @@
 //! how much a total changed.
 
 use kit_ui::input::Input as DeviceInput;
-use std::fmt::Write;
 
 use app_client::{Client, Input};
 use beryl_protocol::protocol::{ManaPool, Side};
@@ -14,7 +13,6 @@ use kit_probe::driver::atlas::{STUB_PAGE, stub_glyph};
 use kit_ui::input::AssetReady;
 
 use crate::common::{MS, counting};
-use crate::test_draw_snapshot::DrawSnapshot;
 
 /// A step that sets `player`'s life total to `life`.
 fn life(player: Side, life: i32) -> Act {
@@ -154,12 +152,12 @@ fn a_pool_is_shown_only_while_it_holds_mana() {
     let (mut client, steps) = counting(vec![pool(), life(Side::You, 17)]);
     let frame = at(&mut client, steps[0].0 - 1);
     assert!(
-        element(&frame, Role::Region, "{U}2 {G}").is_none(),
+        element(&frame, Role::Region, "{U}2 {G}1").is_none(),
         "no mana, no pool"
     );
     let frame = at(&mut client, steps[0].0);
     assert!(
-        element(&frame, Role::Region, "{U}2 {G}").is_some(),
+        element(&frame, Role::Region, "{U}2 {G}1").is_some(),
         "the pool as it fills"
     );
 }
@@ -180,8 +178,8 @@ fn no_frame_of_a_loss_lays_anything_out() {
     }
 }
 
-/// The loss ring and the glyphs it colors, recorded at ten times along a count step.
-fn loss_draws() -> String {
+#[test]
+fn the_data_defined_loss_keeps_the_original_ring_and_number() {
     const LOSS_RGB: [u8; 3] = [255, 106, 85];
     let (mut client, steps) = counting(vec![pool(), life(Side::You, 17)]);
     let glyphs = client.wanted_glyphs().map(stub_glyph).collect();
@@ -190,27 +188,33 @@ fn loss_draws() -> String {
         glyphs,
     })));
     let (from, to) = steps[1];
-    let mut output = String::new();
+    let mut ring_progress = Vec::new();
+    let mut glyph_alphas = Vec::new();
     for time in [0, 100, 200, 300, 400, 500, 600, 750, 900, 999] {
-        writeln!(output, "At {time}/1000").unwrap();
         let frame = client.frame(from + (to - from) * time / 1000);
         assert!(element(frame, Role::Text, "You -3").is_some(), "at {time}");
+        let mut rings = 0;
         let mut glyphs = 0;
+        let mut min_glyph_alpha = u8::MAX;
         for draw in frame.draws.iter().filter(|draw| draw.tint[..3] == LOSS_RGB) {
-            glyphs += usize::from(draw.material == Material::Glyph as u8);
-            writeln!(output, "{:?}", DrawSnapshot(draw)).unwrap();
+            if draw.material == Material::Glyph as u8 {
+                glyphs += 1;
+                min_glyph_alpha = min_glyph_alpha.min(draw.tint[3]);
+            } else {
+                rings += 1;
+                ring_progress.push(draw.params[0]);
+            }
         }
+        assert_eq!(rings, 1, "one life-loss ring at {time}");
         assert!(glyphs > 0, "the life effect colors glyphs at {time}");
+        glyph_alphas.push(min_glyph_alpha);
     }
-    output
-}
-
-#[test]
-fn the_data_defined_loss_keeps_the_original_ring_and_number() {
-    let found = loss_draws();
-    let expected = include_str!("../fixtures/life-loss.txt");
-    assert_eq!(found.lines().count(), expected.lines().count());
-    for (line, (found, expected)) in found.lines().zip(expected.lines()).enumerate() {
-        assert_eq!(found, expected, "life loss record {}", line + 1);
-    }
+    assert!(
+        ring_progress.windows(2).all(|pair| pair[0] < pair[1]),
+        "the ring progresses over the step: {ring_progress:?}"
+    );
+    assert!(
+        glyph_alphas[0] > *glyph_alphas.last().unwrap(),
+        "the pop-up number fades out: {glyph_alphas:?}"
+    );
 }

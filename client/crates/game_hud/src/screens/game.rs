@@ -52,6 +52,7 @@ pub fn game(
         .filter(|_| !opening::choosing_start(input) && !viewing);
     let shade = prompt.as_ref().and_then(|_| prompts::question_shade(input));
     let covers = !input.browser_hidden && input.prompt.is_some_and(prompts::covers_table);
+    let log_sheet_open = log.is_some() && layout.overlays.contains(&Piece::LogSheet);
     let overlays = overlays(input, log, result, views.viewer);
     let mut menu = Some(menu);
     let mut game = holder().name("game");
@@ -80,10 +81,9 @@ pub fn game(
             };
             furniture.extend(element);
         }
-        // A profile that shows the phase icon as a button of its own (`phase::corner`) has no
-        // stops on its table: the button shows them, and the step row's view is there only
-        // while they are open.
-        if layout.table.contains(&Piece::Phase) && !is_opening {
+        // A profile with `phase::corner` shows stops via this button in `log_area`; hide it while
+        // the log sheet occupies `log_area`.
+        if layout.table.contains(&Piece::Phase) && !is_opening && !log_sheet_open {
             let panel = views.steps.take();
             if let Some(button) = input
                 .view

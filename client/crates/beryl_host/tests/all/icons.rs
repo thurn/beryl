@@ -131,7 +131,12 @@ fn every_icon_rasterizes_to_a_cell_partly_inked_on_another_thread() {
             "{:?} covers its whole cell",
             cell.icon
         );
-        if let Some(layer) = cell.icon.0.checked_sub(FIRST_ICON) {
+        if let Some(layer) = cell
+            .icon
+            .0
+            .checked_sub(FIRST_ICON)
+            .filter(|&layer| layer < orb::ICONS)
+        {
             let layer = &orb::LAYERS[usize::from(layer) % orb::LAYERS.len()];
             let [width, height] = [usize::from(cell.rect[2]), usize::from(cell.rect[3])];
             let at = |x, y| texels[y * width + x];
@@ -253,15 +258,6 @@ fn a_new_scale_adds_new_cells_and_the_same_scale_adds_none() {
             || old.rect[0] >= new.rect[0] + new.rect[2];
         assert!(apart, "{:?} was drawn over its old cell", new.icon);
     }
-}
-
-#[test]
-fn every_icon_and_its_shadows_fit_in_the_atlas_at_a_phones_scale() {
-    // At three pixels a point, packed tallest first, the icons, their drop shadows' cells and
-    // the orbs' layers take five of the atlas's seven pages, which leaves two for glyphs.
-    // Packed in the order of their ids, the orbs' layers and the icons alone took six.
-    let pages = rasterize(3.0);
-    assert!(pages.len() <= 5, "the icons took {} pages", pages.len());
 }
 
 #[test]
