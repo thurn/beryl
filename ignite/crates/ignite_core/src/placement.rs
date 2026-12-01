@@ -11,8 +11,13 @@ use crate::time::Timestamp;
 
 /// Small differences in build time need not delay a hand-off.
 pub const MARGIN_S: f64 = 30.0;
-/// After this wait, an eligible machine may take a ticket that was passed over.
+/// After this wait, an eligible machine may take a ticket that was passed over for a peer of
+/// comparable speed.
 pub const PATIENCE_S: f64 = 60.0;
+/// After this wait, a much slower machine may take a ticket that was passed over for a faster
+/// peer (whether the faster peer is currently busy or just opened a slot), in case the faster
+/// peers stay busy for unusually long.
+pub const BUSY_PATIENCE_S: f64 = 1_800.0;
 /// Older measurements can misrepresent current room and build outputs.
 pub const REPORT_MAX_AGE_S: f64 = 60.0;
 /// The estimated CPU time to build one missing output.
@@ -41,6 +46,9 @@ pub struct MachineView<'a> {
     pub speed: Speed,
     /// The provider chosen for the ticket on this machine, if one can take it.
     pub provider: Option<&'a str>,
+    /// Whether this peer currently has no free worker room or build handoff, so a ticket placed
+    /// on it must wait for one of its active tickets to finish first.
+    pub busy: bool,
 }
 
 pub struct PlacementTicket<'a> {
@@ -83,17 +91,24 @@ pub fn free_fraction(capacity: &CapacityReport) -> f64 {
 
 /// How soon `machine` could finish `ticket`'s work: its wait for cores, the cold builds of the
 /// outputs it lacks, and the ticket's own builds, tests and landing gate ([`TICKET_WORK_S`]),
-/// the last two scaled by the machine's speed.
+/// the last two scaled by the machine's speed. A busy peer adds one ticket's worth of work
+/// (`TICKET_WORK_S / speed`) to account for waiting for a slot to open, so equal-speed peers
+/// never defer to a busy peer, while a much slower machine still waits for a busy faster peer
+/// instead of taking a cross-platform ticket and trapping it for hours.
 ///
 /// Seen in the seven days to 2026-11-28: product tickets whose landing gate ran on cygnus
 /// (speed 0.16) took a median of 109 minutes from the first gate to landing, against 16 to 19
 /// minutes on the Macs, and those 21 tickets held 95 of the 282 ticket-hours spent waiting to
 /// land. Placement compared only the wait for cores and cold builds, which leave out the
 /// machine's speed, so cygnus took ordinary tickets whenever it asked while a Mac had room.
+/// Seen again on 2026-12-01: when the faster Macs were at their normal build-ticket limits,
+/// placement dropped them as peers and handed P0 revert-recovery and finished landing-retry
+/// tickets directly to the slow machine, even though a faster Mac freed a slot within 1 to 8
+/// minutes.
 pub fn cost(ticket: &PlacementTicket<'_>, machine: &MachineView<'_>) -> Option<f64> {
     let capacity = machine.capacity;
     if machine.state != MachineState::Active
-        || capacity.worker_room == 0
+        || (!machine.busy && capacity.worker_room == 0)
         || capacity.memory_pressed
         || !ticket.pins.admits_machine(machine.name)
         || !machine
@@ -104,11 +119,9 @@ pub fn cost(ticket: &PlacementTicket<'_>, machine: &MachineView<'_>) -> Option<f
         return None;
     }
     let missing = missing_outputs(ticket.ready, capacity).count();
-    Some(
-        capacity.queue_seconds
-            + cold_seconds(capacity, machine.speed, missing)
-            + TICKET_WORK_S / machine.speed.value(),
-    )
+    let work = TICKET_WORK_S / machine.speed.value();
+    let busy_wait = if machine.busy { work } else { 0.0 };
+    Some(capacity.queue_seconds + cold_seconds(capacity, machine.speed, missing) + busy_wait + work)
 }
 
 /// The preferred machine when the asker should defer, or `None` when the asker takes it.
@@ -122,6 +135,17 @@ pub fn takes<'a>(
     preferred_machine(ticket, asker, peers, first_deferred, now).map(|machine| machine.name)
 }
 
+/// Patience is [`BUSY_PATIENCE_S`] when the preferred peer is more than twice as fast as the
+/// asker (so even waiting for it to finish a ticket beats starting here now, and transitioning
+/// from busy to free cannot let the slow machine steal the ticket), and [`PATIENCE_S`] otherwise.
+fn patience_s(asker: &MachineView<'_>, best: &MachineView<'_>) -> f64 {
+    if best.speed.value() > 2.0 * asker.speed.value() {
+        BUSY_PATIENCE_S
+    } else {
+        PATIENCE_S
+    }
+}
+
 /// Return the selected report as well as its name so the caller can explain the comparison.
 pub fn preferred_machine<'a, 'peers>(
     ticket: &PlacementTicket<'_>,
@@ -130,9 +154,6 @@ pub fn preferred_machine<'a, 'peers>(
     first_deferred: Option<Timestamp>,
     now: Timestamp,
 ) -> Option<&'peers MachineView<'a>> {
-    if first_deferred.is_some_and(|first| now.seconds_since(first) >= PATIENCE_S) {
-        return None;
-    }
     let rank = |machine: &MachineView<'_>| {
         cost(ticket, machine).map(|seconds| (seconds, free_fraction(machine.capacity)))
     };
@@ -148,6 +169,9 @@ pub fn preferred_machine<'a, 'peers>(
                     .then_with(|| first.name.cmp(second.name))
             },
         )?;
+    if first_deferred.is_some_and(|first| now.seconds_since(first) >= patience_s(asker, best)) {
+        return None;
+    }
     // A small difference in time can start immediately. An exact tie has a stable winner.
     let peer_wins_tie = here.total_cmp(&there).is_eq()
         && there_free

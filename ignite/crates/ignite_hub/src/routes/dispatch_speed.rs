@@ -27,11 +27,17 @@ use ignite_store::hub::{capacity, fleet, machine_speeds, placement_deferrals, ti
 use super::mix as dispatch_mix;
 use super::queue::held;
 
-/// A machine other than the asker that has room for a worker now.
+/// Seconds a much slower machine waits for a busy faster machine to open a slot for a ticket
+/// that holds `master` back, matching `searcher::PATIENCE_S`.
+const MASTER_BUSY_PATIENCE_S: f64 = 600.0;
+
+/// A machine other than the asker that can take a ticket holding `master` back (now, or once one
+/// of its active tickets finishes).
 struct Peer {
     name: String,
     os: Os,
     families: Vec<String>,
+    has_room: bool,
     build_slot_free: bool,
 }
 
@@ -98,7 +104,7 @@ impl Fastest {
                 report
                     .worker_room
                     .saturating_sub(dispatch_mix::pending(conn, &machine.id, now)?);
-            if room == 0 || report.memory_pressed {
+            if report.memory_pressed {
                 continue;
             }
             let (os, families) =
@@ -107,6 +113,7 @@ impl Fastest {
                 name: machine.name,
                 os,
                 families,
+                has_room: room > 0,
                 build_slot_free: report.build_space.is_some_and(|space| space.free > 0),
             });
         }
@@ -152,9 +159,12 @@ impl Fastest {
             return Ok(None);
         }
         let speed = |name: &str| machine_speeds::of(&self.speeds, name);
+        let asker_speed = speed(&self.asker);
+        let peer_free =
+            |peer: &Peer| peer.has_room && (peer.build_slot_free || !ticket.needs_build_slot);
         let mut candidates = vec![Candidate {
             name: &self.asker,
-            speed: speed(&self.asker),
+            speed: asker_speed,
         }];
         candidates.extend(
             self.peers
@@ -162,7 +172,8 @@ impl Fastest {
                 .filter(|peer| {
                     ticket.pins.admits_machine(&peer.name)
                         && ticket.platform_fits(peer.os, &peer.families)
-                        && (peer.build_slot_free || !ticket.needs_build_slot)
+                        && (peer_free(peer)
+                            || speed(&peer.name).value() > 2.0 * asker_speed.value())
                 })
                 .map(|peer| Candidate {
                     name: &peer.name,
@@ -176,8 +187,18 @@ impl Fastest {
         if best.name.eq_ignore_ascii_case(&self.asker) {
             return Ok(None);
         }
+        let best_busy = self
+            .peers
+            .iter()
+            .find(|peer| peer.name == best.name)
+            .is_some_and(|peer| !peer_free(peer));
+        let patience = if best_busy {
+            MASTER_BUSY_PATIENCE_S
+        } else {
+            PATIENCE_S
+        };
         let first = placement_deferrals::first(conn, &ticket.id)?;
-        if first.is_some_and(|first| now.seconds_since(first) >= PATIENCE_S) {
+        if first.is_some_and(|first| now.seconds_since(first) >= patience) {
             return Ok(None);
         }
         if first.is_none() {

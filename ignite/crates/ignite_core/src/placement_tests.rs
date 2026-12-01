@@ -41,6 +41,7 @@ fn machine<'a>(name: &'a str, capacity: &'a CapacityReport) -> MachineView<'a> {
         capacity,
         speed: Speed::ONE,
         provider: Some("codex"),
+        busy: false,
     }
 }
 
@@ -235,4 +236,83 @@ fn a_slow_machine_leaves_a_ticket_to_a_faster_peer_with_room() {
         ),
         None
     );
+}
+
+#[test]
+fn a_slow_machine_waits_for_a_busy_faster_peer_while_near_equal_peers_do_not() {
+    let ready = ready();
+    let ticket = ticket(&ready);
+    let free = CapacityReport {
+        worker_room: 1,
+        free_cores: 4.0,
+        admit_cores: 4.0,
+        ..CapacityReport::default()
+    };
+    let busy_report = CapacityReport {
+        worker_room: 0,
+        ..free.clone()
+    };
+    let pressed_report = CapacityReport {
+        memory_pressed: true,
+        ..busy_report.clone()
+    };
+    let busy_jarvis = [MachineView {
+        busy: true,
+        ..machine("jarvis", &busy_report)
+    }];
+    let pressed_jarvis = [MachineView {
+        busy: true,
+        ..machine("jarvis", &pressed_report)
+    }];
+    let cygnus = MachineView {
+        speed: Speed::try_from(0.13).unwrap(),
+        ..machine("cygnus", &free)
+    };
+    let multivac = MachineView {
+        speed: Speed::try_from(0.79).unwrap(),
+        ..machine("multivac", &free)
+    };
+    let first = Timestamp::EPOCH;
+    // Waiting for busy jarvis (1300 s) still beats starting on cygnus (5000 s).
+    assert_eq!(
+        takes(&ticket, &cygnus, &busy_jarvis, None, first),
+        Some("jarvis")
+    );
+    assert_eq!(
+        takes(
+            &ticket,
+            &cygnus,
+            &busy_jarvis,
+            Some(first),
+            first.plus_seconds(BUSY_PATIENCE_S - 1.0)
+        ),
+        Some("jarvis")
+    );
+    // Once jarvis frees up after > 60 s, cygnus still defers rather than stealing it.
+    let free_jarvis = [machine("jarvis", &free)];
+    assert_eq!(
+        takes(
+            &ticket,
+            &cygnus,
+            &free_jarvis,
+            Some(first),
+            first.plus_seconds(300.0)
+        ),
+        Some("jarvis")
+    );
+    // Patience still expires after BUSY_PATIENCE_S so nothing starves forever.
+    assert_eq!(
+        takes(
+            &ticket,
+            &cygnus,
+            &busy_jarvis,
+            Some(first),
+            first.plus_seconds(BUSY_PATIENCE_S)
+        ),
+        None
+    );
+    // Near-equal multivac (823 s) does not wait for busy jarvis (1300 s).
+    assert_eq!(takes(&ticket, &multivac, &busy_jarvis, None, first), None);
+    // A memory-pressed busy peer never defers the asker.
+    assert_eq!(takes(&ticket, &cygnus, &pressed_jarvis, None, first), None);
 }

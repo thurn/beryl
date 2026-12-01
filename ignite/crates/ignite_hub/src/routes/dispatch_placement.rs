@@ -98,7 +98,7 @@ impl<'a> Placement<'a> {
                 report
                     .worker_room
                     .saturating_sub(dispatch_mix::pending(conn, &machine.id, now)?);
-            if report.worker_room == 0 || report.memory_pressed {
+            if report.memory_pressed {
                 continue;
             }
             let (os, families) =
@@ -144,6 +144,7 @@ impl<'a> Placement<'a> {
             capacity,
             speed: self.speed,
             provider,
+            busy: false,
         };
         let ticket = PlacementTicket {
             ready,
@@ -164,7 +165,8 @@ impl<'a> Placement<'a> {
                 return Ok(None);
             };
             let name = best.name;
-            if !ready.needs_build_slot
+            if best.busy
+                || !ready.needs_build_slot
                 || self
                     .peers
                     .iter()
@@ -175,7 +177,12 @@ impl<'a> Placement<'a> {
             {
                 break best;
             }
-            peers.retain(|peer| peer.name != name);
+            // The peer has no free build handoff right now once live claims and reservations are
+            // counted. Re-rank it as busy rather than dropping it, so a much slower machine still
+            // waits for it to finish a ticket instead of taking the work itself.
+            if let Some(view) = peers.iter_mut().find(|peer| peer.name == name) {
+                view.busy = true;
+            }
         };
         if first.is_none() {
             placement_deferrals::record(conn, &ready.id, now)?;
@@ -255,14 +262,12 @@ impl Peer {
     }
 
     fn view(&self, ticket: &ReadyTicket) -> Option<MachineView<'_>> {
-        if self
-            .capacity
-            .build_space
-            .is_none_or(|space| space.free == 0)
-            && ticket.needs_build_slot
-        {
-            return None;
-        }
+        let busy = self.capacity.worker_room == 0
+            || (ticket.needs_build_slot
+                && self
+                    .capacity
+                    .build_space
+                    .is_none_or(|space| space.free == 0));
         let tier = dispatch::label(&ticket.labels, "tier:");
         let provider = mix::choose(
             &self.loads,
@@ -279,6 +284,7 @@ impl Peer {
             capacity: &self.capacity,
             speed: self.speed,
             provider: Some(provider),
+            busy,
         })
     }
 }

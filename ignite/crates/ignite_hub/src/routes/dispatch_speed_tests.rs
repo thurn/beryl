@@ -143,3 +143,83 @@ fn a_slow_machine_leaves_an_ordinary_ticket_to_a_faster_one_with_room() {
     );
     assert_eq!(reply["ticket"], id.as_str(), "{reply}");
 }
+
+#[test]
+fn a_slow_machine_defers_to_a_busy_faster_machine_until_it_opens_a_slot() {
+    let mut conn = fleet(["1.0", "0.79", "0.13"], start());
+    let mut busy = capacity(true);
+    busy.build_space.as_mut().unwrap().free = 0;
+    record(&conn, "m-1", &busy, at(1.0));
+    record(&conn, "m-2", &busy, at(1.0));
+    let id = file(&mut conn, &[("change the engine", &[], &[])]).remove(0);
+    conn.execute(
+        "UPDATE tickets SET body = 'Edit `engine/src/main.rs`' WHERE id = ?1",
+        [id.as_str()],
+    )
+    .unwrap();
+    let mut cygnus = request("m-3", &capacity(true), 0);
+    cygnus["os"] = json!("windows");
+    let (status, reply) = post(&mut conn, "/next", &cygnus, at(1.0));
+    assert_eq!(status, 200, "{reply}");
+    assert_eq!(
+        reply["nothing"],
+        format!(
+            "{id} is better placed on jarvis: even busy its estimate is 1300 s and ours is 5000 s (speed 1.00, here 0.13)"
+        )
+    );
+    // Still defers past the 60 s free-peer patience while jarvis finishes its active build.
+    record(&conn, "m-1", &busy, at(120.0));
+    record(&conn, "m-2", &busy, at(120.0));
+    let (_, reply) = post(&mut conn, "/next", &cygnus, at(120.0));
+    assert!(reply["nothing"].is_string(), "{reply}");
+    // Once jarvis has a free slot, it claims the ticket.
+    let (_, reply) = post(
+        &mut conn,
+        "/next",
+        &request("m-1", &capacity(true), 0),
+        at(121.0),
+    );
+    assert_eq!(reply["ticket"], id.as_str(), "{reply}");
+}
+
+#[test]
+fn a_windows_ticket_still_starts_on_a_slow_windows_machine_when_faster_macs_are_busy() {
+    let mut conn = fleet(["1.0", "0.79", "0.13"], start());
+    let mut busy = capacity(true);
+    busy.build_space.as_mut().unwrap().free = 0;
+    record(&conn, "m-1", &busy, at(1.0));
+    record(&conn, "m-2", &busy, at(1.0));
+    let id = file(&mut conn, &[("fix windows build", &[], &[])]).remove(0);
+    conn.execute(
+        "UPDATE tickets SET needs_os = 'windows' WHERE id = ?1",
+        [id.as_str()],
+    )
+    .unwrap();
+    let mut cygnus = request("m-3", &capacity(true), 0);
+    cygnus["os"] = json!("windows");
+    let (status, reply) = post(&mut conn, "/next", &cygnus, at(1.0));
+    assert_eq!(status, 200, "{reply}");
+    assert_eq!(reply["ticket"], id.as_str(), "{reply}");
+}
+
+#[test]
+fn a_slow_machine_defers_a_master_blocker_to_a_busy_much_faster_peer() {
+    let mut conn = fleet(["1.0", "0.79", "0.13"], start());
+    let mut busy = capacity(true);
+    busy.worker_room = 0;
+    record(&conn, "m-1", &busy, at(1.0));
+    record(&conn, "m-2", &busy, at(1.0));
+    let id = regression(&mut conn, r#"["regression"]"#);
+    let mut cygnus = request("m-3", &capacity(true), 0);
+    cygnus["os"] = json!("windows");
+    let (_, reply) = post(&mut conn, "/next", &cygnus, at(1.0));
+    assert!(reply["nothing"].is_string(), "{reply}");
+    // Near-equal multivac does not wait for busy jarvis.
+    let (_, reply) = post(
+        &mut conn,
+        "/next",
+        &request("m-2", &capacity(true), 0),
+        at(2.0),
+    );
+    assert_eq!(reply["ticket"], id.as_str(), "{reply}");
+}

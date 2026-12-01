@@ -21,10 +21,17 @@ pub fn why_placement(
         let here = placement::cost(ticket, asker).expect("the asker can take the ticket");
         let there = placement::cost(ticket, better).expect("the peer can take the ticket");
         if !here.total_cmp(&there).is_eq() && better.speed != asker.speed {
-            format!(
-                "its estimate is {there:.0} s and ours is {here:.0} s (speed {}, here {})",
-                better.speed, asker.speed
-            )
+            if better.busy {
+                format!(
+                    "even busy its estimate is {there:.0} s and ours is {here:.0} s (speed {}, here {})",
+                    better.speed, asker.speed
+                )
+            } else {
+                format!(
+                    "its estimate is {there:.0} s and ours is {here:.0} s (speed {}, here {})",
+                    better.speed, asker.speed
+                )
+            }
         } else if !here.total_cmp(&there).is_eq() {
             format!("its estimate is {there:.0} s and ours is {here:.0} s")
         } else if placement::free_fraction(better.capacity)
