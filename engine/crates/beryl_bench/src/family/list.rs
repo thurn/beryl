@@ -66,6 +66,30 @@ pub const FAMILIES: &[Family] = &[
             (2, names::FOREST, names::PLAINS),
         ],
     },
+    // Swamps let the deck cast the black library searches.
+    Family {
+        name: "library-moves",
+        board_groups: &[],
+        swaps: &[
+            (1, names::PONDER, names::STOCK_UP),
+            (1, names::VAMPIRIC_TUTOR, names::COUNTERSPELL),
+            (1, names::MISHRAS_BAUBLE, names::CURRENCY_CONVERTER),
+            (1, names::POLLUTED_DELTA, names::SEACHROME_COAST),
+            (2, names::SWAMP, names::PLAINS),
+        ],
+    },
+    // Mountains let Channeler cast alongside the surveil lands.
+    Family {
+        name: "surveil",
+        board_groups: &[],
+        swaps: &[
+            (1, names::UNDERCITY_SEWERS, names::SEACHROME_COAST),
+            (1, names::HEDGE_MAZE, names::FLOODFARM_VERGE),
+            (1, names::DRAGONS_RAGE_CHANNELER, names::TRINKET_MAGE),
+            (1, names::DRAGONS_RAGE_CHANNELER, names::SNAPCASTER_MAGE),
+            (2, names::MOUNTAIN, names::PLAINS),
+        ],
+    },
     // Multiple artifacts give the Ironworks sacrifices and the Signet a mana source.
     Family {
         name: "priced-mana",

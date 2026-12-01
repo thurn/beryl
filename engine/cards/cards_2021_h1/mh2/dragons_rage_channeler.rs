@@ -45,6 +45,47 @@ pub mod scenarios {
     const FOUR_TYPES: &[&str] = &[Prop::Sorcery, Prop::Instant, Prop::Vanilla, Card::Plains];
 
     pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Tormod's Crypt removes delirium before blockers")
+            .interaction(&[Card::TormodsCrypt])
+            .battlefield(P0, &[CHANNELER])
+            .battlefield(P1, &[Card::TormodsCrypt, Prop::Flier])
+            .graveyard(P0, FOUR_TYPES)
+            .actions(&[
+                ME.pt(CHANNELER, 3, 3),
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                THEM.passes(),
+                THEM.activates(Card::TormodsCrypt, 0),
+                THEM.targets_player(ME),
+                ME.pt(CHANNELER, 1, 1),
+            ]),
+        Scenario::new("Channeler need not pay Propaganda to attack")
+            .interaction(&[Card::Propaganda])
+            .battlefield(P0, &[CHANNELER, Card::Island, Card::Island])
+            .battlefield(P1, &[Card::Propaganda])
+            .graveyard(P0, FOUR_TYPES)
+            .actions(&[
+                ME.pt(CHANNELER, 3, 3),
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.done_attacking(),
+                advance_to(1, TurnStep::PostcombatMain),
+                ME.tapped(Card::Island, 0),
+                THEM.life(20),
+            ]),
+        Scenario::new("Rest in Peace exiles the card surveilled by Channeler")
+            .interaction(&[Card::RestInPeace])
+            .battlefield(P0, &[CHANNELER, Card::Plains])
+            .battlefield(P1, &[Card::RestInPeace])
+            .hand(P0, &[Prop::Equipment, Card::Plains])
+            .library(P0, &[Card::Mountain, Card::Plains])
+            .actions(&[
+                ME.casts(Prop::Equipment),
+                Resolve,
+                ME.picks_up_to(Card::Mountain),
+                ME.has(Zone::Exile, Card::Mountain, 1),
+                ME.has(Zone::Graveyard, Card::Mountain, 0),
+            ]),
         Scenario::new("Surveilling a fourth card type turns on delirium")
             .battlefield(P0, &[CHANNELER, Card::Plains])
             .hand(P0, &[Prop::Equipment, Card::Plains])

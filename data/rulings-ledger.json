@@ -1146,6 +1146,18 @@
       ]
     }
   ],
+  "Dragon's Rage Channeler": [
+    {
+      "published_at": "2021-06-18",
+      "hash": "b5f44ed04217",
+      "scenario": ["Losing delirium makes marked damage lethal"]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "aa06ef2f930e",
+      "covered": "Amount::CardTypesAmong"
+    }
+  ],
   "Dress Down": [
     {
       "published_at": "2021-06-18",
@@ -1678,6 +1690,7 @@
       ]
     }
   ],
+  "Hedge Maze": [],
   "Helm of Awakening": [
     {
       "published_at": "2004-10-04",
@@ -2607,6 +2620,7 @@
       ]
     }
   ],
+  "Mishra's Bauble": [],
   "Mister Immortal": [],
   "Mogg Flunkies": [
     {
@@ -3207,6 +3221,14 @@
         "Pithing Needle can name a card with only a triggered ability",
         "Pithing Needle leaves Thalia's spell tax in effect"
       ]
+    }
+  ],
+  "Polluted Delta": [],
+  "Ponder": [
+    {
+      "published_at": "2021-03-19",
+      "hash": "e3b82473330b",
+      "covered": "Effect::Shuffle"
     }
   ],
   "Possibility Storm": [
@@ -4389,6 +4411,7 @@
       "covered": "Modification::SwitchPt"
     }
   ],
+  "Undercity Sewers": [],
   "Underworld Breach": [
     {
       "published_at": "2020-01-24",
@@ -4646,6 +4669,13 @@
       "published_at": "2021-03-19",
       "hash": "2c10f7679303",
       "covered": "TargetSpec::permanent"
+    }
+  ],
+  "Vampiric Tutor": [
+    {
+      "published_at": "2016-06-08",
+      "hash": "25d85e1e5b9f",
+      "untestable": "A scenario cannot observe an intermediate reveal during the single search and shuffle action."
     }
   ],
   "Venerated Loxodon": [

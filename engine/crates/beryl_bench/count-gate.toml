@@ -48,6 +48,12 @@ ratio = 1.25
 [family.mana-choices]
 ratio = 1.25
 
+[family.library-moves]
+ratio = 1.25
+
+[family.surveil]
+ratio = 1.25
+
 [family.priced-mana]
 ratio = 1.25
 
@@ -175,6 +181,8 @@ hand-attack = 1.25
 mana-choices = 1.25
 reveals = 1.25
 modes = 1.25
+library-moves = 1.25
+surveil = 1.25
 
 # Jarvis. Two runs at this revision measured 343,230,758 instructions.
 [profile.m-cf83bfb6]
@@ -225,6 +233,8 @@ hand-attack = 1.25
 mana-choices = 1.25
 reveals = 1.25
 modes = 1.25
+library-moves = 1.25
+surveil = 1.25
 
 [family.evoke]
 ratio = 1.25

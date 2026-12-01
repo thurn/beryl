@@ -272,6 +272,18 @@ fn mana_changes() {
 
 #[test]
 #[ignore = "random games of one family: `just fuzz` plays them"]
+fn library_moves() {
+    family("library-moves");
+}
+
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
+fn surveil() {
+    family("surveil");
+}
+
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
 fn swarm() {
     family("swarm");
 }

@@ -229,6 +229,37 @@ pub mod decks {
             ],
         ),
         (
+            "library-moves",
+            &[
+                names::PONDER,
+                names::VAMPIRIC_TUTOR,
+                names::MISHRAS_BAUBLE,
+                names::POLLUTED_DELTA,
+                names::DEMONIC_TUTOR,
+                names::SYLVAN_SCRYING,
+                names::NOTION_THIEF,
+                names::PREDICT,
+                names::BLOOD_MOON,
+                names::LIGHTNING_BOLT,
+                names::STIFLE,
+                names::PITHING_NEEDLE,
+                names::JACE_THE_MIND_SCULPTOR,
+            ],
+        ),
+        (
+            "surveil",
+            &[
+                names::UNDERCITY_SEWERS,
+                names::HEDGE_MAZE,
+                names::DRAGONS_RAGE_CHANNELER,
+                names::TARMOGOYF,
+                names::REST_IN_PEACE,
+                names::PROPAGANDA,
+                names::TORMODS_CRYPT,
+                names::FIRE_ICE,
+            ],
+        ),
+        (
             "priced-mana",
             &[
                 names::KRARK_CLAN_IRONWORKS,
