@@ -28,12 +28,9 @@ pub(super) fn tabs(prompt: &PromptView, input: &HudIn<'_>) -> Option<Element> {
     let compact = input.profile.data().size_class == SizeClass::Compact;
     let floating = input.profile.data().hud.floating_prompt;
     let gap = space::S;
-    let height = input
-        .profile
-        .data()
-        .checks
-        .target_points
-        .max(size::BUTTON_HEIGHT);
+    // Phones use the 40-point touch target, as "View Battlefield" does, so landscape tabs clear the fan.
+    let target = input.profile.data().checks.target_points;
+    let height = target.max(if compact { 0.0 } else { size::BUTTON_HEIGHT });
     let width = if compact {
         (slot.width - gap) / 2.0
     } else {

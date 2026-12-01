@@ -68,7 +68,7 @@
   "cap_lines": 12000,
   "cap_allowances": {
     "game_hud": {
-      "lines": 14260,
+      "lines": 14257,
       "reason": "The desktop dock layout, mana wheel geometry and card chooser widgets live in kit_ui. The graveyard tabs, mana wheel and surveil controls share HudIn, prompt action routing and profile placement. Counted conditions use the card inspector's layout, and player counters and protection share the life display and inspector. The HUD places the companion line and builds its inspector and payment action from the current view, decision and layout profile. The paw artwork lives in game_art."
     },
     "game_play": {
