@@ -36,6 +36,7 @@ enum Recipe {
     PlayLand(Seat, Filter),
     Draw(Seat),
     DrawFromShortLibrary(Seat),
+    DrawWithSmallHand(Seat, u8),
     Discard(Seat, Filter),
     GainLife(Seat),
     LoseLife(Seat, u8),
@@ -305,6 +306,17 @@ fn recipes(def: &'static CardDef, place: Place) -> Vec<Recipe> {
                             .map(Recipe::DrawFromShortLibrary),
                     );
                 }
+                if let (Some(condition), Replaced::Draw(whose, _) | Replaced::DrawOfAny(whose)) =
+                    (ability.condition(), replaced.replaces)
+                    && let Some(count) = small_hand(condition)
+                {
+                    recipes.extend(
+                        players(whose)
+                            .iter()
+                            .copied()
+                            .map(|player| Recipe::DrawWithSmallHand(player, count)),
+                    );
+                }
             }
         }
         if let Some(recipe) = casting_permission(ability, place, face.abilities) {
@@ -334,9 +346,9 @@ fn recipes(def: &'static CardDef, place: Place) -> Vec<Recipe> {
 fn rule_and_layer_recipes(ability: &Ability, place: Place, recipes: &mut Vec<Recipe>) {
     if let Some(rule) = ability.rule() {
         match rule.what {
-            // Either rule is checked during declarations. The multi-block rule is
+            // Blocking rules need an attacker. A rule allowing multiple blocks is
             // checked after the first block, even with no other attacker to block.
-            Governed::Block(_) | Governed::BlockAnyNumber(_) => {
+            Governed::Block(_) | Governed::BlockAnyNumber(_) | Governed::BlocksOnly { .. } => {
                 recipes.push(Recipe::Attack(P1));
             }
             Governed::Attack {
@@ -387,6 +399,26 @@ fn rule_and_layer_recipes(ability: &Ability, place: Place, recipes: &mut Vec<Rec
                 .chain(ability.layer().and_then(|layer| layer.condition.as_ref()))
                 .filter_map(graveyard_types_recipe),
         );
+    }
+}
+
+fn small_hand(condition: &Condition) -> Option<u8> {
+    let Condition::Compare(
+        Amount::Count(Objects::InZoneOf {
+            zone: Zone::Hand,
+            players: Players::You,
+            filter: Filter::Any,
+        }),
+        comparison,
+        Amount::Fixed(count),
+    ) = *condition
+    else {
+        return None;
+    };
+    match comparison {
+        Comparison::AtMost => Some(count),
+        Comparison::LessThan => count.checked_sub(1),
+        _ => None,
     }
 }
 

@@ -154,7 +154,11 @@ fn sides(filter: Filter) -> impl Iterator<Item = Seat> {
         .filter(move |seat| control_only || ownership[seat.index()] != Some(false))
 }
 
-fn matches(filter: Filter, seat: Seat, printed: &impl Fn(Filter) -> Option<bool>) -> Option<bool> {
+pub(super) fn matches(
+    filter: Filter,
+    seat: Seat,
+    printed: &impl Fn(Filter) -> Option<bool>,
+) -> Option<bool> {
     match filter {
         Filter::All(parts) => combine(parts, seat, printed, false),
         Filter::AnyOf(parts) => combine(parts, seat, printed, true),

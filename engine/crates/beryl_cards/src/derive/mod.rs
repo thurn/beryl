@@ -40,7 +40,7 @@ mod recipe;
 mod witness;
 
 use play::{Answers, Walk, openings, walk};
-use position::{Place, early, preamble, start, with_filter_partners};
+use position::{Place, early, preamble, start, with_filter_partners, with_graveyard_payment};
 use witness::{Witness, witnesses};
 
 /// What every generated scenario's name starts with, which the oracles' report marks them by.
@@ -202,13 +202,21 @@ pub(super) fn for_card_with(cards: &'static CardTable, def: &'static CardDef) ->
     }
     for place in Place::of(def) {
         let base = start(def, place, None);
-        let Some(start) = with_filter_partners(def, place, &base) else {
-            continue;
-        };
-        let mut seen = BTreeSet::new();
-        for (label, stimuli) in openings(cards, def, place, &start, &[], &preamble(def, place)) {
-            let label = format!("{label} {} with filter partners", place.words());
-            generator.opening(place, &start, &[], &label, &stimuli, &mut seen);
+        let payment = with_graveyard_payment(def, place, &base);
+        let filtered = with_filter_partners(def, place, payment.as_ref().unwrap_or(&base));
+        for (start, detail) in [
+            (payment, "graveyard payment"),
+            (filtered, "filter partners"),
+        ] {
+            if let Some(start) = start {
+                let mut seen = BTreeSet::new();
+                for (label, stimuli) in
+                    openings(cards, def, place, &start, &[], &preamble(def, place))
+                {
+                    let label = format!("{label} {} with {detail}", place.words());
+                    generator.opening(place, &start, &[], &label, &stimuli, &mut seen);
+                }
+            }
         }
     }
     generated

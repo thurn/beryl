@@ -398,9 +398,19 @@ pub(super) fn open_recipe(def: &'static CardDef, place: Place, recipe: Recipe) -
                 .push(Stimulus::Try(Action::PlayLand { player, card: land }));
             out
         }
-        Recipe::Draw(player) | Recipe::DrawFromShortLibrary(player) => {
+        Recipe::Draw(player)
+        | Recipe::DrawFromShortLibrary(player)
+        | Recipe::DrawWithSmallHand(player, _) => {
             let mut out = new("draw outside the draw step");
             out.own_turn(player);
+            if let Recipe::DrawWithSmallHand(_, count) = recipe {
+                let hand = &mut out.start.setup.players[P0.index()].hand;
+                if hand.len() <= usize::from(count) {
+                    return None;
+                }
+                *hand = &hand[..usize::from(count)];
+                out.label.push_str(" with a small hand");
+            }
             if matches!(recipe, Recipe::DrawFromShortLibrary(_)) {
                 out.start.setup.players[player.index()].library = &[names::ISLAND];
                 out.cast(def, player, names::THIRST_FOR_DISCOVERY);

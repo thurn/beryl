@@ -3,7 +3,7 @@
 
 use std::cell::Cell;
 
-use beryl_card::{Amount, CastingOption, LibraryOrder, LibraryRest};
+use beryl_card::{Amount, CastingOption, CostAction, CostPart, LibraryOrder, LibraryRest, Measure};
 use beryl_engine::card::{
     Ability, AbilityKind, Behavior, CardDef, Cost, Effect, Face, FaceIx, ManaColor, Players,
     Rewrite, Supertypes, TriggerEvent, Types,
@@ -382,6 +382,102 @@ pub(super) fn with_filter_partners(
     Some(scenario)
 }
 
+/// Keep the ordinary position and also try one with enough cards for fixed exile costs.
+/// Distinct names let the runner identify a payment even when it has to ask which card to exile.
+pub(super) fn with_graveyard_payment(
+    def: &CardDef,
+    place: Place,
+    start: &Scenario,
+) -> Option<Scenario> {
+    let costs: Vec<_> = match place {
+        Place::Hand => def.faces.iter().map(|face| face.additional_cost).collect(),
+        Place::Graveyard => def
+            .faces
+            .iter()
+            .flat_map(|face| face.casting)
+            .filter_map(|option| match option {
+                CastingOption::Escape { parts, .. } => Some(*parts),
+                _ => None,
+            })
+            .collect(),
+        Place::Battlefield(face) => def
+            .face(face)
+            .abilities
+            .iter()
+            .filter(|ability| ability.zones().contains(Zone::Battlefield))
+            .map(|ability| ability.cost().parts())
+            .collect(),
+        Place::Exile | Place::Mana(..) => return None,
+    };
+    let setup = start.setup.players[P0.index()];
+    let mut graveyard = setup.graveyard.to_vec();
+    for parts in costs {
+        // Cards spent on one part cannot pay a later part of the same cost.
+        let mut available = graveyard.clone();
+        for part in parts {
+            let CostPart::Chosen(CostAction::Exile, chosen) = part else {
+                continue;
+            };
+            let Measure::Count(mut needed) = chosen.measure else {
+                continue;
+            };
+            if chosen.zone != Zone::Graveyard {
+                continue;
+            }
+            let eligible = |name: &str| {
+                name != def.name
+                    && crate::CARDS.get(name).is_some_and(|card| {
+                        partners::matches(chosen.filter, P0, &|filter| {
+                            printed(
+                                filter,
+                                Permanent::new(card.name),
+                                card.front(),
+                                Zone::Graveyard,
+                            )
+                        }) == Some(true)
+                    })
+            };
+            available.retain(|name| {
+                if needed > 0 && eligible(name) {
+                    needed -= 1;
+                    false
+                } else {
+                    true
+                }
+            });
+            let candidates = props::ALL
+                .iter()
+                .map(|prop| prop.card)
+                .chain(LANDS.iter().copied())
+                .chain(crate::CARDS.cards().iter().map(|card| card.name));
+            let mut added = 0;
+            for name in candidates {
+                if added == needed {
+                    break;
+                }
+                if !graveyard.contains(&name) && eligible(name) {
+                    graveyard.push(name);
+                    added += 1;
+                }
+            }
+        }
+    }
+    let added = &graveyard[setup.graveyard.len()..];
+    if added.is_empty() {
+        return None;
+    }
+    let interactions = interaction_cards(
+        start
+            .interaction
+            .iter()
+            .copied()
+            .chain(added.iter().copied()),
+    );
+    let mut scenario = (*start).interaction(leak(interactions));
+    scenario.setup.players[P0.index()].graveyard = leak(graveyard);
+    Some(scenario)
+}
+
 /// Name added cards outside the props and the basic lands as explicit interactions.
 fn interaction_cards(cards: impl Iterator<Item = &'static str>) -> Vec<&'static str> {
     let mut cards: Vec<_> = cards
@@ -406,8 +502,17 @@ fn red_and_green(def: &'static CardDef, place: Place) -> Vec<&'static str> {
         _ => &[],
     };
     let most = |color: ManaColor| {
+        let escape =
+            def.faces
+                .iter()
+                .flat_map(|face| face.casting)
+                .filter_map(|option| match option {
+                    CastingOption::Escape { cost, .. } if place == Place::Graveyard => Some(*cost),
+                    _ => None,
+                });
         (def.faces.iter())
             .map(|face| face.cost)
+            .chain(escape)
             .chain(
                 abilities
                     .iter()
