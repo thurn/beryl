@@ -2,6 +2,7 @@
 
 pub mod banding;
 pub mod deathtouch;
+pub mod devoid;
 pub mod evasion;
 pub mod flashback;
 pub mod indestructible;

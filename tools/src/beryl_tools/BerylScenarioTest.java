@@ -36,6 +36,7 @@ import mage.abilities.keyword.ConvokeAbility;
 import mage.abilities.keyword.BandingAbility;
 import mage.abilities.keyword.DoubleStrikeAbility;
 import mage.abilities.keyword.DelveAbility;
+import mage.abilities.keyword.DevoidAbility;
 import mage.abilities.keyword.FirstStrikeAbility;
 import mage.abilities.keyword.FlashAbility;
 import mage.abilities.keyword.FlyingAbility;
@@ -341,12 +342,13 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
                 if (target.possibleTargets(target.getAffectedAbilityControllerId(getId()), source, game, cards).isEmpty()) {
                     return false;
                 }
-                // An activated ability may search for a card with a stated quality and find
-                // none (CR 701.23b), even when XMage's search target has a minimum of one.
-                if (source != null && source.getAbilityType() == AbilityType.ACTIVATED_NONMANA
-                        && !getTargets().isEmpty() && getTargets().get(0).equals(TARGET_SKIP)) {
+                // XMage marks searches for a stated quality as optional (CR 701.23b).
+                // Its test player only accepts TARGET_SKIP when the target count is a range.
+                if (!target.isRequired() && !getTargets().isEmpty() && getTargets().get(0).equals(TARGET_SKIP)) {
                     getTargets().remove(0);
-                    return false;
+                    int found = target.getTargets().size();
+                    target.setMinNumberOfTargets(found);
+                    return found > 0;
                 }
             }
             return super.chooseTarget(outcome, cards, target, source, game);
@@ -1154,6 +1156,7 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
         SNAPSHOT_KEYWORDS.put("INDESTRUCTIBLE", IndestructibleAbility.class);
         SNAPSHOT_KEYWORDS.put("SHROUD", ShroudAbility.class);
         SNAPSHOT_KEYWORDS.put("CHANGELING", ChangelingAbility.class);
+        SNAPSHOT_KEYWORDS.put("DEVOID", DevoidAbility.class);
         SNAPSHOT_KEYWORDS.put("PLAINSWALK", PlainswalkAbility.class);
         SNAPSHOT_KEYWORDS.put("ISLANDWALK", IslandwalkAbility.class);
         SNAPSHOT_KEYWORDS.put("SWAMPWALK", SwampwalkAbility.class);

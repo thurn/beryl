@@ -73,3 +73,21 @@ pub const FIND_AND_REVEAL: &[Scenario] = &[Scenario::new("Trinket Mage finds Por
         ME.has(Zone::Hand, names::PORTABLE_HOLE, 1),
         ME.has_cards(Zone::Library, 3),
     ])];
+
+/// Accepting the enters trigger's search still lets the player find no Swamp.
+pub const TRIGGERED_SEARCH: &[Scenario] =
+    &[
+        Scenario::new("Liliana's Shade searches for a Swamp and finds none though one is there")
+            .hand(P0, &[names::LILIANAS_SHADE])
+            .battlefield(P0, &[names::SWAMP; 4])
+            .library(P0, &[names::SWAMP, names::ISLAND])
+            .actions(&[
+                ME.casts(names::LILIANAS_SHADE),
+                Resolve,
+                Resolve,
+                ME.yes(),
+                ME.done_picking(),
+                ME.has(Zone::Hand, names::SWAMP, 0),
+                ME.has(Zone::Library, names::SWAMP, 1),
+            ]),
+    ];

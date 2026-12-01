@@ -86,6 +86,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         actions::search::SCENARIOS,
     ),
     (
+        "actions::search",
+        names::LILIANAS_SHADE,
+        actions::search::TRIGGERED_SEARCH,
+    ),
+    (
         "actions::shuffle",
         names::TIMETWISTER,
         actions::shuffle::SCENARIOS,
@@ -226,6 +231,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         "keywords::deathtouch",
         names::TYPHOID_RATS,
         keywords::deathtouch::SCENARIOS,
+    ),
+    (
+        "keywords::devoid",
+        keywords::devoid::VESTIGE,
+        keywords::devoid::SCENARIOS,
     ),
     (
         "keywords::evasion",
