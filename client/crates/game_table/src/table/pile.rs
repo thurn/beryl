@@ -572,7 +572,10 @@ impl Table {
                     && self.held.as_ref().is_some_and(|held| {
                         matches!(
                             held.kind,
-                            TrayKind::Boxes | TrayKind::SingleBox | TrayKind::Pick
+                            TrayKind::Boxes
+                                | TrayKind::SingleBox
+                                | TrayKind::Pick
+                                | TrayKind::Surveil
                         )
                     });
                 let which = usize::from(side == Some(Side::Opponent));

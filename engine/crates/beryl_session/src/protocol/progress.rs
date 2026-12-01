@@ -1,0 +1,178 @@
+//! Public counts shown when either player inspects a permanent.
+
+use beryl_card::{Ability, Amount, Condition, Filter, Objects, Players};
+use beryl_engine::filter::Evaluate as _;
+use beryl_engine::static_ability::{GraveyardScope, state_condition};
+use beryl_engine::{
+    GameTable, Layout, Observation, PlayerSet, Seat, UnsignedNumber as _, Zone, ZoneKey,
+};
+
+use super::{ConditionProgress, rules_text};
+
+pub(super) fn of<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    slot: L::Slot,
+) -> Vec<ConditionProgress> {
+    let mut progress: Vec<(Amount, bool, ConditionProgress)> = Vec::new();
+    let controller = obs.controller(slot);
+    for (id, ability) in obs.shown().abilities(t, slot) {
+        let Some((amount, of)) = threshold(ability) else {
+            continue;
+        };
+        let label = super::candidates::face_ability(t, obs, slot, id)
+            .and_then(|(card, face, index)| rules_text::ability_word(t, card, face, index));
+        let counted = match amount {
+            Amount::CardTypesAmong(objects) => graveyard_types(t, obs, controller, objects),
+            Amount::Counters(Objects::This, kind) => Some(Counted {
+                count: obs.shown().counters_of(slot, *kind).to_u32(),
+                subject: format!("{} counters", kind.name()),
+                description: String::new(),
+                items: Vec::new(),
+            }),
+            Amount::Count(Objects::All {
+                zone: Zone::Battlefield,
+                filter,
+            }) => {
+                let words = obs.ability_words(slot, id);
+                let count = obs
+                    .battlefield()
+                    .iter()
+                    .copied()
+                    .filter(|&other| {
+                        !obs.object(other).is_phased_out()
+                            && filter.matches(obs.shown(), t, other, controller, &words)
+                    })
+                    .count();
+                Some(Counted {
+                    count: u32::try_from(count).expect("the battlefield fits in u32"),
+                    subject: beryl_card::render::render_card_filter(*filter, &words),
+                    description: String::new(),
+                    items: Vec::new(),
+                })
+            }
+            Amount::Count(Objects::InZoneOf {
+                zone,
+                players: Players::You,
+                filter: Filter::Any,
+            }) if matches!(zone, Zone::Graveyard | Zone::Hand | Zone::Library) => {
+                let count = obs.zone(ZoneKey::Of(controller, *zone)).count();
+                Some(Counted {
+                    count,
+                    subject: format!("Cards in {}", zone_name(obs, controller, *zone)),
+                    description: String::new(),
+                    items: Vec::new(),
+                })
+            }
+            _ => None,
+        };
+        if let Some(counted) = counted {
+            let printed = label.is_some();
+            let fact = ConditionProgress {
+                label: label.unwrap_or(counted.subject),
+                count: counted.count,
+                of,
+                description: counted.description,
+                items: counted.items,
+            };
+            // One paragraph can supply both a continuous effect and a rule change.
+            let same_count = progress.iter_mut().find(|(source, named, entry)| {
+                source == amount
+                    && entry.of == of
+                    && (!*named || !printed || entry.label == fact.label)
+            });
+            if let Some((_, named, entry)) = same_count {
+                if printed && !*named {
+                    *named = true;
+                    *entry = fact;
+                }
+            } else {
+                progress.push((*amount, printed, fact));
+            }
+        }
+    }
+    progress.into_iter().map(|(_, _, fact)| fact).collect()
+}
+
+fn threshold(ability: &Ability) -> Option<(&Amount, u8)> {
+    let condition = ability
+        .layer()
+        .and_then(|layer| layer.condition.as_ref())
+        .or_else(|| ability.condition())
+        .or_else(|| state_condition(ability))?;
+    match condition {
+        Condition::Compare(Amount::Fixed(of), _, amount)
+        | Condition::Compare(amount, _, Amount::Fixed(of)) => Some((amount, *of)),
+        _ => None,
+    }
+}
+
+struct Counted {
+    count: u32,
+    subject: String,
+    description: String,
+    items: Vec<String>,
+}
+
+fn graveyard_types<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    controller: Seat,
+    objects: &Objects,
+) -> Option<Counted> {
+    let scope = GraveyardScope::of(objects)?;
+    let (owners, place) = match scope {
+        GraveyardScope::All => (obs.zone_owners(Zone::Graveyard), "all graveyards"),
+        GraveyardScope::Controller => (
+            PlayerSet::only(controller),
+            if obs.shares_zones() {
+                "the shared graveyard"
+            } else {
+                zone_name(obs, controller, Zone::Graveyard)
+            },
+        ),
+    };
+    let types = obs.shown().graveyard_card_types(t, owners);
+    let items = beryl_engine::card::Types::NAMED
+        .iter()
+        .filter(|&&(kind, _)| types.contains(kind))
+        .map(|&(_, name)| {
+            let (first, rest) = name.split_at(1);
+            format!("{first}{}", rest.to_ascii_lowercase())
+        })
+        .collect();
+    let description = if types == beryl_engine::card::Types::NONE {
+        match place {
+            "your graveyard" => "Your graveyard is empty.".to_owned(),
+            "their graveyard" => "Their graveyard is empty.".to_owned(),
+            _ => "No card types in the graveyards.".to_owned(),
+        }
+    } else if place == "your graveyard" {
+        let noun = if types.0.count_ones() == 1 {
+            "type"
+        } else {
+            "types"
+        };
+        format!("You have the following card {noun} in your graveyard:")
+    } else {
+        format!("Card types in {place}:")
+    };
+    Some(Counted {
+        count: types.0.count_ones(),
+        subject: "Card types".to_owned(),
+        description,
+        items,
+    })
+}
+
+fn zone_name<L: Layout>(obs: Observation<'_, L>, controller: Seat, zone: Zone) -> &'static str {
+    match (zone, obs.viewer() == controller) {
+        (Zone::Graveyard, true) => "your graveyard",
+        (Zone::Graveyard, false) => "their graveyard",
+        (Zone::Hand, true) => "your hand",
+        (Zone::Hand, false) => "their hand",
+        (Zone::Library, true) => "your library",
+        (Zone::Library, false) => "their library",
+        _ => unreachable!("only hands, libraries and graveyards are counted here"),
+    }
+}

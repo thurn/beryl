@@ -22,6 +22,55 @@ fn named<'a>(view: &'a PlayerView, name: &str) -> Vec<&'a ObjectView> {
 }
 
 #[test]
+fn both_seats_see_the_controllers_delirium_progress() {
+    const CARD: &str = names::DRAGONS_RAGE_CHANNELER;
+    const THREE: &[&str] = &[
+        names::ISLAND,
+        names::BRAINSTORM,
+        names::COUNTERSPELL,
+        names::PONDER,
+    ];
+    const FOUR: &[&str] = &[
+        names::ISLAND,
+        names::BRAINSTORM,
+        names::PONDER,
+        names::BLOODGHAST,
+    ];
+    const BELOW: Scenario = Scenario::new("three types in one graveyard")
+        .battlefield(P0, &[CARD])
+        .graveyard(P0, THREE)
+        .graveyard(P1, &[names::BLOODGHAST]);
+    const MET: Scenario = Scenario::new("four types in one graveyard")
+        .battlefield(P0, &[CARD])
+        .graveyard(P0, FOUR);
+    for (scenario, count, power) in [(&BELOW, 3, 1), (&MET, 4, 3)] {
+        let (table, mut state) = beryl_scenario::position(&beryl_cards::CARDS, scenario).unwrap();
+        beryl_engine::rederive(&mut state, &table).unwrap();
+        for viewer in [P0, P1] {
+            let view = beryl_session::protocol::player_view(
+                &table,
+                beryl_engine::Observation::new(&state, viewer),
+                beryl_session::protocol::Moment::Playing,
+                beryl_session::StopsSetting::SMART,
+                &[],
+            );
+            let card = named(&view, CARD)[0];
+            let [fact] = card.condition_progress.as_slice() else {
+                panic!(
+                    "one progress entry for the ability: {:?}",
+                    card.condition_progress
+                );
+            };
+            assert_eq!(fact.label, "Delirium");
+            assert_eq!((fact.count, fact.of), (count, 4));
+            assert_eq!(fact.items.len() as u32, count);
+            assert_eq!(fact.items.iter().any(|kind| kind == "Creature"), count == 4);
+            assert_eq!(card.pt.unwrap().power, power);
+        }
+    }
+}
+
+#[test]
 fn the_other_face_is_sent_only_for_known_cards() {
     const JACE: &str = names::JACE_VRYNS_PRODIGY;
     const BACK: &str = names::JACE_TELEPATH_UNBOUND;

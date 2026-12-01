@@ -8,6 +8,7 @@ mod decide;
 mod event;
 mod handling;
 mod outcome;
+mod progress;
 pub(crate) mod rules_text;
 mod stack;
 

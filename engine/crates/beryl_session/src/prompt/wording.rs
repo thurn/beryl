@@ -383,7 +383,11 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
         Purpose::TriggerOrder => arranges("Order Triggers"),
         // The library sorting screens (`IHPV6yRaFlk 19:58.0`, `3SEgIYXJgdQ 7:04.5`).
         Purpose::Scry => arranges("Scry"),
-        Purpose::Surveil => arranges("Surveil"),
+        // Undercity Sewers (3SEgIYXJgdQ 7:04.7) and Raucous Theater (2VW6ZzmS8U4 12:46).
+        Purpose::Surveil => Wording {
+            subtitle: "Drag cards to put them on the top of your library or into your graveyard.",
+            ..arranges("Surveil")
+        },
         // "Choose Two" over "Put two of them into your hand.", whose button counts the cards
         // picked, "Submit 0" to "Submit 2" (`SN9QFe2kM4Y 27:05.0`, `AhTcvQ-lQQQ 11:11.5`, 11:25.0).
         // A prompt that opens at its second part, the first's picks made, is Arena's "Order

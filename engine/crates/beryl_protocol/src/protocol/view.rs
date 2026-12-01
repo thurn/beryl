@@ -339,6 +339,25 @@ pub struct ManaPool {
     pub colorless: u32,
 }
 
+/// How far a permanent is from satisfying a counted condition.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConditionProgress {
+    pub label: String,
+    pub count: u32,
+    pub of: u8,
+    pub description: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub items: Vec<String>,
+}
+
+impl ConditionProgress {
+    #[must_use]
+    pub fn heading(&self) -> String {
+        format!("{} {}/{}", self.label, self.count, self.of)
+    }
+}
+
 /// One object, with its identity only if the viewer knows it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -392,6 +411,9 @@ pub struct ObjectView {
     /// 6: Ability-adding effects, keyword counters, ability-removing effects, and effects that say an object
     /// can't have an ability are applied"), so that one gained until end of turn shows.
     pub keywords: Vec<Keyword>,
+    /// Live counts for conditional abilities, shown only when the player inspects the object.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub condition_progress: Vec<ConditionProgress>,
     /// On the battlefield: its face up has a mana ability ([CR 605.1a]): "An activated ability
     /// is a mana ability if it meets all of the following criteria", one of which is that "it
     /// could add mana to a player’s mana pool when it resolves", as a mana rock's or a

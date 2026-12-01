@@ -68,6 +68,9 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
         }
         return bar;
     }
+    if held_up && prompt.is(Purpose::Surveil) {
+        return super::heading::surveil(prompt, &asks, input);
+    }
     if let Some(heading) = super::heading::hand_heading(prompt, input) {
         return super::heading::bar(prompt, &asks, input, controls, heading);
     }

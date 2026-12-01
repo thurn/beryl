@@ -173,6 +173,12 @@
       "still": false,
       "shows": "card \"Plains\" battlefield.yours.lands interactive tapped moving"
     },
+    "An ability word's progress": {
+      "recording": "dragons-rage-channeler/surveilling-a-fourth-card-type-turns-on-delirium",
+      "at": "end",
+      "do": ["hover card \"Dragon's Rage Channeler\""],
+      "shows": "text \"Delirium 4/4\""
+    },
     "The local player's scry": {
       "recording": "verbs-scry",
       "at": "prompt:3",

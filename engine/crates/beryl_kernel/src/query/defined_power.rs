@@ -190,6 +190,13 @@ impl<L: Layout> State<L> {
             GraveyardScope::All => self.zone_owners(Zone::Graveyard),
             GraveyardScope::Controller => you.map_or(PlayerSet::NOBODY, PlayerSet::only),
         };
+        usize::try_from(self.graveyard_card_types(t, owners).0.count_ones())
+            .expect("a bit count fits in usize")
+    }
+
+    /// The card types counted by [`Self::card_types_in_graveyard_scope`], also used by the
+    /// inspector to list the distinct types behind a count.
+    pub fn graveyard_card_types(&self, t: &GameTable, owners: PlayerSet) -> Types {
         let mut types = Types::NONE;
         for player in owners.in_seat_order() {
             for &slot in self.graveyard(player) {
@@ -203,7 +210,7 @@ impl<L: Layout> State<L> {
                 });
             }
         }
-        usize::try_from(types.0.count_ones()).expect("a bit count fits in usize")
+        types
     }
 }
 

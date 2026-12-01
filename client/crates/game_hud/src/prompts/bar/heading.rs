@@ -23,6 +23,41 @@ use kit_ui::element::{Align, Anchor, Element, Justify, TextAlign, column, holder
 use kit_ui::layout::{DOCK_BOTTOM, DOCK_RIGHT};
 use kit_ui::widgets::{button, primary};
 
+/// A desktop surveil frames its two piles with a heading and a centered Done button.
+pub(super) fn surveil(prompt: &PromptView, asks: &str, input: &HudIn) -> Element {
+    let window = input.window;
+    let (tray, _) = input.profile.tray().on_window(window.size);
+    let center = tray.x + tray.width / 2.0;
+    let heading_fraction = 0.04; // scene-literals: 0.04 keeps the heading above the opposing orb and phase stops.
+    let done_fraction = 0.85; // scene-literals: 0.85 button fraction at 2VW6ZzmS8U4 12:47.5.
+    let top = (window.size.height * heading_fraction).max(window.safe_area.top);
+    let bottom =
+        (window.size.height * done_fraction).min(window.size.height - window.safe_area.bottom);
+    let mut words = column()
+        .align_items(Align::Center)
+        .width(tray.width.max(size::BUTTON_WIDTH))
+        .child(
+            text(asks)
+                .style(type_style::TITLE)
+                .text_align(TextAlign::Center),
+        )
+        .children(subtitle(prompt, type_style::BODY.size))
+        .passes(true);
+    words.anchor = Some(Anchor::Point(Vec2::new(center, top), Vec2::splat(0.5)));
+    let done = bar_buttons(prompt)
+        .find(|b| b.id == ButtonId::Confirm)
+        .map(|b| {
+            let mut button = dock_sized(
+                primary(&b.label)
+                    .enabled(b.enabled)
+                    .on_press(Message::Button(b.id)),
+            );
+            button.anchor = Some(Anchor::Point(Vec2::new(center, bottom), Vec2::splat(0.5)));
+            button
+        });
+    holder().name("prompt").child(words).children(done)
+}
+
 /// The profile's heading, where `prompt` picks only cards in the viewer's hand and holds none
 /// up in a tray: a discard, or a card put from the hand onto the battlefield.
 pub(super) fn hand_heading(prompt: &PromptView, input: &HudIn) -> Option<Heading> {

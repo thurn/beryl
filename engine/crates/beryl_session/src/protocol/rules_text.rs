@@ -252,19 +252,43 @@ fn printed_text(name: &str) -> Option<String> {
         .and_then(|face| face.oracle_text)
 }
 
+/// The printed ability word on the paragraph that supplies this ability, if any.
+pub(super) fn ability_word(
+    t: &GameTable,
+    card: impl CardId,
+    face: FaceIx,
+    ability: FaceAbility,
+) -> Option<String> {
+    if matches!(ability, FaceAbility::Grant(_)) {
+        return None;
+    }
+    let def = t.def(card);
+    let at = ability_ref(def.face(face), ability);
+    let printed = printed_text(def.face_name(face))?;
+    let paragraph = ability_paragraphs(&printed, at.kind).nth(usize::from(at.nth))?;
+    let (word, _) = paragraph.split_once(" — ")?;
+    (!word.is_empty()
+        && word
+            .chars()
+            .all(|c| c.is_alphabetic() || c == ' ' || c == '-'))
+    .then(|| word.to_owned())
+}
+
 /// How many printed paragraphs of `text` say an ability of `at`'s kind.
 fn paragraphs(text: &str, at: AbilityRef) -> usize {
-    text.split('\n')
-        .filter(|&p| match at.kind {
-            AbilityClass::Triggered => says_triggered(p),
-            AbilityClass::Activated => is_activated_ability_paragraph(p),
-            AbilityClass::Static => {
-                (p.ends_with('.') || p.ends_with(".)"))
-                    && !says_triggered(p)
-                    && !is_activated_ability_paragraph(p)
-            }
-        })
-        .count()
+    ability_paragraphs(text, at.kind).count()
+}
+
+fn ability_paragraphs(text: &str, kind: AbilityClass) -> impl Iterator<Item = &str> {
+    text.lines().filter(move |&p| match kind {
+        AbilityClass::Triggered => says_triggered(p),
+        AbilityClass::Activated => is_activated_ability_paragraph(p),
+        AbilityClass::Static => {
+            (p.ends_with('.') || p.ends_with(".)"))
+                && !says_triggered(p)
+                && !is_activated_ability_paragraph(p)
+        }
+    })
 }
 
 /// Whether paragraph `p` says a triggered ability

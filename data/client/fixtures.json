@@ -1685,7 +1685,7 @@
       "board": "shape-stand",
       "prop": "surveil",
       "until": "first priority decision for seat 0",
-      "clicks": ["drop 0 0 Plains"]
+      "clicks": ["drop 0 0 Plains", "drop 0 1 Island", "drop 1 0 Plains"]
     },
     {
       "name": "shape-surveil-theirs",

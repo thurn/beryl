@@ -114,6 +114,8 @@ pub enum TrayKind {
     Pick,
     /// One pile in a single centred box (a split whose other pile is closed and empty).
     SingleBox,
+    /// Surveilled cards are sorted between a graveyard and a library with a visible card back.
+    Surveil,
     /// The first pile's cards picked out of the second's, which stay in the library: every card
     /// in one fan, in `order`, the order they were dealt in, kept from the tray up before so
     /// that a card clicked stays where it lies.
@@ -356,6 +358,68 @@ fn laid_piles(
     laid
 }
 
+/// The library's back takes space within its box even when every viewed card goes to
+/// the graveyard. Keep the viewed cards' ordinary drop order and scrolling.
+fn surveil(graveyard: usize, library: usize, space: &TraySpace, span: (f32, f32)) -> Laid {
+    let room = graveyard + library;
+    let mut laid = laid_piles(
+        &[graveyard, library],
+        &[Some(room), Some(room + 1)],
+        space,
+        span,
+        false,
+    );
+    if space.second.is_none() {
+        // Keep the boxes clear of each other and the stack while placing the library at the center.
+        let center = span.0 + span.1 / 2.0;
+        let [grave, deck] = [laid.boxes[0], laid.boxes[1]];
+        let right_edge = span.0 + span.1;
+        let deck_left = (center - deck.width / 2.0).clamp(
+            f32::min(2.0 * space.gap + grave.width, right_edge - deck.width),
+            right_edge - deck.width,
+        );
+        let graveyard_fraction = 0.16; // scene-literals: 0.16 table-width fraction at 3SEgIYXJgdQ 7:04.7.
+        let grave_left = (2.0 * center * graveyard_fraction - grave.width / 2.0).clamp(
+            space.gap,
+            (deck_left - grave.width - space.gap).max(space.gap),
+        );
+        for (index, (left, range)) in [(grave_left, 0..graveyard), (deck_left, graveyard..room)]
+            .into_iter()
+            .enumerate()
+        {
+            let delta = left - laid.boxes[index].x;
+            laid.boxes[index].x = left;
+            laid.grids[index].viewport.x += delta;
+            for item in &mut laid.grids[index].items {
+                item.rect.x += delta;
+            }
+            for spot in &mut laid.spots[range] {
+                spot.x += delta;
+            }
+        }
+    }
+    let grid = &mut laid.grids[1];
+    let area = grid.viewport;
+    let width = area.height * space.card.width / space.card.height;
+    let right = area.x + area.width - width;
+    let offset = width * 0.2; // scene-literals: 0.2 relative offset for the back behind a card.
+    let back = grid.items.first().map_or_else(
+        || f32::midpoint(area.x, right),
+        |item| (item.rect.x - offset).max(area.x),
+    );
+    let shift = (grid.items.last().map_or(0.0, |last| right - last.rect.x)).clamp(0.0, offset);
+    for (item, spot) in grid.items.iter_mut().zip(&mut laid.spots[graveyard..]) {
+        item.rect.x += shift;
+        spot.x += shift;
+    }
+    laid.library = Some(Rect {
+        x: back,
+        width,
+        ..area
+    });
+    laid
+}
+
 /// `held` laid out in `space` on a stage `stage_width` wide, as the web's `laidOut`.
 fn laid_out(held: &Held, mut space: TraySpace, size: Size) -> Laid {
     let (per_point, stage_width) = stage_of(&space, size);
@@ -374,6 +438,9 @@ fn laid_out(held: &Held, mut space: TraySpace, size: Size) -> Laid {
             )
         }
         (TrayKind::PutBack, [_, _]) => put_back(held, space, span),
+        (TrayKind::Surveil, [graveyard, library]) => {
+            surveil(graveyard.len(), library.len(), space, span)
+        }
         (TrayKind::Fan { order }, _) => fan(&held.piles, order, space, span),
         (kind, _) => {
             let counts: Vec<usize> = held.piles.iter().map(Vec::len).collect();
@@ -448,7 +515,7 @@ impl TrayArrangement {
         if viewport.width <= 0.0 || viewport.height <= 0.0 {
             return None;
         }
-        let at = if let (0, Some(library)) = (pile, self.library) {
+        let at = if let (0, Some(library), TrayKind::PutBack) = (pile, self.library, &held.kind) {
             library_at(
                 &held.piles[0],
                 &self.column,
@@ -522,11 +589,19 @@ pub fn tray_poses(held: &Held, space: TraySpace, camera: &Camera) -> TrayPoses {
     let cards: Vec<_> = (held.piles.iter().flatten().copied())
         .zip(poses(&laid, &space, stage_width, camera))
         .collect();
-    let backs = space.tuning.put_back.deck_backs;
+    let backs = if held.kind == TrayKind::Surveil {
+        1
+    } else {
+        space.tuning.put_back.deck_backs
+    };
     let library = (laid.library.into_iter())
         .flat_map(|area| {
             (0..backs).map(move |index| {
-                let under = space.tuning.put_back.steps_under(index);
+                let under = if held.kind == TrayKind::Surveil {
+                    0.0
+                } else {
+                    space.tuning.put_back.steps_under(index)
+                };
                 let offset = space.tuning.put_back.deck_offset * under;
                 let at = (area.x + offset.x, area.y + offset.y, area.width);
                 screen_pose(

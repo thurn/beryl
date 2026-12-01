@@ -61,6 +61,7 @@ enum Kind {
     Boxes,
     Pick,
     SingleBox,
+    Surveil,
     Fan,
     PutBack,
 }
@@ -79,7 +80,9 @@ impl Kind {
             )
         );
         let left = matches!(from.place, Some(PlaceName::Top | PlaceName::Bottom));
-        if purpose != Purpose::Surveil && !onto.closed && taken && left {
+        if purpose == Purpose::Surveil {
+            Self::Surveil
+        } else if !onto.closed && taken && left {
             Self::Fan
         } else if onto.place == Some(PlaceName::OnTop) && from.place.is_none() {
             Self::PutBack
@@ -167,6 +170,7 @@ impl<'a> Piles<'a> {
             Kind::Boxes => TrayKind::Boxes,
             Kind::Pick => TrayKind::Pick,
             Kind::SingleBox => TrayKind::SingleBox,
+            Kind::Surveil => TrayKind::Surveil,
             Kind::PutBack => TrayKind::PutBack,
             Kind::Fan => {
                 let all = || piles.iter().rev().flat_map(|pile| pile.iter().copied());

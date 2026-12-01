@@ -390,6 +390,10 @@ fn assert_surveil_prompt(local: &super::PlayerView, [sent, kept]: [super::Object
     };
     assert_eq!(local_decision.prompt.purpose, Purpose::Surveil);
     assert_eq!(local_decision.prompt.title, "Surveil");
+    assert_eq!(
+        local_decision.prompt.subtitle,
+        "Drag cards to put them on the top of your library or into your graveyard."
+    );
     assert_eq!(local_decision.prompt.words.piles, ["Graveyard", "Library"]);
     assert_eq!(local_decision.prompt.words.confirm, "Done");
     assert!(

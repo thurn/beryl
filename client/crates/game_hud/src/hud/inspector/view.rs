@@ -245,6 +245,27 @@ pub(super) fn inspector(input: &CardInputs<'_>) -> Element {
     .name("face")
     .width(inner)
     .height(inner * input.card.height / input.card.width);
+    let progress = input.object.condition_progress.iter().map(|fact| {
+        column()
+            .gap(space::S)
+            .child(
+                text(&fact.heading())
+                    .style(type_style::BODY)
+                    .max_width(inner),
+            )
+            .children((!fact.description.is_empty()).then(|| {
+                text(&fact.description)
+                    .style(type_style::BODY)
+                    .color(color::TEXT_DIM)
+                    .max_width(inner)
+            }))
+            .children((!fact.items.is_empty()).then(|| {
+                text(&fact.items.join(", "))
+                    .style(type_style::BODY)
+                    .color(color::TEXT_DIM)
+                    .max_width(inner)
+            }))
+    });
     let lines = state(input).into_iter().map(|line| {
         text(&line)
             .style(type_style::BODY)
@@ -260,6 +281,7 @@ pub(super) fn inspector(input: &CardInputs<'_>) -> Element {
         .radius(RADIUS)
         .passes(true)
         .child(face)
+        .children(progress)
         .children(lines)
         .children(
             inspected

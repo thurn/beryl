@@ -549,14 +549,24 @@ impl Table {
         }
     }
 
-    /// Writes the card backs a put-back's library is drawn with, under the cards of the tray and
+    /// Writes the tray's library card backs under its face-up cards and
     /// like them over the tray's shade, each showing the card back's layer `back` on its face.
     /// Allocates nothing.
     pub(super) fn write_tray_library(&self, back: u16, builder: &mut FrameBuilder) {
         if self.tray.library.is_empty() {
             return;
         }
-        let view = self.tray.arrangement.grids.first().map(|grid| &grid.view);
+        let library_grid = usize::from(
+            self.held
+                .as_ref()
+                .is_some_and(|held| held.kind == TrayKind::Surveil),
+        );
+        let view = self
+            .tray
+            .arrangement
+            .grids
+            .get(library_grid)
+            .map(|grid| &grid.view);
         let clip_id = view
             .and_then(|view| builder.clip(view.clip()?))
             .unwrap_or(0);

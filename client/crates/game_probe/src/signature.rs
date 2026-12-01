@@ -115,7 +115,7 @@ impl Measure {
             .iter()
             .filter_map(|object| {
                 let name = object.name.as_deref()?;
-                Some([
+                let mut lines = vec![
                     Some(self.words.inspector(name)),
                     object
                         .note
@@ -129,7 +129,17 @@ impl Measure {
                         .really
                         .as_ref()
                         .map(|name| self.words.inspector(&format!("Copy. Card: {name}"))),
-                ])
+                ];
+                for fact in &object.condition_progress {
+                    lines.push(Some(self.words.inspector(&fact.heading())));
+                    if !fact.description.is_empty() {
+                        lines.push(Some(self.words.inspector(&fact.description)));
+                    }
+                    if !fact.items.is_empty() {
+                        lines.push(Some(self.words.inspector(&fact.items.join(", "))));
+                    }
+                }
+                Some(lines)
             })
             .collect();
         let log_lines: Vec<_> = log

@@ -101,6 +101,7 @@ impl ObjectView {
             types: Vec::new(),
             pt: None,
             keywords: Vec::new(),
+            condition_progress: Vec::new(),
             mana_ability: false,
             attached_to: None,
             exiled_by: None,

@@ -341,7 +341,7 @@ fn ability_text<L: Layout>(t: &GameTable, obs: Observation<'_, L>, o: Opt<L>) ->
 /// is, if the viewer knows the card: its own face's, the granting card's front face's
 /// ([`ObjectAbility::Granted`]), or that of a card under a merged permanent
 /// ([`ObjectAbility::Merged`]), whose cards are public as the permanent is.
-fn face_ability<L: Layout>(
+pub(super) fn face_ability<L: Layout>(
     t: &GameTable,
     obs: Observation<'_, L>,
     slot: L::Slot,

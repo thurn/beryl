@@ -16,7 +16,7 @@ pub use beryl_kernel::copiable::additions;
 pub use beryl_kernel::format::Format;
 pub use beryl_kernel::{
     bitboard, chance, chosen, decision, definition, filter, fixed, ids, observation, query,
-    relayout, rng, state, table, two_player, zone,
+    relayout, rng, state, static_ability, table, two_player, zone,
 };
 // The rules' modules, among them `layout` and `profile`: the kernel's layouts and restriction
 // profiles, with the rules' stops beside the profiles. A card file with a Rust body takes the
@@ -24,9 +24,9 @@ pub use beryl_kernel::{
 pub use beryl_rules::replacement::event;
 pub use beryl_rules::{card, coverage, layout, profile};
 
-pub use beryl_kernel::Misfit;
 pub use beryl_kernel::invariants::{At, Violation};
 pub use beryl_kernel::{CombatPosition, Placement, StepPosition, StepTarget, TurnPhase};
+pub use beryl_kernel::{Misfit, PlayerSet};
 pub use beryl_rules::{
     AdvanceUntil, Counts, CustomBody, Game, Resolution, Scratch, apply, apply_decided,
     attack_refusal, castable_from_graveyard, check_references, chosen_cost_being_paid, concede,

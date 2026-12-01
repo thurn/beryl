@@ -184,6 +184,12 @@ restore the old behavior.
   Treasure Cruise's Delve chooser opens before any land taps; Natural Order's
   lands send their mana, then "Sacrifice a green creature." opens (5UHzpVvUkfI
   47:31.0, RwKoGGUmw2k 39:26.0, RwKoGGUmw2k 1:07:02.25).
+- **An ability word's progress.** Inspecting a permanent shows its ability word,
+  when it has one, with the current count and the threshold. A count of distinct
+  card types also lists the types, using the graveyard the ability refers to.
+  The card preview shows Delirium 0/4 for an empty graveyard, Delirium 1/4
+  beside one card type, and Delirium 4/4 beside four types (3SEgIYXJgdQ 36:25.5,
+  AhTcvQ-lQQQ 2:18.5, y1U1ASq94mY 24:41.0).
 - **An arrow to the pointer.** While a target is chosen, an arrow runs from the
   spell or ability that asks to the mouse, thin and pale. On something that may
   be chosen it becomes the arrow the choice will draw, in that arrow's color and
@@ -224,9 +230,11 @@ restore the old behavior.
   library and a bottom-bound one slides away from it, to either side. A
   surveilled card sent to the graveyard moves there face up, and a card kept on
   top stays face down. A pill above their avatar gives the result for about 3 s
-  (by-pv6p, by-yfb2, by-nva). No card is enlarged (IHPV6yRaFlk 52:54.6,
+  (by-pv6p, by-yfb2, by-nva). The opponent’s surveil leaves the table and the
+  resolving trigger visible. A card kept in the library stays face down. A card
+  sent to the graveyard turns face up as it moves there (IHPV6yRaFlk 52:54.6,
   IHPV6yRaFlk 53:31.2, qF4GF-vfc8Y 52:59.9, IEXcjBn3BXk 33:32.3, 9-iWvWANENU
-  14:01.3).
+  14:01.3, 6aai5sMxV1o 25:04.8, y1U1ASq94mY 24:39.0).
 - **Choosing a colour of mana.** Mana symbols form a wheel in white, blue,
   black, red and green order, clockwise from the top. Unavailable colors are
   dimmed. A press takes the color immediately. When a resolving effect asks for
@@ -420,15 +428,17 @@ restore the old behavior.
   still fanned in the middle of the screen, falls into the hand at the bottom,
   most of the way in two frames of 30 and at rest after four (3SEgIYXJgdQ
   13:33.95, 2VW6ZzmS8U4 6:56.25, 2VW6ZzmS8U4 14:07.75).
-- **The local player's scry.** The table is shaded and "Scry" shows the cards
-  face up over it, BOTTOM on the left and TOP on the right, and Done; surveil's
-  has Graveyard and Library boxes instead. The cards are the library's own: they
-  come up from it as the prompt opens, and on Done the shade lifts at once and
-  they go back to it at its size, none shown large on its way to the top or the
-  bottom. A pill reads "Scry: 1 top, 1 bottom." (by-8qq, by-2wn7, by-kyig,
-  by-1mrh). Seen for a scry of two and for surveil; no card changes face
-  (SN9QFe2kM4Y 14:50.5, SN9QFe2kM4Y 14:52.7, SN9QFe2kM4Y 13:08.5, iRr-GeSF0lI
-  21:16.5).
+- **The local player's scry.** The shaded table shows Scry, face-up cards
+  between BOTTOM on the left and TOP on the right, and Done. Surveil shows
+  Graveyard and Library boxes, with a card back behind the face-up cards in the
+  Library box. Done closes the tray and returns the cards to their piles at pile
+  size. A scry result pill can read “Scry: 1 top, 1 bottom.” (by-8qq, by-2wn7,
+  by-kyig, by-1mrh). Surveil has the heading “Surveil” above a line explaining
+  how to drag the cards, a Graveyard box on the left, a Library box in the
+  middle, the resolving trigger on the right and Done below the boxes. The
+  Library box retains a card back when the player moves every viewed card to the
+  Graveyard box (SN9QFe2kM4Y 14:50.5, SN9QFe2kM4Y 14:52.7, SN9QFe2kM4Y 13:08.5,
+  iRr-GeSF0lI 21:16.5, 3SEgIYXJgdQ 7:04.7, 2VW6ZzmS8U4 12:47.5).
 - **The opponent's turn.** Arena's "Opponent's Turn" label shows in the action
   button's place (exception 9 adds the thinking indicator beneath the opponent's
   orb while the AI is deciding) (by-58n, by-7ih, by-oyx).

@@ -451,6 +451,28 @@
     },
     {
       "kind": "settled",
+      "name": "An ability word's progress",
+      "rule": "Inspecting a permanent shows its ability word, when it has one, with the current count and the threshold. A count of distinct card types also lists the types, using the graveyard the ability refers to.",
+      "arena": {
+        "does": "The card preview shows Delirium 0/4 for an empty graveyard, Delirium 1/4 beside one card type, and Delirium 4/4 beside four types.",
+        "evidence": [
+          {
+            "recording": "3SEgIYXJgdQ",
+            "time": "36:25.5"
+          },
+          {
+            "recording": "AhTcvQ-lQQQ",
+            "time": "2:18.5"
+          },
+          {
+            "recording": "y1U1ASq94mY",
+            "time": "24:41.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "An arrow to the pointer",
       "rule": "While a target is chosen, an arrow runs from the spell or ability that asks to the mouse, thin and pale. On something that may be chosen it becomes the arrow the choice will draw, in that arrow's color and along its way, and the click draws the stage's own. It follows the pointer itself, with no lag: only the swing onto a target takes time. Nothing is drawn over a target already chosen, and a touch pulls none.",
       "reports": [
@@ -569,7 +591,7 @@
         "by-nva"
       ],
       "arena": {
-        "does": "No card is enlarged.",
+        "does": "The opponent’s surveil leaves the table and the resolving trigger visible. A card kept in the library stays face down. A card sent to the graveyard turns face up as it moves there.",
         "evidence": [
           {
             "recording": "IHPV6yRaFlk",
@@ -590,6 +612,14 @@
           {
             "recording": "9-iWvWANENU",
             "time": "14:01.3"
+          },
+          {
+            "recording": "6aai5sMxV1o",
+            "time": "25:04.8"
+          },
+          {
+            "recording": "y1U1ASq94mY",
+            "time": "24:39.0"
           }
         ]
       }
@@ -1175,7 +1205,7 @@
     {
       "kind": "settled",
       "name": "The local player's scry",
-      "rule": "The table is shaded and \"Scry\" shows the cards face up over it, BOTTOM on the left and TOP on the right, and Done; surveil's has Graveyard and Library boxes instead. The cards are the library's own: they come up from it as the prompt opens, and on Done the shade lifts at once and they go back to it at its size, none shown large on its way to the top or the bottom. A pill reads \"Scry: 1 top, 1 bottom.\"",
+      "rule": "The shaded table shows Scry, face-up cards between BOTTOM on the left and TOP on the right, and Done. Surveil shows Graveyard and Library boxes, with a card back behind the face-up cards in the Library box. Done closes the tray and returns the cards to their piles at pile size. A scry result pill can read “Scry: 1 top, 1 bottom.”",
       "reports": [
         "by-8qq",
         "by-2wn7",
@@ -1183,7 +1213,7 @@
         "by-1mrh"
       ],
       "arena": {
-        "does": "Seen for a scry of two and for surveil; no card changes face.",
+        "does": "Surveil has the heading “Surveil” above a line explaining how to drag the cards, a Graveyard box on the left, a Library box in the middle, the resolving trigger on the right and Done below the boxes. The Library box retains a card back when the player moves every viewed card to the Graveyard box.",
         "evidence": [
           {
             "recording": "SN9QFe2kM4Y",
@@ -1200,6 +1230,14 @@
           {
             "recording": "iRr-GeSF0lI",
             "time": "21:16.5"
+          },
+          {
+            "recording": "3SEgIYXJgdQ",
+            "time": "7:04.7"
+          },
+          {
+            "recording": "2VW6ZzmS8U4",
+            "time": "12:47.5"
           }
         ]
       }
