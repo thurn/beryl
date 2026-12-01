@@ -99,5 +99,41 @@ pub mod scenarios {
                 ME.token_pt(ARMY, 3, 3),
                 ME.counters(ARMY, CounterKind::PlusOne, 3),
             ]),
+        Scenario::new("Orcish Bowmasters with Doubling Season doubles the Army's +1/+1 counters")
+            .interaction(&[Card::DoublingSeason])
+            .battlefield(P0, &[Card::DoublingSeason, Card::Swamp, Card::Swamp])
+            .hand(P0, &[BOWMASTERS])
+            .actions(&[
+                ME.casts(BOWMASTERS),
+                Resolve,
+                ME.targets_player(THEM),
+                Resolve,
+                THEM.life(19),
+                ME.controls(ARMY, 1),
+                ME.token_pt(ARMY, 2, 2),
+                ME.counters(ARMY, CounterKind::PlusOne, 2),
+            ]),
+        Scenario::new("Orcish Bowmasters under Humility does not trigger")
+            .interaction(&[Card::Humility, BRAINSTORM])
+            .battlefield(P0, &[Card::Humility, Card::Swamp, Card::Swamp])
+            .hand(P0, &[BOWMASTERS])
+            .battlefield(P1, &[Card::Island])
+            .hand(P1, &[BRAINSTORM])
+            .library(
+                P1,
+                &[Card::Plains, Card::Swamp, Card::Mountain, Card::Island],
+            )
+            .actions(&[
+                ME.casts(BOWMASTERS),
+                Resolve,
+                stack(0),
+                advance_to(2, TurnStep::PrecombatMain),
+                THEM.casts(BRAINSTORM),
+                Resolve,
+                THEM.picks(Card::Swamp),
+                THEM.picks(Card::Mountain),
+                stack(0),
+                ME.controls(ARMY, 0),
+            ]),
     ];
 }

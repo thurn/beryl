@@ -510,3 +510,15 @@ fn hand_attack() {
 fn mana_choices() {
     family("mana-choices");
 }
+
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
+fn player_states() {
+    family("player-states");
+}
+
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
+fn amass() {
+    family("amass");
+}

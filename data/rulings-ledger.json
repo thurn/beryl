@@ -1597,6 +1597,73 @@
       ]
     }
   ],
+  "Guide of Souls": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "82bee8aa1009",
+      "untestable": "Guide of Souls's reflexive ability targets only after {E}{E}{E} is already paid; no ability on Guide of Souls has both targets and an optional {E} payment."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "875627e26c6c",
+      "scenario": [
+        "Three creatures provide energy for an attacking Angel"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "9fd713ef9564",
+      "covered": "build::may_pay_counters"
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "041670b51ab3",
+      "scenario": [
+        "Three creatures provide energy for an attacking Angel",
+        "Two energy cannot be paid on attack",
+        "Guide of Souls with Doubling Season doubles the +1/+1 counters but not energy"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "d6e868b6fd77",
+      "scenario": [
+        "Three creatures provide energy for an attacking Angel"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "e9973c9bc25b",
+      "untestable": "Guide of Souls's energy-granting ability has no target."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "34745bec12ee",
+      "untestable": "Tabletop physical tracking advice has no rules-engine behavior."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "24129044d8e7",
+      "covered": "build::add_player_counters"
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "c97c9e2d2a9b",
+      "covered": "Effect::Reflexive"
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "d60cf66f5fd4",
+      "covered": "build::add_player_counters"
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "fd7af6b93a39",
+      "scenario": [
+        "Three creatures provide energy for an attacking Angel"
+      ]
+    }
+  ],
   "Gurmag Angler": [
     {
       "published_at": "2021-03-19",
@@ -2986,6 +3053,51 @@
       ]
     }
   ],
+  "Orcish Bowmasters": [
+    {
+      "published_at": "2023-06-16",
+      "hash": "f7788ab2910b",
+      "covered": "Effect::Amass"
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "4d07861bd48d",
+      "covered": "Effect::Amass"
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "61fa2eb2fce3",
+      "scenario": [
+        "Flash in Bowmasters and target your own creature",
+        "An opponent's Brainstorm triggers three times and grows the same Army"
+      ]
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "9da148156ec2",
+      "untestable": "Errata note about older amass cards has no rules-engine behavior on Orcish Bowmasters."
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "0d5adc501f2d",
+      "covered": "A triggered ability with no legal target leaves the stack"
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "51a7c1e5c377",
+      "covered": "Trigger::draws"
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "d79d43411d2b",
+      "untestable": "Orcish Bowmasters does not refer to the amassed Army."
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "1dca4e4ca545",
+      "covered": "Effect::Amass"
+    }
+  ],
   "Painter's Servant": [
     {
       "published_at": "2026-09-01",
@@ -4249,6 +4361,31 @@
       "scenario": [
         "Three chapters resolve before the Saga is sacrificed"
       ]
+    }
+  ],
+  "The One Ring": [
+    {
+      "published_at": "2023-06-16",
+      "hash": "751d270dfa64",
+      "scenario": [
+        "The Ring protects only its caster and still allows life loss",
+        "The One Ring prevents Lightning Bolt targeting and combat damage"
+      ]
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "0e0c21f97325",
+      "covered": "PlayerRules::PROTECTION_FROM_EVERYTHING"
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "94ae180044cd",
+      "covered": "A damage spell does not resolve after its target is returned"
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "f86c9bce6731",
+      "covered": "PlayerRules::PROTECTION_FROM_EVERYTHING"
     }
   ],
   "Thespian's Stage": [

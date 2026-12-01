@@ -63,6 +63,8 @@ fn measure(w: &FamilyWorkload, side: TransitionSide) -> u64 {
 #[bench::mana_changes(FamilyWorkload::new("mana-changes"))]
 #[bench::reveals(FamilyWorkload::new("reveals"))]
 #[bench::modes(FamilyWorkload::new("modes"))]
+#[bench::player_states(FamilyWorkload::new("player-states"))]
+#[bench::amass(FamilyWorkload::new("amass"))]
 fn present(w: FamilyWorkload) -> u64 {
     black_box(measure(&w, TransitionSide::Present))
 }
@@ -101,6 +103,8 @@ fn present(w: FamilyWorkload) -> u64 {
 #[bench::mana_changes(FamilyWorkload::new("mana-changes"))]
 #[bench::reveals(FamilyWorkload::new("reveals"))]
 #[bench::modes(FamilyWorkload::new("modes"))]
+#[bench::player_states(FamilyWorkload::new("player-states"))]
+#[bench::amass(FamilyWorkload::new("amass"))]
 fn control(w: FamilyWorkload) -> u64 {
     black_box(measure(&w, TransitionSide::Control))
 }

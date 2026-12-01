@@ -632,5 +632,34 @@ pub mod decks {
                 names::PHANTASMAL_IMAGE,
             ],
         ),
+        (
+            "player-states",
+            &[
+                names::THE_ONE_RING,
+                names::GUIDE_OF_SOULS,
+                names::TEFERIS_PROTECTION,
+                names::CLEVER_IMPERSONATOR,
+                names::LIGHTNING_BOLT,
+                names::NIGHTS_WHISPER,
+                names::STIFLE,
+                names::VAMPIRE_HEXMAGE,
+                names::DOUBLING_SEASON,
+                names::HARDENED_SCALES,
+                names::MOTHER_OF_RUNES,
+                names::SAVANNAH_LIONS,
+                names::SUNTAIL_HAWK,
+            ],
+        ),
+        (
+            "amass",
+            &[
+                names::ORCISH_BOWMASTERS,
+                names::NOTION_THIEF,
+                names::BRAINSTORM,
+                names::JACE_VRYNS_PRODIGY,
+                names::DOUBLING_SEASON,
+                names::HUMILITY,
+            ],
+        ),
     ];
 }

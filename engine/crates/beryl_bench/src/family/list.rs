@@ -524,4 +524,31 @@ pub const FAMILIES: &[Family] = &[
             (3, names::SWAMP, names::PLAINS),
         ],
     },
+    // The One Ring, Guide of Souls and Teferi's Protection exercise player-level states
+    // (protection from everything, energy counters and phasing out) with WU Control's own
+    // Plains and Islands.
+    Family {
+        name: "player-states",
+        board_groups: &[],
+        swaps: &[
+            (1, names::THE_ONE_RING, names::CURRENCY_CONVERTER),
+            (1, names::THE_ONE_RING, names::STAFF_OF_THE_STORYTELLER),
+            (1, names::GUIDE_OF_SOULS, names::REPRIEVE),
+            (1, names::TEFERIS_PROTECTION, names::FRACTURED_IDENTITY),
+        ],
+    },
+    // Orcish Bowmasters and Notion Thief exercise draw triggers, draw replacements and amass.
+    // Swamps stand in for Plains so the black spells can be cast.
+    Family {
+        name: "amass",
+        board_groups: &[],
+        swaps: &[
+            (1, names::ORCISH_BOWMASTERS, names::REPRIEVE),
+            (1, names::ORCISH_BOWMASTERS, names::OUST),
+            (1, names::ORCISH_BOWMASTERS, names::PORTABLE_HOLE),
+            (1, names::NOTION_THIEF, names::FRACTURED_IDENTITY),
+            (1, names::NOTION_THIEF, names::WINDS_OF_ABANDON),
+            (3, names::SWAMP, names::PLAINS),
+        ],
+    },
 ];

@@ -360,6 +360,20 @@ pub fn control<L: Layout>(
     }) {
         return None;
     }
+    // A triggered or activated ability on the stack from a family card can add player counters
+    // when it resolves, which `tc` lacks `Capability::PlayerCounters` for.
+    if t.can(beryl_engine::table::Capability::PlayerCounters)
+        && !tc.can(beryl_engine::table::Capability::PlayerCounters)
+        && (s
+            .stack()
+            .last()
+            .is_some_and(|e| e.source().is_some() && family.stand_in_of(e.card()).is_some())
+            || s.triggers()
+                .iter()
+                .any(|pt| family.stand_in_of(pt.of.card).is_some()))
+    {
+        return None;
+    }
     let mut c = s.clone();
     let mut board = c.board();
     for &(card, _) in &family.pairs {

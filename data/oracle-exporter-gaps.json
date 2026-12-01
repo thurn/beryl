@@ -385,6 +385,12 @@
   },
   {
     "oracle": "xmage",
+    "card": "Orcish Bowmasters",
+    "scenario": "Orcish Bowmasters with Doubling Season doubles the Army's +1/+1 counters",
+    "gap": "XMage asks which of the two identical 0/0 Orc Army tokens receives the +1/+1 counters; Beryl elides that choice, so the exporter has no answer to send."
+  },
+  {
+    "oracle": "xmage",
     "card": "Mind Twist",
     "scenario": "Mind Twist for two triggers Megrim twice",
     "gap": "XMage asks to order two identical Megrim triggers. Beryl elides that choice, so the exporter has no answer to send."

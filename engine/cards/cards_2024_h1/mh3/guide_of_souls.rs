@@ -117,5 +117,99 @@ pub mod scenarios {
                 ME.counters(GUIDE, CounterKind::PlusOne, 0),
                 ME.deciding(DecisionKind::Priority, 2),
             ]),
+        Scenario::new(
+            "Guide of Souls with Doubling Season doubles the +1/+1 counters but not energy",
+        )
+        .interaction(&[
+            Card::DoublingSeason,
+            Card::MotherOfRunes,
+            Card::SavannahLions,
+            Card::SuntailHawk,
+        ])
+        .battlefield(
+            P0,
+            &[
+                GUIDE,
+                Card::DoublingSeason,
+                Card::Plains,
+                Card::Plains,
+                Card::Plains,
+            ],
+        )
+        .hand(
+            P0,
+            &[Card::MotherOfRunes, Card::SavannahLions, Card::SuntailHawk],
+        )
+        .actions(&[
+            ME.casts(Card::MotherOfRunes),
+            Resolve,
+            Resolve,
+            ME.casts(Card::SavannahLions),
+            Resolve,
+            Resolve,
+            ME.casts(Card::SuntailHawk),
+            Resolve,
+            Resolve,
+            ME.player_counters(CounterKind::Energy, 3),
+            advance_to(1, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.done_attacking(),
+            advance_to(3, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.attacks_with(Card::SavannahLions),
+            ME.done_attacking(),
+            Resolve,
+            ME.yes(),
+            ME.player_counters(CounterKind::Energy, 0),
+            Resolve,
+            ME.counters(Card::SavannahLions, CounterKind::PlusOne, 4),
+            ME.counters(Card::SavannahLions, CounterKind::Flying, 2),
+        ]),
+        Scenario::new(
+            "Guide of Souls with Hardened Scales puts three +1/+1 counters on the attacker",
+        )
+        .interaction(&[
+            Card::HardenedScales,
+            Card::MotherOfRunes,
+            Card::SavannahLions,
+            Card::SuntailHawk,
+        ])
+        .battlefield(
+            P0,
+            &[
+                GUIDE,
+                Card::HardenedScales,
+                Card::Plains,
+                Card::Plains,
+                Card::Plains,
+            ],
+        )
+        .hand(
+            P0,
+            &[Card::MotherOfRunes, Card::SavannahLions, Card::SuntailHawk],
+        )
+        .actions(&[
+            ME.casts(Card::MotherOfRunes),
+            Resolve,
+            Resolve,
+            ME.casts(Card::SavannahLions),
+            Resolve,
+            Resolve,
+            ME.casts(Card::SuntailHawk),
+            Resolve,
+            Resolve,
+            advance_to(1, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.done_attacking(),
+            advance_to(3, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.attacks_with(Card::SavannahLions),
+            ME.done_attacking(),
+            Resolve,
+            ME.yes(),
+            Resolve,
+            ME.counters(Card::SavannahLions, CounterKind::PlusOne, 3),
+            ME.counters(Card::SavannahLions, CounterKind::Flying, 1),
+        ]),
     ];
 }

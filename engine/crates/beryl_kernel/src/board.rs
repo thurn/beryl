@@ -373,6 +373,10 @@ impl<L: Layout> Board<'_, L> {
     /// them.
     pub fn forget_unread_trackers(&mut self, t: &GameTable) {
         self.0.trackers.forget_unread(t);
+        if !t.can(crate::table::Capability::PlayerCounters) {
+            self.0.player_counters = crate::player_counters::PlayerCounters::default();
+        }
+        self.0.flags.derived_dirty = true;
     }
 
     /// Trades the identities of two cards, as the deal could have dealt them: which card a

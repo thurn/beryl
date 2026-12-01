@@ -107,5 +107,67 @@ pub mod scenarios {
                 Resolve,
                 stack(0),
             ]),
+        Scenario::new("The One Ring copied by Clever Impersonator grants no protection")
+            .interaction(&[Card::CleverImpersonator, Card::LightningBolt])
+            .battlefield(P0, &[RING, Card::Mountain])
+            .hand(P0, &[Card::LightningBolt])
+            .battlefield(P1, &[Card::Island; 4])
+            .hand(P1, &[Card::CleverImpersonator])
+            .at(2, P1, TurnStep::PrecombatMain)
+            .actions(&[
+                THEM.casts(Card::CleverImpersonator),
+                Resolve,
+                THEM.picks_up_to(RING),
+                THEM.controls(RING, 1),
+                THEM.passes(),
+                ME.casts(Card::LightningBolt),
+                ME.targets_player(THEM),
+                Resolve,
+                THEM.life(17),
+            ]),
+        Scenario::new("The One Ring prevents Lightning Bolt targeting and combat damage")
+            .interaction(&[Card::LightningBolt])
+            .hand(P0, &[RING])
+            .battlefield(P0, &[Card::Island; 4])
+            .battlefield(P1, &[Card::Mountain, Prop::Vanilla])
+            .hand(P1, &[Card::LightningBolt])
+            .actions(&[
+                ME.casts(RING),
+                Resolve,
+                Resolve,
+                advance_to(2, TurnStep::PrecombatMain),
+                THEM.casts(Card::LightningBolt),
+                THEM.deciding(DecisionKind::Target, 2),
+                THEM.targets_player(THEM),
+                Resolve,
+                THEM.life(17),
+                advance_to(2, TurnStep::BeginningOfCombat),
+                THEM.passes(),
+                ME.passes(),
+                THEM.attacks_with(Prop::Vanilla),
+                advance_to(2, TurnStep::EndOfCombat),
+                ME.life(20),
+            ]),
+        Scenario::new("Stifle counters The One Ring's upkeep trigger and Vampire Hexmage removes its burden counters")
+            .interaction(&[Card::Stifle, Card::VampireHexmage])
+            .at(1, P0, TurnStep::PostcombatMain)
+            .battlefield(P0, &[RING, Card::VampireHexmage, Card::Island])
+            .hand(P0, &[Card::Stifle])
+            .library(P0, &[Card::Island; 4])
+            .library(P1, &[Card::Island; 4])
+            .actions(&[
+                ME.activates(RING, 2),
+                Resolve,
+                ME.counters(RING, CounterKind::Burden, 1),
+                advance_to(3, TurnStep::Upkeep),
+                ME.casts(Card::Stifle),
+                Resolve,
+                ME.life(20),
+                advance_to(3, TurnStep::PrecombatMain),
+                ME.activates(Card::VampireHexmage, 0),
+                ME.targets(RING),
+                Resolve,
+                ME.counters(RING, CounterKind::Burden, 0),
+            ]),
     ];
 }
