@@ -180,6 +180,12 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
         case VFX_DEFEAT: {
             return shade_defeat(in.mesh_uv, time_s, seed, aspect, tint, in.style);
         }
+        case VFX_MILL: {
+            return shade_mill(uv, time_s, seed, aspect, tint);
+        }
+        case VFX_MILL_END: {
+            return shade_mill_end(uv, time_s, seed, aspect, tint);
+        }
         case VFX_SCRY: {
             return shade_scry(uv, time_s, seed, aspect, tint);
         }
@@ -337,6 +343,9 @@ fn vfx_bloom_gain(kind: u32, style: u32) -> f32 {
         }
         case VFX_PLAYER_PROTECTION: {
             return BLOOM_GAIN_PLAYER_PROTECTION;
+        }
+        case VFX_MILL, VFX_MILL_END: {
+            return 0.35;
         }
         case VFX_SCRY: {
             return BLOOM_GAIN_SCRY;

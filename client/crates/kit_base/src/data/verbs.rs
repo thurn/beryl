@@ -37,6 +37,28 @@ pub struct Fly {
     pub held_sink: f32,
     pub draw: DrawSplines,
     pub paths: FlightSplines,
+    pub mill: MillFlight,
+}
+
+/// The apex of a mill flight relative to its two piles and the size of the card.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct MillFlight {
+    #[serde(deserialize_with = "fraction")]
+    pub across: f32,
+    #[serde(deserialize_with = "positive")]
+    pub rise: f32,
+    #[serde(deserialize_with = "positive")]
+    pub peak: f32,
+    pub turn: Turn,
+    pub ease: [HermiteKeyData; 3],
+}
+
+impl MillFlight {
+    #[must_use]
+    pub fn curve(&self) -> HermiteCurve {
+        curve_of_3(self.ease)
+    }
 }
 
 /// Authored multi-node splines for flights between resting zones.

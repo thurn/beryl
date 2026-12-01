@@ -106,6 +106,7 @@ impl ObjectView {
             exiled_by: None,
             exiled_with: None,
             phased_out: false,
+            impending: false,
             part_of: None,
             really: None,
             chosen: None,

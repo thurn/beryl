@@ -115,6 +115,7 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
                 Some("opponent graveyard to hand")
             }
             (ZoneName::Exile, ZoneName::Battlefield) => Some("exile to battlefield"),
+            (ZoneName::Library, ZoneName::Graveyard) if *why == Why::Mill => Some("mill"),
             (ZoneName::Hand, ZoneName::Graveyard) => {
                 // In a shared-deck game, a card in the shared graveyard carries a fixed side
                 // regardless of who discarded it, so read the side from the hand it left when

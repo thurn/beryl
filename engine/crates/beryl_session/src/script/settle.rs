@@ -10,7 +10,7 @@ use super::build::Builder;
 use super::moves::{COUNTERS, counted, set_counters};
 use super::{Act, Fact, Subject, Tally};
 use crate::protocol::ObjectId;
-use crate::protocol::{ObjectView, Side, StackItem, Why, ZoneName};
+use crate::protocol::{Counter, ObjectView, Side, StackItem, Why, ZoneName};
 
 impl Builder<'_> {
     /// Closes the script: one beat for what changed on the table and in its numbers, then one
@@ -215,6 +215,7 @@ impl Builder<'_> {
                 self.emit(Act::Count { tally }, None);
             }
         }
+        self.record_impending(&mut now, next);
         if now.pt != next.pt {
             now.pt = next.pt;
             let object = now.clone();
@@ -255,6 +256,27 @@ impl Builder<'_> {
             let object = next.clone();
             let fact = Fact::Object { object };
             self.emit(Act::Set { fact }, None);
+        }
+    }
+
+    /// The creature row and stats appear on the step that removes the last time counter.
+    fn record_impending(&mut self, now: &mut ObjectView, next: &ObjectView) {
+        if now.impending != next.impending
+            && let Some(&(beat, step)) = self.touched.get(&next.slot)
+            && let Act::Count {
+                tally:
+                    Tally::Counters {
+                        counter: Counter::Time,
+                        object,
+                    },
+            } = &mut self.beats[beat][step].act
+        {
+            object.impending = next.impending;
+            object.types.clone_from(&next.types);
+            object.pt = next.pt;
+            object.summoning_sick = next.summoning_sick;
+            *now = object.clone();
+            self.table.objects.insert(next.slot, now.clone());
         }
     }
 

@@ -439,7 +439,8 @@ impl ChosenKind {
             | Purpose::Wish
             | Purpose::Companion
             | Purpose::Modes
-            | Purpose::TakeByType => None,
+            | Purpose::TakeByType
+            | Purpose::ReturnNonAvatarOrPlaneswalker => None,
         }
     }
 }

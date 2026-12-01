@@ -506,7 +506,7 @@ impl Lines<'_> {
             Why::Discard | Why::RandomDiscard => {
                 return self.say(side, format!("{} discarded {card}", who(side)));
             }
-            Why::StateBased | Why::Exile | Why::Return | Why::Effect => {}
+            Why::StateBased | Why::Exile | Why::Return | Why::Effect | Why::Mill => {}
         }
         // Otherwise, by where it went. A card the viewer never saw goes unsaid.
         if !self.named(slot) || from == to {

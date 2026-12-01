@@ -5,7 +5,7 @@ use beryl_protocol::protocol::{ObjectId, PlayerView, Side, ZoneName};
 use beryl_protocol::script::Subject;
 
 use super::Show;
-use game_table::table::{Dress, HudAnchor, Motion, Table, ability_track, host_slot};
+use game_table::table::{Dress, HudAnchor, Motion, PileShown, Table, ability_track, host_slot};
 use glam::{Quat, Vec2};
 use kit_base::pose::Pose;
 use kit_base::tokens::{size, type_style};
@@ -133,7 +133,8 @@ impl Scene<'_> {
         if let Some(side) = side {
             let table = self.table();
             let side = (!table.layout().shape.is_shared()).then_some(side);
-            let pose = table.pile_top_pose(side, beryl_protocol::protocol::ZoneName::Library, 0);
+            let count = table.pile_count(PileShown::index(side, ZoneName::Library));
+            let pose = table.pile_top_pose(side, ZoneName::Library, count);
             return Some(Reach::plain(
                 pose,
                 table.camera().data.card.size() * 0.5 * pose.scale,

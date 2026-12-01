@@ -72,7 +72,7 @@
       "reason": "The HUD includes player counter badges, floating mana, protection shields and life-orb inspection. The badges share prepared float updates with life totals and mana. Protection uses the shared inspector float, and its crest art lives in game_art. Splitting the prompts would first require extracting HudIn and shared placement helpers."
     },
     "game_play": {
-      "lines": 13891,
+      "lines": 13890,
       "reason": "Script playback includes timed player counter changes and streaks for energy and floating mana. The count changes use playback's queued views and clock, and streaks use the same scene reach as other lights. Separating verbs or light effects would first require extracting their shared inputs."
     },
     "game_table": {
@@ -91,7 +91,7 @@
     "beryl_render": 1,
     "game_hud": 70,
     "game_manual": 55,
-    "game_play": 37,
+    "game_play": 36,
     "game_probe": 4,
     "game_table": 37,
     "kit_base": 14,

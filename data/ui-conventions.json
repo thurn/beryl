@@ -352,6 +352,28 @@
     },
     {
       "kind": "settled",
+      "name": "A permanent that is not yet a creature",
+      "rule": "A permanent counting down its impending cost is dimmed in the noncreature row beside the lands. Its round badge shows its time counters. Its creature stats and place in the creatures' row appear on the counter step that makes it a creature.",
+      "arena": {
+        "does": "The smaller, dark permanent with an impending counter stands to the right of the lands, away from the creatures, from both seats. Its stats appear as the last counter comes off, and it slides into the creatures' row.",
+        "evidence": [
+          {
+            "recording": "6aai5sMxV1o",
+            "time": "5:10.5"
+          },
+          {
+            "recording": "EyXrltZ1IBE",
+            "time": "3:10.0"
+          },
+          {
+            "recording": "G-0349Izc0U",
+            "time": "5:16.1"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "A player's counters",
       "rule": "A player's counters stand to the right of their life total. Energy has a lightning symbol and a count. Each other kind uses the same badge with an abbreviated name. The phone puts the counters beside the life total in its resource area. Inspecting the life orb names the counters.",
       "arena": {
@@ -862,6 +884,28 @@
           {
             "recording": "IACoyoys7w8",
             "time": "37:35.9"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
+      "name": "Milled cards",
+      "rule": "Each card turns face up as it leaves the library, arcs inward over that pile, and drops onto the graveyard. Each flight lasts about 0.5 s, with starts about 0.4 s apart. The library glows through the group and flashes when the last card lands.",
+      "arena": {
+        "does": "The card rises into the table toward the land row and grows by about a fifth before it settles. The effect stays on the milling player's library from the first card to the last, even when the opponent mills.",
+        "evidence": [
+          {
+            "recording": "6aai5sMxV1o",
+            "time": "4:28.07"
+          },
+          {
+            "recording": "EyXrltZ1IBE",
+            "time": "3:03.13"
+          },
+          {
+            "recording": "tovCPHl-gOM",
+            "time": "14:55.15"
           }
         ]
       }
@@ -1759,11 +1803,6 @@
     },
     {
       "kind": "not-seen",
-      "name": "Milled cards",
-      "rule": "They fly from the library to the graveyard face up, one after another as draws do. None is held up large first. No mill is seen."
-    },
-    {
-      "kind": "not-seen",
       "name": "Mutating over or under",
       "rule": "As a mutating creature spell resolves, its controller is asked as a top-or-bottom choice is, under the spell's name: \"Over or Under?\" with OVER and UNDER. The recordings show only the opponent mutating, never the choice. A card under a merged permanent is in the merged zone and is not drawn on the table."
     },
@@ -2116,6 +2155,12 @@
           "stagger": 250,
           "curve": "ease-out"
         },
+        "mill": {
+          "duration": 500,
+          "delay": null,
+          "stagger": 400,
+          "curve": "ease-out"
+        },
         "opponent draw": {
           "duration": 833,
           "delay": null,
@@ -2132,6 +2177,18 @@
             "land played",
             "opponent land played"
           ]
+        },
+        {
+          "effect": "mill",
+          "when": "start",
+          "case": "mill",
+          "on": "library"
+        },
+        {
+          "effect": "mill-end",
+          "when": "end",
+          "case": "mill",
+          "on": "library"
         },
         {
           "effect": "stack-enter",
@@ -3792,6 +3849,52 @@
       "layer": "over",
       "values": {
         "duration": 750,
+        "delay": null,
+        "curve": "linear"
+      }
+    },
+    {
+      "name": "mill",
+      "shows": "A blue glow and circling sparks rise over the library beside the milled cards. One glow spans the whole group. Baseline draws one blue ring.",
+      "layer": "over",
+      "arena": {
+        "does": "The blue library effect runs from the first milled card until the last settles, then contracts and fades.",
+        "evidence": [
+          {
+            "recording": "6aai5sMxV1o",
+            "time": "4:28.07"
+          },
+          {
+            "recording": "EyXrltZ1IBE",
+            "time": "3:03.13"
+          }
+        ]
+      },
+      "values": {
+        "duration": null,
+        "delay": null,
+        "curve": "linear"
+      }
+    },
+    {
+      "name": "mill-end",
+      "shows": "A flash, spreading ring and sparks finish the glow after the last card lands. Baseline draws one fading burst.",
+      "layer": "over",
+      "arena": {
+        "does": "The blue library effect runs from the first milled card until the last settles, then contracts and fades.",
+        "evidence": [
+          {
+            "recording": "6aai5sMxV1o",
+            "time": "4:28.07"
+          },
+          {
+            "recording": "EyXrltZ1IBE",
+            "time": "3:03.13"
+          }
+        ]
+      },
+      "values": {
+        "duration": 450,
         "delay": null,
         "curve": "linear"
       }

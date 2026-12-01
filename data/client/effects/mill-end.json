@@ -1,0 +1,24 @@
+{
+  "name": "mill-end",
+  "target": "mapped",
+  "layers": [
+    {
+      "kind": "burst",
+      "baseline_only": true,
+      "quad": {
+        "scale": { "from": 1.1, "by": 0.9 },
+        "tint": [64, 168, 255, 200],
+        "fade": { "from": 0, "by": 1 }
+      }
+    },
+    {
+      "kind": "vfx",
+      "enhanced_only": true,
+      "vfx": "mill_end",
+      "size": 2.4,
+      "aspect": 1.0,
+      "tint": [64, 168, 255, 255],
+      "fade": { "from": 0, "by": 1, "start": 0.75 }
+    }
+  ]
+}

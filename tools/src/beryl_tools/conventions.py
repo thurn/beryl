@@ -75,7 +75,7 @@ EFFECT_VALUES = ("duration", "delay", "curve")
 # is about.
 LAYERS = ("under", "over")
 WHENS = ("start", "end", "blow", "dash", "lands")
-ONS = ("struck", "source", "cause")
+ONS = ("struck", "source", "cause", "library")
 TINTS = ("cause",)
 
 MOTION: Path = paths.REPO / "data" / "arena-motion.json"
@@ -432,6 +432,7 @@ ON_WORDS = {
     "struck": "(on what it strikes)",
     "source": "(on what it leaves)",
     "cause": "(on the spell or ability it comes from)",
+    "library": "(on the library)",
 }
 
 

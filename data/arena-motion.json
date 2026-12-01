@@ -518,6 +518,52 @@
           "note": "Face down on the library at 14:55.10 and face up at 14:55.15 before it has moved; highest at 14:55.40; at rest on the graveyard at 14:55.65. The second milled card is face up on the library at 14:55.60 and at rest about 14:56.10, so the stagger is about 400 ms start to start (20 fps, +-50 ms). Peak is a width read by eye at the highest frame. The library and graveyard lie side by side at the bottom left, so the card never crosses the table."
         },
         {
+          "case": "mill",
+          "recording": "6aai5sMxV1o",
+          "time": "4:28.07",
+          "span": 1.5,
+          "crop": [
+            0,
+            665,
+            580,
+            415
+          ],
+          "method": "filmstrip",
+          "why": "The moving cards overlap the library glow.",
+          "command": "just video film 6aai5sMxV1o 4:28.0 --span 1.5 --fps 30 --crop 0,665,580,415",
+          "since": "",
+          "duration_ms": 500,
+          "delay_ms": null,
+          "stagger_ms": 400,
+          "peak": 1.2,
+          "path": "The face-up card arcs inward over the library, then drops onto the adjacent graveyard.",
+          "curve": "ease-out",
+          "note": "The face is visible on the library at 4:28.07. The next two cards are visible by 4:28.47 and 4:28.83. A blue-white glow stays on the library through the falls."
+        },
+        {
+          "case": "mill",
+          "recording": "EyXrltZ1IBE",
+          "time": "3:03.13",
+          "span": 2.2,
+          "crop": [
+            1210,
+            0,
+            650,
+            400
+          ],
+          "method": "filmstrip",
+          "why": "The moving cards overlap the library glow.",
+          "command": "just video film EyXrltZ1IBE 3:02.9 --span 2.2 --fps 30 --crop 1210,0,650,400",
+          "since": "",
+          "duration_ms": 500,
+          "delay_ms": null,
+          "stagger_ms": 400,
+          "peak": 1.2,
+          "path": "The face-up card arcs inward over the library, then drops onto the adjacent graveyard.",
+          "curve": "ease-out",
+          "note": "The opponent's cards rise inward from the top library toward the middle of the table before falling to the adjacent graveyard. The four faces appear about 0.4 seconds apart."
+        },
+        {
           "case": "opponent draw",
           "recording": "SswBO8aOOgc",
           "time": "21:03.8",
@@ -549,12 +595,12 @@
         },
         "delay_ms": null,
         "stagger_ms": {
-          "median": 350,
+          "median": 400,
           "min": 233,
           "max": 420
         },
         "peak": {
-          "median": 1.9,
+          "median": 1.75,
           "min": 1.2,
           "max": 2.81
         },

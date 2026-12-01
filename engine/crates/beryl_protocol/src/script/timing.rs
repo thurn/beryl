@@ -12,6 +12,7 @@ mod acts;
 mod bolt;
 mod cases;
 mod conventions;
+mod mill;
 mod own;
 #[cfg(test)]
 mod rules;
@@ -640,6 +641,9 @@ fn effects_in(
                 Some("struck") => Some(struck?),
                 Some("source") => Some(source?),
                 Some("cause") => Some(responsible?),
+                Some("library") => Some(Subject::Player {
+                    player: mill::library(act)?,
+                }),
                 Some(_) => return None,
             };
             let tint = match used.tint.as_deref() {
@@ -689,6 +693,7 @@ pub fn time_script(script: &Script, before: &Table) -> Vec<StepTiming> {
             let before = i.checked_sub(1).map(|j| beside[j]);
             let mut timing = timing_of(&step.act, &table, before, &beside);
             timing.effects = effects_of(&step.act, &table, before);
+            mill::group(&beside, i, &mut timing);
             if let Some(from) = bolt::bolt_from(step, &table) {
                 timing = bolt::bolted(&step.act, from, timing);
             }

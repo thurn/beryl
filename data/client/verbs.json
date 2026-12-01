@@ -1,6 +1,17 @@
 {
   "verbs": {
     "fly": {
+      "mill": {
+        "across": 0.15,
+        "rise": 0.85,
+        "peak": 1.2,
+        "turn": { "at": 0.055, "each": 0.045 },
+        "ease": [
+          { "time": 0, "value": 0, "in_slope": 1.1, "out_slope": 1.1 },
+          { "time": 0.46, "value": 0.5, "in_slope": 0.8, "out_slope": 0.8 },
+          { "time": 1, "value": 1, "in_slope": 0.65, "out_slope": 0.65 }
+        ]
+      },
       "arc": 55,
       "bows": {
         "cast": {

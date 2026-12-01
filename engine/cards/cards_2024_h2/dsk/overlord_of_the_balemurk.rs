@@ -23,7 +23,7 @@ const EFFECT: Effect = sequence(&[
     may_choose(
         you(),
         cards_in(Zone::Graveyard, &Players::You, RETURNABLE),
-        Prompt::new(Purpose::Choose)
+        Prompt::new(Purpose::ReturnNonAvatarOrPlaneswalker)
             .most(1)
             .places(Place::Hand, Place::None),
     ),
@@ -121,6 +121,7 @@ pub mod scenarios {
                 Resolve,
                 ME.counters(OVERLORD, CounterKind::Time, 0),
                 ME.creature(OVERLORD, true),
+                advance_to(10, TurnStep::Upkeep),
             ]),
     ];
 }

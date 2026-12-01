@@ -141,6 +141,10 @@ vfx_kinds! {
     Defeat = 49,
     /// A luminous shield around a protected player.
     PlayerProtection = 50,
+    /// Blue light and circling sparks during a transfer.
+    Mill = 51,
+    /// A blue ring and scattering sparks when the transfer glow ends.
+    MillEnd = 52,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

@@ -1,11 +1,13 @@
 //! Building a [`PlayerView`] from one player's [`Observation`].
 
 use beryl_engine::card::{
-    Ability, AbilityKind, Designation, FaceIx, Keywords, Part, Purpose, Types,
+    Ability, AbilityKind, CastingKind, Designation, FaceIx, Keywords, Part, Purpose, Types,
 };
 use beryl_engine::event::{Event, LossCause};
 use beryl_engine::layout::Queue;
-use beryl_engine::state::{AttackTarget, CombatRole, Memo, ObjectRef, Pending, StackEntry};
+use beryl_engine::state::{
+    AttackTarget, CombatRole, CounterKind, Memo, ObjectRef, Pending, StackEntry,
+};
 use beryl_engine::two_player::TwoPlayerSeat as _;
 use beryl_engine::{
     Decision, GameTable, Layout, Observation, Outcome, Seat, SlotId, Small, State, Zone, ZoneKey,
@@ -390,6 +392,16 @@ fn owner_and_controller<L: Layout>(obs: Observation<'_, L>, slot: L::Slot) -> (S
     }
 }
 
+/// Whether a face-up permanent is still counting down a paid impending cost.
+fn impending<L: Layout>(obs: Observation<'_, L>, slot: L::Slot) -> bool {
+    obs.object(slot).face() != FaceIx::DOWN
+        && obs
+            .counters(slot)
+            .iter()
+            .any(|(kind, _)| kind == CounterKind::Time)
+        && obs.memos(slot).paid(CastingKind::Impending)
+}
+
 fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot) -> ObjectView {
     let o = obs.object(slot);
     let on_battlefield = o.zone() == Zone::Battlefield;
@@ -432,6 +444,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
             .filter(|&&(bit, _)| types.contains(bit))
             .map(|&(_, ty)| ty)
             .collect(),
+        impending: on_battlefield && !creature && impending(obs, slot),
         pt: derived.filter(|_| creature).map(|d| PowerToughness {
             power: d.power,
             toughness: d.toughness,

@@ -123,12 +123,6 @@
       "still": false,
       "shows": "card library.theirs face-down moving covered(4%) faded(25%)"
     },
-    "Milled cards": {
-      "recording": "jace-wielder-of-mysteries/1-mills-the-target-player-two-then-draws",
-      "at": "step:3.2.0",
-      "still": false,
-      "shows": "card \"Plains\" graveyard.theirs moving"
-    },
     "The Revealed Cards between reveals": {
       "recording": "abhorrent-oculus/a-face-down-permanent-leaving-the-battlefield-is-revealed",
       "at": "end",

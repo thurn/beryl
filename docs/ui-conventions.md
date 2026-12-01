@@ -152,6 +152,14 @@ restore the old behavior.
   (`VFX_Stack_Mythic_Tier2_outro_LUT`). Sheoldred, the Apocalypse glows violet;
   Ugin, Eye of the Storms, which is colorless, is wrapped in pale smoke
   (9-iWvWANENU 28:46.0, 0VsYGs88NXA 1:11:36).
+- **A permanent that is not yet a creature.** A permanent counting down its
+  impending cost is dimmed in the noncreature row beside the lands. Its round
+  badge shows its time counters. Its creature stats and place in the creatures'
+  row appear on the counter step that makes it a creature. The smaller, dark
+  permanent with an impending counter stands to the right of the lands, away
+  from the creatures, from both seats. Its stats appear as the last counter
+  comes off, and it slides into the creatures' row (6aai5sMxV1o 5:10.5,
+  EyXrltZ1IBE 3:10.0, G-0349Izc0U 5:16.1).
 - **A player's counters.** A player's counters stand to the right of their life
   total. Energy has a lightning symbol and a count. Each other kind uses the
   same badge with an abbreviated name. The phone puts the counters beside the
@@ -319,6 +327,14 @@ restore the old behavior.
   spends mana, a flash on the avatar sends a trail in that color to the spell,
   which flares. The pool loses the amount paid (2VW6ZzmS8U4 1:39.2, 2VW6ZzmS8U4
   1:42.8, IACoyoys7w8 37:31.8, IACoyoys7w8 37:35.9).
+- **Milled cards.** Each card turns face up as it leaves the library, arcs
+  inward over that pile, and drops onto the graveyard. Each flight lasts about
+  0.5 s, with starts about 0.4 s apart. The library glows through the group and
+  flashes when the last card lands. The card rises into the table toward the
+  land row and grows by about a fifth before it settles. The effect stays on the
+  milling player's library from the first card to the last, even when the
+  opponent mills (6aai5sMxV1o 4:28.07, EyXrltZ1IBE 3:03.13, tovCPHl-gOM
+  14:55.15).
 - **Ordering cards on a library.** Cards a player puts back on their library in
   an order of their choice (Halimar Depths, and the cards a look leaves on top
   or on the bottom) lie in one row under "Order Cards", the library's top card
@@ -820,8 +836,6 @@ recordings do not show them.
   desktop recordings do not show where the phone puts it or how a browser's
   existing picks look on the exposed table. Beryl keeps the picks in the
   browser.
-- **Milled cards.** They fly from the library to the graveyard face up, one
-  after another as draws do. None is held up large first. No mill is seen.
 - **Mutating over or under.** As a mutating creature spell resolves, its
   controller is asked as a top-or-bottom choice is, under the spell's name:
   "Over or Under?" with OVER and UNDER. The recordings show only the opponent
@@ -1079,9 +1093,10 @@ plays that timing. `just client check` checks the motion in a recording, and
   29:14.3, vPdoSA5H5xU 17:46.2, 3sEoP_s4DQE 39:04.3, 5UHzpVvUkfI 1:01:50.3,
   UrGalw_f35w 17:01.03). Beryl: 475 ms, 326 ms apart, ease-out. Effects: settle
   as it ends (into the battlefield) (but not land played, opponent land played),
-  stack-enter as it ends (own spell cast), stack-enter as it ends (opponent
-  spell cast), stack-enter as it ends (exile to stack), settle as it ends
-  (permanent resolves) (into the battlefield), stack-exit as it begins
+  mill as it begins (mill) (on the library), mill-end as it ends (mill) (on the
+  library), stack-enter as it ends (own spell cast), stack-enter as it ends
+  (opponent spell cast), stack-enter as it ends (exile to stack), settle as it
+  ends (permanent resolves) (into the battlefield), stack-exit as it begins
   (permanent resolves).
 - **appear.** A card comes to be at its place with no flight: a token, the
   opening hand, a card a look put in the graveyard, a permanent put into a
@@ -1542,6 +1557,16 @@ says what a player may do; an effect says what just happened, and is gone.
   11:50.87–11:52.12); sacrifice overlaps the departure (WMK0KcVqdS8
   12:46.3–12:47.8). Baseline uses a burst. Drawn over its card. Beryl: 750 ms,
   linear.
+- **mill.** A blue glow and circling sparks rise over the library beside the
+  milled cards. One glow spans the whole group. Baseline draws one blue ring.
+  Drawn over its card. The blue library effect runs from the first milled card
+  until the last settles, then contracts and fades (6aai5sMxV1o 4:28.07,
+  EyXrltZ1IBE 3:03.13). Beryl: linear.
+- **mill-end.** A flash, spreading ring and sparks finish the glow after the
+  last card lands. Baseline draws one fading burst. Drawn over its card. The
+  blue library effect runs from the first milled card until the last settles,
+  then contracts and fades (6aai5sMxV1o 4:28.07, EyXrltZ1IBE 3:03.13). Beryl:
+  450 ms, linear.
 - **defeat-library.** Blue sparks burst over the empty library when its player
   loses after a failed draw. Baseline uses a blue burst. Drawn over its card. A
   blue-white glow remains over the emptied library as its player loses on the

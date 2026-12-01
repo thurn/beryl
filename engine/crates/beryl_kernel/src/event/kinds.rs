@@ -45,6 +45,8 @@ pub enum Reason {
     /// A spell resolving or failing to: a permanent spell entering the battlefield, an
     /// instant or sorcery put into its owner's graveyard (see CR 608.2n and see CR 608.3).
     Resolve,
+    /// Milled from the top of a library (see CR 701.17a).
+    Mill,
 }
 
 /// A kind of event a triggered ability can listen to (§6.4). A card's [`Listens`] has one

@@ -12,6 +12,17 @@
       "do": ["move 800,105"],
       "shows": "text \"Protection from Everything\""
     },
+    "Milled cards": {
+      "recording": "jace-wielder-of-mysteries/1-mills-the-target-player-two-then-draws",
+      "at": "step:3.2.0",
+      "still": false,
+      "shows": "card \"Plains\" graveyard.theirs moving"
+    },
+    "A permanent that is not yet a creature": {
+      "recording": "overlord-of-the-mistmoors/overlord-cast-for-impending",
+      "at": "end",
+      "shows": "card \"Overlord of the Mistmoors\" battlefield.yours.others"
+    },
     "Tokens": {
       "recording": "tokens",
       "at": "step:3.4.0",

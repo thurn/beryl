@@ -38,6 +38,8 @@
     "beam": "verbs-piles",
     "pulse": "verbs-piles",
     "loss": "verbs-burn",
+    "mill": "overlord-of-the-balemurk/balemurk-cast-normally-returns-a-creature-0",
+    "mill-end": "overlord-of-the-balemurk/balemurk-cast-normally-returns-a-creature-0",
     "gain": "verbs-combat"
   },
   "marks": {
@@ -75,6 +77,7 @@
     "counter bursts": [{"scene": "story/kit_fx/counter-add", "vfx": "counter_add"}, {"scene": "story/kit_fx/counter-remove", "vfx": "counter_remove"}, {"scene": "story/kit_fx/counter-add-neg", "vfx": "counter_add_neg"}, {"scene": "story/kit_fx/shield-add", "vfx": "shield_add"}, {"scene": "story/kit_fx/shield-remove", "vfx": "shield_remove"}],
     "loyalty rays": [{"scene": "story/kit_fx/loyalty-up", "vfx": "rising_sparks"}, {"scene": "story/kit_fx/loyalty-down", "vfx": "falling_sparks"}],
     "power and toughness plump": [{"scene": "story/kit_fx/pt-plump", "vfx": "frame_swell"}],
+    "mill glow and burst": [{"scene": "overlord-of-the-balemurk/balemurk-cast-normally-returns-a-creature-0", "vfx": "mill"}, {"scene": "overlord-of-the-balemurk/balemurk-cast-normally-returns-a-creature-0", "vfx": "mill_end"}],
     "scry and surveil glow": [{"scene": "verbs-scry", "vfx": "pile_glow"}, {"scene": "verbs-scry", "vfx": "pile_glow_end"}],
     "combat impact": [{"scene": "story/kit_fx/impact-none", "vfx": "combat_hit", "style": 0}, {"scene": "story/kit_fx/impact", "vfx": "combat_hit", "style": 1}, {"scene": "story/kit_fx/impact-high", "vfx": "combat_hit", "style": 2}],
     "attack dash trail": [{"scene": "verbs-strike-power", "motion": "trail"}],

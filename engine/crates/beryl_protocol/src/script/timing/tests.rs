@@ -297,6 +297,16 @@ fn each_case_of_the_data_is_found_on_one_act() {
             vec![],
         ),
         (
+            "mill",
+            fly(
+                ZoneName::Library,
+                Why::Mill,
+                card(1, ZoneName::Graveyard, you),
+            ),
+            &table,
+            vec![],
+        ),
+        (
             "discard",
             fly(
                 ZoneName::Hand,

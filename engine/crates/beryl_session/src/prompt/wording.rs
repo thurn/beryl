@@ -254,6 +254,12 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
             subtitle: mode_subtitle(false),
             ..NONE
         },
+        // Choose One with Submit 0 and Decline (6aai5sMxV1o 4:29.6, G-0349Izc0U 1:18.0).
+        Purpose::ReturnNonAvatarOrPlaneswalker => Wording {
+            subtitle: "Return a non-Avatar creature card or a planeswalker card to your hand?",
+            decline: DECLINE,
+            ..picks("Choose One")
+        },
         // A browser's heading, over a line from the card: "Choose One" over "Put a card
         // exiled with Currency Converter into its owner's graveyard." (`5UHzpVvUkfI 25:17.0`,
         // `3sEoP_s4DQE 27:04.5`), "Choose Two" (`I3Te0m1bBFw 29:36.5`, `SN9QFe2kM4Y 27:05.0`),

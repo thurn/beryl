@@ -383,6 +383,9 @@ purposes! {
     Surveil = "surveil" => Split,
     /// Permanents to return to their owners' hands to pay a cost (see CR 601.2h).
     ReturnToHandCost = "return-to-hand-cost" => Pick,
+    /// An optional return of a non-Avatar creature or a planeswalker card from a graveyard
+    /// to hand (see [CR 608.2d](https://yawgatog.com/resources/magic-rules/#R6082d)).
+    ReturnNonAvatarOrPlaneswalker = "return-non-avatar-or-planeswalker" => Pick,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

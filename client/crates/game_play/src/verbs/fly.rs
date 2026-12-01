@@ -1,26 +1,5 @@
-//! `fly`: the card travels from where it is to where it rests, turning over on the way if its face
-//! changes. The flight's path follows MTG Arena's zone-transfer splines (`data/client/verbs.json`,
-//! `verbs.fly.draw` and `verbs.fly.paths`) while keeping full rectangular cards throughout:
-//!
-//! - The viewer's land played from hand glides straight to its slot along a two-node Hermite
-//!   ease-in spline (`paths.place_near`).
-//! - The opponent's land swings out of their hand up to an upper-right showcase apex facing the
-//!   camera, slowing so it can be read, then accelerates onto their land row (`paths.place_far`).
-//! - The viewer's spell cast from hand sweeps to the stack with a fast launch, subtle 3D tilt,
-//!   and smooth settle (`paths.send_near`).
-//! - The opponent's spell cast from hand leaves face down without in-plane spin, flips across
-//!   edge-on along a four-node relative spline, and lands face up on the stack (`paths.send_far`).
-//! - A permanent spell resolving from the stack launches upward to a high mid-table apex facing
-//!   flat toward the table and drops briskly onto its slot (`paths.settle_default`), or glides
-//!   along a higher banked arc when it has flying (`paths.settle_gliding`).
-//! - A permanent changing controllers slides across the battlefield with its attachments.
-//! - A card entering play from a library uses a crisp straight spline for the viewer
-//!   (`paths.fetch_near`) or a showcase flip apex for the opponent (`paths.fetch_far`); cards
-//!   moving out of exile to the stack or battlefield follow a smooth S-curve (`paths.return_drift`).
-//! - Drawn cards follow Arena's six-node local draw spline (`draw.local`) and four-node opponent
-//!   draw spline (`draw.opponent`).
-//! - Other flights (such as spells cast from a graveyard or discards) keep a straight or bowed
-//!   path kept inside the window's safe area (`kept_in_window`).
+//! `fly` carries cards between resting poses, flipping them when their face changes.
+//! The draw and zone-transfer splines are tuned in `data/client/verbs.json`.
 
 use beryl_protocol::protocol::{Keyword, Side, Why, ZoneName};
 use beryl_protocol::script::Act;
@@ -35,6 +14,7 @@ use kit_base::pose::{
     Bow, HermiteCurve, MAX_SPLINE_INTERIOR, Pose, Segment, Shape, Spline, SplineNode,
 };
 
+mod mill;
 mod separate;
 mod window;
 
@@ -47,7 +27,9 @@ pub const BUILT: bool = true;
 /// The path a flight takes.
 enum Path {
     /// The straight line, rising `verbs.fly.arc` at its middle when `rises`.
-    Straight { rises: bool },
+    Straight {
+        rises: bool,
+    },
     /// Bowed toward one edge of the table: `toward` is 1 for the viewer's edge and -1 for the
     /// opponent's, as the web's `toward` is 1 down the stage.
     Bowed {
@@ -55,32 +37,25 @@ enum Path {
         toward: f32,
         rises: bool,
     },
-    /// A card drawn into the viewer's hand (single, multi-draw, or face down): six-node spline.
     DrawLocal,
-    /// A card drawn into the opponent's hand: four-node spline.
     DrawOpponent,
-    /// The viewer's land played from hand onto the battlefield: two-node ease-in spline.
+    /// An arc toward the table center from the library to the graveyard.
+    Mill,
     PlayLandLocal,
-    /// The opponent's land played from hand onto the battlefield: three-node showcase spline.
     PlayLandOpponent,
-    /// The viewer's spell cast from hand onto the stack: three-node relative spline.
     CastLocal,
-    /// The opponent's spell cast from hand onto the stack: four-node relative flip spline.
     CastOpponent,
-    /// A permanent resolving from the stack onto the battlefield: three-node throw-up spline.
-    EnterFromStack { flying: bool },
-    /// A card entering the battlefield from the viewer's library: two-node spline.
+    EnterFromStack {
+        flying: bool,
+    },
     LibraryToBattlefieldLocal,
     /// A card entering the battlefield from the opponent's library, or a known card returning from
     /// a graveyard to the opponent's hand: three-node showcase spline.
     FetchFar,
-    /// A card moving from exile to the stack or battlefield: two-node S-curve spline.
     ExileTransfer,
 }
 
-/// Whether `act` is a card drawn, or a card flown as one is: the flight from a library to a
-/// hand that the game calls a draw, or one no one at the table can read that an effect puts
-/// there (the web's `draws` in `ui/src/stage/tracks.ts`).
+/// Draws and unknown cards put into hand by an effect share the draw path.
 fn draws(act: &Act) -> bool {
     matches!(act, Act::Fly { from: ZoneName::Library, why, object, .. }
         if object.zone == ZoneName::Hand && (*why == Why::Draw || object.name.is_none()))
@@ -104,6 +79,7 @@ fn path_of(act: &Act, case: Option<&str>, fly: &Fly) -> Path {
     match case {
         Some("draw" | "fast draw" | "draw of several") => return Path::DrawLocal,
         Some("opponent draw") => return draw_path,
+        Some("mill") => return Path::Mill,
         _ if draws(act) => return draw_path,
         _ => {}
     }
@@ -141,15 +117,8 @@ fn path_of(act: &Act, case: Option<&str>, fly: &Fly) -> Path {
     }
 }
 
-/// The bow of a flight from `from` to `to` (the web's `bowed`), seen by `camera`. The web works
-/// on the screen, so this does too: the way's `across` and `rise` are how far its far end is
-/// to the right of and above its near end on the window, in millimetres at the depth of the
-/// way's middle, and the offset lies in the plane facing the camera there. Measuring them along
-/// the camera's axes instead reads the way wrongly where its ends lie at very different depths:
-/// a hand near the eye can be higher on the window than a library far off and yet lower along
-/// the camera's up. The web's sideways offset `(-down, across)`, with its y running down the
-/// screen, is `rise` along right and `-across` along up here. The web's clockwise lean is a
-/// turn the other way about the direction toward the camera.
+/// Offsets the flight perpendicular to its projected path in the camera plane at the midpoint.
+/// Screen projection accounts for flights whose endpoints are at different depths.
 fn bow(bowing: &Bowing, toward: f32, (from, to): (Pose, Pose), camera: &Camera) -> Bow {
     let [right, up, back] = camera.axes();
     let Vec2 { x: across, y: rise } = screen_way(from.position, to.position, camera);
@@ -174,9 +143,8 @@ fn screen_way(from: Vec3, to: Vec3, camera: &Camera) -> Vec2 {
     Vec2::new(way.x, -way.y)
 }
 
-/// Where a drawn card is held up to be read. A fixed position uses the hand's card height.
-/// A position above the resting card uses that card's projected height. The pose is moved
-/// inside the safe area if any corner would fall outside.
+/// The reading pose, sized by the hand or by the card's projected height at rest and
+/// clamped to the safe area.
 fn held_place(step: &StepIn<'_>, rest: Pose) -> Pose {
     let held = &step.verbs.fly.held;
     let camera = step.places.camera();
@@ -230,9 +198,7 @@ fn held_place(step: &StepIn<'_>, rest: Pose) -> Pose {
     }
 }
 
-/// How far, in points on the window, a box with `corners` must move to lie inside the window's
-/// safe area along each axis, or as far in as it can where it is larger: zero where it already
-/// does.
+/// The translation in screen points that fits the corners into the safe area as far as possible.
 fn into_safe_area(corners: &[Vec2], camera: &Camera) -> Vec2 {
     let (size, inset) = (camera.window.size, camera.window.safe_area);
     let low = corners
@@ -265,14 +231,13 @@ fn turns(from: Pose, to: Pose) -> bool {
     (from.turn - to.turn).abs() > 1e-4
 }
 
-/// When a card whose face changes between `from` and `to` turns over: a little before half way
-/// (the web's `turningOf`), so a fast cast does not turn face down while still in the hand. A
-/// spline with 3D flip orientations turns via those instead, so its flight drops this.
-fn turning_of(act: &Act, (from, to): (Pose, Pose), fly: &Fly) -> Option<Turn> {
-    turns(from, to).then_some(if draws(act) {
-        fly.turn.draw
-    } else {
-        fly.turn.cast
+/// Separate flip timing for draws and casts whose spline does not specify flip orientations.
+fn turning_of(step: &StepIn<'_>, (from, to): (Pose, Pose)) -> Option<Turn> {
+    let fly = &step.verbs.fly;
+    turns(from, to).then_some(match step.timing.case.as_deref() {
+        Some("mill") => fly.mill.turn,
+        _ if draws(step.act) => fly.turn.draw,
+        _ => fly.turn.cast,
     })
 }
 
@@ -291,10 +256,8 @@ fn clamped_to_safe_area(mut pose: Pose, camera: &Camera) -> Pose {
 /// interior waypoints proportionally on compact layouts where the hold spot sits above the hand.
 const LOCAL_REF_FROM_NDC: Vec2 = Vec2::new(-0.74870, -0.81511);
 
-/// Builds the six-node Catmull-Rom spline for a card drawn into the viewer's hand, projecting
-/// each interior waypoint through the active camera and clamping it into the window's safe area.
-/// `hold_offset` shifts the hold spot in screen points (used on compact layouts to separate
-/// staggered draws in mid-air).
+/// Projects the viewer's six draw waypoints into the safe area. On compact layouts,
+/// `hold_offset` spreads staggered draws in screen space.
 fn local_draw_spline(step: &StepIn<'_>, (from, to): (Pose, Pose), hold_offset: Vec2) -> Shape {
     let spec = &step.verbs.fly.draw.local;
     let camera = step.places.camera();
@@ -324,11 +287,8 @@ fn local_draw_spline(step: &StepIn<'_>, (from, to): (Pose, Pose), hold_offset: V
     let from_ndc = camera.project(from.position).truncate();
     let ref_hold_ndc = spec.nodes[3].ndc;
     let ref_span = ref_hold_ndc - LOCAL_REF_FROM_NDC;
-    // A shared library stands at the side of the table, level with the hold spot rather than
-    // below it, so scaling each waypoint's share of Arena's way would turn the arc upside
-    // down. Arena's waypoints are moved instead: each by as much of the library's offset from
-    // Arena's library as it lies near the library, and of the hold spot's offset as it lies
-    // near the hold, so the card still rises off the library and comes down to the hold.
+    // With a shared library level with the hold, interpolate the endpoints' offsets so the
+    // arc still rises off the library and comes down to the hold.
     let shifted = step.table.shared.is_some().then(|| {
         let hold_ndc = over_rest_ndc.unwrap_or(ref_hold_ndc);
         move |node: Vec2| {
@@ -346,8 +306,7 @@ fn local_draw_spline(step: &StepIn<'_>, (from, to): (Pose, Pose), hold_offset: V
             _ if let Some(shift) = shifted => shift(node.ndc),
             Some(hold_ndc) if index == 3 => hold_ndc,
             Some(hold_ndc) => {
-                // Remap interior waypoints proportionally between `from_ndc` and `hold_ndc` on
-                // narrow/compact layouts so the arc stays balanced over the screen.
+                // Keep the arc balanced between the endpoints in compact layouts.
                 let share = (node.ndc - LOCAL_REF_FROM_NDC) / ref_span;
                 from_ndc + (hold_ndc - from_ndc) * share
             }
@@ -367,8 +326,7 @@ fn local_draw_spline(step: &StepIn<'_>, (from, to): (Pose, Pose), hold_offset: V
         } else if stays_face_down {
             from.rotation.slerp(to.rotation, u)
         } else if index == 0 {
-            // An already face-up card lifts smoothly into the face-up flourish without turning
-            // face down at node 1.
+            // Keep an already face-up card face up through the first waypoint.
             let node2 = camera
                 .screen_pose(spec.nodes[1].ndc, depth, spec.nodes[1].rotation, 0.1)
                 .rotation;
@@ -402,9 +360,7 @@ fn local_draw_spline(step: &StepIn<'_>, (from, to): (Pose, Pose), hold_offset: V
     ))
 }
 
-/// Builds the four-node Catmull-Rom spline for a card drawn into the opponent's hand: brief
-/// launch pause, flat drop down the library's flank, rising sweep across upper centre, and
-/// smooth arrival into the opponent's hand.
+/// Builds the opponent's four-node draw: a brief pause, a drop, then a sweep toward the hand.
 fn opponent_draw_spline(step: &StepIn<'_>, (from, to): (Pose, Pose)) -> Shape {
     let spec = &step.verbs.fly.draw.opponent;
     let camera = step.places.camera();
@@ -423,8 +379,7 @@ fn opponent_draw_spline(step: &StepIn<'_>, (from, to): (Pose, Pose)) -> Shape {
     } else {
         1.0
     };
-    // An inverted opponent hand fan turns its cards half round about local Z; turn the symmetric
-    // card back half round at departure so it pitches cleanly without spinning in-plane.
+    // Match the opponent hand's inverted fan at departure so the card pitches without spinning.
     let start_half_turn = (from.rotation * Vec3::Y).dot(to.rotation * Vec3::Y) < 0.0;
     let start_rot = if start_half_turn {
         from.rotation * Quat::from_rotation_z(PI)
@@ -469,8 +424,7 @@ fn opponent_draw_spline(step: &StepIn<'_>, (from, to): (Pose, Pose)) -> Shape {
     ))
 }
 
-/// Builds a two-node straight spline driven by an authored Hermite curve and Arena frustum
-/// depth ratio (used for local land plays, local library-to-battlefield, and exile transfers).
+/// Builds the straight spline using the authored curve and endpoint depth ratio.
 fn straight_spline(step: &StepIn<'_>, to: Pose, spec: &StraightSpline) -> Shape {
     let camera = step.places.camera();
     let camera_back = camera.axes()[2];
@@ -547,9 +501,8 @@ fn apex_spline(
     let apex_top = top(apex);
     let top_room = apex_top - edge;
     let half_height = camera.to_screen(apex.position).y - apex_top;
-    // When the apex is near the edge, check the whole card between the waypoints too.
-    // The card can project higher while it is still turning toward the apex. Lower only
-    // the waypoint so the flight curves smoothly and keeps both of its rest poses.
+    // A card turning between waypoints can project higher than the apex. Lower the waypoint
+    // while keeping both endpoints fixed.
     if top_room <= half_height && top(from) >= edge && top(to) >= edge {
         for _ in 0..3 {
             let highest = (1..LOOKS)
@@ -643,8 +596,7 @@ pub fn play(step: &StepIn<'_>, out: &mut StepOut<'_>) {
         return;
     };
     let between = Segment::between(from, to, step.own, step.curve);
-    // A card that flies to the place it already rests rises no more than it travels: one out of
-    // view at a row's end that moves to the end of that row stays there, undrawn.
+    // A card that stays at the end of a row stays out of view.
     let travels = from.position.truncate() != to.position.truncate();
     let arc = |rises: bool| {
         if rises && travels { fly.arc } else { 0.0 }
@@ -657,6 +609,7 @@ pub fn play(step: &StepIn<'_>, out: &mut StepOut<'_>) {
             local_draw_spline(step, (from, to), offset)
         })),
         Path::DrawOpponent => Some(opponent_draw_spline(step, (from, to))),
+        Path::Mill => Some(mill::path(step, from, to)),
         Path::PlayLandLocal => Some(straight(&paths.place_near)),
         Path::PlayLandOpponent => Some(apex_spline(
             step,
@@ -706,7 +659,7 @@ pub fn play(step: &StepIn<'_>, out: &mut StepOut<'_>) {
         Path::ExileTransfer => Some(straight(&paths.return_drift)),
         Path::Straight { .. } | Path::Bowed { .. } => None,
     };
-    let turning = turning_of(step.act, (from, to), fly);
+    let turning = turning_of(step, (from, to));
     if let Some(shape) = spline {
         let flips = matches!(&shape, Shape::Spline(spline) if spline.flips());
         let mut segment = Segment { shape, ..between };

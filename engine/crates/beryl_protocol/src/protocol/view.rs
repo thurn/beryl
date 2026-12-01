@@ -381,6 +381,10 @@ pub struct ObjectView {
     pub counters: Vec<CounterView>,
     /// On the battlefield: the card types after continuous effects.
     pub types: Vec<CardType>,
+    /// On the battlefield: the permanent was cast for its impending cost and is still
+    /// counting down as a noncreature.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub impending: bool,
     /// On the battlefield, for creatures: power and toughness after continuous effects.
     pub pt: Option<PowerToughness>,
     /// On the battlefield: the keyword abilities it has after continuous effects, printed and

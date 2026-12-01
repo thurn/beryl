@@ -1,0 +1,24 @@
+{
+  "name": "mill",
+  "target": "mapped",
+  "layers": [
+    {
+      "kind": "ring",
+      "baseline_only": true,
+      "quad": {
+        "scale": { "from": 1.4, "by": 0.25 },
+        "tint": [64, 168, 255, 185],
+        "fade": { "from": 1, "by": -1, "end": 0.09 }
+      }
+    },
+    {
+      "kind": "vfx",
+      "enhanced_only": true,
+      "vfx": "mill",
+      "size": 2.15,
+      "aspect": 1.0,
+      "tint": [64, 168, 255, 255],
+      "fade": { "from": 1, "by": -1, "end": 0.09 }
+    }
+  ]
+}

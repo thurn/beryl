@@ -9,27 +9,32 @@ use crate::common::fixtures::{
     TRINKET_MAGE_FINDS_MANA_CRYPT,
 };
 
+use beryl_card::prelude::{Castings, FaceIx};
 use beryl_cards::CARDS;
-use beryl_cards::names::{COUNTERSPELL, ISLAND, OUST, PORTABLE_HOLE};
+use beryl_cards::names::{
+    COUNTERSPELL, ISLAND, OUST, OVERLORD_OF_THE_BALEMURK, PORTABLE_HOLE, SWAMP,
+};
 use beryl_engine::state::{Continuous, Duration, Permission};
 use beryl_engine::{Observation, Seat, State, TurnStep, Zone, ZoneKey};
-use beryl_protocol::protocol::{ObjectId, ObjectView, PlayerView, Side, ZoneName};
-use beryl_protocol::script::Table;
-use beryl_scenario::Scenario;
+use beryl_protocol::protocol::{
+    CardType, Counter, ObjectId, ObjectView, PlayerView, Side, ZoneName,
+};
+use beryl_protocol::script::{Act, Table, Tally};
+use beryl_scenario::prelude::{Action, P0, P1, Resolve, Scenario, advance_to};
 use beryl_session::StopsSetting;
 use beryl_session::protocol::{Moment, player_view};
 use beryl_session::script::{Heard, Screen};
 use common::{script, text, views};
 
-/// `fly` of a mill: the cards go from the library to the graveyard face up, together, and the
-/// draw that follows is a beat of its own.
+/// Milled cards are marked as mills from both seats. They share one beat for staggered
+/// playback, and the draw that follows has a beat of its own.
 #[test]
-fn milled_cards_fly_to_the_graveyard_together() {
+fn milled_cards_share_a_beat_before_the_draw() {
     let [first, second] = script(JACE_MILLS_THEN_DRAWS, 3);
     let lines = |drawn: &str, at: &str| {
         text(&[
-            "fly #256 (Plains) library>graveyard effect <- a1".to_owned(),
-            "& fly #258 (Plains) library>graveyard effect <- a1".to_owned(),
+            "fly #256 (Plains) library>graveyard mill <- a1".to_owned(),
+            "& fly #258 (Plains) library>graveyard mill <- a1".to_owned(),
             format!("fly #2 {drawn}library>hand draw <- a1"),
             "-point source a1 > #0".to_owned(),
             format!("& -point hostile-target a1 > {at}"),
@@ -38,6 +43,65 @@ fn milled_cards_fly_to_the_graveyard_together() {
     };
     assert_eq!(first, lines("(Island) ", "opponent"));
     assert_eq!(second, lines("", "you"));
+}
+
+/// Both seats see the new creature type and stats on the step that takes off the last
+/// time counter. Playback uses that record to move the card from one row to the other.
+#[test]
+fn the_last_time_counter_updates_the_creatures_row_and_stats() {
+    const SCENE: Scenario = Scenario::new("The last time counter makes the enchantment a creature")
+        .hand(P0, &[OVERLORD_OF_THE_BALEMURK])
+        .battlefield(P0, &[SWAMP; 2])
+        .library(P0, &[ISLAND; 10])
+        .library(P1, &[ISLAND; 5])
+        .actions(&[
+            Action::Cast {
+                player: P0,
+                card: OVERLORD_OF_THE_BALEMURK,
+                face: FaceIx::FRONT,
+                costs: Castings::only(0),
+            },
+            Resolve,
+            Resolve,
+            advance_to(1, TurnStep::End),
+            Resolve,
+            advance_to(3, TurnStep::End),
+            Resolve,
+            advance_to(5, TurnStep::End),
+            Resolve,
+            advance_to(7, TurnStep::End),
+            Resolve,
+            advance_to(9, TurnStep::End),
+            Resolve,
+        ]);
+    let recorded = views(&SCENE, |_, _, _| {});
+    for seat in 0..2 {
+        let countdown: Vec<_> = recorded
+            .iter()
+            .filter_map(|views| views[seat].script.as_ref())
+            .flat_map(|script| script.beats.iter().flatten())
+            .filter_map(|step| match &step.act {
+                Act::Count {
+                    tally:
+                        Tally::Counters {
+                            counter: Counter::Time,
+                            object,
+                        },
+                } if object.name.as_deref() == Some(OVERLORD_OF_THE_BALEMURK) => Some(object),
+                _ => None,
+            })
+            .collect();
+        let (last, earlier) = countdown.split_last().expect("the time counter steps");
+        assert!(
+            earlier
+                .iter()
+                .any(|card| card.impending && card.pt.is_none())
+        );
+        assert!(!last.impending);
+        assert!(!last.counters.iter().any(|c| c.kind == Counter::Time));
+        assert!(last.types.contains(&CardType::Creature));
+        assert_eq!(last.pt.map(|pt| (pt.power, pt.toughness)), Some((5, 5)));
+    }
 }
 
 /// `fly` of a card cast from a graveyard: from its pile to the stack, as one cast from a hand.

@@ -32,7 +32,10 @@ impl RowChange {
             || stance(was) != stance(now)
         {
             Self::Layout
-        } else if was.facing != now.facing || was.phased_out != now.phased_out {
+        } else if was.facing != now.facing
+            || was.phased_out != now.phased_out
+            || was.impending != now.impending
+        {
             Self::Pose
         } else {
             match (plain(was), plain(now)) {

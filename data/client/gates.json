@@ -192,6 +192,14 @@
       "samples": 0,
       "expressions": 590
     },
+    "vfx_mill": {
+      "samples": 0,
+      "expressions": 220
+    },
+    "vfx_mill_end": {
+      "samples": 0,
+      "expressions": 220
+    },
     "vfx_life_loss": {
       "samples": 0,
       "expressions": 494

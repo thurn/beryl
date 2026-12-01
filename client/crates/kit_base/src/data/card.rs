@@ -21,6 +21,9 @@ pub struct Card {
     /// The opacity of a phased-out permanent.
     #[serde(deserialize_with = "fraction")]
     pub phased_out_opacity: f32,
+    /// The opacity of a noncreature permanent counting down an impending cost.
+    #[serde(deserialize_with = "fraction")]
+    pub impending_opacity: f32,
 }
 
 impl Card {
