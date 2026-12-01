@@ -5,13 +5,14 @@ use beryl_protocol::protocol::{ObjectView, Side, ZoneName};
 
 use super::{Zones, side_index};
 
-/// Whether `object` is a graveyard or exile card that the viewer may cast from there
-/// (`ObjectView::castable_from_graveyard` or `ObjectView::castable_from_exile`), which the table
-/// shows at the end of the viewer's hand, as MTG Arena shows flashback and Ragavan's exiled cards,
-/// until it is cast or may no longer be.
+/// Whether `object` has a graveyard or exile casting permission for the viewer, including one
+/// that starts on a later turn. The table shows these known cards at the end of the hand until
+/// they are cast or their permission expires.
 pub fn in_hand_fan(object: &ObjectView) -> bool {
     (object.castable_from_graveyard && object.zone == ZoneName::Graveyard)
-        || (object.castable_from_exile && object.zone == ZoneName::Exile && object.name.is_some())
+        || ((object.castable_from_exile || object.castable_from_exile_later)
+            && object.zone == ZoneName::Exile
+            && object.name.is_some())
 }
 
 /// The cards of `side`'s graveyard (or the shared graveyard when `side` is `None`), in the

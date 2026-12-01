@@ -1,6 +1,8 @@
 //! Spells and abilities as they appear on the stack, including their paid costs.
 
-use beryl_engine::card::{Amount, Behavior, CastingOption, Effect, FaceAbility, Measure};
+use beryl_engine::card::{
+    Amount, Behavior, CastingIx, CastingOption, Effect, FaceAbility, Measure,
+};
 use beryl_engine::layout::Queue;
 use beryl_engine::state::{AbilityTarget, StackEntry};
 use beryl_engine::{GameTable, Layout, Observation, SlotId, UnsignedNumber as _};
@@ -150,6 +152,7 @@ pub(super) fn stack_item_cast<L: Layout>(
     } else {
         text
     };
+    let text = warp_trigger_text(e, face).or(text);
     StackItem::Ability {
         source,
         ability: index,
@@ -167,4 +170,20 @@ pub(super) fn stack_item_cast<L: Layout>(
         targets,
         x: e.x,
     }
+}
+
+/// Arena uses warp's reminder words for its delayed trigger (`EyXrltZ1IBE` 5:48).
+fn warp_trigger_text<L: Layout>(
+    e: &StackEntry<L>,
+    face: &beryl_engine::card::Face,
+) -> Option<String> {
+    let beryl_engine::state::StackItem::Triggered { of, .. } = e.item else {
+        return None;
+    };
+    face.casting.iter().enumerate().any(|(index, option)| {
+        matches!(option, CastingOption::Warp(_))
+            && u8::try_from(index).is_ok_and(|index| {
+                of.ability == beryl_engine::state::TriggeredAbility::from_casting(CastingIx::new(index))
+            })
+    }).then(|| "Exile this at the beginning of the next end step. You may cast it from exile on a later turn.".to_owned())
 }

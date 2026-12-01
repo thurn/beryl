@@ -12,12 +12,12 @@ use crate::common::fixtures::{
 use beryl_card::prelude::{Castings, FaceIx};
 use beryl_cards::CARDS;
 use beryl_cards::names::{
-    COUNTERSPELL, ISLAND, OUST, OVERLORD_OF_THE_BALEMURK, PORTABLE_HOLE, SWAMP,
+    COUNTERSPELL, ISLAND, OUST, OVERLORD_OF_THE_BALEMURK, PORTABLE_HOLE, QUANTUM_RIDDLER, SWAMP,
 };
 use beryl_engine::state::{Continuous, Duration, Permission};
 use beryl_engine::{Observation, Seat, State, TurnStep, Zone, ZoneKey};
 use beryl_protocol::protocol::{
-    CardType, Counter, ObjectId, ObjectView, PlayerView, Side, ZoneName,
+    CardType, Counter, ObjectId, ObjectView, PlayerView, Side, StackItem, ZoneName,
 };
 use beryl_protocol::script::{Act, Table, Tally};
 use beryl_scenario::prelude::{Action, P0, P1, Resolve, Scenario, advance_to};
@@ -25,6 +25,33 @@ use beryl_session::StopsSetting;
 use beryl_session::protocol::{Moment, player_view};
 use beryl_session::script::{Heard, Screen};
 use common::{script, text, views};
+
+#[test]
+fn warp_trigger_shows_its_reminder_words_to_both_players() {
+    const SCENE: Scenario = Scenario::new("Warp and exile")
+        .hand(P0, &[QUANTUM_RIDDLER])
+        .battlefield(P0, &[ISLAND; 5])
+        .library(P0, &[ISLAND; 8])
+        .actions(&[
+            Action::Cast {
+                player: P0,
+                card: QUANTUM_RIDDLER,
+                face: FaceIx::FRONT,
+                costs: Castings::only(0),
+            },
+            Resolve,
+            Resolve,
+            advance_to(1, TurnStep::End),
+            Resolve,
+        ]);
+    let recorded = views(&SCENE, |_, _, _| {});
+    for seat in 0..2 {
+        assert!(recorded.iter().any(|views| views[seat].stack.iter().any(|item| {
+            matches!(item, StackItem::Ability { text: Some(text), .. }
+                if text == "Exile this at the beginning of the next end step. You may cast it from exile on a later turn.")
+        })));
+    }
+}
 
 /// Milled cards are marked as mills from both seats. They share one beat for staggered
 /// playback, and the draw that follows has a beat of its own.
