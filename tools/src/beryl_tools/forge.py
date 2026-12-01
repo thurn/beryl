@@ -18,6 +18,7 @@ from typing import cast
 
 from . import card_store, cards, paths
 from .forge_payment import mixed_mana, payment, record_payment_pick, taps
+from .forge_payment import refuse_unknown_escape_pick
 from .outlets import refuse_outlet_payments
 from .card_facts import (
     as_their_own,
@@ -539,6 +540,7 @@ def export(
                     answer = as_their_own(forced, forced.get("decides_for"))
                     if record_payment_pick(paying, answer, purpose):
                         continue
+                    refuse_unknown_escape_pick(paying, answer, purpose)
                     pick = cast(JsonObject, forced["pick"]).get("pick")
                     # Forge already attacks the opponent by default. An AttackTarget can
                     # also belong to a token entering attacking, outside declaration.
@@ -592,6 +594,7 @@ def export(
                     action = {**action, "kind": "ChooseUpTo"}
                 if record_payment_pick(paying, action, purpose):
                     continue
+                refuse_unknown_escape_pick(paying, action, purpose)
                 if (
                     action["action"] == "Answer"
                     and position.get("paying_objects")

@@ -42,6 +42,21 @@ def record_payment_pick(
     return True
 
 
+def refuse_unknown_escape_pick(
+    paying: JsonObject | None, answer: JsonObject, purpose: object
+) -> None:
+    """Do not let Forge choose a card that an escape payment failed to export."""
+    if (
+        paying is not None
+        and paying.get("cost") == "Escape"
+        and answer.get("action") == "Answer"
+        and answer.get("kind") in ("ChooseObject", "ChooseUpTo")
+        and cast(JsonObject, answer.get("pick", {})).get("pick") == "Card"
+        and purpose not in ("convoke", "improvise")
+    ):
+        raise Unsupported(f"an unexported escape payment choice ({purpose})")
+
+
 def mixed_mana(
     actions: Sequence[JsonObject], trace: Sequence[JsonObject], index: int
 ) -> bool:

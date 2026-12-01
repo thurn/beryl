@@ -452,6 +452,41 @@ def test_granted_escape_keeps_delve_and_exile_picks_on_the_cast(
     ]
 
 
+@pytest.mark.parametrize("forced", [False, True])
+def test_unknown_escape_payment_choice_is_not_left_to_forge(forced: bool) -> None:
+    entry = dumped()[0]
+    spell = {
+        "action": "Cast",
+        "player": 0,
+        "card": "Gurmag Angler",
+        "face": 0,
+        "costs": ESCAPE,
+    }
+    answer = {
+        "action": "Answer",
+        "kind": "ChooseObject",
+        "player": 0,
+        "pick": {"pick": "Card", "card": "Island"},
+    }
+    choice = {"kind": "ChooseObject", "purpose": "new-exile-purpose", "flips": []}
+    entry["actions"] = [spell, {"action": "Resolve"} if forced else answer]
+    entry["trace"] = [
+        {"kind": "Priority", "stack": [], "flips": [], "flashback": [spell["card"]]},
+        (
+            {
+                "kind": "Priority",
+                "flips": [],
+                "forced": [{**answer, "purpose": "new-exile-purpose"}],
+            }
+            if forced
+            else choice
+        ),
+    ]
+    scenarios, skipped = forge.export([entry], card_store.STORE)
+    assert scenarios == []
+    assert "unexported escape payment choice" in str(skipped[0]["reason"])
+
+
 @pytest.mark.parametrize("purpose", ["convoke", "improvise"])
 def test_spell_payment_replays_asked_and_forced_picks(purpose: str) -> None:
     entry = dumped()[0]
