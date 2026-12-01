@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use ignite_core::ids::{SessionId, TicketId};
 use ignite_core::protocol::client::{Exit, Reply, Request};
+use ignite_core::protocol::hub::ReleaseCause;
 use ignite_core::traits::Error;
 
 use super::{NEEDS_PERSON, Target};
@@ -30,9 +31,10 @@ pub(super) fn session_of(req: &Request) -> std::result::Result<SessionId, Reply>
 
 /// Reads `--name value` and `--name=value` options (and `-m value` for `--message`) and the
 /// positional words, rejecting any other option.
-pub(super) fn options(
+fn options(
     args: &[String],
     known: &[(&str, Option<&str>)],
+    switches: &[&str],
 ) -> std::result::Result<(BTreeMap<String, String>, Vec<String>), Reply> {
     let mut values = BTreeMap::new();
     let mut words = Vec::new();
@@ -46,6 +48,16 @@ pub(super) fn options(
             Some((flag, value)) => (flag, Some(value.to_owned())),
             None => (arg.as_str(), None),
         };
+        if let Some(name) = flag
+            .strip_prefix("--")
+            .filter(|name| switches.contains(name))
+        {
+            if inline.is_some() {
+                return Err(usage(&format!("{flag} takes no value")));
+            }
+            values.insert(name.to_owned(), String::new());
+            continue;
+        }
         let Some((name, _)) = known
             .iter()
             .find(|(long, short)| flag == format!("--{long}") || Some(flag) == *short)
@@ -61,7 +73,7 @@ pub(super) fn options(
 }
 
 pub(super) fn parse_start(req: &Request) -> std::result::Result<(Target, SessionId), Reply> {
-    let (mut values, words) = options(&req.args, &[("reservation", None)])?;
+    let (mut values, words) = options(&req.args, &[("reservation", None)], &[])?;
     let session = session_of(req)?;
     let text = words.join(" ");
     let code = values.remove("reservation");
@@ -85,19 +97,37 @@ pub(super) fn parse_start(req: &Request) -> std::result::Result<(Target, Session
     }
 }
 
-pub(super) fn parse_release(req: &Request) -> std::result::Result<(String, Option<String>), Reply> {
-    let (mut values, words) = options(&req.args, &[("message", Some("-m")), ("needs", None)])?;
+pub(super) fn parse_release(
+    req: &Request,
+) -> std::result::Result<(String, Option<String>, ReleaseCause), Reply> {
+    let (mut values, words) = options(
+        &req.args,
+        &[("message", Some("-m")), ("needs", None)],
+        &["await-tip"],
+    )?;
     if !words.is_empty() {
-        return Err(usage("ignite release -m \"<note>\" [--needs <what>]"));
+        return Err(usage(
+            "ignite release -m \"<note>\" [--needs <what> | --await-tip]",
+        ));
     }
     let note = values.remove("message").unwrap_or_default();
     let needs = values.remove("needs");
+    let cause = if values.remove("await-tip").is_some() {
+        if needs.is_some() || note.trim().is_empty() {
+            return Err(usage(
+                "--await-tip needs a note (-m) and cannot be used with --needs",
+            ));
+        }
+        ReleaseCause::AwaitTip
+    } else {
+        ReleaseCause::GaveUp
+    };
     if needs.as_deref() == Some(NEEDS_PERSON) && note.trim().is_empty() {
         return Err(usage(
             "--needs person needs a note (-m) stating the exact need and what was tried",
         ));
     }
-    Ok((note, needs))
+    Ok((note, needs, cause))
 }
 
 /// The reason of `ignite close`, and whether it passed `--allow-off-checks`
@@ -105,7 +135,7 @@ pub(super) fn parse_release(req: &Request) -> std::result::Result<(String, Optio
 pub(super) fn parse_close(req: &Request) -> std::result::Result<(String, bool), Reply> {
     let mut args = req.args.clone();
     let allow = super::off_checks::take_allow(&mut args);
-    let (mut values, words) = options(&args, &[("message", Some("-m"))])?;
+    let (mut values, words) = options(&args, &[("message", Some("-m"))], &[])?;
     match values.remove("message") {
         Some(reason) if words.is_empty() && !reason.trim().is_empty() => Ok((reason, allow)),
         _ => Err(usage("ignite close -m \"<reason>\" [--allow-off-checks]")),

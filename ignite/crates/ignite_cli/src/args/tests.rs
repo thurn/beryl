@@ -176,7 +176,7 @@ fn parses_the_documented_commands() {
     ));
     assert!(matches!(
         parse("ignite release -m blocked --needs person"),
-        Command::Release { note: Some(_), needs: Some(needs) } if needs == "person"
+        Command::Release { note: Some(_), needs: Some(needs), await_tip: false } if needs == "person"
     ));
     assert!(
         matches!(parse("ignite close -m obsolete"), Command::Close { reason, allow_off_checks: false } if reason == "obsolete")
@@ -262,6 +262,19 @@ fn parses_the_documented_commands() {
         }
     ));
     assert!(Cli::try_parse_from(["ignite", "ticket", "create", "x", "-p", "P7"]).is_err());
+}
+
+#[test]
+fn release_accepts_await_tip() {
+    let cli = Cli::try_parse_from(["ignite", "release", "--await-tip", "-m", "verifying"]).unwrap();
+    assert!(matches!(
+        cli.command,
+        Command::Release {
+            note: Some(_),
+            needs: None,
+            await_tip: true
+        }
+    ));
 }
 
 #[test]

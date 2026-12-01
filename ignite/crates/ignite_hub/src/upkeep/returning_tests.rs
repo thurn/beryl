@@ -35,6 +35,7 @@ fn register(conn: &Connection, now: Timestamp) {
 /// The heartbeat of a machine whose one CLI worker, `SESSION`, holds a tree for `ticket`.
 fn beat(ticket: &str) -> Heartbeat {
     Heartbeat {
+        tip_activity: None,
         tree_volumes: None,
         sample: None,
         capacity: None,

@@ -36,6 +36,8 @@
 //!   fix closed the ticket while `master` was still 71 landings behind, and the postmortem
 //!   that waits on it started while the stall went on. Once `master` catches up, upkeep
 //!   closes the ticket if no worker holds it.
+//! - The recovery owner can release with `--await-tip` to leave the ticket with upkeep
+//!   while the selected tip has a progressing round and no known work for the owner.
 //! - It is not declared while a tip waits on a machine that has stopped reporting, because
 //!   stopping landings does not bring that machine back ([`super::stuck::tips_waiting`] files
 //!   its ticket), or while another emergency is in force. The postmortem ticket is filed
@@ -61,6 +63,10 @@ use super::filing::{self, Filed, Filing, UPKEEP};
 use super::justiciar::oldest_unverified_landing;
 use super::signature::Signature;
 use super::stuck::TIP_WAIT_SECONDS;
+
+#[path = "freeze_wait.rs"]
+mod wait;
+pub(crate) use wait::{parked_recovery, release_recovery};
 
 /// How long the oldest landing on `staging` that `master` lacks may wait before landings
 /// freeze: six hours. Of the five stalls past six hours in November 2026, two cleared by
@@ -91,6 +97,8 @@ struct Freeze {
     ticket: TicketId,
     /// When landings froze. The freeze ends once `master` holds every landing before this.
     since: Timestamp,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    waiting: Option<wait::Verification>,
 }
 
 /// What one pass did about the freeze.
@@ -170,7 +178,14 @@ pub fn pass(conn: &mut Connection, now: Timestamp) -> Result<FreezeReport> {
     // the emergency lets land from the start.
     let postmortem = file_postmortem(conn, &stall, Ok(&filed.ticket), now)?;
     emergency::impose(conn, &renewed(conn, declared, now)?)?;
-    set_state(conn, Some(&Freeze { ticket, since: now }))?;
+    set_state(
+        conn,
+        Some(&Freeze {
+            ticket,
+            since: now,
+            waiting: None,
+        }),
+    )?;
     report.filed = vec![filed, postmortem];
     report.frozen = true;
     Ok(report)
@@ -302,7 +317,10 @@ fn file(conn: &mut Connection, stall: &Stall<'_>, now: Timestamp) -> Result<File
          evidence that led you to it, because a postmortem ticket waits on this one and starts \
          from that record. Landing a fix under this ticket releases it instead of closing it \
          while `master` is still behind, and upkeep closes it once `master` catches up; close \
-         it yourself only when `master` has moved. Finding out why the stall happened is the \
+         it yourself only when `master` has moved. If the repairs are in and the selected tip \
+         is verifying, run `ignite release --await-tip -m \"<repairs and round evidence>\"`. \
+         Upkeep keeps the freeze in force and dispatches recovery again if verification needs \
+         attention. Finding out why the stall happened is the \
          postmortem's work. Read `ignite guide justiciar` before anything else."
     );
     let filing = Filing {

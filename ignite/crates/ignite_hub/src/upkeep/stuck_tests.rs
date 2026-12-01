@@ -610,6 +610,7 @@ fn a_detached_run_keeps_its_claim_active_through_completion_and_then_expires() {
         };
         hub::fleet::register(&conn, &machine, started).unwrap();
         let mut beat = Heartbeat {
+            tip_activity: None,
             machine: machine.machine,
             version: machine.version,
             workers: vec![WorkerState {

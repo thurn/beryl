@@ -15,6 +15,7 @@ use ignite_core::traits::Result;
 use super::loops::Parts;
 use super::selfupdate::Busy;
 use crate::server::Server;
+use crate::tip::TipRoundVerb;
 
 /// How often the outbox is sent and the heartbeat beats. Transcript lines are sent sooner,
 /// as soon as they are queued (see `spawn_sender`).
@@ -135,8 +136,7 @@ impl Parts {
         let facts = self.facts.clone();
         let update = self.update.clone();
         let reporter = self.reporter.clone();
-        let emergencies = self.emergencies.clone();
-        let titles = self.titles.clone();
+        let (emergencies, titles) = (self.emergencies.clone(), self.titles.clone());
         let (hostname, actions) = (self.hostname.clone(), self.action_runner());
         self.start_loop("ignite-sender", SENDER_STALLS_AFTER, move |ticker| {
             // The hub's version from the last heartbeat it answered.
@@ -154,6 +154,7 @@ impl Parts {
                 let reply = samples.send(
                     now,
                     Heartbeat {
+                        tip_activity: TipRoundVerb::activity(&server),
                         tree_volumes: None,
                         sample: None,
                         capacity: None,
@@ -332,6 +333,7 @@ mod tests {
 
     fn beat(machine: &ignite_core::ids::MachineId) -> Heartbeat {
         Heartbeat {
+            tip_activity: None,
             tree_volumes: None,
             sample: None,
             capacity: None,

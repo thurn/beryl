@@ -441,6 +441,7 @@ fn a_reporting_cli_pool_can_start_workers_for_a_regression() {
     let mut conn = seeded();
     let now = Timestamp::parse(NOW).unwrap();
     let mut beat = ignite_core::protocol::hub::Heartbeat {
+        tip_activity: None,
         tree_volumes: None,
         sample: None,
         capacity: None,

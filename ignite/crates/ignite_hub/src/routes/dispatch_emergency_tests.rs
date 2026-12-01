@@ -12,6 +12,9 @@ use super::tests::{
     Parent, at, claim, claim_reserved, file_under, free, landed, open, post, register, release,
 };
 
+#[path = "dispatch_freeze_wait_tests.rs"]
+mod freeze_wait_tests;
+
 fn declare(ticket: &str, session: &str) -> Value {
     json!({"change": "declare", "ticket": ticket, "session": session, "machine": "m-1"})
 }

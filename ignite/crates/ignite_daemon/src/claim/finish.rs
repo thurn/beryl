@@ -61,7 +61,7 @@ pub(super) enum AtHub {
 
 impl Claims {
     pub(super) fn release(&self, ctx: &Context, req: &Request) -> Reply {
-        let (note, needs) = match parse_release(req) {
+        let (note, needs, cause) = match parse_release(req) {
             Ok(parsed) => parsed,
             Err(reply) => return reply,
         };
@@ -71,7 +71,7 @@ impl Claims {
         };
         let title = brief::title_of(held.brief.as_ref(), &held.ticket);
         let given = self
-            .prepare_release(ctx, &held, |_| note, needs, ReleaseCause::GaveUp)
+            .prepare_release(ctx, &held, |_| note, needs, cause)
             .and_then(|release| self.give_back(&held, release, req.pid));
         match given {
             Ok(Given {
@@ -140,12 +140,13 @@ impl Claims {
         let saved = self.trees.save(&held.tree, &held.ticket)?;
         let row = tree_rows::get(&lock(&self.db), held.tree.as_str())
             .map_err(|e| Error::Io(e.to_string()))?;
-        let cause = if row.is_some_and(|row| {
-            row.landing_refused_by_freeze
-                && row.state == tree_rows::State::Leased.as_str()
-                && row.ticket.as_deref() == Some(held.ticket.as_str())
-                && row.session.as_deref() == Some(held.session.as_str())
-        }) {
+        let cause = if cause != ReleaseCause::AwaitTip
+            && row.is_some_and(|row| {
+                row.landing_refused_by_freeze
+                    && row.state == tree_rows::State::Leased.as_str()
+                    && row.ticket.as_deref() == Some(held.ticket.as_str())
+                    && row.session.as_deref() == Some(held.session.as_str())
+            }) {
             ReleaseCause::LandingFreeze
         } else {
             cause

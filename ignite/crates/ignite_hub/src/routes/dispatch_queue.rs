@@ -49,19 +49,17 @@ mod pins;
 use held::Paused;
 #[path = "dispatch_capacity.rs"]
 mod capacity;
-#[path = "dispatch_shed.rs"]
-pub(super) mod shed;
-
 #[path = "dispatch_named_files.rs"]
 mod files;
+#[path = "dispatch_shed.rs"]
+pub(super) mod shed;
 use files::{areas, resolved_files};
 pub use files::{named_files, resolve_named_file};
 
-#[path = "dispatch_view.rs"]
-pub mod view;
-
 #[path = "dispatch_snapshot.rs"]
 pub(super) mod machine_snapshot;
+#[path = "dispatch_view.rs"]
+pub mod view;
 
 const HOLDS_ONE: &str = "this machine already works a ticket that holds master back";
 
@@ -443,6 +441,7 @@ struct Snapshot {
     tip_blockers: HashSet<String>,
     ready: Vec<TicketId>,
     landing_freeze: Option<ignite_core::protocol::emergency::Emergency>,
+    parked_recovery: Option<TicketId>,
     /// The names, in lower case, of machines heard from within the fallback interval.
     heard: HashSet<String>,
 }
@@ -510,6 +509,7 @@ impl Snapshot {
             tip_blockers: held::tip_blockers(conn)?,
             ready: releases::offerable(conn, tickets::ready(conn, now)?)?,
             landing_freeze: super::releasing::landing_freeze(conn, now)?,
+            parked_recovery: crate::upkeep::freeze::parked_recovery(conn, now)?,
             heard,
         })
     }

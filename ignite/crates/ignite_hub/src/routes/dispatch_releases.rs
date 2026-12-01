@@ -35,7 +35,7 @@ use super::{
     Answer, SAVED_BRANCH, apply_in, done, failure, free_worker, holds, load, set_columns,
     sql_failure, store_failure,
 };
-use crate::upkeep::regressions;
+use crate::upkeep::{freeze, regressions};
 
 /// The ticket's saved work was released after the daemon refused its landing.
 pub(super) const LANDING_RETRY: &str = "landing_retry";
@@ -66,7 +66,8 @@ pub(super) fn release(conn: &mut Connection, release: &Release, now: Timestamp) 
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(sql_failure)?;
     let ticket = load(&tx, id)?;
-    if ticket.assignee.as_deref() != Some(release.session.as_str()) {
+    let awaiting_tip = release.cause == ReleaseCause::AwaitTip;
+    if !awaiting_tip && ticket.assignee.as_deref() != Some(release.session.as_str()) {
         let dropped = tx
             .execute(
                 "DELETE FROM reservations WHERE ticket = ?1 AND session = ?2",
@@ -87,6 +88,51 @@ pub(super) fn release(conn: &mut Connection, release: &Release, now: Timestamp) 
         }
     }
     holds(&ticket, &release.session)?;
+    if awaiting_tip && (release.needs.is_some() || release.reason.trim().is_empty()) {
+        return Err(failure(
+            400,
+            "--await-tip needs a note and cannot be used with --needs",
+        ));
+    }
+    freeze::release_recovery(&tx, &ticket.id, awaiting_tip, now).map_err(|error| match error {
+        StoreError::Rejected(reason) => failure(409, &reason),
+        other => store_failure(&other),
+    })?;
+    let note = if awaiting_tip {
+        "Parked for tip verification"
+    } else {
+        "Released"
+    };
+    let ops = vec![
+        release_update(&ticket, release)?,
+        Operation::Comment {
+            id: id.to_owned(),
+            text: format!("{note}: {}", release.reason),
+        },
+    ];
+    apply_in(&mut tx, ops, &release.session, &release.machine, now)?;
+    let cleared = ["session", "tree", "machine", "claimed_at", "provider"]
+        .map(|column| (column, Value::Null));
+    set_columns(&tx, id, release.session.as_str(), &cleared, now).map_err(|e| store_failure(&e))?;
+    free_worker(&tx, &release.machine, &release.session, None)?;
+    let held =
+        if let Some(passing) = regressions::passing(&tx, &ticket).map_err(|e| store_failure(&e))? {
+            passing
+                .close(&mut tx, &ticket, now)
+                .map_err(|e| store_failure(&e))?;
+            None
+        } else {
+            count(&tx, &ticket, release, now).map_err(|e| store_failure(&e))?
+        };
+    tx.commit().map_err(sql_failure)?;
+    if let Some(releases) = held {
+        file_after(conn, &ticket, &releases, now);
+    }
+    Ok(done())
+}
+
+/// Returns the ticket to the queue with the saved work and any requested pin.
+fn release_update(ticket: &Ticket, release: &Release) -> Result<Operation, super::Response> {
     let mut set = TicketFields {
         status: Some(Status::Open),
         assignee: Some(None),
@@ -123,40 +169,15 @@ pub(super) fn release(conn: &mut Connection, release: &Release, now: Timestamp) 
             }
         }
     }
-    let (set_meta, unset_meta) = saved_work_metadata(&ticket, release);
-    let ops = vec![
-        Operation::Update {
-            id: id.to_owned(),
-            set: Some(set),
-            add_labels,
-            remove_labels,
-            set_meta,
-            unset_meta,
-        },
-        Operation::Comment {
-            id: id.to_owned(),
-            text: format!("Released: {}", release.reason),
-        },
-    ];
-    apply_in(&mut tx, ops, &release.session, &release.machine, now)?;
-    let cleared = ["session", "tree", "machine", "claimed_at", "provider"]
-        .map(|column| (column, Value::Null));
-    set_columns(&tx, id, release.session.as_str(), &cleared, now).map_err(|e| store_failure(&e))?;
-    free_worker(&tx, &release.machine, &release.session, None)?;
-    let held =
-        if let Some(passing) = regressions::passing(&tx, &ticket).map_err(|e| store_failure(&e))? {
-            passing
-                .close(&mut tx, &ticket, now)
-                .map_err(|e| store_failure(&e))?;
-            None
-        } else {
-            count(&tx, &ticket, release, now).map_err(|e| store_failure(&e))?
-        };
-    tx.commit().map_err(sql_failure)?;
-    if let Some(releases) = held {
-        file_after(conn, &ticket, &releases, now);
-    }
-    Ok(done())
+    let (set_meta, unset_meta) = saved_work_metadata(ticket, release);
+    Ok(Operation::Update {
+        id: ticket.id.to_string(),
+        set: Some(set),
+        add_labels,
+        remove_labels,
+        set_meta,
+        unset_meta,
+    })
 }
 
 /// Records the saved branch and whether its worker tried to land during a freeze.

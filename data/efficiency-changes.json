@@ -1300,5 +1300,10 @@
     "label": "Tip verification records host sleep separately from active build time so delivery patrols can identify hub and verifier outages without reconstructing machine power logs.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Upkeep keeps a released freeze recovery ticket while the repaired tip is progressing, so workers do not repeat the same triage.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

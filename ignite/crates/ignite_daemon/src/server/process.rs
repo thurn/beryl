@@ -489,6 +489,14 @@ impl Server {
         Some((handle, request))
     }
 
+    /// The watchdog's persisted progress, including for a verb adopted across a restart.
+    pub(crate) fn verb_last_progress(
+        &self,
+        handle: &Handle,
+    ) -> Option<ignite_core::time::Timestamp> {
+        stalled::last_progress(&self.processes.as_ref()?.home, handle)
+    }
+
     /// Asks the internal verb the loop owns to stop, through the same cleanup as
     /// `ignite stop`. Returns whether the activity accepted the request.
     pub(crate) fn stop_internal(&self, handle: &Handle) -> bool {

@@ -8,15 +8,35 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use ignite_core::score::BILLIONS_PER_CPU_SECOND;
 use ignite_core::time::Timestamp;
-use ignite_core::tipround::{TipCosts, TipCostsRequest, TipRound};
+use ignite_core::tipround::{TipActivity, TipCosts, TipCostsRequest, TipRound};
 
-use crate::hub::checks;
 use crate::hub::results::parse;
+use crate::hub::{checks, meta};
 use crate::{Result, StoreError};
 
 /// How long frozen costs are kept. A round verifies the newest tip, so costs for a tip older
 /// than this are never asked for again.
 pub const COSTS_KEPT_SECONDS: f64 = 2.0 * 86_400.0;
+
+/// Each machine reports its current round alongside its heartbeat. An empty report clears the
+/// previous round even if the machine remains online.
+pub(super) fn record_activity(
+    conn: &Connection,
+    machine: &str,
+    activity: Option<&TipActivity>,
+) -> Result<()> {
+    let key = format!("tip_activity.{machine}");
+    if let Some(activity) = activity {
+        meta::put(conn, &key, activity)?;
+    } else {
+        conn.execute("DELETE FROM meta WHERE key = ?1", [key])?;
+    }
+    Ok(())
+}
+
+pub fn activity(conn: &Connection, machine: &str) -> Result<Option<TipActivity>> {
+    meta::get(conn, &format!("tip_activity.{machine}"))
+}
 
 /// The costs and claim length a round at `request.commit` cuts `request.family` by. The first
 /// request for a tip and family freezes them, with the claim length it names less the family's

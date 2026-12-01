@@ -45,7 +45,7 @@ use crate::stop::EndVerbProcess;
 /// How long a non-resumable verb process may go without progress before it is ended. A tip round
 /// between commands only lists checks and reads results, which takes seconds to minutes, so
 /// twenty minutes without a step, output or command is a stuck process.
-pub const STALL_LIMIT: Duration = Duration::from_mins(20);
+pub const STALL_LIMIT: Duration = Duration::from_secs(ignite_core::tipround::TIP_STALL_SECONDS);
 
 /// How often `stall.json` is rewritten while [`Host::busy`] keeps advancing `since`.
 const SAVE_INTERVAL_S: f64 = 30.0;
@@ -267,4 +267,8 @@ fn current_progress(shared: &Shared, handle: &Handle, log: &Path) -> (Progress, 
 fn load_state(path: &Path) -> Option<SavedProgress> {
     let bytes = std::fs::read(path).ok()?;
     serde_json::from_slice(&bytes).ok()
+}
+
+pub(super) fn last_progress(home: &Path, handle: &Handle) -> Option<Timestamp> {
+    load_state(&crate::verbproc::folder(home, handle).join("stall.json")).map(|state| state.since)
 }

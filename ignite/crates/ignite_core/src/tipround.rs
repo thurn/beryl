@@ -30,9 +30,21 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use crate::config::Os;
-use crate::ids::{CheckName, Commit, MachineId};
+use crate::ids::{CheckName, Commit, Handle, MachineId};
 use crate::protocol::hub::ResultKey;
 use crate::time::Timestamp;
+
+/// How long a tip round may go without progress before it is considered stalled.
+pub const TIP_STALL_SECONDS: u64 = 20 * 60;
+
+/// The daemon-owned verification round still running when a machine sent its heartbeat.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TipActivity {
+    pub commit: Commit,
+    pub handle: Handle,
+    /// Last progress observed by the daemon's verb watchdog. A heartbeat alone does not move it.
+    pub progress_at: Timestamp,
+}
 
 /// The commit that automatic verification rounds share across machines.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

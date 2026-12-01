@@ -40,6 +40,7 @@ pub fn register(conn: &Connection, machine: &MachineRegister, now: Timestamp) ->
             now.to_string(),
         ],
     )?;
+    super::tip_rounds::record_activity(conn, machine.machine.as_str(), None)?;
     Ok(())
 }
 
@@ -57,6 +58,7 @@ pub fn heartbeat(conn: &mut Connection, heartbeat: &Heartbeat, now: Timestamp) -
     if seen == 0 {
         return Err(StoreError::Invalid(format!("unknown machine {machine}")));
     }
+    super::tip_rounds::record_activity(&tx, machine, heartbeat.tip_activity.as_ref())?;
     if let Some(families) = &heartbeat.families {
         let families =
             serde_json::to_string(families).map_err(|e| StoreError::Invalid(e.to_string()))?;
@@ -564,6 +566,7 @@ mod tests {
         let clock = clock();
         register(&conn, &register_message(), clock.now()).unwrap();
         let mut beat = Heartbeat {
+            tip_activity: None,
             tree_volumes: None,
             sample: None,
             capacity: None,
@@ -601,6 +604,7 @@ mod tests {
         let clock = clock();
         register(&conn, &register_message(), clock.now()).unwrap();
         let mut beat = Heartbeat {
+            tip_activity: None,
             tree_volumes: None,
             sample: None,
             capacity: None,
@@ -622,6 +626,7 @@ mod tests {
     fn a_heartbeat_from_an_unregistered_machine_is_refused() {
         let mut conn = hub::open_in_memory().unwrap();
         let beat = Heartbeat {
+            tip_activity: None,
             tree_volumes: None,
             sample: None,
             capacity: None,
@@ -703,6 +708,7 @@ mod tests {
         running.command_since = Some(clock.now());
         running.command_running = true;
         let beat = Heartbeat {
+            tip_activity: None,
             tree_volumes: None,
             sample: None,
             capacity: None,

@@ -60,6 +60,8 @@ pub enum ReleaseCause {
     Emergency,
     /// A landings-only emergency refused the landing. Dispatch waits until the ticket can land.
     LandingFreeze,
+    /// The freeze recovery owner returned the ticket to upkeep while tip verification runs.
+    AwaitTip,
     /// The machine held more build tickets than its limit, and `ignite pool shed` or the
     /// daemon's automatic shedding took this one back (see `ignite_core::protocol::hub::shed`).
     Shed,
@@ -90,6 +92,7 @@ impl ReleaseCause {
             ReleaseCause::Offline => "offline",
             ReleaseCause::Emergency => "emergency",
             ReleaseCause::LandingFreeze => "landing-freeze",
+            ReleaseCause::AwaitTip => "await-tip",
             ReleaseCause::Shed => "shed",
             ReleaseCause::Stopped => "stopped",
             ReleaseCause::Unknown => "unknown",
@@ -111,6 +114,7 @@ mod tests {
             ReleaseCause::Offline,
             ReleaseCause::Emergency,
             ReleaseCause::LandingFreeze,
+            ReleaseCause::AwaitTip,
             ReleaseCause::Shed,
             ReleaseCause::Stopped,
             ReleaseCause::Unknown,
@@ -127,6 +131,7 @@ mod tests {
             ReleaseCause::PlanLimit,
             ReleaseCause::TakenBack,
             ReleaseCause::LandingFreeze,
+            ReleaseCause::AwaitTip,
             ReleaseCause::Stopped,
         ] {
             let text = serde_json::to_string(&cause).unwrap();

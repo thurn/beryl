@@ -262,6 +262,7 @@ pub(super) fn retry_reservation(
         };
         if let Some(ticket) = tickets::load(conn, reservation.ticket.as_str())?
             && (landing_retry_blocked(&ticket, freeze.as_ref())
+                || crate::upkeep::freeze::parked_recovery(conn, now)?.as_ref() == Some(&ticket.id)
                 || regressions::passing(conn, &ticket)?.is_some())
         {
             fleet::release_reservation(conn, reservation.ticket.as_str())?;

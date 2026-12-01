@@ -75,6 +75,9 @@ pub enum Command {
         /// the `machine:<name>` label, replacing any machine pin on the ticket.
         #[arg(long)]
         needs: Option<String>,
+        /// Return the landings freeze's recovery ticket to upkeep while its repaired tip verifies.
+        #[arg(long, conflicts_with = "needs")]
+        await_tip: bool,
     },
     /// Close the ticket without landing anything, and release the tree.
     Close {

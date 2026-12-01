@@ -42,6 +42,7 @@ use ignite_core::ids::{Commit, Handle, Seq};
 use ignite_core::protocol::Class;
 use ignite_core::protocol::client::{Exit, Reply, Request};
 use ignite_core::time::Timestamp;
+use ignite_core::tipround::TipActivity;
 use ignite_core::traits::{Error, Result};
 
 use super::{TipOutcome, TipVerifier, TipWork, candidate, families};
@@ -77,6 +78,18 @@ pub struct TipRoundVerb {
 }
 
 impl TipRoundVerb {
+    /// Reports only live daemon-owned rounds, including a round adopted across a restart.
+    pub fn activity(server: &Server) -> Option<TipActivity> {
+        let (handle, request) = server.running_internal(ROUND_VERB)?;
+        let (commit, _, _) = Self::parse(&request?).ok()?;
+        let progress_at = server.verb_last_progress(&handle)?;
+        Some(TipActivity {
+            commit,
+            handle,
+            progress_at,
+        })
+    }
+
     pub fn new(
         work: Arc<dyn TipWork>,
         ignite: impl Into<String>,

@@ -7,6 +7,7 @@ use crate::dispatch_pressure::DispatchPressure;
 use crate::ids::{MachineId, TicketId};
 use crate::protocol::hub::{Room, WorkerState};
 use crate::time::Timestamp;
+use crate::tipround::TipActivity;
 
 /// A clone-aware estimate from the most recent completed build directory measurement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -176,6 +177,8 @@ impl MachineSnapshot {
 /// `POST /machines/heartbeat`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Heartbeat {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tip_activity: Option<TipActivity>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tree_volumes: Option<crate::fleet::TreeVolumes>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -101,6 +101,9 @@ impl Snapshot {
         if super::super::releasing::landing_retry_blocked(ticket, self.landing_freeze.as_ref()) {
             return Some("its saved landing is paused by the landings freeze");
         }
+        if self.parked_recovery.as_ref() == Some(&ticket.id) {
+            return Some("upkeep is waiting for tip verification to move master");
+        }
         let regression = self.requirements.is_regression(ticket.id.as_str());
         if regression
             || self.tip_blockers.contains(ticket.id.as_str())

@@ -194,6 +194,18 @@ fn release(world: &World, args: &[&str], who: &str) -> ignite_core::protocol::cl
 }
 
 #[test]
+fn release_await_tip_sends_the_hub_a_distinct_cause() {
+    let world = World::new();
+    world.desk.add(ticket("Tq.48", "Recover verification", ""));
+    start(&world, &["Tq.48"], WORKER);
+    let reply = release(&world, &["--await-tip", "-m", "Repairs landed"], WORKER);
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    let releases = lock(&world.desk.releases);
+    assert_eq!(releases[0].cause, ReleaseCause::AwaitTip);
+    assert_eq!(releases[0].note, "Repairs landed");
+}
+
+#[test]
 fn released_uncommitted_work_comes_back_at_the_next_start() {
     let world = World::new();
     world.desk.add(ticket("Tq.48", "Counter names", ""));
