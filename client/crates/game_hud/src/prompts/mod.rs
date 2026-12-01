@@ -112,7 +112,14 @@ pub fn faces(input: &HudIn) -> Vec<FaceId> {
         .prompt
         .filter(|_| !input.browser_hidden)
         .map_or_else(Vec::new, |prompt| {
-            mode::way_faces(prompt, input).flatten().collect()
+            if let Some(selection) = modal_selection(prompt) {
+                mode::modal_faces(prompt, selection, input)
+                    .into_iter()
+                    .flatten()
+                    .collect()
+            } else {
+                mode::way_faces(prompt, input).flatten().collect()
+            }
         })
 }
 
@@ -127,6 +134,7 @@ pub fn covers_table(prompt: &PromptView) -> bool {
         prompt.body,
         ShapeBody::Order { .. } | ShapeBody::Catalog { .. }
     ) || ways(prompt).next().is_some()
+        || modal_selection(prompt).is_some()
 }
 
 /// Whether `prompt` holds cards up in its tray, over a shaded table.
@@ -138,7 +146,17 @@ pub fn holds_up(prompt: &PromptView) -> bool {
 /// Whether the prompt has a card browser the player can put aside.
 #[must_use]
 pub fn has_browser(prompt: &PromptView) -> bool {
-    holds_up(prompt) || ways(prompt).next().is_some()
+    holds_up(prompt) || ways(prompt).next().is_some() || modal_selection(prompt).is_some()
+}
+
+fn modal_selection(prompt: &PromptView) -> Option<&beryl_protocol::prompt::ModeSelection> {
+    match &prompt.body {
+        ShapeBody::Mode {
+            selection: Some(selection),
+            ..
+        } if !selection.options.is_empty() => Some(selection),
+        _ => None,
+    }
 }
 
 /// Whether the pointer on `button` of `prompt`, or a touch held on it, shows what the prompt

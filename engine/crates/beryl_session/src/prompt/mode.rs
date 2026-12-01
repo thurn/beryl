@@ -95,7 +95,7 @@ impl Mode {
             .filter(|c| cast(&c.option))
             .count();
         let first = (decision.candidates.iter()).position(|c| c.option != Candidate::Pass);
-        let buttons = (decision.candidates.iter().enumerate())
+        let mut buttons: Vec<_> = (decision.candidates.iter().enumerate())
             .map(|(i, candidate)| {
                 let label = match &candidate.option {
                     Candidate::Pass if !words.decline.is_empty() => &words.decline,
@@ -110,13 +110,27 @@ impl Mode {
                     _ => &candidate.label,
                 };
                 let index = u16::try_from(i).expect("at most 64 candidates");
-                button(ButtonId::Option { index }, label, true, first == Some(i))
+                button(
+                    ButtonId::Option { index },
+                    label,
+                    true,
+                    purpose != Purpose::Modes && first == Some(i),
+                )
             })
             .collect();
         let selection = match &decision.prompt.body {
             ShapeBody::Mode { selection, .. } => selection.clone(),
             _ => None,
         };
+        if purpose == Purpose::Modes {
+            // The final pick answers immediately, so Done is only shown disabled.
+            if !words.confirm.is_empty() {
+                buttons.push(button(ButtonId::Confirm, &words.confirm, false, false));
+            }
+            if decision.cancellable {
+                buttons.push(button(ButtonId::Cancel, &words.cancel, true, false));
+            }
+        }
         Mode {
             answers: purpose,
             about: decision.prompt.about.clone(),

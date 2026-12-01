@@ -31,7 +31,7 @@ pub struct Inputs<'a> {
 #[derive(PartialEq)]
 pub struct ViewKey {
     window: Window,
-    slots: [Option<Rect>; 12],
+    slots: [Option<Rect>; 13],
     floating: Option<FloatingPrompt>,
     show_phase: bool,
     target_points: f32,
@@ -58,6 +58,7 @@ pub(super) enum Details {
         /// Whether the prompt picks only cards in the viewer's hand, which the desktop writes
         /// across the middle of the table (`bar::heading`).
         in_hand: bool,
+        mode_faces: Vec<Option<FaceId>>,
         /// Right edge of the viewer's step stops, which the dock keeps clear.
         stops_right: Option<f32>,
     },
@@ -90,6 +91,7 @@ impl ViewKey {
                     SlotName::PromptClearance,
                     SlotName::PromptAsked,
                     SlotName::Phase,
+                    SlotName::PhaseIcon,
                     SlotName::PromptWays,
                     SlotName::PromptCatalog,
                     SlotName::PromptWheel,

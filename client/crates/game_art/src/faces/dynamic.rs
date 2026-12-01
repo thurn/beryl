@@ -6,7 +6,8 @@
 //! these helpers append a matching [`ListedFace`] to the list, which the host notices by its
 //! length and prepares.
 
-use beryl_protocol::protocol::{ObjectView, PlayerView, StackItem};
+use beryl_protocol::prompt::ShapeBody;
+use beryl_protocol::protocol::{ObjectView, PlayerView, StackItem, Status};
 use beryl_protocol::script::Act;
 use kit_ui::input::FaceId;
 
@@ -40,40 +41,21 @@ impl FaceList {
             let Some(base) = self.find_printed_object(object) else {
                 continue;
             };
-            if self.find_changed_object(base, object).is_some() {
-                continue;
+            added |= self.add_text_face(base, object.type_line.as_deref(), object.text.as_deref());
+        }
+        if let Status::Deciding { decision } = &view.status
+            && let ShapeBody::Mode {
+                about,
+                selection: Some(selection),
+                ..
+            } = &decision.prompt.body
+            && let Some(slot) = about.first()
+            && let Some(object) = view.objects.iter().find(|o| o.slot == *slot)
+            && let Some(base) = self.find_printed_object(object)
+        {
+            for option in &selection.options {
+                added |= self.add_text_face(base, object.type_line.as_deref(), Some(&option.label));
             }
-            let Some(id) = self.next_id() else {
-                break;
-            };
-            let Some(printed) = self.faces.get(usize::from(base.0)).cloned() else {
-                continue;
-            };
-            let mut text = printed.text;
-            if let Some(type_line) = &object.type_line {
-                text.type_line.clone_from(type_line);
-            }
-            if let Some(rules) = &object.text {
-                text.rules = Some(rules.clone());
-            }
-            // The scan prints the card's old words, so the asset worker draws Beryl's frame
-            // with the changed type line and rules text, and takes only the art from the scan.
-            self.faces.push(ListedFace {
-                image: printed.image,
-                names: printed.names,
-                colors: printed.colors,
-                printed: printed.printed,
-                text,
-                plate: None,
-                art_only: true,
-            });
-            self.changed_faces.push(ChangedFace {
-                base,
-                type_line: object.type_line.clone(),
-                text: object.text.clone(),
-                face: id,
-            });
-            added = true;
         }
         // An ability that goes on the stack and resolves within one script, as a cycling
         // ability does, is on no view's stack, so the script's `emerge` steps are read too.
@@ -132,14 +114,63 @@ impl FaceList {
 
     /// Zero-allocation lookup of a previously registered text-changed face.
     pub(super) fn find_changed_object(&self, base: FaceId, object: &ObjectView) -> Option<FaceId> {
+        self.text_face(base, object.type_line.as_deref(), object.text.as_deref())
+    }
+
+    /// A copy of the spell's face with the text of one mode.
+    #[must_use]
+    pub fn mode_face(&self, object: &ObjectView, rules: &str) -> Option<FaceId> {
+        let base = self.find_printed_object(object)?;
+        self.text_face(base, object.type_line.as_deref(), Some(rules))
+    }
+
+    fn text_face(
+        &self,
+        base: FaceId,
+        type_line: Option<&str>,
+        text: Option<&str>,
+    ) -> Option<FaceId> {
         self.changed_faces
             .iter()
             .find(|entry| {
                 entry.base == base
-                    && entry.type_line == object.type_line
-                    && entry.text == object.text
+                    && entry.type_line.as_deref() == type_line
+                    && entry.text.as_deref() == text
             })
             .map(|entry| entry.face)
+    }
+
+    fn add_text_face(
+        &mut self,
+        base: FaceId,
+        type_line: Option<&str>,
+        rules: Option<&str>,
+    ) -> bool {
+        if self.text_face(base, type_line, rules).is_some() {
+            return false;
+        }
+        let Some(id) = self.next_id() else {
+            return false;
+        };
+        let Some(mut printed) = self.faces.get(usize::from(base.0)).cloned() else {
+            return false;
+        };
+        if let Some(type_line) = type_line {
+            type_line.clone_into(&mut printed.text.type_line);
+        }
+        if let Some(rules) = rules {
+            printed.text.rules = Some(rules.to_owned());
+        }
+        // The asset worker takes only the art from the scan and draws the current text.
+        printed.art_only = true;
+        self.faces.push(printed);
+        self.changed_faces.push(ChangedFace {
+            base,
+            type_line: type_line.map(str::to_owned),
+            text: rules.map(str::to_owned),
+            face: id,
+        });
+        true
     }
 
     /// Zero-allocation lookup of a previously registered custom-text ability plate.

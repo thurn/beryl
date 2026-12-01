@@ -174,7 +174,7 @@ fn modal_spell_choices_and_stack_text_from_both_seats() {
         CardTable, Choice, DecisionKind, Format, GameTable, Observation, Opt, Profile, Replay,
         Scratch, Seat, State, Step, apply, next,
     };
-    use beryl_protocol::prompt::{ModeSelection, ShapeBody};
+    use beryl_protocol::prompt::{ButtonId, ModeOption, ModeSelection, ShapeBody};
 
     use super::{DecisionId, Moment, ObjectId, Status, StopsSetting, player_view};
 
@@ -271,6 +271,9 @@ fn modal_spell_choices_and_stack_text_from_both_seats() {
             );
             assert_eq!(decision.candidates[1].label, "Draw a card.");
             let prompt = crate::prompt::Held::opening(&acting, &state, &table, Some(&d)).unwrap();
+            assert!(prompt.view().buttons.iter().any(|button| {
+                button.id == ButtonId::Confirm && button.label == "Done" && !button.enabled
+            }));
             assert_eq!(
                 prompt.view().body,
                 ShapeBody::Mode {
@@ -279,6 +282,14 @@ fn modal_spell_choices_and_stack_text_from_both_seats() {
                         remaining,
                         repeat: true,
                         picked: picked.to_vec(),
+                        options: ["You gain 1 life.", "Draw a card."]
+                            .into_iter()
+                            .enumerate()
+                            .map(|(index, label)| ModeOption {
+                                label: label.to_owned(),
+                                candidate: Some(u16::try_from(index).unwrap()),
+                            })
+                            .collect(),
                     }),
                     displays: Vec::new(),
                 }

@@ -1,9 +1,9 @@
 //! A decision's prompt as its seat is sent it ([`PromptView`]): the record the decision
 //! carries ([`Prompt`]) by public slot and relative to the viewer, worded by the table.
 
-use beryl_engine::card::{ManaCost, ModeIx, Part, Prompt, Purpose};
+use beryl_engine::card::{ManaCost, ModeIx, ModePicks, Part, Prompt, Purpose};
 use beryl_engine::{Choice, Decision, GameTable, Layout, Observation, Opt, Zone};
-use beryl_protocol::prompt::ModeSelection;
+use beryl_protocol::prompt::{ModeOption, ModeSelection};
 
 use super::wording::{
     CHOOSE_FROM_HAND, Holes, cancel_word, end_words, modal_target_title, mode_subtitle, pile_word,
@@ -84,21 +84,8 @@ pub(crate) fn prompt_view<L: Layout>(
         ..worded(&d.prompt, shown.map(|card| card.zone()), &holes)
     };
     word_hand_pick(&mut view, &holes);
-    if d.prompt.purpose == Purpose::Modes
-        && let Some((_, modal, picks)) = crate::protocol::rules_text::choosing_modes(t, obs)
-    {
-        view.subtitle = holes.label(mode_subtitle(modal.repeat));
-        view.body = ShapeBody::Mode {
-            about: view.about.clone(),
-            selection: Some(ModeSelection {
-                remaining: d.prompt.most,
-                repeat: modal.repeat,
-                picked: (0..modal.modes.len() as u8)
-                    .map(|index| picks.count(ModeIx::new(index)))
-                    .collect(),
-            }),
-            displays: Vec::new(),
-        };
+    if d.prompt.purpose == Purpose::Modes {
+        show_modes(&mut view, t, obs, d, &holes);
     }
     if d.prompt.purpose == Purpose::DivideDamage
         && let Some(targets) = division_targets(obs)
@@ -129,6 +116,47 @@ pub(crate) fn prompt_view<L: Layout>(
         view.title = modal_target_title(subject.as_deref(), pick, total);
     }
     view
+}
+
+/// Unavailable modes keep their rules text, but have no decision index to answer with.
+fn show_modes<L: Layout>(
+    view: &mut PromptView,
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    d: &Decision<L>,
+    holes: &Holes<'_>,
+) {
+    use crate::protocol::rules_text::{choosing_modes, mode_label};
+    let Some((_, modal, picks)) = choosing_modes(t, obs) else {
+        return;
+    };
+    let mut candidates = [None; ModePicks::MAX_MODES];
+    for i in 0..d.len() {
+        let index = u16::try_from(i).expect("a spell has at most eight modes");
+        if let Some(Opt::Number(mode)) = d.candidates.option(Choice(index)) {
+            candidates[usize::from(mode)] = Some(index);
+        }
+    }
+    let indices = (0u8..).zip(modal.modes).map(|(index, _)| index);
+    view.subtitle = holes.label(mode_subtitle(modal.choose > 1, modal.repeat));
+    view.body = ShapeBody::Mode {
+        about: view.about.clone(),
+        selection: Some(ModeSelection {
+            remaining: d.prompt.most,
+            repeat: modal.repeat,
+            picked: indices
+                .clone()
+                .map(|index| picks.count(ModeIx::new(index)))
+                .collect(),
+            options: indices
+                .map(|index| ModeOption {
+                    label: mode_label(t, obs, index).expect("each printed mode has text"),
+                    candidate: candidates[usize::from(index)],
+                })
+                .collect(),
+        }),
+        displays: Vec::new(),
+    };
 }
 
 /// The filter stands below the title when the player picks one card from the other hand.

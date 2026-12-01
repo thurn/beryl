@@ -57,11 +57,13 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
     let asks = title(prompt, acting_for);
     let held_up = holds_up(prompt);
     let question = matches!(prompt.body, ShapeBody::YesNo { .. });
-    if let Some(slots) = PromptSlots::new(input, held_up || covers_table(prompt)) {
-        if prompt.is(Purpose::Modes) {
-            let window = input.window.size;
-            return modes::view(prompt, &asks, &slots, window.width > window.height);
-        }
+    let slots = PromptSlots::new(input, held_up || covers_table(prompt));
+    if prompt.is(Purpose::Modes)
+        && (slots.is_some() || crate::prompts::modal_selection(prompt).is_some())
+    {
+        return modes::view(prompt, &asks, slots.as_ref(), input);
+    }
+    if let Some(slots) = slots {
         let mut bar = floating_bar(prompt, &asks, controls, &slots, held_up);
         if question && held_up {
             bar.layer_depth = LayerDepth::AboveCards;

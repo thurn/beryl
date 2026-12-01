@@ -607,9 +607,11 @@ impl Objects {
         }
         let confirms = !self.answers_by_click();
         let ready = self.ready();
-        if confirms {
+        // A required sacrifice can show a disabled Submit 0 until a click answers it.
+        if confirms || self.purpose == Purpose::Sacrifice {
             let label = self.confirm_label(self.picked.len());
-            buttons.push(button(ButtonId::Confirm, &label, ready, ready));
+            let enabled = confirms && ready;
+            buttons.push(button(ButtonId::Confirm, &label, enabled, enabled));
         }
         if self.declines() && !self.submits_none() {
             let primary = confirms && !ready;

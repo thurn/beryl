@@ -77,7 +77,7 @@ pub(crate) fn modal_target<L: Layout>(
 }
 
 /// The text of an offered mode, as the spell's current wording reads it.
-pub(super) fn mode_label<L: Layout>(
+pub(crate) fn mode_label<L: Layout>(
     t: &GameTable,
     obs: Observation<'_, L>,
     index: u8,

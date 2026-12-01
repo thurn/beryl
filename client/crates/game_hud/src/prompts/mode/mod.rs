@@ -2,6 +2,6 @@
 
 mod view;
 
-pub(super) use view::way_faces;
+pub(super) use view::{modal_faces, way_faces};
 
 prompt_feature!(Mode, view::view, super::yes_no::own, view::details);

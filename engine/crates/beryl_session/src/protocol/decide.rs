@@ -68,7 +68,20 @@ pub(super) fn decision_view<L: Layout>(
     } else {
         d.filter.zip(resolving).and_then(|(ix, e)| {
             let filter = e.ability_in(t)?.filter_at(ix)?;
-            Some(render_card_filter(filter, &obs.shown().entry_words(e)))
+            let words = obs.shown().entry_words(e);
+            if d.prompt.purpose == Purpose::Sacrifice {
+                render_cost_permanents(
+                    beryl_card::Chosen {
+                        zone: Zone::Battlefield,
+                        filter,
+                        other: false,
+                        measure: Measure::Count(d.prompt.most.max(1)),
+                    },
+                    &words,
+                )
+            } else {
+                Some(render_card_filter(filter, &words))
+            }
         })
     };
     DecisionView {

@@ -3,6 +3,7 @@
 //! Screens build themselves from these, so a widget looks and behaves the same everywhere.
 
 mod button;
+pub mod card_chooser;
 mod check;
 mod field;
 mod icon_button;

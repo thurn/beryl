@@ -400,6 +400,18 @@ pub struct ModeSelection {
     pub repeat: bool,
     /// How many times each mode in printed order was chosen, including zeroes.
     pub picked: Vec<u8>,
+    /// One face per printed mode, including modes that have no legal candidate.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<ModeOption>,
+}
+
+/// The text and live decision index of a mode shown in the chooser.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModeOption {
+    pub label: String,
+    /// The candidate's index, or none while the mode is unavailable.
+    pub candidate: Option<u16>,
 }
 
 /// One pile of a split.

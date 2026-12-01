@@ -297,9 +297,18 @@ impl Measure {
                 detail.as_deref().map(|words| self.words.prompt(words))
             ]),
             ShapeBody::Mode {
-                about, displays, ..
+                about,
+                displays,
+                selection,
             } => {
-                if displays.is_empty() {
+                if let Some(selection) = selection.as_ref().filter(|s| !s.options.is_empty()) {
+                    let enabled: Vec<_> = selection
+                        .options
+                        .iter()
+                        .map(|option| option.candidate.is_some())
+                        .collect();
+                    json!([about.len(), enabled, selection.picked])
+                } else if displays.is_empty() {
                     json!(about.len())
                 } else {
                     let captions: Vec<_> = displays

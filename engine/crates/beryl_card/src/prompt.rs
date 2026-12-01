@@ -391,6 +391,8 @@ purposes! {
     ManaColor = "mana-color" => Catalog,
     /// Whether to take an optional draw of one card (see CR 608.2d).
     MayDraw = "may-draw" => YesNo,
+    /// Permanents a resolving effect has their controller choose to sacrifice (see CR 701.21a).
+    Sacrifice = "sacrifice" => Pick,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

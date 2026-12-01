@@ -77,6 +77,11 @@
       "at": "end",
       "shows": "text \"Cast With\""
     },
+    "Choosing modes": {
+      "recording": "mystic-confluence/return-two-creatures-and-draw-0",
+      "at": "prompt:1",
+      "shows": "text \"Choose 3\""
+    },
     "A finished ability": {
       "recording": "walkers",
       "at": "1735ms",

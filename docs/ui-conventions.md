@@ -314,6 +314,17 @@ restore the old behavior.
   TbrYIs2juCw 55:26.45, 3sEoP_s4DQE 26:32.3). The cards a `mode` prompt is about
   are the one thing on screen twice: the duplicate audit allows them while it is
   open.
+- **Choosing modes.** The caster chooses modes from copies of the spell, each
+  showing one mode in printed order. Unavailable modes stay visible and dimmed.
+  A chosen mode stays available when repeats are allowed, and the lower-left row
+  shows a copy for each pick. The final pick closes the chooser and moves to
+  targets or payment. The stack shows the chosen mode text. Only the player
+  making the choice sees the chooser. Sheoldred's Edict shows three mode cards
+  and Cancel. Mystic Confluence counts down the remaining choices and shows a
+  disabled Done. Two picks of the return mode make two copies before the final
+  pick opens the first target prompt. From the other seat, the spell appears
+  with its announced targets and no mode chooser (gIhJjyoJ0_M 25:26.5,
+  iRr-GeSF0lI 1:04:36.83, iRr-GeSF0lI 1:04:37.50, 5UHzpVvUkfI 40:05.5).
 - **Choosing X.** The value of X is set by a step down and a step up beside it,
   over the button that answers, which says the value under its label: "Pay" over
   "X = 1". Beside the value stands the whole cost it makes, and the permanents
@@ -541,7 +552,13 @@ restore the old behavior.
   recording moments that show it. A browser's title is the line that asks: its
   sentence of rules text, or its heading where the line under it only says how
   to drag. A pick is confirmed by "Submit" and the number picked, an arrangement
-  by "Done", a "may" by "Take Action" or "Decline" (by-u4g, by-a09o).
+  by "Done", a "may" by "Take Action" or "Decline". One mode uses "Choose One"
+  over "Choose options." (gIhJjyoJ0_M 25:26.5). Repeated picks use "Choose 3"
+  over "You may choose the same option more than once, 3 options remaining",
+  with "Done" and "Cancel". Numbered targets say "Target a creature. (1 of 2)"
+  (iRr-GeSF0lI 1:04:36.83–1:04:38). On the receiving side of the edict,
+  "Sacrifice a nontoken creature." appears with a disabled "Submit 0"
+  (IT6nwh6HtYk 14:59.5) (by-u4g, by-a09o).
 
 ## No Arena equivalent
 
@@ -937,6 +954,8 @@ recordings do not show them.
   two players' creature rows, the graveyard above it and the exile pile below
   it. The battlefield rows beside the column start right of it, and the phone's
   prompt pill keeps clear of it. The per-player pile places stay empty.
+- **Taking back one mode.** The recordings only show cancelling the whole cast.
+  Cancel discards the picks and returns the spell to hand.
 - **Text-changed cards.** A spell or permanent whose text or type line was
   changed by a text-changing effect shows a "Text changed" tag on the table,
   renders Beryl's card frame with its new type line and rules text, around the
@@ -1035,41 +1054,41 @@ recordings do not show them.
   (UrGalw_f35w 21:13.5, 5UHzpVvUkfI 27:36.5, IHPV6yRaFlk 28:19.5, 0VsYGs88NXA
   56:48.5).
 - **Words: prompts the recordings lack.** Each is composed from the nearest
-  prompt Arena shows. A discard to hand size: "Discard {most} cards." A mulligan
-  of more than one card: "Return {most} Cards". Manifest dread: "Manifest one of
-  them." Cards put back from a hand: "Put a card on top.", "Put {most:words}
-  cards on top." A fateseal: "Top of Library", answered "BOTTOM" or "TOP" as a
-  scry's piles are named. A card that goes on top or bottom with no asker to
-  name: "Top or Bottom?". Looked-at cards sent to a graveyard or the
-  battlefield: "Put {most:words} of them into your graveyard.", "Put
-  {most:words} of them onto the battlefield." One card a filter names, looked at
-  and sent somewhere Arena's recordings do not show: "Put {what} into your
-  hand.", "Put {what} into your hand?", "Exile {what}.", "Put {what} on top of
-  your library.", "Put {what} on the bottom of your library.", "Put {what} on
-  top of your library?", "Put {what} on the bottom of your library?", "Put
-  {what} into your graveyard.", "Put {what} into your graveyard?", "Put {what}
-  onto the battlefield." An optional move of a card anywhere but to exile: "Put
-  that card into your hand{from}?", "Put that card into your graveyard{from}?",
-  "Put that card onto the battlefield{from}?", "Put that card on top of your
-  library{from}?", "Put that card on the bottom of your library{from}?", "Move
-  that card{from}?". A cost of no mana: "Pay {0}." Optional energy: "Pay
-  {cost}." with "Pay {cost}" and "Decline". The opening choices: "Play or
-  draw?", answered Play or Draw, and "Keep or mulligan?" over Arena's own
-  buttons. Catalogs: "Choose Creature Type", "Choose Word to Replace", "Choose
-  New Word". Waterbend: "Tap permanents to Waterbend". Convoke: "Tap creatures
-  to Convoke". Improvise: "Tap artifacts to Improvise". What a declared creature
-  is aimed at: "Choose attack target", "Choose what to block". Piles of a split:
-  "Hand", "Exile", "Battlefield". The pass button's captions for where Arena
-  shows none: "To Untap", "To Upkeep", "To Main 1", "To Main 2", "To Cleanup",
-  "Nothing to play" under a halt "To Opponent's Turn" under the player's own End
-  Turn, "To My Turn" under their own End Turn before an extra turn of theirs,
-  and "Pass" over "To Opponent's Turn" before an opponent's extra turn. The
-  own-target warning (exception 7) asks Arena's question less its end, "Do you
-  want to target {name}?", and a spell picked on the stack reads "Target
-  {name}", or the warning's question where it is the player's own. Only the
-  opponent's manifest dread, fateseal and put-back are seen, and games begin
-  with the first player chosen (pE4XSNi-nZc 28:43.5, pE4XSNi-nZc 34:55.0,
-  pE4XSNi-nZc 27:18.0, 0VsYGs88NXA 16:58.0).
+  prompt Arena shows. The subtitle for several distinct modes: "{most} options
+  remaining". A discard to hand size: "Discard {most} cards." A mulligan of more
+  than one card: "Return {most} Cards". Manifest dread: "Manifest one of them."
+  Cards put back from a hand: "Put a card on top.", "Put {most:words} cards on
+  top." A fateseal: "Top of Library", answered "BOTTOM" or "TOP" as a scry's
+  piles are named. A card that goes on top or bottom with no asker to name: "Top
+  or Bottom?". Looked-at cards sent to a graveyard or the battlefield: "Put
+  {most:words} of them into your graveyard.", "Put {most:words} of them onto the
+  battlefield." One card a filter names, looked at and sent somewhere Arena's
+  recordings do not show: "Put {what} into your hand.", "Put {what} into your
+  hand?", "Exile {what}.", "Put {what} on top of your library.", "Put {what} on
+  the bottom of your library.", "Put {what} on top of your library?", "Put
+  {what} on the bottom of your library?", "Put {what} into your graveyard.",
+  "Put {what} into your graveyard?", "Put {what} onto the battlefield." An
+  optional move of a card anywhere but to exile: "Put that card into your
+  hand{from}?", "Put that card into your graveyard{from}?", "Put that card onto
+  the battlefield{from}?", "Put that card on top of your library{from}?", "Put
+  that card on the bottom of your library{from}?", "Move that card{from}?". A
+  cost of no mana: "Pay {0}." Optional energy: "Pay {cost}." with "Pay {cost}"
+  and "Decline". The opening choices: "Play or draw?", answered Play or Draw,
+  and "Keep or mulligan?" over Arena's own buttons. Catalogs: "Choose Creature
+  Type", "Choose Word to Replace", "Choose New Word". Waterbend: "Tap permanents
+  to Waterbend". Convoke: "Tap creatures to Convoke". Improvise: "Tap artifacts
+  to Improvise". What a declared creature is aimed at: "Choose attack target",
+  "Choose what to block". Piles of a split: "Hand", "Exile", "Battlefield". The
+  pass button's captions for where Arena shows none: "To Untap", "To Upkeep",
+  "To Main 1", "To Main 2", "To Cleanup", "Nothing to play" under a halt "To
+  Opponent's Turn" under the player's own End Turn, "To My Turn" under their own
+  End Turn before an extra turn of theirs, and "Pass" over "To Opponent's Turn"
+  before an opponent's extra turn. The own-target warning (exception 7) asks
+  Arena's question less its end, "Do you want to target {name}?", and a spell
+  picked on the stack reads "Target {name}", or the warning's question where it
+  is the player's own. Only the opponent's manifest dread, fateseal and put-back
+  are seen, and games begin with the first player chosen (pE4XSNi-nZc 28:43.5,
+  pE4XSNi-nZc 34:55.0, pE4XSNi-nZc 27:18.0, 0VsYGs88NXA 16:58.0).
 - **Words: what a card's text would say.** Arena words many prompts from the
   text of the card that asks, which a prompt's record does not carry. A look, a
   search or an optional search whose cards a filter of the asking spell or

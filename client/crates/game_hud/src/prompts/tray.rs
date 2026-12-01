@@ -11,7 +11,7 @@ use beryl_protocol::prompt::{Pile, PlaceName, PromptView, Purpose, ShapeBody};
 use beryl_protocol::protocol::{ObjectId, Side, ZoneName};
 use beryl_protocol::script::OwnStep;
 
-use super::{Shown, Steps, begin_spans, end_spans, mark_spans, on_table, ways};
+use super::{Shown, Steps, begin_spans, end_spans, mark_spans, modal_selection, on_table, ways};
 use game_play::light::Span;
 use game_table::table::{Held, TrayKind};
 use glam::Vec2;
@@ -123,7 +123,11 @@ impl<'a> Piles<'a> {
                 Some(one(tray, kind))
             }
             ShapeBody::YesNo { about, .. } if !about.is_empty() => Some(one(about, Kind::Boxes)),
-            ShapeBody::Mode { about, .. } if !about.is_empty() && ways(prompt).next().is_none() => {
+            ShapeBody::Mode { about, .. }
+                if !about.is_empty()
+                    && ways(prompt).next().is_none()
+                    && modal_selection(prompt).is_none() =>
+            {
                 Some(one(about, Kind::Boxes))
             }
             ShapeBody::Split { piles } => match &piles[..] {

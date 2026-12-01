@@ -60,6 +60,14 @@ impl Feature for PromptBar {
             turn: view.map(|view| (view.turn.active, view.turn.step)),
             in_hand: (view.zip(inputs.hud.prompt))
                 .is_some_and(|(view, prompt)| heading::picks_in_hand(prompt, view)),
+            mode_faces: inputs
+                .hud
+                .prompt
+                .and_then(|prompt| {
+                    let selection = super::modal_selection(prompt)?;
+                    Some(super::mode::modal_faces(prompt, selection, &inputs.hud))
+                })
+                .unwrap_or_default(),
             stops_right: question::stops_right(inputs.hud.profile),
         };
         ViewKey::new(inputs, details)

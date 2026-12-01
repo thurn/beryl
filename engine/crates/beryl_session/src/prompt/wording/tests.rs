@@ -4,8 +4,8 @@ use beryl_engine::Zone;
 use beryl_engine::card::{Part, Place, Prompt, Purpose, Shape};
 
 use super::{
-    AIMED, Holes, OWN_TARGET, PassLeads, Wording, cancel_word, end_words, pass_words, pile_word,
-    wording,
+    AIMED, Holes, OWN_TARGET, PassLeads, Wording, cancel_word, end_words, mode_subtitle,
+    pass_words, pile_word, wording,
 };
 use crate::protocol::Step;
 
@@ -275,6 +275,7 @@ fn table() -> BTreeSet<&'static str> {
     words.extend(passes().flat_map(|(label, caption)| [label, caption]));
     words.extend(templates(&OWN_TARGET));
     words.extend(templates(&AIMED));
+    words.extend([mode_subtitle(true, false), mode_subtitle(true, true)]);
     for &purpose in Purpose::ALL {
         words.extend(entries(purpose).flat_map(|entry| templates(&entry)));
         words.extend(PLACES.map(|place| pile_word(purpose, place)));

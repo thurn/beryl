@@ -251,7 +251,8 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
             } else {
                 "Choose {count}"
             },
-            subtitle: mode_subtitle(false),
+            subtitle: mode_subtitle(prompt.count > 1, false),
+            confirm: if prompt.count > 1 { DONE } else { "" },
             ..NONE
         },
         // Choose One with Submit 0 and Decline (6aai5sMxV1o 4:29.6, G-0349Izc0U 1:18.0).
@@ -363,6 +364,16 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
                 )
             }
         }
+        // "Sacrifice a nontoken creature." over the battlefield with "Submit 0"
+        // (`IT6nwh6HtYk 14:59.5`).
+        Purpose::Sacrifice => picks_named(
+            Some("Sacrifice {what}."),
+            if most <= 1 {
+                "Sacrifice a permanent."
+            } else {
+                "Sacrifice {most:words} permanents."
+            },
+        ),
         // From a graveyard, "Exile three other cards." (`XYkigNjhINU 29:38.0`,
         // `krskVfn2v5Q 19:52.5`). From a hand Arena names the card's color, "Exile a blue
         // card." (`TbrYIs2juCw 32:00.5`, `3sEoP_s4DQE 58:07.5`): composed without it.
@@ -658,11 +669,14 @@ pub(crate) fn modal_target_title(subject: Option<&str>, pick: usize, total: u8) 
 }
 
 /// `gIhJjyoJ0_M 25:26.5` and `iRr-GeSF0lI 1:04:35.5`.
-pub(crate) const fn mode_subtitle(repeat: bool) -> &'static str {
-    if repeat {
+pub(crate) const fn mode_subtitle(multiple: bool, repeat: bool) -> &'static str {
+    if !multiple {
+        "Choose options."
+    } else if repeat {
         "You may choose the same option more than once, {most} options remaining"
     } else {
-        "Choose options."
+        // Composed from the remaining-options line in the repeated chooser.
+        "{most} options remaining"
     }
 }
 

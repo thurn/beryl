@@ -861,6 +861,32 @@
     },
     {
       "kind": "settled",
+      "name": "Choosing modes",
+      "rule": "The caster chooses modes from copies of the spell, each showing one mode in printed order. Unavailable modes stay visible and dimmed. A chosen mode stays available when repeats are allowed, and the lower-left row shows a copy for each pick. The final pick closes the chooser and moves to targets or payment. The stack shows the chosen mode text. Only the player making the choice sees the chooser.",
+      "arena": {
+        "does": "Sheoldred's Edict shows three mode cards and Cancel. Mystic Confluence counts down the remaining choices and shows a disabled Done. Two picks of the return mode make two copies before the final pick opens the first target prompt. From the other seat, the spell appears with its announced targets and no mode chooser.",
+        "evidence": [
+          {
+            "recording": "gIhJjyoJ0_M",
+            "time": "25:26.5"
+          },
+          {
+            "recording": "iRr-GeSF0lI",
+            "time": "1:04:36.83"
+          },
+          {
+            "recording": "iRr-GeSF0lI",
+            "time": "1:04:37.50"
+          },
+          {
+            "recording": "5UHzpVvUkfI",
+            "time": "40:05.5"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "Choosing X",
       "rule": "The value of X is set by a step down and a step up beside it, over the button that answers, which says the value under its label: \"Pay\" over \"X = 1\". Beside the value stands the whole cost it makes, and the permanents that would pay it are outlined as the value changes. Beryl adds steps of five when the highest and lowest offered values are at least ten apart.",
       "arena": {
@@ -1474,7 +1500,7 @@
     {
       "kind": "settled",
       "name": "Wording",
-      "rule": "Arena's exactly, case and punctuation too: \"All Attack\", \"Choose attackers.\" Every prompt's title and buttons are one table in the session (`engine/crates/beryl_session/src/prompt/wording.rs`), each entry beside the recording moments that show it. A browser's title is the line that asks: its sentence of rules text, or its heading where the line under it only says how to drag. A pick is confirmed by \"Submit\" and the number picked, an arrangement by \"Done\", a \"may\" by \"Take Action\" or \"Decline\".",
+      "rule": "Arena's exactly, case and punctuation too: \"All Attack\", \"Choose attackers.\" Every prompt's title and buttons are one table in the session (`engine/crates/beryl_session/src/prompt/wording.rs`), each entry beside the recording moments that show it. A browser's title is the line that asks: its sentence of rules text, or its heading where the line under it only says how to drag. A pick is confirmed by \"Submit\" and the number picked, an arrangement by \"Done\", a \"may\" by \"Take Action\" or \"Decline\". One mode uses \"Choose One\" over \"Choose options.\" (gIhJjyoJ0_M 25:26.5). Repeated picks use \"Choose 3\" over \"You may choose the same option more than once, 3 options remaining\", with \"Done\" and \"Cancel\". Numbered targets say \"Target a creature. (1 of 2)\" (iRr-GeSF0lI 1:04:36.83–1:04:38). On the receiving side of the edict, \"Sacrifice a nontoken creature.\" appears with a disabled \"Submit 0\" (IT6nwh6HtYk 14:59.5).",
       "reports": [
         "by-u4g",
         "by-a09o"
@@ -2015,6 +2041,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "Taking back one mode",
+      "rule": "The recordings only show cancelling the whole cast. Cancel discards the picks and returns the spell to hand."
+    },
+    {
+      "kind": "not-seen",
       "name": "Text-changed cards",
       "rule": "A spell or permanent whose text or type line was changed by a text-changing effect shows a \"Text changed\" tag on the table, renders Beryl's card frame with its new type line and rules text, around the art of its printed card, on the table and in the zoom view, and renders any ability it puts on the stack with its changed text on the ability plate."
     },
@@ -2080,7 +2111,7 @@
     {
       "kind": "not-seen",
       "name": "Words: prompts the recordings lack",
-      "rule": "Each is composed from the nearest prompt Arena shows. A discard to hand size: \"Discard {most} cards.\" A mulligan of more than one card: \"Return {most} Cards\". Manifest dread: \"Manifest one of them.\" Cards put back from a hand: \"Put a card on top.\", \"Put {most:words} cards on top.\" A fateseal: \"Top of Library\", answered \"BOTTOM\" or \"TOP\" as a scry's piles are named. A card that goes on top or bottom with no asker to name: \"Top or Bottom?\". Looked-at cards sent to a graveyard or the battlefield: \"Put {most:words} of them into your graveyard.\", \"Put {most:words} of them onto the battlefield.\" One card a filter names, looked at and sent somewhere Arena's recordings do not show: \"Put {what} into your hand.\", \"Put {what} into your hand?\", \"Exile {what}.\", \"Put {what} on top of your library.\", \"Put {what} on the bottom of your library.\", \"Put {what} on top of your library?\", \"Put {what} on the bottom of your library?\", \"Put {what} into your graveyard.\", \"Put {what} into your graveyard?\", \"Put {what} onto the battlefield.\" An optional move of a card anywhere but to exile: \"Put that card into your hand{from}?\", \"Put that card into your graveyard{from}?\", \"Put that card onto the battlefield{from}?\", \"Put that card on top of your library{from}?\", \"Put that card on the bottom of your library{from}?\", \"Move that card{from}?\". A cost of no mana: \"Pay {0}.\" Optional energy: \"Pay {cost}.\" with \"Pay {cost}\" and \"Decline\". The opening choices: \"Play or draw?\", answered Play or Draw, and \"Keep or mulligan?\" over Arena's own buttons. Catalogs: \"Choose Creature Type\", \"Choose Word to Replace\", \"Choose New Word\". Waterbend: \"Tap permanents to Waterbend\". Convoke: \"Tap creatures to Convoke\". Improvise: \"Tap artifacts to Improvise\". What a declared creature is aimed at: \"Choose attack target\", \"Choose what to block\". Piles of a split: \"Hand\", \"Exile\", \"Battlefield\". The pass button's captions for where Arena shows none: \"To Untap\", \"To Upkeep\", \"To Main 1\", \"To Main 2\", \"To Cleanup\", \"Nothing to play\" under a halt \"To Opponent's Turn\" under the player's own End Turn, \"To My Turn\" under their own End Turn before an extra turn of theirs, and \"Pass\" over \"To Opponent's Turn\" before an opponent's extra turn. The own-target warning (exception 7) asks Arena's question less its end, \"Do you want to target {name}?\", and a spell picked on the stack reads \"Target {name}\", or the warning's question where it is the player's own.",
+      "rule": "Each is composed from the nearest prompt Arena shows. The subtitle for several distinct modes: \"{most} options remaining\". A discard to hand size: \"Discard {most} cards.\" A mulligan of more than one card: \"Return {most} Cards\". Manifest dread: \"Manifest one of them.\" Cards put back from a hand: \"Put a card on top.\", \"Put {most:words} cards on top.\" A fateseal: \"Top of Library\", answered \"BOTTOM\" or \"TOP\" as a scry's piles are named. A card that goes on top or bottom with no asker to name: \"Top or Bottom?\". Looked-at cards sent to a graveyard or the battlefield: \"Put {most:words} of them into your graveyard.\", \"Put {most:words} of them onto the battlefield.\" One card a filter names, looked at and sent somewhere Arena's recordings do not show: \"Put {what} into your hand.\", \"Put {what} into your hand?\", \"Exile {what}.\", \"Put {what} on top of your library.\", \"Put {what} on the bottom of your library.\", \"Put {what} on top of your library?\", \"Put {what} on the bottom of your library?\", \"Put {what} into your graveyard.\", \"Put {what} into your graveyard?\", \"Put {what} onto the battlefield.\" An optional move of a card anywhere but to exile: \"Put that card into your hand{from}?\", \"Put that card into your graveyard{from}?\", \"Put that card onto the battlefield{from}?\", \"Put that card on top of your library{from}?\", \"Put that card on the bottom of your library{from}?\", \"Move that card{from}?\". A cost of no mana: \"Pay {0}.\" Optional energy: \"Pay {cost}.\" with \"Pay {cost}\" and \"Decline\". The opening choices: \"Play or draw?\", answered Play or Draw, and \"Keep or mulligan?\" over Arena's own buttons. Catalogs: \"Choose Creature Type\", \"Choose Word to Replace\", \"Choose New Word\". Waterbend: \"Tap permanents to Waterbend\". Convoke: \"Tap creatures to Convoke\". Improvise: \"Tap artifacts to Improvise\". What a declared creature is aimed at: \"Choose attack target\", \"Choose what to block\". Piles of a split: \"Hand\", \"Exile\", \"Battlefield\". The pass button's captions for where Arena shows none: \"To Untap\", \"To Upkeep\", \"To Main 1\", \"To Main 2\", \"To Cleanup\", \"Nothing to play\" under a halt \"To Opponent's Turn\" under the player's own End Turn, \"To My Turn\" under their own End Turn before an extra turn of theirs, and \"Pass\" over \"To Opponent's Turn\" before an opponent's extra turn. The own-target warning (exception 7) asks Arena's question less its end, \"Do you want to target {name}?\", and a spell picked on the stack reads \"Target {name}\", or the warning's question where it is the player's own.",
       "arena": {
         "does": "Only the opponent's manifest dread, fateseal and put-back are seen, and games begin with the first player chosen.",
         "evidence": [

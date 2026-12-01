@@ -1995,6 +1995,10 @@
         "value": 0.0475,
         "note": "The mode chooser's hover ring rounds by this share of its card's width."
       },
+      "CHOOSER_PICK_SCALE": {
+        "value": 0.55,
+        "note": "Picked copies are drawn at this fraction of the size of the available choices."
+      },
       "DIVIDE_SHARE_ANCHOR_X": {
         "value": 0.25,
         "note": "The point across a divide control that aligns with the target card's centre, leaving the card pressable on the left."
