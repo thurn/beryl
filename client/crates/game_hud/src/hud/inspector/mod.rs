@@ -45,7 +45,7 @@ pub enum Message {
 }
 
 pub enum Inputs<'a> {
-    Card(CardInputs<'a>),
+    Card(Box<CardInputs<'a>>),
     Refusal,
 }
 
@@ -128,7 +128,7 @@ pub struct Draw<'a> {
 }
 
 impl StateUpdate<Inspector> for Draw<'_> {
-    type Output = Option<FaceId>;
+    type Output = [Option<FaceId>; 2];
 
     fn apply(self, state: &mut Inspector) -> (bool, Self::Output) {
         state.observe(self.hovered, self.until);
@@ -139,7 +139,7 @@ impl StateUpdate<Inspector> for Draw<'_> {
         let player_changed = state.player != player || (player.is_some() && state.due);
         state.player = player;
         if !state.refresh(inspected) && !player_changed {
-            return (false, None);
+            return (false, [None, None]);
         }
         if let Some((inspected, inputs)) =
             state.shown().zip(self.view).and_then(|(inspected, view)| {
@@ -150,19 +150,20 @@ impl StateUpdate<Inspector> for Draw<'_> {
             })
         {
             let anchor = inputs.anchor();
+            let other = inputs.transformed_from_face();
             self.layer.float(
                 floats::INSPECTOR,
-                Some(Inspector::view(state, Inputs::Card(inputs))),
+                Some(Inspector::view(state, Inputs::Card(Box::new(inputs)))),
             );
             self.layer
                 .anchor_float(floats::INSPECTOR, anchor, FloatLook::default());
-            (true, Some(inspected.face))
+            (true, [Some(inspected.face), other])
         } else if let Some(side) = player {
             view::show_player_protection(self.layer, self.profile, side);
-            (true, None)
+            (true, [None, None])
         } else {
             self.layer.float(floats::INSPECTOR, None);
-            (true, None)
+            (true, [None, None])
         }
     }
 }

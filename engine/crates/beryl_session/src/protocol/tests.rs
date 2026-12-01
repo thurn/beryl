@@ -622,3 +622,101 @@ fn search_result_returns_to_the_library_as_a_card_back_for_both_seats() {
         )));
     }
 }
+
+#[test]
+fn transformed_flag_marks_only_visible_transformed_battlefield_permanents() {
+    use super::{Moment, ObjectId, StopsSetting, player_view};
+    use beryl_card::definition::Shape;
+    use beryl_engine::card::{CardDef, Face, FaceIx, Types};
+    use beryl_engine::{
+        CardTable, Decklist, Format, GameTable, Observation, Profile, Seat, SlotId, State, Zone,
+    };
+
+    static TDFC: CardDef = CardDef {
+        name: "Front Face",
+        shape: Shape::Transforming,
+        faces: &[
+            Face {
+                types: Types::CREATURE,
+                ..Face::EMPTY
+            },
+            Face {
+                name: "Back Face",
+                types: Types::CREATURE,
+                ..Face::EMPTY
+            },
+        ],
+        tokens: &[],
+    };
+    static MDFC: CardDef = CardDef {
+        name: "Modal Front",
+        shape: Shape::Modal,
+        faces: &[
+            Face {
+                types: Types::CREATURE,
+                ..Face::EMPTY
+            },
+            Face {
+                name: "Modal Back",
+                types: Types::LAND,
+                ..Face::EMPTY
+            },
+        ],
+        tokens: &[],
+    };
+
+    static CARDS: CardTable = CardTable::new(&[&TDFC, &MDFC]);
+    const TDFC_DECK: &Decklist = &[(40, "Front Face")];
+    const MDFC_DECK: &Decklist = &[(40, "Modal Front")];
+
+    let table = GameTable::new(Format::CONSTRUCTED, &CARDS, [TDFC_DECK, MDFC_DECK]).unwrap();
+    let mut state = State::deal(&table, 1, Profile::EXACT).unwrap();
+
+    let tdfc_hand = state.library(Seat::P0)[0];
+    let tdfc_bf = state.library(Seat::P0)[1];
+    let mdfc_bf = state.library(Seat::P1)[0];
+
+    state.board().place(tdfc_hand, Zone::Hand).unwrap();
+    state.board().place(tdfc_bf, Zone::Battlefield).unwrap();
+    state.board().place(mdfc_bf, Zone::Battlefield).unwrap();
+    state.board().set_face(mdfc_bf, FaceIx::BACK);
+    beryl_engine::rederive(&mut state, &table).unwrap();
+
+    let obj = |state: &State, viewer: Seat, slot: beryl_engine::Slot| {
+        let view = player_view(
+            &table,
+            Observation::new(state, viewer),
+            Moment::Playing,
+            StopsSetting::default(),
+            &[],
+        );
+        view.objects
+            .into_iter()
+            .find(|o| o.slot == ObjectId(slot.num()))
+            .unwrap()
+    };
+
+    // Front face on battlefield, modal back face on battlefield, and card in hand: never transformed.
+    for viewer in [Seat::P0, Seat::P1] {
+        assert!(!obj(&state, viewer, tdfc_bf).transformed);
+        assert!(!obj(&state, viewer, mdfc_bf).transformed);
+        assert!(!obj(&state, viewer, tdfc_hand).transformed);
+    }
+
+    // Back face of transforming permanent on battlefield: transformed for both seats, with original face.
+    state.board().set_face(tdfc_bf, FaceIx::BACK);
+    beryl_engine::rederive(&mut state, &table).unwrap();
+    for viewer in [Seat::P0, Seat::P1] {
+        let back = obj(&state, viewer, tdfc_bf);
+        assert!(back.transformed);
+        assert_eq!(back.name.as_deref(), Some("Back Face"));
+        assert_eq!(back.other_face.as_deref(), Some("Front Face"));
+    }
+
+    // Face-down permanent: not transformed for either seat, even its controller.
+    state.board().set_face(tdfc_bf, FaceIx::DOWN);
+    beryl_engine::rederive(&mut state, &table).unwrap();
+    for viewer in [Seat::P0, Seat::P1] {
+        assert!(!obj(&state, viewer, tdfc_bf).transformed);
+    }
+}

@@ -53,6 +53,7 @@
       "base_width": 393,
       "width": 260,
       "top": 100,
+      "dual_top": 148,
       "pad": 6,
       "artist": 20,
       "least_width": 200,

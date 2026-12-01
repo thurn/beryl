@@ -1,5 +1,6 @@
 //! Building a [`PlayerView`] from one player's [`Observation`].
 
+use beryl_card::definition::Shape;
 use beryl_engine::card::{
     Ability, AbilityKind, CastingKind, Designation, FaceIx, Keywords, Part, Purpose, Types,
 };
@@ -413,6 +414,18 @@ fn impending<L: Layout>(obs: Observation<'_, L>, slot: L::Slot) -> bool {
         && obs.memos(slot).paid(CastingKind::Impending)
 }
 
+/// Whether a visible permanent is showing the back face of a transforming double-faced card
+/// ([CR 712.1]). Uses the observed face and card so hidden objects and modal double-faced cards
+/// never report transformed.
+///
+/// [CR 712.1]: https://yawgatog.com/resources/magic-rules/#R7121
+fn is_transformed<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot) -> bool {
+    obs.object(slot).face() == FaceIx::BACK
+        && obs
+            .card(slot)
+            .is_some_and(|card| t.def(card).shape == Shape::Transforming)
+}
+
 fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot) -> ObjectView {
     let o = obs.object(slot);
     let on_battlefield = o.zone() == Zone::Battlefield;
@@ -432,6 +445,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         // ([`show_printings`]).
         printing: None,
         other_face: obs.other_face_name(t, slot).map(str::to_owned),
+        transformed: on_battlefield && is_transformed(t, obs, slot),
         facing: if o.face() == FaceIx::DOWN {
             Facing::Down
         } else {

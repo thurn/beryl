@@ -68,7 +68,7 @@
   "cap_lines": 12000,
   "cap_allowances": {
     "game_hud": {
-      "lines": 14389,
+      "lines": 14277,
       "reason": "The HUD owns the game inputs and placement for player counters, floating mana, protection, the mana wheel, and the surveil heading. The wheel geometry and card chooser widgets live in kit_ui. Moving more prompt behavior would require separating HudIn, click routing, and profile placement. Counted conditions use the card inspector's layout. The HUD also places the companion line and builds its inspector and payment action. The paw artwork lives in game_art. The companion inspector reads HudIn for the current view, decision and layout profile."
     },
     "game_play": {

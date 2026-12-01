@@ -16,8 +16,8 @@
 use kit_base::data::profiles::SlotName;
 
 use beryl_protocol::protocol::{
-    CastDuration, ObjectId, ObjectView, PaidCost, PlayerDesignation, PlayerView, RefusalView,
-    Side as SeatSide, StackItem, ZoneName,
+    CastDuration, Facing, ObjectId, ObjectView, PaidCost, PlayerDesignation, PlayerView,
+    RefusalView, Side as SeatSide, StackItem, ZoneName,
 };
 use glam::Vec2;
 
@@ -26,7 +26,7 @@ use kit_base::data::Card;
 use kit_base::data::profiles::Inspector;
 use kit_base::tokens::{color, size, space, type_style};
 use kit_frame::frame::{Anchor, ElementId, Role};
-use kit_ui::element::{Direction, Element, Shown, column, floats, row, text};
+use kit_ui::element::{Align, Direction, Element, Shown, column, floats, row, text};
 use kit_ui::input::{FaceId, FaceSize, Rect};
 use kit_ui::layout::{FloatLook, Layer};
 use kit_ui::widgets::tip_label;
@@ -137,6 +137,8 @@ pub struct CardInputs<'a> {
     costs: Option<(u8, &'a [PaidCost])>,
     printed: Option<[i32; 2]>,
     refused_by: Option<&'a str>,
+    /// The original front face shown beside a transformed permanent, headed "Transformed From".
+    transformed_from: Option<(&'a str, FaceId)>,
 }
 
 /// Inputs that affect the inspector's card panel.
@@ -151,6 +153,7 @@ pub struct CardKey {
     costs: Option<(u8, Vec<PaidCost>)>,
     printed: Option<[i32; 2]>,
     refused_by: Option<String>,
+    transformed_from: Option<FaceId>,
 }
 
 impl<'a> CardInputs<'a> {
@@ -180,6 +183,14 @@ impl<'a> CardInputs<'a> {
                 .and_then(|object| object.name.as_deref()),
             _ => None,
         };
+        let transformed_from = (object.zone == ZoneName::Battlefield
+            && object.transformed
+            && object.facing == Facing::Up)
+            .then(|| {
+                let other = object.other_face.as_deref()?;
+                Some((other, faces.find(other)?))
+            })
+            .flatten();
         let data = profile.data().table.inspector?;
         let area = profile.slot(SlotName::Inspector)?.rect;
         let card = profile.card();
@@ -189,6 +200,7 @@ impl<'a> CardInputs<'a> {
             (inspected.x, inspected.origin),
             !view.stack.is_empty() || !inspected.targets.is_empty(),
             &[inspected.targets.as_slice(), inspected.controls.as_slice()].concat(),
+            transformed_from.is_some(),
         );
         Some(Self {
             inspected,
@@ -201,6 +213,7 @@ impl<'a> CardInputs<'a> {
             costs,
             printed: faces.find(name).and_then(|face| faces.get(face)?.printed),
             refused_by,
+            transformed_from,
         })
     }
 
@@ -215,7 +228,12 @@ impl<'a> CardInputs<'a> {
             costs: self.costs.map(|(x, paid)| (x, paid.to_vec())),
             printed: self.printed,
             refused_by: self.refused_by.map(str::to_owned),
+            transformed_from: self.transformed_from_face(),
         }
+    }
+
+    pub(super) fn transformed_from_face(&self) -> Option<FaceId> {
+        self.transformed_from.map(|(_, face)| face)
     }
 
     pub(super) fn anchor(&self) -> Anchor {
@@ -228,22 +246,22 @@ impl<'a> CardInputs<'a> {
     }
 }
 
-/// The full-size face and its current state.
-pub(super) fn inspector(input: &CardInputs<'_>) -> Element {
-    let inspected = input.inspected;
-    let name = input.name;
-    let place = input.place;
-    let data = input.data;
-    let per_point = data.stage_height / input.area.height;
-    let pad = data.pad / per_point;
-    let inner = place.width - 2.0 * pad;
-    let face = Element {
-        shows: Some(Shown::Face(inspected.face, FaceSize::Full)),
+fn face_box(face: FaceId, name: &str, inner: f32, card: Card) -> Element {
+    Element {
+        shows: Some(Shown::Face(face, FaceSize::Full)),
         ..Element::new(Role::Region)
     }
-    .name("face")
+    .name(name)
     .width(inner)
-    .height(inner * input.card.height / input.card.width);
+    .height(inner * card.height / card.width)
+}
+
+/// The full-size face and its current state.
+pub(super) fn inspector(input: &CardInputs<'_>) -> Element {
+    let (inspected, name, place, data) = (input.inspected, input.name, input.place, input.data);
+    let pad = data.pad / (data.stage_height / input.area.height);
+    let inner = place.panel_width - 2.0 * pad;
+    let face = face_box(inspected.face, "face", inner, input.card);
     let progress = input.object.condition_progress.iter().map(|fact| {
         column()
             .gap(space::S)
@@ -271,9 +289,14 @@ pub(super) fn inspector(input: &CardInputs<'_>) -> Element {
             .color(color::TEXT_DIM)
             .max_width(inner)
     });
+    let panel_name = if input.transformed_from.is_some() {
+        name.to_owned()
+    } else {
+        format!("{name}, inspected")
+    };
     let mut panel = column()
-        .name(&format!("{name}, inspected"))
-        .width(place.width)
+        .name(&panel_name)
+        .width(place.panel_width)
         .padding(pad)
         .gap(space::S)
         .background(color::SURFACE_SUNK)
@@ -288,6 +311,40 @@ pub(super) fn inspector(input: &CardInputs<'_>) -> Element {
                 .as_ref()
                 .map(|reason| refusal(reason, input.refused_by, inner)),
         );
+    if let Some((other_name, other_face)) = input.transformed_from {
+        // Arena shows the original face beside a transformed permanent under "Transformed From"
+        // (Jid9FrYiQSs 12:33.5, AhTcvQ-lQQQ 20:59.0).
+        let original = column()
+            .name(&format!("Transformed From: {other_name}"))
+            .width(place.panel_width)
+            .padding(pad)
+            .gap(space::S)
+            .align_items(Align::Center)
+            .background(color::SURFACE_SUNK)
+            .radius(RADIUS)
+            .passes(true)
+            .child(
+                text("Transformed From")
+                    .style(type_style::PILL)
+                    .color(color::TEXT)
+                    .max_width(inner),
+            )
+            .child(face_box(other_face, "original face", inner, input.card));
+        let (first, second) = if place.on_left {
+            (original, panel)
+        } else {
+            (panel, original)
+        };
+        let mut pair = row()
+            .name(&format!("{name}, inspected"))
+            .gap(space::S)
+            .align_items(Align::Start)
+            .passes(true)
+            .child(first)
+            .child(second);
+        pair.layer_depth = kit_ui::element::LayerDepth::Foreground;
+        return pair;
+    }
     panel.layer_depth = kit_ui::element::LayerDepth::Foreground;
     panel
 }
@@ -416,199 +473,29 @@ fn paid_word(cost: PaidCost) -> &'static str {
 }
 
 /// An inspector slot described relative to its card.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Placed {
-    offset: Vec2,
-    width: f32,
-}
-
-/// A place on the web's stage: its left edge, top and width in stage pixels.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Side {
-    left: f32,
-    top: f32,
-    width: f32,
-}
+pub use kit_base::data::profiles::InspectorPlace as Placed;
 
 /// `inspectorPlace`, on a stage as tall as `data.stage_height` and as wide as `window`'s shape
 /// makes it, turned into logical points of `window`.
-fn stage_place(
+#[must_use]
+pub fn stage_place(
     area: Rect,
     (data, card): (Inspector, Card),
-    (card_x, card_origin): (f32, Vec2),
+    card_pos: (f32, Vec2),
     taken: bool,
     targets: &[Rect],
+    dual: bool,
 ) -> Placed {
-    let per_point = data.stage_height / area.height;
-    let stage_width = area.width * per_point;
-    let x = card_x - area.x;
-    // The web's `fromMiddle` and `fromRight`: a place drawn for the base stage, held to the
-    // middle or to the right edge of a wider or narrower one.
-    let from_middle = |at: f32| at + (stage_width - data.base_width) / 2.0;
-    let from_right = |at: f32| at + stage_width - data.base_width;
-    let left = Side {
-        left: data.edge,
-        top: data.top,
-        width: data.width,
-    };
-    let right = if taken {
-        // Right of the life orbs, left of the stack, below the opponent's orb and above yours.
-        let start = from_middle(data.orbs_right);
-        Side {
-            left: start,
-            top: data.between_top,
-            width: from_right(data.stack_left) - data.stack_gap - start,
-        }
-    } else {
-        Side {
-            left: stage_width - data.width - data.edge,
-            top: data.top,
-            width: data.width,
-        }
-    };
-    let sides = if x * per_point >= stage_width / 2.0 {
-        [left, right]
-    } else {
-        [right, left]
-    };
-    let targets: Vec<Rect> = targets
+    let boxes: Vec<[f32; 4]> = targets
         .iter()
-        .map(|target| Rect {
-            x: (target.x - area.x) * per_point,
-            y: (target.y - area.y) * per_point,
-            width: target.width * per_point,
-            height: target.height * per_point,
-        })
+        .map(|target| [target.x, target.y, target.width, target.height])
         .collect();
-    let mut chosen = None;
-    'sides: for side in sides {
-        let mut width = side.width;
-        while width >= data.least_width {
-            // The left side keeps its left edge; the others their right one, by the stack or
-            // the stage's edge.
-            let place = Side {
-                left: if side == left {
-                    side.left
-                } else {
-                    side.left + side.width - width
-                },
-                width,
-                ..side
-            };
-            if covered(place, &targets, (data, card)) <= 0.0 {
-                chosen = Some(place);
-                break 'sides;
-            }
-            width -= data.narrow_step;
-        }
-    }
-    let place = chosen.unwrap_or_else(|| {
-        if covered(sides[1], &targets, (data, card)) < covered(sides[0], &targets, (data, card)) {
-            sides[1]
-        } else {
-            sides[0]
-        }
-    });
-    Placed {
-        offset: Vec2::new(place.left, place.top) / per_point
-            - (card_origin - Vec2::new(area.x, area.y)),
-        width: place.width / per_point,
-    }
-}
-
-/// How much of `targets` the inspector at `place` covers, in square stage pixels: the web's
-/// `inspectorBox`, for a card with no lines under its face, against each target's box.
-fn covered(place: Side, targets: &[Rect], (data, card): (Inspector, Card)) -> f32 {
-    let inner = place.width - 2.0 * data.pad;
-    let right = place.left + place.width;
-    let bottom = place.top + inner * card.height / card.width + 2.0 * data.pad + data.artist;
-    targets
-        .iter()
-        .map(|target| {
-            let width = right.min(target.x + target.width) - place.left.max(target.x);
-            let height = bottom.min(target.y + target.height) - place.top.max(target.y);
-            if width > 0.0 && height > 0.0 {
-                width * height
-            } else {
-                0.0
-            }
-        })
-        .sum()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Placed, stage_place as place_in};
-    use crate::test_profiles::SHIPPED;
-    use glam::Vec2;
-    use kit_base::data::Card;
-    use kit_base::data::profiles::Profiles;
-    use kit_ui::input::{Rect, Size};
-
-    fn window(width: f32, height: f32) -> Rect {
-        Rect {
-            width,
-            height,
-            ..Rect::default()
-        }
-    }
-
-    fn stage_place(area: Rect, x: f32, taken: bool, targets: &[Rect]) -> Placed {
-        let card = include_str!("../../../../../../data/client/card.json");
-        let card = Card::parse(card).expect("repository card");
-        let profiles = Profiles::parse(&SHIPPED, card).expect("repository profiles");
-        let data = profiles.for_size(Size {
-            width: area.width,
-            height: area.height,
-        });
-        place_in(
-            area,
-            (data.table.inspector.expect("inspector metrics"), card),
-            (x, Vec2::ZERO),
-            taken,
-            targets,
-        )
-    }
-
-    #[test]
-    fn a_card_on_the_right_puts_it_on_the_left_and_the_left_on_the_right() {
-        let window = window(1600.0, 900.0);
-        let on_left = stage_place(window, 1200.0, false, &[]);
-        assert_eq!(
-            on_left,
-            Placed {
-                offset: Vec2::new(24.0, 118.0),
-                width: 330.0
-            }
-        );
-        let on_right = stage_place(window, 300.0, false, &[]);
-        assert_eq!(on_right.offset, Vec2::new(1600.0 - 330.0 - 24.0, 118.0));
-    }
-
-    #[test]
-    fn a_taken_right_puts_it_between_the_orbs_and_the_stack() {
-        let placed = stage_place(window(1600.0, 900.0), 300.0, true, &[]);
-        assert_eq!(placed.offset, Vec2::new(940.0, 172.0));
-        assert!((placed.width - (1284.0 - 54.0 - 940.0)).abs() < 1e-3);
-    }
-
-    #[test]
-    fn a_target_under_one_side_sends_it_to_the_other() {
-        let target = Rect {
-            x: 1300.0,
-            y: 200.0,
-            width: 100.0,
-            height: 140.0,
-        };
-        let placed = stage_place(window(1600.0, 900.0), 300.0, false, &[target]);
-        assert!((placed.offset.x - 24.0).abs() < 1e-3, "{placed:?}");
-    }
-
-    #[test]
-    fn a_window_twice_the_size_doubles_every_number() {
-        let small = stage_place(window(1600.0, 900.0), 300.0, true, &[]);
-        let large = stage_place(window(3200.0, 1800.0), 600.0, true, &[]);
-        assert!((large.offset - small.offset * 2.0).length() < 1e-3);
-        assert!((large.width - small.width * 2.0).abs() < 1e-3);
-    }
+    data.place(
+        [area.x, area.y, area.width, area.height],
+        card.height / card.width,
+        card_pos,
+        taken,
+        &boxes,
+        dual,
+    )
 }

@@ -394,10 +394,14 @@ impl FaceList {
             }
         }
         let mut ids = Vec::with_capacity(entry.faces.len());
+        let asked_is_other_face = entry.faces.iter().skip(1).any(|face| face.name == asked);
         for (i, face) in entry.faces.iter().enumerate() {
             let mut names = vec![face.name.clone()];
             if i == 0 {
-                names.extend([entry.name.clone(), asked.to_owned()]);
+                names.push(entry.name.clone());
+                if !asked_is_other_face {
+                    names.push(asked.to_owned());
+                }
             }
             let (printed, text) = printed_text(face, token);
             ids.push(self.add(&face.images.large, names, &face.colors, printed, text));

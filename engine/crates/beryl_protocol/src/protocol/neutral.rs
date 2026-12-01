@@ -93,6 +93,7 @@ impl ObjectView {
             name: None,
             printing: None,
             other_face: None,
+            transformed: false,
             facing: Facing::Up,
             token: false,
             tapped: false,

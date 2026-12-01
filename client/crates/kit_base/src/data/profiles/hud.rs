@@ -211,6 +211,8 @@ pub struct Inspector {
     pub width: f32,
     #[serde(deserialize_with = "finite")]
     pub top: f32,
+    #[serde(default)]
+    pub dual_top: Option<f32>,
     #[serde(deserialize_with = "nonnegative")]
     pub pad: f32,
     #[serde(deserialize_with = "nonnegative")]
@@ -229,4 +231,221 @@ pub struct Inspector {
     pub stack_left: f32,
     #[serde(deserialize_with = "nonnegative")]
     pub stack_gap: f32,
+}
+
+/// An inspector placement described relative to the inspected item's origin.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct InspectorPlace {
+    pub offset: glam::Vec2,
+    /// Width of each panel in logical points.
+    pub panel_width: f32,
+    /// Whether the inspector sits on the left side of the stage.
+    pub on_left: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct StageSide {
+    left: f32,
+    top: f32,
+    width: f32,
+}
+
+impl Inspector {
+    /// Chooses the inspector's slot on a stage scaled to `self.stage_height`, returned in logical
+    /// points. When `dual` is true, two equal-width panels sit side by side separated by `gap`,
+    /// scaled down if needed to fit inside `area`. Each rectangle is `[x, y, width, height]`.
+    #[must_use]
+    pub fn place(
+        self,
+        area: [f32; 4],
+        aspect: f32,
+        (item_x, item_origin): (f32, glam::Vec2),
+        taken: bool,
+        targets: &[[f32; 4]],
+        dual: bool,
+    ) -> InspectorPlace {
+        let [ax, ay, aw, ah] = area;
+        let per_point = self.stage_height / ah;
+        let stage_width = aw * per_point;
+        let gap = if dual {
+            crate::tokens::space::S * per_point
+        } else {
+            0.0
+        };
+        let (left, right, fits_with_edge, least_width, narrow_step) =
+            self.candidate_sides(stage_width, per_point, taken, dual, gap);
+        let sides = if (item_x - ax) * per_point >= stage_width / 2.0 {
+            [left, right]
+        } else {
+            [right, left]
+        };
+        let scaled: Vec<[f32; 4]> = targets
+            .iter()
+            .map(|&[tx, ty, tw, th]| {
+                [
+                    (tx - ax) * per_point,
+                    (ty - ay) * per_point,
+                    tw * per_point,
+                    th * per_point,
+                ]
+            })
+            .collect();
+        let mut chosen = None;
+        'sides: for side in sides {
+            let mut width = side.width;
+            while width >= least_width {
+                let place = StageSide {
+                    left: if side == left {
+                        side.left
+                    } else {
+                        side.left + side.width - width
+                    },
+                    width,
+                    ..side
+                };
+                if self.covered(place, &scaled, aspect, (dual, gap)) <= 0.0 {
+                    chosen = Some((place, fits_with_edge && side == left));
+                    break 'sides;
+                }
+                width -= narrow_step;
+            }
+        }
+        let (place, on_left) = chosen.unwrap_or_else(|| {
+            if self.covered(sides[1], &scaled, aspect, (dual, gap))
+                < self.covered(sides[0], &scaled, aspect, (dual, gap))
+            {
+                (sides[1], fits_with_edge && sides[1] == left)
+            } else {
+                (sides[0], fits_with_edge && sides[0] == left)
+            }
+        });
+        let panel_width = if dual {
+            (place.width - gap) / 2.0
+        } else {
+            place.width
+        };
+        InspectorPlace {
+            offset: glam::Vec2::new(place.left, place.top) / per_point
+                - (item_origin - glam::Vec2::new(ax, ay)),
+            panel_width: panel_width / per_point,
+            on_left,
+        }
+    }
+
+    fn candidate_sides(
+        self,
+        stage_width: f32,
+        per_point: f32,
+        taken: bool,
+        dual: bool,
+        gap: f32,
+    ) -> (StageSide, StageSide, bool, f32, f32) {
+        let min_edge = (crate::tokens::space::S * per_point).min(self.edge);
+        let max_total = (stage_width - 2.0 * min_edge).max(1.0);
+        let from_middle = |at: f32| at + (stage_width - self.base_width) / 2.0;
+        let from_right = |at: f32| at + stage_width - self.base_width;
+        let right_start = from_middle(self.orbs_right);
+        let side_cap =
+            ((stage_width - right_start) - self.edge).min((stage_width - self.edge) - right_start);
+        let dual_least = 2.0 * self.least_width + gap;
+        let fits_beside_center = !dual || side_cap >= dual_least;
+        let full_width = if !dual {
+            self.width
+        } else if fits_beside_center {
+            (2.0 * self.width + gap).min(side_cap)
+        } else {
+            (2.0 * self.width + gap).min(max_total)
+        };
+        let least_width = if dual {
+            dual_least.min(full_width)
+        } else {
+            self.least_width
+        };
+        let narrow_step = if dual {
+            2.0 * self.narrow_step
+        } else {
+            self.narrow_step
+        };
+        let fits_with_edge = fits_beside_center && full_width <= stage_width - 2.0 * self.edge;
+        let top = if dual && !fits_with_edge {
+            self.dual_top
+                .map_or(self.top, |dual_top| self.top.max(dual_top * per_point))
+        } else {
+            self.top
+        };
+        let centered = (stage_width - full_width) / 2.0;
+        let left = StageSide {
+            left: if fits_with_edge { self.edge } else { centered },
+            top,
+            width: full_width,
+        };
+        let right = if taken {
+            let right_edge = from_right(self.stack_left) - self.stack_gap;
+            let between_width = right_edge - right_start;
+            let between_top = if fits_with_edge {
+                self.between_top
+            } else {
+                top
+            };
+            if dual && between_width < least_width {
+                let clamped_left = (right_edge - full_width).max(min_edge);
+                let clamped_width = (right_edge - clamped_left).min(full_width);
+                if clamped_width >= least_width {
+                    StageSide {
+                        left: clamped_left,
+                        top: between_top,
+                        width: clamped_width,
+                    }
+                } else {
+                    left
+                }
+            } else {
+                StageSide {
+                    left: right_start,
+                    top: between_top,
+                    width: between_width.min(full_width),
+                }
+            }
+        } else {
+            StageSide {
+                left: if fits_with_edge {
+                    stage_width - full_width - self.edge
+                } else {
+                    centered
+                },
+                top,
+                width: full_width,
+            }
+        };
+        (left, right, fits_with_edge, least_width, narrow_step)
+    }
+
+    fn covered(
+        self,
+        place: StageSide,
+        targets: &[[f32; 4]],
+        aspect: f32,
+        (dual, gap): (bool, f32),
+    ) -> f32 {
+        let panel_width = if dual {
+            (place.width - gap) / 2.0
+        } else {
+            place.width
+        };
+        let inner = panel_width - 2.0 * self.pad;
+        let right = place.left + place.width;
+        let bottom = place.top + inner * aspect + 2.0 * self.pad + self.artist;
+        targets
+            .iter()
+            .map(|&[tx, ty, tw, th]| {
+                let width = right.min(tx + tw) - place.left.max(tx);
+                let height = bottom.min(ty + th) - place.top.max(ty);
+                if width > 0.0 && height > 0.0 {
+                    width * height
+                } else {
+                    0.0
+                }
+            })
+            .sum()
+    }
 }

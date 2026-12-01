@@ -121,7 +121,10 @@ impl Features {
         self.slot::<Inspector>().apply(update)
     }
 
-    pub fn draw_inspector(&mut self, input: inspector::Draw<'_>) -> Option<kit_ui::input::FaceId> {
+    pub fn draw_inspector(
+        &mut self,
+        input: inspector::Draw<'_>,
+    ) -> [Option<kit_ui::input::FaceId>; 2] {
         let prompt = self.prompts.current();
         Inspector::slot_mut(&mut self.slots).apply(inspector::Draw { prompt, ..input })
     }

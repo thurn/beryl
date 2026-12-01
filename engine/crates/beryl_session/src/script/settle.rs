@@ -473,6 +473,7 @@ fn unknown_in_library(holder: Side, object: &ObjectView) -> ObjectView {
         controller: holder,
         name: None,
         other_face: None,
+        transformed: false,
         types: Vec::new(),
         keywords: Vec::new(),
         pt: None,

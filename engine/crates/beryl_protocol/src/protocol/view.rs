@@ -419,6 +419,11 @@ pub struct ObjectView {
     /// The other face of a known multi-face card, when one of its faces is up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub other_face: Option<String>,
+    /// On the battlefield: this permanent is showing the back face of a transforming
+    /// double-faced card ([CR 712.1](https://yawgatog.com/resources/magic-rules/#R7121)).
+    /// When true, `other_face` names the front face it transformed from.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub transformed: bool,
     /// Whether a permanent is face up or face down, part of its status (CR 110.5). A face-down
     /// one is a 2/2 creature with no name or text, whatever its card (CR 708.2a).
     pub facing: Facing,

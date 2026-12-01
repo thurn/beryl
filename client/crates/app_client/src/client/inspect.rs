@@ -56,7 +56,7 @@ impl Client {
         } else {
             None
         };
-        let face = self.features.draw_inspector(inspector::Draw {
+        let faces = self.features.draw_inspector(inspector::Draw {
             layer: &mut self.layer,
             frame: &self.frame,
             faces: self.show.faces().list(),
@@ -68,7 +68,7 @@ impl Client {
             protected_player,
             until,
         });
-        if let Some(face) = face {
+        for face in faces.into_iter().flatten() {
             self.show.faces_mut().want_full(face);
         }
     }

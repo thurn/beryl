@@ -21,7 +21,8 @@ mod tray;
 pub use anchored::Anchored;
 pub use banded::{Banded, Rows as BandedRows};
 pub use hud::{
-    FloatingPrompt, Heading, Hud, Incoming, Inspector, Piece, ResultLayout, SingleRow, WrappedHand,
+    FloatingPrompt, Heading, Hud, Incoming, Inspector, InspectorPlace, Piece, ResultLayout,
+    SingleRow, WrappedHand,
 };
 pub use pile::PileGeometry;
 pub use set::{FILES, Orientation, Profiles, Touch};

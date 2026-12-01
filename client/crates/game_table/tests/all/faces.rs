@@ -186,3 +186,24 @@ fn an_ability_wears_the_picture_of_the_printing_its_source_object_shows() {
         "theirs keeps the ordinary art"
     );
 }
+
+#[test]
+fn back_face_sorting_before_front_face_keeps_its_own_image() {
+    let records = card_records_among(
+        ["Jace, Telepath Unbound", "Jace, Vryn's Prodigy"],
+        TokenMakers::NONE,
+    );
+    let list = FaceList::from_records(&records);
+    let front = list
+        .find("Jace, Vryn's Prodigy")
+        .expect("front face is listed");
+    let back = list
+        .find("Jace, Telepath Unbound")
+        .expect("back face is listed");
+    assert_ne!(front, back, "back face must not alias front face");
+    assert_ne!(
+        list.get(front).unwrap().image,
+        list.get(back).unwrap().image,
+        "back face keeps its own scan"
+    );
+}
