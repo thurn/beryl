@@ -3,6 +3,7 @@
 
 pub mod card;
 pub mod edge;
+pub mod fade;
 pub mod light;
 pub mod line_vfx;
 pub mod particles;
