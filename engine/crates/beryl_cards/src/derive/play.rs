@@ -107,19 +107,20 @@ fn leads(
     leads
 }
 
-/// Waits for step triggers after the spell resolves. An Aura that watches its enchanted player
-/// may need to reach the next turn. A trigger tied to an extra turn always needs to reach it.
+/// Keeps the end-step opening for triggers that can fire after the main-phase play. An Aura
+/// watching its enchanted player or an ability tied to an extra turn may need the next turn.
+/// The walk follows delays still pending after these steps.
 fn wait_for_step_trigger(def: &CardDef, place: Place) -> Option<Stimulus> {
     def.faces
         .iter()
         .flat_map(|face| face.abilities)
         .filter_map(Ability::trigger)
-        .filter(|t| !t.delayed || t.exact_turn)
-        .filter(|t| {
-            matches!(
-                t.event,
-                TriggerEvent::Step(_) | TriggerEvent::FirstStep(_) | TriggerEvent::MainPhase
-            )
+        .filter(|t| match t.event {
+            TriggerEvent::Step(step) | TriggerEvent::FirstStep(step) => {
+                !t.delayed || t.exact_turn || !t.next_turn && step > TurnStep::PrecombatMain
+            }
+            TriggerEvent::MainPhase => true,
+            _ => false,
         })
         .map(|trigger| {
             if trigger.exact_turn || trigger.whose == Players::Enchanted {
