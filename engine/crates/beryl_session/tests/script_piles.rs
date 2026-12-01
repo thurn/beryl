@@ -501,3 +501,56 @@ fn a_look_that_is_not_a_scry_lifts_nothing_and_its_cards_leave_once() {
         "{theirs}"
     );
 }
+
+#[test]
+fn an_intermediate_zone_move_keeps_the_cards_printing() {
+    use beryl_protocol::card_records::PrintingIx;
+    use beryl_protocol::protocol::{GameEvent, PlayerState, Why};
+
+    let slot = ObjectId(1);
+    let mut card = ObjectView::card(slot, "Dandân", ZoneName::Hand, Side::You, Side::You);
+    card.printing = Some(PrintingIx(1));
+    let mut before = PlayerView::neutral(PlayerState::neutral(20), PlayerState::neutral(20));
+    before.objects.push(card.clone());
+
+    let mut after = PlayerView::neutral(PlayerState::neutral(20), PlayerState::neutral(20));
+    after.players.you.graveyard.push(slot);
+    after.objects.push(ObjectView {
+        zone: ZoneName::Graveyard,
+        ..card
+    });
+    after.events = vec![
+        GameEvent::ZoneChange {
+            slot,
+            from: ZoneName::Hand,
+            to: ZoneName::Battlefield,
+            reason: Why::Effect,
+            library_top: None,
+        },
+        GameEvent::ZoneChange {
+            slot,
+            from: ZoneName::Battlefield,
+            to: ZoneName::Graveyard,
+            reason: Why::Sacrifice,
+            library_top: None,
+        },
+    ];
+
+    let mut screen = Screen::default();
+    screen.script(&before, &Heard::default());
+    let script = screen.script(&after, &Heard::default());
+    let arrived_on_battlefield = script
+        .beats
+        .iter()
+        .flatten()
+        .find_map(|step| match &step.act {
+            Act::Fly { object, .. }
+                if object.slot == slot && object.zone == ZoneName::Battlefield =>
+            {
+                Some(object)
+            }
+            _ => None,
+        })
+        .expect("intermediate battlefield step");
+    assert_eq!(arrived_on_battlefield.printing, Some(PrintingIx(1)));
+}

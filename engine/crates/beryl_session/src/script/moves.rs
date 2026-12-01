@@ -456,6 +456,7 @@ impl Builder<'_> {
         Some(ObjectView {
             name: identity.and_then(|o| o.name.clone()),
             other_face: identity.and_then(|o| o.other_face.clone()),
+            printing: identity.and_then(|o| o.printing),
             token: base.token,
             ..ObjectView::hidden(slot, to, controller, owner)
         })
