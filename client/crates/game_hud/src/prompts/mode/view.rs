@@ -1,5 +1,4 @@
-//! A choice of how to use a card shows its face once per way, in a row
-//! over the table as the web's `Ways` does. Unusable abilities are dimmed.
+//! The card chooser shows one face per way, with unavailable ways dimmed.
 
 use beryl_protocol::prompt::{
     ButtonId, Click, ModeSelection, PromptButton, PromptView, ShapeBody, WayDisplay,
@@ -20,7 +19,6 @@ use kit_ui::element::{Align, Anchor, Element, Justify, Shown as Showing, Timing,
 use kit_ui::input::{FaceId, FaceSize};
 use kit_ui::widgets::card_chooser::{Choice, Tile, card_button, line_height};
 
-/// The ways stand outside the bar's flow, leaving its buttons in place.
 pub(super) fn view(prompt: &PromptView, input: &HudIn, mut bar: Element) -> Element {
     if modal_selection(prompt).is_some() {
         bar.children.insert(0, shade(input));
@@ -31,7 +29,6 @@ pub(super) fn view(prompt: &PromptView, input: &HudIn, mut bar: Element) -> Elem
     bar
 }
 
-/// The individually worded faces of the spell's modes, in printed order.
 pub(in crate::prompts) fn modal_faces(
     prompt: &PromptView,
     selection: &ModeSelection,
@@ -49,10 +46,6 @@ pub(in crate::prompts) fn modal_faces(
         .collect()
 }
 
-/// The ways to use the card `prompt` is about, in a row over the table where the tray would
-/// hold cards up, as the web's `Ways` lays them out: the card once a way, each as wide as the
-/// tray's cards are drawn for that many, over what the session calls the way. Nothing where
-/// the prompt does not choose among a card's ways, or the view does not show the card.
 fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
     let ways: Vec<&PromptButton> = ways(prompt).collect();
     if ways.is_empty() {
@@ -62,14 +55,18 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
     let (mut tray, per_stage) = space.on_window(input.window.size);
     #[expect(clippy::cast_precision_loss, reason = "a card has a few ways")]
     let count = ways.len() as f32;
-    let tray_wide = tray.width / per_stage;
     let gap = space.gap * per_stage;
-    // Each way's caption may use the way's whole share of the tray, so that a long one such
-    // as "Remote Isle: {2}, Discard this card" wraps to two lines rather than four under a
-    // narrow face.
-    let share = (tray.width - gap * (count - 1.0)) / count;
-    // The face, the gap under it and two lines of caption fit the tray's height, so that a
-    // short tray (a phone's) does not push the captions down over the prompt's title.
+    // Keep the dimmed stack visible beside the choices on a compact window.
+    if let Some(left) = input
+        .placement_scene
+        .and_then(|scene| scene.stack_left_in(tray))
+    {
+        let width = left - tray.x - gap;
+        if width >= (space.least * count + space.gap * (count + 1.0)) * per_stage {
+            tray.width = width;
+        }
+    }
+    let tray_wide = tray.width / per_stage;
     let displays = displays(prompt);
     let upper = displays
         .iter()
@@ -88,8 +85,7 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
         0.0
     };
     let banded = input.profile.data().table.banded.is_some();
-    // On short phones the tray starts inside the opponent's strip. Keep the lines above
-    // the choices below the opponent's life total, then fit the faces in the remaining room.
+    // On short phones the choices start below the opponent's life total.
     if banded
         && upper > 0.0
         && let Some(opponent) = input.profile.slot(SlotName::PlayerOpponent)
@@ -102,7 +98,6 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
         tray.y += shift;
         tray.height = (tray.height - shift).max(0.0);
     }
-    // Leave room in the tray for the hover growth of a face.
     let hover = if !banded && !displays.is_empty() {
         ratio::WAY_HOVER_SCALE
     } else {
@@ -117,7 +112,8 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
     let hover_timing = Timing::new(input.data.flat.way_hover_ms, 0.0, Curve::EASE);
     let tile = Tile {
         width,
-        share,
+        // Captions can use their full share of the tray.
+        share: (tray.width - gap * (count - 1.0)) / count,
         aspect: space.card.height / space.card.width,
         scale: per_stage,
         upper,
@@ -129,7 +125,6 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
         .map(|(way, face)| draw_way(way, face, displays, tile));
     // Align the choices at their tops so a caption that wraps cannot lift its card.
     let choices = row().gap(gap).align_items(Align::Start).children(drawn);
-    // The phone starts below the menu even when captions make the row taller than its tray.
     let vertical = if banded { Align::Start } else { Align::Center };
     let mut element = row()
         .name("ways")
@@ -149,8 +144,6 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
             .into_iter()
             .filter(|&top| top >= area.y && (upper == 0.0 || top >= tray.y))
             .map(|top| rect(tray.x, top, tray.width, tray.height).into());
-        // The choices are shown over a shaded table. Prefer the normal tray, then the
-        // last position above the viewer's front row before using the shaded tray.
         let avoids = vec![Group::YourRows.children(), Group::Stack.children()];
         if let Some((_, placed)) = scene.place("ways to use a card", avoids, candidates) {
             top = placed.y;
@@ -244,8 +237,7 @@ pub(in crate::prompts) fn way_faces<'a>(
     })
 }
 
-/// The face the way `id` of using `object` shows: the cast or land face, or an activated
-/// ability's plate face as the stack shows it.
+/// A cast or land uses a card face. An activated ability uses its stack plate.
 fn way_face(
     faces: &FaceList,
     object: &ObjectView,
@@ -261,7 +253,7 @@ fn way_face(
         ButtonId::Option { index } => {
             let candidate = candidates.get(usize::from(index))?;
             match candidate.option {
-                Candidate::Cast { face, .. } => return faces.face_of(name, face),
+                Candidate::Cast { .. } => return faces.cast_choice_face(object, candidate),
                 Candidate::PlayLand { .. } => {
                     return printed()
                         .or_else(|| faces.land_face(name))

@@ -7,7 +7,9 @@
 //! length and prepares.
 
 use beryl_protocol::prompt::ShapeBody;
-use beryl_protocol::protocol::{ObjectView, PlayerView, StackItem, Status};
+use beryl_protocol::protocol::{
+    Candidate, CandidateView, ObjectView, PlayerView, StackItem, Status,
+};
 use beryl_protocol::script::Act;
 use kit_ui::input::FaceId;
 
@@ -55,6 +57,17 @@ impl FaceList {
         {
             for option in &selection.options {
                 added |= self.add_text_face(base, object.type_line.as_deref(), Some(&option.label));
+            }
+        }
+        if let Status::Deciding { decision } = &view.status {
+            for candidate in &decision.candidates {
+                if let Candidate::Cast { slot, face, .. } = candidate.option
+                    && let Some(rules) = candidate.text.as_deref()
+                    && let Some(object) = view.objects.iter().find(|object| object.slot == slot)
+                    && let Some((base, type_line)) = self.cast_choice_base(object, face)
+                {
+                    added |= self.add_text_face(base, type_line, Some(rules));
+                }
             }
         }
         // An ability that goes on the stack and resolves within one script, as a cycling
@@ -123,6 +136,39 @@ impl FaceList {
     pub fn mode_face(&self, object: &ObjectView, rules: &str) -> Option<FaceId> {
         let base = self.find_printed_object(object)?;
         self.text_face(base, object.type_line.as_deref(), Some(rules))
+    }
+
+    /// The face of one way to cast the card, with its rules text for that choice.
+    #[must_use]
+    pub fn cast_choice_face(
+        &self,
+        object: &ObjectView,
+        candidate: &CandidateView,
+    ) -> Option<FaceId> {
+        let Candidate::Cast { face, .. } = candidate.option else {
+            return None;
+        };
+        let (base, type_line) = self.cast_choice_base(object, face)?;
+        Some(
+            candidate
+                .text
+                .as_deref()
+                .and_then(|rules| self.text_face(base, type_line, Some(rules)))
+                .unwrap_or(base),
+        )
+    }
+
+    fn cast_choice_base<'a>(
+        &self,
+        object: &'a ObjectView,
+        face: u8,
+    ) -> Option<(FaceId, Option<&'a str>)> {
+        let base = self.face_of(object.name.as_deref()?, face)?;
+        let type_line = object
+            .type_line
+            .as_deref()
+            .filter(|_| self.find_printed_object(object) == Some(base));
+        Some((base, type_line))
     }
 
     fn text_face(

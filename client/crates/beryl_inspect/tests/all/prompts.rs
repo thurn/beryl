@@ -139,3 +139,62 @@ fn a_payment_answered_ends_its_marks() {
         page.lit().open()
     );
 }
+
+/// The interface checks cover the chooser's controls and positions. Inspect the faces it
+/// actually draws to catch a regression that puts the alternative-cost text on both copies.
+#[test]
+fn alternate_cast_choices_draw_distinct_rules_and_keep_the_stack_in_view() {
+    use kit_frame::frame::{Material, Role};
+    use kit_scene::hit::{bounds, intersection};
+
+    for (fixture, name) in [
+        ("ways-daze", "Daze"),
+        ("ways-force-of-will", "Force of Will"),
+    ] {
+        for layout in [SizeClass::Regular, SizeClass::Compact] {
+            let mut page = Page::fixture(fixture, Side::You, layout);
+            page.seek(&"end".parse().unwrap()).unwrap();
+            page.still();
+
+            let faces = page.faces().clone();
+            let frame = page.frame();
+            let rules: Vec<_> = frame.draws[frame.layer as usize..]
+                .iter()
+                .filter(|draw| draw.material == Material::Card as u8)
+                .filter_map(|draw| faces.faces().get(usize::from(draw.layer)))
+                .filter(|face| {
+                    face.names
+                        .first()
+                        .is_some_and(|face_name| face_name == name)
+                })
+                .filter_map(|face| face.text.rules.as_deref())
+                .collect();
+            let [ordinary, alternative] = rules.as_slice() else {
+                panic!("{fixture} must draw two choices, got {rules:?}");
+            };
+            assert!(ordinary.starts_with("Counter target spell"));
+            assert!(alternative.starts_with("You may "));
+            assert!(alternative.ends_with(*ordinary));
+
+            let spell = page.find("card \"Brainstorm\"");
+            assert!(!spell.interactive);
+            let frame = page.frame();
+            for face in frame.resolved.iter().filter(|element| {
+                element.role == Role::Region && frame.name(element.name) == "face"
+            }) {
+                let face = bounds(face);
+                assert!(
+                    intersection(face, spell.rect).is_none(),
+                    "{fixture} {layout:?}"
+                );
+            }
+            page.press("button \"View Battlefield\"");
+            page.still();
+            assert!(page.find("card \"Brainstorm\"").interactive);
+            assert!(page.try_find("button \"Cancel\"").is_err());
+            page.press("button \"View Browser\"");
+            page.still();
+            assert!(page.find("button \"Cancel\"").interactive);
+        }
+    }
+}

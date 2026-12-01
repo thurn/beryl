@@ -3,13 +3,13 @@
 //! the table with the same play scripted.
 
 use beryl_card_names::names::{
-    AANGS_ICEBERG, ABHORRENT_OCULUS, BEZA_THE_BOUNDING_SPRING, COUNTERSPELL, CURRENCY_CONVERTER,
-    DAMN, ELITE_SPELLBINDER, GOLD_MYR, ISLAND, JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY,
-    JACE_WIELDER_OF_MYSTERIES, MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN, OUST,
-    OVERLORD_OF_THE_MISTMOORS, PLAINS, REMOTE_ISLE, REPRIEVE, REVERSE_ENGINEER, SINK_INTO_STUPOR,
-    SNAPCASTER_MAGE, STOCK_UP, STORMCHASERS_TALENT, SWIFT_RECONFIGURATION, THE_WANDERING_EMPEROR,
-    THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER, TRINKET_MAGE,
-    TROLL_OF_KHAZAD_DUM, TUNDRA,
+    AANGS_ICEBERG, ABHORRENT_OCULUS, BEZA_THE_BOUNDING_SPRING, BRAINSTORM, COUNTERSPELL,
+    CURRENCY_CONVERTER, DAMN, DAZE, ELITE_SPELLBINDER, FORCE_OF_WILL, GOLD_MYR, ISLAND,
+    JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, JACE_WIELDER_OF_MYSTERIES,
+    MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN, OUST, OVERLORD_OF_THE_MISTMOORS, PLAINS,
+    REMOTE_ISLE, REPRIEVE, REVERSE_ENGINEER, SINK_INTO_STUPOR, SNAPCASTER_MAGE, STOCK_UP,
+    STORMCHASERS_TALENT, SWIFT_RECONFIGURATION, THE_WANDERING_EMPEROR, THIEVING_SKYDIVER,
+    THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER, TRINKET_MAGE, TROLL_OF_KHAZAD_DUM, TUNDRA,
 };
 use beryl_engine::state::CounterKind;
 use beryl_engine::{DecisionKind, Seat, TurnStep};
@@ -348,6 +348,21 @@ const fn impending() -> Scenario {
         .library(P1, LANDS)
 }
 
+/// The opponent has a spell on the stack, and both ways to cast the counterspell are
+/// affordable. Counterspell in the viewer's hand can pay a cost that exiles a blue card.
+const fn alternate_counterspell(name: &'static str, hand: &'static [&'static str]) -> Scenario {
+    const CAST: &[Action] = &[Action::cast(P1, BRAINSTORM)];
+    Scenario::new(name)
+        .at(2, P1, TurnStep::PrecombatMain)
+        .hand(P0, hand)
+        .permanents(P0, &[ISLAND_; 5])
+        .hand(P1, &[BRAINSTORM])
+        .permanents(P1, &[ISLAND_])
+        .library(P0, LANDS)
+        .library(P1, LANDS)
+        .actions(CAST)
+}
+
 /// A Class can gain level 2. Its level 3 ability stays dimmed even with mana for both.
 const fn class_ways() -> Scenario {
     Scenario::new("ways-class")
@@ -458,6 +473,8 @@ pub(super) const SHAPES: &[Scenario] = &[
     cycle("shape-cycle"),
     unavailable_cast(),
     impending(),
+    alternate_counterspell("ways-daze", &[DAZE, COUNTERSPELL]),
+    alternate_counterspell("ways-force-of-will", &[FORCE_OF_WILL, COUNTERSPELL]),
     class_ways(),
     improvise(),
     // The same play, for the seat across the table to watch.

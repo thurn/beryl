@@ -919,7 +919,7 @@
     {
       "kind": "settled",
       "name": "Choosing how to cast",
-      "rule": "A card or permanent with more than one way to cast or use it opens \"Choose One\" with one face per option and a Cancel button. Kicker says \"Choose options.\" and the other casting and payment choices shown here say \"Click an option below to select it.\" The alternate casting face has \"Cast With\" over \"Kicker\", \"Dash\", \"Warp\", \"Impending\", \"Evoke\" or \"Alternate Cost\", with mana symbols when the option has a mana cost. The ordinary cast and the two distinct Adventure faces have no such caption. An artifact that can pay by improvising or making mana opens the same chooser during payment. The left option reads \"Pay With\" over \"Improvise\", and the right shows the mana the artifact makes. A permanent with two or more non-mana activated abilities shows them in their card's order on every click, with an unusable ability dimmed and unpressable. A level 1 Class shows its two level abilities in order. At level 2, clicking an eligible Class activates its remaining level directly.",
+      "rule": "A card or permanent with more than one way to cast or use it opens \"Choose One\" with one face per option and a Cancel button. Kicker says \"Choose options.\" and the other casting and payment choices shown here say \"Click an option below to select it.\" The alternate casting face has \"Cast With\" over \"Kicker\", \"Dash\", \"Warp\", \"Impending\", \"Evoke\" or \"Alternate Cost\", with mana symbols when the option has a mana cost. The ordinary cast and the two distinct Adventure faces have no such caption. An alternative cost without a keyword appears in the rules text of the copy that pays it. A spell already on the stack stays dimmed beside the chooser, which can be put aside with View Battlefield. An artifact that can pay by improvising or making mana opens the same chooser during payment. The left option reads \"Pay With\" over \"Improvise\", and the right shows the mana the artifact makes. A permanent with two or more non-mana activated abilities shows them in their card's order on every click, with an unusable ability dimmed and unpressable. A level 1 Class shows its two level abilities in order. At level 2, clicking an eligible Class activates its remaining level directly.",
       "twice": "mode",
       "reports": [
         "by-lzl",
@@ -978,7 +978,7 @@
           },
           {
             "recording": "sybcO8S7x6A",
-            "time": "3:44.67"
+            "time": "3:45.0"
           },
           {
             "recording": "EyXrltZ1IBE",

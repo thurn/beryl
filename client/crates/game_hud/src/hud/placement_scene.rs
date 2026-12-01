@@ -170,6 +170,14 @@ impl PlacementScene {
             .collect()
     }
 
+    pub(crate) fn stack_left_in(&self, area: Rect) -> Option<f32> {
+        self.tree
+            .borrow()
+            .avoided(u32::MAX, &[Group::Stack.children()])
+            .filter_map(|bounds| intersection(area, bounds).map(|_| bounds.x))
+            .reduce(f32::min)
+    }
+
     /// Declares a keep-clear node and returns the index of its first clear slot and its box.
     /// Callers may use a modal or compact fallback if no slot fits.
     ///

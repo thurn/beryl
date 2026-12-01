@@ -4,7 +4,9 @@
     "companion-table": "button \"Your companion\"",
     "companion-table-other": "button \"Your companion\"",
     "choice-library-search": "button \"View Battlefield\"",
-    "ways-class": "card \"Stormchaser's Talent\""
+    "ways-class": "card \"Stormchaser's Talent\"",
+    "ways-daze": "card \"Daze\"",
+    "ways-force-of-will": "card \"Force of Will\""
   },
   "fixtures": [
     {
@@ -1677,6 +1679,20 @@
         "press confirm",
         "press option 1"
       ]
+    },
+    {
+      "name": "ways-daze",
+      "board": "ways-daze",
+      "until": "first priority decision for seat 0",
+      "where": ["opponent's spell on the stack", "castable Daze"],
+      "clicks": ["Daze"]
+    },
+    {
+      "name": "ways-force-of-will",
+      "board": "ways-force-of-will",
+      "until": "first priority decision for seat 0",
+      "where": ["opponent's spell on the stack", "castable Force of Will"],
+      "clicks": ["Force of Will"]
     },
     {
       "name": "ways-impending",

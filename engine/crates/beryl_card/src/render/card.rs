@@ -4,9 +4,10 @@ use super::Ctx;
 use super::abilities::{part_of_keyword, sentences};
 use super::effects::says_nothing;
 use super::words::{capitalized, keywords, list, mana_set, mana_text, mana_text_in_pair_order};
+use crate::CastingIx;
 use crate::ability::{Ability, AbilityKind, Behavior};
 use crate::characteristics::{Keywords, Types};
-use crate::cost::{CastingOption, Cost, CostPart};
+use crate::cost::{CastingOption, Castings, Cost, CostPart};
 use crate::definition::{CardDef, Face, FaceIx};
 use crate::mana::{ManaCost, ManaSet};
 use crate::trigger::{Subject, TriggerEvent};
@@ -36,13 +37,42 @@ pub fn render_face(def: &CardDef, face: FaceIx) -> String {
 /// [CR 612.1]: https://yawgatog.com/resources/magic-rules/#R6121
 /// [CR 305.6]: https://yawgatog.com/resources/magic-rules/#R3056
 pub fn render_face_read(def: &CardDef, face: FaceIx, words: &Words) -> String {
+    render_face_with(def, face, words, None)
+}
+
+/// Text for a casting choice that omits a printed "rather than pay" paragraph.
+/// The full printed face can be used when all of these alternative costs are shown.
+pub fn render_cast_choice(
+    def: &CardDef,
+    face: FaceIx,
+    costs: Castings,
+    words: &Words,
+) -> Option<String> {
+    def.face(face)
+        .casting
+        .iter()
+        .enumerate()
+        .any(|(index, &option)| omitted_alternative(Some(costs), index, option))
+        .then(|| render_face_with(def, face, words, Some(costs)))
+}
+
+fn omitted_alternative(costs: Option<Castings>, index: usize, option: CastingOption) -> bool {
+    matches!(option, CastingOption::Alternative { .. })
+        && costs.is_some_and(|costs| {
+            !costs.contains(CastingIx::new(
+                u8::try_from(index).expect("at most seven options"),
+            ))
+        })
+}
+
+fn render_face_with(def: &CardDef, face: FaceIx, words: &Words, costs: Option<Castings>) -> String {
     let fuse = def.shape.has_fuse() && face != FaceIx::DOWN && face != FaceIx::FUSED;
     let name = def.face_name(face);
     let face = def.face(face);
     let mut ctx = Ctx::of_face(face, name);
     ctx.words = *words;
     ctx.meld = def.shape.meld_pair();
-    let mut lines = opening_paragraphs(&mut ctx, face);
+    let mut lines = opening_paragraphs(&mut ctx, face, costs);
     let overloaded: Vec<usize> = face
         .casting
         .iter()
@@ -121,7 +151,7 @@ pub fn render_face_read(def: &CardDef, face: FaceIx, words: &Words) -> String {
 }
 
 /// The rules text before the face's numbered abilities, in Oracle order.
-fn opening_paragraphs(ctx: &mut Ctx, face: &Face) -> Vec<String> {
+fn opening_paragraphs(ctx: &mut Ctx, face: &Face, costs: Option<Castings>) -> Vec<String> {
     let mut lines = Vec::new();
     if face.keywords.contains(Keywords::DEVOID) {
         lines.push("Devoid (This card has no color.)".to_owned());
@@ -133,8 +163,10 @@ fn opening_paragraphs(ctx: &mut Ctx, face: &Face) -> Vec<String> {
             list(&actions, "and")
         ));
     }
-    for &option in face.casting {
-        if let Some(line) = casting_line(ctx, face.types, option, true) {
+    for (index, &option) in face.casting.iter().enumerate() {
+        if !omitted_alternative(costs, index, option)
+            && let Some(line) = casting_line(ctx, face.types, option, true)
+        {
             lines.push(line);
         }
     }

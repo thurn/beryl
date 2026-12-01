@@ -1,18 +1,21 @@
 //! Building the open decision, its refusals and what passing leads to.
 
-use beryl_card::render::{render_card_filter, render_cost_permanents, render_divided_recipients};
+use beryl_card::render::{
+    render_card_filter, render_cast_choice, render_cost_permanents, render_divided_recipients,
+};
 use beryl_engine::card::{CostAction, Measure, Purpose};
 use beryl_engine::layout::Queue;
 use beryl_engine::state::{CastStep, Pending, StackEntry, TurnStep};
 use beryl_engine::{
-    Candidates, Decision, DecisionKind, GameTable, Layout, NextStop, Observation, Refusal, SlotId,
-    Zone, ZoneKey, attack_refusal, can_declare_blockers, next_step_stop, next_stop, refusal,
+    Candidates, Decision, DecisionKind, GameTable, Layout, NextStop, Observation, Opt, Refusal,
+    SlotId, Zone, ZoneKey, attack_refusal, can_declare_blockers, next_step_stop, next_stop,
+    refusal,
 };
 
 use super::ObjectId;
 use super::{
-    Candidate, CandidateView, DecisionId, DecisionView, Kind, PassTo, RefusalView, Refused,
-    StackItem, StopsSetting, candidate, catalog_label, name, side, stack_item,
+    Candidate, CandidateView, CastingName, DecisionId, DecisionView, Kind, PassTo, RefusalView,
+    Refused, StackItem, StopsSetting, candidate, catalog_label, name, side, stack_item,
 };
 use crate::prompt::{halt_prompt, prompt_view};
 
@@ -38,15 +41,22 @@ pub(super) fn decision_view<L: Layout>(
                 targets: Vec::new(),
             })
             .collect(),
-        Candidates::Options(opts) => (opts.iter())
-            .map(|&o| {
-                let mut view = candidate(t, obs, o);
-                if let Some(label) = catalog_label(t, obs, d, o) {
-                    view.label = label;
-                }
-                view
-            })
-            .collect(),
+        Candidates::Options(opts) => {
+            let mut candidates: Vec<_> = opts
+                .iter()
+                .map(|&o| {
+                    let mut view = candidate(t, obs, o);
+                    if let Some(label) = catalog_label(t, obs, d, o) {
+                        view.label = label;
+                    }
+                    view
+                })
+                .collect();
+            if d.kind == DecisionKind::Priority {
+                cast_choice_rules(t, obs, opts.as_slice(), &mut candidates);
+            }
+            candidates
+        }
     };
     let item = resolving.map(|e| stack_item(t, obs, e));
     // What asks, by name: the ability resolving, or the spell.
@@ -93,6 +103,44 @@ pub(super) fn decision_view<L: Layout>(
             Vec::new()
         },
         acting_for: (d.player != obs.viewer()).then(|| side(obs, d.player)),
+    }
+}
+
+/// When an alternative cost without a keyword is offered, the chooser omits its paragraph
+/// from casts of that face that do not pay it.
+fn cast_choice_rules<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    options: &[Opt<L>],
+    candidates: &mut [CandidateView],
+) {
+    let alternatives: Vec<_> = candidates
+        .iter()
+        .filter_map(|candidate| match &candidate.option {
+            Candidate::Cast {
+                slot,
+                face,
+                casting_costs,
+                ..
+            } if casting_costs
+                .iter()
+                .any(|cost| cost.kind == CastingName::Alternative) =>
+            {
+                Some((*slot, *face))
+            }
+            _ => None,
+        })
+        .collect();
+    if alternatives.is_empty() {
+        return;
+    }
+    for (candidate, option) in candidates.iter_mut().zip(options) {
+        if let Opt::Cast { slot, face, costs } = *option
+            && alternatives.contains(&(ObjectId::of(slot), face.get()))
+            && let Some(card) = obs.card(slot)
+        {
+            candidate.text = render_cast_choice(t.def(card), face, costs, &obs.words_of(slot));
+        }
     }
 }
 
