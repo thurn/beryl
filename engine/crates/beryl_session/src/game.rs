@@ -269,6 +269,9 @@ pub struct Game {
     /// rather than a loss of life did, among the events the views reported: what the end
     /// names when a player's life reaches 0.
     hurt_by: [Option<ObjectRef<Large>>; 2],
+    /// The turn number and slots of cards that entered exile during that turn, for the
+    /// inspector's "Entered Exile this turn." line.
+    exiled_this_turn: (u16, Vec<crate::protocol::ObjectId>),
     /// Where the human's cast in progress began, while it can be taken back.
     before_cast: Option<BeforeCast>,
     /// The positions the human may go back to, one per answer, the latest last
@@ -465,6 +468,7 @@ impl Game {
             revealed: Vec::new(),
             paused: Vec::new(),
             hurt_by: [None; 2],
+            exiled_this_turn: (0, Vec::new()),
             before_cast: None,
             undo: VecDeque::new(),
             undo_dropped: 0,

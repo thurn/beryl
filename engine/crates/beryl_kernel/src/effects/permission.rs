@@ -7,6 +7,7 @@ use beryl_card::FaceIx;
 use crate::ids::Seat;
 use crate::layout::{Layout, Small};
 use crate::object::ObjectRef;
+use crate::store::Duration;
 
 #[cfg(doc)]
 use super::Continuous;
@@ -78,10 +79,12 @@ impl Permission {
     }
 }
 
-/// A casting permission's card, its terms, and the card whose spell or ability granted it.
+/// A casting permission's card, its terms, its duration, and the card whose spell or ability
+/// granted it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Permitted<L: Layout = Small> {
     pub card: ObjectRef<L>,
     pub terms: Permission,
+    pub duration: Duration,
     pub source: L::Card,
 }

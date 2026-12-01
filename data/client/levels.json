@@ -68,7 +68,7 @@
   "cap_lines": 12000,
   "cap_allowances": {
     "game_hud": {
-      "lines": 14414,
+      "lines": 14412,
       "reason": "The HUD owns the game inputs and placement for player counters, floating mana, protection, the mana wheel, and the surveil heading. The wheel geometry and card chooser widgets live in kit_ui. Moving more prompt behavior would require separating HudIn, click routing, and profile placement. Counted conditions use the card inspector's layout. The HUD also places the companion line and builds its inspector and payment action. The paw artwork lives in game_art. The companion inspector reads HudIn for the current view, decision and layout profile."
     },
     "game_play": {
@@ -76,7 +76,7 @@
       "reason": "Script playback includes timed player counter changes and streaks for energy and floating mana. The count changes use playback's queued views and clock, and streaks use the same scene reach as other lights. Separating verbs or light effects would first require extracting their shared inputs. A companion flight starts at its line using the origin lookup shared by playback's other flights."
     },
     "game_table": {
-      "lines": 13752,
+      "lines": 13746,
       "reason": "Table placement includes the player counter and floating mana anchors and the surveil tray. Surveil shares the tray solver, drop targets, and card placement with other piles. Moving the tray out would require separating its geometry and output types from table placement. The companion line and its flight share the profile slot, projected at the hand's depth with the table camera."
     }
   },

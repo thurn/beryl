@@ -301,11 +301,13 @@ fn a_permission_to_cast_ends_with_its_turn_or_with_its_card() {
             Permitted {
                 card: this_turn,
                 terms: flashback,
+                duration: Duration::EndOfTurn,
                 source: CardIx::FIRST,
             },
             Permitted {
                 card: while_there,
                 terms: plain,
+                duration: Duration::Indefinite,
                 source: CardIx::FIRST,
             },
         ]
@@ -366,6 +368,7 @@ fn a_permission_and_a_spells_terms_survive_small_to_large_and_back() {
         [Permitted {
             card: nth(&large, 4),
             terms,
+            duration: Duration::Indefinite,
             source: LargeCardIx::from_index(3),
         }]
     );

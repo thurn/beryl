@@ -6,7 +6,7 @@ use beryl_engine::card::{
 use beryl_engine::event::{Event, LossCause};
 use beryl_engine::layout::Queue;
 use beryl_engine::state::{
-    AttackTarget, CombatRole, CounterKind, Memo, ObjectRef, Pending, StackEntry,
+    AttackTarget, CombatRole, CounterKind, Duration, Memo, ObjectRef, Pending, StackEntry,
 };
 use beryl_engine::two_player::TwoPlayerSeat as _;
 use beryl_engine::{
@@ -14,8 +14,8 @@ use beryl_engine::{
 };
 
 use super::{
-    CardType, Combat, CounterView, DecisionId, DesignationView, Facing, Keyword, ObjectId,
-    ObjectView, PlayerView, Players, PowerToughness, SHARED_PILE_SIDE, SharedPiles, Side,
+    CardType, CastDuration, Combat, CounterView, DecisionId, DesignationView, Facing, Keyword,
+    ObjectId, ObjectView, PlayerView, Players, PowerToughness, SHARED_PILE_SIDE, SharedPiles, Side,
     StackItem, Status, StopsSetting, TurnView, decision_view, game_events, halt_view, outcome_view,
     own_number, stack_item,
 };
@@ -205,10 +205,10 @@ fn finish_objects<L: Layout>(t: &GameTable, obs: Observation<'_, L>, objects: &m
     let graveyard = beryl_engine::castable_from_graveyard(obs.shown(), t, obs.viewer());
     let mut exile = beryl_engine::Bitboard::EMPTY;
     let mut exile_later = beryl_engine::Bitboard::EMPTY;
+    let mut exile_eot = beryl_engine::Bitboard::EMPTY;
     for permission in obs.cast_permissions() {
         let (slot, terms) = (permission.card.slot, permission.terms);
-        if terms.player == obs.viewer()
-            && obs.shown().object(slot).zone() == Zone::Exile
+        if obs.shown().object(slot).zone() == Zone::Exile
             && obs.knows(slot)
             && let Some(def) = obs.shown().card_def(t, slot)
             && def.face_ixs().any(|ix| {
@@ -216,10 +216,15 @@ fn finish_objects<L: Layout>(t: &GameTable, obs: Observation<'_, L>, objects: &m
                 terms.allows_face(ix) && face.playable() && !face.types.intersects(Types::LAND)
             })
         {
-            if terms.available_on(obs.turn().number()) {
-                exile.insert(slot);
-            } else {
-                exile_later.insert(slot);
+            if permission.duration == Duration::EndOfTurn {
+                exile_eot.insert(slot);
+            }
+            if terms.player == obs.viewer() {
+                if terms.available_on(obs.turn().number()) {
+                    exile.insert(slot);
+                } else {
+                    exile_later.insert(slot);
+                }
             }
         }
     }
@@ -232,7 +237,12 @@ fn finish_objects<L: Layout>(t: &GameTable, obs: Observation<'_, L>, objects: &m
         };
         if let Some(slot) = L::Slot::from_num(object.slot.0) {
             *marked = castable.contains(slot);
-            object.castable_from_exile_later = exile_later.contains(slot);
+            if object.zone == super::ZoneName::Exile {
+                object.castable_from_exile_later = exile_later.contains(slot);
+                if exile_eot.contains(slot) {
+                    object.exile_permission = Some(CastDuration::EndOfTurn);
+                }
+            }
         }
     }
 }
@@ -494,6 +504,8 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         castable_from_graveyard: false,
         castable_from_exile: false,
         castable_from_exile_later: false,
+        entered_exile_this_turn: false,
+        exile_permission: None,
         designations: if on_battlefield {
             designations(t, obs, slot)
         } else {

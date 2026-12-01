@@ -315,3 +315,38 @@ fn the_revealed_pill_stands_over_the_revealed_pile_and_its_cross_puts_it_away() 
         "the pile is put away"
     );
 }
+
+// Generic interface checks verify layout and reachability, but cannot assert the exact wording of
+// an exiled card's inspector lines or the ordering of hand, graveyard-castable, and exile-castable
+// cards in the hand fan.
+#[test]
+fn exiled_card_inspector_shows_turn_and_duration_and_hand_orders_castable_zones() {
+    use beryl_protocol::protocol::CastDuration;
+
+    let mut view = table();
+    let gy = view.card(ZoneName::Graveyard, Side::You, "Thirst for Discovery");
+    gy.castable_from_graveyard = true;
+    let exiled = view.card(ZoneName::Exile, Side::Opponent, "Portable Hole");
+    exiled.castable_from_exile = true;
+    let theirs = view.card(ZoneName::Exile, Side::You, "Lightning Bolt");
+    theirs.entered_exile_this_turn = true;
+    theirs.exile_permission = Some(CastDuration::EndOfTurn);
+
+    let mut page = page(&view);
+    // Real hand cards come first, then graveyard-castable, then exile-castable.
+    let hand_x = page.find("card \"Memory Lapse\"").rect().x;
+    let gy_x = page.find("card \"Thirst for Discovery\"").rect().x;
+    let exile_x = page.find("card \"Portable Hole\"").rect().x;
+    assert!(
+        hand_x < gy_x && gy_x < exile_x,
+        "hand ({hand_x}) < graveyard ({gy_x}) < exile ({exile_x})"
+    );
+
+    // An exiled card that the opponent may cast stays on the exile pile; opening the exile
+    // browser and hovering it shows Arena's turn and duration lines in the inspector.
+    page.press("pile \"Your exile\"");
+    page.still();
+    hover(&mut page, "card \"Lightning Bolt\"");
+    page.find("text \"Entered Exile this turn.\"");
+    page.find("text \"May Play Until End of Turn\"");
+}

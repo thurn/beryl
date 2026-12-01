@@ -524,6 +524,7 @@ impl<L: Layout> ContinuousEffect<L> {
             (Affects::Object { slot, incarnation }, Payload::Cast(terms)) => Some(Permitted {
                 card: ObjectRef { slot, incarnation },
                 terms,
+                duration: self.duration,
                 source: self.source,
             }),
             _ => None,

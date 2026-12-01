@@ -127,6 +127,8 @@ impl ObjectView {
             castable_from_graveyard: false,
             castable_from_exile: false,
             castable_from_exile_later: false,
+            entered_exile_this_turn: false,
+            exile_permission: None,
             designations: Vec::new(),
         }
     }

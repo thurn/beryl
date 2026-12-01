@@ -2,12 +2,14 @@
 
 use beryl_engine::event::{Event, Recipient, Tagged};
 use beryl_engine::{
-    Large, Outcome, Relayout, Seat, observe, paused_events, two_player::TwoPlayerSeat as _,
+    Large, Outcome, Relayout, Seat, SlotId as _, Zone, observe, paused_events,
+    two_player::TwoPlayerSeat as _,
 };
 
 use crate::preview;
 use crate::protocol::{
-    Moment, PlayerView, Side, Status, heard, hold_back_activation_being_paid, player_view,
+    Moment, ObjectId, PlayerView, Side, Status, ZoneName, heard, hold_back_activation_being_paid,
+    player_view,
 };
 use crate::script::Subject;
 
@@ -39,6 +41,7 @@ impl Game {
                 .unwrap_or(&paused),
         );
         self.note_hurt(&fresh);
+        self.note_exiled(&fresh);
         // The loser's cause, from the event that ended the game.
         if let At::Over {
             outcome: Outcome::Win(winner),
@@ -76,6 +79,39 @@ impl Game {
         }
     }
 
+    /// Keeps which cards entered exile during the current turn, for the inspector.
+    fn note_exiled(&mut self, events: &[Tagged<Large>]) {
+        let current_turn = on_board!(&self.board, b => b.state.turn().number());
+        if self.exiled_this_turn.0 == 0 {
+            self.exiled_this_turn.0 = current_turn;
+        }
+        for e in events {
+            match e.event {
+                Event::StepBegins { turn, .. } if turn != self.exiled_this_turn.0 => {
+                    self.exiled_this_turn.0 = turn;
+                    self.exiled_this_turn.1.clear();
+                }
+                Event::ZoneChange {
+                    object, from, to, ..
+                } => {
+                    let id = ObjectId(object.slot.num());
+                    if to == Zone::Exile {
+                        if !self.exiled_this_turn.1.contains(&id) {
+                            self.exiled_this_turn.1.push(id);
+                        }
+                    } else if from == Zone::Exile {
+                        self.exiled_this_turn.1.retain(|&s| s != id);
+                    }
+                }
+                _ => {}
+            }
+        }
+        if self.exiled_this_turn.0 != current_turn {
+            self.exiled_this_turn.0 = current_turn;
+            self.exiled_this_turn.1.clear();
+        }
+    }
+
     /// Drops the engine's events since the last view, as a replay does where live play drew a
     /// view, still noting what hurt each player ([`Game::note_hurt`]): a game replayed to its
     /// end names the culprit of its loss as live play did.
@@ -83,6 +119,7 @@ impl Game {
         let events = self.fresh_events();
         self.pending_revealed.clear();
         self.note_hurt(&events);
+        self.note_exiled(&events);
     }
 
     /// Starts a new screen and forgets stack names and damage from the old game at a restart.
@@ -98,6 +135,7 @@ impl Game {
             self.pending_revealed.clear();
             self.revealed.clear();
             self.hurt_by = Default::default();
+            self.exiled_this_turn = (0, Vec::new());
             self.before_cast = None;
             self.passing = None;
             self.run = None;
@@ -162,6 +200,16 @@ impl Game {
             let obs = observe(&b.state, &self.table, &mut b.scratch, viewer);
             let shown = obs.shown();
             let mut view = player_view(&self.table, obs, moment, self.stops, &events);
+            if self.exiled_this_turn.0 == view.turn.number && !self.exiled_this_turn.1.is_empty() {
+                for object in &mut view.objects {
+                    if object.zone == ZoneName::Exile
+                        && object.name.is_some()
+                        && self.exiled_this_turn.1.contains(&object.slot)
+                    {
+                        object.entered_exile_this_turn = true;
+                    }
+                }
+            }
             // The stack as the engine's events name it: what the position shows, and the
             // resolving entry where it was.
             let below = place.unwrap_or(shown.stack().len()).min(shown.stack().len());

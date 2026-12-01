@@ -161,7 +161,7 @@ pub(super) fn write_any(
         {
             from_exile(slot, (look, own), (now, band), builder);
         }
-        if super::place::in_hand_fan(record) {
+        if record.zone == ZoneName::Graveyard && record.castable_from_graveyard {
             from_graveyard(slot, (look, own), (now, band), builder);
         }
     }

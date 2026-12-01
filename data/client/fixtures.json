@@ -1008,6 +1008,18 @@
       "where": ["castable from exile", "known card in the opponent's hand"]
     },
     {
+      "name": "exile-cast-three",
+      "board": "exile-cast-three",
+      "until": "first priority decision for seat 0",
+      "where": ["castable from exile"]
+    },
+    {
+      "name": "exile-cast-two-row",
+      "board": "exile-cast-two-row",
+      "until": "first priority decision for seat 0",
+      "where": ["castable from exile"]
+    },
+    {
       "name": "flashback",
       "board": "flashback",
       "until": "first priority decision for seat 0",

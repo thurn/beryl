@@ -133,5 +133,25 @@ pub mod scenarios {
                 ME.has(Zone::Library, Card::Island, 1),
                 THEM.has_cards(Zone::Exile, 0),
             ]),
+        Scenario::new("Combat damage exiles a spell that may be cast until end of turn")
+            .battlefield(P0, &[RAGAVAN])
+            .library(P0, &[Card::Island, Card::Mountain])
+            .battlefield(P1, &[Card::Island])
+            .hand(P1, &[Card::Opt])
+            .library(P1, &[Card::PortableHole, Card::Plains])
+            .actions(&[
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                THEM.passes(),
+                ME.attacks_with(RAGAVAN),
+                advance_to(1, TurnStep::CombatDamage),
+                Resolve,
+                ME.controls(TREASURE_TOKEN, 1),
+                THEM.has(Zone::Exile, Card::PortableHole, 1),
+                advance_to(1, TurnStep::PostcombatMain),
+                ME.deciding(DecisionKind::Priority, 2),
+                ME.passes(),
+                THEM.deciding(DecisionKind::Priority, 2),
+            ]),
     ];
 }

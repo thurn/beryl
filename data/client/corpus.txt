@@ -682,6 +682,8 @@ exalted-angel/a-morph-can-turn-face-up-in-response-to-removal-ways-0
 exalted-angel/a-morph-that-dies-face-down-goes-to-the-graveyard-revealed
 exalted-angel/gains-life-only-when-the-damage-trigger-resolves
 exile-cast
+exile-cast-three
+exile-cast-two-row
 exiled-beneath
 fable-of-the-mirror-breaker/a-stolen-fable-returns-under-its-chapter-controller
 fable-of-the-mirror-breaker/chapter-two-discards-one-and-draws-one

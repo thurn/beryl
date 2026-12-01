@@ -267,6 +267,97 @@ pub(super) const STACK: &[Scenario] = &[
             Action::cast(P0, SINK_INTO_STUPOR),
             Action::answer(P1, DecisionKind::YesNo, Pick::Yes),
         ]),
+    // Three cards castable from exile sit at the right end of the human's hand fan alongside
+    // creatures and lands on the table (tests the desktop fan and phone's rows).
+    Scenario::new("exile-cast-three")
+        .at(4, P1, TurnStep::PrecombatMain)
+        .permanents(
+            P0,
+            &[
+                ISLAND_,
+                ISLAND_,
+                ISLAND_,
+                PLAINS_,
+                PLAINS_,
+                Permanent::new(TUNDRA),
+                Permanent::new(TRINKET_MAGE),
+            ],
+        )
+        .hand(
+            P0,
+            &[TEFERI_TIME_RAVELER, STOCK_UP, PORTABLE_HOLE, ISLAND, PLAINS],
+        )
+        .library(P0, LANDS)
+        .permanents(
+            P1,
+            &[
+                PLAINS_, PLAINS_, PLAINS_, ISLAND_, ISLAND_, ISLAND_, ISLAND_, ISLAND_, ISLAND_,
+            ],
+        )
+        .hand(
+            P1,
+            &[ELITE_SPELLBINDER, ELITE_SPELLBINDER, ELITE_SPELLBINDER],
+        )
+        .library(P1, LANDS)
+        .actions(&[
+            Action::cast(P1, ELITE_SPELLBINDER),
+            Action::answer(P1, DecisionKind::YesNo, Pick::Yes),
+            choose(P1, DecisionKind::ChooseObject, TEFERI_TIME_RAVELER),
+            Action::cast(P1, ELITE_SPELLBINDER),
+            Action::answer(P1, DecisionKind::YesNo, Pick::Yes),
+            choose(P1, DecisionKind::ChooseObject, STOCK_UP),
+            Action::cast(P1, ELITE_SPELLBINDER),
+            Action::answer(P1, DecisionKind::YesNo, Pick::Yes),
+        ]),
+    // Five cards in hand plus three cards castable from exile fill the phone's two-row hand.
+    Scenario::new("exile-cast-two-row")
+        .at(4, P1, TurnStep::PrecombatMain)
+        .permanents(
+            P0,
+            &[
+                ISLAND_,
+                ISLAND_,
+                ISLAND_,
+                PLAINS_,
+                PLAINS_,
+                Permanent::new(TUNDRA),
+            ],
+        )
+        .hand(
+            P0,
+            &[
+                TEFERI_TIME_RAVELER,
+                STOCK_UP,
+                PORTABLE_HOLE,
+                ISLAND,
+                PLAINS,
+                ISLAND,
+                PLAINS,
+                ISLAND,
+            ],
+        )
+        .library(P0, LANDS)
+        .permanents(
+            P1,
+            &[
+                PLAINS_, PLAINS_, PLAINS_, ISLAND_, ISLAND_, ISLAND_, ISLAND_, ISLAND_, ISLAND_,
+            ],
+        )
+        .hand(
+            P1,
+            &[ELITE_SPELLBINDER, ELITE_SPELLBINDER, ELITE_SPELLBINDER],
+        )
+        .library(P1, LANDS)
+        .actions(&[
+            Action::cast(P1, ELITE_SPELLBINDER),
+            Action::answer(P1, DecisionKind::YesNo, Pick::Yes),
+            choose(P1, DecisionKind::ChooseObject, TEFERI_TIME_RAVELER),
+            Action::cast(P1, ELITE_SPELLBINDER),
+            Action::answer(P1, DecisionKind::YesNo, Pick::Yes),
+            choose(P1, DecisionKind::ChooseObject, STOCK_UP),
+            Action::cast(P1, ELITE_SPELLBINDER),
+            Action::answer(P1, DecisionKind::YesNo, Pick::Yes),
+        ]),
     // Snapcaster Mage gives the human's Thirst for Discovery flashback: castable from the
     // graveyard, it waits in their hand fan, while Counterspell stays in the pile.
     Scenario::new("flashback")

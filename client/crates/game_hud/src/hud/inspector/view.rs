@@ -17,8 +17,8 @@ use kit_base::data::profiles::SlotName;
 use std::fmt::Write as _;
 
 use beryl_protocol::protocol::{
-    ObjectId, ObjectView, PaidCost, PlayerDesignation, PlayerView, RefusalView, Side as SeatSide,
-    StackItem, ZoneName,
+    CastDuration, ObjectId, ObjectView, PaidCost, PlayerDesignation, PlayerView, RefusalView,
+    Side as SeatSide, StackItem, ZoneName,
 };
 use glam::Vec2;
 
@@ -342,23 +342,21 @@ fn state(input: &CardInputs<'_>) -> Vec<String> {
     let mut lines = Vec::new();
     lines.extend(object.class_level().map(|level| format!("Level {level}")));
     lines.extend(object.note.clone());
-    lines.extend(
-        object
-            .chosen
-            .as_ref()
-            .map(|chosen| format!("Chosen: {chosen}")),
-    );
-    if let Some(type_line) = &object.type_line {
-        lines.push(type_line.clone());
-    }
+    lines.extend(object.chosen.as_ref().map(|c| format!("Chosen: {c}")));
+    lines.extend(object.type_line.clone());
     if let Some(rules) = &object.text {
-        for line in rules.lines().filter(|line| !line.is_empty()) {
-            lines.push(line.to_owned());
-        }
+        lines.extend(rules.lines().filter(|l| !l.is_empty()).map(str::to_owned));
     }
     lines.extend((object.really.as_ref()).map(|really| format!("Copy. Card: {really}")));
-    if object.phased_out {
-        lines.push("Phased out".to_owned());
+    lines.extend(object.phased_out.then(|| "Phased out".to_owned()));
+    if object.zone == ZoneName::Exile {
+        lines.extend(
+            object
+                .entered_exile_this_turn
+                .then(|| "Entered Exile this turn.".to_owned()),
+        );
+        let eot = object.exile_permission == Some(CastDuration::EndOfTurn);
+        lines.extend(eot.then(|| "May Play Until End of Turn".to_owned()));
     }
     if object.zone == ZoneName::Battlefield {
         if object.owner != object.controller {

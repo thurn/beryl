@@ -230,14 +230,25 @@ fn an_exile_permission_marks_only_known_spells_for_its_holder_and_expires() {
             .map(|o| o.slot)
             .collect::<Vec<_>>()
     };
+    let permission = |v: &PlayerView| {
+        v.objects
+            .iter()
+            .find(|o| o.slot == known)
+            .unwrap()
+            .exile_permission
+    };
+    let eot = Some(beryl_session::protocol::CastDuration::EndOfTurn);
     assert_eq!(marked(&active), [known]);
+    assert_eq!(permission(&active), eot);
     assert!(
         active
             .objects
             .iter()
             .any(|o| o.slot == hidden && o.name.is_none())
     );
-    assert!(marked(&view(&state, Seat::P1)).is_empty());
+    let opponent = view(&state, Seat::P1);
+    assert!(marked(&opponent).is_empty());
+    assert_eq!(permission(&opponent), eot);
 
     let mut screen = Screen::default();
     let heard = Heard::default();
@@ -247,6 +258,14 @@ fn an_exile_permission_marks_only_known_spells_for_its_holder_and_expires() {
     assert!(marked(&expired).is_empty());
     let script = screen.script(&expired, &heard);
     assert!(script.reset.is_none());
+    assert!(script.beats.iter().flatten().any(|step| matches!(
+        &step.act,
+        Act::Fly {
+            from: ZoneName::Exile,
+            object,
+            ..
+        } if object.slot == known && !object.castable_from_exile
+    )));
     let mut shown = Table::of(&active);
     for step in script.beats.iter().flatten() {
         shown.apply(&step.act).unwrap();
@@ -254,6 +273,7 @@ fn an_exile_permission_marks_only_known_spells_for_its_holder_and_expires() {
     let card = &shown.objects[&known];
     assert_eq!(card.zone, ZoneName::Exile);
     assert!(!card.castable_from_exile);
+    assert_eq!(card.exile_permission, None);
 
     let old_record = serde_json::to_value(card).unwrap();
     assert!(old_record.get("castableFromExile").is_none());

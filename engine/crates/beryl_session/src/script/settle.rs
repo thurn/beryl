@@ -220,14 +220,17 @@ impl Builder<'_> {
         if now == *next {
             return;
         }
-        // A card of the viewer's graveyard that they may now cast from there, or no longer may,
-        // moves between the graveyard pile and the hand, which shows it: it flies there in a
-        // step of its own, after what changed it, as MTG Arena's cards with flashback rise from
-        // the graveyard into the hand.
-        if now.castable_from_graveyard != next.castable_from_graveyard {
+        // A card in the graveyard or exile that the viewer may now cast from there, or no longer
+        // may, flies between its pile and the viewer's hand fan in a step of its own.
+        let castable_zone = (now.castable_from_graveyard != next.castable_from_graveyard)
+            .then_some(ZoneName::Graveyard)
+            .or_else(|| {
+                (now.castable_from_exile != next.castable_from_exile).then_some(ZoneName::Exile)
+            });
+        if let Some(from) = castable_zone {
             self.emit(
                 Act::Fly {
-                    from: ZoneName::Graveyard,
+                    from,
                     why: Why::Effect,
                     object: next.clone(),
                     at: None,
@@ -238,8 +241,8 @@ impl Builder<'_> {
             );
             return;
         }
-        // Other changes, including permission to cast from exile, use the latest step with
-        // the object's record or a step of their own with no motion.
+        // Other changes use the latest step with the object's record or a step of their own
+        // with no motion.
         let step = self
             .touched
             .get(&next.slot)

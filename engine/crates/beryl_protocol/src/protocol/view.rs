@@ -535,10 +535,26 @@ pub struct ObjectView {
     /// by the current permission instead.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub castable_from_exile_later: bool,
+    /// In exile: the card entered exile during the current turn, for the inspector's
+    /// "Entered Exile this turn." line.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub entered_exile_this_turn: bool,
+    /// In exile: the duration of an active casting permission on this card, visible to any
+    /// viewer who knows the card's face so the inspector can show "May Play Until End of Turn".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exile_permission: Option<CastDuration>,
     /// On the battlefield: the designations it has that no counter or status shows, a
     /// Class's level, a solved Case and a prepared creature, in that order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub designations: Vec<DesignationView>,
+}
+
+/// How long an active casting permission on an exiled card lasts, for the inspector.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CastDuration {
+    /// "Until end of turn" or "this turn" (`Duration::EndOfTurn`).
+    EndOfTurn,
 }
 
 impl ObjectView {

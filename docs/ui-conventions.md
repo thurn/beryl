@@ -86,30 +86,30 @@ restore the old behavior.
   size once the chooser closes; it is not shown large first (by-2ma). A
   surveilled card lands on the graveyard as the overlay closes; kept cards close
   with the overlay (iRr-GeSF0lI 21:23.9, SN9QFe2kM4Y 13:10).
-- **A card you may cast from exile.** A visible card the viewer may cast from
-  exile keeps Beryl’s existing exile placement and controls. In Enhanced, dark
-  wisps mark the card while permission lasts. Baseline draws a breathing halo.
-  The eligibility outline remains visible. The mark clears when permission ends
-  or the card leaves exile. After Expressive Iteration, Inti is visible to the
-  right of the hand at 35:47.5–35:48.5 and is on the stack at 35:49.0. The dark
-  wisps cannot be isolated from the table and eligibility glow in these frames;
-  their appearance is based on the castable-card prefab’s masked, scrolling
-  wisps (3sEoP_s4DQE 35:47.5).
-- **A card you may cast from your graveyard.** While you may cast a card from
-  your graveyard (flashback, such as Snapcaster Mage gives, escape, or a
-  permanent that lets you), it lies at the right end of your hand's fan, after
-  the cards in your hand. Rising pale violet wisps and a soft edge mark it in
-  Enhanced. Baseline draws a breathing violet halo. The cyan outline still shows
-  whether you can play it now. The card flies from the graveyard into the fan in
-  about half a second as it gains permission, and back onto the graveyard when
-  it loses permission. The mark follows it into the fan and clears when it loses
-  permission or is cast from the fan to the stack. The opponent's castable cards
-  stay on their graveyard. When Past in Flames resolves, the cards in the
-  graveyard that gained flashback leave the graveyard together and fan into the
-  hand within about a quarter of a second, to the right of the cards already
-  there, each wrapped in drifting white and violet smoke over the cyan outline
-  of a card that may be played. One cast leaves the fan for the stack
-  (tovCPHl-gOM 9:07.75, tovCPHl-gOM 15:02.5).
+- **A card you may cast from outside your hand.** While you may cast a card from
+  your graveyard (flashback, escape, or a permanent that lets you) or from exile
+  (Ragavan, Elite Spellbinder, adventures, or warp), it lies at the right end of
+  your hand's fan, after the cards in your hand and with exile cards after
+  graveyard cards. Rising pale violet wisps and a soft edge mark a graveyard
+  card in Enhanced (breathing violet halo in Baseline); dark wisps mark an
+  exiled card in Enhanced (breathing halo in Baseline). The cyan outline still
+  shows whether you can play it now. The card flies into the fan when it gains
+  permission (or directly from the library when exiled with permission) and
+  flies back onto its pile when it loses permission. An exiled card that cannot
+  be cast, such as an exiled land, stays in the exile pile. The opponent's
+  castable cards stay on their pile. Hovering an exiled card shows "Entered
+  Exile this turn." when it entered exile on the current turn, and "May Play
+  Until End of Turn" when an until-end-of-turn permission applies. When Past in
+  Flames or Emry grants permission from the graveyard, the cards fly into the
+  right end of the hand fan wrapped in drifting violet smoke over the cyan
+  playable outline. When Ragavan exiles a nonland card, it flies from the
+  opponent's library directly to the right end of the hand row with dark wisps
+  and the cyan outline; an exiled land stays in the opponent's exile pile;
+  hovering a card exiled by the opponent's Ragavan shows "Entered Exile this
+  turn." and "May Play Until End of Turn". After Expressive Iteration, Inti sits
+  at the right of the hand with dark wisps before being cast (tovCPHl-gOM
+  9:07.75, tovCPHl-gOM 15:02.5, IT6nwh6HtYk 6:07.0, 3sEoP_s4DQE 35:47.5,
+  IHPV6yRaFlk 28:03.8, mO8wiR8IHXU 25:12.5, Q-Hlet3WXig 13:15.7).
 - **A Class's level.** A Class shows which levels it has reached. On the table
   its numbered badges brighten from the first level through the current one, and
   its inspector names the current level. The level changes when the level

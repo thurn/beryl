@@ -25,8 +25,8 @@ pub use row::{
 };
 pub(crate) use row::{RowFits, rezoom, zooms};
 mod castable;
-use castable::graveyard_pile;
 pub use castable::in_hand_fan;
+use castable::{exile_fan, graveyard_pile};
 
 mod under;
 pub use under::{has_attachments, host_slot, names_host, tucked_cards};
@@ -530,22 +530,20 @@ impl<'a> Zones<'a> {
                 (ZoneName::Hand, Some(side)) => Group::Hand(side),
                 _ => Group::Pile { side, zone },
             };
-            // The hand's group also orders the viewer's graveyard cards it shows (`in_hand_fan`),
-            // which `members` adds from the graveyard itself, so only the zone's own are kept.
+            // Keep only the zone's own cards that stay in the zone (excluding `in_hand_fan`).
             order[group.index()]
                 .iter()
                 .filter_map(|&slot| self.get(slot))
                 .filter(|object| object.zone == zone)
-                .filter(|object| zone != ZoneName::Exile || self.host(object).is_none())
                 .collect()
         } else {
             self.objects()
-                .filter(|object| {
-                    object.zone == zone && side.is_none_or(|side| side_of(object) == side)
-                })
-                .filter(|object| zone != ZoneName::Exile || self.host(object).is_none())
+                .filter(|o| o.zone == zone && side.is_none_or(|s| side_of(o) == s))
                 .collect()
         };
+        if zone == ZoneName::Exile {
+            found.retain(|o| self.host(o).is_none() && !in_hand_fan(o));
+        }
         self.in_arrival_order(&mut found);
         found
     }
@@ -582,13 +580,9 @@ pub(crate) fn members<'a>(zones: &Zones<'a>, group: Group) -> Vec<&'a ObjectView
     match group {
         Group::Pile { side, .. } if side.is_none() != zones.shared => Vec::new(),
         Group::Pile {
-            side: Some(side),
+            side,
             zone: ZoneName::Library,
-        } => zones.listed(zones.piles[side_index(side)][0]),
-        Group::Pile {
-            side: None,
-            zone: ZoneName::Library,
-        } => zones.listed(zones.shared_piles[0]),
+        } => zones.listed(side.map_or(zones.shared_piles[0], |s| zones.piles[side_index(s)][0])),
         Group::Pile {
             side,
             zone: ZoneName::Graveyard,
@@ -596,12 +590,9 @@ pub(crate) fn members<'a>(zones: &Zones<'a>, group: Group) -> Vec<&'a ObjectView
         Group::Pile { side, zone } => zones.in_zone(side, zone),
         Group::Hand(side) => {
             let mut hand = zones.in_zone(Some(side), ZoneName::Hand);
-            if zones.shared {
-                if side == Side::You {
-                    hand.extend(graveyard_pile(zones, None).1);
-                }
-            } else {
-                hand.extend(graveyard_pile(zones, Some(side)).1);
+            if side == Side::You {
+                hand.extend(graveyard_pile(zones, (!zones.shared).then_some(side)).1);
+                hand.extend(exile_fan(zones));
             }
             hand
         }
@@ -619,38 +610,40 @@ pub(crate) fn members<'a>(zones: &Zones<'a>, group: Group) -> Vec<&'a ObjectView
 /// list of `zones` once rather than once for each group.
 pub fn zone_members<'a>(zones: &Zones<'a>) -> Vec<Vec<&'a ObjectView>> {
     let mut all: Vec<Vec<&'a ObjectView>> = Group::ALL.iter().map(|_| Vec::new()).collect();
-    // The viewer's graveyard cards they may cast from there, which the hand lists after its
-    // own cards once those are in order.
     let mut castable = Vec::new();
-    if zones.shared {
-        let [library, graveyard] = [ZoneName::Library, ZoneName::Graveyard]
-            .map(|zone| Group::Pile { side: None, zone }.index());
-        all[library] = zones.listed(zones.shared_piles[0]);
-        let fan;
-        (all[graveyard], fan) = graveyard_pile(zones, None);
-        castable.extend(fan);
+    let sides: &[Option<Side>] = if zones.shared {
+        &[None]
     } else {
-        for side in [Side::You, Side::Opponent] {
-            let [library, graveyard] = [ZoneName::Library, ZoneName::Graveyard].map(|zone| {
-                Group::Pile {
-                    side: Some(side),
-                    zone,
-                }
-                .index()
-            });
-            all[library] = zones.listed(zones.piles[side_index(side)][0]);
-            let fan;
-            (all[graveyard], fan) = graveyard_pile(zones, Some(side));
-            castable.extend(fan);
+        &[Some(Side::You), Some(Side::Opponent)]
+    };
+    for &side in sides {
+        let lib = Group::Pile {
+            side,
+            zone: ZoneName::Library,
         }
+        .index();
+        let gy = Group::Pile {
+            side,
+            zone: ZoneName::Graveyard,
+        }
+        .index();
+        let pile = side.map_or(zones.shared_piles[0], |s| zones.piles[side_index(s)][0]);
+        all[lib] = zones.listed(pile);
+        let fan;
+        (all[gy], fan) = graveyard_pile(zones, side);
+        castable.extend(fan);
     }
-    // The cards that lie under permanents, each put after the permanents of its row.
+    // The cards that lie under permanents, each put after the permanents of its row, and the
+    // exile cards the viewer may cast, put at the end of the viewer's hand after graveyard cards.
     let mut under = Vec::new();
+    let mut castable_exile = Vec::new();
     for object in zones.objects() {
         let held = matches!(object.zone, ZoneName::Merged | ZoneName::Exile)
             && zones.host(object).is_some();
         if held {
             under.push(object);
+        } else if object.zone == ZoneName::Exile && in_hand_fan(object) {
+            castable_exile.push(object);
         } else if matches!(object.zone, ZoneName::Hand | ZoneName::Exile)
             && let Some(group) = Group::of_in(object, zones.shared)
         {
@@ -679,13 +672,11 @@ pub fn zone_members<'a>(zones: &Zones<'a>) -> Vec<Vec<&'a ObjectView>> {
             all[group.index()].push(object);
         }
     }
-    for group in Group::ALL
-        .into_iter()
-        .filter(|group| group.in_object_order())
-    {
+    for group in Group::ALL.into_iter().filter(|g| g.in_object_order()) {
         zones.in_arrival_order(&mut all[group.index()]);
     }
-    all[Group::Hand(Side::You).index()].extend(castable);
+    zones.in_arrival_order(&mut castable_exile);
+    all[Group::Hand(Side::You).index()].extend(castable.into_iter().chain(castable_exile));
     all[Group::Stack.index()] = zones.listed(&spells(&zones.stack));
     all
 }
@@ -716,14 +707,10 @@ fn lay(
                 lay_unseen_exile(placement, objects, side, (layout, camera));
             }
         }
-        Group::Hand(side) => hand(
-            placement,
-            objects,
-            (side, scroll.hand),
-            (layout, lift),
-            camera,
-            hands,
-        ),
+        Group::Hand(side) => {
+            let h = (side, scroll.hand);
+            hand(placement, objects, h, (layout, lift), camera, hands);
+        }
         Group::Row { side, row } => {
             let offset = scroll.battlefield[side_index(side)][row_index(row)];
             battlefield_row(
@@ -750,13 +737,8 @@ fn lay(
             place_stack(placement, objects, &zones.stack, (layout, camera), arranged);
         }
     }
-    lifted::lay(
-        zones.handling.as_ref(),
-        group,
-        objects,
-        (layout, camera, lift),
-        placement,
-    );
+    let h = zones.handling.as_ref();
+    lifted::lay(h, group, objects, (layout, camera, lift), placement);
 }
 
 /// Whose side of the table an object is on: a permanent's controller's, and otherwise the
