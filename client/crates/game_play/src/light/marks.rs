@@ -37,13 +37,12 @@ use kit_fx::effects::vfx::{HighlightVfx, unit_hash, write_highlight};
 use kit_ui::element::Shadow;
 use kit_ui::layout::shape_radius;
 
-/// Only eligible and paying marks fade in. Both use the same ease-out curve.
+/// Samples the mark's fade.
 fn shown(open: &Open, now: u64) -> f32 {
     kit_space::motion::visibility(open.begins, open.ends, Curve::EASE_OUT, now)
 }
 
-/// Whether the mark of `open` stands at `now`: from the moment it begins, the light coming up
-/// from nothing, until it has gone. A mark whose end takes no time is gone as the end begins.
+/// The mark stands from the start of its entrance to the end of its exit.
 fn stands(open: &Open, now: u64) -> bool {
     now >= open.begins.from && open.ends.is_none_or(|ends| now < ends.to)
 }
@@ -67,6 +66,7 @@ pub fn look(light: &Light, lit: &Lit, on: Subject, now: u64, look: &mut Look) {
         match mark {
             Mark::Eligible => look.state |= StateBits::ELIGIBLE,
             Mark::Selected => look.state |= StateBits::SELECTED,
+            Mark::Blocked => look.state |= StateBits::BLOCKED,
             Mark::FriendlyTarget | Mark::HostileTarget => look.state |= StateBits::TARGET,
             Mark::Suggested => {}
             Mark::Paying => {
@@ -91,11 +91,12 @@ pub fn band(light: &Light, on: Subject, pose: &Pose) -> Band {
     }
 }
 
-/// The color of the outline or symbol of `mark`.
+/// The color of the outline or symbol. Blocked cards have no outline.
 fn tint(mark: Mark) -> [u8; 4] {
     match mark {
         Mark::Eligible => color::MARK_ELIGIBLE,
         Mark::Selected => color::MARK_SELECTED,
+        Mark::Blocked => [0; 4],
         Mark::Suggested => color::MARK_SUGGESTED,
         Mark::Paying => color::MARK_PAYING,
         Mark::FriendlyTarget => color::MARK_FRIENDLY_TARGET,
@@ -177,7 +178,7 @@ pub fn write(
             continue;
         }
         let shown = shown(mark_open, now);
-        if shown <= 0.0 {
+        if shown <= 0.0 || mark == Mark::Blocked {
             continue;
         }
         let Some(target) = scene.light_target(on, builder) else {
@@ -226,7 +227,7 @@ pub fn write(
             .iter()
             .filter(|earlier| {
                 matches!(earlier.span, Span::Mark(MarkSpan { mark: other, on: marked })
-                    if marked == on && other != Mark::Paying)
+                    if marked == on && !matches!(other, Mark::Blocked | Mark::Paying))
             })
             .count();
         #[expect(clippy::cast_precision_loss, reason = "a handful of marks")]
@@ -396,13 +397,12 @@ fn subject_seed(on: Subject) -> f32 {
     unit_hash(slot, 0)
 }
 
-/// Which marks draw the procedural Enhanced highlight shimmer and appear pop (and Baseline
-/// animated tint). Selected and hover highlights plug into this match directly.
+/// The marks that draw the Enhanced shimmer and appearance effect.
 const fn highlight_style(mark: Mark) -> Option<HighlightStyle> {
     match mark {
         Mark::Eligible => Some(HighlightStyle::Eligible),
         Mark::Selected => Some(HighlightStyle::Selected),
-        Mark::Suggested | Mark::Paying | Mark::FriendlyTarget | Mark::HostileTarget => None,
+        _ => None,
     }
 }
 
@@ -432,7 +432,7 @@ impl Outline {
             Mark::Eligible | Mark::Selected => (0.0, 0.05, &LIT),
             Mark::FriendlyTarget | Mark::HostileTarget => (0.0, 0.05, &TARGET),
             Mark::Suggested => (0.04, 0.08, &SUGGESTED),
-            Mark::Paying => return None,
+            Mark::Blocked | Mark::Paying => return None,
         };
         Some(Self {
             grow,

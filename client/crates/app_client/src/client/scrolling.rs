@@ -37,13 +37,13 @@ impl Client {
     }
 
     pub(super) fn scroll_pointer(&mut self, point: &ScenePoint) -> bool {
-        let pointer = &point.pointer;
+        let mut pointer = point.pointer;
         let rows = self.rows_scroll();
         let at = match pointer.phase {
             PointerPhase::Down if pointer.button == Button::Primary => {
                 self.scroll_target(point, rows, None)
             }
-            PointerPhase::Wheel => self.scroll_target(point, rows, Some(pointer.wheel)),
+            PointerPhase::Wheel => self.wheel_target(point, rows, &mut pointer.wheel),
             _ => None,
         };
         if pointer.phase == PointerPhase::Down
@@ -54,7 +54,7 @@ impl Client {
         }
         let view = |target| viewport(target, &self.layer, self.show.table(), rows);
         let ScrollInput::Claimed(update) = self.routes.scrolling.pointer(
-            pointer,
+            &pointer,
             point.drag.map(|drag| drag.direction),
             self.now,
             at,
@@ -72,6 +72,24 @@ impl Client {
             self.apply_scroll(target, offset);
         }
         true
+    }
+
+    /// A mouse with a vertical wheel can still browse a horizontal reveal tray.
+    fn wheel_target(
+        &self,
+        point: &ScenePoint,
+        rows: bool,
+        wheel: &mut Vec2,
+    ) -> Option<(Target, Viewport)> {
+        if let Some(target) = self.scroll_target(point, rows, Some(*wheel)) {
+            return Some(target);
+        }
+        let turned = Vec2::new(wheel.y, 0.0);
+        let target = self
+            .scroll_target(point, rows, Some(turned))
+            .filter(|(target, _)| matches!(target, Target::Tray(_)))?;
+        *wheel = turned;
+        Some(target)
     }
 
     fn scroll_target(
@@ -158,7 +176,7 @@ impl Client {
                     self.place_shown();
                 }
             }
-            Target::Tray(grid) => self.show.scroll_tray(grid, offset.y),
+            Target::Tray(grid) => self.show.scroll_tray(grid, offset.element_sum()),
             Target::Row(row) => {
                 #[expect(
                     clippy::cast_possible_truncation,

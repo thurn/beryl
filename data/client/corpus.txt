@@ -1749,6 +1749,7 @@ rest-in-peace/destroyed-by-a-spell-is-exiled-the-spell-is-not
 rest-in-peace/malcolm-finds-the-discarded-creature-that-rest-in-peace-exiled
 rest-in-peace/the-legend-rules-creature-is-exiled-and-doesnt-die
 rest-in-peace/two-rest-in-peace-exile-a-creature-once
+reveal-by-type
 revealed-hand
 reverse-engineer/an-artifact-tapped-for-mana-cannot-also-improvise
 reverse-engineer/an-artifact-that-entered-this-turn-can-improvise

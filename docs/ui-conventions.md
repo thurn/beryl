@@ -394,6 +394,17 @@ restore the old behavior.
   pick opens the first target prompt. From the other seat, the spell appears
   with its announced targets and no mode chooser (gIhJjyoJ0_M 25:26.5,
   iRr-GeSF0lI 1:04:36.83, iRr-GeSF0lI 1:04:37.50, 5UHzpVvUkfI 40:05.5).
+- **Choosing one card of each type.** Choose Up To N gives the maximum number of
+  cards that can be picked with distinct types. Choose up to one card of each
+  type. appears underneath. The cards stay in one scrolling fan in reveal order.
+  Picked cards have the selected mark. A pick removes the eligible mark from
+  cards that can no longer be assigned a different type. Submit counts the picks
+  and Decline takes none. The unpicked cards fly back to the library. The
+  heading reads Choose Up To 4. The ten cards share one scrolling fan, with
+  Submit and Decline beneath it. Picking a creature removes the cyan outlines of
+  the other creatures. After Submit, the unpicked cards fly toward the library
+  and turn face down (krskVfn2v5Q 23:46.5, krskVfn2v5Q 23:52.6, AhTcvQ-lQQQ
+  12:52.0).
 - **Choosing X.** The value of X is set by a step down and a step up beside it,
   over the button that answers, which says the value under its label: "Pay" over
   "X = 1". Beside the value stands the whole cost it makes, and the permanents
@@ -588,6 +599,20 @@ restore the old behavior.
   (`Bucket_Prefab.VictoryMatchEndDisplayPrefab`). The defeat display has the
   same shape in violet (UrGalw_f35w 51:13.0, UrGalw_f35w 1:03:20.0, UrGalw_f35w
   38:07.0).
+- **The Revealed Cards between reveals.** The opponent's reveals appear in a
+  small pile at the upper left. The pile lists the effect's revealed library
+  cards together, including cards that will move to the graveyard. Opening the
+  pile shows a centered viewer headed Revealed Cards. Done closes the viewer and
+  leaves the small pile available. The game shows one effect's reveal at a time.
+  A card revealed and then put where its face shows (a graveyard, exile, the
+  battlefield, the stack) is not held up, except for an opposing card put onto
+  the battlefield from a hidden choice, which joins the pile once it lands. The
+  face of a card put into a library leaves the pile as the card goes. The
+  opponent's four revealed cards appear in one pile. Done returns from the
+  centered viewer to the same pile. A card the opponent puts onto the
+  battlefield from their hand with Show and Tell also appears in the pile
+  (krskVfn2v5Q 22:36.75, IHPV6yRaFlk 20:23.0, IHPV6yRaFlk 20:25.5, I3Te0m1bBFw
+  22:08.8, I3Te0m1bBFw 29:45.5, AhTcvQ-lQQQ 29:11.4).
 - **The table's ambient light.** In the Enhanced tier the table always has slow
   ambient motion under the cards. Three soft warm light shafts fan in from past
   the window's top left corner, each swaying and brightening and dimming on its
@@ -1114,18 +1139,6 @@ recordings do not show them.
   and otherwise leaves a game in place. The phone keeps dark system chrome in
   either system appearance. The bottom actions clear the gesture bar, and the
   seed and game buttons rise above the numeric keyboard.
-- **The Revealed Cards between reveals.** The pile holds what one spell or
-  ability revealed, and what another reveals takes its place; a card revealed
-  and then put where its face shows (a graveyard, exile, the battlefield, the
-  stack) is not held up, since its flight shows it, except for an opposing card
-  put onto the battlefield from a hidden choice, which joins the pile once it
-  lands. The face of a card put into a library leaves the pile as the card goes,
-  since a shuffle gives its place another card. The pile opens into the viewer
-  every pile opens into. One spell's four revealed cards lie in the pile
-  together; the next reveal seen comes after the pile was dismissed. A card the
-  opponent puts onto the battlefield from their hand with Show and Tell also
-  appears in the pile (I3Te0m1bBFw 22:08.8, I3Te0m1bBFw 29:45.5, AhTcvQ-lQQQ
-  29:11.4).
 - **Why a creature can't attack.** During Choose attackers, clicking or tapping
   a creature you control that cannot attack plays the refusal sound and opens
   the inspector with the reason under its face: "Tapped", "Summoning sickness",
@@ -1826,6 +1839,11 @@ not a mark.
   1.1 s (Enhanced procedural burst; Baseline animated outline tint). A clicked
   attacker and a chosen blocker turn gold, with a burst of dust motes and blue
   smoke wisps as they are picked (SswBO8aOOgc 33:30.5, UrGalw_f35w 42:50.0).
+- **blocked.** The cards already picked leave this card without a distinct type
+  it can contribute to the open prompt. The eligible outline goes away. A press
+  gives the refusal sound. The selected card gains a yellow-to-red outline. The
+  other cards that can no longer be picked lose their cyan outlines (krskVfn2v5Q
+  23:46.5).
 - **suggested.** The offered default would use it: a permanent Auto Pay would
   tap, the blocker the session would deal lethal damage to next. An ember ring.
   Not seen in Arena.

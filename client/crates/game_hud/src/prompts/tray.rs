@@ -7,7 +7,7 @@
 //! the table shows,
 //! as the web's `Prompts.#mark` plays it.
 
-use beryl_protocol::prompt::{ButtonId, Pile, PlaceName, PromptView, Purpose, ShapeBody};
+use beryl_protocol::prompt::{ButtonId, PartName, Pile, PlaceName, PromptView, Purpose, ShapeBody};
 use beryl_protocol::protocol::{ObjectId, Side, ZoneName};
 use beryl_protocol::script::OwnStep;
 
@@ -60,6 +60,7 @@ pub fn ordered_cards(prompt: &PromptView) -> Option<&[ObjectId]> {
 enum Kind {
     Boxes,
     Pick,
+    RevealPick,
     SingleBox,
     Surveil,
     Fan,
@@ -93,6 +94,10 @@ impl Kind {
 }
 
 impl<'a> Piles<'a> {
+    pub(super) fn is_reveal_pick(self) -> bool {
+        self.kind == Kind::RevealPick
+    }
+
     /// The cards `prompt` holds up: a pick's non-empty tray, a split's two piles, or the cards
     /// a yes or no or a choice among answers is about, unless the choice is among the ways to
     /// use a card, which shows the card once a way instead (`super::mode`). None for any other
@@ -115,10 +120,19 @@ impl<'a> Piles<'a> {
             ShapeBody::Pick { tray, .. } if !tray.is_empty() => {
                 let tabs = (prompt.buttons.iter())
                     .any(|button| matches!(button.id, ButtonId::ShowGraveyard { .. }));
-                let kind = if tabs
+                let kind = if prompt.is(Purpose::TakeByType)
+                    || (prompt.is(Purpose::Look)
+                        && prompt.part == PartName::Whether
+                        && prompt
+                            .from
+                            .is_some_and(|from| from.zone == ZoneName::Library))
+                {
+                    Kind::RevealPick
+                } else if tabs
                     || prompt.from.is_some_and(|lies| {
                         lies.zone == ZoneName::Hand && lies.player == Side::Opponent
-                    }) {
+                    })
+                {
                     Kind::Fan
                 } else {
                     Kind::Pick
@@ -176,6 +190,7 @@ impl<'a> Piles<'a> {
         let kind = match self.kind {
             Kind::Boxes => TrayKind::Boxes,
             Kind::Pick => TrayKind::Pick,
+            Kind::RevealPick => TrayKind::RevealPick,
             Kind::SingleBox => TrayKind::SingleBox,
             Kind::Surveil => TrayKind::Surveil,
             Kind::PutBack => TrayKind::PutBack,

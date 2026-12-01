@@ -224,6 +224,8 @@ impl StateBits {
 
     /// A hand card rising out of the fan, held up to read, or easing back into the fan.
     pub const RAISED: u32 = 1 << 17;
+    /// A card the open prompt's current picks have made unavailable.
+    pub const BLOCKED: u32 = 1 << 22;
 
     /// Whether every bit of `bits` is set.
     #[must_use]

@@ -157,9 +157,8 @@ pub enum Playback<'a> {
     },
     Draw {
         layer: &'a mut Layer,
-        window: Size,
+        profile: Profile<'a>,
         tuning: Revealed,
-        card: Card,
         visible: bool,
     },
 }
@@ -177,12 +176,11 @@ impl StateUpdate<Viewer> for Playback<'_> {
             Self::Resize { layer, profile } => state.prepare_pile(layer, profile),
             Self::Draw {
                 layer,
-                window,
+                profile,
                 tuning,
-                card,
                 visible,
             } => {
-                state.write_pill(layer, window, (tuning, card), visible);
+                state.write_pill(layer, profile, tuning, visible);
             }
         }
         (false, ())
@@ -237,27 +235,21 @@ impl State {
         control.pile_slot = slot;
     }
 
-    /// Shows the prepared control while a revealed face is visible.
-    fn write_pill(
-        &mut self,
-        layer: &mut Layer,
-        window: Size,
-        (tuning, card): (Revealed, Card),
-        visible: bool,
-    ) {
+    /// Shows the prepared control while a revealed face is visible and the viewer is closed.
+    fn write_pill(&mut self, layer: &mut Layer, profile: Profile, tuning: Revealed, visible: bool) {
         let Some(control) = &mut self.control else {
             return;
         };
         let pile = control.pile_slot;
         let key = if pile.is_some() { PILE_BUTTON } else { PILL };
-        let shown = visible.then_some(key);
+        let shown = (visible && self.open != Some(Viewed::Revealed)).then_some(key);
         if shown != control.shown {
             control.shown = shown;
             layer.show_prepared(floats::REVEALED, shown);
         }
         if shown.is_some() {
             let point = pile.map_or_else(
-                || revealed::pill_corner(window, tuning, card),
+                || revealed::pill_corner(profile, tuning),
                 |area| Vec2::new(area.x, area.y),
             );
             let look = FloatLook {

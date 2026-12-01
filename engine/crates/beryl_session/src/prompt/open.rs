@@ -1,13 +1,13 @@
 //! A decision's prompt as its seat is sent it ([`PromptView`]): the record the decision
 //! carries ([`Prompt`]) by public slot and relative to the viewer, worded by the table.
 
-use beryl_engine::card::{ManaCost, ModeIx, ModePicks, Part, Prompt, Purpose};
-use beryl_engine::{Choice, Decision, GameTable, Layout, Observation, Opt, Zone};
+use beryl_engine::card::{ManaCost, ModeIx, ModePicks, Part, Place, Prompt, Purpose};
+use beryl_engine::{Choice, Decision, GameTable, Layout, Observation, Opt, Seat, Zone};
 use beryl_protocol::prompt::{ModeOption, ModeSelection};
 
 use super::wording::{
-    CHOOSE_FROM_HAND, Holes, cancel_word, end_words, modal_target_title, mode_subtitle, pile_word,
-    wording,
+    CHOOSE_FROM_HAND, CHOOSE_FROM_REVEAL, Holes, cancel_word, end_words, modal_target_title,
+    mode_subtitle, pile_word, wording,
 };
 use super::{Lies, PromptView, ShapeBody, Words};
 use crate::protocol::ObjectId;
@@ -59,14 +59,12 @@ pub(crate) fn prompt_view<L: Layout>(
     } else {
         d.prompt
     };
-    let title = worded(
-        &worded_as,
-        shown.as_ref().map(beryl_engine::state::Object::zone),
-        &holes,
-    )
-    .title;
+    let zone = shown.as_ref().map(beryl_engine::state::Object::zone);
+    let mut words = worded(&d.prompt, zone, &holes);
+    if takes_none {
+        words.title = holes.title(&wording(&worded_as, zone));
+    }
     let mut view = PromptView {
-        title,
         about: slots(crate::protocol::slots_by_id(d.about)),
         from: shown_slot.zip(shown.as_ref()).map(|(slot, card)| Lies {
             // A card in a shared library or graveyard has no owner: the pile is named for the
@@ -81,8 +79,9 @@ pub(crate) fn prompt_view<L: Layout>(
             ),
             zone: card.zone().into(),
         }),
-        ..worded(&d.prompt, shown.map(|card| card.zone()), &holes)
+        ..words
     };
+    word_revealed_pick(&mut view, &holes, worded_as, obs, d.player);
     word_hand_pick(&mut view, &holes);
     if d.prompt.purpose == Purpose::Modes {
         show_modes(&mut view, t, obs, d, &holes);
@@ -157,6 +156,33 @@ fn show_modes<L: Layout>(
         }),
         displays: Vec::new(),
     };
+}
+
+/// A public library pick names its filter under the chooser's heading.
+fn word_revealed_pick<L: Layout>(
+    view: &mut PromptView,
+    holes: &Holes<'_>,
+    prompt: Prompt,
+    obs: Observation<'_, L>,
+    player: Seat,
+) {
+    if prompt.purpose == Purpose::Look
+        && prompt.part == Part::Whether
+        && prompt.places[0] == Place::Hand
+        && view.from.is_some_and(|from| from.zone == ZoneName::Library)
+        && prompt.count != 0
+        && holes.what.is_some()
+    {
+        let state = obs.shown();
+        let public = state
+            .library_cards_from_top(player)
+            .take(usize::from(prompt.count))
+            .all(|slot| Seat::BOTH.into_iter().all(|seat| state.knows(seat, slot)));
+        if public {
+            view.title = holes.title(&CHOOSE_FROM_REVEAL);
+            view.subtitle = holes.label(CHOOSE_FROM_REVEAL.subtitle);
+        }
+    }
 }
 
 /// The filter stands below the title when the player picks one card from the other hand.

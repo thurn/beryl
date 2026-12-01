@@ -9,7 +9,7 @@ use crate::input::{Rect, Size};
 use kit_base::data::profiles::ScreenMetrics;
 use kit_base::geometry::Window;
 use kit_base::pose::Curve;
-use kit_base::tokens::{color, size, space, type_style};
+use kit_base::tokens::{color, ratio, size, space, type_style};
 
 /// The timing used for the game dock and other screen controls.
 #[must_use]
@@ -239,4 +239,59 @@ pub fn overlay(
     shell.style.padding = [size::OVERLAY_TOP, 0.0, 0.0, size::OVERLAY_LEFT];
     shell.anchor = Some(Anchor::Point(Vec2::ZERO, Vec2::ZERO));
     shell
+}
+
+fn modal(window: Size, children: impl IntoIterator<Item = Element>) -> Element {
+    let mut shell = column()
+        .name("overlay")
+        .width(window.width)
+        .height(window.height)
+        .background(color::BACKDROP)
+        .holds_focus()
+        .children(children);
+    shell.anchor = Some(Anchor::Point(Vec2::ZERO, Vec2::ZERO));
+    shell
+}
+
+/// Positions a browser heading and actions, leaving `clear_below` above its buttons.
+#[must_use]
+pub fn centered_sections(
+    window: Size,
+    (top, clear_below): (f32, f32),
+    mut heading: Element,
+    mut actions: Element,
+) -> [Element; 2] {
+    let middle = window.width / 2.0;
+    heading.anchor = Some(Anchor::Point(Vec2::new(middle, top), Vec2::new(0.5, 0.0)));
+    let action_y =
+        (window.height * ratio::BROWSER_ACTION_Y).max(clear_below + size::BUTTON_HEIGHT / 2.0);
+    actions.anchor = Some(Anchor::Point(Vec2::new(middle, action_y), Vec2::splat(0.5)));
+    [heading, actions]
+}
+
+/// A centered, sideways-scrolling row of standard viewer tiles with a close action below it.
+#[must_use]
+pub fn row_viewer(
+    window: Size,
+    title: &str,
+    tiles: impl ExactSizeIterator<Item = Element>,
+    close: Element,
+) -> Element {
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a viewer lists at most a few hundred tiles"
+    )]
+    let count = tiles.len() as f32;
+    let width = count * size::VIEWER_CARD + (count - 1.0).max(0.0) * size::VIEWER_GAP;
+    let mut strip = row()
+        .name("cards")
+        .width(width.min(window.width - 2.0 * space::L))
+        .gap(size::VIEWER_GAP)
+        .overflow(Overflow::ScrollX)
+        .children(tiles.map(|tile| tile.min_width(size::VIEWER_CARD)));
+    let centre = Vec2::new(window.width, window.height) / 2.0;
+    strip.anchor = Some(Anchor::Point(centre, Vec2::splat(0.5)));
+    let title = text(title).style(type_style::TITLE).color(color::GOLD);
+    let [heading, actions] = centered_sections(window, (space::L, 0.0), title, close);
+    modal(window, [heading, strip, actions])
 }

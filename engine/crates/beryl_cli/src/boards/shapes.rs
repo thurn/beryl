@@ -3,12 +3,12 @@
 //! the table with the same play scripted.
 
 use beryl_card_names::names::{
-    AANGS_ICEBERG, ABHORRENT_OCULUS, BEZA_THE_BOUNDING_SPRING, BRAINSTORM, COUNTERSPELL,
-    CURRENCY_CONVERTER, DAMN, DAZE, ELITE_SPELLBINDER, FORCE_OF_WILL, GOLD_MYR, ISLAND,
-    JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, JACE_WIELDER_OF_MYSTERIES,
+    AANGS_ICEBERG, ABHORRENT_OCULUS, ATRAXA_GRAND_UNIFIER, BEZA_THE_BOUNDING_SPRING, BRAINSTORM,
+    COUNTERSPELL, CURRENCY_CONVERTER, DAMN, DAZE, ELITE_SPELLBINDER, FORCE_OF_WILL, FOREST,
+    GOLD_MYR, ISLAND, JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, JACE_WIELDER_OF_MYSTERIES,
     MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN, OUST, OVERLORD_OF_THE_MISTMOORS, PLAINS,
     REMOTE_ISLE, REPRIEVE, REVERSE_ENGINEER, SINK_INTO_STUPOR, SNAPCASTER_MAGE, STOCK_UP,
-    STORMCHASERS_TALENT, SWIFT_RECONFIGURATION, THE_WANDERING_EMPEROR, THIEVING_SKYDIVER,
+    STORMCHASERS_TALENT, SWAMP, SWIFT_RECONFIGURATION, THE_WANDERING_EMPEROR, THIEVING_SKYDIVER,
     THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER, TRINKET_MAGE, TROLL_OF_KHAZAD_DUM, TUNDRA,
 };
 use beryl_engine::state::CounterKind;
@@ -470,6 +470,28 @@ pub(super) const SHAPES: &[Scenario] = &[
     ]),
     // The fixtures' clicks play these.
     pick("shape-pick"),
+    Scenario::new("reveal-by-type")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .hand(P0, &[ATRAXA_GRAND_UNIFIER])
+        .battlefield(P0, &[FOREST, PLAINS, ISLAND, SWAMP, ISLAND, ISLAND, ISLAND])
+        .library(
+            P0,
+            &[
+                TRINKET_MAGE,
+                TUNDRA,
+                SNAPCASTER_MAGE,
+                ISLAND,
+                COUNTERSPELL,
+                GOLD_MYR,
+                PLAINS,
+                OUST,
+                SWAMP,
+                STOCK_UP,
+                ISLAND,
+            ],
+        )
+        .library(P1, LANDS)
+        .actions(&[Action::cast(P0, ATRAXA_GRAND_UNIFIER)]),
     cycle("shape-cycle"),
     unavailable_cast(),
     impending(),

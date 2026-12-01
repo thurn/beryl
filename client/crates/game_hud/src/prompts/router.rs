@@ -393,7 +393,9 @@ impl Router {
             let table = show.table();
             self.parked_tray = table.held().cloned().map(|held| {
                 let offsets = std::array::from_fn(|grid| {
-                    table.tray_viewport(grid).map_or(0.0, |view| view.offset.y)
+                    table
+                        .tray_viewport(grid)
+                        .map_or(0.0, |view| view.offset.element_sum())
                 });
                 (held, offsets)
             });

@@ -152,6 +152,19 @@
       "at": "prompt:3",
       "shows": "text \"Choose a nonland card.\""
     },
+    "Choosing one card of each type": {
+      "recording": "reveal-by-type",
+      "at": "end",
+      "do": ["press card \"Trinket Mage\"", "press card \"Tundra\""],
+      "shows": "button \"Submit 2\""
+    },
+    "The Revealed Cards between reveals": {
+      "recording": "malevolent-rumble/takes-a-permanent",
+      "seat": "opponent",
+      "at": "end",
+      "do": ["press button \"Revealed Cards\""],
+      "shows": "button \"Done\""
+    },
     "Cards discarded at random": {
       "recording": "random-discard-three",
       "at": "end",

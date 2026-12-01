@@ -30,7 +30,8 @@ impl Labels {
     .with_state(StateBits::TARGET, "target")
     .with_state(StateBits::DISABLED, "disabled")
     .with_state(StateBits::FOCUSED, "focused")
-    .with_state(StateBits::PRIMARY, "primary");
+    .with_state(StateBits::PRIMARY, "primary")
+    .with_state(StateBits::BLOCKED, "blocked");
 
     /// Adds a display label for a free state bit.
     ///

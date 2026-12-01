@@ -67,9 +67,13 @@
   },
   "cap_lines": 12000,
   "cap_allowances": {
+    "app_client": {
+      "lines": 12034,
+      "reason": "Pointer routing owns the refusal sound for a pick the open prompt marks blocked, and turns a vertical mouse wheel into sideways scrolling over a reveal tray that holds one row. Both need the client's open prompt, layer and scroll routes, which no lower crate holds."
+    },
     "game_hud": {
-      "lines": 14257,
-      "reason": "The desktop dock layout, mana wheel geometry and card chooser widgets live in kit_ui. The graveyard tabs, mana wheel and surveil controls share HudIn, prompt action routing and profile placement. Counted conditions use the card inspector's layout, and player counters and protection share the life display and inspector. The HUD places the companion line and builds its inspector and payment action from the current view, decision and layout profile. The paw artwork lives in game_art."
+      "lines": 14309,
+      "reason": "A pick from cards revealed to both players puts its heading above the tray and its buttons below it, clear of the phase stops, which needs the HUD's face placement. The desktop dock layout, mana wheel geometry and card chooser widgets live in kit_ui. The graveyard tabs, mana wheel and surveil controls share HudIn, prompt action routing and profile placement. Counted conditions use the card inspector's layout, and player counters and protection share the life display and inspector. The HUD places the companion line and builds its inspector and payment action from the current view, decision and layout profile. The paw artwork lives in game_art."
     },
     "game_play": {
       "lines": 13772,

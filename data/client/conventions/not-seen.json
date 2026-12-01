@@ -124,11 +124,6 @@
       "still": false,
       "shows": "card library.theirs face-down moving covered(4%) faded(25%)"
     },
-    "The Revealed Cards between reveals": {
-      "recording": "abhorrent-oculus/a-face-down-permanent-leaving-the-battlefield-is-revealed",
-      "at": "end",
-      "shows": "card \"Wetland Sambar\" revealed"
-    },
     "Cards leaving a graveyard": {
       "recording": "haunted-fengraf/returns-a-creature-card-from-your-graveyard-to-your-hand",
       "at": "end",

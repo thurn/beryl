@@ -37,6 +37,7 @@ pub struct ScreenLayout {
     pub viewport: Rect,
     pub scroll: f32,
     pub rows: bool,
+    horizontal: bool,
 }
 
 impl ScreenLayout {
@@ -50,10 +51,11 @@ impl ScreenLayout {
             viewport,
             scroll: (grid.size(count).y - viewport.height).max(0.0),
             rows: count > grid.columns,
+            horizontal: false,
         }
     }
 
-    /// Displays this layout in logical points, with its scroll position initially at the top.
+    /// Displays this layout in logical points, initially at the start of its scroll range.
     #[must_use]
     pub fn view(self, units_per_point: f32) -> ScreenView {
         ScreenView {
@@ -87,7 +89,7 @@ impl ScreenLayout {
     }
 }
 
-/// A fitted layout and its clamped vertical scroll. The viewport stays fixed as its contents
+/// A fitted layout and its clamped scroll offset. The viewport stays fixed as its contents
 /// move. Scroll offsets and screen positions are in logical points.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScreenView {
@@ -99,6 +101,15 @@ pub struct ScreenView {
 }
 
 impl ScreenView {
+    #[must_use]
+    pub fn scroll_direction(&self) -> Vec2 {
+        if self.layout.horizontal {
+            Vec2::X
+        } else {
+            Vec2::Y
+        }
+    }
+
     #[must_use]
     pub fn region(&self) -> Rect {
         self.region
@@ -128,7 +139,7 @@ impl ScreenView {
     #[must_use]
     pub fn pose(&self, camera: &Camera, mut pose: Pose) -> Pose {
         if self.offset != 0.0 {
-            camera.move_in_screen(&mut pose, -Vec2::Y * self.offset);
+            camera.move_in_screen(&mut pose, -self.scroll_direction() * self.offset);
         }
         pose
     }
@@ -136,7 +147,7 @@ impl ScreenView {
     /// Maps a logical screen point to the unscrolled layout's coordinates.
     #[must_use]
     pub fn content_point(&self, point: Vec2) -> Vec2 {
-        (point + Vec2::Y * self.offset) * self.units_per_point
+        (point + self.scroll_direction() * self.offset) * self.units_per_point
     }
 
     /// The insertion index in a row-major layout. Selects the nearest row by its centre and
@@ -255,6 +266,39 @@ impl ScreenFit {
         }
         self.scrolling_rows(count, region)
     }
+
+    /// Keeps the cards in one row. The viewport clips the ends when the fan's natural
+    /// pitch would otherwise leave too little of a card exposed to press.
+    #[must_use]
+    pub fn scrolling_fan(self, count: usize, region: Rect, shape: FanShape) -> ScreenLayout {
+        let inner = inset(region, self.gap);
+        let width = self.most.min(self.fitting_width(inner));
+        let height_with_turn = self.aspect + shape.drop + shape.turn.to_radians().sin().abs();
+        let fan_width = width.min(inner.height / height_with_turn);
+        let edge = self.gap + self.aspect * fan_width * shape.turn.to_radians().sin().abs() / 2.0;
+        let pitch = (shape.step * fan_width).max(self.press + edge);
+        let content = |width: f32, pitch: f32, inset: f32| Rect {
+            width: (width + pitch * gaps(count) + 2.0 * inset).max(region.width),
+            ..region
+        };
+        let band = content(fan_width, pitch, edge);
+        let fan = shape.row(count, self.size(fan_width), pitch, band);
+        let mut layout = if fan.fits(self.press) {
+            fan
+        } else {
+            let grid = Grid::new(count, self.size(width), Vec2::new(self.gap, 0.0));
+            ScreenLayout::grid(
+                grid,
+                count,
+                content(width, width + self.gap, self.gap),
+                true,
+            )
+        };
+        layout.scroll = layout.viewport.width - region.width;
+        layout.viewport = region;
+        layout.horizontal = true;
+        layout
+    }
 }
 
 /// A curved row, with its preferred step and end drop as fractions of item width.
@@ -263,6 +307,16 @@ pub struct FanShape {
     pub step: f32,
     pub drop: f32,
     pub turn: f32,
+}
+
+impl From<kit_base::data::profiles::Fan> for FanShape {
+    fn from(fan: kit_base::data::profiles::Fan) -> Self {
+        Self {
+            step: fan.step,
+            drop: fan.drop,
+            turn: fan.turn,
+        }
+    }
 }
 
 impl FanShape {

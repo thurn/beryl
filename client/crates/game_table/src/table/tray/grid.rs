@@ -20,10 +20,11 @@ impl Table {
     pub fn tray_viewport(&self, index: usize) -> Option<Viewport> {
         let view = &self.tray.arrangement.grids.get(index)?.view;
         let clip = view.clip()?;
+        let along = view.scroll_direction();
         Some(
             Viewport::points(
-                Vec2::Y * view.offset(),
-                Vec2::Y * view.limit(),
+                along * view.offset(),
+                along * view.limit(),
                 Vec2::new(clip.width, clip.height),
             )
             .directional(),

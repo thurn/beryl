@@ -413,6 +413,14 @@ fn taking_by_type_flags_the_cards_blocked_by_picks() {
     assert!(blocked(&held).is_empty());
     assert!(matches!(click(&mut held, creature), Clicked::Changed));
     assert_eq!(blocked(&held), [other]);
+    assert_eq!(
+        held.view()
+            .marks
+            .iter()
+            .find(|mark| mark.on == card(other))
+            .map(|mark| mark.mark),
+        Some(Mark::Blocked),
+    );
     assert!(matches!(click(&mut held, other), Clicked::Same));
     assert!(matches!(
         click(&mut held, artifact_creature),

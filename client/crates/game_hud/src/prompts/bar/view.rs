@@ -12,7 +12,7 @@ use super::{Message, acting_for, dock_sized, opponent_acts, title};
 use crate::hud::HudIn;
 use crate::hud::phase::{clear_of_shared_piles, phase_box};
 use crate::hud::placement_scene::{Group, PlacementScene, inset, rect};
-use crate::prompts::{bar_buttons, covers_table, holds_up};
+use crate::prompts::{Piles, bar_buttons, covers_table, holds_up};
 use kit_base::data::profiles::{FloatingPrompt, Piece};
 use kit_base::geometry::Rect;
 use kit_base::tokens::{shadow, size, type_style};
@@ -74,6 +74,9 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
         )
     {
         return super::heading::browser(prompt, &asks, input);
+    }
+    if Piles::of(prompt).is_some_and(Piles::is_reveal_pick) {
+        return super::heading::reveal_bar(prompt, &asks, input);
     }
     if let Some(heading) = input.profile.data().hud.heading.filter(|_| {
         (question && !held_up)

@@ -27,7 +27,7 @@ pub use hud::{
 pub use pile::PileGeometry;
 pub use set::{FILES, Orientation, Profiles, Touch};
 pub use slot::SlotName;
-pub use tray::{PutBack, TrayTuning};
+pub use tray::{Fan, PutBack, TrayTuning};
 
 /// The space a feature has for its content.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]

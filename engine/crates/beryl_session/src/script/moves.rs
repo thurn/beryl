@@ -274,8 +274,9 @@ impl Builder<'_> {
     /// Event `i` reveals the card in `slot`
     /// ([CR 701.20a](https://yawgatog.com/resources/magic-rules/#R70120a)): "To reveal a card,
     /// show that card to all players for a brief time." It is held up to be read where it
-    /// lies, named as the seat's view comes to name it. One that goes on to a zone that shows
-    /// its face is not: its flight there shows it. A card the seat's own effect reveals is
+    /// lies, named as the seat's view comes to name it. A library reveal shows the complete
+    /// set in the pile, even if some go to a public zone (`IHPV6yRaFlk` 20:23.0). For other
+    /// reveals a card's flight to a public zone shows its face. A card the seat's own effect reveals is
     /// not held up either: the seat already knows it, and the pile is for what the
     /// opponents are shown.
     pub(super) fn reveal(
@@ -326,7 +327,7 @@ impl Builder<'_> {
                 _ => {}
             }
         }
-        if next.is_some_and(public) {
+        if was.zone != ZoneName::Library && next.is_some_and(public) {
             return;
         }
         let end = self.after.objects.get(&slot).filter(|_| kept);

@@ -52,6 +52,7 @@
     "class level": "stormchasers-talent/gains-levels-two-and-three",
     "eligible": "first-target",
     "selected": "shape-pick",
+    "blocked": "reveal-by-type",
     "suggested": "pay-default",
     "paying": "pay-other",
     "friendly-target": "target-own",

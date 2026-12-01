@@ -389,9 +389,8 @@ impl Client {
         }
         self.features.viewer_playback(Playback::Draw {
             layer: &mut self.layer,
-            window: self.window.size,
+            profile: self.show.table().profile(),
             tuning: self.show.table().data().revealed,
-            card: self.show.table().data().card,
             visible: visible && holds,
         });
     }

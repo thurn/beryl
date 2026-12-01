@@ -1903,6 +1903,10 @@
         "value": 0.42,
         "note": "The opacity of a mana color the player cannot choose."
       },
+      "BROWSER_ACTION_Y": {
+        "value": 0.8,
+        "note": "The vertical position of reveal browser actions as a share of the table height (IHPV6yRaFlk 20:23.0, krskVfn2v5Q 23:46.5)."
+      },
       "TURN_BANNER_COMPACT_SCALE": {
         "value": 0.45,
         "note": "The fraction of desktop size at which `.phone-announce` draws a turn banner."

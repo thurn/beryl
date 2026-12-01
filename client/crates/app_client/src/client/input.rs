@@ -157,7 +157,10 @@ impl PointerScene<'_> {
                 tray_grid(node.id)
                     .and_then(|index| self.table.tray_viewport(index))
                     .is_some_and(|viewport| {
-                        wheel.is_none_or(|(delta, notch)| viewport.takes_wheel(delta, notch))
+                        wheel.is_none_or(|(delta, notch)| {
+                            viewport.takes_wheel(delta, notch)
+                                || (viewport.axes().x > 0.0 && delta.y != 0.0)
+                        })
                     })
             },
         );

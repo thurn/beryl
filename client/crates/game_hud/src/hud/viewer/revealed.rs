@@ -1,22 +1,19 @@
-//! The chrome of the Revealed Cards pile (`table::revealed`), as the web interface's
-//! `RevealedCards` (`ui/src/stage/Revealed.tsx`) draws it: a pill over the pile that says
-//! "Revealed Cards", which opens a viewer of the pile's faces, beside a cross that dismisses the
-//! pile. The pile's faces appear while a script plays, so the pill is a float the client shows
-//! whenever the pile holds a face (`floats::REVEALED`), laid out once ahead of time, and not a
-//! piece of the game screen.
+//! The pill opens the Revealed Cards viewer and its cross dismisses the pile.
+//! The client prepares it once and shows it while a face is visible, as the web's
+//! `RevealedCards` (`ui/src/stage/Revealed.tsx`) does.
 
 use super::Message;
 use crate::inspect::Viewed;
 use beryl_protocol::protocol::ObjectId;
 use glam::Vec2;
 
-use kit_base::data::Card;
-use kit_base::data::presentation::Revealed;
+use game_table::profiles::Profile;
+use kit_base::data::{presentation::Revealed, profiles::SlotName};
 use kit_base::geometry::Rect;
-use kit_base::tokens::{color, size, type_style};
+use kit_base::tokens::{color, size, space, type_style};
 use kit_frame::frame::Role;
 use kit_ui::element::{Align, Element, Shown, row};
-use kit_ui::input::{FaceId, Size};
+use kit_ui::input::FaceId;
 use kit_ui::widgets::{button, icons};
 
 /// What the pile and its viewer are called: Arena's words, as the web's `REVEALED`.
@@ -75,11 +72,10 @@ pub fn pile_button(area: Rect) -> Element {
         .border(([0; 4], 0.0))
 }
 
-/// Where the pill's top left corner stands in a window of `window`'s size, in logical points:
-/// a little left of and above the pile's first face, as `RevealedCards` sets the pill's `left`
-/// and `top` from the pile's space.
+/// The pill sits above the first face and below the log toggle.
 #[must_use]
-pub fn pill_corner(window: Size, tuning: Revealed, card: Card) -> Vec2 {
+pub fn pill_corner(profile: Profile, tuning: Revealed) -> Vec2 {
+    let (window, card) = (profile.window().size, profile.card());
     // The first face's centre, from normalized device coordinates, and its half size.
     let centre = Vec2::new(
         f32::midpoint(tuning.at[0], 1.0) * window.width,
@@ -87,7 +83,11 @@ pub fn pill_corner(window: Size, tuning: Revealed, card: Card) -> Vec2 {
     );
     let height = tuning.height * window.height;
     let half = Vec2::new(height * card.width / card.height, height) / 2.0;
-    centre - half + Vec2::new(tuning.pill_x, tuning.pill_y)
+    let corner = centre - half + Vec2::new(tuning.pill_x, tuning.pill_y);
+    let log_bottom = profile
+        .slot(SlotName::LogToggle)
+        .map_or(0.0, |slot| slot.rect.y + size::ICON_BUTTON + space::S);
+    Vec2::new(corner.x, corner.y.max(log_bottom))
 }
 
 /// The side of the cross's glyph, in whole points: the size the icon atlas holds the cross at,

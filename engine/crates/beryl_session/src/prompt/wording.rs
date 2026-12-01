@@ -101,6 +101,13 @@ const NONE: Wording = Wording {
 /// The filter under "Choose One" on an opponent's hand (`3SEgIYXJgdQ 6:33.0, 8:39.0`).
 pub(super) const CHOOSE_FROM_HAND: &str = "Choose {what}.";
 
+/// A choice from cards revealed to both players, rather than looked at in private
+/// (`FGsR_FGChOU` 37:08.0: "Choose One" over "Put a permanent card into your hand?").
+pub(super) const CHOOSE_FROM_REVEAL: Wording = Wording {
+    subtitle: "Put {what} into your hand?",
+    ..picks("Choose One")
+};
+
 /// The button under a browser that arranges: a scry (`IHPV6yRaFlk 19:58.0`), an order of
 /// triggers (`UrGalw_f35w 56:30.5`), a mulligan's cards (`0VsYGs88NXA 54:21.5`).
 const DONE: &str = "Done";

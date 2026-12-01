@@ -1,7 +1,8 @@
 //! Prompts whose question is written across the middle of the table on the desktop, with their
 //! buttons in the bottom-right dock: hand-pick prompts (`3SEgIYXJgdQ 40:41.5`, `sybcO8S7x6A 26:34.5`,
 //! `nBj2ikeYCtk 17:02.5`, `5UHzpVvUkfI 41:56.5`, `3sEoP_s4DQE 39:01.5`) and table yes/no questions
-//! that hold no cards up (`AhTcvQ-lQQQ 2:04`, `XQi0k3X_Zu0 17:12`, `UrGalw_f35w 57:17.0`).
+//! that hold no cards up (`AhTcvQ-lQQQ 2:04`, `XQi0k3X_Zu0 17:12`, `UrGalw_f35w 57:17.0`). A pick from
+//! cards revealed in a browser puts its heading above the fan and its buttons below it.
 
 use beryl_protocol::PlayerView;
 use beryl_protocol::prompt::{ButtonId, PromptButton, PromptView, Purpose, ShapeBody};
@@ -11,14 +12,17 @@ use glam::{Vec2, Vec3};
 
 use super::view::{Controls, subtitle, turn_action};
 use super::{Message, captioned_dock, dock_sized};
-use crate::hud::HudIn;
+use crate::hud::{HudIn, players::face_centre};
 use crate::prompts::bar_buttons;
 use game_table::profiles::Profile;
 use kit_base::data::profiles::{Heading, SlotName};
 use kit_base::tokens::{color, gradient, shadow, size, space, type_style};
 use kit_text::text::TypeStyle;
-use kit_ui::element::{Align, Anchor, Element, Justify, TextAlign, column, holder, row, text};
+use kit_ui::element::{
+    Align, Anchor, Element, Justify, LayerDepth, TextAlign, column, holder, row, text,
+};
 use kit_ui::layout::{DOCK_BOTTOM, DOCK_RIGHT};
+use kit_ui::widgets::screen::centered_sections;
 use kit_ui::widgets::{button, primary};
 
 /// A desktop browser (surveil or graveyard exile cost) frames its tray with a centered heading
@@ -204,4 +208,34 @@ fn line(
         Vec2::splat(0.5),
     ));
     band
+}
+
+/// The desktop reveal browser puts its heading above the fan and its actions below it
+/// (`krskVfn2v5Q` 23:46.5, `FGsR_FGChOU` 37:08.0).
+pub(super) fn reveal_bar(prompt: &PromptView, asks: &str, input: &HudIn) -> Element {
+    let heading = column()
+        .align_items(Align::Center)
+        .child(text(asks).style(type_style::TITLE).passes(true))
+        .children(subtitle(prompt, type_style::BODY.size));
+    let actions = row()
+        .gap(space::M)
+        .children(bar_buttons(prompt).map(|b| action_button(b, false)));
+    let stops_bottom =
+        face_centre(Side::You, input.profile).y + size::STEP + size::STEP_ROW_GAP / 2.0;
+    let sections = centered_sections(
+        input.window.size,
+        (
+            input.window.safe_area.top + space::L,
+            stops_bottom + space::S,
+        ),
+        heading,
+        actions,
+    );
+    // The prompt inserts its shade into this holder. Leave the shade below the HUD.
+    holder()
+        .name("prompt")
+        .children(sections.map(|mut section| {
+            section.layer_depth = LayerDepth::AboveCards;
+            section
+        }))
 }

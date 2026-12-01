@@ -621,10 +621,7 @@ impl Objects {
         let ineligible = tray.iter().copied().filter(|&slot| {
             (hand || self.graveyards.is_some()) && !self.eligible.contains(&card(slot))
         });
-        let blocked: Vec<_> = self
-            .blocked_by_picks(self.matched_types())
-            .chain(ineligible)
-            .collect();
+        let mut blocked: Vec<_> = self.blocked_by_picks(self.matched_types()).collect();
         view.marks = (self.eligible.iter())
             .filter_map(|&on| {
                 if self
@@ -635,7 +632,10 @@ impl Objects {
                     return None;
                 }
                 if matches!(on, Subject::Object { slot } if blocked.contains(&slot)) {
-                    return None;
+                    return Some(Marked {
+                        on,
+                        mark: Mark::Blocked,
+                    });
                 }
                 let mark = match (self.picked.contains(&on), &self.friendly) {
                     (true, None) => Mark::Selected,
@@ -658,6 +658,7 @@ impl Objects {
         if let Some(piles) = &self.graveyards {
             piles.show(view, self.answers_by_click());
         }
+        blocked.extend(ineligible);
         view.body = ShapeBody::Pick {
             tray: tray.to_vec(),
             least: self.least,
@@ -681,7 +682,12 @@ impl Objects {
         if confirms || self.purpose == Purpose::Sacrifice {
             let label = self.confirm_label(self.picked.len());
             let enabled = confirms && ready;
-            buttons.push(button(ButtonId::Confirm, &label, enabled, enabled));
+            // A distinct-type pick can submit at any count. Arena emphasizes Submit
+            // once the last distinct type is picked (krskVfn2v5Q 23:52.0).
+            let primary = enabled
+                && (self.purpose != Purpose::TakeByType
+                    || self.picked.len() == usize::from(self.most));
+            buttons.push(button(ButtonId::Confirm, &label, enabled, primary));
         }
         if self.declines() && !self.submits_none() {
             let primary = confirms && !ready;

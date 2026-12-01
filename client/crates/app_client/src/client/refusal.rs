@@ -7,6 +7,7 @@
 //! wherever the pointer goes. Nothing here works out what is allowed.
 
 use beryl_protocol::protocol::{DecisionView, ObjectId, Side, Status, ZoneName};
+use beryl_protocol::script::{Mark, Subject};
 use glam::Vec2;
 
 use super::Client;
@@ -32,6 +33,21 @@ impl Client {
     pub(super) fn refuse_click(&mut self, slot: ObjectId) -> bool {
         if self.features.screen != Screen::Game {
             return false;
+        }
+        let blocked_pick = self.features.layer_open
+            && self
+                .features
+                .prompts
+                .answerable_prompt()
+                .is_some_and(|prompt| {
+                    prompt.marks.iter().any(|marked| {
+                        marked.mark == Mark::Blocked && marked.on == Subject::Object { slot }
+                    })
+                });
+        if blocked_pick {
+            self.features
+                .update_table(game_manual::features::table::Change::Refused);
+            return true;
         }
         let Some(decision) = self.open_decision() else {
             return false;

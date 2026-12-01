@@ -1469,6 +1469,12 @@
       ]
     },
     {
+      "name": "reveal-by-type",
+      "board": "reveal-by-type",
+      "until": "first chooseUpTo decision for seat 0",
+      "clicks": ["Trinket Mage", "Tundra"]
+    },
+    {
       "name": "shape-pile",
       "board": "tokens",
       "until": "first priority decision for seat 0",

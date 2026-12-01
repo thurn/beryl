@@ -30,6 +30,7 @@ use kit_scene::browser::{scroll_grid, viewer_columns, viewer_dialog};
 use kit_space::arrange::Grid;
 use kit_ui::element::{Anchor, Element, Shown, TextAlign, column, text};
 use kit_ui::input::{FaceSize, Size};
+use kit_ui::widgets::screen::row_viewer;
 use kit_ui::widgets::{icon_button, icons, primary};
 
 /// The viewer the game screen shows, if one is open (`HudIn::viewing`): the cards of a pile,
@@ -67,9 +68,14 @@ pub(super) fn dialog(
                 .collect();
             (name.to_owned(), boxes)
         }
+        // Done closes the viewer and restores the pile (IHPV6yRaFlk 20:25.5).
         Viewed::Revealed => {
-            let boxes = revealed.iter().map(|face| face_box(face, card)).collect();
-            (REVEALED.to_owned(), boxes)
+            return Some(row_viewer(
+                window,
+                REVEALED,
+                revealed.iter().map(|face| face_box(face, card)),
+                primary("Done").on_press(Message::Close),
+            ));
         }
         Viewed::Row { side, row } => {
             let view = view?;

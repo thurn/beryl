@@ -127,6 +127,9 @@ names! {
         /// The player has picked it in the open prompt. Arena's gold outline
         /// (`SswBO8aOOgc 33:30.5`, `UrGalw_f35w 42:50.0`).
         Selected = "selected",
+        /// The picks rule out this card. Its eligible outline goes away
+        /// (`krskVfn2v5Q` 23:46.5).
+        Blocked = "blocked",
         /// What the offered default would use: the permanents Auto Pay would tap, the blocker
         /// the session would deal lethal damage to next. Not seen in Arena.
         Suggested = "suggested",

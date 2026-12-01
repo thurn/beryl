@@ -30,7 +30,7 @@ use kit_base::data::Card;
 use kit_base::data::profiles::TrayTuning;
 use kit_base::pose::Pose;
 use kit_space::arrange::Grid;
-use kit_space::arrange::screen::{FanShape, ScreenFit, ScreenGroup, ScreenLayout, ScreenView};
+use kit_space::arrange::screen::{ScreenFit, ScreenGroup, ScreenLayout, ScreenView};
 use kit_ui::input::{Rect, Size};
 
 mod put_back;
@@ -112,6 +112,8 @@ pub enum TrayKind {
     Boxes,
     /// A single row or grid of cards the player can pick.
     Pick,
+    /// One scrolling fan of cards, regardless of the number revealed.
+    RevealPick,
     /// One pile in a single centred box (a split whose other pile is closed and empty).
     SingleBox,
     /// Surveilled cards are sorted between a graveyard and a library with a visible card back.
@@ -239,14 +241,13 @@ impl TraySpace {
     }
 }
 
-/// One pile of cards centred in the tray band.
-fn rows(count: usize, space: &TraySpace, band: Rect) -> Laid {
-    let mut laid = Laid::of(Vec::with_capacity(count), Vec::new());
-    laid.grid(space.fit().rows(count, band));
-    laid
-}
-
 impl Laid {
+    fn from_grid(layout: ScreenLayout) -> Self {
+        let mut laid = Self::of(Vec::with_capacity(layout.items.len()), Vec::new());
+        laid.grid(layout);
+        laid
+    }
+
     fn grid(&mut self, layout: ScreenLayout) {
         let start = self.spots.len();
         self.spots
@@ -288,17 +289,10 @@ impl Laid {
 
 /// The dealt order sets the placement and draw order. The result follows pile order.
 fn fan(piles: &[Vec<ObjectId>], order: &[ObjectId], space: &TraySpace, span: (f32, f32)) -> Laid {
-    let mut laid = Laid::of(Vec::with_capacity(order.len()), Vec::new());
-    let shape = space.tuning.fan;
-    laid.grid(space.fit().fan(
-        order.len(),
-        space.region(span),
-        FanShape {
-            step: shape.step,
-            drop: shape.drop,
-            turn: shape.turn,
-        },
-    ));
+    let layout = space
+        .fit()
+        .fan(order.len(), space.region(span), space.tuning.fan.into());
+    let mut laid = Laid::from_grid(layout);
     laid.spots = in_order(piles, order, |index| laid.spots[index]);
     laid
 }
@@ -333,7 +327,7 @@ fn laid_piles(
     boxed_single: bool,
 ) -> Laid {
     if counts.len() == 1 && !boxed_single {
-        return rows(counts[0], space, space.region(span));
+        return Laid::from_grid(space.fit().rows(counts[0], space.region(span)));
     }
     let total = counts.iter().sum();
     let groups: Vec<_> = counts
@@ -431,10 +425,10 @@ fn laid_out(held: &Held, mut space: TraySpace, size: Size) -> Laid {
             let band = space.pick.filter(|band| {
                 cards.len() <= Grid::fitting_columns(band.width, space.most, space.gap)
             });
-            rows(
-                cards.len(),
-                space,
-                band.unwrap_or_else(|| space.region(span)),
+            Laid::from_grid(
+                space
+                    .fit()
+                    .rows(cards.len(), band.unwrap_or_else(|| space.region(span))),
             )
         }
         (TrayKind::PutBack, [_, _]) => put_back(held, space, span),
@@ -442,6 +436,11 @@ fn laid_out(held: &Held, mut space: TraySpace, size: Size) -> Laid {
             surveil(graveyard.len(), library.len(), space, span)
         }
         (TrayKind::Fan { order }, _) => fan(&held.piles, order, space, span),
+        (TrayKind::RevealPick, [cards]) => Laid::from_grid(space.fit().scrolling_fan(
+            cards.len(),
+            space.region(span),
+            space.tuning.fan.into(),
+        )),
         (kind, _) => {
             let counts: Vec<usize> = held.piles.iter().map(Vec::len).collect();
             let boxed = *kind == TrayKind::SingleBox;
