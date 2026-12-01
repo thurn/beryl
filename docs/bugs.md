@@ -19,7 +19,8 @@ fixed in the same session. Newest first.
 - **Players could not activate an ability by discarding a chosen hand card or
   exiling cards from their graveyard.** The card table rejected both costs on
   abilities even though the shared payment steps could choose and move the
-  cards. The table now admits both costs. Rules tests check which cards can pay
+  cards. The table now validates costs shared by spells and abilities through
+  the same match in `payable::supports`. Rules tests check which cards can pay
   and where they go. The session test cancels an activation while its payment is
   pending and checks that the cards and replay return to the original priority.
 

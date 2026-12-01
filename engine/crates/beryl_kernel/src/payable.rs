@@ -34,28 +34,18 @@ pub enum Unpayable {
     Modes,
 }
 
-/// Whether the engine pays this part of an activation cost: something done to the ability's
-/// source, a loyalty cost, a payment of life or counters, tapping chosen permanents, or
-/// discarding or exiling a counted selection of cards.
-pub fn pays_for_ability(part: &CostPart) -> bool {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CostContext {
+    Spell,
+    Activation,
+}
+
+/// Which printed cost parts the shared casting and activation steps can pay. Mana
+/// abilities paid by their own paths are checked separately.
+fn supports(part: &CostPart, context: CostContext) -> bool {
     match *part {
-        CostPart::This(
-            CostAction::Tap
-            | CostAction::Sacrifice
-            | CostAction::Discard
-            | CostAction::RemoveCounter(_),
-        )
-        | CostPart::Loyalty(_)
-        | CostPart::Life(_)
+        CostPart::Life(_)
         | CostPart::PayCounters(..)
-        | CostPart::Chosen(
-            CostAction::Tap,
-            Chosen {
-                zone: Zone::Battlefield,
-                measure: Measure::TotalPower(_) | Measure::ForGeneric(_),
-                ..
-            },
-        )
         | CostPart::Chosen(
             CostAction::Discard,
             Chosen {
@@ -72,41 +62,41 @@ pub fn pays_for_ability(part: &CostPart) -> bool {
                 ..
             },
         ) => true,
-        CostPart::This(_) | CostPart::Chosen(..) | CostPart::OneOf(_) | CostPart::DiscardHand => {
-            false
-        }
-    }
-}
-
-/// Whether the engine pays this part of a spell's cost: sacrificing or returning permanents,
-/// discarding or exiling cards, or paying life.
-pub fn pays_for_spell(part: &CostPart) -> bool {
-    matches!(
-        *part,
+        CostPart::This(
+            CostAction::Tap
+            | CostAction::Sacrifice
+            | CostAction::Discard
+            | CostAction::RemoveCounter(_),
+        )
+        | CostPart::Loyalty(_)
+        | CostPart::Chosen(
+            CostAction::Tap,
+            Chosen {
+                zone: Zone::Battlefield,
+                measure: Measure::TotalPower(_) | Measure::ForGeneric(_),
+                ..
+            },
+        ) => context == CostContext::Activation,
         CostPart::Chosen(
             CostAction::Exile,
             Chosen {
-                zone: Zone::Hand | Zone::Graveyard,
+                zone: Zone::Hand,
                 measure: Measure::Count(_),
                 ..
-            }
-        ) | CostPart::Chosen(
+            },
+        )
+        | CostPart::Chosen(
             CostAction::Sacrifice | CostAction::ReturnToHand,
             Chosen {
                 zone: Zone::Battlefield,
                 measure: Measure::Count(_),
                 ..
-            }
-        ) | CostPart::Chosen(
-            CostAction::Discard,
-            Chosen {
-                zone: Zone::Hand,
-                measure: Measure::Count(_),
-                ..
-            }
-        ) | CostPart::Life(_)
-            | CostPart::PayCounters(..)
-    )
+            },
+        ) => context == CostContext::Spell,
+        CostPart::This(_) | CostPart::Chosen(..) | CostPart::OneOf(_) | CostPart::DiscardHand => {
+            false
+        }
+    }
 }
 
 /// Whether the engine pays the cost of this ability. A mana ability is paid by the mana
@@ -132,7 +122,12 @@ fn ability(a: &Ability) -> Result<(), Unpayable> {
     {
         return Err(Unpayable::ManaAbility);
     }
-    if let Some(part) = a.cost().parts().iter().find(|part| !pays_for_ability(part)) {
+    if let Some(part) = a
+        .cost()
+        .parts()
+        .iter()
+        .find(|part| !supports(part, CostContext::Activation))
+    {
         return Err(Unpayable::Part(*part));
     }
     // At most one part is paid rather than generic mana: the casting steps keep one count.
@@ -183,7 +178,7 @@ pub(crate) fn check(def: &CardDef) -> Result<(), Unpayable> {
             .additional_cost
             .iter()
             .chain(options)
-            .find(|part| !pays_for_spell(part))
+            .find(|part| !supports(part, CostContext::Spell))
         {
             return Err(Unpayable::Part(*part));
         }
@@ -626,25 +621,23 @@ mod tests {
     /// Spells and abilities share some cost parts and each supports some of its own.
     #[test]
     fn a_spell_and_an_ability_each_pay_their_own_parts() {
+        let spell = |part: &CostPart| supports(part, CostContext::Spell);
+        let activation = |part: &CostPart| supports(part, CostContext::Activation);
         let exile = CostPart::exile(1, Zone::Hand, Filter::Any);
-        assert!(pays_for_spell(&exile) && !pays_for_ability(&exile));
+        assert!(spell(&exile) && !activation(&exile));
         for part in [CostPart::TAP, CostPart::crew(2), CostPart::Loyalty(1)] {
-            assert!(pays_for_ability(&part) && !pays_for_spell(&part));
+            assert!(activation(&part) && !spell(&part));
         }
         for part in [
             CostPart::Life(1),
             CostPart::discard(Filter::Any),
             CostPart::exile(3, Zone::Graveyard, Filter::Any),
         ] {
-            assert!(pays_for_ability(&part) && pays_for_spell(&part));
+            assert!(activation(&part) && spell(&part));
         }
-        // Only its source is exiled or revealed by no code, and only cards are exiled.
-        assert!(!pays_for_ability(&CostPart::This(CostAction::Exile)));
-        assert!(!pays_for_spell(&CostPart::exile(
-            1,
-            Zone::Battlefield,
-            Filter::Any
-        )));
+        // These steps can exile cards from a player's hand or graveyard.
+        assert!(!activation(&CostPart::This(CostAction::Exile)));
+        assert!(!spell(&CostPart::exile(1, Zone::Battlefield, Filter::Any)));
     }
 
     #[test]
