@@ -205,6 +205,7 @@ impl CheckRun {
             wall_s,
             listings,
             listings_kept,
+            authoritative_listings,
             records,
             stages,
             slow_steps,
@@ -230,6 +231,12 @@ impl CheckRun {
         self.wall_s += wall_s;
         self.listings.extend(listings);
         self.listings_kept += listings_kept;
+        for (family, listed) in authoritative_listings {
+            self.authoritative_listings
+                .entry(family)
+                .or_default()
+                .extend(listed);
+        }
         self.records.extend(records);
         self.stages.extend(stages);
         self.slow_steps.extend(slow_steps);

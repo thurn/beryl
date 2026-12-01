@@ -341,6 +341,10 @@ pub struct Landed {
     /// landing's gate ran and passed. The hub switches each back on as the ticket closes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub switch_on: Vec<CheckName>,
+    /// The landing ticket's own regression checks that the landing explicitly retired after a
+    /// successful authoritative listing at the candidate confirmed their deletion.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub retire: Vec<CheckName>,
 }
 
 // `ResultCost` lives in a file of its own, with its tests, to keep this one short.
@@ -404,6 +408,10 @@ pub struct TipVerified {
     /// daemons sent only the tip's state.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub regression_passes: Option<Vec<ResultKey>>,
+    /// Open regression checks positively confirmed absent by a successful authoritative listing
+    /// at this tip.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regression_absences: Option<Vec<CheckName>>,
     /// Present on a failed round from a daemon that records which checks failed at this tip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<TipFailure>,

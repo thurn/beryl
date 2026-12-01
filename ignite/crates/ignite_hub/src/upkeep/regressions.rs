@@ -53,10 +53,12 @@ use crate::routes::dispatch::set_columns;
 pub(crate) mod landing;
 mod moving;
 mod resolution;
+mod retiring;
 pub(crate) mod searcher;
 mod streaks;
 pub use moving::{Moved, move_check};
 pub use resolution::{passing, settle};
+pub use retiring::{Retired, retire_check};
 pub use streaks::file_streaks;
 
 /// Settle regressions after verification or a check switch. The evidence has already
@@ -113,20 +115,31 @@ fn file_report(
 ) -> Result<(String, Outcome)> {
     let mut tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let check = report.check.as_str();
-    let existing: Option<String> = tx
+    let existing: Option<(String, String)> = tx
         .query_row(
-            "SELECT ticket FROM regressions WHERE check_name = ?1",
+            "SELECT ticket, state FROM regressions WHERE check_name = ?1",
             params![check],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()?;
     let closed = match &existing {
         None => None,
-        Some(ticket) => {
+        Some((ticket, state)) => {
             let Some(loaded) = tickets::load(&tx, ticket)? else {
                 return Ok((ticket.clone(), Outcome::Unchanged));
             };
             if loaded.status != Status::Closed {
+                if state == tips::RETIRED {
+                    tips::regression(&tx, report, ticket)?;
+                    let ops = added(&tx, ticket, author, report, now)?;
+                    let write_at = loaded.claimed_at.map_or(now, |claimed| now.max(claimed));
+                    apply(&mut tx, author, check, ops, write_at)?;
+                    if let Some(queued) = queued {
+                        landing::queue(&tx, ticket, author.machine, queued, now)?;
+                    }
+                    tx.commit()?;
+                    return Ok((ticket.clone(), Outcome::Reopened));
+                }
                 let outcome = update_open(&mut tx, &loaded, author, report, now)?;
                 tx.commit()?;
                 return Ok((ticket.clone(), outcome));
@@ -174,8 +187,12 @@ fn file_report(
             params![check, ticket],
         )?;
     }
-    if existing.is_some() && outcome != Outcome::Created {
-        // The store reopens only a regression marked fixed, with the new commits.
+    if existing
+        .as_ref()
+        .is_some_and(|(_, state)| state != tips::RETIRED)
+        && outcome != Outcome::Created
+    {
+        // The store reopens only a settled regression, with the new commits.
         tips::regression_fixed(&tx, check)?;
     }
     tips::regression(&tx, report, &ticket)?;
@@ -437,13 +454,15 @@ pub fn mark_fixed(conn: &Connection) -> Result<Vec<String>> {
     let mut select = conn.prepare(
         "SELECT r.check_name FROM regressions r
          JOIN tickets t ON t.id = r.ticket
-         WHERE r.state != ?1 AND t.status = 'closed' AND EXISTS (
+         WHERE r.state IN (?1, ?2) AND t.status = 'closed' AND EXISTS (
            SELECT 1 FROM results p
            WHERE p.check_name = r.check_name AND p.outcome = 'pass' AND p.at >= t.closed_at)
          ORDER BY r.check_name",
     )?;
     let fixed = select
-        .query_map(params![tips::FIXED], |row| row.get::<_, String>(0))?
+        .query_map(params![tips::OPEN, tips::REOPENED], |row| {
+            row.get::<_, String>(0)
+        })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     for check in &fixed {
         tips::regression_fixed(conn, check)?;

@@ -36,6 +36,7 @@ pub mod rejected;
 pub mod releases;
 pub mod renumber;
 pub mod results;
+pub mod retirements;
 mod routing_migrations;
 pub mod rows;
 pub mod schedules;
@@ -361,6 +362,11 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 60,
         sql: include_str!("tip_round_sleep.sql"),
+        code: None,
+    },
+    Migration {
+        version: 61,
+        sql: include_str!("check_retirements.sql"),
         code: None,
     },
 ];

@@ -186,6 +186,9 @@ pub fn execute(hub: &Hub, command: &TicketCommand) -> Result<Reply> {
         TicketCommand::Regression {
             command: RegressionCommand::Move { check, ticket },
         } => regression::move_check(hub, check, ticket),
+        TicketCommand::Regression {
+            command: RegressionCommand::Retire { check, note },
+        } => regression::retire_check(hub, check, note),
         TicketCommand::Batch { file } => write(hub, "batch applied to", build::batch_file(file)?),
         TicketCommand::Wait {
             id,

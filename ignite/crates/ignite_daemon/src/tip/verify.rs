@@ -14,8 +14,8 @@ use super::families::{RunPhase, observe_failed_verdicts};
 use super::round::{master_reached, require_running};
 use super::state::FailedTip;
 use super::{
-    Listed, ListingPhase, TipCheck, TipOutcome, TipRun, TipSet, TipVerifier, ancestor, candidate,
-    covered, green, meter, names_of, settle_runs, split, verdict,
+    ListingPhase, TipCheck, TipOutcome, TipRun, TipSet, TipVerifier, ancestor, candidate, covered,
+    green, meter, names_of, settle_runs, split, verdict,
 };
 use crate::server::Context;
 
@@ -64,7 +64,8 @@ impl TipVerifier {
         if last == *tip && !scope.catch_up_only() {
             // `master` already holds the tip: another machine verified it, or someone pushed it
             // by hand. The hub records it, so that it and older tips stop showing as waiting.
-            let outcome = self.record_verified(ctx, tip, Vec::new(), failed_descendant)?;
+            let outcome =
+                self.record_verified(ctx, tip, Vec::new(), Vec::new(), failed_descendant)?;
             if let Some(descendant) = failed_descendant {
                 self.finish_fallback(ctx, tip, descendant, None)?;
             }
@@ -195,6 +196,7 @@ impl TipVerifier {
             .filter(|check| covered_by.contains_key(&check.family))
             .map(|check| check.check.clone())
             .collect();
+        let authoritative_listings = listing.authoritative_listings;
         let Required {
             checks,
             cached,
@@ -511,6 +513,7 @@ impl TipVerifier {
                         state: TipState::Failed,
                         regression_passes: (failed_descendant.is_none() && !passed.is_empty())
                             .then_some(passed),
+                        regression_absences: None,
                         failed_descendant: failed_descendant.cloned(),
                         failure: Some(TipFailure {
                             checks: keys.clone(),
@@ -677,10 +680,28 @@ impl TipVerifier {
             })
             .map(|check| check.key.clone())
             .collect();
+        let regression_absences = super::promotion::regression_absences(
+            &regressions,
+            &unlisted,
+            &explicit_deferred_families,
+            &authoritative_listings,
+        );
         let outcome = if last == tip {
-            self.record_verified(ctx, tip, regression_passes, failed_descendant)?
+            self.record_verified(
+                ctx,
+                tip,
+                regression_passes,
+                regression_absences,
+                failed_descendant,
+            )?
         } else {
-            self.move_master(ctx, tip, regression_passes, failed_descendant)?
+            self.move_master(
+                ctx,
+                tip,
+                regression_passes,
+                regression_absences,
+                failed_descendant,
+            )?
         };
         if outcome != TipOutcome::Verified {
             return Ok(outcome);
@@ -700,21 +721,6 @@ impl TipVerifier {
         } else {
             TipOutcome::VerifiedWithDeferrals { checks: deferred }
         })
-    }
-
-    fn record_listing(&mut self, listing: &TipSet) {
-        self.listed.extend(
-            listing
-                .checks
-                .iter()
-                .chain(&listing.off)
-                .filter(|check| check.runnable)
-                .map(|check| Listed {
-                    family: check.family.clone(),
-                    check: check.check.clone(),
-                    portable: check.key.platform.is_none(),
-                }),
-        );
     }
 
     fn plan_runs<'a>(

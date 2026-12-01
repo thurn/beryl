@@ -25,6 +25,7 @@ fn a_check_failing_at_each_replaced_candidate_is_reported_within_two_rounds() {
             machine: ctx.machine.clone(),
             state: TipState::Verified,
             regression_passes: Some(Vec::new()),
+            regression_absences: None,
             failure: None,
             failed_descendant: None,
         })

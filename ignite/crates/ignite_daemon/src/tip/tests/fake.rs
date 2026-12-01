@@ -197,7 +197,7 @@ impl FakeWork {
                 .chain(off)
                 .any(|check| check.is_build() && check.family == family)
         };
-        let unlisted = self
+        let unlisted: Vec<crate::tip::Unlisted> = self
             .unlisted
             .lock()
             .unwrap()
@@ -212,11 +212,27 @@ impl FakeWork {
             })
             .cloned()
             .collect();
+        let checks: Vec<TipCheck> = listed.into_iter().filter(matches).collect();
+        let off: Vec<TipCheck> = off.iter().filter(|check| matches(check)).cloned().collect();
+        let mut authoritative_listings: BTreeMap<String, std::collections::BTreeSet<CheckName>> =
+            BTreeMap::new();
+        for check in checks.iter().chain(&off) {
+            if !unlisted
+                .iter()
+                .any(|u: &crate::tip::Unlisted| u.family == check.family)
+            {
+                authoritative_listings
+                    .entry(check.family.clone())
+                    .or_default()
+                    .insert(check.check.clone());
+            }
+        }
         TipSet {
             defer_platforms: self.defer_platforms.lock().unwrap().clone(),
-            off: off.iter().filter(|check| matches(check)).cloned().collect(),
+            off,
             unlisted,
-            checks: listed.into_iter().filter(matches).collect(),
+            checks,
+            authoritative_listings,
         }
     }
 }

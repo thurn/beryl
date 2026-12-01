@@ -161,12 +161,12 @@ pub(crate) fn next(
     let mut statement = conn.prepare(
         "SELECT r.check_name, r.ticket, r.landing_attribution FROM regressions r
          JOIN tickets t ON t.id = r.ticket
-         WHERE t.status != 'closed' AND r.state != ?1
+         WHERE t.status != 'closed' AND r.state IN (?1, ?2)
            AND r.landing_attribution IS NOT NULL
          ORDER BY r.check_name",
     )?;
     let rows = statement
-        .query_map(params![tips::FIXED], |row| {
+        .query_map(params![tips::OPEN, tips::REOPENED], |row| {
             Ok((row.get(0)?, row.get(1)?, row.get(2)?))
         })?
         .collect::<std::result::Result<Vec<(String, String, String)>, _>>()?;
@@ -222,9 +222,9 @@ pub(crate) fn finish(
     let pending: Option<String> = tx
         .query_row(
             "SELECT r.landing_attribution FROM regressions r JOIN tickets t ON t.id = r.ticket
-             WHERE r.check_name = ?1 AND r.ticket = ?2 AND r.state != ?3
+             WHERE r.check_name = ?1 AND r.ticket = ?2 AND r.state IN (?3, ?4)
                AND t.status != 'closed' AND r.landing_attribution IS NOT NULL",
-            params![check, id, tips::FIXED],
+            params![check, id, tips::OPEN, tips::REOPENED],
             |row| row.get(0),
         )
         .optional()?;

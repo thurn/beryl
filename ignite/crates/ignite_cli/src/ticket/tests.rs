@@ -523,3 +523,43 @@ fn a_grouped_check_moves_to_another_ticket_and_a_close_names_the_checks_left() {
         moved_on.text
     );
 }
+
+#[test]
+fn a_deleted_check_retires_after_verified_tip_absence_and_close_stays_clean() {
+    let hub = Fixture::new("regression-retire");
+    let id = |reply: Value| reply["results"][0]["id"].as_str().unwrap().to_owned();
+    let ticket = id(hub.json("create Regression"));
+    let conn = hub::open(&hub.dir.join("hub.sqlite")).unwrap();
+    conn.execute(
+        "INSERT INTO regressions (check_name, ticket, first_bad, last_good, state, platform,
+                                  culprit_ticket, failure_output)
+         VALUES ('ui:deleted', ?1, 'bbbb', 'aaaa', 'open', '', NULL, '')",
+        [ticket.as_str()],
+    )
+    .unwrap();
+
+    let blocked = hub.run("regression retire ui:deleted -m deleted");
+    assert_eq!(blocked.exit, Exit::Conflict, "{}", blocked.text);
+
+    conn.execute(
+        "INSERT INTO tips (commit_sha, seen, verified, state, regression_passes, regression_absences)
+         VALUES ('cccc', '2026-11-02T00:00:00.000Z', '2026-11-02T00:05:00.000Z', 'verified', '[]', '[\"ui:deleted\"]')",
+        [],
+    )
+    .unwrap();
+
+    let retired = hub.run("regression retire ui:deleted -m deleted");
+    assert_eq!(retired.exit, Exit::Success, "{}", retired.text);
+    assert_eq!(
+        retired.text,
+        format!("retired ui:deleted on {ticket} at verified tip cccc")
+    );
+
+    let closed = hub.run(&format!("close {ticket} --reason retired"));
+    assert_eq!(closed.exit, Exit::Success, "{}", closed.text);
+    assert!(
+        !closed.text.contains("still holds checks"),
+        "{}",
+        closed.text
+    );
+}

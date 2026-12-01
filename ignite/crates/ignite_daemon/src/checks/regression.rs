@@ -324,56 +324,74 @@ impl Checks {
                     continue;
                 }
             };
-            let keys_for: Vec<Option<Os>> = if family.platforms.is_any() {
-                vec![None]
+            if prepared.broken.is_empty() {
+                set.authoritative_listings
+                    .entry(prepared.family.clone())
+                    .or_default()
+                    .extend(prepared.keyed.iter().map(|k| k.listed.check.clone()));
+            }
+            add_keyed_checks(self, family, &prepared, &states, runs_here, platforms, set);
+        }
+    }
+}
+
+fn add_keyed_checks(
+    checks: &Checks,
+    family: &Family,
+    prepared: &Prepared,
+    states: &HashMap<CheckName, CheckState>,
+    runs_here: bool,
+    platforms: Vec<Os>,
+    set: &mut TipSet,
+) {
+    let keys_for: Vec<Option<Os>> = if family.platforms.is_any() {
+        vec![None]
+    } else {
+        platforms.into_iter().map(Some).collect()
+    };
+    for keyed in &prepared.keyed {
+        let state = states
+            .get(&keyed.listed.check)
+            .copied()
+            .unwrap_or(CheckState::On);
+        // A check switched off is not needed, but the one this machine would run is
+        // kept apart: tip verification cuts its batches over it too.
+        let off = state == CheckState::Off;
+        let inputs: Vec<String> = keyed.inputs.iter().map(|(p, _)| p.clone()).collect();
+        for &platform in &keys_for {
+            let runnable = runs_here && platform.is_none_or(|os| os == checks.settings.os);
+            let key = if platform == keyed.key.platform {
+                keyed.key.clone()
             } else {
-                platforms.into_iter().map(Some).collect()
-            };
-            for keyed in prepared.keyed {
-                let state = states
-                    .get(&keyed.listed.check)
-                    .copied()
-                    .unwrap_or(CheckState::On);
-                // A check switched off is not needed, but the one this machine would run is
-                // kept apart: tip verification cuts its batches over it too.
-                let off = state == CheckState::Off;
-                let inputs: Vec<String> = keyed.inputs.iter().map(|(p, _)| p.clone()).collect();
-                for &platform in &keys_for {
-                    let runnable = runs_here && platform.is_none_or(|os| os == self.settings.os);
-                    let key = if platform == keyed.key.platform {
-                        keyed.key.clone()
-                    } else {
-                        ResultKey {
-                            check: keyed.listed.check.clone(),
-                            hash: self.hash_for(
-                                family,
-                                &keyed.inputs,
-                                keyed.listed.digest.as_deref(),
-                                platform,
-                            ),
-                            platform,
-                        }
-                    };
-                    let check = TipCheck {
-                        check: keyed.listed.check.clone(),
-                        family: prepared.family.clone(),
-                        key,
-                        inputs: inputs.clone(),
-                        runnable,
-                        reuse: state == CheckState::On,
-                        machine_relative: family.machine_relative,
-                        kind: if family.builds {
-                            TipCheckKind::Build
-                        } else {
-                            TipCheckKind::Other
-                        },
-                    };
-                    match (off, runnable) {
-                        (false, _) => set.checks.push(check),
-                        (true, true) => set.off.push(check),
-                        (true, false) => {}
-                    }
+                ResultKey {
+                    check: keyed.listed.check.clone(),
+                    hash: checks.hash_for(
+                        family,
+                        &keyed.inputs,
+                        keyed.listed.digest.as_deref(),
+                        platform,
+                    ),
+                    platform,
                 }
+            };
+            let check = TipCheck {
+                check: keyed.listed.check.clone(),
+                family: prepared.family.clone(),
+                key,
+                inputs: inputs.clone(),
+                runnable,
+                reuse: state == CheckState::On,
+                machine_relative: family.machine_relative,
+                kind: if family.builds {
+                    TipCheckKind::Build
+                } else {
+                    TipCheckKind::Other
+                },
+            };
+            match (off, runnable) {
+                (false, _) => set.checks.push(check),
+                (true, true) => set.off.push(check),
+                (true, false) => {}
             }
         }
     }

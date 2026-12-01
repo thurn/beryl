@@ -36,6 +36,7 @@ fn failed(conn: &Connection, commit: &str, checks: &[&str], clock: &FakeClock) {
             machine: MachineId::new("m-1").unwrap(),
             state: TipState::Failed,
             regression_passes: None,
+            regression_absences: None,
             failed_descendant: None,
             failure: Some(TipFailure {
                 checks: checks
@@ -323,6 +324,7 @@ fn a_check_that_passes_on_a_newer_failed_tip_clears_its_hold() {
                 hash: InputHash::new("b".repeat(64)).unwrap(),
                 platform: None,
             }]),
+            regression_absences: None,
             failed_descendant: None,
             failure: Some(TipFailure {
                 checks: vec![ResultKey {

@@ -25,10 +25,12 @@ pub use super::tip_candidate::{
 /// How long a claim holds its batch.
 pub const CLAIM_SECONDS: f64 = 900.0;
 
-/// A regression's states: `open` when filed, `fixed` once the check passes at a later tip, and
-/// `reopened` when it fails again after that.
+/// A regression's states: `open` when filed, `fixed` once the check passes at a later tip,
+/// `retired` once an explicit audited retirement settles a deleted check, and `reopened` when it
+/// fails again after that.
 pub const OPEN: &str = "open";
 pub const FIXED: &str = "fixed";
+pub const RETIRED: &str = "retired";
 pub const REOPENED: &str = "reopened";
 
 fn tip_state_text(state: TipState) -> &'static str {
@@ -246,6 +248,16 @@ pub fn verified(conn: &Connection, verified: &TipVerified, now: Timestamp) -> Re
             .transpose()
             .map_err(|error| StoreError::Invalid(error.to_string()))?
     };
+    let absences = if failed_descendant.is_some() {
+        (verified.state == TipState::Verified).then(|| "[]".to_owned())
+    } else {
+        verified
+            .regression_absences
+            .as_ref()
+            .map(serde_json::to_string)
+            .transpose()
+            .map_err(|error| StoreError::Invalid(error.to_string()))?
+    };
     let failure = verified
         .failure
         .as_ref()
@@ -263,6 +275,15 @@ pub fn verified(conn: &Connection, verified: &TipVerified, now: Timestamp) -> Re
              UNION SELECT value FROM json_each(?5)
            ))
          END,
+         regression_absences = CASE
+           WHEN ?2 NOT IN ('verified', 'failed') THEN NULL
+           WHEN ?7 IS NULL THEN regression_absences
+           WHEN ?7 = '[]' AND state = 'verified' AND regression_absences IS NULL THEN NULL
+           ELSE (SELECT json_group_array(value) FROM (
+             SELECT value FROM json_each(regression_absences)
+             UNION SELECT value FROM json_each(?7)
+           ))
+         END,
          failure = CASE WHEN ?2 = 'failed' THEN coalesce(?6, failure) ELSE failure END,
          observed_failures = CASE WHEN ?2 != 'verified' THEN observed_failures END
          WHERE commit_sha = ?1 AND (state != 'verified' OR ?2 = 'verified')",
@@ -273,6 +294,7 @@ pub fn verified(conn: &Connection, verified: &TipVerified, now: Timestamp) -> Re
             now.to_string(),
             passes,
             failure,
+            absences,
         ],
     )?;
     if finished && updated != 0 && failed_descendant.is_none() {
@@ -315,7 +337,7 @@ pub fn regression(conn: &Connection, report: &RegressionReport, ticket: &str) ->
                 ],
             )?;
         }
-        Some(FIXED) => {
+        Some(FIXED | RETIRED) => {
             conn.execute(
                 "UPDATE regressions SET state = ?2, first_bad = ?3, last_good = ?4, platform = ?5,
                     culprit_ticket = ?6, failure_output = ?7, landing_attribution = NULL
@@ -351,32 +373,47 @@ pub fn regression_fixed(conn: &Connection, check: &str) -> Result<()> {
     Ok(())
 }
 
-/// Each check whose regression is not fixed, with its ticket and whether the check is switched
-/// off, for the tickets that are not closed, as [`open_regressions`] lists them.
+/// Marks a check's regression retired, after an explicit audited retirement backed by a
+/// successful authoritative listing confirming the check was deleted.
+pub fn regression_retired(conn: &Connection, check: &str) -> Result<()> {
+    conn.execute(
+        "UPDATE regressions SET state = ?2, landing_attribution = NULL
+         WHERE check_name = ?1 AND state != ?2",
+        params![check, RETIRED],
+    )?;
+    Ok(())
+}
+
+/// Each check whose regression is active (neither fixed nor retired), with its ticket and whether
+/// the check is switched off, for the tickets that are not closed, as [`open_regressions`] lists
+/// them.
 pub fn open_regression_states(conn: &Connection) -> Result<Vec<(String, String, bool)>> {
     let mut statement = conn.prepare(
         "SELECT r.check_name, r.ticket, coalesce(c.state = 'off', false)
          FROM regressions r JOIN tickets t ON t.id = r.ticket
          LEFT JOIN checks c ON c.name = r.check_name
-         WHERE t.status != 'closed' AND r.state != ?1 ORDER BY r.check_name",
+         WHERE t.status != 'closed' AND r.state IN (?1, ?2) ORDER BY r.check_name",
     )?;
     let rows = statement
-        .query_map(params![FIXED], |row| {
+        .query_map(params![OPEN, REOPENED], |row| {
             Ok((row.get(0)?, row.get(1)?, row.get(2)?))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(rows)
 }
 
-/// Each check whose regression is not fixed, with its ticket, for the tickets that are not
-/// closed. A check the hub added to another check's ticket is listed with that ticket.
+/// Each check whose regression is active (neither fixed nor retired), with its ticket, for the
+/// tickets that are not closed. A check the hub added to another check's ticket is listed with
+/// that ticket.
 pub fn open_regressions(conn: &Connection) -> Result<Vec<(String, String)>> {
     let mut statement = conn.prepare(
         "SELECT r.check_name, r.ticket FROM regressions r JOIN tickets t ON t.id = r.ticket
-         WHERE t.status != 'closed' AND r.state != ?1 ORDER BY r.check_name",
+         WHERE t.status != 'closed' AND r.state IN (?1, ?2) ORDER BY r.check_name",
     )?;
     let rows = statement
-        .query_map(params![FIXED], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .query_map(params![OPEN, REOPENED], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(rows)
 }
@@ -623,6 +660,7 @@ mod tests {
             machine: MachineId::new("m-1").unwrap(),
             state: TipState::Verified,
             regression_passes: None,
+            regression_absences: None,
             failed_descendant: None,
             failure: None,
         };
@@ -649,6 +687,7 @@ mod tests {
             machine: MachineId::new("m-1").unwrap(),
             state: TipState::Failed,
             regression_passes: None,
+            regression_absences: None,
             failure: None,
             failed_descendant: None,
         };
@@ -660,6 +699,7 @@ mod tests {
                 commit: Commit::new("aaaa").unwrap(),
                 state: TipState::Verified,
                 regression_passes: Some(Vec::new()),
+                regression_absences: None,
                 failed_descendant: Some(failed.commit.clone()),
                 ..failed
             },
@@ -698,6 +738,7 @@ mod tests {
             machine: MachineId::new("m-1").unwrap(),
             state: TipState::Verified,
             regression_passes: None,
+            regression_absences: None,
             failed_descendant: None,
             failure: None,
         };

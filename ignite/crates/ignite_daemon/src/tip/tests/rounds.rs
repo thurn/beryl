@@ -612,6 +612,7 @@ fn a_settled_failure_retries_the_same_tip_once_all_exact_keys_pass() {
             machine: peer.machine.clone(),
             state: TipState::Failed,
             regression_passes: None,
+            regression_absences: None,
             failed_descendant: None,
             failure: Some(TipFailure {
                 checks: vec![first.key.clone()],

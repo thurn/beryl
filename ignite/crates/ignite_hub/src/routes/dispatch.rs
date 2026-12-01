@@ -57,7 +57,7 @@ mod releasing;
 
 #[path = "dispatch_closing.rs"]
 mod closing;
-use closing::{closing, repeat, settle, switch_on_fixed};
+use closing::{closing, repeat, retire_deleted, settle, switch_on_fixed};
 use releasing::free_worker;
 
 pub use queue::{named_files, resolve_named_file, view};
@@ -464,6 +464,7 @@ fn landed(conn: &mut Connection, landed: &Landed, now: Timestamp, test_paths: &[
         commit: landed.work.commits.last().cloned(),
         prior_commits,
     };
+    retire_deleted(&mut tx, landed, now)?;
     switch_on_fixed(&tx, landed, now)?;
     settle(&mut tx, landed, now, &fix)?;
     free_worker(

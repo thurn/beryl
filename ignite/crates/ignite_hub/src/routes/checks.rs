@@ -26,9 +26,9 @@ use ignite_core::protocol::Outcome;
 use ignite_core::protocol::hub::{
     AuditReport, ExplorationFind, FlakyReport, IncompleteReport, JusticiarCleared, JusticiarReport,
     LandingsReply, LandingsRequest, LookupReply, LookupRequest, MetricsImport, NewResult,
-    OpenRegression, OpenRegressions, RecordBatch, RegressionMove, RegressionMoved, ReportFiled,
-    RevertFiled, Reverted, StoreRequest, TipCheckFailures, TipClaim, TipVerified, TipWaiting,
-    TipWaitingFiled,
+    OpenRegression, OpenRegressions, RecordBatch, RegressionMove, RegressionMoved,
+    RegressionRetire, RegressionRetired, ReportFiled, RevertFiled, Reverted, StoreRequest,
+    TipCheckFailures, TipClaim, TipVerified, TipWaiting, TipWaitingFiled,
 };
 use ignite_core::time::Timestamp;
 use ignite_store::StoreError;
@@ -69,6 +69,7 @@ pub fn handle(conn: &mut Connection, request: &Request, now: Timestamp) -> Optio
         | "/regressions/handoff"
         | "/regressions/attribution"
         | "/regressions/move"
+        | "/regressions/retire"
         | "/reverted"
         | "/records"
         | "/metrics/import"
@@ -599,6 +600,18 @@ fn regression(
                 check: asked.check,
                 from: moved.from,
                 to: moved.to,
+            };
+            Ok(Response::json(200, &json!(reply)))
+        }
+        (_, "/regressions/retire") => {
+            let asked: RegressionRetire = body(request)?;
+            let retired = regressions::retire_check(conn, author, &asked.check, &asked.note, now)
+                .map_err(report_error)?;
+            let reply = RegressionRetired {
+                check: asked.check,
+                ticket: retired.ticket,
+                commit: retired.commit,
+                already_retired: retired.already_retired,
             };
             Ok(Response::json(200, &json!(reply)))
         }

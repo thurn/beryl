@@ -35,6 +35,7 @@ fn write_pushing(world: &World, commit: &Commit, at: Option<Timestamp>) -> Landi
             defer_successor: false,
             test_only_files: Vec::new(),
             switch_on: Vec::new(),
+            retire: Vec::new(),
         },
         commit: commit.clone(),
         state: RecordState::Pushing,
@@ -536,4 +537,102 @@ fn a_justiciar_lands_a_regression_ticket_holding_a_switched_off_check_with_the_o
     let landings = world.landings();
     assert_eq!(landings.len(), 1);
     assert!(landings[0].switch_on.is_empty(), "{:?}", landings[0]);
+    assert!(landings[0].retire.is_empty(), "{:?}", landings[0]);
+}
+
+fn land_with_args(world: &World, args: &[&str]) -> ignite_core::protocol::client::Reply {
+    let req = world.request("land", "tree-01", "local_a", args);
+    let mut ctx = world.ctx.clone();
+    ctx.session.clone_from(&req.session);
+    ctx.tree = Some(TreeId::new("tree-01").unwrap());
+    crate::land::LandVerb {
+        landing: world.landing.clone(),
+    }
+    .run(&ctx, &req)
+}
+
+#[test]
+fn a_landing_retires_a_deleted_switched_off_check_backed_by_an_authoritative_listing() {
+    // `unit:deleted` is an off regression on `t.1` and is absent from `unit`'s listing.
+    let world = regression_with_an_off_check(&["unit:deleted"]);
+
+    let reply = land_with_args(&world, &["--retire-check", "unit:deleted"]);
+
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    let landings = world.landings();
+    assert_eq!(landings.len(), 1);
+    assert_eq!(landings[0].switch_on, vec!["unit:a".parse().unwrap()]);
+    assert_eq!(landings[0].retire, vec!["unit:deleted".parse().unwrap()]);
+}
+
+#[test]
+fn retiring_a_still_listed_check_refuses_the_landing() {
+    let world = regression_with_an_off_check(&[]);
+    let tip = world.git.tip_now();
+
+    let reply = land_with_args(&world, &["--retire-check", "unit:a"]);
+
+    assert_eq!(reply.exit, Exit::CheckFailed, "{}", reply.text);
+    assert!(
+        reply.text.contains("still present in unit's listing"),
+        "{}",
+        reply.text
+    );
+    assert_eq!(world.git.tip_now(), tip);
+    assert!(world.landings().is_empty());
+}
+
+#[test]
+fn retiring_a_check_without_an_authoritative_listing_refuses_the_landing() {
+    // `gone` is not listed by the gate, so there is no positive evidence that `gone:x` was deleted.
+    let world = regression_with_an_off_check(&["gone:x"]);
+    let tip = world.git.tip_now();
+
+    let reply = land_with_args(&world, &["--retire-check", "gone:x"]);
+
+    assert_eq!(reply.exit, Exit::CheckFailed, "{}", reply.text);
+    assert!(
+        reply
+            .text
+            .contains("no successful authoritative listing of gone"),
+        "{}",
+        reply.text
+    );
+    assert_eq!(world.git.tip_now(), tip);
+    assert!(world.landings().is_empty());
+}
+
+#[test]
+fn an_incomplete_listing_clears_authoritative_evidence_and_blocks_retirement() {
+    use crate::checks::CheckRun;
+    use crate::claim::off_checks::Held;
+
+    let check: ignite_core::ids::CheckName = "unit:deleted".parse().unwrap();
+    let ticket = TicketId::new("t.1").unwrap();
+    let mut held = Held::new(
+        vec![check.clone()],
+        vec![check.clone()],
+        vec![check.clone()],
+    );
+    let mut first = CheckRun::default();
+    first
+        .authoritative_listings
+        .insert("unit".to_owned(), ["unit:a".parse().unwrap()].into());
+    held.note(&first);
+
+    // A later pass where `unit`'s listing is incomplete invalidates the earlier listing.
+    let mut second = CheckRun::default();
+    second
+        .incomplete_families
+        .push(("unit".to_owned(), std::path::PathBuf::new()));
+    held.note(&second);
+
+    let err = held.settle(&ticket).unwrap_err();
+    assert_eq!(err.exit, Exit::CheckFailed, "{}", err.text);
+    assert!(
+        err.text
+            .contains("no successful authoritative listing of unit"),
+        "{}",
+        err.text
+    );
 }

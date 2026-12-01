@@ -34,6 +34,27 @@ pub fn move_check(hub: &Hub, check: &str, ticket: &str) -> Result<Reply> {
     })
 }
 
+/// Explicitly retires a deleted check's regression (`POST /regressions/retire`). Requires
+/// positive evidence from a successful authoritative listing at the latest verified tip.
+pub fn retire_check(hub: &Hub, check: &str, note: &str) -> Result<Reply> {
+    let body = json!({"check": check, "note": note});
+    let answer = hub.post(&["regressions", "retire"], &body, true)?.json()?;
+    let ticket = ids::spelled(answer["ticket"].as_str().unwrap_or_default());
+    let commit = answer["commit"].as_str().unwrap_or_default();
+    let already = answer["already_retired"].as_bool().unwrap_or(false);
+    let text = if already {
+        format!("{check} on {ticket} is already retired (at {commit})")
+    } else {
+        format!("retired {check} on {ticket} at verified tip {commit}")
+    };
+    Ok(Reply {
+        exit: Exit::Success,
+        text,
+        json: Some(answer),
+        handle: None,
+    })
+}
+
 /// Every check whose regression is not fixed, with its ticket as stored. Empty when the hub
 /// cannot say, since the note is only advice and must not keep a close from happening.
 pub fn unfixed(hub: &Hub) -> Vec<(String, String)> {
@@ -78,7 +99,8 @@ pub fn note_on_close(reply: &mut Reply, unfixed: &[(String, String)]) {
         reply.text,
         "\n{closed} still holds checks that have not passed since they failed: {}. The next \
          failure of any of them reopens {closed}. If one belongs to another ticket, run \
-         `ignite ticket regression move <check> <ticket>`.",
+         `ignite ticket regression move <check> <ticket>`; if one was intentionally deleted at \
+         the verified tip, run `ignite ticket regression retire <check> -m \"<why>\"`.",
         checks.join(", ")
     );
     if let Some(Value::Object(answer)) = reply.json.as_mut() {

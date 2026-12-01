@@ -303,6 +303,25 @@ pub struct RegressionMoved {
     pub to: TicketId,
 }
 
+/// `POST /regressions/retire`: explicitly retires a deleted check's regression after a
+/// successful authoritative listing at the latest verified tip confirmed its removal.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RegressionRetire {
+    pub check: CheckName,
+    /// Why the check was intentionally removed.
+    pub note: String,
+}
+
+/// The reply to [`RegressionRetire`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RegressionRetired {
+    pub check: CheckName,
+    pub ticket: TicketId,
+    pub commit: Commit,
+    #[serde(default)]
+    pub already_retired: bool,
+}
+
 /// `POST /tips/unclaimed`: which of one family's checks at a tip still need a run, asked by a
 /// tip round before it builds and lists the family. A slow machine used to build a family and
 /// then find that faster machines had claimed every batch meanwhile.

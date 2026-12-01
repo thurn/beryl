@@ -178,6 +178,7 @@ mod tests {
             machine: MachineId::new("m-1").unwrap(),
             state: TipState::Verified,
             regression_passes: Some(Vec::new()),
+            regression_absences: None,
             failure: None,
             failed_descendant: None,
         };

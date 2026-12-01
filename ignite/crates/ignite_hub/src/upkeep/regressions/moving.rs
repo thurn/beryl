@@ -133,16 +133,21 @@ pub fn move_check(
     Ok(Moved { from, to })
 }
 
-/// The checks still on `ticket` whose regression is not fixed.
+/// The checks still on `ticket` whose regression is active (neither fixed nor retired).
 fn remaining(conn: &Connection, ticket: &str) -> Result<Vec<String>> {
     let mut select = conn.prepare(
-        "SELECT check_name FROM regressions WHERE ticket = ?1 AND state != ?2
+        "SELECT check_name FROM regressions WHERE ticket = ?1 AND state IN (?2, ?3)
          ORDER BY check_name",
     )?;
     let names = select
-        .query_map(params![ticket, ignite_store::hub::tips::FIXED], |row| {
-            row.get(0)
-        })?
+        .query_map(
+            params![
+                ticket,
+                ignite_store::hub::tips::OPEN,
+                ignite_store::hub::tips::REOPENED
+            ],
+            |row| row.get(0),
+        )?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(names)
 }

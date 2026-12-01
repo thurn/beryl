@@ -185,14 +185,19 @@ impl Landing {
         self.land_by_verdict(ctx, req, args, &held, start)
     }
 
-    /// The checks the hub has switched off that `ticket`'s regression holds, which the landing
-    /// must run and pass before it is pushed (see [`crate::claim::off_checks`]): none when `args`
-    /// allow the landing without them, or when a record on disk says it has pushed, or may have.
+    /// The checks the hub has switched off that `ticket`'s regression holds, plus any explicit
+    /// check retirements requested on `args` (see [`crate::claim::off_checks`]): none when a
+    /// record on disk says the landing has already pushed, or may have.
     pub(super) fn off_checks(&self, ctx: &Context, ticket: &TicketId, args: &LandArgs) -> Held {
-        if args.allow_off || matches!(self.records.get(ticket), Ok(Some(_))) {
+        if matches!(self.records.get(ticket), Ok(Some(_))) {
             return Held::default();
         }
-        Held::new(crate::claim::off_checks::on_ticket(ctx, ticket))
+        if args.allow_off && args.retire.is_empty() {
+            return Held::default();
+        }
+        let (off, all_open) = crate::claim::off_checks::ticket_regressions(ctx, ticket);
+        let checks = if args.allow_off { Vec::new() } else { off };
+        Held::new(checks, all_open, args.retire.clone())
     }
 
     /// The landing by verdict that the module's header describes. `Err` is any reply but a
@@ -395,7 +400,9 @@ impl Landing {
             };
         };
 
-        let switch_on = off.switch_on(&ticket)?;
+        let settled = off.settle(&ticket)?;
+        let switch_on = settled.switch_on;
+        let retire = settled.retire;
         let replay_checks = &ctx.config.land.recheck_on_overlap;
         let ticket_paths: HashSet<&str> = if replay_checks.is_empty() {
             HashSet::new()
@@ -504,6 +511,7 @@ impl Landing {
                     work,
                     args.fresh,
                     switch_on.clone(),
+                    retire.clone(),
                 ),
                 commit: replayed.clone(),
                 state: RecordState::Pushing,
@@ -698,6 +706,7 @@ pub(super) fn landed_message(
     work: LandedWork,
     fresh: bool,
     switch_on: Vec<CheckName>,
+    retire: Vec<CheckName>,
 ) -> Landed {
     let test_paths = &ctx.config.repository.test_paths;
     let candidates: Vec<String> = work
@@ -731,5 +740,6 @@ pub(super) fn landed_message(
         defer_successor: false,
         test_only_files,
         switch_on,
+        retire,
     }
 }

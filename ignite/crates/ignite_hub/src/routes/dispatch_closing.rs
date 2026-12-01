@@ -13,6 +13,7 @@ use ignite_core::protocol::hub::{CheckState, Landed, LandedReply};
 use ignite_core::time::Timestamp;
 use ignite_store::hub::check_state::{self, Switch};
 use ignite_store::hub::fix_outcomes::LandingFix;
+use ignite_store::hub::retirements::{self, Retirement};
 use ignite_store::hub::{findings, fleet, tips};
 
 use super::{Response, SAVED_BRANCH, apply_in, load, queue, store_failure};
@@ -156,6 +157,91 @@ pub(super) fn settle(
 
 /// The note on the record of a check that a landing switched on.
 pub(super) const SWITCHED_ON: &str = "switched on by the landing that fixed it";
+
+/// The note on the record of a deleted check that a landing explicitly retired.
+pub(super) const RETIRED_BY_LANDING: &str = "retired by the landing that deleted it";
+
+/// Explicitly retires each check in `landed.retire`, the landing ticket's own regression checks
+/// whose deletion was confirmed by a successful authoritative listing at the candidate. Each
+/// regression is marked `retired` (never `fixed`), audited in `check_retirements` and in a
+/// ticket comment, and any stale `'off'` switch is cleared so a future deliberate reintroduction
+/// still runs. Checks held by another ticket are left alone.
+pub(super) fn retire_deleted(
+    tx: &mut Transaction,
+    landed: &Landed,
+    now: Timestamp,
+) -> Result<(), Response> {
+    if landed.retire.is_empty() {
+        return Ok(());
+    }
+    let fail = |e: ignite_store::StoreError| store_failure(&e);
+    let open = tips::open_regressions(tx).map_err(fail)?;
+    let commit = landed
+        .work
+        .commits
+        .last()
+        .map_or("", ignite_core::ids::Commit::as_str);
+    let note = if landed.work.note.trim().is_empty() {
+        RETIRED_BY_LANDING
+    } else {
+        landed.work.note.as_str()
+    };
+    let mut retired = Vec::new();
+    for check in &landed.retire {
+        let name = check.as_str();
+        let held = open
+            .iter()
+            .any(|(open_check, ticket)| open_check == name && ticket == landed.ticket.as_str());
+        if !held {
+            continue;
+        }
+        tips::regression_retired(tx, name).map_err(fail)?;
+        retirements::record(
+            tx,
+            &Retirement {
+                check: name,
+                ticket: landed.ticket.as_str(),
+                commit,
+                actor: landed.session.as_str(),
+                machine: landed.machine.as_str(),
+                note,
+                evidence: "candidate-listing",
+                at: now,
+            },
+        )
+        .map_err(fail)?;
+        if check_state::state(tx, name).map_err(fail)? == Some(CheckState::Off) {
+            let switch = Switch {
+                check: name,
+                state: CheckState::On,
+                actor: landed.session.as_str(),
+                machine: landed.machine.as_str(),
+                note: RETIRED_BY_LANDING,
+                ticket: Some(landed.ticket.as_str()),
+                at: now,
+            };
+            check_state::switch(tx, &switch).map_err(fail)?;
+        }
+        retired.push(name);
+    }
+    if !retired.is_empty() {
+        let commit_label = if commit.is_empty() {
+            "candidate"
+        } else {
+            commit
+        };
+        let ops = vec![Operation::Comment {
+            id: landed.ticket.as_str().to_owned(),
+            text: format!(
+                "{} retired deleted regression check(s) at {commit_label}: {}.",
+                landed.session,
+                retired.join(", ")
+            ),
+        }];
+        apply_in(tx, ops, &landed.session, &landed.machine, now)?;
+    }
+    Ok(())
+}
 
 /// Switches on each check in `landed.switch_on`, the checks of the landing ticket's own
 /// regressions that the hub had switched off and that the landing's gate ran and passed. It

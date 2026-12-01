@@ -63,6 +63,10 @@ pub enum Command {
         /// ticket with `ignite ticket regression move`.
         #[arg(long)]
         allow_off_checks: bool,
+        /// Explicitly retire a deleted regression check held by this ticket once the landing's
+        /// gate confirms it is absent from a successful authoritative listing of its family.
+        #[arg(long = "retire-check")]
+        retire_checks: Vec<String>,
     },
     /// Give the ticket back unfinished: save the tree's work on the remote and release
     /// the tree.
@@ -669,6 +673,14 @@ pub enum RegressionCommand {
     /// Move `check` off the regression ticket the hub grouped it on and onto `ticket`, so that
     /// its later failures reopen `ticket` and not the old one.
     Move { check: String, ticket: String },
+    /// Explicitly retire a deleted check's regression after a successful authoritative listing
+    /// at the latest verified tip confirmed its removal.
+    Retire {
+        check: String,
+        /// Why the check was intentionally removed.
+        #[arg(short = 'm', long = "message")]
+        note: String,
+    },
 }
 
 #[derive(Debug, Subcommand)]

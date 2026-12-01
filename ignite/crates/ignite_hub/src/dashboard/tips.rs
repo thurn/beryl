@@ -97,7 +97,7 @@ fn rounds_section(conn: &Connection, now: Timestamp) -> Result<(String, usize), 
 fn regressions_section(conn: &Connection, root: &str) -> Result<(String, usize), ReadError> {
     let mut regressions = conn.prepare(
         "SELECT check_name, ticket, first_bad, last_good, state FROM regressions
-         WHERE state != 'fixed' ORDER BY check_name",
+         WHERE state IN ('open', 'reopened') ORDER BY check_name",
     )?;
     let regressions = regressions
         .query_map([], |row| {

@@ -1,19 +1,63 @@
 //! Moves master and records the verification that let it advance.
 
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+
 use ignite_core::ids::{CheckName, Commit};
 use ignite_core::protocol::hub::{ResultKey, TipState, TipVerified};
 use ignite_core::traits::{Push, Result};
 
-use super::{TipOutcome, TipVerifier};
+use super::{Listed, TipOutcome, TipSet, TipVerifier, Unlisted};
 use crate::server::Context;
 
+/// Open regressions positively confirmed absent by a successful authoritative listing at this
+/// tip, excluding any family that had an unlisted entry or explicit deferral.
+pub(super) fn regression_absences(
+    regressions: &HashSet<CheckName>,
+    unlisted: &[Unlisted],
+    explicit_deferred: &BTreeSet<String>,
+    authoritative_listings: &BTreeMap<String, BTreeSet<CheckName>>,
+) -> Vec<CheckName> {
+    let unlisted_families: HashSet<&str> =
+        unlisted.iter().map(|entry| entry.family.as_str()).collect();
+    let mut absences: Vec<CheckName> = regressions
+        .iter()
+        .filter(|check| {
+            let family = check.family();
+            !explicit_deferred.contains(family)
+                && !unlisted_families.contains(family)
+                && authoritative_listings
+                    .get(family)
+                    .is_some_and(|listed| !listed.contains(*check))
+        })
+        .cloned()
+        .collect();
+    absences.sort();
+    absences
+}
+
 impl TipVerifier {
+    pub(super) fn record_listing(&mut self, listing: &TipSet) {
+        self.listed.extend(
+            listing
+                .checks
+                .iter()
+                .chain(&listing.off)
+                .filter(|check| check.runnable)
+                .map(|check| Listed {
+                    family: check.family.clone(),
+                    check: check.check.clone(),
+                    portable: check.key.platform.is_none(),
+                }),
+        );
+    }
+
     /// Moves `master` to a tip whose every check passed and records it as verified.
     pub(super) fn move_master(
         &mut self,
         ctx: &Context,
         tip: &Commit,
         regression_passes: Vec<ResultKey>,
+        regression_absences: Vec<CheckName>,
         failed_descendant: Option<&Commit>,
     ) -> Result<TipOutcome> {
         let repository = &ctx.config.repository;
@@ -33,7 +77,13 @@ impl TipVerifier {
                 }
             }
         }
-        self.record_verified(ctx, tip, regression_passes, failed_descendant)
+        self.record_verified(
+            ctx,
+            tip,
+            regression_passes,
+            regression_absences,
+            failed_descendant,
+        )
     }
 
     /// Reports once that `master` refused the tip, and waits on it.
@@ -59,6 +109,7 @@ impl TipVerifier {
         ctx: &Context,
         tip: &Commit,
         regression_passes: Vec<ResultKey>,
+        regression_absences: Vec<CheckName>,
         failed_descendant: Option<&Commit>,
     ) -> Result<TipOutcome> {
         ctx.hub.tip_verified(&TipVerified {
@@ -68,6 +119,11 @@ impl TipVerifier {
             // A pass at an earlier landing cannot prove a descendant's regression fixed.
             regression_passes: Some(if failed_descendant.is_none() {
                 regression_passes
+            } else {
+                Vec::new()
+            }),
+            regression_absences: Some(if failed_descendant.is_none() {
+                regression_absences
             } else {
                 Vec::new()
             }),

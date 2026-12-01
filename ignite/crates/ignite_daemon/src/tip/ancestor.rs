@@ -117,7 +117,9 @@ impl TipVerifier {
             }
             scope.record_deferrals(ctx, &master, candidate, &deferred)?;
             // A pass before the failure is not proof that a reported regression was fixed.
-            if self.move_master(ctx, candidate, Vec::new(), Some(tip))? == TipOutcome::Verified {
+            if self.move_master(ctx, candidate, Vec::new(), Vec::new(), Some(tip))?
+                == TipOutcome::Verified
+            {
                 eprintln!("ignite: tip {tip} failed; master advanced to {candidate}");
                 return Ok(Some(candidate.clone()));
             }

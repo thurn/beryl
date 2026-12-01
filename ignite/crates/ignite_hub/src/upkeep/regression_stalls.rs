@@ -156,7 +156,7 @@ fn observe(
              SELECT DISTINCT r.ticket
              FROM regressions r JOIN tickets t ON t.id = r.ticket
              LEFT JOIN checks c ON c.name = r.check_name
-             WHERE r.state != ?1 AND t.status != 'closed' AND (?4 IS NULL OR t.id = ?4)
+             WHERE r.state IN (?1, ?6) AND t.status != 'closed' AND (?4 IS NULL OR t.id = ?4)
              AND (?5 OR coalesce(c.state, 'on') != 'off')
          )
          SELECT t.id, t.created_at, t.status, coalesce(t.session, t.assignee), t.claimed_at,
@@ -173,11 +173,12 @@ fn observe(
     let added_key = format!("$.{}", regressions::ADDED_KEY);
     let handoff_key = format!("$.{CULPRIT_HANDOFF_KEY}");
     let mut rows = select.query(params![
-        tips::FIXED,
+        tips::OPEN,
         added_key,
         handoff_key,
         ticket,
-        include_off
+        include_off,
+        tips::REOPENED
     ])?;
     let mut regressions = Vec::new();
     let last_pass_seen: Option<String> = conn.query_row(
@@ -330,10 +331,13 @@ fn on_unavailable_platforms_only(
 ) -> Result<bool> {
     let mut stmt = conn.prepare_cached(
         "SELECT r.platform FROM regressions r LEFT JOIN checks c ON c.name = r.check_name
-         WHERE r.ticket = ?1 AND r.state != ?2 AND (?3 OR coalesce(c.state, 'on') != 'off')",
+         WHERE r.ticket = ?1 AND r.state IN (?2, ?4) AND (?3 OR coalesce(c.state, 'on') != 'off')",
     )?;
     let platforms: Vec<Option<String>> = stmt
-        .query_map(params![ticket, tips::FIXED, include_off], |row| row.get(0))?
+        .query_map(
+            params![ticket, tips::OPEN, include_off, tips::REOPENED],
+            |row| row.get(0),
+        )?
         .collect::<rusqlite::Result<_>>()?;
     if platforms.is_empty() {
         return Ok(false);
@@ -368,11 +372,17 @@ fn failed_fixes(conn: &Connection, ticket: &str, since: Timestamp, now: Timestam
              JOIN regressions r ON r.check_name = json_extract(failed.value, '$.check')
                AND (r.platform IS NULL OR r.platform = coalesce(json_extract(failed.value, '$.platform'), ''))
              WHERE t.state = 'failed' AND t.verified >= ?2 AND t.verified <= ?3
-               AND r.ticket = ?1 AND r.state != ?4
+               AND r.ticket = ?1 AND r.state IN (?4, ?5)
          )
          SELECT coalesce(max(attempts), 0)
          FROM (SELECT count(DISTINCT attempt) AS attempts FROM failed_attempts GROUP BY check_name)",
-        params![ticket, since.to_string(), now.to_string(), tips::FIXED],
+        params![
+            ticket,
+            since.to_string(),
+            now.to_string(),
+            tips::OPEN,
+            tips::REOPENED
+        ],
         |row| row.get(0),
     )?;
     let reopened_without_landing: u32 = conn.query_row(

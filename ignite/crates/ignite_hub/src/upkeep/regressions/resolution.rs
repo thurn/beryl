@@ -70,16 +70,19 @@ pub fn passing(conn: &Connection, ticket: &Ticket) -> Result<Option<Passing>> {
     let mut rows = conn.prepare(
         "SELECT r.check_name, r.platform, coalesce(c.state = 'off', false)
          FROM regressions r LEFT JOIN checks c ON c.name = r.check_name
-         WHERE r.ticket = ?1 AND r.state != ?2 ORDER BY r.check_name",
+         WHERE r.ticket = ?1 AND r.state IN (?2, ?3) ORDER BY r.check_name",
     )?;
     let mut checks = rows
-        .query_map(params![ticket.id.as_str(), tips::FIXED], |row| {
-            Ok(Check {
-                name: row.get(0)?,
-                platform: row.get(1)?,
-                off: row.get(2)?,
-            })
-        })?
+        .query_map(
+            params![ticket.id.as_str(), tips::OPEN, tips::REOPENED],
+            |row| {
+                Ok(Check {
+                    name: row.get(0)?,
+                    platform: row.get(1)?,
+                    off: row.get(2)?,
+                })
+            },
+        )?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     if checks.is_empty() {
         return Ok(None);

@@ -154,6 +154,7 @@ fn freeze_recovery_stays_parked_through_progress_and_promotion() {
             machine: "m-1".parse().unwrap(),
             state: TipState::Verified,
             regression_passes: None,
+            regression_absences: None,
             failure: None,
             failed_descendant: None,
         },

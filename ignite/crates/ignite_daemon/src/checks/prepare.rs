@@ -358,6 +358,12 @@ impl Checks {
             (keyed, broken, sources) = self.key_listing(ctx, tree, (name, family), &listing, only);
             run.slow(ctx, format!("keying {name}"), keying);
         }
+        if only.is_none() && !matches!(listing.origin, Origin::Scoped) && broken.is_empty() {
+            run.authoritative_listings.insert(
+                name.to_owned(),
+                listing.checks.iter().map(|c| c.check.clone()).collect(),
+            );
+        }
         match (&listing.origin, sources) {
             (Origin::Made { key: Some(key) }, Some(sources)) => {
                 let keeping = Stopwatch::start(ctx);

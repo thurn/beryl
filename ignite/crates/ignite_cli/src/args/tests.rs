@@ -66,6 +66,20 @@ fn land_needs_no_message() {
         .unwrap()
         .command;
     assert!(matches!(parsed, Command::Land { note: Some(_), .. }));
+    let parsed = Cli::try_parse_from([
+        "ignite",
+        "land",
+        "--retire-check",
+        "unit:a",
+        "--retire-check",
+        "unit:b",
+    ])
+    .unwrap()
+    .command;
+    assert!(matches!(
+        parsed,
+        Command::Land { retire_checks, .. } if retire_checks == ["unit:a", "unit:b"]
+    ));
 }
 
 #[test]

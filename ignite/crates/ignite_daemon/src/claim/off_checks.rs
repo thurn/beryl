@@ -16,7 +16,7 @@
 //! hour. So `ignite land` refuses only for a check its gate did not run and pass, such as one
 //! that is not in the tree's listing.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ignite_core::ids::{CheckName, TicketId};
 use ignite_core::protocol::Outcome;
@@ -29,63 +29,168 @@ use crate::server::Context;
 /// The flag that lets a landing or close go ahead with switched-off checks on its ticket.
 pub const ALLOW: &str = "--allow-off-checks";
 
+/// The flag that explicitly retires a deleted regression check held by the landing's ticket once
+/// the gate's authoritative listing confirms the check is gone.
+pub const RETIRE: &str = "--retire-check";
+
 /// The checks whose regression `ticket` holds, still unfixed, that the hub has switched off.
 /// Empty when the hub cannot be reached: the landing's own hub calls report that.
 pub fn on_ticket(ctx: &Context, ticket: &TicketId) -> Vec<CheckName> {
-    ctx.hub
-        .open_regressions()
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|open| open.off && &open.ticket == ticket)
-        .map(|open| open.check)
-        .collect()
+    ticket_regressions(ctx, ticket).0
 }
 
-/// The switched-off checks that a landing's ticket holds, and those of them that the
-/// landing's gate ran and passed.
+/// The open regressions `ticket` holds: `(switched_off, all_open)`. Empty when the hub cannot be
+/// reached: the landing's own hub calls report that.
+pub fn ticket_regressions(ctx: &Context, ticket: &TicketId) -> (Vec<CheckName>, Vec<CheckName>) {
+    let mut off = Vec::new();
+    let mut all = Vec::new();
+    for open in ctx.hub.open_regressions().unwrap_or_default() {
+        if &open.ticket == ticket {
+            if open.off {
+                off.push(open.check.clone());
+            }
+            all.push(open.check);
+        }
+    }
+    (off, all)
+}
+
+/// How a landing settles its ticket's regression checks with the hub.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Settled {
+    /// Switched-off regressions that the landing's gate ran and passed.
+    pub switch_on: Vec<CheckName>,
+    /// Open regressions explicitly retired after a successful authoritative listing at the
+    /// candidate confirmed their deletion.
+    pub retire: Vec<CheckName>,
+}
+
+/// The switched-off checks that a landing's ticket holds, any checks explicitly requested for
+/// retirement, and the passes and authoritative listings the landing's gate observed.
 #[derive(Debug, Default)]
 pub struct Held {
     checks: Vec<CheckName>,
+    all_open: BTreeSet<CheckName>,
+    requested_retire: Vec<CheckName>,
     passed: BTreeSet<CheckName>,
+    listings: BTreeMap<String, BTreeSet<CheckName>>,
 }
 
 impl Held {
-    pub fn new(checks: Vec<CheckName>) -> Self {
+    pub fn new(
+        checks: Vec<CheckName>,
+        all_open: Vec<CheckName>,
+        requested_retire: Vec<CheckName>,
+    ) -> Self {
         Self {
             checks,
+            all_open: all_open.into_iter().collect(),
+            requested_retire,
             passed: BTreeSet::new(),
+            listings: BTreeMap::new(),
         }
     }
 
-    /// Notes each held check that `run`, a gate that passed, ran and passed. A landing notes
-    /// every pass, because a later pass does not run again a family it carries over.
+    /// Notes each held check that `run`, a gate that passed, ran and passed, and updates the
+    /// authoritative family listings observed on the candidate. A landing notes every pass,
+    /// because a later pass does not run again a family it carries over.
     pub fn note(&mut self, run: &CheckRun) {
         for (check, outcome) in &run.outcomes {
             if matches!(outcome, Outcome::Pass | Outcome::Flaky) && self.checks.contains(check) {
                 self.passed.insert(check.clone());
             }
         }
-    }
-
-    /// Whether the ticket holds any switched-off check.
-    pub fn any(&self) -> bool {
-        !self.checks.is_empty()
-    }
-
-    /// The held checks for the hub to switch on once the landing of `ticket` is pushed, or the
-    /// refusal when the gate did not run and pass one of them.
-    pub fn switch_on(&self, ticket: &TicketId) -> Result<Vec<CheckName>, Box<Reply>> {
-        let unpassed: Vec<CheckName> = self
-            .checks
-            .iter()
-            .filter(|check| !self.passed.contains(*check))
-            .cloned()
-            .collect();
-        match refusal("land", ticket, &unpassed) {
-            Some(refused) => Err(Box::new(refused)),
-            None => Ok(self.checks.clone()),
+        for (family, listed) in &run.authoritative_listings {
+            self.listings.insert(family.clone(), listed.clone());
+        }
+        for (family, _) in &run.incomplete_families {
+            self.listings.remove(family);
+        }
+        for (family, _) in &run.listing_build_failures {
+            self.listings.remove(family);
+        }
+        for family in &run.unlisted {
+            self.listings.remove(family);
+        }
+        for family in &run.cold_families {
+            self.listings.remove(family);
         }
     }
+
+    /// Whether the ticket holds any switched-off check or requested any check retirement.
+    pub fn any(&self) -> bool {
+        !self.checks.is_empty() || !self.requested_retire.is_empty()
+    }
+
+    /// Validates any explicit check retirements against authoritative candidate listings and
+    /// computes the checks to switch on and retire once the landing is pushed.
+    pub fn settle(&self, ticket: &TicketId) -> Result<Settled, Box<Reply>> {
+        let mut retire = Vec::new();
+        let mut retire_set = BTreeSet::new();
+        for check in &self.requested_retire {
+            if !self.all_open.contains(check) {
+                return Err(Box::new(retire_refusal(
+                    format!(
+                        "{check} is not an open regression on {ticket}, so this landing cannot \
+                         retire it."
+                    ),
+                    "only an open regression held by this ticket can be retired with --retire-check",
+                )));
+            }
+            let family = check.family();
+            match self.listings.get(family) {
+                None => {
+                    return Err(Box::new(retire_refusal(
+                        format!(
+                            "cannot retire {check}: this landing has no successful authoritative \
+                             listing of {family} (its listing was skipped, cold, failed, or \
+                             incomplete)."
+                        ),
+                        "ensure the landing's gate lists that family authoritatively, or retire \
+                         it after a verified tip confirms it absent with `ignite ticket \
+                         regression retire`",
+                    )));
+                }
+                Some(listed) if listed.contains(check) => {
+                    return Err(Box::new(retire_refusal(
+                        format!(
+                            "cannot retire {check}: it is still present in {family}'s listing."
+                        ),
+                        "delete the check before retiring it, or let the gate pass it instead",
+                    )));
+                }
+                Some(_) => {
+                    if retire_set.insert(check.clone()) {
+                        retire.push(check.clone());
+                    }
+                }
+            }
+        }
+        let mut switch_on = Vec::new();
+        let mut unpassed = Vec::new();
+        for check in &self.checks {
+            if retire_set.contains(check) {
+                continue;
+            }
+            if self.passed.contains(check) {
+                switch_on.push(check.clone());
+            } else {
+                unpassed.push(check.clone());
+            }
+        }
+        match refusal("land", ticket, &unpassed) {
+            Some(refused) => Err(Box::new(refused)),
+            None => Ok(Settled { switch_on, retire }),
+        }
+    }
+}
+
+fn retire_refusal(reason: String, next: &str) -> Reply {
+    let lines = [
+        ("refused".to_owned(), reason),
+        ("next".to_owned(), next.to_owned()),
+    ];
+    Reply::text(Exit::CheckFailed, render(&lines))
 }
 
 /// The refusal of `verb` (`land` or `close`) on `ticket` while it holds `checks`, which are
@@ -95,17 +200,20 @@ pub fn refusal(verb: &str, ticket: &TicketId, checks: &[CheckName]) -> Option<Re
         return None;
     }
     let names: Vec<&str> = checks.iter().map(CheckName::as_str).collect();
-    let (why, fixed) = if verb == "land" {
+    let (why, fixed, deleted) = if verb == "land" {
         (
             "The gate did not run and pass them, so",
             "the gate runs a switched-off check this ticket holds, and the landing switches it \
              on; a check the gate did not run is not in this tree's listing",
+            "for a check this change intentionally deleted, pass `--retire-check <check>`",
         )
     } else {
         (
             "No gate runs them, so",
             "for a check this change fixes, run `ignite flaky on <check> -m \"<what you \
              changed>\"`",
+            "for a check intentionally deleted at the verified tip, run `ignite ticket regression \
+             retire <check> -m \"<why>\"`",
         )
     };
     let lines = [
@@ -119,6 +227,7 @@ pub fn refusal(verb: &str, ticket: &TicketId, checks: &[CheckName]) -> Option<Re
             ),
         ),
         ("fixed".to_owned(), fixed.to_owned()),
+        ("deleted".to_owned(), deleted.to_owned()),
         (
             "unfixed".to_owned(),
             "move each check you leave failing to the ticket that holds the rest of its work \

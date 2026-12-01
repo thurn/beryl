@@ -231,6 +231,10 @@ pub struct CheckRun {
     pub listings: Vec<ListingTime>,
     /// Families whose checks came from a kept listing, without running their `list` command.
     pub listings_kept: u32,
+    /// Checks listed by each family that produced a successful, non-scoped authoritative listing
+    /// with no broken check inputs in this run.
+    pub authoritative_listings:
+        std::collections::BTreeMap<String, std::collections::BTreeSet<CheckName>>,
     /// For each check a run gave a verdict, the hub's ID for that run's record, when the hub
     /// took it.
     pub records: Vec<(CheckName, ignite_core::ids::RecordId)>,

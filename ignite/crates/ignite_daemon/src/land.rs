@@ -72,9 +72,7 @@ mod tests;
 
 use std::sync::Arc;
 
-use serde_json::json;
-
-use ignite_core::ids::{Commit, TicketId};
+use ignite_core::ids::Commit;
 use ignite_core::protocol::Class;
 use ignite_core::protocol::client::{Exit, Reply, Request};
 use ignite_core::protocol::hub::{Landed, Reservation};
@@ -133,7 +131,7 @@ impl Verb for LandVerb {
 
     fn run(&self, ctx: &Context, req: &Request) -> Reply {
         let Some(args) = LandArgs::parse(&req.args) else {
-            return Reply::text(Exit::Usage, "usage: ignite land [-m \"<note>\"] [--fresh]");
+            return Reply::text(Exit::Usage, LandArgs::USAGE);
         };
         self.landing.land(ctx, req, &args)
     }
@@ -437,7 +435,11 @@ impl Landing {
                 Some(done) => Box::new(done.onto(reply)),
                 None => Box::new(reply),
             };
-            let express = self.express_for(ctx, &held.path, &changed);
+            let express = if off.any() {
+                None
+            } else {
+                self.express_for(ctx, &held.path, &changed)
+            };
             prebuild::offer(ctx, &held.path, &rebased.head, express.is_some());
             // An express landing runs its commands in its own ticket tree, which the rebase has
             // put at the rebased commit, so express landings run side by side. They once all ran
@@ -599,17 +601,20 @@ impl Landing {
                 note: note.clone(),
                 gated_base: None,
             };
+            let settled = off.settle(&ticket)?;
+            let landed = by_verdict::landed_message(
+                ctx,
+                ticket.clone(),
+                session.clone(),
+                &rebased.onto,
+                &rebased.head,
+                work,
+                args.fresh,
+                settled.switch_on,
+                settled.retire,
+            );
             let mut record = LandingRecord {
-                landed: by_verdict::landed_message(
-                    ctx,
-                    ticket.clone(),
-                    session.clone(),
-                    &rebased.onto,
-                    &rebased.head,
-                    work,
-                    args.fresh,
-                    off.switch_on(&ticket)?,
-                ),
+                landed,
                 commit: rebased.head.clone(),
                 state: RecordState::Pushing,
                 written_at: Some(ctx.clock.now()),
@@ -747,27 +752,6 @@ impl Landing {
             closed,
             released,
             problems,
-        }
-    }
-
-    /// Takes the integration branch's lease, waiting while another landing holds it. A holder
-    /// that died is waited out: its lease expires within [`lease::LEASE_TTL_S`] seconds.
-    fn acquire(&self, ctx: &Context, holder: &str, ticket: &TicketId) -> Result<HeldLease, Error> {
-        let name = &ctx.config.repository.staging;
-        steps::step(format!("taking the {name} lease"));
-        loop {
-            if steps::stop_requested() {
-                return Err(Error::Conflict("the landing was stopped".to_owned()));
-            }
-            let payload = json!({ "ticket": ticket, "machine": ctx.machine });
-            match lease::try_acquire(ctx, holder, payload)? {
-                Ok(held) => return Ok(held),
-                Err(busy) => {
-                    let _waiting =
-                        steps::waiting(format!("the {name} lease, which another landing holds"));
-                    (self.pause)(lease::busy_wait(ctx, &busy));
-                }
-            }
         }
     }
 }

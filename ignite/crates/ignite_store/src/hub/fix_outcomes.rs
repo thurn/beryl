@@ -47,7 +47,7 @@ pub(super) fn record_close(
              CASE WHEN ?4 = 'test-only' AND ?5 IS NOT NULL AND NOT EXISTS (
                  SELECT 1 FROM json_each(?6) WHERE value = r.first_bad
              ) AND coalesce(r.culprit_ticket, '') != ?2 THEN '' END
-         FROM regressions r WHERE r.ticket = ?2 AND r.state != ?8
+         FROM regressions r WHERE r.ticket = ?2 AND r.state IN (?8, ?9)
          UNION ALL
          SELECT ?1, check_name, ?2, ?3, ?4, 'flaky', NULL, ?5, NULL, NULL
          FROM (
@@ -68,7 +68,8 @@ pub(super) fn record_close(
             commit,
             prior_commits,
             flaky_triage::CATEGORY,
-            tips::FIXED,
+            tips::OPEN,
+            tips::REOPENED,
         ],
     )?;
     if outcome == FixOutcome::Product {

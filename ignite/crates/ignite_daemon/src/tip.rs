@@ -191,6 +191,9 @@ pub struct TipSet {
     /// partway through a round, and a machine that listed the family after that must still
     /// cut the same batches as one that listed it before.
     pub off: Vec<TipCheck>,
+    /// Checks listed by each family whose authoritative listing succeeded with no broken check
+    /// inputs and readable check states, including checks that are switched off or non-runnable.
+    pub authoritative_listings: BTreeMap<String, std::collections::BTreeSet<CheckName>>,
 }
 
 impl TipSet {
@@ -199,6 +202,12 @@ impl TipSet {
         self.checks.extend(other.checks);
         self.unlisted.extend(other.unlisted);
         self.off.extend(other.off);
+        for (family, listed) in other.authoritative_listings {
+            self.authoritative_listings
+                .entry(family)
+                .or_default()
+                .extend(listed);
+        }
     }
 }
 

@@ -477,6 +477,7 @@ fn land_on_tip(world: &World, changes: &[(&str, &str)]) -> (Commit, TicketId) {
             defer_successor: false,
             test_only_files: Vec::new(),
             switch_on: Vec::new(),
+            retire: Vec::new(),
         })
         .unwrap();
     (commit, ticket)

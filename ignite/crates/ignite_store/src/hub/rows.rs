@@ -243,6 +243,8 @@ crate::tables! {
         failure: Option<String>,
         /// JSON: the failed result keys reported by required batches during verification.
         observed_failures: Option<String>,
+        /// JSON: open regression checks confirmed absent by a successful authoritative listing.
+        regression_absences: Option<String>,
     }
 
     TipClaim = "tip_claims" {
@@ -477,5 +479,18 @@ crate::tables! {
         finished_at: Option<String>,
         message: Option<String>,
         log: Option<String>,
+    }
+
+    /// One audited retirement of a deleted regression check.
+    CheckRetirement = "check_retirements" {
+        id: i64,
+        check_name: String,
+        ticket: String,
+        commit_sha: String,
+        actor: String,
+        machine: String,
+        note: String,
+        evidence: String,
+        at: String,
     }
 }

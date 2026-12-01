@@ -160,6 +160,37 @@ impl Drop for HeldLease {
     }
 }
 
+impl super::Landing {
+    /// Takes the integration branch's lease, waiting while another landing holds it. A holder
+    /// that died is waited out: its lease expires within [`LEASE_TTL_S`] seconds.
+    pub(super) fn acquire(
+        &self,
+        ctx: &Context,
+        holder: &str,
+        ticket: &ignite_core::ids::TicketId,
+    ) -> Result<HeldLease> {
+        let name = &ctx.config.repository.staging;
+        crate::steps::step(format!("taking the {name} lease"));
+        loop {
+            if crate::steps::stop_requested() {
+                return Err(ignite_core::traits::Error::Conflict(
+                    "the landing was stopped".to_owned(),
+                ));
+            }
+            let payload = serde_json::json!({ "ticket": ticket, "machine": ctx.machine });
+            match try_acquire(ctx, holder, payload)? {
+                Ok(held) => return Ok(held),
+                Err(busy) => {
+                    let _waiting = crate::steps::waiting(format!(
+                        "the {name} lease, which another landing holds"
+                    ));
+                    (self.pause)(busy_wait(ctx, &busy));
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use ignite_core::protocol::tickets::{Lease, LeaseBusy};

@@ -492,6 +492,16 @@ impl LandGate for CacheGate {
             .collect();
         let hits = ctx.hub.lookup(&keys).unwrap();
         let mut run = CheckRun::default();
+        for (name, _) in &self.checks {
+            let check = CheckName::new(*name).unwrap();
+            let family = check.family().to_owned();
+            if judged.contains(&family) && !self.cold.contains(&family.as_str()) {
+                run.authoritative_listings
+                    .entry(family)
+                    .or_default()
+                    .insert(check);
+            }
+        }
         let mut ran = Vec::new();
         for (key, hit) in keys.into_iter().zip(hits) {
             if hit.is_some_and(|h| h.outcome == Outcome::Pass) {

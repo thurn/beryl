@@ -290,6 +290,7 @@ fn a_slowly_progressing_platform_wait_escalates_past_the_age_bound() {
         machine: mac,
         state: TipState::Verified,
         regression_passes: None,
+        regression_absences: None,
         failed_descendant: None,
         failure: None,
     };

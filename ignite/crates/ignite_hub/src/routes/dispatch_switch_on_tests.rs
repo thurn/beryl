@@ -4,7 +4,7 @@
 use ignite_core::protocol::hub::CheckState;
 use ignite_store::hub::{check_state, checks, rows};
 
-use super::closing::SWITCHED_ON;
+use super::closing::{RETIRED_BY_LANDING, SWITCHED_ON};
 use super::tests::{at, claim, file, landed, open, post, start};
 
 /// Workers once switched such a check on before landing its fix, and every tip round without
@@ -74,5 +74,106 @@ fn a_landing_switches_on_its_own_off_checks_and_leaves_other_off_checks_alone() 
             ticket.as_str()
         ),
         ("local_a", "m-1", SWITCHED_ON, mine)
+    );
+}
+
+#[test]
+fn a_landing_retires_its_own_deleted_check_separately_from_passing() {
+    let mut conn = open();
+    let ids = file(&mut conn, &[("delete test", &[], &[]), ("other", &[], &[])]);
+    let (mine, other) = (ids[0].as_str(), ids[1].as_str());
+    let rows: Vec<rows::Check> = ["unit:deleted", "unit:other"]
+        .iter()
+        .map(|name| rows::Check {
+            name: (*name).to_owned(),
+            family: "unit".to_owned(),
+            kind: "regression".to_owned(),
+            state: "off".to_owned(),
+            check_group: "group".to_owned(),
+        })
+        .collect();
+    checks::upsert(&mut conn, &rows).unwrap();
+    for (check, ticket) in [("unit:deleted", mine), ("unit:other", other)] {
+        conn.execute(
+            "INSERT INTO regressions (check_name, ticket, first_bad, last_good, state)
+             VALUES (?1, ?2, 'b1', 'a1', 'open')",
+            [check, ticket],
+        )
+        .unwrap();
+    }
+    // Seed a historical failure result that must be preserved.
+    conn.execute(
+        "INSERT INTO results (check_name, hash, platform, outcome, machine, record, at, last_lookup)
+         VALUES ('unit:deleted', 'h1', '', 'fail', 'm-1', 1, '2026-11-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z')",
+        [],
+    )
+    .unwrap();
+    assert_eq!(
+        post(&mut conn, "/claims", &claim(mine, "local_a"), start()).0,
+        200
+    );
+    let mut body = landed(mine, "local_a", "remove obsolete test");
+    body["retire"] = serde_json::json!(["unit:deleted", "unit:other"]);
+
+    let (status, reply) = post(&mut conn, "/landed", &body, at(1.0));
+
+    assert_eq!(status, 200, "{reply}");
+    let reg_state = |check: &str| -> String {
+        conn.query_row(
+            "SELECT state FROM regressions WHERE check_name = ?1",
+            [check],
+            |row| row.get(0),
+        )
+        .unwrap()
+    };
+    assert_eq!(reg_state("unit:deleted"), ignite_store::hub::tips::RETIRED);
+    assert_eq!(reg_state("unit:other"), ignite_store::hub::tips::OPEN);
+    assert_eq!(
+        check_state::state(&conn, "unit:deleted").unwrap(),
+        Some(CheckState::On)
+    );
+    assert_eq!(
+        check_state::state(&conn, "unit:other").unwrap(),
+        Some(CheckState::Off)
+    );
+    let (actor, evidence, note): (String, String, String) = conn
+        .query_row(
+            "SELECT actor, evidence, note FROM check_retirements WHERE check_name = 'unit:deleted'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        (actor.as_str(), evidence.as_str(), note.as_str()),
+        ("local_a", "candidate-listing", "remove obsolete test")
+    );
+    let switch_note: String = conn
+        .query_row(
+            "SELECT note FROM check_state_changes WHERE check_name = 'unit:deleted' AND state = 'on'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(switch_note, RETIRED_BY_LANDING);
+    let count = |sql: &str| -> i64 { conn.query_row(sql, [], |row| row.get(0)).unwrap() };
+    assert_eq!(
+        count("SELECT count(*) FROM results WHERE check_name = 'unit:deleted'"),
+        1
+    );
+    assert_eq!(
+        count(
+            "SELECT count(*) FROM results WHERE check_name = 'unit:deleted' AND outcome = 'pass'"
+        ),
+        0
+    );
+    assert_eq!(
+        count("SELECT count(*) FROM check_fix_outcomes WHERE check_name = 'unit:deleted'"),
+        0
+    );
+    assert!(
+        ignite_store::hub::tips::open_regressions(&conn)
+            .unwrap()
+            .into_iter()
+            .all(|(check, _)| check != "unit:deleted")
     );
 }
