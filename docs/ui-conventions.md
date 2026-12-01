@@ -1135,13 +1135,16 @@ recordings do not show them.
   56:48.5).
 - **Words: prompts the recordings lack.** Each is composed from the nearest
   prompt Arena shows. One other card to exile as a cost: "Exile another card."
-  The subtitle for several distinct modes: "{most} options remaining". A discard
-  to hand size: "Discard {most} cards." A mulligan of more than one card:
-  "Return {most} Cards". Manifest dread: "Manifest one of them." Cards put back
-  from a hand: "Put a card on top.", "Put {most:words} cards on top." A
-  fateseal: "Top of Library", answered "BOTTOM" or "TOP" as a scry's piles are
-  named. A card that goes on top or bottom with no asker to name: "Top or
-  Bottom?". Looked-at cards sent to a graveyard or the battlefield: "Put
+  For a return-to-hand cost, "Return a permanent you control to its owner's
+  hand.", "Return {what} you control to their owners' hands.", and "Return
+  {most:words} permanents you control to their owners' hands." use the Island
+  prompt's wording. The subtitle for several distinct modes: "{most} options
+  remaining". A discard to hand size: "Discard {most} cards." A mulligan of more
+  than one card: "Return {most} Cards". Manifest dread: "Manifest one of them."
+  Cards put back from a hand: "Put a card on top.", "Put {most:words} cards on
+  top." A fateseal: "Top of Library", answered "BOTTOM" or "TOP" as a scry's
+  piles are named. A card that goes on top or bottom with no asker to name: "Top
+  or Bottom?". Looked-at cards sent to a graveyard or the battlefield: "Put
   {most:words} of them into your graveyard.", "Put {most:words} of them onto the
   battlefield." One card a filter names, looked at and sent somewhere Arena's
   recordings do not show: "Put {what} into your hand.", "Put {what} into your

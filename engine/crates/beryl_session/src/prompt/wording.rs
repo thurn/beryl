@@ -381,6 +381,7 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
         Purpose::ManifestDread => picks("Manifest one of them."),
         // "Return an Island you control to its owner's hand.", with "Cancel" and a counted
         // "Submit" (`sybcO8S7x6A 3:46.5–3:47.5`, `NTZ5XGRUVmg 2:20.5–2:21.5`).
+        // The unnamed singular and the plural titles are composed from that wording.
         Purpose::ReturnToHandCost => {
             if most <= 1 {
                 picks_named(

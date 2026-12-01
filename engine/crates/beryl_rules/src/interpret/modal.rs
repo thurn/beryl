@@ -12,9 +12,13 @@ use crate::state::{TargetPlace, TargetPlaces, placed};
 
 /// See [CR 608.2c]: "The controller of the spell or ability follows its instructions in the
 /// order written." See CR 700.2d: "If a particular mode is chosen multiple times, the spell
-/// is treated as if that mode appeared that many times in sequence." Each occurrence reads
-/// the targets that were legal as the spell began resolving (see CR 608.2b).
+/// is treated as if that mode appeared that many times in sequence." See [CR 608.2b]:
+/// "Otherwise, the spell or ability will resolve normally. Illegal targets, if any,
+/// won't be affected by parts of a resolving spell's effect for which they're illegal."
+/// The spell's resolution has already checked whether it has any legal targets. Each
+/// occurrence then runs its instructions with only its legal targets available.
 ///
+/// [CR 608.2b]: https://yawgatog.com/resources/magic-rules/#R6082b
 /// [CR 608.2c]: https://yawgatog.com/resources/magic-rules/#R6082c
 #[cold]
 #[inline(never)]
@@ -53,9 +57,7 @@ pub(super) fn resolve<'a, L: Layout>(
                     .push_bounded(target.with_spec(local));
             }
         }
-        if resolution.entry.targets.is_empty() || !resolution.legal.is_empty() {
-            super::data(game, resolution, mode.effect)?;
-        }
+        super::data(game, resolution, mode.effect)?;
         from = to;
     }
     Ok(())

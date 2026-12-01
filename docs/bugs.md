@@ -6,6 +6,12 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A modal spell skipped independent instructions in a mode whose target was
+  illegal.** Target legality determines whether the whole spell resolves. If it
+  does, the interpreter runs each chosen mode with only its legal targets. The
+  regression checks that a targeted mode still gains life after its target
+  leaves, and that another mode can still affect its legal target.
+
 - **A scenario reported no mana from activating a copy of Chrome Mox.** The
   scenario runner could pass priority into the next step and empty the pool
   after the ability resolved without a color choice. The runner now stops at the

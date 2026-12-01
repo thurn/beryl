@@ -38,6 +38,21 @@ const MODES: &[Mode] = &[
         targets: &[],
     },
 ];
+const REPEATED_MODES: &[Mode] = &[
+    MODES[0],
+    MODES[1],
+    MODES[2],
+    Mode {
+        effect: &Effect::Sequence(&[
+            Effect::ReturnToHand(TARGET),
+            Effect::GainLife {
+                player: Players::You,
+                amount: Amount::Fixed(3),
+            },
+        ]),
+        targets: CREATURE,
+    },
+];
 
 const INSTANT: Face = Face {
     types: Types::INSTANT,
@@ -70,7 +85,7 @@ static THREE: CardDef = instant(
         abilities: &[Ability::modal(&Modal {
             choose: 3,
             repeat: true,
-            modes: MODES,
+            modes: REPEATED_MODES,
         })],
         ..INSTANT
     }],
@@ -287,23 +302,23 @@ fn chosen_modes_ask_targets_and_resolve_in_printed_order() {
 }
 
 #[test]
-fn a_modal_spell_skips_an_illegal_mode_and_resolves_with_a_legal_target() {
+fn a_modal_spell_resolves_independent_instructions_in_a_mode_with_an_illegal_target() {
     let mut game = Game::new();
     let (spell, bounce) = (game.hand(&THREE), game.hand(&BOUNCE));
     let (first, second) = (game.permanent(&CREATURE_A), game.permanent(&CREATURE_B));
     let life = game.life();
     game.cast(spell);
-    for index in [0, 1, 2] {
+    for index in [1, 2, 3] {
         game.mode(index);
     }
-    game.target(first);
     game.target(second);
+    game.target(first);
     game.cast(bounce);
     game.target(first);
     game.resolve();
     assert_eq!(game.state.object(first).zone(), Zone::Hand);
     assert_eq!(game.state.object(second).zone(), Zone::Graveyard);
-    assert_eq!(game.life(), life + 2);
+    assert_eq!(game.life(), life + 5);
 }
 
 #[test]
