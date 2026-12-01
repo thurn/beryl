@@ -38,6 +38,34 @@ pub const FAMILIES: &[Family] = &[
             (3, names::FOREST, names::ISLAND),
         ],
     },
+    Family {
+        name: "hand-attack",
+        board_groups: &[],
+        swaps: &[
+            (1, names::THOUGHTSEIZE, names::COUNTERSPELL),
+            (1, names::THOUGHTSEIZE, names::NO_MORE_LIES),
+            (1, names::MIND_TWIST, names::REPRIEVE),
+            (1, names::MIND_TWIST, names::OUST),
+            (1, names::MEGRIM, names::FRACTURED_IDENTITY),
+            (1, names::ELITE_SPELLBINDER, names::STOCK_UP),
+            (4, names::SWAMP, names::ISLAND),
+        ],
+    },
+    Family {
+        name: "mana-choices",
+        board_groups: &[],
+        swaps: &[
+            (1, names::CHROME_MOX, names::MANA_CRYPT),
+            (1, names::CHROME_MOX, names::CURRENCY_CONVERTER),
+            (1, names::CHROMATIC_STAR, names::PORTABLE_HOLE),
+            (1, names::CHROMATIC_STAR, names::STAFF_OF_THE_STORYTELLER),
+            (1, names::DARK_RITUAL, names::COUNTERSPELL),
+            (1, names::MANAMORPHOSE, names::REPRIEVE),
+            (1, names::LIONS_EYE_DIAMOND, names::NO_MORE_LIES),
+            (2, names::SWAMP, names::ISLAND),
+            (2, names::FOREST, names::PLAINS),
+        ],
+    },
     // Multiple artifacts give the Ironworks sacrifices and the Signet a mana source.
     Family {
         name: "priced-mana",

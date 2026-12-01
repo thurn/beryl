@@ -22,22 +22,32 @@ pub static CARD: CardDef = Printed::ChromaticStar
 pub mod scenarios {
     use crate::prelude::*;
 
-    pub const SCENARIOS: &[Scenario] =
-        &[
-            Scenario::new("The Star pays for a white spell and its controller draws once")
-                .battlefield(P0, &[Card::ChromaticStar, Card::Island])
-                .hand(P0, &[Prop::Artifact])
-                .library(P0, &[Card::Plains, Card::Forest])
-                .library(P1, &[Card::Swamp, Card::Mountain])
-                .actions(&[
-                    ME.casts(Prop::Artifact),
-                    ME.has(Zone::Graveyard, Card::ChromaticStar, 1),
-                    stack(2),
-                    Resolve,
-                    ME.has_cards(Zone::Hand, 1),
-                    THEM.has_cards(Zone::Hand, 0),
-                    Resolve,
-                    ME.controls(Prop::Artifact, 1),
-                ]),
-        ];
+    pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Chromatic Star draws when sacrificed to Krark-Clan Ironworks")
+            .interaction(&[Card::KrarkClanIronworks])
+            .battlefield(P0, &[Card::KrarkClanIronworks, Card::ChromaticStar])
+            .library(P0, &[Card::Island])
+            .actions(&[
+                ME.activates(Card::KrarkClanIronworks, 0),
+                ME.picks(Card::ChromaticStar),
+                ME.mana(ManaColor::Colorless, 2),
+                Resolve,
+                ME.has(Zone::Hand, Card::Island, 1),
+            ]),
+        Scenario::new("The Star pays for a white spell and its controller draws once")
+            .battlefield(P0, &[Card::ChromaticStar, Card::Island])
+            .hand(P0, &[Prop::Artifact])
+            .library(P0, &[Card::Plains, Card::Forest])
+            .library(P1, &[Card::Swamp, Card::Mountain])
+            .actions(&[
+                ME.casts(Prop::Artifact),
+                ME.has(Zone::Graveyard, Card::ChromaticStar, 1),
+                stack(2),
+                Resolve,
+                ME.has_cards(Zone::Hand, 1),
+                THEM.has_cards(Zone::Hand, 0),
+                Resolve,
+                ME.controls(Prop::Artifact, 1),
+            ]),
+    ];
 }

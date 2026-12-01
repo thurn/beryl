@@ -202,6 +202,33 @@ pub mod decks {
             ],
         ),
         (
+            "hand-attack",
+            &[
+                names::THOUGHTSEIZE,
+                names::MIND_TWIST,
+                names::ELITE_SPELLBINDER,
+                names::MEGRIM,
+            ],
+        ),
+        (
+            "mana-choices",
+            &[
+                names::CHROME_MOX,
+                names::DARK_RITUAL,
+                names::MANAMORPHOSE,
+                names::CHROMATIC_STAR,
+                names::MANA_DRAIN,
+                names::LIONS_EYE_DIAMOND,
+                names::FIRE_ICE,
+                names::PAINTERS_SERVANT,
+                names::CLEVER_IMPERSONATOR,
+                names::KRARK_CLAN_IRONWORKS,
+                names::TRINISPHERE,
+                names::MANA_TITHE,
+                names::FLICKERWISP,
+            ],
+        ),
+        (
             "priced-mana",
             &[
                 names::KRARK_CLAN_IRONWORKS,

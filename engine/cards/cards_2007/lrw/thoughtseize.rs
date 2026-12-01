@@ -28,6 +28,19 @@ pub mod scenarios {
     use crate::prelude::*;
 
     pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Thoughtseize makes Megrim damage the discarding player")
+            .interaction(&[Card::Megrim])
+            .battlefield(P0, &[Card::Swamp, Card::Megrim])
+            .hand(P0, &[Card::Thoughtseize])
+            .hand(P1, &[Prop::Artifact])
+            .actions(&[
+                ME.casts(Card::Thoughtseize),
+                ME.targets_player(THEM),
+                Resolve,
+                Resolve,
+                THEM.life(18),
+                ME.life(18),
+            ]),
         Scenario::new("Thoughtseize chooses from an opponent's hand")
             .hand(P0, &[Card::Thoughtseize])
             .battlefield(P0, &[Card::Swamp])

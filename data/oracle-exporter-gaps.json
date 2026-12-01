@@ -382,5 +382,23 @@
     "card": "Orcish Bowmasters",
     "scenario": "An opponent's Brainstorm triggers three times and grows the same Army",
     "gap": "XMage asks for the order of the three identical draw triggers. Beryl elides that choice, so the exporter has no answer to send."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Mind Twist",
+    "scenario": "Mind Twist for two triggers Megrim twice",
+    "gap": "XMage asks to order two identical Megrim triggers. Beryl elides that choice, so the exporter has no answer to send."
+  },
+  {
+    "oracle": "forge",
+    "card": "Chrome Mox",
+    "scenario": "Chrome Mox imprints Fire and Ice and adds blue or red",
+    "gap": "The Forge harness advances to turn 3 when the scenario activates the mana ability at priority, so its hand and library snapshots include both players’ draws."
+  },
+  {
+    "oracle": "forge",
+    "card": "Chrome Mox",
+    "scenario": "Chrome Mox sees the color Painter adds to its exiled card",
+    "gap": "The Forge harness advances to turn 3 when the scenario activates the mana ability at priority, so its hand and library snapshots include both players’ draws."
   }
 ]

@@ -474,3 +474,15 @@ fn lent_abilities() {
 fn grants() {
     family("grants");
 }
+
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
+fn hand_attack() {
+    family("hand-attack");
+}
+
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
+fn mana_choices() {
+    family("mana-choices");
+}

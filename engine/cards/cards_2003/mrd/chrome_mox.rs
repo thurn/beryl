@@ -42,6 +42,36 @@ pub mod scenarios {
     });
 
     pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Chrome Mox imprints Fire and Ice and adds blue or red")
+            .interaction(&[Card::FireIce])
+            .hand(P0, &[MOX, Card::FireIce])
+            .actions(&[
+                ME.casts(MOX),
+                Resolve,
+                Resolve,
+                ME.yes(),
+                ME.has(Zone::Exile, Card::FireIce, 1),
+                ME.activates(MOX, 1),
+                ME.chooses_color(Colors::BLUE),
+                ME.mana(ManaColor::Blue, 1),
+            ]),
+        Scenario::new("Chrome Mox sees the color Painter adds to its exiled card")
+            .interaction(&[Card::PaintersServant])
+            .battlefield(P0, &[Card::Plains, Card::Plains])
+            .hand(P0, &[MOX, Card::PaintersServant, Card::Counterspell])
+            .actions(&[
+                ME.casts(Card::PaintersServant),
+                Resolve,
+                ME.chooses_color(Colors::RED),
+                ME.casts(MOX),
+                Resolve,
+                Resolve,
+                ME.yes(),
+                ME.has(Zone::Exile, Card::Counterspell, 1),
+                ME.activates(MOX, 1),
+                ME.chooses_color(Colors::RED),
+                ME.mana(ManaColor::Red, 1),
+            ]),
         Scenario::new("Chrome Mox imprints a two-color card and chooses a color")
             .hand(
                 P0,

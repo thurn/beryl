@@ -42,6 +42,12 @@ tolerance_percent = 1.0
 [family.graveyard-picks]
 ratio = 1.25
 
+[family.hand-attack]
+ratio = 1.25
+
+[family.mana-choices]
+ratio = 1.25
+
 [family.priced-mana]
 ratio = 1.25
 
@@ -159,6 +165,8 @@ lent-abilities = 1.25
 combat-requirements = 1.25
 mana-changes = 1.25
 priced-mana = 1.25
+hand-attack = 1.25
+mana-choices = 1.25
 
 # Jarvis. Two runs at this revision measured 343,230,758 instructions.
 [profile.m-cf83bfb6]
@@ -205,6 +213,8 @@ lent-abilities = 1.25
 combat-requirements = 1.25
 mana-changes = 1.25
 priced-mana = 1.25
+hand-attack = 1.25
+mana-choices = 1.25
 
 [family.evoke]
 ratio = 1.25

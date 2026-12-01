@@ -828,6 +828,30 @@
     }
   ],
   "Chromatic Star": [],
+  "Chrome Mox": [
+    {
+      "published_at": "2025-02-07",
+      "hash": "43bfa8176982",
+      "scenario": [
+        "Chrome Mox can decline imprint",
+        "Chrome Mox makes no mana from a colorless exiled card"
+      ]
+    },
+    {
+      "published_at": "2025-02-07",
+      "hash": "3855dad97dba",
+      "scenario": [
+        "Chrome Mox imprints a two-color card and chooses a color"
+      ]
+    },
+    {
+      "published_at": "2025-02-07",
+      "hash": "9a87ce5bc36b",
+      "scenario": [
+        "Chrome Mox makes no mana from a colorless exiled card"
+      ]
+    }
+  ],
   "Chronicler of Heroes": [
     {
       "published_at": "2017-11-17",
@@ -995,6 +1019,7 @@
       ]
     }
   ],
+  "Dark Ritual": [],
   "Day's Undoing": [
     {
       "published_at": "2015-06-22",
@@ -2394,7 +2419,9 @@
     {
       "published_at": "2020-08-07",
       "hash": "aac53161d84f",
-      "scenario": ["Manamorphose chooses two mana colors before drawing"]
+      "scenario": [
+        "Manamorphose chooses two mana colors before drawing"
+      ]
     }
   ],
   "Master of the Hunt": [
@@ -2468,6 +2495,7 @@
       ]
     }
   ],
+  "Mind Twist": [],
   "Mindslaver": [
     {
       "published_at": "2024-04-12",
@@ -4178,6 +4206,15 @@
       "scenario": [
         "it copies an opponent's Dark Depths for Marit Lage",
         "it copies what is printed on a land Blood Moon made a Mountain"
+      ]
+    }
+  ],
+  "Thoughtseize": [
+    {
+      "published_at": "2020-08-07",
+      "hash": "726284db9e25",
+      "scenario": [
+        "Thoughtseize loses life when the hand has only lands"
       ]
     }
   ],

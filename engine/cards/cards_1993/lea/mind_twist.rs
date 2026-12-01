@@ -18,6 +18,31 @@ pub mod scenarios {
     use crate::prelude::*;
 
     pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Mind Twist for two triggers Megrim twice")
+            .interaction(&[Card::Megrim])
+            .battlefield(P0, &[Card::Swamp; 3])
+            .battlefield(P1, &[Card::Megrim])
+            .hand(P0, &[Card::MindTwist, Card::Island, Card::Island])
+            .actions(&[
+                ME.casts(Card::MindTwist),
+                ME.x(2),
+                ME.targets_player(ME),
+                Resolve,
+                stack(2),
+                Resolve,
+                Resolve,
+                ME.life(16),
+            ]),
+        Scenario::new("Mind Twist for zero discards nothing")
+            .battlefield(P0, &[Card::Swamp])
+            .hand(P0, &[Card::MindTwist])
+            .hand(P1, &[Card::Island])
+            .actions(&[
+                ME.casts(Card::MindTwist),
+                ME.targets_player(THEM),
+                Resolve,
+                THEM.has(Zone::Hand, Card::Island, 1),
+            ]),
         Scenario::new("Mind Twist discards three cards from an opponent's hand")
             .hand(P0, &[Card::MindTwist])
             .battlefield(P0, &[Card::Swamp; 4])

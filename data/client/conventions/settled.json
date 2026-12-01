@@ -35,7 +35,7 @@
       "shows": "card \"Overlord of the Mistmoors\" battlefield.yours.others"
     },
     "Choosing a colour of mana": {
-      "recording": "manamorphose/chooses-two-mana-colors-before-drawing-0",
+      "recording": "manamorphose/costs-three-under-trinisphere-ask-2",
       "at": "end",
       "shows": "button \"Blue\""
     },
