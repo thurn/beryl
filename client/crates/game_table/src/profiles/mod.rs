@@ -297,6 +297,16 @@ impl<'a> Profile<'a> {
         self.resolve_slot(name, || self.bands())
     }
 
+    /// The line for one revealed companion, in logical points.
+    #[must_use]
+    pub fn companion(self, side: Side) -> Option<Rect> {
+        self.slot(match side {
+            Side::You => SlotName::CompanionYou,
+            Side::Opponent => SlotName::CompanionOpponent,
+        })
+        .map(|slot| slot.rect)
+    }
+
     /// Resolves a group of slots against the same fitted table.
     #[must_use]
     pub fn slots<const N: usize>(self, names: [SlotName; N]) -> [Option<Slot>; N] {

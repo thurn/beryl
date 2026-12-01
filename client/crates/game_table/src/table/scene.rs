@@ -191,6 +191,23 @@ impl Table {
         self.anchor_pose(anchor)
     }
 
+    /// Where a revealed companion starts its flight into the game.
+    #[must_use]
+    pub fn companion_pose(&self, side: Side) -> Option<Pose> {
+        let area = self.profile().companion(side)?;
+        let camera = &self.camera;
+        let point = camera
+            .window
+            .size
+            .ndc(area.x + area.width / 2.0, area.y + area.height / 2.0);
+        Some(camera.screen_pose(
+            point,
+            self.layout.hand.depth,
+            Quat::IDENTITY,
+            area.height / camera.window.size.height,
+        ))
+    }
+
     /// Where `side`'s unspent mana is drawn, which a streak of mana out of their pool leaves:
     /// at their pool's anchor on the screen, at the depth and card height of the viewer's hand.
     #[must_use]

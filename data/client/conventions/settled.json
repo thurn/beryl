@@ -5,6 +5,12 @@
       "at": "end",
       "shows": "card \"Smuggler's Copter\" battlefield.yours.others"
     },
+    "A companion": {
+      "recording": "companion-pay",
+      "at": "start",
+      "do": ["hover button \"Opponent's companion\""],
+      "shows": "text \"Public Information\""
+    },
     "A player's counters": {
       "recording": "player-counters",
       "at": "end",

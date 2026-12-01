@@ -22,7 +22,7 @@ use super::{
 
 mod players;
 
-use players::player_state;
+use players::{companion_payer, player_state};
 
 /// Where the game stands, as the session knows it: what [`player_view`] turns into a [`Status`].
 #[derive(Clone, Copy, Debug)]
@@ -112,8 +112,9 @@ pub fn player_view<L: Layout>(
     if let Some(shared) = &shared {
         piles(&mut objects, &shared.library, &shared.graveyard);
     }
+    let payer = companion_payer(moment);
     let mut player_state = |p: Seat| {
-        let state = player_state(t, obs, p);
+        let state = player_state(t, obs, p, payer == Some(p));
         piles(&mut objects, &state.library, &state.graveyard);
         // Unordered zones: their objects say where they are.
         for slots in [Zone::Hand, Zone::Exile].map(|zone| obs.zone(ZoneKey::Of(p, zone))) {

@@ -20,6 +20,8 @@ pub const SOURCE: &str = file!();
 pub struct Furniture {
     pub prompt: Option<Element>,
     pub players: Option<Element>,
+    pub companions: Option<Element>,
+    pub companion_dialog: Option<Element>,
     pub steps: Option<Element>,
     pub dock_full_control: Option<Element>,
     pub band_full_control: Option<Element>,
@@ -105,6 +107,7 @@ pub fn game(
         && shade.is_none()
         && furniture.is_empty()
         && overlays.is_empty()
+        && views.companions.is_none()
         && views.tools.is_none()
         && !layout.anchored_to_window
     {
@@ -121,6 +124,10 @@ pub fn game(
         game.children.extend(furniture);
     }
     game.children.extend(shade);
+    if !viewing {
+        game.children.extend(views.companions.take());
+        game.children.extend(views.companion_dialog.take());
+    }
     game.children.extend(views.tools.take());
     game.children.extend(phase_drawer);
     game.children.extend(overlays);

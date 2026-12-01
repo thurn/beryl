@@ -46,6 +46,7 @@ impl Client {
             self.routes.row_focus = None;
             self.cancel_touch();
             self.features.inspect(&Inspect::Pin(None));
+            self.features.companion_inspected = None;
         }
         self.features.inspect(&Inspect::Invalidate);
         self.refresh_screen_state();
@@ -68,6 +69,7 @@ impl Client {
         };
         let mut full = game_hud::prompts::faces(&input.hud());
         full.extend(menu_face);
+        full.extend(game_hud::hud::companion::faces(&input.hud()));
         // On the desktop the hand and the stack show cards' full frames, as the web interface
         // does; on the phone the battlefield frame.
         let read_whole = view
@@ -188,6 +190,11 @@ impl Client {
         );
         Furniture {
             players,
+            companions: game_hud::hud::companion::furniture(&input),
+            companion_dialog: game_hud::hud::companion::dialog(
+                &input,
+                self.features.companion_inspected,
+            ),
             steps: self.features.step_view(steps),
             dock_full_control: dock.map(|input| self.features.full_control_view(input)),
             band_full_control: band.map(|input| self.features.full_control_view(input)),

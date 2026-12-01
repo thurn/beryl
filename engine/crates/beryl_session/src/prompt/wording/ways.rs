@@ -44,3 +44,11 @@ pub(in crate::prompt) fn improvise_caption() -> WayCaption {
         casting: None,
     }
 }
+
+/// Composed for the companion action. Arena begins the action from a card beside the hand
+/// (`_IBqPx0gcag 5:05`).
+pub(super) const COMPANION_ACTION: &str = "Put {name} into your hand";
+
+pub(crate) fn companion_action(name: &str) -> String {
+    COMPANION_ACTION.replace("{name}", name)
+}

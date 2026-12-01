@@ -270,7 +270,10 @@ impl Builder<'_> {
         slot: ObjectId,
         cause: Option<Subject>,
     ) {
-        if player == Side::You {
+        // Both players already saw the companion. Its flight shows it as it enters the game.
+        if player == Side::You || self.events[i + 1..].iter().any(|event| {
+            matches!(event, GameEvent::ZoneChange { slot: moved, reason: Why::Companion, .. } if *moved == slot)
+        }) {
             return;
         }
         let Some(was) = self.table.objects.get(&slot) else {
@@ -379,7 +382,8 @@ impl Builder<'_> {
                 object: Some(object),
                 at,
             }
-        } else if from == ZoneName::Nowhere || new || to_library || (still && to != ZoneName::Stack)
+        } else if why != Why::Companion
+            && (from == ZoneName::Nowhere || new || to_library || (still && to != ZoneName::Stack))
         {
             Act::Appear {
                 from,

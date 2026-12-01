@@ -57,6 +57,7 @@ impl PlayerState {
             emblems: Vec::new(),
             named_counters: Vec::new(),
             designations: Vec::new(),
+            companion: None,
         }
     }
 }

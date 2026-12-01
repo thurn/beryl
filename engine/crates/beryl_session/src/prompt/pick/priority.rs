@@ -21,6 +21,8 @@ pub(crate) struct Priority {
     cards: Vec<Used>,
     /// The candidate that passes.
     pass: Option<u16>,
+    /// The candidate that puts the revealed companion into hand.
+    companion: Option<u16>,
     /// Whether the turn is the viewer's.
     yours: bool,
     /// Whether the turn after this one is the viewer's.
@@ -85,10 +87,13 @@ impl Priority {
         };
         let mut cards: Vec<Used> = Vec::new();
         let mut pass = None;
+        let mut companion = None;
         for (i, candidate) in decision.candidates.iter().enumerate() {
             let i = u16::try_from(i).expect("at most 64 candidates");
-            if candidate.option == Candidate::Pass {
-                pass = Some(i);
+            match candidate.option {
+                Candidate::Pass => pass = Some(i),
+                Candidate::Companion => companion = Some(i),
+                _ => {}
             }
             let Some((slot, plays)) = used(&candidate.option) else {
                 continue;
@@ -134,6 +139,7 @@ impl Priority {
         let mut priority = Priority {
             cards,
             pass,
+            companion,
             yours: table.view.turn.active == Side::You,
             // A view that does not say has turns that alternate.
             next_yours: table
@@ -225,6 +231,9 @@ impl Priority {
                 }
                 None => Clicked::Same,
             },
+            Click::Button {
+                button: ButtonId::Option { index },
+            } if self.companion == Some(index) => answers(index),
             Click::Button {
                 button: ButtonId::Decline,
             } => self.pass.map_or(Clicked::Same, answers),

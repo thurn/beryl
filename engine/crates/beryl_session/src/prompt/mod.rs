@@ -80,6 +80,8 @@ mod split;
 mod wording;
 mod yes_no;
 
+pub(crate) use wording::companion_action;
+
 pub(crate) use ahead::forced;
 pub use beryl_protocol::prompt::*;
 pub use held::{Clicked, Held, Run, add_opening_state};

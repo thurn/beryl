@@ -1,13 +1,32 @@
 //! The public counters, mana, life and piles of each seat.
 
-use beryl_engine::{GameTable, Layout, Observation, Seat};
+use beryl_engine::layout::Queue;
+use beryl_engine::{Candidates, GameTable, Layout, Observation, Opt, Seat};
 
-use super::super::{ManaPool, NamedCounter, ObjectId, PlayerDesignation, PlayerState, slots};
+use super::super::{
+    CompanionView, ManaPool, NamedCounter, ObjectId, PlayerDesignation, PlayerState, slots,
+};
+
+/// The player whose open decision offers the companion special action.
+pub(super) fn companion_payer<L: Layout>(moment: super::Moment<'_, L>) -> Option<Seat> {
+    let decision = match moment {
+        super::Moment::Deciding(_, decision, _) => decision,
+        super::Moment::Thinking { decision, .. } => decision?,
+        _ => return None,
+    };
+    let Candidates::Options(opts) = &decision.candidates else {
+        return None;
+    };
+    opts.iter()
+        .any(|opt| matches!(opt, Opt::Companion))
+        .then_some(decision.player)
+}
 
 pub(super) fn player_state<L: Layout>(
     t: &GameTable,
     obs: Observation<'_, L>,
     p: Seat,
+    can_pay_companion: bool,
 ) -> PlayerState {
     let player = obs.player(p);
     // Mana that remembers what it may be spent on counts as mana of its kind (CR 106.6: "This
@@ -49,6 +68,10 @@ pub(super) fn player_state<L: Layout>(
             .iter()
             .map(|&e| t.def(e).name.to_owned())
             .collect(),
+        companion: obs.shown().companion(t, p).map(|(_, card)| CompanionView {
+            name: t.def(card).name.to_owned(),
+            can_pay: can_pay_companion,
+        }),
         named_counters,
         designations: beryl_engine::protected_from_everything(obs.shown(), t, p)
             .then_some(PlayerDesignation::ProtectionFromEverything)

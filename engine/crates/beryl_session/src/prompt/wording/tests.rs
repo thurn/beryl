@@ -276,6 +276,7 @@ fn table() -> BTreeSet<&'static str> {
     words.extend(templates(&OWN_TARGET));
     words.extend(templates(&AIMED));
     words.extend([mode_subtitle(true, false), mode_subtitle(true, true)]);
+    words.insert(super::ways::COMPANION_ACTION);
     for &purpose in Purpose::ALL {
         words.extend(entries(purpose).flat_map(|entry| templates(&entry)));
         words.extend(PLACES.map(|place| pile_word(purpose, place)));

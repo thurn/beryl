@@ -1,6 +1,6 @@
 //! `Places`: where things stand as a script's steps so far have them, for a verb.
 
-use beryl_protocol::protocol::{ObjectId, ZoneName};
+use beryl_protocol::protocol::{ObjectId, Why, ZoneName};
 use beryl_protocol::script::{Act, Subject};
 
 use super::{Motion, hidden};
@@ -29,10 +29,16 @@ impl Motion<'_> {
         if let Act::Fly {
             from,
             object,
+            why,
             origin,
             ..
         } = act
         {
+            if *why == Why::Companion
+                && let Some(pose) = table.companion_pose(object.owner)
+            {
+                return pose;
+            }
             let (zone, raw_side) = match origin {
                 Some(origin) => (origin.zone, origin.side),
                 None => (*from, object.owner),

@@ -119,6 +119,11 @@ restore the old behavior.
   The inspection callout names the level. The flash on the stack accompanies
   mana payment, and the level changes as the ability resolves (TbrYIs2juCw
   1:00:36.5, 3sEoP_s4DQE 26:30.3, 3sEoP_s4DQE 26:33.7, 5UHzpVvUkfI 59:01.0).
+- **A companion.** The opponent's revealed companion has a paw and its name at
+  the top left, from opening hands onwards. Hover to see the card and its Public
+  Information and Chosen Companion reminders. On the phone, tap the line to
+  inspect the card. The companion line takes the place of the title below the
+  opponent's name (3SEgIYXJgdQ 5:52.0, 6aai5sMxV1o 4:20.0, \_IBqPx0gcag 5:05.0).
 - **A countered spell.** It leaves before the spell that countered it (by-kxyq).
   The countered spell crumbles in place under the counterspell, which stays
   until the debris is gone and then fades, 0.5 to 0.9 s later (I3Te0m1bBFw
@@ -961,6 +966,14 @@ recordings do not show them.
   renders Beryl's card frame with its new type line and rules text, around the
   art of its printed card, on the table and in the zoom view, and renders any
   ability it puts on the stack with its changed text on the ability plate.
+- **The companion action button.** The player's companion line shows the
+  three-mana cost. Press the line to inspect the card and open the action when
+  the player can pay. The card flies from the line into the hand, then the line
+  goes away. The player's companion also sits face up to the right of their hand
+  with a three-mana badge. The player uses that card to take the action, then
+  the card joins their hand. The companion line gives way to the player's
+  ordinary title (\_IBqPx0gcag 5:05.0, \_IBqPx0gcag 5:07.0, WCknTZNbraE
+  22:32.5).
 - **The opponent's draws and discards.** A card the opponent draws flies face
   down from their library to their hand, as long as any card flies and never
   spinning round on the way. One they discard flies to their graveyard and turns
@@ -1072,23 +1085,24 @@ recordings do not show them.
   hand{from}?", "Put that card into your graveyard{from}?", "Put that card onto
   the battlefield{from}?", "Put that card on top of your library{from}?", "Put
   that card on the bottom of your library{from}?", "Move that card{from}?". A
-  cost of no mana: "Pay {0}." Optional energy: "Pay {cost}." with "Pay {cost}"
-  and "Decline". The opening choices: "Play or draw?", answered Play or Draw,
-  and "Keep or mulligan?" over Arena's own buttons. Catalogs: "Choose Creature
-  Type", "Choose Word to Replace", "Choose New Word". Waterbend: "Tap permanents
-  to Waterbend". Convoke: "Tap creatures to Convoke". Improvise: "Tap artifacts
-  to Improvise". What a declared creature is aimed at: "Choose attack target",
-  "Choose what to block". Piles of a split: "Hand", "Exile", "Battlefield". The
-  pass button's captions for where Arena shows none: "To Untap", "To Upkeep",
-  "To Main 1", "To Main 2", "To Cleanup", "Nothing to play" under a halt "To
-  Opponent's Turn" under the player's own End Turn, "To My Turn" under their own
-  End Turn before an extra turn of theirs, and "Pass" over "To Opponent's Turn"
-  before an opponent's extra turn. The own-target warning (exception 7) asks
-  Arena's question less its end, "Do you want to target {name}?", and a spell
-  picked on the stack reads "Target {name}", or the warning's question where it
-  is the player's own. Only the opponent's manifest dread, fateseal and put-back
-  are seen, and games begin with the first player chosen (pE4XSNi-nZc 28:43.5,
-  pE4XSNi-nZc 34:55.0, pE4XSNi-nZc 27:18.0, 0VsYGs88NXA 16:58.0).
+  cost of no mana: "Pay {0}." A companion: "Put {name} into your hand". Optional
+  energy: "Pay {cost}." with "Pay {cost}" and "Decline". The opening choices:
+  "Play or draw?", answered Play or Draw, and "Keep or mulligan?" over Arena's
+  own buttons. Catalogs: "Choose Creature Type", "Choose Word to Replace",
+  "Choose New Word". Waterbend: "Tap permanents to Waterbend". Convoke: "Tap
+  creatures to Convoke". Improvise: "Tap artifacts to Improvise". What a
+  declared creature is aimed at: "Choose attack target", "Choose what to block".
+  Piles of a split: "Hand", "Exile", "Battlefield". The pass button's captions
+  for where Arena shows none: "To Untap", "To Upkeep", "To Main 1", "To Main 2",
+  "To Cleanup", "Nothing to play" under a halt "To Opponent's Turn" under the
+  player's own End Turn, "To My Turn" under their own End Turn before an extra
+  turn of theirs, and "Pass" over "To Opponent's Turn" before an opponent's
+  extra turn. The own-target warning (exception 7) asks Arena's question less
+  its end, "Do you want to target {name}?", and a spell picked on the stack
+  reads "Target {name}", or the warning's question where it is the player's own.
+  Only the opponent's manifest dread, fateseal and put-back are seen, and games
+  begin with the first player chosen (pE4XSNi-nZc 28:43.5, pE4XSNi-nZc 34:55.0,
+  pE4XSNi-nZc 27:18.0, 0VsYGs88NXA 16:58.0).
 - **Words: what a card's text would say.** Arena words many prompts from the
   text of the card that asks, which a prompt's record does not carry. A look, a
   search or an optional search whose cards a filter of the asking spell or

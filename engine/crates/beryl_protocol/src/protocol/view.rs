@@ -308,6 +308,18 @@ pub struct PlayerState {
     /// Public rule effects currently in force for this player.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub designations: Vec<PlayerDesignation>,
+    /// The revealed companion while it is still outside the game.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub companion: Option<CompanionView>,
+}
+
+/// Public information about a player's revealed companion.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompanionView {
+    pub name: String,
+    /// The current priority decision offers the special action to this player.
+    pub can_pay: bool,
 }
 
 /// A public rule effect shown on a player.

@@ -438,6 +438,11 @@ combat-attackers
 combat-blockers
 combat-declare
 combat-double-block
+companion-into-hand
+companion-into-hand-other
+companion-pay
+companion-table
+companion-table-other
 concentrate/generated-1-cast-from-hand
 containment-priest/a-creature-cast-from-exile-enters-through-containment-priest
 containment-priest/a-creature-cast-from-the-graveyard-enters-through-containment-priest
@@ -1834,6 +1839,11 @@ soul-warden/ignores-its-own-entry-and-a-land-entering
 soul-warden/ignores-its-own-entry-and-a-land-entering-0
 soul-warden/sees-an-opponents-creature-enter
 soul-warden/sees-three-creatures-returning-alongside-it
+sowing-mycospawn/kicked-sowing-mycospawn-exiles-a-land-and-searches
+sowing-mycospawn/kicked-sowing-mycospawn-exiles-a-land-and-searches-0
+sowing-mycospawn/kicked-sowing-mycospawn-exiles-a-land-and-searches-ways-0
+sowing-mycospawn/searches-when-cast-without-kicker
+sowing-mycospawn/searches-when-cast-without-kicker-0
 sparas-headquarters/cannot-pay-for-a-black-creature
 sparas-headquarters/cycling-sparas-headquarters
 sparas-headquarters/cycling-sparas-headquarters-ways-0

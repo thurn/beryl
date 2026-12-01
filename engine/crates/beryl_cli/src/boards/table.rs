@@ -4,8 +4,8 @@ use beryl_card_names::names::{
     ABHORRENT_OCULUS, BEZA_THE_BOUNDING_SPRING, CONTROL_MAGIC, COUNTERSPELL, CURRENCY_CONVERTER,
     DAMN, ELITE_SPELLBINDER, FIEND_HUNTER, FRACTURED_IDENTITY, GET_LOST, ISLAND,
     JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, LEONIN_SCIMITAR, LIGHTNING_GREAVES,
-    MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN, NO_MORE_LIES, OUST,
-    OVERLORD_OF_THE_MISTMOORS, PLAINS, PORTABLE_HOLE, REPRIEVE, SEACHROME_COAST, SKULLCLAMP,
+    LURRUS_OF_THE_DREAM_DEN, MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN, NO_MORE_LIES,
+    OUST, OVERLORD_OF_THE_MISTMOORS, PLAINS, PORTABLE_HOLE, REPRIEVE, SEACHROME_COAST, SKULLCLAMP,
     SNAPCASTER_MAGE, SPARAS_HEADQUARTERS, STAFF_OF_THE_STORYTELLER, STOCK_UP, STRIP_MINE, SUBTLETY,
     SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA, TEFERI_TIME_RAVELER, THE_WANDERING_EMPEROR,
     THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER, TIME_SPIRAL, TRINKET_MAGE,
@@ -36,8 +36,27 @@ const CROWDED_LANDS: &[Permanent] = &[
     Permanent::new(SPARAS_HEADQUARTERS).tapped(),
 ];
 
+/// A seat can pay as soon as it takes priority in its own main phase.
+const COMPANIONS: Scenario = Scenario::new("companion-table")
+    .at(3, P0, TurnStep::PrecombatMain)
+    .battlefield(P0, &[PLAINS, PLAINS, PLAINS])
+    .battlefield(P1, &[ISLAND, ISLAND, ISLAND])
+    .hand(P0, &[COUNTERSPELL])
+    .hand(P1, &[COUNTERSPELL])
+    .library(P0, LANDS)
+    .library(P1, LANDS)
+    .sideboard(P0, &[LURRUS_OF_THE_DREAM_DEN])
+    .sideboard(P1, &[LURRUS_OF_THE_DREAM_DEN])
+    .companion(P0, LURRUS_OF_THE_DREAM_DEN)
+    .companion(P1, LURRUS_OF_THE_DREAM_DEN);
+
 /// Boards that show the table itself: its piles, marks, signals and permanents.
 pub(super) const TABLE: &[Scenario] = &[
+    COMPANIONS,
+    COMPANIONS.titled("companion-into-hand").actions(&[
+        Action::Companion { player: P0 },
+        Action::Companion { player: P1 },
+    ]),
     Scenario::new("player-counters")
         .at(3, P0, TurnStep::PrecombatMain)
         .battlefield(P0, &[PLAINS])

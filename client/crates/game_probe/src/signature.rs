@@ -160,6 +160,8 @@ impl Measure {
                 ])
             })
             .collect();
+        let players = [Side::You, Side::Opponent]
+            .map(|side| player_shape(view.players.at(side), incoming(view, side), &mut self.words));
         json!([
             self.status(&view.status),
             view.turn.number == 0,
@@ -171,10 +173,7 @@ impl Measure {
             zones,
             sideboards,
             stack,
-            [
-                player_shape(&view.players.you, incoming(view, Side::You)),
-                player_shape(&view.players.opponent, incoming(view, Side::Opponent))
-            ],
+            players,
             inspector,
             log_lines,
             manual_log,
@@ -467,7 +466,7 @@ fn player_counter_shape(counters: &[beryl_protocol::protocol::NamedCounter<i64>]
     json!(row)
 }
 
-fn player_shape(player: &PlayerState, damage: Option<i32>) -> Value {
+fn player_shape(player: &PlayerState, damage: Option<i32>, words: &mut Words) -> Value {
     let mana = player.mana;
     let floating = [
         mana.white,
@@ -483,6 +482,10 @@ fn player_shape(player: &PlayerState, damage: Option<i32>) -> Value {
         player.emblems.len(),
         player_counter_shape(&player.named_counters),
         player.designations,
+        player
+            .companion
+            .as_ref()
+            .map(|c| (words.inspector(&c.name), c.can_pay)),
         floating,
         // The badge adds a minus sign for positive damage and a glow for lethal damage.
         damage.map(|damage| (damage.checked_ilog10(), damage > 0 && damage >= player.life)),

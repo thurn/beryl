@@ -226,5 +226,5 @@ fn put_into_hand<L: Layout>(
         .expect("the companion is an available sideboard occurrence");
     let mut game = crate::game::Game::new(s, t, sink);
     reveal::reveal(&mut game, player, slot);
-    event::move_one(s, t, sink, slot, Zone::Hand, Reason::Effect)
+    event::move_one(s, t, sink, slot, Zone::Hand, Reason::Companion)
 }

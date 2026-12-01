@@ -51,6 +51,7 @@ mod priority;
 mod ways;
 pub(crate) use holes::Holes;
 pub(crate) use priority::{PassLeads, pass_words};
+pub(crate) use ways::companion_action;
 pub(super) use ways::{
     KICKER_OPTIONS, TAP_FOR_IMPROVISE, cast_caption, improvise_caption, improvise_mana_label,
 };

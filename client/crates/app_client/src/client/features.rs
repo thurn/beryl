@@ -195,6 +195,8 @@ impl Registration {
 pub(super) struct Features {
     slots: Slots,
     pub opening: super::viewing::Opening,
+    pub shown_companions: [bool; 2],
+    pub companion_inspected: Option<beryl_protocol::protocol::Side>,
     pub screen_cards: super::viewing::ScreenCards,
     pub screen: Screen,
     pub music: Option<Music>,
@@ -226,6 +228,8 @@ impl Default for Features {
         Self {
             slots: Slots::default(),
             opening: super::viewing::Opening::default(),
+            shown_companions: [false; 2],
+            companion_inspected: None,
             screen_cards: super::viewing::ScreenCards::default(),
             screen: Screen::Game,
             music: None,

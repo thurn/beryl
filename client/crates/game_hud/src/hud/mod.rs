@@ -4,6 +4,7 @@
 pub mod anchors;
 pub mod avatar_glow;
 pub mod banner;
+pub mod companion;
 pub mod counts;
 pub mod full_control;
 mod input;

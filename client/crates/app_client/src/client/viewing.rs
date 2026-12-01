@@ -301,8 +301,20 @@ impl Client {
         if views_shown != self.features.opening.views_shown {
             self.features.opening.views_shown = views_shown;
             let played = self.show.shown().map(|update| &update.view);
+            let companions = [Side::You, Side::Opponent]
+                .map(|side| played.is_some_and(|view| view.players.at(side).companion.is_some()));
+            let companions_changed = self.features.shown_companions != companions;
+            self.features.shown_companions = companions;
+            if let Some(side) = self.features.companion_inspected
+                && played.is_none_or(|view| view.players.at(side).companion.is_none())
+            {
+                self.features.companion_inspected = None;
+            }
             let was_opening = self.features.opening.shown || self.show.table().hand_away();
-            if was_opening || played.is_some_and(game_hud::screens::opening::in_opening) {
+            if companions_changed
+                || was_opening
+                || played.is_some_and(game_hud::screens::opening::in_opening)
+            {
                 self.show_screen();
             }
         }

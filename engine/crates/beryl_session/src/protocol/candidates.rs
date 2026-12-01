@@ -208,11 +208,14 @@ pub(super) fn candidate<L: Layout>(
     }
 }
 
-/// The special action that puts the viewer's revealed companion into their hand.
+/// The special action that puts the active player's revealed companion into their hand.
 fn companion<L: Layout>(t: &GameTable, obs: Observation<'_, L>) -> (String, Candidate) {
-    let card = obs.shown().companion(t, obs.viewer()).map(|(_, card)| card);
+    let card = obs
+        .shown()
+        .companion(t, obs.turn().active())
+        .map(|(_, card)| card);
     let named = card.map_or("companion", |card| t.def(card).name);
-    (format!("Put {named} into hand"), Candidate::Companion)
+    (crate::prompt::companion_action(named), Candidate::Companion)
 }
 
 fn attack_label<S: SlotId>(slot: S, band: Option<S>, name: impl Fn(S) -> &'static str) -> String {

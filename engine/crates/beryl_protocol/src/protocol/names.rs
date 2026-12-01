@@ -113,7 +113,7 @@ mirror! {
     /// Why an object changed zones ([`Reason`]).
     Why from Reason {
         Play, Draw, Discard, RandomDiscard, Destroy, Sacrifice, StateBased, Exile, Created, Return, Effect,
-        Cast, Counter, Resolve, Mill,
+        Cast, Counter, Resolve, Mill, Companion,
     }
 }
 

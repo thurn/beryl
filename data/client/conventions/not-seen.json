@@ -3,6 +3,11 @@
     "Taking back one mode": {
       "open": "The recordings only show taking back the entire cast with Cancel."
     },
+    "The companion action button": {
+      "recording": "companion-table",
+      "at": "end",
+      "shows": "button \"Put Lurrus of the Dream-Den into your hand\""
+    },
     "Looking at the table during a prompt on a phone": {
       "recording": "choice-library-search",
       "at": "end",
