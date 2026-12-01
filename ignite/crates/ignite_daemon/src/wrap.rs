@@ -23,6 +23,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use ignite_core::protocol::hub::CompileUnit;
 use ignite_core::time::{SystemClock, Timestamp};
@@ -76,6 +77,13 @@ pub fn write_shims(dir: &Path, ignite: &Path) -> io::Result<()> {
     install(dir, ignite)
 }
 
+static NEXT_PARTIAL: AtomicU64 = AtomicU64::new(0);
+
+fn partial_path(dir: &Path, name: &str) -> PathBuf {
+    let seq = NEXT_PARTIAL.fetch_add(1, Ordering::Relaxed);
+    dir.join(format!("{name}.{}.{seq}.partial", std::process::id()))
+}
+
 /// Writes the two scripts. A script that already holds the same text is left alone.
 #[cfg(unix)]
 fn install(dir: &Path, ignite: &Path) -> io::Result<()> {
@@ -86,10 +94,14 @@ fn install(dir: &Path, ignite: &Path) -> io::Result<()> {
         if fs::read_to_string(&path).is_ok_and(|old| old == text) {
             continue;
         }
-        let partial = dir.join(format!("{name}.{}.partial", std::process::id()));
-        fs::write(&partial, text)?;
-        make_executable(&partial)?;
-        fs::rename(&partial, &path)?;
+        let partial = partial_path(dir, name);
+        let result = fs::write(&partial, text)
+            .and_then(|()| make_executable(&partial))
+            .and_then(|()| fs::rename(&partial, &path));
+        if let Err(error) = result {
+            let _ = fs::remove_file(&partial);
+            return Err(error);
+        }
     }
     Ok(())
 }
@@ -105,7 +117,7 @@ fn install(dir: &Path, ignite: &Path) -> io::Result<()> {
         if same_file(&path, ignite) {
             continue;
         }
-        let partial = dir.join(format!("{name}.{}.partial", std::process::id()));
+        let partial = partial_path(dir, name);
         let _ = fs::remove_file(&partial);
         if fs::hard_link(ignite, &partial).is_err() {
             fs::copy(ignite, &partial)?;

@@ -179,3 +179,30 @@ fn a_shim_is_the_ignite_executable_itself() {
     assert!(!shims.join("rustc-wrap.cmd").exists());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn concurrent_write_shims_calls_do_not_race() {
+    let dir = scratch("concurrent-shims");
+    let ignite = dir.join("ignite-exe");
+    fs::write(&ignite, "program").unwrap();
+    let shims = dir.join("shims");
+    fs::create_dir_all(&shims).unwrap();
+    // Seed stale shims so every thread sees a mismatch and rewrites them concurrently.
+    fs::write(shims.join(RUSTC_WRAP_SCRIPT), "stale").unwrap();
+    fs::write(shims.join(RUNNER_SCRIPT), "stale").unwrap();
+
+    std::thread::scope(|scope| {
+        for _ in 0..8 {
+            scope.spawn(|| {
+                write_shims(&shims, &ignite).unwrap();
+            });
+        }
+    });
+
+    let wrapper = fs::read_to_string(shims.join(RUSTC_WRAP_SCRIPT)).unwrap();
+    #[cfg(unix)]
+    assert!(wrapper.contains("ignite-exe") && wrapper.contains("rustc-wrap"));
+    #[cfg(windows)]
+    assert_eq!(wrapper, "program");
+    fs::remove_dir_all(&dir).unwrap();
+}
