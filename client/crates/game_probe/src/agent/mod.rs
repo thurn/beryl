@@ -1,6 +1,7 @@
 //! Interface checks and fault reports for game recordings.
 
 mod cards;
+pub mod face_check;
 mod report;
 mod rows;
 pub mod schedule;

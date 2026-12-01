@@ -150,18 +150,26 @@ impl Scene<'_> {
         Some(reach)
     }
 
+    /// The current record of the object in `slot` at this frame's time: the latest step record
+    /// applied by the playing script, else the view before the script, else the view it leads to.
+    fn current_object(&self, slot: ObjectId) -> Option<&beryl_protocol::protocol::ObjectView> {
+        let playing = self.show.playing.as_ref();
+        if let Some(motion) = playing.and_then(|playing| playing.motion(self.now))
+            && let Some(object) = motion.record_at(usize::from(slot.0))
+        {
+            return Some(object);
+        }
+        record(self.show.shown.as_deref(), slot)
+            .or_else(|| playing.and_then(|playing| record(playing.update.as_deref(), slot)))
+    }
+
     /// The subject card's landing-dust size tier and flying variant (`Vfx::Settle`).
     #[must_use]
     pub fn subject_settle(&self, subject: Subject) -> kit_base::data::effect::SettleKind {
         let Subject::Object { slot } = subject else {
             return kit_base::data::effect::SettleKind::Small;
         };
-        let Some(object) = self
-            .show
-            .shown
-            .as_ref()
-            .and_then(|shown| shown.view.objects.get(usize::from(slot.0)))
-        else {
+        let Some(object) = self.current_object(slot) else {
             return kit_base::data::effect::SettleKind::Small;
         };
         let flying = object
@@ -174,7 +182,8 @@ impl Scene<'_> {
         game_art::faces::landing_kind(mana_value, flying)
     }
 
-    /// The subject card's tint. Cards revealed during playback use the script's final view.
+    /// The subject card's tint. Cards revealed during playback use the script's current record,
+    /// falling back to the final view when the current record has no name yet.
     #[must_use]
     pub fn subject_colors(&self, subject: Subject) -> kit_base::data::effect::SubjectColors {
         let Subject::Object { slot } = subject else {
@@ -185,7 +194,8 @@ impl Scene<'_> {
             .playing
             .as_ref()
             .and_then(|playing| record(playing.update.as_deref(), slot));
-        let Some(object) = record(self.show.shown.as_deref(), slot)
+        let Some(object) = self
+            .current_object(slot)
             .filter(|object| object.name.is_some())
             .or(leads_to)
         else {
@@ -205,12 +215,7 @@ impl Scene<'_> {
         let Subject::Object { slot } = subject else {
             return false;
         };
-        let Some(object) = self
-            .show
-            .shown
-            .as_ref()
-            .and_then(|shown| shown.view.objects.get(usize::from(slot.0)))
-        else {
+        let Some(object) = self.current_object(slot) else {
             return false;
         };
         object
@@ -327,13 +332,7 @@ impl Scene<'_> {
     pub fn toward(&self, subject: Subject) -> f32 {
         match subject {
             Subject::Object { slot } => {
-                let object = self.show.shown.as_ref().and_then(|update| {
-                    update
-                        .view
-                        .objects
-                        .iter()
-                        .find(|object| object.slot == slot)
-                });
+                let object = self.current_object(slot);
                 if object.is_some_and(|object| {
                     matches!(
                         object.zone,

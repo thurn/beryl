@@ -1,9 +1,11 @@
-//! What moves on the table while a script plays (`Motion`), and when a card turns to the
-//! record the script leads to (`Turn`).
+//! What moves on the table while a script plays (`Motion`), and when a card takes a step's
+//! record and resting place (`Turn`).
 
-use beryl_protocol::protocol::{PlayerView, ZoneName};
+use beryl_protocol::protocol::{ObjectView, PlayerView, ZoneName};
+use beryl_protocol::script::{Act, Fact};
 
 use super::Objects;
+use crate::table::Place;
 use kit_space::motion::Track;
 
 /// What moves while a script plays: a track for each object that moves, by slot, and for each
@@ -47,17 +49,30 @@ impl ZoneChange {
     }
 }
 
-/// The card in `slot` shows the record the script leads to from `at` on the script's clock,
-/// and the record the table showed before the script until then, as the web stage's
-/// `Entering::cover` has it (`ui/src/stage/enter.ts`): a creature that strikes, and what it
-/// strikes, show the damage of the blow as it lands. A card no turn names shows the record the
-/// script leads to while it moves, and the earlier one while it stands still. `step` is the
-/// number of the step that wrote it.
+/// Where a frame reads a card's record while a script plays.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecordAt {
+    /// The record carried by step `index` in beat `beat` of the playing script.
+    Step { beat: u16, index: u16 },
+    /// The record in the view the script leads to (`Motion::view`).
+    After,
+}
+
+/// From `at` on the script's clock, the card in `slot` shows `record` and rests at `place`
+/// (keeping its previous place when `place` is `None`). Sorted by `(slot, at, step)`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Turn {
     pub slot: usize,
     pub at: u64,
     pub step: usize,
+    pub record: RecordAt,
+    pub place: Option<Place>,
+}
+
+impl Turn {
+    pub fn order(&self) -> (usize, u64, usize) {
+        (self.slot, self.at, self.step)
+    }
 }
 
 /// A new pile count for a card when a step changes its placement.
@@ -75,14 +90,70 @@ impl PileCount {
     }
 }
 
-impl Motion<'_> {
-    /// When the card in `slot` first shows the record the script leads to.
-    pub(super) fn turn(&self, slot: usize) -> Option<u64> {
-        let first = self.turns.partition_point(|turn| turn.slot < slot);
-        self.turns
-            .get(first)
+impl<'a> Motion<'a> {
+    /// The latest turn this script has applied to `slot` by its time.
+    pub(super) fn state(&self, slot: usize) -> Option<Turn> {
+        let end = self
+            .turns
+            .partition_point(|turn| (turn.slot, turn.at) <= (slot, self.t));
+        self.turns[..end]
+            .last()
             .filter(|turn| turn.slot == slot)
-            .map(|turn| turn.at)
+            .copied()
+    }
+
+    /// The latest resting place this script has applied to `slot` by its time.
+    pub(super) fn place_at(&self, slot: usize) -> Option<Place> {
+        let first = self.turns.partition_point(|turn| turn.slot < slot);
+        let end = self
+            .turns
+            .partition_point(|turn| (turn.slot, turn.at) <= (slot, self.t));
+        self.turns[first.min(end)..end]
+            .iter()
+            .rev()
+            .find_map(|turn| turn.place)
+    }
+
+    /// The `ObjectView` that `source` names for `slot`.
+    pub(super) fn record_for(&self, slot: usize, source: RecordAt) -> Option<&'a ObjectView> {
+        match source {
+            RecordAt::Step { beat, index } => {
+                let act = &self
+                    .view
+                    .script
+                    .as_ref()?
+                    .beats
+                    .get(usize::from(beat))?
+                    .get(usize::from(index))?
+                    .act;
+                if let Some(object) = act.object()
+                    && usize::from(object.slot.0) == slot
+                {
+                    return Some(object);
+                }
+                if let Act::Set {
+                    fact: Fact::ShuffledLibrary { cards, .. },
+                } = act
+                {
+                    return cards
+                        .iter()
+                        .rev()
+                        .find(|object| usize::from(object.slot.0) == slot);
+                }
+                None
+            }
+            RecordAt::After => {
+                let last = self.finals.cards.get(slot)?.as_ref()?;
+                self.view.objects.get(last.view_index as usize)
+            }
+        }
+    }
+
+    /// The `ObjectView` currently shown for `slot` at this script time, if a step has set one.
+    #[must_use]
+    pub fn record_at(&self, slot: usize) -> Option<&'a ObjectView> {
+        let turn = self.state(slot)?;
+        self.record_for(slot, turn.record)
     }
 
     /// The last two zone changes this script has begun for the card in `slot` by its time, the

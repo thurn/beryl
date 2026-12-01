@@ -345,9 +345,7 @@ impl<'a> Compiling<'a> {
             take(&mut written.turn_changes, &mut out.turn_changes, |change| {
                 change.at
             });
-            take(&mut written.turns, &mut out.turns, |turn| {
-                (turn.slot, turn.at)
-            });
+            take(&mut written.turns, &mut out.turns, Turn::order);
             take(
                 &mut written.pile_counts,
                 &mut out.pile_counts,
@@ -499,7 +497,7 @@ impl<'a> Compiling<'a> {
                     motion.begin_beat();
                 }
                 let before = motion.played.stack.len();
-                motion.step(table, number, (steps, index), timing, &laid);
+                motion.step(table, number, (beat, steps, index), timing, &laid);
                 let after = motion.played.stack.len();
                 if after != before && after.max(before) >= FIRST_STACK_COUNT {
                     out.counts.push(CountChange {

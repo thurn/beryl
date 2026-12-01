@@ -3,11 +3,11 @@
 //! plays `VFX_Stack_Mythic_Tier2_loop_LUT` while a card of rarity mythic moves to the stack and
 //! `VFX_Stack_Mythic_Tier2_outro_LUT` as one moves from it.
 
-use beryl_protocol::protocol::{PlayerView, ZoneName};
+use beryl_protocol::protocol::{ObjectView, PlayerView, ZoneName};
 use kit_base::data::effect::SubjectColors;
 
+use super::Table;
 use super::motion::Motion;
-use super::{SceneObject, Table};
 use crate::faces::{Faces, ListedFace};
 use crate::table::own;
 
@@ -15,18 +15,17 @@ impl Table {
     /// Where the card in `slot` stands toward the stack at the moment drawn: whether it is on
     /// the stack, and if it has just left it, how long ago, in nanoseconds, the step that took
     /// it off began. `view` is the view before any script, whose record says where a card rests,
-    /// and `drawn` the view that names `object`, the card as this frame draws it. While a script plays, the zones its steps
+    /// and `drawn` the card's current record. While a script plays, the zones its steps
     /// have begun to put the card in decide (`Motion::zone_changes`), from the step that flies
     /// a spell to the stack until the step that carries it off, whatever record it is drawn
     /// with; a card no step has moved yet is where it rests.
     pub(super) fn toward_stack(
         &self,
         slot: usize,
-        (view, drawn): (&PlayerView, &PlayerView),
-        object: &SceneObject,
+        (view, drawn): (&PlayerView, &ObjectView),
         motion: Option<Motion<'_>>,
     ) -> (bool, Option<u64>) {
-        let shown = drawn.objects[object.view_index as usize].zone;
+        let shown = drawn.zone;
         let resting = || {
             let rest = self.objects.cards.get(slot).copied().flatten()?;
             Some(view.objects.get(rest.view_index as usize)?.zone)

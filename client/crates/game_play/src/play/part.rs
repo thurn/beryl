@@ -22,12 +22,9 @@
 //! once. Anything that needs the whole script compiles the rest of it first (`Show::complete`):
 //! a new window or a scrolled row.
 //!
-//! Every pose at every frame is the one compiling the whole script gives. Two things the frames
-//! read can differ until the script is whole. Its `finals` are worked out from its view
-//! (`finals_at`). And an object gets a track only once a step that moves it is compiled, where
-//! compiling the whole script gives that track a still segment from the script's start: a card
-//! that changes zones in a later step is drawn as it rests, in its old zone, until then, where
-//! the whole script draws its new record at the same pose from the start.
+//! Every pose, card face and resting place at every frame is the one compiling the whole script
+//! gives. Only `finals` can differ until the script is whole, while it is worked out from its
+//! view (`finals_at`).
 
 use std::rc::Rc;
 

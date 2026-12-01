@@ -98,6 +98,7 @@ struct Judged {
 struct CheckSchedule {
     checked: BTreeSet<u64>,
     found: Vec<Found>,
+    face_checks: Vec<game_probe::agent::face_check::FaceCheck>,
     judged: Vec<Judged>,
     naming: BTreeSet<u64>,
     sampled: BTreeSet<u64>,
@@ -197,6 +198,7 @@ impl Page {
         CheckSchedule {
             checked: checked.into_iter().collect(),
             found,
+            face_checks: game_probe::agent::face_check::collect(&self.views, history),
             judged,
             naming,
             sampled,
@@ -221,6 +223,7 @@ impl Page {
         let CheckSchedule {
             checked,
             found,
+            face_checks,
             mut judged,
             naming,
             sampled,
@@ -250,6 +253,7 @@ impl Page {
             if checked.contains(&t) {
                 observe(frame);
                 faults.extend(game_probe::agent::check(frame, &context));
+                game_probe::agent::face_check::check_frame(&face_checks, frame, t, &mut faults);
                 tally.frame(frame, &context);
                 game_probe::agent::count_frame(&mut tally, frame);
                 life_anchors.check(frame, &context, &mut tally, &mut faults);
@@ -287,9 +291,7 @@ impl Page {
             }
         }
         let mut faults = unique(faults);
-        for (found, elements) in found.iter().zip(named) {
-            faults.push(fault(found, elements));
-        }
+        faults.extend(found.iter().zip(named).map(|(f, e)| fault(f, e)));
         for step in (judged.iter()).filter(|step| step.evaluated && !step.under_opening) {
             tally.step_shown(step.samples.len());
             let record = &history[step.script].steps[step.step];
@@ -620,6 +622,7 @@ mod tests {
         let mut schedule = CheckSchedule {
             checked: BTreeSet::from([10]),
             found: Vec::new(),
+            face_checks: Vec::new(),
             judged: vec![judged(31, 40), judged(10, 30), judged(12, 18)],
             naming: BTreeSet::from([15]),
             sampled: BTreeSet::from([5, 10, 12, 15, 20, 30, 34, 35, 40]),

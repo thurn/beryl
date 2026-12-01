@@ -1,14 +1,14 @@
 //! What a verb writes for one step (`StepOut`), and what the verbs of a script have written so
 //! far (`Written`).
 
-use beryl_protocol::script::{Act, Subject, Turn as TurnStep};
+use beryl_protocol::script::{Act, Fact, Subject, Turn as TurnStep, Verb};
 
 use crate::hud::counts::{Count, CountChange};
 use crate::light::{SpanChange, StreakRun};
 use crate::notice::NoticeRun;
 use crate::play::TurnChange;
 use crate::verbs::{self, Interval};
-use game_table::table::{PileCount, Turn, ZoneChange};
+use game_table::table::{PileCount, Place, RecordAt, Turn, ZoneChange};
 use kit_base::pose::{Pose, Segment};
 
 /// What the verbs of a script have written so far, beside the segments `Motion` adds to its
@@ -93,6 +93,8 @@ impl StepOut<'_> {
                 slot: usize::from(slot.0),
                 at,
                 step: self.number,
+                record: RecordAt::After,
+                place: None,
             });
         }
     }
@@ -127,6 +129,78 @@ impl StepOut<'_> {
             at: self.own.from,
             step: self.number,
         });
+    }
+
+    /// Records when this step's zone changes, card records and resting places take effect during
+    /// playback. A card keeps its prior face and place until the step that changes it; a
+    /// vanishing card or streak target updates when the step finishes, a flip updates at its
+    /// midpoint, and other steps update as they begin.
+    pub fn record_turns(
+        &mut self,
+        act: &Act,
+        (beat, index): (usize, usize),
+        mut place_of: impl FnMut(usize) -> Option<Place>,
+    ) {
+        self.enters(act);
+        let (Ok(beat), Ok(index)) = (u16::try_from(beat), u16::try_from(index)) else {
+            return;
+        };
+        let record = RecordAt::Step { beat, index };
+        if let Act::Flip { object } = act {
+            let slot = usize::from(object.slot.0);
+            let place = place_of(slot);
+            let mut updated = false;
+            for turn in self.written.turns.iter_mut().rev() {
+                if turn.step != self.number {
+                    break;
+                }
+                if turn.slot == slot {
+                    turn.record = record;
+                    turn.place = place;
+                    updated = true;
+                }
+            }
+            if !updated {
+                self.written.turns.push(Turn {
+                    slot,
+                    at: self.own.from + self.own.duration() / 2,
+                    step: self.number,
+                    record,
+                    place,
+                });
+            }
+            return;
+        }
+        if let Some(object) = act.object() {
+            let slot = usize::from(object.slot.0);
+            let at = match act.verb() {
+                Verb::Vanish | Verb::Streak => self.own.to,
+                _ => self.own.from,
+            };
+            self.written.turns.push(Turn {
+                slot,
+                at,
+                step: self.number,
+                record,
+                place: place_of(slot),
+            });
+            return;
+        }
+        if let Act::Set {
+            fact: Fact::ShuffledLibrary { cards, .. },
+        } = act
+        {
+            for object in cards {
+                let slot = usize::from(object.slot.0);
+                self.written.turns.push(Turn {
+                    slot,
+                    at: self.own.from,
+                    step: self.number,
+                    record,
+                    place: place_of(slot),
+                });
+            }
+        }
     }
 
     /// A banner or pill is shown.

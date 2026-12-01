@@ -321,7 +321,7 @@ fn shift(compiled: &mut Compiled, end: u64) {
     for turn in turns.iter_mut() {
         turn.at += start(turn.step);
     }
-    turns.sort_unstable_by_key(|turn| (turn.slot, turn.at));
+    turns.sort_unstable_by_key(game_table::table::Turn::order);
     for change in pile_counts.iter_mut() {
         change.at += start(change.step);
     }

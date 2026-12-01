@@ -61,7 +61,7 @@ pub use region_fit::{
     RowZoom, ScreenProjection, TabletopShade,
 };
 pub use rows::{Beneath, Groups, NameIds, RowChange, SameName, grouped, reposed};
-pub use scene::{ABILITY_IDS, Motion, Table, Turn};
+pub use scene::{ABILITY_IDS, Motion, RecordAt, Table, Turn};
 pub use scene::{Objects, PileCount, ZoneChange, ability_track};
 pub use shown::{Moves, Relaid};
 pub(crate) use stack::{CentredStack, StackPlacement};

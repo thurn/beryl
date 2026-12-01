@@ -402,7 +402,7 @@ impl<'a> Motion<'a> {
         &mut self,
         table: &Table,
         number: usize,
-        (beat, index): (&'a [Step], usize),
+        (beat_num, beat, index): (usize, &'a [Step], usize),
         timing: &StepTiming,
         laid: &Laid,
     ) {
@@ -440,7 +440,7 @@ impl<'a> Motion<'a> {
             };
             self.play(
                 number,
-                (beat, index),
+                (beat_num, beat, index),
                 timing,
                 own,
                 mover,
@@ -469,7 +469,7 @@ impl<'a> Motion<'a> {
                 });
                 self.play(
                     number,
-                    (beat, index),
+                    (beat_num, beat, index),
                     timing,
                     own,
                     mover,
@@ -496,7 +496,7 @@ impl<'a> Motion<'a> {
         if !played {
             self.play(
                 number,
-                (beat, index),
+                (beat_num, beat, index),
                 timing,
                 own,
                 mover,
@@ -655,17 +655,13 @@ impl<'a> Motion<'a> {
         }
     }
 
-    /// Has the verb of the step `index` of `beat`, the `number`th, play it over `own`, given its subject and
-    /// its poses as the step begins and once it is done.
-    /// Adds the segments the verb wrote to the tracks, and keeps what else it wrote.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "each is one part of the step the verb is given"
-    )]
+    /// Has the verb of step `index` of `beat` (`number`th) play over `own`, adding its
+    /// segments to the tracks and keeping what else it wrote.
+    #[expect(clippy::too_many_arguments, reason = "verb step inputs")]
     fn play(
         &mut self,
         number: usize,
-        (beat, index): (&[Step], usize),
+        (beat_num, beat, index): (usize, &[Step], usize),
         timing: &StepTiming,
         own: Interval,
         subject: Option<Subject>,
@@ -704,16 +700,18 @@ impl<'a> Motion<'a> {
             written: &mut written,
         };
         verbs::play(step.act.verb())(&input, &mut out);
-        out.enters(&step.act);
+        out.record_turns(&step.act, (beat_num, index), |s| {
+            self.now(s, dirty).map(|r| r.place)
+        });
         let mut segments = std::mem::take(&mut written.segments);
-        for (slot, segment) in segments.drain(..) {
-            self.push(slot, segment, Cause::Verb(number));
-        }
+        segments
+            .drain(..)
+            .for_each(|(slot, seg)| self.push(slot, seg, Cause::Verb(number)));
         written.segments = segments;
         let mut segments = std::mem::take(&mut written.ability_segments);
-        for (id, segment) in segments.drain(..) {
-            self.push_ability(id, segment, Cause::Verb(number));
-        }
+        segments
+            .drain(..)
+            .for_each(|(id, seg)| self.push_ability(id, seg, Cause::Verb(number)));
         written.ability_segments = segments;
         self.written = written;
     }

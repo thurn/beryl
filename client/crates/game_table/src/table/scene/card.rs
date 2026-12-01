@@ -1,7 +1,7 @@
 //! Drawing for game objects that appear as cards.
 
 use beryl_protocol::prompt::ShapeBody;
-use beryl_protocol::protocol::{ObjectId, PlayerView, Status, ZoneName};
+use beryl_protocol::protocol::{ObjectId, ObjectView, PlayerView, Status, ZoneName};
 use beryl_protocol::script::Subject;
 use kit_base::pose::Pose;
 use kit_frame::frame::{
@@ -17,11 +17,11 @@ use crate::table::labels::{COPY_NOTE, FACE_NOTE, OVERLAPPED, PHASED_OUT, PICKED,
 use crate::table::look::{Dress, Look};
 use crate::table::{Place, badges, hands, own};
 
-/// A card to write: its object, the view that names it, whether it is under way with its state
+/// A card to write: its object, its current record, whether it is under way with its state
 /// bits, and the pose of a box that holds it with whether it rests in its slot.
 type Drawn<'a> = (
     &'a SceneObject,
-    &'a PlayerView,
+    &'a ObjectView,
     (bool, u32),
     (Option<Pose>, bool, (bool, Option<u64>)),
 );
@@ -50,12 +50,11 @@ impl Table {
     pub(super) fn write_card(
         &self,
         slot: usize,
-        (object, view, (under_way, mut state), (held_at, landed, left_stack)): Drawn<'_>,
+        (object, shown, (under_way, mut state), (held_at, landed, left_stack)): Drawn<'_>,
         (shown_view, faces): (&PlayerView, &Faces),
         (back, dress, waiting): (u16, &Dress<'_>, bool),
         builder: &mut FrameBuilder,
     ) {
-        let shown = &view.objects[object.view_index as usize];
         let name = shown.name.as_deref().unwrap_or("");
         let resting = self.objects.cards.get(slot).copied().flatten();
         let earlier = resting.map(|r| &shown_view.objects[r.view_index as usize]);

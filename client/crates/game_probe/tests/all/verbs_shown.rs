@@ -4,13 +4,15 @@
 //! delays and staggers of `data/ui-conventions.json`, and checked by the segment checks.
 
 use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{CardHandling, Facing, ObjectId, ObjectView, Side, ZoneName};
+use beryl_protocol::protocol::{
+    CardHandling, CardType, Facing, ObjectId, ObjectView, RowName, Side, Why, ZoneName,
+};
 use beryl_protocol::script::{Act, Arrow, Curve, Fact, Span, StepTiming, Subject, Verb};
 use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, step, timing};
 use game_play::play::Show;
 use game_play::verbs;
 use game_probe::agent::steps::{no_jumps, rest_equals_placement, step_times};
-use game_table::table::Place;
+use game_table::table::{Place, Table};
 use glam::Vec2;
 use kit_base::data::profiles::SizeClass;
 use kit_frame::frame::{Frame, REVEALED_FACE, Role, StateBits};
@@ -19,7 +21,7 @@ use kit_probe::agent::checks::duplicates;
 use kit_probe::agent::tree;
 use kit_ui::input::{Insets, Size};
 
-use crate::common::{MS, empty_frame, frame, show};
+use crate::common::{MS, empty_frame, frame, show, window};
 
 /// The timing of `verb`'s step, or of its case `case`, as the data file gives it.
 fn data_timing(verb: &str, case: Option<&str>) -> StepTiming {
@@ -253,6 +255,142 @@ fn a_transform_keeps_the_old_face_until_the_flip_midpoint() {
         let drawn = frame(&mut show, &mut buffer, at * MS);
         let card = card(&drawn, u32::from(slot.0)).expect("the card is drawn");
         assert_eq!(drawn.name(card.name), name, "at {at} ms");
+    }
+}
+
+struct ExileReturnCase {
+    front_name: &'static str,
+    front_type: CardType,
+    front_row: RowName,
+    back_name: &'static str,
+    back_type: CardType,
+    back_row: RowName,
+    taps_first: bool,
+}
+
+fn verify_exile_return(case: &ExileReturnCase, side: Side, (width, height): (f32, f32)) {
+    let mut builder = ViewBuilder::new();
+    let front = builder.card(ZoneName::Battlefield, side, case.front_name);
+    front.types = vec![case.front_type];
+    front.other_face = Some(case.back_name.to_owned());
+    let slot = front.slot;
+    builder.script(ScriptBuilder::reset().build());
+    let start = builder.update();
+
+    let mut tapped = record(&start, slot);
+    tapped.tapped = true;
+
+    let mut exiled = ObjectView::hidden(slot, ZoneName::Exile, side, side);
+    exiled.name = Some(case.front_name.to_owned());
+    exiled.other_face = Some(case.back_name.to_owned());
+
+    let mut back = record(&start, slot);
+    back.name = Some(case.back_name.to_owned());
+    back.other_face = Some(case.front_name.to_owned());
+    back.types = vec![case.back_type];
+    back.tapped = false;
+
+    let view = replaced(&start, &back);
+    let mut acts = Vec::new();
+    let mut timings = Vec::new();
+    if case.taps_first {
+        acts.push(Act::Tap { object: tapped });
+        timings.push(timing(200.0));
+    }
+    acts.push(Act::Vanish {
+        subject: Subject::Object { slot },
+        from: ZoneName::Battlefield,
+        why: Why::Exile,
+        object: Some(exiled),
+        at: None,
+    });
+    timings.push(timing(400.0));
+    acts.push(Act::Fly {
+        from: ZoneName::Exile,
+        why: Why::Effect,
+        object: back,
+        at: None,
+        item: None,
+        origin: None,
+    });
+    timings.push(timing(800.0));
+
+    let after = scripted(&start, &view, acts);
+    let mut show = Show::new(Table::new(crate::test_data::data(), window(width, height)));
+    let mut buffer = empty_frame();
+    show.push(Box::new(start), Vec::new());
+    frame(&mut show, &mut buffer, 0);
+    show.push(Box::new(after), timings);
+    frame(&mut show, &mut buffer, 1);
+
+    let front_place: kit_frame::frame::Place = Place::Card {
+        zone: ZoneName::Battlefield,
+        side,
+        row: Some(case.front_row),
+    }
+    .into();
+    let back_place: kit_frame::frame::Place = Place::Card {
+        zone: ZoneName::Battlefield,
+        side,
+        row: Some(case.back_row),
+    }
+    .into();
+    let exile_start = if case.taps_first { 200 } else { 0 };
+    let return_start = exile_start + 400;
+    for (at, expected_name, expected_place) in [
+        (50, case.front_name, front_place),
+        (exile_start + 100, case.front_name, front_place),
+        (return_start + 100, case.back_name, back_place),
+        (return_start + 850, case.back_name, back_place),
+    ] {
+        let drawn = frame(&mut show, &mut buffer, at * MS);
+        let resolved = card(&drawn, u32::from(slot.0))
+            .unwrap_or_else(|| panic!("{} drawn at {at} ms", case.front_name));
+        assert_eq!(
+            drawn.name(resolved.name),
+            expected_name,
+            "{} ({side:?}, {width}x{height}) at {at} ms",
+            case.front_name
+        );
+        assert_eq!(
+            resolved.place, expected_place,
+            "{} ({side:?}, {width}x{height}) at {at} ms",
+            case.front_name
+        );
+    }
+}
+
+/// An exile-and-return transform keeps its front face and battlefield row through earlier steps
+/// and the exile fade, switching to the back face and destination row only on return, from both
+/// seats and on both desktop and phone layouts.
+#[test]
+fn exile_and_return_transform_keeps_front_face_and_row_until_return() {
+    let cases = [
+        ExileReturnCase {
+            front_name: "Jace, Vryn's Prodigy",
+            front_type: CardType::Creature,
+            front_row: RowName::Creatures,
+            back_name: "Jace, Telepath Unbound",
+            back_type: CardType::Planeswalker,
+            back_row: RowName::Others,
+            taps_first: true,
+        },
+        ExileReturnCase {
+            front_name: "Fable of the Mirror-Breaker",
+            front_type: CardType::Enchantment,
+            front_row: RowName::Others,
+            back_name: "Reflection of Kiki-Jiki",
+            back_type: CardType::Creature,
+            back_row: RowName::Creatures,
+            taps_first: false,
+        },
+    ];
+    for case in &cases {
+        for side in [Side::You, Side::Opponent] {
+            for size in [(1600.0, 900.0), (393.0, 759.0)] {
+                verify_exile_return(case, side, size);
+            }
+        }
     }
 }
 

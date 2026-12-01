@@ -17,7 +17,7 @@ use super::shadows::Floors;
 use super::shown::Shown;
 use super::tray::TrayMotion;
 use super::tray_layout::Held;
-use super::{Camera, Layout, Place, PlayerAnchor, ScreenProjection, TableShape, takes_pointer};
+use super::{Camera, Layout, Place, PlayerAnchor, ScreenProjection, TableShape};
 use crate::faces::{CARD_BACK, Faces};
 use kit_base::data::Data;
 use kit_base::pose::{Interval, Pose};
@@ -35,7 +35,7 @@ mod placement;
 mod scroll;
 
 pub(super) use face::face_of;
-pub use motion::{Motion, Turn};
+pub use motion::{Motion, RecordAt, Turn};
 pub use motion::{PileCount, ZoneChange};
 
 /// One game object's presence on the table.
@@ -380,8 +380,12 @@ impl Table {
                 .then(|| self.objects.cards.get(slot).copied().flatten())
                 .flatten();
             let Some((mut object, mut drawn, mut under_way)) =
-                (self.object_at(slot, view, (motion, &piles), builder))
-                    .or_else(|| boxed.map(|resting| (resting, view, false)))
+                (self.object_at(slot, view, (motion, &piles), builder)).or_else(|| {
+                    boxed.and_then(|resting| {
+                        let record = view.objects.get(resting.view_index as usize)?;
+                        Some((resting, record, false))
+                    })
+                })
             else {
                 self.fights.forget(slot);
                 continue;
@@ -419,8 +423,10 @@ impl Table {
             // it, as the web's opening and viewer draw their own copy of the card while the
             // stage's card plays the script (`write_card`).
             let held_at = boxed.map(|_| object.pose);
-            if let Some(resting) = boxed {
-                (object, drawn) = (resting, view);
+            if let Some(resting) = boxed
+                && let Some(record) = view.objects.get(resting.view_index as usize)
+            {
+                (object, drawn) = (resting, record);
             }
             under_way = self.shown_look(slot, &mut object, dress.now) || under_way;
             if !object.visible {
@@ -433,10 +439,9 @@ impl Table {
             {
                 state |= StateBits::LAYOUT_MOTION;
             }
-            let landed = object.place.on_battlefield()
-                && drawn.objects[object.view_index as usize].summoning_sick
-                && self.landed(slot, motion);
-            let left = self.toward_stack(slot, (view, drawn), &object, motion);
+            let landed =
+                object.place.on_battlefield() && drawn.summoning_sick && self.landed(slot, motion);
+            let left = self.toward_stack(slot, (view, drawn), motion);
             self.write_card(
                 slot,
                 (&object, drawn, (under_way, state), (held_at, landed, left)),
@@ -472,7 +477,7 @@ impl Table {
         self.write_tray_grids(builder);
     }
 
-    /// The object in `slot` as this frame draws it, the view that names it, and whether it is
+    /// The object in `slot` as this frame draws it, its current record, and whether it is
     /// moving: at rest in `view`, or at its pose on its track while a script plays. `None` for a
     /// slot with no object.
     fn object_at<'v>(
@@ -481,12 +486,12 @@ impl Table {
         view: &'v PlayerView,
         (motion, piles): (Option<Motion<'v>>, &PilesNow),
         builder: &mut FrameBuilder,
-    ) -> Option<(SceneObject, &'v PlayerView, bool)> {
+    ) -> Option<(SceneObject, &'v ObjectView, bool)> {
         let resting = self.objects.cards.get(slot).copied().flatten();
         let copies = motion
             .and_then(|motion| motion.copies(slot))
             .unwrap_or_else(|| resting.map_or(1, |object| object.copies));
-        let turn = motion.and_then(|motion| motion.turn(slot).map(|at| (motion, at)));
+        let before_record = resting.and_then(|rest| view.objects.get(rest.view_index as usize));
         let track = motion.and_then(|motion| {
             let track = motion.tracks.get(slot)?;
             (!track.segments().is_empty()).then_some((motion, track))
@@ -500,24 +505,23 @@ impl Table {
         let Some((motion, track)) = track else {
             let mut resting = resting?;
             resting.visible |= uncovered;
-            // A card that stands still shows its new record from its turn on, where it stands.
-            if let Some((motion, at)) = turn
-                && motion.t >= at
-                && let Some(last) = motion.finals.cards.get(slot).copied().flatten()
+            // A card that stands still shows its latest step's record and place once that step
+            // takes effect.
+            if let Some(motion) = motion
+                && let Some(drawn) = motion.record_at(slot)
             {
+                let place = motion.place_at(slot).unwrap_or(resting.place);
                 let object = SceneObject {
-                    pose: resting.pose,
-                    visible: resting.visible,
-                    tapped: resting.tapped,
+                    place,
                     copies,
-                    overlapped: resting.overlapped,
-                    ..last
+                    ..resting
                 };
-                return Some((object, motion.view, false));
+                return Some((object, drawn, false));
             }
-            return Some((SceneObject { copies, ..resting }, view, false));
+            return Some((SceneObject { copies, ..resting }, before_record?, false));
         };
         let last = last(motion);
+        let after_record = last.and_then(|last| motion.view.objects.get(last.view_index as usize));
         // A card a row has scrolled out of view rests undrawn at the row's nearer end
         // (`rows::beyond_right` for the right end), as does a card under the top two of a pile.
         // One out of view before the script and after it stays undrawn while it slides, or only
@@ -547,21 +551,16 @@ impl Table {
         }
         builder.segment();
         let pose = track.pose_at(motion.t);
-        let veiled = turn.is_some_and(|(_, at)| motion.t < at);
-        let (object, view) = match (last, resting) {
-            (Some(_), Some(object)) if veiled => (object, view),
-            (Some(object), _) => (object, motion.view),
-            (None, _) => (resting?, view),
-        };
+        let drawn = motion.record_at(slot).or(before_record).or(after_record)?;
+        let place = motion
+            .place_at(slot)
+            .or_else(|| resting.map(|rest| rest.place))
+            .or_else(|| last.map(|last| last.place))?;
+        let base = resting.or(last)?;
         // A permanent that taps or untaps on its track reads as tapped once it has turned
         // more than half of its quarter turn, from the middle of its step.
-        let tapped = [resting, last].iter().flatten().any(|object| object.tapped)
+        let tapped = (drawn.tapped || [resting, last].iter().flatten().any(|object| object.tapped))
             && pose.rotation.angle_between(Quat::IDENTITY) > FRAC_PI_4;
-        // Until its track begins, a card is where it rested: a pressable place hands its press on
-        // at once, but a place too small to press keeps it out of reach until then.
-        let small = |place| !takes_pointer(place) || self.layout.too_small_to_press(place);
-        let place = (resting.filter(|rest| !begun && small(rest.place)))
-            .map_or(object.place, |rest| rest.place);
         // A card overlaps its row's other cards on purpose as where it rests does until its track
         // begins, and as where the script leaves it does once the track has settled. Its row
         // does not lay it out at all while it is on its way, which may hold it up large to be
@@ -574,7 +573,7 @@ impl Table {
                     .filter(|rest| rest.place == place)
                     .is_none_or(|rest| rest.overlapped)
             } else if track.settled(motion.t) {
-                last.map_or(object.overlapped, |last| last.overlapped)
+                last.map_or(base.overlapped, |last| last.overlapped)
             } else {
                 // A frame in which a card moves is not judged, so only a paused card needs it.
                 !track.moving(motion.t)
@@ -586,8 +585,8 @@ impl Table {
             place,
             copies,
             overlapped,
-            ..object
+            ..base
         };
-        Some((object, view, track.moving(motion.t)))
+        Some((object, drawn, track.moving(motion.t)))
     }
 }
