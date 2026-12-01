@@ -600,6 +600,73 @@
       "covered": "Effect::Sequence"
     }
   ],
+  "Brazen Borrower // Petty Theft": [
+    {
+      "published_at": "2025-06-06",
+      "hash": "fc7470f00ef4",
+      "covered": "Effect::CopySpell"
+    },
+    {
+      "published_at": "2025-06-06",
+      "hash": "c4f91ddfd07f",
+      "covered": "Shape::Adventure"
+    },
+    {
+      "published_at": "2025-06-06",
+      "hash": "c45771fadadd",
+      "covered": "Effect::BecomeCopy"
+    },
+    {
+      "published_at": "2025-06-06",
+      "hash": "be500a44ae86",
+      "untestable": "No implemented effect selects a card or permanent by whether it has an Adventure."
+    },
+    {
+      "published_at": "2025-06-06",
+      "hash": "a88c9ca3992c",
+      "covered": "Shape::Adventure"
+    },
+    {
+      "published_at": "2025-06-06",
+      "hash": "8b5b32b8ae1c",
+      "covered": "Shape::Adventure"
+    },
+    {
+      "published_at": "2025-06-06",
+      "hash": "771dcd935049",
+      "scenario": [
+        "Petty Theft returns a token and Teferi restricts the creature from exile"
+      ]
+    },
+    {
+      "published_at": "2025-06-06",
+      "hash": "50227bfc1579",
+      "scenario": [
+        "Petty Theft and Brazen Borrower from exile",
+        "Countered Petty Theft grants no permission to cast Brazen Borrower"
+      ]
+    },
+    {
+      "published_at": "2025-06-06",
+      "hash": "467971a063ed",
+      "untestable": "No implemented effect selects a spell by whether it has an Adventure."
+    },
+    {
+      "published_at": "2025-06-06",
+      "hash": "82dfdefedcfb",
+      "covered": "Shape::Adventure"
+    },
+    {
+      "published_at": "2025-06-06",
+      "hash": "fb2609c772f7",
+      "covered": "Shape::Adventure"
+    },
+    {
+      "published_at": "2025-06-06",
+      "hash": "1160d75863c6",
+      "untestable": "Pithing Needle is the available card-name interaction. Petty Theft has no activated ability, so no implemented effect distinguishes choosing its Adventure name."
+    }
+  ],
   "Brisela, Voice of Nightmares": [
     {
       "published_at": "2016-07-13",
@@ -3552,6 +3619,29 @@
     }
   ],
   "Psychic Frog": [],
+  "Quantum Riddler": [
+    {
+      "published_at": "2025-07-25",
+      "hash": "d45d327872e0",
+      "scenario": [
+        "Quantum Riddler increases a draw before Notion Thief replaces each card"
+      ]
+    },
+    {
+      "published_at": "2025-07-25",
+      "hash": "eba3c760a348",
+      "scenario": [
+        "Quantum Riddler increases a draw before Notion Thief replaces each card"
+      ]
+    },
+    {
+      "published_at": "2025-07-25",
+      "hash": "69ce023ddd2d",
+      "scenario": [
+        "Quantum Riddler increases a draw before Notion Thief replaces each card"
+      ]
+    }
+  ],
   "Quicksilver Gargantuan": [
     {
       "published_at": "2011-01-01",
@@ -4027,6 +4117,76 @@
       "hash": "24efd1e86b84",
       "scenario": [
         "Soul Warden sees three creatures returning alongside it"
+      ]
+    }
+  ],
+  "Sowing Mycospawn": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "d39ad9f219d4",
+      "covered": "Keywords::DEVOID"
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "af22e1aa70c5",
+      "untestable": "The engine does not implement the Commander format or deck color identity."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "09417abedf1d",
+      "scenario": [
+        "Sowing Mycospawn stays colorless after losing devoid"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "b4b45e6c1636",
+      "scenario": [
+        "Painter's Servant gives Sowing Mycospawn a color in three zones"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "e3be82cf0308",
+      "scenario": [
+        "Kicked Sowing Mycospawn's cast triggers survive Counterspell"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "053cd296df1b",
+      "covered": "Keywords::DEVOID"
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "38de6db38f34",
+      "covered": "Effect::CopySpell"
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "b44a1a964282",
+      "covered": "CastingOption::Kicker"
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "4d1e2ee049b0",
+      "covered": "CastingOption::Kicker"
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "6727223542e2",
+      "covered": "Effect::BecomeCopy"
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "2e80da410020",
+      "covered": "CastingOption::Kicker"
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "b1cd002c4a68",
+      "scenario": [
+        "Kicked Sowing Mycospawn exiles a land and searches"
       ]
     }
   ],

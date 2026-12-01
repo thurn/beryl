@@ -4,6 +4,18 @@ use super::Family;
 use beryl_cards::names;
 
 pub const FAMILIES: &[Family] = &[
+    Family {
+        name: "exile-casts",
+        board_groups: &[],
+        swaps: &[
+            (1, names::RAGAVAN_NIMBLE_PILFERER, names::JACE_VRYNS_PRODIGY),
+            (1, names::QUANTUM_RIDDLER, names::BEZA_THE_BOUNDING_SPRING),
+            (1, names::BRAZEN_BORROWER, names::TRINKET_MAGE),
+            (1, names::SOWING_MYCOSPAWN, names::ABHORRENT_OCULUS),
+            (2, names::MOUNTAIN, names::PLAINS),
+            (2, names::FOREST, names::ISLAND),
+        ],
+    },
     // Evoke creatures and Troll exercise their triggered and combat abilities; Daze is a
     // counterspell with an alternative cost. Mountains and Swamps pay creature mana costs.
     Family {

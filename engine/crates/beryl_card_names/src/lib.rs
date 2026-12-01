@@ -162,6 +162,26 @@ pub mod decks {
     /// the cards of a family meet each other far more often than in decks drawn from every card.
     pub const KEYSTONE_FAMILIES: &[(&str, &[&str])] = &[
         (
+            "exile-casts",
+            &[
+                names::RAGAVAN_NIMBLE_PILFERER,
+                names::QUANTUM_RIDDLER,
+                names::BRAZEN_BORROWER,
+                names::SOWING_MYCOSPAWN,
+                names::FIRE_ICE,
+                names::THALIA_GUARDIAN_OF_THRABEN,
+                names::HUMILITY,
+                names::FLICKERWISP,
+                names::NOTION_THIEF,
+                names::CONCENTRATE,
+                names::TEFERI_TIME_RAVELER,
+                names::COUNTERSPELL,
+                names::STRIP_MINE,
+                names::PAINTERS_SERVANT,
+                names::BRAINSTORM,
+            ],
+        ),
+        (
             "evoke",
             &[
                 names::FURY,

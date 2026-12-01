@@ -28,8 +28,66 @@ pub static CARD: CardDef = Printed::QuantumRiddler
 pub mod scenarios {
     use crate::prelude::*;
 
-    pub const SCENARIOS: &[Scenario] =
-        &[Scenario::new("Warp Quantum Riddler and cast it from exile")
+    pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("A flickered warped Quantum Riddler stays on the battlefield")
+            .interaction(&[Card::Flickerwisp])
+            .hand(P0, &[Card::QuantumRiddler, Card::Flickerwisp])
+            .battlefield(
+                P0,
+                &[
+                    Card::Island,
+                    Card::Island,
+                    Card::Plains,
+                    Card::Plains,
+                    Card::Plains,
+                ],
+            )
+            .library(P0, &[Card::Island; 8])
+            .actions(&[
+                Action::Cast {
+                    player: P0,
+                    card: Card::QuantumRiddler,
+                    face: FaceIx::FRONT,
+                    costs: Castings::only(0),
+                },
+                Resolve,
+                Resolve,
+                ME.casts(Card::Flickerwisp),
+                Resolve,
+                ME.targets(Card::QuantumRiddler),
+                Resolve,
+                ME.has(Zone::Exile, Card::QuantumRiddler, 1),
+                advance_to(1, TurnStep::PostcombatMain),
+                ME.passes(),
+                ME.chooses(DecisionKind::TriggerOrder, Card::QuantumRiddler),
+                Resolve,
+                Resolve,
+                ME.controls(Card::QuantumRiddler, 1),
+                ME.has(Zone::Exile, Card::QuantumRiddler, 0),
+            ]),
+        Scenario::new("Quantum Riddler increases a draw before Notion Thief replaces each card")
+            .interaction(&[Card::Concentrate, Card::NotionThief])
+            .battlefield(
+                P0,
+                &[
+                    Card::QuantumRiddler,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                ],
+            )
+            .battlefield(P1, &[Card::NotionThief])
+            .hand(P0, &[Card::Concentrate])
+            .library(P0, &[Card::Island; 5])
+            .library(P1, &[Card::Plains; 5])
+            .actions(&[
+                ME.casts(Card::Concentrate),
+                Resolve,
+                ME.has_cards(Zone::Hand, 0),
+                THEM.has_cards(Zone::Hand, 4),
+            ]),
+        Scenario::new("Warp Quantum Riddler and cast it from exile")
             .hand(P0, &[Card::QuantumRiddler])
             .battlefield(P0, &[Card::Island; 5])
             .library(P0, &[Card::Island; 8])
@@ -51,5 +109,6 @@ pub mod scenarios {
                 Resolve,
                 Resolve,
                 ME.controls(Card::QuantumRiddler, 1),
-            ])];
+            ]),
+    ];
 }

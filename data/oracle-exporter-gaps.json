@@ -418,5 +418,17 @@
     "card": "Chrome Mox",
     "scenario": "Chrome Mox and its copy each produce only their own imprinted color",
     "gap": "The Forge harness skips priority when only the copied Mox's mana activation is available and runs out of cards before replaying that activation."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Quantum Riddler",
+    "scenario": "Quantum Riddler increases a draw before Notion Thief replaces each card",
+    "gap": "XMage asks the affected player to choose between the whole-instruction and individual-card draw replacements. Beryl applies the whole-instruction replacement first, so the exporter has no choice to send."
+  },
+  {
+    "oracle": "forge",
+    "card": "Brazen Borrower",
+    "scenario": "Petty Theft returns a token and Teferi restricts the creature from exile",
+    "gap": "The replay does not offer the Treasure token seeded in the starting position as a target for Petty Theft."
   }
 ]

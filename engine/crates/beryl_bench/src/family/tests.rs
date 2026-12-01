@@ -4,6 +4,16 @@ use beryl_engine::table::Capability;
 
 use crate::rollout::stable_hash;
 
+#[test]
+fn exile_casts_corpus_is_full_and_pairs_its_steps() {
+    let w = FamilyWorkload::new("exile-casts");
+    assert_eq!(w.positions.len(), POSITIONS);
+    let p = roll_paired(&w);
+    assert!(p.paired > 0);
+    assert!(p.skipped * 10 <= p.paired + p.skipped, "{p:?}");
+    assert_eq!(p.capacity_stalls, 0, "{p:?}");
+}
+
 /// The evoke workload must reach a creature whose enter and evoke abilities are measured.
 #[test]
 fn evoke_corpus_reaches_an_incarnation() {

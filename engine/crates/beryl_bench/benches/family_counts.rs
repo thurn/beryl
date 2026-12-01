@@ -31,6 +31,7 @@ fn measure(w: &FamilyWorkload, side: TransitionSide) -> u64 {
 
 #[cfg(target_os = "linux")]
 #[library_benchmark]
+#[bench::exile_casts(FamilyWorkload::new("exile-casts"))]
 #[bench::evoke(FamilyWorkload::new("evoke"))]
 #[bench::graveyard_picks(FamilyWorkload::new("graveyard-picks"))]
 #[bench::hand_attack(FamilyWorkload::new("hand-attack"))]
@@ -73,6 +74,7 @@ fn present(w: FamilyWorkload) -> u64 {
 
 #[cfg(target_os = "linux")]
 #[library_benchmark]
+#[bench::exile_casts(FamilyWorkload::new("exile-casts"))]
 #[bench::evoke(FamilyWorkload::new("evoke"))]
 #[bench::graveyard_picks(FamilyWorkload::new("graveyard-picks"))]
 #[bench::hand_attack(FamilyWorkload::new("hand-attack"))]

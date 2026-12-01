@@ -40,8 +40,44 @@ pub static CARD: CardDef = card_with_shape(
 #[cfg(feature = "scenarios")]
 pub mod scenarios {
     use crate::prelude::*;
+    use crate::tokens::TREASURE_TOKEN;
 
     pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Countered Petty Theft grants no permission to cast Brazen Borrower")
+            .interaction(&[])
+            .hand(P0, &[Card::BrazenBorrower])
+            .battlefield(P0, &[Card::Island; 5])
+            .battlefield(P1, &[Prop::Vanilla, Card::Island, Card::Island])
+            .hand(P1, &[Card::Counterspell])
+            .actions(&[
+                ME.casts_face(Card::BrazenBorrower, FaceIx::BACK),
+                THEM.casts(Card::Counterspell),
+                ME.has(Zone::Graveyard, Card::BrazenBorrower, 1),
+                ME.has(Zone::Exile, Card::BrazenBorrower, 0),
+                THEM.controls(Prop::Vanilla, 1),
+            ]),
+        Scenario::new("Petty Theft returns a token and Teferi restricts the creature from exile")
+            .interaction(&[Card::TeferiTimeRaveler, Card::RagavanNimblePilferer])
+            .hand(P0, &[Card::BrazenBorrower])
+            .battlefield(P0, &[Card::Island; 5])
+            .battlefield(P1, &[Card::TeferiTimeRaveler])
+            .hand(P1, &[Card::RagavanNimblePilferer])
+            .permanents(P1, &[Permanent::token(TREASURE_TOKEN)])
+            .library(P0, &[Card::Island; 4])
+            .actions(&[
+                ME.casts_face(Card::BrazenBorrower, FaceIx::BACK),
+                ME.targets(TREASURE_TOKEN),
+                Resolve,
+                THEM.controls(TREASURE_TOKEN, 0),
+                THEM.has(Zone::Hand, TREASURE_TOKEN, 0),
+                ME.has(Zone::Exile, Card::BrazenBorrower, 1),
+                advance_to(3, TurnStep::Upkeep),
+                ME.deciding(DecisionKind::Priority, 1),
+                advance_to(3, TurnStep::PrecombatMain),
+                ME.casts(Card::BrazenBorrower),
+                Resolve,
+                ME.controls(Card::BrazenBorrower, 1),
+            ]),
         Scenario::new("Petty Theft and Brazen Borrower from exile")
             .hand(P0, &[Card::BrazenBorrower])
             .battlefield(P0, &[Card::Island; 5])

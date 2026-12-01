@@ -38,6 +38,65 @@ pub mod scenarios {
     };
 
     pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Ragavan casts Fire from exile under Thalia's tax")
+            .interaction(&[Card::FireIce, Card::ThaliaGuardianOfThraben])
+            .battlefield(
+                P0,
+                &[
+                    RAGAVAN,
+                    Card::ThaliaGuardianOfThraben,
+                    Card::Mountain,
+                    Card::Mountain,
+                    Card::Mountain,
+                ],
+            )
+            .library(P1, &[Card::FireIce, Card::Plains])
+            .actions(&[
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(RAGAVAN),
+                ME.done_attacking(),
+                advance_to(1, TurnStep::CombatDamage),
+                Resolve,
+                advance_to(1, TurnStep::PostcombatMain),
+                ME.casts(Card::FireIce),
+                ME.target_count(1),
+                ME.targets_player(THEM),
+                ME.tapped(Card::Mountain, 3),
+                Resolve,
+                THEM.life(16),
+            ]),
+        Scenario::new("Ragavan casts Ice from exile")
+            .interaction(&[Card::FireIce])
+            .battlefield(P0, &[RAGAVAN, Card::Island, Card::Island])
+            .battlefield(P1, &[Card::Plains])
+            .library(P0, &[Card::Mountain, Card::Island])
+            .library(P1, &[Card::FireIce, Card::Plains])
+            .actions(&[
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(RAGAVAN),
+                advance_to(1, TurnStep::CombatDamage),
+                Resolve,
+                advance_to(1, TurnStep::PostcombatMain),
+                ME.casts_face(Card::FireIce, FaceIx::BACK),
+                ME.targets(Card::Plains),
+                Resolve,
+                THEM.tapped(Card::Plains, 1),
+            ]),
+        Scenario::new("Dashed Ragavan returns under Humility")
+            .interaction(&[Card::Humility])
+            .hand(P0, &[RAGAVAN])
+            .battlefield(P0, &[Card::Mountain, Card::Mountain])
+            .battlefield(P1, &[Card::Humility])
+            .actions(&[
+                DASH,
+                Resolve,
+                ME.controls(RAGAVAN, 1),
+                advance_to(1, TurnStep::End),
+                Resolve,
+                ME.has(Zone::Hand, RAGAVAN, 1),
+            ]),
         Scenario::new("Dash attacks immediately and casts the damaged player's card")
             .hand(P0, &[RAGAVAN])
             .battlefield(P0, &[Card::Mountain; 2])
@@ -71,6 +130,7 @@ pub mod scenarios {
                 ME.has(Zone::Hand, RAGAVAN, 1),
             ]),
         Scenario::new("A normal cast stays in play and an exiled land cannot be played")
+            .interaction(&[])
             .hand(P0, &[RAGAVAN])
             .battlefield(P0, &[Card::Mountain])
             .library(P0, &[Card::Counterspell, Card::Island])

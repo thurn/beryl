@@ -163,6 +163,7 @@ gungraun = "gungraun-runner 0.20.0"
 instructions = 436_580_889
 
 [profile.m-1d943bdd.limits.family]
+exile-casts = 1.25
 evoke = 1.25
 graveyard-picks = 1.25
 doubling = 1.25
@@ -219,6 +220,7 @@ gungraun = "gungraun-runner 0.20.0"
 instructions = 343_230_758
 
 [profile.m-cf83bfb6.limits.family]
+exile-casts = 1.25
 evoke = 1.25
 graveyard-picks = 1.25
 doubling = 1.25
@@ -257,4 +259,7 @@ sagas-and-classes = 1.35
 equipment-and-vehicles = 1.25
 
 [family.evoke]
+ratio = 1.25
+
+[family.exile-casts]
 ratio = 1.25

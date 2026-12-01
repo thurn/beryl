@@ -27,6 +27,12 @@ fn family(name: &str) {
 
 #[test]
 #[ignore = "random games of one family: `just fuzz` plays them"]
+fn exile_casts() {
+    family("exile-casts");
+}
+
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
 fn graveyard_picks() {
     family("graveyard-picks");
 }
