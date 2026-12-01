@@ -12,6 +12,7 @@
 use crate::prelude::*;
 
 pub static CARD: CardDef = Printed::SowingMycospawn
+    .keywords(Keywords::DEVOID)
     .abilities(&[
         Ability::triggered(&Trigger::CAST)
             .on_the_stack()
