@@ -22,16 +22,15 @@ use ignite_core::config::HubConfig;
 use ignite_core::ids::{CheckName, Commit, RecordId, Seq, TicketId};
 use ignite_core::protocol::cli::TranscriptAppend;
 use ignite_core::protocol::hub::{
-    AdhocClaim, AuditReport, CachedResult, Claim, Close, CulpritSearcher, ExplorationFind,
-    FlakyReport, Heartbeat, HeartbeatReply, IncompleteReport, JusticiarCleared, JusticiarReport,
-    Landed, LandedCommit, LandedReply, LandingAttribution, LandingRegression, LandingsReply,
-    LandingsRequest, ListingKey, ListingLookup, ListingReply, LookupReply, LookupRequest,
-    MAX_BODY_BYTES, MachineFree, MachineRegister, MachineRegistered, MetricsImport, NewResult,
-    OpenRegression, OpenRegressions, Pause, Record, RecordBatch, RegressionAttribution,
-    RegressionFiled, RegressionReport, Release, ReportFiled, Reservation, ResultKey, RevertFiled,
-    Reverted, SessionTitle, StoreRequest, StoredListing, TicketBrief, TipCheckFailures, TipClaim,
-    TipClaimReply, TipUnclaimed, TipUnclaimedReply, TipVerified, TipWaiting, TipWaitingFiled,
-    Verdict, VerdictKey,
+    AuditReport, CachedResult, Claim, CulpritSearcher, ExplorationFind, FlakyReport,
+    IncompleteReport, JusticiarCleared, JusticiarReport, Landed, LandedCommit, LandedReply,
+    LandingAttribution, LandingRegression, LandingsReply, LandingsRequest, ListingKey,
+    ListingLookup, ListingReply, LookupReply, LookupRequest, MAX_BODY_BYTES, MachineFree,
+    MetricsImport, NewResult, OpenRegression, OpenRegressions, Pause, Record, RecordBatch,
+    RegressionAttribution, RegressionFiled, RegressionReport, ReportFiled, Reservation, ResultKey,
+    RevertFiled, Reverted, SessionTitle, StoreRequest, StoredListing, TicketBrief,
+    TipCheckFailures, TipClaim, TipClaimReply, TipUnclaimed, TipUnclaimedReply, TipVerified,
+    TipWaiting, TipWaitingFiled, Verdict, VerdictKey,
 };
 use ignite_core::protocol::tickets::{
     BatchReply, BatchRequest, FeedBatch, ImportReply, ImportRequest, Lease, LeaseBusy, LeaseOp,
@@ -45,6 +44,7 @@ use ignite_core::traits::{Error, Hub, Result};
 
 use crate::update::IdentityFile;
 
+mod dispatch;
 mod failure_log;
 mod response;
 mod ticket_query;
@@ -154,37 +154,6 @@ impl HubClient {
         true
     }
 
-    /// `POST /machines/register`.
-    pub fn register(&self, machine: &MachineRegister) -> Result<MachineRegistered> {
-        self.post("/machines/register", machine)
-    }
-
-    pub(crate) fn fleet_view(&self) -> Result<ignite_core::fleet::FleetView> {
-        self.get("/fleet", &[])
-    }
-
-    /// `POST /machines/heartbeat`.
-    pub fn heartbeat(&self, heartbeat: &Heartbeat) -> Result<HeartbeatReply> {
-        self.post("/machines/heartbeat", heartbeat)
-    }
-
-    /// `POST /claims` with a summary: files an `adhoc` ticket and claims it.
-    pub fn claim_adhoc(&self, claim: &AdhocClaim) -> Result<TicketBrief> {
-        self.post("/claims", claim)
-    }
-
-    /// `POST /release`: gives a held ticket back with its note and saved branch.
-    pub fn release(&self, release: &Release) -> Result<()> {
-        let _: serde_json::Value = self.post("/release", release)?;
-        Ok(())
-    }
-
-    /// `POST /close`: closes a held ticket without a landing.
-    pub fn close(&self, close: &Close) -> Result<()> {
-        let _: serde_json::Value = self.post("/close", close)?;
-        Ok(())
-    }
-
     /// `GET <path>` with the query's pairs.
     fn get<R: DeserializeOwned>(&self, path: &str, query: &[(&str, String)]) -> Result<R> {
         self.get_with_limit(path, query, None)
@@ -205,14 +174,6 @@ impl HubClient {
             request.call()
         })?;
         decode(path, &self.ok(path, answer)?.body)
-    }
-
-    /// Tells the hub that a drive holding this machine's trees does not answer.
-    pub fn storage_stuck(
-        &self,
-        report: &ignite_core::protocol::machine_state::StorageStuck,
-    ) -> Result<ReportFiled> {
-        self.post("/machines/storage-stuck", report)
     }
 
     pub(crate) fn post<B: Serialize, R: DeserializeOwned>(
@@ -651,6 +612,11 @@ impl Hub for HubClient {
 
     fn stop(&self, order: &ignite_core::protocol::hub::stop::StopOrder) -> Result<()> {
         self.post::<_, serde_json::Value>("/stop", order)
+            .map(|_| ())
+    }
+
+    fn recover_release(&self, release: &ignite_core::protocol::hub::Release) -> Result<()> {
+        self.post::<_, serde_json::Value>("/release/recover", release)
             .map(|_| ())
     }
 

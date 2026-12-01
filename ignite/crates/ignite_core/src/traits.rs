@@ -681,6 +681,12 @@ pub trait Hub: Send + Sync {
         Err(not_supported("order a worker stopped"))
     }
 
+    /// Releases an absent worker's claim with its version as a precondition.
+    fn recover_release(&self, release: &crate::protocol::hub::Release) -> Result<()> {
+        let _ = release;
+        Err(not_supported("recover a claim"))
+    }
+
     /// Records what a machine shed in the fleet's recent changes (`POST /shed/done`).
     fn shed_done(&self, done: &crate::protocol::hub::shed::ShedDone) -> Result<()> {
         let _ = done;

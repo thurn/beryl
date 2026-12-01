@@ -121,6 +121,13 @@ pub trait Host: Send + Sync {
     }
     /// Every ticket with a local tree lease. A desktop session can hold multiple trees.
     fn ticket_holders(&self) -> Vec<(SessionId, TicketId)>;
+    /// Whether a tree still records this lease, including while it is being returned.
+    fn has_ticket_lease(&self, session: &SessionId, ticket: &TicketId) -> Result<bool> {
+        Ok(self
+            .ticket_holders()
+            .iter()
+            .any(|(s, t)| s == session && t == ticket))
+    }
     /// One ticket per session for worker tracking. Use `ticket_holders` to act on tree leases.
     fn holders(&self) -> BTreeMap<SessionId, TicketId> {
         self.ticket_holders().into_iter().collect()

@@ -15,10 +15,12 @@
 //!
 //! When the worker runs on another machine, `POST /stop` gives the order to the hub, which keeps
 //! it for the machine that holds the ticket until that machine's next heartbeat, whose reply
-//! carries it in `stops`.
+//! carries it in `stops`. If the machine has no matching lease, it asks the hub to release
+//! the claim the order named, keeping any work already saved on the remote.
 
 use serde::{Deserialize, Serialize};
 
+use super::ClaimRecovery;
 use crate::ids::{SessionId, TicketId};
 
 /// `POST /stop`: stop the worker `session`, which holds `ticket`.
@@ -33,9 +35,24 @@ pub struct StopOrder {
     /// Release the tree without saving its work.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub discard: bool,
+    /// The hub records the claim when accepting the order. Older orders can still stop a
+    /// worker with its matching local lease.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub claim: Option<ClaimRecovery>,
 }
 
 impl StopOrder {
+    /// The release comment when there was no local tree to save or discard.
+    #[must_use]
+    pub fn orphan_comment(&self) -> String {
+        format!(
+            "Stopped by {}: {}\n{} had no matching tree lease. Any existing saved branch was kept.",
+            self.by,
+            self.reason.trim(),
+            self.session
+        )
+    }
+
     /// The release comment records who stopped the work and why. A release that saves the
     /// work adds the saved branch after it.
     #[must_use]
@@ -78,6 +95,7 @@ mod tests {
             reason: "wrong model ".to_owned(),
             by: "the operator".to_owned(),
             discard: true,
+            claim: None,
         };
         assert_eq!(
             order.comment(),

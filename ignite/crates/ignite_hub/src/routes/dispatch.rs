@@ -58,6 +58,7 @@ mod releasing;
 #[path = "dispatch_closing.rs"]
 mod closing;
 use closing::{closing, repeat, settle, switch_on_fixed};
+use releasing::free_worker;
 
 pub use queue::{named_files, resolve_named_file, view};
 
@@ -204,7 +205,7 @@ fn route(
         // Any machine may order another to shed, as `ignite pool shed --machine` does.
         "/shed" => machines::sheds::order(conn, &body(request)?),
         // Any machine may order a worker on another stopped, as `ignite pool stop` does.
-        "/stop" => machines::sheds::stop(conn, &body(request)?),
+        "/stop" => machines::sheds::stop(conn, body(request)?),
         "/shed/done" => machines::sheds::record(conn, request, &body(request)?, now),
         other => Err(failure(404, &format!("no route {other}"))),
     }
@@ -470,6 +471,7 @@ fn landed(conn: &mut Connection, landed: &Landed, now: Timestamp, test_paths: &[
         &landed.machine,
         &landed.session,
         Some(&landed.work.files),
+        None,
     )?;
     let ticket = load(&tx, id)?;
     if let Some(commit) = &fix.commit
@@ -558,7 +560,7 @@ fn close(conn: &mut Connection, close: &Close, now: Timestamp) -> Answer {
             passing.mark_fixed(&tx).map_err(|e| store_failure(&e))?;
         }
     }
-    free_worker(&tx, &close.machine, &close.session, None)?;
+    free_worker(&tx, &close.machine, &close.session, None, None)?;
     findings::close_ticket(&tx, id, now).map_err(|e| store_failure(&e))?;
     tx.commit().map_err(sql_failure)?;
     Ok(done())
@@ -574,23 +576,6 @@ fn holds(ticket: &Ticket, session: &SessionId) -> Result<(), Response> {
         &format!("{} is not held by {session}", ticket.id),
         Some(ticket),
     ))
-}
-
-/// Marks the worker idle with no ticket, and remembers the files its ticket touched.
-fn free_worker(
-    conn: &Connection,
-    machine: &MachineId,
-    session: &SessionId,
-    files: Option<&[String]>,
-) -> Result<(), Response> {
-    let files = files.map(|files| serde_json::to_string(files).unwrap_or_else(|_| "[]".to_owned()));
-    conn.execute(
-        "UPDATE workers SET ticket = NULL, state = 'idle', files = COALESCE(?3, files)
-         WHERE machine = ?1 AND session = ?2",
-        params![machine.as_str(), session.as_str(), files],
-    )
-    .map_err(sql_failure)?;
-    Ok(())
 }
 
 /// Applies a batch as `session` on `machine` inside a transaction the caller holds, mapping a

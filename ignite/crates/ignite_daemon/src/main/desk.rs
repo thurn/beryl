@@ -117,8 +117,7 @@ impl TicketDesk for HubDesk {
         };
         if request.recovery.is_some() {
             // An older hub does not have this route, so it cannot ignore the lease guard.
-            let _: serde_json::Value = self.hub.post("/release/recover", &request)?;
-            Ok(())
+            self.hub.recover_release(&request)
         } else {
             self.hub.release(&request)
         }
@@ -428,14 +427,14 @@ impl DaemonHost {
         self.server.get().and_then(Weak::upgrade)
     }
 
-    fn ticket_trees(&self) -> Vec<trees::TreeStatus> {
-        self.trees
-            .status()
-            .map(|status| status.trees)
-            .unwrap_or_default()
+    fn ticket_trees(&self) -> Result<Vec<trees::TreeStatus>> {
+        Ok(self
+            .trees
+            .status()?
+            .trees
             .into_iter()
             .filter(|tree| tree.kind == Kind::Ticket)
-            .collect()
+            .collect())
     }
 }
 
@@ -493,6 +492,7 @@ impl Host for DaemonHost {
 
     fn ticket_holders(&self) -> Vec<(SessionId, TicketId)> {
         self.ticket_trees()
+            .unwrap_or_default()
             .into_iter()
             .filter(|tree| tree.state == "leased")
             .filter_map(|tree| {
@@ -501,6 +501,13 @@ impl Host for DaemonHost {
                 Some((session, ticket))
             })
             .collect()
+    }
+
+    fn has_ticket_lease(&self, session: &SessionId, ticket: &TicketId) -> Result<bool> {
+        Ok(self.ticket_trees()?.iter().any(|tree| {
+            tree.session.as_deref() == Some(session.as_str())
+                && tree.ticket.as_deref() == Some(ticket.as_str())
+        }))
     }
 
     fn command(&self, session: &SessionId) -> Option<SessionCommand> {
@@ -590,7 +597,7 @@ impl Host for DaemonHost {
     }
 
     fn stop_ticket_work(&self, session: &SessionId, ticket: &TicketId) -> Result<()> {
-        let lease = self.ticket_trees().into_iter().find(|tree| {
+        let lease = self.ticket_trees()?.into_iter().find(|tree| {
             tree.state == "leased"
                 && tree.session.as_deref() == Some(session.as_str())
                 && tree.ticket.as_deref() == Some(ticket.as_str())

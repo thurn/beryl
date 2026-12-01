@@ -1,9 +1,9 @@
 //! `ignite pool stop`: ending one worker without its help, here or on another machine.
 
-use ignite_core::ids::{MachineId, TicketId};
+use ignite_core::ids::{MachineId, Seq, TicketId, TreeId};
 use ignite_core::protocol::client::Exit;
 use ignite_core::protocol::hub::stop::StopOrder;
-use ignite_core::protocol::hub::{HeartbeatReply, ReleaseCause};
+use ignite_core::protocol::hub::{ClaimRecovery, HeartbeatReply, ReleaseCause};
 use ignite_core::protocol::tickets::Operation;
 use ignite_core::time::Timestamp;
 
@@ -191,16 +191,117 @@ fn a_worker_on_another_machine_gets_the_order_through_the_hub() {
 
     // The machine holding the ticket carries out an order its heartbeat's reply carries.
     rig.hold(WORKER, "T.1");
-    let here = StopOrder {
+    let mut ticket = detail("T.1", "in_progress", Some(WORKER), &[], "");
+    ticket.ticket.machine = Some(rig.ctx.machine.clone());
+    let claim = claim_recovery(ticket.ticket.version);
+    ticket.ticket.tree = Some(claim.tree.clone());
+    let here = delivered_stop(claim);
+    rig.hub.insert_ticket(ticket);
+    rig.headless_dispatch
+        .heard_stops(&rig.ctx, &reply_with(vec![here]));
+    assert_eq!(released(&rig), [ticket_id("T.1")]);
+}
+
+fn claim_recovery(version: Seq) -> ClaimRecovery {
+    ClaimRecovery {
+        tree: TreeId::new("tree-01").unwrap(),
+        version,
+    }
+}
+
+fn delivered_stop(claim: ClaimRecovery) -> StopOrder {
+    StopOrder {
         ticket: ticket_id("T.1"),
         session: session(WORKER),
         reason: "wrong model".to_owned(),
         by: "cli-claude-incident".to_owned(),
         discard: false,
-    };
+        claim: Some(claim),
+    }
+}
+
+#[test]
+fn a_targeted_stop_without_a_matching_lease_releases_only_the_hub_claim() {
+    let rig = rig(&[]);
+    let pool = cli(&rig, 8);
+    let other = "cli-claude-00000002";
+    rig.hold(other, "T.2");
+    rig.hold(WORKER, "T.3");
+    let mut orphan = detail("T.1", "in_progress", Some(WORKER), &[], "");
+    orphan.ticket.machine = Some(rig.ctx.machine.clone());
+    let claim = claim_recovery(orphan.ticket.version);
+    orphan.ticket.tree = Some(claim.tree.clone());
+    rig.hub.insert_ticket(orphan);
+
+    let reply = rig.pool(&["stop", "T.1", "--discard", "-m", "wrong model"], None);
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    let mut order = rig.hub.stops().pop().expect("a stop order for the hub");
+    order.claim = Some(claim.clone());
     rig.headless_dispatch
-        .heard_stops(&rig.ctx, &reply_with(vec![here]));
-    assert_eq!(released(&rig), [ticket_id("T.1")]);
+        .heard_stops(&rig.ctx, &reply_with(vec![order.clone()]));
+
+    let releases = rig.hub.recovered_releases();
+    let [release] = releases.as_slice() else {
+        panic!("one recovery request, got {releases:?}");
+    };
+    assert_eq!(release.ticket, order.ticket);
+    assert_eq!(release.session, order.session);
+    assert_eq!(release.machine, rig.ctx.machine);
+    assert_eq!(release.cause, ReleaseCause::Stopped);
+    assert_eq!(release.recovery, Some(claim));
+    assert_eq!(release.branch, None);
+    assert!(released(&rig).is_empty());
+    assert!(pool.retired().is_empty());
+    assert!(lock(&rig.host.stopped).is_empty());
+    assert!(lock(&rig.host.interrupts).is_empty());
+    assert_eq!(rig.host.ticket_holders().len(), 2);
+    let changes = rig.hub.shed_dones();
+    assert_eq!(changes.len(), 1);
+    assert!(changes[0].summary.contains("no matching tree lease"));
+}
+
+#[test]
+fn a_delayed_stop_does_not_interrupt_a_replacement_lease() {
+    let rig = rig(&[]);
+    let pool = cli(&rig, 8);
+    rig.hold(WORKER, "T.1");
+    let mut replacement = detail("T.1", "in_progress", Some(WORKER), &[], "");
+    replacement.ticket.machine = Some(rig.ctx.machine.clone());
+    replacement.ticket.tree = Some(claim_recovery(Seq(2)).tree);
+    replacement.ticket.version = Seq(2);
+    rig.hub.insert_ticket(replacement);
+
+    rig.headless_dispatch.heard_stops(
+        &rig.ctx,
+        &reply_with(vec![delivered_stop(claim_recovery(Seq(1)))]),
+    );
+
+    assert!(rig.hub.recovered_releases().is_empty());
+    assert!(rig.hub.shed_dones().is_empty());
+    assert!(released(&rig).is_empty());
+    assert!(pool.retired().is_empty());
+}
+
+#[test]
+fn a_targeted_stop_leaves_a_landing_to_finish_without_its_lease() {
+    let rig = rig(&[]);
+    lock(&rig.host.commands).insert(
+        session(WORKER),
+        SessionCommand {
+            command: "land".to_owned(),
+            since: Timestamp::from_millis(super::tests::START),
+            running: true,
+        },
+    );
+
+    rig.headless_dispatch.heard_stops(
+        &rig.ctx,
+        &reply_with(vec![delivered_stop(claim_recovery(Seq(1)))]),
+    );
+
+    assert!(rig.hub.recovered_releases().is_empty());
+    assert!(rig.hub.shed_dones().is_empty());
+    assert!(released(&rig).is_empty());
 }
 
 #[test]

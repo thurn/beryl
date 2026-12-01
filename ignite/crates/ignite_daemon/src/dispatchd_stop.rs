@@ -5,12 +5,13 @@
 //! it returns the ticket as a shed does, ending the CLI turn or stopping only the selected
 //! desktop ticket's commands. The tree's work is saved unless discarded, and the ticket is
 //! released with [`ReleaseCause::Stopped`], which the hub does not count against the ticket.
-//! Otherwise the hub sends the order to the machine holding the ticket on its next heartbeat.
+//! Otherwise the hub sends the order to the machine holding the claim on its next heartbeat.
+//! If that machine has no matching lease, it asks the hub to release the claim.
 
 use ignite_core::ids::{MachineId, SessionId, TicketId};
 use ignite_core::protocol::hub::shed::ShedDone;
 use ignite_core::protocol::hub::stop::StopOrder;
-use ignite_core::protocol::hub::{HeartbeatReply, ReleaseCause};
+use ignite_core::protocol::hub::{HeartbeatReply, Release, ReleaseCause};
 use ignite_core::protocol::tickets::{
     BatchRequest, Operation, Status, Ticket, TicketFields, TicketQuery,
 };
@@ -25,8 +26,8 @@ use crate::server::Context;
 pub struct StopTarget {
     pub ticket: TicketId,
     pub session: SessionId,
-    /// The machine that holds the ticket, or `None` when it is this one.
-    pub elsewhere: Option<MachineId>,
+    /// The machine to send the order to through the hub, or `None` for a local lease.
+    pub via_hub: Option<MachineId>,
 }
 
 impl HeadlessDispatch {
@@ -63,7 +64,7 @@ impl HeadlessDispatch {
             return Ok(StopTarget {
                 ticket: ticket.clone(),
                 session: session.clone(),
-                elsewhere: None,
+                via_hub: None,
             });
         }
         let ticket = held_at_hub(ctx, target)?;
@@ -74,25 +75,47 @@ impl HeadlessDispatch {
                 ticket.id
             )));
         };
-        if machine == ctx.machine {
-            return Err(Error::NotFound(format!(
-                "the hub says {session} works {} on this machine, but this machine holds no \
-                 tree for it",
-                ticket.id
-            )));
-        }
         Ok(StopTarget {
             ticket: ticket.id,
             session,
-            elsewhere: Some(machine),
+            via_hub: Some(machine),
         })
     }
 
-    /// Ends the worker that `order` names, which must hold its ticket's tree on this machine,
-    /// and returns the reply lines. A worker that is landing, releasing or closing its ticket is
-    /// left alone, because its ticket is about to end anyway.
+    /// Ends the worker that `order` names or releases its hub claim if there is no matching tree.
+    /// A worker that is landing, releasing or closing its ticket is left to finish.
     pub fn stop_worker(&self, ctx: &Context, order: &StopOrder) -> Result<Vec<String>> {
         let (ticket, session) = (&order.ticket, &order.session);
+        if let Some(claim) = &order.claim {
+            if !self.host.has_ticket_lease(session, ticket)? {
+                if self.host.ending_lease(session, ticket) {
+                    return Err(Error::Conflict(format!(
+                        "{session} is already finishing {ticket}"
+                    )));
+                }
+                ctx.hub.recover_release(&Release {
+                    ticket: ticket.clone(),
+                    machine: ctx.machine.clone(),
+                    session: session.clone(),
+                    reason: order.orphan_comment(),
+                    needs: None,
+                    branch: None,
+                    cause: ReleaseCause::Stopped,
+                    recovery: Some(claim.clone()),
+                })?;
+                let mut lines = vec![format!(
+                    "stopped  {session} on {ticket}: no matching tree lease, the claim was \
+                     released and any existing saved branch was kept"
+                )];
+                record_stop(ctx, order, "no matching tree lease", &mut lines);
+                return Ok(lines);
+            }
+            if !claim.matches_claim(&ctx.hub.ticket(ticket)?.ticket, &ctx.machine, session) {
+                return Err(Error::Conflict(format!(
+                    "the claim for {ticket} changed before the stop"
+                )));
+            }
+        }
         let reason = order.comment();
         let back = TakeBack {
             told: format!("refused  you were stopped: {reason}"),
@@ -113,19 +136,7 @@ impl HeadlessDispatch {
         } else {
             "its ticket commands ended"
         };
-        let done = ShedDone {
-            machine: ctx.machine.clone(),
-            summary: format!(
-                "stopped {session} on {ticket}, {work}; by {}: {}",
-                order.by,
-                order.reason.trim()
-            ),
-        };
-        if let Err(error) = ctx.hub.shed_done(&done) {
-            notes.push(format!(
-                "warning  the stop was not recorded in the fleet's changes: {error}"
-            ));
-        }
+        record_stop(ctx, order, work, &mut notes);
         let mut lines = vec![format!(
             "stopped  {session} on {ticket}: {stopped}, {work} and the ticket is open"
         )];
@@ -151,6 +162,24 @@ impl HeadlessDispatch {
             }],
         };
         ctx.hub.batch(&request).map(|_| ())
+    }
+}
+
+fn record_stop(ctx: &Context, order: &StopOrder, result: &str, notes: &mut Vec<String>) {
+    let done = ShedDone {
+        machine: ctx.machine.clone(),
+        summary: format!(
+            "stopped {} on {}, {result}; by {}: {}",
+            order.session,
+            order.ticket,
+            order.by,
+            order.reason.trim()
+        ),
+    };
+    if let Err(error) = ctx.hub.shed_done(&done) {
+        notes.push(format!(
+            "warning  the stop was not recorded in the fleet's changes: {error}"
+        ));
     }
 }
 

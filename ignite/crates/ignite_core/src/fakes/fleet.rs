@@ -7,6 +7,7 @@ use super::{FakeHub, lock};
 use crate::fleet::{FleetNotice, MachineState};
 use crate::ids::MachineId;
 use crate::protocol::fleet::FleetVersions;
+use crate::protocol::hub::Release;
 use crate::protocol::hub::shed::{ShedDone, ShedOrder};
 use crate::protocol::hub::stop::StopOrder;
 use crate::traits::Result;
@@ -19,6 +20,7 @@ pub(super) struct FakeFleet {
     sheds: Mutex<Vec<ShedOrder>>,
     shed_dones: Mutex<Vec<ShedDone>>,
     stops: Mutex<Vec<StopOrder>>,
+    recovered_releases: Mutex<Vec<Release>>,
 }
 
 impl FakeHub {
@@ -46,6 +48,16 @@ impl FakeHub {
     pub(super) fn fake_stop(&self, order: &StopOrder) -> Result<()> {
         self.reachable()?;
         lock(&self.fleet.stops).push(order.clone());
+        Ok(())
+    }
+
+    pub fn recovered_releases(&self) -> Vec<Release> {
+        lock(&self.fleet.recovered_releases).clone()
+    }
+
+    pub(super) fn fake_recover_release(&self, release: &Release) -> Result<()> {
+        self.reachable()?;
+        lock(&self.fleet.recovered_releases).push(release.clone());
         Ok(())
     }
 

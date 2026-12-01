@@ -2,17 +2,17 @@
 //! machine's build tickets and the workers to stop (see `ignite_core::protocol::hub::shed` and
 //! `ignite_core::protocol::hub::stop`).
 
-use rusqlite::Connection;
+use rusqlite::{Connection, TransactionBehavior};
 
-use ignite_core::protocol::hub::Heartbeat;
 use ignite_core::protocol::hub::shed::{BuildHoldings, ShedDone, ShedOrder};
 use ignite_core::protocol::hub::stop::StopOrder;
+use ignite_core::protocol::hub::{ClaimRecovery, Heartbeat};
 use ignite_core::protocol::machine_state::MachineSample;
 use ignite_core::protocol::tickets::Status;
 use ignite_core::time::Timestamp;
 use ignite_store::hub::{fleet, shed, tickets};
 
-use super::super::{Answer, Request, done, failure, same_machine, store_failure};
+use super::super::{Answer, Request, done, failure, same_machine, sql_failure, store_failure};
 
 /// The machine's build tickets and limit, or `None` when they cannot be counted. A failure
 /// must not cost the machine its heartbeat, so it is logged and the next sample tries again.
@@ -57,8 +57,11 @@ pub(in crate::routes) fn take_stops(conn: &Connection, beat: &Heartbeat) -> Vec<
 
 /// Keeps an `ignite pool stop` order for the machine that holds the ticket, until that
 /// machine's next heartbeat. The ticket must be in progress with the order's session.
-pub(in crate::routes) fn stop(conn: &Connection, order: &StopOrder) -> Answer {
-    let ticket = tickets::load(conn, order.ticket.as_str())
+pub(in crate::routes) fn stop(conn: &mut Connection, mut order: StopOrder) -> Answer {
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(sql_failure)?;
+    let ticket = tickets::load(&tx, order.ticket.as_str())
         .map_err(|e| store_failure(&e))?
         .ok_or_else(|| failure(404, &format!("no ticket {}", order.ticket)))?;
     let held_by_session =
@@ -72,7 +75,12 @@ pub(in crate::routes) fn stop(conn: &Connection, order: &StopOrder) -> Answer {
             ),
         )
     })?;
-    shed::order_stop(conn, machine.as_str(), order).map_err(|e| store_failure(&e))?;
+    order.claim = ticket.tree.map(|tree| ClaimRecovery {
+        tree,
+        version: ticket.version,
+    });
+    shed::order_stop(&tx, machine.as_str(), &order).map_err(|e| store_failure(&e))?;
+    tx.commit().map_err(sql_failure)?;
     Ok(done())
 }
 

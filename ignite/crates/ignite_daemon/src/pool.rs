@@ -394,6 +394,7 @@ impl PoolVerb {
             reason: reason.to_owned(),
             by,
             discard,
+            claim: None,
         };
         let mut lines = Vec::new();
         // Parked first, so that the pool cannot hand the ticket out between its release and
@@ -407,7 +408,7 @@ impl PoolVerb {
                 Err(error) => format!("warning  {} was not parked: {error}", order.ticket),
             });
         }
-        match &found.elsewhere {
+        match &found.via_hub {
             None => lines.extend(self.headless_dispatch.stop_worker(ctx, &order)?),
             Some(machine) => {
                 ctx.hub.stop(&order)?;

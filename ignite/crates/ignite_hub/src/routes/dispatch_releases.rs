@@ -22,6 +22,7 @@ use serde_json::Value;
 use ignite_core::config::Os;
 
 use ignite_core::dispatch::JUSTICIAR;
+use ignite_core::ids::{MachineId, SessionId, TicketId};
 use ignite_core::pins::machine_label;
 use ignite_core::protocol::emergency::{Emergency, EmergencyScope};
 use ignite_core::protocol::hub::{Release, ReleaseCause};
@@ -32,8 +33,8 @@ use ignite_store::hub::releases::{self, Releases};
 use ignite_store::hub::{emergency, tickets};
 
 use super::{
-    Answer, SAVED_BRANCH, apply_in, done, failure, free_worker, holds, load, set_columns,
-    sql_failure, store_failure,
+    Answer, Response, SAVED_BRANCH, apply_in, done, failure, holds, load, set_columns, sql_failure,
+    store_failure,
 };
 use crate::upkeep::{freeze, regressions};
 
@@ -128,7 +129,13 @@ pub(super) fn release(conn: &mut Connection, release: &Release, now: Timestamp) 
     let cleared = ["session", "tree", "machine", "claimed_at", "provider"]
         .map(|column| (column, Value::Null));
     set_columns(&tx, id, release.session.as_str(), &cleared, now).map_err(|e| store_failure(&e))?;
-    free_worker(&tx, &release.machine, &release.session, None)?;
+    free_worker(
+        &tx,
+        &release.machine,
+        &release.session,
+        None,
+        release.recovery.as_ref().map(|_| &release.ticket),
+    )?;
     let held =
         if let Some(passing) = regressions::passing(&tx, &ticket).map_err(|e| store_failure(&e))? {
             passing
@@ -197,17 +204,37 @@ fn release_update(ticket: &Ticket, release: &Release) -> Result<Operation, super
 /// An old recovery request must never release a new claim or change its saved work.
 fn verify_recovery(ticket: &Ticket, release: &Release) -> Result<(), super::Response> {
     if let Some(recovery) = &release.recovery
-        && (ticket.status != Status::InProgress
-            || ticket.assignee.as_deref() != Some(release.session.as_str())
-            || ticket.machine.as_ref() != Some(&release.machine)
-            || ticket.tree.as_ref() != Some(&recovery.tree)
-            || ticket.version != recovery.version)
+        && !recovery.matches_claim(ticket, &release.machine, &release.session)
     {
         return Err(super::conflict(
             &format!("The claim of {} changed before recovery", ticket.id),
             Some(ticket),
         ));
     }
+    Ok(())
+}
+
+/// Marks the worker idle with no ticket, and remembers the files its ticket touched.
+/// A recovery leaves a worker row that now reports a different ticket alone.
+pub(super) fn free_worker(
+    conn: &Connection,
+    machine: &MachineId,
+    session: &SessionId,
+    files: Option<&[String]>,
+    ticket: Option<&TicketId>,
+) -> Result<(), Response> {
+    let files = files.map(|files| serde_json::to_string(files).unwrap_or_else(|_| "[]".to_owned()));
+    conn.execute(
+        "UPDATE workers SET ticket = NULL, state = 'idle', files = COALESCE(?3, files)
+         WHERE machine = ?1 AND session = ?2 AND (?4 IS NULL OR ticket = ?4)",
+        params![
+            machine.as_str(),
+            session.as_str(),
+            files,
+            ticket.map(TicketId::as_str)
+        ],
+    )
+    .map_err(sql_failure)?;
     Ok(())
 }
 

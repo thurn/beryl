@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::ids::{MachineId, Seq, SessionId, TicketId, TreeId};
+use crate::protocol::tickets::{Status, Ticket};
 
 /// `POST /release`: a session gives a ticket back without landing it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,6 +33,17 @@ pub struct Release {
 pub struct ClaimRecovery {
     pub tree: TreeId,
     pub version: Seq,
+}
+
+impl ClaimRecovery {
+    #[must_use]
+    pub fn matches_claim(&self, ticket: &Ticket, machine: &MachineId, session: &SessionId) -> bool {
+        ticket.status == Status::InProgress
+            && ticket.assignee.as_deref() == Some(session.as_str())
+            && ticket.machine.as_ref() == Some(machine)
+            && ticket.tree.as_ref() == Some(&self.tree)
+            && ticket.version == self.version
+    }
 }
 
 /// `POST /close`: `ignite close` closes a ticket that needs no landing and frees its worker.

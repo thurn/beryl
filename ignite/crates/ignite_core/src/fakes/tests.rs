@@ -1,10 +1,11 @@
+use std::path::{Path, PathBuf};
+
 use super::*;
 use crate::config::Os;
 use crate::ids::TreeId;
 use crate::ids::{CheckName, InputHash, MachineId, RecordId};
-use crate::protocol::Outcome;
-use crate::traits::{BuildResult, Builds, Git};
-use std::path::Path;
+use crate::protocol::{Outcome, Usage};
+use crate::traits::{BuildResult, Builds, CommandSpec, Git, Launcher, RunResult};
 
 fn key() -> ResultKey {
     ResultKey {
