@@ -46,6 +46,7 @@ pub(in crate::prompts) fn modal_faces(
         .collect()
 }
 
+#[expect(clippy::too_many_lines, reason = "shared tray layout")]
 fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
     let ways: Vec<&PromptButton> = ways(prompt).collect();
     if ways.is_empty() {
@@ -85,7 +86,6 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
         0.0
     };
     let banded = input.profile.data().table.banded.is_some();
-    // On short phones the choices start below the opponent's life total.
     if banded
         && upper > 0.0
         && let Some(opponent) = input.profile.slot(SlotName::PlayerOpponent)
@@ -96,7 +96,9 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
         let clear = strip_bottom.max(life_bottom) + space::S * per_stage;
         let shift = (clear - tray.y).max(0.0);
         tray.y += shift;
-        tray.height = (tray.height - shift).max(0.0);
+        let target_height =
+            input.profile.data().checks.target_points * space.card.height / space.card.width;
+        tray.height = (tray.height - shift).max((upper + lower) * per_stage + target_height);
     }
     let hover = if !banded && !displays.is_empty() {
         ratio::WAY_HOVER_SCALE
@@ -112,7 +114,6 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
     let hover_timing = Timing::new(input.data.flat.way_hover_ms, 0.0, Curve::EASE);
     let tile = Tile {
         width,
-        // Captions can use their full share of the tray.
         share: (tray.width - gap * (count - 1.0)) / count,
         aspect: space.card.height / space.card.width,
         scale: per_stage,
@@ -123,7 +124,6 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
         .into_iter()
         .zip(way_faces(prompt, input).map(|face| shown_face(face, input.faces)))
         .map(|(way, face)| draw_way(way, face, displays, tile));
-    // Align the choices at their tops so a caption that wraps cannot lift its card.
     let choices = row().gap(gap).align_items(Align::Start).children(drawn);
     let vertical = if banded { Align::Start } else { Align::Center };
     let mut element = row()
