@@ -88,7 +88,10 @@ impl Hub for LeaseHub {
         _ask: &ignite_core::protocol::hub::landing_move::LandingMove,
     ) -> Result<ignite_core::protocol::hub::landing_move::LandingMoveReply> {
         let to = self.moves_to.lock().unwrap().clone();
-        Ok(ignite_core::protocol::hub::landing_move::LandingMoveReply { to })
+        Ok(ignite_core::protocol::hub::landing_move::LandingMoveReply {
+            to,
+            ..Default::default()
+        })
     }
     fn audit(
         &self,

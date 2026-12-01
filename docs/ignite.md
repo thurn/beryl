@@ -5304,6 +5304,14 @@ gates the change in full, as for any landing that starts there, so nothing is
 excused. A hub that cannot be reached keeps the landing where it is, and a
 session outside the pool is never moved.
 
+When the landing stays, the reply says why, and `ignite land` prints it as a
+`stays here` step and writes it to the verb's log. The reason is `stays` for a
+landing that may not move at all, such as one pinned to its machine. Otherwise
+it is `passed_over`, which names each other machine with the first condition it
+failed, such as "has no free build slot". A failed ask is printed the same way.
+On 2026-12-01 a landing gated for 25 minutes on a machine at 0.11 of jarvis's
+speed while jarvis was idle, and the hub's empty reply left no way to tell why.
+
 ### Tip verification and machines that are off
 
 A tip round defers outstanding checks that must pass separately on a platform

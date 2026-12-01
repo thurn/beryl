@@ -33,10 +33,55 @@ pub struct LandingMove {
 }
 
 /// The faster machine the landing moves to; `None` keeps it here.
+///
+/// On 2026-12-01 a landing gated on cygnus at 0.11 of jarvis's speed while jarvis was idle, and
+/// the hub's reply was only `{}`, so nobody could tell which condition kept it there. A reply
+/// that keeps the landing now says why: `stays` when the landing may not move at all, and
+/// `passed_over` for each other machine that could not take it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LandingMoveReply {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<MoveTarget>,
+    /// Why the landing may not leave this machine for any other, such as a pin to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stays: Option<String>,
+    /// Each other machine that could not take the landing, and why.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub passed_over: Vec<PassedOver>,
+}
+
+/// A machine that could not take the landing.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PassedOver {
+    pub machine: String,
+    /// Why, as a phrase that follows the machine's name, such as "has no free build slot".
+    pub reason: String,
+}
+
+impl LandingMoveReply {
+    /// Why a landing that does not move stays here, as one line: `None` when it moves, or
+    /// when the hub gave no reason (a hub older than the reasons).
+    #[must_use]
+    pub fn stays_line(&self) -> Option<String> {
+        if self.to.is_some() {
+            return None;
+        }
+        if let Some(reason) = &self.stays {
+            return Some(reason.clone());
+        }
+        if self.passed_over.is_empty() {
+            return None;
+        }
+        let machines = self
+            .passed_over
+            .iter()
+            .map(|passed| format!("{} {}", passed.machine, passed.reason))
+            .collect::<Vec<_>>();
+        Some(format!(
+            "no faster machine can take the landing now: {}",
+            machines.join("; ")
+        ))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -83,5 +128,30 @@ mod tests {
         let reply: LandingMoveReply = serde_json::from_str("{}").unwrap();
         assert_eq!(reply, LandingMoveReply::default());
         assert_eq!(serde_json::to_string(&reply).unwrap(), "{}");
+        assert_eq!(reply.stays_line(), None);
+    }
+
+    #[test]
+    fn a_kept_landing_names_each_machine_passed_over() {
+        let reply = LandingMoveReply {
+            passed_over: vec![
+                PassedOver {
+                    machine: "jarvis".to_owned(),
+                    reason: "has no free build slot".to_owned(),
+                },
+                PassedOver {
+                    machine: "multivac".to_owned(),
+                    reason: "is off".to_owned(),
+                },
+            ],
+            ..LandingMoveReply::default()
+        };
+        assert_eq!(
+            reply.stays_line().as_deref(),
+            Some(
+                "no faster machine can take the landing now: jarvis has no free build slot; \
+                 multivac is off"
+            )
+        );
     }
 }

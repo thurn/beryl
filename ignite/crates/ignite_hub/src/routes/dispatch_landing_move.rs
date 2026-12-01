@@ -8,7 +8,9 @@
 //! provider, a `lane:` ticket that continues in one session, and any landing while a
 //! landings-only freeze is in force stay where they are. When the landing moves, the ticket's
 //! metadata records it under [`LANDING_MOVED`], so the worker's release that follows is not
-//! counted and leaves a landing retry (see `dispatch_releases.rs`).
+//! counted and leaves a landing retry (see `dispatch_releases.rs`). When it stays, the reply
+//! says why: `stays` for a landing that may not move at all, and `passed_over` with the first
+//! condition each other machine failed, so that `ignite land` can print it.
 
 use std::collections::BTreeMap;
 
@@ -20,7 +22,9 @@ use ignite_core::dispatch::{self, RequiredFamily};
 use ignite_core::fleet::MachineState;
 use ignite_core::machine_speed::Speed;
 use ignite_core::mix;
-use ignite_core::protocol::hub::landing_move::{LandingMove, LandingMoveReply, MoveTarget};
+use ignite_core::protocol::hub::landing_move::{
+    LandingMove, LandingMoveReply, MoveTarget, PassedOver,
+};
 use ignite_core::protocol::tickets::{Operation, Status, Ticket};
 use ignite_core::time::Timestamp;
 use ignite_store::hub::{capacity, fleet, fleet_settings, machine_speeds, pins, provider_usage};
@@ -36,7 +40,7 @@ pub(super) const LANDING_MOVED: &str = "landing_moved_from";
 /// A machine at least this many times as fast as the asker takes its landing.
 const FASTER_BY: f64 = 2.0;
 
-/// A machine that could take the landing now.
+/// A machine with room to take the landing now, before its speed and platform are compared.
 #[derive(Clone, Debug)]
 pub(super) struct Peer {
     pub name: String,
@@ -50,12 +54,15 @@ pub(super) fn route(conn: &mut Connection, ask: &LandingMove, now: Timestamp) ->
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(sql_failure)?;
     let ticket = load(&tx, ask.ticket.as_str())?;
-    let to = if movable(&tx, &ticket, ask, now).map_err(|e| store_failure(&e))? {
-        target(&tx, &ticket, ask, now).map_err(|e| store_failure(&e))?
-    } else {
-        None
-    };
-    if let Some(to) = &to {
+    let mut reply = LandingMoveReply::default();
+    match kept_by(&tx, &ticket, ask, now).map_err(|e| store_failure(&e))? {
+        Some(reason) => reply.stays = Some(reason),
+        None => {
+            (reply.to, reply.passed_over) =
+                target(&tx, &ticket, ask, now).map_err(|e| store_failure(&e))?;
+        }
+    }
+    if let Some(to) = &reply.to {
         let mut set_meta = BTreeMap::new();
         set_meta.insert(LANDING_MOVED.to_owned(), Value::from(ask.machine.as_str()));
         let ops = vec![
@@ -79,99 +86,178 @@ pub(super) fn route(conn: &mut Connection, ask: &LandingMove, now: Timestamp) ->
         apply_in(&mut tx, ops, &ask.session, &ask.machine, now)?;
     }
     tx.commit().map_err(sql_failure)?;
-    Ok(Response::json(200, &json!(LandingMoveReply { to })))
+    Ok(Response::json(200, &json!(reply)))
 }
 
-/// Whether the ticket's landing may leave the asking machine at all.
-fn movable(
+/// Why the ticket's landing may not leave the asking machine at all, or `None` when it may.
+fn kept_by(
     conn: &Connection,
     ticket: &Ticket,
     ask: &LandingMove,
     now: Timestamp,
-) -> ignite_store::Result<bool> {
+) -> ignite_store::Result<Option<String>> {
     let held_here = ticket.status == Status::InProgress
         && ticket.session.as_ref() == Some(&ask.session)
         && ticket.machine.as_ref() == Some(&ask.machine);
-    if !held_here || !ask.session.is_cli() || dispatch::label(&ticket.labels, "lane:").is_some() {
-        return Ok(false);
+    if !held_here {
+        return Ok(Some(format!(
+            "{} does not hold {} on this machine",
+            ask.session, ticket.id
+        )));
+    }
+    if !ask.session.is_cli() {
+        return Ok(Some("only a pool worker's landing moves".to_owned()));
+    }
+    if let Some(lane) = dispatch::label(&ticket.labels, "lane:") {
+        return Ok(Some(format!(
+            "the ticket continues lane {lane} in one session"
+        )));
     }
     let pinned = pins::of(conn, ticket.id.as_str())?;
-    Ok(pinned.machine.is_none()
-        && pinned.provider.is_none()
-        && landing_freeze(conn, now)?.is_none())
+    if let Some(machine) = pinned.machine {
+        return Ok(Some(format!("the ticket is pinned to machine {machine}")));
+    }
+    if let Some(provider) = pinned.provider {
+        return Ok(Some(format!("the ticket is pinned to provider {provider}")));
+    }
+    Ok(landing_freeze(conn, now)?.map(|_| "a landings-only freeze is in force".to_owned()))
 }
 
 /// The fastest machine that can take the landing now and is at least [`FASTER_BY`] times as
-/// fast as the asker, if any.
+/// fast as the asker, if any, and each other machine that cannot take it, with the first
+/// condition it fails.
 fn target(
     conn: &Connection,
     ticket: &Ticket,
     ask: &LandingMove,
     now: Timestamp,
-) -> ignite_store::Result<Option<MoveTarget>> {
+) -> ignite_store::Result<(Option<MoveTarget>, Vec<PassedOver>)> {
     let settings = fleet_settings::settings(conn)?;
     let speeds = machine_speeds::speeds(conn, &settings)?;
     let reports = capacity::latest(conn, now)?;
     let holds = provider_usage::held(conn, &settings, now)?;
     let tier = dispatch::label(&ticket.labels, "tier:");
-    let mut here = Speed::ONE;
-    let mut peers = Vec::new();
-    for machine in fleet::machines(conn)? {
-        let speed = machine_speeds::of(&speeds, &machine.name);
-        if machine.id == ask.machine.as_str() {
-            here = speed;
-            continue;
-        }
-        if settings.machine(&machine.name).state != MachineState::Active {
-            continue;
-        }
-        let Some(report) = machine.id.parse().ok().and_then(|id| reports.get(&id)) else {
-            continue;
-        };
-        let room =
-            report
-                .worker_room
-                .saturating_sub(dispatch_mix::pending(conn, &machine.id, now)?);
-        let slot = report.build_space.is_some_and(|space| space.free > 0);
-        let offers = dispatch_mix::offers(report);
-        let loads = dispatch_mix::peer_loads(&offers, &settings, &holds);
-        let provider = mix::choose(&loads, &offers, tier, None).is_ok();
-        if report.memory_pressed || room == 0 || !slot || !provider {
-            continue;
-        }
-        let (os, families) = fleet::parse_dispatch_capabilities(&machine.os, &machine.families)?;
-        peers.push(Peer {
-            name: machine.name,
-            os,
-            families,
-            speed,
+    let machines = fleet::machines(conn)?;
+    let here = machines
+        .iter()
+        .find(|machine| machine.id == ask.machine.as_str())
+        .map_or(Speed::ONE, |machine| {
+            machine_speeds::of(&speeds, &machine.name)
         });
+    let mut peers = Vec::new();
+    let mut passed_over = Vec::new();
+    for machine in machines {
+        if machine.id == ask.machine.as_str() {
+            continue;
+        }
+        let speed = machine_speeds::of(&speeds, &machine.name);
+        let state = settings.machine(&machine.name).state;
+        let report = machine.id.parse().ok().and_then(|id| reports.get(&id));
+        let reason = if state != MachineState::Active {
+            Some(format!("is {state}"))
+        } else if speed.value() < FASTER_BY * here.value() {
+            Some(slower(speed, here))
+        } else if let Some(report) = report {
+            let pending = dispatch_mix::pending(conn, &machine.id, now)?;
+            let offers = dispatch_mix::offers(report);
+            let loads = dispatch_mix::peer_loads(&offers, &settings, &holds);
+            if report.memory_pressed {
+                Some("is under memory pressure".to_owned())
+            } else if report.worker_room <= pending {
+                Some(no_room(report.worker_room, pending))
+            } else if report.build_space.is_none_or(|space| space.free == 0) {
+                Some("has no free build slot".to_owned())
+            } else {
+                mix::choose(&loads, &offers, tier, None)
+                    .err()
+                    .map(|why| format!("offers no provider for the ticket ({why})"))
+            }
+        } else {
+            Some("has not reported its capacity in the last minute".to_owned())
+        };
+        if let Some(reason) = reason {
+            passed_over.push(PassedOver {
+                machine: machine.name,
+                reason,
+            });
+        } else {
+            let (os, families) =
+                fleet::parse_dispatch_capabilities(&machine.os, &machine.families)?;
+            peers.push(Peer {
+                name: machine.name,
+                os,
+                families,
+                speed,
+            });
+        }
     }
     let required = Requirements::load(conn)?.for_ticket(ticket.id.as_str(), None, &ask.files);
-    Ok(choose(here, ticket.needs_os, &required, &peers))
+    let (to, misfits) = choose(here, ticket.needs_os, &required, &peers);
+    passed_over.extend(misfits);
+    Ok((to, passed_over))
+}
+
+fn slower(speed: Speed, here: Speed) -> String {
+    format!("runs checks at speed {speed}, not twice this machine's {here}")
+}
+
+fn no_room(room: u32, pending: u32) -> String {
+    if pending == 0 {
+        "has no room to start a worker".to_owned()
+    } else {
+        format!("its room for {room} workers is taken by {pending} reservations")
+    }
 }
 
 /// The fastest of `peers` that fits the ticket and is at least [`FASTER_BY`] times as fast as
-/// a machine at speed `here`.
+/// a machine at speed `here`, and each peer that does not, with why.
 pub(super) fn choose(
     here: Speed,
     needs_os: Option<Os>,
     required: &[RequiredFamily],
     peers: &[Peer],
-) -> Option<MoveTarget> {
-    peers
-        .iter()
-        .filter(|peer| {
-            peer.speed.value() >= FASTER_BY * here.value()
-                && needs_os.is_none_or(|os| os == peer.os)
-                && dispatch::families_fit(required, peer.os, &peer.families)
-        })
+) -> (Option<MoveTarget>, Vec<PassedOver>) {
+    let mut passed_over = Vec::new();
+    let mut fits = Vec::new();
+    for peer in peers {
+        match misfit(here, needs_os, required, peer) {
+            Some(reason) => passed_over.push(PassedOver {
+                machine: peer.name.clone(),
+                reason,
+            }),
+            None => fits.push(peer),
+        }
+    }
+    let to = fits
+        .into_iter()
         .max_by(|a, b| a.speed.cmp(&b.speed).then_with(|| b.name.cmp(&a.name)))
         .map(|peer| MoveTarget {
             machine: peer.name.clone(),
             speed: peer.speed,
             here,
+        });
+    (to, passed_over)
+}
+
+/// Why `peer` cannot take the landing, or `None` when it can.
+fn misfit(
+    here: Speed,
+    needs_os: Option<Os>,
+    required: &[RequiredFamily],
+    peer: &Peer,
+) -> Option<String> {
+    if peer.speed.value() < FASTER_BY * here.value() {
+        return Some(slower(peer.speed, here));
+    }
+    if let Some(os) = needs_os.filter(|os| *os != peer.os) {
+        return Some(format!("runs {}, and the ticket needs {os}", peer.os));
+    }
+    required
+        .iter()
+        .find(|family| {
+            !dispatch::families_fit(std::slice::from_ref(family), peer.os, &peer.families)
         })
+        .map(|family| format!("does not run check family {} on {}", family.name, peer.os))
 }
 
 #[cfg(test)]
