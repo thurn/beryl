@@ -2,11 +2,11 @@ use rusqlite::Connection;
 
 use ignite_core::ids::{CheckName, Commit};
 use ignite_core::protocol::hub::{FoundBy, RegressionReport};
-use ignite_core::protocol::tickets::{Operation, Status, TicketType};
+use ignite_core::protocol::tickets::{EdgeKind, Operation, Status, TicketType};
 use ignite_core::time::Timestamp;
 use ignite_core::traits::Clock;
 use ignite_store::StoreError;
-use ignite_store::hub::{self, tickets};
+use ignite_store::hub::{self, edges, tickets};
 
 use super::super::{ADDED_KEY, Outcome, file};
 use super::{Moved, move_check};
@@ -234,4 +234,55 @@ fn a_move_is_refused_without_a_regression_or_onto_a_closed_ticket() {
         )
         .unwrap();
     assert_eq!(still, source);
+}
+
+#[test]
+fn a_check_keeps_its_owner_when_the_split_waits_for_that_owner_to_close() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let check = name("rust:a::one");
+    let (source, _) = file(
+        &mut conn,
+        UPKEEP,
+        &failing(check.as_str(), "1111"),
+        clock.now(),
+    )
+    .unwrap();
+    let tickets = apply(
+        &mut conn,
+        vec![
+            create("Intermediate repair", TicketType::Task, None, &[]),
+            create("Split repair", TicketType::Bug, None, &[]),
+        ],
+        clock.now(),
+    );
+    let [intermediate, split] = tickets.as_slice() else {
+        panic!("expected two tickets");
+    };
+    edges::add(&conn, intermediate, &source, EdgeKind::Blocks).unwrap();
+    edges::add(&conn, split, intermediate, EdgeKind::Blocks).unwrap();
+    let source_comments = tickets::comments(&conn, &source).unwrap();
+
+    let rejected = move_check(&mut conn, WORKER, &check, split, clock.now()).unwrap_err();
+
+    assert!(
+        rejected
+            .to_string()
+            .contains(&format!("{split} waits for {source}"))
+    );
+    assert_eq!(
+        tickets::comments(&conn, &source).unwrap().len(),
+        source_comments.len()
+    );
+    assert!(tickets::comments(&conn, split).unwrap().is_empty());
+    assert!(
+        !ticket(&conn, split)
+            .labels
+            .contains(&"regression".to_owned())
+    );
+    // A provenance link preserves the relationship without making the new owner wait.
+    edges::add(&conn, split, intermediate, EdgeKind::DiscoveredFrom).unwrap();
+    let moved = move_check(&mut conn, WORKER, &check, split, clock.now()).unwrap();
+    assert_eq!(moved.from.as_str(), source);
+    assert_eq!(moved.to.as_str(), split);
 }

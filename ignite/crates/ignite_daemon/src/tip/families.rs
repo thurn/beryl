@@ -88,8 +88,8 @@ pub(super) enum RunPhase {
     BeforeMaster,
     AfterMaster,
     /// A failed round's run of the checks past the budget that its culprit may have broken
-    /// (see `sweep`). It runs whatever newer tip appears, since its failures are reported
-    /// against this tip, and ends only when `master` reaches the tip.
+    /// (see `sweep`). It yields between batches when the shared candidate changes or
+    /// `master` advances to the tip.
     Sweep,
 }
 
@@ -103,7 +103,7 @@ struct Round<'a> {
     /// with work under way: the next round is what moves `master` now, and the checks left
     /// over are in the next tip's set.
     after_master: bool,
-    /// Whether the round is a [`RunPhase::Sweep`], which `master` reaching the tip ends.
+    /// Whether the round is a [`RunPhase::Sweep`], after its required failure was reported.
     sweep: bool,
     /// Claim names for checks scoped to an OS or to an individual verifier.
     claim_scopes: BTreeMap<&'a str, (Os, bool)>,
@@ -196,6 +196,7 @@ impl Round<'_> {
             // `master` reaches the tip only by moving from where the round found it.
             super::round::master_reached(self.ctx, self.tip)
                 .filter(|master| self.verifier.master_at_start.as_ref() != Some(master))
+                .or_else(|| candidate::replacement(self.ctx, self.tip))
                 .map(Ok)
         } else if self.after_master {
             match self.ctx.git.tip(&self.ctx.config.repository.staging) {

@@ -1290,5 +1290,10 @@
     "label": "Only protected checks and checks with a recorded product catch can immediately revert a replayed landing, so an unproven check leaves the landing in place while upkeep handles the failure.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "A failed tip's extra checks yield between batches when the hub selects another candidate, freeing the verifier to run checks that can move master.",
+    "metric": "ignite.gate-wait-seconds",
+    "expect": "down"
   }
 ]

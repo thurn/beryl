@@ -2,10 +2,12 @@
 //! reports their failures in the same round.
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use ignite_core::budget::DEFAULT_TIP_RATE;
 use ignite_core::gate::{GateCheck, History};
 use ignite_core::score::{AreaRecord, Cost};
+use ignite_core::tipround::{TipCandidate, TipCandidateUpdate};
 
 use super::*;
 use crate::checks::Scoring;
@@ -157,4 +159,55 @@ fn a_failure_with_no_single_culprit_runs_no_sweep() {
     assert_eq!(reports.len(), 1, "{reports:?}");
     assert_eq!(reports[0].caused_by, None);
     assert_eq!(reports[0].suspects.len(), 3);
+}
+
+#[test]
+fn the_sweep_yields_to_a_replacement_after_reporting_the_required_failure() {
+    let world = World::new();
+    let tip = commit("bbbb000");
+    let replacement = commit("cccc000");
+    world
+        .work
+        .add_landing("tk.30", &["bbbb000"], &["src/a", "src/b", "src/c"]);
+    let ctx = budgeted(&world, &tip, &["unit:a", "unit:b", "unit:c"]);
+    let family_runs = AtomicUsize::new(0);
+    world.work.before_batches.lock().unwrap().insert(
+        "unit".to_owned(),
+        Arc::new({
+            let hub = world.hub.clone();
+            let git = world.git.clone();
+            let replacement = replacement.clone();
+            move || {
+                if family_runs.fetch_add(1, Ordering::Relaxed) == 1 {
+                    git.set_tip("staging", replacement.clone());
+                    let expected = hub.tip_candidate().unwrap();
+                    assert!(
+                        hub.update_tip_candidate(&TipCandidateUpdate {
+                            expected,
+                            replacement: TipCandidate::staging(replacement.clone()),
+                        })
+                        .unwrap()
+                    );
+                }
+            }
+        }),
+    );
+
+    let outcome = world.verifier().verify(&ctx, &tip).unwrap();
+
+    assert_eq!(
+        outcome,
+        TipOutcome::Failed {
+            checks: vec![name("unit:a")],
+            promoted: None
+        }
+    );
+    assert_eq!(ran_at(&world, &tip), ["unit:a"]);
+    let reports = world.hub.regressions();
+    assert_eq!(reports.len(), 1);
+    assert_eq!(reports[0].caused_by, Some(ticket("tk.30")));
+    let budget = world.hub.tip_rounds().pop().unwrap().budget.unwrap();
+    assert_eq!(budget.swept, 0);
+    assert_eq!(budget.ended_by, Some(replacement));
+    assert_eq!(budget.unrun, BTreeMap::from([("unit".to_owned(), 3)]));
 }

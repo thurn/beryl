@@ -114,6 +114,25 @@ impl Graph {
     }
 }
 
+/// Whether the open ticket `prerequisite` must close before `ticket` can start.
+pub fn waits_for(conn: &Connection, ticket: &str, prerequisite: &str) -> Result<bool> {
+    let graph = Graph::load(conn)?;
+    if !graph.live.contains(prerequisite) {
+        return Ok(false);
+    }
+    let mut seen = BTreeSet::new();
+    let mut pending = graph.waits_for(ticket);
+    while let Some(next) = pending.pop() {
+        if next == prerequisite {
+            return Ok(true);
+        }
+        if seen.insert(next.clone()) {
+            pending.extend(graph.waits_for(&next));
+        }
+    }
+    Ok(false)
+}
+
 /// The reason to refuse adding "`src` depends on `dst`", naming the loop it would make, or
 /// `None` if the edge is safe. Tickets that are closed make no loop.
 pub fn refusal(conn: &Connection, src: &str, dst: &str) -> Result<Option<String>> {

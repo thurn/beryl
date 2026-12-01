@@ -22,7 +22,7 @@ use ignite_core::ids::{CheckName, TicketId};
 use ignite_core::protocol::tickets::{BatchRequest, Operation, Status};
 use ignite_core::time::Timestamp;
 use ignite_store::hub::batch::{self, BatchOutcome};
-use ignite_store::hub::tickets;
+use ignite_store::hub::{cycles, tickets};
 use ignite_store::{Result, StoreError};
 
 use super::ADDED_KEY;
@@ -37,8 +37,8 @@ pub struct Moved {
 }
 
 /// Moves `check`'s regression onto the ticket `target` names (an ID or an alias). Refused when
-/// the check has no regression, the target does not exist, or the target is closed: a closed
-/// ticket would not hold the check back from `master`'s gate, so reopen it first.
+/// the check has no regression, the target does not exist or is closed, or the target
+/// depends on the source closing first.
 pub fn move_check(
     conn: &mut Connection,
     author: Author,
@@ -68,6 +68,14 @@ pub fn move_check(
     if loaded.status == Status::Closed {
         return Err(StoreError::Rejected(format!(
             "{to} is closed; reopen it before moving {check} onto it"
+        )));
+    }
+    // A newly filed follow-up can inherit an edge to the ticket its filer holds.
+    // Moving the check would leave its new owner unable to start the repair.
+    if cycles::waits_for(&tx, to.as_str(), from.as_str())? {
+        return Err(StoreError::Rejected(format!(
+            "{to} waits for {from} to close. Keep the repair on {from} or move {check} to a \
+             ticket that can start before {from} closes. Use --independent when filing a split."
         )));
     }
     tx.execute(

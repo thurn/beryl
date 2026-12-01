@@ -11,8 +11,8 @@
 //! L, the round also runs every check of F on P past the budget whose inputs L changed, and
 //! reports their failures in the same round against the same culprit, so that upkeep switches
 //! them off together. The sweep is bounded only by the family's size: a whole family costs less
-//! than the extra round each batch would otherwise cost. It runs in the `tip` class without the
-//! tip reserve, whatever newer tip appears, and ends when `master` reaches the tip.
+//! than the extra round each batch would otherwise cost. The sweep uses no tip reserve and
+//! yields between batches when another candidate is selected or `master` advances to the tip.
 
 use std::collections::{HashMap, HashSet};
 
@@ -88,6 +88,9 @@ impl TipVerifier {
         if let Some(budget) = tally.budget.as_mut() {
             budget.swept = u32::try_from(runs.len()).unwrap_or(u32::MAX);
             budget.unrun = split::unrun(after.iter(), &runs, &elsewhere);
+            if let Some(by) = &ended {
+                budget.ended_by = Some(by.clone());
+            }
         }
         split::note_elsewhere(tally, &elsewhere);
         tally.ran = tally
@@ -95,7 +98,7 @@ impl TipVerifier {
             .saturating_add(u32::try_from(runs.len()).unwrap_or(u32::MAX));
         settle_runs(checks, runs, verdicts, &mut self.own_outputs);
         if let Some(at) = ended {
-            eprintln!("ignite: tip {tip}: the sweep past the budget ended, master is at {at}");
+            eprintln!("ignite: tip {tip}: the sweep past the budget yielded to {at}");
             return;
         }
         let failed: Vec<&TipCheck> = chosen
