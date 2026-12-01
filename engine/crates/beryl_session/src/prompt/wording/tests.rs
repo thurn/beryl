@@ -177,11 +177,16 @@ fn a_title_never_comes_out_empty_for_want_of_a_name() {
         for entry in entries(purpose) {
             let named = ["{source}", "{name}", "{cost}", "{what}"]
                 .iter()
-                .any(|hole| entry.title.contains(hole));
+                .any(|hole| entry.title.contains(hole) || entry.subtitle.contains(hole));
             assert_eq!(named, !entry.unnamed.is_empty(), "{purpose:?}");
             assert_eq!(
                 nameless.title(&entry).is_empty(),
                 entry.title.is_empty(),
+                "{purpose:?}"
+            );
+            assert_eq!(
+                nameless.subtitle(&entry).is_empty(),
+                entry.subtitle.is_empty(),
                 "{purpose:?}"
             );
             assert_eq!(entry.yes.is_empty(), entry.no.is_empty(), "{purpose:?}");
@@ -234,13 +239,33 @@ fn exile_cost_words_follow_whether_the_cost_excludes_its_source() {
     };
     let plain = Prompt::new(Purpose::ExileCost).most(3);
     let other = Prompt::new(Purpose::ExileOtherCost).most(3);
-    assert_eq!(
-        holes.title(&wording(&plain, Some(Zone::Graveyard))),
-        "Exile three cards."
+    let plain_gy = wording(&plain, Some(Zone::Graveyard));
+    let other_gy = wording(&other, Some(Zone::Graveyard));
+    assert_eq!(holes.title(&plain_gy), "Choose 3");
+    assert_eq!(holes.subtitle(&plain_gy), "Exile three cards.");
+    assert_eq!(holes.title(&other_gy), "Choose 3");
+    assert_eq!(holes.subtitle(&other_gy), "Exile three other cards.");
+    let hand_holes = Holes {
+        most: 1,
+        what: Some("a blue card"),
+        ..Holes::default()
+    };
+    let hand = wording(&Prompt::new(Purpose::ExileCost).most(1), Some(Zone::Hand));
+    assert_eq!(hand_holes.title(&hand), "Exile a blue card.");
+    assert_eq!(hand_holes.subtitle(&hand), "");
+    let gy_one = wording(
+        &Prompt::new(Purpose::ExileCost).most(1),
+        Some(Zone::Graveyard),
     );
+    assert_eq!(hand_holes.title(&gy_one), "Choose One");
+    assert_eq!(hand_holes.subtitle(&gy_one), "Exile a blue card.");
     assert_eq!(
-        holes.title(&wording(&other, Some(Zone::Graveyard))),
-        "Exile three other cards."
+        Holes {
+            most: 1,
+            ..Holes::default()
+        }
+        .subtitle(&gy_one),
+        "Exile a card."
     );
 }
 

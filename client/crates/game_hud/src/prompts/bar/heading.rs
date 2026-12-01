@@ -19,12 +19,14 @@ use game_table::profiles::Profile;
 use kit_base::data::profiles::{Heading, SlotName};
 use kit_base::tokens::{color, gradient, shadow, size, space, type_style};
 use kit_text::text::TypeStyle;
-use kit_ui::element::{Align, Anchor, Element, Justify, TextAlign, column, holder, text};
+use kit_ui::element::{Align, Anchor, Element, Justify, TextAlign, column, holder, row, text};
 use kit_ui::layout::{DOCK_BOTTOM, DOCK_RIGHT};
 use kit_ui::widgets::{button, primary};
 
-/// A desktop surveil frames its two piles with a heading and a centered Done button.
-pub(super) fn surveil(prompt: &PromptView, asks: &str, input: &HudIn) -> Element {
+/// A desktop browser (surveil or graveyard exile cost) frames its tray with a centered heading
+/// and subtitle above, and its action buttons centered below (`2VW6ZzmS8U4 12:47.5`,
+/// `9-iWvWANENU 34:25.7`, `T83EnnSBzLA 8:58.1`).
+pub(super) fn browser(prompt: &PromptView, asks: &str, input: &HudIn) -> Element {
     let window = input.window;
     let (tray, _) = input.profile.tray().on_window(window.size);
     let center = tray.x + tray.width / 2.0;
@@ -44,42 +46,45 @@ pub(super) fn surveil(prompt: &PromptView, asks: &str, input: &HudIn) -> Element
         .children(subtitle(prompt, type_style::BODY.size))
         .passes(true);
     words.anchor = Some(Anchor::Point(Vec2::new(center, top), Vec2::splat(0.5)));
-    let done = bar_buttons(prompt)
-        .find(|b| b.id == ButtonId::Confirm)
-        .map(|b| {
-            let mut button = dock_sized(
-                primary(&b.label)
-                    .enabled(b.enabled)
-                    .on_press(Message::Button(b.id)),
-            );
-            button.anchor = Some(Anchor::Point(Vec2::new(center, bottom), Vec2::splat(0.5)));
-            button
-        });
-    holder().name("prompt").child(words).children(done)
+    let mut buttons: Vec<&PromptButton> = bar_buttons(prompt).collect();
+    buttons.sort_by_key(|b| b.id != ButtonId::Confirm);
+    let mut actions = match buttons.as_slice() {
+        [] => None,
+        [only] => Some(dock_sized(action_button(only, true))),
+        many => Some(
+            row()
+                .gap(space::M)
+                .children(many.iter().map(|b| action_button(b, false))),
+        ),
+    };
+    if let Some(bar) = &mut actions {
+        bar.anchor = Some(Anchor::Point(Vec2::new(center, bottom), Vec2::splat(0.5)));
+    }
+    holder().name("prompt").child(words).children(actions)
 }
 
-/// The profile's heading, where `prompt` picks only cards in the viewer's hand and holds none
-/// up in a tray: a discard, or a card put from the hand onto the battlefield.
-pub(super) fn hand_heading(prompt: &PromptView, input: &HudIn) -> Option<Heading> {
-    let heading = input.profile.data().hud.heading?;
-    let view = input.view?;
-    picks_in_hand(prompt, view).then_some(heading)
+pub(super) fn action_button(b: &PromptButton, force_primary: bool) -> Element {
+    let widget = if force_primary || b.primary {
+        primary
+    } else {
+        button
+    };
+    widget(&b.label)
+        .enabled(b.enabled)
+        .on_press(Message::Button(b.id))
 }
 
 /// Crew and similar instructions stand between the creature rows, as they do during crew in
 /// Arena (`RwKoGGUmw2k` at 23:07.5). Mana payment titles stay with Auto Pay in the dock. Project
 /// the table's middle with the same camera that places the cards.
 pub(super) fn payment(prompt: &PromptView, asks: &str, input: &HudIn) -> Option<Element> {
-    if prompt.is(Purpose::Mana) {
-        return None;
-    }
-    let mut heading = input.profile.data().hud.heading?;
-    let window = input.window;
-    let layout = input.profile.layout();
+    let mut heading = (!prompt.is(Purpose::Mana))
+        .then_some(input.profile.data().hud.heading)
+        .flatten()?;
+    let (window, layout) = (input.window, input.profile.layout());
     let camera = layout.fit(window);
-    let middle = camera.to_screen(Vec3::ZERO);
     let height = window.size.height - window.safe_area.top - window.safe_area.bottom;
-    heading.line = (middle.y - window.safe_area.top) / height;
+    heading.line = (camera.to_screen(Vec3::ZERO).y - window.safe_area.top) / height;
     let right = layout
         .stack_reservation(&camera)
         .map(|(left, _)| left.x - space::M);
@@ -93,20 +98,18 @@ pub(super) fn picks_in_hand(prompt: &PromptView, view: &PlayerView) -> bool {
     let ShapeBody::Pick { tray, .. } = &prompt.body else {
         return false;
     };
-    if prompt.is(Purpose::Priority) || prompt.is(Purpose::PutOnBottom) {
+    if !tray.is_empty()
+        || prompt.marks.is_empty()
+        || prompt.is(Purpose::Priority)
+        || prompt.is(Purpose::PutOnBottom)
+    {
         return false;
     }
-    let in_hand = |on: &Subject| {
-        let Subject::Object { slot } = *on else {
-            return false;
-        };
-        (view.objects.iter()).any(|object| {
-            object.slot == slot && object.zone == ZoneName::Hand && object.owner == Side::You
-        })
-    };
-    tray.is_empty()
-        && !prompt.marks.is_empty()
-        && prompt.marks.iter().all(|marked| in_hand(&marked.on))
+    prompt.marks.iter().all(|marked| {
+        matches!(marked.on, Subject::Object { slot } if view.objects.iter().any(|o| {
+            o.slot == slot && o.zone == ZoneName::Hand && o.owner == Side::You
+        }))
+    })
 }
 
 /// The prompt bar for a prompt that picks in the hand: the heading with what it asks, `asks`,
@@ -121,25 +124,16 @@ pub(super) fn bar(
     heading: Heading,
 ) -> Element {
     let buttons: Vec<&PromptButton> = bar_buttons(prompt).collect();
-    let foot = (buttons.iter().copied())
-        .find(|button_view| button_view.id == ButtonId::Confirm)
-        .or_else(|| {
-            buttons
-                .iter()
-                .copied()
-                .find(|button_view| button_view.primary)
-        });
-    let is_foot = |button_view: &PromptButton| foot.is_some_and(|foot| foot.id == button_view.id);
-    let face = |button_view: &PromptButton| {
-        let widget = if button_view.primary { primary } else { button };
-        dock_sized(
-            widget(&button_view.label)
-                .enabled(button_view.enabled)
-                .on_press(Message::Button(button_view.id)),
-        )
-    };
-    let others: Vec<Element> = (buttons.iter().copied())
-        .filter(|button_view| !is_foot(button_view))
+    let foot = buttons
+        .iter()
+        .copied()
+        .find(|b| b.id == ButtonId::Confirm)
+        .or_else(|| buttons.iter().copied().find(|b| b.primary));
+    let face = |b: &PromptButton| dock_sized(action_button(b, false));
+    let others: Vec<Element> = buttons
+        .iter()
+        .copied()
+        .filter(|b| foot.is_none_or(|f| f.id != b.id))
         .rev()
         .map(face)
         .collect();
@@ -147,24 +141,20 @@ pub(super) fn bar(
         .children(others)
         .children(controls.map(|controls| controls.element))
         .children(foot.map(|foot| turn_action(face(foot), None, &foot.caption)));
-    dock.anchor = Some(Anchor::Point(dock_corner(input.profile), Vec2::ONE));
+    let corner = input.profile.slot(SlotName::PromptBar).map_or_else(
+        || {
+            Vec2::new(
+                input.window.size.width - input.window.safe_area.right - DOCK_RIGHT,
+                input.window.size.height - input.window.safe_area.bottom - DOCK_BOTTOM,
+            )
+        },
+        |s| Vec2::new(s.rect.x + s.rect.width, s.rect.y + s.rect.height),
+    );
+    dock.anchor = Some(Anchor::Point(corner, Vec2::ONE));
     holder()
         .name("prompt")
         .children((!asks.is_empty()).then(|| line(asks, prompt, input.profile, heading, None)))
         .child(dock)
-}
-
-/// The dock's bottom right corner, where the desktop's `prompt.bar` slot ends.
-fn dock_corner(profile: Profile) -> Vec2 {
-    if let Some(slot) = profile.slot(SlotName::PromptBar) {
-        let bounds = slot.rect;
-        return Vec2::new(bounds.x + bounds.width, bounds.y + bounds.height);
-    }
-    let window = profile.window();
-    Vec2::new(
-        window.size.width - window.safe_area.right - DOCK_RIGHT,
-        window.size.height - window.safe_area.bottom - DOCK_BOTTOM,
-    )
 }
 
 /// The heading: what the prompt asks, `asks`, centred on the line across the middle of the
@@ -180,8 +170,10 @@ fn line(
     let window = profile.window();
     let left = window.safe_area.left;
     let top = window.safe_area.top;
-    let width = window.size.width - left - window.safe_area.right;
-    let height = window.size.height - top - window.safe_area.bottom;
+    let (width, height) = (
+        window.size.width - left - window.safe_area.right,
+        window.size.height - top - window.safe_area.bottom,
+    );
     let style = TypeStyle {
         size: heading.text * height,
         ..type_style::TITLE
@@ -191,7 +183,6 @@ fn line(
         .clamp(left + size::BUTTON_WIDTH.min(width), left + width);
     let band_width = (heading.width * width).min((right - left).max(0.0));
     let centre = (left + width / 2.0).min(right - band_width / 2.0);
-    let band_height = heading.band * height;
     let words = text(asks)
         .style(style)
         .color(color::QUESTION_TITLE)
@@ -207,7 +198,7 @@ fn line(
         .align_items(Align::Center)
         .justify_content(Justify::Center)
         .width(band_width)
-        .min_height(band_height)
+        .min_height(heading.band * height)
         .background_image(vec![gradient::PROMPT_HEADING_BAND])
         .child(words)
         .children(below)

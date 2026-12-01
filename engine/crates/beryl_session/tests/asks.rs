@@ -462,11 +462,16 @@ fn abhorrent_oculus_asks_for_graveyard_cards_then_a_card_to_manifest() {
         &[Purpose::ExileCost, Purpose::ManifestDread],
     );
     // Six cards from the graveyard, one pick at a time, the count falling; the graveyard's
-    // are laid out under the one word.
+    // are laid out under the centered heading and instruction.
     assert_eq!(
         asked[0],
-        "chooseObject pick exile-cost pick: \"Exile six cards.\" 0/6 you's graveyard"
+        "chooseObject pick exile-cost pick: \"Choose 6\" 0/6 you's graveyard"
     );
+    let exile = decisions(&[*OCULUS_EXILES_SIX_CARDS])
+        .into_iter()
+        .find(|d| d.prompt.is(Purpose::ExileCost))
+        .unwrap();
+    assert_eq!(exile.prompt.subtitle, "Exile six cards.");
     assert_eq!(
         asked.last().map(String::as_str),
         Some(

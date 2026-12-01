@@ -674,7 +674,7 @@ fn cards_are_exiled_from_a_graveyard_for_a_cost_from_the_bottom_up() {
     assert_eq!(
         play.prompt(),
         format!(
-            "pick exile-cost: Exile six cards.\n\
+            "pick exile-cost: Choose 6\n\
              {tray}\n\
              picked 0 of 6\n\
              eligible {}\n\
@@ -694,7 +694,7 @@ fn cards_are_exiled_from_a_graveyard_for_a_cost_from_the_bottom_up() {
             assert_eq!(
                 state,
                 format!(
-                    "pick exile-cost: Exile six cards.\n\
+                    "pick exile-cost: Choose 6\n\
                      {tray}\n\
                      picked 5 of 6:{}\n\
                      eligible {}\n\
@@ -708,7 +708,7 @@ fn cards_are_exiled_from_a_graveyard_for_a_cost_from_the_bottom_up() {
         }
     }
     let six = format!(
-        "pick exile-cost: Exile six cards.\n\
+        "pick exile-cost: Choose 6\n\
          {tray}\n\
          picked 6 of 6:{}\n\
          selected {}\n\

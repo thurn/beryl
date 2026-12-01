@@ -22,7 +22,7 @@ use kit_text::text::TypeStyle;
 use kit_ui::element::{
     Align, Anchor, Element, LayerDepth, Position, TextAlign, column, holder, row, text,
 };
-use kit_ui::widgets::{self, button, icon_button, icons, primary};
+use kit_ui::widgets::{self, button, icon_button, icons};
 
 mod modes;
 mod pill;
@@ -70,10 +70,19 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
         }
         return bar;
     }
-    if held_up && prompt.is(Purpose::Surveil) {
-        return super::heading::surveil(prompt, &asks, input);
+    if held_up
+        && matches!(
+            prompt.purpose,
+            Purpose::Surveil | Purpose::ExileCost | Purpose::ExileOtherCost
+        )
+    {
+        return super::heading::browser(prompt, &asks, input);
     }
-    if let Some(heading) = super::heading::hand_heading(prompt, input) {
+    if let Some(heading) = input.profile.data().hud.heading.filter(|_| {
+        input
+            .view
+            .is_some_and(|v| super::heading::picks_in_hand(prompt, v))
+    }) {
         return super::heading::bar(prompt, &asks, input, controls, heading);
     }
     let payment_heading = (!asks.is_empty() && matches!(prompt.body, ShapeBody::Pay { .. }))
@@ -98,21 +107,14 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
     let forward = buttons
         .iter()
         .copied()
-        .find(|button_view| button_view.primary && !prompt.is(Purpose::Retarget));
-    let pass_on = (buttons.iter().copied()).find(|button_view| button_view.id == ButtonId::PassOn);
+        .find(|b| b.primary && !prompt.is(Purpose::Retarget));
+    let pass_on = buttons.iter().copied().find(|b| b.id == ButtonId::PassOn);
     let same = |a: Option<&PromptButton>, b: &PromptButton| a.is_some_and(|a| a.id == b.id);
     // The other buttons stack bottom first, as in the web's reversed `.dock-buttons` column.
     let others: Vec<Element> = (buttons.iter().copied())
-        .filter(|button_view| !same(forward, button_view) && !same(pass_on, button_view))
+        .filter(|b| !same(forward, b) && !same(pass_on, b))
         .rev()
-        .map(|button_view| {
-            let widget = if button_view.primary { primary } else { button };
-            dock_sized(
-                widget(&button_view.label)
-                    .enabled(button_view.enabled)
-                    .on_press(Message::Button(button_view.id)),
-            )
-        })
+        .map(|b| dock_sized(super::heading::action_button(b, false)))
         .collect();
     let dock = bar_column(input.profile)
         .children(title)
@@ -122,17 +124,15 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
         .children(controls.map(|controls| controls.element))
         .children(forward.map(|forward| {
             turn_action(
-                dock_sized(
-                    primary(&forward.label)
-                        .enabled(forward.enabled)
-                        .on_press(Message::Button(forward.id)),
-                ),
+                dock_sized(super::heading::action_button(forward, true)),
                 pass_on,
                 &forward.caption,
             )
-            .children(pass_on.filter(|button| button.enabled).map(|button| {
-                widgets::tooltip(&button.label, &button.label, input.data.flat.tooltip)
-            }))
+            .children(
+                pass_on
+                    .filter(|b| b.enabled)
+                    .map(|b| widgets::tooltip(&b.label, &b.label, input.data.flat.tooltip)),
+            )
         }));
     if fitted_dock {
         return fit_question_dock(dock, input.profile);
@@ -706,12 +706,7 @@ impl PromptSlots<'_> {
     }
 
     fn button(&self, button_view: &PromptButton) -> Element {
-        let widget = if button_view.primary { primary } else { button };
-        self.sized(
-            widget(&button_view.label)
-                .enabled(button_view.enabled)
-                .on_press(Message::Button(button_view.id)),
-        )
+        self.sized(super::heading::action_button(button_view, false))
     }
 
     fn sized(&self, element: Element) -> Element {

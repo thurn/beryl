@@ -78,4 +78,15 @@ impl Holes<'_> {
             .or_else(|| self.fill(wording.unnamed))
             .unwrap_or_default()
     }
+
+    /// The subtitle of `wording`: its own, or the unnamed fallback where a hole of it has
+    /// nothing to fill it.
+    pub(crate) fn subtitle(&self, wording: &Wording) -> String {
+        if wording.subtitle.is_empty() {
+            return String::new();
+        }
+        self.fill(wording.subtitle)
+            .or_else(|| self.fill(wording.unnamed))
+            .unwrap_or_default()
+    }
 }

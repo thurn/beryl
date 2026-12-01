@@ -44,12 +44,14 @@
 //!   holds it.
 
 use beryl_engine::Zone;
-use beryl_engine::card::{Part, Place, Prompt, Purpose, Shape};
+use beryl_engine::card::{Part, Place, Prompt, Purpose};
 
 mod holes;
+mod piles;
 mod priority;
 mod ways;
 pub(crate) use holes::Holes;
+pub(crate) use piles::{end_words, pile_word};
 pub(crate) use priority::{PassLeads, pass_words};
 pub(crate) use ways::companion_action;
 pub(super) use ways::{
@@ -225,9 +227,20 @@ const fn picks_named(named: Option<&'static str>, plain: &'static str) -> Wordin
     }
 }
 
+/// A browser's heading for choosing `most` cards: "Choose One" (`5UHzpVvUkfI 25:17.0`,
+/// `3sEoP_s4DQE 27:04.5`), "Choose Two" (`I3Te0m1bBFw 29:36.5`, `SN9QFe2kM4Y 27:05.0`),
+/// "Choose 3" (`9-iWvWANENU 34:25.7`, `XYkigNjhINU 29:38.0`), "Choose 5" (`T83EnnSBzLA 8:58.1`).
+const fn choose_count(most: u8) -> &'static str {
+    match most {
+        0 | 1 => "Choose One",
+        2 => "Choose Two",
+        _ => "Choose {most}",
+    }
+}
+
 /// The words of the prompt `prompt` belongs to, whose cards lie in `zone`.
 #[allow(clippy::too_many_lines)]
-pub(crate) const fn wording(prompt: &Prompt, _zone: Option<Zone>) -> Wording {
+pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
     let Prompt {
         purpose,
         part,
@@ -286,11 +299,7 @@ pub(crate) const fn wording(prompt: &Prompt, _zone: Option<Zone>) -> Wording {
         // exiled with Currency Converter into its owner's graveyard." (`5UHzpVvUkfI 25:17.0`,
         // `3sEoP_s4DQE 27:04.5`), "Choose Two" (`I3Te0m1bBFw 29:36.5`, `SN9QFe2kM4Y 27:05.0`),
         // "Choose 3" (`XYkigNjhINU 29:38.0`, `krskVfn2v5Q 19:52.5`).
-        Purpose::Choose => picks(match most {
-            0 | 1 => "Choose One",
-            2 => "Choose Two",
-            _ => "Choose {most}",
-        }),
+        Purpose::Choose => picks(choose_count(most)),
         // "Discard up to two cards?" with "Decline" and "Submit 0" (`GMOLhMTuijg 6:26.0`).
         Purpose::Discard if prompt.count != 0 => Wording {
             decline: DECLINE,
@@ -395,9 +404,26 @@ pub(crate) const fn wording(prompt: &Prompt, _zone: Option<Zone>) -> Wording {
                 "Sacrifice {most:words} permanents."
             },
         ),
-        // Frog says "Exile three cards." (`9-iWvWANENU 34:25.7`); escape says
-        // "Exile five other cards." (`T83EnnSBzLA 8:58.1`). A hand cost names the card's
-        // color (`TbrYIs2juCw 32:00.5`, `3sEoP_s4DQE 58:07.5`, `rjPyWNcNT_Y 17:28.5`).
+        // Frog says "Choose 3" over "Exile three cards." (`9-iWvWANENU 34:25.7`); escape says
+        // "Choose 5" over "Exile five other cards." (`T83EnnSBzLA 8:58.1`) and "Choose 3" over
+        // "Exile three other cards." (`XYkigNjhINU 29:38.0`). A hand cost names the card's
+        // color with no heading (`TbrYIs2juCw 32:00.5`, `3sEoP_s4DQE 58:07.5`,
+        // `rjPyWNcNT_Y 17:28.5`).
+        Purpose::ExileCost if matches!(zone, Some(Zone::Graveyard)) => {
+            let title = choose_count(most);
+            if most <= 1 {
+                Wording {
+                    subtitle: "Exile {what}.",
+                    unnamed: "Exile a card.",
+                    ..picks(title)
+                }
+            } else {
+                Wording {
+                    subtitle: "Exile {most:words} cards.",
+                    ..picks(title)
+                }
+            }
+        }
         Purpose::ExileCost => {
             if most <= 1 {
                 picks_named(Some("Exile {what}."), "Exile a card.")
@@ -405,7 +431,15 @@ pub(crate) const fn wording(prompt: &Prompt, _zone: Option<Zone>) -> Wording {
                 picks("Exile {most:words} cards.")
             }
         }
-        // Composed for one other card; Arena shows escape's five other cards above.
+        // Composed for one other card; Arena shows escape's five and three other cards above.
+        Purpose::ExileOtherCost if matches!(zone, Some(Zone::Graveyard)) => Wording {
+            subtitle: if most <= 1 {
+                "Exile another card."
+            } else {
+                "Exile {most:words} other cards."
+            },
+            ..picks(choose_count(most))
+        },
         Purpose::ExileOtherCost => picks(if most <= 1 {
             "Exile another card."
         } else {
@@ -726,50 +760,6 @@ pub(crate) const fn cancel_word(purpose: Purpose) -> &'static str {
         Purpose::Attack => "Cancel Attacks",
         Purpose::Block => "Cancel Blocks",
         _ => "Cancel",
-    }
-}
-
-/// What `place` is called over its pile of a split for `purpose`. A scry's piles are "BOTTOM"
-/// and "TOP" (`IHPV6yRaFlk 19:58.0`, `jD7VqaT8VC8 29:41.5`); cards being ordered lie between
-/// "Bottom" and "Top" (`yvNZVakbnrQ 22:50.5`, `SN9QFe2kM4Y 29:52.0`); a pile that is a zone
-/// has the zone's name ("Graveyard" and "Library" under an explore, `RwKoGGUmw2k 23:00.5`,
-/// `gIhJjyoJ0_M 27:44.0`). "Hand", "Exile" and "Battlefield" are composed on those, and so is
-/// the pile of the cards that go nowhere: the hand cards are put back from.
-pub(crate) const fn pile_word(purpose: Purpose, place: Place) -> &'static str {
-    match (place, purpose) {
-        // Cards put back come from the hand, where the rest of them stay.
-        (Place::Hand, _) | (Place::None, Purpose::PutBack) => "Hand",
-        (Place::None, _) => "",
-        (Place::Top | Place::OnTop, Purpose::Scry) => "TOP",
-        (Place::Bottom, Purpose::Scry) => "BOTTOM",
-        (Place::Top | Place::OnTop, Purpose::Surveil) => "Library",
-        (Place::Top | Place::OnTop, _) => "Top",
-        (Place::Bottom, _) => "Bottom",
-        (Place::Graveyard, _) => "Graveyard",
-        (Place::Exile, _) => "Exile",
-        (Place::Battlefield, _) => "Battlefield",
-    }
-}
-
-/// What the two ends of the order `prompt` asks are called, the left and then the right. Arena
-/// writes "Last" under the left of its browser of triggers and "First" under the right
-/// (`UrGalw_f35w 56:30.5`, `iRr-GeSF0lI 1:01:01.0`), and "Bottom" under the left of its
-/// "Order Cards" browser and "Top" under the right, for cards ordered on top of a library
-/// (Ponder, `Qrd11-wXZrk 8:04.0`; Brainstorm, `AhTcvQ-lQQQ 4:59.0`). A split's prompt is such an
-/// order where it opens at its second part, the first pile's cards dealt out, with the rest
-/// bound for the library. Scry and surveil name their piles instead (`pile_word`).
-pub(crate) const fn end_words(prompt: &Prompt) -> Option<[&'static str; 2]> {
-    match prompt.purpose {
-        Purpose::TriggerOrder => Some(["Last", "First"]),
-        Purpose::Scry | Purpose::Surveil => None,
-        purpose
-            if matches!(purpose.shape(), Shape::Split)
-                && matches!(prompt.part, Part::Second)
-                && matches!(prompt.places[1], Place::Top | Place::OnTop | Place::Bottom) =>
-        {
-            Some(["Bottom", "Top"])
-        }
-        _ => None,
     }
 }
 

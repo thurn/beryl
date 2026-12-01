@@ -69,16 +69,20 @@ impl Shown<'_> {
     }
 }
 
-/// The tray shade (`.stage-tray`), which the pointer goes through.
-fn shade(input: &HudIn) -> Element {
-    let stage = input.profile.fitted_stage().map_or(
+pub(crate) fn stage_rect(input: &HudIn) -> kit_base::geometry::Rect {
+    input.profile.fitted_stage().map_or(
         kit_base::geometry::Rect {
             width: input.window.size.width,
             height: input.window.size.height,
             ..Default::default()
         },
         |(stage, _)| stage,
-    );
+    )
+}
+
+/// The tray shade (`.stage-tray`), which the pointer goes through.
+fn shade(input: &HudIn) -> Element {
+    let stage = stage_rect(input);
     let mut shade = kit_ui::element::column()
         .name("shade")
         .width(stage.width)
