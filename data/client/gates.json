@@ -88,6 +88,10 @@
       "samples": 0,
       "expressions": 444
     },
+    "vfx_amass": {
+      "samples": 0,
+      "expressions": 560
+    },
     "vfx_counter_add_neg": {
       "samples": 0,
       "expressions": 457

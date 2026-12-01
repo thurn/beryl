@@ -86,6 +86,7 @@ fn the_last_time_counter_updates_the_creatures_row_and_stats() {
                         Tally::Counters {
                             counter: Counter::Time,
                             object,
+                            ..
                         },
                 } if object.name.as_deref() == Some(OVERLORD_OF_THE_BALEMURK) => Some(object),
                 _ => None,

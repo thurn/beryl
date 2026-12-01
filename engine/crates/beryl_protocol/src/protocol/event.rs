@@ -111,6 +111,8 @@ pub enum GameEvent {
         slot: ObjectId,
         counter: Counter,
         amount: u8,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        amass: bool,
     },
     /// The new count of this kind of counter on the player.
     PlayerCounters {

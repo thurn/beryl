@@ -469,6 +469,31 @@ impl<L: Layout> State<L> {
         amount: L::Count,
         layered: bool,
     ) -> Result<Event<L>, Full> {
+        self.add_counters_with_cause(object, kind, amount, layered, false)
+    }
+
+    /// Puts counters of a kind on an object as part of an amass action.
+    #[cold]
+    #[inline(never)]
+    pub fn add_amass_counters(
+        &mut self,
+        object: Current<ObjectRef<L>>,
+        kind: CounterKind,
+        amount: L::Count,
+        layered: bool,
+    ) -> Result<Event<L>, Full> {
+        self.add_counters_with_cause(object, kind, amount, layered, true)
+    }
+
+    #[inline]
+    fn add_counters_with_cause(
+        &mut self,
+        object: Current<ObjectRef<L>>,
+        kind: CounterKind,
+        amount: L::Count,
+        layered: bool,
+        amass: bool,
+    ) -> Result<Event<L>, Full> {
         let object = object.reference();
         let n = self
             .counters_of(object.slot, kind)
@@ -486,6 +511,7 @@ impl<L: Layout> State<L> {
             object,
             kind,
             amount,
+            amass,
         })
     }
 

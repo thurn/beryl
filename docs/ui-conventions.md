@@ -232,8 +232,12 @@ restore the old behavior.
   along its way, and the click draws the stage's own. It follows the pointer
   itself, with no lag: only the swing onto a target takes time. Nothing is drawn
   over a target already chosen, and a touch pulls none (by-w8gv.21.67). As the
-  prompt opens, a cyan arrow runs from the ability that asks to the creature
-  under the cursor, and what may be chosen is outlined (IEXcjBn3BXk 23:13.17).
+  prompt opens, a cyan arrow runs from the ability that asks to the creature or
+  avatar under the cursor (or briefly from the opponent's avatar to the cursor
+  when the prompt first appears), "Submit 0" is shown with zero targets
+  selected, and what may be chosen is outlined (IEXcjBn3BXk 23:13.17,
+  6aai5sMxV1o 32:38.9, 6aai5sMxV1o 3:14.3, 0VsYGs88NXA 25:59.7, G-0349Izc0U
+  7:24.2, G-0349Izc0U 13:51.7).
 - **An opponent's spell returned to hand.** It breaks up in place on the stack
   over 0.5 to 1 s; it does not fly or flip toward their hand (by-e0l). Seen for
   Remand on the opponent's spells (3sEoP_s4DQE 45:32.0, 3sEoP_s4DQE 56:19.5,
@@ -1330,16 +1334,16 @@ plays that timing. `just client check` checks the motion in a recording, and
   loyalty changes about a second after its ability reaches the stack
   (IEXcjBn3BXk 22:25.7, IEXcjBn3BXk 25:55.6, sMpAJ0HKDdg 54:54.5, 0VsYGs88NXA
   31:13.25, 5UHzpVvUkfI 19:59.25). Beryl: 400 ms, 125 ms after its cause,
-  ease-out. Effects: pulse as it begins (but not life loss, life gain, counter
-  add, counter add negative, counter remove, shield counter add, shield counter
-  remove, creature row changes, stats change), pt-plump as it begins (stats
-  change), counter-add as it begins (counter add), counter-add-neg as it begins
-  (counter add negative), counter-remove as it begins (counter remove),
-  shield-add as it begins (shield counter add), shield-remove as it begins
-  (shield counter remove), pulse as it begins (loyalty up), loyalty-up as it
-  begins (loyalty up), pulse as it begins (loyalty down), loyalty-down as it
-  begins (loyalty down), loss as it begins (life loss), gain as it begins (life
-  gain).
+  ease-out. Effects: pulse as it begins (but not life loss, life gain, amass,
+  counter add, counter add negative, counter remove, shield counter add, shield
+  counter remove, creature row changes, stats change), pt-plump as it begins
+  (stats change), counter-add as it begins (counter add), amass as it begins
+  (amass), counter-add-neg as it begins (counter add negative), counter-remove
+  as it begins (counter remove), shield-add as it begins (shield counter add),
+  shield-remove as it begins (shield counter remove), pulse as it begins
+  (loyalty up), loyalty-up as it begins (loyalty up), pulse as it begins
+  (loyalty down), loyalty-down as it begins (loyalty down), loss as it begins
+  (life loss), gain as it begins (life gain).
 - **set.** The table changes and nothing moves: a step of the turn begins, a
   library is shuffled, a permanent's characteristics change. Nothing animates as
   a step begins, and nothing shows on a library when it is shuffled (IEXcjBn3BXk
@@ -1621,6 +1625,11 @@ says what a player may do; an effect says what just happened, and is gone.
   badge, followed by an expanding shockwave ring and wispy energy smoke across
   the card when a positive or standard counter is added (2VW6ZzmS8U4 20:29;
   PS_Counter_Spawn_Sm_KH). Drawn over its card. Beryl: 520 ms, linear.
+- **amass.** A magenta-violet flash and vertical flare on the Army creature as
+  its counters arrive, with cyan-violet radial rays, an expanding dark-indigo
+  smoky shroud, and outward magenta sparks (6aai5sMxV1o 32:43.0;
+  vfx_LTR_amassorc_counter). Baseline draws an expanding magenta-violet ring.
+  Drawn over its card. Beryl: 800 ms, linear.
 - **crew.** A warm ring and a pale flash follow the Vehicle into the creature
   row when crew resolves (UrGalw_f35w 57:14.0, 5UHzpVvUkfI 17:53.0). Enhanced
   adds a brief pale flash after the slide. Baseline draws an expanding ring.

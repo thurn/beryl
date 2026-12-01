@@ -185,6 +185,7 @@ fn loyalty_paid(events: &[GameEvent]) -> Vec<usize> {
                 slot,
                 counter: Counter::Loyalty,
                 amount: n,
+                ..
             } if *loyalty > 0 => slot == source && *n == amount,
             GameEvent::CountersRemoved {
                 slot,
@@ -354,12 +355,11 @@ impl Lines<'_> {
             GameEvent::Damage {
                 source, to, amount, ..
             } => {
-                let text = format!(
-                    "{} dealt {amount} damage to {}",
-                    self.name(*source),
-                    self.target(to)
+                let (n, t) = (self.name(*source), self.target(to));
+                self.say(
+                    self.controller(*source),
+                    format!("{n} dealt {amount} damage to {t}"),
                 );
-                self.say(self.controller(*source), text);
             }
             GameEvent::LifeGain { player, amount } => {
                 self.say(*player, format!("{} gained {amount} life", who(*player)));
@@ -371,6 +371,7 @@ impl Lines<'_> {
                 slot,
                 counter,
                 amount,
+                ..
             } => {
                 let text = format!("{} got {}", self.name(*slot), counters(*amount, *counter));
                 self.say(self.controller(*slot), text);
@@ -409,12 +410,8 @@ impl Lines<'_> {
                 source,
             } => {
                 let result = if *won { "won" } else { "lost" };
-                let text = format!(
-                    "{} {result} {}'s coin flip",
-                    who(*player),
-                    self.name(*source)
-                );
-                self.say(*player, text);
+                let (p, s) = (who(*player), self.name(*source));
+                self.say(*player, format!("{p} {result} {s}'s coin flip"));
             }
             // A word, color, type or card name a player chose, so that a player who missed the
             // announcement can still read what was chosen: a text change's two words come as

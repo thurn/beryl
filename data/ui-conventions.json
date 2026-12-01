@@ -607,11 +607,31 @@
         "by-w8gv.21.67"
       ],
       "arena": {
-        "does": "As the prompt opens, a cyan arrow runs from the ability that asks to the creature under the cursor, and what may be chosen is outlined.",
+        "does": "As the prompt opens, a cyan arrow runs from the ability that asks to the creature or avatar under the cursor (or briefly from the opponent's avatar to the cursor when the prompt first appears), \"Submit 0\" is shown with zero targets selected, and what may be chosen is outlined.",
         "evidence": [
           {
             "recording": "IEXcjBn3BXk",
             "time": "23:13.17"
+          },
+          {
+            "recording": "6aai5sMxV1o",
+            "time": "32:38.9"
+          },
+          {
+            "recording": "6aai5sMxV1o",
+            "time": "3:14.3"
+          },
+          {
+            "recording": "0VsYGs88NXA",
+            "time": "25:59.7"
+          },
+          {
+            "recording": "G-0349Izc0U",
+            "time": "7:24.2"
+          },
+          {
+            "recording": "G-0349Izc0U",
+            "time": "13:51.7"
           }
         ]
       }
@@ -3234,6 +3254,12 @@
           "stagger": null,
           "curve": "none"
         },
+        "amass": {
+          "duration": 800,
+          "delay": null,
+          "stagger": null,
+          "curve": "none"
+        },
         "counter add negative": {
           "duration": 305,
           "delay": null,
@@ -3296,6 +3322,7 @@
           "except": [
             "life loss",
             "life gain",
+            "amass",
             "counter add",
             "counter add negative",
             "counter remove",
@@ -3314,6 +3341,11 @@
           "effect": "counter-add",
           "when": "start",
           "case": "counter add"
+        },
+        {
+          "effect": "amass",
+          "when": "start",
+          "case": "amass"
         },
         {
           "effect": "counter-add-neg",
@@ -4117,6 +4149,16 @@
       "layer": "over",
       "values": {
         "duration": 520,
+        "delay": null,
+        "curve": "linear"
+      }
+    },
+    {
+      "name": "amass",
+      "shows": "A magenta-violet flash and vertical flare on the Army creature as its counters arrive, with cyan-violet radial rays, an expanding dark-indigo smoky shroud, and outward magenta sparks (6aai5sMxV1o 32:43.0; vfx_LTR_amassorc_counter). Baseline draws an expanding magenta-violet ring.",
+      "layer": "over",
+      "values": {
+        "duration": 800,
         "delay": null,
         "curve": "linear"
       }

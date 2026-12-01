@@ -309,18 +309,18 @@ fn count(tally: &Tally, found: &Found<'_>) -> [Option<Cue>; 2] {
                 (sum(mana) > sum(&table.player(*player).mana)).then_some("mana"),
             )
         }
-        Tally::Counters { counter, object } => {
-            let now = counted(Some(object), *counter);
-            let was = counted(record_of(table, object.slot), *counter);
-            at(
-                Edge::Start,
-                match now.cmp(&was) {
-                    std::cmp::Ordering::Greater => Some("chip"),
-                    std::cmp::Ordering::Less => Some("chips"),
-                    std::cmp::Ordering::Equal => None,
-                },
-            )
-        }
+        Tally::Counters {
+            counter, object, ..
+        } => at(
+            Edge::Start,
+            match counted(Some(object), *counter)
+                .cmp(&counted(record_of(table, object.slot), *counter))
+            {
+                std::cmp::Ordering::Greater => Some("chip"),
+                std::cmp::Ordering::Less => Some("chips"),
+                std::cmp::Ordering::Equal => None,
+            },
+        ),
         Tally::PlayerCounters { .. }
         | Tally::NamedCounters { .. }
         | Tally::Damage { .. }

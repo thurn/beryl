@@ -254,6 +254,8 @@ pub enum Tally {
     Counters {
         counter: Counter,
         object: ObjectView,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        amass: bool,
     },
     /// The object's counters with a player-supplied name.
     NamedCounters {

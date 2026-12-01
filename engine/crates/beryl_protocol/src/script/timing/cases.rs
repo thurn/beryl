@@ -35,7 +35,11 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
                     std::cmp::Ordering::Less => Some("life loss"),
                 }
             }
-            Tally::Counters { counter, object } => {
+            Tally::Counters {
+                counter,
+                object,
+                amass,
+            } => {
                 let count_of = |view: Option<&crate::protocol::ObjectView>| -> i32 {
                     view.and_then(|v| v.counters.iter().find(|c| c.kind == *counter))
                         .map_or(0, |c| c.count)
@@ -53,7 +57,9 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
                 }
                 Some(match now.cmp(&was) {
                     std::cmp::Ordering::Greater => {
-                        if *counter == Counter::Shield {
+                        if *amass {
+                            "amass"
+                        } else if *counter == Counter::Shield {
                             "shield counter add"
                         } else if is_negative_counter(*counter) {
                             "counter add negative"

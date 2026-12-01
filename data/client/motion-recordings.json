@@ -79,6 +79,7 @@
     "removal bolt": [{"scene": "verbs-zones", "vfx": "bolt_birth"}, {"scene": "verbs-zones", "vfx": "bolt"}, {"scene": "verbs-zones", "vfx": "bolt_hit"}],
     "return-to-hand burst": [{"scene": "exile-cast", "vfx": "bounce"}],
     "counter bursts": [{"scene": "story/kit_fx/counter-add", "vfx": "counter_add"}, {"scene": "story/kit_fx/counter-remove", "vfx": "counter_remove"}, {"scene": "story/kit_fx/counter-add-neg", "vfx": "counter_add_neg"}, {"scene": "story/kit_fx/shield-add", "vfx": "shield_add"}, {"scene": "story/kit_fx/shield-remove", "vfx": "shield_remove"}],
+    "amass burst": [{"scene": "orcish-bowmasters/an-opponents-brainstorm-triggers-three-times-and-grows-the-same-army", "vfx": "amass"}],
     "loyalty rays": [{"scene": "story/kit_fx/loyalty-up", "vfx": "rising_sparks"}, {"scene": "story/kit_fx/loyalty-down", "vfx": "falling_sparks"}],
     "power and toughness plump": [{"scene": "story/kit_fx/pt-plump", "vfx": "frame_swell"}],
     "mill glow and burst": [{"scene": "overlord-of-the-balemurk/balemurk-cast-normally-returns-a-creature-0", "vfx": "mill"}, {"scene": "overlord-of-the-balemurk/balemurk-cast-normally-returns-a-creature-0", "vfx": "mill_end"}],

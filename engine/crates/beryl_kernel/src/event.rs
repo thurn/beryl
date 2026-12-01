@@ -157,6 +157,7 @@ pub enum Event<L: Layout = Small> {
         object: ObjectRef<L>,
         kind: CounterKind,
         amount: L::Count,
+        amass: bool,
     },
     /// One kind of counter on a player changed to this total.
     PlayerCounters {

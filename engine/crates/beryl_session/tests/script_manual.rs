@@ -67,6 +67,7 @@ fn manual_numbers_replay_through_each_count() {
     counts.push(Tally::Counters {
         counter: Counter::PlusOne,
         object: object.clone(),
+        amass: false,
     });
     object.named_counters.push(named("Page", 999));
     counts.push(Tally::NamedCounters {

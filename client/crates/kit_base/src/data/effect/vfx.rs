@@ -145,6 +145,8 @@ vfx_kinds! {
     Mill = 51,
     /// A blue ring and scattering sparks when the transfer glow ends.
     MillEnd = 52,
+    /// Amass burst on a subject as its counters arrive (`vfx_LTR_amassorc_counter`).
+    Amass = 53,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

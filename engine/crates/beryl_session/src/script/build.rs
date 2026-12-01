@@ -387,12 +387,13 @@ impl<'a> Builder<'a> {
                 slot,
                 counter,
                 amount,
-            } => self.counters(slot, counter, i16::from(amount), cause),
+                amass,
+            } => self.counters(slot, counter, i16::from(amount), amass, cause),
             &GameEvent::CountersRemoved {
                 slot,
                 counter,
                 amount,
-            } => self.counters(slot, counter, -i16::from(amount), cause),
+            } => self.counters(slot, counter, -i16::from(amount), false, cause),
             GameEvent::PlayerCounters {
                 player,
                 name,

@@ -681,7 +681,11 @@ fn object_edit(edit: &ObjectEdit, was: &ObjectView, object: ObjectView) -> Optio
                 .find(|(name, _)| counter(&edit.before, name) != counter(&edit.after, name))
                 .map(|(name, _)| name)?;
             let tally = if let Some(counter) = Counter::named(name) {
-                Tally::Counters { counter, object }
+                Tally::Counters {
+                    counter,
+                    object,
+                    amass: false,
+                }
             } else {
                 Tally::NamedCounters {
                     name: name.clone(),

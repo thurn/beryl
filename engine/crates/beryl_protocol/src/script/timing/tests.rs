@@ -147,6 +147,7 @@ fn each_case_of_the_data_is_found_on_one_act() {
         tally: Tally::Counters {
             counter,
             object: card(1, ZoneName::Battlefield, you),
+            amass: false,
         },
     };
     let stats = Act::Count {
@@ -166,6 +167,21 @@ fn each_case_of_the_data_is_found_on_one_act() {
             tally: Tally::Counters {
                 counter,
                 object: obj,
+                amass: false,
+            },
+        }
+    };
+    let amass_count = {
+        let mut obj = card(1, ZoneName::Battlefield, you);
+        obj.counters.push(crate::protocol::CounterView {
+            kind: Counter::PlusOne,
+            count: 1,
+        });
+        Act::Count {
+            tally: Tally::Counters {
+                counter: Counter::PlusOne,
+                object: obj,
+                amass: true,
             },
         }
     };
@@ -497,6 +513,7 @@ fn each_case_of_the_data_is_found_on_one_act() {
             &table,
             vec![],
         ),
+        ("amass", amass_count, &table, vec![]),
         (
             "counter add negative",
             counters_count(Counter::MinusOne, 1),

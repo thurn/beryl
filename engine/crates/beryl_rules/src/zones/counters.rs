@@ -30,6 +30,31 @@ pub fn add<L: Layout>(
     amount: L::Count,
     by_effect: bool,
 ) -> Result<(), Full> {
+    add_with_cause(game, object, kind, amount, by_effect, false)
+}
+
+/// Puts counters on a permanent as part of an amass action.
+#[cold]
+#[inline(never)]
+pub(crate) fn add_amass<L: Layout>(
+    game: &mut Game<'_, L>,
+    object: Permanent<L>,
+    kind: CounterKind,
+    amount: L::Count,
+    by_effect: bool,
+) -> Result<(), Full> {
+    add_with_cause(game, object, kind, amount, by_effect, true)
+}
+
+#[inline]
+fn add_with_cause<L: Layout>(
+    game: &mut Game<'_, L>,
+    object: Permanent<L>,
+    kind: CounterKind,
+    amount: L::Count,
+    by_effect: bool,
+    amass: bool,
+) -> Result<(), Full> {
     let Some(object) = game.state.current(ObjectRef::from(object)) else {
         return Ok(());
     };
@@ -52,7 +77,12 @@ pub fn add<L: Layout>(
         return add_lore(game, object, amount);
     }
     let layered = game.state.layers_read_counters(game.table, slot, kind);
-    let e = game.state.add_counters(object, kind, amount, layered)?;
+    let e = if amass {
+        game.state
+            .add_amass_counters(object, kind, amount, layered)?
+    } else {
+        game.state.add_counters(object, kind, amount, layered)?
+    };
     game.settle(e)
 }
 

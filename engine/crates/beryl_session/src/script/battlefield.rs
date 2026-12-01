@@ -34,6 +34,7 @@ impl Builder<'_> {
         slot: ObjectId,
         counter: Counter,
         by: i16,
+        amass: bool,
         cause: Option<Subject>,
     ) {
         let Some(mut object) = self.table.objects.get(&slot).cloned() else {
@@ -56,7 +57,11 @@ impl Builder<'_> {
             pt.toughness =
                 (pt.toughness + i32::from(each)).clamp(i32::from(i8::MIN), i32::from(i8::MAX));
         }
-        let tally = Tally::Counters { counter, object };
+        let tally = Tally::Counters {
+            counter,
+            object,
+            amass,
+        };
         self.emit(Act::Count { tally }, cause);
     }
 }

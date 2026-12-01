@@ -357,9 +357,14 @@ impl Display for Tally {
         match self {
             Tally::Life { player, life } => write!(f, "{} life {life}", wire(player)),
             Tally::Pool { player, mana } => write!(f, "{} pool {}", wire(player), Pool(*mana)),
-            Tally::Counters { counter, object } => {
+            Tally::Counters {
+                counter,
+                object,
+                amass,
+            } => {
                 let count = counters(object, *counter);
-                write!(f, "{} {} {count}", Named(object), wire(counter))
+                let kind = if *amass { " (amass)" } else { "" };
+                write!(f, "{} {} {count}{kind}", Named(object), wire(counter))
             }
             Tally::NamedCounters { name, object } => {
                 let count = object

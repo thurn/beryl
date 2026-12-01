@@ -204,17 +204,7 @@ impl Builder<'_> {
                 None,
             );
         }
-        for counter in COUNTERS {
-            let count = counted(&next.counters, counter);
-            if counted(&now.counters, counter) != count {
-                set_counters(&mut now.counters, counter, count);
-                // A counter's badge and the stats it changes show together.
-                now.pt = next.pt;
-                let object = now.clone();
-                let tally = Tally::Counters { counter, object };
-                self.emit(Act::Count { tally }, None);
-            }
-        }
+        self.record_counters(&mut now, next);
         self.record_impending(&mut now, next);
         self.record_stats(&mut now, next);
         if now == *next {
@@ -257,6 +247,25 @@ impl Builder<'_> {
         }
     }
 
+    /// Keep a permanent's counter badges and stats in sync when a rule or effect changes them.
+    fn record_counters(&mut self, now: &mut ObjectView, next: &ObjectView) {
+        for counter in COUNTERS {
+            let count = counted(&next.counters, counter);
+            if counted(&now.counters, counter) != count {
+                set_counters(&mut now.counters, counter, count);
+                // A counter's badge and the stats it changes show together.
+                now.pt = next.pt;
+                let object = now.clone();
+                let tally = Tally::Counters {
+                    counter,
+                    object,
+                    amass: false,
+                };
+                self.emit(Act::Count { tally }, None);
+            }
+        }
+    }
+
     /// Keep the creature row and its plaque in sync when a permanent gains or loses the
     /// creature type. The printed stats of a Vehicle stay on its card face.
     fn record_stats(&mut self, now: &mut ObjectView, next: &ObjectView) {
@@ -278,6 +287,7 @@ impl Builder<'_> {
                     Tally::Counters {
                         counter: Counter::Time,
                         object,
+                        ..
                     },
             } = &mut self.beats[beat][step].act
         {

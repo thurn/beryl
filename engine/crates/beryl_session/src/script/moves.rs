@@ -588,6 +588,7 @@ fn rewound(mut object: ObjectView, later: &[GameEvent]) -> ObjectView {
                 slot: s,
                 counter,
                 amount,
+                amass: _,
             } if s == slot => count(&mut object, counter, -i16::from(amount)),
             &GameEvent::CountersRemoved {
                 slot: s,

@@ -79,10 +79,12 @@ fn counters_event<L: Layout>(e: &Event<L>) -> GameEvent {
             object,
             kind,
             amount,
+            amass,
         } => GameEvent::CountersAdded {
             slot: ObjectId(object.slot.num()),
             counter: kind.into(),
             amount: beryl_engine::UnsignedNumber::to_u8_saturating(amount),
+            amass,
         },
         Event::CountersRemoved {
             object,

@@ -468,14 +468,16 @@ fn damage_strikes_or_streaks_and_numbers_count() {
     assert_eq!(
         count(Tally::Counters {
             counter: Counter::PlusOne,
-            object: grown.clone()
+            object: grown.clone(),
+            amass: false,
         }),
         "count #12 (Grizzly Bears) plusOne 2"
     );
     assert_eq!(
         count(Tally::Counters {
             counter: Counter::Loyalty,
-            object: grown.clone()
+            object: grown.clone(),
+            amass: false,
         }),
         "count #12 (Grizzly Bears) loyalty 0"
     );

@@ -64,7 +64,7 @@ pub(crate) fn instruction<L: Layout>(
             .state
             .permanent_at(slot)
             .expect("an Army on the battlefield");
-        counters::add(game, chosen, CounterKind::PlusOne, count, true)?;
+        counters::add_amass(game, chosen, CounterKind::PlusOne, count, true)?;
         let subtype = army.subtype.read(&resolution.words(game));
         if !game.state.has_subtype(game.table, slot, subtype) {
             let one = game.state.permanents_in(Bitboard::single(slot));

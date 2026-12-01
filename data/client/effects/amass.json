@@ -1,0 +1,28 @@
+{
+  "name": "amass",
+  "target": "subject",
+  "layers": [
+    {
+      "kind": "ring",
+      "baseline_only": true,
+      "quad": {
+        "scale": { "from": 0.9, "by": 0.65 },
+        "tint": [210, 80, 255, 195],
+        "fade": { "from": 0, "by": 1 },
+        "record": {
+          "scale": 1,
+          "opacity": { "from": 0.85, "by": -0.85 }
+        }
+      }
+    },
+    {
+      "kind": "vfx",
+      "enhanced_only": true,
+      "vfx": "amass",
+      "size": 1.8,
+      "aspect": 1.4,
+      "tint": [220, 88, 255, 255],
+      "fade": { "from": 0, "by": 1, "start": 0.72 }
+    }
+  ]
+}
