@@ -2194,11 +2194,16 @@ public final class BerylForgeHarness {
 
         /** Card picks until Done or `max`, or null if the script has none here. */
         <T> List<T> pickMany(List<T> options, int min, int max, String question) {
+            return pickMany(options, min, max, question, min == 0 ? OPTIONAL_OBJECTS : OBJECTS, OBJECTS);
+        }
+
+        private <T> List<T> pickMany(List<T> options, int min, int max, String question,
+                                    Set<String> firstKinds, Set<String> followingKinds) {
             if (options.size() == min && min == max) {
                 lastPicks.addAll(options);
                 return new ArrayList<>(options);
             }
-            JsonObject pick = run.take(player, min == 0 ? OPTIONAL_OBJECTS : OBJECTS, question + " from " + options);
+            JsonObject pick = run.take(player, firstKinds, question + " from " + options);
             if (pick == null) {
                 return null;
             }
@@ -2213,7 +2218,7 @@ public final class BerylForgeHarness {
                     picked.add(options.get(0));
                     return picked;
                 }
-                pick = run.takeFollowing(player, OBJECTS);
+                pick = run.takeFollowing(player, followingKinds);
                 if (pick == null) {
                     throw new StepFailed("a Yes to " + question + " without a pick among " + options);
                 }
@@ -2227,7 +2232,7 @@ public final class BerylForgeHarness {
                 if (picked.size() >= max) {
                     break;
                 }
-                pick = run.takeFollowing(player, OBJECTS);
+                pick = run.takeFollowing(player, followingKinds);
             }
             // The picks short of `min` that Beryl made unasked, its choice settled: as many
             // options left as picks, or all of them alike, as the second of Thirst for
@@ -2326,12 +2331,28 @@ public final class BerylForgeHarness {
             if (bottom == null) {
                 return super.arrangeForScry(topN);
             }
-            // Then the order of those left on top, topmost first (Forge's order for its left list).
+            return arrangeLibraryTop(topN, bottom, Set.of("ChooseObject"));
+        }
+
+        @Override
+        public ImmutablePair<CardCollection, CardCollection> arrangeForSurveil(CardCollection topN) {
+            Set<String> graveyardPicks = Set.of("SurveilGraveyard");
+            List<Card> graveyard = pickMany(List.copyOf(topN), 0, topN.size(),
+                    "surveil (to the graveyard)", graveyardPicks, graveyardPicks);
+            if (graveyard == null) {
+                return super.arrangeForSurveil(topN);
+            }
+            return arrangeLibraryTop(topN, graveyard, Set.of("SurveilTop"));
+        }
+
+        /** The picks for the cards left on top, topmost first, as both Beryl and Forge order them. */
+        private ImmutablePair<CardCollection, CardCollection> arrangeLibraryTop(
+                CardCollection topN, List<Card> removed, Set<String> kinds) {
             List<Card> rest = new ArrayList<>(topN);
-            rest.removeAll(bottom);
+            rest.removeAll(removed);
             CardCollection top = new CardCollection();
             while (rest.size() > 1) {
-                JsonObject pick = run.takeFollowing(player, Set.of("ChooseObject"));
+                JsonObject pick = run.takeFollowing(player, kinds);
                 if (pick == null) {
                     break;
                 }
@@ -2340,12 +2361,7 @@ public final class BerylForgeHarness {
                 top.add(card);
             }
             top.addAll(rest);
-            return ImmutablePair.of(top, new CardCollection(bottom));
-        }
-
-        @Override
-        public ImmutablePair<CardCollection, CardCollection> arrangeForSurveil(CardCollection topN) {
-            return arrangeForScry(topN);
+            return ImmutablePair.of(top, new CardCollection(removed));
         }
 
         @Override

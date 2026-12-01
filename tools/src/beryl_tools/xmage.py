@@ -118,6 +118,7 @@ class Exporter:
         self.may_choose: str | None = None
         # A scry in progress: who scries, the cards for the bottom, and those ordered on top.
         self.scry: tuple[str, list[str], list[str]] | None = None
+        self.surveil: xmage_answer.Surveil | None = None
         # A `Cards.takes` card cast but not yet resolved by its picks, and the cards chosen for the
         # hand by the one resolving.
         self.take_pending: str | None = None
@@ -223,6 +224,8 @@ class Exporter:
         if self.mana_distribution:
             raise Unsupported("a partial choice of mana colors")
         self.end_scry()
+        if self.surveil is not None:
+            raise Unsupported("an unfinished surveil choice")
         if self.take_pending is not None:
             raise Unsupported(f"{self.take_pending} putting cards into a hand unasked")
         self.stop()
@@ -287,7 +290,12 @@ class Exporter:
         if kind == "ChooseUpTo" and hiding:
             self.answer(answer, p, hiding[0])
             return
-        if asked or self.may_choose is not None or scrying:
+        if (
+            asked
+            or self.may_choose is not None
+            or scrying
+            or answer.get("purpose") == "surveil"
+        ):
             self.answer(answer, p)
             return
         pick = cast(Json, answer["pick"])

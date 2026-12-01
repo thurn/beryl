@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, cast
 
 from .card_facts import Json, Unsupported
@@ -19,6 +20,39 @@ from .xmage_trace import Position, TAPPED_FOR_A_SPELL
 
 if TYPE_CHECKING:
     from .xmage import Exporter
+
+
+@dataclass
+class Surveil:
+    """Collects Beryl's picks until XMage's whole response can be queued."""
+
+    remaining: list[str]
+    graveyard: list[str] = field(default_factory=list)
+    top: list[str] = field(default_factory=list)
+
+    def pick(self, kind: str, card: str | None) -> bool:
+        """Apply a pick and return whether the arrangement is complete."""
+        if card is None:
+            return len(self.remaining) <= 1
+        self.remaining.remove(card)
+        if kind == "ChooseUpTo":
+            self.graveyard.append(card)
+            return not self.remaining
+        self.top.append(card)
+        return len(self.remaining) == 1
+
+    def commands(self, who: str) -> list[str]:
+        graveyard = (
+            java_string("^".join(self.graveyard))
+            if self.graveyard
+            else "TestPlayer.TARGET_SKIP"
+        )
+        # XMage places the cards left on top from the bottom up and adds the
+        # topmost card itself. Beryl asks from the top down and adds the lowest.
+        top_choices = reversed((self.top + self.remaining)[1:])
+        return [f"addTarget({who}, {graveyard});"] + [
+            f"setChoice({who}, {java_string(card)});" for card in top_choices
+        ]
 
 
 def queue_answer(
@@ -42,6 +76,18 @@ def queue_answer(
     card = cast("str | None", pick.get("card"))
     if kind == "Mode" and what == "Number":
         exporter.modes.append((who, cast(int, pick["n"])))
+        return
+    if action.get("purpose", p.purpose) == "surveil":
+        surveil = exporter.surveil
+        if surveil is None:
+            if kind != "ChooseUpTo" or not p.surveil_look:
+                raise Unsupported("a surveil without the cards looked at in its trace")
+            surveil = Surveil(p.surveil_look.copy())
+        if surveil.pick(kind, card):
+            exporter.lines.extend(surveil.commands(who))
+            exporter.surveil = None
+        else:
+            exporter.surveil = surveil
         return
     if enter_as_copy:
         # XMage asks whether to copy, then which permanent.
@@ -106,10 +152,7 @@ def queue_answer(
     may_choose = exporter.cards.may_choose(resolving)
     if exporter.cards.takes(resolving) and kind == "ChooseObject" and card is not None:
         take(exporter, who, resolving, card)
-    elif (
-        exporter.cards.scries(resolving)
-        or action.get("purpose", p.purpose) == "surveil"
-    ) and kind == "ChooseUpTo":
+    elif exporter.cards.scries(resolving) and kind == "ChooseUpTo":
         if exporter.scry is None:
             exporter.scry = (who, [], [])
         if card is not None:

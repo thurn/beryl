@@ -728,6 +728,55 @@ def test_a_scry_that_keeps_its_card_skips_xmages_bottom_pick() -> None:
     assert scry_answers(done) == ["addTarget(playerA, TestPlayer.TARGET_SKIP);"]
 
 
+def test_surveil_queues_the_kept_cards_from_the_bottom_up() -> None:
+    entry: card_facts.Json = {
+        "setup": {"turn": 1, "active": 0, "step": "PrecombatMain"},
+        "actions": [],
+    }
+    export = xmage_java.Export(
+        card="Otherworldly Gaze", scenario="surveil", method="surveil"
+    )
+    writer = xmage.Exporter(entry, xmage_java.Faces.load(card_store.STORE), export)
+    position = xmage.Position.of(
+        {
+            "turn": 1,
+            "step": "PrecombatMain",
+            "decider": 0,
+            "kind": "ChooseUpTo",
+            "purpose": "surveil",
+            "surveil_look": ["Island", "Plains", "Forest"],
+            "stack": [],
+            "flips": [],
+            "taps": [],
+            "forced": [],
+        }
+    )
+    writer.act(
+        {
+            "action": "Answer",
+            "player": 0,
+            "kind": "ChooseUpTo",
+            "pick": {"pick": "Done"},
+        },
+        position,
+    )
+    for card in ("Plains", "Forest"):
+        writer.act(
+            {
+                "action": "Answer",
+                "player": 0,
+                "kind": "ChooseObject",
+                "pick": {"pick": "Card", "card": card},
+            },
+            replace(position, kind="ChooseObject", surveil_look=[]),
+        )
+    assert export.body == [
+        "addTarget(playerA, TestPlayer.TARGET_SKIP);",
+        'setChoice(playerA, "Island");',
+        'setChoice(playerA, "Forest");',
+    ]
+
+
 def test_what_pays_a_cost_is_told_by_the_prompts_purpose() -> None:
     # Beryl asks a waterbend's permanents as a mana payment and a crew's creatures as a choice
     # of an object, as it asks an effect's: the trace's purpose says which they are.

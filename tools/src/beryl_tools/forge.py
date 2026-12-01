@@ -368,16 +368,20 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
             pick = dict(pick)
             if costs:
                 pick["cost"] = casting_option(cards, card, costs)
+        answer_kind = action["kind"]
+        if purpose == "surveil":
+            answer_kind = (
+                "SurveilGraveyard" if answer_kind == "ChooseUpTo" else "SurveilTop"
+            )
+        elif purpose == "take-by-type":
+            # Forge asks once per type, so these picks need their own queue.
+            answer_kind = "TakeByType"
+        elif purpose == "divide-damage":
+            answer_kind = "DivideDamage"
         return {
             "op": "answer",
             "player": action["player"],
-            # Forge asks once per card type. Keep these answers apart from ordinary
-            # ChooseUpTo so earlier prompts cannot take the first pick or Done.
-            "kind": (
-                "TakeByType"
-                if purpose == "take-by-type"
-                else "DivideDamage" if purpose == "divide-damage" else action["kind"]
-            ),
+            "kind": answer_kind,
             "purpose": purpose,
             "pick": pick,
         }
@@ -548,7 +552,7 @@ def export(
                     if (
                         forced["kind"] in ("Mode", "Target", "X", "DamageDivision")
                         or combat_pick
-                        or (purpose in ("legend-rule", "convoke", "improvise"))
+                        or purpose in ("legend-rule", "convoke", "improvise", "surveil")
                     ):
                         steps.append(cast(JsonObject, step(answer, described, purpose)))
                 previous = actions[i - 1].get("kind") if 0 < i < len(trace) else None

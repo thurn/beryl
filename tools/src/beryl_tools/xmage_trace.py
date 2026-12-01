@@ -61,6 +61,7 @@ class Position:
     convoke_color: str | None = None
     paying_objects: bool = False
     mana_choices_remaining: int | None = None
+    surveil_look: list[str] = field(default_factory=list)
 
     def supported_castings(self, action: Json) -> int:
         """The casting options, if XMage can offer the cast before payment."""
@@ -152,6 +153,7 @@ class Position:
             convoke_color=cast(str | None, t.get("convoke_color")),
             paying_objects=cast(bool, t.get("paying_objects", False)),
             mana_choices_remaining=cast("int | None", t.get("mana_choices_remaining")),
+            surveil_look=cast(list[str], t.get("surveil_look", [])),
             turn=cast(int, t["turn"]),
             step=cast(str, t["step"]),
             decider=cast("int | None", t.get("decides_for", t["decider"])),

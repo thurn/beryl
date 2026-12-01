@@ -60,7 +60,6 @@ pub mod scenarios {
                 ME.pt(CHANNELER, 3, 3),
             ]),
         Scenario::new("Surveil can keep the top card with delirium already on")
-            .at(1, P0, TurnStep::PostcombatMain)
             .battlefield(P0, &[CHANNELER, Card::Plains])
             .battlefield(P1, &[Card::Island])
             .hand(P0, &[Prop::Equipment, Card::Plains])

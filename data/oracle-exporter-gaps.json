@@ -373,12 +373,6 @@
   },
   {
     "oracle": "xmage",
-    "card": "Dragon's Rage Channeler",
-    "scenario": "Surveil can keep the top card with delirium already on",
-    "gap": "The oracle harness does not script the choice of cards to put into the graveyard when surveilling."
-  },
-  {
-    "oracle": "xmage",
     "card": "Soul Warden",
     "scenario": "Soul Warden sees three creatures returning alongside it",
     "gap": "XMage asks for another ordering choice for the three identical triggers; Beryl elides that choice, so the exporter has no answer to send."

@@ -208,3 +208,63 @@ pub const SURVEIL: &[Scenario] = &[
             ME.library_top(&[names::PLAINS, names::ISLAND]),
         ]),
 ];
+
+const fn curate(name: &'static str, library: &'static [&'static str]) -> Scenario {
+    Scenario::new(name)
+        .battlefield(P0, &[names::ISLAND, names::ISLAND])
+        .hand(P0, &[names::CURATE])
+        .library(P0, library)
+}
+
+/// Curate draws from the library as arranged by surveil.
+pub const SURVEIL_AND_DRAW: &[Scenario] = &[
+    curate(
+        "Surveil puts both copies into the graveyard before drawing",
+        &[names::PLAINS, names::PLAINS, names::ISLAND, names::SWAMP],
+    )
+    .actions(&[
+        ME.casts(names::CURATE),
+        Resolve,
+        ME.picks_up_to(names::PLAINS),
+        ME.picks_up_to(names::PLAINS),
+        ME.has(Zone::Graveyard, names::PLAINS, 2),
+        ME.has(Zone::Hand, names::ISLAND, 1),
+        ME.library_top(&[names::SWAMP]),
+    ]),
+    curate(
+        "Surveil puts one card into the graveyard and draws the other",
+        &[names::PLAINS, names::ISLAND, names::SWAMP],
+    )
+    .actions(&[
+        ME.casts(names::CURATE),
+        Resolve,
+        ME.picks_up_to(names::PLAINS),
+        ME.done_picking(),
+        ME.has(Zone::Graveyard, names::PLAINS, 1),
+        ME.has(Zone::Hand, names::ISLAND, 1),
+        ME.library_top(&[names::SWAMP]),
+    ]),
+    curate(
+        "Surveil reorders both kept cards before drawing",
+        &[names::PLAINS, names::ISLAND, names::SWAMP],
+    )
+    .actions(&[
+        ME.casts(names::CURATE),
+        Resolve,
+        ME.done_picking(),
+        ME.picks(names::ISLAND),
+        ME.has(Zone::Hand, names::ISLAND, 1),
+        ME.library_top(&[names::PLAINS, names::SWAMP]),
+    ]),
+    curate(
+        "Surveil keeps two identical cards without a scripted ordering pick",
+        &[names::PLAINS, names::PLAINS, names::SWAMP],
+    )
+    .actions(&[
+        ME.casts(names::CURATE),
+        Resolve,
+        ME.done_picking(),
+        ME.has(Zone::Hand, names::PLAINS, 1),
+        ME.library_top(&[names::PLAINS, names::SWAMP]),
+    ]),
+];

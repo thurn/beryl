@@ -588,7 +588,9 @@ impl<L: Layout> Runner<L> {
         };
         // A copy's first target option keeps its existing target. A spell cast during
         // resolution asks for a fresh target, with the cast visible in the replayed state.
-        let shown_pending = view(&self.s, &self.t, &mut self.x).pending().clone();
+        let shown = view(&self.s, &self.t, &mut self.x);
+        let shown_pending = shown.pending().clone();
+        let surveil_look = Self::surveil_look(shown, &self.t, step);
         let kept = match step {
             Step::Decide(d)
                 if d.kind == DecisionKind::Target
@@ -646,6 +648,7 @@ impl<L: Layout> Runner<L> {
             take_by_type_limit: prompt
                 .filter(|p| p.purpose == Purpose::TakeByType)
                 .map(|p| p.most),
+            surveil_look,
             mana_choices_remaining: prompt
                 .filter(|p| p.purpose == Purpose::ManaColor && p.count != 0)
                 .map(|p| p.most),
@@ -664,6 +667,23 @@ impl<L: Layout> Runner<L> {
             flips,
             taps,
             mana,
+        }
+    }
+
+    fn surveil_look(shown: &State<L>, table: &GameTable, step: &Step<L>) -> Vec<&'static str> {
+        match step {
+            Step::Decide(d)
+                if d.kind == DecisionKind::ChooseUpTo && d.prompt.purpose == Purpose::Surveil =>
+            {
+                shown
+                    .library(d.player)
+                    .iter()
+                    .rev()
+                    .take(usize::from(d.prompt.count))
+                    .map(|&slot| shown.name(table, slot))
+                    .collect()
+            }
+            _ => Vec::new(),
         }
     }
 

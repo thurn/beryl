@@ -98,6 +98,10 @@ pub struct Position {
     /// without a Done answer, even if another prompt of the same purpose follows.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub take_by_type_limit: Option<u8>,
+    /// The cards looked at by surveil, with duplicates. `XMage` asks for the
+    /// bottommost card left on top first, which Beryl places without asking.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub surveil_look: Vec<&'static str>,
     /// The number of mana colors still to choose for the resolving instruction.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mana_choices_remaining: Option<u8>,

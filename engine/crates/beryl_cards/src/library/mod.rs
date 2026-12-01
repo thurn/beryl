@@ -35,6 +35,7 @@ pub mod zones;
 /// scenarios, which the oracles play as that card's.
 pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ("library", names::UNDERCITY_SEWERS, library::SURVEIL),
+    ("library", names::CURATE, library::SURVEIL_AND_DRAW),
     (
         "actions::counter",
         names::MANA_TITHE,
