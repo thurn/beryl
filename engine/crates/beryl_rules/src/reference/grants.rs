@@ -1,10 +1,11 @@
-//! The abilities each permanent was granted, against a reference that finds them from the
-//! static abilities on the battlefield and the Effects store, without the table of grants the
-//! layers write ([`State::grant_rows`]).
+//! The abilities each permanent was granted and their wording, checked against the static
+//! abilities on the battlefield and the Effects store without using [`State::grant_rows`].
 //!
 //! Implements: none. Checks the layers' table of grants against a reference calculation.
 
-use beryl_card::{Lends, LentFrom, Zone};
+use std::collections::HashMap;
+
+use beryl_card::{Lends, LentFrom, Words, Zone};
 
 use crate::card::{AbilityKind, Modification, ObjectAbility, Objects};
 use crate::filter::Evaluate;
@@ -16,30 +17,33 @@ use crate::table::{Capability, GameTable};
 
 use super::check;
 
-/// The abilities other objects granted each permanent ([`State::abilities`]), as a multiset,
-/// against those the reference finds for it ([`reference_grants`]). Checked in a game with a
-/// card that grants an ability, where no permanent has lost an ability and no text has
-/// changed: a removal makes the order of layer 6 matter, which a multiset does not see.
+/// The grants and wording each permanent has, against those [`reference_grants`] finds for it.
+/// A removal makes the order of layer 6 matter, which a multiset does not see. Text changes
+/// finish first (see [CR 613.1c]): "Layer 3: Text-changing effects are applied."
+/// The check can therefore read the final words of each grantor.
+///
+/// [CR 613.1c]: https://yawgatog.com/resources/magic-rules/#R6131c
 pub(super) fn check_grants<L: Layout>(s: &State<L>, t: &GameTable) -> Result<(), Violation> {
     if !t.can(Capability::Grants)
         || s.any_abilities_lost()
-        || s.changes_text()
         || t.can(Capability::Merges)
         || t.can(Capability::GrantsLayerEffect)
     {
         return Ok(());
     }
     for &slot in s.battlefield() {
-        let Some((mut expected, mut expected_lent)) = reference_grants(s, t, slot) else {
+        let Some((expected, mut expected_lent)) = reference_grants(s, t, slot) else {
             continue;
         };
-        let mut found: Vec<GrantRef<L>> = Vec::new();
+        let mut found = GrantCounts::new();
         let mut found_lent: Vec<(usize, u8, usize)> = Vec::new();
         for (ability, _) in s.abilities(t, slot) {
             match ability {
                 ObjectAbility::Granted(k) => {
                     if let Some(g) = s.granted_ability(slot, k) {
-                        found.push(g);
+                        *found
+                            .entry((g, s.ability_words(slot, ability)))
+                            .or_default() += 1;
                     }
                 }
                 ObjectAbility::Lent(..) => {
@@ -50,12 +54,9 @@ pub(super) fn check_grants<L: Layout>(s: &State<L>, t: &GameTable) -> Result<(),
                 ObjectAbility::Own(_) | ObjectAbility::Merged(..) => {}
             }
         }
-        let key = |g: &GrantRef<L>| (g.card.index(), g.grant.index());
-        expected.sort_by_key(key);
-        found.sort_by_key(key);
         check(
             found == expected,
-            "granted abilities differ from the static abilities and effects that grant them",
+            "granted abilities or their wording differ from the effects that grant them",
             Some(At::Slot(slot.index())),
         )?;
         expected_lent.sort_unstable();
@@ -72,6 +73,9 @@ pub(super) fn check_grants<L: Layout>(s: &State<L>, t: &GameTable) -> Result<(),
 /// One lent ability's identity: its lending card index, face index and ability index.
 type LentKey = (usize, u8, usize);
 
+/// Identical grants can have different text when their sources have different wording.
+type GrantCounts<L> = HashMap<(GrantRef<L>, Words), usize>;
+
 /// The abilities granted and lent to the permanent in `slot`, in no order: those the exceptions
 /// of a copy effect give it, those of each static ability of a permanent on the battlefield that
 /// affects it, and those of each effect of a resolved spell or ability on it. `None` where
@@ -82,12 +86,13 @@ fn reference_grants<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     slot: L::Slot,
-) -> Option<(Vec<GrantRef<L>>, Vec<LentKey>)> {
-    let mut grants: Vec<GrantRef<L>> = if s.object(slot).flags().has(Flag::Copy) {
-        s.copy_grants(t, slot).collect()
-    } else {
-        Vec::new()
-    };
+) -> Option<(GrantCounts<L>, Vec<LentKey>)> {
+    let mut grants = GrantCounts::new();
+    if s.object(slot).flags().has(Flag::Copy) {
+        for grant in s.copy_grants(t, slot) {
+            *grants.entry((grant, s.words_of(slot))).or_default() += 1;
+        }
+    }
     let mut lent: Vec<LentKey> = Vec::new();
     let late = Characteristics::PT
         .union(Characteristics::ADDS_ABILITIES)
@@ -144,7 +149,7 @@ fn reference_grants<L: Layout>(
             if affects {
                 for &m in spec.modifications {
                     if let Modification::Grant(grant) = m {
-                        grants.push(GrantRef { card, grant });
+                        *grants.entry((GrantRef { card, grant }, words)).or_default() += 1;
                     } else if let Modification::Lend(spec) = m {
                         collect_lent(s, t, from, you, &words, spec, &mut lent)?;
                     }
@@ -153,7 +158,7 @@ fn reference_grants<L: Layout>(
         }
     }
     for (e, on, change) in s.layer_effects() {
-        let LayerChange::Grant(grant, _) = change else {
+        let LayerChange::Grant(grant, words) = change else {
             continue;
         };
         let affects = match on {
@@ -161,10 +166,11 @@ fn reference_grants<L: Layout>(
             Permanents::Set(set) => s.locked_in(set).contains(slot),
         };
         if affects {
-            grants.push(GrantRef {
+            let grant = GrantRef {
                 card: e.source,
                 grant,
-            });
+            };
+            *grants.entry((grant, words)).or_default() += 1;
         }
     }
     Some((grants, lent))

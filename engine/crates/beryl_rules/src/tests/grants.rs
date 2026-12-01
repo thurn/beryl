@@ -7,8 +7,8 @@
 
 use beryl_card::effect::build::{destroy, draw, target, you};
 use beryl_card::{
-    Cost, ManaColor, Objects, Subject, Subtype, SubtypeWords, Subtypes, TargetSpec, Term, TextWord,
-    Trigger, TriggerEvent,
+    Cost, GrantIx, ManaColor, Objects, Subject, Subtype, SubtypeWords, Subtypes, TargetSpec, Term,
+    TextWord, Trigger, TriggerEvent, Words,
 };
 
 use super::LAND;
@@ -183,6 +183,47 @@ fn two_rows_of_one_grant_are_one_activation_candidate() {
     assert_eq!(
         offered(&d, grunt),
         [ObjectAbility::Granted(0), ObjectAbility::Granted(2)]
+    );
+}
+
+#[test]
+fn grants_from_the_same_card_keep_each_permanents_wording() {
+    let (mut g, grunt) = grunt();
+    let first = g.give(g.me, BANNER.name, Zone::Battlefield);
+    let second = g.give(g.me, BANNER.name, Zone::Battlefield);
+    let card = g.s.definition(first).record(&g.t).0;
+    for (slot, land_type) in [
+        (first, Subtype::Forest),
+        (second, Subtype::Mountain),
+        (grunt, Subtype::Swamp),
+    ] {
+        let change = TextWord::LandType(Subtype::Island)
+            .to(TextWord::LandType(land_type))
+            .unwrap();
+        let effect = Continuous::Text(g.s.object_ref(slot), change);
+        g.s.start_effect(card, effect, Duration::Indefinite)
+            .unwrap();
+    }
+    let captured = TextWord::LandType(Subtype::Island)
+        .to(TextWord::LandType(Subtype::Plains))
+        .unwrap();
+    let effect = LayerChange::Grant(GrantIx::new(0), Words::NONE.changing(captured));
+    g.s.start_effect(
+        card,
+        Continuous::Layer(g.s.permanent_at(grunt).unwrap(), effect),
+        Duration::Indefinite,
+    )
+    .unwrap();
+    refresh(&mut g);
+
+    // The grants share one printed ability but retain different word maps.
+    assert_eq!(
+        offered(&g.decide(), grunt),
+        [
+            ObjectAbility::Granted(0),
+            ObjectAbility::Granted(1),
+            ObjectAbility::Granted(2),
+        ]
     );
 }
 
