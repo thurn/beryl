@@ -161,7 +161,7 @@ impl Table {
     }
 
     /// The badges share the card's paint band, matching `own::write`.
-    fn badges_on(&self, look: &Look, band: PaintBand) -> badges::On {
+    pub(super) fn badges_on(&self, look: &Look, band: PaintBand) -> badges::On {
         badges::On {
             pose: look.pose,
             band: band.records(Band::TableMarks),

@@ -35,6 +35,15 @@
     "border": 0.1,
     "numerals": 1.9
   },
+  "progress": {
+    "left": 0.4,
+    "first": 0.25,
+    "span": 0.76,
+    "height": 1.6,
+    "max_fill": 0.95,
+    "numeral_scale": 0.95,
+    "padding": 0.2
+  },
   "lock": {
     "left": 0.62,
     "top": 1.9,

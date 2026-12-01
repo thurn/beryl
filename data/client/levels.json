@@ -76,8 +76,8 @@
       "reason": "Script playback includes timed player counter changes and streaks for energy and floating mana. The count changes use playback's queued views and clock, and streaks use the same scene reach as other lights. Separating verbs or light effects would first require extracting their shared inputs."
     },
     "game_table": {
-      "lines": 13752,
-      "reason": "Table placement is 13,752 lines with the player counter and floating mana anchors and the surveil tray. Surveil shares the tray solver, drop targets, and card placement with other piles. Moving the tray out would require separating its geometry and output types from table placement."
+      "lines": 13726,
+      "reason": "Table placement includes the player counter and floating mana anchors and the surveil tray. Surveil shares the tray solver, drop targets, and card placement with other piles. Moving the tray out would require separating its geometry and output types from table placement."
     }
   },
   "protocol_literals": {},

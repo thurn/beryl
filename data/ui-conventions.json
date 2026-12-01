@@ -426,6 +426,36 @@
     },
     {
       "kind": "settled",
+      "name": "A Saga's chapters",
+      "rule": "A Saga shows its chapters down the left edge and its lore count on the right. The current chapter stands out. Each chapter ability shows its numeral at the foot of its stack card.",
+      "arena": {
+        "does": "The battlefield card emphasizes the rules text for its current chapter. The stack ability shows a Roman numeral centered at its foot. Fable's chapter II asks \"Discard up to two cards?\" with \"Decline\" and \"Submit 0\".",
+        "evidence": [
+          {
+            "recording": "GMOLhMTuijg",
+            "time": "6:15.0"
+          },
+          {
+            "recording": "GMOLhMTuijg",
+            "time": "6:26.0"
+          },
+          {
+            "recording": "IT6nwh6HtYk",
+            "time": "16:49.0"
+          },
+          {
+            "recording": "IT6nwh6HtYk",
+            "time": "17:39.2"
+          },
+          {
+            "recording": "FHDdnadkX70",
+            "time": "39:38.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "Additional costs",
       "rule": "A chooser that lowers the mana to pay (Delve) opens before mana taps; a sacrifice cost is chosen after the lands tap.",
       "reports": [

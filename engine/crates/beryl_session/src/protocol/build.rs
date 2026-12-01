@@ -408,14 +408,6 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
     let derived = characteristics(t, obs, slot);
     let types = derived.map_or(Types::NONE, |d| d.types);
     let creature = types.contains(Types::CREATURE);
-    let counters = obs
-        .counters(slot)
-        .iter()
-        .map(|(kind, count)| CounterView {
-            kind: kind.into(),
-            count: i32::try_from(beryl_engine::UnsignedNumber::to_u32(count)).unwrap_or(i32::MAX),
-        })
-        .collect();
     let (text, type_line) = super::rules_text::object_rules(t, obs, slot);
     let (owner, controller) = owner_and_controller(obs, slot);
     ObjectView {
@@ -438,7 +430,8 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         tapped: o.is_tapped(),
         summoning_sick: creature && o.is_summoning_sick(),
         damage: i32::try_from(beryl_engine::UnsignedNumber::to_u32(o.damage())).unwrap_or(i32::MAX),
-        counters,
+        counters: counter_views(obs, slot),
+        saga_chapters: saga_chapters(t, obs, slot, on_battlefield && o.face() != FaceIx::DOWN),
         types: CardType::ALL
             .iter()
             .filter(|&&(bit, _)| types.contains(bit))
@@ -506,6 +499,29 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
             Vec::new()
         },
     }
+}
+
+fn counter_views<L: Layout>(obs: Observation<'_, L>, slot: L::Slot) -> Vec<CounterView> {
+    obs.counters(slot)
+        .iter()
+        .map(|(kind, count)| CounterView {
+            kind: kind.into(),
+            count: i32::try_from(beryl_engine::UnsignedNumber::to_u32(count)).unwrap_or(i32::MAX),
+        })
+        .collect()
+}
+
+/// Chapter counts are public only for face-up permanents.
+fn saga_chapters<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    slot: L::Slot,
+    face_up_permanent: bool,
+) -> Option<u8> {
+    if !face_up_permanent || !t.can(beryl_engine::table::Capability::Saga) {
+        return None;
+    }
+    beryl_engine::saga_chapters(obs.shown(), t, slot)
 }
 
 /// The designations of the permanent in `slot` that the view shows ([`DesignationView`]): a

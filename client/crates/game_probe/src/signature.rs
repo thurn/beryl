@@ -432,7 +432,8 @@ fn object_shape(object: &ObjectView, words: &mut Words) -> Value {
             .map(|counter| (&counter.kind, counter.count.clamp(-99, 99)))
             .collect::<Vec<_>>(),
         named_badges,
-        object.keywords.len()
+        object.keywords.len(),
+        object.saga_chapters
     ])
 }
 
@@ -487,6 +488,7 @@ fn stack_item(item: &StackItem) -> Value {
             targets,
             x,
             manual,
+            chapter,
             ..
         } => json!([
             "ability",
@@ -495,7 +497,8 @@ fn stack_item(item: &StackItem) -> Value {
             source.is_some(),
             targets.len(),
             *x > 0,
-            manual.is_some()
+            manual.is_some(),
+            chapter
         ]),
     }
 }
@@ -553,6 +556,14 @@ fn script_shape(script: &Script, words: &mut Words) -> Value {
                         Act::Vanish {
                             from, why, subject, ..
                         } => json!([from, why, subject_kind(*subject)]),
+                        Act::Emerge {
+                            item:
+                                StackItem::Ability {
+                                    chapter: Some(chapter),
+                                    ..
+                                },
+                            ..
+                        } => json!(chapter),
                         Act::Strike { to, .. } => json!(subject_kind(*to)),
                         Act::Streak {
                             from, to, stream, ..

@@ -76,6 +76,7 @@ fn trigger() -> StackItem {
         name: "Storm".to_owned(),
         triggered: true,
         taps_to_pay: None,
+        chapter: None,
         nth: 0,
         text: None,
         controller: Side::You,

@@ -19,12 +19,12 @@
 //! `tags`.
 
 pub mod discs;
-mod labels;
+mod saga;
 mod tags;
 
 use beryl_protocol::protocol::{ObjectView, PlayerView, ZoneName};
+use game_art::badges::{GLYPHS, Label, counters, plaque};
 use glam::{Affine3A, Quat, Vec2};
-use labels::{Label, counters, plaque};
 
 use crate::faces::ListedFace;
 use kit_base::data::{BadgeTuning, Card, Data};
@@ -84,26 +84,12 @@ impl BadgeSizes {
     }
 }
 
-/// The highest number a badge shows; a higher one shows as this.
-const MOST: u32 = 99;
-/// The pieces of text a badge is made of: the digits 0 to 9 at their own indices, then the
-/// signs. `+`, at 10, is shaped for the badges of later marks. Shaping the digits alone, not
-/// each number to `MOST`, costs a tenth of the text runs and allocations when the first view
-/// arrives; the card font's numerals are all one width, so a number set digit by digit reads
-/// as one shaped whole would.
-const MINUS: usize = 11;
-const SLASH: usize = 12;
-const TIMES: usize = 13;
-const PIECES: usize = 14;
-
 /// The records a permanent's badges may write: every record a card may write besides itself,
 /// its soft edge, its contact shadow and a mark (`RECORDS_PER_OBJECT`). That is a plaque of
 /// single-digit power and toughness (a panel and three glyphs), the manual table's lock (a
 /// panel and its icon) and a named counter of six letters and a single-digit count (a panel and
 /// seven glyphs), or the plaque, the lock and four single-digit counter badges.
 const BUDGET: usize = RECORDS_PER_OBJECT - 4;
-/// The most pieces of text one badge holds: `-12/-34`.
-const LONGEST: usize = 7;
 
 /// The shaped numbers and signs badges are made of, and where the glyph atlas holds their
 /// glyphs.
@@ -148,15 +134,11 @@ impl Badges {
             self.sizes = Some(sizes);
             self.names.clear();
             self.tags = tags::Tags::default();
-            let pieces = [
-                "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "+", "-", "/", "\u{d7}",
-            ];
             let style = style(&sizes.tuning);
-            self.pieces = pieces
+            self.pieces = GLYPHS
                 .into_iter()
                 .map(|piece| text.block(piece, style, &[], None).clone())
                 .collect();
-            debug_assert_eq!(self.pieces.len(), PIECES);
         }
         self.want(wanted);
     }
@@ -383,9 +365,7 @@ impl Badges {
             let _ = self.badge(&plate, (None, &label), (card, on), &mut left, builder);
         }
         if copies > 1 {
-            let mut label = Label::default();
-            label.push(TIMES, badge::COUNT_INK);
-            label.number(i32::from(copies), badge::COUNT_INK);
+            let label = Label::copies(copies);
             let numerals = self.tuning().count.numerals * self.em();
             let width =
                 self.width(&label, numerals) + 2.0 * self.tuning().count.padding * self.em();
@@ -412,6 +392,9 @@ impl Badges {
             let _ = self.copy_label(line, x, (card, on), builder);
         }
         self.write_discs(object, copies, corner, (card, on), &mut left, builder);
+        if let Some(chapters) = object.saga_chapters {
+            self.write_saga(object, chapters, (card, on), &mut left, builder);
+        }
         self.write_named(object, corner, (card, on), &mut left, builder);
         let (said, line) = self.tags.note(object)?;
         self.note(line, (card, on), builder).then_some(said)

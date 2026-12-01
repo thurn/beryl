@@ -3,7 +3,7 @@
 use beryl_engine::card::{CastingOption, FaceAbility, Measure};
 use beryl_engine::layout::Queue;
 use beryl_engine::state::{AbilityTarget, StackEntry};
-use beryl_engine::{GameTable, Layout, Observation, SlotId};
+use beryl_engine::{GameTable, Layout, Observation, SlotId, UnsignedNumber as _};
 
 use super::build::ability_order;
 use super::{ObjectId, PaidCost, StackItem, TargetRef, side};
@@ -92,30 +92,35 @@ pub(super) fn stack_item_cast<L: Layout>(
     let def = t.def(e.card());
     let face = def.face(e.face());
     let words = obs.entry_words(e);
-    let (index, granted, (triggered, nth), text, ability) = if let Some(id) = e.ability() {
+    let id = e.ability();
+    let (index, granted, (triggered, nth), ability) = if let Some(id) = id {
         let (index, list, granted) = match id {
             FaceAbility::Own(i) => (i.get(), face.abilities, false),
             FaceAbility::Grant(i) => (i.get(), face.grants, true),
         };
-        (
-            index,
-            granted,
-            ability_order(list, index),
-            super::rules_text::unprinted_read(t, e.card(), e.face(), id, &words),
-            face.ability(id),
-        )
+        (index, granted, ability_order(list, index), face.ability(id))
     } else {
         let beryl_engine::state::StackItem::Triggered { of, .. } = e.item else {
             unreachable!("a casting option creates a triggered ability")
         };
         let ability = of.ability.of_face(face);
-        (
-            of.ability.number(),
-            false,
-            (true, 0),
-            Some(beryl_card::render::render_ability_read(ability, &words)),
-            ability,
-        )
+        (of.ability.number(), false, (true, 0), ability)
+    };
+    let chapter = ability.chapter_numbers().and_then(|(first, last)| {
+        let number = u8::try_from(e.info()?.amount.to_u32()).ok()?;
+        (first..=last).contains(&number).then_some(number)
+    });
+    let text = if chapter.is_some() {
+        // The badge supplies the chapter number. The stack plate reads only its instructions.
+        let mut text = beryl_card::render::render_ability_of_read(def, e.face(), ability, &words);
+        if let Some((symbols, _)) = text.split_once(" — ") {
+            text.drain(..symbols.len() + " — ".len());
+        }
+        Some(text)
+    } else if let Some(id) = id {
+        super::rules_text::unprinted_read(t, e.card(), e.face(), id, &words)
+    } else {
+        Some(beryl_card::render::render_ability_read(ability, &words))
     };
     StackItem::Ability {
         source,
@@ -125,6 +130,7 @@ pub(super) fn stack_item_cast<L: Layout>(
         triggered,
         taps_to_pay: matches!(ability.cost().measure(), Some(Measure::ForGeneric(_)))
             .then_some(true),
+        chapter,
         nth,
         text,
         controller: side(obs, e.controller()),

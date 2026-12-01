@@ -95,8 +95,9 @@ pub(crate) fn match_lore<L: Layout>(
     let after_u32 = after.to_u32();
     for &(card, face, ability, (first, last)) in matching.as_slice() {
         // A matching chapter has a last printed number higher than the old lore count.
-        for _ in u32::from(first).max(before_u32 + 1)..=u32::from(last).min(after_u32) {
-            let info = TriggerInfo::new(source, controller, L::Count::default());
+        for number in u32::from(first).max(before_u32 + 1)..=u32::from(last).min(after_u32) {
+            let number = u8::try_from(number).expect("the final chapter is a u8");
+            let info = TriggerInfo::new(source, controller, L::Count::from(number));
             let of = AbilityRef {
                 source,
                 card,
@@ -214,6 +215,23 @@ pub(crate) fn advance<L: Layout>(
     Ok(())
 }
 
+/// The final chapter number of the Saga permanent in this slot, if it has chapter abilities.
+///
+/// ([CR 715.2d]): “A Saga’s final chapter number is the greatest value among chapter abilities
+/// it has. If a Saga somehow has no chapter abilities, its final chapter number is 0.”
+///
+/// [CR 715.2d]: https://yawgatog.com/resources/magic-rules/#R7152d
+pub fn saga_chapters<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> Option<u8> {
+    if !t.subtypes().has(Subtype::Saga).of(s.derived(slot).subtypes) {
+        return None;
+    }
+    final_chapter(s, t, slot)
+}
+
+fn final_chapter<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> Option<u8> {
+    chapters(s, t, slot).map(|(_, _, _, (_, last))| last).max()
+}
+
 /// Sagas that must be sacrificed in the current state-based action batch. The last chapter
 /// is read from current abilities. Waiting and stacked triggers are read from the definitions
 /// recorded when they triggered, so a change in characteristics cannot erase them.
@@ -237,9 +255,7 @@ pub(crate) fn completed<L: Layout>(s: &State<L>, t: &GameTable) -> Bitboard<L::S
             if !saga.of(d.subtypes) {
                 return None;
             }
-            let final_chapter = chapters(s, t, slot)
-                .map(|(_, _, _, (_, last))| last)
-                .max()?;
+            let final_chapter = final_chapter(s, t, slot)?;
             if s.counters_of(slot, CounterKind::Lore) < L::Count::from(final_chapter) {
                 return None;
             }

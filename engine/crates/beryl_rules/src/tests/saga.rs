@@ -70,7 +70,14 @@ fn two_lore_counters_cross_both_chapters_in_one_range() {
     let mut sink = Sink::off();
     let mut game = Game::new(&mut state, &table, &mut sink);
     crate::zones::counters::add(&mut game, object, CounterKind::Lore, 2, true).unwrap();
-    assert_eq!(game.state().triggers().len(), 2);
+    assert_eq!(
+        game.state()
+            .triggers()
+            .iter()
+            .map(|trigger| trigger.info.amount)
+            .collect::<Vec<_>>(),
+        [1, 2],
+    );
     assert_eq!(game.state().counters_of(saga, CounterKind::Lore), 2);
 }
 

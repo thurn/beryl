@@ -179,6 +179,13 @@ restore the old behavior.
   frame. A tooltip on the card names the ability "Protection from Everything"
   (xc8o0M3H124 10:24.78, 9-iWvWANENU 27:31.02, Q-Hlet3WXig 5:50.01, uzg_P976qhc
   42:16.42, uzg_P976qhc 42:19.5).
+- **A Saga's chapters.** A Saga shows its chapters down the left edge and its
+  lore count on the right. The current chapter stands out. Each chapter ability
+  shows its numeral at the foot of its stack card. The battlefield card
+  emphasizes the rules text for its current chapter. The stack ability shows a
+  Roman numeral centered at its foot. Fable's chapter II asks "Discard up to two
+  cards?" with "Decline" and "Submit 0" (GMOLhMTuijg 6:15.0, GMOLhMTuijg 6:26.0,
+  IT6nwh6HtYk 16:49.0, IT6nwh6HtYk 17:39.2, FHDdnadkX70 39:38.0).
 - **Additional costs.** A chooser that lowers the mana to pay (Delve) opens
   before mana taps; a sacrifice cost is chosen after the lands tap (by-jqd).
   Treasure Cruise's Delve chooser opens before any land taps; Natural Order's

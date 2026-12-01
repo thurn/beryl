@@ -77,6 +77,11 @@
       "at": "prompt:3",
       "shows": "button \"All Attack\""
     },
+    "A Saga's chapters": {
+      "recording": "saga-chapter-two",
+      "at": "end",
+      "shows": "ability \"Fable of the Mirror-Breaker\""
+    },
     "Button order": {
       "recording": "stack-trigger",
       "at": "prompt:1",

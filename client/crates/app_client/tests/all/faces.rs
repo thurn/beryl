@@ -299,6 +299,7 @@ fn a_trigger_with_no_plate_face_is_drawn_from_its_source_s_full_size_face() {
         name: name.to_owned(),
         triggered: true,
         taps_to_pay: None,
+        chapter: None,
         nth: 0,
         text: None,
         controller: Side::You,

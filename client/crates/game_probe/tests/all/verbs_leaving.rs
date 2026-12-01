@@ -46,6 +46,7 @@ fn ability(source: Option<ObjectId>, triggered: bool) -> StackItem {
         name: "Serra Angel".to_owned(),
         triggered,
         taps_to_pay: None,
+        chapter: None,
         nth: 0,
         text: None,
         controller: Side::You,

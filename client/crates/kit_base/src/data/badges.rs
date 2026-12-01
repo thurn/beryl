@@ -5,7 +5,7 @@
 
 use serde::Deserialize;
 
-use super::tuning::{nonnegative, positive, read};
+use super::tuning::{fraction, nonnegative, positive, positive_fraction, read};
 
 /// Every badge's sizes.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
@@ -23,6 +23,8 @@ pub struct BadgeTuning {
     pub plaque: Plaque,
     pub counter: CounterBadge,
     pub disc: CounterDisc,
+    #[serde(default)]
+    pub progress: ProgressBadge,
     pub lock: LockBadge,
     pub count: CountBadge,
     pub note: NoteTag,
@@ -113,6 +115,44 @@ pub struct CounterDisc {
     pub border: f32,
     #[serde(deserialize_with = "positive")]
     pub numerals: f32,
+}
+
+/// A column of badges on the face of a card, with a size limit as the column fills.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ProgressBadge {
+    #[serde(deserialize_with = "nonnegative")]
+    pub left: f32,
+    /// The center of the first badge above mid-card, as a share of the half-height.
+    #[serde(deserialize_with = "fraction")]
+    pub first: f32,
+    /// The distance between the first and last badge centers, as a share of the half-height.
+    #[serde(deserialize_with = "positive_fraction")]
+    pub span: f32,
+    #[serde(deserialize_with = "positive")]
+    pub height: f32,
+    /// The maximum share of a step between badges that one badge can occupy.
+    #[serde(deserialize_with = "positive_fraction")]
+    pub max_fill: f32,
+    /// The height of the text as a share of the badge height.
+    #[serde(deserialize_with = "positive_fraction")]
+    pub numeral_scale: f32,
+    #[serde(deserialize_with = "nonnegative")]
+    pub padding: f32,
+}
+
+impl Default for ProgressBadge {
+    fn default() -> Self {
+        Self {
+            left: 0.4,
+            first: 0.25,
+            span: 0.76,
+            height: 1.6,
+            max_fill: 0.95,
+            numeral_scale: 0.95,
+            padding: 0.2,
+        }
+    }
 }
 
 /// The lock of a permanent that doesn't untap, in the card's top left corner.

@@ -398,6 +398,10 @@ pub struct ObjectView {
     pub summoning_sick: bool,
     pub damage: i32,
     pub counters: Vec<CounterView>,
+    /// On the battlefield, the Saga's final chapter number. Its current lore is in
+    /// `counters`, and is zero while there is no lore counter.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saga_chapters: Option<u8>,
     /// On the battlefield: the card types after continuous effects.
     pub types: Vec<CardType>,
     /// On the battlefield: the permanent was cast for its impending cost and is still
@@ -584,6 +588,10 @@ pub enum StackItem {
         /// controller's: the taps are seen before the ability is.
         #[serde(default, rename = "tapsToPay", skip_serializing_if = "Option::is_none")]
         taps_to_pay: Option<bool>,
+        /// The chapter number that triggered this ability, including when several
+        /// chapters share one paragraph.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        chapter: Option<u8>,
         /// How many paragraphs of its face's text say abilities of its kind (triggered, or
         /// activated) before the one that says it, so the UI finds its paragraph.
         nth: u8,

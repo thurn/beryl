@@ -164,6 +164,7 @@ fn an_ability_wears_the_picture_of_the_printing_its_source_object_shows() {
         name: name.to_owned(),
         triggered: true,
         taps_to_pay: None,
+        chapter: None,
         nth: 0,
         text: None,
         controller,

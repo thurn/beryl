@@ -21,6 +21,7 @@ pub struct TriggerInfo<L: Layout = Small> {
     /// The seat of the player involved, or the handle of a carried group if greater than
     /// the last seat. Delayed triggers that carry a group have no player from a trigger event.
     pub subject: L::Index,
+    /// The event's amount, or the chapter number for a Saga chapter trigger.
     pub amount: L::Count,
 }
 

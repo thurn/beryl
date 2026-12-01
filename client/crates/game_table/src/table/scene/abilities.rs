@@ -134,6 +134,7 @@ impl Table {
             source,
             name,
             triggered,
+            chapter,
             nth,
             text,
             ..
@@ -173,7 +174,7 @@ impl Table {
             &mut look,
         );
         (dress.marks)(on, &mut look);
-        self.write_look(
+        let at = self.write_look(
             name,
             (ability_element(id), ABILITY_ROLE, 1),
             object.place,
@@ -183,6 +184,10 @@ impl Table {
         );
         effects::card::write(effects, dress.effects, target, dress.now, &look, builder);
         self.write_shadow((None, object.place), &look.pose, under_way, builder);
+        if let Some(number) = chapter {
+            let on = self.badges_on(&look, builder.node_band(at));
+            dress.badges.write_chapter_trigger(*number, &on, builder);
+        }
         builder.clear_owner();
     }
 }

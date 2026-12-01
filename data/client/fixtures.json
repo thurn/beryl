@@ -830,6 +830,24 @@
       "where": ["targeted trigger on the stack"]
     },
     {
+      "name": "saga-chapter-one",
+      "board": "saga-chapters",
+      "until": "first priority decision for seat 0 from turn 4",
+      "where": ["Fable of the Mirror-Breaker has 1 lore"]
+    },
+    {
+      "name": "saga-chapter-two",
+      "board": "saga-chapters",
+      "until": "first priority decision for seat 0 from turn 6",
+      "where": ["Fable of the Mirror-Breaker has 2 lore"]
+    },
+    {
+      "name": "saga-chapter-three",
+      "board": "saga-chapters",
+      "until": "first priority decision for seat 0 from turn 8",
+      "where": ["Fable of the Mirror-Breaker has 3 lore"]
+    },
+    {
       "name": "stack-counter",
       "board": "stack-counter",
       "until": "first priority decision for seat 0 from turn 4",

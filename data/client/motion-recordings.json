@@ -48,7 +48,8 @@
     "suggested": "pay-default",
     "paying": "pay-other",
     "friendly-target": "target-own",
-    "hostile-target": "arrow-spell"
+    "hostile-target": "arrow-spell",
+    "saga-chapter": "saga-chapter-two"
   },
   "enhanced": {
     "permanent landing dust": [{"scene": "verbs-zones", "vfx": "settle"}],

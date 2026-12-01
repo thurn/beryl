@@ -272,6 +272,7 @@ mod reference;
 pub mod replacement;
 pub mod resolution;
 mod saga;
+pub use saga::saga_chapters;
 mod sba;
 mod scratch;
 pub mod stack;

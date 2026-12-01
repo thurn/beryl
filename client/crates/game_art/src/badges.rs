@@ -3,9 +3,22 @@
 
 use beryl_protocol::protocol::{Counter, ObjectView};
 
-use super::{LONGEST, MINUS, MOST, SLASH};
 use crate::faces::ListedFace;
 use kit_base::tokens::{badge, color};
+
+/// Glyphs the badge atlas shapes. Digits are indexed by their value, followed by signs
+/// and the letters used for Roman numerals.
+pub const GLYPHS: [&str; 19] = [
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "+", "-", "/", "×", "I", "V", "X", "L", "C",
+];
+const MINUS: usize = 11;
+const SLASH: usize = 12;
+const TIMES: usize = 13;
+const ROMAN: usize = 14;
+
+/// A decimal field is limited to two digits. A Roman numeral through 255 uses at most nine.
+const MOST: u32 = 99;
+const LONGEST: usize = 9;
 
 /// How a number reads against the one printed on the card.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,13 +49,48 @@ impl Tone {
 
 /// A badge's text: up to `LONGEST` pieces, each with its ink.
 #[derive(Clone, Copy, Default)]
-pub(super) struct Label {
+pub struct Label {
     pieces: [(usize, [u8; 4]); LONGEST],
     len: usize,
 }
 
 impl Label {
-    pub(super) fn push(&mut self, piece: usize, ink: [u8; 4]) {
+    /// The size of a pile of identical cards, preceded by a multiplication sign.
+    #[must_use]
+    pub fn copies(value: u16) -> Self {
+        let mut label = Self::default();
+        label.push(TIMES, badge::COUNT_INK);
+        label.number(i32::from(value), badge::COUNT_INK);
+        label
+    }
+
+    /// A Roman numeral assembled from the badge atlas's letter glyphs.
+    #[must_use]
+    pub fn roman(mut chapter: u8, ink: [u8; 4]) -> Self {
+        let mut label = Self::default();
+        // Glyph indices at ROMAN, in order: I, V, X, L, C.
+        for (value, glyphs) in [
+            (100, &[4][..]),
+            (90, &[2, 4][..]),
+            (50, &[3][..]),
+            (40, &[2, 3][..]),
+            (10, &[2][..]),
+            (9, &[0, 2][..]),
+            (5, &[1][..]),
+            (4, &[0, 1][..]),
+            (1, &[0][..]),
+        ] {
+            while chapter >= value {
+                chapter -= value;
+                for glyph in glyphs {
+                    label.push(ROMAN + glyph, ink);
+                }
+            }
+        }
+        label
+    }
+
+    fn push(&mut self, piece: usize, ink: [u8; 4]) {
         if self.len < LONGEST {
             self.pieces[self.len] = (piece, ink);
             self.len += 1;
@@ -50,7 +98,7 @@ impl Label {
     }
 
     /// `value` as pieces, with a minus sign when it is below zero.
-    pub(super) fn number(&mut self, value: i32, ink: [u8; 4]) {
+    pub fn number(&mut self, value: i32, ink: [u8; 4]) {
         if value < 0 {
             self.push(MINUS, ink);
         }
@@ -61,14 +109,17 @@ impl Label {
         self.push((magnitude % 10) as usize, ink);
     }
 
-    pub(super) fn pieces(&self) -> &[(usize, [u8; 4])] {
+    /// Glyph indices in display order, each with its ink.
+    #[must_use]
+    pub fn pieces(&self) -> &[(usize, [u8; 4])] {
         &self.pieces[..self.len]
     }
 }
 
 /// The plaque's label and fill: power and toughness for a creature, loyalty for a
 /// planeswalker, or none.
-pub(super) fn plaque(object: &ObjectView, face: Option<&ListedFace>) -> Option<(Label, [u8; 4])> {
+#[must_use]
+pub fn plaque(object: &ObjectView, face: Option<&ListedFace>) -> Option<(Label, [u8; 4])> {
     let fill = match face.map_or(&[][..], |face| face.colors.as_slice()) {
         [] => badge::PLAQUE_COLORLESS,
         [only] => match only.as_str() {
@@ -106,8 +157,8 @@ pub(super) fn plaque(object: &ObjectView, face: Option<&ListedFace>) -> Option<(
 /// The count of each kind of counter on `object` but loyalty, which its plaque shows, and the
 /// color its number is drawn in: the bright stat colors for +1/+1 and -1/-1 counters, and the
 /// disc's pale ink for every other kind. The manual table's named counters have a row of their
-/// own (`write_named`).
-pub(super) fn counters(object: &ObjectView) -> impl Iterator<Item = (i32, [u8; 4])> + '_ {
+/// own.
+pub fn counters(object: &ObjectView) -> impl Iterator<Item = (i32, [u8; 4])> + '_ {
     object
         .counters
         .iter()

@@ -234,6 +234,7 @@ pub fn ability(source: ObjectId) -> StackItem {
         name: "Serra Angel".to_owned(),
         triggered: true,
         taps_to_pay: None,
+        chapter: None,
         nth: 0,
         text: None,
         controller: Side::You,

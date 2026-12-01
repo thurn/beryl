@@ -58,6 +58,7 @@ fn ability(triggered: bool) -> StackItem {
         name: "Ability".to_owned(),
         triggered,
         taps_to_pay: None,
+        chapter: None,
         nth: 0,
         text: None,
         controller: Side::You,

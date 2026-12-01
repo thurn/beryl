@@ -1691,6 +1691,9 @@ reverse-engineer/mana-tithe-cannot-be-paid-by-improvising-another-artifact
 reverse-engineer/tapping-equipment-to-improvise-does-not-tap-its-creature
 reverse-engineer/tapping-equipment-to-improvise-does-not-tap-its-creature-2
 reverse-engineer/thalia-increases-the-cost-before-artifacts-improvise
+saga-chapter-one
+saga-chapter-three
+saga-chapter-two
 scar/generated-1-cast-from-hand
 scar/generated-1-cast-from-hand-0
 scar/generated-2-cast-from-hand
