@@ -947,3 +947,86 @@ fn affect_cues_choose_a_tone_without_delaying_the_next_step() {
         assert_eq!(effects[0].duration, Some(750.0));
     }
 }
+
+#[test]
+fn spell_copy_pulses_original_spell_from_stack_trigger() {
+    let mut table = Table::empty(20);
+    let source = card(2, ZoneName::Stack, Side::You);
+    table.objects.insert(source.slot, source);
+    table.stack.push(Entry {
+        item: StackItem::Spell {
+            slot: ObjectId(2),
+            targets: vec![],
+            x: 0,
+            paid: vec![],
+        },
+        id: None,
+    });
+    table.stack.push(Entry {
+        item: StackItem::Ability {
+            source: Some(ObjectId(2)),
+            ability: 0,
+            granted: false,
+            name: "Tendrils of Agony".to_owned(),
+            triggered: true,
+            taps_to_pay: None,
+            chapter: None,
+            crew: None,
+            cycling: false,
+            nth: 0,
+            text: Some("Storm".to_owned()),
+            controller: Side::You,
+            manual: None,
+            targets: vec![],
+            x: 0,
+        },
+        id: Some(1),
+    });
+
+    let copy = Act::Appear {
+        from: ZoneName::Nowhere,
+        why: Why::Created,
+        object: ObjectView {
+            token: true,
+            ..card(512, ZoneName::Stack, Side::You)
+        },
+        at: None,
+        item: Some(StackItem::Spell {
+            slot: ObjectId(512),
+            targets: vec![],
+            x: 0,
+            paid: vec![],
+        }),
+    };
+
+    let from_trigger = time_script(
+        &Script {
+            beats: vec![vec![Step {
+                act: copy.clone(),
+                cause: Some(Subject::Ability { id: 1 }),
+            }]],
+            reset: None,
+            timing: vec![],
+        },
+        &table,
+    );
+    assert_eq!(from_trigger[0].case.as_deref(), Some("spell copy"));
+    assert_eq!(from_trigger[0].effects.len(), 1);
+    assert_eq!(from_trigger[0].effects[0].name, "storm-pulse");
+    assert_eq!(from_trigger[0].effects[0].on, Some(object(2)));
+
+    let from_spell = time_script(
+        &Script {
+            beats: vec![vec![Step {
+                act: copy,
+                cause: Some(object(2)),
+            }]],
+            reset: None,
+            timing: vec![],
+        },
+        &table,
+    );
+    assert_eq!(from_spell[0].effects.len(), 1);
+    assert_eq!(from_spell[0].effects[0].name, "storm-pulse");
+    assert_eq!(from_spell[0].effects[0].on, None);
+}

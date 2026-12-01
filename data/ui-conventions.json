@@ -2803,6 +2803,11 @@
           "effect": "glow",
           "when": "start",
           "case": "token"
+        },
+        {
+          "effect": "storm-pulse",
+          "when": "start",
+          "case": "spell copy"
         }
       ]
     },
@@ -4392,6 +4397,16 @@
       "layer": "over",
       "values": {
         "duration": 790,
+        "delay": null,
+        "curve": "linear"
+      }
+    },
+    {
+      "name": "storm-pulse",
+      "shows": "A brief golden flare pulses on the original spell's storm count as each copy arrives (3SEgIYXJgdQ 44:51.7-44:52.0, 44:54.5-44:55.5; G-0349Izc0U 10:59.5-10:59.7; vfx_stormcount_pulse). Enhanced draws a four-point golden flare with wisps and sparks over the exposed storm count. Baseline briefly brightens the source spell.",
+      "layer": "over",
+      "values": {
+        "duration": 420,
         "delay": null,
         "curve": "linear"
       }

@@ -364,6 +364,37 @@ pub(super) fn crew_source(act: &Act, found: &Table) -> Option<Subject> {
         .map(|_| Subject::Object { slot })
 }
 
+/// The original spell on the stack whose triggered ability produced a spell copy.
+pub(super) fn spell_copy_source(
+    act: &Act,
+    cause: Option<Subject>,
+    found: &Table,
+) -> Option<Subject> {
+    let Act::Appear { object, .. } = act else {
+        return None;
+    };
+    if !(object.token && object.zone == ZoneName::Stack) {
+        return None;
+    }
+    let Subject::Ability { id } = cause? else {
+        return None;
+    };
+    // `Table::of` leaves engine abilities unnumbered (`id == None`), so match `entry.id` directly
+    // instead of calling `Entry::subject`.
+    let entry = found.stack.iter().find(|entry| entry.id == Some(id))?;
+    let StackItem::Ability {
+        source: Some(slot), ..
+    } = entry.item
+    else {
+        return None;
+    };
+    found
+        .stack
+        .iter()
+        .any(|entry| matches!(entry.item, StackItem::Spell { slot: spell, .. } if spell == slot))
+        .then_some(Subject::Object { slot })
+}
+
 /// Whether `counter` is a harmful/negative counter type (`vfx_counter_spawn_neg` in Arena).
 fn is_negative_counter(counter: Counter) -> bool {
     matches!(

@@ -1,0 +1,24 @@
+{
+  "name": "storm-pulse",
+  "target": "named",
+  "layers": [
+    {
+      "kind": "surface",
+      "surface": { "channel": "whiten" },
+      "amount": {
+        "rise": { "from": 0, "by": 0.42, "end": 0.18 },
+        "fall": { "from": 0.42, "by": -0.42, "start": 0.18 }
+      },
+      "record": true
+    },
+    {
+      "kind": "vfx",
+      "enhanced_only": true,
+      "vfx": "pulse_impact",
+      "size": 1.45,
+      "offset": [-0.34, -0.04],
+      "tint": [248, 198, 72, 255],
+      "fade": { "from": 0, "by": 1, "start": 0.78 }
+    }
+  ]
+}

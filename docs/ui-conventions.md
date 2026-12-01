@@ -1265,7 +1265,8 @@ plays that timing. `just client check` checks the motion in a recording, and
   was, and slips in 70 to 130 ms later (UrGalw_f35w 17:38.4, WQiYBv23buw
   23:57.0, UrGalw_f35w 15:48, 0VsYGs88NXA 54:16.6, iRr-GeSF0lI 21:23.9,
   TbrYIs2juCw 1:09:04.55, jD7VqaT8VC8 23:05.50). Beryl: 66 ms, 135 ms after its
-  cause, 33 ms apart, in place. Effects: glow as it begins (token).
+  cause, 33 ms apart, in place. Effects: glow as it begins (token), storm-pulse
+  as it begins (spell copy).
 - **vanish.** A card or an ability goes from where it is with no flight, and a
   card is at its new place as it is gone: destroyed, exiled, sacrificed,
   countered, returned to a hand, or done resolving. Its step is its going alone;
@@ -1695,6 +1696,12 @@ says what a player may do; an effect says what just happened, and is gone.
   row when crew resolves (UrGalw_f35w 57:14.0, 5UHzpVvUkfI 17:53.0). Enhanced
   adds a brief pale flash after the slide. Baseline draws an expanding ring.
   Drawn over its card. Beryl: 790 ms, linear.
+- **storm-pulse.** A brief golden flare pulses on the original spell's storm
+  count as each copy arrives (3SEgIYXJgdQ 44:51.7-44:52.0, 44:54.5-44:55.5;
+  G-0349Izc0U 10:59.5-10:59.7; vfx_stormcount_pulse). Enhanced draws a
+  four-point golden flare with wisps and sparks over the exposed storm count.
+  Baseline briefly brightens the source spell. Drawn over its card. Beryl: 420
+  ms, linear.
 - **pt-plump.** The power and toughness box flashes with a pale outline as its
   numbers change, and a thin, wispy ring expands around it and fades over about
   a second (IEXcjBn3BXk 42:34.4; FGsR_FGChOU 11:50.9). Baseline plays a single

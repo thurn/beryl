@@ -32,6 +32,7 @@
     "energy": "guide-of-souls/three-creatures-provide-energy-for-an-attacking-angel",
     "crew": "smugglers-copter/crews-and-loots-when-it-attacks",
     "cycle": "troll-of-khazad-dm/swampcycling-troll-on-your-turn-costs-one-mana-0",
+    "storm-pulse": "storm-nine",
     "escape": "uro-titan-of-natures-wrath/uro-escapes-by-exiling-five-of-six-cards-0",
     "stack-enter": "verbs-zones",
     "stack-exit": "verbs-zones",
@@ -122,6 +123,7 @@
     "hand jostle": [{"scene": "verbs-strike-power", "motion": "hand_jostle"}],
     "battlefield ambience": [{"scene": "marks", "vfx": "ambient"}, {"scene": "marks", "vfx": "ambient_mote"}],
     "spell copy haze": [{"scene": "stack-copy", "vfx": "stack_copy"}],
+    "storm count pulse": [{"scene": "storm-nine", "vfx": "pulse_impact"}],
     "castable exile wisps": [{"scene": "exile-cast", "vfx": "dark_wisps"}],
     "library shuffle dust": [{"scene": "ponder/shuffles-after-reordering", "vfx": "shuffle"}]
   }

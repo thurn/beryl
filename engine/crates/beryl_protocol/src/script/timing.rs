@@ -602,6 +602,15 @@ fn batched(stagger: f64, count: usize) -> f64 {
 /// does), and only its case's own where the case has any (a card that leaves for exile is lost
 /// in light, and does not break up besides).
 pub fn effects_of(act: &Act, found: &Table, before: Option<&Act>) -> Vec<StepEffect> {
+    effects_for(act, None, found, before)
+}
+
+fn effects_for(
+    act: &Act,
+    responsible: Option<Subject>,
+    found: &Table,
+    before: Option<&Act>,
+) -> Vec<StepEffect> {
     let case = case_of(act, found, &[]);
     let data = Conventions::get();
     let band = band_of(act, found, before).map(|band| data.strike(band));
@@ -611,6 +620,11 @@ pub fn effects_of(act: &Act, found: &Table, before: Option<&Act>) -> Vec<StepEff
         let vehicle = cases::crew_source(act, found);
         for effect in &mut effects {
             effect.on = vehicle;
+        }
+    } else if case == Some("spell copy") {
+        let source = cases::spell_copy_source(act, responsible, found);
+        for effect in &mut effects {
+            effect.on = source;
         }
     }
     effects
@@ -733,7 +747,7 @@ pub fn time_script(script: &Script, before: &Table) -> Vec<StepTiming> {
         for (i, step) in beat.iter().enumerate() {
             let before = i.checked_sub(1).map(|j| beside[j]);
             let mut timing = timing_of(&step.act, &table, before, &beside);
-            timing.effects = effects_of(&step.act, &table, before);
+            timing.effects = effects_for(&step.act, step.cause, &table, before);
             mill::group(&beside, i, &mut timing);
             if let Some(from) = bolt::bolt_from(step, &table) {
                 timing = bolt::bolted(&step.act, from, timing);
