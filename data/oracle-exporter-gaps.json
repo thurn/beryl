@@ -400,5 +400,17 @@
     "card": "Chrome Mox",
     "scenario": "Chrome Mox sees the color Painter adds to its exiled card",
     "gap": "The Forge harness advances to turn 3 when the scenario activates the mana ability at priority, so its hand and library snapshots include both players’ draws."
+  },
+  {
+    "oracle": "forge",
+    "card": "Chrome Mox",
+    "scenario": "A copy of Chrome Mox imprints and reads its own card",
+    "gap": "The Forge harness advances to turn 3 to replay the copy's mana activation, so the final hand and library counts include both players' draws."
+  },
+  {
+    "oracle": "forge",
+    "card": "Chrome Mox",
+    "scenario": "Chrome Mox and its copy each produce only their own imprinted color",
+    "gap": "The Forge harness skips priority when only the copied Mox's mana activation is available and runs out of cards before replaying that activation."
   }
 ]

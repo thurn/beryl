@@ -146,5 +146,49 @@ pub mod scenarios {
                 ME.picks(Prop::Vanilla),
                 ME.has(Zone::Exile, Prop::Vanilla, 1),
             ]),
+        Scenario::new("A copy of Chrome Mox imprints and reads its own card")
+            .interaction(&[Card::CleverImpersonator])
+            .battlefield(P0, &[Card::Island; 4])
+            .hand(P0, &[Card::CleverImpersonator, Card::Counterspell])
+            .battlefield(P1, &[MOX])
+            .actions(&[
+                ME.casts(Card::CleverImpersonator),
+                Resolve,
+                ME.picks_up_to(MOX),
+                Resolve,
+                ME.yes(),
+                ME.has(Zone::Exile, Card::Counterspell, 1),
+                ME.activates(MOX, 1),
+                ME.mana(ManaColor::Blue, 1),
+            ]),
+        Scenario::new("Chrome Mox and its copy each produce only their own imprinted color")
+            .interaction(&[Card::CleverImpersonator, Card::LightningBolt])
+            .at(1, P1, TurnStep::PrecombatMain)
+            .battlefield(P0, &[Card::Island; 4])
+            .hand(P0, &[Card::CleverImpersonator])
+            .library(P0, &[Card::Counterspell])
+            .hand(P1, &[MOX, Card::LightningBolt])
+            .actions(&[
+                THEM.casts(MOX),
+                Resolve,
+                Resolve,
+                THEM.yes(),
+                THEM.has(Zone::Exile, Card::LightningBolt, 1),
+                advance_to(2, TurnStep::PrecombatMain),
+                ME.casts(Card::CleverImpersonator),
+                Resolve,
+                ME.picks_up_to(MOX),
+                Resolve,
+                ME.yes(),
+                ME.has(Zone::Exile, Card::Counterspell, 1),
+                ME.activates(MOX, 1),
+                ME.mana(ManaColor::Blue, 1),
+                ME.mana(ManaColor::Red, 0),
+                advance_to(3, TurnStep::PrecombatMain),
+                THEM.plays(Card::Island),
+                THEM.activates(MOX, 1),
+                THEM.mana(ManaColor::Red, 1),
+                THEM.mana(ManaColor::Blue, 0),
+            ]),
     ];
 }

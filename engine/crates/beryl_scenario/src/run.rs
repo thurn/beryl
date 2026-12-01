@@ -1,6 +1,6 @@
 //! The strict runner: plays a scenario through the public engine API (architecture §17.1).
 
-use beryl_engine::card::{FaceIx, ManaColor, Purpose, Types};
+use beryl_engine::card::{AbilityKind, FaceIx, ManaColor, Purpose, Types};
 use beryl_engine::event::{Event, Tag};
 use beryl_engine::state::{CastStep, ObjectRef, Pending};
 use beryl_engine::{
@@ -230,7 +230,7 @@ struct Runner<L: Layout = beryl_engine::Small> {
     /// The next action that is not an assertion, if any, which decides where the game stops
     /// before it.
     upcoming: Option<Action>,
-    /// The player whose priority resumes after choosing a kind of mana.
+    /// The player who keeps priority after a standalone mana activation or its mana choice.
     mana_priority: Option<Seat>,
     /// What `next` returned for the current state, or `None` after an `apply`.
     position: Option<Step<L>>,
@@ -336,8 +336,8 @@ impl<L: Layout> Runner<L> {
             taps_mana,
             // `only_idle` passes a priority whose only non-pass options are standalone mana
             // abilities, so a scenario activating one with nothing else to do holds priority.
-            // Also stop after the choice in a standalone activation, before stepping past
-            // the mana an assertion or the next action can use.
+            // Also stop after a standalone activation or its mana choice, before stepping
+            // past the mana an assertion or the next action can use.
             full_control: taps_mana.or(mana_priority),
             ..TRACED
         });
@@ -502,7 +502,18 @@ impl<L: Layout> Runner<L> {
         let d = self.expect(player, DecisionKind::Priority)?;
         let c = option_index(&d, |o| wanted(self, o))
             .ok_or_else(|| format!("{what} is not offered: {}", self.describe(&d)))?;
+        let activates_mana = match d.candidates.option(c) {
+            Some(Opt::Mana { .. }) => true,
+            Some(Opt::Activate { slot, ability }) => self
+                .s
+                .abilities(&self.t, slot)
+                .any(|(id, a)| id == ability && a.kind() == AbilityKind::Mana),
+            _ => false,
+        };
         self.answer(c);
+        if activates_mana {
+            self.mana_priority = Some(d.player);
+        }
         Ok(())
     }
 

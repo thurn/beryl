@@ -6,6 +6,12 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A scenario reported no mana from activating a copy of Chrome Mox.** The
+  scenario runner could pass priority into the next step and empty the pool
+  after the ability resolved without a color choice. The runner now stops at the
+  activating player's next priority. The Chrome Mox scenarios check that the
+  original and its copy each make the color of the card they exiled.
+
 - **A delayed trigger for the next turn's upkeep could fire in an extra upkeep
   of the current turn.** The trigger vocabulary now distinguishes the next step
   from that step on the next turn. The regression adds an upkeep to the turn
