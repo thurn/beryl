@@ -92,13 +92,37 @@ pub(super) struct Chosen<L: Layout> {
     pub(super) steps: Vec<Step<L::Mana>>,
 }
 
+/// The spell or ability's cost and the prices of the mana abilities chosen to pay it.
+/// The walk requires every unit of the total and uses the representable symbols to reject
+/// choices that cannot pay. The caller still checks each price in activation order.
+pub(super) struct WalkCost {
+    exact_total: u64,
+    minimum_symbols: ManaCost<u32>,
+}
+
+impl WalkCost {
+    pub(super) fn new(cost: ManaCost<u32>) -> Self {
+        Self {
+            exact_total: u64::from(cost.total(0)),
+            minimum_symbols: cost.map_generic(|_| 0),
+        }
+    }
+
+    pub(super) fn add_price(&mut self, price: ManaCost) {
+        self.exact_total += u64::from(price.total(0));
+        for (symbol, more) in self.minimum_symbols.symbols.iter_mut().zip(price.symbols) {
+            *symbol = symbol.saturating_add(more);
+        }
+        self.minimum_symbols.hybrid = self.minimum_symbols.hybrid.plus(price.hybrid);
+    }
+}
+
 /// The ways to choose, beside all of `pool`, the remembered mana, the untapped members of each
 /// class and the unused members of each [`Free`] source, and the color or outcome of each, that
-/// together make at least `total` mana and pay the represented symbols. The caller checks
+/// together make at least the exact total and pay the represented symbols. The caller checks
 /// the exact payment and tells the walk whether to keep adding sources.
 pub(super) struct Walk<'a, L: Layout> {
-    symbols: ManaCost<u32>,
-    total: u64,
+    cost: WalkCost,
     pool: [L::Mana; KINDS],
     sources: &'a Sources<L>,
     free: &'a [Free<L::Mana>],
@@ -106,15 +130,13 @@ pub(super) struct Walk<'a, L: Layout> {
 
 impl<'a, L: Layout> Walk<'a, L> {
     pub(super) fn new(
-        symbols: ManaCost<u32>,
-        total: u64,
+        cost: WalkCost,
         pool: [L::Mana; KINDS],
         sources: &'a Sources<L>,
         free: &'a [Free<L::Mana>],
     ) -> Self {
         Walk {
-            symbols,
-            total,
+            cost,
             pool,
             sources,
             free,
@@ -144,7 +166,7 @@ impl<'a, L: Layout> Walk<'a, L> {
         for fr in self.free {
             most += u64::from(self.free_avail(fr, &ch)) * fr.most;
         }
-        if most < self.total {
+        if most < self.cost.exact_total {
             return;
         }
         self.walk(0, 0, pool_sum, most - pool_sum, true, &mut ch, f);
@@ -180,14 +202,14 @@ impl<'a, L: Layout> Walk<'a, L> {
         ch: &mut Chosen<L>,
         f: &mut impl FnMut(&Chosen<L>, [L::Mana; KINDS]) -> Option<bool>,
     ) -> bool {
-        if have_max + remaining < self.total {
+        if have_max + remaining < self.cost.exact_total {
             return true;
         }
         let rem_len = self.sources.remembered().len();
         let classes = self.sources.classes();
         let end = rem_len + classes.len() + self.free.len();
         if fresh
-            && have_max >= self.total
+            && have_max >= self.cost.exact_total
             && let Some(pool) = self.paying_pool(ch)
         {
             // One more source would be one the payment does not need, unless no order of
@@ -198,7 +220,7 @@ impl<'a, L: Layout> Walk<'a, L> {
                 None => {}
             }
         }
-        if pos == end || must == self.total {
+        if pos == end || must == self.cost.exact_total {
             return true;
         }
         if pos < rem_len {
@@ -218,10 +240,11 @@ impl<'a, L: Layout> Walk<'a, L> {
         // Every free group makes some mana. Skip the tap counts the next walk would
         // reject before checking payment, even if every later source made its maximum.
         let min_taps = self
-            .total
+            .cost
+            .exact_total
             .saturating_sub(have_max + remaining)
             .div_ceil(fr.most);
-        let max_taps = u64::from(avail).min(self.total - must);
+        let max_taps = u64::from(avail).min(self.cost.exact_total - must);
         for n in min_taps..=max_taps {
             let n_u8 = u8::try_from(n).expect("fits u8");
             let more = choose_outcomes(self.sources, fr, 0, n_u8, ch, &mut |ch| {
@@ -258,7 +281,7 @@ impl<'a, L: Layout> Walk<'a, L> {
         // The initial bound counted both alternatives of a twin. Keep the original
         // contribution here even when earlier taps have taken some of its members.
         let remaining = remaining - u64::from(c.count()) * u64::from(c.amount);
-        let max_taps = u64::from(avail).min(self.total - must);
+        let max_taps = u64::from(avail).min(self.cost.exact_total - must);
         let base_len = ch.plain.len();
         for n in 0..=max_taps {
             let n_u8 = u8::try_from(n).expect("fits u8");
@@ -282,13 +305,13 @@ impl<'a, L: Layout> Walk<'a, L> {
     fn paying_pool(&self, ch: &Chosen<L>) -> Option<[L::Mana; KINDS]> {
         let pool = unrestricted(self.pool, self.sources, ch)?;
         let memory = self.sources.has_memory();
-        if !memory && self.symbols.hybrid.is_empty() {
+        if !memory && self.cost.minimum_symbols.hybrid.is_empty() {
             let enough_colors = pool
                 .iter()
-                .zip(self.symbols.symbols)
+                .zip(self.cost.minimum_symbols.symbols)
                 .all(|(n, need)| n.to_u32() >= u32::from(need));
             let total: u64 = pool.iter().map(|n| u64::from(n.to_u32())).sum();
-            return (enough_colors && total >= self.total).then_some(pool);
+            return (enough_colors && total >= self.cost.exact_total).then_some(pool);
         }
         let mut units = if memory {
             restricted_units(self.sources, ch)
@@ -300,7 +323,8 @@ impl<'a, L: Layout> Walk<'a, L> {
                 units.add(1 << k, n.into());
             }
         }
-        (units.total() >= self.total && units.pays(self.symbols)).then_some(pool)
+        (units.total() >= self.cost.exact_total && units.pays(self.cost.minimum_symbols))
+            .then_some(pool)
     }
 }
 

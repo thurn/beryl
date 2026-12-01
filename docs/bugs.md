@@ -52,9 +52,12 @@ fixed in the same session. Newest first.
 - **A rich mana payment could omit a plan that used more than 255 symbols of one
   color across the spell and its mana abilities.** The source walk used the
   clipped color counts to limit how many sources it tried. It now keeps the full
-  mana total and checks every price against the pool in activation order. The
-  payment regression compares positions with 256 and 257 blue mana available for
-  a spell and the ability that makes its white mana.
+  mana total and checks every price against the pool in activation order.
+  `WalkCost` updates the exact total and the representable symbols together from
+  each cost. The source walk requires that value, so callers cannot supply a
+  total computed from the clipped symbols. The payment regression compares
+  positions with 256 and 257 blue mana available for a spell and the ability
+  that makes its white mana.
 
 - **A kicked spell could miss its cast trigger.** The trigger checked the paid
   costs of a permanent, but its source was still a spell. A trigger of the spell

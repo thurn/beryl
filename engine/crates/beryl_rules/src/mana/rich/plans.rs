@@ -25,7 +25,9 @@ use super::super::remembered::Paying;
 use super::super::solver::{Plan, PlanRef, RankedPlans};
 use super::super::sources::Sources;
 use super::super::{CLASSES, KINDS, Taps};
-use super::walk::{Chosen, Free, Walk, after_restricted, is_free, restricted_units, unrestricted};
+use super::walk::{
+    Chosen, Free, Walk, WalkCost, after_restricted, is_free, restricted_units, unrestricted,
+};
 use super::{Sequence, Step, each_pool_payment, pays_from_state, pays_with_sources};
 
 /// Adds to `out` the plans of a payment of `cost` by `player` with none of `exclude`, for what
@@ -252,19 +254,11 @@ impl<L: Layout, F: FnMut(Plan<L>, Sequence<L::Mana>, &[u8; CLASSES], &mut bool, 
 
     /// Offers the plans that make the priced activations `chosen` and tap other sources.
     fn finish(&mut self, free: &[Free<L::Mana>], used: &[u8; CLASSES], chosen: &[usize]) {
-        let mut symbols = self.cost.map_generic(|_| 0);
-        let mut total = u64::from(self.cost.total(0));
+        let mut walk_cost = WalkCost::new(self.cost);
         let mut pool = self.init_pool;
         for &i in chosen {
             let option = self.options[i];
-            total += u64::from(option.price.total(0));
-            // The walk requires the full total and the symbols that fit in these fields.
-            // Any unrepresented symbols only relax its color test. A failed exact payment
-            // makes the walk keep adding sources up to the full total.
-            for (symbol, more) in symbols.symbols.iter_mut().zip(option.price.symbols) {
-                *symbol = symbol.saturating_add(more);
-            }
-            symbols.hybrid = symbols.hybrid.plus(option.price.hybrid);
+            walk_cost.add_price(option.price);
             for (p, (&m, &rm)) in pool
                 .iter_mut()
                 .zip(option.made.iter().zip(&option.restricted_made))
@@ -277,7 +271,7 @@ impl<L: Layout, F: FnMut(Plan<L>, Sequence<L::Mana>, &[u8; CLASSES], &mut bool, 
                 *p = sum;
             }
         }
-        let walk = Walk::new(symbols, total, pool, self.sources, free);
+        let walk = Walk::new(walk_cost, pool, self.sources, free);
         walk.each(*used, &mut |ch, pool| {
             if chosen.is_empty() {
                 if ch.steps.is_empty() {
