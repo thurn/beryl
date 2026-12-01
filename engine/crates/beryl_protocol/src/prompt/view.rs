@@ -241,6 +241,9 @@ pub struct WayDisplay {
     pub button: ButtonId,
     /// Empty for a face left to speak for itself.
     pub captions: Vec<WayCaption>,
+    /// The level this Class ability gains, including when the way is dimmed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<u8>,
 }
 
 /// Two lines above a face. The second is the keyword followed by any mana symbols.

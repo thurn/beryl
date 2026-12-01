@@ -131,6 +131,11 @@ pub enum GameEvent {
         player: Side,
         item: StackItem,
     },
+    /// A Class's level changed as its level ability resolved.
+    ClassLevel {
+        slot: ObjectId,
+        level: u8,
+    },
     /// The top ability finished resolving and left the stack.
     AbilityFinished,
     TokensCreated {

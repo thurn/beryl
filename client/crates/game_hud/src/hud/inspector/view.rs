@@ -340,6 +340,7 @@ pub fn refusal_words(reason: &RefusalView, by: Option<&str>) -> String {
 fn state(input: &CardInputs<'_>) -> Vec<String> {
     let object = input.object;
     let mut lines = Vec::new();
+    lines.extend(object.class_level().map(|level| format!("Level {level}")));
     lines.extend(object.note.clone());
     lines.extend(
         object

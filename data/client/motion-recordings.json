@@ -43,6 +43,7 @@
     "gain": "verbs-combat"
   },
   "marks": {
+    "class level": "stormchasers-talent/gains-levels-two-and-three",
     "eligible": "first-target",
     "selected": "shape-pick",
     "suggested": "pay-default",

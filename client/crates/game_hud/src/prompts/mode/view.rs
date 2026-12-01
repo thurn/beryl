@@ -179,9 +179,7 @@ fn shown_face(face: Option<FaceId>, faces: Option<&FaceList>) -> Option<Showing>
     })
 }
 
-/// The face each of the ways to use the card `prompt` is about shows, in the order of its
-/// buttons, where the faces and the card are known: none where the prompt does not choose
-/// among a card's ways.
+/// The face for each way of using the card, in button order, where it is known.
 pub(in crate::prompts) fn way_faces<'a>(
     prompt: &'a PromptView,
     input: &'a HudIn,
@@ -215,9 +213,7 @@ pub(in crate::prompts) fn way_faces<'a>(
     })
 }
 
-/// One way to use the card: its face `width` wide, where the face is known, over its label at
-/// most `share` wide. A press sends the way's button; a way that cannot be chosen is dimmed and
-/// takes no press.
+/// An enabled way sends its button when pressed. Unusable faces are dimmed.
 fn way_element(
     way: &PromptButton,
     display: Option<&WayDisplay>,
@@ -238,6 +234,9 @@ fn way_element(
         .radius(width * ratio::WAY_FACE_RADIUS)
         .parent_highlight_shadow(&shadow::WAY_HIGHLIGHT);
         if way.enabled {
+            if display.is_some_and(|way| way.level.is_some()) {
+                element = element.box_shadow(shadow::WAY_HIGHLIGHT.to_vec());
+            }
             if hover > 1.0 {
                 element.style.scale_on_hover = Some((hover, hover_timing));
                 element.style.scale_origin = Vec2::new(0.5, 0.0);

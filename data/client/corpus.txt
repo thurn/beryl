@@ -1905,9 +1905,8 @@ stoke-the-flames/painter-makes-colorless-creatures-able-to-convoke-red-mana
 stoke-the-flames/thalia-increases-the-cost-before-creatures-convoke
 stormchasers-talent/ability-1
 stormchasers-talent/gains-levels-two-and-three
-stormchasers-talent/gains-levels-two-and-three-0
 stormchasers-talent/gains-levels-two-and-three-bounced-0
-stormchasers-talent/gains-levels-two-and-three-bounced-1
+stormchasers-talent/gains-levels-two-and-three-bounced-2
 stormchasers-talent/gains-levels-two-and-three-next-turn
 stormchasers-talent/gains-levels-two-and-three-pass
 stormchasers-talent/lands-tapped
@@ -2366,6 +2365,7 @@ village-rites/sacrificing-a-creature-pays-for-drawing-two-cards
 walker-low
 walkers
 waterbend-tap
+ways-class
 ways-impending
 ways-improvise
 wear-tear/both-targets-of-fused-wear-tear-can-regenerate
@@ -2410,6 +2410,7 @@ wizard-class/gains-each-ability-in-order-bounced-0
 wizard-class/gains-each-ability-in-order-bounced-5
 wizard-class/gains-each-ability-in-order-next-turn
 wizard-class/gains-each-ability-in-order-pass
+wizard-class/lands-tapped
 wizard-class/level-three-triggers-for-each-card-drawn
 wizard-class/removes-the-cleanup-hand-limit
 wizard-class/removes-the-cleanup-hand-limit-pass

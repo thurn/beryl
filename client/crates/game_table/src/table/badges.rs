@@ -1,22 +1,11 @@
-//! The badges a permanent wears on its face (docs/beryl-3d.md, "Objects and placement").
-//! A permanent wears its power and toughness on a plaque at the bottom right, or its loyalty
-//! there for a planeswalker; a disc for each kind of counter on it, down its right edge
-//! from below the name bar, where Arena stands them; and, on the top card of
-//! a pile of identical permanents, how many the pile holds; on the manual table, a lock in its
-//! top left corner if it doesn't untap, and a badge for each named counter, with the counter's
-//! shortened name, in a row above the plaque. They follow the web interface's
-//! `Card` (`ui/src/components/Card.tsx`): a plaque's numbers are inked up or down against the
-//! printed ones (`toneClass`), and the toughness shown is less the damage marked on the
-//! creature, inked down, as `frameFace` in `ui/src/game/faces.ts` draws it.
+//! A permanent's badges move and turn with its face. Power, toughness and loyalty sit at
+//! the lower right. Class levels and counters run down the right edge. A pile shows its count
+//! at the top. A manual permanent can have a lock and rows of named counters.
 //!
-//! Each badge is a rounded panel lying on the card's face, which moves and turns with the card,
-//! and its number is glyph records. Its sizes are the web's, in the em of a battlefield card
-//! (a tenth of its width), from `data/client/badges.json`. The digits and signs are
-//! shaped when the first view arrives and again when that data changes (`Badges::shape`), so a frame only places glyphs it
-//! already has and allocates nothing. A named counter's name is shaped when the first view that
-//! names it arrives (`Badges::shape_names`), and the lock is the flat layer's `LOCK` icon. The
-//! lines of text a permanent wears besides, its note or chosen value and a copy's label, are
-//! `tags`.
+//! `data/client/badges.json` sizes the badges in ems, each a tenth of the card's width.
+//! `Badges::shape` prepares the digits and signs. `Badges::shape_names` prepares counter names
+//! as views introduce them. The frame places their glyphs without allocating. See `tags`
+//! for a permanent's note, chosen value and copy label.
 
 pub mod discs;
 mod saga;
@@ -84,11 +73,8 @@ impl BadgeSizes {
     }
 }
 
-/// The records a permanent's badges may write: every record a card may write besides itself,
-/// its soft edge, its contact shadow and a mark (`RECORDS_PER_OBJECT`). That is a plaque of
-/// single-digit power and toughness (a panel and three glyphs), the manual table's lock (a
-/// panel and its icon) and a named counter of six letters and a single-digit count (a panel and
-/// seven glyphs), or the plaque, the lock and four single-digit counter badges.
+/// The records available for badges after reserving one each for the card, its soft edge,
+/// its contact shadow and a mark (`RECORDS_PER_OBJECT`).
 const BUDGET: usize = RECORDS_PER_OBJECT - 4;
 
 /// The shaped numbers and signs badges are made of, and where the glyph atlas holds their
@@ -321,13 +307,10 @@ pub(super) struct On {
 }
 
 impl Badges {
-    /// Writes the badges of `object`, a card shown with `face`, standing for `copies` identical
-    /// permanents, onto the card `on` describes. Only a permanent on the battlefield wears
-    /// them. A card writes no more than `BUDGET` records for its badges: a badge that would
-    /// pass it is left out, the plaque first kept, then the pile's count, then the lock, then
-    /// the counters in order, then the named counters in order. Its lines of text, its copy
-    /// label and its note, take their records from the frame's `TEXT_RECORDS` instead. Returns
-    /// the text of the note line it wrote.
+    /// Draws a battlefield card's badges in budget order: plaque, pile count, lock, Class
+    /// levels, counter discs, Saga chapters, then named counters. Copy labels and notes use
+    /// the frame's text budget.
+    /// Returns the note it drew.
     pub(super) fn write(
         &self,
         (object, face, copies): (&ObjectView, Option<&ListedFace>, u16),
@@ -400,8 +383,8 @@ impl Badges {
         self.note(line, (card, on), builder).then_some(said)
     }
 
-    /// Writes a disc for each kind of counter on `object` onto `card`, where `discs::Column`
-    /// stands them, as long as they fit beside the plaque and in the card's records.
+    /// Draws the reached Class levels bright and later levels dim, above the counter discs
+    /// (`TbrYIs2juCw` 55:25).
     fn write_discs(
         &self,
         object: &ObjectView,
@@ -415,7 +398,23 @@ impl Badges {
         let em = self.em();
         let numerals = disc.numerals * em;
         let mut column = discs::Column::new(self.tuning(), em, corner, copies);
-        for (count, ink) in counters(object) {
+        let levels = object.class_level().into_iter().flat_map(|current| {
+            (1..=3).map(move |level| {
+                let (fill, edge, ink) = if level <= current {
+                    (badge::PLAQUE_GOLD, badge::PLAQUE_BORDER, badge::PLAQUE_INK)
+                } else {
+                    (
+                        badge::COUNTER_DISC_RIM,
+                        badge::COUNTER_DISC,
+                        color::WAY_DISABLED_INK,
+                    )
+                };
+                (i32::from(level), ink, fill, edge)
+            })
+        });
+        let counters = counters(object)
+            .map(|(count, ink)| (count, ink, badge::COUNTER_DISC, badge::COUNTER_DISC_RIM));
+        for (count, ink, fill, edge) in levels.chain(counters) {
             let mut label = Label::default();
             label.number(count, ink);
             let width = self.width(&label, numerals) + 2.0 * disc.padding * em;
@@ -427,8 +426,8 @@ impl Badges {
                 size,
                 radius: size.y / 2.0,
                 border: disc.border * em,
-                fill: badge::COUNTER_DISC,
-                edge: badge::COUNTER_DISC_RIM,
+                fill,
+                edge,
                 numerals,
             };
             if !self.badge(&plate, (None, &label), (card, on), left, builder) {

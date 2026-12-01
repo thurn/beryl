@@ -511,6 +511,19 @@ pub struct ObjectView {
     pub designations: Vec<DesignationView>,
 }
 
+impl ObjectView {
+    /// The visible level of a Class, including level 1.
+    #[must_use]
+    pub fn class_level(&self) -> Option<u8> {
+        self.designations
+            .iter()
+            .find_map(|designation| match designation {
+                DesignationView::Level { level } => Some(*level),
+                _ => None,
+            })
+    }
+}
+
 /// A designation a permanent has. A designation is not a characteristic, a counter or a
 /// status, so nothing else in an [`ObjectView`] shows it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -58,7 +58,7 @@ impl From<&CandidateView> for Offered {
 #[derive(Clone, Debug)]
 pub(crate) enum Way {
     /// A candidate of the priority, by index.
-    Offered(u16),
+    Offered { index: u16, level: Option<u8> },
     /// An activated ability of the card that the priority does not offer, as a planeswalker's
     /// loyalty ability that would take more loyalty than it has
     /// ([CR 606.6](https://yawgatog.com/resources/magic-rules/#R6066): "A loyalty ability
@@ -66,7 +66,11 @@ pub(crate) enum Way {
     /// that many loyalty counters on it"), by its
     /// [`CandidateView::nth`](crate::protocol::CandidateView::nth) and what an activation of
     /// it is called.
-    Unusable { nth: u8, label: String },
+    Unusable {
+        nth: u8,
+        label: String,
+        level: Option<u8>,
+    },
 }
 
 /// What a click on a mode prompt did.
@@ -125,21 +129,48 @@ impl Mode {
     /// The choice among the ways to use a card at priority. When each way is to cast, the
     /// face can stand on its own or carry the caption of the cost it will pay.
     pub(super) fn act(offered: &[Offered], slot: ObjectId, ways: &[Way], cancel: &str) -> Mode {
-        let option = |way: &Way| match *way {
-            Way::Offered(index) => {
-                let label = &offered[usize::from(index)].label;
-                button(ButtonId::Option { index }, label, true, false)
-            }
-            Way::Unusable { nth, ref label } => {
-                button(ButtonId::Ability { nth }, label, false, false)
-            }
-        };
+        let buttons: Vec<_> = ways
+            .iter()
+            .map(|way| {
+                let (id, label, level) = match *way {
+                    Way::Offered { index, level } => (
+                        ButtonId::Option { index },
+                        &offered[usize::from(index)].label,
+                        level,
+                    ),
+                    Way::Unusable {
+                        nth,
+                        ref label,
+                        level,
+                    } => (ButtonId::Ability { nth }, label, level),
+                };
+                let level_label = level.map(super::wording::class_level);
+                button(
+                    id,
+                    level_label.as_deref().unwrap_or(label),
+                    matches!(id, ButtonId::Option { .. }),
+                    false,
+                )
+            })
+            .collect();
         let casts_only = ways.iter().all(|way| {
-            matches!(*way, Way::Offered(index) if offered[usize::from(index)].casting.is_some())
+            matches!(*way, Way::Offered { index, .. } if offered[usize::from(index)].casting.is_some())
         });
-        let displays = (ways.iter())
-            .filter_map(|way| {
-                let Way::Offered(index) = *way else {
+        let displays = ways
+            .iter()
+            .zip(&buttons)
+            .filter_map(|(way, button)| {
+                let level = match *way {
+                    Way::Offered { level, .. } | Way::Unusable { level, .. } => level,
+                };
+                if level.is_some() {
+                    return Some(WayDisplay {
+                        button: button.id,
+                        captions: Vec::new(),
+                        level,
+                    });
+                }
+                let Way::Offered { index, .. } = *way else {
                     return None;
                 };
                 let costs = offered[usize::from(index)].casting.as_ref()?;
@@ -152,8 +183,9 @@ impl Mode {
                     !captions.is_empty()
                 })
                 .then_some(WayDisplay {
-                    button: ButtonId::Option { index },
+                    button: button.id,
                     captions,
+                    level,
                 })
             })
             .collect();
@@ -162,7 +194,8 @@ impl Mode {
             about: vec![slot],
             selection: None,
             displays,
-            buttons: (ways.iter().map(option))
+            buttons: buttons
+                .into_iter()
                 .chain([button(ButtonId::Decline, cancel, true, false)])
                 .collect(),
         }
@@ -181,6 +214,7 @@ impl Mode {
             displays: vec![WayDisplay {
                 button: improvise,
                 captions: vec![improvise_caption()],
+                level: None,
             }],
             buttons: vec![
                 button(improvise, TAP_FOR_IMPROVISE, true, false),

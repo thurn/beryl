@@ -72,12 +72,13 @@ pub mod scenarios {
                     Card::Island,
                 ],
             )
-            .graveyard(P0, &[Card::Counterspell])
+            .graveyard(P0, &[Card::Counterspell, Card::Oust, Card::Island])
             .library(P0, &[Card::Island; 5])
             .library(P1, &[Card::Island; 5])
             .actions(&[
                 ME.activates(CLASS, 1),
                 Resolve,
+                ME.targets(Card::Counterspell),
                 Resolve,
                 ME.has(Zone::Hand, Card::Counterspell, 1),
                 ME.activates(CLASS, 3),

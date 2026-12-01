@@ -389,6 +389,10 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
             player: side(player),
             item: stack_item(t, obs, item),
         },
+        Event::ClassLevel { object, level } => GameEvent::ClassLevel {
+            slot: ObjectId(object.slot.num()),
+            level,
+        },
         Event::AbilityFinished => GameEvent::AbilityFinished,
         Event::GameRestarted => unreachable!("a restart is shown by the script's reset"),
         Event::StackArrival { .. } | Event::StackDeparture { .. } => {
@@ -435,10 +439,7 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
         Event::Win { player } => GameEvent::Win {
             player: side(player),
         },
-        Event::Targeted { .. }
-        | Event::Mutated { .. }
-        | Event::ClassLevel { .. }
-        | Event::TurnedFaceUp { .. } => {
+        Event::Targeted { .. } | Event::Mutated { .. } | Event::TurnedFaceUp { .. } => {
             unreachable!("only trigger matching reads this event")
         }
     }

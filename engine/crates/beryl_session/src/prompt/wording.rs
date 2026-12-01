@@ -514,7 +514,7 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
             ..NONE
         },
         // "Choose One", over "Click an option below to select it." (`0VsYGs88NXA 18:50.0`,
-        // `3sEoP_s4DQE 17:48.0`).
+        // `3sEoP_s4DQE 17:48.0`, `TbrYIs2juCw 55:26.45`).
         Purpose::Act => Wording {
             title: "Choose One",
             subtitle: "Click an option below to select it.",
@@ -792,3 +792,8 @@ pub(crate) const fn end_words(prompt: &Prompt) -> Option<[&'static str; 2]> {
 
 #[cfg(test)]
 mod tests;
+
+// The level printed on each option of the Class chooser (TbrYIs2juCw 55:26.45).
+pub(super) fn class_level(level: u8) -> String {
+    format!("Level {level}")
+}

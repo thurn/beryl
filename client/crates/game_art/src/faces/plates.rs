@@ -22,19 +22,28 @@ impl FaceList {
                 continue;
             };
             for triggered in [true, false] {
-                let paragraphs = rules.lines().filter(|p| says_ability(p, triggered));
-                for (nth, paragraph) in paragraphs.enumerate() {
-                    let Ok(nth) = u8::try_from(nth) else {
-                        break;
-                    };
+                let mut paragraphs = rules.lines();
+                let mut nth = 0_u8;
+                while let Some(paragraph) = paragraphs.next() {
+                    if !says_ability(paragraph, triggered) {
+                        continue;
+                    }
                     let face = &self.faces[at];
                     let plate = Plate {
                         source,
                         triggered,
                         choice: false,
-                        rules: paragraph.to_owned(),
+                        rules: if !triggered && is_class_level_bar(paragraph) {
+                            class_level_rules(paragraph, paragraphs.clone())
+                        } else {
+                            paragraph.to_owned()
+                        },
                     };
                     self.push_plate(face.clone(), plate, nth);
+                    let Some(next) = nth.checked_add(1) else {
+                        break;
+                    };
+                    nth = next;
                 }
             }
         }
@@ -168,4 +177,24 @@ impl FaceList {
         let source = self.ability_source(name, printing)?;
         self.choice_plates.get(&(source, nth)).copied()
     }
+}
+
+/// The printed cost and level heading that separates the rules sections of a Class.
+fn is_class_level_bar(line: &str) -> bool {
+    line.starts_with('{')
+        && line
+            .split_once(": Level ")
+            .is_some_and(|(_, level)| level.parse::<u8>().is_ok())
+}
+
+/// The level activation says what gaining the level does in its own section of the face.
+/// Keep reading until the next level bar. The same paragraphs can also supply individual
+/// ability plates when an ability of that level goes on the stack.
+fn class_level_rules(bar: &str, after: std::str::Lines<'_>) -> String {
+    let mut rules = bar.to_owned();
+    for line in after.take_while(|line| !is_class_level_bar(line)) {
+        rules.push('\n');
+        rules.push_str(line);
+    }
+    rules
 }

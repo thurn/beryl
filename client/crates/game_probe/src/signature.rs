@@ -305,20 +305,23 @@ impl Measure {
                     let captions: Vec<_> = displays
                         .iter()
                         .map(|display| {
-                            display
-                                .captions
-                                .iter()
-                                .map(|caption| {
-                                    json!([
-                                        self.words.prompt(&caption.heading),
-                                        self.words.prompt(&caption.name),
-                                        caption
-                                            .casting
-                                            .as_ref()
-                                            .map(|cost| self.words.prompt(&cost.mana))
-                                    ])
-                                })
-                                .collect::<Vec<_>>()
+                            (
+                                display.level,
+                                display
+                                    .captions
+                                    .iter()
+                                    .map(|caption| {
+                                        json!([
+                                            self.words.prompt(&caption.heading),
+                                            self.words.prompt(&caption.name),
+                                            caption
+                                                .casting
+                                                .as_ref()
+                                                .map(|cost| self.words.prompt(&cost.mana))
+                                        ])
+                                    })
+                                    .collect::<Vec<_>>(),
+                            )
                         })
                         .collect();
                     json!([about.len(), captions])
@@ -433,7 +436,8 @@ fn object_shape(object: &ObjectView, words: &mut Words) -> Value {
             .collect::<Vec<_>>(),
         named_badges,
         object.keywords.len(),
-        object.saga_chapters
+        object.saga_chapters,
+        object.class_level()
     ])
 }
 

@@ -7,8 +7,8 @@ use beryl_card_names::names::{
     DAMN, ELITE_SPELLBINDER, GOLD_MYR, ISLAND, JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY,
     JACE_WIELDER_OF_MYSTERIES, MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN, OUST,
     OVERLORD_OF_THE_MISTMOORS, PLAINS, REMOTE_ISLE, REPRIEVE, REVERSE_ENGINEER, SINK_INTO_STUPOR,
-    SNAPCASTER_MAGE, STOCK_UP, SWIFT_RECONFIGURATION, THE_WANDERING_EMPEROR, THIEVING_SKYDIVER,
-    THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER, TRINKET_MAGE, TUNDRA,
+    SNAPCASTER_MAGE, STOCK_UP, STORMCHASERS_TALENT, SWIFT_RECONFIGURATION, THE_WANDERING_EMPEROR,
+    THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER, TRINKET_MAGE, TUNDRA,
 };
 use beryl_engine::state::CounterKind;
 use beryl_engine::{DecisionKind, Seat, TurnStep};
@@ -335,6 +335,27 @@ const fn impending() -> Scenario {
         .library(P1, LANDS)
 }
 
+/// A Class can gain level 2. Its level 3 ability stays dimmed even with mana for both.
+const fn class_ways() -> Scenario {
+    Scenario::new("ways-class")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .battlefield(
+            P0,
+            &[
+                STORMCHASERS_TALENT,
+                ISLAND,
+                ISLAND,
+                ISLAND,
+                ISLAND,
+                ISLAND,
+                ISLAND,
+            ],
+        )
+        .permanents(P1, &[ISLAND_, ISLAND_])
+        .library(P0, LANDS)
+        .library(P1, LANDS)
+}
+
 /// Gold Myr can pay one generic mana in either of two ways.
 const fn improvise() -> Scenario {
     const SOURCES: &[Permanent] = &[Permanent::new(GOLD_MYR), ISLAND_, ISLAND_, ISLAND_, ISLAND_];
@@ -423,6 +444,7 @@ pub(super) const SHAPES: &[Scenario] = &[
     pick("shape-pick"),
     cycle("shape-cycle"),
     impending(),
+    class_ways(),
     improvise(),
     // The same play, for the seat across the table to watch.
     pick("shape-pick-theirs").actions(&[

@@ -3,6 +3,7 @@
 //! last showed; the session keeps one per seat and asks it for the script beside each view.
 
 mod attack;
+mod battlefield;
 mod build;
 mod follow;
 mod hear;

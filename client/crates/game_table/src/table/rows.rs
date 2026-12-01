@@ -351,4 +351,5 @@ fn same_pile_face(a: &ObjectView, b: &ObjectView) -> bool {
         && a.types == b.types
         && a.pt == b.pt
         && a.saga_chapters == b.saga_chapters
+        && a.class_level() == b.class_level()
 }

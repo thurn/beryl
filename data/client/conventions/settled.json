@@ -61,6 +61,12 @@
       "at": "end",
       "shows": "button \"View Browser\""
     },
+    "A Class's level": {
+      "recording": "stormchasers-talent/gains-levels-two-and-three",
+      "at": "end",
+      "do": ["hover card \"Stormchaser's Talent\"", "step 350ms"],
+      "shows": "text \"Level 3\""
+    },
     "Choosing how to cast": {
       "recording": "ways-impending",
       "at": "end",

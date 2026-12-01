@@ -10,7 +10,7 @@ use crate::prompt::open::act_prompt;
 use crate::prompt::wording::{PassLeads, pass_words};
 use crate::prompt::{ButtonId, Click, Marked, PromptButton, PromptView, ShapeBody, TapPreview};
 use crate::protocol::ObjectId;
-use crate::protocol::{Candidate, DecisionView, PassTo, Side, own_activated};
+use crate::protocol::{Candidate, DecisionView, ObjectView, PassTo, Side, own_activated};
 use crate::script::{Mark, Subject};
 
 /// What the player may do with their priority, or at a halt, where passing is all.
@@ -95,14 +95,20 @@ impl Priority {
             };
             match cards.iter_mut().find(|card| card.slot == slot) {
                 Some(card) => {
-                    card.ways.push(Way::Offered(i));
+                    card.ways.push(Way::Offered {
+                        index: i,
+                        level: None,
+                    });
                     card.plays |= plays;
                 }
                 None => cards.push(Used {
                     slot,
                     offered: slot,
                     name: name(slot),
-                    ways: vec![Way::Offered(i)],
+                    ways: vec![Way::Offered {
+                        index: i,
+                        level: None,
+                    }],
                     plays,
                     taps: Vec::new(),
                 }),
@@ -202,7 +208,7 @@ impl Priority {
                     offered,
                     ways,
                     ..
-                }) if let [Way::Offered(way)] = ways[..] => Clicked::Answers(
+                }) if let [Way::Offered { index: way, .. }] = ways[..] => Clicked::Answers(
                     Run::new(Purpose::Priority, [Step::Index(way)]).trading(*slot, *offered),
                 ),
                 // Several ways to use it: the choice among them opens over the priority.
@@ -294,7 +300,7 @@ impl Priority {
 fn default_taps(decision: &DecisionView, ways: &[Way]) -> Vec<ObjectId> {
     (ways.iter())
         .filter_map(|way| match *way {
-            Way::Offered(i) => Some(&decision.candidates[usize::from(i)]),
+            Way::Offered { index: i, .. } => Some(&decision.candidates[usize::from(i)]),
             Way::Unusable { .. } => None,
         })
         .filter_map(|candidate| candidate.payments.iter().min_by_key(|p| p.x.unwrap_or(0)))
@@ -317,7 +323,7 @@ fn in_face_order<L: Layout>(
     offered: Vec<Way>,
 ) -> Vec<Way> {
     let activates = |way: &Way, ability: u8| match *way {
-        Way::Offered(i) => {
+        Way::Offered { index: i, .. } => {
             decision.candidates[usize::from(i)].option
                 == Candidate::Activate {
                     slot,
@@ -329,7 +335,7 @@ fn in_face_order<L: Layout>(
         Way::Unusable { .. } => false,
     };
     let own = |way: &Way| match *way {
-        Way::Offered(i) => matches!(
+        Way::Offered { index: i, .. } => matches!(
             decision.candidates[usize::from(i)].option,
             Candidate::Activate {
                 granted: false,
@@ -346,26 +352,40 @@ fn in_face_order<L: Layout>(
         return offered;
     }
     let mut scratch = Scratch::new();
-    let abilities = own_activated(
+    let mut abilities = own_activated(
         table.t,
         observe(table.shown, table.t, &mut scratch, d.decider),
         object,
     );
+    // A Class's past levels leave the choices. At level 2, clicking the Class
+    // activates its only remaining level directly (3sEoP_s4DQE 26:32).
+    if let Some(current) = table
+        .view
+        .objects
+        .iter()
+        .find(|card| card.slot == slot)
+        .and_then(ObjectView::class_level)
+    {
+        abilities.retain(|ability| ability.level.is_none_or(|level| level > current));
+    }
     if abilities.len() < 2 {
         return offered;
     }
     let mut ways = Vec::with_capacity(abilities.len() + offered.len());
     for ability in &abilities {
         let before = ways.len();
-        ways.extend(
-            (offered.iter())
-                .filter(|w| activates(w, ability.ability))
-                .cloned(),
-        );
+        ways.extend(offered.iter().filter_map(|way| match *way {
+            Way::Offered { index, .. } if activates(way, ability.ability) => Some(Way::Offered {
+                index,
+                level: ability.level,
+            }),
+            _ => None,
+        }));
         if ways.len() == before {
             ways.push(Way::Unusable {
                 nth: ability.nth,
                 label: ability.label.clone(),
+                level: ability.level,
             });
         }
     }

@@ -375,6 +375,8 @@ pub(crate) struct OwnActivated {
     pub ability: u8,
     /// [`CandidateView::nth`].
     pub nth: u8,
+    /// The Class level the ability grants, when it is a level bar.
+    pub level: Option<u8>,
     /// What an activation of it is called.
     pub label: String,
 }
@@ -394,7 +396,7 @@ pub(crate) fn own_activated<L: Layout>(
     let abilities = t.def(card).face(obs.object(slot).face()).abilities;
     (abilities.iter().enumerate())
         .filter(|(_, a)| a.kind() == AbilityKind::Activated)
-        .map(|(i, _)| {
+        .map(|(i, printed)| {
             let ability = u8::try_from(i).expect("a face has fewer than 256 abilities");
             let activate = Opt::Activate {
                 slot,
@@ -403,6 +405,10 @@ pub(crate) fn own_activated<L: Layout>(
             OwnActivated {
                 ability,
                 nth: ability_order(abilities, ability).1,
+                level: match printed.designation() {
+                    beryl_card::Designation::LevelUp(level) => Some(level),
+                    _ => None,
+                },
                 label: candidate(t, obs, activate).label,
             }
         })

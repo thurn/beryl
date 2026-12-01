@@ -82,14 +82,13 @@ pub(crate) fn resolve<L: Layout>(
         Designation::LevelUp(level) if s.class_level(source.slot) != level => {
             s.set_class_level(source.slot, level)?;
             layers::refresh(s, t, sink)?;
-            trigger::match_event(
-                s,
-                t,
-                &Event::ClassLevel {
-                    object: source,
-                    level,
-                },
-            )
+            let changed = Event::ClassLevel {
+                object: source,
+                level,
+            };
+            trigger::match_event(s, t, &changed)?;
+            sink.note(changed);
+            Ok(())
         }
         Designation::ToSolve => {
             s.remember(source.slot, Memo::Solved)?;
