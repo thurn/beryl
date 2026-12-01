@@ -90,12 +90,13 @@ impl Ctx {
         vec![self.acts(("return", "returns"), objects, &format!(" to {to}"))]
     }
 
-    /// "Return that card to the battlefield under its owner's control", and "transformed"
-    /// when it returns with its back face up.
+    /// "Return that card to the battlefield", with "transformed" for its back face
+    /// and a controller when the text names one.
     pub(super) fn return_to_battlefield(
         &mut self,
         objects: Objects,
         transformed: bool,
+        under: Option<Players>,
     ) -> Vec<String> {
         // "Return this card from your graveyard to the battlefield": a card goes to its
         // owner's graveyard (CR 404.1), and a triggered ability of an object with no
@@ -109,13 +110,15 @@ impl Ctx {
         // "Return target creature card from your graveyard to the battlefield": a permanent
         // enters under the control of the player who put it there unless the effect says
         // otherwise (CR 110.2), and a card from your own graveyard is yours.
-        if self.own_graveyard_target(objects) {
-            let rest = format!(" to the battlefield{how}");
-            return vec![self.acts(("return", "returns"), objects, &rest)];
-        }
-        let control = owners(self.is_plural(objects), "control");
-        let rest = format!(" to the battlefield{how} under {control}");
-        vec![self.acts(("return", "returns"), objects, &rest)]
+        let implicit_owner = under.is_none() && self.own_graveyard_target(objects);
+        let plural = self.is_plural(objects);
+        let clause = self.acts(("return", "returns"), objects, "");
+        let control = match under {
+            Some(player) => format!("{} control", self.possessive(player)),
+            None if implicit_owner => return vec![format!("{clause} to the battlefield{how}")],
+            None => owners(plural, "control"),
+        };
+        vec![format!("{clause} to the battlefield{how} under {control}")]
     }
 
     /// "Put target card into its owner's graveyard".

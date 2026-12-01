@@ -134,8 +134,7 @@ impl Effect {
             | Effect::PutIntoGraveyard(_)
             | Effect::ReturnToBattlefield(_)
             | Effect::PutOntoBattlefield(_)
-            | Effect::ReturnTransformed(_)
-            | Effect::ReturnTransformedUnder { .. }
+            | Effect::ReturnTransformed { .. }
             | Effect::Transform(_)
             | Effect::Meld(_)
             | Effect::Flip(_)

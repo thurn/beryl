@@ -650,11 +650,10 @@ fn joined_by_then(before: &Effect, after: &Effect) -> bool {
         ) | (
             // "Exile Jace, then return him to the battlefield transformed".
             Effect::Exile(Objects::This),
-            Effect::ReturnTransformed(Objects::This | Objects::Those)
-                | Effect::ReturnTransformedUnder {
-                    cards: Objects::This | Objects::Those,
-                    ..
-                }
+            Effect::ReturnTransformed {
+                cards: Objects::This | Objects::Those,
+                ..
+            }
         )
     )
 }
@@ -756,8 +755,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::PutIntoGraveyard(_)
         | Effect::ReturnToBattlefield(_)
         | Effect::PutOntoBattlefield(_)
-        | Effect::ReturnTransformed(_)
-        | Effect::ReturnTransformedUnder { .. }
+        | Effect::ReturnTransformed { .. }
         | Effect::Transform(_)
         | Effect::Meld(_)
         | Effect::Flip(_)

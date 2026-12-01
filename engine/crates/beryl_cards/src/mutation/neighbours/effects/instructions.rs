@@ -214,7 +214,10 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
         Effect::ReturnToHand(o) => objects_of(o, Effect::ReturnToHand, &mut add),
         Effect::PutIntoGraveyard(o) => objects_of(o, Effect::PutIntoGraveyard, &mut add),
         Effect::ReturnToBattlefield(o) => objects_of(o, Effect::ReturnToBattlefield, &mut add),
-        Effect::ReturnTransformedUnder { cards, controller } => {
+        Effect::ReturnTransformed {
+            cards,
+            under: Some(controller),
+        } => {
             faces::return_under(cards, controller, &mut add);
         }
         Effect::PutOntoBattlefield(onto) => battlefield::put_onto(onto, &mut add),
@@ -716,7 +719,7 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
         Effect::Transform(_) | Effect::Flip(_) | Effect::Meld(_) => faces::turned(effect, &mut add),
         Effect::ExileLinked(_)
         | Effect::ExileUntil { .. }
-        | Effect::ReturnTransformed(_)
+        | Effect::ReturnTransformed { under: None, .. }
         | Effect::Reveal(_)
         | Effect::Explore(_)
         | Effect::Mutate(_)

@@ -128,8 +128,8 @@ impl Scope<'_> {
                 under: Some(Players::EachPlayer | Players::EachOpponent | Players::EachOther(_)),
                 ..
             })
-            | Effect::ReturnTransformedUnder {
-                controller: Players::EachPlayer | Players::EachOpponent | Players::EachOther(_),
+            | Effect::ReturnTransformed {
+                under: Some(Players::EachPlayer | Players::EachOpponent | Players::EachOther(_)),
                 ..
             } => Err(Malformed::Under),
             Effect::Fateseal { count, .. } => match count {
@@ -236,8 +236,7 @@ impl Scope<'_> {
             | Effect::PutIntoGraveyard(_)
             | Effect::ReturnToBattlefield(_)
             | Effect::PutOntoBattlefield(_)
-            | Effect::ReturnTransformed(_)
-            | Effect::ReturnTransformedUnder { .. }
+            | Effect::ReturnTransformed { .. }
             | Effect::Transform(_)
             | Effect::Meld(_)
             | Effect::Flip(_)

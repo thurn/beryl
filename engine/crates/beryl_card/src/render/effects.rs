@@ -118,14 +118,11 @@ impl Ctx {
             }
             Effect::ReturnToHand(objects) => self.return_to_hand(objects),
             Effect::PutIntoGraveyard(objects) => self.put_into_graveyard(objects),
-            Effect::ReturnToBattlefield(objects) => self.return_to_battlefield(objects, false),
-            Effect::ReturnTransformed(objects) => self.return_to_battlefield(objects, true),
-            Effect::ReturnTransformedUnder { cards, controller } => {
-                let clause = self.acts(("return", "returns"), cards, "");
-                let control = self.possessive(controller);
-                vec![format!(
-                    "{clause} to the battlefield transformed under {control} control"
-                )]
+            Effect::ReturnToBattlefield(objects) => {
+                self.return_to_battlefield(objects, false, None)
+            }
+            Effect::ReturnTransformed { cards, under } => {
+                self.return_to_battlefield(cards, true, under)
             }
             Effect::Search {
                 player,

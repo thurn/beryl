@@ -179,7 +179,6 @@ impl Effect {
             | Effect::ReturnToHand(objects)
             | Effect::PutIntoGraveyard(objects)
             | Effect::ReturnToBattlefield(objects)
-            | Effect::ReturnTransformed(objects)
             | Effect::Transform(objects)
             | Effect::Flip(objects)
             | Effect::Reveal(objects)
@@ -191,14 +190,11 @@ impl Effect {
             | Effect::ChangeText { objects, .. }
             | Effect::RemoveAllCounters(objects)
             | Effect::DoubleCounters { objects, .. } => Operands::of_objects(objects),
-            Effect::ReturnTransformedUnder { cards, controller } => Operands {
-                others: Some(controller),
-                ..Operands::of_objects(cards)
-            },
             // This object, and the partner it melds with.
             Effect::Meld(partner) => Operands::of_objects(&Objects::This).filter(Some(partner)),
             // The player who will control the permanents.
-            Effect::PutOntoBattlefield(PutOnto { objects, under, .. }) => Operands {
+            Effect::ReturnTransformed { cards: objects, under }
+            | Effect::PutOntoBattlefield(PutOnto { objects, under, .. }) => Operands {
                 others: under.as_ref(),
                 ..Operands::of_objects(objects)
             },

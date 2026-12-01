@@ -446,12 +446,19 @@ fn instruction(kind: &str, shape: &Shape) -> Instruction {
 /// An instruction with nothing inside it: its operands, and what its kind says besides.
 fn leaf(effect: &Effect, shape: &Shape) -> Instruction {
     let operands = effect.operands();
+    // Preserve the two instruction names in dumps used by scenario exporters.
+    let kind = match effect {
+        Effect::ReturnTransformed { under: Some(_), .. } => "ReturnTransformedUnder".to_owned(),
+        _ => variant(effect),
+    };
     let mut out = Instruction {
         player: operands.players.map(|p| players_name(p, shape)),
         others: operands.others.map(|p| players_name(p, shape)),
         objects: operands.objects.map(objects_name),
         count: operands.amount.map(amount_value),
-        ..instruction(&variant(effect), shape)
+        kind,
+        may: shape.may,
+        ..Instruction::default()
     };
     match *effect {
         Effect::Choose {

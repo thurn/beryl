@@ -21,13 +21,16 @@ pub const fn reveal(objects: Objects) -> Effect {
 /// [`Effect::ReturnTransformed`]: "return [cards] to the battlefield transformed under their
 /// owners' control".
 pub const fn return_transformed(cards: Objects) -> Effect {
-    Effect::ReturnTransformed(cards)
+    Effect::ReturnTransformed { cards, under: None }
 }
 
-/// [`Effect::ReturnTransformedUnder`]: "return [cards] to the battlefield transformed
+/// [`Effect::ReturnTransformed`]: "return [cards] to the battlefield transformed
 /// under [player's] control".
 pub const fn return_transformed_under(cards: Objects, controller: Players) -> Effect {
-    Effect::ReturnTransformedUnder { cards, controller }
+    Effect::ReturnTransformed {
+        cards,
+        under: Some(controller),
+    }
 }
 
 /// [`Effect::Meld`]: "exile them, then meld them into [result]", where the partner is a

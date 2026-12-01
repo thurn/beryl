@@ -444,7 +444,11 @@ fn body_may_enter_choosing<L: Layout>(
         if !e.enters_itself() {
             return false;
         }
-        if matches!(*e, crate::card::Effect::ReturnTransformed(_)) && entry.targets.is_empty() {
+        if matches!(
+            *e,
+            crate::card::Effect::ReturnTransformed { under: None, .. }
+        ) && entry.targets.is_empty()
+        {
             t.def(entry.card())
                 .faces
                 .iter()

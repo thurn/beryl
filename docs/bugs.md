@@ -74,10 +74,12 @@ fixed in the same session. Newest first.
 
 - **A stolen transforming Saga could return to the wrong player.** The only
   transformed return instruction put the new permanent under the card owner's
-  control. The vocabulary now lets an effect name the player who will control
-  the permanent. The Saga rules tests and the Era of Enlightenment scenarios
-  check that a stolen Saga returns under its chapter ability's controller and
-  that a single-faced copy stays in exile.
+  control. `Effect::ReturnTransformed` carries the controller choice and uses
+  the same validation and dispatch for either choice. The
+  `return_transformed_under` builder names the player who will control the
+  permanent. The Saga rules tests and the Era of Enlightenment scenarios check
+  that a stolen Saga returns under its chapter ability's controller and that a
+  single-faced copy stays in exile.
 
 - **A copy could not inherit haste from a copy exception on a back face.** The
   exception path expected granted abilities to come from a front face. Keyword

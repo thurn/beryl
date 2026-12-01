@@ -52,8 +52,7 @@ impl Effect {
             Effect::ExileUntil { .. }
             | Effect::ReturnToBattlefield(_)
             | Effect::PutOntoBattlefield(_)
-            | Effect::ReturnTransformed(_)
-            | Effect::ReturnTransformedUnder { .. }
+            | Effect::ReturnTransformed { .. }
             | Effect::Meld(_)
             | Effect::CreateCopies { .. }
             // A subgame or a restarted game plays out whatever its cards do.

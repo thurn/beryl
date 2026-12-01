@@ -224,16 +224,17 @@ pub enum Effect {
     /// is ([CR 400.4a](https://yawgatog.com/resources/magic-rules/#R4004a)): "If an instant
     /// or sorcery card would enter the battlefield, it remains in its previous zone."
     PutOntoBattlefield(&'static PutOnto),
-    /// "Return [cards] to the battlefield transformed under their owners' control"
+    /// "Return [cards] to the battlefield transformed". They return under their owners'
+    /// control unless `under` names a player (see CR 110.2a).
     /// ([CR 712.11a](https://yawgatog.com/resources/magic-rules/#R71211a)): "If a spell or
     /// ability puts a double-faced card onto the battlefield 'transformed' or 'converted,' it
     /// enters the battlefield with its back face up. If a player is instructed to put a card
     /// that isn't a double-faced card onto the battlefield transformed or converted, that
-    /// card stays in its current zone." The cards an instruction before exiled.
-    ReturnTransformed(Objects),
-    /// Return cards transformed as in [`Effect::ReturnTransformed`], under the control of
-    /// the one player this effect names (see CR 110.2a).
-    ReturnTransformedUnder { cards: Objects, controller: Players },
+    /// card stays in its current zone."
+    ReturnTransformed {
+        cards: Objects,
+        under: Option<Players>,
+    },
     /// Turns a transforming permanent to its other face in place (CR 701.27a).
     Transform(Objects),
     /// "Exile them, then meld them into [result]": exiles this permanent and one permanent the

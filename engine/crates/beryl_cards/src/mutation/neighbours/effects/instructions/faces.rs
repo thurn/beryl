@@ -26,13 +26,16 @@ pub(super) fn return_under(
     add(
         Kind::PutController,
         "under owners".to_owned(),
-        Effect::ReturnTransformed(cards),
+        Effect::ReturnTransformed { cards, under: None },
     );
     for (name, controller) in players(controller) {
         add(
             Kind::PutController,
             name,
-            Effect::ReturnTransformedUnder { cards, controller },
+            Effect::ReturnTransformed {
+                cards,
+                under: Some(controller),
+            },
         );
     }
 }

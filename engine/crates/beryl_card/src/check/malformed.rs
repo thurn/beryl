@@ -157,7 +157,7 @@ impl Malformed {
                 "`Modification::LoseAbility(ix)` belongs in a static ability whose `LayerSpec` affects `Objects::This`, and its index must name one of the face's own `.abilities(...)`"
             }
             Malformed::Under => {
-                "the controller named by `PutOnto::under` or `Effect::ReturnTransformedUnder` may be several players: name one player, or wrap the instruction in `for_each_player(...)` and put it under `Players::ThatPlayer`"
+                "the controller named by `PutOnto::under` or `return_transformed_under(...)` may be several players: name one player, or wrap the instruction in `for_each_player(...)` and put it under `Players::ThatPlayer`"
             }
             Malformed::NoModification => {
                 "a `LayerSpec` or an `Effect::Modify` lists no `Modification`: add what it changes, or remove it"

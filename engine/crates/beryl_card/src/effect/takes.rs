@@ -103,8 +103,7 @@ impl Effect {
             | Effect::CreateAttackingTokens { .. }
             | Effect::ReturnToBattlefield(_)
             | Effect::PutOntoBattlefield(_)
-            | Effect::ReturnTransformed(_)
-            | Effect::ReturnTransformedUnder { .. }
+            | Effect::ReturnTransformed { .. }
             | Effect::Transform(_)
             | Effect::Meld(_)
             | Effect::Flip(_)

@@ -23,8 +23,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::PutIntoGraveyard(objects)
         | Effect::ReturnToBattlefield(objects)
         | Effect::PutOntoBattlefield(PutOnto { objects, .. })
-        | Effect::ReturnTransformed(objects)
-        | Effect::ReturnTransformedUnder { cards: objects, .. }
+        | Effect::ReturnTransformed { cards: objects, .. }
         | Effect::PutIntoLibrary { objects, .. }
         | Effect::ShuffleInto { cards: objects, .. } => Some(objects),
         // It exiles this object, and the permanent it melds into is another object.

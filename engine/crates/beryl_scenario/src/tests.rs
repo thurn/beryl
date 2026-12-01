@@ -792,6 +792,31 @@ fn any_number_of_hand_cards_to_the_bottom_is_exported_as_a_resolution_choice() {
 }
 
 #[test]
+fn transformed_returns_keep_their_exported_instruction_names() {
+    use beryl_card::effect::build::{
+        return_transformed, return_transformed_under, sequence, those, you,
+    };
+
+    static CARD: CardDef = beryl_card::card(
+        "Test Returns",
+        &[Face::EMPTY
+            .types(Types::SORCERY)
+            .abilities(&[Ability::spell().effect(&sequence(&[
+                return_transformed(those()),
+                return_transformed_under(those(), you()),
+            ]))])],
+    );
+    let facts = serde_json::to_value(crate::facts::card_facts(&CARD)).unwrap();
+    assert_eq!(
+        facts["faces"][0]["abilities"][0]["instructions"],
+        serde_json::json!([
+            {"kind": "ReturnTransformed", "objects": "Those"},
+            {"kind": "ReturnTransformedUnder", "objects": "Those", "others": "You"},
+        ])
+    );
+}
+
+#[test]
 fn triggers_in_one_oracle_paragraph_keep_their_ability_indices() {
     use beryl_card::effect::build::{draw, you};
     use beryl_card::phrases::{when_enters, whenever_attacks};
