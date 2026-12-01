@@ -1325,5 +1325,10 @@
     "label": "Placement keeps busy faster peers in the comparison with a one-ticket wait estimate and extended patience for much slower machines, so slow machines defer cross-platform work to busy fast peers instead of trapping finished and urgent tickets in multi-hour landing loops.",
     "metric": "ignite.gate-wait-seconds",
     "expect": "down"
+  },
+  {
+    "label": "Dispatch gives saved landings priority as soon as a freeze lets them proceed, including landings refused before the first check ran.",
+    "metric": "bead.lead-minutes",
+    "expect": "down"
   }
 ]

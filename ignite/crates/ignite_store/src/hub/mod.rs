@@ -369,6 +369,11 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("check_retirements.sql"),
         code: None,
     },
+    Migration {
+        version: 62,
+        sql: include_str!("landing_freeze_retries.sql"),
+        code: None,
+    },
 ];
 
 /// Opens (creating if needed) and migrates the hub's database.

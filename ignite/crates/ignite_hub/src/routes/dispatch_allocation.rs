@@ -10,6 +10,7 @@ use ignite_core::protocol::tickets::{REVERTED_KEY, Ticket};
 use ignite_core::shares::{self, EpicDemand, Group};
 use ignite_store::Result;
 
+use super::super::releasing::is_landing_retry;
 use super::Snapshot;
 
 /// The labels of tickets the hub files itself, which are offered whether or not an epic is
@@ -34,13 +35,17 @@ const NEEDS_PERSON: &str = "needs:person";
 
 /// What committed work `ticket` already has ([`SavedWork`]). A landing gate's checks write
 /// `land` records with the ticket, so one such record means a worker judged the work complete
-/// and started to land it.
+/// and started to land it. A freeze can refuse a landing before any checks run. The
+/// release marker then records that the saved branch was ready to land.
 pub(super) fn saved_work(conn: &Connection, ticket: &Ticket) -> Result<SavedWork> {
     if ticket.metadata.contains_key(REVERTED_KEY) {
         return Ok(SavedWork::Finished);
     }
     if !ticket.metadata.contains_key(super::super::SAVED_BRANCH) {
         return Ok(SavedWork::None);
+    }
+    if is_landing_retry(ticket) {
+        return Ok(SavedWork::Finished);
     }
     let gated = conn
         .query_row(

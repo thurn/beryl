@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use ignite_core::protocol::emergency::EMERGENCY_LASTS_S;
 use ignite_core::protocol::tickets::Status;
+use ignite_core::time::Timestamp;
 use ignite_store::hub;
 
 use super::tests::{
@@ -267,9 +268,9 @@ fn a_saved_landing_retry_waits_for_the_freeze_to_end_or_allow_it() {
     for resume in ["end", "lapse", "allow"] {
         let mut conn = open();
         register(&mut conn);
-        let (_, ids) = file_under(
+        let (epic, ids) = file_under(
             &mut conn,
-            Parent::Loose,
+            Parent::Epic(Some(1)),
             &[
                 ("Incident", &["incident"], &[]),
                 ("Ready to land", &[], &[]),
@@ -331,6 +332,11 @@ fn a_saved_landing_retry_waits_for_the_freeze_to_end_or_allow_it() {
         assert_eq!(status, 200, "{reply}");
         assert!(reply.is_null(), "{reply}");
 
+        // The freeze refused before any landing checks ran. Parking the epic now holds
+        // its unfinished work back. A saved landing must remain eligible after the freeze.
+        super::tests::set_workers(&mut conn, &epic.unwrap(), 0);
+        assert_freeze_retry(&conn, landing, at(3.0), None);
+
         let resumed = match resume {
             "end" => {
                 let end = end(&json!("local_i"), &Value::Null);
@@ -357,7 +363,32 @@ fn a_saved_landing_retry_waits_for_the_freeze_to_end_or_allow_it() {
         );
         assert_eq!(status, 200, "{brief}");
         assert_eq!(brief["saved_branch"], "ignite/saved-landing", "{brief}");
+        assert_freeze_retry(&conn, landing, at(3.0), Some(resumed));
     }
+}
+
+fn assert_freeze_retry(
+    conn: &rusqlite::Connection,
+    ticket: &str,
+    release: Timestamp,
+    claim: Option<Timestamp>,
+) {
+    let retry: (String, Option<String>, Option<String>) = conn
+        .query_row(
+            "SELECT released_at, finished_at, next_status
+             FROM landing_freeze_retries WHERE ticket = ?1",
+            [ticket],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        retry,
+        (
+            release.to_string(),
+            claim.map(|at| at.to_string()),
+            claim.map(|_| "in_progress".to_owned())
+        )
+    );
 }
 
 #[test]

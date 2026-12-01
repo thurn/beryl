@@ -4340,11 +4340,11 @@ separately weighted automated sources. For two epics, run
   blank source allocation lets its standalone tickets share the General pool. An
   explicit positive source weight gives them a separate pool.
 - Allocation zero and `--max-workers` hold back an epic's new work, not its
-  finished work. A ticket whose landing was reverted, or whose saved branch has
-  already been through a landing gate, is offered first among saved work
-  whatever its epic's allocation, because all it needs is a landing and its
-  branch goes stale while it waits. Saved work that never reached a gate waits
-  for the epic like any other ticket.
+  finished work. This includes a reverted landing, a saved branch that reached a
+  landing gate, and work saved after an active freeze refused its landing. A
+  saved landing still waits while the freeze blocks it. Once landing is allowed,
+  dispatch offers it as finished work even if the freeze refused it before any
+  checks ran.
 - A ticket's allocation orders it within its pool without changing the pool's
   share. A blank ticket allocation uses the default queue weight of 100. Clear
   an override in the dashboard or set `allocation` to `null` in a batch update.
@@ -5344,6 +5344,11 @@ to the hub as they are made:
   `closed` if the ticket closed without landing, `superseded` if a newer revert
   ended the recovery, or null while it is open. The view reads the ticket
   history, including records made before the view was added.
+- The hub's `landing_freeze_retries` view measures the unclaimed interval after
+  each release that saved a landing refused by a freeze. `finished_at` and
+  `next_status` describe the first transition out of `open` and are empty while
+  the ticket is still waiting. The interval includes the time dispatch takes to
+  find a worker after a freeze lifts or an allowance takes effect.
 - These records replace the run log, the log of CPU leases, Enact's lock log and
   the CPU sampler as sources for `just efficiency`.
 - The model's tokens and dollars still come from each provider's session

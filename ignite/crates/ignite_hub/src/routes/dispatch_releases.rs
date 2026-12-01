@@ -48,11 +48,12 @@ pub(super) fn landing_freeze(
     Ok(emergency::in_force(conn, now)?.filter(|e| e.scope == EmergencyScope::Landings))
 }
 
+pub(super) fn is_landing_retry(ticket: &Ticket) -> bool {
+    ticket.metadata.get(LANDING_RETRY) == Some(&Value::Bool(true))
+}
+
 pub(super) fn landing_retry_blocked(ticket: &Ticket, freeze: Option<&Emergency>) -> bool {
-    freeze.is_some_and(|e| {
-        ticket.metadata.get(LANDING_RETRY) == Some(&Value::Bool(true))
-            && !e.allows(&ticket.id, "land")
-    })
+    is_landing_retry(ticket) && freeze.is_some_and(|e| !e.allows(&ticket.id, "land"))
 }
 
 pub(super) fn route(conn: &mut Connection, request: &super::Request, now: Timestamp) -> Answer {
