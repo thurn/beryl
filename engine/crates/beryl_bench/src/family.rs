@@ -288,20 +288,22 @@ impl InTable {
 /// Stop's stand-in still ends the turn). A stand-in with a complex mana ability stays in the
 /// capability scan because the control can still activate that ability.
 pub fn control_table(t: &GameTable, family: &InTable) -> GameTable {
-    // A stand-in keeps its mana abilities. A complex one still needs the capability that
-    // selects the rich payment path, even after its original card has been removed.
+    // A stand-in keeps its mana and spell abilities. A complex mana ability or a modal spell
+    // still needs the capability that selects its path, even after its original card has been
+    // removed.
     let mut without: Vec<CardIx> = family
         .pairs
         .iter()
         .flat_map(|&(card, stand_in)| {
-            let needs_mana = t.def(stand_in).faces.iter().any(|face| {
+            let needs_capability = t.def(stand_in).faces.iter().any(|face| {
                 face.abilities.iter().any(|ability| {
-                    ability.kind() == AbilityKind::Mana
+                    (ability.kind() == AbilityKind::Mana
                         && (beryl_engine::table::is_priced(ability)
-                            || ability.produces() == beryl_engine::card::ManaSet::NONE)
+                            || ability.produces() == beryl_engine::card::ManaSet::NONE))
+                        || ability.modes().is_some()
                 })
             });
-            [Some(card), (!needs_mana).then_some(stand_in)]
+            [Some(card), (!needs_capability).then_some(stand_in)]
                 .into_iter()
                 .flatten()
         })

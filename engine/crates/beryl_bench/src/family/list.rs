@@ -472,4 +472,32 @@ pub const FAMILIES: &[Family] = &[
             (2, names::FOREST, names::PLAINS),
         ],
     },
+    // Atraxa, Malevolent Rumble, and Stock Up reveal cards from the library; Forests and Swamps
+    // let the deck cast Atraxa and Malevolent Rumble.
+    Family {
+        name: "reveals",
+        board_groups: &[],
+        swaps: &[
+            (1, names::ATRAXA_GRAND_UNIFIER, names::WINDS_OF_ABANDON),
+            (1, names::ATRAXA_GRAND_UNIFIER, names::FRACTURED_IDENTITY),
+            (1, names::MALEVOLENT_RUMBLE, names::PORTABLE_HOLE),
+            (1, names::MALEVOLENT_RUMBLE, names::CURRENCY_CONVERTER),
+            (1, names::STOCK_UP, names::THIRST_FOR_DISCOVERY),
+            (2, names::FOREST, names::PLAINS),
+            (2, names::SWAMP, names::ISLAND),
+        ],
+    },
+    // Mystic Confluence and Sheoldred's Edict are modal spells; Swamps let the deck cast
+    // Sheoldred's Edict.
+    Family {
+        name: "modes",
+        board_groups: &[],
+        swaps: &[
+            (1, names::MYSTIC_CONFLUENCE, names::REPRIEVE),
+            (1, names::MYSTIC_CONFLUENCE, names::OUST),
+            (1, names::SHEOLDREDS_EDICT, names::PORTABLE_HOLE),
+            (1, names::SHEOLDREDS_EDICT, names::CURRENCY_CONVERTER),
+            (3, names::SWAMP, names::PLAINS),
+        ],
+    },
 ];

@@ -59,6 +59,8 @@ fn measure(w: &FamilyWorkload, side: TransitionSide) -> u64 {
 #[bench::combat_assignment(FamilyWorkload::new("combat-assignment"))]
 #[bench::combat_requirements(FamilyWorkload::new("combat-requirements"))]
 #[bench::mana_changes(FamilyWorkload::new("mana-changes"))]
+#[bench::reveals(FamilyWorkload::new("reveals"))]
+#[bench::modes(FamilyWorkload::new("modes"))]
 fn present(w: FamilyWorkload) -> u64 {
     black_box(measure(&w, TransitionSide::Present))
 }
@@ -93,6 +95,8 @@ fn present(w: FamilyWorkload) -> u64 {
 #[bench::combat_assignment(FamilyWorkload::new("combat-assignment"))]
 #[bench::combat_requirements(FamilyWorkload::new("combat-requirements"))]
 #[bench::mana_changes(FamilyWorkload::new("mana-changes"))]
+#[bench::reveals(FamilyWorkload::new("reveals"))]
+#[bench::modes(FamilyWorkload::new("modes"))]
 fn control(w: FamilyWorkload) -> u64 {
     black_box(measure(&w, TransitionSide::Control))
 }

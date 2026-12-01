@@ -261,6 +261,21 @@
       ]
     }
   ],
+  "Atraxa, Grand Unifier": [
+    {
+      "published_at": "2023-02-04",
+      "hash": "6f43ef13b70d",
+      "untestable": "It is a remark about how many battle cards exist in print, not a rules requirement."
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "f68f20f9ad94",
+      "scenario": [
+        "Atraxa reveals cards with overlapping types",
+        "Atraxa revealing an artifact creature, a creature and an artifact takes at most two"
+      ]
+    }
+  ],
   "Azorius Signet": [],
   "Benalish Hero": [
     {
@@ -2722,6 +2737,42 @@
       "hash": "f214bbfcd4a0",
       "scenario": [
         "A Retriever returns an artifact creature that died with it"
+      ]
+    }
+  ],
+  "Mystic Confluence": [
+    {
+      "published_at": "2021-03-19",
+      "hash": "4c1f2a37d780",
+      "scenario": [
+        "Counter a spell, return a creature and draw",
+        "Return two creatures and draw"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "8965cf042fc3",
+      "scenario": [
+        "Mystic Confluence copied by Fork"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "afc55f60e5bb",
+      "covered": "Ability::modal"
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "8e389f93591d",
+      "scenario": [
+        "Mystic Confluence with one of two bounce targets gone still resolves"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "2d232c71a6c5",
+      "scenario": [
+        "Return two creatures and draw"
       ]
     }
   ],

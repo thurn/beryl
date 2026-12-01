@@ -342,6 +342,18 @@ fn subgames() {
     family("subgames");
 }
 
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
+fn reveals() {
+    family("reveals");
+}
+
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
+fn modes() {
+    family("modes");
+}
+
 /// The keystone families whose shared-deck games are not played, each with why. Every family
 /// of [`KEYSTONE_FAMILIES`] not named here is played by [`shared_games_of_every_family`].
 const SHARED_LEFT_OUT: &[(&str, &str)] = &[];

@@ -99,5 +99,43 @@ pub mod scenarios {
                 ME.has(Zone::Graveyard, Prop::Flier, 1),
                 ME.controls(Prop::Vanilla, 1),
             ]),
+        Scenario::new("Sheoldred's Edict token mode against Young Pyromancer's tokens")
+            .interaction(&[Card::YoungPyromancer, Card::LightningBolt])
+            .hand(P0, &[Card::SheoldredsEdict])
+            .battlefield(P0, &[Card::Swamp; 2])
+            .hand(P1, &[Card::LightningBolt])
+            .battlefield(P1, &[Card::Mountain, Card::YoungPyromancer])
+            .at(2, P1, TurnStep::PrecombatMain)
+            .actions(&[
+                THEM.casts(Card::LightningBolt),
+                THEM.targets_player(ME),
+                Resolve,
+                Resolve,
+                THEM.controls("Elemental Token", 1),
+                THEM.passes(),
+                ME.casts(Card::SheoldredsEdict),
+                ME.answers(DecisionKind::Mode, Pick::Number { n: 1 }),
+                advance_to(2, TurnStep::BeginningOfCombat),
+                THEM.controls("Elemental Token", 0),
+                THEM.controls(Card::YoungPyromancer, 1),
+            ]),
+        Scenario::new("Sheoldred's Edict nontoken mode against Phantasmal Image")
+            .interaction(&[Card::PhantasmalImage])
+            .hand(P0, &[Card::SheoldredsEdict])
+            .battlefield(P0, &[Card::Swamp, Card::Swamp, Prop::Vanilla])
+            .hand(P1, &[Card::PhantasmalImage])
+            .battlefield(P1, &[Card::Island, Card::Island])
+            .at(2, P1, TurnStep::PrecombatMain)
+            .actions(&[
+                THEM.casts(Card::PhantasmalImage),
+                Resolve,
+                THEM.picks_up_to(Prop::Vanilla),
+                THEM.controls(Prop::Vanilla, 1),
+                ME.casts(Card::SheoldredsEdict),
+                ME.answers(DecisionKind::Mode, Pick::Number { n: 0 }),
+                advance_to(2, TurnStep::BeginningOfCombat),
+                THEM.has(Zone::Graveyard, Card::PhantasmalImage, 1),
+                THEM.controls(Prop::Vanilla, 0),
+            ]),
     ];
 }

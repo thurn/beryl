@@ -576,5 +576,30 @@ pub mod decks {
             "decisions",
             &[names::SHOW_AND_TELL, names::GRISELBRAND, names::MINDSLAVER],
         ),
+        (
+            "reveals",
+            &[
+                names::ATRAXA_GRAND_UNIFIER,
+                names::MALEVOLENT_RUMBLE,
+                names::STOCK_UP,
+                names::GOLD_MYR,
+                names::WORLDGORGER_DRAGON,
+                names::COORDINATED_ASSAULT,
+                names::DARKSTEEL_MYR,
+                names::REST_IN_PEACE,
+                names::TUNDRA,
+            ],
+        ),
+        (
+            "modes",
+            &[
+                names::MYSTIC_CONFLUENCE,
+                names::SHEOLDREDS_EDICT,
+                names::LIGHTNING_BOLT,
+                names::FORK,
+                names::YOUNG_PYROMANCER,
+                names::PHANTASMAL_IMAGE,
+            ],
+        ),
     ];
 }
