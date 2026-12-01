@@ -17,6 +17,7 @@ def record_payment_pick(
     if answer.get("action") != "Answer" or purpose not in (
         "delve",
         "exile-cost",
+        "exile-other-cost",
         "return-to-hand-cost",
     ):
         return False
@@ -28,11 +29,13 @@ def record_payment_pick(
         return False
     if purpose == "delve" and paying.get("cost") != "Escape":
         return False
-    if purpose == "exile-cost" and paying.get("cost") not in ("Escape", "Evoke"):
+    exile = purpose in ("exile-cost", "exile-other-cost")
+    if exile and paying.get("cost") not in ("Escape", "Evoke"):
         return False
     pick = cast(JsonObject, answer["pick"])
+    key = "exile-cost" if exile else str(purpose)
     if pick["pick"] == "Card":
-        picks = cast(list[JsonObject], paying.setdefault(str(purpose), []))
+        picks = cast(list[JsonObject], paying.setdefault(key, []))
         picks.append(pick)
     elif purpose != "delve" or pick["pick"] != "Done":
         raise Unsupported(f"a {purpose} payment with a pick other than a card")

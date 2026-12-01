@@ -341,7 +341,7 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
             raise Unsupported("a chosen payment plan")
         if action["kind"] == "Priority" and pick["pick"] == "Card":
             raise Unsupported("a mana ability activated at priority")
-        if purpose == "exile-cost":
+        if purpose in ("exile-cost", "exile-other-cost"):
             # Forge's AI pays a spell's costs itself (AiCostDecision), asking its controller
             # nothing.
             raise Unsupported("a choice of the cards an exile cost takes")

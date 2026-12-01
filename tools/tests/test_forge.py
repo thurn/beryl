@@ -405,7 +405,10 @@ def test_legend_rule_pick_precedes_the_trigger_target() -> None:
     assert target_step["pick"] == target["pick"]
 
 
-def test_granted_escape_keeps_delve_and_exile_picks_on_the_cast() -> None:
+@pytest.mark.parametrize("exile_purpose", ["exile-cost", "exile-other-cost"])
+def test_granted_escape_keeps_delve_and_exile_picks_on_the_cast(
+    exile_purpose: str,
+) -> None:
     entry = dumped()[0]
     spell = {
         "action": "Cast",
@@ -422,7 +425,7 @@ def test_granted_escape_keeps_delve_and_exile_picks_on_the_cast() -> None:
         {"kind": "Priority", "stack": [], "flips": [], "flashback": [spell["card"]]},
         {
             "kind": "ChooseObject",
-            "purpose": "exile-cost",
+            "purpose": exile_purpose,
             "flips": [],
             "forced": [
                 {**answer, "kind": "ChooseUpTo", "purpose": "delve", "pick": delve}
@@ -431,7 +434,7 @@ def test_granted_escape_keeps_delve_and_exile_picks_on_the_cast() -> None:
         {
             "kind": "Priority",
             "flips": [],
-            "forced": [{**answer, "purpose": "exile-cost", "pick": exile}] * 2,
+            "forced": [{**answer, "purpose": exile_purpose, "pick": exile}] * 2,
         },
     ]
     scenarios, skipped = forge.export([entry], card_store.STORE)

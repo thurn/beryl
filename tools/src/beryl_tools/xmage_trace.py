@@ -19,7 +19,15 @@ if TYPE_CHECKING:
 # modes, targets (with none to choose too) and X, whose limit XMage leaves to the payment; by what the
 # prompt is for (the trace's `purpose`), the permanents to tap or cards to exile for a cost.
 FORCED_ASKED = ("Mode", "Target", "TargetCount", "X")
-FORCED_COSTS = ("crew", "waterbend", "exile-cost", "delve", "convoke", "improvise")
+FORCED_COSTS = (
+    "crew",
+    "waterbend",
+    "exile-cost",
+    "exile-other-cost",
+    "delve",
+    "convoke",
+    "improvise",
+)
 # Others XMage asks when the one answer stands for several identical cards.
 FORCED_CHOICES = ("ChooseObject", "ChooseUpTo")
 # What the prompts are for whose cards XMage asks as targets even when they are identical, as
