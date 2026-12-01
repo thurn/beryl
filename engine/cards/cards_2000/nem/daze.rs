@@ -52,5 +52,24 @@ pub mod scenarios {
                 THEM.has(Zone::Battlefield, Card::Island, 0),
                 ME.has(Zone::Graveyard, Prop::Artifact, 1),
             ]),
+        Scenario::new("Daze returning an Island when cast for its alternative cost")
+            .at(2, P1, TurnStep::PrecombatMain)
+            .battlefield(P0, &[Card::Island, Card::Island])
+            .hand(P0, &[Card::Daze])
+            .battlefield(P1, &[Card::Plains, Card::Plains])
+            .hand(P1, &[Prop::Artifact])
+            .actions(&[
+                THEM.casts(Prop::Artifact),
+                Action::Cast {
+                    player: P0,
+                    card: Card::Daze,
+                    face: FaceIx::FRONT,
+                    costs: Castings::only(0),
+                },
+                ME.picks(Card::Island),
+                THEM.no(),
+                ME.has(Zone::Hand, Card::Island, 1),
+                THEM.has(Zone::Graveyard, Prop::Artifact, 1),
+            ]),
     ];
 }

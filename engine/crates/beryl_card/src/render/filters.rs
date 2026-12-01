@@ -102,6 +102,22 @@ pub fn render_target_subject(spec: TargetSpec, words: &crate::Words) -> Option<S
     Some(super::words::with_article(&noun))
 }
 
+/// What a divided-damage or variable-target prompt names, as
+/// `"any number of target creatures and/or planeswalkers"` (when `with_target` is true)
+/// or `"any number of creatures and/or planeswalkers"` (when `with_target` is false).
+pub fn render_divided_recipients(
+    spec: TargetSpec,
+    total: u8,
+    words: &crate::Words,
+    with_target: bool,
+) -> String {
+    let mut ctx = Ctx {
+        words: *words,
+        ..Ctx::bare(crate::AbilityKind::Spell)
+    };
+    ctx.divided_recipients_spec(spec, total, with_target)
+}
+
 impl Ctx {
     /// The noun phrase `filter` says of things of kind `kind`.
     pub(super) fn noun(&mut self, filter: Filter, kind: Kind) -> Noun {
@@ -377,6 +393,15 @@ impl Ctx {
         if let Some(mentioned) = self.mentioned.get_mut(index.index()) {
             *mentioned = true;
         }
+        self.divided_recipients_spec(spec, total, true)
+    }
+
+    fn divided_recipients_spec(
+        &mut self,
+        spec: TargetSpec,
+        total: u8,
+        with_target: bool,
+    ) -> String {
         if spec.kind == TargetKind::PermanentOrPlayer {
             return match (spec.required() == 0, total) {
                 (true, 1) => "up to one target",
@@ -386,6 +411,7 @@ impl Ctx {
             }
             .to_owned();
         }
+        let target_word = if with_target { "target " } else { "" };
         let kind = if spec.kind == TargetKind::Player {
             Kind::Player
         } else {
@@ -399,7 +425,7 @@ impl Ctx {
             } else {
                 "one"
             };
-            return format!("{count} {other}target {}", noun.singular(kind));
+            return format!("{count} {other}{target_word}{}", noun.singular(kind));
         }
         let count = if spec.required() == 0 || total > 2 {
             "any number of"
@@ -415,7 +441,7 @@ impl Ctx {
         } else {
             noun.plural(kind)
         };
-        format!("{count} {other}target {names}")
+        format!("{count} {other}{target_word}{names}")
     }
 
     /// What the word "target" may choose, without the word: "creature or Vehicle", as an

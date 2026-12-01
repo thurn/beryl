@@ -1,9 +1,9 @@
 //! Building the open decision, its refusals and what passing leads to.
 
-use beryl_card::render::{render_card_filter, render_cost_permanents};
+use beryl_card::render::{render_card_filter, render_cost_permanents, render_divided_recipients};
 use beryl_engine::card::{CostAction, Measure, Purpose};
 use beryl_engine::layout::Queue;
-use beryl_engine::state::{StackEntry, TurnStep};
+use beryl_engine::state::{CastStep, Pending, StackEntry, TurnStep};
 use beryl_engine::{
     Candidates, Decision, DecisionKind, GameTable, Layout, NextStop, Observation, Refusal, SlotId,
     Zone, ZoneKey, attack_refusal, can_declare_blockers, next_step_stop, next_stop, refusal,
@@ -56,34 +56,7 @@ pub(super) fn decision_view<L: Layout>(
         _ => None,
     };
     // What the asker's filter says its candidates are, for the prompt to name them.
-    let what = if d.prompt.purpose == Purpose::ReturnToHandCost {
-        beryl_engine::chosen_cost_being_paid(obs.shown(), t).and_then(|(action, chosen, words)| {
-            debug_assert_eq!(action, CostAction::ReturnToHand);
-            let chosen = beryl_card::Chosen {
-                measure: Measure::Count(d.prompt.most),
-                ..*chosen
-            };
-            render_cost_permanents(chosen, &words)
-        })
-    } else {
-        d.filter.zip(resolving).and_then(|(ix, e)| {
-            let filter = e.ability_in(t)?.filter_at(ix)?;
-            let words = obs.shown().entry_words(e);
-            if d.prompt.purpose == Purpose::Sacrifice {
-                render_cost_permanents(
-                    beryl_card::Chosen {
-                        zone: Zone::Battlefield,
-                        filter,
-                        other: false,
-                        measure: Measure::Count(d.prompt.most.max(1)),
-                    },
-                    &words,
-                )
-            } else {
-                Some(render_card_filter(filter, &words))
-            }
-        })
-    };
+    let what = decision_what(t, obs, d, resolving);
     let prompt = prompt_view(t, obs, d, asker, what.as_deref());
     // A target on a stack ability uses the fallback candidate buttons. The first candidate
     // keeps the original target, just as Decline does on a table pick.
@@ -298,4 +271,75 @@ fn decision_source<L: Layout>(
             .map(|r| r.slot),
     };
     slot.map(|slot| ObjectId(slot.num()))
+}
+
+/// The target spec of a variable-target or damage-division prompt on the stack entry being cast.
+fn divided_spec<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+) -> Option<(beryl_card::TargetSpec, beryl_card::Words)> {
+    let Pending::Casting(casting) = obs.shown().pending() else {
+        return None;
+    };
+    let entry = obs.stack().last()?;
+    let spec_ix = match casting.step {
+        CastStep::DivideDamage { place, .. } => entry.targets.as_slice().get(place.index())?.spec(),
+        _ => casting.spec,
+    };
+    let spec = *entry.ability_in(t)?.targets().get(spec_ix.index())?;
+    Some((spec, obs.shown().entry_words(entry)))
+}
+
+/// What the asker's filter or target spec says a prompt's candidates are, for `{what}`.
+fn decision_what<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    d: &Decision<L>,
+    resolving: Option<&StackEntry<L>>,
+) -> Option<String> {
+    if matches!(
+        d.prompt.purpose,
+        Purpose::ReturnToHandCost | Purpose::ExileCost
+    ) {
+        return beryl_engine::chosen_cost_being_paid(obs.shown(), t).and_then(
+            |(action, chosen, words)| match (d.prompt.purpose, action) {
+                (Purpose::ReturnToHandCost, CostAction::ReturnToHand) => {
+                    let chosen = beryl_card::Chosen {
+                        measure: Measure::Count(d.prompt.most),
+                        ..*chosen
+                    };
+                    render_cost_permanents(chosen, &words)
+                }
+                (Purpose::ExileCost, CostAction::Exile) => {
+                    Some(render_card_filter(chosen.filter, &words))
+                }
+                _ => None,
+            },
+        );
+    }
+    if d.prompt.purpose == Purpose::DivideDamage {
+        return divided_spec(t, obs)
+            .map(|(spec, words)| render_divided_recipients(spec, d.prompt.count, &words, true));
+    }
+    if d.prompt.purpose == Purpose::Target && d.prompt.most > 1 {
+        return divided_spec(t, obs)
+            .map(|(spec, words)| render_divided_recipients(spec, d.prompt.most, &words, false));
+    }
+    d.filter.zip(resolving).and_then(|(ix, e)| {
+        let filter = e.ability_in(t)?.filter_at(ix)?;
+        let words = obs.shown().entry_words(e);
+        if d.prompt.purpose == Purpose::Sacrifice {
+            render_cost_permanents(
+                beryl_card::Chosen {
+                    zone: Zone::Battlefield,
+                    filter,
+                    other: false,
+                    measure: Measure::Count(d.prompt.most.max(1)),
+                },
+                &words,
+            )
+        } else {
+            Some(render_card_filter(filter, &words))
+        }
+    })
 }

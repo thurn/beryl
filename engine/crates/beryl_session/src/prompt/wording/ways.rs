@@ -10,11 +10,12 @@ pub(in crate::prompt) const KICKER_OPTIONS: &str = "Choose options.";
 /// Words above an alternate face, where Arena labels the casting option.
 pub(in crate::prompt) fn cast_caption(cost: &CastingCost) -> Option<WayCaption> {
     let name = match cost.kind {
-        CastingName::Kicker => "Kicker",       // FHDdnadkX70 10:59.0
-        CastingName::Impending => "Impending", // 6aai5sMxV1o 4:23.9
-        CastingName::Evoke => "Evoke",         // rjPyWNcNT_Y 17:27.15
-        CastingName::Dash => "Dash",           // mO8wiR8IHXU 24:56.66
-        CastingName::Warp => "Warp",           // EyXrltZ1IBE 4:56.0
+        CastingName::Kicker => "Kicker",              // FHDdnadkX70 10:59.0
+        CastingName::Impending => "Impending",        // 6aai5sMxV1o 4:23.9
+        CastingName::Evoke => "Evoke",                // rjPyWNcNT_Y 17:27.15
+        CastingName::Dash => "Dash",                  // mO8wiR8IHXU 24:56.66
+        CastingName::Warp => "Warp",                  // EyXrltZ1IBE 4:56.0
+        CastingName::Alternative => "Alternate Cost", // sybcO8S7x6A 3:44.67, EyXrltZ1IBE 15:38.5
         _ => return None,
     };
     Some(WayCaption {

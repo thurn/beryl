@@ -342,7 +342,7 @@ impl Objects {
             picked,
             opens: Opens::Picks,
             ends,
-            confirmed: purpose == Purpose::ReturnToHandCost,
+            confirmed: matches!(purpose, Purpose::ReturnToHandCost | Purpose::ExileCost),
             pile: None,
             friendly: None,
             warned: Vec::new(),
@@ -350,7 +350,8 @@ impl Objects {
             confirm: prompt.words.confirm.clone(),
             several: prompt.words.counted.clone(),
             decline: prompt.words.decline.clone(),
-            cancel: (purpose == Purpose::ReturnToHandCost && decision.cancellable)
+            cancel: (matches!(purpose, Purpose::ReturnToHandCost | Purpose::ExileCost)
+                && decision.cancellable)
                 .then(|| prompt.words.cancel.clone()),
             may_target: false,
         }

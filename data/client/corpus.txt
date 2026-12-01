@@ -576,6 +576,8 @@ days-undoing/shuffles-both-hands-and-the-shared-graveyard-draws-alternately-and-
 daze/for-mana-when-the-spells-controller-pays
 daze/for-mana-when-the-spells-controller-pays-1
 daze/for-mana-when-the-spells-controller-pays-no-2
+daze/returning-an-island-when-cast-for-its-alternative-cost-1
+daze/returning-an-island-when-cast-for-its-alternative-cost-ways-1
 daze/returning-an-island-when-the-spells-controller-declines
 daze/returning-an-island-when-the-spells-controller-declines-yes-2
 death-ward/saves-a-creature-from-get-lost
@@ -764,6 +766,12 @@ furnace-of-rath/doubles-trample-damage-after-assignment
 furnace-of-rath/doubling-first-a-bolt-under-furnace-of-rath-gets-2-past-mending-hands
 furnace-of-rath/preventing-first-mending-hands-stops-a-bolt-under-furnace-of-rath
 furnace-of-rath/two-furnaces-of-rath-multiply-lightning-bolts-damage-by-4
+fury/another-creature-entering-does-not-trigger-furys-evoke-sacrifice
+fury/cast-for-mana-can-choose-zero-targets
+fury/cast-for-mana-can-choose-zero-targets-0
+fury/cast-for-mana-can-choose-zero-targets-ways-0
+fury/divides-four-damage-among-two-creatures-and-a-planeswalker
+fury/evoked-exiles-a-red-card-deals-four-damage-and-is-sacrificed
 game-over
 game-over-jace
 game-over-library
@@ -1833,7 +1841,6 @@ snow-covered-island/a-snow-island-pays-for-a-blue-spell-0
 solitude/another-creature-entering-does-not-trigger-solitudes-evoke-sacrifice
 solitude/cast-for-mana-exiles-a-creature-and-its-controller-gains-life
 solitude/cast-for-mana-exiles-a-creature-and-its-controller-gains-life-0
-solitude/cast-for-mana-exiles-a-creature-and-its-controller-gains-life-ways-0
 solitude/evoked-exiles-a-white-card-and-is-sacrificed
 solitude/gives-life-to-the-exiled-creatures-controller
 soul-warden/and-blood-artist-see-a-token-enter-and-die

@@ -299,15 +299,15 @@ restore the old behavior.
   or use it opens "Choose One" with one face per option and a Cancel button.
   Kicker says "Choose options." and the other casting and payment choices shown
   here say "Click an option below to select it." The alternate casting face has
-  "Cast With" over "Kicker", "Dash", "Warp", "Impending" or "Evoke", with mana
-  symbols when the option has a mana cost. The ordinary cast and the two
-  distinct Adventure faces have no such caption. An artifact that can pay by
-  improvising or making mana opens the same chooser during payment. The left
-  option reads "Pay With" over "Improvise", and the right shows the mana the
-  artifact makes. A permanent with two or more non-mana activated abilities
-  shows them in their card's order on every click, with an unusable ability
-  dimmed and unpressable. A level 1 Class shows its two level abilities in
-  order. At level 2, clicking an eligible Class activates its remaining level
+  "Cast With" over "Kicker", "Dash", "Warp", "Impending", "Evoke" or "Alternate
+  Cost", with mana symbols when the option has a mana cost. The ordinary cast
+  and the two distinct Adventure faces have no such caption. An artifact that
+  can pay by improvising or making mana opens the same chooser during payment.
+  The left option reads "Pay With" over "Improvise", and the right shows the
+  mana the artifact makes. A permanent with two or more non-mana activated
+  abilities shows them in their card's order on every click, with an unusable
+  ability dimmed and unpressable. A level 1 Class shows its two level abilities
+  in order. At level 2, clicking an eligible Class activates its remaining level
   directly (by-lzl, by-9fb). Brazen Borrower, Bonecrusher Giant and Force of
   Will open it from hand, Wasteland on the battlefield. Liliana of the Veil at 3
   loyalty shows its +1 and −2 outlined and its −6 dimmed. Kicker and Warp show
@@ -321,11 +321,11 @@ restore the old behavior.
   42:44.2, 3sEoP_s4DQE 50:44.3, 3sEoP_s4DQE 46:50.2, MnhyzykajXw 35:43,
   2VW6ZzmS8U4 6:24.5, TbrYIs2juCw 1:10:20.5, FHDdnadkX70 10:59.0, mO8wiR8IHXU
   24:56.66, EyXrltZ1IBE 4:56.0, 6aai5sMxV1o 4:23.9, rjPyWNcNT_Y 17:27.15,
-  hLEgbzXzmhM 9:15.0, MnhyzykajXw 31:19.7, IHPV6yRaFlk 26:50.7, SswBO8aOOgc
-  22:20.7, FGsR_FGChOU 7:08.2, hLEgbzXzmhM 9:19.4, EyXrltZ1IBE 4:05.6,
-  TbrYIs2juCw 55:26.45, 3sEoP_s4DQE 26:32.3). The cards a `mode` prompt is about
-  are the one thing on screen twice: the duplicate audit allows them while it is
-  open.
+  3SEgIYXJgdQ 8:28.0, sybcO8S7x6A 3:44.67, EyXrltZ1IBE 15:38.5, hLEgbzXzmhM
+  9:15.0, MnhyzykajXw 31:19.7, IHPV6yRaFlk 26:50.7, SswBO8aOOgc 22:20.7,
+  FGsR_FGChOU 7:08.2, hLEgbzXzmhM 9:19.4, EyXrltZ1IBE 4:05.6, TbrYIs2juCw
+  55:26.45, 3sEoP_s4DQE 26:32.3). The cards a `mode` prompt is about are the one
+  thing on screen twice: the duplicate audit allows them while it is open.
 - **Choosing modes.** The caster chooses modes from copies of the spell, each
   showing one mode in printed order. Unavailable modes stay visible and dimmed.
   A chosen mode stays available when repeats are allowed, and the lower-left row
@@ -360,7 +360,7 @@ restore the old behavior.
   much is still to give, as a cost paid with permanents says what is left. Fire
   Covenant's damage: an arrow from the spell to each target, a count on each
   between an arrow up and an arrow down, Submit and Cancel (3sEoP_s4DQE 28:32.5,
-  bJQDi6NIrZA 21:42.5).
+  bJQDi6NIrZA 21:42.5, rjPyWNcNT_Y 17:40.0).
 - **Equipment.** Equipment rises from its row when it first attaches, slides
   between hosts when it is moved, and settles upright behind the left edge of
   the creature from either seat. When the creature leaves, the Equipment slides

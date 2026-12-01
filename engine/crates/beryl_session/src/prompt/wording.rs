@@ -245,9 +245,17 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
         // `IEXcjBn3BXk 38:17.5`). The title is composed from that last. Up to one target is
         // declined by submitting none. Arena takes a variable number of targets with the
         // targets themselves ("Target any number of creatures.", `3sEoP_s4DQE 28:30.0`,
-        // `TbrYIs2juCw 26:58.5`), and so does the prompt: the count the rules announce first
+        // `TbrYIs2juCw 26:58.5`; "Target any number of creatures and/or planeswalkers.",
+        // `rjPyWNcNT_Y 17:37.5`), and so does the prompt: the count the rules announce first
         // (CR 601.2c) is the number picked, never a question of its own.
-        Purpose::Target => picks("Choose a target."),
+        Purpose::Target => picks_named(
+            if most > 1 {
+                Some("Target {what}.")
+            } else {
+                None
+            },
+            "Choose a target.",
+        ),
         // Decline keeps the target. Submit 0 appears until a new target is selected
         // (`3SEgIYXJgdQ 44:52.0`, `tovCPHl-gOM 15:37.0`).
         Purpose::Retarget => Wording {
@@ -386,12 +394,12 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
         ),
         // From a graveyard, "Exile three other cards." (`XYkigNjhINU 29:38.0`,
         // `krskVfn2v5Q 19:52.5`). From a hand Arena names the card's color, "Exile a blue
-        // card." (`TbrYIs2juCw 32:00.5`, `3sEoP_s4DQE 58:07.5`): composed without it.
-        Purpose::ExileCost => picks(match (zone, most) {
-            (_, 0 | 1) => "Exile a card.",
-            (Some(Zone::Graveyard), _) => "Exile {most:words} other cards.",
-            _ => "Exile {most:words} cards.",
-        }),
+        // card." (`TbrYIs2juCw 32:00.5`, `3sEoP_s4DQE 58:07.5`, `rjPyWNcNT_Y 17:28.5`).
+        Purpose::ExileCost => match (zone, most) {
+            (_, 0 | 1) => picks_named(Some("Exile {what}."), "Exile a card."),
+            (Some(Zone::Graveyard), _) => picks("Exile {most:words} other cards."),
+            _ => picks("Exile {most:words} cards."),
+        },
         // "Assign Damage", over "Drag creatures to pre-assign damage." (`WCknTZNbraE 1:25:28.5`,
         // `krskVfn2v5Q 20:20.5`).
         Purpose::CombatDamage => Wording {
@@ -400,8 +408,11 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
             ..arranges("Assign Damage")
         },
         // "Order Triggers", over "Drag triggers to choose resolution order"
-        // (`UrGalw_f35w 56:30.5`, `iRr-GeSF0lI 1:01:01.0`).
-        Purpose::TriggerOrder => arranges("Order Triggers"),
+        // (`UrGalw_f35w 56:30.5`, `iRr-GeSF0lI 1:01:01.0`, `rjPyWNcNT_Y 17:34.0`).
+        Purpose::TriggerOrder => Wording {
+            subtitle: "Drag triggers to choose resolution order",
+            ..arranges("Order Triggers")
+        },
         // The library sorting screens (`IHPV6yRaFlk 19:58.0`, `3SEgIYXJgdQ 7:04.5`).
         Purpose::Scry => arranges("Scry"),
         // Undercity Sewers (3SEgIYXJgdQ 7:04.7) and Raucous Theater (2VW6ZzmS8U4 12:46).
@@ -557,10 +568,12 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
         // Not seen in Arena: composed on "Choose Color".
         Purpose::ReplaceWord => picks("Choose Word to Replace"),
         Purpose::NewWord => picks("Choose New Word"),
-        // Composed from "Distribute damage among any number of target creatures."
-        // (`3sEoP_s4DQE 28:32.5`, `bJQDi6NIrZA 21:42.5`), whose button is "Submit" alone.
+        // "Distribute damage among any number of target creatures." (`3sEoP_s4DQE 28:32.5`,
+        // `bJQDi6NIrZA 21:42.5`) and "...and/or planeswalkers." (`rjPyWNcNT_Y 17:40.0`),
+        // whose button is "Submit" alone.
         Purpose::DivideDamage => Wording {
-            title: "Distribute damage.",
+            title: "Distribute damage among {what}.",
+            unnamed: "Distribute damage.",
             confirm: "Submit",
             ..NONE
         },
