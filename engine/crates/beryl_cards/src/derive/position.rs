@@ -295,6 +295,12 @@ pub(super) fn start(def: &'static CardDef, place: Place, witness: Option<&Witnes
         Place::Exile => {}
     }
     let before = battlefield.len();
+    if !matches!(place, Place::Mana(..)) {
+        battlefield.extend(std::iter::repeat_n(
+            Permanent::new(names::STRIP_MINE),
+            colorless_symbols(def, place),
+        ));
+    }
     if matches!(place, Place::Hand | Place::Graveyard | Place::Exile) {
         partners::add_return_costs(def, &mut battlefield);
     }
@@ -526,6 +532,38 @@ fn red_and_green(def: &'static CardDef, place: Place) -> Vec<&'static str> {
     let mut lands = vec![names::MOUNTAIN; usize::from(most(ManaColor::Red))];
     lands.extend(vec![names::FOREST; usize::from(most(ManaColor::Green))]);
     without(&lands, def.name)
+}
+
+/// How many one-mana colorless sources can be needed in one payment. An additional
+/// cost can be paid alongside the printed or an alternative cost.
+fn colorless_symbols(def: &CardDef, place: Place) -> usize {
+    let symbols =
+        |cost: beryl_card::ManaCost| usize::from(cost.symbols[ManaColor::Colorless.index()]);
+    let casting = def.faces.iter().map(|face| {
+        let mut base = symbols(face.cost);
+        let mut additional = 0;
+        for &option in face.casting {
+            if option.is_alternative() {
+                base = base.max(symbols(option.cost()));
+            } else {
+                additional += symbols(option.cost());
+            }
+        }
+        base + additional
+    });
+    let (face, zone) = match place {
+        Place::Hand => (FaceIx::FRONT, Zone::Hand),
+        Place::Battlefield(face) | Place::Mana(face, _) => (face, Zone::Battlefield),
+        Place::Graveyard => (FaceIx::FRONT, Zone::Graveyard),
+        Place::Exile => (FaceIx::FRONT, Zone::Exile),
+    };
+    let activations = def
+        .face(face)
+        .abilities
+        .iter()
+        .filter(|ability| ability.zones().contains(zone))
+        .map(|ability| symbols(ability.cost().mana));
+    casting.chain(activations).max().unwrap_or_default()
 }
 
 /// What a scenario does before its opening: for a card on the battlefield with an ability

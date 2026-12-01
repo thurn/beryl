@@ -3,7 +3,7 @@
 use beryl_card::words::Words;
 use beryl_card::{
     Ability, AbilityKind, BasicLandTypes, Behavior, Condition, Cost, Designation, Face, Filter,
-    ManaColor, ManaSet, Subject, Timing, Trigger, TriggerEvent, TurnStep,
+    ManaColor, ManaSet, Subject, Timing, Trigger, TriggerEvent, TurnStep, ZoneSet,
 };
 use beryl_kernel::listener::listens_to;
 use beryl_kernel::table::{is_sacrificed, is_simple};
@@ -46,7 +46,7 @@ pub(super) fn ability_neighbours(
         }
         AbilityKind::Triggered => {
             let trigger = ability.trigger().expect("triggered ability");
-            for (field, kind, name, trigger) in triggers(trigger) {
+            for (field, kind, name, trigger) in triggers(trigger, ability) {
                 if listens_to(&trigger, ability.zones()).is_ok() {
                     add(field, kind, name, ability.with_trigger(leak(trigger)));
                 }
@@ -217,7 +217,25 @@ fn products(ability: &Ability, siblings: &[Ability], face: Option<&Face>) -> Nei
     out
 }
 
-fn triggers(trigger: &Trigger) -> Vec<(&'static str, Kind, String, Trigger)> {
+fn trigger_subject(trigger: &Trigger, ability: &Ability) -> Subject {
+    match trigger.subject {
+        // A stack-only cast trigger with a paid-cost condition gets its source's
+        // costs only when that source is the spell being cast. Matching any spell
+        // would give the same result, so make the mutation exclude the source.
+        Subject::This
+            if trigger.event.is_cast()
+                && ability.zones() == ZoneSet::STACK
+                && matches!(ability.condition(), Some(Condition::Paid(_))) =>
+        {
+            Subject::Another(Filter::Any)
+        }
+        Subject::This => Subject::A(Filter::Any),
+        Subject::A(_) | Subject::AttachedTo => Subject::This,
+        Subject::Another(filter) => Subject::A(filter),
+    }
+}
+
+fn triggers(trigger: &Trigger, ability: &Ability) -> Vec<(&'static str, Kind, String, Trigger)> {
     use TriggerEvent as Event;
     // Choose an event with the same kind of subject, and prefer adjacent timing for
     // step triggers. The engine matcher rejects combinations it would never read.
@@ -267,11 +285,7 @@ fn triggers(trigger: &Trigger) -> Vec<(&'static str, Kind, String, Trigger)> {
         // names it, whose neighbours negate it.
         Event::Reflexive => return Vec::new(),
     };
-    let subject = match trigger.subject {
-        Subject::This => Subject::A(Filter::Any),
-        Subject::A(_) | Subject::AttachedTo => Subject::This,
-        Subject::Another(filter) => Subject::A(filter),
-    };
+    let subject = trigger_subject(trigger, ability);
     let mut out = vec![
         (
             "trigger event",
