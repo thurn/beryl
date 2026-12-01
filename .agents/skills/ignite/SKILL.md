@@ -69,7 +69,10 @@ start, because the person may not be there later.
 
 - **One epic** holds the summary, a link to the plan, the decisions,
   whole-plan acceptance and a short code map (modules, entry points, test
-  commands). No ticket's text states a number of workers. The epic does not
+  commands). Its design goes in the Design field as tagged sections: a
+  level-two heading `## <id>. <title>` opens a section, and `## common. <title>`
+  holds the rules every child follows. The format is under "Show a child the
+  relevant parts of an epic" in `docs/ignite.md`. No ticket's text states a number of workers. The epic does not
   close by itself: when its other tickets are done, the hub files a ticket that
   measures the acceptance, so write it as something a session can measure.
 - **Milestones** are child epics when the plan has phases, each depending on the
@@ -77,10 +80,18 @@ start, because the person may not be there later.
   and one planning ticket for each later milestone.
 - **A contract ticket comes first** when several tickets build on shared types.
   It lands the types and stubs the others fill in.
-- **Each ticket is one session's work.** Its body is a context packet: the plan
-  excerpt, the files and functions to change, the helpers to reuse, the tests to
-  extend and how to run them, and what need not be read. Size tickets by code,
-  not by topic.
+- **Each ticket is one session's work.** Its context packet is the
+  `design:<id>` labels for the sections it builds against, and a body that holds
+  only what is particular to the ticket: the files and functions to change, the
+  helpers to reuse, the tests to extend and how to run them, and what need not
+  be read. Size tickets by code, not by topic.
+- **Three rules for `design:` labels.** A label resolves against the ticket's
+  immediate parent only, so each child epic needs its own Design field and its
+  own `common` section. A ticket with no `design:` label is shown no excerpt, not
+  even `common`, so every work ticket gets at least one label, and
+  `design:common` is valid. Ids are letters, digits, hyphens and underscores,
+  are case-sensitive, and must be unique within one Design field; a missing or
+  repeated id is reported to the worker instead of shown.
 - **A dependency only where a ticket needs another's result**, placed on the
   ticket that needs it, never on its epic. A reported-only ticket (a benchmark,
   a measurement) gets no dependents. Two tickets that would rewrite the same
@@ -163,13 +174,14 @@ record why.
    ```json
    {"ops": [
      {"op": "create", "fields": {"title": "Replay import", "type": "epic",
-       "allocation": 0, "body": "...", "acceptance": "..."}},
+       "allocation": 0, "body": "...", "acceptance": "...",
+       "design": "## common. Rules\n...\n\n## types. Replay types\n..."}},
      {"op": "create", "parent": "$0", "fields": {"title": "Replay types",
        "body": "...", "acceptance": "...", "estimate_minutes": 45,
-       "labels": ["tier:high"]}},
+       "labels": ["tier:high", "design:types"]}},
      {"op": "create", "parent": "$0", "deps": [{"on": "$1"}],
        "fields": {"title": "Read replays", "estimate_minutes": 90,
-       "labels": ["tier:light"]}}
+       "labels": ["tier:light", "design:common"]}}
    ]}
    ```
 
