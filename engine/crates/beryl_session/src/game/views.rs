@@ -116,7 +116,14 @@ impl Game {
     /// view, still noting what hurt each player ([`Game::note_hurt`]): a game replayed to its
     /// end names the culprit of its loss as live play did.
     pub(super) fn skip_events(&mut self) {
-        let events = self.fresh_events();
+        let mut events = self.fresh_events();
+        let paused: Vec<Tagged<Large>> = on_board!(&mut self.board, b => {
+            paused_events(&b.state, &self.table, &mut b.scratch)
+                .iter()
+                .map(Relayout::relayout)
+                .collect()
+        });
+        events.extend(paused);
         self.pending_revealed.clear();
         self.note_hurt(&events);
         self.note_exiled(&events);
