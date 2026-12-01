@@ -5,7 +5,7 @@ use std::ptr;
 
 use super::{draws, draws_to_read};
 use crate::protocol::{
-    CardType, Counter, PaidCost, Side, StackItem, Step as TurnStep, Why, ZoneName,
+    CardType, Counter, Facing, PaidCost, Side, StackItem, Step as TurnStep, Why, ZoneName,
 };
 use crate::script::{
     Act, AffectTone, Arrow, Fact, Mark, Notice, Span, Stream, Subject, Table, Tally,
@@ -155,6 +155,13 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
                 Some("opponent graveyard to hand")
             }
             (ZoneName::Exile, ZoneName::Battlefield) => Some("exile to battlefield"),
+            (ZoneName::Hand, ZoneName::Exile)
+                if object.owner == Side::Opponent
+                    && object.name.is_some()
+                    && object.facing == Facing::Up =>
+            {
+                Some("opponent exile from hand")
+            }
             (ZoneName::Library, ZoneName::Graveyard) if *why == Why::Mill => Some("mill"),
             (ZoneName::Hand, ZoneName::Graveyard) => {
                 // In a shared-deck game, a card in the shared graveyard carries a fixed side

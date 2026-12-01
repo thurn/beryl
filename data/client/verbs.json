@@ -270,6 +270,22 @@
             { "time": 0.85518, "value": 1.0, "in_slope": 0.0, "out_slope": 0.0 },
             { "time": 1.0, "value": 1.0, "in_slope": 0.0, "out_slope": 0.0 }
           ]
+        },
+        "show_far": {
+          "from_rel_scale": 1.0,
+          "node": {
+            "ndc": [0.0, 0.44],
+            "depth_share": 0.55,
+            "max_depth": 850,
+            "rel_scale": 2.2,
+            "rotation": [0.0, 0.0, 0.0, 1.0]
+          },
+          "ease": [
+            { "time": 0.0, "value": 0.0, "in_slope": 0.0, "out_slope": 0.0 },
+            { "time": 0.35, "value": 0.48, "in_slope": 0.15, "out_slope": 0.15 },
+            { "time": 0.65, "value": 0.52, "in_slope": 0.15, "out_slope": 0.15 },
+            { "time": 1.0, "value": 1.0, "in_slope": 0.0, "out_slope": 0.0 }
+          ]
         }
       }
     },

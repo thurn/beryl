@@ -74,6 +74,7 @@ pub struct FlightSplines {
     pub fetch_near: StraightSpline,
     pub fetch_far: ApexSpline3,
     pub return_drift: StraightSpline,
+    pub show_far: ApexSpline4,
 }
 
 /// A two-node straight spline driven by a three-keyframe Hermite curve and endpoint depth weight.

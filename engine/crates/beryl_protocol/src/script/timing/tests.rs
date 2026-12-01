@@ -309,6 +309,12 @@ fn each_case_of_the_data_is_found_on_one_act() {
             vec![],
         ),
         (
+            "opponent exile from hand",
+            fly(ZoneName::Hand, Why::Exile, card(1, ZoneName::Exile, them)),
+            &table,
+            vec![],
+        ),
+        (
             "permanent resolves",
             fly(
                 ZoneName::Stack,

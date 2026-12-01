@@ -2604,6 +2604,12 @@
           "stagger": null,
           "curve": "ease-in-out"
         },
+        "opponent exile from hand": {
+          "duration": 833,
+          "delay": null,
+          "stagger": null,
+          "curve": "ease-out"
+        },
         "discard": {
           "duration": 165,
           "delay": null,

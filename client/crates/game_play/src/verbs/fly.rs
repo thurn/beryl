@@ -1,7 +1,7 @@
 //! `fly` carries cards between resting poses, flipping them when their face changes.
 //! The draw and zone-transfer splines are tuned in `data/client/verbs.json`.
 
-use beryl_protocol::protocol::{Keyword, Side, Why, ZoneName};
+use beryl_protocol::protocol::{Facing, Keyword, Side, Why, ZoneName};
 use beryl_protocol::script::Act;
 use glam::{Quat, Vec2, Vec3};
 use std::f32::consts::PI;
@@ -9,7 +9,9 @@ use std::f32::consts::PI;
 use super::{StepIn, StepOut};
 use game_table::table::Camera;
 use kit_base::data::profiles::HeldDraw;
-use kit_base::data::verbs::{ApexNode, Bowing, Fly, RelativeNode, StraightSpline, Turn};
+use kit_base::data::verbs::{
+    ApexNode, ApexSpline3, Bowing, Fly, RelativeNode, StraightSpline, Turn,
+};
 use kit_base::pose::{
     Bow, HermiteCurve, MAX_SPLINE_INTERIOR, Pose, Segment, Shape, Spline, SplineNode,
 };
@@ -53,6 +55,9 @@ enum Path {
     /// a graveyard to the opponent's hand: three-node showcase spline.
     FetchFar,
     ExileTransfer,
+    /// A face-up card exiled from the opponent's hand: shown face up above their hand before
+    /// moving small into their exile pile.
+    ExileFromHandOpponent,
 }
 
 /// Draws and unknown cards put into hand by an effect share the draw path.
@@ -106,6 +111,11 @@ fn path_of(act: &Act, case: Option<&str>, fly: &Fly) -> Path {
         }
         (ZoneName::Library, ZoneName::Battlefield) => Path::FetchFar,
         (ZoneName::Graveyard, ZoneName::Hand) if !mine && object.name.is_some() => Path::FetchFar,
+        (ZoneName::Hand, ZoneName::Exile)
+            if !mine && object.name.is_some() && object.facing == Facing::Up =>
+        {
+            Path::ExileFromHandOpponent
+        }
         // The opponent's hand lies at the top of the frame. A discard drops from the
         // hand to the graveyard, so it should not rise farther above the table first.
         (ZoneName::Hand, ZoneName::Graveyard)
@@ -447,6 +457,7 @@ fn apex_spline(
     from_rel_scale: f32,
     node: &ApexNode,
     curve: HermiteCurve,
+    remove_half_turn: bool,
 ) -> Shape {
     let camera = step.places.camera();
     let camera_back = camera.axes()[2];
@@ -456,6 +467,8 @@ fn apex_spline(
     let to_seen = to.scale / to_depth;
     let flips = turns(from, to) && from.turn > 0.5 && to.turn < 0.5;
     let stays_face_down = !flips && from.turn > 0.5;
+    let start_half_turn =
+        remove_half_turn && flips && (from.rotation * Vec3::Y).dot(to.rotation * Vec3::Y) < 0.0;
 
     let depth = (from_depth + (to_depth - from_depth) * node.depth_share).min(node.max_depth);
     let linear_seen = f32::midpoint(from_seen, to_seen);
@@ -486,7 +499,7 @@ fn apex_spline(
             1.0 / from_rel_scale,
             &to,
             curve,
-            (flips, false),
+            (flips, start_half_turn),
             (camera.eye, camera_back),
         )
     };
@@ -605,6 +618,9 @@ pub fn play(step: &StepIn<'_>, out: &mut StepOut<'_>) {
     let path = path_of(step.act, step.timing.case.as_deref(), fly);
     let paths = &fly.paths;
     let straight = |spec| separate::straight_spline(step, subject, between, spec);
+    let apex = |s, n: &ApexNode, c, h| Some(apex_spline(step, (from, to), s, n, c, h));
+    let apex3 = |p: &ApexSpline3| apex(p.from_rel_scale, &p.node, p.curve(), false);
+    let rel = |s, n: &[RelativeNode], c, f| Some(relative_spline(step, (from, to), s, n, c, f));
     let spline = match path {
         Path::DrawLocal => Some(separate::local_draw(step, subject, between, |offset| {
             local_draw_spline(step, (from, to), offset)
@@ -612,52 +628,29 @@ pub fn play(step: &StepIn<'_>, out: &mut StepOut<'_>) {
         Path::DrawOpponent => Some(opponent_draw_spline(step, (from, to))),
         Path::Mill => Some(mill::path(step, from, to)),
         Path::PlayLandLocal => Some(straight(&paths.place_near)),
-        Path::PlayLandOpponent => Some(apex_spline(
-            step,
-            (from, to),
-            paths.place_far.from_rel_scale,
-            &paths.place_far.node,
-            paths.place_far.curve(),
-        )),
-        Path::CastLocal => Some(relative_spline(
-            step,
-            (from, to),
-            paths.send_near.from_rel_scale,
-            std::slice::from_ref(&paths.send_near.node),
-            paths.send_near.curve(),
-            false,
-        )),
-        Path::CastOpponent => Some(relative_spline(
-            step,
-            (from, to),
-            paths.send_far.from_rel_scale,
-            &paths.send_far.nodes,
-            paths.send_far.curve(),
-            true,
-        )),
-        Path::EnterFromStack { flying } => {
-            let spec = if flying {
-                &paths.settle_gliding
-            } else {
-                &paths.settle_default
-            };
-            Some(apex_spline(
-                step,
-                (from, to),
-                spec.from_rel_scale,
-                &spec.node,
-                spec.curve(),
-            ))
+        Path::PlayLandOpponent => {
+            let p = &paths.place_far;
+            apex(p.from_rel_scale, &p.node, p.curve(), false)
         }
+        Path::CastLocal => {
+            let p = &paths.send_near;
+            rel(p.from_rel_scale, &[p.node], p.curve(), false)
+        }
+        Path::CastOpponent => {
+            let p = &paths.send_far;
+            rel(p.from_rel_scale, &p.nodes, p.curve(), true)
+        }
+        Path::EnterFromStack { flying: true } => apex3(&paths.settle_gliding),
+        Path::EnterFromStack { flying: false } => apex3(&paths.settle_default),
         Path::LibraryToBattlefieldLocal => Some(straight(&paths.fetch_near)),
-        Path::FetchFar => Some(apex_spline(
-            step,
-            (from, to),
-            paths.fetch_far.from_rel_scale,
-            &paths.fetch_far.node,
-            paths.fetch_far.curve(),
-        )),
+        Path::FetchFar => apex3(&paths.fetch_far),
         Path::ExileTransfer => Some(straight(&paths.return_drift)),
+        Path::ExileFromHandOpponent => {
+            let p = &paths.show_far;
+            let mut node = p.node;
+            node.ndc.x = step.places.camera().project(from.position).x;
+            apex(p.from_rel_scale, &node, p.curve(), true)
+        }
         Path::Straight { .. } | Path::Bowed { .. } => None,
     };
     let turning = turning_of(step, (from, to));

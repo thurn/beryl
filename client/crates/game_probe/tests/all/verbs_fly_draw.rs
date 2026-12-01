@@ -469,6 +469,9 @@ fn play_land_cast_and_enter_play_splines_play_cleanly_and_retarget() {
         .card(ZoneName::Library, Side::Opponent, "Plains")
         .slot;
     let my_exiled = builder.card(ZoneName::Exile, Side::You, "Plains").slot;
+    let opp_exiled = builder
+        .card(ZoneName::Hand, Side::Opponent, "Mountain")
+        .slot;
     builder.script(ScriptBuilder::reset().build());
     let before = builder.update();
 
@@ -494,6 +497,7 @@ fn play_land_cast_and_enter_play_splines_play_cleanly_and_retarget() {
             ZoneName::Battlefield,
         ),
         ("exile to battlefield", my_exiled, ZoneName::Battlefield),
+        ("opponent exile from hand", opp_exiled, ZoneName::Exile),
     ];
 
     for (label, slot, dst) in scenarios {
