@@ -3,8 +3,6 @@
 //!
 //! Implements: none. Checks the layers' table of grants against a reference calculation.
 
-use std::collections::HashMap;
-
 use beryl_card::{Lends, LentFrom, Words, Zone};
 
 use crate::card::{AbilityKind, Modification, ObjectAbility, Objects};
@@ -32,18 +30,16 @@ pub(super) fn check_grants<L: Layout>(s: &State<L>, t: &GameTable) -> Result<(),
         return Ok(());
     }
     for &slot in s.battlefield() {
-        let Some((expected, mut expected_lent)) = reference_grants(s, t, slot) else {
+        let Some((mut expected, mut expected_lent)) = reference_grants(s, t, slot) else {
             continue;
         };
-        let mut found = GrantCounts::new();
+        let mut found = Vec::new();
         let mut found_lent: Vec<(usize, u8, usize)> = Vec::new();
         for (ability, _) in s.abilities(t, slot) {
             match ability {
                 ObjectAbility::Granted(k) => {
                     if let Some(g) = s.granted_ability(slot, k) {
-                        *found
-                            .entry((g, s.ability_words(slot, ability)))
-                            .or_default() += 1;
+                        found.push((g, s.ability_words(slot, ability)));
                     }
                 }
                 ObjectAbility::Lent(..) => {
@@ -54,8 +50,17 @@ pub(super) fn check_grants<L: Layout>(s: &State<L>, t: &GameTable) -> Result<(),
                 ObjectAbility::Own(_) | ObjectAbility::Merged(..) => {}
             }
         }
+        let grants_match = found.len() == expected.len()
+            && found.iter().all(|grant| {
+                if let Some(index) = expected.iter().position(|candidate| candidate == grant) {
+                    expected.swap_remove(index);
+                    true
+                } else {
+                    false
+                }
+            });
         check(
-            found == expected,
+            grants_match,
             "granted abilities or their wording differ from the effects that grant them",
             Some(At::Slot(slot.index())),
         )?;
@@ -74,7 +79,7 @@ pub(super) fn check_grants<L: Layout>(s: &State<L>, t: &GameTable) -> Result<(),
 type LentKey = (usize, u8, usize);
 
 /// Identical grants can have different text when their sources have different wording.
-type GrantCounts<L> = HashMap<(GrantRef<L>, Words), usize>;
+type Grants<L> = Vec<(GrantRef<L>, Words)>;
 
 /// The abilities granted and lent to the permanent in `slot`, in no order: those the exceptions
 /// of a copy effect give it, those of each static ability of a permanent on the battlefield that
@@ -86,11 +91,11 @@ fn reference_grants<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     slot: L::Slot,
-) -> Option<(GrantCounts<L>, Vec<LentKey>)> {
-    let mut grants = GrantCounts::new();
+) -> Option<(Grants<L>, Vec<LentKey>)> {
+    let mut grants = Grants::new();
     if s.object(slot).flags().has(Flag::Copy) {
         for grant in s.copy_grants(t, slot) {
-            *grants.entry((grant, s.words_of(slot))).or_default() += 1;
+            grants.push((grant, s.words_of(slot)));
         }
     }
     let mut lent: Vec<LentKey> = Vec::new();
@@ -149,7 +154,7 @@ fn reference_grants<L: Layout>(
             if affects {
                 for &m in spec.modifications {
                     if let Modification::Grant(grant) = m {
-                        *grants.entry((GrantRef { card, grant }, words)).or_default() += 1;
+                        grants.push((GrantRef { card, grant }, words));
                     } else if let Modification::Lend(spec) = m {
                         collect_lent(s, t, from, you, &words, spec, &mut lent)?;
                     }
@@ -170,7 +175,7 @@ fn reference_grants<L: Layout>(
                 card: e.source,
                 grant,
             };
-            *grants.entry((grant, words)).or_default() += 1;
+            grants.push((grant, words));
         }
     }
     Some((grants, lent))
