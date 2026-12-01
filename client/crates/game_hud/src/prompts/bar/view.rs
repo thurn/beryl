@@ -79,7 +79,6 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
     let payment_heading = (!asks.is_empty() && matches!(prompt.body, ShapeBody::Pay { .. }))
         .then(|| super::heading::payment(prompt, &asks, input))
         .flatten();
-    // A discard title shares the button's width so the dock stays beside the hand.
     let fitted_dock = question || prompt.is(Purpose::Discard);
     let title = (!asks.is_empty() && payment_heading.is_none()).then(|| {
         if fitted_dock {
@@ -95,20 +94,21 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
         .then(|| subtitle(prompt, type_style::BODY.size))
         .flatten();
     let buttons: Vec<&PromptButton> = bar_buttons(prompt).collect();
+    // Retargeting puts Decline above Submit (`3SEgIYXJgdQ 44:57.5`).
     let forward = buttons
         .iter()
         .copied()
-        .find(|button_view| button_view.primary);
+        .find(|button_view| button_view.primary && !prompt.is(Purpose::Retarget));
     let pass_on = (buttons.iter().copied()).find(|button_view| button_view.id == ButtonId::PassOn);
     let same = |a: Option<&PromptButton>, b: &PromptButton| a.is_some_and(|a| a.id == b.id);
-    // The first of the other buttons stands at the foot and the rest stack over it, as the
-    // web's `.dock-buttons` lays them out in a reversed column.
+    // The other buttons stack bottom first, as in the web's reversed `.dock-buttons` column.
     let others: Vec<Element> = (buttons.iter().copied())
         .filter(|button_view| !same(forward, button_view) && !same(pass_on, button_view))
         .rev()
         .map(|button_view| {
+            let widget = if button_view.primary { primary } else { button };
             dock_sized(
-                button(&button_view.label)
+                widget(&button_view.label)
                     .enabled(button_view.enabled)
                     .on_press(Message::Button(button_view.id)),
             )

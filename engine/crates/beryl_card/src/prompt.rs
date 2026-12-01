@@ -393,6 +393,8 @@ purposes! {
     MayDraw = "may-draw" => YesNo,
     /// Permanents a resolving effect has their controller choose to sacrifice (see CR 701.21a).
     Sacrifice = "sacrifice" => Pick,
+    /// A copy's target may be changed or kept (see CR 707.10c). The first option keeps it.
+    Retarget = "retarget" => Pick,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

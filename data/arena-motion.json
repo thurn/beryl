@@ -906,11 +906,29 @@
     },
     {
       "verb": "appear",
-      "path": "None: whole at its place within a frame, then a glow of a quarter second or more.",
+      "path": "Tokens and hands appear at rest. Spell copies grow into place over the stack.",
       "gaps": [
         "A card a look puts in the graveyard (surveil, iRr-GeSF0lI 21:23.0) flies there: it is a fly, not an appear."
       ],
       "instances": [
+        {
+          "case": "spell copy",
+          "recording": "3SEgIYXJgdQ",
+          "time": "44:51.3",
+          "span": 0.7,
+          "crop": null,
+          "method": "filmstrip",
+          "why": "The trigger and the original spell move behind the copy as it grows.",
+          "command": "just video film 3SEgIYXJgdQ 44:51.3 --span 0.7 --fps 30 --cols 6 --width 480",
+          "since": "The copy first shows over the trigger at 44:51.37.",
+          "duration_ms": 300,
+          "delay_ms": null,
+          "stagger_ms": null,
+          "peak": null,
+          "path": "The copy starts at about three tenths of its resting width and grows over the stack's front card.",
+          "curve": "ease-out",
+          "note": "The blue edges are visible as the card reaches full size at 44:51.67. G-0349Izc0U 10:59.15–10:59.68 shows the same growth from the opposite seat."
+        },
         {
           "case": "token",
           "recording": "SswBO8aOOgc",
@@ -1047,7 +1065,7 @@
       ],
       "summary": {
         "duration_ms": {
-          "median": 66,
+          "median": 100,
           "min": 17,
           "max": 450
         },
@@ -1065,6 +1083,18 @@
         "start": null,
         "curve": "none",
         "cases": {
+          "spell copy": {
+            "duration_ms": {
+              "median": 300,
+              "min": 300,
+              "max": 300
+            },
+            "delay_ms": null,
+            "stagger_ms": null,
+            "peak": null,
+            "start": null,
+            "curve": "ease-out"
+          },
           "token": {
             "duration_ms": {
               "median": 33,

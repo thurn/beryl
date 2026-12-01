@@ -85,6 +85,8 @@ pub(crate) enum Condition {
     Resolving(String),
     /// The top of the stack is a spell of this name or an ability of a card of this name.
     OnStack(String),
+    /// The number of spells and abilities on the stack, including the one resolving.
+    StackItems(usize),
     /// The open decision is asked by the casting of a spell of this name: its X, a target or
     /// its payment.
     Casting(String),
@@ -304,6 +306,9 @@ impl Condition {
 
     /// Conditions written as a number followed by what the fixture counts.
     fn parse_quantity(text: &str) -> Option<Result<Condition, String>> {
+        if let Some(n) = text.strip_suffix(" stack items") {
+            return Some(number(text, n).map(Condition::StackItems));
+        }
         if let Some(n) = text.strip_suffix(" kinds of mana floating") {
             return Some(number(text, n).map(Condition::ManaFloating));
         }
@@ -420,6 +425,7 @@ impl Condition {
             Condition::XOnStack => x_on_stack(view),
             Condition::Crowded(n) => crowded(view, *n),
             Condition::SpellOnStack => matches!(view.stack.last(), Some(StackItem::Spell { .. })),
+            Condition::StackItems(n) => view.stack_with_resolving().count() == *n,
             Condition::Emblems => emblems_a_side(view),
             // The conditions specs add.
             _ => self.holds_for_spec(view),

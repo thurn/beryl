@@ -1,10 +1,6 @@
-//! The numbers a `count` step changes that are not on a card: each player's life total and
-//! unspent mana and counters (docs/beryl-3d.md, "Effects" and "Floats").
-//!
-//! - The verb writes `Tally::Life`, `Tally::Pool` and `Tally::PlayerCounters` as a `CountChange` at
-//!   the start of the step, and the show applies the change to its `Counts` when the script's clock reaches it.
-//!   As a script ends, `Counts` takes the numbers of the view it leads to. So a total changes as
-//!   its step begins, not when the view that holds it arrives.
+//! The totals that playback updates and the HUD displays: life, mana, player
+//! counters and the number of items on the stack.
+
 use std::rc::Rc;
 
 use beryl_protocol::protocol::{ManaPool, NamedCounter, PlayerView, Side};
@@ -12,9 +8,10 @@ use beryl_protocol::protocol::{ManaPool, NamedCounter, PlayerView, Side};
 /// A number a `count` step sets.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Count {
-    Life(i32),
-    Pool(ManaPool),
-    Counters(CounterRow),
+    Life(Side, i32),
+    Pool(Side, ManaPool),
+    Counters(Side, CounterRow),
+    Stack(usize),
 }
 
 /// Counters prepared during script compilation or update handling. Sharing the row lets a
@@ -26,10 +23,9 @@ pub fn counter_row(counters: &[NamedCounter<i64>]) -> CounterRow {
     (!counters.is_empty()).then(|| Rc::from(counters))
 }
 
-/// One player's number set at `at`: on the script's clock as a verb writes it.
+/// A number set at `at` on the script's clock.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CountChange {
-    pub player: Side,
     pub count: Count,
     pub at: u64,
     /// The number of the step that wrote it.
@@ -46,11 +42,12 @@ pub struct PlayerCounts {
     pub change: i32,
 }
 
-/// Both players' numbers as the table shows them, the viewer's first; none before the first
-/// script has ended.
+/// HUD counts at the current playback time.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Counts {
     players: Option<[PlayerCounts; 2]>,
+    /// Includes the ability or spell waiting for a decision during resolution.
+    pub stack: usize,
 }
 
 impl Counts {
@@ -64,6 +61,7 @@ impl Counts {
     #[must_use]
     pub fn from_view(view: &PlayerView) -> Self {
         Self {
+            stack: view.stack_with_resolving().count(),
             players: Some(
                 [&view.players.you, &view.players.opponent].map(|player| PlayerCounts {
                     life: player.life,
@@ -89,17 +87,17 @@ impl Counts {
 
     /// Applies one change a `count` step wrote.
     pub fn apply(&mut self, change: &CountChange) {
-        let Some(players) = &mut self.players else {
-            return;
-        };
-        let counts = &mut players[index(change.player)];
-        match &change.count {
-            Count::Life(life) => {
-                counts.change = *life - counts.life;
-                counts.life = *life;
+        if let Some(players) = &mut self.players {
+            match &change.count {
+                Count::Life(side, life) => {
+                    let player = &mut players[index(*side)];
+                    player.change = *life - player.life;
+                    player.life = *life;
+                }
+                Count::Pool(side, mana) => players[index(*side)].pool = *mana,
+                Count::Counters(side, row) => players[index(*side)].counters.clone_from(row),
+                Count::Stack(depth) => self.stack = *depth,
             }
-            Count::Pool(mana) => counts.pool = *mana,
-            Count::Counters(row) => counts.counters.clone_from(row),
         }
     }
 }

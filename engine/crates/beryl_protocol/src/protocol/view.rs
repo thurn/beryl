@@ -102,6 +102,24 @@ impl PlayerView {
         self.stack.iter().chain(resolving)
     }
 
+    /// Cards in a player's or the shared library or graveyard, in pile order.
+    pub fn ordered_pile(&self, side: Option<Side>, zone: ZoneName) -> &[ObjectId] {
+        let player = match side {
+            Some(Side::You) => Some(&self.players.you),
+            Some(Side::Opponent) => Some(&self.players.opponent),
+            None => None,
+        };
+        match (player, zone) {
+            (Some(player), ZoneName::Library) => &player.library,
+            (Some(player), ZoneName::Graveyard) => &player.graveyard,
+            (None, ZoneName::Library) => self.shared.as_ref().map_or(&[], |shared| &shared.library),
+            (None, ZoneName::Graveyard) => {
+                self.shared.as_ref().map_or(&[], |shared| &shared.graveyard)
+            }
+            _ => &[],
+        }
+    }
+
     /// The printing that the source object of `item`, an ability, shows in this view
     /// (`ObjectView::printing`), so that the ability is drawn with the same picture as the card
     /// it came from. `None` for a spell, for an ability with no source, for a source this view

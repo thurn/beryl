@@ -380,6 +380,21 @@ fn each_case_of_the_data_is_found_on_one_act() {
             vec![],
         ),
         (
+            "spell copy",
+            Act::Appear {
+                from: ZoneName::Nowhere,
+                why: Why::Created,
+                object: ObjectView {
+                    token: true,
+                    ..card(1, ZoneName::Stack, you)
+                },
+                at: None,
+                item: None,
+            },
+            &table,
+            vec![],
+        ),
+        (
             "opening hand",
             appear(ZoneName::Library, Why::Draw),
             &table,

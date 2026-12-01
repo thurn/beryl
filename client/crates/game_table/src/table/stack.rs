@@ -1,6 +1,4 @@
-//! The stack's placement: its spells and its abilities, bottom first, at the right of the screen
-//! and placed relative to the camera, as the web interface's `stackPlace`
-//! (`ui/src/game/stackLayout.ts`) places them (docs/beryl-3d.md, "Objects and placement").
+//! Spells and abilities fan out to the left of the top item, at the right of the screen.
 
 use beryl_protocol::protocol::{ObjectId, ObjectView, Side, StackItem, ZoneName};
 
@@ -12,6 +10,9 @@ use kit_base::pose::Pose;
 use kit_scene::hit::{CELL, corner_bounds};
 use kit_space::arrange::{AnchoredCascade, Cascade, CascadeLayout, Overflow};
 use kit_ui::input::Rect;
+
+/// Arena first displays the stack count at four items (`3SEgIYXJgdQ 44:53.5`).
+pub const FIRST_STACK_COUNT: usize = 4;
 
 /// The fitted stack's cascade region and the depth of its cards.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -96,10 +97,7 @@ pub(super) fn spells(stack: &[OnStack]) -> Vec<ObjectId> {
         .collect()
 }
 
-/// The stack's items, `stack` bottom first, at the right of the screen: the top item in front,
-/// and each item beneath it peeking out above and to its left. A spell is its card, one of
-/// `spells`; an ability is drawn as a card too, showing its source's face, and rests by number
-/// in `placement.abilities`.
+/// Place spells by object slot and abilities by their script's number.
 pub(super) fn place_stack(
     placement: &mut Placement,
     spells: &[&ObjectView],
@@ -297,15 +295,16 @@ pub(super) fn card_bounds(camera: &Camera, pose: Pose) -> Rect {
 impl Table {
     /// The box of the stack's visible window, in logical points from the screen's top left.
     #[must_use]
-    pub fn stack_bounds(&self) -> Option<(Vec2, Vec2)> {
-        if self.layout().stack_follows_battlefield() {
+    pub fn stack_bounds(&self, count: usize) -> Option<(Vec2, Vec2)> {
+        let window = self.rows().stack;
+        let at_rest = count == window.shown() + window.last();
+        if at_rest && self.layout().stack_follows_battlefield() {
             return self.objects().visible_stack_bounds(self.camera());
         }
-        let window = self.rows().stack;
         let (arranged, units) = arrange(
             self.layout(),
             self.camera(),
-            (window.shown() + window.last(), window.after()),
+            (count, if at_rest { window.after() } else { 0 }),
             std::iter::empty(),
         );
         let (low, high) = arranged.bounds()?;

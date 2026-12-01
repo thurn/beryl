@@ -325,6 +325,28 @@
     },
     {
       "kind": "settled",
+      "name": "A copy on the stack",
+      "rule": "A spell copy grows into place on the stack. Its edges have a blue haze while it is there. A player who can choose a new target can press Decline to keep the original target.",
+      "arena": {
+        "does": "A spell copy grows into place with a blue haze and bright motes at its edges. For a player's target, the prompt says \"Target a player.\" with Decline and Submit 0. The top copy fades as it resolves, exposing the next one.",
+        "evidence": [
+          {
+            "recording": "3SEgIYXJgdQ",
+            "time": "44:51.5"
+          },
+          {
+            "recording": "G-0349Izc0U",
+            "time": "10:59.5"
+          },
+          {
+            "recording": "tovCPHl-gOM",
+            "time": "15:54.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "A countered spell",
       "rule": "It leaves before the spell that countered it.",
       "reports": [
@@ -1455,13 +1477,21 @@
     {
       "kind": "settled",
       "name": "Two items on the stack",
-      "rule": "Only the top one draws its target arrows. An item beneath draws none until it is on top again, so two spells at the same card read as one arc from the top card. Each item beneath peeks out to the left of the one over it by a quarter of its width (a fifth past five items, as far as the room left of the stack allows), so a spell leaving from under another is seen as it goes.",
+      "rule": "Only the top item draws its target arrows. Each item beneath peeks out from behind the one over it. From four items on, the stack displays its total count at the upper edge. The cascade fits the available room and scrolls when the exposed parts would become too small to press.",
       "reports": [
         "by-i88"
       ],
       "arena": {
-        "does": "A cyan arc runs from the top item to its target, even when that is the one card under it, and none from the items beneath: Spell Pierce's arc at Mind Twist goes as Force of Will lands on it; the top card sits a little right of and below the one beneath, which shows about a third of its width beside it, and a countered spell crumbles in that strip.",
+        "does": "A cyan arc runs from the top item to its target. Spell Pierce's arc at Mind Twist goes as Force of Will lands on it. The top card sits right of and below the one beneath, which shows about a third of its width beside it. Storm's stack first shows a count at four items. It rises as the copies arrive and falls as they resolve.",
         "evidence": [
+          {
+            "recording": "3SEgIYXJgdQ",
+            "time": "44:53.5"
+          },
+          {
+            "recording": "tovCPHl-gOM",
+            "time": "15:54.0"
+          },
           {
             "recording": "I3Te0m1bBFw",
             "time": "39:49.4"
@@ -1728,11 +1758,6 @@
           }
         ]
       }
-    },
-    {
-      "kind": "not-seen",
-      "name": "A copy on the stack",
-      "rule": "It appears on the stack with no flight. Its arrival is not seen. A spell copy on the stack has a blue haze and bright motes at its edges (tovCPHl-gOM 15:54.67 and 15:55.67)."
     },
     {
       "kind": "not-seen",
@@ -2529,6 +2554,12 @@
         "next zone": 300
       },
       "cases": {
+        "spell copy": {
+          "duration": 300,
+          "delay": 0,
+          "stagger": 33,
+          "curve": "ease-out"
+        },
         "token": {
           "duration": 33,
           "delay": 140,

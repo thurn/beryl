@@ -218,7 +218,7 @@ fn a_pick_of_cards_for_any_purpose_is_answered_by_clicks() {
         // own, from candidates of their own.
         let own_form = matches!(
             purpose,
-            Purpose::Priority | Purpose::Target | Purpose::CombatDamage
+            Purpose::Priority | Purpose::Target | Purpose::Retarget | Purpose::CombatDamage
         );
         if purpose.shape() != Shape::Pick || own_form {
             continue;

@@ -160,12 +160,6 @@
       "still": false,
       "shows": "arrow \"hostile-target\" faded(50%)"
     },
-    "A copy on the stack": {
-      "recording": "stack-copy",
-      "at": "step:7.0.0",
-      "still": false,
-      "shows": "card \"Lightning Bolt\" stack interactive moving faded(50%)"
-    },
     "A permanent changing sides": {
       "recording": "thieving-skydiver/kicked-steals-mana-crypt-over-a-map",
       "at": "step:6.2.0",

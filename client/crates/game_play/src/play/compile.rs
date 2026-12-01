@@ -22,14 +22,14 @@ use super::record::{MoveKey, Plant, Planted, SegmentRecord, StepRecord};
 use super::relay::settle;
 use super::step::{Motion, add, numbers_of, restore_hidden};
 use crate::beat::{Laid, beat};
-use crate::hud::counts::CountChange;
+use crate::hud::counts::{Count, CountChange};
 use crate::light::{MarkSpan, Span, SpanChange, StreakRun};
 use crate::named_curve;
 use crate::notice::NoticeRun;
 use crate::play::TurnChange;
 use crate::sound::{SoundRun, Sounds};
 use crate::verbs::{self, Interval};
-use game_table::table::{Objects, PileCount, Table, Turn, ZoneChange};
+use game_table::table::{FIRST_STACK_COUNT, Objects, PileCount, Table, Turn, ZoneChange};
 use kit_base::data::effect::{Effects, Target};
 use kit_base::pose::Segment;
 use kit_fx::effects::EffectRun;
@@ -78,8 +78,7 @@ pub(crate) struct Compiled {
     /// The effects its steps begin (`StepTiming::effects`), ordered by when each begins on its
     /// clock, and as its steps wrote them where two begin together.
     pub effects: Vec<EffectRun>,
-    /// The life totals and pools its `count` steps set, ordered by when each is set on its
-    /// clock, and as its steps wrote them where two are set together.
+    /// Timed HUD counts in playback order.
     pub counts: Vec<CountChange>,
     /// The steps of the turn its `set` steps begin, ordered by when each begins on its clock.
     pub turn_changes: Vec<TurnChange>,
@@ -494,7 +493,16 @@ impl<'a> Compiling<'a> {
                 if index == 0 {
                     motion.begin_beat();
                 }
+                let before = motion.played.stack.len();
                 motion.step(table, number, (steps, index), timing, &laid);
+                let after = motion.played.stack.len();
+                if after != before && after.max(before) >= FIRST_STACK_COUNT {
+                    out.counts.push(CountChange {
+                        count: Count::Stack(after),
+                        at: nanoseconds(laid.from),
+                        step: number,
+                    });
+                }
                 if index + 1 == steps.len() {
                     let first = number - index;
                     motion.closings_into(first, &mut out.closes[first..]);

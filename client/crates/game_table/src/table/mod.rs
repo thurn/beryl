@@ -65,7 +65,7 @@ pub use scene::{ABILITY_IDS, Motion, Table, Turn};
 pub use scene::{Objects, PileCount, ZoneChange, ability_track};
 pub use shown::{Moves, Relaid};
 pub(crate) use stack::{CentredStack, StackPlacement};
-pub use stack::{OnStack, on_stack};
+pub use stack::{FIRST_STACK_COUNT, OnStack, on_stack};
 pub use tray_layout::{
     Across, Held, Second, TrayKind, TrayPoses, TraySpace, landing, tray, tray_area, tray_boxes,
 };

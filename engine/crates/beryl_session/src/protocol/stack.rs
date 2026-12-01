@@ -1,6 +1,6 @@
 //! Spells and abilities as they appear on the stack, including their paid costs.
 
-use beryl_engine::card::{CastingOption, FaceAbility, Measure};
+use beryl_engine::card::{Amount, Behavior, CastingOption, Effect, FaceAbility, Measure};
 use beryl_engine::layout::Queue;
 use beryl_engine::state::{AbilityTarget, StackEntry};
 use beryl_engine::{GameTable, Layout, Observation, SlotId, UnsignedNumber as _};
@@ -128,6 +128,19 @@ pub(super) fn stack_item_cast<L: Layout>(
     };
     // The crew ability on Arena's stack shows just its keyword and cost (UrGalw_f35w 57:11.5).
     let text = if crew.is_some() && !granted {
+        Some(beryl_card::render::render_ability_read(ability, &words))
+    } else {
+        text
+    };
+    // Arena gives the storm trigger a plate that says only "Storm"
+    // (`3SEgIYXJgdQ 44:47.5`, `G-0349Izc0U 10:59.5`).
+    let text = if matches!(
+        ability.body(),
+        Behavior::Data(Effect::CopySpell {
+            count: Amount::SpellsCastBefore,
+            ..
+        })
+    ) {
         Some(beryl_card::render::render_ability_read(ability, &words))
     } else {
         text

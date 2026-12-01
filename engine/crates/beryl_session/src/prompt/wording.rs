@@ -120,6 +120,9 @@ const TAKE_ACTION: &str = "Take Action";
 /// (`XYkigNjhINU 19:07.5`, `jD7VqaT8VC8 49:52.0`).
 const DECLINE: &str = "Decline";
 
+/// A spell copy's player target (`3SEgIYXJgdQ 44:52.0`, `tovCPHl-gOM 15:37.0`).
+pub(super) const RETARGET_PLAYER: &str = "Target a player.";
+
 /// "Auto Pay", under a cost being paid (`0VsYGs88NXA 20:46.0`, `SswBO8aOOgc 23:48.5`).
 const AUTO_PAY: &str = "Auto Pay";
 
@@ -245,6 +248,12 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
         // `TbrYIs2juCw 26:58.5`), and so does the prompt: the count the rules announce first
         // (CR 601.2c) is the number picked, never a question of its own.
         Purpose::Target => picks("Choose a target."),
+        // Decline keeps the target. Submit 0 appears until a new target is selected
+        // (`3SEgIYXJgdQ 44:52.0`, `tovCPHl-gOM 15:37.0`).
+        Purpose::Retarget => Wording {
+            decline: DECLINE,
+            ..picks("Choose a target.")
+        },
         // Choose One, gIhJjyoJ0_M 25:26.5. Choose 3, iRr-GeSF0lI 1:04:35.5.
         Purpose::Modes => Wording {
             title: if prompt.count == 1 {

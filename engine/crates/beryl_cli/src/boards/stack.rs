@@ -4,17 +4,68 @@ use beryl_card_names::names::{
     AANGS_ICEBERG, ABHORRENT_OCULUS, CHROMATIC_STAR, CHROME_MOX, COUNTERSPELL, CURRENCY_CONVERTER,
     DAMN, DARK_RITUAL, ELITE_SPELLBINDER, FABLE_OF_THE_MIRROR_BREAKER, ISLAND,
     JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, JACE_WIELDER_OF_MYSTERIES, LEONIN_SCIMITAR,
-    MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_TITHE, MANAMORPHOSE, NO_MORE_LIES, OUST, PLAINS,
-    PORTABLE_HOLE, REPRIEVE, SINK_INTO_STUPOR, SNAPCASTER_MAGE, SPARAS_HEADQUARTERS,
+    MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_TITHE, MANAMORPHOSE, NIGHTS_WHISPER, NO_MORE_LIES,
+    OUST, PLAINS, PORTABLE_HOLE, REPRIEVE, SINK_INTO_STUPOR, SNAPCASTER_MAGE, SPARAS_HEADQUARTERS,
     SPHINX_OF_FALSE_CONCLUSIONS, STAFF_OF_THE_STORYTELLER, STIFLE, STOCK_UP, SUBTLETY, SWAMP,
-    SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA, TEFERI_TIME_RAVELER, THE_WANDERING_EMPEROR,
-    THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER, TRINKET_MAGE, TUNDRA,
+    SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA, TEFERI_TIME_RAVELER, TENDRILS_OF_AGONY,
+    THE_WANDERING_EMPEROR, THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER,
+    TORMODS_CRYPT, TRINKET_MAGE, TUNDRA,
 };
 use beryl_engine::{DecisionKind, TurnStep};
 use beryl_scenario::{Action, P0, P1, Permanent, Pick, Scenario};
 
 use super::shorthand::{ISLAND_, LANDS, PLAINS_, cast_with_option, choose, play_land};
 use super::tables::converter;
+
+/// Spell copies enter one at a time. Leave the last two targets for the fixture's player,
+/// with the original spell and the trigger resolving beneath the copies already made.
+const fn storm_actions<const N: usize>(spells: &[&'static str]) -> [Action; N] {
+    let mut actions = [Action::Resolve; N];
+    let cast = spells.len() * 2;
+    assert!(N == cast + 1 + spells.len());
+    let mut i = 0;
+    while i < spells.len() {
+        actions[i * 2] = Action::cast(P0, spells[i]);
+        i += 1;
+    }
+    let target = Action::answer(P0, DecisionKind::Target, Pick::Player { player: P1 });
+    actions[cast] = Action::cast(P0, TENDRILS_OF_AGONY);
+    actions[cast + 1] = target;
+    i = cast + 3;
+    while i < N {
+        actions[i] = target;
+        i += 1;
+    }
+    actions
+}
+
+const STORM_NINE_HAND: [&str; 10] = {
+    let mut hand = [TORMODS_CRYPT; 10];
+    hand[9] = TENDRILS_OF_AGONY;
+    hand
+};
+
+// Each ritual pays for a draw of the next pair. The hand stays small while
+// thirty spells are cast in one turn.
+const STORM_THIRTY_CASTS: [&str; 30] = {
+    let mut spells = [DARK_RITUAL; 30];
+    let mut i = 1;
+    while i < spells.len() {
+        spells[i] = NIGHTS_WHISPER;
+        i += 2;
+    }
+    spells
+};
+
+const STORM_THIRTY_LIBRARY: [&str; 31] = {
+    let mut library = [SWAMP; 31];
+    let mut i = 2;
+    while i < STORM_THIRTY_CASTS.len() {
+        library[i - 2] = STORM_THIRTY_CASTS[i];
+        i += 1;
+    }
+    library
+};
 
 /// Boards that cast spells and abilities, and pay for them.
 pub(super) const STACK: &[Scenario] = &[
@@ -28,6 +79,23 @@ pub(super) const STACK: &[Scenario] = &[
         .hand(P1, &[FABLE_OF_THE_MIRROR_BREAKER, PLAINS])
         .library(P1, LANDS)
         .actions(&[Action::cast(P1, FABLE_OF_THE_MIRROR_BREAKER)]),
+    Scenario::new("storm-nine")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .battlefield(P0, &[SWAMP; 4])
+        .hand(P0, &STORM_NINE_HAND)
+        .library(P0, LANDS)
+        .library(P1, LANDS)
+        .life(P1, 80)
+        .actions(&storm_actions::<28>(&[TORMODS_CRYPT; 9])),
+    Scenario::new("storm-thirty")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .battlefield(P0, &[SWAMP; 19])
+        .hand(P0, &[DARK_RITUAL, NIGHTS_WHISPER, TENDRILS_OF_AGONY])
+        .library(P0, &STORM_THIRTY_LIBRARY)
+        .library(P1, LANDS)
+        .life(P0, 50)
+        .life(P1, 80)
+        .actions(&storm_actions::<91>(&STORM_THIRTY_CASTS)),
     // The opponent flashes in Snapcaster Mage, aiming its trigger at No More Lies.
     Scenario::new("stack-trigger")
         .at(4, P1, TurnStep::PrecombatMain)

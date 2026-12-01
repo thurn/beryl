@@ -18,7 +18,7 @@ use beryl_engine::{Layout, SlotId as _, target_takes};
 use self::damage::Damage;
 use self::priority::Priority;
 use super::held::{Clicked, Run, Step, Table, Want, button, offered};
-use super::wording::{AIMED, Holes, OWN_TARGET, Wording};
+use super::wording::{AIMED, Holes, OWN_TARGET, RETARGET_PLAYER, Wording};
 use super::{ButtonId, Click, Marked, PartName, PromptButton, PromptView, ShapeBody};
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, DecisionView, ObjectView, Side, TargetRef, ZoneName};
@@ -63,16 +63,16 @@ impl Pick {
             // An ability on the stack is named on the table by a number the script gives it,
             // which this state has no way to learn: a choice that offers one is answered by
             // the candidates' buttons.
-            (Purpose::Target, PartName::Count | PartName::Pick)
+            (Purpose::Target | Purpose::Retarget, PartName::Count | PartName::Pick)
                 if (decision.candidates.iter())
                     .any(|c| matches!(c.option, Candidate::Ability { .. })) =>
             {
                 None
             }
-            (Purpose::Target, PartName::Count | PartName::Pick) => {
+            (Purpose::Target | Purpose::Retarget, PartName::Count | PartName::Pick) => {
                 Some(Pick::Objects(Box::new(Objects::targets(table, decision))))
             }
-            (Purpose::Target, _) => None,
+            (Purpose::Target | Purpose::Retarget, _) => None,
             // A yes or no before the picks, and cards of a hand or a library: looked over
             // and confirmed (`zone.rs`). A cost's cards are too, whose graveyard the engine
             // takes them from in its own order.
@@ -188,6 +188,7 @@ impl Objects {
         let prompt = &decision.prompt;
         let counted = prompt.part == PartName::Count;
         let (mut eligible, counts) = offered_targets(decision);
+        let retarget = prompt.purpose == Purpose::Retarget;
         with_stand_ins(table, &mut eligible);
         let all = u8::try_from(eligible.len()).unwrap_or(u8::MAX);
         let (least, most) = if counted {
@@ -236,7 +237,13 @@ impl Objects {
             .filter(|_| browsed)
             .map(|on| says(on, &AIMED))
             .collect();
-        let title = if browsed {
+        let title = if retarget
+            && eligible
+                .iter()
+                .all(|on| matches!(on, Subject::Player { .. }))
+        {
+            RETARGET_PLAYER.to_owned()
+        } else if browsed {
             Holes::default().title(&AIMED)
         } else {
             prompt.title.clone()
@@ -253,13 +260,14 @@ impl Objects {
             .filter_map(|&on| of(on).filter(|o| piled(o.zone)).map(|o| o.slot))
             .collect();
         let may_target = !counted
+            && !retarget
             && least == 1
             && most == 1
             && (table.s.stack().last())
                 .and_then(|e| e.ability_in(table.t))
                 .is_some_and(|a| a.declined_at_targets().is_some());
         Objects {
-            purpose: Purpose::Target,
+            purpose: prompt.purpose,
             title,
             eligible,
             tray,
@@ -354,7 +362,11 @@ impl Objects {
     /// looked over first.
     fn answers_by_click(&self) -> bool {
         let lies = (self.tray.is_empty() && !self.confirmed) || self.friendly.is_some();
-        self.most == 1 && lies && !self.ends && self.aimed.is_empty()
+        self.most == 1
+            && lies
+            && !self.ends
+            && self.aimed.is_empty()
+            && self.purpose != Purpose::Retarget
     }
 
     /// Whether one of the cards the prompt takes alone in place of its picks is all that is
@@ -385,7 +397,9 @@ impl Objects {
         match self.opens {
             Opens::Whether => true,
             Opens::Count => self.ends || self.least == 0,
-            Opens::Picks | Opens::Instead(_) => self.ends || self.may_target,
+            Opens::Picks | Opens::Instead(_) => {
+                self.ends || self.may_target || self.purpose == Purpose::Retarget
+            }
         }
     }
 
@@ -492,6 +506,12 @@ impl Objects {
             } if self.asking().is_some() => {
                 self.picked.clear();
                 Clicked::Changed
+            }
+            Click::Button {
+                button: ButtonId::Decline,
+            } if self.purpose == Purpose::Retarget => {
+                // The kept target may have left the stack and have no table element.
+                Clicked::Answers(Run::new(self.purpose, [Step::Index(0)]))
             }
             Click::Button {
                 button: ButtonId::Decline,

@@ -391,6 +391,7 @@ impl ChosenKind {
             Purpose::ReplaceWord | Purpose::NewWord => Some(ChosenKind::Word),
             Purpose::Priority
             | Purpose::Target
+            | Purpose::Retarget
             | Purpose::Choose
             | Purpose::Discard
             | Purpose::Cleanup

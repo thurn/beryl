@@ -179,8 +179,12 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
             }
             _ => None,
         },
-        Act::Appear { from, why, .. } => {
-            if *from == ZoneName::Nowhere {
+        Act::Appear {
+            from, why, object, ..
+        } => {
+            if object.token && object.zone == ZoneName::Stack {
+                Some("spell copy")
+            } else if *from == ZoneName::Nowhere {
                 Some("token")
             } else if *why == Why::Draw {
                 Some("opening hand")

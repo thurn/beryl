@@ -124,6 +124,13 @@ restore the old behavior.
   Information and Chosen Companion reminders. On the phone, tap the line to
   inspect the card. The companion line takes the place of the title below the
   opponent's name (3SEgIYXJgdQ 5:52.0, 6aai5sMxV1o 4:20.0, \_IBqPx0gcag 5:05.0).
+- **A copy on the stack.** A spell copy grows into place on the stack. Its edges
+  have a blue haze while it is there. A player who can choose a new target can
+  press Decline to keep the original target. A spell copy grows into place with
+  a blue haze and bright motes at its edges. For a player's target, the prompt
+  says "Target a player." with Decline and Submit 0. The top copy fades as it
+  resolves, exposing the next one (3SEgIYXJgdQ 44:51.5, G-0349Izc0U 10:59.5,
+  tovCPHl-gOM 15:54.0).
 - **A countered spell.** It leaves before the spell that countered it (by-kxyq).
   The countered spell crumbles in place under the counterspell, which stays
   until the debris is gone and then fades, 0.5 to 0.9 s later (I3Te0m1bBFw
@@ -523,19 +530,18 @@ restore the old behavior.
   (by-kgc, by-81h). Arena's appears whole with a short glow, about 0.1 s after
   its ability leaves the stack; a batch appears as one group (UrGalw_f35w
   17:38.4, WQiYBv23buw 23:57.0, iRr-GeSF0lI 21:58.3).
-- **Two items on the stack.** Only the top one draws its target arrows. An item
-  beneath draws none until it is on top again, so two spells at the same card
-  read as one arc from the top card. Each item beneath peeks out to the left of
-  the one over it by a quarter of its width (a fifth past five items, as far as
-  the room left of the stack allows), so a spell leaving from under another is
-  seen as it goes (by-i88). A cyan arc runs from the top item to its target,
-  even when that is the one card under it, and none from the items beneath:
-  Spell Pierce's arc at Mind Twist goes as Force of Will lands on it; the top
-  card sits a little right of and below the one beneath, which shows about a
-  third of its width beside it, and a countered spell crumbles in that strip
-  (I3Te0m1bBFw 39:49.4, IEXcjBn3BXk 51:34.5, IEXcjBn3BXk 51:35.3, MnhyzykajXw
-  36:19.5, 5UHzpVvUkfI 58:15, 3sEoP_s4DQE 46:55.5, EyXrltZ1IBE 34:26.5,
-  IHPV6yRaFlk 56:44.3).
+- **Two items on the stack.** Only the top item draws its target arrows. Each
+  item beneath peeks out from behind the one over it. From four items on, the
+  stack displays its total count at the upper edge. The cascade fits the
+  available room and scrolls when the exposed parts would become too small to
+  press (by-i88). A cyan arc runs from the top item to its target. Spell
+  Pierce's arc at Mind Twist goes as Force of Will lands on it. The top card
+  sits right of and below the one beneath, which shows about a third of its
+  width beside it. Storm's stack first shows a count at four items. It rises as
+  the copies arrive and falls as they resolve (3SEgIYXJgdQ 44:53.5, tovCPHl-gOM
+  15:54.0, I3Te0m1bBFw 39:49.4, IEXcjBn3BXk 51:34.5, IEXcjBn3BXk 51:35.3,
+  MnhyzykajXw 36:19.5, 5UHzpVvUkfI 58:15, 3sEoP_s4DQE 46:55.5, EyXrltZ1IBE
+  34:26.5, IHPV6yRaFlk 56:44.3).
 - **Whose turn it is and who must decide.** In the Enhanced tier the active
   player's life orb glows for the whole turn: a hot rim round the orb and a
   streak along its arms, orange on the viewer's orb and blue on the opponent's.
@@ -739,9 +745,6 @@ recordings do not show them.
   seen leaving (by-5hcb, by-thod). Killed, Arena's face-down card dissolves as a
   card back and a "Revealed Cards" panel then shows its face at the top left
   (I3Te0m1bBFw 29:42.9).
-- **A copy on the stack.** It appears on the stack with no flight. Its arrival
-  is not seen. A spell copy on the stack has a blue haze and bright motes at its
-  edges (tovCPHl-gOM 15:54.67 and 15:55.67).
 - **A cost paid as a spell resolves.** Mana streaks from its sources into the
   resolving spell or ability, as into a spell being cast. No such payment is
   seen.

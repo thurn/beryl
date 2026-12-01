@@ -124,6 +124,12 @@
       "at": "prompt:3",
       "shows": "card \"Oust\" #2 stack 1236,241 204x285 interactive covered(66%)"
     },
+    "A copy on the stack": {
+      "recording": "stack-copy",
+      "at": "step:7.0.0",
+      "still": false,
+      "shows": "card \"Lightning Bolt\" stack interactive moving faded(50%)"
+    },
     "Additional costs": {
       "recording": "gurmag-angler/the-caster-chooses-which-cards-to-exile-0",
       "at": "prompt:1",

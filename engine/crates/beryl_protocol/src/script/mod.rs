@@ -149,7 +149,7 @@ pub use verb::{Arrow, Mark, Span, Verb};
 
 #[cfg(doc)]
 use crate::protocol::{GameEvent, ObjectView, PlayerView};
-use crate::protocol::{ObjectId, Side};
+use crate::protocol::{ObjectId, Side, ZoneName};
 
 /// What one seat's screen does between the view before and the view this came with.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -175,6 +175,21 @@ impl Script {
     pub fn timed(mut self, before: &Table) -> Script {
         self.timing = time_script(&self, before);
         self
+    }
+
+    /// An upper bound on how many spells or abilities enter the stack during playback.
+    pub fn stack_arrivals(&self) -> usize {
+        self.beats
+            .iter()
+            .flatten()
+            .filter(|step| match &step.act {
+                Act::Emerge { .. } => true,
+                Act::Fly { from, object, .. } | Act::Appear { from, object, .. } => {
+                    object.zone == ZoneName::Stack && *from != ZoneName::Stack
+                }
+                _ => false,
+            })
+            .count()
     }
 
     /// How many steps it has, in all its beats.

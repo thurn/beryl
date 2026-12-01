@@ -1164,6 +1164,19 @@
       "where": ["not castable Fork", "not stack Fork"]
     },
     {
+      "name": "storm-nine",
+      "board": "storm-nine",
+      "until": "first target decision for seat 0",
+      "where": ["9 stack items", "prompt retarget"],
+      "clicks": ["press decline", "player you", "press confirm"]
+    },
+    {
+      "name": "storm-thirty",
+      "board": "storm-thirty",
+      "until": "first target decision for seat 0",
+      "where": ["30 stack items", "prompt retarget"]
+    },
+    {
       "name": "mana-pool-two-colors",
       "board": "mana-pool-two-colors",
       "until": "first priority decision for seat 0",

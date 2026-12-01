@@ -11,14 +11,15 @@
 //! as the sacrifice trigger of evoke is where Oracle text prints no reminder text.
 //! For those the session sends the definition's own text, as `beryl_card::render` writes it.
 
+use beryl_card::CastNumber;
 use beryl_card::render::{
     render_ability, render_ability_of, render_ability_of_read, render_ability_read,
     render_casting_option, render_chosen_modes, render_face_read, render_mode,
 };
 use beryl_card_store::STORE;
-use beryl_engine::card::{CastingOption, FaceAbility, FaceIx, Words};
-use beryl_engine::state::{CastStep, Pending, StackEntry};
-use beryl_engine::{CardId, GameTable, Layout, Observation};
+use beryl_engine::card::{Amount, CastingOption, FaceAbility, FaceIx, Players, Words};
+use beryl_engine::state::{CastStep, Count, Pending, StackEntry};
+use beryl_engine::{CardId, GameTable, Layout, Observation, UnsignedNumber as _, Zone};
 use beryl_protocol::protocol::is_activated_ability_paragraph;
 
 use super::outcome::ability_ref;
@@ -200,7 +201,46 @@ pub(super) fn object_rules<L: Layout>(
     {
         text = Some(modes);
     }
+    if matches!(object.zone(), Zone::Hand | Zone::Stack)
+        && t.can(beryl_engine::table::Capability::SpellsCast)
+        && !object.is_token()
+        && let Some(card) = obs.card(slot)
+        && reads_turn_spell_count(t, card, object.face())
+    {
+        let state = obs.shown();
+        let count: u32 = state
+            .players()
+            .in_seat_order()
+            .map(|player| state.counted(Count::SpellsCast, player).to_u32())
+            .sum();
+        let def = t.def(card);
+        let rules = text.or_else(|| printed_text(def.face_name(object.face())));
+        // Arena shows the live turn count above the printed text (`3SEgIYXJgdQ 44:44.0`).
+        let line = format!("Number of spells cast this turn: {count}");
+        text = Some(match rules {
+            Some(rules) => format!("{line}\n{rules}"),
+            None => line,
+        });
+    }
     (text, type_line)
+}
+
+/// Whether this face reads the total number of spells cast by all players this turn.
+fn reads_turn_spell_count(t: &GameTable, card: impl CardId, face: FaceIx) -> bool {
+    t.def(card).face(face).abilities.iter().any(|ability| {
+        let mut reads = ability
+            .trigger()
+            .is_some_and(|trigger| matches!(trigger.cast_number, Some(CastNumber::InTurn(_))));
+        ability.walk(&mut |node| {
+            reads |= matches!(
+                node,
+                beryl_card::Node::Amount(
+                    Amount::SpellsCastBefore | Amount::SpellsCast(Players::EachPlayer)
+                )
+            );
+        });
+        reads
+    })
 }
 
 /// The rules text and type line of face `face` of `card` as `words` read them, when a text

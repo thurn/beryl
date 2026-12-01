@@ -14,13 +14,13 @@ pub fn play(step: &StepIn<'_>, out: &mut StepOut<'_>) {
     match step.act {
         Act::Count {
             tally: Tally::Life { player, life },
-        } => out.count(*player, Count::Life(*life)),
+        } => out.count(Count::Life(*player, *life)),
         Act::Count {
             tally: Tally::Pool { player, mana },
-        } => out.count(*player, Count::Pool(*mana)),
+        } => out.count(Count::Pool(*player, *mana)),
         Act::Count {
             tally: Tally::PlayerCounters { player, counters },
-        } => out.count(*player, Count::Counters(counter_row(counters))),
+        } => out.count(Count::Counters(*player, counter_row(counters))),
         _ => out.instant(),
     }
 }

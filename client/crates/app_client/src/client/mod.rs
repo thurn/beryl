@@ -305,10 +305,8 @@ impl Client {
             view: &update.view,
         });
         self.show.push_update(update);
-        // Every life total and pool the scripts to come will show is laid out now, so
-        // that a frame lays out none of them.
+        // Prepare count labels and notices before playback.
         self.prepare_counts();
-        // And so is every notice they will show.
         self.prepare_notices();
         let (text, glyphs) = self.layer.text_and_glyphs();
         self.show.shape_badges(text, glyphs, self.window.scale);
@@ -774,6 +772,7 @@ fn update_hud_features(
         table,
         hovered: show.pointer().hovered_pile(),
         visible: counted && !covers,
+        stack_count: show.counts().stack,
     });
     features.notices(notices::Draw {
         layer,

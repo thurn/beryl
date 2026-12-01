@@ -18,7 +18,6 @@ use kit_base::pose::{Curve, Pose, Segment};
 use kit_space::motion::Track;
 
 mod abilities;
-mod counts;
 mod fade;
 mod hidden;
 mod out;

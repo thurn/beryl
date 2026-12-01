@@ -1913,6 +1913,8 @@ stoke-the-flames/fork-copies-stoke-without-casting-or-convoking-it
 stoke-the-flames/helm-reduces-the-cost-before-creatures-convoke
 stoke-the-flames/painter-makes-colorless-creatures-able-to-convoke-red-mana
 stoke-the-flames/thalia-increases-the-cost-before-creatures-convoke
+storm-nine
+storm-thirty
 stormchasers-talent/ability-1
 stormchasers-talent/gains-levels-two-and-three
 stormchasers-talent/gains-levels-two-and-three-bounced-0

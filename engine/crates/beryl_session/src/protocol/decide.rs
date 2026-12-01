@@ -24,7 +24,7 @@ pub(super) fn decision_view<L: Layout>(
     resolving: Option<&StackEntry<L>>,
     stops: StopsSetting,
 ) -> DecisionView {
-    let candidates = match &d.candidates {
+    let mut candidates: Vec<_> = match &d.candidates {
         Candidates::Objects(_) => (d.object_candidates())
             .map(|slot| CandidateView {
                 label: name(t, obs, slot).unwrap_or("a hidden card").to_owned(),
@@ -84,11 +84,19 @@ pub(super) fn decision_view<L: Layout>(
             }
         })
     };
+    let prompt = prompt_view(t, obs, d, asker, what.as_deref());
+    // A target on a stack ability uses the fallback candidate buttons. The first candidate
+    // keeps the original target, just as Decline does on a table pick.
+    if d.prompt.purpose == Purpose::Retarget
+        && let Some(kept) = candidates.first_mut()
+    {
+        kept.label.clone_from(&prompt.words.decline);
+    }
     DecisionView {
         id,
         kind: d.kind.into(),
         candidates,
-        prompt: Box::new(prompt_view(t, obs, d, asker, what.as_deref())),
+        prompt: Box::new(prompt),
         resolving: item,
         pass_to: (d.kind == DecisionKind::Priority).then(|| wire_pass_to(pass_to(t, obs, stops))),
         pass_on: if d.kind == DecisionKind::Priority {

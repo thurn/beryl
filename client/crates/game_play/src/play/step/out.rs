@@ -3,7 +3,7 @@
 
 use beryl_protocol::script::{Act, Subject, Turn as TurnStep};
 
-use crate::hud::counts::CountChange;
+use crate::hud::counts::{Count, CountChange};
 use crate::light::{SpanChange, StreakRun};
 use crate::notice::NoticeRun;
 use crate::play::TurnChange;
@@ -58,6 +58,15 @@ impl StepOut<'_> {
         {
             self.segment(subject, verbs::instant(from, to, self.own.from));
         }
+    }
+
+    /// A player's life total or unspent mana is set, as the step begins.
+    pub fn count(&mut self, count: Count) {
+        self.written.counts.push(CountChange {
+            count,
+            at: self.own.from,
+            step: self.number,
+        });
     }
 
     /// A span begins or ends.

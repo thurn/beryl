@@ -57,7 +57,9 @@ prompt_feature!(Pick, view::view, own);
 /// Only a target choice whose next target is on the table draws an arrow
 /// from the source to the pointer. A tray covers the table instead.
 pub(super) fn seeks_target(prompt: &beryl_protocol::prompt::PromptView) -> bool {
-    prompt.is(beryl_protocol::prompt::Purpose::Target)
-        && matches!(&prompt.body, ShapeBody::Pick { tray, picked, most, .. }
+    matches!(
+        prompt.purpose,
+        beryl_protocol::prompt::Purpose::Target | beryl_protocol::prompt::Purpose::Retarget
+    ) && matches!(&prompt.body, ShapeBody::Pick { tray, picked, most, .. }
             if tray.is_empty() && picked.len() < usize::from(*most))
 }

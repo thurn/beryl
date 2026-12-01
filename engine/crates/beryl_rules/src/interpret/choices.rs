@@ -381,7 +381,7 @@ pub(crate) fn retarget<L: Layout>(
     let opts = opts
         .filter(|&(i, opt)| i == 0 || opt != kept)
         .map(|(_, opt)| opt);
-    let prompt = Prompt::new(Purpose::Target).most(1);
+    let prompt = Prompt::new(Purpose::Retarget).most(1);
     let none = Bitboard::EMPTY;
     option(
         game,
