@@ -337,7 +337,7 @@ impl Measure {
 }
 
 fn card_group(group: &CardGroup<'_>, words: &mut Words) -> [Vec<(Value, usize)>; 3] {
-    [&group.pile, &group.left, &group.right].map(|cards| {
+    [&group.pile, &group.held, &group.attachments].map(|cards| {
         let mut runs: Vec<(Value, usize)> = Vec::new();
         for &card in cards {
             let shape = object_shape(card, words);

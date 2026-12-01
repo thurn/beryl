@@ -1,6 +1,5 @@
-//! Cards that lie under a permanent in its row, as the web interface tucks them: a card the
-//! permanent holds in exile peeks out to its left, and an Aura or Equipment attached to it, of
-//! either player's, peeks out to its right. And the rows that are laid from their left end.
+//! Cards that lie under a permanent in its row, to its left. Linked exile and attachments
+//! take separate strips. And the rows that are laid from their left end.
 
 use beryl_protocol::protocol::{CardType, ObjectId, PlayerView, RowName, Side, ZoneName};
 use beryl_protocol::testing::ViewBuilder;
@@ -77,7 +76,7 @@ fn held_and_attached_cards_lie_under_their_permanent_in_its_row() {
     );
     let x = |slot| rest(slot).pose.position.x;
     assert!(x(held) < x(host), "the held card peeks out to the left");
-    assert!(x(aura) > x(host), "the Aura peeks out to the right");
+    assert!(x(aura) < x(held), "the Aura peeks out past the held card");
     let z = |slot| rest(slot).pose.position.z;
     assert!(z(held) < z(host) && z(aura) < z(host), "both lie under it");
 }

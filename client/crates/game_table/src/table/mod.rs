@@ -53,8 +53,8 @@ pub use place::{
     blocking_rows, host_slot,
 };
 pub use place::{
-    attached_cards, in_hand_fan, names_host, prepare_row, row_of, row_slots, stack_slots,
-    zone_members,
+    has_attachments, in_hand_fan, names_host, prepare_row, row_of, row_slots, stack_slots,
+    tucked_cards, zone_members,
 };
 pub use region_fit::{
     FittedPiles, FittedRegions, FittedRow, FittedRows, RegionFit, RegionPolicy, RowProjection,
@@ -253,6 +253,8 @@ pub struct Layout {
     /// away from the viewer, as a fraction of a card's width and height: the web interface's
     /// `BENEATH_STEP` (`ui/src/game/placement.ts`).
     pub beneath_step: Vec2,
+    /// The preferred strip of an Aura or Equipment behind its host, in card widths.
+    pub attachment_peek: f32,
     /// Where each pile lies: the point of the screen, in normalized device coordinates, over
     /// which its bottom card's centre lies on the table. By side, the viewer's first, then
     /// library, graveyard and exile.
@@ -303,7 +305,7 @@ pub struct Layout {
 }
 
 impl Layout {
-    /// Whether a permanent and its attachments share the permanent's touch target.
+    /// Whether a permanent with attachments and the cards tucked behind it share a target.
     #[must_use]
     pub fn groups_attachments(&self) -> bool {
         self.bands.is_some()

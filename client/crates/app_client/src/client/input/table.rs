@@ -3,7 +3,7 @@
 use app_screens::screens::Screen;
 use beryl_protocol::protocol::{ObjectId, ZoneName};
 use game_hud::inspect::Viewed;
-use game_table::table::{Place as TablePlace, attached_cards};
+use game_table::table::{Place as TablePlace, has_attachments};
 use kit_frame::frame::{Place, Resolved, Role};
 use kit_scene::input::Target;
 
@@ -43,7 +43,7 @@ impl PointerScene<'_> {
         };
         let view = self.view?;
         let host = u16::try_from(element.id.0).ok().map(ObjectId)?;
-        (attached_cards(view, host).next().is_some()).then_some(Viewed::Attached(host))
+        has_attachments(view, host).then_some(Viewed::Attached(host))
     }
 
     pub(super) fn table_target(&self, element: &Resolved) -> SceneTarget {

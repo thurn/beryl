@@ -1,11 +1,12 @@
 //! Boards that show the table itself: its piles, marks, signals and permanents.
 
 use beryl_card_names::names::{
-    ABHORRENT_OCULUS, BEZA_THE_BOUNDING_SPRING, COUNTERSPELL, CURRENCY_CONVERTER, DAMN,
-    ELITE_SPELLBINDER, FRACTURED_IDENTITY, GET_LOST, ISLAND, JACE_THE_MIND_SCULPTOR,
-    JACE_VRYNS_PRODIGY, MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN, NO_MORE_LIES, OUST,
-    OVERLORD_OF_THE_MISTMOORS, PLAINS, PORTABLE_HOLE, REPRIEVE, SEACHROME_COAST, SNAPCASTER_MAGE,
-    SPARAS_HEADQUARTERS, STAFF_OF_THE_STORYTELLER, STOCK_UP, STRIP_MINE, SUBTLETY,
+    ABHORRENT_OCULUS, BEZA_THE_BOUNDING_SPRING, CONTROL_MAGIC, COUNTERSPELL, CURRENCY_CONVERTER,
+    DAMN, ELITE_SPELLBINDER, FIEND_HUNTER, FRACTURED_IDENTITY, GET_LOST, ISLAND,
+    JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, LEONIN_SCIMITAR, LIGHTNING_GREAVES,
+    MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN, NO_MORE_LIES, OUST,
+    OVERLORD_OF_THE_MISTMOORS, PLAINS, PORTABLE_HOLE, REPRIEVE, SEACHROME_COAST, SKULLCLAMP,
+    SNAPCASTER_MAGE, SPARAS_HEADQUARTERS, STAFF_OF_THE_STORYTELLER, STOCK_UP, STRIP_MINE, SUBTLETY,
     SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA, TEFERI_TIME_RAVELER, THE_WANDERING_EMPEROR,
     THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER, TIME_SPIRAL, TRINKET_MAGE,
     TUNDRA, WINDS_OF_ABANDON,
@@ -312,6 +313,40 @@ pub(super) const TABLE: &[Scenario] = &[
         .hand(P1, &[STOCK_UP])
         .library(P1, LANDS)
         .actions(&[Action::cast(P1, STOCK_UP)]),
+    Scenario::new("equipment-and-linked-exile")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .permanents(
+            P0,
+            &[
+                Permanent::new(FIEND_HUNTER).exiled_with(&[ELITE_SPELLBINDER]),
+                Permanent::new(TRINKET_MAGE),
+                Permanent::new(LEONIN_SCIMITAR),
+                Permanent::new(SKULLCLAMP),
+                Permanent::new(LIGHTNING_GREAVES),
+                ISLAND_,
+                ISLAND_,
+                ISLAND_,
+                ISLAND_,
+                PLAINS_,
+                PLAINS_,
+            ],
+        )
+        .hand(P0, &[CONTROL_MAGIC])
+        .library(P0, LANDS)
+        .library(P1, LANDS)
+        .actions(&[
+            Action::activate(P0, LEONIN_SCIMITAR, 1),
+            choose(P0, DecisionKind::Target, FIEND_HUNTER),
+            Action::Resolve,
+            Action::activate(P0, SKULLCLAMP, 2),
+            choose(P0, DecisionKind::Target, FIEND_HUNTER),
+            Action::Resolve,
+            Action::activate(P0, LIGHTNING_GREAVES, 1),
+            choose(P0, DecisionKind::Target, TRINKET_MAGE),
+            Action::Resolve,
+            Action::cast(P0, CONTROL_MAGIC),
+            Action::Resolve,
+        ]),
     // Twelve lands a side, six names each untapped and tapped, so that no two pile together:
     // more than the landscape layout's lands' row holds at its least size on a short phone,
     // where the row collapses into one pile that opens in the viewer.

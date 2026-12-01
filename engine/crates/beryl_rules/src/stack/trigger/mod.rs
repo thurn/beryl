@@ -282,6 +282,7 @@ fn times<L: Layout>(s: &State<L>, trigger: &Trigger, e: &Event<L>) -> u8 {
         | Event::TopOrBottom { .. }
         | Event::ValueChosen { .. }
         | Event::PermanentAffected { .. }
+        | Event::Attached { .. }
         | Event::LibraryShuffled { .. }
         | Event::LibraryCardPlacedOnTop { .. }
         | Event::Reveal { .. }

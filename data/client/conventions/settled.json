@@ -213,6 +213,12 @@
         "hover card \"Snapcaster Mage\" #283"
       ],
       "shows": "arrow \"hostile-target\""
+    },
+    "Equipment": {
+      "recording": "thieving-skydiver/kicked-steals-an-equipment-and-wears-it",
+      "at": "step:3.8.0",
+      "still": false,
+      "shows": "card \"Leonin Scimitar\" battlefield.yours.creatures interactive overlapped"
     }
   }
 }

@@ -47,6 +47,7 @@
     "gap": 4,
     "pile_step": [3, 3],
     "beneath_step": [0.3, 0.17],
+    "attachment_peek": 0.12,
     "inspector": {
       "stage_height": 759,
       "base_width": 393,

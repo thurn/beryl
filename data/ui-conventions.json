@@ -763,6 +763,28 @@
     },
     {
       "kind": "settled",
+      "name": "Equipment",
+      "rule": "Equipment rises from its row when it first attaches, slides between hosts when it is moved, and settles upright behind the left edge of the creature from either seat. When the creature leaves, the Equipment slides from where the creature stood back to its controller's row.",
+      "arena": {
+        "does": "The first equip takes about half a second. Moving between hosts and returning to the artifact row each take about a sixth of a second. A narrow left strip stays visible when the host turns.",
+        "evidence": [
+          {
+            "recording": "Qrd11-wXZrk",
+            "time": "16:00.80"
+          },
+          {
+            "recording": "krskVfn2v5Q",
+            "time": "45:41.84"
+          },
+          {
+            "recording": "IHPV6yRaFlk",
+            "time": "37:43.70"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "Hover inspection",
       "rule": "A hovered card in hand rises upright and grows in place, with no inspector beside it: about 0.3 of the table's height wide, its foot on the bottom edge, less where it would cover a card a prompt asks you to pick. It may cover your own life orb. It eases up in a tenth of a second and back down into the fan in about a sixth when the pointer leaves. A hovered permanent gets a separate copy about three times its size, away from the cursor, with its keywords explained. A card on the stack gets none. A card a prompt holds up in its tray, such as a card put back from the hand, is already shown large: hovered, it only turns upright and lifts a little in its place, and dragged, it keeps its size and faces the camera.",
       "reports": [
@@ -1733,20 +1755,6 @@
     },
     {
       "kind": "not-seen",
-      "name": "Equipment",
-      "rule": "It flies to the creature it becomes attached to.",
-      "arena": {
-        "does": "The equip ability leaves the stack with a flash at the creature; the equipment's own move is not seen",
-        "evidence": [
-          {
-            "recording": "krskVfn2v5Q",
-            "time": "46:10.45"
-          }
-        ]
-      }
-    },
-    {
-      "kind": "not-seen",
       "name": "FPS monitor",
       "rule": "Settings can show a read-only panel at the top left of the native client. It reports current FPS, the lowest frame rate implied by a frame gap in the last minute, the app’s target, the display link’s rate when available, and the graphics tier being drawn, Enhanced or Baseline, in the settings sheet’s words. When the renderer cannot draw Enhanced, Settings disables the choice and shows \"Enhanced unavailable\"."
     },
@@ -2071,6 +2079,24 @@
           "stagger": null,
           "curve": "ease-out"
         },
+        "attachment joins host": {
+          "duration": 480,
+          "delay": null,
+          "stagger": null,
+          "curve": "ease-out"
+        },
+        "attachment changes host": {
+          "duration": 167,
+          "delay": null,
+          "stagger": null,
+          "curve": "ease-out"
+        },
+        "attachment returns to row": {
+          "duration": 167,
+          "delay": null,
+          "stagger": null,
+          "curve": "ease-out"
+        },
         "library to battlefield": {
           "duration": 400,
           "delay": null,
@@ -2175,7 +2201,8 @@
           "into": "battlefield",
           "except": [
             "land played",
-            "opponent land played"
+            "opponent land played",
+            "attachment returns to row"
           ]
         },
         {

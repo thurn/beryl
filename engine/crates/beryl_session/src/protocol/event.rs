@@ -356,6 +356,10 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
                 Impact::Harmful => AffectTone::Harmful,
             }),
         },
+        Event::Attached { slot, host } => GameEvent::Attached {
+            slot: ObjectId(slot.num()),
+            host: ObjectId(host.num()),
+        },
         Event::LifeGain { player, amount } => GameEvent::LifeGain {
             player: side(player),
             amount: u8::try_from(beryl_engine::Number::to_i64(amount)).unwrap_or(u8::MAX),

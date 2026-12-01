@@ -127,21 +127,23 @@ pub enum Event<L: Layout = Small> {
         player: Seat,
         value: ChosenValue<L>,
     },
-    /// A resolving effect chose this permanent or changed its power or toughness.
-    /// Kept only for presentation. The tag names the resolving spell or ability.
+    /// A resolving effect chose this permanent or changed its stats. The event tag names the cause.
     PermanentAffected {
         object: ObjectRef<L>,
         controller: Seat,
         source_controller: Seat,
         impact: Option<Impact>,
     },
+    /// A resolving effect attached a permanent to another object. Kept for presentation.
+    Attached {
+        slot: L::Slot,
+        host: L::Slot,
+    },
     LibraryShuffled {
         player: Seat,
     },
-    /// A card was revealed (see [CR 701.20a]): "To reveal a card, show that card to all players for a
-    /// brief time." For the UI, which holds it up to be read; no rule acts on it.
-    ///
-    /// [CR 701.20a]: https://yawgatog.com/resources/magic-rules/#R70120a
+    /// A card was shown to all players (see [CR 701.20a](https://yawgatog.com/resources/magic-rules/#R70120a):
+    /// "To reveal a card, show that card to all players for a brief time."). Kept for presentation.
     Reveal {
         /// The player whose effect revealed the card.
         player: Seat,

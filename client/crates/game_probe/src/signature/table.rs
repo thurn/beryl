@@ -7,11 +7,11 @@ use game_table::table::{
     zone_members,
 };
 
-/// A group of cards laid out together, with the cards tucked to either side of it.
+/// A group of cards laid out together, with held cards and attachments tucked behind it.
 pub(super) struct CardGroup<'a> {
     pub(super) pile: Vec<&'a ObjectView>,
-    pub(super) left: Vec<&'a ObjectView>,
-    pub(super) right: Vec<&'a ObjectView>,
+    pub(super) held: Vec<&'a ObjectView>,
+    pub(super) attachments: Vec<&'a ObjectView>,
 }
 
 /// The zones of the view's table shape in `Group::ALL` order, with the placement order of each
@@ -30,8 +30,8 @@ pub(super) fn zone_groups(view: &PlayerView) -> Vec<Vec<CardGroup<'_>>> {
             let Group::Row { row, .. } = group else {
                 return vec![CardGroup {
                     pile: cards,
-                    left: Vec::new(),
-                    right: Vec::new(),
+                    held: Vec::new(),
+                    attachments: Vec::new(),
                 }];
             };
             let (cards, under, names) = prepare_row(&cards, row, None);
@@ -43,8 +43,8 @@ pub(super) fn zone_groups(view: &PlayerView) -> Vec<Vec<CardGroup<'_>>> {
                     let host = pile[0].slot;
                     CardGroup {
                         pile: pile.to_vec(),
-                        left: beneath.of(host, true).collect(),
-                        right: beneath.of(host, false).collect(),
+                        held: beneath.of(host, false).collect(),
+                        attachments: beneath.of(host, true).collect(),
                     }
                 })
                 .collect()

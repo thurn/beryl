@@ -25,6 +25,7 @@ mod signature;
 mod sound;
 mod step_shown;
 mod stories;
+mod table_attachments;
 mod table_compact;
 mod table_compact_picks;
 mod verbs_fly_draw;

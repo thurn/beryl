@@ -163,6 +163,77 @@ impl Builder<'_> {
         }
     }
 
+    /// Remember a departing permanent until all of this beat's departures have been written.
+    pub(super) fn note_host_departure(&self, index: usize, departed: &mut Vec<(ObjectId, usize)>) {
+        if let GameEvent::ZoneChange {
+            slot,
+            from: ZoneName::Battlefield,
+            to,
+            ..
+        } = self.events[index]
+            && to != ZoneName::Battlefield
+        {
+            departed.push((slot, index));
+        }
+    }
+
+    /// Return attachments after the beat's simultaneous departures. A return should wait
+    /// until its own host has left without delaying another host's departure.
+    pub(super) fn return_attachments(&mut self, departed: &mut Vec<(ObjectId, usize)>) {
+        if departed.is_empty() {
+            return;
+        }
+        departed.sort_unstable();
+        let returning: Vec<_> = self
+            .table
+            .objects
+            .values()
+            .filter_map(|card| {
+                let host = card.attached_to?;
+                let departure = departed
+                    .binary_search_by_key(&host, |&(slot, _)| slot)
+                    .ok()?;
+                let (_, index) = departed[departure];
+                let end = self.after.objects.get(&card.slot)?;
+                (card.zone == ZoneName::Battlefield
+                    && end.zone == ZoneName::Battlefield
+                    && end.attached_to.is_none())
+                .then(|| (card.slot, self.causes[index].subject()))
+            })
+            .collect();
+        departed.clear();
+        for (slot, cause) in returning {
+            self.move_attachment(slot, None, cause);
+        }
+    }
+
+    pub(super) fn move_attachment(
+        &mut self,
+        slot: ObjectId,
+        host: Option<ObjectId>,
+        cause: Option<Subject>,
+    ) {
+        let Some(card) = self.table.objects.get(&slot) else {
+            return;
+        };
+        if card.zone == ZoneName::Battlefield && card.attached_to != host {
+            self.emit(
+                Act::Fly {
+                    from: card.zone,
+                    why: Why::Effect,
+                    object: ObjectView {
+                        attached_to: host,
+                        ..card.clone()
+                    },
+                    at: None,
+                    item: None,
+                    origin: None,
+                },
+                cause,
+            );
+        }
+    }
+
     /// Whether the copy of a spell in `slot`, which event `i` moves from the stack to `to`, is
     /// still shown there after the move.
     ///

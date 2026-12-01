@@ -47,6 +47,7 @@
     "gap": 6,
     "pile_step": [0, 1],
     "beneath_step": [0.3, 0.17],
+    "attachment_peek": 0.12,
     "tray_tuning": {
       "depth": 280,
       "fan": {

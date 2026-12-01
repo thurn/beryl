@@ -16,7 +16,7 @@ use glam::Vec2;
 use super::revealed::{REVEALED, RevealedFace};
 use crate::hud::piles::pile_cards;
 use beryl_protocol::protocol::RowName;
-use game_table::table::{attached_cards, pile_name, row_slots};
+use game_table::table::{pile_name, row_slots, tucked_cards};
 use kit_base::data::Card;
 use kit_base::tokens::{color, size, space, type_style};
 use kit_frame::frame::{ElementId, Role};
@@ -56,7 +56,7 @@ pub(super) fn dialog(
                 .name
                 .as_deref()?;
             let boxes = std::iter::once(host)
-                .chain(attached_cards(view, host).map(|object| object.slot))
+                .chain(tucked_cards(view, host).map(|object| object.slot))
                 .map(|slot| object_box(view, slot, card))
                 .collect();
             (name.to_owned(), boxes)

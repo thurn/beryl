@@ -9,7 +9,6 @@ use game_table::profiles::{Band, Profile};
 use game_table::table::Place;
 use game_table::table::{Held, Table, TrayKind, Window};
 use glam::Vec2;
-use kit_base::data::profiles::SizeClass;
 use kit_frame::frame::{Frame, Resolved, Role};
 use kit_probe::agent::Context;
 use kit_probe::agent::checks::{on_screen, reachable};
@@ -67,13 +66,12 @@ pub(crate) fn frame_in(window: Window, view: &ViewBuilder) -> Frame {
 }
 
 fn context(window: Window) -> Context {
+    let data = crate::test_data::data();
+    let profile = Profile::for_window(&data.profiles, window);
     Context {
-        size_class: SizeClass::Compact,
-        audit: crate::test_data::data().audit,
-        checks: crate::test_data::data()
-            .profiles
-            .for_size_class(SizeClass::Compact)
-            .checks,
+        size_class: profile.size_class(),
+        audit: data.audit,
+        checks: profile.data().checks,
         size: window.size,
         safe_area: window.safe_area,
         at: 0,
@@ -785,7 +783,7 @@ fn an_aura_peeking_out_early_in_a_crowded_row_leaves_every_card_reachable() {
     }
 }
 
-/// An Aura attached to a tapped creature peeks out past the creature's right edge far enough to
+/// An Aura attached to a tapped creature peeks out past the creature's left edge far enough to
 /// press, in a row with room to spare. The untapped Aura is narrower than the tapped creature,
 /// so at the plain peek step it showed only 37 points past the creature's edge on the phone.
 #[test]
@@ -812,9 +810,7 @@ fn an_aura_on_a_tapped_creature_peeks_out_far_enough_to_press() {
     }
 }
 
-/// In a crowded row, the group after a permanent with an Aura attached stands past the Aura's
-/// edge instead of overlapping the permanent. The Aura shows only past the permanent's right
-/// edge, so a neighbour that overlapped the permanent left it 36 points on the phone.
+/// In a crowded row, a permanent with an Aura attached still has enough room to press it.
 #[test]
 fn a_crowded_row_leaves_an_attached_aura_a_square_to_press() {
     let mut view = ViewBuilder::new();

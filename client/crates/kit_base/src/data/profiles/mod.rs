@@ -191,6 +191,8 @@ pub struct Table {
     pub pile_step: Vec2,
     #[serde(deserialize_with = "vector")]
     pub beneath_step: Vec2,
+    #[serde(deserialize_with = "super::tuning::positive_fraction")]
+    pub attachment_peek: f32,
     pub tray_tuning: TrayTuning,
     /// Dedicated tray geometry for ordering prompts.
     pub order_tray: Option<anchored::Tray>,

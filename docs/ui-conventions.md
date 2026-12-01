@@ -282,6 +282,14 @@ restore the old behavior.
   Covenant's damage: an arrow from the spell to each target, a count on each
   between an arrow up and an arrow down, Submit and Cancel (3sEoP_s4DQE 28:32.5,
   bJQDi6NIrZA 21:42.5).
+- **Equipment.** Equipment rises from its row when it first attaches, slides
+  between hosts when it is moved, and settles upright behind the left edge of
+  the creature from either seat. When the creature leaves, the Equipment slides
+  from where the creature stood back to its controller's row. The first equip
+  takes about half a second. Moving between hosts and returning to the artifact
+  row each take about a sixth of a second. A narrow left strip stays visible
+  when the host turns (Qrd11-wXZrk 16:00.80, krskVfn2v5Q 45:41.84, IHPV6yRaFlk
+  37:43.70).
 - **Hover inspection.** A hovered card in hand rises upright and grows in place,
   with no inspector beside it: about 0.3 of the table's height wide, its foot on
   the bottom edge, less where it would cover a card a prompt asks you to pick.
@@ -807,9 +815,6 @@ recordings do not show them.
   up while the session judges candidate deals, which takes a few seconds. The
   start button is disabled and reads "Dealing…" until the new game's first view
   arrives, and then the game screen opens. Arena has no fair deal.
-- **Equipment.** It flies to the creature it becomes attached to. The equip
-  ability leaves the stack with a flash at the creature; the equipment's own
-  move is not seen (krskVfn2v5Q 46:10.45).
 - **FPS monitor.** Settings can show a read-only panel at the top left of the
   native client. It reports current FPS, the lowest frame rate implied by a
   frame gap in the last minute, the app’s target, the display link’s rate when
@@ -1092,12 +1097,12 @@ plays that timing. `just client check` checks the motion in a recording, and
   pE4XSNi-nZc 23:23.5, UrGalw_f35w 17:01.3, UrGalw_f35w 16:15.8, WQiYBv23buw
   29:14.3, vPdoSA5H5xU 17:46.2, 3sEoP_s4DQE 39:04.3, 5UHzpVvUkfI 1:01:50.3,
   UrGalw_f35w 17:01.03). Beryl: 475 ms, 326 ms apart, ease-out. Effects: settle
-  as it ends (into the battlefield) (but not land played, opponent land played),
-  mill as it begins (mill) (on the library), mill-end as it ends (mill) (on the
-  library), stack-enter as it ends (own spell cast), stack-enter as it ends
-  (opponent spell cast), stack-enter as it ends (exile to stack), settle as it
-  ends (permanent resolves) (into the battlefield), stack-exit as it begins
-  (permanent resolves).
+  as it ends (into the battlefield) (but not land played, opponent land played,
+  attachment returns to row), mill as it begins (mill) (on the library),
+  mill-end as it ends (mill) (on the library), stack-enter as it ends (own spell
+  cast), stack-enter as it ends (opponent spell cast), stack-enter as it ends
+  (exile to stack), settle as it ends (permanent resolves) (into the
+  battlefield), stack-exit as it begins (permanent resolves).
 - **appear.** A card comes to be at its place with no flight: a token, the
   opening hand, a card a look put in the graveyard, a permanent put into a
   library. Its row makes room in its delay, so it shows at a place already open.

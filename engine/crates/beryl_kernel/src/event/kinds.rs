@@ -312,6 +312,7 @@ impl<L: Layout> Event<L> {
             | Event::TopOrBottom { .. }
             | Event::ValueChosen { .. }
             | Event::PermanentAffected { .. }
+            | Event::Attached { .. }
             | Event::LibraryShuffled { .. }
             | Event::LibraryCardPlacedOnTop { .. }
             | Event::Reveal { .. }

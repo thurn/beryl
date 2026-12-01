@@ -585,6 +585,96 @@
           "path": "the opponent's turn draw: a card back leaves their library at the top right, drops down and left along the library's flank, then sweeps up and left into their hand at the top of the table, face down all the way",
           "curve": "ease-out",
           "note": "On the library at 21:03.80; lowest, about a card's height below the library, at 21:03.90-21:04.00; leaving the crop toward the hand at 21:04.20 (10 fps, +-100 ms). The OPPONENT'S TURN banner comes after the card has left. Size not taken."
+        },
+        {
+          "case": "attachment joins host",
+          "recording": "Qrd11-wXZrk",
+          "time": "16:00.60",
+          "span": 0.85,
+          "crop": null,
+          "method": "filmstrip",
+          "why": "The creature row, blue outline and resolving ability move in the same span.",
+          "command": "just video film Qrd11-wXZrk 16:00.60 --span 0.85 --fps 60 --cols 9 --width 420",
+          "since": "",
+          "duration_ms": 480,
+          "delay_ms": null,
+          "stagger_ms": null,
+          "peak": null,
+          "path": "The Greaves rise face up from the artifact row at about (.75, .71) to about (.57, .52), cross in front of the creatures, and drop behind the left edge of the first creature at (.38, .54). The other creatures shift slightly to make room.",
+          "curve": "ease-out",
+          "note": "Movement starts about 16:00.77 and the strip settles at 16:01.25. The strip is about 12% of a creature's width. The close film at 16:00.80 shows the Greaves in front until they tuck behind the creature."
+        },
+        {
+          "case": "attachment changes host",
+          "recording": "krskVfn2v5Q",
+          "time": "45:41.50",
+          "span": 0.95,
+          "crop": null,
+          "method": "filmstrip",
+          "why": "Screenshots around the transfer include the resolution flash and a moving creature row.",
+          "command": "just video film krskVfn2v5Q 45:41.5 --span 0.95 --fps 30 --cols 7 --width 480",
+          "since": "",
+          "duration_ms": 167,
+          "delay_ms": null,
+          "stagger_ms": null,
+          "peak": null,
+          "path": "The opponent's Greaves slide left from under Nadu to under Bristly Bill at roughly the same height; their left edge remains exposed at rest.",
+          "curve": "ease-out",
+          "note": "In the close film, the old strip is in place at 45:41.81; it moves from about 45:41.84 and the new strip is in place by 45:42.01. The flash continues after the card has settled."
+        },
+        {
+          "case": "attachment returns to row",
+          "recording": "IHPV6yRaFlk",
+          "time": "37:43.25",
+          "span": 0.85,
+          "crop": null,
+          "method": "filmstrip",
+          "why": "The dying host obscures the card until the return begins and the creature row closes during the flight.",
+          "command": "just video film IHPV6yRaFlk 37:43.25 --span 0.85 --fps 30 --cols 7 --width 480",
+          "since": "",
+          "duration_ms": 167,
+          "delay_ms": null,
+          "stagger_ms": null,
+          "peak": null,
+          "path": "The host vanishes over Skullclamp. Skullclamp is briefly visible in its place, then slides right and down to the artifact row while shrinking. The creature row closes the gap left by the host.",
+          "curve": "ease-out",
+          "note": "The crop at 37:43.37 shows Skullclamp stationary at the host through 37:43.67, then moving from about 37:43.70 to 37:43.87. The draw trigger is already on the stack in this recording."
+        },
+        {
+          "case": "attachment joins host",
+          "recording": "IHPV6yRaFlk",
+          "time": "35:55.75",
+          "span": 0.95,
+          "crop": null,
+          "method": "filmstrip",
+          "why": "The resolving ability and the target flash change within the flight.",
+          "command": "just video film IHPV6yRaFlk 35:55.75 --span 0.95 --fps 30 --cols 7 --width 360",
+          "since": "",
+          "duration_ms": 500,
+          "delay_ms": null,
+          "stagger_ms": null,
+          "peak": null,
+          "path": "Skullclamp leaves the lower artifact row, grows to creature row size, rises to the Goblin and tucks behind its left edge.",
+          "curve": "ease-out",
+          "note": "The artifact starts moving near 35:56.05 and the left strip is exposed at 35:56.55. The Goblin survives and its badge changes from 2/2 to 3/1."
+        },
+        {
+          "case": "attachment joins host",
+          "recording": "krskVfn2v5Q",
+          "time": "42:00.16",
+          "span": 0.95,
+          "crop": null,
+          "method": "filmstrip",
+          "why": "The resolving ability and the target flash change within the flight.",
+          "command": "just video film krskVfn2v5Q 42:00.16 --span 0.95 --fps 30 --cols 7 --width 360",
+          "since": "",
+          "duration_ms": 433,
+          "delay_ms": null,
+          "stagger_ms": null,
+          "peak": null,
+          "path": "The opposing Greaves leave the artifact row on the right, rise slightly above their starting row, cross left and drop into the left edge of the target.",
+          "curve": "ease-out",
+          "note": "The artifact starts moving by 42:00.56 and the left strip is exposed by 42:00.99. The creature stays tilted while the Greaves stay level."
         }
       ],
       "summary": {
@@ -768,6 +858,42 @@
               "median": 400,
               "min": 400,
               "max": 400
+            },
+            "delay_ms": null,
+            "stagger_ms": null,
+            "peak": null,
+            "start": null,
+            "curve": "ease-out"
+          },
+          "attachment joins host": {
+            "duration_ms": {
+              "median": 480,
+              "min": 433,
+              "max": 500
+            },
+            "delay_ms": null,
+            "stagger_ms": null,
+            "peak": null,
+            "start": null,
+            "curve": "ease-out"
+          },
+          "attachment changes host": {
+            "duration_ms": {
+              "median": 167,
+              "min": 167,
+              "max": 167
+            },
+            "delay_ms": null,
+            "stagger_ms": null,
+            "peak": null,
+            "start": null,
+            "curve": "ease-out"
+          },
+          "attachment returns to row": {
+            "duration_ms": {
+              "median": 167,
+              "min": 167,
+              "max": 167
             },
             "delay_ms": null,
             "stagger_ms": null,

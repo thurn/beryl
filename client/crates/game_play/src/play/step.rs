@@ -428,15 +428,11 @@ impl<'a> Motion<'a> {
             Some(Subject::Object { slot }) if verb != Verb::Streak => Some(usize::from(slot.0)),
             _ => None,
         };
-        // A `set` moves nothing: what it places again, a library it reorders, is at its new
-        // place as the step begins. Only the cards that stay in a hand regroup round one it
-        // takes out of the fan or puts back, as on the web stage (`carried` in `tracks.ts`).
+        // A set changes a resting pose immediately. Hand regrouping is still animated.
         let still = verb == Verb::Set;
         self.mark_affected(&dirty, subject, (number, own, verb));
         let affected = std::mem::take(&mut self.affected);
-        // A step that moves no card of its own (a player's, an ability's, a span's) has its verb
-        // play it first. The cards a look lifts or puts back are the `lift` verb's to move, so
-        // the step leaves them to it.
+        // Play subjects without a card track before moving the cards that follow them.
         let mut played = subject.is_none();
         if played {
             let poses = match mover {
@@ -484,7 +480,19 @@ impl<'a> Motion<'a> {
                 played = true;
                 continue;
             }
-            self.follow(table, slot, number, own, (room, regroup), still);
+            if u16::try_from(slot).is_ok_and(|id| {
+                self.played
+                    .attachment_return_pending(ObjectId(id), &beat[index + 1..])
+            }) && let Some(pose) = self.placed(slot, own.from)
+            {
+                self.push(
+                    slot,
+                    verbs::instant(pose, pose, own.from),
+                    Cause::Change(number),
+                );
+            } else {
+                self.follow(table, slot, number, own, (room, regroup), still);
+            }
         }
         if !played {
             self.play(

@@ -47,13 +47,17 @@ pub fn host_slot<'a>(
     })
 }
 
-/// Battlefield attachments that lie under `host`.
-pub fn attached_cards(view: &PlayerView, host: ObjectId) -> impl Iterator<Item = &ObjectView> {
+/// Cards that lie under `host`, including held exile, merged cards and attachments.
+pub fn tucked_cards(view: &PlayerView, host: ObjectId) -> impl Iterator<Item = &ObjectView> {
     let holder = view.objects.iter().find(|object| object.slot == host);
     view.objects.iter().filter(move |object| {
-        object.zone == ZoneName::Battlefield
-            && host_slot(object, |slot| holder.filter(|object| object.slot == slot)).is_some()
+        host_slot(object, |slot| holder.filter(|object| object.slot == slot)).is_some()
     })
+}
+
+#[must_use]
+pub fn has_attachments(view: &PlayerView, host: ObjectId) -> bool {
+    tucked_cards(view, host).any(|card| card.zone == ZoneName::Battlefield)
 }
 
 /// Whether a card names any permanent it could lie under, even if that host is absent.

@@ -164,12 +164,6 @@
       "still": false,
       "shows": "card \"Mana Crypt\" battlefield.yours.lands interactive moving"
     },
-    "Equipment": {
-      "recording": "thieving-skydiver/kicked-steals-an-equipment-and-wears-it",
-      "at": "step:3.8.0",
-      "still": false,
-      "shows": "card \"Leonin Scimitar\" battlefield.yours.creatures interactive moving"
-    },
     "Words: what a card's text would say": {
       "recording": "choice-search",
       "at": "end",

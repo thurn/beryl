@@ -660,6 +660,7 @@ emergent-growth/requires-two-blockers-for-menace
 enchanted-evening/generated-1-cast-from-hand
 entomb/puts-a-chosen-card-into-the-graveyard
 entomb/puts-a-chosen-card-into-the-graveyard-0
+equipment-and-linked-exile
 era-of-enlightenment/a-single-faced-copy-of-a-transforming-saga-stays-in-exile
 era-of-enlightenment/a-single-faced-copy-of-a-transforming-saga-stays-in-exile-ask-2
 era-of-enlightenment/a-stolen-saga-returns-transformed-under-its-chapter-abilitys-controller

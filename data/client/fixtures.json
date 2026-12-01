@@ -1138,6 +1138,12 @@
       "where": ["resolving Currency Converter"]
     },
     {
+      "name": "equipment-and-linked-exile",
+      "board": "equipment-and-linked-exile",
+      "until": "first priority decision for seat 0",
+      "where": ["controls 1 Control Magic", "exiled with a permanent"]
+    },
+    {
       "name": "converter-exiled",
       "board": "converter-exiled",
       "until": "first priority decision for seat 0",

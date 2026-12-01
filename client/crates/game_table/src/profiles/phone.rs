@@ -614,6 +614,7 @@ pub(super) fn layout(profile: &ProfileData, window: Window, data: Banded) -> Lay
         // piles them.
         creatures_piled_from: 2,
         beneath_step: table.beneath_step,
+        attachment_peek: table.attachment_peek,
         piles,
         pile_scale,
         shared_piles,

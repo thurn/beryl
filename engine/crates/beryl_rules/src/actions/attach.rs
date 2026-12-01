@@ -3,6 +3,7 @@
 //! Implements: CR 301.5c, CR 303.4d, CR 701.3, CR 702.5a, CR 702.5c, CR 702.16c, CR 702.16d
 
 use beryl_card::{AbilityKind, ObjectAbility, Objects, TargetKind, TargetSpec};
+use beryl_kernel::event::Event;
 use beryl_kernel::memos::LinkKind;
 
 use crate::card::{Subtype, Types};
@@ -198,5 +199,9 @@ pub(crate) fn instruction<L: Layout>(
     let attachment = s.permanent_at(attached).expect("a selected attachment");
     let target = s.permanent_at(host).expect("a selected host");
     game.state.attach(attachment, target);
+    game.sink.note(Event::Attached {
+        slot: attached,
+        host,
+    });
     Outcome::acted_on(crate::bitboard::Bitboard::single(attached))
 }

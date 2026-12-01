@@ -1,10 +1,6 @@
-//! Builds a seat's script from the table it last showed, the view's events and the view's
-//! table. The events are walked in order, each becoming the steps that show it,
-//! played on a working table as they are written; what the view's table then has that no
-//! event told (`settle.rs`) closes the script. What an event came from, what mana pays for
-//! and which spell or ability on the stack an event is about are the engine's word
-//! ([`Heard`]), and so is which events happen at once; how they are staged beyond that is
-//! `staging.rs`'s.
+//! Builds a seat's script by playing each event on a working table. `settle.rs` accounts for
+//! changes the events did not describe. [`Heard`] identifies causes, mana payments, stack
+//! entries and simultaneous events. `staging.rs` orders their presentation.
 
 use std::collections::BTreeMap;
 
@@ -62,8 +58,7 @@ impl Screen {
     ///
     /// # Panics
     ///
-    /// In a debug build, when the script does not replay to `view`'s table: the replay check
-    ///.
+    /// In a debug build, if the script does not replay to `view`'s table.
     pub fn script(&mut self, view: &PlayerView, heard: &Heard) -> Script {
         let mut after = Table::named(view, &heard.stack);
         // An ability nothing named is told apart by its place, which no script's number is:
@@ -318,16 +313,21 @@ impl<'a> Builder<'a> {
     /// `making`: the viewer is in the middle of a cast or activation no event announces yet.
     fn walk(&mut self, told: &[Told], making: bool) {
         let mut moves = self.moves.iter().peekable();
+        let mut departed = Vec::new();
         for i in staging::order(self.events, told) {
             while let Some((_, arrives)) = moves.next_if(|(before, _)| *before <= i) {
+                self.return_attachments(&mut departed);
                 self.stack_move(arrives);
             }
             if !told[i].together {
+                self.return_attachments(&mut departed);
                 self.open = false;
                 self.lift_ahead(i, told);
             }
             self.event(i, told[i]);
+            self.note_host_departure(i, &mut departed);
         }
+        self.return_attachments(&mut departed);
         for (_, leaves) in moves {
             self.stack_move(leaves);
         }
@@ -409,6 +409,7 @@ impl<'a> Builder<'a> {
             } => self.block(blocker, attacker, cause),
             &GameEvent::StepBegins { step, active } => self.step_begins(i, step, active),
             &GameEvent::GainControl { slot, player } => self.gain_control(slot, player, cause),
+            &GameEvent::Attached { slot, host } => self.move_attachment(slot, Some(host), cause),
             &GameEvent::PermanentAffected {
                 slot,
                 controller,

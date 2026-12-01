@@ -14,7 +14,7 @@ use game_hud::hud::viewer::{Playback, RevealedFace};
 use game_play::light::Span;
 use game_play::verbs::Interval;
 use game_table::table::Place;
-use game_table::table::{Moves, Relaid, Window, attached_cards};
+use game_table::table::{Moves, Relaid, Window, has_attachments};
 use kit_base::pose::Curve;
 use kit_frame::frame::{ElementId, Place as FramePlace, ShowPlacement};
 
@@ -322,7 +322,7 @@ impl Client {
                     || self
                         .show
                         .latest()
-                        .is_none_or(|update| attached_cards(&update.view, host).next().is_none())
+                        .is_none_or(|update| !has_attachments(&update.view, host))
             }
             _ => false,
         };

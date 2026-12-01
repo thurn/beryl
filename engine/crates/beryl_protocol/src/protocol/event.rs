@@ -62,6 +62,11 @@ pub enum GameEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         impact: Option<AffectTone>,
     },
+    /// The attachment moved during resolution, including when its new host left in the same view.
+    Attached {
+        slot: ObjectId,
+        host: ObjectId,
+    },
     /// In a shared-deck game `player` is whoever shuffles, and the library is the shared one.
     LibraryShuffled {
         player: Side,

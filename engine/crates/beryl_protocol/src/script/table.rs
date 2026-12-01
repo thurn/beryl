@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use super::{Act, Fact, Subject, Tally};
+use super::{Act, Fact, Step, Subject, Tally};
 use crate::protocol::ObjectId;
 use crate::protocol::{
     ManaPool, ManualPiles, NamedCounter, ObjectView, PlayerState, PlayerView, SHARED_PILE_SIDE,
@@ -66,6 +66,25 @@ pub struct Turn {
 }
 
 impl Table {
+    /// An attachment whose host has left waits at its old pose for its own flight.
+    #[must_use]
+    pub fn attachment_return_pending(&self, slot: ObjectId, later: &[Step]) -> bool {
+        !later.is_empty()
+            && self
+                .objects
+                .get(&slot)
+                .and_then(|card| card.attached_to)
+                .is_some_and(|host| {
+                    self.objects
+                        .get(&host)
+                        .is_none_or(|card| card.zone != ZoneName::Battlefield)
+                        && later.iter().any(|step| {
+                            matches!(&step.act, Act::Fly { from: ZoneName::Battlefield, object, .. }
+                            if object.slot == slot && object.attached_to.is_none())
+                        })
+                })
+    }
+
     /// A table with nothing on it and each player at `life`, in the first main phase of
     /// your first turn: what the steps a client makes itself are timed against
     /// ([`super::own_timings`]), and what tests build on.

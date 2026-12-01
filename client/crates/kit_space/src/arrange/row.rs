@@ -18,6 +18,8 @@ pub struct Tuck {
     pub key: usize,
     pub width: f32,
     pub edge: Edge,
+    /// Preferred sideways and vertical offsets from the item in front.
+    pub step: Vec2,
     /// Whether the group face supplies the touch target for this item.
     pub shares_target: bool,
 }
@@ -32,8 +34,6 @@ pub struct Group {
     /// Preferred centre along the row when the groups all fit without overlap.
     pub anchor: Option<f32>,
     pub tucks: Vec<Tuck>,
-    /// Distance each tuck rises in the plane per step from the face.
-    pub tuck_rise: f32,
 }
 
 /// An item of a group, in back-to-front order when emitted by the solver.
@@ -86,7 +86,6 @@ pub struct Row {
     gap: f32,
     class_gap: f32,
     pile_step: Vec2,
-    tuck_step: f32,
 }
 
 impl Row {
@@ -100,35 +99,28 @@ impl Row {
         camera: &Camera,
         (depth, press_points): (f32, f32),
     ) -> Self {
+        let strip = strip::least_strip(camera, [left, right], y, depth, press_points);
         Self {
             left,
             right,
             centre,
-            strip: strip::least_strip(camera, [left, right], y, depth, press_points),
+            strip,
             limit: right,
             gap: 0.0,
             class_gap: 0.0,
             pile_step: Vec2::ZERO,
-            tuck_step: 0.0,
         }
     }
 
     /// Set the ordinary and class-transition gaps, offsets behind a face, and farthest
     /// right edge an item outside the scroll window may rest at.
     #[must_use]
-    pub fn with_spacing(
-        self,
-        (gap, class_gap): (f32, f32),
-        pile_step: Vec2,
-        tuck_step: f32,
-        limit: f32,
-    ) -> Self {
+    pub fn with_spacing(self, (gap, class_gap): (f32, f32), pile_step: Vec2, limit: f32) -> Self {
         Self {
             limit,
             gap,
             class_gap,
             pile_step,
-            tuck_step,
             ..self
         }
     }
@@ -236,7 +228,7 @@ pub fn linked_scales<const SIDES: usize, const ROWS: usize>(
 struct Pack {
     width: f32,
     left_peek: f32,
-    tuck_steps: [f32; 2],
+    tuck_scale: f32,
     full_advance: bool,
 }
 
@@ -248,62 +240,42 @@ impl Pack {
             return Self {
                 width,
                 left_peek: 0.0,
-                tuck_steps: [0.0; 2],
+                tuck_scale: 1.0,
                 full_advance: false,
             };
         }
-        let peek = |step, edge| {
-            group
-                .tucks
-                .iter()
-                .filter(|tuck| tuck.edge == edge)
+        let peek = |scale, edge| {
+            tucks_on(group, edge)
                 .enumerate()
-                .map(|(i, tuck)| (i + 1) as f32 * step + (tuck.width - group.width) / 2.0)
+                .scan(0.0, |reach, (index, tuck)| {
+                    *reach += tuck_step(group, row, index, tuck).x;
+                    Some(*reach * scale + (tuck.width - group.width) / 2.0)
+                })
                 .fold(0.0, f32::max)
         };
-        // A tuck with its own target needs an exposed strip even if it is narrower than
-        // the face. A tuck that shares the face's target uses the visual offset alone.
-        let narrower = group
-            .tucks
-            .iter()
-            .filter(|tuck| !tuck.shares_target)
-            .map(|tuck| (group.width - tuck.width) / 2.0)
-            .fold(0.0, f32::max);
-        let preferred = [Edge::Start, Edge::End].map(|edge| {
-            if group
-                .tucks
-                .iter()
-                .any(|tuck| tuck.edge == edge && !tuck.shares_target)
-            {
-                row.tuck_step.max(row.strip + narrower)
-            } else {
-                row.tuck_step
-            }
-        });
-        let width_at = |[left, right]: [f32; 2]| {
-            peek(left, Edge::Start) + group.width + pile.max(peek(right, Edge::End))
-        };
-        let tuck_steps = if width_at(preferred) <= row.room() {
-            preferred
+        let width_at =
+            |scale| peek(scale, Edge::Start) + group.width + pile.max(peek(scale, Edge::End));
+        let tuck_scale = if width_at(1.0) <= row.room() {
+            1.0
         } else {
             // Start with the widest spread that fits. Projection still has to prove that
             // each pressable tuck can be reached at this spacing.
             let (mut low, mut high) = (0.0, 1.0);
             for _ in 0..12 {
                 let middle = f32::midpoint(low, high);
-                if width_at(preferred.map(|step| step * middle)) <= row.room() {
+                if width_at(middle) <= row.room() {
                     low = middle;
                 } else {
                     high = middle;
                 }
             }
-            preferred.map(|step| step * low)
+            low
         };
-        let left_peek = peek(tuck_steps[0], Edge::Start);
+        let left_peek = peek(tuck_scale, Edge::Start);
         Self {
-            width: width_at(tuck_steps),
+            width: width_at(tuck_scale),
             left_peek,
-            tuck_steps,
+            tuck_scale,
             // The next face would cover the exposed edges on this side first.
             full_advance: group.tucks.iter().any(|tuck| tuck.edge == Edge::End),
         }
@@ -339,23 +311,39 @@ impl Pack {
                 0,
             );
         }
-        for ((edge, sign), step) in [(Edge::Start, -1.0), (Edge::End, 1.0)]
-            .into_iter()
-            .zip(self.tuck_steps)
-        {
-            let on_edge = |tuck: &&Tuck| tuck.edge == edge;
-            let count = group.tucks.iter().filter(on_edge).count();
-            for (index, tuck) in group.tucks.iter().rev().filter(on_edge).enumerate() {
-                let reach = (count - index) as f32;
+        for (edge, sign) in [(Edge::Start, -1.0), (Edge::End, 1.0)] {
+            let (mut count, mut reach) = (0, Vec2::ZERO);
+            for tuck in tucks_on(group, edge) {
+                reach += tuck_step(group, row, count, tuck);
+                count += 1;
+            }
+            for tuck in tucks_on(group, edge).rev() {
                 emit(
                     Member::Tuck(tuck.key),
-                    Vec2::new(face + sign * reach * step, reach * group.tuck_rise),
+                    Vec2::new(face + sign * reach.x * self.tuck_scale, reach.y),
                     usize::from(!tuck.shares_target),
                 );
+                count -= 1;
+                reach -= tuck_step(group, row, count, tuck);
             }
         }
         emit(Member::Copy(0), Vec2::new(face, 0.0), group.copies);
     }
+}
+
+fn tucks_on(group: &Group, edge: Edge) -> impl DoubleEndedIterator<Item = &Tuck> {
+    group.tucks.iter().filter(move |tuck| tuck.edge == edge)
+}
+
+fn tuck_step(group: &Group, row: Row, index: usize, tuck: &Tuck) -> Vec2 {
+    let narrower = ((group.width - tuck.width) / 2.0).max(0.0);
+    let x = if tuck.shares_target {
+        // When the face turns sideways, keep the first shared tuck's strip visible.
+        tuck.step.x + if index == 0 { narrower } else { 0.0 }
+    } else {
+        tuck.step.x.max(row.strip + narrower)
+    };
+    Vec2::new(x, tuck.step.y)
 }
 
 fn gaps(count: usize) -> f32 {

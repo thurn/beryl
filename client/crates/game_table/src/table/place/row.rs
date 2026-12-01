@@ -234,12 +234,7 @@ fn row_rules(
         (fitted.scale * zoom, fitted.gap, fitted.tapped_gap)
     });
     let container = container
-        .with_spacing(
-            (gap, tapped_gap),
-            layout.pile_step * spread,
-            layout.beneath_step.x * layout.camera.card.width,
-            limit,
-        )
+        .with_spacing((gap, tapped_gap), layout.pile_step * spread, limit)
         .at_scale(scale);
     (fitted, scale, container)
 }

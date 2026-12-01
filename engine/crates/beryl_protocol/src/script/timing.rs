@@ -318,6 +318,17 @@ fn motion(
     ) {
         return StepTiming { leads: true, ..own };
     }
+    if case == Some("attachment returns to row")
+        && let Some(host) = act
+            .object()
+            .and_then(|object| found.objects.get(&object.slot))
+            .and_then(|object| object.attached_to)
+    {
+        return StepTiming {
+            after: vec![Subject::Object { slot: host }],
+            ..own
+        };
+    }
     // A permanent that taps and then leaves in one beat (a Treasure, tapped and sacrificed for
     // mana: its payment is one event of the rules) has done turning as it begins to go, and
     // leaves from where it lay turned (UI Conventions, "streak": "Mana leaves as its source

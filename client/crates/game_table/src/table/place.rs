@@ -29,7 +29,7 @@ use castable::graveyard_pile;
 pub use castable::in_hand_fan;
 
 mod under;
-pub use under::{attached_cards, host_slot, names_host};
+pub use under::{has_attachments, host_slot, names_host, tucked_cards};
 
 use super::RowWindow;
 use super::hands::{HandFits, hand};

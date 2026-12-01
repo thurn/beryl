@@ -186,10 +186,10 @@ fn control_magic_shares_a_touch_target_with_its_own_dandan() {
     assert_ne!(host.place, attacker.place);
     assert!(host.depth < aura.depth, "the creature draws over its Aura");
     let (host, aura) = (bounds(host), bounds(aura));
-    let peek = aura.x - host.x;
+    let peek = host.x - aura.x;
     assert!(
         (0.0..host.width / 2.0).contains(&peek),
-        "the Aura peeks out while most of it stays behind the creature: {peek} points"
+        "the Aura peeks out to the left with most of it behind the creature: {peek} points"
     );
 
     page.story_actions(&["press card #270".to_owned(), "step 1000ms".to_owned()])

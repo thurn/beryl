@@ -100,6 +100,15 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
             }),
             (ZoneName::Exile, ZoneName::Stack) => Some("exile to stack"),
             (ZoneName::Stack, ZoneName::Battlefield) => Some("permanent resolves"),
+            (ZoneName::Battlefield, ZoneName::Battlefield) => {
+                let before = found.objects.get(&object.slot)?.attached_to;
+                match (before, object.attached_to) {
+                    (None, Some(_)) => Some("attachment joins host"),
+                    (Some(was), Some(now)) if was != now => Some("attachment changes host"),
+                    (Some(_), None) => Some("attachment returns to row"),
+                    _ => None,
+                }
+            }
             (ZoneName::Hand, ZoneName::Battlefield) => Some(if object.controller == Side::You {
                 "land played"
             } else {

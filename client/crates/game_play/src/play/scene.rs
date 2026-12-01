@@ -1,11 +1,12 @@
-//! What the writers of light and effects are given to ask where things are in a frame, whether
-//! they are moving, and which way their controllers face.
+//! Frame positions, movement, and orientation for lights and effects.
 
 use beryl_protocol::protocol::{ObjectId, PlayerView, Side, ZoneName};
 use beryl_protocol::script::Subject;
 
 use super::Show;
-use game_table::table::{Dress, HudAnchor, Motion, PileShown, Table, ability_track, host_slot};
+use game_table::table::{
+    Dress, HudAnchor, Motion, PileShown, Table, ability_track, has_attachments, host_slot,
+};
 use glam::{Quat, Vec2};
 use kit_base::pose::Pose;
 use kit_base::tokens::{size, type_style};
@@ -68,15 +69,12 @@ impl<'a> Scene<'a> {
 }
 
 impl Scene<'_> {
-    /// Where `subject` was `ago` nanoseconds before the frame's time, on the playing script's
-    /// track: at the script's start for a time before it, and where it rests once no script
-    /// moves it.
+    /// Samples the subject's track `ago` nanoseconds back, clamped to its start and rest poses.
     #[must_use]
     pub fn reach_before(&self, subject: Subject, ago: u64) -> Option<Reach> {
         self.show.reach(subject, self.now.saturating_sub(ago))
     }
 
-    /// The table, for its camera and layout.
     #[must_use]
     pub fn table(&self) -> &Table {
         self.show.table()
@@ -91,11 +89,7 @@ impl Scene<'_> {
             }
             let view = &self.show.shown()?.view;
             let find = |slot| view.objects.iter().find(|object| object.slot == slot);
-            let object = find(slot)?;
-            if object.zone != ZoneName::Battlefield {
-                return None;
-            }
-            host_slot(object, find)
+            host_slot(find(slot)?, find).filter(|&host| has_attachments(view, host))
         })
     }
 
@@ -180,10 +174,7 @@ impl Scene<'_> {
         game_art::faces::landing_kind(mana_value, flying)
     }
 
-    /// The subject card's colors as a compact bitmask for `"tint": "subject_colors"` VFX layers.
-    /// A card the view at rest does not name, such as the opponent's spell cast from a hand
-    /// the viewer cannot see, takes its colors from the view the playing script leads to,
-    /// where it is face up on the stack or in a graveyard.
+    /// The subject card's tint. Cards revealed during playback use the script's final view.
     #[must_use]
     pub fn subject_colors(&self, subject: Subject) -> kit_base::data::effect::SubjectColors {
         let Subject::Object { slot } = subject else {
@@ -330,11 +321,8 @@ impl Scene<'_> {
         track.is_some_and(|track| track.moving(playing.clock(self.now)))
     }
 
-    /// Which way across the table `subject`'s controller faces, on the screen: -1 up it for the
-    /// viewer's, 1 down it for the opponent's, as the web stage's `Reach::toward` has it. An
-    /// ability is the viewer's way, as there; a player or a card in a pile (graveyard, exile,
-    /// library) faces neither way, so arrows to it arch over the table instead of approaching from
-    /// in front of a battlefield row.
+    /// Screen direction for arrow approach: -1 for the viewer and abilities, 1 for the
+    /// opponent, and 0 for players and piles so arrows arch over the table.
     #[must_use]
     pub fn toward(&self, subject: Subject) -> f32 {
         match subject {

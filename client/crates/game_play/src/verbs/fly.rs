@@ -80,6 +80,7 @@ fn path_of(act: &Act, case: Option<&str>, fly: &Fly) -> Path {
         Some("draw" | "fast draw" | "draw of several") => return Path::DrawLocal,
         Some("opponent draw") => return draw_path,
         Some("mill") => return Path::Mill,
+        Some("attachment joins host") => return Path::Straight { rises: true },
         _ if draws(act) => return draw_path,
         _ => {}
     }

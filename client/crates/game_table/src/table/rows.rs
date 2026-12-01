@@ -3,7 +3,7 @@
 use std::f32::consts::FRAC_1_SQRT_2;
 
 use beryl_protocol::protocol::{CardType, FaceName, Facing, ObjectId, ObjectView, ZoneName};
-use glam::{Quat, Vec3};
+use glam::{Quat, Vec2, Vec3};
 use kit_space::arrange::Edge;
 use kit_space::arrange::row::{Group, Member, Placed, Tuck};
 
@@ -17,17 +17,12 @@ mod names;
 pub use change::RowChange;
 pub use names::{NameIds, SameName};
 
-/// The cards that lie under a row's permanents (`place::under`), each with the permanent it
-/// lies under: the other cards of a merged permanent and the cards a permanent holds in exile,
-/// which peek out to its left, and the Auras and Equipment attached to it, which peek out to
-/// its right, as the web interface's `tuck` draws them.
+/// The cards tucked to the left of their hosts, with held and merged cards in front of attachments.
 pub struct Beneath<'a> {
     cards: Vec<(ObjectId, &'a ObjectView)>,
 }
 
 impl<'a> Beneath<'a> {
-    /// The cards of `under` that lie under one of `permanents`, each with the permanent it lies
-    /// under.
     pub fn new(under: Vec<&'a ObjectView>, permanents: &[&'a ObjectView]) -> Self {
         let find = |slot: ObjectId| permanents.iter().copied().find(|p| p.slot == slot);
         let cards = under
@@ -37,12 +32,13 @@ impl<'a> Beneath<'a> {
         Self { cards }
     }
 
-    /// The cards under the permanent in `host` that peek out to its left (`left`) or to its
-    /// right, in the order the row lists them.
-    pub fn of(&self, host: ObjectId, left: bool) -> impl Iterator<Item = &'a ObjectView> + '_ {
+    /// Either battlefield attachments or held and merged cards of `host`, in row order.
+    pub fn of(&self, host: ObjectId, attached: bool) -> impl Iterator<Item = &'a ObjectView> + '_ {
         self.cards
             .iter()
-            .filter(move |(holder, card)| *holder == host && peeks_left(card) == left)
+            .filter(move |(holder, card)| {
+                *holder == host && (card.zone == ZoneName::Battlefield) == attached
+            })
             .map(|(_, card)| *card)
     }
 
@@ -50,12 +46,6 @@ impl<'a> Beneath<'a> {
     fn holds(&self, host: ObjectId) -> bool {
         self.cards.iter().any(|(holder, _)| *holder == host)
     }
-}
-
-/// Whether a card under a permanent peeks out to its left: every card but an Aura or Equipment
-/// attached to it, which peeks out to its right, as the web interface's `tuck` has it.
-fn peeks_left(card: &ObjectView) -> bool {
-    card.zone != ZoneName::Battlefield
 }
 
 /// A row's cards gathered into groups laid out side by side.
@@ -87,7 +77,6 @@ impl<'a> Groups<'a, '_> {
             }
         }
     }
-    /// The groups, in order.
     pub fn piles(&self) -> impl Iterator<Item = &[&'a ObjectView]> {
         (0..self.len()).map(|index| self.get(index))
     }
@@ -144,20 +133,28 @@ impl Groups<'_, '_> {
     ) -> impl Iterator<Item = Group> {
         self.piles().map(move |pile| {
             let face = pile[0];
+            let card_size = Vec2::new(layout.camera.card.width, layout.camera.card.height);
+            let mut held_step = layout.beneath_step * card_size;
+            if face.types.contains(&CardType::Land) || !layout.style.tuck_rise {
+                held_step.y = 0.0;
+            }
+            let attached_step = Vec2::new(layout.attachment_peek * card_size.x, 0.0);
+            let shares_target =
+                layout.groups_attachments() && beneath.of(face.slot, true).next().is_some();
             let tucks = beneath
                 .cards
                 .iter()
                 .enumerate()
                 .filter(|(_, (host, _))| *host == face.slot)
-                .map(|(key, (_, card))| Tuck {
-                    key,
-                    width: card_width(card, layout.camera.card),
-                    shares_target: layout.groups_attachments() && !peeks_left(card),
-                    edge: if peeks_left(card) {
-                        Edge::Start
-                    } else {
-                        Edge::End
-                    },
+                .map(|(key, (_, card))| {
+                    let attached = card.zone == ZoneName::Battlefield;
+                    Tuck {
+                        key,
+                        width: layout.camera.card.width,
+                        shares_target,
+                        edge: Edge::Start,
+                        step: if attached { attached_step } else { held_step },
+                    }
                 })
                 .collect();
             Group {
@@ -168,12 +165,6 @@ impl Groups<'_, '_> {
                     .iter()
                     .find_map(|&(key, x)| (key == face.slot).then_some(x)),
                 tucks,
-                // Keeping tucks level on compact rows keeps them clear of adjacent rows.
-                tuck_rise: if face.types.contains(&CardType::Land) || !layout.style.tuck_rise {
-                    0.0
-                } else {
-                    layout.beneath_step.y * layout.camera.card.height
-                },
             }
         })
     }

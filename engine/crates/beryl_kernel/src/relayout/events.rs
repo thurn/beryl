@@ -140,6 +140,10 @@ impl<L: Layout> Relayout for Event<L> {
             },
             &Event::LibraryShuffled { player } => Event::LibraryShuffled { player },
             &Event::DrawCard { slot: drawn } => Event::DrawCard { slot: slot(drawn) },
+            &Event::Attached { slot: card, host } => Event::Attached {
+                slot: slot(card),
+                host: slot(host),
+            },
             &Event::Reveal {
                 player,
                 slot: shown,
