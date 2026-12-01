@@ -68,16 +68,16 @@
   "cap_lines": 12000,
   "cap_allowances": {
     "game_hud": {
-      "lines": 14147,
-      "reason": "The HUD is 14,147 lines with player counters, floating mana, protection shields, life-orb inspection and the mana wheel. The wheel geometry lives in kit_ui. Its game view shares click routing, profile placement and HudIn with the catalog, so a separate prompt crate would first need to extract those shared inputs. The counter badges share prepared float updates with life totals and mana. Protection uses the shared inspector float, and its crest art lives in game_art."
+      "lines": 14211,
+      "reason": "The HUD is 14,211 lines with player counters, floating mana, protection, the mana wheel, the surveil heading, and counted conditions. The wheel geometry lives in kit_ui. Moving the wheel or surveil out of the HUD would require extracting HudIn, click routing and profile placement. Counted conditions use the card inspector's layout."
     },
     "game_play": {
       "lines": 13887,
       "reason": "Script playback includes timed player counter changes and streaks for energy and floating mana. The count changes use playback's queued views and clock, and streaks use the same scene reach as other lights. Separating verbs or light effects would first require extracting their shared inputs."
     },
     "game_table": {
-      "lines": 13664,
-      "reason": "Table placement supplies both the player counter and floating mana anchors. The anchors share the life orb's arranged position on both layouts. Extracting the profile modules would first require separating the table layout types from placement."
+      "lines": 13752,
+      "reason": "Table placement is 13,752 lines with the player counter and floating mana anchors and the surveil tray. Surveil shares the tray solver, drop targets, and card placement with other piles. Moving the tray out would require separating its geometry and output types from table placement."
     }
   },
   "protocol_literals": {},

@@ -1949,6 +1949,7 @@ student-of-warfare/ability-0
 student-of-warfare/cannot-level-up-in-upkeep
 student-of-warfare/cannot-level-up-in-upkeep-pass
 student-of-warfare/diminish-overrides-a-levels-base-power-and-toughness
+student-of-warfare/lands-tapped
 student-of-warfare/one-level-leaves-student-of-warfare-a-11
 student-of-warfare/one-level-leaves-student-of-warfare-a-11-bounced-0
 student-of-warfare/seven-levels-make-student-of-warfare-a-44-with-double-strike
