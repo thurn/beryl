@@ -30,12 +30,20 @@ pub(in crate::prompt) fn cast_caption(cost: &CastingCost) -> Option<WayCaption> 
 pub(in crate::prompt) const TAP_FOR_IMPROVISE: &str = "Tap For Improvise";
 
 /// The mana option for the same artifact (hLEgbzXzmhM 9:15.0).
+pub(in crate::prompt) const IMPROVISE_TAP_MANA: &str = "{T}: Add {mana}.";
+
+/// The mana option for an artifact sacrificed for its mana. Composed from the tap form: no
+/// recording shows one.
+pub(in crate::prompt) const IMPROVISE_SACRIFICE_MANA: &str = "Sacrifice: Add {mana}.";
+
+/// The words of the mana option, `IMPROVISE_SACRIFICE_MANA` where the artifact is `consumed`.
 pub(in crate::prompt) fn improvise_mana_label(mana: &str, consumed: bool) -> String {
-    if consumed {
-        format!("Sacrifice: Add {mana}.")
+    let template = if consumed {
+        IMPROVISE_SACRIFICE_MANA
     } else {
-        format!("{{T}}: Add {mana}.")
-    }
+        IMPROVISE_TAP_MANA
+    };
+    template.replace("{mana}", mana)
 }
 
 pub(in crate::prompt) fn improvise_caption() -> WayCaption {

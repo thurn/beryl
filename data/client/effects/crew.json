@@ -23,7 +23,7 @@
       "start": 0.42,
       "vfx": "pulse_impact",
       "size": 1.5,
-      "tint": [228, 236, 246, 220],
+      "tint": [206, 216, 228, 220],
       "fade": { "from": 0, "by": 1, "start": 0.72 }
     }
   ]

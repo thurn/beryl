@@ -320,6 +320,10 @@ fn table() -> BTreeSet<&'static str> {
     words.extend(templates(&AIMED));
     words.extend([mode_subtitle(true, false), mode_subtitle(true, true)]);
     words.insert(super::ways::COMPANION_ACTION);
+    words.extend([
+        super::ways::IMPROVISE_TAP_MANA,
+        super::ways::IMPROVISE_SACRIFICE_MANA,
+    ]);
     for &purpose in Purpose::ALL {
         words.extend(entries(purpose).flat_map(|entry| templates(&entry)));
         words.extend(PLACES.map(|place| pile_word(purpose, place)));

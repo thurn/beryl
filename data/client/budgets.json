@@ -690,20 +690,20 @@
         "why": "Measured 315,063 with 50% headroom, rounded up."
       },
       "worst_frame_layout_nodes": {
-        "max": 96,
-        "why": "Measured 64 with 50% headroom, rounded up."
+        "max": 200,
+        "why": "Measured 133 with 50% headroom, rounded up. The stack count lays out one label for each depth from four to the deepest stack the coming scripts reach, as each update arrives, so that a frame only selects one: this board's fifty items need forty-seven."
       },
       "total_layout_nodes": {
-        "max": 96,
-        "why": "Measured 64 with 50% headroom, rounded up."
+        "max": 200,
+        "why": "Measured 133 with 50% headroom, rounded up. The stack count lays out one label for each depth from four to the deepest stack the coming scripts reach, as each update arrives, so that a frame only selects one: this board's fifty items need forty-seven."
       },
       "worst_frame_text_runs": {
-        "max": 27,
-        "why": "Measured 18 with 50% headroom, rounded up."
+        "max": 102,
+        "why": "Measured 68 with 50% headroom, rounded up. The stack count lays out one label for each depth from four to the deepest stack the coming scripts reach, as each update arrives, so that a frame only selects one: this board's fifty items need forty-seven."
       },
       "total_text_runs": {
-        "max": 27,
-        "why": "Measured 18 with 50% headroom, rounded up."
+        "max": 102,
+        "why": "Measured 68 with 50% headroom, rounded up. The stack count lays out one label for each depth from four to the deepest stack the coming scripts reach, as each update arrives, so that a frame only selects one: this board's fifty items need forty-seven."
       },
       "worst_frame_placed": {
         "max": 113,
@@ -726,8 +726,8 @@
         "why": "Measured 1.01177502 screens with 50% headroom, rounded up."
       },
       "handle_allocations": {
-        "max": 3996,
-        "why": "Measured 2,664 with 50% headroom, rounded up."
+        "max": 7151,
+        "why": "Measured 4,767 with 50% headroom, rounded up. The stack count lays out one label for each depth from four to the deepest stack the coming scripts reach, as each update arrives, so that a frame only selects one: this board's fifty items need forty-seven."
       },
       "worst_frame_instructions": {
         "max": 4000000,

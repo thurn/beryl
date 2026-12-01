@@ -397,7 +397,8 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
             }
         }
         // "Sacrifice a nontoken creature." over the battlefield with "Submit 0"
-        // (`IT6nwh6HtYk 14:59.5`).
+        // (`IT6nwh6HtYk 14:59.5`). The unnamed singular and the plural titles are composed
+        // from that wording.
         Purpose::Sacrifice => picks_named(
             Some("Sacrifice {what}."),
             if most <= 1 {

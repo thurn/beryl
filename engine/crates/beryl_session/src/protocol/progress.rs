@@ -1,6 +1,6 @@
 //! Public counts shown when either player inspects a permanent.
 
-use beryl_card::{Ability, Amount, Condition, FaceIx, Filter, Objects, Players};
+use beryl_card::{Ability, Amount, Comparison, Condition, FaceIx, Filter, Objects, Players};
 use beryl_engine::filter::Evaluate as _;
 use beryl_engine::static_ability::{GraveyardScope, state_condition};
 use beryl_engine::{
@@ -105,9 +105,16 @@ fn threshold(ability: &Ability) -> Option<(&Amount, u8)> {
         .and_then(|layer| layer.condition.as_ref())
         .or_else(|| ability.condition())
         .or_else(|| state_condition(ability))?;
+    // Progress counts up toward a threshold, so only a condition that turns on once a count
+    // reaches a number has any: "four or more" is 4, "more than three" is 4. "One or fewer"
+    // and "exactly two" are no threshold to count toward.
     match condition {
-        Condition::Compare(Amount::Fixed(of), _, amount)
-        | Condition::Compare(amount, _, Amount::Fixed(of)) => Some((amount, *of)),
+        Condition::Compare(amount, Comparison::AtLeast, Amount::Fixed(of))
+        | Condition::Compare(Amount::Fixed(of), Comparison::AtMost, amount) => Some((amount, *of)),
+        Condition::Compare(amount, Comparison::MoreThan, Amount::Fixed(below))
+        | Condition::Compare(Amount::Fixed(below), Comparison::LessThan, amount) => {
+            Some((amount, below.checked_add(1)?))
+        }
         _ => None,
     }
 }

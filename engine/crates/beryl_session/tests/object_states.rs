@@ -70,6 +70,26 @@ fn both_seats_see_the_controllers_delirium_progress() {
     }
 }
 
+/// A condition that holds while a count stays low has no progress toward it: Quantum Riddler's
+/// "one or fewer cards in hand" never reads as "Cards in your hand 3/1".
+#[test]
+fn a_condition_on_a_low_count_shows_no_progress() {
+    const CARD: &str = names::QUANTUM_RIDDLER;
+    const SCENARIO: Scenario = Scenario::new("three cards in hand")
+        .battlefield(P0, &[CARD])
+        .hand(P0, &[names::ISLAND, names::BRAINSTORM, names::PONDER]);
+    let (table, mut state) = beryl_scenario::position(&beryl_cards::CARDS, &SCENARIO).unwrap();
+    beryl_engine::rederive(&mut state, &table).unwrap();
+    let view = beryl_session::protocol::player_view(
+        &table,
+        beryl_engine::Observation::new(&state, P0),
+        beryl_session::protocol::Moment::Playing,
+        beryl_session::StopsSetting::SMART,
+        &[],
+    );
+    assert_eq!(named(&view, CARD)[0].condition_progress, []);
+}
+
 #[test]
 fn the_other_face_is_sent_only_for_known_cards() {
     const JACE: &str = names::JACE_VRYNS_PRODIGY;
