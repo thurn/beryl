@@ -29,8 +29,8 @@
 # - The old runs played a scenario named in data/oracle-exporter-gaps.json or
 #   data/oracle-divergences.json only with its card, so that a stale entry was judged on a run
 #   that played it. Here each such scenario is a check of its own, the entries naming it are
-#   part of its input, and an entry whose scenario no longer fails is reported as a failure
-#   of that check.
+#   part of its input, and an entry whose scenario no longer fails is reported in its passing
+#   message. The standalone oracle command still flags stale entries for cleanup.
 
 # One check per scenario and engine: every card's scenarios and the random ones of the first
 # 100 seeds, as `by oracle` plays them today.

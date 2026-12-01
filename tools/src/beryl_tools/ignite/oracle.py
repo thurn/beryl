@@ -23,8 +23,8 @@ failure into a pass. Editing an exporter, a card or the rules therefore reruns o
 scenarios whose exported input changes.
 
 The entries of those two files keep their meaning. A divergence that the oracle shows is a pass
-whose message quotes the reason; a divergence entry for a scenario that passes is stale and
-fails, as does an exporter-gap entry whose scenario passes or exports. An unsupported scenario,
+whose message quotes the reason; stale divergence and exporter-gap entries are reported in
+passing messages. An unsupported scenario,
 one the exporter cannot express, is a pass whose message says why: Ignite has no skipped
 outcome, and it is no evidence of a bug.
 
@@ -284,14 +284,14 @@ def verdict(scenario: Mapping[str, object], stale_gap: bool) -> dict[str, str]:
     status = scenario["status"]
     if stale_gap:
         return {
-            "outcome": "fail",
+            "outcome": "pass",
             "message": "the scenario no longer fails here, so its entry in "
             "data/oracle-exporter-gaps.json is stale",
         }
     if status == "pass":
         if scenario.get("stale_allowlist"):
             return {
-                "outcome": "fail",
+                "outcome": "pass",
                 "message": "the scenario passes, so its entry in "
                 "data/oracle-divergences.json is stale",
             }

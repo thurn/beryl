@@ -170,7 +170,7 @@ def test_reports_become_results_for_the_checks_named_only() -> None:
         "check": "oracle:Trinket+Mage/passes/forge",
         "outcome": "pass",
     }
-    assert by_name["stale"]["outcome"] == "fail"
+    assert by_name["stale"]["outcome"] == "pass"
     assert "oracle-divergences.json" in by_name["stale"]["message"]
     assert by_name["known"]["outcome"] == "pass"
     assert "XMage is wrong" in by_name["known"]["message"]
@@ -185,7 +185,7 @@ def test_reports_become_results_for_the_checks_named_only() -> None:
     assert adapter.report("oracle", "xmage", result, wanted) == []
 
 
-def test_a_stale_exporter_gap_fails() -> None:
+def test_a_stale_exporter_gap_is_reported_without_failing() -> None:
     line = adapter.verdict(scenario("x", status="pass"), stale_gap=True)
-    assert line["outcome"] == "fail"
+    assert line["outcome"] == "pass"
     assert "oracle-exporter-gaps.json" in line["message"]
