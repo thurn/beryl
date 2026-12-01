@@ -47,6 +47,7 @@ fn ability(source: Option<ObjectId>, triggered: bool) -> StackItem {
         triggered,
         taps_to_pay: None,
         chapter: None,
+        crew: None,
         nth: 0,
         text: None,
         controller: Side::You,

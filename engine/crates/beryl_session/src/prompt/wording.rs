@@ -413,6 +413,8 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
             unnamed: "Take Action?",
             ..may("")
         },
+        // A single optional draw precedes the discard in `UrGalw_f35w 57:17.0`.
+        Purpose::MayDraw => may("Draw a card?"),
         // "Search your library for a basic land card?" (`MnhyzykajXw 28:13.5`,
         // `I3Te0m1bBFw 19:13.0`); without what the card finds, composed.
         Purpose::MaySearch => Wording {
@@ -553,8 +555,9 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
             auto: AUTO_PAY,
             ..NONE
         },
-        // `RwKoGGUmw2k 23:07.5`, `bJQDi6NIrZA 33:45.0`. Arena has no Auto Pay for a crew: UI
-        // Conventions, "Paying with permanents".
+        // `UrGalw_f35w 57:11.5` and `RwKoGGUmw2k 23:07.5`: Cancel and Submit.
+        // Submit counts the selected creatures' total power (`RwKoGGUmw2k 23:09.0`).
+        // Auto Pay follows UI Conventions, "Paying with permanents".
         Purpose::Crew => Wording {
             title: "Tap any number of other creatures you control with total power {count} or \
                     more.",

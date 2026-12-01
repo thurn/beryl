@@ -49,15 +49,14 @@ fn marked(page: &Page, mark: Mark) -> Vec<u16> {
 }
 
 #[test]
-fn a_payment_says_what_is_left_to_pay_unless_a_mana_payment_has_paid_nothing() {
+fn payments_show_remaining_cost_when_it_adds_to_the_instruction() {
     // The title of a mana payment names the whole cost, so nothing more is said before a pick.
     at("pay-default", 2, SETTLE_MS).find("text \"Pay {1}{W}.\"");
     // A waterbend cost keeps its amount beside the title, as mana symbols.
     at("shape-pay", 10, SETTLE_MS).find("text \"Tap permanents to Waterbend ({3})\"");
-    // And a crew cost as its power.
-    at("shape-pay", 8, SETTLE_MS).find(
-        "text \"Tap any number of other creatures you control with total power 5 or more. (5)\"",
-    );
+    // Crew also names its required power before the first pick.
+    at("shape-pay", 8, SETTLE_MS)
+        .find("text \"Tap any number of other creatures you control with total power 5 or more.\"");
 }
 
 #[test]

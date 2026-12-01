@@ -188,6 +188,7 @@ impl StackItem {
             triggered: false,
             taps_to_pay: None,
             chapter: None,
+            crew: None,
             nth: 0,
             text: Some(text),
             controller,

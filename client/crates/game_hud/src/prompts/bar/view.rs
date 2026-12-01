@@ -583,21 +583,19 @@ impl<'a> PromptSlots<'a> {
         ]
     }
 
-    /// Like `middle`, but with the box's foot (`up`) or top on the band's, so that it reaches
-    /// past only one edge of the band, by as much as a control may reach past both.
+    /// Extend one edge into the play area so a tall stack can use an empty side of a row.
     fn middle_shifted(&self, left: f32, width: f32, height: f32, up: bool) -> Option<Rect> {
         let left = left.min(self.middle_end() - width);
+        let top = if up {
+            self.middle.y + self.middle.height - height
+        } else {
+            self.middle.y
+        };
         (!self.held
-            && height <= self.middle.height + 2.0 * self.metrics.overlap + 1.0
-            && left >= self.middle_start())
-        .then(|| {
-            let top = if up {
-                self.middle.y + self.middle.height - height
-            } else {
-                self.middle.y
-            };
-            rect(left, top, width, height)
-        })
+            && left >= self.middle_start()
+            && top >= self.clearance.y
+            && top + height <= self.strip_top())
+        .then_some(rect(left, top, width, height))
     }
 
     fn place<const N: usize>(

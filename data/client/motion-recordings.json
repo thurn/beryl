@@ -30,6 +30,7 @@
     "mana-birth": "verbs-zones",
     "mana-hit": "verbs-zones",
     "energy": "guide-of-souls/three-creatures-provide-energy-for-an-attacking-angel",
+    "crew": "smugglers-copter/crews-and-loots-when-it-attacks",
     "stack-enter": "verbs-zones",
     "stack-exit": "verbs-zones",
     "bolt-birth": "verbs-zones",
@@ -69,6 +70,7 @@
       {"scene": "guide-of-souls/three-creatures-provide-energy-for-an-attacking-angel", "vfx": "pulse_impact"}
     ],
     "mana tap and hit": [{"scene": "verbs-zones", "vfx": "pulse_release"}, {"scene": "verbs-zones", "vfx": "pulse_impact"}],
+    "crew activation flash": [{"scene": "smugglers-copter/crews-and-loots-when-it-attacks", "vfx": "pulse_impact"}],
     "stack enter and exit flares": [{"scene": "verbs-zones", "vfx": "stack_enter"}, {"scene": "verbs-zones", "vfx": "stack_exit"}],
     "mythic stack aura and outro": [
       {"scene": "cast-oculus", "vfx": "prismatic_aura"},

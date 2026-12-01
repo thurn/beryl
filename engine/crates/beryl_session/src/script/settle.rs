@@ -216,12 +216,7 @@ impl Builder<'_> {
             }
         }
         self.record_impending(&mut now, next);
-        if now.pt != next.pt {
-            now.pt = next.pt;
-            let object = now.clone();
-            let tally = Tally::Stats { object };
-            self.emit(Act::Count { tally }, None);
-        }
+        self.record_stats(&mut now, next);
         if now == *next {
             return;
         }
@@ -256,6 +251,18 @@ impl Builder<'_> {
             let object = next.clone();
             let fact = Fact::Object { object };
             self.emit(Act::Set { fact }, None);
+        }
+    }
+
+    /// Keep the creature row and its plaque in sync when a permanent gains or loses the
+    /// creature type. The printed stats of a Vehicle stay on its card face.
+    fn record_stats(&mut self, now: &mut ObjectView, next: &ObjectView) {
+        if now.pt != next.pt {
+            now.types.clone_from(&next.types);
+            now.pt = next.pt;
+            let object = now.clone();
+            let tally = Tally::Stats { object };
+            self.emit(Act::Count { tally }, None);
         }
     }
 

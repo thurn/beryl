@@ -122,6 +122,16 @@ pub(super) fn stack_item_cast<L: Layout>(
     } else {
         Some(beryl_card::render::render_ability_read(ability, &words))
     };
+    let crew = match ability.cost().measure() {
+        Some(Measure::TotalPower(power)) => Some(power),
+        _ => None,
+    };
+    // The crew ability on Arena's stack shows just its keyword and cost (UrGalw_f35w 57:11.5).
+    let text = if crew.is_some() && !granted {
+        Some(beryl_card::render::render_ability_read(ability, &words))
+    } else {
+        text
+    };
     StackItem::Ability {
         source,
         ability: index,
@@ -131,6 +141,7 @@ pub(super) fn stack_item_cast<L: Layout>(
         taps_to_pay: matches!(ability.cost().measure(), Some(Measure::ForGeneric(_)))
             .then_some(true),
         chapter,
+        crew,
         nth,
         text,
         controller: side(obs, e.controller()),

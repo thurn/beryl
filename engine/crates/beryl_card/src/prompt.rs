@@ -389,6 +389,8 @@ purposes! {
     /// The color or type of mana to add (see CR 106.1). If a resolving effect lets the player
     /// make a combination, count is the total and most is the number of choices still to make.
     ManaColor = "mana-color" => Catalog,
+    /// Whether to take an optional draw of one card (see CR 608.2d).
+    MayDraw = "may-draw" => YesNo,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

@@ -195,6 +195,14 @@ restore the old behavior.
   Roman numeral centered at its foot. Fable's chapter II asks "Discard up to two
   cards?" with "Decline" and "Submit 0" (GMOLhMTuijg 6:15.0, GMOLhMTuijg 6:26.0,
   IT6nwh6HtYk 16:49.0, IT6nwh6HtYk 17:39.2, FHDdnadkX70 39:38.0).
+- **A Vehicle.** A Vehicle on the battlefield uses the noncreature row while it
+  is not a creature. The battlefield power and toughness plaque appears as it
+  joins the creature row and disappears as it returns. An attack chevron
+  indicates a declared attack. When crew resolves a brief flash and ring travel
+  with the Vehicle. The Copter starts with no plaque, then moves beside the
+  creature that paid for crew and shows 3/3. The red chevron first appears when
+  the Vehicle attacks (UrGalw_f35w 57:13.5, UrGalw_f35w 57:14.5, 5UHzpVvUkfI
+  17:53.0).
 - **Additional costs.** A chooser that lowers the mana to pay (Delve) opens
   before mana taps; a sacrifice cost is chosen after the lands tap (by-jqd).
   Treasure Cruise's Delve chooser opens before any land taps; Natural Order's
@@ -889,7 +897,10 @@ recordings do not show them.
   zone and is not drawn on the table.
 - **Notes on manual cards.** A card shows its table note on one line, with an
   ellipsis when it runs out of room. Its inspection panel shows the full note.
-- **Paying with permanents.** Waterbend, convoke, crew. Start with no payment
+- **Paying with permanents.** For crew, the question is "Tap any number of other
+  creatures you control with total power {count} or more." Cancel takes back the
+  activation. Submit counts the selected creatures' power. Waterbend, convoke
+  and crew share the rest of the payment controls. Start with no payment
   highlights. Hover over Auto Pay on desktop or long-press it on mobile to see
   which permanents Beryl would use. Click or tap the button to accept. To pay
   manually, click or tap each permanent you want to contribute. For a
@@ -906,7 +917,11 @@ recordings do not show them.
   what may be picked, and while Auto Pay shows its proposal those it would tap
   alone show, in their ring. Once a pick has paid part of the cost, the prompt
   says after what it asks how much is still to pay (by-1y4, by-uld, by-4hjm,
-  by-z973, by-szrn, by-uq8, by-x45, by-hmfq, by-tyf).
+  by-z973, by-szrn, by-uq8, by-x45, by-hmfq, by-tyf). Crew shows Cancel and
+  Submit. Selecting one 2/2 changes Submit 0 to Submit 2. Selecting a second
+  changes it to Submit 4. The heading stays fixed. The chosen creature gains an
+  outline and taps when submitted (bJQDi6NIrZA 54:40.0, RwKoGGUmw2k 23:09.0,
+  RwKoGGUmw2k 23:09.5).
 - **Permanents entering together.** When permanents a player controls enter the
   battlefield at the same time and the order of their timestamps could change
   what their abilities do, the player picks them one at a time, earliest first,
@@ -1179,11 +1194,11 @@ plays that timing. `just client check` checks the motion in a recording, and
   (sacrificed), death as it begins (sacrificed), dim as it begins (resolved
   instant or sorcery), blanch as it begins (exiled), glow as it begins
   (bounced), bounce as it begins (bounced), stack-exit as it begins (countered),
-  stack-exit as it begins (resolved instant or sorcery), bolt-birth as it begins
-  (destroyed by spell) (on the spell or ability it comes from), bolt-hit as its
-  bolt lands (destroyed by spell) (in the colors of the spell or ability it
-  comes from), dissolve as its bolt lands (destroyed by spell), death as its
-  bolt lands (destroyed by spell).
+  stack-exit as it begins (resolved instant or sorcery), crew as it begins (crew
+  resolves), bolt-birth as it begins (destroyed by spell) (on the spell or
+  ability it comes from), bolt-hit as its bolt lands (destroyed by spell) (in
+  the colors of the spell or ability it comes from), dissolve as its bolt lands
+  (destroyed by spell), death as its bolt lands (destroyed by spell).
 - **emerge.** An ability lifts out of its source and goes on the stack: a small
   copy appears in the middle of its source and travels all but straight to the
   stack, sagging a little toward the middle of the table, and grows as it goes.
@@ -1272,13 +1287,14 @@ plays that timing. `just client check` checks the motion in a recording, and
   31:13.25, 5UHzpVvUkfI 19:59.25). Beryl: 400 ms, 125 ms after its cause,
   ease-out. Effects: pulse as it begins (but not life loss, life gain, counter
   add, counter add negative, counter remove, shield counter add, shield counter
-  remove, stats change), pt-plump as it begins (stats change), counter-add as it
-  begins (counter add), counter-add-neg as it begins (counter add negative),
-  counter-remove as it begins (counter remove), shield-add as it begins (shield
-  counter add), shield-remove as it begins (shield counter remove), pulse as it
-  begins (loyalty up), loyalty-up as it begins (loyalty up), pulse as it begins
-  (loyalty down), loyalty-down as it begins (loyalty down), loss as it begins
-  (life loss), gain as it begins (life gain).
+  remove, creature row changes, stats change), pt-plump as it begins (stats
+  change), counter-add as it begins (counter add), counter-add-neg as it begins
+  (counter add negative), counter-remove as it begins (counter remove),
+  shield-add as it begins (shield counter add), shield-remove as it begins
+  (shield counter remove), pulse as it begins (loyalty up), loyalty-up as it
+  begins (loyalty up), pulse as it begins (loyalty down), loyalty-down as it
+  begins (loyalty down), loss as it begins (life loss), gain as it begins (life
+  gain).
 - **set.** The table changes and nothing moves: a step of the turn begins, a
   library is shuffled, a permanent's characteristics change. Nothing animates as
   a step begins, and nothing shows on a library when it is shuffled (IEXcjBn3BXk
@@ -1560,6 +1576,10 @@ says what a player may do; an effect says what just happened, and is gone.
   badge, followed by an expanding shockwave ring and wispy energy smoke across
   the card when a positive or standard counter is added (2VW6ZzmS8U4 20:29;
   PS_Counter_Spawn_Sm_KH). Drawn over its card. Beryl: 520 ms, linear.
+- **crew.** A warm ring and a pale flash follow the Vehicle into the creature
+  row when crew resolves (UrGalw_f35w 57:14.0, 5UHzpVvUkfI 17:53.0). Enhanced
+  adds a brief pale flash after the slide. Baseline draws an expanding ring.
+  Drawn over its card. Beryl: 790 ms, linear.
 - **pt-plump.** The power and toughness box flashes with a pale outline as its
   numbers change, and a thin, wispy ring expands around it and fades over about
   a second (IEXcjBn3BXk 42:34.4; FGsR_FGChOU 11:50.9). Baseline plays a single

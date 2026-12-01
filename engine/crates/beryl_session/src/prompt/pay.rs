@@ -14,7 +14,7 @@
 mod taps;
 
 use beryl_engine::card::{ManaCost, Part, Purpose};
-use beryl_engine::{Decision, GameTable, Layout, State};
+use beryl_engine::{Decision, GameTable, Layout, SignedNumber, SlotId as _, State};
 
 use self::taps::Due;
 use super::held::{Clicked, Run, Step, Table, Want, button};
@@ -31,6 +31,9 @@ pub(crate) struct Pay {
     how: How,
     /// The permanents picked to pay, in the order they were.
     picked: Vec<Pick>,
+    /// Total power selected for crew. The remaining cost can reach zero before
+    /// the displayed total reaches the power the selected creatures contribute.
+    picked_power: i64,
     /// What the picks come to.
     now: Outlook,
     /// The whole cost, as the screen writes it.
@@ -39,6 +42,7 @@ pub(crate) struct Pay {
     /// such button, and the pick that pays the cost in full answers.
     confirm: String,
     auto: String,
+    cancel: Option<String>,
     /// The payment under the chooser and the open chooser, if a source pays in two ways.
     base: PromptView,
     choosing: Option<(ObjectId, PromptView)>,
@@ -107,10 +111,13 @@ impl Pay {
         Some(Pay {
             how,
             picked: Vec::new(),
+            picked_power: 0,
             now,
             cost: mana.unwrap_or_else(|| table.record.count.to_string()),
             confirm: prompt.words.confirm.clone(),
             auto: prompt.words.auto.clone(),
+            cancel: (purpose == Purpose::Crew && decision.cancellable)
+                .then(|| prompt.words.cancel.clone()),
             base: (**prompt).clone(),
             choosing: None,
         })
@@ -222,6 +229,13 @@ impl Pay {
             return Clicked::Same;
         };
         let adds = picked.len() > self.picked.len();
+        if d.prompt.purpose == Purpose::Crew {
+            self.picked_power = picked
+                .iter()
+                .filter_map(|pick| L::Slot::from_num(pick.slot.0))
+                .map(|slot| i64::from(s.derived(slot).power.to_i32()))
+                .sum();
+        }
         self.picked = picked;
         self.now = now;
         // Without a button to confirm it, the pick that pays the cost answers.
@@ -266,10 +280,19 @@ impl Pay {
         let ready = self.now.run.is_some();
         let auto = button(ButtonId::Auto, &self.auto, ready, ready && !paid);
         let confirm = confirms.then(|| {
-            let label = (self.confirm).replace("{picked}", &self.picked.len().to_string());
+            let selected = if view.is(Purpose::Crew) {
+                self.picked_power.to_string()
+            } else {
+                self.picked.len().to_string()
+            };
+            let label = (self.confirm).replace("{picked}", &selected);
             button(ButtonId::Confirm, &label, paid, paid)
         });
-        view.buttons = [auto].into_iter().chain(confirm).collect();
+        let cancel = self
+            .cancel
+            .as_deref()
+            .map(|label| button(ButtonId::Cancel, label, true, false));
+        view.buttons = [auto].into_iter().chain(cancel).chain(confirm).collect();
         view.body = ShapeBody::Pay {
             cost: self.cost.clone(),
             left: self.now.left.clone(),

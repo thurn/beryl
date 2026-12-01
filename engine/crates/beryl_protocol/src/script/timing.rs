@@ -594,7 +594,14 @@ pub fn effects_of(act: &Act, found: &Table, before: Option<&Act>) -> Vec<StepEff
     let data = Conventions::get();
     let band = band_of(act, found, before).map(|band| data.strike(band));
     let duration = band.map_or_else(|| data.timing(act.verb(), case).duration, |b| b.duration);
-    effects_in(act, case, None, duration, band)
+    let mut effects = effects_in(act, case, None, duration, band);
+    if case == Some("crew resolves") {
+        let vehicle = cases::crew_source(act, found);
+        for effect in &mut effects {
+            effect.on = vehicle;
+        }
+    }
+    effects
 }
 
 /// [`effects_of`] for a step of `case` whose cause is `responsible`, which lasts `duration`. An

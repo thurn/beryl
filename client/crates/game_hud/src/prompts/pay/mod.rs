@@ -4,7 +4,7 @@
 //! Pay: until then those permanents are outlined as anything else that may be picked. A click
 //! on a permanent where it lies picks it or takes it back, through the table's pointer.
 
-use beryl_protocol::prompt::{ButtonId, Marked};
+use beryl_protocol::prompt::{ButtonId, Marked, Purpose};
 use beryl_protocol::script::Mark;
 
 use super::{Shown, Steps, marks};
@@ -36,12 +36,12 @@ mod view;
 
 prompt_feature!(Pay, view::view, own);
 
-/// A mana payment's title already names the full cost, so show an amount next
-/// to it only after some mana has been paid. Other costs always show the amount.
+/// Mana and crew name the full cost in the title. Append what remains once a
+/// selection changes the amount. Other payments always show the amount.
 pub(super) fn shows_remaining(
     prompt: &beryl_protocol::prompt::PromptView,
     cost: &str,
     left: &str,
 ) -> bool {
-    !prompt.is(beryl_protocol::prompt::Purpose::Mana) || left != cost
+    left != cost || !(prompt.is(Purpose::Mana) || prompt.is(Purpose::Crew))
 }

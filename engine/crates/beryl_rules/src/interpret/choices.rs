@@ -71,7 +71,7 @@
 //!
 //! Implements: CR 608.2d
 
-use beryl_card::{ChosenKind, Effect, Objects, Place, Zone};
+use beryl_card::{Amount, ChosenKind, Effect, Objects, Place, Zone};
 use beryl_kernel::chosen::ChosenValue;
 
 use crate::bitboard::Bitboard;
@@ -486,6 +486,10 @@ pub(crate) fn may_instruction<L: Layout>(
             described = filter;
             (MAY_SEARCH, Bitboard::EMPTY)
         }
+        Effect::Draw {
+            count: Amount::Fixed(1),
+            ..
+        } => (Prompt::new(Purpose::MayDraw), Bitboard::EMPTY),
         Effect::Reveal(cards) => {
             let cards = run.scene().objects(cards);
             if cards.is_empty() {

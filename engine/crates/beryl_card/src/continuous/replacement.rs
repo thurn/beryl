@@ -410,6 +410,7 @@ impl ChosenKind {
             | Purpose::PutBack
             | Purpose::May
             | Purpose::MaySearch
+            | Purpose::MayDraw
             | Purpose::Move
             | Purpose::Fateseal
             | Purpose::TopOrBottom

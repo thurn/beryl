@@ -605,6 +605,9 @@ pub enum StackItem {
         /// chapters share one paragraph.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         chapter: Option<u8>,
+        /// The power required by a crew ability, including abilities a permanent gained.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        crew: Option<u8>,
         /// How many paragraphs of its face's text say abilities of its kind (triggered, or
         /// activated) before the one that says it, so the UI finds its paragraph.
         nth: u8,

@@ -1,0 +1,30 @@
+{
+  "name": "crew",
+  "target": "named",
+  "layers": [
+    {
+      "kind": "ring",
+      "quad": {
+        "scale": { "from": 0.75, "by": 0.75 },
+        "tint": [255, 246, 214, 255],
+        "fade": {
+          "rise": { "from": 1, "by": -1, "end": 0.12 },
+          "fall": { "from": 0, "by": 1, "start": 0.24 }
+        },
+        "record": {
+          "scale": 1,
+          "opacity": { "from": 0.85, "by": -0.85 }
+        }
+      }
+    },
+    {
+      "kind": "vfx",
+      "enhanced_only": true,
+      "start": 0.42,
+      "vfx": "pulse_impact",
+      "size": 1.5,
+      "tint": [228, 236, 246, 220],
+      "fade": { "from": 0, "by": 1, "start": 0.72 }
+    }
+  ]
+}

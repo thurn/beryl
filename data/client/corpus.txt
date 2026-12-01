@@ -1142,13 +1142,9 @@ lightning-greaves/moves-between-creatures-before-its-host-dies-0
 lightning-greaves/moves-between-creatures-before-its-host-dies-bounced-0
 lightning-greaves/moves-between-creatures-before-its-host-dies-pass
 lilianas-shade/ability-1
-lilianas-shade/bounced
-lilianas-shade/lands-tapped
 lilianas-shade/playing-a-land-with-the-shade-in-play-starts-no-search
 lilianas-shade/playing-a-land-with-the-shade-in-play-starts-no-search-pass
 lilianas-shade/searches-for-a-swamp-and-finds-none-though-one-is-there
-lilianas-shade/stops-main
-lilianas-shade/stops-their-end
 lilianas-shade/the-shade-finds-a-swamp-and-spends-black-mana-to-grow
 lilianas-shade/the-shade-finds-a-swamp-and-spends-black-mana-to-grow-0
 lilianas-shade/the-shade-finds-a-swamp-and-spends-black-mana-to-grow-next-turn

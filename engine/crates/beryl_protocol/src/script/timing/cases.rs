@@ -4,7 +4,7 @@
 use std::ptr;
 
 use super::{draws, draws_to_read};
-use crate::protocol::{Counter, Side, StackItem, Step as TurnStep, Why, ZoneName};
+use crate::protocol::{CardType, Counter, Side, StackItem, Step as TurnStep, Why, ZoneName};
 use crate::script::{
     Act, AffectTone, Arrow, Fact, Mark, Notice, Span, Stream, Subject, Table, Tally,
 };
@@ -87,7 +87,22 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
             Tally::PlayerCounters { .. } => Some("player counters"),
             // A creature's power or toughness changed (Arena's `PropertyUpdateVFX` on the
             // power and toughness properties).
-            Tally::Stats { .. } => Some("stats change"),
+            Tally::Stats { object } => {
+                let creature = |record: &crate::protocol::ObjectView| {
+                    record.types.contains(&CardType::Creature)
+                };
+                Some(
+                    if object.zone == ZoneName::Battlefield
+                        && found.objects.get(&object.slot).is_some_and(|was| {
+                            was.zone == ZoneName::Battlefield && creature(was) != creature(object)
+                        })
+                    {
+                        "creature row changes"
+                    } else {
+                        "stats change"
+                    },
+                )
+            }
             _ => None,
         },
         Act::Fly {
@@ -194,7 +209,11 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
             ..
         } => {
             if matches!(subject, Subject::Ability { .. }) {
-                return Some("ability finished");
+                return Some(if crew_source(act, found).is_some() {
+                    "crew resolves"
+                } else {
+                    "ability finished"
+                });
             }
             // Where it goes says more than why. A permanent an effect returns to a hand is
             // bounced. A spell that leaves the stack for a hand by vanishing is the opponent's
@@ -290,6 +309,35 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
         // prompt holds up are cases of `lift`, and those are not timed here.
         Act::Lift { .. } | Act::Flip { .. } | Act::Showcase { .. } => None,
     }
+}
+
+/// Crew resolves on the permanent that supplied the ability while it remains in play.
+pub(super) fn crew_source(act: &Act, found: &Table) -> Option<Subject> {
+    let Act::Vanish {
+        subject: subject @ Subject::Ability { .. },
+        why: Why::Resolve,
+        ..
+    } = act
+    else {
+        return None;
+    };
+    let entry = found
+        .stack
+        .iter()
+        .find(|entry| entry.subject() == *subject)?;
+    let StackItem::Ability {
+        crew: Some(_),
+        source: Some(slot),
+        ..
+    } = entry.item
+    else {
+        return None;
+    };
+    found
+        .objects
+        .get(&slot)
+        .filter(|object| object.zone == ZoneName::Battlefield)
+        .map(|_| Subject::Object { slot })
 }
 
 /// Whether `counter` is a harmful/negative counter type (`vfx_counter_spawn_neg` in Arena).

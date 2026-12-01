@@ -227,7 +227,7 @@ fn a_crew_cost_is_paid_by_picking_creatures_and_confirmed() {
              pay 5, 5 left\n\
              eligible #{trinket}\n\
              suggested {}\n\
-             auto[Auto Pay]* confirm(Submit 0)\n",
+             auto[Auto Pay]* cancel[Cancel] confirm(Submit 0)\n",
             cards(&[mage, binder]),
         )
     );
@@ -244,7 +244,7 @@ fn a_crew_cost_is_paid_by_picking_creatures_and_confirmed() {
                  eligible #{mage}\n\
                  suggested #{binder}\n\
                  paying #{trinket}\n\
-                 auto[Auto Pay]* confirm(Submit 1)\n"
+                 auto[Auto Pay]* cancel[Cancel] confirm(Submit 2)\n"
             )
             .as_str()
         )
@@ -257,7 +257,7 @@ fn a_crew_cost_is_paid_by_picking_creatures_and_confirmed() {
                  pay 5, 1 left\n\
                  suggested #{binder}\n\
                  paying {}\n\
-                 auto[Auto Pay]* confirm(Submit 2)\n",
+                 auto[Auto Pay]* cancel[Cancel] confirm(Submit 4)\n",
                 cards(&[mage, trinket]),
             )
             .as_str()
@@ -271,7 +271,7 @@ fn a_crew_cost_is_paid_by_picking_creatures_and_confirmed() {
                 "{title}\n\
                  pay 5, 0 left\n\
                  paying {}\n\
-                 auto[Auto Pay] confirm[Submit 3]*\n",
+                 auto[Auto Pay] cancel[Cancel] confirm[Submit 7]*\n",
                 cards(&[mage, trinket, binder]),
             )
             .as_str()
@@ -285,13 +285,13 @@ fn a_crew_cost_is_paid_by_picking_creatures_and_confirmed() {
                 "{title}\n\
                  pay 5, 0 left\n\
                  paying {}\n\
-                 auto[Auto Pay] confirm[Submit 2]*\n",
+                 auto[Auto Pay] cancel[Cancel] confirm[Submit 5]*\n",
                 cards(&[trinket, binder]),
             )
             .as_str()
         )
     );
-    assert!(play.on(mage).is_some_and(|s| s.contains("Submit 2")));
+    assert!(play.on(mage).is_some_and(|s| s.contains("Submit 5")));
 
     // The picks a UI holding the payment sends: each creature as its own answer.
     let mut picked = crewing();

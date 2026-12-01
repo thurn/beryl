@@ -68,8 +68,8 @@
   "cap_lines": 12000,
   "cap_allowances": {
     "game_hud": {
-      "lines": 14211,
-      "reason": "The HUD is 14,211 lines with player counters, floating mana, protection, the mana wheel, the surveil heading, and counted conditions. The wheel geometry lives in kit_ui. Moving the wheel or surveil out of the HUD would require extracting HudIn, click routing and profile placement. Counted conditions use the card inspector's layout."
+      "lines": 14209,
+      "reason": "The HUD is 14,209 lines with player counters, floating mana, protection, the mana wheel, the surveil heading, and counted conditions. The wheel geometry lives in kit_ui. Moving the wheel or surveil out of the HUD would require extracting HudIn, click routing and profile placement. Counted conditions use the card inspector's layout."
     },
     "game_play": {
       "lines": 13887,

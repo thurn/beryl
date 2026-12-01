@@ -482,6 +482,28 @@
     },
     {
       "kind": "settled",
+      "name": "A Vehicle",
+      "rule": "A Vehicle on the battlefield uses the noncreature row while it is not a creature. The battlefield power and toughness plaque appears as it joins the creature row and disappears as it returns. An attack chevron indicates a declared attack. When crew resolves a brief flash and ring travel with the Vehicle.",
+      "arena": {
+        "does": "The Copter starts with no plaque, then moves beside the creature that paid for crew and shows 3/3. The red chevron first appears when the Vehicle attacks.",
+        "evidence": [
+          {
+            "recording": "UrGalw_f35w",
+            "time": "57:13.5"
+          },
+          {
+            "recording": "UrGalw_f35w",
+            "time": "57:14.5"
+          },
+          {
+            "recording": "5UHzpVvUkfI",
+            "time": "17:53.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "Additional costs",
       "rule": "A chooser that lowers the mana to pay (Delve) opens before mana taps; a sacrifice cost is chosen after the lands tap.",
       "reports": [
@@ -1946,7 +1968,24 @@
     {
       "kind": "not-seen",
       "name": "Paying with permanents",
-      "rule": "Waterbend, convoke, crew. Start with no payment highlights. Hover over Auto Pay on desktop or long-press it on mobile to see which permanents Beryl would use. Click or tap the button to accept. To pay manually, click or tap each permanent you want to contribute. For a three-creature Convoke, pick A, B and D directly even if Auto Pay would use A, B and C. After each manual pick, recalculate the proposal for the remaining cost and keep the player's picks. Let the player finish manually or accept Auto Pay for the remainder, and stop taking picks once the cost is covered. A question whose yes pays a cost at once (pay {1}, or the spell is countered) shows what that button would tap the same way, on hover or a long press, and nothing before. Arena documents the preview and acceptance gestures in its [May 23, 2019 patch notes](https://devtrackers.gg/magic-arena/p/3e5941f1-may-23-0-15-00-00-patch-notes). A selected permanent turns and carries a tap mark, and an outline means one thing at a time: at rest every permanent that can pay wears the outline of what may be picked, and while Auto Pay shows its proposal those it would tap alone show, in their ring. Once a pick has paid part of the cost, the prompt says after what it asks how much is still to pay.",
+      "rule": "For crew, the question is \"Tap any number of other creatures you control with total power {count} or more.\" Cancel takes back the activation. Submit counts the selected creatures' power. Waterbend, convoke and crew share the rest of the payment controls. Start with no payment highlights. Hover over Auto Pay on desktop or long-press it on mobile to see which permanents Beryl would use. Click or tap the button to accept. To pay manually, click or tap each permanent you want to contribute. For a three-creature Convoke, pick A, B and D directly even if Auto Pay would use A, B and C. After each manual pick, recalculate the proposal for the remaining cost and keep the player's picks. Let the player finish manually or accept Auto Pay for the remainder, and stop taking picks once the cost is covered. A question whose yes pays a cost at once (pay {1}, or the spell is countered) shows what that button would tap the same way, on hover or a long press, and nothing before. Arena documents the preview and acceptance gestures in its [May 23, 2019 patch notes](https://devtrackers.gg/magic-arena/p/3e5941f1-may-23-0-15-00-00-patch-notes). A selected permanent turns and carries a tap mark, and an outline means one thing at a time: at rest every permanent that can pay wears the outline of what may be picked, and while Auto Pay shows its proposal those it would tap alone show, in their ring. Once a pick has paid part of the cost, the prompt says after what it asks how much is still to pay.",
+      "arena": {
+        "does": "Crew shows Cancel and Submit. Selecting one 2/2 changes Submit 0 to Submit 2. Selecting a second changes it to Submit 4. The heading stays fixed. The chosen creature gains an outline and taps when submitted.",
+        "evidence": [
+          {
+            "recording": "bJQDi6NIrZA",
+            "time": "54:40.0"
+          },
+          {
+            "recording": "RwKoGGUmw2k",
+            "time": "23:09.0"
+          },
+          {
+            "recording": "RwKoGGUmw2k",
+            "time": "23:09.5"
+          }
+        ]
+      },
       "reports": [
         "by-1y4",
         "by-uld",
@@ -2533,6 +2572,12 @@
           "stagger": null,
           "curve": "none"
         },
+        "crew resolves": {
+          "duration": 0,
+          "delay": 0,
+          "stagger": null,
+          "curve": "none"
+        },
         "ability finished": {
           "duration": 0,
           "delay": 0,
@@ -2604,6 +2649,11 @@
           "effect": "stack-exit",
           "when": "start",
           "case": "resolved instant or sorcery"
+        },
+        {
+          "effect": "crew",
+          "when": "start",
+          "case": "crew resolves"
         },
         {
           "effect": "bolt-birth",
@@ -3058,6 +3108,12 @@
           "stagger": null,
           "curve": "none"
         },
+        "creature row changes": {
+          "duration": 280,
+          "delay": 0,
+          "stagger": null,
+          "curve": "ease-out"
+        },
         "stats change": {
           "duration": 1000,
           "delay": null,
@@ -3095,6 +3151,7 @@
             "counter remove",
             "shield counter add",
             "shield counter remove",
+            "creature row changes",
             "stats change"
           ]
         },
@@ -3910,6 +3967,16 @@
       "layer": "over",
       "values": {
         "duration": 520,
+        "delay": null,
+        "curve": "linear"
+      }
+    },
+    {
+      "name": "crew",
+      "shows": "A warm ring and a pale flash follow the Vehicle into the creature row when crew resolves (UrGalw_f35w 57:14.0, 5UHzpVvUkfI 17:53.0). Enhanced adds a brief pale flash after the slide. Baseline draws an expanding ring.",
+      "layer": "over",
+      "values": {
+        "duration": 790,
         "delay": null,
         "curve": "linear"
       }

@@ -235,6 +235,7 @@ fn a_granted_ability_carries_its_rules_text() {
     let StackItem::Ability {
         source,
         granted,
+        crew,
         text,
         ..
     } = item
@@ -243,5 +244,6 @@ fn a_granted_ability_carries_its_rules_text() {
     };
     assert_eq!(*source, Some(slot(props::VANILLA.card)));
     assert!(granted);
+    assert_eq!(*crew, Some(5));
     assert_eq!(text.as_deref(), Some("Crew 5"));
 }

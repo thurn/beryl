@@ -1,5 +1,10 @@
 {
   "entries": {
+    "A Vehicle": {
+      "recording": "smugglers-copter/crews-and-loots-when-it-attacks",
+      "at": "end",
+      "shows": "card \"Smuggler's Copter\" battlefield.yours.others"
+    },
     "A player's counters": {
       "recording": "player-counters",
       "at": "end",
