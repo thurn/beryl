@@ -2,6 +2,7 @@
 
 pub mod orb;
 mod orb_coords;
+pub mod protection;
 pub mod spinner;
 pub mod turn;
 

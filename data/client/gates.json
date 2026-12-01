@@ -252,6 +252,10 @@
       "samples": 0,
       "expressions": 230
     },
+    "vfx_player_protection": {
+      "samples": 0,
+      "expressions": 160
+    },
     "vfx_defeat": {
       "samples": 0,
       "expressions": 900

@@ -307,6 +307,7 @@ pub use casting::{
 };
 pub use combat::{attack_refusal, preferred_damage};
 pub use continuous::layers::rederive;
+pub use continuous::rule_change::protected_from_everything;
 pub use engine::{
     AdvanceUntil, Counts, Scratch, apply, apply_decided, concede, interchangeable, next,
     next_in_step, next_within, observe, paused_events, refusal, view,

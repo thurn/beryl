@@ -68,8 +68,8 @@
   "cap_lines": 12000,
   "cap_allowances": {
     "game_hud": {
-      "lines": 13862,
-      "reason": "The HUD is 13,862 lines with player counter badges and life-orb inspection. The badges share prepared float updates with life totals and mana, and their inspector shares the game's player UI. Splitting the prompts would first require extracting HudIn and shared placement helpers."
+      "lines": 14005,
+      "reason": "The HUD is 14,005 lines with player counter badges, protection shields and life-orb inspection. The badges share prepared float updates with life totals and mana. Protection uses the shared inspector float, and its crest art lives in game_art. Splitting the prompts would first require extracting HudIn and shared placement helpers."
     },
     "game_play": {
       "lines": 13893,

@@ -139,6 +139,8 @@ vfx_kinds! {
     StackCopy = 48,
     /// A burst with a warm or cool color style.
     Defeat = 49,
+    /// A luminous shield around a protected player.
+    PlayerProtection = 50,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

@@ -273,6 +273,17 @@ pub struct Players {
     pub opponent: PlayerState,
 }
 
+impl Players {
+    /// The public state for a seat relative to the viewer.
+    #[must_use]
+    pub const fn at(&self, side: Side) -> &PlayerState {
+        match side {
+            Side::You => &self.you,
+            Side::Opponent => &self.opponent,
+        }
+    }
+}
+
 /// One player's public state and their ordered zones. Their hand and exile are the objects
 /// they own in those zones.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -294,6 +305,26 @@ pub struct PlayerState {
     /// Public counters on the player, named by the rules or by the manual table.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub named_counters: Vec<NamedCounter<i64>>,
+    /// Public rule effects currently in force for this player.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub designations: Vec<PlayerDesignation>,
+}
+
+/// A public rule effect shown on a player.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PlayerDesignation {
+    ProtectionFromEverything,
+}
+
+impl PlayerDesignation {
+    /// The title displayed when inspecting this effect.
+    #[must_use]
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::ProtectionFromEverything => "Protection from Everything",
+        }
+    }
 }
 
 /// Mana by type.

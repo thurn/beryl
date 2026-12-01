@@ -2,7 +2,7 @@
 
 use beryl_engine::{GameTable, Layout, Observation, Seat};
 
-use super::super::{ManaPool, NamedCounter, ObjectId, PlayerState, slots};
+use super::super::{ManaPool, NamedCounter, ObjectId, PlayerDesignation, PlayerState, slots};
 
 pub(super) fn player_state<L: Layout>(
     t: &GameTable,
@@ -50,6 +50,10 @@ pub(super) fn player_state<L: Layout>(
             .map(|&e| t.def(e).name.to_owned())
             .collect(),
         named_counters,
+        designations: beryl_engine::protected_from_everything(obs.shown(), t, p)
+            .then_some(PlayerDesignation::ProtectionFromEverything)
+            .into_iter()
+            .collect(),
     }
 }
 

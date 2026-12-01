@@ -4,7 +4,7 @@ use beryl_card_names::names::{
     ANIMATE_DEAD, COUNTERSPELL, FORK, ISLAND, JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY,
     JACE_WIELDER_OF_MYSTERIES, LIGHTNING_BOLT, MANA_CRYPT, MOUNTAIN, OUST, PLAINS, REPRIEVE,
     SNAPCASTER_MAGE, STAFF_OF_THE_STORYTELLER, STOCK_UP, SWAMP, TEFERI_HERO_OF_DOMINARIA,
-    TEFERI_TIME_RAVELER, THIRST_FOR_DISCOVERY, TORMODS_CRYPT, TRINKET_MAGE,
+    TEFERI_TIME_RAVELER, THE_ONE_RING, THIRST_FOR_DISCOVERY, TORMODS_CRYPT, TRINKET_MAGE,
 };
 use beryl_engine::{DecisionKind, TurnStep};
 use beryl_scenario::{Action, P0, P1, Permanent, Pick, Scenario};
@@ -13,6 +13,26 @@ use super::shorthand::{ISLAND_, LANDS, PLAINS_, choose};
 
 /// Boards that choose targets, and the arrows drawn to them.
 pub(super) const TARGETS: &[Scenario] = &[
+    // The opponent casts Lightning Bolt after the Ring's enter trigger has resolved.
+    Scenario::new("player-protection")
+        .at(1, P0, TurnStep::PrecombatMain)
+        .permanents(P0, &[ISLAND_; 4])
+        .hand(P0, &[THE_ONE_RING])
+        .library(P0, LANDS)
+        .permanents(
+            P1,
+            &[Permanent::new(MOUNTAIN), Permanent::new(TRINKET_MAGE)],
+        )
+        .hand(P1, &[LIGHTNING_BOLT])
+        .library(P1, LANDS)
+        .actions(&[
+            Action::cast(P0, THE_ONE_RING),
+            Action::AdvanceTo {
+                turn: 2,
+                step: TurnStep::PrecombatMain,
+            },
+            Action::cast(P1, LIGHTNING_BOLT),
+        ]),
     // Counterspell aimed at the human's Trinket Mage, which the human may save.
     Scenario::new("arrow-spell")
         .at(3, P0, TurnStep::PrecombatMain)

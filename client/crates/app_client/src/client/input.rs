@@ -2,7 +2,7 @@
 //! layer or a card, a drag that scrolls or sets a slider, and the keys of shortcuts, focus and
 //! the bug report.
 
-use beryl_protocol::protocol::{ObjectId, PlayerView};
+use beryl_protocol::protocol::{ObjectId, PlayerView, Side};
 use glam::Vec2;
 
 use super::Client;
@@ -92,6 +92,8 @@ pub(super) struct Routes {
     /// Whether the finger down shows the card it rests on enlarged (`advance_gesture`), until
     /// it lifts or starts to drag the card.
     zoomed: bool,
+    /// The protected orb whose details a resting finger is reading.
+    pub(super) held_protection: Option<Side>,
 }
 
 /// The current screen over the last drawn table.
@@ -108,6 +110,36 @@ struct PointerScene<'a> {
 }
 
 impl PointerScene<'_> {
+    /// A finger can hold a card or a protected life orb to read its details.
+    fn touch_policy(
+        &self,
+        at: Vec2,
+        target: Option<SceneTarget>,
+        pinned: bool,
+        manual_hold: bool,
+    ) -> TouchPolicy {
+        let game = self.screen == Screen::Game;
+        let at_table = self.screen == Screen::Table;
+        let game_card = game && target.is_some_and(|target| matches!(target.node, Node::Card(_)));
+        let protected_orb = game
+            && !self.sheet
+            && target.is_none()
+            && super::inspect::protected_orb_at(self.view, self.table, at).is_some();
+        TouchPolicy {
+            double_tap: (game || at_table) && !self.sheet && target.is_none() && !protected_orb,
+            hold: if pinned {
+                TouchHold::None
+            } else if game_card || protected_orb {
+                TouchHold::Quick
+            } else if manual_hold && !on_screen(target) {
+                TouchHold::Long
+            } else {
+                TouchHold::None
+            },
+            delayed_pickup: at_table,
+        }
+    }
+
     fn pick(
         &self,
         at: Vec2,
@@ -264,24 +296,7 @@ impl Client {
                     .then_some((pointer.wheel, tuning.wheel_notch_points));
                 let (target, index, screen_target) = scene.pick(pointer.position, wheel, carried);
                 flat = screen_target;
-                let game = screen == Screen::Game;
-                // Any card of the game, wherever it rests, is shown enlarged while a finger
-                // rests on it.
-                let game_card =
-                    game && target.is_some_and(|target| matches!(target.node, Node::Card(_)));
-                let policy = TouchPolicy {
-                    double_tap: (game || at_table) && !scene.sheet && target.is_none(),
-                    hold: if pinned {
-                        TouchHold::None
-                    } else if game_card {
-                        TouchHold::Quick
-                    } else if manual_hold && !on_screen(target) {
-                        TouchHold::Long
-                    } else {
-                        TouchHold::None
-                    },
-                    delayed_pickup: at_table,
-                };
+                let policy = scene.touch_policy(pointer.position, target, pinned, manual_hold);
                 (target, index, policy)
             });
         if routed.cancelled {
@@ -292,6 +307,9 @@ impl Client {
             .point
             .as_ref()
             .is_some_and(|point| point.drag.is_some());
+        if pointer.kind == PointerKind::Touch && dragging {
+            self.routes.held_protection = None;
+        }
         if self.routes.zoomed
             && pointer.kind == PointerKind::Touch
             && (routed.cancelled || ends_gesture(&pointer) || dragging)
@@ -343,6 +361,7 @@ impl Client {
     }
 
     pub(super) fn end_control(&mut self) {
+        self.routes.held_protection = None;
         self.routes.action = None;
         self.routes.auto_tap = None;
         match std::mem::take(&mut self.routes.control) {
@@ -408,6 +427,14 @@ impl Client {
             self.routes.router.suppress_press();
             false
         } else {
+            if self.features.screen == Screen::Game
+                && self.features.sheet.is_none()
+                && source.is_none()
+            {
+                let view = self.show.shown().map(|update| &update.view);
+                self.routes.held_protection =
+                    super::inspect::protected_orb_at(view, self.show.table(), at);
+            }
             false
         };
         if handled {

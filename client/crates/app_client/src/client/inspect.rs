@@ -7,7 +7,9 @@
 //! only when the inspected card, its place or the game changes, so a still frame lays nothing
 //! out and allocates nothing.
 
-use beryl_protocol::protocol::ObjectId;
+use beryl_protocol::protocol::{ObjectId, PlayerDesignation, PlayerView, Side};
+use game_table::table::Table;
+use glam::Vec2;
 
 use super::Client;
 use app_screens::screens::Screen;
@@ -43,6 +45,17 @@ impl Client {
             .latest()
             .map(|update| &update.view)
             .filter(|_| visible);
+        let protected_player = if self.hud_shown() && self.features.viewer().open().is_none() {
+            let shown = self.show.shown().map(|update| &update.view);
+            let table = self.show.table();
+            self.routes
+                .held_protection
+                .filter(|&side| has_protection(shown, side))
+                .or_else(|| protected_orb_at(shown, table, self.table_mouse()?))
+                .filter(|_| visible && !self.features.opening.shown && !self.at_table())
+        } else {
+            None
+        };
         let face = self.features.draw_inspector(inspector::Draw {
             layer: &mut self.layer,
             frame: &self.frame,
@@ -52,6 +65,7 @@ impl Client {
             prompt: None,
             decision,
             hovered,
+            protected_player,
             until,
         });
         if let Some(face) = face {
@@ -65,4 +79,25 @@ impl Client {
         let slot = self.show.pointer().hovered()?;
         u16::try_from(slot).ok().map(ObjectId)
     }
+}
+
+/// The protected life orb at a pointer position. The hit area follows the same
+/// layout anchor as the total, with a minimum 40-point area for a resting finger.
+pub(super) fn protected_orb_at(view: Option<&PlayerView>, table: &Table, at: Vec2) -> Option<Side> {
+    use game_hud::art::orb;
+    let units = table.layout().play.life.orb_scale;
+    let half = (orb::MARK_HALF * units).max(Vec2::splat(20.0));
+    [Side::You, Side::Opponent].into_iter().find(|&side| {
+        let centre = table.life_centre(side) + Vec2::Y * orb::face_offset(side) * units;
+        has_protection(view, side) && (at - centre).abs().cmple(half).all()
+    })
+}
+
+fn has_protection(view: Option<&PlayerView>, side: Side) -> bool {
+    view.is_some_and(|view| {
+        view.players
+            .at(side)
+            .designations
+            .contains(&PlayerDesignation::ProtectionFromEverything)
+    })
 }

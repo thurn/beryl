@@ -1550,6 +1550,8 @@ platinum-emperion/griselbrands-controller-cant-pay-7-life
 platinum-emperion/lifelink-damage-to-its-controller-still-gains-life
 platinum-emperion/lightning-bolt-to-its-controller-changes-no-life-total
 player-counters
+player-protection-expires
+player-protection-targets
 polluted-delta/a-tapped-polluted-delta-cannot-be-activated
 polluted-delta/a-tapped-polluted-delta-cannot-be-activated-next-turn
 polluted-delta/a-tapped-polluted-delta-cannot-be-activated-pass
@@ -2108,6 +2110,7 @@ the-one-ring/is-cast-tapped-twice-and-costs-life-next-turn
 the-one-ring/is-cast-tapped-twice-and-costs-life-pass
 the-one-ring/the-ring-protects-only-its-caster-and-still-allows-life-loss
 the-one-ring/the-ring-protects-only-its-caster-and-still-allows-life-loss-next-turn
+the-one-ring/the-ring-protects-only-its-caster-and-still-allows-life-loss-pass
 the-surgical-bay/ability-2
 the-surgical-bay/is-sacrificed-to-the-shared-graveyard-and-draws-from-the-shared-library
 the-surgical-bay/is-sacrificed-to-the-shared-graveyard-and-draws-from-the-shared-library-pass

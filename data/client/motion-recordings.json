@@ -85,6 +85,10 @@
     "life loss flare": [{"scene": "verbs-combat", "vfx": "life_loss"}],
     "life gain ring": [{"scene": "verbs-combat", "vfx": "life_up", "style": 0}],
     "avatar turn and decision glows": [{"scene": "marks", "vfx": "turn_frame"}, {"scene": "marks", "vfx": "decision_glow"}],
+    "player protection shield": [
+      {"scene": "player-protection-targets", "vfx": "player_protection"},
+      {"scene": "client:player-protection-targets/opponent/852x393@3", "vfx": "player_protection"}
+    ],
     "player defeat burst": [
       {"scene": "game-over", "vfx": "defeat", "style": 0},
       {"scene": "game-over-library", "vfx": "defeat", "style": 1},

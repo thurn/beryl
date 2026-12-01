@@ -374,6 +374,36 @@
     },
     {
       "kind": "settled",
+      "name": "A protected player",
+      "rule": "Protection from everything puts a gold shield around the protected player's life orb. Enhanced flashes as the shield appears, then light moves along its rim. Baseline draws a still outline. The frame clears when the protection ends. Inspecting the life total shows \"Protection from Everything\". The desktop tip also shows the ability's reminder text. The protected player gets no eligible mark when a spell or ability asks for a target.",
+      "arena": {
+        "does": "A translucent gold shield flashes into place around either avatar as the trigger resolves and stays until their next turn. The shield clears in one frame. A tooltip on the card names the ability \"Protection from Everything\".",
+        "evidence": [
+          {
+            "recording": "xc8o0M3H124",
+            "time": "10:24.78"
+          },
+          {
+            "recording": "9-iWvWANENU",
+            "time": "27:31.02"
+          },
+          {
+            "recording": "Q-Hlet3WXig",
+            "time": "5:50.01"
+          },
+          {
+            "recording": "uzg_P976qhc",
+            "time": "42:16.42"
+          },
+          {
+            "recording": "uzg_P976qhc",
+            "time": "42:19.5"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "Additional costs",
       "rule": "A chooser that lowers the mana to pay (Delve) opens before mana taps; a sacrifice cost is chosen after the lands tap.",
       "reports": [

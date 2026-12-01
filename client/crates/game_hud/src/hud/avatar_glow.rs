@@ -35,6 +35,8 @@ use std::convert::Infallible;
 
 use crate::art::orb;
 
+mod protection;
+
 /// Whether a glow is wanted, since when, and how strong it was when that last changed.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Fade {
@@ -116,6 +118,7 @@ pub struct AvatarGlows {
     turn: [Cell<Fade>; 2],
     combat: [Cell<Fade>; 2],
     decision: [Cell<Fade>; 2],
+    protection: protection::Shields,
 }
 
 /// The glows are drawn straight into the frame, not laid out: the feature holds their fades and
@@ -199,6 +202,7 @@ impl AvatarGlows {
             };
             seat.write(&tuning, input, builder);
         }
+        self.protection.write(input, builder);
     }
 }
 

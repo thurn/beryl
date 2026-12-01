@@ -231,6 +231,9 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
         case VFX_EXILE_CAST_WISPS: {
             return shade_exile_cast_wisps(uv, time_s, seed, aspect, tint);
         }
+        case VFX_PLAYER_PROTECTION: {
+            return shade_player_protection(uv, time_s, seed, aspect, tint);
+        }
         default: {
             return vec4<f32>(0.0);
         }
@@ -331,6 +334,9 @@ fn vfx_bloom_gain(kind: u32, style: u32) -> f32 {
         }
         case VFX_DEFEAT: {
             return BLOOM_GAIN_DEFEAT;
+        }
+        case VFX_PLAYER_PROTECTION: {
+            return BLOOM_GAIN_PLAYER_PROTECTION;
         }
         case VFX_SCRY: {
             return BLOOM_GAIN_SCRY;

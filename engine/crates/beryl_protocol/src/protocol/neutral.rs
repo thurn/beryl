@@ -56,6 +56,7 @@ impl PlayerState {
             graveyard: Vec::new(),
             emblems: Vec::new(),
             named_counters: Vec::new(),
+            designations: Vec::new(),
         }
     }
 }

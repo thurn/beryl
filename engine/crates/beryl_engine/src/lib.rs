@@ -32,7 +32,8 @@ pub use beryl_rules::{
     attack_refusal, castable_from_graveyard, check_references, chosen_cost_being_paid, concede,
     cost_being_cast, custom_body, flashback_paid, interchangeable, mana_contribution, next,
     next_in_step, next_within, observe, paused_events, payable_responses, pointless,
-    preferred_damage, rederive, refusal, target_takes, view, wins_instead_of_drawing,
+    preferred_damage, protected_from_everything, rederive, refusal, target_takes, view,
+    wins_instead_of_drawing,
 };
 pub use bitboard::Bitboard;
 pub use decision::{

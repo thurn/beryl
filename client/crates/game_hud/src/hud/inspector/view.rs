@@ -17,17 +17,72 @@ use kit_base::data::profiles::SlotName;
 use std::fmt::Write as _;
 
 use beryl_protocol::protocol::{
-    ObjectId, ObjectView, PaidCost, PlayerView, RefusalView, StackItem, ZoneName,
+    ObjectId, ObjectView, PaidCost, PlayerDesignation, PlayerView, RefusalView, Side as SeatSide,
+    StackItem, ZoneName,
 };
 use glam::Vec2;
 
-use game_table::{faces::FaceList, profiles::Profile};
+use game_table::{faces::FaceList, profiles::Profile, table::HudAnchor};
 use kit_base::data::Card;
 use kit_base::data::profiles::Inspector;
 use kit_base::tokens::{color, size, space, type_style};
 use kit_frame::frame::{Anchor, ElementId, Role};
-use kit_ui::element::{Element, Shown, column, row, text};
+use kit_ui::element::{Direction, Element, Shown, column, floats, row, text};
 use kit_ui::input::{FaceId, FaceSize, Rect};
+use kit_ui::layout::{FloatLook, Layer};
+use kit_ui::widgets::tip_label;
+
+/// Shows the player's public protection in the inspector's float.
+pub(super) fn show_player_protection(layer: &mut Layer, profile: Profile<'_>, side: SeatSide) {
+    let title = PlayerDesignation::ProtectionFromEverything.title();
+    // Arena's reminder text at uzg_P976qhc 42:19.5.
+    let reminder =
+        "A player with protection from everything can't be targeted, dealt damage, or enchanted.";
+    let compact = profile.size_class() == kit_base::data::profiles::SizeClass::Compact;
+    let mut tip = if compact {
+        tip_label(title.to_owned()).name(title)
+    } else {
+        let mut panel = tip_label(String::new()).width(size::PROTECTION_TIP_WIDTH);
+        panel.role = Role::Region;
+        panel.text = None;
+        panel.style.direction = Direction::Column;
+        let inner = size::PROTECTION_TIP_WIDTH - 2.0 * size::TIP_PADDING_X;
+        panel
+            .child(text(title).style(type_style::TIP).color(color::TEXT))
+            .child(
+                text(reminder)
+                    .style(type_style::TIP)
+                    .color(color::TEXT_DIM)
+                    .width(inner),
+            )
+    };
+    let units = profile.data().play.life.orb_scale;
+    let gap = crate::art::orb::MARK_HALF * units + Vec2::splat(space::S);
+    let window = profile.window().size;
+    let phase_clearance = size::STEPS_WIDTH / 2.0 + space::S;
+    // Put the compact tip away from the battlefield so it clears the targeting question.
+    let (align, offset) = match (compact, side) {
+        (true, _) if window.width > window.height => (Vec2::new(0.0, 0.5), Vec2::X * gap.x),
+        (false, _)
+            if window.width / 2.0 >= phase_clearance + size::PROTECTION_TIP_WIDTH + space::S =>
+        {
+            (Vec2::new(0.0, 0.5), Vec2::X * phase_clearance)
+        }
+        (true, SeatSide::Opponent) | (false, SeatSide::You) => {
+            (Vec2::new(0.5, 1.0), -Vec2::Y * gap.y)
+        }
+        (true, SeatSide::You) | (false, SeatSide::Opponent) => {
+            (Vec2::new(0.5, 0.0), Vec2::Y * gap.y)
+        }
+    };
+    tip.layer_depth = kit_ui::element::LayerDepth::Foreground;
+    layer.float(floats::INSPECTOR, Some(tip.passes(true)));
+    layer.anchor_float(
+        floats::INSPECTOR,
+        HudAnchor::Life(side).at(Vec2::ZERO, align, offset),
+        FloatLook::default(),
+    );
+}
 
 /// The card the pointer is over, which the inspector shows, and what decides where it stands.
 #[derive(Clone, Debug, PartialEq)]

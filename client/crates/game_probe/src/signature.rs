@@ -453,6 +453,7 @@ fn player_shape(player: &PlayerState, damage: Option<i32>) -> Value {
         player.mulligan,
         player.emblems.len(),
         player_counter_shape(&player.named_counters),
+        player.designations,
         floating,
         // The badge adds a minus sign for positive damage and a glow for lethal damage.
         damage.map(|damage| (damage.checked_ilog10(), damage > 0 && damage >= player.life)),

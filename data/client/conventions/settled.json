@@ -5,6 +5,13 @@
       "at": "end",
       "shows": "region \"energy counter: 3\""
     },
+    "A protected player": {
+      "recording": "player-protection-targets",
+      "at": "end",
+      "seat": "opponent",
+      "do": ["move 800,105"],
+      "shows": "text \"Protection from Everything\""
+    },
     "Tokens": {
       "recording": "tokens",
       "at": "step:3.4.0",

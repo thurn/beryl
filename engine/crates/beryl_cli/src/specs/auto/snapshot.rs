@@ -98,6 +98,8 @@ pub fn snapshot(view: &PlayerView, def: &'static CardDef) -> Vec<String> {
         "known card in the opponent's hand",
         "X on the stack",
         "emblems a side",
+        "you have protection",
+        "opponent has protection",
         "exiled beneath a permanent",
         "game over",
     ] {

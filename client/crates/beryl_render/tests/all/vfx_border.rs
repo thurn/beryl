@@ -242,6 +242,7 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
         // The life orb's glows, on the quads `data/client/hud.json` gives them; the turn glow's
         // style 1 adds the combat spikes.
         Vfx::TurnFrame => Sweep::looped(2, 0.5),
+        Vfx::PlayerProtection => Sweep::looped(1, 0.95),
         Vfx::DecisionGlow => Sweep::looped(1, 280.0 / 300.0),
         Vfx::CometOrbit => Sweep::looped(1, COMET_ORBIT_HEIGHT / COMET_ORBIT_WIDTH),
         // The end-of-game banner's flare, on a clock in seconds since the banner appeared.

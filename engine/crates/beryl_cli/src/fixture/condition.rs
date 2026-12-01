@@ -2,8 +2,8 @@
 
 use beryl_session::protocol::ObjectId;
 use beryl_session::protocol::{
-    Candidate, CardType, Combat, Counter, Kind, ObjectView, Side, StackItem, Step, TargetRef,
-    ZoneName,
+    Candidate, CardType, Combat, Counter, Kind, ObjectView, PlayerDesignation, Side, StackItem,
+    Step, TargetRef, ZoneName,
 };
 use beryl_session::{PlayerView, Status};
 use serde_json::json;
@@ -56,6 +56,10 @@ pub(crate) enum Condition {
     TargetedSpell,
     /// The top of the stack targets a player.
     PlayerTarget,
+    /// This player has protection from everything.
+    Protected(Side),
+    /// The open prompt marks this player as eligible.
+    PlayerEligible(Side),
     /// The top of the stack is an ability of a permanent that targets another permanent its
     /// controller controls, which the table sets in the same row.
     NeighbourTarget,
@@ -225,6 +229,10 @@ impl Condition {
             "targeted trigger on the stack" => Condition::TargetedTrigger,
             "targeted spell on the stack" => Condition::TargetedSpell,
             "player targeted on the stack" => Condition::PlayerTarget,
+            "you have protection" => Condition::Protected(Side::You),
+            "opponent has protection" => Condition::Protected(Side::Opponent),
+            "you are eligible" => Condition::PlayerEligible(Side::You),
+            "opponent is eligible" => Condition::PlayerEligible(Side::Opponent),
             "ability targeting beside its source" => Condition::NeighbourTarget,
             "opponent's spell on the stack" => Condition::OpponentsSpell,
             "playable pair in hand" => Condition::PlayablePair,
@@ -248,41 +256,45 @@ impl Condition {
             "spell on the stack" => Condition::SpellOnStack,
             "emblems a side" => Condition::Emblems,
             "game over" => Condition::GameOver,
-            _ => {
-                if let Some(n) = text.strip_prefix("turn ") {
-                    Condition::Turn(number(text, n)?)
-                } else if let Some(kind) = text.strip_prefix("decision ") {
-                    Condition::Decision(
-                        serde_json::from_value(json!(kind))
-                            .map_err(|_| format!("no decision kind is named {kind:?}"))?,
-                    )
-                } else if let Some(prompt) = text.strip_prefix("prompt ") {
-                    Condition::Prompt(prompt.to_owned())
-                } else if let Some(card) = text.strip_prefix("tapped ") {
-                    Condition::Tapped(card.to_owned())
-                } else if let Some(step) = text.strip_prefix("step ") {
-                    Condition::Step(
-                        serde_json::from_value(json!(step))
-                            .map_err(|_| format!("no step is named {step:?}"))?,
-                    )
-                } else if let Some(name) = text.strip_prefix("castable ") {
-                    Condition::Castable(name.to_owned())
-                } else if let Some(name) = text.strip_prefix("playable ") {
-                    Condition::Playable(name.to_owned())
-                } else if let Some(name) = text.strip_prefix("abilities of ") {
-                    Condition::Abilities(name.to_owned())
-                } else if let Some(name) = text.strip_prefix("resolving ") {
-                    Condition::Resolving(name.to_owned())
-                } else if let Some(name) = text.strip_prefix("stack ") {
-                    Condition::OnStack(name.to_owned())
-                } else if let Some(name) = text.strip_prefix("casting ") {
-                    Condition::Casting(name.to_owned())
-                } else if let Some(n) = text.strip_suffix(" nonland permanents a side") {
-                    Condition::Crowded(n.parse().map_err(|_| format!("bad count {n:?}"))?)
-                } else {
-                    return Err(format!("{text:?}: no such condition"));
-                }
-            }
+            _ => return Self::parse_parameterized(text),
+        };
+        Ok(condition)
+    }
+
+    /// Parses a condition followed by a value, such as a step or a card name.
+    fn parse_parameterized(text: &str) -> Result<Self, String> {
+        let condition = if let Some(n) = text.strip_prefix("turn ") {
+            Condition::Turn(number(text, n)?)
+        } else if let Some(kind) = text.strip_prefix("decision ") {
+            Condition::Decision(
+                serde_json::from_value(json!(kind))
+                    .map_err(|_| format!("no decision kind is named {kind:?}"))?,
+            )
+        } else if let Some(prompt) = text.strip_prefix("prompt ") {
+            Condition::Prompt(prompt.to_owned())
+        } else if let Some(card) = text.strip_prefix("tapped ") {
+            Condition::Tapped(card.to_owned())
+        } else if let Some(step) = text.strip_prefix("step ") {
+            Condition::Step(
+                serde_json::from_value(json!(step))
+                    .map_err(|_| format!("no step is named {step:?}"))?,
+            )
+        } else if let Some(name) = text.strip_prefix("castable ") {
+            Condition::Castable(name.to_owned())
+        } else if let Some(name) = text.strip_prefix("playable ") {
+            Condition::Playable(name.to_owned())
+        } else if let Some(name) = text.strip_prefix("abilities of ") {
+            Condition::Abilities(name.to_owned())
+        } else if let Some(name) = text.strip_prefix("resolving ") {
+            Condition::Resolving(name.to_owned())
+        } else if let Some(name) = text.strip_prefix("stack ") {
+            Condition::OnStack(name.to_owned())
+        } else if let Some(name) = text.strip_prefix("casting ") {
+            Condition::Casting(name.to_owned())
+        } else if let Some(n) = text.strip_suffix(" nonland permanents a side") {
+            Condition::Crowded(n.parse().map_err(|_| format!("bad count {n:?}"))?)
+        } else {
+            return Err(format!("{text:?}: no such condition"));
         };
         Ok(condition)
     }
@@ -334,6 +346,13 @@ impl Condition {
                     .iter()
                     .any(|t| matches!(t, TargetRef::Player { .. }))
             }),
+            Condition::Protected(side) => view.players.at(*side).designations
+                .contains(&PlayerDesignation::ProtectionFromEverything),
+            Condition::PlayerEligible(side) => matches!(&view.status,
+                Status::Deciding { decision } if decision.prompt.marks.iter().any(|mark| {
+                    mark.mark == beryl_session::script::Mark::Eligible
+                        && mark.on == (beryl_session::script::Subject::Player { player: *side })
+                })),
             Condition::NeighbourTarget => targets_beside_source(view),
             Condition::OpponentsSpell => matches!(
                 view.stack.last(),

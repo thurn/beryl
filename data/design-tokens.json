@@ -914,6 +914,10 @@
         "value": 14,
         "note": "The column at a menu row's start that holds its check mark."
       },
+      "PROTECTION_TIP_WIDTH": {
+        "value": 240,
+        "note": "Maximum width of the rule text beside a protected player's life total."
+      },
       "TIP_RADIUS": {
         "value": 5,
         "note": "The radius of a tooltip's corners: `.tip`'s `border-radius`."

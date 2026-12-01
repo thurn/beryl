@@ -20,6 +20,8 @@ pub use view::*;
 pub struct Inspector {
     /// The card it shows, as it was last laid out.
     shown: Option<Inspected>,
+    /// The life orb whose protection tip is shown.
+    player: Option<Side>,
     /// The card the pointer was over when it last looked, which it may not read.
     judged: Option<ObjectId>,
     /// The card a finger tapped or held on to show it whole, until the next touch
@@ -121,6 +123,7 @@ pub struct Draw<'a> {
     pub prompt: Option<&'a PromptView>,
     pub decision: Option<DecisionId>,
     pub hovered: Option<ObjectId>,
+    pub protected_player: Option<Side>,
     pub until: Option<u64>,
 }
 
@@ -132,7 +135,10 @@ impl StateUpdate<Inspector> for Draw<'_> {
         let inspected = self.view.and_then(|view| {
             state.inspected_now(self.frame, (view, self.faces), self.prompt, self.decision)
         });
-        if !state.refresh(inspected) {
+        let player = self.protected_player.filter(|_| inspected.is_none());
+        let player_changed = state.player != player || (player.is_some() && state.due);
+        state.player = player;
+        if !state.refresh(inspected) && !player_changed {
             return (false, None);
         }
         if let Some((inspected, inputs)) =
@@ -151,6 +157,9 @@ impl StateUpdate<Inspector> for Draw<'_> {
             self.layer
                 .anchor_float(floats::INSPECTOR, anchor, FloatLook::default());
             (true, Some(inspected.face))
+        } else if let Some(side) = player {
+            view::show_player_protection(self.layer, self.profile, side);
+            (true, None)
         } else {
             self.layer.float(floats::INSPECTOR, None);
             (true, None)

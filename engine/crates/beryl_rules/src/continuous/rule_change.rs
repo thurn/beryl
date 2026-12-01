@@ -83,11 +83,7 @@ pub(crate) fn life_can_change<L: Layout>(s: &State<L>, t: &GameTable, player: Se
 ///
 /// [CR 702.16j]: https://yawgatog.com/resources/magic-rules/#R70216j
 #[inline]
-pub(crate) fn protected_from_everything<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    player: Seat,
-) -> bool {
+pub fn protected_from_everything<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> bool {
     player_rule(s, t, player, PlayerRules::PROTECTION_FROM_EVERYTHING)
 }
 

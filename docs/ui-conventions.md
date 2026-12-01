@@ -160,6 +160,17 @@ restore the old behavior.
   with the count at the lower right. The count changes as an energy streak
   reaches its destination (2VW6ZzmS8U4 28:51.0, bJQDi6NIrZA 20:47.0, g_Oit-lEcs4
   12:29.5).
+- **A protected player.** Protection from everything puts a gold shield around
+  the protected player's life orb. Enhanced flashes as the shield appears, then
+  light moves along its rim. Baseline draws a still outline. The frame clears
+  when the protection ends. Inspecting the life total shows "Protection from
+  Everything". The desktop tip also shows the ability's reminder text. The
+  protected player gets no eligible mark when a spell or ability asks for a
+  target. A translucent gold shield flashes into place around either avatar as
+  the trigger resolves and stays until their next turn. The shield clears in one
+  frame. A tooltip on the card names the ability "Protection from Everything"
+  (xc8o0M3H124 10:24.78, 9-iWvWANENU 27:31.02, Q-Hlet3WXig 5:50.01, uzg_P976qhc
+  42:16.42, uzg_P976qhc 42:19.5).
 - **Additional costs.** A chooser that lowers the mana to pay (Delve) opens
   before mana taps; a sacrifice cost is chosen after the lands tap (by-jqd).
   Treasure Cruise's Delve chooser opens before any land taps; Natural Order's

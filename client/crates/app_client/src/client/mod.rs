@@ -441,13 +441,13 @@ impl Client {
         let table = self.show.table();
         let plane = table.camera().screen_plane();
         let orbs = visible && !manual;
-        draw_orb_effects(&self.show, &self.features, (table_now, orbs), &mut builder);
         self.layer.write_with(
             &mut builder,
             &plane,
             self.features.layer_open,
             Some(&layers),
             |builder| {
+                draw_orb_effects(&self.show, &self.features, (table_now, orbs), builder);
                 result::write(&self.show, &self.features, table_now, &plane, builder);
                 if visible && !manual {
                     game_hud::hud::orb_marks::write(

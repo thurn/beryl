@@ -525,6 +525,18 @@
       "until": "first keepOrMulligan decision for seat 0"
     },
     {
+      "name": "player-protection-targets",
+      "board": "player-protection",
+      "until": "first target decision for seat 1",
+      "where": ["opponent has protection", "you are eligible", "not opponent is eligible"]
+    },
+    {
+      "name": "player-protection-expires",
+      "board": "player-protection",
+      "until": "first priority decision for seat 0 from turn 3",
+      "where": ["not you have protection"]
+    },
+    {
       "name": "first-target",
       "seed": 1,
       "decks": ["wu-control", "wu-control"],
