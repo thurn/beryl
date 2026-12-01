@@ -678,7 +678,7 @@ fn cards_are_exiled_from_a_graveyard_for_a_cost_from_the_bottom_up() {
              {tray}\n\
              picked 0 of 6\n\
              eligible {}\n\
-             confirm(Submit 0)\n",
+             cancel[Cancel] confirm(Submit 0)\n",
             cards(&graveyard),
         )
     );
@@ -699,7 +699,7 @@ fn cards_are_exiled_from_a_graveyard_for_a_cost_from_the_bottom_up() {
                      picked 5 of 6:{}\n\
                      eligible {}\n\
                      selected {}\n\
-                     confirm(Submit 5)\n",
+                     cancel[Cancel] confirm(Submit 5)\n",
                     line(&wanted[..5]),
                     cards(&[low_plains, low_island, island]),
                     cards(&wanted[..5]),
@@ -712,7 +712,7 @@ fn cards_are_exiled_from_a_graveyard_for_a_cost_from_the_bottom_up() {
          {tray}\n\
          picked 6 of 6:{}\n\
          selected {}\n\
-         confirm[Submit 6]*\n",
+         cancel[Cancel] confirm[Submit 6]*\n",
         line(&wanted),
         cards(&wanted),
     );

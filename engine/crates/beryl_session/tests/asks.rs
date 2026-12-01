@@ -440,7 +440,7 @@ fn abhorrent_oculus_asks_for_graveyard_cards_then_a_card_to_manifest() {
     // are laid out under the one word.
     assert_eq!(
         asked[0],
-        "chooseObject pick exile-cost pick: \"Exile six other cards.\" 0/6 you's graveyard"
+        "chooseObject pick exile-cost pick: \"Exile six cards.\" 0/6 you's graveyard"
     );
     assert_eq!(
         asked.last().map(String::as_str),
