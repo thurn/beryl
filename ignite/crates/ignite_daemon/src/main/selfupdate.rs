@@ -38,8 +38,9 @@
 //!
 //! A restart that is due waits for a quiet window (see [`crate::main::restart_window`]): until no
 //! newer release has appeared for `quiet_seconds`, no newer release is still building and, when
-//! the release changes the landing code, no landing runs, but at most `cap_seconds` from the first release it waited with, so that releases
-//! landing one after another cause one restart into the newest instead of one each. A release
+//! the release changes the landing code, no landing runs, but at most `cap_seconds` from the
+//! first release it waited with (`landing_cap_seconds` while a landing holds it), so that
+//! releases landing one after another cause one restart into the newest instead of one each. A release
 //! that lands while a build runs is built as soon as that build ends, and a ready release is
 //! replaced by the newer one. Each restart records its reason in `starts.jsonl`: the release and
 //! the daemon files it changed.
@@ -95,7 +96,7 @@ use ignite_core::protocol::hub::JusticiarReport;
 use ignite_core::time::Timestamp;
 use ignite_core::traits::{Clock, Error, Git, Hub, Result};
 
-use crate::main::restart_window::{Decision, RestartWindow};
+use crate::main::restart_window::{Decision, Held, RestartWindow};
 use crate::server::{DRAIN_WAIT, Drain};
 use crate::update::scope::{Source, affects_landing, daemon_changes, summary};
 use crate::update::selftest::Selftest;
@@ -122,7 +123,7 @@ pub struct Busy {
     /// waits for it however long it takes.
     pub critical: bool,
     /// A landing runs, such as one whose gate is building. A restart into a release that
-    /// changes the landing code waits for it up to the window's cap, since the new daemon stops
+    /// changes the landing code waits for it up to the window's landing cap, since the new daemon stops
     /// a landing that has not begun its push and runs it again under the new build. Any other
     /// restart leaves the landing running under its own build and does not wait.
     pub landing: bool,
@@ -523,8 +524,9 @@ impl SelfUpdate {
     /// the daemon into a ready build of `master`, or into the hub's version when it differs,
     /// without waiting for commands. A release that changes none of the daemon's code is taken
     /// on without a restart. `busy` says what runs: the restart waits for a part that may not be
-    /// cut short (a push), and for the quiet window of [`RestartWindow`] up to its cap, which a
-    /// running landing extends only when the release changes the landing code.
+    /// cut short (a push), and for the quiet window of [`RestartWindow`] up to its cap. A running
+    /// landing holds it, up to the longer landing cap, only when the release changes the landing
+    /// code.
     pub fn after_heartbeat(&self, hub_version: Option<&str>, busy: Busy) {
         let Some(own) = self.version() else {
             return;
@@ -665,7 +667,8 @@ impl SelfUpdate {
     /// Whether a restart into `target` (`None` for an executable outside the store) may go ahead
     /// now: `Some` with the seconds since the first pending release appeared and since one was
     /// ready (see [`Decision::Go`]), or `None` while the quiet window has not passed, `landing`
-    /// says a landing runs or a newer release builds, until the window's cap.
+    /// says a landing runs or a newer release builds, until the window's cap: the landing cap
+    /// while a landing runs.
     fn hold(&self, landing: bool, target: Option<&Commit>) -> Option<(f64, f64)> {
         let Some(target) = target else {
             return Some((0.0, 0.0));
@@ -680,11 +683,11 @@ impl SelfUpdate {
                     && !self.store.is_rejected(&newest)
             });
         let held = if landing {
-            Some("a landing runs")
+            Some(Held::Landing)
         } else if newer_builds {
-            Some("a newer release builds")
+            Some(Held::Other("a newer release builds"))
         } else if !self.checkout_holds(target) {
-            Some(CHECKOUT_LACKS_RELEASE)
+            Some(Held::Other(CHECKOUT_LACKS_RELEASE))
         } else {
             None
         };

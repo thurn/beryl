@@ -5,7 +5,12 @@
 //! in progress. A restart now waits for a quiet window: it goes ahead once no newer release has
 //! appeared for `quiet_seconds` and nothing else holds it (a landing, when the release changes
 //! the landing code, or a newer release still building), but never later than `cap_seconds` after the first release it waited with, so a
-//! fix reaches the machine even while releases keep landing. Both numbers come from the
+//! fix reaches the machine even while releases keep landing. A running landing that the restart
+//! would stop holds it longer, up to `landing_cap_seconds`. On 2026-12-01 a daemon on a slow
+//! machine restarted 11 times for releases, each 30 s after the release was ready, and every
+//! restart into a release that changed the landing code stopped the landings running there and
+//! ran them again from the start: one landing reported 12850 s spent in runs cut off this way,
+//! and another gated for six hours across two restarts. All three numbers come from the
 //! `[self_update]` section of `ignite.toml`. A push in progress holds the restart regardless
 //! of the cap; [`super::selfupdate::SelfUpdate::after_heartbeat`] checks that before asking
 //! here.
@@ -25,6 +30,20 @@ struct Pending {
     /// When a restart into one of them was first asked for, which happens once a release is
     /// built and ready: the time before this went to building, not to the hold.
     ready_at: Option<Timestamp>,
+    /// Whether a running landing held the restart when it was last asked about, which makes
+    /// its cap `landing_cap_seconds`.
+    landing: bool,
+}
+
+/// What holds a restart that is due, as [`RestartWindow::decide`] is told.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Held<'a> {
+    /// A landing runs that the restart would stop and run again: held up to
+    /// `landing_cap_seconds`.
+    Landing,
+    /// Something else, named for the log, such as a newer release that builds: held up to
+    /// `cap_seconds`.
+    Other(&'a str),
 }
 
 /// What [`RestartWindow::decide`] found.
@@ -71,6 +90,7 @@ impl RestartWindow {
                     newest: commit.clone(),
                     newest_at: now,
                     ready_at: None,
+                    landing: false,
                 });
             }
         }
@@ -88,12 +108,13 @@ impl RestartWindow {
         self.said = false;
     }
 
-    /// Whether a restart into `target` may go ahead at `now`. `held` names what else holds it
+    /// Whether a restart into `target` may go ahead at `now`. `held` says what else holds it
     /// (a landing runs, a newer release builds), if anything. A restart with no recorded
     /// release, such as one into the hub's version, starts its window now. It is asked only
     /// once a release is ready, so a release that took longer than the cap to build restarts at
     /// the first call.
-    pub fn decide(&mut self, target: &Commit, now: Timestamp, held: Option<&str>) -> Decision {
+    pub fn decide(&mut self, target: &Commit, now: Timestamp, held: Option<Held>) -> Decision {
+        let config = self.config;
         if self.pending.is_none() {
             self.saw(target, now);
         }
@@ -103,9 +124,11 @@ impl RestartWindow {
                 held: 0.0,
             };
         };
+        pending.landing = held == Some(Held::Landing);
+        let cap = pending.cap(&config);
         let waited = now.seconds_since(pending.first);
         let held_for = now.seconds_since(*pending.ready_at.get_or_insert(now));
-        if waited >= self.config.cap_seconds {
+        if waited >= cap {
             return Decision::Go {
                 waited,
                 held: held_for,
@@ -113,10 +136,11 @@ impl RestartWindow {
         }
         let quiet_for = now.seconds_since(pending.newest_at);
         let why = match held {
-            Some(why) => why.to_owned(),
-            None if quiet_for < self.config.quiet_seconds => format!(
+            Some(Held::Landing) => "a landing runs".to_owned(),
+            Some(Held::Other(why)) => why.to_owned(),
+            None if quiet_for < config.quiet_seconds => format!(
                 "no newer release has appeared for {:.0} s yet",
-                self.config.quiet_seconds
+                config.quiet_seconds
             ),
             None => {
                 return Decision::Go {
@@ -127,9 +151,8 @@ impl RestartWindow {
         };
         if !self.said {
             eprintln!(
-                "ignite: a new release is ready; the restart waits, at most {:.0} s from the \
-                 first release, because {why}",
-                self.config.cap_seconds
+                "ignite: a new release is ready; the restart waits, at most {cap:.0} s from the \
+                 first release, because {why}"
             );
             self.said = true;
         }
@@ -142,14 +165,26 @@ impl RestartWindow {
     pub fn due_at(&self) -> Option<Timestamp> {
         let pending = self.pending.as_ref()?;
         let quiet = pending.newest_at.plus_seconds(self.config.quiet_seconds);
-        let cap = pending.first.plus_seconds(self.config.cap_seconds);
+        let cap = pending.first.plus_seconds(pending.cap(&self.config));
         Some(quiet.min(cap))
     }
 
-    /// The latest moment the pending restart can be held to, a push aside. `None` with nothing
-    /// pending.
+    /// The latest moment the pending restart can be held to, a push aside: the landing cap
+    /// while a landing holds it. `None` with nothing pending.
     pub fn cap_at(&self) -> Option<Timestamp> {
         let pending = self.pending.as_ref()?;
-        Some(pending.first.plus_seconds(self.config.cap_seconds))
+        Some(pending.first.plus_seconds(pending.cap(&self.config)))
+    }
+}
+
+impl Pending {
+    /// The seconds from the first release that the restart may be held: `landing_cap_seconds`
+    /// while a landing holds it, never less than `cap_seconds`.
+    fn cap(&self, config: &SelfUpdateConfig) -> f64 {
+        if self.landing {
+            config.landing_cap_seconds.max(config.cap_seconds)
+        } else {
+            config.cap_seconds
+        }
     }
 }

@@ -172,6 +172,10 @@ replayed = true
 [self_update]
 quiet_seconds = 5
 cap_seconds = 30
+# A restart that would stop a running landing (a release that changes the landing code) waits up
+# to an hour for it: the stopped landing runs again from the start, and on the slowest machines
+# one gated pass takes over an hour.
+landing_cap_seconds = 3600
 
 [hub]
 url = "https://jarvis.tail4b0774.ts.net:8443"

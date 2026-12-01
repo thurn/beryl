@@ -179,7 +179,7 @@ fn a_release_that_does_not_follow_the_daemon_restarts_it_whatever_changed() {
 }
 
 #[test]
-fn a_release_of_landing_code_waits_for_a_landing_up_to_the_cap() {
+fn a_release_of_landing_code_waits_for_a_landing_up_to_the_landing_cap() {
     let (update, git, restart, clock) = daemon_with_clock(NEW);
     git.set_changed(&commit(OLD), &commit(NEW), &[LANDING_FILE]);
     let home = home_with_this_run(&update);
@@ -187,7 +187,7 @@ fn a_release_of_landing_code_waits_for_a_landing_up_to_the_cap() {
     settle(&update);
 
     update.after_heartbeat(Some(OLD), LANDING);
-    clock.advance(WINDOW.cap_seconds - 1.0);
+    clock.advance(WINDOW.landing_cap_seconds - 1.0);
     update.after_heartbeat(Some(OLD), LANDING);
     assert!(restart.started().is_empty());
     clock.advance(1.0);
@@ -196,7 +196,7 @@ fn a_release_of_landing_code_waits_for_a_landing_up_to_the_cap() {
     let reason = this_run(&home).reason.unwrap();
     assert!(
         reason
-            .ends_with(", after waiting 600 s for landings, newer releases and the main checkout"),
+            .ends_with(", after waiting 3600 s for landings, newer releases and the main checkout"),
         "{reason}"
     );
 }
@@ -351,14 +351,14 @@ fn the_cap_forces_a_restart_under_a_constant_stream_of_releases() {
             break;
         }
         assert!(
-            clock.now().seconds_since(start) < 700.0,
+            clock.now().seconds_since(start) < 3700.0,
             "the restart never came"
         );
         clock.advance(10.0);
     }
-    // The heartbeat 10 minutes after the first release restarts the daemon into the newest
-    // release built by then.
-    assert_eq!(restarted_at, Some(start.plus_seconds(600.0)));
+    // The landing holds each release up to the landing cap, so the heartbeat an hour after the
+    // first release restarts the daemon into the newest release built by then.
+    assert_eq!(restarted_at, Some(start.plus_seconds(3600.0)));
     assert_eq!(restart.started(), [update.store.path(&newest)]);
 }
 
@@ -381,12 +381,13 @@ fn status_says_when_a_pending_restart_goes_ahead() {
 }
 
 /// A daemon as [`daemon_with_clock`] makes it, with the restart window of this repository's
-/// `ignite.toml`: a 5 s quiet window and a 30 s cap.
+/// `ignite.toml`: a 5 s quiet window, a 30 s cap and the default landing cap of an hour.
 fn daemon_with_30_s_cap(master: &str) -> (SelfUpdate, Arc<FakeGit>, FakeRestart, Arc<FakeClock>) {
     let (mut update, git, restart, clock) = daemon_with_clock(master);
     update.window = Mutex::new(RestartWindow::new(ignite_core::config::SelfUpdateConfig {
         quiet_seconds: 5.0,
         cap_seconds: 30.0,
+        landing_cap_seconds: 3600.0,
     }));
     (update, git, restart, clock)
 }
@@ -394,43 +395,51 @@ fn daemon_with_30_s_cap(master: &str) -> (SelfUpdate, Arc<FakeGit>, FakeRestart,
 /// On 2026-11-19 the daemon restarted into a release with the reason "after waiting 185 s for
 /// landings and newer releases", past the 30 s cap. The release had not been built ahead of its
 /// landing, so its build took those 185 s, and the restart went ahead at the first heartbeat
-/// after it was ready. The reason now names the build's time apart from the hold.
+/// after it was ready. The reason now names the build's time apart from the hold. Here the
+/// build takes longer than even the hour a landing may hold a restart.
 #[test]
 fn a_release_that_built_past_the_cap_restarts_at_once_and_says_it_was_building() {
     let (update, git, restart, clock) = daemon_with_30_s_cap(NEW);
     let home = home_with_this_run(&update);
     git.set_changed(&commit(OLD), &commit(NEW), &[LANDING_FILE]);
     update.after_master_moved().unwrap();
-    clock.advance(185.0);
+    clock.advance(3700.0);
     settle(&update);
     update.after_heartbeat(Some(OLD), LANDING);
     assert_eq!(restart.started(), [update.store.path(&commit(NEW))]);
     let reason = this_run(&home).reason.unwrap();
     assert!(
-        reason.ends_with(", ready 185 s after the release appeared"),
+        reason.ends_with(", ready 3700 s after the release appeared"),
         "{reason}"
     );
 }
 
-/// A release built within the cap is held by a landing only for what is left of the cap, which
-/// counts from when the release appeared.
+/// On 2026-12-01 a daemon on a slow machine restarted 30 s after each release that changed the
+/// landing code was ready, and each restart stopped the landings running there and ran them
+/// again from the start, so a landing whose gated pass took over an hour never finished one. A
+/// release that changes the landing code now waits past the 30 s cap while a landing runs, and
+/// restarts once it has ended, so the landing's pass is not cut off and run again.
 #[test]
-fn a_landing_holds_a_release_for_what_its_build_left_of_the_cap() {
+fn a_landing_holds_a_release_that_changes_the_landing_code_until_it_ends() {
     let (update, git, restart, clock) = daemon_with_30_s_cap(NEW);
     let home = home_with_this_run(&update);
     git.set_changed(&commit(OLD), &commit(NEW), &[LANDING_FILE]);
     update.after_master_moved().unwrap();
     clock.advance(10.0);
     settle(&update);
-    heartbeats(&update, &clock, 2, LANDING);
+    // The landing's gated pass goes on for 40 minutes after the release is ready.
+    heartbeats(&update, &clock, 240, LANDING);
     assert!(restart.started().is_empty(), "{:?}", restart.started());
-    update.after_heartbeat(Some(OLD), LANDING);
-    assert_eq!(clock.now(), Timestamp::from_millis(30_000));
+    let Some(Work::Restarting { cap, .. }) = update.local().work else {
+        panic!("{:?}", update.local().work);
+    };
+    assert_eq!(cap, Some(Timestamp::from_millis(3_600_000)));
+    update.after_heartbeat(Some(OLD), IDLE);
     assert_eq!(restart.started(), [update.store.path(&commit(NEW))]);
     let reason = this_run(&home).reason.unwrap();
     assert!(
         reason.ends_with(
-            ", ready 10 s after the release appeared, after waiting 20 s for landings, \
+            ", ready 10 s after the release appeared, after waiting 2400 s for landings, \
              newer releases and the main checkout"
         ),
         "{reason}"

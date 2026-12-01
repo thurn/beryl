@@ -668,7 +668,10 @@ How the executable is installed and kept current:
   (5), no newer release is still building and, when the release changes the
   landing code (the daemon's `land` module), no landing runs, but at most
   `self_update.cap_seconds` (30) from the first release it waits with, counted
-  from when its build started. Releases that land one after another therefore
+  from when its build started. While a landing holds it, the limit is
+  `self_update.landing_cap_seconds` (3600) instead: such a restart stops the
+  landing and runs it again from the start, and on a slow machine one gated
+  pass takes over an hour. Releases that land one after another therefore
   cause one restart into the newest: a release that lands while another builds
   is built as soon as that build ends, and replaces it as the one to restart
   into. The restart also waits, up to the same cap, until the main checkout

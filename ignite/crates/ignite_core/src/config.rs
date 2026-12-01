@@ -116,13 +116,22 @@ pub struct Config {
 /// When a daemon restarts into a new release of Ignite (see "Processes" in the design document).
 /// A restart waits until no newer release has appeared for `quiet_seconds`, so that releases
 /// landing one after another make one restart into the newest, but never longer than
-/// `cap_seconds` after the first release it waits with.
+/// `cap_seconds` after the first release it waits with. A running landing that the restart
+/// would stop and run again holds it for up to `landing_cap_seconds` instead.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SelfUpdateConfig {
     #[serde(default = "default_quiet_seconds")]
     pub quiet_seconds: f64,
     #[serde(default = "default_cap_seconds")]
     pub cap_seconds: f64,
+    /// How long, from the first release it waits with, a restart that would stop a running
+    /// landing waits for that landing to end. A restart into a release that changes the landing
+    /// code stops every landing that has not begun its push and runs it again from the start,
+    /// so the time its gate had spent building and checking is lost. On a slow machine one
+    /// gated pass takes over an hour, and with `cap_seconds` alone a landing there was cut off
+    /// by each release and could never finish. Never shorter than `cap_seconds`.
+    #[serde(default = "default_landing_cap_seconds")]
+    pub landing_cap_seconds: f64,
 }
 
 impl Default for SelfUpdateConfig {
@@ -130,6 +139,7 @@ impl Default for SelfUpdateConfig {
         Self {
             quiet_seconds: default_quiet_seconds(),
             cap_seconds: default_cap_seconds(),
+            landing_cap_seconds: default_landing_cap_seconds(),
         }
     }
 }
@@ -140,6 +150,10 @@ fn default_quiet_seconds() -> f64 {
 
 fn default_cap_seconds() -> f64 {
     600.0
+}
+
+fn default_landing_cap_seconds() -> f64 {
+    3600.0
 }
 
 /// A landing whose every changed file matches `paths` runs `commands` in its ticket tree on

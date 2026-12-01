@@ -18,6 +18,7 @@ const NEW: &str = "e4f5a6b";
 const WINDOW: ignite_core::config::SelfUpdateConfig = ignite_core::config::SelfUpdateConfig {
     quiet_seconds: 0.0,
     cap_seconds: 600.0,
+    landing_cap_seconds: 3600.0,
 };
 
 /// Nothing runs that a restart waits for.
