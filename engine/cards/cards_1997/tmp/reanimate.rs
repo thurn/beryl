@@ -34,6 +34,31 @@ pub mod scenarios {
         .graveyard(P1, &[Prop::Vanilla]);
 
     pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Containment Priest exiles the creature Reanimate tries to return")
+            .interaction(&[Card::ContainmentPriest])
+            .hand(P0, &[REANIMATE])
+            .battlefield(P0, &[Card::Swamp])
+            .battlefield(P1, &[Card::ContainmentPriest])
+            .graveyard(P0, &[Prop::Flier])
+            .actions(&[
+                ME.casts(REANIMATE),
+                Resolve,
+                ME.has(Zone::Exile, Prop::Flier, 1),
+                ME.controls(Prop::Flier, 0),
+                ME.life(17),
+            ]),
+        Scenario::new("Rest in Peace leaves Reanimate without a target")
+            .interaction(&[Card::RestInPeace])
+            .hand(P0, &[REANIMATE, Card::RestInPeace])
+            .battlefield(P0, &[Card::Swamp, Card::Plains, Card::Plains])
+            .graveyard(P0, &[Prop::Flier])
+            .actions(&[
+                ME.casts(Card::RestInPeace),
+                Resolve,
+                Resolve,
+                ME.has(Zone::Exile, Prop::Flier, 1),
+                ME.deciding(DecisionKind::Priority, 1),
+            ]),
         BOTH_GRAVEYARDS
             .titled("Reanimate targets a creature in your graveyard")
             .actions(&[

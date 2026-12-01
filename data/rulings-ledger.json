@@ -1185,6 +1185,7 @@
       ]
     }
   ],
+  "Entomb": [],
   "Erayo, Soratami Ascendant // Erayo's Essence": [
     {
       "published_at": "2005-06-01",
@@ -3212,6 +3213,7 @@
       ]
     }
   ],
+  "Psychic Frog": [],
   "Quicksilver Gargantuan": [
     {
       "published_at": "2011-01-01",
@@ -4416,6 +4418,65 @@
       "scenario": [
         "Urborg on the battlefield does not affect land cards in the library"
       ]
+    }
+  ],
+  "Uro, Titan of Nature's Wrath": [
+    {
+      "published_at": "2020-01-24",
+      "hash": "a80b2c1e8a53",
+      "covered": "CastingOption::Escape"
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "96667d56e73c",
+      "scenario": [
+        "Uro puts a land onto the battlefield after a land was played"
+      ]
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "3c47d0521aa3",
+      "covered": "CastingOption::Escape"
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "d1ec6ecf6aac",
+      "covered": "CastingOption::Escape"
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "b840d8e599a2",
+      "covered": "CastingOption::Escape"
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "8011050740b7",
+      "scenario": [
+        "Uro cast from hand gains life and is sacrificed",
+        "Uro escapes by exiling five of six cards"
+      ]
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "87d224138794",
+      "scenario": [
+        "Uro cast from hand gains life and is sacrificed"
+      ]
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "2e66b900b37f",
+      "covered": "CastingOption::Escape"
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "f038423b572e",
+      "covered": "CastingOption::Escape"
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "c1bace06ef25",
+      "covered": "CastingOption::Escape"
     }
   ],
   "Valakut Awakening // Valakut Stoneforge": [

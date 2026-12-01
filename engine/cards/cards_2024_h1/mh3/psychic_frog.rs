@@ -36,6 +36,18 @@ pub mod scenarios {
     use crate::prelude::*;
     const FROG: &str = Card::PsychicFrog;
     pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Psychic Frog exiles a card type and Tarmogoyf shrinks")
+            .interaction(&[Card::Tarmogoyf])
+            .battlefield(P0, &[FROG])
+            .battlefield(P1, &[Card::Tarmogoyf])
+            .graveyard(P0, &[Card::Island, Card::Plains, Prop::Instant])
+            .graveyard(P1, &[Prop::Vanilla])
+            .actions(&[
+                THEM.pt(Card::Tarmogoyf, 3, 4),
+                ME.activates(FROG, 2),
+                THEM.pt(Card::Tarmogoyf, 1, 2),
+                Resolve,
+            ]),
         Scenario::new("Psychic Frog draws after dealing combat damage")
             .battlefield(P0, &[FROG])
             .library(P0, &[Card::Island, Card::Plains])

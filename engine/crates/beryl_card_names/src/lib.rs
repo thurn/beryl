@@ -183,6 +183,25 @@ pub mod decks {
             ],
         ),
         (
+            "graveyard-picks",
+            &[
+                names::REANIMATE,
+                names::DEATHRITE_SHAMAN,
+                names::ENTOMB,
+                names::PSYCHIC_FROG,
+                names::URO_TITAN_OF_NATURES_WRATH,
+                names::ANIMATE_DEAD,
+                names::ABHORRENT_OCULUS,
+                names::GLASSPOOL_MIMIC,
+                names::CONTAINMENT_PRIEST,
+                names::REST_IN_PEACE,
+                names::TORMODS_CRYPT,
+                names::STIFLE,
+                names::TARMOGOYF,
+                names::UNDERWORLD_BREACH,
+            ],
+        ),
+        (
             "priced-mana",
             &[
                 names::KRARK_CLAN_IRONWORKS,

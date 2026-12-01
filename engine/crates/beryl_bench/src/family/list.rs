@@ -19,6 +19,25 @@ pub const FAMILIES: &[Family] = &[
             (2, names::SWAMP, names::ISLAND),
         ],
     },
+    // Swamps and Forests let the deck cast and escape the graveyard creatures.
+    Family {
+        name: "graveyard-picks",
+        board_groups: &[],
+        swaps: &[
+            (1, names::REANIMATE, names::REPRIEVE),
+            (1, names::ENTOMB, names::OUST),
+            (1, names::DEATHRITE_SHAMAN, names::PORTABLE_HOLE),
+            (1, names::PSYCHIC_FROG, names::NO_MORE_LIES),
+            (
+                1,
+                names::URO_TITAN_OF_NATURES_WRATH,
+                names::CURRENCY_CONVERTER,
+            ),
+            (1, names::ANIMATE_DEAD, names::FRACTURED_IDENTITY),
+            (3, names::SWAMP, names::PLAINS),
+            (3, names::FOREST, names::ISLAND),
+        ],
+    },
     // Multiple artifacts give the Ironworks sacrifices and the Signet a mana source.
     Family {
         name: "priced-mana",

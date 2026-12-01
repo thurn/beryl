@@ -25,6 +25,12 @@ fn family(name: &str) {
     family_with_sideboard(name, &[]);
 }
 
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
+fn graveyard_picks() {
+    family("graveyard-picks");
+}
+
 fn family_with_sideboard(name: &str, sideboard: &Decklist) {
     let cards = keystone_family(name).expect("a keystone family");
     let n = games(8).div_ceil(4).max(2);

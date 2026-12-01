@@ -50,6 +50,104 @@ pub mod scenarios {
     use crate::prelude::*;
     const URO: &str = Card::UroTitanOfNaturesWrath;
     pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Rest in Peace prevents Uro from escaping")
+            .interaction(&[Card::RestInPeace])
+            .hand(P0, &[Card::RestInPeace])
+            .battlefield(
+                P0,
+                &[
+                    Card::Forest,
+                    Card::Forest,
+                    Card::Island,
+                    Card::Island,
+                    Card::Plains,
+                    Card::Plains,
+                ],
+            )
+            .graveyard(
+                P0,
+                &[
+                    URO,
+                    Card::Swamp,
+                    Card::Swamp,
+                    Card::Swamp,
+                    Card::Swamp,
+                    Card::Swamp,
+                ],
+            )
+            .actions(&[
+                ME.casts(Card::RestInPeace),
+                Resolve,
+                Resolve,
+                ME.has(Zone::Exile, URO, 1),
+                ME.deciding(DecisionKind::Priority, 1),
+            ]),
+        Scenario::new("Tormod's Crypt cannot undo Uro's paid escape cost")
+            .interaction(&[Card::TormodsCrypt])
+            .graveyard(
+                P0,
+                &[
+                    URO,
+                    Card::Plains,
+                    Card::Island,
+                    Prop::Instant,
+                    Prop::Sorcery,
+                    Prop::Artifact,
+                ],
+            )
+            .battlefield(
+                P0,
+                &[Card::Forest, Card::Forest, Card::Island, Card::Island],
+            )
+            .battlefield(P1, &[Card::TormodsCrypt])
+            .library(P0, &[Card::Plains, Card::Island])
+            .actions(&[
+                Action::Cast {
+                    player: P0,
+                    card: URO,
+                    face: FaceIx::FRONT,
+                    costs: Castings::only(0),
+                },
+                THEM.activates(Card::TormodsCrypt, 0),
+                THEM.targets_player(ME),
+                Resolve,
+                Action::order_trigger(P0, URO, 0),
+                Resolve,
+                ME.yes(),
+                Resolve,
+                ME.controls(URO, 1),
+            ]),
+        Scenario::new("Stifle counters the sacrifice trigger of Uro cast from hand")
+            .interaction(&[Card::Stifle])
+            .hand(P0, &[URO])
+            .battlefield(P0, &[Card::Forest, Card::Island, Card::Island])
+            .battlefield(P1, &[Card::Island])
+            .hand(P1, &[Card::Stifle])
+            .library(P0, &[Card::Island, Card::Plains])
+            .actions(&[
+                ME.casts(URO),
+                Resolve,
+                Action::order_trigger(P0, URO, 0),
+                Resolve,
+                ME.no(),
+                THEM.casts(Card::Stifle),
+                ME.controls(URO, 1),
+            ]),
+        Scenario::new("Uro puts a land onto the battlefield after a land was played")
+            .hand(P0, &[URO, Card::Plains, Card::Forest])
+            .battlefield(P0, &[Card::Forest, Card::Island, Card::Island])
+            .library(P0, &[Card::Island, Card::Plains])
+            .actions(&[
+                ME.plays(Card::Forest),
+                ME.casts(URO),
+                Resolve,
+                Action::order_trigger(P0, URO, 0),
+                Resolve,
+                ME.yes(),
+                ME.picks(Card::Plains),
+                Resolve,
+                ME.controls(Card::Plains, 1),
+            ]),
         Scenario::new("Uro cast from hand gains life and is sacrificed")
             .hand(P0, &[URO, Card::Plains])
             .battlefield(P0, &[Card::Forest, Card::Island, Card::Island])

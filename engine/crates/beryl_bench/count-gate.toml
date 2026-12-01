@@ -39,6 +39,9 @@ tolerance_percent = 1.0
 # The present-cost gate (docs/benchmarking.md, "The present-cost gate"): each family's
 # rollouts, every step counted on the state the rollout is at and on the same state with the
 # family taken out. `ratio` is the maximum allowed ratio for verifier profiles.
+[family.graveyard-picks]
+ratio = 1.25
+
 [family.priced-mana]
 ratio = 1.25
 
@@ -131,6 +134,7 @@ instructions = 436_580_889
 
 [profile.m-1d943bdd.limits.family]
 evoke = 1.25
+graveyard-picks = 1.25
 doubling = 1.25
 swarm = 1.25
 convoke = 1.25
@@ -176,6 +180,7 @@ instructions = 343_230_758
 
 [profile.m-cf83bfb6.limits.family]
 evoke = 1.25
+graveyard-picks = 1.25
 doubling = 1.25
 swarm = 1.25
 convoke = 1.25

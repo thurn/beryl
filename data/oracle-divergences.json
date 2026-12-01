@@ -376,5 +376,19 @@
     "scenario": "Generated 72",
     "cr": "CR 614.12 (https://yawgatog.com/resources/magic-rules/#R61412): \"Some replacement effects modify how a permanent enters the battlefield. (See rules 614.1c-d.) Such effects may come from the permanent itself if they affect only that permanent (as opposed to a general subset of permanents that includes it). They may also come from other sources. To determine which replacement effects apply and how they apply, check the characteristics of the permanent as it would exist on the battlefield, taking into account replacement effects that have already modified how it enters the battlefield (see rule 616.1), continuous effects from the permanent's own static abilities that would apply to it once it's on the battlefield, and continuous effects that already exist and would apply to the permanent.\"",
     "reason": "XMage lets Hedge Maze enter the battlefield and surveil even though Life and Limb makes it a creature as it enters and Containment Priest exiles it instead."
+  },
+  {
+    "oracle": "forge",
+    "card": "Uro, Titan of Nature's Wrath",
+    "scenario": "Uro escapes by exiling five of six cards",
+    "cr": "CR 702.138a (https://yawgatog.com/resources/magic-rules/#R702138a): \"Escape represents a static ability that functions while the card with escape is in a player's graveyard. 'Escape [cost]' means 'You may cast this card from your graveyard by paying [cost] rather than paying its mana cost.' Casting a spell using its escape ability follows the rules for paying alternative costs in rules 601.2b and 601.2f-h.\"",
+    "reason": "Forge selects four graveyard cards before offering the last choice in a different order, excluding the card chosen in the scenario."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Uro, Titan of Nature's Wrath",
+    "scenario": "Stifle counters the sacrifice trigger of Uro cast from hand",
+    "cr": "CR 701.6a (https://yawgatog.com/resources/magic-rules/#R7016a): \"To counter a spell or ability means to cancel it, removing it from the stack. It doesn't resolve and none of its effects occur. A countered spell is put into its owner's graveyard.\"",
+    "reason": "XMage sacrifices Uro after Stifle counters the sacrifice trigger, while Beryl and Forge leave it on the battlefield."
   }
 ]
