@@ -77,7 +77,7 @@ mod order;
 mod pay;
 mod pick;
 mod split;
-mod wording;
+pub(crate) mod wording;
 mod yes_no;
 
 pub(crate) use wording::companion_action;

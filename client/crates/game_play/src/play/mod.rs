@@ -40,6 +40,7 @@ mod relay;
 mod resize;
 mod scene;
 mod scroll;
+mod seen;
 mod sounds;
 pub(crate) mod step;
 mod tray;
@@ -568,8 +569,11 @@ impl Show {
                 break;
             };
             self.unbuilt |= waiting.compiled.unbuilt;
-            let moves =
-                !waiting.compiled.tracks.is_empty() || !waiting.compiled.ability_tracks.is_empty();
+            let shows_at_start = waiting.compiled.immediate
+                || (waiting.compiled.tracks.is_empty()
+                    && waiting.compiled.ability_tracks.is_empty()
+                    && waiting.part.is_none()
+                    && waiting.compiled.seen.is_empty());
             if waiting.compiled.reset {
                 self.lit.clear();
                 self.effects.clear();
@@ -585,13 +589,17 @@ impl Show {
                 playing.affect(&mut self.effects);
                 playing.announce(&mut self.notices, self.table.data().notices);
             }
-            if !moves {
+            if shows_at_start {
                 self.show_playing();
             }
         }
         self.place_let_go(now);
         if let Some(playing) = &mut self.playing {
-            playing.give(now, (&mut self.lit, &mut self.counts), builder);
+            playing.give(
+                playing.presentation_time(now),
+                (&mut self.lit, &mut self.counts),
+                builder,
+            );
         }
         self.lit.advance(now);
         self.forget_ended(now);

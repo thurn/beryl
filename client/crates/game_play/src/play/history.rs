@@ -100,6 +100,7 @@ impl Show {
             start: None,
             rate: 1,
             end: compiled.end,
+            pauses: Vec::new(),
             // The script at `index` of the history leads to view `index + 1`.
             steps: compiled
                 .steps
@@ -118,6 +119,7 @@ impl Show {
             Some(kept) => {
                 record.start = kept.start;
                 record.rate = kept.rate;
+                std::mem::swap(&mut record.pauses, &mut kept.pauses);
                 *kept = record;
             }
             None => history.push(record),
@@ -140,6 +142,7 @@ impl Show {
                 start: None,
                 rate: 1,
                 end: 0,
+                pauses: Vec::new(),
                 steps: Vec::new(),
                 segments: Vec::new(),
                 finals: Vec::new(),

@@ -42,6 +42,8 @@ pub(super) struct ScreenCards {
     /// The purpose and part of the prompt open when a battlefield viewer opened.
     /// The viewer closes once that prompt ends.
     row_prompt: Option<(Purpose, PartName)>,
+    /// Which private look the game screen has mounted.
+    seen: Option<(usize, usize)>,
 }
 
 /// The opponent's choice of starting player is held back during the opening's first spin.
@@ -138,6 +140,51 @@ fn ns(ms: f32) -> u64 {
 }
 
 impl Client {
+    /// When the table came to rest after the last script to end, in nanoseconds since the client
+    /// started, however the frames fell. A private browser rests when playback reaches it.
+    #[must_use]
+    pub fn rested(&self) -> u64 {
+        let now = self.features.bug().table_time(self.now);
+        self.features.bug().frame_time(
+            self.show
+                .seen_cards_at(now)
+                .unwrap_or_else(|| self.show.rested()),
+        )
+    }
+
+    pub(super) fn sync_seen_cards(&mut self, now: u64) {
+        if self.seen_cards_need_layout(now) {
+            self.features.screen_cards.seen = self.show.seen_cards(now).map(|(key, _)| key);
+            self.show_screen();
+        }
+    }
+
+    pub(super) fn seen_cards_need_layout(&self, now: u64) -> bool {
+        self.features.screen_cards.seen != self.show.seen_cards(now).map(|(key, _)| key)
+    }
+
+    pub(crate) fn seen_cards_mounted(&self) -> bool {
+        self.features.screen_cards.seen.is_some()
+    }
+
+    pub(super) fn seen_cards_view(&self) -> Option<kit_ui::element::Element> {
+        let now = self.features.bug().table_time(self.now);
+        let (_, look) = self.show.seen_cards(now)?;
+        game_hud::hud::viewer::seen_cards(
+            self.show.table().profile(),
+            self.show.faces().list(),
+            look,
+        )
+    }
+
+    pub(super) fn acknowledge_seen_cards(&mut self) {
+        let now = self.features.bug().table_time(self.now);
+        if self.show.acknowledge_seen_cards(now) {
+            self.sync_seen_cards(now);
+            self.wake = kit_frame::frame::Wake::Now;
+        }
+    }
+
     /// Opens `viewed` (resetting viewer search and order), or closes the viewer with `None`.
     pub(super) fn view(&mut self, viewed: Option<Viewed>) {
         let mut revealed = Vec::new();
@@ -391,13 +438,14 @@ impl Client {
     /// web's `.stage-tray` covers them. The phone's open stops panel covers it too: it lies over
     /// cards, which a press there would reach through it.
     pub(super) fn prompt_covers_table(&self) -> bool {
-        self.table_open()
-            && (self
-                .features
-                .prompts
-                .answerable_prompt()
-                .is_some_and(game_hud::prompts::covers_table)
-                || self.step_inputs().in_panel())
+        self.seen_cards_mounted()
+            || self.table_open()
+                && (self
+                    .features
+                    .prompts
+                    .answerable_prompt()
+                    .is_some_and(game_hud::prompts::covers_table)
+                    || self.step_inputs().in_panel())
     }
 }
 

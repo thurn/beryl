@@ -286,6 +286,7 @@ fn times<L: Layout>(s: &State<L>, trigger: &Trigger, e: &Event<L>) -> u8 {
         | Event::LibraryShuffled { .. }
         | Event::LibraryCardPlacedOnTop { .. }
         | Event::Reveal { .. }
+        | Event::LookedAt(_)
         | Event::LifeGain { .. }
         | Event::LifeLoss { .. }
         | Event::CountersAdded { .. }

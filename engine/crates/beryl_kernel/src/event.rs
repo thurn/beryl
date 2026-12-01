@@ -23,20 +23,14 @@ use crate::relayout::Relayout;
 use crate::stack::{StackEntry, TARGETS, Target};
 
 mod kinds;
-pub use kinds::{EventKind, Listens, Reason, ReplacementKind, Replaces};
+pub use crate::knowledge::LookedAt;
+pub use kinds::{EventKind, Impact, Listens, Reason, ReplacementKind, Replaces};
 
 /// The player or permanent dealt damage.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Recipient<L: Layout = Small> {
     Player(Seat),
     Permanent(ObjectRef<L>),
-}
-
-/// How a resolving effect changed a permanent's effective power and toughness.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Impact {
-    Helpful,
-    Harmful,
 }
 
 /// Why a player lost the game (see [CR 104.3]): "There are several ways to lose the game."
@@ -149,6 +143,8 @@ pub enum Event<L: Layout = Small> {
         player: Seat,
         slot: L::Slot,
     },
+    /// The face an explicit look showed, for presentation by the named viewers only.
+    LookedAt(LookedAt<L>),
     LifeGain {
         player: Seat,
         amount: L::Life,

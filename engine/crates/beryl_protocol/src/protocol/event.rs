@@ -5,6 +5,16 @@ use serde::{Deserialize, Serialize};
 use super::{Counter, Mana, ObjectId, Side, StackItem, Step, TargetRef, Why, ZoneName};
 use crate::script::AffectTone;
 
+/// A card face captured when a private look took place.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeenCard {
+    pub slot: ObjectId,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub other_face: Option<String>,
+}
+
 /// One thing that happened (architecture §8.1), by public slot and relative to the viewer.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -83,6 +93,11 @@ pub enum GameEvent {
         /// The player whose effect revealed it.
         player: Side,
         slot: ObjectId,
+    },
+    /// Shown only to the player who looked and anyone controlling their decisions.
+    LookedAt {
+        card: SeenCard,
+        first: bool,
     },
     LifeGain {
         player: Side,

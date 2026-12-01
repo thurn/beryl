@@ -20,7 +20,8 @@ use crate::inspect::Viewed;
 pub mod revealed;
 pub use revealed::RevealedFace;
 mod view;
-pub use view::{cards, count_words, grid, object_box, pile_title, show_grid, viewer_dialog};
+pub use kit_scene::browser::{cards, grid, show_grid, viewer_dialog};
+pub use view::{count_words, object_box, pile_title, seen_cards};
 
 /// Requests from the viewer and the Revealed Cards pill.
 #[derive(Clone, Debug, PartialEq)]
@@ -28,12 +29,14 @@ pub enum Message {
     Show(Option<Viewed>, Vec<RevealedFace>),
     Open(Viewed),
     Close,
+    AcknowledgeSeenCards,
     DismissRevealed,
 }
 
 pub enum Request {
     Open(Viewed),
     Close,
+    AcknowledgeSeenCards,
     DismissRevealed,
 }
 
@@ -85,6 +88,7 @@ impl Feature for Viewer {
             }
             Message::Open(pile) => Request::Open(*pile),
             Message::Close => Request::Close,
+            Message::AcknowledgeSeenCards => Request::AcknowledgeSeenCards,
             Message::DismissRevealed => Request::DismissRevealed,
         };
         context.request(request);

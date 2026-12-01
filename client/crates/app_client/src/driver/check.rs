@@ -13,6 +13,7 @@ use beryl_protocol::script::{Edge, Verb};
 
 use super::{DriverError, Name, Page};
 use game_play::play::record::{Plant, Planted, ScriptRecord};
+use game_probe::agent::schedule;
 use game_probe::agent::steps::{self, Found, Sample, card_of, sample, step_nanoseconds};
 use game_table::table::Camera;
 use kit_base::data::Audit;
@@ -173,7 +174,7 @@ impl Page {
         let audit = played.client.data().audit;
         let checked: Vec<u64> = match mode {
             Mode::AtCheckTimes => times(&played.given_at, &played.client, end),
-            Mode::EveryTick => every_tick(self.tick.0, end),
+            Mode::EveryTick => schedule::every_tick(self.tick.0, end),
         };
         let found = steps::segment_checks(history, audit);
         let judged = judged(history, played.client.table().camera(), audit);
@@ -182,7 +183,11 @@ impl Page {
         // "Every step shown" judges the share of frames in which a step's subject is seen, so
         // its subject is sampled at every tick while the step plays, in both modes: a sparser
         // sample would judge the same step differently.
-        let sampled = sampled(&judged, self.tick.0, end);
+        let sampled = schedule::sampled(
+            judged.iter().map(|step| (step.from, step.until)),
+            self.tick.0,
+            end,
+        );
         let all: BTreeSet<u64> = checked
             .iter()
             .copied()
@@ -371,11 +376,10 @@ impl Page {
                 at / 1_000_000
             )));
         };
-        let start = script.start.expect("only started scripts are found");
         self.plants.push(Plant {
             kind,
             script: number,
-            t: (at - start) * script.rate,
+            t: script.clock(at).expect("only started scripts are found"),
         });
         self.restart();
         Ok(())
@@ -498,86 +502,13 @@ impl Page {
     }
 }
 
-/// Every clock tick, including the recording's end even when it falls between ticks.
-fn every_tick(tick: u64, end: u64) -> Vec<u64> {
-    let mut ticks: Vec<u64> = (0..=end / tick).map(|number| number * tick).collect();
-    ticks.push(end);
-    ticks.dedup();
-    ticks
-}
-
-/// The check times of a recording whose inputs were given at `given_at` and whose scripts are
-/// `history`, up to `end`, in order, each once.
 fn times(given_at: &[u64], client: &crate::Client, end: u64) -> Vec<u64> {
-    let mut times: BTreeSet<u64> = given_at.iter().copied().collect();
-    // What the prompts draw themselves changes outside every script.
-    times.extend(client.own_times());
-    for script in client.history() {
-        let Some(start) = script.start else {
-            continue;
-        };
-        let real = |t: u64| script.real(t).unwrap_or(start);
-        times.insert(start);
-        times.insert(real(script.end));
-        for record in &script.segments {
-            let segment = record.segment;
-            times.insert(real(segment.start));
-            times.insert(real(segment.end()));
-            for moment in segment.moments() {
-                times.insert(real(moment));
-            }
-        }
-        for step in &script.steps {
-            times.insert(real(step.from));
-            times.insert(real(step.to));
-        }
-        for run in &script.effects {
-            times.insert(real(run.start));
-            times.insert(real(run.start + run.duration / 2));
-            times.insert(real(
-                run.start + last_seen(run.duration, client.data().audit.transparent),
-            ));
-            times.insert(real(run.start + run.duration));
-        }
-    }
-    times.into_iter().filter(|&t| t <= end).collect()
-}
-
-/// How far into an effect run of `duration` an element it fades out, such as the amount a
-/// life total changed by (`hud::counts`), is last seen: its opacity falls from 1 to 0 over the
-/// run, and the checks stop seeing it at `audit.transparent`. The element has moved farthest
-/// from where it began by then, so a line of text it crosses only late in the run, as the
-/// change crosses the "Combat" notice under the total, is crossed here, which neither the
-/// run's start nor its middle shows.
-fn last_seen(duration: u64, transparent: f32) -> u64 {
-    // A little short of the threshold, so that rounding never leaves the element transparent.
-    let through = f64::from(1.0 - transparent) * 0.95;
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        clippy::cast_precision_loss,
-        reason = "an effect lasts seconds at most, and the fraction is between 0 and 1"
-    )]
-    let at = (duration as f64 * through) as u64;
-    at
-}
-
-/// The times at which `judged`'s subjects are sampled: each tick of the clock (a multiple of
-/// `tick`, or the recording's `end`) from when each step begins until its subject stops being
-/// sampled. They are the frames checking every tick evaluates in the same span.
-fn sampled(judged: &[Judged], tick: u64, end: u64) -> BTreeSet<u64> {
-    let mut times = BTreeSet::new();
-    for step in judged {
-        let mut t = step.from.div_ceil(tick) * tick;
-        while t < step.until && t <= end {
-            times.insert(t);
-            t += tick;
-        }
-        if step.from <= end && end < step.until {
-            times.insert(end);
-        }
-    }
-    times
+    schedule::times(
+        given_at,
+        client.history(),
+        client.own_times(),
+        (end, client.data().audit.transparent),
+    )
 }
 
 /// Every step of `history` that "every step shown" judges: those with a subject whose verb it

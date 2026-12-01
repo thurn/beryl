@@ -411,6 +411,7 @@ impl Table {
                 };
             }
             Fact::Object { object } => self.place(object, None, None, note)?,
+            Fact::SeenCards { .. } => {}
             Fact::Library { player, order } => {
                 let library = &mut self.piles_mut(*player).library;
                 library.iter().chain(order).for_each(|&slot| note(slot));

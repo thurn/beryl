@@ -99,6 +99,7 @@ impl Client {
             self.prepare_notices();
         }
         self.prepare_steps();
+        self.sync_seen_cards(table);
     }
 
     /// Lays out again, for a window of a new size or a table placed again (`Show::resize`), the

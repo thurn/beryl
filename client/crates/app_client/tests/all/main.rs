@@ -69,6 +69,7 @@ mod screens;
 mod screens_compact;
 mod scroll;
 mod scroll_compact;
+mod seen_cards;
 mod settings_sheet;
 mod shadows;
 mod shortcuts;

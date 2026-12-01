@@ -718,6 +718,7 @@ impl Mounted for Viewer {
         match request {
             viewer::Request::Open(pile) => client.view(Some(pile)),
             viewer::Request::Close => client.dismiss_viewer(),
+            viewer::Request::AcknowledgeSeenCards => client.acknowledge_seen_cards(),
             viewer::Request::DismissRevealed => client.dismiss_revealed(),
         }
         false

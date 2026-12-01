@@ -18,8 +18,13 @@ impl Playing {
     /// that it allocates nothing.
     pub(super) fn announce(&mut self, notices: &mut Vec<Announced>, tuning: Notices) {
         let given = self.notices_given.min(self.compiled.notices.len());
-        self.notices_given = self.compiled.notices.len();
-        for run in &self.compiled.notices[given..] {
+        let runs = &self.compiled.notices[given..];
+        let count = self.seen_time().map_or(runs.len(), |at| {
+            let through = self.clock(at);
+            runs.partition_point(|run| run.over.from <= through)
+        });
+        self.notices_given = given + count;
+        for run in &self.compiled.notices[given..self.notices_given] {
             let announced = Announced {
                 place: Place::of(&run.notice),
                 fade: Fade::of(&run.notice, tuning),

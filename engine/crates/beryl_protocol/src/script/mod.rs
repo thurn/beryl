@@ -136,7 +136,7 @@ mod verb;
 
 use serde::{Deserialize, Serialize};
 
-pub use act::{Act, AffectTone, Fact, Notice, Stream, Tally};
+pub use act::{Act, AffectTone, Fact, Notice, SeenCards, Stream, Tally};
 pub use check::{Open, carried};
 pub use replay::{failure, replay};
 pub use table::{Entry, Piles, Table, Turn};

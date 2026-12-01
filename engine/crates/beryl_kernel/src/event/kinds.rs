@@ -318,6 +318,7 @@ impl<L: Layout> Event<L> {
             | Event::LibraryShuffled { .. }
             | Event::LibraryCardPlacedOnTop { .. }
             | Event::Reveal { .. }
+            | Event::LookedAt(_)
             | Event::LifeGain { .. }
             | Event::LifeLoss { .. }
             | Event::CountersAdded { .. }
@@ -339,4 +340,11 @@ impl<L: Layout> Event<L> {
             | Event::Win { .. } => return None,
         })
     }
+}
+
+/// How a resolving effect changed a permanent's effective power and toughness.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Impact {
+    Helpful,
+    Harmful,
 }

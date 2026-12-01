@@ -1326,6 +1326,14 @@ mindslaver/the-last-player-controlling-effect-works-2
 mindslaver/the-last-player-controlling-effect-works-next-turn
 mindslaver/the-last-player-controlling-effect-works-pass
 mindslaver/waits-for-a-turn-after-time-vault-skips-the-extra-turn
+mishras-bauble/a-tapped-mishras-bauble-cannot-be-activated
+mishras-bauble/ability-0
+mishras-bauble/looks-at-the-opponents-library-and-draws-for-you
+mishras-bauble/looks-at-the-opponents-library-and-draws-for-you-pass
+mishras-bauble/looks-at-your-library-and-draws-next-upkeep
+mishras-bauble/looks-at-your-library-and-draws-next-upkeep-pass
+mishras-bauble/stops-main
+mishras-bauble/stops-their-end
 mister-immortal/returns-tapped-from-exile
 mister-immortal/returns-tapped-from-the-graveyard
 mister-immortal/returns-tapped-from-the-graveyard-bounced-0

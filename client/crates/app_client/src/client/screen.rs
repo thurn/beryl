@@ -198,7 +198,9 @@ impl Client {
             steps: self.features.step_view(steps),
             dock_full_control: dock.map(|input| self.features.full_control_view(input)),
             band_full_control: band.map(|input| self.features.full_control_view(input)),
-            viewer: viewer.and_then(|input| self.features.viewer_view(input)),
+            viewer: self
+                .seen_cards_view()
+                .or_else(|| viewer.and_then(|input| self.features.viewer_view(input))),
             prompt: None,
             tools: None,
         }

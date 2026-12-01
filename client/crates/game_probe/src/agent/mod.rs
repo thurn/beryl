@@ -3,6 +3,7 @@
 mod cards;
 mod report;
 mod rows;
+pub mod schedule;
 pub mod steps;
 
 pub use cards::blank_cards;

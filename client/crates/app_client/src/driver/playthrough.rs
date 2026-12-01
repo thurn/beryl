@@ -14,6 +14,13 @@ impl Page {
         let mut prompts = 0;
         loop {
             self.still();
+            if self.client.seen_cards_mounted() {
+                let due = self
+                    .reply_due()
+                    .expect("a settled browser is ready to acknowledge");
+                self.advance_to(self.now.max(due));
+                continue;
+            }
             for view in self.batch..self.released {
                 moments.push((Name::View(view as u32 + 1), self.now));
                 if matches!(self.views[view].view.status, Status::Deciding { .. }) {

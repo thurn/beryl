@@ -3,7 +3,7 @@
 //! Implements: none. Converts events and their causes between storage layouts.
 
 use crate::cause::{Cause, Tag};
-use crate::event::{Event, LossCause, Recipient, Tagged};
+use crate::event::{Event, LookedAt, LossCause, Recipient, Tagged};
 use crate::layout::{Layout, Queue};
 use crate::state::Target;
 
@@ -144,6 +144,14 @@ impl<L: Layout> Relayout for Event<L> {
                 slot: slot(card),
                 host: slot(host),
             },
+            Event::LookedAt(look) => Event::LookedAt(LookedAt {
+                viewer: look.viewer,
+                sharer: look.sharer,
+                slot: slot(look.slot),
+                card: card(look.card),
+                face: look.face,
+                first: look.first,
+            }),
             &Event::Reveal {
                 player,
                 slot: shown,

@@ -146,6 +146,8 @@ pub struct ScriptRecord {
     pub rate: u64,
     /// How long it lasts on its own clock.
     pub end: u64,
+    /// Pauses by script-clock time and their duration in real time.
+    pub pauses: Vec<(u64, u64)>,
     pub steps: Vec<StepRecord>,
     /// Every segment, in the order they were added to their tracks.
     pub segments: Vec<SegmentRecord>,
@@ -160,7 +162,28 @@ impl ScriptRecord {
     /// The real time at which its clock reads `t`, rounded up, once it has started.
     #[must_use]
     pub fn real(&self, t: u64) -> Option<u64> {
-        Some(self.start? + t.div_ceil(self.rate.max(1)))
+        let waited: u64 = self
+            .pauses
+            .iter()
+            .take_while(|(at, _)| *at < t)
+            .map(|(_, duration)| duration)
+            .sum();
+        Some(self.start? + t.div_ceil(self.rate.max(1)) + waited)
+    }
+
+    /// The script's clock at `now`, after accounting for any acknowledgement pauses.
+    #[must_use]
+    pub fn clock(&self, now: u64) -> Option<u64> {
+        let mut elapsed = now.saturating_sub(self.start?);
+        let rate = self.rate.max(1);
+        for &(at, duration) in &self.pauses {
+            let begins = at.div_ceil(rate);
+            if elapsed < begins {
+                break;
+            }
+            elapsed = elapsed.saturating_sub(duration).max(begins);
+        }
+        Some(elapsed.saturating_mul(rate))
     }
 
     /// When `step` began and ended in real time, in nanoseconds since the client started, once

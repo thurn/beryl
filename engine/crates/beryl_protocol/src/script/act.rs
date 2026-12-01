@@ -282,6 +282,8 @@ pub enum Tally {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Fact {
+    /// Pause the viewer's presentation to show the faces they saw in a private look.
+    SeenCards { look: SeenCards },
     /// A step of the turn began.
     Turn {
         number: u16,
@@ -308,6 +310,14 @@ pub enum Fact {
     },
     /// A spell or ability on the stack as it now is, its targets changed.
     Item { subject: Subject, item: StackItem },
+}
+
+/// A viewer-only browser that holds playback until acknowledged.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SeenCards {
+    pub title: String,
+    pub done: String,
+    pub cards: Vec<crate::protocol::SeenCard>,
 }
 
 /// What an `announce` says. The stage turns these values into banner or pill text.

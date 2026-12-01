@@ -4,6 +4,7 @@ use super::{
     GameEvent, ObjectId, ObjectView, StackItem, TargetRef, ZoneName, side, slots, stack_item,
     stack_item_cast,
 };
+use crate::protocol::SeenCard;
 use crate::script::{AffectTone, Copied, Heard, Move, Said, Subject};
 use beryl_engine::event::{Event, Impact, Recipient};
 use beryl_engine::state::{self, StackEntry};
@@ -198,6 +199,11 @@ pub(super) fn game_events<L: Layout>(
             {
                 return None;
             }
+            if let Event::LookedAt(look) = e
+                && !look.visible_to(obs.viewer())
+            {
+                return None;
+            }
             let mut event = game_event(t, obs, e);
             if let GameEvent::Draw { slots, .. } = &mut event {
                 *slots = (!drawn.is_empty()).then(|| std::mem::take(&mut drawn));
@@ -259,6 +265,7 @@ pub fn heard<L: Layout>(
                 | Event::GameRestarted,
                 _,
             ) => {}
+            (Event::LookedAt(look), _) if !look.visible_to(obs.viewer()) => {}
             _ => {
                 if let Event::StepBegins { turn, .. } = *event {
                     heard.step_turns.push((before, turn));
@@ -295,14 +302,29 @@ fn copied<L: Layout>(t: &GameTable, obs: Observation<'_, L>, entry: &StackEntry<
     }
 }
 
-/// An engine event as the viewer of `obs` is told it. Engine events name objects by slot and
-/// carry no identity: anything an event says about a card must come from `obs`, which the
-/// information independence test redeals. The table names only an ability's card, public as
-/// the stack shows it.
+/// An engine event as the viewer of `obs` is told it. Public events name objects by slot
+/// and take card identities from `obs`. A private look gives its authorized viewer the
+/// identity captured before any later movement or shuffle.
 #[allow(clippy::too_many_lines)] // A line or five per event, in one exhaustive match.
 fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -> GameEvent {
     let side = |p| side(obs, p);
+    if let Event::LookedAt(look) = e {
+        assert!(
+            look.visible_to(obs.viewer()),
+            "a private face is projected only to its viewers"
+        );
+        let def = t.def(look.card);
+        return GameEvent::LookedAt {
+            card: SeenCard {
+                slot: ObjectId(look.slot.num()),
+                name: def.face_name(look.face).to_owned(),
+                other_face: def.other_face_name(look.face).map(str::to_owned),
+            },
+            first: look.first,
+        };
+    }
     match *e {
+        Event::LookedAt(_) => unreachable!(),
         Event::ZoneChange {
             object,
             from,

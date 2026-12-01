@@ -61,9 +61,15 @@ impl Show {
         if self.recompiled.is_some() || playing.part.is_some() {
             return Wake::Now;
         }
+        let pause = playing.seen_time();
+        if pause.is_some_and(|pause| pause <= now) {
+            return Wake::Never;
+        }
         let t = playing.clock(now);
         let compiled = &playing.compiled;
-        let mut next = compiled.end;
+        let mut next = compiled
+            .end
+            .min(pause.map_or(u64::MAX, |pause| playing.clock(pause)));
         let abilities = compiled.ability_tracks.iter().map(|(_, track)| track);
         for segment in compiled
             .tracks

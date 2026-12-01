@@ -378,6 +378,7 @@ impl Client {
         self.advance_gesture(now);
         self.advance_prompt(table_now);
         self.table_frame(table_now);
+        let seen_cards = self.seen_cards_mounted();
         let covers = self.prompt_covers_table();
         self.show.cover_table(covers);
         let targets = self.features.prompts.targets(self.table_open());
@@ -425,7 +426,7 @@ impl Client {
         builder.placement_work(self.show.table().take_placed(), self.show.take_compiled());
         // The bug report is drawn whether or not the table has settled (`bug`).
         let settled = self.show.settled();
-        self.features.layer_open = reporting || settled;
+        self.features.layer_open = reporting || settled || seen_cards;
         own::focus_catalog_prompt(&mut self.features, &mut self.layer, settled);
         let faces = self.show.faces();
         // While scripts play only what waits for the table (`Element::waits`) is left out.
@@ -476,6 +477,7 @@ impl Client {
         let own_due = self.features.prompts.due() && self.show.settled();
         let inspecting = self.features.inspector().needs_frame(self.hovered_slot());
         self.wake = if transitioning
+            || self.seen_cards_need_layout(table_now)
             || own_due
             || inspecting
             || self
@@ -554,13 +556,6 @@ impl Client {
     /// Plants a fault in a script not given yet, to test the interface checks.
     pub fn plant(&mut self, plant: Plant) {
         self.show.plant(plant);
-    }
-
-    /// When the table came to rest after the last script to end, in nanoseconds since the client
-    /// started, however the frames fell.
-    #[must_use]
-    pub fn rested(&self) -> u64 {
-        self.features.bug().frame_time(self.show.rested())
     }
 
     /// When the first notice shown or to be shown ends, as of the last `frame`, if there is one

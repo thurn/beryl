@@ -9,12 +9,34 @@
 //!
 //! Implements: CR 701.20a, CR 701.20e
 
+use beryl_card::FaceIx;
+
 use crate::bitboard::Bitboard;
 use crate::chance;
 use crate::event::{Event, Sink};
 use crate::ids::Seat;
 use crate::layout::{Layout, Table};
 use crate::state::State;
+
+/// A face shown by an explicit look, with its audience and its place in that look.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct LookedAt<L: Layout> {
+    pub viewer: Seat,
+    pub sharer: Option<Seat>,
+    pub slot: L::Slot,
+    pub card: L::Card,
+    pub face: FaceIx,
+    pub first: bool,
+}
+
+impl Copy for LookedAt<crate::Small> {}
+
+impl<L: Layout> LookedAt<L> {
+    /// Whether `seat` may see the captured face.
+    pub fn visible_to(&self, seat: Seat) -> bool {
+        seat == self.viewer || Some(seat) == self.sharer
+    }
+}
 
 impl<L: Layout> State<L> {
     /// Reveals a card to every player
@@ -42,6 +64,37 @@ impl<L: Layout> State<L> {
         self.knowledge[player.index()] |= cards;
         if let Some(sharer) = self.sharer(player) {
             self.knowledge[sharer.index()] |= cards;
+        }
+    }
+
+    /// Performs an explicit look and records its faces before any later move or shuffle.
+    /// See [CR 701.20e]: "the card is shown only to the specified player."
+    ///
+    /// [CR 701.20e]: https://yawgatog.com/resources/magic-rules/#R70120e
+    pub fn look_and_record(&mut self, sink: &mut Sink<L>, player: Seat, cards: Bitboard<L::Slot>) {
+        self.look(sink, player, cards);
+        if sink.records() {
+            self.record_look(sink, player, cards);
+        }
+    }
+
+    #[cold]
+    fn record_look(&self, sink: &mut Sink<L>, viewer: Seat, cards: Bitboard<L::Slot>) {
+        let sharer = self.sharer(viewer);
+        for (i, slot) in cards.iter().enumerate() {
+            let object = self.object(slot);
+            sink.note(Event::LookedAt(LookedAt {
+                viewer,
+                sharer,
+                slot,
+                card: object.card,
+                face: if object.face() == FaceIx::DOWN {
+                    FaceIx::FRONT
+                } else {
+                    object.face()
+                },
+                first: i == 0,
+            }));
         }
     }
 

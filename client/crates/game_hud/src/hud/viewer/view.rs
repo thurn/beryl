@@ -11,7 +11,12 @@ use super::Message;
 use crate::inspect::Viewed;
 use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::{ObjectId, Side, ZoneName};
+use beryl_protocol::script::SeenCards;
+use game_table::faces::FaceList;
+use game_table::profiles::Profile;
 use glam::Vec2;
+use kit_base::data::profiles::SlotName;
+use kit_base::geometry::Rect;
 
 use super::revealed::{REVEALED, RevealedFace};
 use crate::hud::piles::pile_cards;
@@ -20,11 +25,12 @@ use game_table::table::{pile_name, row_slots, tucked_cards};
 use kit_base::data::Card;
 use kit_base::tokens::{color, size, space, type_style};
 use kit_frame::frame::{ElementId, Role};
-use kit_scene::{Show, grid::grid_element};
+use kit_scene::Show;
+use kit_scene::browser::{scroll_grid, viewer_columns, viewer_dialog};
 use kit_space::arrange::Grid;
-use kit_ui::element::{Align, Anchor, Element, Overflow, Shown, column, row, text};
+use kit_ui::element::{Anchor, Element, Shown, TextAlign, column, text};
 use kit_ui::input::{FaceSize, Size};
-use kit_ui::widgets::{icon_button, icons};
+use kit_ui::widgets::{icon_button, icons, primary};
 
 /// The viewer the game screen shows, if one is open (`HudIn::viewing`): the cards of a pile,
 /// the top one first, or the faces of the Revealed Cards pile, in a grid that scrolls past two
@@ -90,53 +96,6 @@ pub(super) fn dialog(
     ))
 }
 
-/// A pile viewer uses the web's centered `.zone-viewer` dialog, whose title shares a row
-/// with its count and close control. The full choice overlay puts a large title at the
-/// opponent's life total instead. Cards keep their existing grid and travel into its boxes.
-pub fn viewer_dialog(
-    (window, centre): (Size, Vec2),
-    (title, count): (&str, &str),
-    cards: usize,
-    minimum_width: f32,
-    close: Option<Element>,
-    body: Element,
-    actions: Vec<Element>,
-) -> Element {
-    #[expect(clippy::cast_precision_loss, reason = "at most five columns")]
-    let columns = (cards as f32).clamp(1.0, size::VIEWER_COLUMNS);
-    let width = (columns * size::VIEWER_CARD + (columns - 1.0) * size::VIEWER_GAP + 2.0 * space::L)
-        .max(minimum_width);
-    let header = row()
-        .name("header")
-        .align_items(Align::Center)
-        .gap(size::VIEWER_GAP)
-        .child(text(title).style(type_style::TITLE).color(color::GOLD))
-        .child(text(count).grow(1.0).color(color::TEXT_DIM))
-        .children(close);
-    let mut panel = column()
-        .name("viewer")
-        .width(width)
-        .gap(space::M)
-        .background(color::PANEL)
-        .radius(space::M)
-        .child(header)
-        .child(body);
-    if !actions.is_empty() {
-        panel = panel.child(row().name("actions").gap(space::M).children(actions));
-    }
-    panel.style.padding = [space::M, space::L, space::L, space::L];
-    panel.anchor = Some(Anchor::Point(centre, Vec2::splat(0.5)));
-    let mut shell = column()
-        .name("overlay")
-        .width(window.width)
-        .height(window.height)
-        .background(color::BACKDROP)
-        .holds_focus()
-        .child(panel);
-    shell.anchor = Some(Anchor::Point(Vec2::ZERO, Vec2::ZERO));
-    shell
-}
-
 /// What the viewer of `side`'s pile of `zone` (or the shared pile when `side` is `None`) is
 /// called. Shared piles use MTG Arena's titles ("Library", "Graveyard", "Exile").
 pub fn pile_title(side: Option<Side>, zone: ZoneName) -> &'static str {
@@ -176,49 +135,6 @@ pub fn count_words(count: usize, library: bool) -> String {
     format!("{count} {card}{plural}")
 }
 
-/// The scrolling grid of `boxes`, as many columns as the cards fill up to
-/// `size::VIEWER_COLUMNS`, or "Nothing here." for none.
-pub fn grid(boxes: Vec<Element>) -> Element {
-    scroll_grid(boxes, viewer_columns())
-}
-
-fn scroll_grid(boxes: Vec<Element>, columns: usize) -> Element {
-    if boxes.is_empty() {
-        return text("Nothing here.").color(color::TEXT_DIM);
-    }
-    show_grid(Element::new(Role::List), boxes, columns)
-        .name("cards")
-        .max_height(size::VIEWER_HEIGHT)
-        .overflow(Overflow::Scroll)
-        .scroll_fade(size::VIEWER_FADE)
-}
-
-/// The grid of `boxes`, as many columns as the cards fill up to `size::VIEWER_COLUMNS`.
-pub fn cards(boxes: Vec<Element>) -> Element {
-    show_grid(Element::new(Role::List), boxes, viewer_columns())
-}
-
-/// Places standard-size card boxes in the grid used by a viewer or a manual tray.
-pub fn show_grid(element: Element, boxes: Vec<Element>, columns: usize) -> Element {
-    let count = boxes.len();
-    let height = boxes
-        .first()
-        .and_then(|box_| box_.style.height)
-        .unwrap_or(0.0);
-    let size = Vec2::new(size::VIEWER_CARD, height);
-    let grid = Grid::new(columns, size, Vec2::splat(size::VIEWER_GAP));
-    grid_element(element, boxes, grid, grid.size(count).x, false)
-}
-
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "the token holds a column count"
-)]
-fn viewer_columns() -> usize {
-    size::VIEWER_COLUMNS as usize
-}
-
 /// A box of the grid, the shape of `card`, named `name`.
 fn card_box(name: &str, card: Card) -> Element {
     Element::new(Role::Region)
@@ -244,4 +160,71 @@ fn face_box(face: &RevealedFace, card: Card) -> Element {
     let mut element = card_box(&format!("{} #{}", face.name, face.slot.0), card);
     element.shows = face.face.map(|id| Shown::Face(id, FaceSize::Board));
     element
+}
+
+/// The private browser uses the revealed-card viewer's grid over the dimmed table.
+#[must_use]
+pub fn seen_cards(profile: Profile<'_>, faces: &FaceList, look: &SeenCards) -> Option<Element> {
+    let window = profile.window();
+    let slot = profile.slot(SlotName::Viewer)?.rect;
+    let area = profile.fitted_stage().map_or_else(
+        || Rect {
+            x: slot.x + window.safe_area.left,
+            y: slot.y + window.safe_area.top,
+            width: slot.width - window.safe_area.left - window.safe_area.right,
+            height: slot.height - window.safe_area.top - window.safe_area.bottom,
+        },
+        |(stage, _)| stage,
+    );
+    let card = profile.card();
+    let aspect = card.width / card.height;
+    let height = area.height * 0.36; // scene-literals: 0.36 is the card height at 2VW6ZzmS8U4 8:43.67.
+    let title_y = 0.086; // scene-literals: 0.086 is the heading center at 2VW6ZzmS8U4 8:43.67.
+    let cards_y = 0.456; // scene-literals: 0.456 is the card center at 2VW6ZzmS8U4 8:43.67.
+    let done_y = 0.814; // scene-literals: 0.814 is the Done button center at 2VW6ZzmS8U4 8:43.67.
+    let max_grid_height = area.height * (done_y - title_y) / 2.0 + space::L;
+    let width = (height * aspect).min(area.width - 2.0 * space::L);
+    let boxes: Vec<_> = look
+        .cards
+        .iter()
+        .map(|seen| {
+            let mut element = card_box(&format!("{} #{}", seen.name, seen.slot.0), card)
+                .width(width)
+                .height(width / aspect);
+            element.shows = faces
+                .find(&seen.name)
+                .map(|face| Shown::Face(face, FaceSize::Board));
+            element
+        })
+        .collect();
+    let columns = Grid::fitting_columns(area.width - 2.0 * space::L, width, size::VIEWER_GAP)
+        .min(viewer_columns());
+    let at = |mut element: Element, y: f32| {
+        element.anchor = Some(Anchor::Point(
+            Vec2::new(area.x + area.width * 0.5, area.y + area.height * y),
+            Vec2::splat(0.5),
+        ));
+        element
+    };
+    let title = text(&look.title)
+        .style(type_style::TITLE)
+        .text_align(TextAlign::Center);
+    let done = primary(&look.done)
+        .min_height(profile.data().checks.target_points)
+        .on_press(Message::AcknowledgeSeenCards);
+    let mut overlay = column()
+        .name("overlay")
+        .width(window.size.width)
+        .height(window.size.height)
+        .background(color::TRAY_SHADE)
+        .holds_focus()
+        .modal()
+        .child(at(title, title_y))
+        .child(at(
+            scroll_grid(boxes, columns).max_height(max_grid_height),
+            cards_y,
+        ))
+        .child(at(done, done_y));
+    overlay.anchor = Some(Anchor::Point(Vec2::ZERO, Vec2::ZERO));
+    Some(overlay)
 }

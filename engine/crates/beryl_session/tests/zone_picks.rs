@@ -285,6 +285,10 @@ fn to_the_peek(play: &mut Play) {
 fn a_look_at_a_hand_opens_with_its_one_card_picked() {
     let mut play = Play::scenario(&PEEK);
     to_the_peek(&mut play);
+    assert!(
+        crate::seen_cards::looks(&play.view).next().is_none(),
+        "the choice already displays the cards"
+    );
     let theirs = |name: &str| play.named(name, ZoneName::Hand, Side::Opponent)[0];
     let (plains, counterspell) = (theirs(PLAINS), theirs(COUNTERSPELL));
     let hand: Vec<_> = (play.view.objects.iter())

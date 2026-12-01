@@ -66,6 +66,7 @@ mod script_order;
 mod script_piles;
 mod script_spans;
 mod script_timing;
+mod seen_cards;
 mod sessions;
 mod shared_deck;
 mod smart_stops;

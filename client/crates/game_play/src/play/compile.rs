@@ -13,8 +13,8 @@ use std::sync::Arc;
 
 use beryl_protocol::protocol::{LossReason, PlayerView, StackItem};
 use beryl_protocol::script::{
-    Act, Edge, Script, Step, StepTiming, Stream, Subject, Table as Played, Tally, Verb, mover_of,
-    replay,
+    Act, Edge, Script, SeenCards, Step, StepTiming, Stream, Subject, Table as Played, Tally, Verb,
+    mover_of, replay,
 };
 
 use super::affect::carried_colors;
@@ -92,6 +92,8 @@ pub(crate) struct Compiled {
     /// When each of its steps plays, in order, as its beats were laid out; empty when it has no
     /// steps to play (no script, or timings that do not match its steps).
     pub laid: Vec<Laid>,
+    /// Each viewer-only pause and the index of its step in `laid`.
+    pub seen: Vec<(usize, SeenCards)>,
     /// Room for laying every step out again as the script starts (`relay`), so that doing so
     /// allocates nothing.
     pub scratch: Vec<Laid>,
@@ -470,6 +472,9 @@ impl<'a> Compiling<'a> {
         if !verbs::built(verb) {
             out.unbuilt |= bit(verb);
         }
+        if let Some(look) = super::seen::look_in(&step.act) {
+            out.seen.push((number, look.clone()));
+        }
         if plays(script, out.immediate, step) {
             let cues = self.sounds.as_mut().map(|sounds| {
                 sounds.step(
@@ -575,9 +580,11 @@ impl<'a> Compiling<'a> {
 }
 
 /// Whether `step` of `script` plays: every step does, unless the table takes the script's
-/// steps at once (`immediate`), when only a reset's announcements do.
+/// steps at once (`immediate`), when only private browsers and reset announcements do.
 fn plays(script: &Script, immediate: bool, step: &Step) -> bool {
-    !immediate || (script.reset.is_some() && matches!(step.act, Act::Announce { .. }))
+    !immediate
+        || super::seen::look_in(&step.act).is_some()
+        || (script.reset.is_some() && matches!(step.act, Act::Announce { .. }))
 }
 
 /// When anything of a step laid out as `laid` begins, in nanoseconds: the step itself, or

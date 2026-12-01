@@ -278,7 +278,7 @@ pub fn look_at<L: Layout>(game: &mut Game<'_, L>, player: Seat, cards: Bitboard<
 }
 
 /// [`Effect::LookAt`](beryl_card::Effect::LookAt): "[Player] looks at [cards]" (CR 400.2):
-/// [`look_at`], for each player. The outcome is the cards.
+/// [`beryl_kernel::State::look_and_record`], for each player. The outcome is the cards.
 pub(crate) fn look_at_instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
     players: Players,
@@ -286,7 +286,8 @@ pub(crate) fn look_at_instruction<L: Layout>(
 ) -> Outcome<L> {
     let cards = run.scene().objects(cards);
     for player in run.in_turn_order(players) {
-        look_at(run.game(), player, cards);
+        let game = run.game();
+        game.state.look_and_record(game.sink, player, cards);
     }
     Outcome::acted_on(cards)
 }

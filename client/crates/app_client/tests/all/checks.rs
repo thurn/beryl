@@ -250,6 +250,7 @@ fn flight(from: u64, zone: ZoneName, why: Why) -> StepRecord {
 /// A script that started at 0, with `steps` and `segments`.
 fn script(steps: Vec<StepRecord>, segments: Vec<SegmentRecord>) -> ScriptRecord {
     ScriptRecord {
+        pauses: Vec::new(),
         start: Some(0),
         rate: 1,
         end: 1000 * MS,

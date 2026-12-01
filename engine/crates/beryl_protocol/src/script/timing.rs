@@ -180,6 +180,18 @@ pub fn timing_of(act: &Act, found: &Table, before: Option<&Act>, beside: &[&Act]
         room: room_of(act, found),
         ..motion(act, found, case, before, beside)
     };
+    if matches!(
+        act,
+        Act::Set {
+            fact: Fact::SeenCards { .. }
+        }
+    ) {
+        // Give the pause a clock tick of its own, before any following instant changes.
+        return StepTiming {
+            duration: 1.0,
+            ..timing
+        };
+    }
     // A strike lasts as long as its power band says, whatever its case.
     match band_of(act, found, before) {
         Some(profile) => {

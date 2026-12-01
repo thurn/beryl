@@ -11,7 +11,7 @@ use beryl_protocol::prompt::{ClickReply, PromptView, ShapeBody, shape_name};
 use beryl_protocol::protocol::{
     ObjectView, PlayerState, PlayerView, Side, StackItem, Status, ZoneName,
 };
-use beryl_protocol::script::{Act, Notice, Script, Subject};
+use beryl_protocol::script::{Act, Fact, Notice, Script, Subject};
 use game_hud::hud::counts::players::incoming;
 use game_hud::hud::log::Logged;
 use game_hud::prompts::prompt_title;
@@ -555,6 +555,48 @@ fn notice_shape(notice: &Notice) -> Value {
     }
 }
 
+fn act_shape(act: &Act) -> Value {
+    match act {
+        Act::Fly {
+            from, why, object, ..
+        }
+        | Act::Appear {
+            from, why, object, ..
+        } => json!([from, why, object.zone]),
+        Act::Vanish {
+            from, why, subject, ..
+        } => json!([from, why, subject_kind(*subject)]),
+        Act::Emerge {
+            item:
+                StackItem::Ability {
+                    chapter: Some(chapter),
+                    ..
+                },
+            ..
+        } => json!(chapter),
+        Act::Strike { to, .. } => json!(subject_kind(*to)),
+        Act::Streak {
+            from, to, stream, ..
+        } => json!([from.map(subject_kind), subject_kind(*to), stream]),
+        Act::Point {
+            span,
+            arrow,
+            from,
+            to,
+        } => json!([span, arrow, subject_kind(*from), subject_kind(*to)]),
+        Act::Mark { span, mark, on } => json!([span, mark, subject_kind(*on)]),
+        Act::Lift { span, handling } => json!([span, handling]),
+        Act::Announce { notice } => notice_shape(notice),
+        Act::Set {
+            fact: Fact::SeenCards { look },
+        } => json!(["seenCards", look.cards.len()]),
+        Act::Count {
+            tally: beryl_protocol::script::Tally::PlayerCounters { player, counters },
+        } => json!([player, player_counter_shape(counters)]),
+        _ => Value::Null,
+    }
+}
+
 fn script_shape(script: &Script, words: &mut Words) -> Value {
     let beats: Vec<_> = script
         .beats
@@ -562,47 +604,10 @@ fn script_shape(script: &Script, words: &mut Words) -> Value {
         .map(|beat| {
             beat.iter()
                 .map(|step| {
-                    let motion = match &step.act {
-                        Act::Fly {
-                            from, why, object, ..
-                        }
-                        | Act::Appear {
-                            from, why, object, ..
-                        } => json!([from, why, object.zone]),
-                        Act::Vanish {
-                            from, why, subject, ..
-                        } => json!([from, why, subject_kind(*subject)]),
-                        Act::Emerge {
-                            item:
-                                StackItem::Ability {
-                                    chapter: Some(chapter),
-                                    ..
-                                },
-                            ..
-                        } => json!(chapter),
-                        Act::Strike { to, .. } => json!(subject_kind(*to)),
-                        Act::Streak {
-                            from, to, stream, ..
-                        } => json!([from.map(subject_kind), subject_kind(*to), stream]),
-                        Act::Point {
-                            span,
-                            arrow,
-                            from,
-                            to,
-                        } => json!([span, arrow, subject_kind(*from), subject_kind(*to)]),
-                        Act::Mark { span, mark, on } => json!([span, mark, subject_kind(*on)]),
-                        Act::Lift { span, handling } => json!([span, handling]),
-                        Act::Announce { notice } => notice_shape(notice),
-                        Act::Count {
-                            tally:
-                                beryl_protocol::script::Tally::PlayerCounters { player, counters },
-                        } => json!([player, player_counter_shape(counters)]),
-                        _ => Value::Null,
-                    };
                     json!([
                         step.act.verb(),
                         step.cause.map(subject_kind),
-                        motion,
+                        act_shape(&step.act),
                         step.act.object().map(|object| object_shape(object, words))
                     ])
                 })

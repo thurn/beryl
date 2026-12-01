@@ -54,6 +54,8 @@ pub(super) struct Playing {
     pub(super) start: u64,
     /// How many times faster than real time its clock runs.
     pub(super) rate: u64,
+    /// How many private looks the viewer has acknowledged in this script.
+    pub(super) seen: usize,
     /// How many of its `compiled.spans` and `compiled.streaks` have reached the table's `Lit`.
     pub(super) spans_given: usize,
     pub(super) streaks_given: usize,
@@ -94,6 +96,7 @@ impl Playing {
             part: waiting.part,
             start,
             rate,
+            seen: 0,
             spans_given: 0,
             streaks_given: 0,
             counts_given: 0,
@@ -122,6 +125,7 @@ impl Playing {
     /// from `before`, which it showed as the script started: the last its `set` steps have
     /// begun by then (`TurnChange`).
     fn turn_at(&self, now: u64, before: Option<Turn>) -> Option<Turn> {
+        let now = self.presentation_time(now);
         (self.compiled.turn_changes.iter())
             .take_while(|change| self.real(change.at) <= now)
             .last()
@@ -130,7 +134,9 @@ impl Playing {
 
     /// The time on the script's own clock at `now`.
     pub(super) fn clock(&self, now: u64) -> u64 {
-        now.saturating_sub(self.start).saturating_mul(self.rate)
+        self.presentation_time(now)
+            .saturating_sub(self.start)
+            .saturating_mul(self.rate)
     }
 
     /// The real time at which its clock reads `t`, rounded up.

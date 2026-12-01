@@ -705,7 +705,7 @@ impl Page {
 
     /// When the recorded reply to the present view is due, if one is.
     fn reply_due(&self) -> Option<u64> {
-        if self.released >= self.views.len() {
+        if self.released >= self.views.len() && !self.client.seen_cards_mounted() {
             return None;
         }
         self.rest_since.map(|rest| rest + self.reply_delay().0)
@@ -718,8 +718,17 @@ impl Page {
             if let Some(due) = self.reply_due()
                 && due <= self.now
             {
-                self.release();
-                self.render();
+                if self.client.seen_cards_mounted() {
+                    self.rest_since = None;
+                    self.press("button \"Done\"");
+                    assert!(
+                        !self.client.seen_cards_mounted(),
+                        "pressing Done must resume playback"
+                    );
+                } else {
+                    self.release();
+                    self.render();
+                }
                 continue;
             }
             if self.now >= target {

@@ -19,8 +19,13 @@ impl Playing {
         let given = self.effects_given.min(self.compiled.effects.len());
         let new = &mut self.compiled.effects[given..];
         settle(new, |run| run.start);
-        self.effects_given = self.compiled.effects.len();
-        for run in &self.compiled.effects[given..] {
+        let runs = &self.compiled.effects[given..];
+        let count = self.seen_time().map_or(runs.len(), |at| {
+            let through = self.clock(at);
+            runs.partition_point(|run| run.start <= through)
+        });
+        self.effects_given = given + count;
+        for run in &self.compiled.effects[given..self.effects_given] {
             let over = self.real_interval(Interval {
                 from: run.start,
                 to: run.start + run.duration,

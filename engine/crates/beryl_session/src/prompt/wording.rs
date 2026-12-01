@@ -109,6 +109,9 @@ const SUBMIT_NONE: &str = "Submit 0";
 /// triggers (`UrGalw_f35w 56:30.5`), a mulligan's cards (`0VsYGs88NXA 54:21.5`).
 const DONE: &str = "Done";
 
+/// Heading and button of a private look (2VW6ZzmS8U4 8:43.0, 12:35.0).
+pub(crate) const SEEN_CARDS: (&str, &str) = ("Seen Cards", DONE);
+
 /// The buttons of a "may": "Exile that card from your graveyard?" (`3sEoP_s4DQE 17:44.0`,
 /// `5UHzpVvUkfI 25:00.5`), "Search your library for an artifact card with mana value 1 or
 /// less?" (`gIhJjyoJ0_M 47:25.0`, `SswBO8aOOgc 42:35.5`).

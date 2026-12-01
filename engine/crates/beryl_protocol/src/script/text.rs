@@ -398,6 +398,7 @@ impl Display for Fact {
                 ..
             } => write!(f, "turn {number} {} {}", wire(active), wire(step)),
             Fact::Object { object } => write!(f, "{} {}", Named(object), Status(object)),
+            Fact::SeenCards { look } => write!(f, "{} ({})", look.title, look.cards.len()),
             Fact::Library { player, order } => {
                 write!(f, "{} library {}", wire(player), order.len())
             }

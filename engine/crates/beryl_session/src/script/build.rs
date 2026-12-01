@@ -70,7 +70,7 @@ impl Screen {
             }
         }
         let script = match self.table.take() {
-            None => self.reset(&mut after, view),
+            None => self.reset(&mut after, view, heard),
             Some(before) => {
                 #[cfg(debug_assertions)]
                 let shown = (before.clone(), self.spans.clone());
@@ -79,7 +79,7 @@ impl Screen {
                 let mut builder = Builder::new(before, &after, view, heard, self);
                 let told = staging::tell(view, heard, &builder.causes, &self.looked, pregame);
                 builder.lower(spans::lift_of(view.handling));
-                builder.walk(&told, staging::making(view));
+                builder.walk(&told, view, heard.stack.last().copied());
                 builder.settle();
                 builder.close(view);
                 let beats = builder.beats();
@@ -105,7 +105,7 @@ impl Screen {
                     after = table;
                     script
                 } else {
-                    self.reset(&mut after, view)
+                    self.reset(&mut after, view, heard)
                 }
             }
         };
@@ -117,7 +117,7 @@ impl Screen {
 
     /// The script that starts over from `table`, saying the numbers of the abilities on its
     /// stack and beginning at once the spans `view` calls for.
-    fn reset(&mut self, table: &mut Table, view: &PlayerView) -> Script {
+    fn reset(&mut self, table: &mut Table, view: &PlayerView, heard: &Heard) -> Script {
         let abilities = table.stack.iter().filter_map(|e| e.id).collect();
         self.held.clear();
         let aimless = view.pending_attackers.as_deref().unwrap_or(&[]);
@@ -125,9 +125,16 @@ impl Screen {
         self.spans
             .extend(spans::lift_of(view.handling).map(|handling| Open::Lift { handling }));
         self.broken.clear();
+        let mut beats = spans::shown(&self.spans);
+        let top = heard.stack.last().copied();
+        beats.extend(heard.causes.iter().enumerate().filter_map(|(at, cause)| {
+            let mut step = super::seen::step(view, at, cause.subject(), top)?;
+            step.cause = None;
+            Some(vec![step])
+        }));
         let script = Script {
             reset: Some(Reset { abilities }),
-            beats: spans::shown(&self.spans),
+            beats,
             timing: Vec::new(),
         }
         .timed(table);
@@ -311,7 +318,8 @@ impl<'a> Builder<'a> {
     }
 
     /// `making`: the viewer is in the middle of a cast or activation no event announces yet.
-    fn walk(&mut self, told: &[Told], making: bool) {
+    fn walk(&mut self, told: &[Told], view: &PlayerView, top: Option<Subject>) {
+        let making = staging::making(view);
         let mut moves = self.moves.iter().peekable();
         let mut departed = Vec::new();
         for i in staging::order(self.events, told) {
@@ -325,6 +333,11 @@ impl<'a> Builder<'a> {
                 self.lift_ahead(i, told);
             }
             self.event(i, told[i]);
+            if let Some(step) = super::seen::step(view, i, self.causes[i].subject(), top) {
+                self.open = false;
+                self.emit(step.act, step.cause);
+                self.open = false;
+            }
             self.note_host_departure(i, &mut departed);
         }
         self.return_attachments(&mut departed);
@@ -445,7 +458,8 @@ impl<'a> Builder<'a> {
             }
             // An ability's departure says it finished ([`Move::Departure`]), and how the game
             // ended is chrome.
-            GameEvent::AbilityFinished
+            GameEvent::LookedAt { .. }
+            | GameEvent::AbilityFinished
             | GameEvent::TokensCreated { .. }
             | GameEvent::Lose { .. }
             | GameEvent::Win { .. } => {}
