@@ -26,12 +26,12 @@ pub struct Resolution<'a, L: Layout = Small> {
     /// The stack entry resolving: its source, controller, card, face and ability, its
     /// targets, the costs paid for it, X, and what triggered it.
     pub(crate) entry: StackEntry<L>,
-    pub(crate) damage_shares: DamageShares,
+    pub(crate) damage_shares: DamageShares<L>,
     pub(crate) ability: &'static Ability,
     /// Its targets that were legal as the resolution began, settled once for the whole effect
     /// (see [CR 608.2b](https://yawgatog.com/resources/magic-rules/#R6082b)): "If the spell or
     /// ability specifies targets, it checks whether the targets are still legal."
-    pub(crate) legal: TargetPlaces,
+    pub(crate) legal: TargetPlaces<L>,
     /// Target specs local to the mode whose instructions are running.
     pub(crate) mode_specs: Option<&'static [beryl_card::TargetSpec]>,
     /// Where questions go: an inline source answers them, anything else pauses the
@@ -58,7 +58,7 @@ impl<'a, L: Layout> Resolution<'a, L> {
     pub(crate) fn new(
         entry: StackEntry<L>,
         ability: &'static Ability,
-        legal: TargetPlaces,
+        legal: TargetPlaces<L>,
         answers: Option<&'a mut dyn Answers<L>>,
     ) -> Self {
         Resolution {
@@ -87,7 +87,7 @@ impl<'a, L: Layout> Resolution<'a, L> {
                 info: trigger.info,
             })
         };
-        Resolution::new(entry, ability, TargetPlaces::NONE, None)
+        Resolution::new(entry, ability, TargetPlaces::default(), None)
     }
 
     /// The same resolution with `answers` as its answer source.

@@ -359,16 +359,16 @@ pub(crate) fn legal_targets<L: Layout>(
     t: &GameTable,
     entry: &StackEntry<L>,
     ability: &Ability,
-) -> TargetPlaces {
+) -> TargetPlaces<L> {
     if entry.targets.is_empty() {
-        return TargetPlaces::NONE;
+        return TargetPlaces::default();
     }
     if t.can(crate::table::Capability::ModalSpells)
         && let Some(modal) = ability.modes()
     {
         return modal_legal_targets(s, t, entry, modal);
     }
-    let mut legal = TargetPlaces::NONE;
+    let mut legal = TargetPlaces::default();
     for (place, target) in placed(entry.targets.as_slice()) {
         if casting::still_legal(s, t, entry, ability, target) {
             legal.insert(place);
@@ -385,10 +385,10 @@ fn modal_legal_targets<L: Layout>(
     t: &GameTable,
     entry: &StackEntry<L>,
     modal: &beryl_card::Modal,
-) -> TargetPlaces {
+) -> TargetPlaces<L> {
     let spell = entry.spell().expect("a modal spell");
     let picks = s.spell_modes(spell.slot);
-    let mut legal = TargetPlaces::NONE;
+    let mut legal = TargetPlaces::default();
     for (place, target) in placed(entry.targets.as_slice()) {
         let (mode, spec) = modal
             .target(picks, target.spec())
@@ -497,7 +497,7 @@ fn body<L: Layout>(
     mut answers: Option<&mut dyn Answers<L>>,
     entry: StackEntry<L>,
     ability: Option<&'static Ability>,
-    shares: DamageShares,
+    shares: DamageShares<L>,
 ) -> Result<Option<Decision<L>>, Full> {
     let def = t.def(entry.card());
     // CR 702.102d: "the controller of the spell follows the instructions of the
@@ -507,7 +507,7 @@ fn body<L: Layout>(
     // CR 608.2b: "If all its targets, for every instance of the word "target," are now
     // illegal, the spell or ability doesn't resolve." One that chose no targets is not
     // targeted (see CR 115.6) and resolves.
-    let legal = ability.map_or(TargetPlaces::NONE, |ability| {
+    let legal = ability.map_or(TargetPlaces::default(), |ability| {
         legal_targets(s, t, &entry, ability)
     });
     let spell = entry.spell();

@@ -403,15 +403,19 @@ fn stack_mana_value_counts_every_x_and_checks_narrow_effect_amounts() {
     assert!(!matches_cast_face(&filter, &FACE, p, &Words::NONE, 150));
 
     let mut large = small.widen();
-    let mut narrow_resolution = Resolution::new(entry, &ABILITY, TargetPlaces::NONE, None);
+    let mut narrow_resolution = Resolution::new(entry, &ABILITY, TargetPlaces::default(), None);
     let mut game = Game::new(&mut small, &t, &mut scratch.events);
     let run = Run::new(&mut game, &mut narrow_resolution);
     let value = Amount::ManaValue(Objects::This);
     assert_eq!(run.scene().amount(value), Err(Full));
 
     let mut scratch = Scratch::new();
-    let mut wide_resolution =
-        Resolution::new(large.stack()[0].clone(), &ABILITY, TargetPlaces::NONE, None);
+    let mut wide_resolution = Resolution::new(
+        large.stack()[0].clone(),
+        &ABILITY,
+        TargetPlaces::default(),
+        None,
+    );
     let mut game = Game::new(&mut large, &t, &mut scratch.events);
     let run = Run::new(&mut game, &mut wide_resolution);
     assert_eq!(run.scene().amount(value), Ok(301));

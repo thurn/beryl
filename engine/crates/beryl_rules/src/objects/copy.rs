@@ -127,7 +127,7 @@ pub(crate) fn instruction<L: Layout>(
         } else {
             DamageShares::default()
         };
-        copies.make(run, &original, what, modes, shares, &mut made)?;
+        copies.make(run, &original, what, modes, &shares, &mut made)?;
     }
     if let Some(row) = departed {
         copies.make(
@@ -135,7 +135,7 @@ pub(crate) fn instruction<L: Layout>(
             &row.entry,
             row.copiable,
             row.modes,
-            row.damage_shares,
+            &row.damage_shares,
             &mut made,
         )?;
     }
@@ -162,7 +162,7 @@ impl<L: Layout> Copies<L> {
         original: &StackEntry<L>,
         mut what: Copiable<L>,
         modes: ModePicks,
-        shares: DamageShares,
+        shares: &DamageShares<L>,
         made: &mut Bitboard<L::Slot>,
     ) -> Result<(), Stop> {
         if let Some(addition) = self.addition {
@@ -174,7 +174,14 @@ impl<L: Layout> Copies<L> {
             if self.new_targets {
                 choose_new_targets(game, resolution, self.controller, &mut copy, modes)?;
             }
-            made.insert(put_copy(game, self.controller, what, copy, modes, shares)?);
+            made.insert(put_copy(
+                game,
+                self.controller,
+                what,
+                copy,
+                modes,
+                shares.clone(),
+            )?);
         }
         Ok(())
     }
@@ -203,8 +210,7 @@ fn choose_new_targets<L: Layout>(
         return Ok(());
     };
     for i in 0..copy.targets.len() {
-        let place =
-            TargetPlace::new(u8::try_from(i).expect("a stack entry holds at most TARGETS targets"));
+        let place = TargetPlace::new(i);
         let target = copy.targets.as_slice()[i];
         let spec = target.spec();
         let declaration = if let Some(modal) = ability.modes() {
@@ -277,7 +283,7 @@ fn put_copy<L: Layout>(
     what: Copiable<L>,
     mut copy: StackEntry<L>,
     modes: ModePicks,
-    shares: DamageShares,
+    shares: DamageShares<L>,
 ) -> Result<L::Slot, Full> {
     let (s, t) = (&mut *game.state, game.table);
     let slot = L::Slot::pool()

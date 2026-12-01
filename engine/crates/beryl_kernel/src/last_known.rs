@@ -95,7 +95,7 @@ pub struct DepartedSpell<L: Layout = Small> {
     /// The modes announced as the spell was cast (see CR 707.10).
     pub modes: beryl_card::ModePicks,
     /// The damage shares announced as the spell was cast (see CR 707.10).
-    pub damage_shares: crate::stack::DamageShares,
+    pub damage_shares: crate::stack::DamageShares<L>,
 }
 
 impl<L: Layout> std::hash::Hash for DepartedSpell<L> {
@@ -104,7 +104,7 @@ impl<L: Layout> std::hash::Hash for DepartedSpell<L> {
         self.copiable.hash(h);
         self.types.hash(h);
         self.modes.hash(h);
-        if self.damage_shares != crate::stack::DamageShares::default() {
+        if !self.damage_shares.is_empty() {
             self.damage_shares.hash(h);
         }
     }
@@ -216,7 +216,7 @@ impl<L: Layout> State<L> {
         t: &GameTable,
         spell: Spell<L>,
         entry: &StackEntry<L>,
-        damage_shares: crate::stack::DamageShares,
+        damage_shares: crate::stack::DamageShares<L>,
     ) -> Result<(), Full> {
         if !t.can_either(
             Capability::ReadsDepartedSpell,

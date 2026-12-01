@@ -45,7 +45,7 @@ fn resolving<T>(
         face: FaceIx::default(),
         costs: Castings::NONE,
     });
-    let mut resolution = Resolution::new(entry, &ASKS, TargetPlaces::NONE, None);
+    let mut resolution = Resolution::new(entry, &ASKS, TargetPlaces::default(), None);
     x.events.asking.begin(answers, false).unwrap();
     let result = act(&mut Game::new(s, t, &mut x.events), &mut resolution);
     x.events.asking.end();
@@ -460,7 +460,7 @@ fn a_second_instruction_from_the_same_ability_cannot_transform_its_source_again(
 
     // An earlier copy of the ability was already on the stack.
     s.put_on_stack(&mut x.events, entry).unwrap();
-    let mut resolution = Resolution::new(entry, &ASKS, TargetPlaces::NONE, None);
+    let mut resolution = Resolution::new(entry, &ASKS, TargetPlaces::default(), None);
     let mut game = Game::new(&mut s, &t, &mut x.events);
     Run::new(&mut game, &mut resolution)
         .carry_out(&TWICE)
@@ -470,14 +470,14 @@ fn a_second_instruction_from_the_same_ability_cannot_transform_its_source_again(
     assert_eq!(s.object_ref(slot), source);
 
     let earlier = s.stack()[0];
-    let mut resolution = Resolution::new(earlier, &ASKS, TargetPlaces::NONE, None);
+    let mut resolution = Resolution::new(earlier, &ASKS, TargetPlaces::default(), None);
     let mut game = Game::new(&mut s, &t, &mut x.events);
     Run::new(&mut game, &mut resolution)
         .carry_out(&ONCE)
         .unwrap();
     assert_eq!(s.object(slot).face(), FaceIx::BACK);
 
-    let mut resolution = Resolution::new(entry, &ASKS, TargetPlaces::NONE, None);
+    let mut resolution = Resolution::new(entry, &ASKS, TargetPlaces::default(), None);
     let mut game = Game::new(&mut s, &t, &mut x.events);
     Run::new(&mut game, &mut resolution)
         .carry_out(&ONCE)

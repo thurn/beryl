@@ -145,7 +145,7 @@ impl<L: Layout> Relayout for DepartedSpell<L> {
             copiable: self.copiable.relayout(),
             types: self.types,
             modes: self.modes,
-            damage_shares: self.damage_shares,
+            damage_shares: self.damage_shares.relayout(),
         }
     }
 }
@@ -751,7 +751,7 @@ impl<L: Layout> Relayout for State<L> {
             players: per_player(players, Player::relayout),
             turn: *turn,
             stack: queue(stack.as_slice(), StackEntry::relayout),
-            stack_damage: queue(stack_damage.as_slice(), |&row| row),
+            stack_damage: queue(stack_damage.as_slice(), Relayout::relayout),
             captured_words: queue(captured_words.as_slice(), |&w| w),
             triggers: queue(triggers.as_slice(), PendingTrigger::relayout),
             delayed: queue(delayed.as_slice(), Relayout::relayout),

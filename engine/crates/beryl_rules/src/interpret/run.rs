@@ -15,7 +15,7 @@ use crate::fixed::Full;
 use crate::game::Game;
 use crate::ids::Seat;
 use crate::interpret::scene::{Outcome, Registers, Scene};
-use crate::layout::{Layout, Queue, Table};
+use crate::layout::{Layout, Queue, Table, TargetRow};
 use crate::resolution::Resolution;
 use crate::state::{AbilityRef, PendingTrigger, StackItem, State, TriggeredAbility, Zone, placed};
 
@@ -36,7 +36,7 @@ pub(crate) struct Run<'c, 'a, L: Layout> {
 impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
     /// Begins resolving the ability `resolving` is of, in `game`.
     pub(crate) fn new(game: &'c mut Game<'a, L>, resolving: &'c mut Resolution<'a, L>) -> Self {
-        let legal = resolving.legal;
+        let legal = resolving.legal.clone();
         let entry = &resolving.entry;
         let (ability, controller) = match entry.item {
             StackItem::Triggered { of, .. } => (of.ability, of.controller),
@@ -271,7 +271,7 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
             };
             let object = object.reference();
             if self.registers.legal.contains(place) && leaving.contains(object.slot) {
-                self.registers.known[place.index()] = self.scene().known(object.slot);
+                *self.registers.known.at_mut(place.index()) = self.scene().known(object.slot);
                 self.registers.noted.insert(place);
             }
         }

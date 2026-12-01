@@ -56,7 +56,7 @@ fn places_count_the_targets_in_the_order_chosen() {
         places,
         [TargetPlace::FIRST, TargetPlace::new(1), TargetPlace::new(2)]
     );
-    let mut set = TargetPlaces::NONE;
+    let mut set = TargetPlaces::<Small>::default();
     assert!(set.is_empty() && size_of::<TargetPlaces>() == 1);
     set.insert(places[2]);
     assert!(set.contains(places[2]) && !set.contains(places[0]) && !set.is_empty());

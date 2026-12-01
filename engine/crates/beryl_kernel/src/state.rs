@@ -259,7 +259,7 @@ pub struct State<L: Layout = Small> {
     pub(crate) stack: L::Queue<StackEntry<L>, 64>,
     /// Announced damage shares, stored only for entries that needed a choice.
     pub(crate) stack_damage:
-        L::Queue<crate::stack::StackDamage, { crate::stack::STACK_DAMAGE_ROWS }>,
+        L::Queue<crate::stack::StackDamage<L>, { crate::stack::STACK_DAMAGE_ROWS }>,
     /// The text changes of the sources of abilities on the stack, as each went on it, which
     /// a [`StackEntry::words`] names ([`crate::effects::text`]). Emptied with the stack.
     pub(crate) captured_words: L::Queue<beryl_card::Words, CAPTURED_WORDS>,

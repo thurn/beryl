@@ -1,18 +1,23 @@
 //! Announced noncombat damage shares survive changes to the legality of targets.
 
-use beryl_card::effect::build::deal_divided;
+use beryl_card::effect::build::{deal_divided, sequence};
 use beryl_card::phrases::when_enters;
 use beryl_card::{
-    Ability, Amount, CardDef, Effect, Face, Filter, Modal, Mode, Objects, Purpose, SpecIx,
-    TargetSpec, Types,
+    Ability, Amount, CardDef, Effect, Face, Filter, Modal, Mode, Objects, Players, Purpose,
+    Recipients, SpecIx, TargetSpec, Types,
 };
 
 use super::LAND;
-use super::cast::{Game, cast};
+use super::cast::{Game, cast, object_index};
+use crate::ids::SlotId as _;
+use crate::layout::Large;
 use crate::replacement::event::Sink;
-use crate::state::{TargetPlace, Zone};
+use crate::state::{CounterKind, TargetPlace, Zone};
 use crate::zone::Place;
-use crate::{CardTable, Choice, Decision, DecisionKind, Decklist, Opt, Profile, Slot};
+use crate::{
+    CardTable, Choice, Decision, DecisionKind, Decklist, Opt, Outcome, Profile, Replay, Scratch,
+    Slot, StallReason, apply,
+};
 
 const CREATURE: Face = Face {
     types: Types::CREATURE,
@@ -90,6 +95,36 @@ static COPY: CardDef = card(
         ..INSTANT
     },
 );
+static TEN_POINTS: CardDef = card(
+    "Test Ten-Point Divider",
+    &Face {
+        abilities: &[Ability::spell()
+            .target(&TargetSpec::creature().range(1, 10))
+            .effect(&deal_divided(10))],
+        ..INSTANT
+    },
+);
+static TEN_POINTS_AND_LIFE: CardDef = card(
+    "Test Ten-Point Divider and Life Gain",
+    &Face {
+        abilities: &[Ability::spell()
+            .targeting(&[TargetSpec::player(), TargetSpec::creature().range(1, 10)])
+            .effect(&sequence(&[
+                Effect::GainLife {
+                    player: Players::Target(SpecIx::new(0)),
+                    amount: Amount::Fixed(1),
+                },
+                Effect::DealDamage {
+                    to: Recipients::Divided {
+                        spec: SpecIx::new(1),
+                        total: 10,
+                    },
+                    amount: Amount::Fixed(10),
+                },
+            ]))],
+        ..INSTANT
+    },
+);
 static CARDS: CardTable = CardTable::new(&[
     &LAND,
     &SOURCE,
@@ -100,17 +135,21 @@ static CARDS: CardTable = CardTable::new(&[
     &FOURTH,
     &SPELL,
     &COPY,
+    &TEN_POINTS,
+    &TEN_POINTS_AND_LIFE,
 ]);
 const DECK: &Decklist = &[
-    (32, "Test Land"),
+    (21, "Test Land"),
     (1, SOURCE.name),
     (1, ZERO_OR_MORE.name),
-    (1, FIRST.name),
+    (10, FIRST.name),
     (1, SECOND.name),
     (1, THIRD.name),
     (1, FOURTH.name),
     (1, SPELL.name),
     (1, COPY.name),
+    (1, TEN_POINTS.name),
+    (1, TEN_POINTS_AND_LIFE.name),
 ];
 
 const fn card(name: &'static str, face: &'static Face) -> CardDef {
@@ -275,12 +314,16 @@ fn share_rows_follow_stack_entries_when_the_state_widens_and_an_entry_leaves() {
     let mut sink = Sink::off();
     wide.announce_damage_share(TargetPlace::FIRST, 2).unwrap();
     assert!(wide.take_ability_off_stack(&mut sink, 2).is_some());
-    assert_eq!(wide.stack_damage_shares(0)[0], 3);
-    assert_eq!(wide.stack_damage_shares(2)[0], 2);
-    assert_eq!(wide.stack_damage_shares(3)[0], 1);
+    assert_eq!(wide.stack_damage_shares(0).get(TargetPlace::FIRST), 3);
+    assert_eq!(wide.stack_damage_shares(2).get(TargetPlace::FIRST), 2);
+    assert_eq!(wide.stack_damage_shares(3).get(TargetPlace::FIRST), 1);
     let (_, shares) = wide.pop_resolving_entry(&game.t);
-    assert_eq!(shares[0], 2);
-    assert_eq!(wide.stack_damage_shares(wide.stack().len())[0], 0);
+    assert_eq!(shares.get(TargetPlace::FIRST), 2);
+    assert_eq!(
+        wide.stack_damage_shares(wide.stack().len())
+            .get(TargetPlace::FIRST),
+        0
+    );
 }
 
 #[test]
@@ -307,4 +350,112 @@ fn divided_damage_with_zero_minimum_allows_zero_targets() {
     assert_eq!(empty.current().kind, DecisionKind::Priority);
     empty.pass_both();
     assert_eq!(empty.s.object(spell).zone(), Zone::Graveyard);
+}
+
+#[test]
+fn divided_damage_resolves_after_the_ninth_target_widens_the_game() {
+    for (count, illegal, player_first) in [
+        (9, None, false),
+        (9, Some(7), false),
+        (9, Some(8), false),
+        (10, None, false),
+        (10, Some(9), false),
+        // An earlier spec puts the eighth creature's chosen share at stack target index 8.
+        (9, None, true),
+        (9, Some(7), true),
+    ] {
+        let mut game = Game::with(&CARDS, DECK, Profile::EXACT);
+        // Different counter totals keep the engine from collapsing interchangeable targets.
+        let targets: [Slot; 10] = std::array::from_fn(|i| {
+            let slot = game.give(game.them, FIRST.name, Zone::Battlefield);
+            game.s
+                .board()
+                .set_counters(slot, CounterKind::PlusOne, u8::try_from(i).unwrap())
+                .unwrap();
+            slot
+        });
+        let divider = if player_first {
+            &TEN_POINTS_AND_LIFE
+        } else {
+            &TEN_POINTS
+        };
+        let spell = game.give(game.me, divider.name, Zone::Hand);
+        game.pick(cast(spell));
+        if player_first {
+            game.pick(Opt::Player(game.me));
+        }
+        game.pick(Opt::Number(count));
+
+        let narrow_picks = 8 - usize::from(player_first);
+        for &target in &targets[..narrow_picks] {
+            game.pick_object(target);
+        }
+
+        let ninth = object_index(&game.current(), targets[narrow_picks])
+            .expect("the ninth target is offered");
+        let before = game.s;
+        apply(&mut game.s, &game.t, &mut game.x, &mut Replay, ninth);
+        assert_eq!(
+            game.s.outcome(),
+            Some(Outcome::Stalled(StallReason::Capacity))
+        );
+
+        // The session retries the same answer from the state before it ran out of room.
+        let mut wide = before.widen();
+        let mut scratch = Scratch::<Large>::new();
+        apply(&mut wide, &game.t, &mut scratch, &mut Replay, ninth);
+        assert_eq!(wide.stack()[0].targets.len(), 9);
+
+        let targets = targets.map(|target| target.to().unwrap());
+        for &target in &targets[narrow_picks + 1..usize::from(count)] {
+            let decision = crate::engine::decision(&wide, &game.t, &mut scratch.events).unwrap();
+            let pick = (0..decision.len())
+                .map(|i| Choice(u16::try_from(i).unwrap()))
+                .find(|&c| decision.candidates.object(c) == Some(target))
+                .expect("the remaining target is offered");
+            apply(&mut wide, &game.t, &mut scratch, &mut Replay, pick);
+        }
+        if count == 9 {
+            for i in 0..8 {
+                let decision =
+                    crate::engine::decision(&wide, &game.t, &mut scratch.events).unwrap();
+                assert_eq!(decision.prompt.purpose, Purpose::DivideDamage);
+                assert_eq!(decision.len(), 2);
+                apply(
+                    &mut wide,
+                    &game.t,
+                    &mut scratch,
+                    &mut Replay,
+                    Choice(u16::from(i == 7)),
+                );
+            }
+        }
+        assert_eq!(
+            wide.stack()[0].targets.len(),
+            usize::from(count) + usize::from(player_first)
+        );
+        let life = wide.player(game.me).life();
+        if let Some(i) = illegal {
+            wide.move_object(&mut Sink::off(), targets[i], Zone::Graveyard, Place::Top)
+                .unwrap();
+        }
+        for _ in 0..2 {
+            crate::continuous::layers::refresh(&mut wide, &game.t, &mut scratch.events).unwrap();
+            let decision = crate::engine::decision(&wide, &game.t, &mut scratch.events).unwrap();
+            assert_eq!(decision.kind, DecisionKind::Priority);
+            apply(&mut wide, &game.t, &mut scratch, &mut Replay, Choice(0));
+        }
+
+        assert!(wide.stack().is_empty());
+        assert_eq!(wide.object(spell.to().unwrap()).zone(), Zone::Graveyard);
+        assert_eq!(wide.player(game.me).life(), life + i32::from(player_first));
+        let expected = std::array::from_fn(|i| {
+            if i >= usize::from(count) || illegal == Some(i) {
+                0
+            } else {
+                1 + u32::from(count == 9 && i == 7)
+            }
+        });
+        assert_eq!(targets.map(|slot| wide.object(slot).damage()), expected);
+    }
 }

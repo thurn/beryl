@@ -233,16 +233,14 @@ fn divided<L: Layout>(
     let source = run.resolution().source();
     let allocated = {
         let resolution = run.resolution();
-        let legal = run.scene().registers.legal;
-        let mut allocated = [None; crate::state::TARGETS];
+        let scene = run.scene();
+        let legal = &scene.registers.legal;
+        let mut allocated: L::Queue<_, { crate::state::TARGETS }> = Default::default();
         let mut targets = crate::state::placed(resolution.entry.targets.as_slice())
             .filter(|&(_, target)| target.spec() == spec)
             .peekable();
-        for out in &mut allocated {
-            let Some((place, target)) = targets.next() else {
-                break;
-            };
-            let announced = resolution.damage_shares[place.index()];
+        while let Some((place, target)) = targets.next() {
+            let announced = resolution.damage_shares.get(place);
             let share = if targets.peek().is_none() {
                 remaining
             } else {
@@ -250,14 +248,15 @@ fn divided<L: Layout>(
             };
             remaining -= share;
             if legal.contains(place) {
-                *out = Some((target, share));
+                // At most one share per target in the entry's queue.
+                allocated.push_bounded((target, share));
             }
         }
         allocated
     };
     let mut damaged = Bitboard::EMPTY;
     let mut dealt = 0_u32;
-    for (target, share) in allocated.into_iter().flatten() {
+    for &(target, share) in allocated.as_slice() {
         let to = if let Some(player) = target.as_player() {
             Recipient::Player(player)
         } else {

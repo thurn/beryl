@@ -6,6 +6,13 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A spell could fail while announcing divided damage to nine or more targets.**
+  The target list grew when the engine switched to its large layout, but damage
+  shares and target legality still used eight places. Per-target storage now
+  follows the layout. The regression retries the ninth pick in the large
+  layout, resolves nine and ten recipients, and checks that an illegal target
+  loses only its own share.
+
 - **A modal spell skipped independent instructions in a mode whose target was
   illegal.** Target legality determines whether the whole spell resolves. If it
   does, the interpreter runs each chosen mode with only its legal targets. The

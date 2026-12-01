@@ -252,11 +252,11 @@ pub(crate) fn create_copies_instruction<L: Layout>(
         copy(run.game(), what)?;
     }
     // A target for each place at most, in the order they were chosen.
-    let mut moved = [None; TARGETS];
-    for (known, kept) in run.scene().moved(of).zip(&mut moved) {
-        *kept = known.copiable;
+    let mut moved: L::Queue<_, TARGETS> = Default::default();
+    for what in run.scene().moved(of).filter_map(|known| known.copiable) {
+        moved.push_bounded(what);
     }
-    for what in moved.into_iter().flatten() {
+    for &what in moved.as_slice() {
         copy(run.game(), what)?;
     }
     Ok(Outcome::acted_on(created))

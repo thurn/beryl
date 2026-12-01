@@ -23,7 +23,7 @@ use crate::casting;
 use crate::filter::{Evaluate, Filter};
 use crate::fixed::Full;
 use crate::ids::Seat;
-use crate::layout::{Layout, PerPlayer, Table};
+use crate::layout::{Layout, PerPlayer, Table, TargetRow};
 use crate::objects::linked;
 use crate::query::Copiable;
 use crate::stack::trigger::entered_with;
@@ -87,7 +87,7 @@ impl<L: Layout> Outcome<L> {
 /// ([CR 608.2h](https://yawgatog.com/resources/magic-rules/#R6082h)): "if it's no longer in
 /// that zone, or if the effect has moved it from a public zone to a hidden zone, the effect
 /// uses the object's last known information."
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub(crate) struct Known<L: Layout> {
     pub(crate) controller: Seat,
     /// Its copiable values (see [CR 707.2](https://yawgatog.com/resources/magic-rules/#R7072)),
@@ -108,12 +108,12 @@ pub(crate) struct Registers<L: Layout> {
     /// ability specifies targets, it checks whether the targets are still legal" as it
     /// begins to resolve, and "Illegal targets, if any, won't be affected by parts of a
     /// resolving spell's effect for which they're illegal."
-    pub(crate) legal: TargetPlaces,
+    pub(crate) legal: TargetPlaces<L>,
     /// The targets an instruction set out to move, and what was known of each, by its
     /// place, as it did. One that is no longer where it was has moved; one the instruction
     /// could not move is read where it is.
-    pub(crate) noted: TargetPlaces,
-    pub(crate) known: [Known<L>; TARGETS],
+    pub(crate) noted: TargetPlaces<L>,
+    pub(crate) known: L::TargetRow<Known<L>, TARGETS>,
     pub(crate) outcome: Outcome<L>,
     /// The player an [`beryl_card::Effect::ForEachPlayer`] is being done for.
     pub(crate) that_player: Option<Seat>,
@@ -131,7 +131,7 @@ impl<L: Layout> Default for Registers<L> {
         Registers {
             legal: TargetPlaces::default(),
             noted: TargetPlaces::default(),
-            known: [Known::default(); TARGETS],
+            known: L::TargetRow::empty(),
             outcome: Outcome::default(),
             that_player: None,
             controlled: Table::filled(Bitboard::EMPTY),
@@ -274,7 +274,7 @@ impl<L: Layout> Scene<'_, L> {
                         .as_object()
                         .is_some_and(|object| !self.s.is_current(object))
             })
-            .map(|(place, _)| &self.registers.known[place.index()])
+            .map(|(place, _)| &self.registers.known.as_slice()[place.index()])
     }
 
     /// The abilities on the stack `objects` names, a bit for each place counted from the

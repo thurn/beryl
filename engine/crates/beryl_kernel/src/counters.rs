@@ -386,7 +386,7 @@ const HELD: usize = 6;
 /// How many counters of each kind an object had: its last known information
 /// (see [CR 608.2h](https://yawgatog.com/resources/magic-rules/#R6082h): "the effect uses the
 /// object's last known information"), the kinds it keeps in fields and its rows of the table.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct CountersHeld<L: Layout = Small> {
     fields: Counters<L>,
     rows: [Option<(CounterKind, L::Count)>; HELD],

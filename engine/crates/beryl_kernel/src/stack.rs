@@ -35,6 +35,7 @@ pub(crate) use damage::{STACK_DAMAGE_ROWS, StackDamage};
 pub use places::{TargetPlace, TargetPlaces, placed};
 pub use spent::{ManaAmounts, Spent, SpentMana};
 pub use transform::AbilityController;
+/// The number of targets a stack entry holds inline in [`Small`].
 pub const TARGETS: usize = 8;
 
 /// One chosen target: an object, a player or an ability on the stack, and the instance of the
@@ -700,7 +701,11 @@ impl<L: Layout> State<L> {
     /// when it was targeted is illegal." Removing the top entry repairs nothing.
     ///
     /// [CR 608.2b]: https://yawgatog.com/resources/magic-rules/#R6082b
-    fn remove_from_stack(&mut self, sink: &mut Sink<L>, i: usize) -> (StackEntry<L>, DamageShares) {
+    fn remove_from_stack(
+        &mut self,
+        sink: &mut Sink<L>,
+        i: usize,
+    ) -> (StackEntry<L>, DamageShares<L>) {
         sink.departed(|| i);
         let removed = self.stack.remove(i);
         let shares = self.remove_stack_damage(i);

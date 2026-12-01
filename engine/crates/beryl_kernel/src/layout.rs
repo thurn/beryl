@@ -22,9 +22,11 @@ use crate::subgame::{CompletedTurns, LargeOuter, OuterGame};
 
 mod numbers;
 mod piles;
+mod targets;
 
 pub use numbers::{LifeNumber, Number, SignedNumber, UnsignedNumber};
 pub use piles::{LargePiles, Piles, SmallPiles};
+pub use targets::TargetRow;
 
 /// The cards of a library being dealt or shuffled, with room for a shared deck
 /// ([`SlotId::SHARED_DECK_SLOTS`] in [`Small`]).
@@ -187,6 +189,8 @@ pub trait Layout: Copy + Debug + Default + Eq + Hash + Send + Sync + 'static {
     /// A player's life total (`i16` in [`Small`], `i32` in [`Large`]).
     type Life: LifeNumber;
     type Queue<T: Item + Default, const N: usize>: Queue<T>;
+    /// A row indexed by target place, inline in `Small` and grown on demand in `Large`.
+    type TargetRow<T: Item + Copy + Default, const N: usize>: TargetRow<T>;
     type Table<T: Item, const N: usize>: Table<T>;
     /// A list as long as a deck may be ([`SlotId::DECK_SLOTS`]).
     type Deck<T: Item + Default>: Queue<T>;
@@ -250,6 +254,7 @@ impl Layout for Small {
     type ManaSupply = u16;
     type Life = i16;
     type Queue<T: Item + Default, const N: usize> = Fixed<T, N>;
+    type TargetRow<T: Item + Copy + Default, const N: usize> = [T; N];
     type Table<T: Item, const N: usize> = [T; N];
     type Deck<T: Item + Default> = Fixed<T, { Slot::DECK_SLOTS }>;
     type Piles = SmallPiles;
@@ -308,6 +313,7 @@ impl Layout for Large {
     type ManaSupply = i64;
     type Life = i32;
     type Queue<T: Item + Default, const N: usize> = Vec<T>;
+    type TargetRow<T: Item + Copy + Default, const N: usize> = Vec<T>;
     type Table<T: Item, const N: usize> = PerSlot<T>;
     type Deck<T: Item + Default> = Vec<T>;
     type Piles = LargePiles;
