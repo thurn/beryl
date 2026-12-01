@@ -441,7 +441,7 @@ fn subtlety_asks_the_spells_owner_top_or_bottom_and_its_evoke_exile() {
         [
             "yesNo yesNo top-or-bottom pick: \"Subtlety\" 0/0 >top >bottom \
              you's stack about 1",
-            "chooseObject pick exile-cost pick: \"Exile a card.\" 0/1 you's hand",
+            "chooseObject pick exile-cost pick: \"Exile a blue card.\" 0/1 you's hand",
         ]
     );
 }

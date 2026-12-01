@@ -587,7 +587,7 @@ fn a_card_is_exiled_from_the_hand_for_a_cost_by_a_button() {
     let drain = mine(&play, MANA_DRAIN, ZoneName::Hand)[0];
     let plains = mine(&play, PLAINS, ZoneName::Hand)[0];
     let open = format!(
-        "pick exile-cost: Exile a card.\n\
+        "pick exile-cost: Exile a blue card.\n\
          picked 0 of 1\n\
          eligible {}\n\
          confirm(Submit 0)\n",
@@ -598,7 +598,7 @@ fn a_card_is_exiled_from_the_hand_for_a_cost_by_a_button() {
     assert_eq!(
         play.on(drain).unwrap(),
         format!(
-            "pick exile-cost: Exile a card.\n\
+            "pick exile-cost: Exile a blue card.\n\
              picked 1 of 1: #{drain}\n\
              eligible #{counterspell}\n\
              selected #{drain}\n\
