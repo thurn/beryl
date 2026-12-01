@@ -14,7 +14,6 @@
 //! logical points of the window.
 
 use kit_base::data::profiles::SlotName;
-use std::fmt::Write as _;
 
 use beryl_protocol::protocol::{
     CastDuration, ObjectId, ObjectView, PaidCost, PlayerDesignation, PlayerView, RefusalView,
@@ -390,19 +389,14 @@ fn state(input: &CardInputs<'_>) -> Vec<String> {
         if x > 0 {
             lines.push(format!("X = {x}"));
         }
-        let paid: Vec<_> = paid
+        let words = paid
             .iter()
             .filter(|cost| **cost != PaidCost::Escape)
-            .collect();
-        if !paid.is_empty() {
-            let mut words = String::from("Cast with ");
-            for (at, cost) in paid.iter().enumerate() {
-                if at > 0 {
-                    words.push_str(", ");
-                }
-                let _ = write!(words, "{}", paid_word(**cost));
-            }
-            lines.push(words);
+            .map(|cost| paid_word(*cost))
+            .collect::<Vec<_>>()
+            .join(", ");
+        if !words.is_empty() {
+            lines.push(format!("Cast with {words}"));
         }
     }
     lines
