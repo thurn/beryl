@@ -5,7 +5,7 @@
 //!
 //! [CR 613.1f]: https://yawgatog.com/resources/magic-rules/#R6131f
 
-use beryl_card::effect::build::{destroy, draw, target, you};
+use beryl_card::effect::build::{destroy, draw, sequence, target, you};
 use beryl_card::{
     Cost, GrantIx, ManaColor, Objects, Subject, Subtype, SubtypeWords, Subtypes, TargetSpec, Term,
     TextWord, Trigger, TriggerEvent, Words,
@@ -274,7 +274,7 @@ static WORD_BANNER: CardDef = CardDef {
             Ability::mana_of(Cost::TAP, &[Term::could_produce(&ISLAND)]),
             Ability::activated(Cost::NONE)
                 .targeting(&[TargetSpec::permanent(ISLAND)])
-                .effect(&destroy(target())),
+                .effect(&sequence(&[destroy(target()), destroy(ISLANDS)])),
             Ability::triggered(&Trigger::of(TriggerEvent::Enters, Subject::A(ISLAND)))
                 .effect(&destroy(ISLANDS)),
             Ability::static_ability(&LayerSpec {
@@ -368,6 +368,54 @@ fn granted_mana_activation_and_trigger_read_the_grantors_words() {
     g.decide();
     g.pass_both();
     assert_eq!(g.s.object(incoming).zone(), Zone::Graveyard);
+}
+
+#[test]
+fn a_stacked_activation_keeps_the_selected_grants_wording() {
+    let mut g = Game::with(&WORD_CARDS, WORD_DECK, Profile::EXACT);
+    let grunt = g.give(g.me, GRUNT.name, Zone::Battlefield);
+    let forest_banner = g.give(g.me, WORD_BANNER.name, Zone::Battlefield);
+    let plains_banner = g.give(g.me, WORD_BANNER.name, Zone::Battlefield);
+    let target = g.give(g.me, GROVE.name, Zone::Battlefield);
+    let other_forest = g.give(g.them, GROVE.name, Zone::Battlefield);
+    let plains = g.give(g.me, LAND.name, Zone::Battlefield);
+    let card = g.s.definition(forest_banner).record(&g.t).0;
+    let island = TextWord::LandType(Subtype::Island);
+    let forest_text = island.to(TextWord::LandType(Subtype::Forest)).unwrap();
+    let plains_text = island.to(TextWord::LandType(Subtype::Plains)).unwrap();
+    for (slot, change) in [(forest_banner, forest_text), (plains_banner, plains_text)] {
+        let effect = Continuous::Text(g.s.object_ref(slot), change);
+        g.s.start_effect(card, effect, Duration::Indefinite)
+            .unwrap();
+    }
+
+    let activations = offered(&g.decide(), grunt);
+    assert_eq!(activations.len(), 2);
+    let ability = activations
+        .into_iter()
+        .find(|&ability| g.s.ability_words(grunt, ability) == Words::NONE.changing(forest_text))
+        .expect("the activation that names Forest");
+    g.pick(Opt::Activate {
+        slot: grunt,
+        ability,
+    });
+    g.pick_object(target);
+
+    // The other grant now occupies the first grant's row when the layers refresh.
+    event::move_one(
+        &mut g.s,
+        &g.t,
+        &mut g.x.events,
+        forest_banner,
+        Zone::Graveyard,
+        Reason::Effect,
+    )
+    .unwrap();
+    g.pass_both();
+
+    assert_eq!(g.s.object(target).zone(), Zone::Graveyard);
+    assert_eq!(g.s.object(other_forest).zone(), Zone::Graveyard);
+    assert_eq!(g.s.object(plains).zone(), Zone::Battlefield);
 }
 
 #[test]

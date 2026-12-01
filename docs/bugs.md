@@ -143,9 +143,12 @@ fixed in the same session. Newest first.
   abilities keep their wording for the stack. The regression in
   `tests/grants.rs` changes the same word on the grantor and on the holder,
   checks mana, targeting, and the static effect, and resolves a trigger after
-  its grantor leaves. In checked games, `reference::grants` also compares the
-  wording of each granted ability with that of its source, counting separately
-  when two instances of the same grant have different wording.
+  its grantor leaves. A second regression activates one of two versions of the
+  same grant, removes its grantor, and checks that the resolving effect still
+  finds the lands the selected version names. In checked games,
+  `reference::grants` also compares each granted ability's wording with its
+  source's wording, counting separately when two instances of the same grant
+  have different wording.
   [Fixing commit](https://github.com/thurn/beryl/commit/bb270c2368175433d90033773c4df3cb9c6f6728).
 
 - **A spell could be ruled unpayable when one mana ability made more than 255
