@@ -911,7 +911,7 @@ public final class BerylForgeHarness {
         /**
          * Plays a mana ability activated at priority (CR 605.3b), as Lion's Eye Diamond's. The
          * color of its mana is asked of the controller (`chooseColor`), which reads the script's
-         * next answer for the purpose "color".
+         * next answer for the purpose "mana-color".
          */
         void activateMana(Player player, JsonObject step) {
             String name = step.get("card").getAsString();
@@ -1815,12 +1815,15 @@ public final class BerylForgeHarness {
             return pick == null ? null : WORDS[pick.get("n").getAsInt()];
         }
 
-        /** Beryl's color word for a text change (purposes "replace-word", "new-word"), or the color of mana ("color"). */
+        /** Beryl's color word for a text change, or its choice of a color or mana color. */
         @Override
         public byte chooseColor(String message, SpellAbility sa, forge.card.ColorSet colors) {
             String word = scriptedWord();
             if (word == null) {
                 JsonObject pick = run.takeFor(player, "resolving-mana-color");
+                if (pick == null) {
+                    pick = run.takeFollowingFor(player, "mana-color");
+                }
                 if (pick == null) {
                     pick = run.takeFollowingFor(player, "color");
                 }
