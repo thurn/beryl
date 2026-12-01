@@ -5251,8 +5251,8 @@ provider, and no memory pressure. A peer that currently has no free worker room
 or build handoff stays in the comparison as busy, adding another 650 seconds
 divided by its speed to account for waiting for an active ticket to finish.
 Equal-speed or near-equal peers therefore take work immediately instead of
-waiting on a busy peer, while a machine less than half as fast still defers to
-a busy faster peer rather than trapping cross-platform tickets in multi-hour
+waiting on a busy peer, while a machine less than half as fast still defers to a
+busy faster peer rather than trapping cross-platform tickets in multi-hour
 builds and landing loops.
 
 The requesting machine can take the ticket when no peer can take it, or when the
@@ -5260,12 +5260,12 @@ best peer saves at most 30 seconds. For equal estimates, the machine with the
 larger fraction of admitted cores free wins, then the first machine by name.
 When placement defers a ticket, the hub tries the next one in order. After 60
 seconds from the first deferral (or 30 minutes when the preferred peer is more
-than twice as fast as the requesting machine), any eligible machine can take
-it. The wait clears when the ticket is reserved, claimed or leaves the open
-queue. Regressions, justiciar tickets, tickets with a machine pin, and lane
-continuations to the same session skip this comparison (work that holds
-`master` back uses the fastest-machine check instead, where a machine less than
-half as fast also waits up to 10 minutes for a busy faster peer).
+than twice as fast as the requesting machine), any eligible machine can take it.
+The wait clears when the ticket is reserved, claimed or leaves the open queue.
+Regressions, justiciar tickets, tickets with a machine pin, and lane
+continuations to the same session skip this comparison (work that holds `master`
+back uses the fastest-machine check instead, where a machine less than half as
+fast also waits up to 10 minutes for a busy faster peer).
 
 ### Tip verification and machines that are off
 
