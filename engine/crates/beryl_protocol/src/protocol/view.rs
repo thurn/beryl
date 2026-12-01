@@ -548,10 +548,24 @@ pub struct ObjectView {
     /// viewer who knows the card's face so the inspector can show "May Play Until End of Turn".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exile_permission: Option<CastDuration>,
+    /// In exile: why the viewer may cast this card from exile, by casting kind, so the table
+    /// can show the matching badge (an open book for an adventure, a warp mark for warp).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exile_cast_kind: Option<ExileCastKind>,
     /// On the battlefield: the designations it has that no counter or status shows, a
     /// Class's level, a solved Case and a prepared creature, in that order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub designations: Vec<DesignationView>,
+}
+
+/// Why an exiled card may be cast from exile, for the badge it wears in the hand fan.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ExileCastKind {
+    /// Resolved as an Adventure (CR 716.3d).
+    Adventure,
+    /// Exiled by a warp delayed trigger (CR 702.185a).
+    Warp,
 }
 
 /// How long an active casting permission on an exiled card lasts, for the inspector.

@@ -11,7 +11,7 @@ pub mod discs;
 mod saga;
 mod tags;
 
-use beryl_protocol::protocol::{ObjectView, PlayerView, ZoneName};
+use beryl_protocol::protocol::{ExileCastKind, ObjectView, PlayerView, ZoneName};
 use game_art::badges::{GLYPHS, Label, counters, plaque};
 use glam::{Affine3A, Quat, Vec2};
 
@@ -23,7 +23,7 @@ use kit_frame::frame::{Band, Draw, FrameBuilder, RECORDS_PER_OBJECT, Sprite};
 use kit_text::text::fonts::Font;
 use kit_text::text::{Block, Glyphs, PlacedGlyph, Text, TypeStyle, glyph_key};
 use kit_ui::input::{GlyphCell, IconCell};
-use kit_ui::widgets::icons::{LOCK, LOCK_SIDE};
+use kit_ui::widgets::icons::{BOOK, LOCK, LOCK_SIDE, WARP};
 
 /// The style every badge's number is shaped in: the card font's bold, at the size in points a
 /// plaque's numerals have on a battlefield card of the web interface (`numeral_points`).
@@ -92,8 +92,10 @@ pub struct Badges {
     /// sorted by it: the name itself, or its first five letters and an ellipsis if it is longer
     /// than six, as the web's `NamedCounterBadge` cuts it.
     names: Vec<(Box<str>, Block)>,
-    /// Where the atlas holds the lock, at the latest scale it arrived at.
+    /// Where the atlas holds the lock, adventure book, and warp icons.
     lock: Option<Sprite>,
+    book: Option<Sprite>,
+    warp: Option<Sprite>,
     /// The lines of text of the permanents of the views so far.
     tags: tags::Tags,
 }
@@ -179,17 +181,19 @@ impl Badges {
         self.glyphs.add(page, cells);
     }
 
-    /// Records where the lock is in an atlas page of icons that is ready. The pages of a new
-    /// display scale arrive after the old one's, so the latest cell is at the current scale.
+    /// Records where the card-badge icons are in an atlas page of icons that is ready.
     pub fn add_icons(&mut self, page: u16, cells: &[IconCell]) {
-        if let Some(cell) = cells
-            .iter()
-            .rfind(|cell| cell.icon == LOCK && cell.size == LOCK_SIDE && cell.shadow == 0)
-        {
-            self.lock = Some(Sprite {
-                page,
-                rect: cell.rect,
-            });
+        for (icon, dst) in [
+            (LOCK, &mut self.lock),
+            (BOOK, &mut self.book),
+            (WARP, &mut self.warp),
+        ] {
+            if let Some(c) = cells
+                .iter()
+                .rfind(|c| c.icon == icon && c.size == LOCK_SIDE && c.shadow == 0)
+            {
+                *dst = Some(Sprite { page, rect: c.rect });
+            }
         }
     }
 
@@ -317,7 +321,7 @@ impl Badges {
         on: &On,
         builder: &mut FrameBuilder,
     ) -> Option<&str> {
-        if object.zone != ZoneName::Battlefield || self.pieces.is_empty() {
+        if self.pieces.is_empty() {
             return None;
         }
         // The side that faces up, so that a face-down permanent wears its badges on its back
@@ -325,6 +329,18 @@ impl Badges {
         let card = on.pose.upward();
         let mut left = BUDGET;
         let corner = self.sizes().card.half();
+        if object.zone != ZoneName::Battlefield {
+            let icon = match (object.zone, object.exile_cast_kind) {
+                (ZoneName::Exile, Some(ExileCastKind::Adventure)) => self.book,
+                (ZoneName::Exile, Some(ExileCastKind::Warp)) => self.warp,
+                (ZoneName::Stack, _) if face.is_some_and(ListedFace::is_adventure_active) => {
+                    self.book
+                }
+                _ => return None,
+            };
+            self.write_corner_icon(icon, corner, (card, on), &mut left, builder);
+            return None;
+        }
         // Copies beneath the top card peek out of the pile but share its plaque.
         if copies > 0
             && let Some((label, fill)) = plaque(object, face)
@@ -367,7 +383,7 @@ impl Badges {
             let _ = self.badge(&plate, (None, &label), (card, on), &mut left, builder);
         }
         if object.doesnt_untap {
-            self.write_lock(corner, (card, on), &mut left, builder);
+            self.write_corner_icon(self.lock, corner, (card, on), &mut left, builder);
         }
         // A copy's label on the foot, at its left.
         let x = -corner.x + self.tuning().counter.left * self.em();
@@ -499,26 +515,28 @@ impl Badges {
         }
     }
 
-    /// Writes the lock of a permanent that doesn't untap onto `card`, in its top left corner,
-    /// as the web's `.card-untap-lock` stands a `MarkBadge` with the lock icon: a counter's
-    /// panel with the icon in gold. Nothing is written before the lock's icon arrives.
-    fn write_lock(
+    /// Writes a `MarkBadge` icon (untap lock, adventure book, or warp mark) onto `card` in its
+    /// top-left corner: a counter's panel with the icon in gold. Nothing is written before the
+    /// icon's sprite arrives.
+    fn write_corner_icon(
         &self,
+        sprite: Option<Sprite>,
         corner: Vec2,
         (card, on): (Affine3A, &On),
         left: &mut usize,
         builder: &mut FrameBuilder,
     ) {
-        let Some(sprite) = self.lock else {
-            return;
-        };
+        let Some(sprite) = sprite else { return };
         let lock = self.tuning().lock;
         if *left < 2 {
             return;
         }
         *left -= 2;
-        let icon = lock.icon * self.em();
-        let border = lock.border * self.em();
+        let (icon, border, raise) = (
+            lock.icon * self.em(),
+            lock.border * self.em(),
+            self.raise(&on.pose),
+        );
         let size = Vec2::new(
             icon + (lock.padding_left + lock.padding_right) * self.em() + 2.0 * border,
             lock.height * self.em(),
@@ -528,7 +546,6 @@ impl Badges {
             corner.y - lock.top * self.em(),
         );
         let at = top_left + Vec2::new(size.x, -size.y) / 2.0;
-        let raise = self.raise(&on.pose);
         builder.draw(
             on.band,
             Draw::panel(

@@ -249,6 +249,9 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
         case VFX_PLAYER_PROTECTION: {
             return shade_player_protection(uv, time_s, seed, aspect, tint);
         }
+        case VFX_WARP: {
+            return shade_warp(uv, time_s, seed, aspect, tint);
+        }
         default: {
             return vec4<f32>(0.0);
         }
@@ -403,6 +406,9 @@ fn vfx_bloom_gain(kind: u32, style: u32) -> f32 {
         }
         case VFX_GRAVEYARD_WISPS: {
             return BLOOM_GAIN_GRAVEYARD_WISPS;
+        }
+        case VFX_WARP: {
+            return BLOOM_GAIN_WARP;
         }
         default: {
             return 0.0;

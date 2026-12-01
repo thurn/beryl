@@ -97,27 +97,33 @@ restore the old behavior.
   your graveyard (flashback, escape, or a permanent that lets you) or from exile
   (Ragavan, Elite Spellbinder, adventures, or warp), it lies at the right end of
   your hand's fan, after the cards in your hand and with exile cards after
-  graveyard cards. Rising pale violet wisps and a soft edge mark a graveyard
-  card in Enhanced (breathing violet halo in Baseline); dark wisps mark an
-  exiled card in Enhanced (breathing halo in Baseline). The cyan outline still
-  shows whether you can play it now. The card flies into the fan when it gains
-  permission (or directly from the library when exiled with permission) and
-  flies back onto its pile when it loses permission. An exiled card that cannot
-  be cast, such as an exiled land, stays in the exile pile. The opponent's
-  castable cards stay on their pile. Hovering an exiled card shows "Entered
-  Exile this turn." when it entered exile on the current turn, and "May Play
-  Until End of Turn" when an until-end-of-turn permission applies. When Past in
-  Flames or Emry grants permission from the graveyard, the cards fly into the
-  right end of the hand fan wrapped in drifting violet smoke over the cyan
-  playable outline. When Ragavan exiles a nonland card, it flies from the
-  opponent's library directly to the right end of the hand row with dark wisps
-  and the cyan outline; an exiled land stays in the opponent's exile pile;
-  hovering a card exiled by the opponent's Ragavan shows "Entered Exile this
-  turn." and "May Play Until End of Turn". After Expressive Iteration, Inti sits
-  at the right of the hand with dark wisps before being cast (tovCPHl-gOM
-  9:07.75, tovCPHl-gOM 15:02.5, IT6nwh6HtYk 6:07.0, 3sEoP_s4DQE 35:47.5,
-  IHPV6yRaFlk 28:03.8, mO8wiR8IHXU 25:12.5, Q-Hlet3WXig 13:15.7, T83EnnSBzLA
-  8:50.0).
+  graveyard cards. A card on an adventure wears an open-book badge in its
+  top-left corner, and a warped card wears a warp badge; a warped card that
+  cannot be cast until a later turn waits there without the playable outline.
+  Rising pale violet wisps and a soft edge mark a graveyard card in Enhanced
+  (breathing violet halo in Baseline); dark wisps mark an exiled card in
+  Enhanced (breathing halo in Baseline). The cyan outline still shows whether
+  you can play it now. The card flies into the fan when it gains permission (or
+  directly from the library when exiled with permission) and flies back onto its
+  pile when it loses permission. An exiled card that cannot be cast, such as an
+  exiled land, stays in the exile pile. The opponent's castable cards stay on
+  their pile. Hovering an exiled card shows "Entered Exile this turn." when it
+  entered exile on the current turn, and "May Play Until End of Turn" when an
+  until-end-of-turn permission applies. When Past in Flames or Emry grants
+  permission from the graveyard, the cards fly into the right end of the hand
+  fan wrapped in drifting violet smoke over the cyan playable outline. When
+  Ragavan exiles a nonland card, it flies from the opponent's library directly
+  to the right end of the hand row with dark wisps and the cyan outline; an
+  exiled land stays in the opponent's exile pile; hovering a card exiled by the
+  opponent's Ragavan shows "Entered Exile this turn." and "May Play Until End of
+  Turn". After Expressive Iteration, Inti sits at the right of the hand with
+  dark wisps before being cast. A warped Quantum Riddler waits at the right end
+  of the hand row in purple wisps until a later turn, and Brazen Borrower waits
+  there after Petty Theft resolves with a yellow open-book badge at its top-left
+  until its creature half is cast (tovCPHl-gOM 9:07.75, tovCPHl-gOM 15:02.5,
+  IT6nwh6HtYk 6:07.0, 3sEoP_s4DQE 35:47.5, IHPV6yRaFlk 28:03.8, mO8wiR8IHXU
+  25:12.5, Q-Hlet3WXig 13:15.7, T83EnnSBzLA 8:50.0, EyXrltZ1IBE 6:12,
+  SN9QFe2kM4Y 42:50, SN9QFe2kM4Y 51:31.9).
 - **A Class's level.** A Class shows which levels it has reached. On the table
   its numbered badges brighten from the first level through the current one, and
   its inspector names the current level. The level changes when the level
@@ -241,6 +247,12 @@ restore the old behavior.
   The card preview shows Delirium 0/4 for an empty graveyard, Delirium 1/4
   beside one card type, and Delirium 4/4 beside four types (3SEgIYXJgdQ 36:25.5,
   AhTcvQ-lQQQ 2:18.5, y1U1ASq94mY 24:41.0).
+- **An adventure on the stack.** A spell cast as an adventure shows the card's
+  full frame on the stack with its adventure box highlighted, its permanent half
+  dimmed, and an open-book badge in its top-left corner. When Petty Theft is
+  cast onto the stack, Arena shows the full Brazen Borrower card with the Petty
+  Theft adventure box on the left and a glowing yellow open-book badge at the
+  card's top-left corner (3sEoP_s4DQE 57:37.5, SN9QFe2kM4Y 42:47).
 - **An arrow to the pointer.** While a target is chosen, an arrow runs from the
   spell or ability that asks to the mouse, thin and pale. On something that may
   be chosen it becomes the arrow the choice will draw, in that arrow's color and
@@ -1277,13 +1289,14 @@ plays that timing. `just client check` checks the motion in a recording, and
   (countered), death as it begins (countered), dissolve as it begins
   (destroyed), death as it begins (destroyed), dissolve as it begins
   (sacrificed), death as it begins (sacrificed), dim as it begins (resolved
-  instant or sorcery), blanch as it begins (exiled), glow as it begins
-  (bounced), bounce as it begins (bounced), stack-exit as it begins (countered),
-  stack-exit as it begins (resolved instant or sorcery), crew as it begins (crew
-  resolves), bolt-birth as it begins (destroyed by spell) (on the spell or
-  ability it comes from), bolt-hit as its bolt lands (destroyed by spell) (in
-  the colors of the spell or ability it comes from), dissolve as its bolt lands
-  (destroyed by spell), death as its bolt lands (destroyed by spell).
+  instant or sorcery), blanch as it begins (exiled), warp as it begins (warped),
+  glow as it begins (bounced), bounce as it begins (bounced), stack-exit as it
+  begins (countered), stack-exit as it begins (resolved instant or sorcery),
+  crew as it begins (crew resolves), bolt-birth as it begins (destroyed by
+  spell) (on the spell or ability it comes from), bolt-hit as its bolt lands
+  (destroyed by spell) (in the colors of the spell or ability it comes from),
+  dissolve as its bolt lands (destroyed by spell), death as its bolt lands
+  (destroyed by spell).
 - **emerge.** An ability lifts out of its source and goes on the stack: a small
   copy appears in the middle of its source and travels all but straight to the
   stack, sagging a little toward the middle of the table, and grows as it goes.
@@ -1535,6 +1548,15 @@ says what a player may do; an effect says what just happened, and is gone.
 - **blanch.** A card going to exile fades amid blue motes and pale wisps around
   a spinning blue-black wave, ending in a small ring and flash where it
   disappears (Arena 0VsYGs88NXA 19:45.3). Drawn over its card. Beryl: linear.
+- **warp.** A warped permanent exiled by its end-step trigger opens a horizontal
+  magenta-purple tear with jagged lightning cracks across the card and a dark
+  cosmic vortex in the center, then pinches into a glowing horizontal slit and
+  snaps shut in a white-violet flash over 1.0 s. Baseline uses a purple ring and
+  white-violet burst. Drawn over its card. At the end step, a horizontal
+  purple-magenta rift with jagged lightning cracks tears open across Quantum
+  Riddler as a dark vortex pulls it inward, then collapses into a bright
+  white-violet horizontal flash in about one second (EyXrltZ1IBE 5:48.83).
+  Beryl: linear.
 - **cover.** A dark cover lights up along warm cracks as a card changes faces.
   An orange border flares, a blue-violet ring expands, and sparks scatter as the
   cover clears. Baseline uses a light veil, a warm burst, and a violet ring.

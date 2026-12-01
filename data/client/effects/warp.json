@@ -1,0 +1,50 @@
+{
+  "name": "warp",
+  "target": "subject",
+  "layers": [
+    {
+      "kind": "surface",
+      "surface": { "channel": "whiten" },
+      "amount": { "from": 0, "by": 0.3, "start": 0.25, "end": 0.55 },
+      "record": true
+    },
+    {
+      "kind": "surface",
+      "surface": { "channel": "opacity" },
+      "amount": { "from": 1, "by": -1, "start": 0.45, "end": 0.65 }
+    },
+    {
+      "kind": "ring",
+      "baseline_only": true,
+      "quad": {
+        "scale": { "from": 0.8, "by": 0.9, "start": 0.2, "end": 0.75 },
+        "tint": [196, 88, 255, 190],
+        "fade": {
+          "rise": { "from": 1, "by": -1, "start": 0.2, "end": 0.32 },
+          "fall": { "from": 0, "by": 1, "start": 0.65, "end": 0.8 }
+        }
+      }
+    },
+    {
+      "kind": "burst",
+      "baseline_only": true,
+      "quad": {
+        "scale": { "from": 0.9, "by": 0.8, "start": 0.8 },
+        "tint": [230, 180, 255, 210],
+        "fade": {
+          "rise": { "from": 1, "by": -1, "start": 0.8, "end": 0.88 },
+          "fall": { "from": 0, "by": 1, "start": 0.9 }
+        }
+      }
+    },
+    {
+      "kind": "vfx",
+      "enhanced_only": true,
+      "vfx": "warp",
+      "size": 2.8,
+      "aspect": 1.6,
+      "tint": [255, 255, 255, 255],
+      "fade": { "from": 0, "by": 1, "start": 0.92 }
+    }
+  ]
+}

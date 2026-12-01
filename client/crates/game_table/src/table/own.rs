@@ -159,10 +159,22 @@ pub(super) fn write_any(
             && record.name.is_some()
             && look.pose.turn <= 0.5
         {
-            from_exile(slot, (look, own), (now, band), builder);
+            from_away(
+                slot,
+                (Vfx::DarkWisps, DARK_WISPS_PAD, 3),
+                (look, own),
+                (now, band),
+                builder,
+            );
         }
         if record.zone == ZoneName::Graveyard && record.castable_from_graveyard {
-            from_graveyard(slot, (look, own), (now, band), builder);
+            from_away(
+                slot,
+                (Vfx::VioletWisps, VIOLET_WISPS_PAD, 0),
+                (look, own),
+                (now, band),
+                builder,
+            );
         }
     }
     if record.token && mythic.on_stack {
@@ -338,10 +350,11 @@ fn write(
     }
 }
 
-/// Rings a graveyard card with wisps or a halo, using its current pose so the mark
+/// Rings a graveyard or exile card with wisps or a halo, using its current pose so the mark
 /// follows it as it moves into the hand fan.
-fn from_graveyard(
+fn from_away(
     slot: usize,
+    (kind, pad, salt): (Vfx, f32, u32),
     (look, own): (&Look, &Own),
     (now, band): (u64, PaintBand),
     builder: &mut FrameBuilder,
@@ -355,7 +368,7 @@ fn from_graveyard(
     let reduced_motion = builder.reduced_motion();
     if builder.tier() == Tier::Enhanced {
         let card = builder.card();
-        let size = card + Vec2::splat(2.0 * VIOLET_WISPS_PAD * card.x);
+        let size = card + Vec2::splat(2.0 * pad * card.x);
         let transform = pose
             * Affine3A::from_scale_rotation_translation(
                 size.extend(1.0),
@@ -366,57 +379,9 @@ fn from_graveyard(
             builder,
             transform,
             &StateLoop {
-                kind: Vfx::VioletWisps,
+                kind,
                 band: glows,
-                seed: unit_hash(slot, 0),
-                now,
-                aspect: size.y / size.x,
-                tint: [u8::MAX; 4],
-                opacity,
-                reduced_motion,
-            },
-        );
-    } else {
-        let clock = if reduced_motion { 0 } else { now };
-        write_away_halo(
-            builder,
-            &own.away,
-            (pose, own.lift),
-            (clock, glows, opacity),
-        );
-    }
-}
-
-/// Marks a visible card while its record permits casting it from exile.
-fn from_exile(
-    slot: usize,
-    (look, own): (&Look, &Own),
-    (now, band): (u64, PaintBand),
-    builder: &mut FrameBuilder,
-) {
-    let opacity = look.pose.opacity.clamp(0.0, 1.0);
-    if opacity <= 0.0 {
-        return;
-    }
-    let pose = look.pose.upward();
-    let glows = band.records(Band::Glows);
-    let reduced_motion = builder.reduced_motion();
-    if builder.tier() == Tier::Enhanced {
-        let card = builder.card();
-        let size = card + Vec2::splat(2.0 * DARK_WISPS_PAD * card.x);
-        let transform = pose
-            * Affine3A::from_scale_rotation_translation(
-                size.extend(1.0),
-                Quat::IDENTITY,
-                Vec3::Z * own.lift,
-            );
-        write_state_loop(
-            builder,
-            transform,
-            &StateLoop {
-                kind: Vfx::DarkWisps,
-                band: glows,
-                seed: unit_hash(slot, 3),
+                seed: unit_hash(slot, salt),
                 now,
                 aspect: size.y / size.x,
                 tint: [u8::MAX; 4],

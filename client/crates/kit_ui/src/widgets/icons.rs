@@ -23,10 +23,14 @@ pub const MINUS: IconId = IconId(10);
 pub const WHOLE: IconId = IconId(40);
 /// The phone's menu button, which opens the settings: three bars.
 pub const MENU: IconId = IconId(41);
-/// The lock a permanent that doesn't untap wears in its corner (`table::badges`).
+/// The lock a card wears in its corner (`table::badges`).
 pub const LOCK: IconId = IconId(42);
-/// The atlas size of the lock, in logical points: large enough that a table card drawn
-/// big on a Retina display still samples it at about one texel a pixel.
+/// An open book corner badge (`table::badges`).
+pub const BOOK: IconId = IconId(43);
+/// A rift star corner badge (`table::badges`).
+pub const WARP: IconId = IconId(44);
+/// The atlas size of the lock, book, and warp badges, in logical points: large enough that a
+/// table card drawn big on a Retina display still samples it at about one texel a pixel.
 pub const LOCK_SIDE: u16 = 24;
 
 /// The icon of each step stop, filled, in the order of the web interface's `STEP_STOPS`
@@ -60,7 +64,7 @@ pub const FULL_CONTROL_SIDE: u16 = 28;
 pub const fn atlas_size(icon: IconId) -> u16 {
     if icon.0 == FULL_CONTROL.0 {
         FULL_CONTROL_SIDE
-    } else if icon.0 == LOCK.0 {
+    } else if icon.0 == LOCK.0 || icon.0 == BOOK.0 || icon.0 == WARP.0 {
         LOCK_SIDE
     } else if icon.0 >= PHASES[0].0 && icon.0 <= PHASES[4].0 {
         PHASE_SIDE

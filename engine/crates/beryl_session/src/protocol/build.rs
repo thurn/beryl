@@ -207,6 +207,8 @@ fn finish_objects<L: Layout>(t: &GameTable, obs: Observation<'_, L>, objects: &m
     let mut exile = beryl_engine::Bitboard::EMPTY;
     let mut exile_later = beryl_engine::Bitboard::EMPTY;
     let mut exile_eot = beryl_engine::Bitboard::EMPTY;
+    let mut exile_adventure = beryl_engine::Bitboard::EMPTY;
+    let mut exile_warp = beryl_engine::Bitboard::EMPTY;
     for permission in obs.cast_permissions() {
         let (slot, terms) = (permission.card.slot, permission.terms);
         if obs.shown().object(slot).zone() == Zone::Exile
@@ -226,6 +228,11 @@ fn finish_objects<L: Layout>(t: &GameTable, obs: Observation<'_, L>, objects: &m
                 } else {
                     exile_later.insert(slot);
                 }
+                if terms.on_adventure {
+                    exile_adventure.insert(slot);
+                } else if terms.unavailable_on_turn.is_some() {
+                    exile_warp.insert(slot);
+                }
             }
         }
     }
@@ -242,6 +249,11 @@ fn finish_objects<L: Layout>(t: &GameTable, obs: Observation<'_, L>, objects: &m
                 object.castable_from_exile_later = exile_later.contains(slot);
                 if exile_eot.contains(slot) {
                     object.exile_permission = Some(CastDuration::EndOfTurn);
+                }
+                if exile_adventure.contains(slot) {
+                    object.exile_cast_kind = Some(super::ExileCastKind::Adventure);
+                } else if exile_warp.contains(slot) {
+                    object.exile_cast_kind = Some(super::ExileCastKind::Warp);
                 }
             }
         }
@@ -520,6 +532,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         castable_from_exile_later: false,
         entered_exile_this_turn: false,
         exile_permission: None,
+        exile_cast_kind: None,
         designations: if on_battlefield {
             designations(t, obs, slot)
         } else {

@@ -235,7 +235,8 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
         | Vfx::VanishSpiral
         | Vfx::Mill
         | Vfx::MillEnd
-        | Vfx::Shuffle => Sweep::once(1, 1.0),
+        | Vfx::Shuffle
+        | Vfx::Warp => Sweep::once(1, 1.0),
         Vfx::CombatHit | Vfx::LifeUp => Sweep::once(3, 1.0),
         Vfx::Defeat => Sweep::once(2, 1.0),
         // The comet is long along its way, with its front a fifth of the quad from its leading

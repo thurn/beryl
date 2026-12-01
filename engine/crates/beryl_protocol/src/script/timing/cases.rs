@@ -243,7 +243,12 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
             match object.as_ref().map(|o| o.zone) {
                 Some(ZoneName::Hand) if *from == ZoneName::Stack => return Some("countered"),
                 Some(ZoneName::Hand) => return Some("bounced"),
-                Some(ZoneName::Exile) => return Some("exiled"),
+                Some(ZoneName::Exile) => {
+                    if *from == ZoneName::Battlefield && is_warp_exile(*subject, found) {
+                        return Some("warped");
+                    }
+                    return Some("exiled");
+                }
                 _ => {}
             }
             match why {
@@ -390,4 +395,23 @@ fn is_negative_counter(counter: Counter) -> bool {
             | Counter::Trap
             | Counter::Void
     )
+}
+
+const WARP_TRIGGER_TEXT: &str =
+    "Exile this at the beginning of the next end step. You may cast it from exile on a later turn.";
+
+fn is_warp_exile(subject: Subject, found: &Table) -> bool {
+    let Subject::Object { slot } = subject else {
+        return false;
+    };
+    found.stack.last().is_some_and(|entry| {
+        matches!(
+            &entry.item,
+            StackItem::Ability {
+                source,
+                text: Some(text),
+                ..
+            } if *source == Some(slot) && text == WARP_TRIGGER_TEXT
+        )
+    })
 }

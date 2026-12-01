@@ -151,6 +151,8 @@ vfx_kinds! {
     Escape = 54,
     /// Swirling dark dust puff over a shuffled pile.
     Shuffle = 55,
+    /// Horizontal purple-magenta rift and collapse as a warped permanent is exiled at the end step.
+    Warp = 56,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

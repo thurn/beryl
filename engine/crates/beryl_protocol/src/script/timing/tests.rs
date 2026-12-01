@@ -145,6 +145,29 @@ fn each_case_of_the_data_is_found_on_one_act() {
         },
         id: None,
     });
+    let mut warp_stack = Table::empty(20);
+    warp_stack.stack.push(Entry {
+        item: StackItem::Ability {
+            source: Some(ObjectId(1)),
+            ability: 0,
+            granted: false,
+            triggered: true,
+            name: "Quantum Riddler".to_owned(),
+            text: Some(
+                "Exile this at the beginning of the next end step. You may cast it from exile on a later turn."
+                    .to_owned(),
+            ),
+            targets: Vec::new(),
+            taps_to_pay: None,
+            chapter: None,
+            crew: None,
+            nth: 0,
+            x: 0,
+            controller: Side::You,
+            manual: None,
+        },
+        id: Some(1),
+    });
     let (you, them) = (Side::You, Side::Opponent);
     let tapped = ObjectView {
         tapped: true,
@@ -481,6 +504,12 @@ fn each_case_of_the_data_is_found_on_one_act() {
             "exiled",
             vanish(object(1), Why::Exile, gone(ZoneName::Exile)),
             &table,
+            vec![],
+        ),
+        (
+            "warped",
+            vanish(object(1), Why::Effect, gone(ZoneName::Exile)),
+            &warp_stack,
             vec![],
         ),
         (

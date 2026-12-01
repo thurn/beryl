@@ -4,9 +4,9 @@ use kit_base::atlas::IconId;
 use kit_base::atlas::artwork::{Artwork, Fill, Outline, Shape};
 
 use crate::widgets::icons::{
-    BUG, BUTTON_SIDE, CLOSE, FULL_CONTROL, FULL_CONTROL_SIDE, GEAR, LOCK, LOCK_SIDE, LOG, MENU,
-    MINUS, PASS_ON, PHASE_SIDE, PHASES, PLUS, SPEAKER, SPEAKER_OFF, STEPS, STEPS_OUTLINED, UNDO,
-    WHOLE,
+    BOOK, BUG, BUTTON_SIDE, CLOSE, FULL_CONTROL, FULL_CONTROL_SIDE, GEAR, LOCK, LOCK_SIDE, LOG,
+    MENU, MINUS, PASS_ON, PHASE_SIDE, PHASES, PLUS, SPEAKER, SPEAKER_OFF, STEPS, STEPS_OUTLINED,
+    UNDO, WARP, WHOLE,
 };
 
 /// The view box of the web's 24-unit icons.
@@ -128,7 +128,7 @@ const PEAK: [Shape; 3] = [
 ];
 
 /// The count of widget icons, whose IDs precede feature-supplied icons.
-pub const COUNT: u16 = 43;
+pub const COUNT: u16 = 45;
 
 /// Every widget icon, in ID order.
 pub const ALL: [Artwork; COUNT as usize] = [
@@ -480,6 +480,47 @@ pub const ALL: [Artwork; COUNT as usize] = [
         view: BOX_16,
         shapes: &[Shape {
             data: "M4 7 V5 A4 4 0 0 1 12 5 V7 H14 V15 H2 V7 Z M6 7 H10 V5 A2 2 0 0 0 6 5 Z",
+            fill: Some(Fill {
+                ink: 1.0,
+                even_odd: true,
+            }),
+            stroke: None,
+            rotate: None,
+        }],
+    },
+    // An open book corner badge (`table::badges`).
+    Artwork {
+        icon: BOOK,
+        size: LOCK_SIDE,
+        view: BOX_16,
+        shapes: &[
+            Shape {
+                data: "M1.5 3.5 C4.3 3.2 6.4 3.9 7.5 5.2 V13.5 C6.2 12.6 4.2 12.2 1.5 12.5 Z M14.5 3.5 C11.7 3.2 9.6 3.9 8.5 5.2 V13.5 C9.8 12.6 11.8 12.2 14.5 12.5 Z",
+                fill: Some(Fill {
+                    ink: 1.0,
+                    even_odd: false,
+                }),
+                stroke: None,
+                rotate: None,
+            },
+            Shape {
+                data: "M1.5 13.5 L8 14.6 L14.5 13.5 V14.5 L8 15.6 L1.5 14.5 Z",
+                fill: Some(Fill {
+                    ink: 0.85,
+                    even_odd: false,
+                }),
+                stroke: None,
+                rotate: None,
+            },
+        ],
+    },
+    // A horizontal rift star corner badge (`table::badges`).
+    Artwork {
+        icon: WARP,
+        size: LOCK_SIDE,
+        view: BOX_16,
+        shapes: &[Shape {
+            data: "M1 8 L5.5 6.5 L8 1.5 L10.5 6.5 L15 8 L10.5 9.5 L8 14.5 L5.5 9.5 Z M8 5.2 L6.5 8 L8 10.8 L9.5 8 Z",
             fill: Some(Fill {
                 ink: 1.0,
                 even_odd: true,

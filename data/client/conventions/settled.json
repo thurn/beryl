@@ -269,6 +269,11 @@
       "at": "end",
       "shows": "card \"Teferi, Time Raveler\" hand.yours"
     },
+    "An adventure on the stack": {
+      "recording": "brazen-borrower/petty-theft-and-brazen-borrower-from-exile",
+      "at": "500ms",
+      "shows": "card \"Petty Theft\" stack"
+    },
     "Counters and their names": {
       "recording": "the-one-ring/is-cast-tapped-twice-and-costs-life",
       "at": "end",

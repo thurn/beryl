@@ -76,7 +76,7 @@
       "reason": "Script playback includes timed player counter changes and streaks for energy and floating mana, plus per-step card record and place turns so cards keep their prior face and row until the step that changes them. The count changes use playback's queued views and clock, and streaks use the same scene reach as other lights. Separating verbs or light effects would first require extracting their shared inputs. A companion flight starts at its line using the origin lookup shared by playback's other flights."
     },
     "game_table": {
-      "lines": 13814,
+      "lines": 13797,
       "reason": "Table placement includes the player counter and floating mana anchors, the surveil tray, and per-step card record and place lookup during playback. Surveil shares the tray solver, drop targets, and card placement with other piles. Moving the tray out would require separating its geometry and output types from table placement. The companion line and its flight share the profile slot, projected at the hand's depth with the table camera."
     }
   },
