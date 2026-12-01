@@ -9,7 +9,8 @@
 //! newly piled destination, `reseparate_retargeted` re-checks that flight against earlier crossing
 //! flights so retargeted flights do not collapse back onto the same straight corridor.
 
-use beryl_protocol::script::Subject;
+use beryl_protocol::protocol::ZoneName;
+use beryl_protocol::script::{Act, Subject};
 use glam::{Vec2, Vec3};
 
 use super::{clamped_to_safe_area, kept_in_window, straight_spline as build_straight_spline};
@@ -83,10 +84,6 @@ impl PeerSamples {
         }
         let mut peers: Vec<Subject> = Vec::new();
         step.places.crossing_peers(subject, step.own, &mut peers);
-        if peers.is_empty() {
-            return None;
-        }
-
         let camera = step.places.camera();
         let mut times = [0u64; SAMPLES];
         let mut boxes = std::array::from_fn(|_| Vec::new());
@@ -136,10 +133,6 @@ impl PeerSamples {
                 peers.push(other);
             }
         }
-        if peers.is_empty() {
-            return None;
-        }
-
         let mut times = [0u64; SAMPLES];
         let mut boxes = std::array::from_fn(|_| Vec::new());
         for (i, (time, bucket)) in times.iter_mut().zip(boxes.iter_mut()).enumerate() {
@@ -358,6 +351,13 @@ pub(super) fn straight_spline(
     between: Segment,
     spec: &StraightSpline,
 ) -> Shape {
+    if matches!(step.act, Act::Fly { from: ZoneName::Exile, object, .. } if object.zone == ZoneName::Stack)
+    {
+        return step
+            .places
+            .camera()
+            .front_spline(between.from, between.to, spec);
+    }
     let default_shape = build_straight_spline(step, between.to, spec);
     if step.places.layout().bands.is_none() {
         return default_shape;

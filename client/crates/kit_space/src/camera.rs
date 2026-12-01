@@ -6,9 +6,10 @@
 use glam::camera::rh::{proj::directx, view::look_at_mat4};
 use glam::{Affine3A, Mat3, Mat4, Quat, Vec2, Vec3};
 
+use kit_base::data::verbs::StraightSpline;
 use kit_base::geometry::Window;
 use kit_base::geometry::{Rect, plane::ScreenPlane};
-use kit_base::pose::Pose;
+use kit_base::pose::{Pose, Shape, Spline, SplineNode};
 
 pub use kit_base::data::profiles::CameraData;
 
@@ -43,6 +44,34 @@ pub struct Camera {
 }
 
 impl Camera {
+    /// Builds a straight screen-space flight that moves toward the camera before arriving.
+    /// This keeps an object visible when its destination lies in front of another object.
+    #[must_use]
+    pub fn front_spline(&self, from: Pose, to: Pose, spec: &StraightSpline) -> Shape {
+        let ndc = self
+            .project(from.position)
+            .truncate()
+            .lerp(self.project(to.position).truncate(), 0.33);
+        let depth = self.depth(to.position) * 0.9;
+        let from_seen = from.scale / self.depth(from.position);
+        let seen = from_seen + (to.scale / self.depth(to.position) - from_seen) * 0.33;
+        let position = self.screen_pose(ndc, depth, Quat::IDENTITY, 0.1).position;
+        let node = SplineNode {
+            position,
+            rotation: from.rotation.slerp(to.rotation, 0.33),
+            seen_scale: seen,
+            weight: 1.0,
+        };
+        Shape::Spline(Spline::new(
+            &[node],
+            1.0 / spec.from_rel_scale,
+            &to,
+            spec.curve(),
+            (false, false),
+            (self.eye, self.axes()[2]),
+        ))
+    }
+
     /// The camera for `data`, moved along its line of sight until the required rectangle fits
     /// inside `window`'s safe area.
     #[must_use]
