@@ -59,9 +59,7 @@ impl Objects {
                 cards.clone(),
             ),
             // A cost takes any of a graveyard's cards, whichever the engine offers first.
-            PartName::Pick if exile_cost && in_graveyard => {
-                (Opens::Picks, cards.clone())
-            }
+            PartName::Pick if exile_cost && in_graveyard => (Opens::Picks, cards.clone()),
             PartName::Pick => (Opens::Picks, table.takes(&cards, &offered)),
             _ => return None,
         };
@@ -103,8 +101,8 @@ impl Objects {
         let lone = matches!(purpose, Purpose::Look | Purpose::Search)
             && takes.len() == 1
             && !optional_hand_exile;
-        let pile = (opens == Opens::Picks && exile_cost && in_graveyard)
-            .then(|| Pile::of(table, &cards));
+        let pile =
+            (opens == Opens::Picks && exile_cost && in_graveyard).then(|| Pile::of(table, &cards));
         let type_picks = if purpose == Purpose::TakeByType {
             takes
                 .iter()
@@ -144,7 +142,7 @@ impl Objects {
             several: prompt.words.counted.clone(),
             decline: prompt.words.decline.clone(),
             cancel: (decision.cancellable && (purpose == Purpose::Discard || exile_cost))
-            .then(|| prompt.words.cancel.clone()),
+                .then(|| prompt.words.cancel.clone()),
             may_target: false,
         })
     }
