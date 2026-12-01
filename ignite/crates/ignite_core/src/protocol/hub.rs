@@ -364,6 +364,9 @@ pub mod shed;
 #[path = "hub_stop.rs"]
 pub mod stop;
 
+#[path = "hub_landing_move.rs"]
+pub mod landing_move;
+
 // Verdicts and reverted landings live in a file of their own, with their tests.
 #[path = "hub_verdicts.rs"]
 mod verdicts;

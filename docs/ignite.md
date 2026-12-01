@@ -5267,6 +5267,40 @@ continuations to the same session skip this comparison (work that holds `master`
 back uses the fastest-machine check instead, where a machine less than half as
 fast also waits up to 10 minutes for a busy faster peer).
 
+#### A landing on a much slower machine moves before its gate
+
+Placement acts only when a ticket is handed out, so a ticket that reached a slow
+machine anyway (claimed before a faster machine had room, after the 30-minute
+patience, or released and claimed again there) kept its whole landing there. On
+2026-12-01 three finished product tickets were in landing gates on cygnus, which
+runs builds and checks at about 0.13 of jarvis's speed: one gate had run for
+more than five hours, and one of its checks for two and a half, while jarvis and
+multivac had workers free. Over the seven days before, 22 product tickets had
+gated on cygnus, and for 21 of them a Mac had worker room and a free build slot
+when the first gate started.
+
+So before each pass that runs the gate (not an express pass), `ignite land` from
+a pool worker (a `cli-` session) asks the hub, with `POST /landing/move`,
+whether another machine can take the landing now. The hub names the fastest
+machine that is at least twice as fast as the asker by measured speed, is
+active, reported in the last minute without memory pressure, has worker room and
+a free build slot, offers a provider for the ticket's tier, runs the operating
+system the ticket needs, and runs every check family that the files the rebased
+branch changes require. A ticket with a machine or provider pin, a `lane:`
+ticket, and any landing during a landings-only freeze stay where they are.
+
+When the hub names a machine, it records `landing_moved_from` in the ticket's
+metadata and comments on the ticket. The landing stops before it builds or gates
+anything, and its `moved` and `next` lines tell the worker to run
+`ignite release`. A release from the machine the landing moved away from is not
+counted against the ticket and leaves the saved branch marked as a landing
+retry, which dispatch offers as finished work ahead of new work (see
+[What the daemon hands off, and when](#what-the-daemon-hands-off-and-when)), so
+the faster machine with room takes it at its next request. The faster machine
+gates the change in full, as for any landing that starts there, so nothing is
+excused. A hub that cannot be reached keeps the landing where it is, and a
+session outside the pool is never moved.
+
 ### Tip verification and machines that are off
 
 A tip round defers outstanding checks that must pass separately on a platform

@@ -12,7 +12,9 @@
 //! ticket with an open dependency: its worker found the work cannot start until the blocking
 //! ticket closes, so a later worker meets no obstacle once it does.
 //! A release after a landings-only emergency refused the landing carries its own cause. The
-//! saved work waits for an allowance to land or for the freeze to end.
+//! saved work waits for an allowance to land or for the freeze to end. A release after the
+//! hub moved the ticket's landing to a faster machine is not counted either, and its saved work
+//! is a landing retry too.
 
 use std::collections::BTreeMap;
 
@@ -32,6 +34,7 @@ use ignite_store::StoreError;
 use ignite_store::hub::releases::{self, Releases};
 use ignite_store::hub::{emergency, tickets};
 
+use super::landing_move::LANDING_MOVED;
 use super::{
     Answer, Response, SAVED_BRANCH, apply_in, done, failure, holds, load, set_columns, sql_failure,
     store_failure,
@@ -50,6 +53,12 @@ pub(super) fn landing_freeze(
 
 pub(super) fn is_landing_retry(ticket: &Ticket) -> bool {
     ticket.metadata.get(LANDING_RETRY) == Some(&Value::Bool(true))
+}
+
+/// Whether the ticket's landing moved away from `machine` (see `dispatch_landing_move.rs`), so
+/// that a release from it gives the saved work back to land on a faster machine.
+fn moved_from(ticket: &Ticket, machine: &MachineId) -> bool {
+    ticket.metadata.get(LANDING_MOVED).and_then(Value::as_str) == Some(machine.as_str())
 }
 
 pub(super) fn landing_retry_blocked(ticket: &Ticket, freeze: Option<&Emergency>) -> bool {
@@ -250,10 +259,15 @@ fn saved_work_metadata(
         .map(|branch| (SAVED_BRANCH.to_owned(), Value::from(branch.as_str())))
         .collect();
     let mut unset_meta = Vec::new();
-    if release.cause == ReleaseCause::LandingFreeze && release.branch.is_some() {
+    let refused =
+        release.cause == ReleaseCause::LandingFreeze || moved_from(ticket, &release.machine);
+    if refused && release.branch.is_some() {
         set_meta.insert(LANDING_RETRY.to_owned(), Value::Bool(true));
     } else if ticket.metadata.contains_key(LANDING_RETRY) {
         unset_meta.push(LANDING_RETRY.to_owned());
+    }
+    if ticket.metadata.contains_key(LANDING_MOVED) {
+        unset_meta.push(LANDING_MOVED.to_owned());
     }
     (set_meta, unset_meta)
 }
@@ -266,7 +280,8 @@ fn count(
     release: &Release,
     now: Timestamp,
 ) -> Result<Option<Releases>, StoreError> {
-    if !release.cause.counts() {
+    // A worker told to release because its landing moved to a faster machine met no obstacle.
+    if !release.cause.counts() || moved_from(ticket, &release.machine) {
         return Ok(None);
     }
     let waiting = ticket.defer_until.is_some_and(|until| until > now);

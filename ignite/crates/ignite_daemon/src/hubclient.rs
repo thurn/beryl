@@ -31,6 +31,7 @@ use ignite_core::protocol::hub::{
     RevertFiled, Reverted, SessionTitle, StoreRequest, StoredListing, TicketBrief,
     TipCheckFailures, TipClaim, TipClaimReply, TipUnclaimed, TipUnclaimedReply, TipVerified,
     TipWaiting, TipWaitingFiled, Verdict, VerdictKey,
+    landing_move::{LandingMove, LandingMoveReply},
 };
 use ignite_core::protocol::tickets::{
     BatchReply, BatchRequest, FeedBatch, ImportReply, ImportRequest, Lease, LeaseBusy, LeaseOp,
@@ -613,6 +614,10 @@ impl Hub for HubClient {
     fn stop(&self, order: &ignite_core::protocol::hub::stop::StopOrder) -> Result<()> {
         self.post::<_, serde_json::Value>("/stop", order)
             .map(|_| ())
+    }
+
+    fn landing_move(&self, ask: &LandingMove) -> Result<LandingMoveReply> {
+        self.post("/landing/move", ask)
     }
 
     fn recover_release(&self, release: &ignite_core::protocol::hub::Release) -> Result<()> {

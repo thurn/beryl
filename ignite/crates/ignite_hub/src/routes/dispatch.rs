@@ -9,6 +9,7 @@ use serde_json::{Map, Value, json};
 
 use ignite_core::dispatch::label;
 use ignite_core::ids::{MachineId, SessionId, TicketId};
+use ignite_core::protocol::hub::landing_move::LandingMove;
 use ignite_core::protocol::hub::{
     AdhocClaim, Claim, Close, DependencyNote, FixOutcome, Heartbeat, Landed, LandedReply,
     MachineFree, NextReply, Pause, SessionTitle, TicketBrief,
@@ -55,6 +56,9 @@ mod speed;
 #[path = "dispatch_releases.rs"]
 mod releasing;
 
+#[path = "dispatch_landing_move.rs"]
+mod landing_move;
+
 #[path = "dispatch_closing.rs"]
 mod closing;
 use closing::{closing, repeat, retire_deleted, settle, switch_on_fixed};
@@ -90,6 +94,7 @@ pub fn handle(
         | "/landed"
         | "/release"
         | "/release/recover"
+        | "/landing/move"
         | "/close"
         | "/pause"
         | "/shed"
@@ -186,6 +191,12 @@ fn route(
             landed(conn, &parsed, now, test_paths)
         }
         "/release" | "/release/recover" => releasing::route(conn, request, now),
+        "/landing/move" => {
+            let mut parsed: LandingMove = body(request)?;
+            same_machine(request, &parsed.machine)?;
+            parsed.ticket = canonical(conn, &parsed.ticket)?;
+            landing_move::route(conn, &parsed, now)
+        }
         "/close" => {
             let mut parsed: Close = body(request)?;
             same_machine(request, &parsed.machine)?;

@@ -5,6 +5,7 @@ mod express;
 mod fakes;
 mod format;
 mod more;
+mod moving;
 mod races;
 mod release;
 mod repo;
@@ -97,6 +98,7 @@ fn world_with(
         landed_down: AtomicBool::new(false),
         landing_regression_down: AtomicBool::new(false),
         steal_after_acquire: AtomicBool::new(false),
+        moves_to: Mutex::new(None),
     });
     let git = Arc::new(TestGit::with_clock(
         &[("a.txt", "a"), ("b.txt", "b"), ("c.txt", "c")],

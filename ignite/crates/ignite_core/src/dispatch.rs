@@ -103,13 +103,19 @@ pub struct RequiredFamily {
     pub platforms: Platforms,
 }
 
+/// Whether a machine with `os` and the check `families` runs every family in `required`. An
+/// empty machine family list represents every family supported on its OS.
+pub fn families_fit(required: &[RequiredFamily], os: Os, families: &[String]) -> bool {
+    required.iter().all(|required| {
+        required.platforms.supports(os)
+            && (families.is_empty() || families.contains(&required.name))
+    })
+}
+
 impl ReadyTicket {
     /// An empty machine family list represents every family supported on its OS.
     pub fn families_fit(&self, os: Os, families: &[String]) -> bool {
-        self.families.iter().all(|required| {
-            required.platforms.supports(os)
-                && (families.is_empty() || families.contains(&required.name))
-        })
+        families_fit(&self.families, os, families)
     }
 
     pub fn platform_fits(&self, os: Os, families: &[String]) -> bool {

@@ -60,6 +60,7 @@ pub mod env;
 pub mod express;
 pub mod format;
 pub(crate) mod lease;
+mod moving;
 mod passes;
 pub mod records;
 mod release;
@@ -440,6 +441,9 @@ impl Landing {
             } else {
                 self.express_for(ctx, &held.path, &changed)
             };
+            if express.is_none() {
+                moving::refuse_if_moved(ctx, &session, &ticket, &changed)?;
+            }
             prebuild::offer(ctx, &held.path, &rebased.head, express.is_some());
             // An express landing runs its commands in its own ticket tree, which the rebase has
             // put at the rebased commit, so express landings run side by side. They once all ran

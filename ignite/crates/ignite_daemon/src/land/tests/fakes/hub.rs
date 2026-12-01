@@ -35,6 +35,8 @@ pub struct LeaseHub {
     /// Makes the next acquisition succeed and then, at once, hands the lease to another holder,
     /// as if it had expired and been taken over before the landing used it.
     pub steal_after_acquire: AtomicBool,
+    /// The faster machine `POST /landing/move` names; `None` keeps every landing here.
+    pub moves_to: Mutex<Option<ignite_core::protocol::hub::landing_move::MoveTarget>>,
 }
 
 impl LeaseHub {
@@ -81,6 +83,13 @@ impl LeaseHub {
 }
 
 impl Hub for LeaseHub {
+    fn landing_move(
+        &self,
+        _ask: &ignite_core::protocol::hub::landing_move::LandingMove,
+    ) -> Result<ignite_core::protocol::hub::landing_move::LandingMoveReply> {
+        let to = self.moves_to.lock().unwrap().clone();
+        Ok(ignite_core::protocol::hub::landing_move::LandingMoveReply { to })
+    }
     fn audit(
         &self,
         report: &ignite_core::protocol::hub::AuditReport,

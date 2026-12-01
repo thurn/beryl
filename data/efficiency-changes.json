@@ -1340,5 +1340,10 @@
     "label": "Layer recomputes index Class and Case abilities by face, apply single-part effects directly, and use precomputed masks when retaining subtypes.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "A pool worker's landing on a machine less than half as fast as an active peer with worker room and a build slot stops before its gate; the release that follows is not counted and its saved work is offered first, so the faster machine lands it instead of the slow machine gating for hours.",
+    "metric": "bead.lead-minutes",
+    "expect": "down"
   }
 ]

@@ -681,6 +681,16 @@ pub trait Hub: Send + Sync {
         Err(not_supported("order a worker stopped"))
     }
 
+    /// Names a machine at least twice as fast that can take a pool worker's landing now
+    /// (`POST /landing/move`, see `crate::protocol::hub::landing_move`).
+    fn landing_move(
+        &self,
+        ask: &crate::protocol::hub::landing_move::LandingMove,
+    ) -> Result<crate::protocol::hub::landing_move::LandingMoveReply> {
+        let _ = ask;
+        Err(not_supported("move a landing"))
+    }
+
     /// Releases an absent worker's claim with its version as a precondition.
     fn recover_release(&self, release: &crate::protocol::hub::Release) -> Result<()> {
         let _ = release;
