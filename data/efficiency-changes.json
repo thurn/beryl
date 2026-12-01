@@ -1350,5 +1350,10 @@
     "label": "A machine pin no longer binds finished work: dispatch offers a saved landing to any fitting machine when the pinned machine is silent, checks-only or off, or less than half as fast as the fastest active machine, and a pinned pool worker's landing moves to a much faster machine like any other.",
     "metric": "bead.lead-minutes",
     "expect": "down"
+  },
+  {
+    "label": "The ladder champion stops tree search when the default move has a secure lead, saving 6.6% of engine steps per game in the measured match.",
+    "metric": "bead.core-minutes[lane=ladder]",
+    "expect": "down"
   }
 ]
