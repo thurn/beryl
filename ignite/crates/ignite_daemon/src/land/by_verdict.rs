@@ -14,13 +14,15 @@
 //! 2. Takes the merge base of the tree's `HEAD` with the tip. A base committed longer than
 //!    `max_base_age_hours` ago is replaced: the ticket tree is rebased onto the tip for real.
 //! 3. Looks up the verdict for the tree, the base and the `[gate]` section. Without one, it
-//!    runs the gate in the ticket tree as it is, comparing a failure with the base (see
-//!    [`super::base`]), and stores the verdict when the gate passes. When every failure fails
-//!    at a base older than the tip as well, the ticket tree is rebased onto the tip for real
+//!    checks that the change can replay onto the current tip, then runs the gate in the ticket
+//!    tree as it is, comparing a failure with the base (see [`super::base`]). It stores the verdict
+//!    when the gate passes. If every failure also occurs at a base older than the tip, the ticket
+//!    tree is rebased onto the tip for real
 //!    and the gate runs again there, where such a check is filed as a regression and left out.
 //!    A ticket that holds checks the hub has switched off skips the lookup, so its gate runs
 //!    them (see [`crate::claim::off_checks`]).
-//! 4. Rebases the change onto the tip in git's object database ([`Git::replay`]). If the ticket
+//! 4. Uses the earlier replay if the tip and ticket head still match, otherwise rebases the
+//!    change onto the tip in git's object database ([`Git::replay`]). If the ticket
 //!    and the commits since its gated base change a common path, runs `recheck_on_overlap` on
 //!    the replayed commit. Then takes the lease and pushes. When the tip moves or the remote
 //!    rejects the push, it starts again with the new tip. A conflict exits with code 3.
@@ -284,6 +286,7 @@ impl Landing {
         // the tip for real and the gate runs there once more (see
         // `GateRun::fails_at_older_base`).
         let mut gate_rebases = 0;
+        let mut replay_before_gate = None;
         let mut last_passed: Option<Passed> = None;
         let mut excused = Excused::new();
         let judged = loop {
@@ -304,6 +307,12 @@ impl Landing {
                 break Judged::Reused {
                     age_s: ctx.clock.now().seconds_since(verdict.passed_at).max(0.0),
                 };
+            }
+            // A conflict already on staging makes this gate's result unusable. Keep a
+            // clean replay for the push path if neither commit changes while the gate runs.
+            if at.onto != tip {
+                let candidate = replay_candidate(ctx, held, &at.head, &tip)?;
+                replay_before_gate = Some((at.head.clone(), candidate));
             }
             let tree = GateTree {
                 tree: held.tree.clone(),
@@ -415,22 +424,20 @@ impl Landing {
             }
             passes += 1;
             let tip = ctx.git.tip(&staging).map_err(io)?;
-            steps::step(format!("rebasing onto {staging} {} in git", short(&tip)));
-            let (onto, replayed, landed_since) =
-                match ctx.git.replay(&held.path, &at.head, &tip).map_err(io)? {
-                    Rebase::Clean {
-                        onto,
-                        head,
-                        landed_since,
-                    } => (onto, head, landed_since),
-                    Rebase::Conflict { files } => return Err(conflict(ctx, &tip, &files)),
-                };
-            if replayed == onto {
-                return Err(nothing_to_land(&staging));
-            }
-            if steps::stop_requested() {
-                return Err(stopped());
-            }
+            let candidate = match replay_before_gate.take() {
+                Some((source, candidate)) if source == at.head && candidate.onto == tip => {
+                    if steps::stop_requested() {
+                        return Err(stopped());
+                    }
+                    candidate
+                }
+                _ => replay_candidate(ctx, held, &at.head, &tip)?,
+            };
+            let Rebased {
+                onto,
+                head: replayed,
+                landed_since,
+            } = candidate;
             let mut replay_lines = Vec::new();
             if at.onto != onto
                 && !ticket_paths.is_empty()
@@ -584,6 +591,37 @@ impl Landing {
     ) -> Reply {
         let settled = self.settle_parked(ctx, req, held, record, park_at);
         Self::reply(ctx, record, settled, None, None)
+    }
+}
+
+/// Replays in Git's object database without changing the ticket tree.
+fn replay_candidate(
+    ctx: &Context,
+    held: &TicketTree,
+    source: &Commit,
+    tip: &Commit,
+) -> Result<Rebased, Stop> {
+    let staging = &ctx.config.repository.staging;
+    steps::step(format!("rebasing onto {staging} {} in git", short(tip)));
+    let replay = ctx
+        .git
+        .replay(&held.path, source, tip)
+        .map_err(|error| Box::new(error_reply(&error)))?;
+    if steps::stop_requested() {
+        return Err(stopped());
+    }
+    match replay {
+        Rebase::Clean { onto, head, .. } if head == onto => Err(nothing_to_land(staging)),
+        Rebase::Clean {
+            onto,
+            head,
+            landed_since,
+        } => Ok(Rebased {
+            onto,
+            head,
+            landed_since,
+        }),
+        Rebase::Conflict { files } => Err(conflict(ctx, tip, &files)),
     }
 }
 

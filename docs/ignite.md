@@ -2426,9 +2426,11 @@ The steps, in order:
    tree is rebased onto the tip for real, so a verdict never rests on code half
    a day older than the tip.
 3. Look up the verdict for the tree's files, the base and the `[gate]` section,
-   at the hub and then in the daemon's local table. Without one, run the gate in
-   the ticket tree as it is (see [The gate](#the-gate)), and store the verdict
-   when it passes. A failure that the gate's rerun confirmed is compared with
+   at the hub and then in the daemon's local table. Without a verdict, try
+   replaying the commits onto the current tip in Git's object database if the
+   base is older than the tip. A conflict ends the attempt before any checks
+   run. Otherwise run the gate in the ticket tree (see [The gate](#the-gate))
+   and store the verdict when it passes. Compare a confirmed gate failure with
    the base rather than the tip. A check that fails at the base too is filed as
    a regression and left out only when the base is the tip. On an older base it
    may be fixed at the tip, so nothing is filed against the old base: the ticket
@@ -2436,10 +2438,11 @@ The steps, in order:
    check that still fails is filed and left out. (The reply once said to run
    `ignite sync`, which rebases onto `green`, often the same old base, so
    workers released finished tickets and the pool gave them to new workers.)
-4. Rebase the commits onto the tip in git's object database (`Git::replay`). If
-   the ticket and the change from its gated base to the new tip touch a common
-   file, run the checks in `[land] recheck_on_overlap` on the replayed commit in
-   a landing tree. The list defaults to empty. In this repository it contains
+4. Reuse the earlier replay if its ticket head and tip are still current.
+   Otherwise rebase the commits onto the tip in Git's object database
+   (`Git::replay`). If the ticket and the changes from its gated base to the tip
+   touch a common file, run `[land] recheck_on_overlap` on the replayed commit
+   in a landing tree. The list defaults to empty. In this repository it contains
    `source:file-length` because separate edits to one file can each pass the
    line limit and exceed it when combined. A new failure or an incomplete result
    refuses the push and names the check. A check that also fails on the

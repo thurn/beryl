@@ -28,7 +28,6 @@ fn hold_one_edit(world: &World) {
         "local_a",
         &[("a.txt", "top\nextra top\nseparator\nbottom\n")],
     );
-    store_verdict(world, &world.git.tip_now());
 }
 
 fn overlapping_replay(check: &str) -> World {
@@ -89,6 +88,7 @@ fn separately_passing_edits_that_fail_after_replay_leave_staging_alone() {
     let reply = world.land_as("tree-01", "local_a");
 
     assert_eq!(reply.exit, Exit::CheckFailed, "{}", reply.text);
+    assert_eq!(world.gate.judged.lock().unwrap().len(), 1);
     assert_eq!(reply.json.unwrap()["failures"][0]["check"], "unit:a");
     assert!(reply.text.contains("passes on staging"), "{}", reply.text);
     assert_eq!(world.git.tip_now(), tip);
@@ -124,6 +124,7 @@ fn a_configured_check_is_skipped_on_the_gated_base_and_on_disjoint_replays() {
     for disjoint in [false, true] {
         let world = recheck_world("unit:a");
         hold_one_edit(&world);
+        store_verdict(&world, &world.git.tip_now());
         if disjoint {
             world.git.land_other(&[("c.txt", "other")]);
         }
@@ -140,6 +141,7 @@ fn a_configured_check_is_skipped_on_the_gated_base_and_on_disjoint_replays() {
 #[test]
 fn a_rejected_push_checks_the_replacement_overlapping_replay() {
     let world = overlapping_replay("unit:both");
+    store_verdict(&world, &base_of(&world));
     queue_merged_file(&world);
     world
         .git

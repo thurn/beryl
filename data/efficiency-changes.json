@@ -1310,5 +1310,10 @@
     "label": "Independent client source verdicts let Ignite land separate fixes for toolkit vocabulary, crate size, dependency and citation failures.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Landing by verdict reports existing replay conflicts before running a full gate, so workers can resolve them without first building and testing the conflicting branch.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

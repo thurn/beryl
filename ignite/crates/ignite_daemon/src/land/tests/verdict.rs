@@ -185,6 +185,37 @@ fn a_conflict_in_the_replay_exits_3_and_pushes_nothing() {
 }
 
 #[test]
+fn a_conflict_on_the_current_tip_refuses_an_unchecked_landing_before_its_gate() {
+    let world = in_verdict_mode(world());
+    world.hold("tree-01", "t.1", "local_a", &[("a.txt", "mine")]);
+    let head = checked_out(&world);
+    let base = base_of(&world);
+    world.git.land_other(&[("a.txt", "theirs")]);
+    world
+        .git
+        .repo
+        .lock()
+        .unwrap()
+        .conflicts
+        .insert(PathBuf::from(TREE), vec!["a.txt".to_owned()]);
+
+    let reply = world.land_as("tree-01", "local_a");
+
+    assert_eq!(reply.exit, Exit::Conflict, "{}", reply.text);
+    assert!(reply.text.contains("a.txt"), "{}", reply.text);
+    assert!(world.gate.judged.lock().unwrap().is_empty());
+    assert!(
+        world
+            .hub
+            .verdict(&key_now(&world, &base))
+            .unwrap()
+            .is_none()
+    );
+    assert!(world.git.pushes().is_empty());
+    assert_eq!(checked_out(&world), head);
+}
+
+#[test]
 fn a_base_older_than_the_limit_rebases_the_ticket_tree_and_gates_again() {
     let world = in_verdict_mode(world());
     world.hold("tree-01", "t.1", "local_a", &[("a.txt", "mine")]);
