@@ -153,6 +153,8 @@ vfx_kinds! {
     Shuffle = 55,
     /// Horizontal purple-magenta rift and collapse as a warped permanent is exiled at the end step.
     Warp = 56,
+    /// A brief spiral of light over a pile.
+    Cycle = 57,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

@@ -67,6 +67,7 @@ fn trigger(source: Option<u16>, name: &str, targets: Vec<TargetRef>) -> StackIte
         taps_to_pay: None,
         chapter: None,
         crew: None,
+        cycling: false,
         nth: 0,
         text: None,
         controller: Side::Opponent,

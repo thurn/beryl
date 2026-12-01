@@ -186,6 +186,7 @@ fn exile_prompt() -> Page {
             taps_to_pay: None,
             chapter: None,
             crew: None,
+            cycling: false,
             nth: 0,
             text: None,
             controller: Side::You,

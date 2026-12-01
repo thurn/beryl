@@ -673,6 +673,9 @@ pub enum StackItem {
         /// The power required by a crew ability, including abilities a permanent gained.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         crew: Option<u8>,
+        /// The ability is cycling or typecycling.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        cycling: bool,
         /// How many paragraphs of its face's text say abilities of its kind (triggered, or
         /// activated) before the one that says it, so the UI finds its paragraph.
         nth: u8,

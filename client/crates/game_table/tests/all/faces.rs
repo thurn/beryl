@@ -166,6 +166,7 @@ fn an_ability_wears_the_picture_of_the_printing_its_source_object_shows() {
         taps_to_pay: None,
         chapter: None,
         crew: None,
+        cycling: false,
         nth: 0,
         text: None,
         controller,

@@ -2,6 +2,8 @@
 //! changes the events did not describe. [`Heard`] identifies causes, mana payments, stack
 //! entries and simultaneous events. `staging.rs` orders their presentation.
 
+mod cycling;
+
 use std::collections::BTreeMap;
 
 use super::Table;
@@ -44,6 +46,8 @@ pub struct Screen {
     /// The attackers whose target the latest view had still to be chosen
     /// ([`PlayerView::pending_attackers`]).
     aimless: Vec<ObjectId>,
+    /// Cycling abilities whose resolution cue has already played.
+    cycled: Vec<u32>,
 }
 
 impl Screen {
@@ -80,14 +84,23 @@ impl Screen {
                 let told = staging::tell(view, heard, &builder.causes, &self.looked, pregame);
                 builder.lower(spans::lift_of(view.handling));
                 builder.walk(&told, view, heard.stack.last().copied());
+                if matches!(&view.status, crate::protocol::Status::Deciding { decision } if decision.resolving.is_some())
+                    && let Some(subject) = heard.stack.last().copied()
+                {
+                    builder.cycle(subject);
+                }
                 builder.settle();
                 builder.close(view);
+                builder
+                    .cycled
+                    .retain(|id| after.stack.iter().any(|entry| entry.id == Some(*id)));
                 let beats = builder.beats();
                 let Builder {
                     table,
                     spans,
                     broken,
                     held,
+                    cycled,
                     ..
                 } = builder;
                 let script = Script {
@@ -102,6 +115,7 @@ impl Screen {
                 // A release build starts the stage over rather than leave it out of step.
                 if table.shows(&after) {
                     (self.spans, self.broken, self.held) = (spans, broken, held);
+                    self.cycled = cycled;
                     after = table;
                     script
                 } else {
@@ -120,6 +134,7 @@ impl Screen {
     fn reset(&mut self, table: &mut Table, view: &PlayerView, heard: &Heard) -> Script {
         let abilities = table.stack.iter().filter_map(|e| e.id).collect();
         self.held.clear();
+        self.cycled.clear();
         let aimless = view.pending_attackers.as_deref().unwrap_or(&[]);
         self.spans = spans::wanted(table, aimless, spans::casting(view));
         self.spans
@@ -195,6 +210,7 @@ pub(super) struct Builder<'a> {
     /// Whether the next step joins the latest beat.
     pub(super) open: bool,
     pub(super) held: Vec<Held>,
+    cycled: Vec<u32>,
     /// The spans open as the steps so far leave them, and the arrows ended for good
     /// ([`Screen`]'s, carried through this script).
     pub(super) spans: Vec<Open>,
@@ -254,6 +270,7 @@ impl<'a> Builder<'a> {
             ends: Vec::new(),
             open: false,
             held: screen.held.clone(),
+            cycled: screen.cycled.clone(),
             spans: screen.spans.clone(),
             broken: screen.broken.clone(),
             moved: Vec::new(),
@@ -315,38 +332,6 @@ impl<'a> Builder<'a> {
             }
         }
         self.sync();
-    }
-
-    /// `making`: the viewer is in the middle of a cast or activation no event announces yet.
-    fn walk(&mut self, told: &[Told], view: &PlayerView, top: Option<Subject>) {
-        let making = staging::making(view);
-        let mut moves = self.moves.iter().peekable();
-        let mut departed = Vec::new();
-        for i in staging::order(self.events, told) {
-            while let Some((_, arrives)) = moves.next_if(|(before, _)| *before <= i) {
-                self.return_attachments(&mut departed);
-                self.stack_move(arrives);
-            }
-            if !told[i].together {
-                self.return_attachments(&mut departed);
-                self.open = false;
-                self.lift_ahead(i, told);
-            }
-            self.event(i, told[i]);
-            if let Some(step) = super::seen::step(view, i, self.causes[i].subject(), top) {
-                self.open = false;
-                self.emit(step.act, step.cause);
-                self.open = false;
-            }
-            self.note_host_departure(i, &mut departed);
-        }
-        self.return_attachments(&mut departed);
-        for (_, leaves) in moves {
-            self.stack_move(leaves);
-        }
-        if making && let Some(top) = self.table.stack.last().map(super::Entry::subject) {
-            self.drain(Side::You, top, Some(Subject::Player { player: Side::You }));
-        }
     }
 
     /// Whether what `player`'s pool lost since the view before goes into what they now pay

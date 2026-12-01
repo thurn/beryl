@@ -1505,7 +1505,7 @@ plays that timing. `just client check` checks the motion in a recording, and
 - **affect.** A script identifies a permanent chosen or modified by a resolving
   spell or ability and gives the cue a helpful or harmful tone. Beryl: 0 ms, in
   place. Effects: choice-helpful as it begins (helpful), choice-harmful as it
-  begins (harmful).
+  begins (harmful), cycle as it begins (cycling) (on the library).
 
 ## Effects
 
@@ -1748,6 +1748,10 @@ says what a player may do; an effect says what just happened, and is gone.
   blue library effect runs from the first milled card until the last settles,
   then contracts and fades (6aai5sMxV1o 4:28.07, EyXrltZ1IBE 3:03.13). Beryl:
   450 ms, linear.
+- **cycle.** A pale flash and spiraling light appear over the library as cycling
+  resolves. Baseline draws a fading ring. Drawn over its card. The cycling
+  ability resolves before the search opens or the card is drawn (9-iWvWANENU
+  42:53.0, RwKoGGUmw2k 19:25.0). Beryl: 600 ms, linear.
 - **shuffle.** A dark swirling dust puff with faint pale specks expands over a
   shuffled library and fades out. Baseline draws an expanding dark ring. Drawn
   over its card. A dark smoky dust puff with pale specks expands over the

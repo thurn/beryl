@@ -21,6 +21,7 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
         Act::Affect { tone, .. } => Some(match tone {
             AffectTone::Helpful => "helpful",
             AffectTone::Harmful => "harmful",
+            AffectTone::Cycling => "cycling",
         }),
         Act::Tap { object } => Some(if object.tapped { "tap" } else { "untap" }),
         Act::Strike { to, .. } => Some(if matches!(to, Subject::Player { .. }) {

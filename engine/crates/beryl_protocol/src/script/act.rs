@@ -116,7 +116,7 @@ pub enum Act {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         loss: Option<LossReason>,
     },
-    /// A resolving spell or ability affected a permanent. The step's cause names the source.
+    /// A resolving spell or ability affected a subject. The step's cause names the source.
     Affect {
         subject: Subject,
         tone: AffectTone,
@@ -217,12 +217,14 @@ impl Act {
     }
 }
 
-/// The presentation tone of an effect on a permanent.
+/// The presentation of an effect on its subject.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum AffectTone {
     Helpful,
     Harmful,
+    /// A cycling ability begins its draw or search.
+    Cycling,
 }
 
 /// What a streak is made of.

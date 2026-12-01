@@ -677,6 +677,10 @@ fn effects_in(
                             fact:
                                 crate::script::Fact::Library { player, .. }
                                 | crate::script::Fact::ShuffledLibrary { player, .. },
+                        }
+                        | Act::Affect {
+                            subject: Subject::Player { player },
+                            ..
                         } => *player,
                         _ => mill::library(act)?,
                     },

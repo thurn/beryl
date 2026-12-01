@@ -163,6 +163,7 @@ pub(super) fn stack_item_cast<L: Layout>(
             .then_some(true),
         chapter,
         crew,
+        cycling: ability.is_cycling(),
         nth,
         text,
         controller: side(obs, e.controller()),

@@ -3961,6 +3961,12 @@
           "delay": null,
           "stagger": null,
           "curve": "none"
+        },
+        "cycling": {
+          "duration": 600,
+          "delay": null,
+          "stagger": null,
+          "curve": "none"
         }
       },
       "effects": [
@@ -3973,6 +3979,12 @@
           "effect": "choice-harmful",
           "when": "start",
           "case": "harmful"
+        },
+        {
+          "effect": "cycle",
+          "when": "start",
+          "case": "cycling",
+          "on": "library"
         }
       ]
     }
@@ -4516,6 +4528,23 @@
       },
       "values": {
         "duration": 450,
+        "delay": null,
+        "curve": "linear"
+      }
+    },
+    {
+      "name": "cycle",
+      "shows": "A pale flash and spiraling light appear over the library as cycling resolves. Baseline draws a fading ring.",
+      "layer": "over",
+      "arena": {
+        "does": "The cycling ability resolves before the search opens or the card is drawn.",
+        "evidence": [
+          { "recording": "9-iWvWANENU", "time": "42:53.0" },
+          { "recording": "RwKoGGUmw2k", "time": "19:25.0" }
+        ]
+      },
+      "values": {
+        "duration": 600,
         "delay": null,
         "curve": "linear"
       }
