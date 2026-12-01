@@ -47,7 +47,6 @@ pub mod scenarios {
                 THEM.has(Zone::Hand, Card::Swamp, 1),
             ]),
         Scenario::new("Mishra's Bauble sees the card Jace put back")
-            .interaction(&[Card::JaceTheMindSculptor])
             .battlefield(P0, &[BAUBLE, Card::JaceTheMindSculptor])
             .library(
                 P0,
