@@ -134,6 +134,7 @@ pub mod scenarios {
                 THEM.has_cards(Zone::Exile, 0),
             ]),
         Scenario::new("Combat damage exiles a spell that may be cast until end of turn")
+            .interaction(&[Card::Brainstorm])
             .battlefield(P0, &[RAGAVAN])
             .library(P0, &[Card::Island, Card::Mountain])
             .battlefield(P1, &[Card::Island])
