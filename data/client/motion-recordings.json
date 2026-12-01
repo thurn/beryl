@@ -42,6 +42,7 @@
     "loss": "verbs-burn",
     "mill": "overlord-of-the-balemurk/balemurk-cast-normally-returns-a-creature-0",
     "mill-end": "overlord-of-the-balemurk/balemurk-cast-normally-returns-a-creature-0",
+    "shuffle": "ponder/shuffles-after-reordering",
     "gain": "verbs-combat"
   },
   "marks": {
@@ -118,6 +119,7 @@
     "hand jostle": [{"scene": "verbs-strike-power", "motion": "hand_jostle"}],
     "battlefield ambience": [{"scene": "marks", "vfx": "ambient"}, {"scene": "marks", "vfx": "ambient_mote"}],
     "spell copy haze": [{"scene": "stack-copy", "vfx": "stack_copy"}],
-    "castable exile wisps": [{"scene": "exile-cast", "vfx": "dark_wisps"}]
+    "castable exile wisps": [{"scene": "exile-cast", "vfx": "dark_wisps"}],
+    "library shuffle dust": [{"scene": "ponder/shuffles-after-reordering", "vfx": "shuffle"}]
   }
 }

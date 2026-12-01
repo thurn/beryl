@@ -1,0 +1,24 @@
+{
+  "name": "shuffle",
+  "target": "mapped",
+  "layers": [
+    {
+      "kind": "ring",
+      "baseline_only": true,
+      "quad": {
+        "scale": { "from": 1.15, "by": 0.45 },
+        "tint": [32, 28, 25, 175],
+        "fade": { "from": 1, "by": -1, "end": 0.15 }
+      }
+    },
+    {
+      "kind": "vfx",
+      "enhanced_only": true,
+      "vfx": "shuffle",
+      "size": 2.8,
+      "aspect": 1.0,
+      "tint": [22, 20, 18, 245],
+      "fade": { "from": 0, "by": 0 }
+    }
+  ]
+}

@@ -86,6 +86,13 @@ restore the old behavior.
   size once the chooser closes; it is not shown large first (by-2ma). A
   surveilled card lands on the graveyard as the overlay closes; kept cards close
   with the overlay (iRr-GeSF0lI 21:23.9, SN9QFe2kM4Y 13:10).
+- **A card only you see.** Cards a player looks at without revealing them
+  (Mishra's Bauble, Gitaxian Probe) appear in a dimmed overlay under "Seen
+  Cards" with "Done" for the viewer only, pausing their playback until they
+  press "Done". The opponent sees nothing. Mishra's Bauble opens a dimmed
+  overlay headed "Seen Cards" with the card large in the center and "Done" below
+  it. The opponent's Bauble shows the watcher nothing (2VW6ZzmS8U4 8:43,
+  AhTcvQ-lQQQ 17:42).
 - **A card you may cast from outside your hand.** While you may cast a card from
   your graveyard (flashback, escape, or a permanent that lets you) or from exile
   (Ragavan, Elite Spellbinder, adventures, or warp), it lies at the right end of
@@ -208,6 +215,10 @@ restore the old behavior.
   Roman numeral centered at its foot. Fable's chapter II asks "Discard up to two
   cards?" with "Decline" and "Submit 0" (GMOLhMTuijg 6:15.0, GMOLhMTuijg 6:26.0,
   IT6nwh6HtYk 16:49.0, IT6nwh6HtYk 17:39.2, FHDdnadkX70 39:38.0).
+- **A shuffle.** When a library is shuffled, a dark swirling puff of dust rises
+  over the library pile for about 0.7 s. A dark smoky dust puff with pale specks
+  expands over the library pile for about 0.7 s (XQi0k3X_Zu0 17:14.0,
+  3SEgIYXJgdQ 15:34.0, TbrYIs2juCw 1:01:49.0).
 - **A Vehicle.** A Vehicle on the battlefield uses the noncreature row while it
   is not a creature. The battlefield power and toughness plaque appears as it
   joins the creature row and disappears as it returns. An attack chevron
@@ -439,7 +450,8 @@ restore the old behavior.
   8). Ponder's "Order Cards", over "Drag cards to order them on top of your
   library.", has the three cards in a row with Bottom under its left end and Top
   under its right; Brainstorm's has the same ends (Qrd11-wXZrk 8:04.0,
-  AhTcvQ-lQQQ 4:59.0, AhTcvQ-lQQQ 3:28.0).
+  AhTcvQ-lQQQ 4:59.0, AhTcvQ-lQQQ 3:28.0, XQi0k3X_Zu0 17:10.5, AhTcvQ-lQQQ
+  2:01.0).
 - **Other numbers.** Each kind of unspent mana appears to the left of its
   player's life total as a small symbol with its count, including one. A
   permanent's power and toughness update in its badge. The pool shows one
@@ -1352,8 +1364,11 @@ plays that timing. `just client check` checks the motion in a recording, and
   (life loss), gain as it begins (life gain).
 - **set.** The table changes and nothing moves: a step of the turn begins, a
   library is shuffled, a permanent's characteristics change. Nothing animates as
-  a step begins, and nothing shows on a library when it is shuffled (IEXcjBn3BXk
-  19:36.5, IEXcjBn3BXk 28:10.5). Beryl: 25 ms, in place.
+  a step begins; a library that is shuffled releases a dark puff of dust over
+  the pile for about 0.7 s (IEXcjBn3BXk 19:36.5, IEXcjBn3BXk 28:10.5,
+  XQi0k3X_Zu0 17:14.0, 3SEgIYXJgdQ 15:34.0, TbrYIs2juCw 1:01:49.0). Beryl: 25
+  ms, in place. Effects: shuffle as it begins (library shuffled) (on the
+  library).
 - **showcase.** A card an effect reveals is held up for both players to read:
   its face joins the "Revealed Cards" pile at the top left, growing into its
   place there, and the card itself lies where it was. The face it holds up is on
@@ -1693,6 +1708,11 @@ says what a player may do; an effect says what just happened, and is gone.
   blue library effect runs from the first milled card until the last settles,
   then contracts and fades (6aai5sMxV1o 4:28.07, EyXrltZ1IBE 3:03.13). Beryl:
   450 ms, linear.
+- **shuffle.** A dark swirling dust puff with faint pale specks expands over a
+  shuffled library and fades out. Baseline draws an expanding dark ring. Drawn
+  over its card. A dark smoky dust puff with pale specks expands over the
+  library pile for about 0.7 s (XQi0k3X_Zu0 17:14.0, 3SEgIYXJgdQ 15:34.0,
+  TbrYIs2juCw 1:01:49.0). Beryl: 700 ms, linear.
 - **defeat-library.** Blue sparks burst over the empty library when its player
   loses after a failed draw. Baseline uses a blue burst. Drawn over its card. A
   blue-white glow remains over the emptied library as its player loses on the

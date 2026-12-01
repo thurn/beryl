@@ -149,6 +149,8 @@ vfx_kinds! {
     Amass = 53,
     /// A chain breaking away from a spell cast with escape.
     Escape = 54,
+    /// Swirling dark dust puff over a shuffled pile.
+    Shuffle = 55,
 }
 
 /// Visual palette and shimmer style for outline highlight VFX (`Vfx::HighlightShimmer` and

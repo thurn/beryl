@@ -202,7 +202,7 @@ fn plain_shuffle_is_applied_only_when_the_player_accepts() {
         let old = game.s.object_ref(*before.last().unwrap());
         let opponent = game.s.library(game.them).to_vec();
         activate(&mut game, source, 3);
-        assert_eq!(game.current().prompt.purpose, Purpose::May);
+        assert_eq!(game.current().prompt.purpose, Purpose::MayShuffle);
         game.pick(answer);
         assert_eq!(game.s.is_current(old), !shuffled);
         assert_eq!(game.s.library(game.me).len(), before.len());

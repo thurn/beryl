@@ -245,6 +245,24 @@
     },
     {
       "kind": "settled",
+      "name": "A card only you see",
+      "rule": "Cards a player looks at without revealing them (Mishra's Bauble, Gitaxian Probe) appear in a dimmed overlay under \"Seen Cards\" with \"Done\" for the viewer only, pausing their playback until they press \"Done\". The opponent sees nothing.",
+      "arena": {
+        "does": "Mishra's Bauble opens a dimmed overlay headed \"Seen Cards\" with the card large in the center and \"Done\" below it. The opponent's Bauble shows the watcher nothing.",
+        "evidence": [
+          {
+            "recording": "2VW6ZzmS8U4",
+            "time": "8:43"
+          },
+          {
+            "recording": "AhTcvQ-lQQQ",
+            "time": "17:42"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "A card you may cast from outside your hand",
       "rule": "While you may cast a card from your graveyard (flashback, escape, or a permanent that lets you) or from exile (Ragavan, Elite Spellbinder, adventures, or warp), it lies at the right end of your hand's fan, after the cards in your hand and with exile cards after graveyard cards. Rising pale violet wisps and a soft edge mark a graveyard card in Enhanced (breathing violet halo in Baseline); dark wisps mark an exiled card in Enhanced (breathing halo in Baseline). The cyan outline still shows whether you can play it now. The card flies into the fan when it gains permission (or directly from the library when exiled with permission) and flies back onto its pile when it loses permission. An exiled card that cannot be cast, such as an exiled land, stays in the exile pile. The opponent's castable cards stay on their pile. Hovering an exiled card shows \"Entered Exile this turn.\" when it entered exile on the current turn, and \"May Play Until End of Turn\" when an until-end-of-turn permission applies.",
       "arena": {
@@ -531,6 +549,28 @@
           {
             "recording": "FHDdnadkX70",
             "time": "39:38.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
+      "name": "A shuffle",
+      "rule": "When a library is shuffled, a dark swirling puff of dust rises over the library pile for about 0.7 s.",
+      "arena": {
+        "does": "A dark smoky dust puff with pale specks expands over the library pile for about 0.7 s.",
+        "evidence": [
+          {
+            "recording": "XQi0k3X_Zu0",
+            "time": "17:14.0"
+          },
+          {
+            "recording": "3SEgIYXJgdQ",
+            "time": "15:34.0"
+          },
+          {
+            "recording": "TbrYIs2juCw",
+            "time": "1:01:49.0"
           }
         ]
       }
@@ -1235,6 +1275,14 @@
           {
             "recording": "AhTcvQ-lQQQ",
             "time": "3:28.0"
+          },
+          {
+            "recording": "XQi0k3X_Zu0",
+            "time": "17:10.5"
+          },
+          {
+            "recording": "AhTcvQ-lQQQ",
+            "time": "2:01.0"
           }
         ]
       }
@@ -3435,7 +3483,7 @@
       "name": "set",
       "shows": "The table changes and nothing moves: a step of the turn begins, a library is shuffled, a permanent's characteristics change.",
       "arena": {
-        "does": "Nothing animates as a step begins, and nothing shows on a library when it is shuffled.",
+        "does": "Nothing animates as a step begins; a library that is shuffled releases a dark puff of dust over the pile for about 0.7 s.",
         "evidence": [
           {
             "recording": "IEXcjBn3BXk",
@@ -3444,9 +3492,29 @@
           {
             "recording": "IEXcjBn3BXk",
             "time": "28:10.5"
+          },
+          {
+            "recording": "XQi0k3X_Zu0",
+            "time": "17:14.0"
+          },
+          {
+            "recording": "3SEgIYXJgdQ",
+            "time": "15:34.0"
+          },
+          {
+            "recording": "TbrYIs2juCw",
+            "time": "1:01:49.0"
           }
         ]
       },
+      "effects": [
+        {
+          "effect": "shuffle",
+          "when": "start",
+          "case": "library shuffled",
+          "on": "library"
+        }
+      ],
       "values": {
         "duration": 25,
         "delay": null,
@@ -4337,6 +4405,33 @@
       },
       "values": {
         "duration": 450,
+        "delay": null,
+        "curve": "linear"
+      }
+    },
+    {
+      "name": "shuffle",
+      "shows": "A dark swirling dust puff with faint pale specks expands over a shuffled library and fades out. Baseline draws an expanding dark ring.",
+      "layer": "over",
+      "arena": {
+        "does": "A dark smoky dust puff with pale specks expands over the library pile for about 0.7 s.",
+        "evidence": [
+          {
+            "recording": "XQi0k3X_Zu0",
+            "time": "17:14.0"
+          },
+          {
+            "recording": "3SEgIYXJgdQ",
+            "time": "15:34.0"
+          },
+          {
+            "recording": "TbrYIs2juCw",
+            "time": "1:01:49.0"
+          }
+        ]
+      },
+      "values": {
+        "duration": 700,
         "delay": null,
         "curve": "linear"
       }

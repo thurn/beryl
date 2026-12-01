@@ -672,7 +672,14 @@ fn effects_in(
                 Some("source") => Some(source?),
                 Some("cause") => Some(responsible?),
                 Some("library") => Some(Subject::Player {
-                    player: mill::library(act)?,
+                    player: match act {
+                        Act::Set {
+                            fact:
+                                crate::script::Fact::Library { player, .. }
+                                | crate::script::Fact::ShuffledLibrary { player, .. },
+                        } => *player,
+                        _ => mill::library(act)?,
+                    },
                 }),
                 Some(_) => return None,
             };
