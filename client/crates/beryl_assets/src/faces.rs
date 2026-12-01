@@ -30,6 +30,9 @@ pub struct MatchFace {
     /// Whether the scan gives only the face's art: a text-changing effect altered the card's
     /// words, so the face is Beryl's drawn frame with `text`, around the scan's art.
     pub art_only: bool,
+    /// For a card whose card-store layout is `adventure`, the Adventure half drawn in the lower
+    /// box alongside the permanent's rules, and which box is active.
+    pub adventure: Option<AdventureFace>,
 }
 
 impl MatchFace {
@@ -71,8 +74,58 @@ impl MatchFace {
             text,
             plate,
             art_only,
+            adventure: None,
         }
     }
+
+    /// Attaches an Adventure half to this face, updating the cache key when `art_only` renders
+    /// a custom frame around the scan's art.
+    #[must_use]
+    pub fn with_adventure(mut self, adventure: Option<AdventureFace>) -> Self {
+        if self.art_only
+            && let Some(adv) = &adventure
+            && adv.active == AdventureBox::Adventure
+        {
+            self.key.push_str("-adv");
+        }
+        self.adventure = adventure;
+        self
+    }
+
+    /// Which box of an Adventure card is active for this face, or `None` for other layouts.
+    #[must_use]
+    pub fn adventure_box(&self) -> Option<AdventureBox> {
+        self.adventure.as_ref().map(|adventure| adventure.active)
+    }
+
+    /// Whether this face represents the Adventure spell half of an Adventure card.
+    #[must_use]
+    pub fn is_adventure_active(&self) -> bool {
+        self.adventure_box() == Some(AdventureBox::Adventure)
+    }
+}
+
+/// Which box of an Adventure card's combined frame is active.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AdventureBox {
+    /// The main permanent face.
+    Permanent,
+    /// The Adventure spell face.
+    Adventure,
+}
+
+/// The secondary Adventure face drawn in the lower-left box of an Adventure card's full frame.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AdventureFace {
+    /// The Adventure spell's name.
+    pub name: String,
+    /// The Adventure spell's colors (`W`, `U`, `B`, `R`, `G`), which choose the Adventure box's
+    /// palette.
+    pub colors: Vec<String>,
+    /// The Adventure spell's mana cost, type line and rules text.
+    pub text: FaceText,
+    /// Which box of the combined frame is active for this lookup.
+    pub active: AdventureBox,
 }
 
 /// Printed details the fallback frame draws.

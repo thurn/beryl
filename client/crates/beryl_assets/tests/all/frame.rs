@@ -2,8 +2,8 @@
 //! face sizes.
 
 use beryl_assets::{
-    FaceText, MatchFace, Plate, dimensions, frame, frame_around, frames_drawn_on_this_thread,
-    plate_over,
+    AdventureBox, AdventureFace, FaceText, MatchFace, Plate, dimensions, frame, frame_around,
+    frames_drawn_on_this_thread, plate_over,
 };
 use kit_base::atlas::{FaceId, FaceSize};
 
@@ -19,6 +19,7 @@ fn made_up(name: &str, colors: &[&str], text: FaceText) -> MatchFace {
         text,
         plate: None,
         art_only: false,
+        adventure: None,
     }
 }
 
@@ -357,4 +358,115 @@ fn a_text_changed_face_frames_the_art_of_its_scan() {
     // The full frame's rules box below the art holds the new words.
     let words = dark_pixels(&framed, width, (0.62, 0.9), (0.1, 0.9), 90);
     assert!(words > 100, "{words} pixels of words");
+}
+
+/// Average RGB brightness in a normalized region of a face image.
+fn mean_brightness(pixels: &[u8], width: u32, rows: (f32, f32), columns: (f32, f32)) -> f32 {
+    let height = pixels.len() as u32 / 4 / width;
+    let span = |(from, to): (f32, f32), length: u32| {
+        (from * length as f32) as u32..(to * length as f32) as u32
+    };
+    let mut sum = 0.0_f64;
+    let mut count = 0_u64;
+    for y in span(rows, height) {
+        for x in span(columns, width) {
+            let at = ((y * width + x) * 4) as usize;
+            sum += f64::from(pixels[at]) + f64::from(pixels[at + 1]) + f64::from(pixels[at + 2]);
+            count += 3;
+        }
+    }
+    (sum / count as f64) as f32
+}
+
+/// An Adventure card draws the permanent's title, cost, art, type line, rules and power/toughness
+/// alongside the Adventure's name, cost, type line and rules in a distinct lower-left box, and
+/// visually distinguishes the Adventure box when that face is active.
+#[test]
+fn an_adventure_frame_draws_both_faces_and_distinguishes_the_active_adventure_box() {
+    let ordinary = made_up(
+        "Brazen Borrower",
+        &["U"],
+        FaceText {
+            mana_cost: Some("{1}{U}{U}".to_owned()),
+            type_line: "Creature — Faerie Rogue".to_owned(),
+            rules: Some(
+                "Flash\nFlying\nThis creature can block only creatures with flying.".to_owned(),
+            ),
+            power: Some("3".to_owned()),
+            toughness: Some("1".to_owned()),
+            ..FaceText::default()
+        },
+    );
+    let adventure = |active| AdventureFace {
+        name: "Petty Theft".to_owned(),
+        colors: vec!["U".to_owned()],
+        text: FaceText {
+            mana_cost: Some("{1}{U}".to_owned()),
+            type_line: "Instant — Adventure".to_owned(),
+            rules: Some(
+                "Return target nonland permanent an opponent controls to its owner's hand."
+                    .to_owned(),
+            ),
+            ..FaceText::default()
+        },
+        active,
+    };
+    let perm_active = ordinary
+        .clone()
+        .with_adventure(Some(adventure(AdventureBox::Permanent)));
+    let adv_active = ordinary
+        .clone()
+        .with_adventure(Some(adventure(AdventureBox::Adventure)));
+    assert_eq!(perm_active.adventure_box(), Some(AdventureBox::Permanent));
+    assert!(!perm_active.is_adventure_active());
+    assert_eq!(adv_active.adventure_box(), Some(AdventureBox::Adventure));
+    assert!(adv_active.is_adventure_active());
+
+    for size in SIZES {
+        let (width, height) = dimensions(size);
+        let expected_len = (width * height * 4) as usize;
+        assert_eq!(frame(&perm_active, size).len(), expected_len);
+        assert_eq!(frame(&adv_active, size).len(), expected_len);
+    }
+
+    let (width, height) = dimensions(FaceSize::Full);
+    let row = (width * 4) as usize;
+    let plain_px = frame(&ordinary, FaceSize::Full);
+    let perm_px = frame(&perm_active, FaceSize::Full);
+    let adv_px = frame(&adv_active, FaceSize::Full);
+
+    // Above the lower rules area (name bar, art and type bar), both Adventure states match the
+    // ordinary permanent frame pixel-for-pixel.
+    let upper = (height as f32 * 0.58) as usize;
+    assert_eq!(perm_px[..upper * row], plain_px[..upper * row]);
+    assert_eq!(adv_px[..upper * row], plain_px[..upper * row]);
+
+    // The lower-left Adventure box has ink in its header, type band and rules body, and the
+    // lower-right box has ink for the permanent's rules.
+    assert!(
+        dark_pixels(&adv_px, width, (0.64, 0.72), (0.09, 0.48), 80) > 60,
+        "Adventure header and type line should be inked in the lower-left box"
+    );
+    assert!(
+        dark_pixels(&adv_px, width, (0.74, 0.90), (0.09, 0.48), 80) > 100,
+        "Adventure rules text should be inked in the lower-left box"
+    );
+    assert!(
+        dark_pixels(&adv_px, width, (0.64, 0.85), (0.53, 0.90), 80) > 80,
+        "Permanent rules text should be inked in the lower-right box"
+    );
+
+    // When the Adventure box is active, the inactive permanent rules half is dimmed and the
+    // combined lower area differs clearly from the permanent-active frame.
+    let perm_right = mean_brightness(&perm_px, width, (0.66, 0.84), (0.54, 0.88));
+    let adv_right = mean_brightness(&adv_px, width, (0.66, 0.84), (0.54, 0.88));
+    assert!(
+        adv_right < perm_right - 15.0,
+        "active Adventure should dim the permanent rules half ({adv_right:.1} vs {perm_right:.1})"
+    );
+    assert_ne!(
+        perm_px[upper * row..],
+        plain_px[upper * row..],
+        "Adventure lower layout differs from an ordinary frame"
+    );
 }

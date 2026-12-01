@@ -22,6 +22,7 @@
 //! The card back has no frame: without its scan it is drawn as the web interface's plain back
 //! ([`card_back`]).
 
+mod adventure;
 mod back;
 mod layout;
 mod look;
@@ -37,7 +38,8 @@ use tiny_skia::{Pixmap, Point, Shader};
 pub use back::card_back;
 
 use crate::encode::dimensions;
-use crate::faces::{FaceText, MatchFace};
+use crate::faces::{AdventureFace, FaceText, MatchFace};
+use adventure::draw_adventure_rules;
 use layout::{Box2, Geometry, LOYALTY_SHIELD, TextStyle, Typesetter, Variant};
 use paint::{Canvas, Rgb, color, hsl, linear, mix, radial, stops, vertical};
 use plate::draw_plate;
@@ -58,16 +60,16 @@ pub fn frames_drawn_on_this_thread() -> u64 {
 
 /// One color's frame: the rim, its highlight and the dark line that edges it, and the bars.
 #[derive(Clone, Copy)]
-struct Palette {
-    rim: Rgb,
-    rim_hi: Rgb,
-    rim_lo: Rgb,
-    bar: Rgb,
-    bar_hi: Rgb,
+pub(super) struct Palette {
+    pub(super) rim: Rgb,
+    pub(super) rim_hi: Rgb,
+    pub(super) rim_lo: Rgb,
+    pub(super) bar: Rgb,
+    pub(super) bar_hi: Rgb,
 }
 
 /// `card-palettes.css`'s `.frame-<key>` palettes.
-fn palette(key: char) -> Palette {
+pub(super) fn palette(key: char) -> Palette {
     let p = |rim, rim_hi, rim_lo, bar, bar_hi| Palette {
         rim,
         rim_hi,
@@ -143,7 +145,7 @@ fn accent(color: &str) -> Option<Rgb> {
 /// The frame's palette key, as `frameKey` in `Card.tsx` gives it: a color's letter, `m` for
 /// multicolored, `c` for colorless. A colorless land with one basic land type takes that type's
 /// color.
-fn frame_key(colors: &[String], type_line: &str) -> char {
+pub(super) fn frame_key(colors: &[String], type_line: &str) -> char {
     let basics = [
         ("Plains", 'w'),
         ("Island", 'u'),
@@ -187,7 +189,7 @@ fn hash(text: &str) -> u32 {
 }
 
 /// The ink of names, type lines, rules text and the slash between power and toughness.
-const INK: Rgb = [0x14, 0x12, 0x10];
+pub(super) const INK: Rgb = [0x14, 0x12, 0x10];
 
 /// The RGBA pixels at `size` of `face` drawn as Beryl's frame, with its plate when it shows an
 /// ability on the stack.
@@ -204,6 +206,7 @@ pub fn frame(face: &MatchFace, size: FaceSize) -> Vec<u8> {
             &face.name,
             &face.colors,
             &face.text,
+            face.adventure.as_ref(),
             size,
             (face.plate.is_none(), None),
         );
@@ -260,6 +263,7 @@ pub fn frame_around(pixels: Vec<u8>, face: &MatchFace, size: FaceSize) -> Vec<u8
             &face.name,
             &face.colors,
             &face.text,
+            face.adventure.as_ref(),
             size,
             (true, Some(&scan)),
         );
@@ -312,12 +316,17 @@ fn with_typesetter<T>(draw: impl FnOnce(&mut Typesetter) -> T) -> T {
     })
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "draws a single card face from its printed fields and optional Adventure half"
+)]
 fn draw_frame(
     canvas: &mut Canvas,
     text: &mut Typesetter,
     name: &str,
     colors: &[String],
     printed: &FaceText,
+    adventure: Option<&AdventureFace>,
     size: FaceSize,
     (stats, scan): (bool, Option<&Pixmap>),
 ) {
@@ -380,15 +389,12 @@ fn draw_frame(
                 type_bar.y + (type_bar.height - set.height) / 2.0,
             ),
         );
-        draw_rules(
-            canvas,
-            text,
-            rules,
-            palette,
-            printed,
-            has_stats || printed.loyalty.is_some(),
-            em,
-        );
+        let foot = has_stats || printed.loyalty.is_some();
+        if let Some(adventure) = adventure {
+            draw_adventure_rules(canvas, text, rules, palette, printed, adventure, foot, em);
+        } else {
+            draw_rules(canvas, text, rules, palette, printed, foot, em);
+        }
     }
     if stats {
         if let (Some(power), Some(toughness)) = (&printed.power, &printed.toughness) {

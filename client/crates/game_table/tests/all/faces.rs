@@ -186,7 +186,6 @@ fn an_ability_wears_the_picture_of_the_printing_its_source_object_shows() {
         "theirs keeps the ordinary art"
     );
 }
-
 #[test]
 fn back_face_sorting_before_front_face_keeps_its_own_image() {
     let records = card_records_among(
@@ -206,4 +205,79 @@ fn back_face_sorting_before_front_face_keeps_its_own_image() {
         list.get(back).unwrap().image,
         "back face keeps its own scan"
     );
+}
+
+#[test]
+fn an_adventure_card_carries_both_faces_for_either_lookup_with_its_active_box() {
+    use game_table::faces::AdventureBox;
+
+    let records = card_records_among(
+        ["Brazen Borrower", "Bonecrusher Giant", "Island"],
+        TokenMakers::NONE,
+    );
+    let list = FaceList::from_records(&records);
+
+    let borrower_id = list.find("Brazen Borrower").expect("permanent face listed");
+    let theft_id = list.find("Petty Theft").expect("adventure face listed");
+    assert_ne!(borrower_id, theft_id);
+    assert_eq!(list.face_of("Brazen Borrower", 0), Some(borrower_id));
+    assert_eq!(list.face_of("Brazen Borrower", 1), Some(theft_id));
+
+    let borrower = list.get(borrower_id).unwrap();
+    let theft = list.get(theft_id).unwrap();
+    assert_eq!(borrower.image, theft.image);
+    assert_eq!(borrower.names[0], "Brazen Borrower");
+    assert_eq!(theft.names[0], "Brazen Borrower");
+    assert_eq!(borrower.text, theft.text);
+    assert_eq!(borrower.printed, Some([3, 1]));
+    assert_eq!(theft.printed, None);
+    assert_eq!(borrower.adventure_box(), Some(AdventureBox::Permanent));
+    assert!(!borrower.is_adventure_active());
+    assert_eq!(theft.adventure_box(), Some(AdventureBox::Adventure));
+    assert!(theft.is_adventure_active());
+
+    let borrower_adv = borrower
+        .adventure
+        .as_ref()
+        .expect("permanent carries adventure");
+    let theft_adv = theft
+        .adventure
+        .as_ref()
+        .expect("adventure face carries adventure");
+    assert_eq!(borrower_adv.name, "Petty Theft");
+    assert_eq!(theft_adv.name, "Petty Theft");
+    assert_eq!(theft_adv.text.mana_cost.as_deref(), Some("{1}{U}"));
+    assert_eq!(theft_adv.text.type_line, "Instant — Adventure");
+    assert!(
+        theft_adv
+            .text
+            .rules
+            .as_deref()
+            .unwrap_or("")
+            .contains("Return target nonland permanent")
+    );
+
+    let giant_id = list.find("Bonecrusher Giant").expect("giant listed");
+    let stomp_id = list.find("Stomp").expect("stomp listed");
+    assert_eq!(
+        list.get(giant_id).unwrap().adventure_box(),
+        Some(AdventureBox::Permanent)
+    );
+    assert_eq!(
+        list.get(stomp_id).unwrap().adventure_box(),
+        Some(AdventureBox::Adventure)
+    );
+    assert!(
+        list.plate("Bonecrusher Giant", None, true, 0).is_some(),
+        "permanent face keeps its triggered ability plate"
+    );
+    assert!(
+        list.plate("Stomp", None, true, 0).is_none(),
+        "adventure spell face does not duplicate permanent ability plates"
+    );
+
+    let island = list.get(list.find("Island").unwrap()).unwrap();
+    assert_eq!(island.adventure, None);
+    assert_eq!(island.adventure_box(), None);
+    assert!(!island.is_adventure_active());
 }

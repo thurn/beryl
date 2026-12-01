@@ -4,12 +4,15 @@
 //! [`FaceId`]. The host reads the list (`Client::faces`) so that its asset workers prepare each
 //! face, and each worker reports the layer a face landed in as an `AssetReady::Face`.
 
+mod adventure;
 mod cost;
 mod dynamic;
 mod plates;
 
 use std::collections::BTreeMap;
 
+use self::adventure::entry_adventure;
+pub use self::adventure::{AdventureBox, AdventureFace};
 use self::cost::cost_value;
 use self::dynamic::{ChangedFace, CustomPlate};
 
@@ -47,6 +50,9 @@ pub struct ListedFace {
     /// the card's rules text or type line: Beryl's drawn frame sets `text`, and only the art is
     /// taken from the scan.
     pub art_only: bool,
+    /// For a card whose card-store layout is `adventure`, the Adventure half drawn in the lower
+    /// box alongside the permanent's rules, and which box is active for this lookup.
+    pub adventure: Option<AdventureFace>,
 }
 
 impl ListedFace {
@@ -202,6 +208,10 @@ impl FaceList {
         let (printed, text) = printed_text(face, false);
         let id = self.add(&face.images.large, Vec::new(), &face.colors, printed, text);
         self.faces[usize::from(id.0)].names.push(entry.name.clone());
+        if self.faces[usize::from(id.0)].adventure.is_none() {
+            self.faces[usize::from(id.0)].adventure =
+                entry_adventure(entry, false, AdventureBox::Permanent);
+        }
         self.printings.insert(ix, id);
     }
 
@@ -393,6 +403,10 @@ impl FaceList {
                     .or_insert_with(|| entry.rarity.clone());
             }
         }
+        if entry.layout == "adventure" && entry.faces.len() >= 2 {
+            self.add_adventure_entry(asked, entry, token);
+            return;
+        }
         let mut ids = Vec::with_capacity(entry.faces.len());
         let asked_is_other_face = entry.faces.iter().skip(1).any(|face| face.name == asked);
         for (i, face) in entry.faces.iter().enumerate() {
@@ -451,6 +465,7 @@ impl FaceList {
                 text,
                 plate: None,
                 art_only: false,
+                adventure: None,
             });
         }
         let listed = &mut self.faces[usize::from(id.0)];

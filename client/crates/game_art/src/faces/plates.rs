@@ -17,6 +17,9 @@ impl FaceList {
     pub fn add_plates(&mut self) {
         let sources = self.faces.len();
         for at in 0..sources {
+            if self.faces[at].is_adventure_active() {
+                continue;
+            }
             let source = FaceId(u16::try_from(at).expect("a match has under 2^16 faces"));
             let Some(rules) = self.faces[at].text.rules.clone() else {
                 continue;
@@ -97,6 +100,7 @@ impl FaceList {
             text: face.text,
             plate: Some(plate),
             art_only: false,
+            adventure: None,
         };
         if triggered {
             self.faces.push(ability);

@@ -100,6 +100,7 @@ impl FaceList {
                     rules: rules.clone(),
                 }),
                 art_only: false,
+                adventure: None,
             });
             self.custom_plates.push(CustomPlate {
                 source,

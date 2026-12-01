@@ -13,12 +13,12 @@ use app_client::Input;
 use beryl_art::{ArtCache, Origins};
 use beryl_assets::glyphs::{GlyphWorker, IconSet, prepare_latin};
 use beryl_assets::{
-    Config, FULL_LAYERS, FaceText, Format, Full, MatchFace, MatchFaces, Placeholders, Plate,
-    Prepared, Preparer, default_workers,
+    AdventureBox, AdventureFace, Config, FULL_LAYERS, FaceText, Format, Full, MatchFace,
+    MatchFaces, Placeholders, Plate, Prepared, Preparer, default_workers,
 };
 use beryl_render::Renderer;
 use game_hud::art::{self, orb};
-use game_table::faces::FaceList;
+use game_table::faces::{AdventureBox as ListedAdventureBox, FaceList, PrintedText};
 use kit_base::atlas::{AssetReady, FaceId, FaceSize, GlyphKey};
 use kit_base::data::{
     Data,
@@ -69,20 +69,21 @@ pub fn match_faces(list: &FaceList) -> MatchFaces {
                 .as_ref()
                 .and_then(|plate| list.get(plate.source))
                 .unwrap_or(face);
-            let text = &face.text;
+            let text = face_text(&face.text);
+            let adventure = face.adventure.as_ref().map(|adventure| AdventureFace {
+                name: adventure.name.clone(),
+                colors: adventure.colors.clone(),
+                text: face_text(&adventure.text),
+                active: match adventure.active {
+                    ListedAdventureBox::Permanent => AdventureBox::Permanent,
+                    ListedAdventureBox::Adventure => AdventureBox::Adventure,
+                },
+            });
             MatchFace::from_image(
                 &face.image,
                 named.names.first().cloned().unwrap_or_default(),
                 face.colors.clone(),
-                FaceText {
-                    mana_cost: text.mana_cost.clone(),
-                    type_line: text.type_line.clone(),
-                    rules: text.rules.clone(),
-                    power: text.power.clone(),
-                    toughness: text.toughness.clone(),
-                    loyalty: text.loyalty.clone(),
-                    token: text.token,
-                },
+                text,
                 face.plate.as_ref().map(|plate| Plate {
                     source: plate.source,
                     triggered: plate.triggered,
@@ -91,9 +92,22 @@ pub fn match_faces(list: &FaceList) -> MatchFaces {
                 }),
                 face.art_only,
             )
+            .with_adventure(adventure)
         })
         .collect();
     MatchFaces { faces }
+}
+
+fn face_text(text: &PrintedText) -> FaceText {
+    FaceText {
+        mana_cost: text.mana_cost.clone(),
+        type_line: text.type_line.clone(),
+        rules: text.rules.clone(),
+        power: text.power.clone(),
+        toughness: text.toughness.clone(),
+        loyalty: text.loyalty.clone(),
+        token: text.token,
+    }
 }
 
 /// The name each face of `list` is looked up by, in [`FaceId`] order: what the workers draw
