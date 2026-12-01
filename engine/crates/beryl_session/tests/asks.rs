@@ -383,6 +383,31 @@ fn time_spiral_untaps_up_to_six_lands() {
 }
 
 #[test]
+fn ponder_asks_whether_to_shuffle() {
+    use beryl_scenario::prelude::{ME, P0, P1, Resolve};
+
+    const SCENARIO: Scenario = Scenario::new("Ponder offers to shuffle")
+        .hand(P0, &[names::PONDER])
+        .battlefield(P0, &[names::ISLAND])
+        .library(P0, &[names::PLAINS, names::SWAMP, names::FOREST])
+        .library(P1, &[names::ISLAND])
+        .actions(&[
+            ME.casts(names::PONDER),
+            Resolve,
+            ME.picks(names::FOREST),
+            ME.picks(names::SWAMP),
+            ME.no(),
+        ]);
+    let decision = decisions(&[SCENARIO])
+        .into_iter()
+        .find(|decision| decision.prompt.is(Purpose::MayShuffle))
+        .expect("Ponder offers to shuffle");
+    assert_eq!(decision.prompt.title, "Shuffle?");
+    assert_eq!(decision.prompt.words.yes, "Take Action");
+    assert_eq!(decision.prompt.words.no, "Decline");
+}
+
+#[test]
 fn trinket_mage_may_search_for_up_to_one_card() {
     assert_eq!(
         asks(

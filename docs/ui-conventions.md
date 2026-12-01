@@ -439,7 +439,7 @@ restore the old behavior.
   8). Ponder's "Order Cards", over "Drag cards to order them on top of your
   library.", has the three cards in a row with Bottom under its left end and Top
   under its right; Brainstorm's has the same ends (Qrd11-wXZrk 8:04.0,
-  AhTcvQ-lQQQ 4:59.0).
+  AhTcvQ-lQQQ 4:59.0, AhTcvQ-lQQQ 3:28.0).
 - **Other numbers.** Each kind of unspent mana appears to the left of its
   player's life total as a small symbol with its count, including one. A
   permanent's power and toughness update in its badge. The pool shows one
@@ -926,7 +926,7 @@ recordings do not show them.
   stays a card back after their tutor puts a card on top, and after a look. Its
   "Library" browser ("9 Cards") lists the cards top first in a row, three
   unknown ones as backs and then the known ones face up (SN9QFe2kM4Y 38:16.5,
-  gIhJjyoJ0_M 29:48, SswBO8aOOgc 20:15).
+  gIhJjyoJ0_M 29:48, SswBO8aOOgc 20:15, TbrYIs2juCw 35:43.0).
 - **Looking at the table during a prompt on a phone.** The browser toggle sits
   beside the menu in the opponent's strip, with a 40-point touch target. The
   desktop recordings do not show where the phone puts it or how a browser's

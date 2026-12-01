@@ -490,6 +490,7 @@ pub(crate) fn may_instruction<L: Layout>(
             count: Amount::Fixed(1),
             ..
         } => (Prompt::new(Purpose::MayDraw), Bitboard::EMPTY),
+        Effect::Shuffle { .. } => (Prompt::new(Purpose::MayShuffle), Bitboard::EMPTY),
         Effect::Reveal(cards) => {
             let cards = run.scene().objects(cards);
             if cards.is_empty() {
@@ -529,7 +530,6 @@ pub(crate) fn may_instruction<L: Layout>(
         | Effect::PutIntoLibrary { .. }
         | Effect::PutBack { .. }
         | Effect::PutAnyOnBottom { .. }
-        | Effect::Shuffle { .. }
         | Effect::ShuffleInto { .. }
         | Effect::Dig { .. }
         | Effect::ExileUntil { .. }

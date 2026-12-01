@@ -2260,8 +2260,6 @@ tormods-crypt/ability-0
 tormods-crypt/exiles-an-opponents-graveyard
 tormods-crypt/exiles-an-opponents-graveyard-bounced-0
 tormods-crypt/exiles-an-opponents-graveyard-next-turn
-tormods-crypt/stops-main
-tormods-crypt/stops-their-end
 trinisphere/a-one-mana-spell-costs-three
 trinisphere/an-opponents-counterspell-costs-three
 trinisphere/and-thalia-flashback-costs-three

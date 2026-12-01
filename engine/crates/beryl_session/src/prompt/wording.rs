@@ -456,6 +456,9 @@ pub(crate) const fn wording(prompt: &Prompt, _zone: Option<Zone>) -> Wording {
             unnamed: "Take Action?",
             ..may("")
         },
+        // "Shuffle?" with "Decline" and "Take Action" (`AhTcvQ-lQQQ 2:04.0`);
+        // another recording labels the affirmative button "Shuffle" (`XQi0k3X_Zu0 17:12.0`).
+        Purpose::MayShuffle => may("Shuffle?"),
         // A single optional draw precedes the discard in `UrGalw_f35w 57:17.0`.
         Purpose::MayDraw => may("Draw a card?"),
         // "Search your library for a basic land card?" (`MnhyzykajXw 28:13.5`,

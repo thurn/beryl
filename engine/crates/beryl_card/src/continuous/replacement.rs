@@ -413,6 +413,7 @@ impl ChosenKind {
             | Purpose::May
             | Purpose::MaySearch
             | Purpose::MayDraw
+            | Purpose::MayShuffle
             | Purpose::Move
             | Purpose::Fateseal
             | Purpose::TopOrBottom

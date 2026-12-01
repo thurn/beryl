@@ -397,6 +397,8 @@ purposes! {
     Retarget = "retarget" => Pick,
     /// Other cards to exile to pay a cost (see CR 601.2h).
     ExileOtherCost = "exile-other-cost" => Pick,
+    /// Whether to shuffle a library as an optional effect (see CR 608.2d).
+    MayShuffle = "may-shuffle" => YesNo,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the
