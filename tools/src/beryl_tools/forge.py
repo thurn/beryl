@@ -373,7 +373,11 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
             "player": action["player"],
             # Forge asks once per card type. Keep these answers apart from ordinary
             # ChooseUpTo so earlier prompts cannot take the first pick or Done.
-            "kind": "TakeByType" if purpose == "take-by-type" else action["kind"],
+            "kind": (
+                "TakeByType"
+                if purpose == "take-by-type"
+                else "DivideDamage" if purpose == "divide-damage" else action["kind"]
+            ),
             "purpose": purpose,
             "pick": pick,
         }

@@ -22,7 +22,7 @@ impl Scope<'_> {
                 if spec.index() < targets.len()
                     && *total > 0
                     && matches!(amount, Amount::Fixed(n) if *n == *total)
-                    && targets[spec.index()].required() == 1
+                    && targets[spec.index()].required() <= 1
                     && targets[spec.index()].count == *total
                     && matches!(
                         targets[spec.index()].kind,

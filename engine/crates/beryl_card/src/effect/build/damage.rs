@@ -17,7 +17,7 @@ pub const fn deal_two_divided() -> Effect {
     deal_divided(2)
 }
 
-/// Deals `total` damage divided among one to `total` targets of the first target spec.
+/// Deals `total` damage divided among zero or one to `total` targets of the first target spec.
 pub const fn deal_divided(total: u8) -> Effect {
     Effect::DealDamage {
         to: Recipients::Divided {

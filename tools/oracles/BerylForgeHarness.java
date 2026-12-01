@@ -47,6 +47,7 @@ import forge.game.player.PlayerActionConfirmMode;
 import forge.game.player.PlayerController.BinaryChoiceType;
 import forge.game.player.PlayerController;
 import forge.game.player.RegisteredPlayer;
+import forge.game.ability.AbilityUtils;
 import forge.game.ability.ApiType;
 import forge.game.replacement.ReplacementEffect;
 import forge.game.spellability.AbilitySub;
@@ -1004,10 +1005,8 @@ public final class BerylForgeHarness {
                 JsonObject count = takeFollowing(player, Set.of("TargetCount"));
                 int wanted = shares.isEmpty() ? (count != null ? count.get("n").getAsInt() : min)
                         : shares.size();
-                if (divided != null && divides && (wanted == 0 || divided % wanted != 0)) {
-                    throw new StepFailed("divided effect without a fixed share for each target");
-                }
                 List<GameObject> candidates = candidates(part);
+                List<GameObject> chosen = new ArrayList<>();
                 for (int i = 0; i < wanted; i++) {
                     JsonObject pick = takeFollowing(player, Set.of("Target"));
                     GameObject target;
@@ -1021,10 +1020,32 @@ public final class BerylForgeHarness {
                     }
                     candidates.remove(target);
                     part.getTargets().add(target);
-                    if (!shares.isEmpty()) {
-                        part.addDividedAllocation(target, shares.get(i));
-                    } else if (divided != null && divides) {
-                        part.addDividedAllocation(target, divided / wanted);
+                    chosen.add(target);
+                }
+                if (!shares.isEmpty()) {
+                    for (int i = 0; i < chosen.size(); i++) {
+                        part.addDividedAllocation(chosen.get(i), shares.get(i));
+                    }
+                } else if (divides && !chosen.isEmpty()) {
+                    int total = divided != null ? divided : AbilityUtils.calculateAmount(
+                            part.getHostCard(), part.getParam("DividedAsYouChoose"), part);
+                    int remaining = total;
+                    for (int i = 0; i < chosen.size(); i++) {
+                        int others = chosen.size() - 1 - i;
+                        int share;
+                        if (others == 0) {
+                            share = remaining;
+                        } else if (remaining == others + 1) {
+                            share = 1;
+                        } else {
+                            JsonObject pick = takeFollowing(player, Set.of("DivideDamage"));
+                            if (pick == null) {
+                                throw new StepFailed("unscripted divided damage share for " + part);
+                            }
+                            share = pick.get("n").getAsInt();
+                        }
+                        remaining -= share;
+                        part.addDividedAllocation(chosen.get(i), share);
                     }
                 }
             }

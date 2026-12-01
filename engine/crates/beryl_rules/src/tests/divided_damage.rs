@@ -31,6 +31,20 @@ const DIVIDES: Face = Face {
     ..CREATURE
 };
 static SOURCE: CardDef = card("Test Divider", &DIVIDES);
+const ANY_NUMBER_SPELL: Face = Face {
+    types: Types::INSTANT,
+    abilities: &[Ability::spell()
+        .target(
+            &TargetSpec::permanent(Filter::AnyOf(&[
+                Filter::Types(Types::CREATURE),
+                Filter::Types(Types::PLANESWALKER),
+            ]))
+            .range(0, 4),
+        )
+        .effect(&deal_divided(4))],
+    ..Face::EMPTY
+};
+static ZERO_OR_MORE: CardDef = card("Test Any Number Divider", &ANY_NUMBER_SPELL);
 static FIRST: CardDef = card("Test First Recipient", &CREATURE);
 static SECOND: CardDef = card("Test Second Recipient", &CREATURE);
 static THIRD: CardDef = card("Test Third Recipient", &CREATURE);
@@ -77,11 +91,20 @@ static COPY: CardDef = card(
     },
 );
 static CARDS: CardTable = CardTable::new(&[
-    &LAND, &SOURCE, &FIRST, &SECOND, &THIRD, &FOURTH, &SPELL, &COPY,
+    &LAND,
+    &SOURCE,
+    &ZERO_OR_MORE,
+    &FIRST,
+    &SECOND,
+    &THIRD,
+    &FOURTH,
+    &SPELL,
+    &COPY,
 ]);
 const DECK: &Decklist = &[
-    (33, "Test Land"),
+    (32, "Test Land"),
     (1, SOURCE.name),
+    (1, ZERO_OR_MORE.name),
     (1, FIRST.name),
     (1, SECOND.name),
     (1, THIRD.name),
@@ -258,4 +281,30 @@ fn share_rows_follow_stack_entries_when_the_state_widens_and_an_entry_leaves() {
     let (_, shares) = wide.pop_resolving_entry(&game.t);
     assert_eq!(shares[0], 2);
     assert_eq!(wide.stack_damage_shares(wide.stack().len())[0], 0);
+}
+
+#[test]
+fn divided_damage_with_zero_minimum_allows_zero_targets() {
+    // Choosing zero targets when legal targets exist skips target selection and division.
+    let mut game = Game::with(&CARDS, DECK, Profile::EXACT);
+    let target = game.give(game.them, FIRST.name, Zone::Battlefield);
+    let spell = game.give(game.me, ZERO_OR_MORE.name, Zone::Hand);
+    game.pick(cast(spell));
+    let decision = game.decide();
+    assert_eq!(decision.kind, DecisionKind::TargetCount);
+    assert_eq!(numbers(&decision), [0, 1]);
+    game.pick(Opt::Number(0));
+    assert_eq!(game.current().kind, DecisionKind::Priority);
+    game.pass_both();
+    assert_eq!(game.s.object(target).damage(), 0);
+    assert_eq!(game.s.object(spell).zone(), Zone::Graveyard);
+
+    // With no legal targets on the battlefield, the spell is still castable with zero targets
+    // and goes straight to priority without asking for a target count.
+    let mut empty = Game::with(&CARDS, DECK, Profile::EXACT);
+    let spell = empty.give(empty.me, ZERO_OR_MORE.name, Zone::Hand);
+    empty.pick(cast(spell));
+    assert_eq!(empty.current().kind, DecisionKind::Priority);
+    empty.pass_both();
+    assert_eq!(empty.s.object(spell).zone(), Zone::Graveyard);
 }
