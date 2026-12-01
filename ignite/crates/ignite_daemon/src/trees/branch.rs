@@ -14,6 +14,7 @@ use std::path::Path;
 use ignite_core::ids::Commit;
 use ignite_core::traits::Result;
 use ignite_git::worktree;
+use ignite_store::local::trees as store;
 
 use super::Trees;
 
@@ -25,15 +26,19 @@ impl Trees {
         worktree::reset(path, branch, at, &self.inner.config.keep.get())
     }
 
-    /// Detaches every other tree under the trees' directory that has `branch` checked out, so
-    /// that the tree at `path` can check it out. Worktrees outside that directory, such as the
-    /// main checkout, are left alone, and git then refuses the checkout as before.
+    /// Detaches recorded trees that have `branch` checked out. Unmanaged worktrees, including
+    /// the main checkout, are left alone, and git refuses the checkout if one holds the branch.
     fn free_branch(&self, path: &Path, branch: &str) -> Result<()> {
         let config = &self.inner.config;
+        let recorded = store::all(&self.lock().db).map_err(|e| super::store_error(&e))?;
         for other in worktree::list(&config.repo)? {
             let holds = other.branch.as_deref() == Some(branch)
                 && other.path != path
-                && other.path.starts_with(&config.dir);
+                && recorded.iter().any(|row| {
+                    let recorded = Path::new(&row.path);
+                    recorded == other.path
+                        || ignite_os::paths::canonicalize(recorded).is_ok_and(|p| p == other.path)
+                });
             if let (true, Some(head)) = (holds, &other.head) {
                 worktree::detach(&other.path, head)?;
                 eprintln!(

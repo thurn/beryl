@@ -229,3 +229,78 @@ fn free_unheld_leases_frees_only_holderless_leased_ticket_trees() {
     assert_eq!(f.trees.row(&id("tree-02")).unwrap().leased_at, None);
     assert_eq!(f.state(held.tree.as_str()), "leased");
 }
+
+#[test]
+fn a_lease_recovers_a_recorded_branch_from_an_earlier_fleet_root() {
+    let f = Fixture::new(2, 1);
+    let set_root = |name: &str| {
+        let notice = ignite_core::fleet::FleetNotice {
+            trees: ignite_core::fleet::TreeSettings {
+                trees_root: Some(f.scratch.0.join(name).display().to_string()),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        crate::fleet_notice::write(&f.trees.lock().db, &notice).unwrap();
+    };
+    set_root("old-fleet");
+    f.trees.retire_surplus().unwrap();
+    let first = f.lease("T.1", false);
+    write(&first.path, "a.txt", "staged\n");
+    git(&first.path, &["add", "a.txt"]);
+    write(&first.path, "a.txt", "unstaged\n");
+    write(&first.path, "new.txt", "untracked\n");
+    let status = git(&first.path, &["status", "--porcelain"]);
+    let index = git(&first.path, &["show", ":a.txt"]);
+    store::release(
+        &f.trees.lock().db,
+        first.tree.as_str(),
+        None,
+        &f.trees.now(),
+    )
+    .unwrap();
+    set_root("new-fleet");
+
+    let second = f.lease("T.1", false);
+
+    assert_ne!(second.path, first.path);
+    assert_eq!(
+        git(&second.path, &["branch", "--show-current"]).trim(),
+        "work/T.1"
+    );
+    assert_eq!(
+        git(&first.path, &["rev-parse", "--abbrev-ref", "HEAD"]).trim(),
+        "HEAD"
+    );
+    assert_eq!(
+        git(&first.path, &["rev-parse", "HEAD"]).trim(),
+        f.tip().as_str()
+    );
+    assert_eq!(git(&first.path, &["status", "--porcelain"]), status);
+    assert_eq!(git(&first.path, &["show", ":a.txt"]), index);
+    assert_eq!(
+        fs::read_to_string(first.path.join("a.txt")).unwrap(),
+        "unstaged\n"
+    );
+    assert_eq!(
+        fs::read_to_string(first.path.join("new.txt")).unwrap(),
+        "untracked\n"
+    );
+}
+
+#[test]
+fn a_lease_does_not_detach_an_unmanaged_worktree() {
+    let f = Fixture::new(1, 1);
+    // Even a worktree under the fallback root is unmanaged without a tree-store row.
+    let unmanaged = f.trees.config().dir.join("unmanaged");
+    worktree::add(&f.repo, &unmanaged, "work/T.1", &f.tip()).unwrap();
+    write(&unmanaged, "a.txt", "local work\n");
+    let status = git(&unmanaged, &["status", "--porcelain"]);
+
+    assert!(f.trees.lease(f.request("T.1", false)).is_err());
+    assert_eq!(
+        git(&unmanaged, &["branch", "--show-current"]).trim(),
+        "work/T.1"
+    );
+    assert_eq!(git(&unmanaged, &["status", "--porcelain"]), status);
+}
