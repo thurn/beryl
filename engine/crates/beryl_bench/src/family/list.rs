@@ -551,4 +551,46 @@ pub const FAMILIES: &[Family] = &[
             (3, names::SWAMP, names::PLAINS),
         ],
     },
+    // Sagas, Classes and Impending: Fable of the Mirror-Breaker, Stormchaser's Talent and
+    // Overlord of the Balemurk. Mountains and Swamps stand in for Plains and Islands so the
+    // red and black cards can be cast.
+    Family {
+        name: "sagas-and-classes",
+        board_groups: &[],
+        swaps: &[
+            (1, names::FABLE_OF_THE_MIRROR_BREAKER, names::REPRIEVE),
+            (
+                1,
+                names::FABLE_OF_THE_MIRROR_BREAKER,
+                names::CURRENCY_CONVERTER,
+            ),
+            (1, names::STORMCHASERS_TALENT, names::OUST),
+            (
+                1,
+                names::STORMCHASERS_TALENT,
+                names::STAFF_OF_THE_STORYTELLER,
+            ),
+            (1, names::OVERLORD_OF_THE_BALEMURK, names::PORTABLE_HOLE),
+            (
+                1,
+                names::OVERLORD_OF_THE_BALEMURK,
+                names::THIRST_FOR_DISCOVERY,
+            ),
+            (2, names::MOUNTAIN, names::PLAINS),
+            (2, names::SWAMP, names::ISLAND),
+        ],
+    },
+    // Equipment and Vehicles: Lightning Greaves, Skullclamp and Smuggler's Copter.
+    Family {
+        name: "equipment-and-vehicles",
+        board_groups: &[],
+        swaps: &[
+            (1, names::LIGHTNING_GREAVES, names::REPRIEVE),
+            (1, names::LIGHTNING_GREAVES, names::CURRENCY_CONVERTER),
+            (1, names::SKULLCLAMP, names::OUST),
+            (1, names::SKULLCLAMP, names::STAFF_OF_THE_STORYTELLER),
+            (1, names::SMUGGLERS_COPTER, names::PORTABLE_HOLE),
+            (1, names::SMUGGLERS_COPTER, names::THIRST_FOR_DISCOVERY),
+        ],
+    },
 ];

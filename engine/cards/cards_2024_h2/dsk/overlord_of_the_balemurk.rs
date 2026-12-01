@@ -123,5 +123,30 @@ pub mod scenarios {
                 ME.creature(OVERLORD, true),
                 advance_to(10, TurnStep::Upkeep),
             ]),
+        Scenario::new(
+            "Impending Balemurk becomes a creature after Vampire Hexmage removes its counters",
+        )
+        .interaction(&[Card::VampireHexmage])
+        .hand(P0, &[OVERLORD])
+        .battlefield(P0, &[Card::Swamp, Card::Swamp, Card::VampireHexmage])
+        .library(P0, &[Card::Island; 6])
+        .library(P1, &[Card::Island; 6])
+        .actions(&[
+            Action::Cast {
+                player: P0,
+                card: OVERLORD,
+                face: FaceIx::FRONT,
+                costs: Castings::only(0),
+            },
+            Resolve,
+            Resolve,
+            ME.creature(OVERLORD, false),
+            ME.counters(OVERLORD, CounterKind::Time, 5),
+            ME.activates(Card::VampireHexmage, 0),
+            ME.targets(OVERLORD),
+            Resolve,
+            ME.counters(OVERLORD, CounterKind::Time, 0),
+            ME.creature(OVERLORD, true),
+        ]),
     ];
 }

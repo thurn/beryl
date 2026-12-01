@@ -1168,7 +1168,10 @@ lightning-bolt/lethal-damage-destroys-only-the-targeted-creature
 lightning-greaves/moves-between-creatures-before-its-host-dies
 lightning-greaves/moves-between-creatures-before-its-host-dies-0
 lightning-greaves/moves-between-creatures-before-its-host-dies-bounced-0
-lightning-greaves/moves-between-creatures-before-its-host-dies-pass
+lightning-greaves/prevents-oust-and-another-equipment-from-targeting-the-equipped-creature
+lightning-greaves/prevents-oust-and-another-equipment-from-targeting-the-equipped-creature-bounced-0
+lightning-greaves/prevents-oust-and-another-equipment-from-targeting-the-equipped-creature-next-turn
+lightning-greaves/prevents-oust-and-another-equipment-from-targeting-the-equipped-creature-pass
 lilianas-shade/ability-1
 lilianas-shade/playing-a-land-with-the-shade-in-play-starts-no-search
 lilianas-shade/playing-a-land-with-the-shade-in-play-starts-no-search-pass

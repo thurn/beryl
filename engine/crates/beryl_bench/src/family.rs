@@ -134,13 +134,14 @@ pub fn stand_in(def: &'static CardDef) -> &'static CardDef {
         .iter()
         .map(|face| {
             let kept = |a: &&Ability| {
-                !matches!(
-                    a.kind(),
-                    AbilityKind::Static
-                        | AbilityKind::Replacement
-                        | AbilityKind::Triggered
-                        | AbilityKind::ManaChange
-                )
+                a.trigger().is_some_and(|t| t.delayed)
+                    || !matches!(
+                        a.kind(),
+                        AbilityKind::Static
+                            | AbilityKind::Replacement
+                            | AbilityKind::Triggered
+                            | AbilityKind::ManaChange
+                    )
             };
             // A casting option (overload, mutate) names the face's ability it adds by index,
             // and dropping abilities moves that index: count the kept ones before it.
@@ -356,7 +357,7 @@ pub fn control<L: Layout>(
     if s.effects().iter().any(|e| {
         family.stand_in_of(e.source).is_some()
             && matches!(e.payload, Payload::Copy(_))
-            && matches!(e.affected, Affects::Object { slot, .. } if s.pile(slot).next().is_some())
+            && matches!(e.affected, Affects::Object { slot, .. } if s.pile(slot).next().is_some() || s.object(slot).is_token())
     }) {
         return None;
     }
@@ -393,6 +394,16 @@ pub fn control<L: Layout>(
     rederive(&mut c, t).ok()?;
     c.board().forget_unread_trackers(tc);
     rederive(&mut c, tc).ok()?;
+    // A permanent (such as a crewed Vehicle) that was attacking or blocking in `s` and is no
+    // longer a creature in `c` will be removed from combat on the control's next step.
+    if s.permanents_with_derived().any(|(slot, _)| {
+        (s.object(slot).is_attacking() || s.object(slot).is_blocking())
+            && !c
+                .types(tc, slot)
+                .intersects(beryl_engine::card::Types::CREATURE)
+    }) {
+        return None;
+    }
     Some(c)
 }
 
@@ -538,6 +549,15 @@ fn match_control_choice<L: Layout>(
     // A spell already being cast may have been offered using a mana change that the
     // control removed. Its later target or mode decision cannot safely finish that cast.
     if s.has_mana_changes() && matches!(s.pending(), beryl_engine::state::Pending::Casting(_)) {
+        return None;
+    }
+    // An in-progress cast or activation targeting a permanent whose types changed in the
+    // control (such as a crewed Vehicle) may have no legal targets left in the control.
+    if matches!(s.pending(), beryl_engine::state::Pending::Casting(_))
+        && d.kind == DecisionKind::Target
+        && s.permanents_with_derived()
+            .any(|(slot, _)| (s.types(&w.table, slot).0 & !sc.types(&w.control_table, slot).0) != 0)
+    {
         return None;
     }
     let tc = &w.control_table;

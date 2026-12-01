@@ -177,5 +177,36 @@ pub mod scenarios {
                 Resolve,
                 ME.controls(Prop::Vanilla, 1),
             ]),
+        Scenario::new("Fable chapter III with Containment Priest exiles Reflection of Kiki-Jiki")
+            .interaction(&[Card::ContainmentPriest])
+            .permanents(P0, &[Permanent::new(FABLE).counters(CounterKind::Lore, 2)])
+            .battlefield(P1, &[Card::ContainmentPriest])
+            .at(3, P0, TurnStep::Draw)
+            .actions(&[
+                advance_to(3, TurnStep::PrecombatMain),
+                Resolve,
+                ME.has(Zone::Exile, FABLE, 1),
+                ME.controls(REFLECTION, 0),
+            ]),
+        Scenario::new("Reflection copying a creature with Doubling Season sacrifices both copies")
+            .interaction(&[Card::DoublingSeason])
+            .at(1, P0, TurnStep::PostcombatMain)
+            .permanents(
+                P0,
+                &[
+                    Permanent::new(FABLE).transformed(),
+                    Permanent::new(Card::DoublingSeason),
+                    Permanent::new(Prop::Vanilla),
+                    Permanent::new(Card::Island),
+                ],
+            )
+            .actions(&[
+                ME.activates(REFLECTION, 0),
+                Resolve,
+                ME.controls(Prop::Vanilla, 3),
+                advance_to(1, TurnStep::End),
+                Resolve,
+                ME.controls(Prop::Vanilla, 1),
+            ]),
     ];
 }

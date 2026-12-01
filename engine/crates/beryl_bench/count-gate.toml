@@ -138,6 +138,12 @@ ratio = 1.25
 [family.amass]
 ratio = 1.25
 
+[family.sagas-and-classes]
+ratio = 1.35
+
+[family.equipment-and-vehicles]
+ratio = 1.25
+
 # Cygnus. The rollout bar was measured twice on the recorded revision in WSL.
 [profile.m-1d943bdd]
 revision = "fdeca921562c632c35fba72703aafeb8baf8084e"
@@ -191,6 +197,8 @@ library-moves = 1.25
 surveil = 1.25
 player-states = 1.25
 amass = 1.25
+sagas-and-classes = 1.35
+equipment-and-vehicles = 1.25
 
 # Jarvis. Two runs at this revision measured 343,230,758 instructions.
 [profile.m-cf83bfb6]
@@ -245,6 +253,8 @@ library-moves = 1.25
 surveil = 1.25
 player-states = 1.25
 amass = 1.25
+sagas-and-classes = 1.35
+equipment-and-vehicles = 1.25
 
 [family.evoke]
 ratio = 1.25

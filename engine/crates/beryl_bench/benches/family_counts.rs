@@ -65,6 +65,8 @@ fn measure(w: &FamilyWorkload, side: TransitionSide) -> u64 {
 #[bench::modes(FamilyWorkload::new("modes"))]
 #[bench::player_states(FamilyWorkload::new("player-states"))]
 #[bench::amass(FamilyWorkload::new("amass"))]
+#[bench::sagas_and_classes(FamilyWorkload::new("sagas-and-classes"))]
+#[bench::equipment_and_vehicles(FamilyWorkload::new("equipment-and-vehicles"))]
 fn present(w: FamilyWorkload) -> u64 {
     black_box(measure(&w, TransitionSide::Present))
 }
@@ -105,6 +107,8 @@ fn present(w: FamilyWorkload) -> u64 {
 #[bench::modes(FamilyWorkload::new("modes"))]
 #[bench::player_states(FamilyWorkload::new("player-states"))]
 #[bench::amass(FamilyWorkload::new("amass"))]
+#[bench::sagas_and_classes(FamilyWorkload::new("sagas-and-classes"))]
+#[bench::equipment_and_vehicles(FamilyWorkload::new("equipment-and-vehicles"))]
 fn control(w: FamilyWorkload) -> u64 {
     black_box(measure(&w, TransitionSide::Control))
 }

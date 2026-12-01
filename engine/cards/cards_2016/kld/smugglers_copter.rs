@@ -95,5 +95,28 @@ pub mod scenarios {
                 Resolve,
                 ME.has(Zone::Graveyard, Card::SmugglersCopter, 1),
             ]),
+        Scenario::new("Smuggler's Copter crewed by a creature that entered this turn")
+            .interaction(&[Card::SoulWarden])
+            .battlefield(P0, &[Card::SmugglersCopter, Card::Plains])
+            .hand(P0, &[Card::SoulWarden])
+            .actions(&[
+                ME.casts(Card::SoulWarden),
+                Resolve,
+                ME.activates(Card::SmugglersCopter, 2),
+                Resolve,
+                ME.creature(Card::SmugglersCopter, true),
+            ]),
+        Scenario::new("Smuggler's Copter under Humility")
+            .interaction(&[Card::Humility])
+            .battlefield(
+                P0,
+                &[Card::SmugglersCopter, Card::Humility, Prop::GreenCreature],
+            )
+            .actions(&[
+                ME.activates(Card::SmugglersCopter, 2),
+                Resolve,
+                ME.creature(Card::SmugglersCopter, true),
+                ME.pt(Card::SmugglersCopter, 1, 1),
+            ]),
     ];
 }

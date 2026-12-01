@@ -661,5 +661,37 @@ pub mod decks {
                 names::HUMILITY,
             ],
         ),
+        (
+            "sagas-and-classes",
+            &[
+                names::FABLE_OF_THE_MIRROR_BREAKER,
+                names::STORMCHASERS_TALENT,
+                names::OVERLORD_OF_THE_BALEMURK,
+                names::CONTAINMENT_PRIEST,
+                names::DOUBLING_SEASON,
+                names::VAMPIRE_HEXMAGE,
+                names::MONASTERY_MENTOR,
+                names::CONTROL_MAGIC,
+                names::OPALESCENCE,
+                names::COUNTERSPELL,
+                names::OUST,
+            ],
+        ),
+        (
+            "equipment-and-vehicles",
+            &[
+                names::LIGHTNING_GREAVES,
+                names::SKULLCLAMP,
+                names::SMUGGLERS_COPTER,
+                names::OUST,
+                names::YOUNG_PYROMANCER,
+                names::BLOOD_ARTIST,
+                names::HUMILITY,
+                names::SOUL_WARDEN,
+                names::FLICKERWISP,
+                names::ENCHANTED_EVENING,
+                names::WEAR_TEAR,
+            ],
+        ),
     ];
 }

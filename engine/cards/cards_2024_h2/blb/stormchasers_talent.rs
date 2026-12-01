@@ -84,5 +84,47 @@ pub mod scenarios {
                 ME.activates(CLASS, 3),
                 Resolve,
             ]),
+        Scenario::new(
+            "Level 3 Stormchaser's Talent with Monastery Mentor makes an Otter and a Monk",
+        )
+        .interaction(&[Card::MonasteryMentor])
+        .battlefield(
+            P0,
+            &[
+                CLASS,
+                Card::MonasteryMentor,
+                Card::Island,
+                Card::Island,
+                Card::Island,
+                Card::Island,
+                Card::Island,
+                Card::Island,
+                Card::Island,
+                Card::Island,
+                Card::Island,
+                Card::Island,
+                Card::Island,
+                Card::Island,
+                Card::Island,
+            ],
+        )
+        .hand(P0, &[Prop::UntargetedSpell])
+        .library(P0, &[Card::Island; 10])
+        .library(P1, &[Card::Island; 10])
+        .actions(&[
+            ME.activates(CLASS, 1),
+            Resolve,
+            ME.activates(CLASS, 3),
+            Resolve,
+            ME.casts(Prop::UntargetedSpell),
+            ME.chooses(DecisionKind::TriggerOrder, CLASS),
+            ME.chooses(DecisionKind::TriggerOrder, Card::MonasteryMentor),
+            Resolve,
+            Resolve,
+            Resolve,
+            Resolve,
+            ME.controls("Otter Token", 1),
+            ME.controls("Monk Token", 1),
+        ]),
     ];
 }

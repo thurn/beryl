@@ -47,5 +47,36 @@ pub mod scenarios {
                     ME.has(Zone::Graveyard, Prop::GreenCreature, 1),
                     ME.controls(Card::LightningGreaves, 1),
                 ]),
+            Scenario::new("Lightning Greaves prevents Oust and another Equipment from targeting the equipped creature")
+                .interaction(&[Card::Skullclamp])
+                .at(1, P0, TurnStep::PostcombatMain)
+                .battlefield(
+                    P0,
+                    &[
+                        Card::LightningGreaves,
+                        Card::Skullclamp,
+                        Prop::Vanilla,
+                        Prop::GreenCreature,
+                        Prop::Flier,
+                        Card::Island,
+                    ],
+                )
+                .battlefield(P1, &[Card::Plains])
+                .hand(P1, &[Card::Oust])
+                .actions(&[
+                    ME.activates(Card::LightningGreaves, 1),
+                    ME.targets(Prop::Vanilla),
+                    Resolve,
+                    ME.activates(Card::Skullclamp, 2),
+                    ME.deciding(DecisionKind::Target, 2),
+                    ME.targets(Prop::GreenCreature),
+                    Resolve,
+                    advance_to(2, TurnStep::PrecombatMain),
+                    THEM.casts(Card::Oust),
+                    THEM.deciding(DecisionKind::Target, 2),
+                    THEM.targets(Prop::GreenCreature),
+                    Resolve,
+                    ME.life(23),
+                ]),
         ];
 }

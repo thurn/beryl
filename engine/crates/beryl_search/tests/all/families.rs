@@ -522,3 +522,15 @@ fn player_states() {
 fn amass() {
     family("amass");
 }
+
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
+fn sagas_and_classes() {
+    family("sagas-and-classes");
+}
+
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
+fn equipment_and_vehicles() {
+    family("equipment-and-vehicles");
+}

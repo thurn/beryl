@@ -1276,6 +1276,83 @@
       ]
     }
   ],
+  "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki": [
+    {
+      "published_at": "2022-02-18",
+      "hash": "a39f31dbbe8b",
+      "scenario": [
+        "Reflection creates a hasty copy and sacrifices it"
+      ]
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "11baa30134bf",
+      "scenario": [
+        "The Saga creates an attacking Goblin and transforms"
+      ]
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "bdb8dee5e9f0",
+      "covered": "Face::uses_front_mana_value"
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "8bb4baa73a30",
+      "covered": "Effect::CreateCopies"
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "699c6fe90ecb",
+      "covered": "Effect::ReturnTransformed"
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "2ea8937816e3",
+      "covered": "CopyChange::AddKeywords"
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "9443e96e0b62",
+      "covered": "Effect::CreateCopies"
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "e9de7c0b6f24",
+      "scenario": [
+        "Reflection copying a creature with Doubling Season sacrifices both copies"
+      ]
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "fdbf9213c769",
+      "covered": "Effect::CreateCopies"
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "dfa265963c86",
+      "covered": "Face::defined_colors"
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "ba9a87e449d5",
+      "scenario": [
+        "The Saga creates an attacking Goblin and transforms"
+      ]
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "d63aeb13d432",
+      "covered": "Effect::CreateCopies"
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "469b1f56ef80",
+      "scenario": [
+        "The Saga creates an attacking Goblin and transforms"
+      ]
+    }
+  ],
   "Fencing Ace": [],
   "Final Fortune": [
     {
@@ -2189,6 +2266,21 @@
     }
   ],
   "Lightning Bolt": [],
+  "Lightning Greaves": [
+    {
+      "published_at": "2020-08-07",
+      "hash": "08fee24e2216",
+      "scenario": [
+        "Lightning Greaves prevents Oust and another Equipment from targeting the equipped creature",
+        "Lightning Greaves moves between creatures before its host dies"
+      ]
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "a56de5325453",
+      "covered": "Keywords::HASTE"
+    }
+  ],
   "Lion's Eye Diamond": [
     {
       "published_at": "2004-10-04",
@@ -3098,6 +3190,39 @@
       "covered": "Effect::Amass"
     }
   ],
+  "Overlord of the Balemurk": [
+    {
+      "published_at": "2024-09-20",
+      "hash": "59da488b8d8b",
+      "scenario": [
+        "Balemurk cast for impending loses its time counters"
+      ]
+    },
+    {
+      "published_at": "2024-09-20",
+      "hash": "676503eafff1",
+      "covered": "Ability::impending"
+    },
+    {
+      "published_at": "2024-09-20",
+      "hash": "5155fe6b9f1f",
+      "scenario": [
+        "Balemurk cast for impending loses its time counters"
+      ]
+    },
+    {
+      "published_at": "2024-09-20",
+      "hash": "080d0b11cc8b",
+      "scenario": [
+        "Balemurk returns a creature when it attacks"
+      ]
+    },
+    {
+      "published_at": "2024-09-20",
+      "hash": "0917fd39f7c6",
+      "covered": "Ability::impending"
+    }
+  ],
   "Painter's Servant": [
     {
       "published_at": "2026-09-01",
@@ -3811,6 +3936,79 @@
     }
   ],
   "Silent Arbiter": [],
+  "Smuggler's Copter": [
+    {
+      "published_at": "2017-09-29",
+      "hash": "41fcf4ca1cf6",
+      "covered": "Ability::crew"
+    },
+    {
+      "published_at": "2017-09-29",
+      "hash": "a57f53b1987c",
+      "covered": "Ability::crew"
+    },
+    {
+      "published_at": "2017-09-29",
+      "hash": "1df7b8ee373f",
+      "scenario": [
+        "Smuggler's Copter under Humility"
+      ]
+    },
+    {
+      "published_at": "2017-09-29",
+      "hash": "7bc5e02ba4af",
+      "covered": "Ability::crew"
+    },
+    {
+      "published_at": "2017-09-29",
+      "hash": "a95687d0c0fc",
+      "scenario": [
+        "Smuggler's Copter crews and loots when it attacks"
+      ]
+    },
+    {
+      "published_at": "2017-09-29",
+      "hash": "76a8c6cbe122",
+      "covered": "CostPart::crew"
+    },
+    {
+      "published_at": "2017-09-29",
+      "hash": "468edce2bff9",
+      "covered": "Ability::crew"
+    },
+    {
+      "published_at": "2017-09-29",
+      "hash": "a659fdeeaf42",
+      "covered": "Ability::crew"
+    },
+    {
+      "published_at": "2017-09-29",
+      "hash": "1903a218a382",
+      "scenario": [
+        "Smuggler's Copter crews and loots when it attacks",
+        "Smuggler's Copter crews and loots when it blocks"
+      ]
+    },
+    {
+      "published_at": "2017-09-29",
+      "hash": "ddc8a37d6f5b",
+      "covered": "CostPart::crew"
+    },
+    {
+      "published_at": "2017-09-29",
+      "hash": "37aeedaf40bb",
+      "scenario": [
+        "Smuggler's Copter crewed by a creature that entered this turn"
+      ]
+    },
+    {
+      "published_at": "2017-09-29",
+      "hash": "8fef17747e66",
+      "scenario": [
+        "Smuggler's Copter crews and loots when it blocks"
+      ]
+    }
+  ],
   "Solitude": [
     {
       "published_at": "2021-06-18",
@@ -3922,6 +4120,51 @@
       "published_at": "2024-01-12",
       "hash": "9f4d824c4378",
       "covered": "Keywords::CONVOKE"
+    }
+  ],
+  "Stormchaser's Talent": [
+    {
+      "published_at": "2024-07-26",
+      "hash": "9bfdb875c262",
+      "scenario": [
+        "Stormchaser's Talent gains levels two and three"
+      ]
+    },
+    {
+      "published_at": "2024-07-26",
+      "hash": "bb1b4ad18366",
+      "scenario": [
+        "Level 3 Stormchaser's Talent with Monastery Mentor makes an Otter and a Monk"
+      ]
+    },
+    {
+      "published_at": "2024-07-26",
+      "hash": "e57398f06095",
+      "covered": "Ability::at_class_level"
+    },
+    {
+      "published_at": "2024-07-26",
+      "hash": "6591d568f729",
+      "scenario": [
+        "Stormchaser's Talent gains levels two and three"
+      ]
+    },
+    {
+      "published_at": "2024-07-26",
+      "hash": "40a53cb8dce7",
+      "covered": "Ability::at_class_level"
+    },
+    {
+      "published_at": "2024-07-26",
+      "hash": "8b3d9f28f6d0",
+      "covered": "Ability::at_class_level"
+    },
+    {
+      "published_at": "2024-07-26",
+      "hash": "e5f8fda13ff9",
+      "scenario": [
+        "Stormchaser's Talent gains levels two and three"
+      ]
     }
   ],
   "Student of Warfare": [

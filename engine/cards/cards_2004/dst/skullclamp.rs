@@ -77,5 +77,38 @@ pub mod scenarios {
                 ME.has(Zone::Exile, Prop::GreenCreature, 1),
                 ME.has_cards(Zone::Hand, 0),
             ]),
+        Scenario::new("Skullclamp on Young Pyromancer's token with Blood Artist triggers both")
+            .interaction(&[Card::YoungPyromancer, Card::BloodArtist])
+            .battlefield(
+                P0,
+                &[
+                    Card::Skullclamp,
+                    Card::YoungPyromancer,
+                    Card::BloodArtist,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                ],
+            )
+            .hand(P0, &[Prop::UntargetedSpell])
+            .library(P0, &[Card::Island; 10])
+            .library(P1, &[Card::Island; 10])
+            .actions(&[
+                ME.casts(Prop::UntargetedSpell),
+                Resolve,
+                Resolve,
+                ME.controls("Elemental Token", 1),
+                ME.activates(Card::Skullclamp, 2),
+                ME.targets("Elemental Token"),
+                Resolve,
+                ME.chooses(DecisionKind::TriggerOrder, Card::Skullclamp),
+                ME.targets_player(THEM),
+                Resolve,
+                Resolve,
+                ME.has_cards(Zone::Hand, 9),
+                THEM.life(19),
+                ME.life(21),
+            ]),
     ];
 }
