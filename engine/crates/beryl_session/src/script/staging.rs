@@ -241,7 +241,7 @@ pub(super) fn order(events: &[GameEvent], told: &[Told]) -> Vec<usize> {
 /// card sent to the graveyard appears there when the choice closes (`iRr-GeSF0lI 21:23.9`).
 /// An opponent's lifted card instead travels from where it was held.
 pub(super) fn looked(view: &PlayerView) -> Vec<ObjectId> {
-    let top = |player: Side, count: u8| {
+    let top = |player: Side, count: u16| {
         // In a shared-deck game both players' own libraries are empty: the one library is
         // `view.shared`'s.
         let library = match (&view.shared, player) {

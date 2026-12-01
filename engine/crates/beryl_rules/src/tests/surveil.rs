@@ -230,3 +230,189 @@ fn surveil_one_asks_once_and_an_empty_library_needs_no_answer() {
         Event::Surveil { player: who, top: 0, graveyard: 0 } if who == player
     )));
 }
+
+#[test]
+fn surveil_with_dynamic_amount_256_on_two_card_library_completes_and_draws() {
+    use beryl_card::definition::Shape;
+    use beryl_card::effect::build::{draw, sequence};
+    use beryl_card::{Amount, CardDef, Effect, Face, Filter, Objects, Types};
+
+    static ARTIFACT_DEF: CardDef = CardDef {
+        name: "Test Artifact Token",
+        shape: Shape::Single,
+        faces: &[Face {
+            types: Types::ARTIFACT,
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    static OTHER_LAND: CardDef = CardDef {
+        name: "Test Surveil Island",
+        shape: Shape::Single,
+        faces: &[Face {
+            types: Types::LAND,
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    static ARTIFACTS_YOU_CONTROL: Objects = Objects::All {
+        zone: beryl_card::Zone::Battlefield,
+        filter: Filter::Types(Types::ARTIFACT),
+    };
+    static DYNAMIC_SURVEIL_THEN_DRAW: Effect = sequence(&[
+        Effect::Surveil {
+            player: you(),
+            count: Amount::Count(&ARTIFACTS_YOU_CONTROL),
+        },
+        draw(you(), 1),
+    ]);
+    static ABILITY: Ability = Ability::activated(Cost::NONE).effect(&DYNAMIC_SURVEIL_THEN_DRAW);
+    static CARDS: crate::CardTable =
+        crate::CardTable::new(&[&super::LAND, &OTHER_LAND, &ARTIFACT_DEF]);
+
+    let p0_deck: &crate::Decklist = &[(1, super::LAND.name), (1, OTHER_LAND.name)];
+    let p1_deck: &crate::Decklist = &[(1, ARTIFACT_DEF.name)];
+    let table = crate::GameTable::new(
+        beryl_kernel::format::Format::CONSTRUCTED,
+        &CARDS,
+        [p0_deck, p1_deck],
+    )
+    .unwrap();
+    let mut state = crate::State::<crate::Large>::deal(&table, 1, crate::Profile::EXACT).unwrap();
+    let player = crate::ids::Seat::P0;
+    let mut scratch = crate::Scratch::<crate::Large>::recording();
+
+    // Put 256 artifacts on the battlefield while keeping only the two lands in the library.
+    let artifact_slot = state.library(crate::ids::Seat::P1)[0];
+    let artifact_card = state.copiable(artifact_slot).record(&table).0;
+    let mut source = None;
+    for _ in 0..256 {
+        let slot = state
+            .board()
+            .place_token(player, artifact_card, beryl_card::FaceIx::FRONT, &[])
+            .unwrap();
+        let obj = state.object_ref(slot);
+        source.get_or_insert(obj);
+    }
+    crate::continuous::layers::refresh(&mut state, &table, &mut scratch.events).unwrap();
+    let source = source.expect("at least one artifact on battlefield");
+    assert_eq!(state.library(player).len(), 2);
+    let top = *state.library(player).last().unwrap();
+    let second = state.library(player)[0];
+    scratch.events.drain();
+
+    let mut seen = Vec::new();
+    super::effects::resolve_large(&table, &mut state, &mut scratch, source, &ABILITY, |d| {
+        seen.push(d.prompt);
+        let want = if seen.len() == 1 {
+            Opt::Object(top)
+        } else {
+            Opt::Done
+        };
+        (0..d.len())
+            .map(|i| Choice(u16::try_from(i).unwrap()))
+            .find(|&c| d.candidates.option(c) == Some(want))
+    });
+
+    assert_eq!(seen.len(), 2);
+    assert_eq!(seen[0].purpose, Purpose::Surveil);
+    assert_eq!(seen[0].count, 2);
+    assert_eq!(seen[0].most, 2);
+    assert_eq!(state.graveyard(player), &[top]);
+    assert!(state.library(player).is_empty());
+    assert!(
+        state
+            .zone(crate::state::ZoneKey::Of(player, Zone::Hand))
+            .contains(second)
+    );
+    assert!(scratch.events.drain().any(|event| matches!(
+        event,
+        Event::Surveil { player: who, top: 1, graveyard: 1 } if who == player
+    )));
+}
+
+#[test]
+fn surveil_256_across_full_256_card_library_reports_exact_counts_without_stalling() {
+    use beryl_card::effect::build::sequence;
+    use beryl_card::{Amount, Effect};
+
+    static HALF: Amount = Amount::Fixed(128);
+    static SURVEIL_256_THEN_LIFE: Effect = sequence(&[
+        Effect::Surveil {
+            player: you(),
+            count: Amount::Times(2, &HALF),
+        },
+        Effect::GainLife {
+            player: you(),
+            amount: Amount::ThatMany,
+        },
+    ]);
+    static ABILITY: Ability = Ability::activated(Cost::NONE).effect(&SURVEIL_256_THEN_LIFE);
+    static CARDS: crate::CardTable = crate::CardTable::new(&[&super::LAND]);
+
+    let deck: &crate::Decklist = &[(200, super::LAND.name), (56, super::LAND.name)];
+    let table = crate::GameTable::new(
+        beryl_kernel::format::Format::CONSTRUCTED,
+        &CARDS,
+        [deck, deck],
+    )
+    .unwrap();
+    let player = crate::ids::Seat::P0;
+    let setup = || {
+        let mut state =
+            crate::State::<crate::Large>::deal(&table, 1, crate::Profile::EXACT).unwrap();
+        let mut scratch = crate::Scratch::<crate::Large>::recording();
+        let land_card = state.copiable(state.library(player)[0]).record(&table).0;
+        let source_slot = state
+            .board()
+            .place_token(player, land_card, beryl_card::FaceIx::FRONT, &[])
+            .unwrap();
+        let source = state.object_ref(source_slot);
+        assert_eq!(state.library(player).len(), 256);
+        scratch.events.drain();
+        (state, scratch, source)
+    };
+
+    // Path 1: put all 256 cards into the graveyard and gain life equal to that many.
+    {
+        let (mut state, mut scratch, source) = setup();
+        let mut first_prompt = None;
+        let mut picks = 0usize;
+        super::effects::resolve_large(&table, &mut state, &mut scratch, source, &ABILITY, |d| {
+            first_prompt.get_or_insert(d.prompt);
+            picks += 1;
+            (0..d.len())
+                .map(|i| Choice(u16::try_from(i).unwrap()))
+                .find(|&c| matches!(d.candidates.option(c), Some(Opt::Object(_))))
+        });
+        let first = first_prompt.expect("surveil asked");
+        assert_eq!(first.count, 256);
+        assert_eq!(first.most, 256);
+        assert_eq!(picks, 256);
+        assert!(state.library(player).is_empty());
+        assert_eq!(state.graveyard(player).len(), 256);
+        assert_eq!(state.player(player).life(), 20 + 256);
+        assert!(scratch.events.drain().any(|event| matches!(
+            event,
+            Event::Surveil { player: who, top: 0, graveyard: 256 } if who == player
+        )));
+    }
+
+    // Path 2: keep all 256 cards on top of the library.
+    {
+        let (mut state, mut scratch, source) = setup();
+        super::effects::resolve_large(&table, &mut state, &mut scratch, source, &ABILITY, |d| {
+            (0..d.len())
+                .map(|i| Choice(u16::try_from(i).unwrap()))
+                .find(|&c| d.candidates.option(c) == Some(Opt::Done))
+                .or(Some(Choice(0)))
+        });
+        assert_eq!(state.library(player).len(), 256);
+        assert!(state.graveyard(player).is_empty());
+        assert_eq!(state.player(player).life(), 20);
+        assert!(scratch.events.drain().any(|event| matches!(
+            event,
+            Event::Surveil { player: who, top: 256, graveyard: 0 } if who == player
+        )));
+    }
+}

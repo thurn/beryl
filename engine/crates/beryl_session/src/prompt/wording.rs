@@ -230,7 +230,7 @@ const fn picks_named(named: Option<&'static str>, plain: &'static str) -> Wordin
 /// A browser's heading for choosing `most` cards: "Choose One" (`5UHzpVvUkfI 25:17.0`,
 /// `3sEoP_s4DQE 27:04.5`), "Choose Two" (`I3Te0m1bBFw 29:36.5`, `SN9QFe2kM4Y 27:05.0`),
 /// "Choose 3" (`9-iWvWANENU 34:25.7`, `XYkigNjhINU 29:38.0`), "Choose 5" (`T83EnnSBzLA 8:58.1`).
-const fn choose_count(most: u8) -> &'static str {
+const fn choose_count(most: u16) -> &'static str {
     match most {
         0 | 1 => "Choose One",
         2 => "Choose Two",

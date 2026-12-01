@@ -43,11 +43,11 @@ pub fn search_library<L: Layout>(
     player: Seat,
     owner: Seat,
     filter: Filter,
-    n: u8,
-    x: u8,
+    n: u32,
+    x: u32,
 ) -> Result<Bitboard<L::Slot>, Stop> {
-    let prompt = Prompt::new(Purpose::Search).most(n);
     let min = if filter == Filter::Any { n } else { 0 };
+    let prompt = Prompt::new(Purpose::Search).most(u16::try_from(n).unwrap_or(u16::MAX));
     // The prompt names what the search finds, as the card says it.
     resolution.described_by(filter, |resolution| {
         if game.table.can(Capability::CastWhileSearching) && player == owner && n != 0 {
@@ -56,15 +56,17 @@ pub fn search_library<L: Layout>(
         let library = game.state.zone(ZoneKey::Of(owner, Zone::Library));
         zones::look_at(game, player, library);
         let words = resolution.words(game);
-        let found = filter.select_x(
-            game.state,
-            game.table,
-            library,
+        let found = filter.select_x(game.state, game.table, library, player, &words, x);
+        let limit = n.min(found.count());
+        choices::pick_up_to(
+            game,
+            resolution,
             player,
-            &words,
-            u32::from(x),
-        );
-        choices::pick_up_to(game, resolution, player, found, min, n, prompt)
+            found,
+            min.min(limit),
+            limit,
+            prompt,
+        )
     })
 }
 
@@ -86,23 +88,16 @@ fn search_with_casts<L: Layout>(
     resolution: &mut Resolution<'_, L>,
     player: Seat,
     filter: Filter,
-    min: u8,
-    n: u8,
+    min: u32,
+    n: u32,
     prompt: Prompt,
-    x: u8,
+    x: u32,
 ) -> Result<Bitboard<L::Slot>, Stop> {
     loop {
         let library = game.state.zone(ZoneKey::Of(player, Zone::Library));
         zones::look_at(game, player, library);
         let words = resolution.words(game);
-        let found = filter.select_x(
-            game.state,
-            game.table,
-            library,
-            player,
-            &words,
-            u32::from(x),
-        );
+        let found = filter.select_x(game.state, game.table, library, player, &words, x);
         let must_find = min > 0 && !found.is_empty();
         let pick =
             choices::search_pick(game, resolution, player, found, library, must_find, prompt)?;
@@ -155,11 +150,11 @@ pub(crate) fn instruction<L: Layout>(
     count: Amount,
     found: Found,
 ) -> Result<Outcome<L>, Stop> {
-    let count = run.scene().byte_amount(count)?;
+    let count = run.scene().count_amount(count)?;
     if count == 0 {
         return Ok(Outcome::NOTHING);
     }
-    let x = run.scene().byte_amount(Amount::X)?;
+    let x = run.scene().count_amount(Amount::X)?;
     let mut all = Bitboard::EMPTY;
     for player in run.in_turn_order(players) {
         let (game, resolution) = run.resolving();

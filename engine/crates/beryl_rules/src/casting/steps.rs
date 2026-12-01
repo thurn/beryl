@@ -625,7 +625,7 @@ pub(crate) fn decision<L: Layout>(
                 list.push(Opt::Number(n))?;
             }
             let count = Prompt::new(Purpose::Target)
-                .most(spec.count)
+                .most(u16::from(spec.count))
                 .part(Part::Count);
             options(DecisionKind::TargetCount, list, count)
         }
@@ -636,7 +636,7 @@ pub(crate) fn decision<L: Layout>(
         CastStep::Target { left } => ask(
             DecisionKind::Target,
             target_candidates(s, t, c)?,
-            Prompt::new(Purpose::Target).most(left),
+            Prompt::new(Purpose::Target).most(u16::from(left)),
         ),
         CastStep::DivideDamage {
             place,

@@ -382,3 +382,138 @@ fn typecycling_and_ordinary_cycling_have_keyword_identity_and_text() {
         assert!(render_ability(&Ability::typecycling(mana, search)).starts_with(keyword));
     }
 }
+
+#[test]
+fn search_with_dynamic_amount_256_on_two_card_library_completes_and_runs_next() {
+    use beryl_card::{Amount, Effect};
+
+    static HALF: Amount = Amount::Fixed(128);
+    static SEARCH_THEN_LIFE: Effect = sequence(&[
+        Effect::Search {
+            player: you(),
+            filter: Filter::Types(Types::LAND),
+            count: Amount::Times(2, &HALF),
+            found: Found::ToHand,
+        },
+        gain_life(you(), 1),
+    ]);
+    static ABILITY: Ability = Ability::activated(Cost::NONE).effect(&SEARCH_THEN_LIFE);
+
+    let deck: &Decklist = &[(1, LAND.name), (1, ISLAND.name), (1, DEVICE.name)];
+    let table = crate::GameTable::new(
+        beryl_kernel::format::Format::CONSTRUCTED,
+        &CARDS,
+        [deck, deck],
+    )
+    .unwrap();
+    let mut state = crate::State::<crate::Large>::deal(&table, 1, Profile::EXACT).unwrap();
+    let player = crate::ids::Seat::P0;
+    let mut scratch = Scratch::<crate::Large>::recording();
+
+    let source_slot = state
+        .library(player)
+        .iter()
+        .copied()
+        .find(|&slot| state.definition_name(&table, slot) == DEVICE.name)
+        .expect("device in library");
+    let source = state.object_ref(source_slot);
+    crate::zones::move_to_by(
+        &mut crate::game::Game::new(&mut state, &table, &mut scratch.events),
+        player,
+        source,
+        Zone::Battlefield,
+        Reason::Effect,
+    )
+    .unwrap();
+    assert_eq!(state.library(player).len(), 2);
+    let island = state
+        .library(player)
+        .iter()
+        .copied()
+        .find(|&slot| state.definition_name(&table, slot) == ISLAND.name)
+        .expect("island in library");
+
+    let mut seen = Vec::new();
+    super::effects::resolve_large(&table, &mut state, &mut scratch, source, &ABILITY, |d| {
+        seen.push(d.prompt);
+        let want = if seen.len() == 1 {
+            Opt::Object(island)
+        } else {
+            Opt::Done
+        };
+        (0..d.len())
+            .map(|i| crate::Choice(u16::try_from(i).unwrap()))
+            .find(|&c| d.candidates.option(c) == Some(want))
+    });
+
+    assert_eq!(seen.len(), 2);
+    assert_eq!(seen[0].purpose, Purpose::Search);
+    assert_eq!(seen[0].most, 256);
+    assert_eq!(
+        state.zone(ZoneKey::Of(player, Zone::Hand)).sole(),
+        Some(island)
+    );
+    assert_eq!(state.library(player).len(), 1);
+    assert_eq!(state.player(player).life(), 21);
+}
+
+#[test]
+fn search_256_across_full_256_card_library_finds_all_without_dropping_or_stalling() {
+    use beryl_card::{Amount, Effect};
+
+    static HALF: Amount = Amount::Fixed(128);
+    static SEARCH_ALL_THEN_LIFE: Effect = sequence(&[
+        Effect::Search {
+            player: you(),
+            filter: Filter::Types(Types::LAND),
+            count: Amount::Times(2, &HALF),
+            found: Found::IntoGraveyard,
+        },
+        Effect::GainLife {
+            player: you(),
+            amount: Amount::ThatMany,
+        },
+    ]);
+    static ABILITY: Ability = Ability::activated(Cost::NONE).effect(&SEARCH_ALL_THEN_LIFE);
+
+    let p0_deck: &Decklist = &[(255, LAND.name), (1, ISLAND.name)];
+    let p1_deck: &Decklist = &[(1, DEVICE.name)];
+    let table = crate::GameTable::new(
+        beryl_kernel::format::Format::CONSTRUCTED,
+        &CARDS,
+        [p0_deck, p1_deck],
+    )
+    .unwrap();
+    let mut state = crate::State::<crate::Large>::deal(&table, 1, Profile::EXACT).unwrap();
+    let player = crate::ids::Seat::P0;
+    let mut scratch = Scratch::<crate::Large>::recording();
+
+    let device_card = state
+        .copiable(state.library(crate::ids::Seat::P1)[0])
+        .record(&table)
+        .0;
+    let source_slot = state
+        .board()
+        .place_token(player, device_card, beryl_card::FaceIx::FRONT, &[])
+        .unwrap();
+    let source = state.object_ref(source_slot);
+    assert_eq!(state.library(player).len(), 256);
+
+    let mut first_prompt = None;
+    let mut picks = 0usize;
+    super::effects::resolve_large(&table, &mut state, &mut scratch, source, &ABILITY, |d| {
+        first_prompt.get_or_insert(d.prompt);
+        picks += 1;
+        (0..d.len())
+            .map(|i| crate::Choice(u16::try_from(i).unwrap()))
+            .find(|&c| matches!(d.candidates.option(c), Some(Opt::Object(_))))
+    });
+
+    let first = first_prompt.expect("search asked");
+    assert_eq!(first.purpose, Purpose::Search);
+    assert_eq!(first.most, 256);
+    assert_eq!(picks, 256);
+    assert!(state.library(player).is_empty());
+    assert_eq!(state.graveyard(player).len(), 256);
+    assert_eq!(state.player(player).life(), 20 + 256);
+}

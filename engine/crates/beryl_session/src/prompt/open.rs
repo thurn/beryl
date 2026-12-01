@@ -90,7 +90,7 @@ pub(crate) fn prompt_view<L: Layout>(
     if d.prompt.purpose == Purpose::DivideDamage
         && let Some(targets) = division_targets(obs)
     {
-        let total = d.prompt.count;
+        let total = u8::try_from(d.prompt.count).unwrap_or(u8::MAX);
         let used = u8::try_from(targets.len()).expect("a byte counts the targets");
         view.about = targets
             .iter()
@@ -142,7 +142,7 @@ fn show_modes<L: Layout>(
     view.body = ShapeBody::Mode {
         about: view.about.clone(),
         selection: Some(ModeSelection {
-            remaining: d.prompt.most,
+            remaining: u8::try_from(d.prompt.most).unwrap_or(u8::MAX),
             repeat: modal.repeat,
             picked: indices
                 .clone()

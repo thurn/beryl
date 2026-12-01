@@ -44,13 +44,13 @@ pub enum GameEvent {
     },
     Scry {
         player: Side,
-        top: u8,
-        bottom: u8,
+        top: u32,
+        bottom: u32,
     },
     Surveil {
         player: Side,
-        top: u8,
-        graveyard: u8,
+        top: u32,
+        graveyard: u32,
     },
     /// A player put a card on the top or the bottom of their library by their own choice.
     TopOrBottom {

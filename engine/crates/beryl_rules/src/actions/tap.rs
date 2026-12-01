@@ -60,8 +60,8 @@ pub fn untap_up_to<L: Layout>(
 ) -> Result<Bitboard<L::Slot>, Stop> {
     let s = &*game.state;
     let tapped = permanents.slots().filter(|slot| s.object(slot).is_tapped());
-    let prompt = Prompt::new(Purpose::Untap).most(n);
-    let chosen = choices::pick_up_to(game, resolution, player, tapped, 0, n, prompt)?;
+    let prompt = Prompt::new(Purpose::Untap).most(u16::from(n));
+    let chosen = choices::pick_up_to(game, resolution, player, tapped, 0, u32::from(n), prompt)?;
     untap_selected(game, chosen)?;
     Ok(chosen)
 }

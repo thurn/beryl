@@ -133,7 +133,7 @@ fn mana_selection<L: Layout>(table: &Table<'_, L>) -> Option<ManaSelection> {
     Some(ManaSelection {
         choices,
         picked,
-        remaining: (total > 1 || left > 1).then_some(left),
+        remaining: (total > 1 || left > 1).then_some(u8::try_from(left).unwrap_or(u8::MAX)),
     })
 }
 

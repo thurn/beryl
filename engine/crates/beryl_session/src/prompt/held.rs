@@ -306,7 +306,7 @@ impl<L: Layout> Table<'_, L> {
     /// search looks through; a hand; a graveyard from the top down, its cards alone
     /// ([CR 111.6](https://yawgatog.com/resources/magic-rules/#R1116): "A token isn't a
     /// card").
-    pub(crate) fn laid_out(&self, lies: Lies, count: u8) -> Vec<ObjectId> {
+    pub(crate) fn laid_out(&self, lies: Lies, count: u16) -> Vec<ObjectId> {
         let players = &self.view.players;
         let player = match lies.player {
             Side::You => &players.you,

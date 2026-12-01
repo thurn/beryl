@@ -94,6 +94,53 @@ fn run(
     (question, finished)
 }
 
+/// Resolves `ability` in [`Large`] with an inline decision callback, asserting it
+/// finishes without pausing or returning [`Full`].
+pub(super) fn resolve_large<F: FnMut(&crate::Decision<crate::Large>) -> Option<crate::Choice>>(
+    t: &GameTable,
+    s: &mut crate::State<crate::Large>,
+    x: &mut crate::Scratch<crate::Large>,
+    source: crate::state::ObjectRef<crate::Large>,
+    ability: &'static Ability,
+    answer: F,
+) {
+    struct Inline<F>(F);
+    impl<F: FnMut(&crate::Decision<crate::Large>) -> Option<crate::Choice>>
+        crate::Answers<crate::Large> for Inline<F>
+    {
+        fn answer(
+            &mut self,
+            _: crate::Observation<'_, crate::Large>,
+            d: &crate::Decision<crate::Large>,
+        ) -> Option<crate::Choice> {
+            (self.0)(d)
+        }
+        fn inline(&self) -> bool {
+            true
+        }
+    }
+    let mut inline = Inline(answer);
+    let entry = StackEntry::<crate::Large>::new(StackItem::Activated {
+        of: AbilityRef {
+            source: Some(source),
+            card: s.copiable(source.slot).record(t).0,
+            face: FaceIx::default(),
+            ability: FaceAbility::own(0),
+            controller: s.object(source.slot).owner().unwrap().into(),
+        },
+    });
+    let legal = crate::stack::resolve::legal_targets(s, t, &entry, ability);
+    let mut resolution = Resolution::new(entry, ability, legal, Some(&mut inline));
+    x.events.asking.begin(&[], false).unwrap();
+    let mut game = Game::new(s, t, &mut x.events);
+    let flow = crate::interpret::resolve(&mut game, &mut resolution);
+    let question = resolution.question.take();
+    let finished = crate::interpret::finish(&mut game, flow);
+    x.events.asking.end();
+    assert!(question.is_none(), "unexpected pause: {question:?}");
+    assert_eq!(finished, Ok(false), "resolution stalled in Large");
+}
+
 /// A game with a land of `p`'s on the battlefield to be the source of abilities.
 pub(super) fn game_with_source() -> (GameTable, State, Scratch, Seat, ObjectRef) {
     let (t, mut s, p) = game();

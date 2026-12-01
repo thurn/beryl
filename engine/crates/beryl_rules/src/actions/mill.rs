@@ -25,7 +25,7 @@ pub fn mill<L: Layout>(
     player: Seat,
     n: u8,
 ) -> Result<Bitboard<L::Slot>, Full> {
-    let top = library::top(game.state, player, n);
+    let top = library::top(game.state, player, u32::from(n));
     zones::move_all_by(game, player, top, Zone::Graveyard, Reason::Mill)?;
     Ok(top)
 }

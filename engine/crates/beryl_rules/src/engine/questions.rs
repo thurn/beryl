@@ -59,7 +59,7 @@ pub(crate) fn decision<L: Layout>(
                 p,
                 DecisionKind::ChooseObject,
                 collapse(s, turn::hand(s, p)),
-                Prompt::new(Purpose::PutOnBottom).most(s.player(p).to_bottom()),
+                Prompt::new(Purpose::PutOnBottom).most(u16::from(s.player(p).to_bottom())),
             )),
             // The question is about the hand to keep.
             (p, false) => {
@@ -84,7 +84,7 @@ pub(crate) fn decision<L: Layout>(
                 p,
                 DecisionKind::ChooseObject,
                 collapse(s, turn::hand(s, p)),
-                Prompt::new(Purpose::Cleanup).most(u8::try_from(count).unwrap_or(u8::MAX)),
+                Prompt::new(Purpose::Cleanup).most(u16::try_from(count).unwrap_or(u16::MAX)),
             ))
         }
         Pending::LegendRule { kept } => {
@@ -97,7 +97,7 @@ pub(crate) fn decision<L: Layout>(
             crate::replacement::entering_player(s, slot, None),
             DecisionKind::YesNo,
             &[Opt::Yes, Opt::No],
-            Prompt::new(Purpose::PayLife).count(life),
+            Prompt::new(Purpose::PayLife).count(u16::from(life)),
         )?
         .about(Bitboard::single(slot))),
         // The question is about the permanent whose mana ability is being activated.
@@ -122,7 +122,7 @@ pub(crate) fn decision<L: Layout>(
             ..
         }) => {
             let slot = source.slot;
-            let prompt = Prompt::new(Purpose::ManaColor).most(remaining);
+            let prompt = Prompt::new(Purpose::ManaColor).most(u16::from(remaining));
             if kinds & (1 << crate::card::ManaColor::Colorless.index()) == 0 {
                 catalog::decision_among(
                     t,

@@ -80,8 +80,8 @@ impl Prop {
                     .filter(|&others| others < DAMAGE)
                     .ok_or("a division prop's board has one to five permanents")?;
                 let prompt = Prompt::new(Purpose::DivideDamage)
-                    .count(DAMAGE)
-                    .most(DAMAGE);
+                    .count(u16::from(DAMAGE))
+                    .most(u16::from(DAMAGE));
                 Ok(numbers(1, DAMAGE - others, prompt)?.about(among))
             }
             Prop::Surveil => {

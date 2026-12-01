@@ -27,7 +27,7 @@ pub(super) fn take_one<L: Layout>(
     resolution: &mut Resolution<'_, L>,
     player: Seat,
     looked: Bitboard<L::Slot>,
-    count: u8,
+    count: u16,
     filter: Filter,
 ) -> Result<Bitboard<L::Slot>, Stop> {
     reveal_dig(game, player, looked)?;
@@ -82,13 +82,13 @@ pub(super) fn take_by_type<L: Layout>(
     let types = |game: &Game<'_, L>, slot| game.state.types(game.table, slot);
     // Each successful addition grows the matching by one. If no remaining card can extend
     // it, the matching is maximum.
-    let count = u8::try_from(revealed.count()).expect("a dig looks at at most 255 cards");
+    let count = u16::try_from(revealed.count()).unwrap_or(u16::MAX);
     let mut maximum = DistinctTypes::default();
-    let most = game
+    let most: u16 = game
         .state
         .library_cards_from_top(player)
         .take(usize::from(count))
-        .map(|slot| u8::from(maximum.try_add(types(game, slot))))
+        .map(|slot| u16::from(maximum.try_add(types(game, slot))))
         .sum();
     let prompt = Prompt::new(Purpose::TakeByType)
         .count(count)

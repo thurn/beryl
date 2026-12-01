@@ -6,11 +6,12 @@ use beryl_card::{Amount, Players, prompt};
 
 use crate::bitboard::Bitboard;
 use crate::card::{Flow, Part, Prompt, Purpose, Stop};
+use crate::fixed::Full;
 use crate::game::Game;
 use crate::ids::Seat;
 use crate::interpret::choices;
 use crate::interpret::{Outcome, Run};
-use crate::layout::{Layout, Queue};
+use crate::layout::{Layout, Number, Queue};
 use crate::replacement::event::Event;
 use crate::resolution::Resolution;
 use crate::zone::Place;
@@ -30,19 +31,19 @@ pub fn scry<L: Layout>(
     game: &mut Game<'_, L>,
     resolution: &mut Resolution<'_, L>,
     player: Seat,
-    n: u8,
+    n: u32,
 ) -> Flow {
+    let mut left = library::top(game.state, player, n);
     // One prompt: the cards for the bottom, at most all of them, then the order of the
     // rest on top.
     let scry = Prompt::new(Purpose::Scry)
-        .count(n)
+        .count(u16::try_from(left.count()).unwrap_or(u16::MAX))
         .places(prompt::Place::Bottom, prompt::Place::Top);
-    let mut left = library::top(game.state, player, n);
     game.state.look(game.sink, player, left);
-    let mut bottom = 0;
+    let mut bottom = 0u32;
     while !left.is_empty() {
         let bottom_pick = scry
-            .most(u8::try_from(left.count()).unwrap_or(n))
+            .most(u16::try_from(left.count()).unwrap_or(u16::MAX))
             .part(Part::First);
         let Some(slot) = choices::pick_or_end(game, resolution, player, left, bottom_pick)? else {
             break;
@@ -57,6 +58,7 @@ pub fn scry<L: Layout>(
     }
     let top = order_on_top(game, resolution, player, left, scry)?;
     if n > 0 {
+        let bottom = L::Count::try_from_i64(i64::from(bottom)).ok_or(Full)?;
         game.sink.note(Event::Scry {
             player,
             top,
@@ -73,7 +75,7 @@ pub(super) fn order_on_top<L: Layout>(
     player: Seat,
     mut left: Bitboard<L::Slot>,
     prompt: Prompt,
-) -> Result<u8, Stop> {
+) -> Result<L::Count, Stop> {
     let mut order: L::Queue<L::Slot, 60> = Default::default();
     while left.count() > 1 {
         let slot = choices::pick(game, resolution, player, left, prompt.part(Part::Second))?;
@@ -90,7 +92,8 @@ pub(super) fn order_on_top<L: Layout>(
             .expect("a card selected from the library");
         s.reorder_library(card, Place::Top)?;
     }
-    Ok(u8::try_from(order.len()).expect("a library look counts at most u8::MAX cards"))
+    let count = i64::try_from(order.len()).map_err(|_| Full)?;
+    Ok(L::Count::try_from_i64(count).ok_or(Full)?)
 }
 
 /// [`Effect::Scry`](beryl_card::Effect::Scry): "[Player] scries [count]." The outcome is the
@@ -100,7 +103,7 @@ pub(crate) fn instruction<L: Layout>(
     players: Players,
     count: Amount,
 ) -> Result<Outcome<L>, Stop> {
-    let count = run.scene().byte_amount(count)?;
+    let count = run.scene().count_amount(count)?;
     let mut looked = 0;
     for player in run.in_turn_order(players) {
         let (game, resolution) = run.resolving();

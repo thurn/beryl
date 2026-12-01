@@ -48,11 +48,15 @@ pub fn discard_cards<L: Layout>(
     game: &mut Game<'_, L>,
     resolution: &mut Resolution<'_, L>,
     player: Seat,
-    n: u8,
+    n: u32,
 ) -> Result<Bitboard<L::Slot>, Stop> {
     let mut discarded = Bitboard::EMPTY;
-    for left in (1..=n).rev() {
+    for remaining in (1..=n).rev() {
         let hand = game.state.zone(ZoneKey::Of(player, Zone::Hand));
+        if hand.is_empty() {
+            break;
+        }
+        let left = u16::try_from(remaining.min(hand.count())).unwrap_or(u16::MAX);
         let Some(card) = discard_of(game, resolution, player, hand, left)? else {
             break;
         };
@@ -79,7 +83,7 @@ fn discard_of<L: Layout>(
     resolution: &mut Resolution<'_, L>,
     player: Seat,
     cards: Bitboard<L::Slot>,
-    left: u8,
+    left: u16,
 ) -> Result<Option<L::Slot>, Stop> {
     debug_assert!((cards & !game.state.zone(ZoneKey::Of(player, Zone::Hand))).is_empty());
     if cards.is_empty() {
@@ -119,7 +123,7 @@ pub(crate) fn instruction<L: Layout>(
         event::move_batch_by(s, t, sink, you, cards, to, reason, entry)?;
         return Ok(Outcome::acted_on(cards));
     }
-    let count = run.scene().byte_amount(count)?;
+    let count = run.scene().count_amount(count)?;
     let mut discarded = Bitboard::EMPTY;
     for player in run.in_turn_order(players) {
         let (game, resolution) = run.resolving();
@@ -150,15 +154,20 @@ pub(crate) fn up_to_instruction<L: Layout>(
     players: Players,
     count: Amount,
 ) -> Result<Outcome<L>, Stop> {
-    let count = run.scene().byte_amount(count)?;
-    let prompt = Prompt::new(Purpose::Discard).count(count).most(count);
+    let count = run.scene().count_amount(count)?;
+    if count == 0 {
+        return Ok(Outcome::NOTHING);
+    }
     let mut chosen = Bitboard::EMPTY;
     // See CR 101.4: the players make their choices in turn order, then "the actions happen
     // simultaneously."
     for player in run.in_turn_order(players) {
         let (game, resolution) = run.resolving();
         let hand = game.state.cards_in(player, Hand).slots();
-        chosen |= choices::pick_up_to(game, resolution, player, hand, 0, count, prompt)?;
+        let limit = count.min(hand.count());
+        let shown = u16::try_from(limit).unwrap_or(u16::MAX);
+        let prompt = Prompt::new(Purpose::Discard).count(shown).most(shown);
+        chosen |= choices::pick_up_to(game, resolution, player, hand, 0, limit, prompt)?;
     }
     discard_batch(run, chosen)
 }

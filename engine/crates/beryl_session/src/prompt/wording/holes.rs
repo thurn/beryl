@@ -6,8 +6,8 @@ use super::{Wording, Zone};
 /// cost, and the names and places the view gives.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Holes<'a> {
-    pub count: u8,
-    pub most: u8,
+    pub count: u16,
+    pub most: u16,
     /// The record's mana cost, if it has one.
     pub cost: Option<&'a str>,
     pub source: Option<&'a str>,

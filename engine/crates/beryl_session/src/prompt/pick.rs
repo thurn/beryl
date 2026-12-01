@@ -123,8 +123,8 @@ pub(crate) struct Objects {
     tray: Vec<ObjectId>,
     /// The card types of each pick in a choice that takes one card of each type.
     type_picks: Vec<(ObjectId, Types)>,
-    least: u8,
-    most: u8,
+    least: u16,
+    most: u16,
     picked: Vec<Subject>,
     /// What the run opens with, before its picks.
     opens: Opens,
@@ -191,10 +191,11 @@ impl Objects {
         let (mut eligible, counts) = offered_targets(decision);
         let retarget = prompt.purpose == Purpose::Retarget;
         with_stand_ins(table, &mut eligible);
-        let all = u8::try_from(eligible.len()).unwrap_or(u8::MAX);
+        let all = u16::try_from(eligible.len()).unwrap_or(u16::MAX);
         let (least, most) = if counted {
-            let most = counts.iter().copied().max().unwrap_or(0).min(all);
-            (counts.iter().copied().min().unwrap_or(0).min(most), most)
+            let (lo, hi) = (counts.iter().min(), counts.iter().max());
+            let most = u16::from(hi.copied().unwrap_or(0)).min(all);
+            (u16::from(lo.copied().unwrap_or(0)).min(most), most)
         } else {
             let most = table.record.most.max(1).min(all);
             (most, most)
@@ -325,7 +326,7 @@ impl Objects {
                 })
                 .collect()
         };
-        let all = u8::try_from(eligible.len()).unwrap_or(u8::MAX);
+        let all = u16::try_from(eligible.len()).unwrap_or(u16::MAX);
         let most = table.record.most.max(1).min(all);
         let picked = if purpose == Purpose::Untap {
             untap::opening(table, &eligible, usize::from(most))

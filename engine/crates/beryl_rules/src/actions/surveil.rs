@@ -8,10 +8,11 @@ use beryl_card::{Amount, Players, Zone};
 use super::scry::order_on_top;
 use crate::bitboard::Bitboard;
 use crate::card::{Part, Prompt, Purpose, Stop};
+use crate::fixed::Full;
 use crate::game::Game;
 use crate::ids::Seat;
 use crate::interpret::{Outcome, Run, choices};
-use crate::layout::Layout;
+use crate::layout::{Layout, Number};
 use crate::replacement::event::{Event, Reason};
 use crate::resolution::Resolution;
 use crate::{zones, zones::library};
@@ -24,21 +25,21 @@ fn surveil<L: Layout>(
     game: &mut Game<'_, L>,
     resolution: &mut Resolution<'_, L>,
     player: Seat,
-    count: u8,
+    count: u32,
 ) -> Result<Bitboard<L::Slot>, Stop> {
     // CR 701.25c: "If a player is instructed to surveil 0, no surveil event occurs."
     if count == 0 {
         return Ok(Bitboard::EMPTY);
     }
-    let prompt = Prompt::new(Purpose::Surveil)
-        .count(count)
-        .places(Place::Graveyard, Place::Top);
     let looked = library::top(game.state, player, count);
+    let prompt = Prompt::new(Purpose::Surveil)
+        .count(u16::try_from(looked.count()).unwrap_or(u16::MAX))
+        .places(Place::Graveyard, Place::Top);
     game.state.look(game.sink, player, looked);
     let mut left = looked;
     while !left.is_empty() {
         let pick = prompt
-            .most(u8::try_from(left.count()).expect("at most count cards were looked at"))
+            .most(u16::try_from(left.count()).unwrap_or(u16::MAX))
             .part(Part::First);
         let Some(slot) = choices::pick_or_end(game, resolution, player, left, pick)? else {
             break;
@@ -52,10 +53,11 @@ fn surveil<L: Layout>(
     // CR 701.25d: "An ability that triggers whenever a player surveils triggers after the
     // process described in rule 701.25a is complete, even if some or all of those actions
     // were impossible."
+    let graveyard = L::Count::try_from_i64(i64::from(buried.count())).ok_or(Full)?;
     game.sink.note(Event::Surveil {
         player,
         top,
-        graveyard: u8::try_from(buried.count()).expect("at most count cards went to the graveyard"),
+        graveyard,
     });
     Ok(buried)
 }
@@ -68,7 +70,7 @@ pub(crate) fn instruction<L: Layout>(
     players: Players,
     count: Amount,
 ) -> Result<Outcome<L>, Stop> {
-    let count = run.scene().byte_amount(count)?;
+    let count = run.scene().count_amount(count)?;
     let mut buried = Bitboard::EMPTY;
     for player in run.in_turn_order(players) {
         let (game, resolution) = run.resolving();

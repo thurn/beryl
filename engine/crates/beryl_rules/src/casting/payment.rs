@@ -259,7 +259,7 @@ fn unless_discards<L: Layout>(
     let words = resolution.words(game);
     let cards = filter.select(game.state, game.table, hand, player, &words);
     let instead = Prompt::new(Purpose::Discard)
-        .most(instead_of.unwrap_or(1))
+        .most(u16::from(instead_of.unwrap_or(1)))
         .part(Part::Instead);
     may_discard(game, resolution, player, cards, instead)
 }

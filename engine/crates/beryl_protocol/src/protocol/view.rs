@@ -195,7 +195,7 @@ pub enum CardHandling {
     /// the player who looks, and the library is the shared one ([`PlayerView::shared`]).
     Library {
         side: Side,
-        count: Option<u8>,
+        count: Option<u16>,
         /// Whether a scry or surveil lifts the counted cards beside the library.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scry: Option<bool>,

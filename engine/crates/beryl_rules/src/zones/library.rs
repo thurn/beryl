@@ -28,9 +28,9 @@ mod revealed;
 
 /// The top `n` cards of a player's library, or all of it if it has fewer.
 /// Uses the same card order as a draw ([`State::library_cards_from_top`]).
-pub fn top<L: Layout>(s: &State<L>, player: Seat, n: u8) -> Bitboard<L::Slot> {
+pub fn top<L: Layout>(s: &State<L>, player: Seat, n: u32) -> Bitboard<L::Slot> {
     s.library_cards_from_top(player)
-        .take(usize::from(n))
+        .take(usize::try_from(n).unwrap_or(usize::MAX))
         .collect()
 }
 
@@ -124,17 +124,18 @@ pub fn put_back<L: Layout>(
     game: &mut Game<'_, L>,
     resolution: &mut Resolution<'_, L>,
     player: Seat,
-    n: u8,
+    n: u32,
 ) -> Result<Bitboard<L::Slot>, Stop> {
     let hand = game.state.zone(ZoneKey::Of(player, Zone::Hand));
     let mut put = Bitboard::EMPTY;
     let mut order: L::Queue<L::Slot, 64> = Default::default();
-    for left in (1..=n).rev() {
+    let limit = n.min(hand.count());
+    for left in (1..=limit).rev() {
         if (hand & !put).is_empty() {
             break;
         }
         let put_back = Prompt::new(Purpose::PutBack)
-            .most(left)
+            .most(u16::try_from(left).unwrap_or(u16::MAX))
             .places(prompt::Place::OnTop, prompt::Place::None)
             .part(Part::First);
         let card = choices::pick(game, resolution, player, hand & !put, put_back)?;
@@ -248,7 +249,7 @@ pub fn dig<L: Layout>(
     game: &mut Game<'_, L>,
     resolution: &mut Resolution<'_, L>,
     player: Seat,
-    n: u8,
+    n: u32,
     take: Taken,
     top_count: u8,
     rest: LibraryRest,
@@ -261,21 +262,21 @@ pub fn dig<L: Layout>(
         LibraryRest::Graveyard => prompt::Place::Graveyard,
     };
     let arrange = Prompt::new(Purpose::Arrange).places(prompt::Place::Hand, rest_place);
-    let cards = |cards: Bitboard<L::Slot>| u8::try_from(cards.count()).unwrap_or(u8::MAX);
+    let cards = |cards: Bitboard<L::Slot>| u16::try_from(cards.count()).unwrap_or(u16::MAX);
     let mut taken = Bitboard::EMPTY;
     match take {
         Taken::None => {}
         Taken::Put(k) => {
-            if cards(looked) <= k {
+            if cards(looked) <= u16::from(k) {
                 taken = looked;
             } else if top_count == 0 {
-                for left in (1..=k).rev() {
+                for left in (1..=u16::from(k)).rev() {
                     let hand = arrange.count(cards(looked)).most(left).part(Part::First);
                     let slot = choices::pick(game, resolution, player, looked & !taken, hand)?;
                     taken.insert(slot);
                 }
             } else {
-                for left in (1..=k).rev() {
+                for left in (1..=u16::from(k)).rev() {
                     let hand = Prompt::new(Purpose::Look)
                         .count(cards(looked))
                         .most(left)
@@ -287,10 +288,11 @@ pub fn dig<L: Layout>(
             zones::move_all_by(game, player, taken, Zone::Hand, Reason::Effect)?;
         }
         Taken::MayReveal(filter) => {
-            taken = may_take_from_look(game, resolution, player, looked, n, filter, true)?;
+            let count = cards(looked);
+            taken = may_take_from_look(game, resolution, player, looked, count, filter, true)?;
         }
         Taken::MayTakeRevealed(filter) => {
-            taken = revealed::take_one(game, resolution, player, looked, n, filter)?;
+            taken = revealed::take_one(game, resolution, player, looked, cards(looked), filter)?;
         }
         Taken::OneOfEachType => {
             taken = revealed::take_by_type(game, resolution, player, looked)?;
@@ -298,7 +300,7 @@ pub fn dig<L: Layout>(
     }
     let mut left = looked & !taken;
     if top_count > 0 && !left.is_empty() {
-        if cards(left) <= top_count {
+        if cards(left) <= u16::from(top_count) {
             let top_only =
                 Prompt::new(Purpose::Arrange).places(prompt::Place::Top, prompt::Place::Top);
             order_on_top(game, resolution, player, &mut left, top_only, None)?;
@@ -355,7 +357,7 @@ fn may_take_from_look<L: Layout>(
     resolution: &mut Resolution<'_, L>,
     player: Seat,
     looked: Bitboard<L::Slot>,
-    count: u8,
+    count: u16,
     filter: Filter,
     reveal_picked: bool,
 ) -> Result<Bitboard<L::Slot>, Stop> {
@@ -389,11 +391,11 @@ pub(crate) fn order_on_top<L: Layout>(
     prompt: Prompt,
     count: Option<u8>,
 ) -> Result<(), Stop> {
-    let cards = |cards: Bitboard<L::Slot>| u8::try_from(cards.count()).unwrap_or(u8::MAX);
+    let cards = |cards: Bitboard<L::Slot>| u16::try_from(cards.count()).unwrap_or(u16::MAX);
     let mut order: L::Queue<L::Slot, 64> = Default::default();
     match count {
         Some(n) => {
-            for rem in (1..=n).rev() {
+            for rem in (1..=u16::from(n)).rev() {
                 let pick = prompt.count(cards(*left)).most(rem).part(Part::First);
                 let slot = choices::pick(game, resolution, player, *left, pick)?;
                 left.remove(slot);
@@ -484,7 +486,7 @@ pub(crate) fn put_back_instruction<L: Layout>(
     players: Players,
     count: Amount,
 ) -> Result<Outcome<L>, Stop> {
-    let count = run.scene().byte_amount(count)?;
+    let count = run.scene().count_amount(count)?;
     let mut put = Bitboard::EMPTY;
     for player in run.in_turn_order(players) {
         let (game, resolution) = run.resolving();
@@ -520,7 +522,7 @@ pub(crate) fn dig_instruction<L: Layout>(
     top: u8,
     rest: LibraryRest,
 ) -> Result<Outcome<L>, Stop> {
-    let look = run.scene().byte_amount(look)?;
+    let look = run.scene().count_amount(look)?;
     let mut taken = Bitboard::EMPTY;
     for player in run.in_turn_order(players) {
         let (game, resolution) = run.resolving();

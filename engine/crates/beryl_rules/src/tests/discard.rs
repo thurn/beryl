@@ -280,3 +280,169 @@ fn each_card_has_an_equal_chance_to_be_discarded_at_random() {
         "{frequencies:?}"
     );
 }
+
+#[test]
+fn optional_discard_with_dynamic_amount_256_on_two_card_hand_completes_and_runs_next() {
+    use beryl_card::effect::build::{gain_life, sequence, you};
+    use beryl_card::{Ability, Amount, Cost, Effect};
+
+    static HALF: Amount = Amount::Fixed(128);
+    static DISCARD_THEN_LIFE: Effect = sequence(&[
+        Effect::DiscardUpTo {
+            player: you(),
+            count: Amount::Times(2, &HALF),
+        },
+        gain_life(you(), 1),
+    ]);
+    static ABILITY: Ability = Ability::activated(Cost::NONE).effect(&DISCARD_THEN_LIFE);
+
+    let table = crate::GameTable::new(
+        beryl_kernel::format::Format::CONSTRUCTED,
+        &CARDS,
+        [DECK, DECK],
+    )
+    .unwrap();
+    let mut state = crate::State::<crate::Large>::deal(&table, 1, Profile::EXACT).unwrap();
+    let player = crate::ids::Seat::P0;
+    let mut scratch = Scratch::<crate::Large>::recording();
+
+    let source_slot = *state.library(player).last().unwrap();
+    let source = state.object_ref(source_slot);
+    crate::zones::move_to_by(
+        &mut crate::game::Game::new(&mut state, &table, &mut scratch.events),
+        player,
+        source,
+        Zone::Battlefield,
+        Reason::Effect,
+    )
+    .unwrap();
+    let mut hand_cards = Vec::new();
+    for name in [SPELL_A.name, SPELL_B.name] {
+        let slot = state
+            .library(player)
+            .iter()
+            .copied()
+            .find(|&slot| state.definition_name(&table, slot) == name)
+            .expect("card in library");
+        let obj = state.object_ref(slot);
+        crate::zones::move_to_by(
+            &mut crate::game::Game::new(&mut state, &table, &mut scratch.events),
+            player,
+            obj,
+            Zone::Hand,
+            Reason::Effect,
+        )
+        .unwrap();
+        hand_cards.push(slot);
+    }
+    assert_eq!(
+        state
+            .zone(crate::state::ZoneKey::Of(player, Zone::Hand))
+            .count(),
+        2
+    );
+
+    let mut seen = Vec::new();
+    super::effects::resolve_large(&table, &mut state, &mut scratch, source, &ABILITY, |d| {
+        seen.push(d.prompt);
+        let want = if seen.len() == 1 {
+            Opt::Object(hand_cards[0])
+        } else {
+            Opt::Done
+        };
+        (0..d.len())
+            .map(|i| Choice(u16::try_from(i).unwrap()))
+            .find(|&c| d.candidates.option(c) == Some(want))
+    });
+
+    assert_eq!(seen.len(), 2);
+    assert_eq!(seen[0].purpose, Purpose::Discard);
+    assert_eq!(seen[0].count, 2);
+    assert_eq!(seen[0].most, 2);
+    assert_eq!(state.graveyard(player), &[hand_cards[0]]);
+    assert_eq!(
+        state
+            .zone(crate::state::ZoneKey::Of(player, Zone::Hand))
+            .sole(),
+        Some(hand_cards[1])
+    );
+    assert_eq!(state.player(player).life(), 21);
+}
+
+#[test]
+fn optional_discard_256_across_full_256_card_hand_discards_all_without_stalling() {
+    use beryl_card::effect::build::{sequence, you};
+    use beryl_card::{Ability, Amount, Cost, Effect};
+
+    static HALF: Amount = Amount::Fixed(128);
+    static DISCARD_ALL_THEN_LIFE: Effect = sequence(&[
+        Effect::DiscardUpTo {
+            player: you(),
+            count: Amount::Times(2, &HALF),
+        },
+        Effect::GainLife {
+            player: you(),
+            amount: Amount::ThatMany,
+        },
+    ]);
+    static ABILITY: Ability = Ability::activated(Cost::NONE).effect(&DISCARD_ALL_THEN_LIFE);
+    static WIDE_CARDS: crate::CardTable = crate::CardTable::new(&[&LAND]);
+
+    let deck: &crate::Decklist = &[(200, LAND.name), (56, LAND.name)];
+    let table = crate::GameTable::new(
+        beryl_kernel::format::Format::CONSTRUCTED,
+        &WIDE_CARDS,
+        [deck, deck],
+    )
+    .unwrap();
+    let mut state = crate::State::<crate::Large>::deal(&table, 1, Profile::EXACT).unwrap();
+    let player = crate::ids::Seat::P0;
+    let mut scratch = Scratch::<crate::Large>::recording();
+
+    let land_card = state.copiable(state.library(player)[0]).record(&table).0;
+    let source_slot = state
+        .board()
+        .place_token(player, land_card, beryl_card::FaceIx::FRONT, &[])
+        .unwrap();
+    let source = state.object_ref(source_slot);
+    let rest: Vec<_> = state.library(player).to_vec();
+    for slot in rest {
+        let obj = state.object_ref(slot);
+        crate::zones::move_to_by(
+            &mut crate::game::Game::new(&mut state, &table, &mut scratch.events),
+            player,
+            obj,
+            Zone::Hand,
+            Reason::Effect,
+        )
+        .unwrap();
+    }
+    assert_eq!(
+        state
+            .zone(crate::state::ZoneKey::Of(player, Zone::Hand))
+            .count(),
+        256
+    );
+
+    let mut first_prompt = None;
+    let mut picks = 0usize;
+    super::effects::resolve_large(&table, &mut state, &mut scratch, source, &ABILITY, |d| {
+        first_prompt.get_or_insert(d.prompt);
+        picks += 1;
+        (0..d.len())
+            .map(|i| Choice(u16::try_from(i).unwrap()))
+            .find(|&c| matches!(d.candidates.option(c), Some(Opt::Object(_))))
+    });
+
+    let first = first_prompt.expect("discard asked");
+    assert_eq!(first.count, 256);
+    assert_eq!(first.most, 256);
+    assert_eq!(picks, 256);
+    assert!(
+        state
+            .zone(crate::state::ZoneKey::Of(player, Zone::Hand))
+            .is_empty()
+    );
+    assert_eq!(state.graveyard(player).len(), 256);
+    assert_eq!(state.player(player).life(), 20 + 256);
+}

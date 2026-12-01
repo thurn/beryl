@@ -2183,3 +2183,18 @@ fixed in the same session. Newest first.
   the engine test `an_outlet_does_not_pay_a_cost_to_attack`. No type ties a
   payability check to the payment that follows it, so a new kind of payment must
   still choose between the two checks.
+
+- **Surveil, optional discard, and library search stalled when a dynamic amount
+  reached 256.** Each instruction converted its `Amount` through
+  `Scene::byte_amount`, which returns `Full` above 255 in both `Small` and
+  `Large` before checking how many cards exist in the eligible zone. On a full
+  256-card zone in `Large`, `Prompt` counters, `choices::pick_up_to`,
+  `library::top`, `scry::order_on_top`, and `Event::Surveil`/`Event::Scry` were
+  also narrowed to `u8`. Fixed: those instructions read the non-negative count
+  through `Scene::count_amount` (`u32`) and bound it by the eligible zone,
+  `Prompt::count` and `Prompt::most` widened to `u16` (keeping `Decision<Small>`
+  at 312 bytes by storing `FilterIx` in `NonZeroU8`), and `Event::Surveil` and
+  `Event::Scry` use `L::Count`. Prevention: `Large`-layout unit tests in
+  `beryl_rules::tests::{surveil,discard,search}` resolve dynamic amounts of 256
+  on both two-card zones and full 256-card zones and check the resulting events
+  and subsequent instructions.

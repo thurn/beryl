@@ -25,7 +25,7 @@ use kit_ui::element::{Anchor, Element, Justify, row, text};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Piles<'a> {
     cards: [&'a [ObjectId]; 2],
-    rooms: [Option<u8>; 2],
+    rooms: [Option<u16>; 2],
     /// The index of each held pile in `ShapeBody::Split::piles` (identity `[0, 1]` when both
     /// piles are shown, or `[1, 0]` with `count == 1` when the first pile is closed and empty).
     indices: [usize; 2],

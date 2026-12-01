@@ -306,14 +306,14 @@ pub fn pick_up_to<L: Layout>(
     resolution: &mut Resolution<'_, L>,
     player: Seat,
     candidates: Bitboard<L::Slot>,
-    min: u8,
-    n: u8,
+    min: u32,
+    n: u32,
     prompt: Prompt,
 ) -> Result<Bitboard<L::Slot>, Stop> {
     let mut chosen = Bitboard::EMPTY;
-    while chosen.count() < u32::from(n) && !(candidates & !chosen).is_empty() {
+    while chosen.count() < n && !(candidates & !chosen).is_empty() {
         let left = candidates & !chosen;
-        if chosen.count() < u32::from(min) {
+        if chosen.count() < min {
             chosen.insert(pick(game, resolution, player, left, prompt)?);
         } else {
             match pick_or_end(game, resolution, player, left, prompt)? {

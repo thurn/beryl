@@ -131,11 +131,10 @@ impl CardDef {
 }
 
 /// Which of an ability's filters a question asks with: the place of the first filter equal to
-/// it among those [`Ability::filters`] meets. A decision carries it so that whoever shows the
-/// question can say what it takes ("Search for an artifact card with mana value 1 or less.")
-/// in one byte, where the filter itself would not fit.
+/// it among those [`Ability::filters`] meets. Stored one-based in a [`NonZeroU8`] so
+/// `Option<FilterIx>` fits in one byte on a decision, where the filter itself would not fit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct FilterIx(pub u8);
+pub struct FilterIx(core::num::NonZeroU8);
 
 impl Ability {
     /// The place of `filter` among the ability's filters, if the ability has it and it says
@@ -146,19 +145,23 @@ impl Ability {
         }
         let (mut at, mut found) = (0u8, None);
         self.filters(&mut |each| {
-            if found.is_none() && *each == filter {
-                found = Some(FilterIx(at));
+            if found.is_none()
+                && *each == filter
+                && let Some(one_based) = at.checked_add(1).and_then(core::num::NonZeroU8::new)
+            {
+                found = Some(FilterIx(one_based));
             }
             at = at.saturating_add(1);
         });
-        found.filter(|ix| ix.0 < u8::MAX)
+        found
     }
 
     /// The filter at `ix` among the ability's filters ([`Ability::filter_index`]).
     pub fn filter_at(&self, ix: FilterIx) -> Option<Filter> {
+        let target = ix.0.get() - 1;
         let (mut at, mut found) = (0u8, None);
         self.filters(&mut |each| {
-            if at == ix.0 && found.is_none() {
+            if at == target && found.is_none() {
                 found = Some(*each);
             }
             at = at.saturating_add(1);

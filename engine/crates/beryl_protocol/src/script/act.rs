@@ -332,12 +332,12 @@ pub enum Notice {
     Turn { active: Side },
     /// "Scry: 1 top, 1 bottom." In a shared-deck game `player` is whoever scries, and the
     /// library is the shared one.
-    Scry { player: Side, top: u8, bottom: u8 },
+    Scry { player: Side, top: u32, bottom: u32 },
     /// The number of cards kept on the library and put into the graveyard after a surveil.
     Surveil {
         player: Side,
-        top: u8,
-        graveyard: u8,
+        top: u32,
+        graveyard: u32,
     },
     /// "Top" or "Bottom": the end of their library the opponent chose for a card, beside that
     /// library. Never the viewer's own choice, which they just made.

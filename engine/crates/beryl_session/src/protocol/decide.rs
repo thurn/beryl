@@ -353,7 +353,7 @@ fn decision_what<L: Layout>(
             |(action, chosen, words)| match (d.prompt.purpose, action) {
                 (Purpose::ReturnToHandCost, CostAction::ReturnToHand) => {
                     let chosen = beryl_card::Chosen {
-                        measure: Measure::Count(d.prompt.most),
+                        measure: Measure::Count(u8::try_from(d.prompt.most).unwrap_or(u8::MAX)),
                         ..*chosen
                     };
                     render_cost_permanents(chosen, &words)
@@ -366,12 +366,24 @@ fn decision_what<L: Layout>(
         );
     }
     if d.prompt.purpose == Purpose::DivideDamage {
-        return divided_spec(t, obs)
-            .map(|(spec, words)| render_divided_recipients(spec, d.prompt.count, &words, true));
+        return divided_spec(t, obs).map(|(spec, words)| {
+            render_divided_recipients(
+                spec,
+                u8::try_from(d.prompt.count).unwrap_or(u8::MAX),
+                &words,
+                true,
+            )
+        });
     }
     if d.prompt.purpose == Purpose::Target && d.prompt.most > 1 {
-        return divided_spec(t, obs)
-            .map(|(spec, words)| render_divided_recipients(spec, d.prompt.most, &words, false));
+        return divided_spec(t, obs).map(|(spec, words)| {
+            render_divided_recipients(
+                spec,
+                u8::try_from(d.prompt.most).unwrap_or(u8::MAX),
+                &words,
+                false,
+            )
+        });
     }
     d.filter.zip(resolving).and_then(|(ix, e)| {
         let filter = e.ability_in(t)?.filter_at(ix)?;
@@ -382,7 +394,7 @@ fn decision_what<L: Layout>(
                     zone: Zone::Battlefield,
                     filter,
                     other: false,
-                    measure: Measure::Count(d.prompt.most.max(1)),
+                    measure: Measure::Count(u8::try_from(d.prompt.most.max(1)).unwrap_or(u8::MAX)),
                 },
                 &words,
             )

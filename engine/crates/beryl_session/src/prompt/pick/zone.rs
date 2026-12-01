@@ -70,7 +70,7 @@ impl Objects {
             _ => takes,
         };
         let ends = (decision.candidates.iter()).any(|c| c.option == Candidate::Done);
-        let all = u8::try_from(takes.len()).unwrap_or(u8::MAX);
+        let all = u16::try_from(takes.len()).unwrap_or(u16::MAX);
         let most = match opens {
             Opens::Instead(_) => table.record.most.min(all),
             _ => table.record.most.max(1).min(all),

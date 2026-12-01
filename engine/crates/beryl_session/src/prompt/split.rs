@@ -96,7 +96,7 @@ impl Split {
             .take_while(|&slot| !table.takes(&[slot], &offered).is_empty())
             .collect();
         let ends = (decision.candidates.iter()).any(|c| c.option == Candidate::Done);
-        let all = u8::try_from(cards.len()).unwrap_or(u8::MAX);
+        let all = u16::try_from(cards.len()).unwrap_or(u16::MAX);
         let record = &table.d?.prompt;
         let purpose = record.purpose;
         let [to, rest] = table.record.places.map(PlaceName::of);

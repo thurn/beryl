@@ -474,19 +474,19 @@ impl Place {
 /// It is plain data with no slot in it, the same in every layout of the state, and small: a
 /// decision holds it beside its player and kind, and its object set, in the bytes the old
 /// per-card question took.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Prompt {
     pub purpose: Purpose,
     pub part: Part,
     /// How much the prompt is about as a whole: the number of cards on top of a library being
     /// looked at, the power a crew cost asks, the life a payment costs, the amount to divide.
     /// Zero says nothing: every card of the zone is shown.
-    pub count: u8,
+    pub count: u16,
     /// For [`Purpose::PayCounters`], the kind of counter as an index into [`CounterKind::ALL`].
     /// Otherwise, how much this part still takes at most: the objects still to pick, the cards still to
     /// go to a split's first destination, the power still to tap, the amount still to divide.
     /// Zero where the shape counts nothing (yes or no, a mode, a number) or sets no limit.
-    pub most: u8,
+    pub most: u16,
     /// Where the cards go. For a split, its two destinations, in the order the run asks for
     /// them. For a pick, where a picked card goes, first. For a yes or no about a card, where
     /// it goes on a yes, then on a no.
@@ -495,10 +495,30 @@ pub struct Prompt {
     pub cost: ManaCost,
 }
 
+// Keep Small-range counts hashing as single bytes so pinned Small corpus hashes are unchanged.
+impl core::hash::Hash for Prompt {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        self.purpose.hash(state);
+        self.part.hash(state);
+        if let Ok(count) = u8::try_from(self.count) {
+            count.hash(state);
+        } else {
+            self.count.hash(state);
+        }
+        if let Ok(most) = u8::try_from(self.most) {
+            most.hash(state);
+        } else {
+            self.most.hash(state);
+        }
+        self.places.hash(state);
+        self.cost.hash(state);
+    }
+}
+
 // A decision is copied with the state, and this must fit beside its player, decider and kind
-// without growing it: with a 12-byte `ManaCost` it is 18 bytes, and `Decision<Small>` keeps
-// the size its own assertion checks.
-const _: () = assert!(size_of::<Prompt>() <= 18 && align_of::<Prompt>() == 1);
+// without growing it: with a 12-byte `ManaCost` and two `u16` counters it is 20 bytes, and
+// `Decision<Small>` keeps the 312-byte size its own assertion checks.
+const _: () = assert!(size_of::<Prompt>() <= 20 && align_of::<Prompt>() <= 2);
 
 impl Prompt {
     /// A prompt for `purpose` whose pick is the shape's ordinary one, with no parameters.
@@ -537,14 +557,14 @@ impl Prompt {
 
     /// This prompt about `count` as a whole ([`Prompt::count`]).
     #[must_use]
-    pub const fn count(mut self, count: u8) -> Prompt {
+    pub const fn count(mut self, count: u16) -> Prompt {
         self.count = count;
         self
     }
 
     /// This prompt taking at most `most` more ([`Prompt::most`]).
     #[must_use]
-    pub const fn most(mut self, most: u8) -> Prompt {
+    pub const fn most(mut self, most: u16) -> Prompt {
         self.most = most;
         self
     }
@@ -559,16 +579,17 @@ impl Prompt {
     /// An optional payment of a player's counters, in the existing prompt record.
     pub const fn pay_counters(kind: CounterKind, count: u8) -> Prompt {
         Self::new(Purpose::PayCounters)
-            .count(count)
-            .most(kind as u8)
+            .count(count as u16)
+            .most(kind as u16)
     }
 
     /// The kind and count of counters to pay, for [`Purpose::PayCounters`] alone.
     pub fn counter_cost(self) -> Option<(CounterKind, u8)> {
         if self.purpose == Purpose::PayCounters {
+            let count = u8::try_from(self.count).ok()?;
             CounterKind::ALL
                 .get(usize::from(self.most))
-                .map(|&kind| (kind, self.count))
+                .map(|&kind| (kind, count))
         } else {
             None
         }

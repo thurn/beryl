@@ -110,8 +110,8 @@ impl<L: Layout> Relayout for Event<L> {
                 bottom,
             } => Event::Scry {
                 player,
-                top,
-                bottom,
+                top: number(top),
+                bottom: number(bottom),
             },
             &Event::Surveil {
                 player,
@@ -119,8 +119,8 @@ impl<L: Layout> Relayout for Event<L> {
                 graveyard,
             } => Event::Surveil {
                 player,
-                top,
-                graveyard,
+                top: number(top),
+                graveyard: number(graveyard),
             },
             &Event::TopOrBottom { player, top } => Event::TopOrBottom { player, top },
             &Event::ValueChosen { player, value } => Event::ValueChosen {

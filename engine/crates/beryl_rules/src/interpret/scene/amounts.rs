@@ -165,6 +165,13 @@ impl<L: Layout> Scene<'_, L> {
         L::Count::try_from_i64(self.value(amount)?.max(0)).ok_or(Full)
     }
 
+    /// The non-negative value of `amount` as a count of cards or choices (CR 608.2h, CR 107.1b),
+    /// saturated at `u32::MAX` so a large dynamic value never stalls before comparing with the
+    /// eligible zone.
+    pub(crate) fn count_amount(&self, amount: Amount) -> Result<u32, Full> {
+        Ok(u32::try_from(self.value(amount)?.max(0)).unwrap_or(u32::MAX))
+    }
+
     /// Reads an amount for a caller whose instruction still takes a byte, such as choosing
     /// how many targets to allow.
     pub(crate) fn byte_amount(&self, amount: Amount) -> Result<u8, Full> {

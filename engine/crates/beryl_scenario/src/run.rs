@@ -658,11 +658,11 @@ impl<L: Layout> Runner<L> {
             purpose: prompt.map(|p| p.purpose),
             take_by_type_limit: prompt
                 .filter(|p| p.purpose == Purpose::TakeByType)
-                .map(|p| p.most),
+                .map(|p| u8::try_from(p.most).unwrap_or(u8::MAX)),
             surveil_look,
             mana_choices_remaining: prompt
                 .filter(|p| p.purpose == Purpose::ManaColor && p.count != 0)
-                .map(|p| p.most),
+                .map(|p| u8::try_from(p.most).unwrap_or(u8::MAX)),
             convoke_color: None,
             paying_objects: matches!(shown_pending, Pending::Casting(cast) if matches!(cast.step, CastStep::Objects(_))),
             graveyard_cards: Seat::BOTH.map(|player| {

@@ -869,7 +869,7 @@ fn every_crowded_pick_and_put_back_card_keeps_a_press_target() {
                             PlaceName::Hand
                         }),
                         cards: into.to_vec(),
-                        exactly: Some(into.len() as u8),
+                        exactly: Some(into.len() as u16),
                         closed: false,
                     },
                     Pile {

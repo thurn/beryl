@@ -82,7 +82,7 @@ fn of_mana(cost: ManaCost) -> bool {
 /// prompt counts, what its part still takes; for mana, each symbol of what is owed.
 fn left<L: Layout>(s: &State<L>, d: &Decision<L>) -> u16 {
     if !of_mana(d.prompt.cost) {
-        return u16::from(d.prompt.most);
+        return d.prompt.most;
     }
     let rest = owed(s, d);
     u16::try_from(rest.total(0)).unwrap_or(u16::MAX)

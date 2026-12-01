@@ -230,7 +230,7 @@ pub(crate) fn decision<L: Layout>(
                 decider: player,
                 kind: DecisionKind::ChooseObject,
                 candidates: Candidates::Objects(collapse(s, objects)),
-                prompt: Prompt::new(parts::purpose(action, &chosen)).most(paying.left),
+                prompt: Prompt::new(parts::purpose(action, &chosen)).most(u16::from(paying.left)),
                 about: Bitboard::EMPTY,
                 filter: None,
             });

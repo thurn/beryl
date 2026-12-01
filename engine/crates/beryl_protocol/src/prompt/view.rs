@@ -35,7 +35,7 @@ pub struct PromptView {
     pub words: Words,
     /// How much the prompt is about as a whole: the cards looked at on top of a library, a
     /// crew cost's power, the life to pay. None where its purpose has no such number.
-    pub count: Option<u8>,
+    pub count: Option<u16>,
     /// The objects the question is about, in candidate order: what a yes then picks among,
     /// the creatures being aimed, the cards a yes or no or a mode asks about.
     pub about: Vec<ObjectId>,
@@ -271,8 +271,8 @@ pub enum ShapeBody {
         /// top of a library, a hand, a graveyard. Empty when they are picked where they lie.
         tray: Vec<ObjectId>,
         /// How few and how many may be picked.
-        least: u8,
-        most: u8,
+        least: u16,
+        most: u16,
         /// Those picked, in the order they were.
         picked: Vec<Subject>,
         /// Those the prompt asks about before it answers with them: the viewer's own
@@ -432,7 +432,7 @@ pub struct Pile {
     /// them from left to right.
     pub cards: Vec<ObjectId>,
     /// How many it must hold for the prompt to confirm, if a number.
-    pub exactly: Option<u8>,
+    pub exactly: Option<u16>,
     /// It is settled: no card can be dropped into it or taken out.
     pub closed: bool,
 }

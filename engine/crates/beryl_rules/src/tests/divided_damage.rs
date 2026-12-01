@@ -200,7 +200,7 @@ fn choose_shares(game: &mut Game, shares: &[u8]) {
         let decision = game.decide();
         assert_eq!(decision.player, game.me);
         assert_eq!(decision.prompt.purpose, Purpose::DivideDamage);
-        assert_eq!(decision.prompt.count, remaining);
+        assert_eq!(decision.prompt.count, u16::from(remaining));
         assert_eq!(numbers(&decision), (1..=most).collect::<Vec<_>>());
         game.pick(Opt::Number(share));
         remaining -= share;

@@ -104,8 +104,8 @@ pub(super) fn decision<L: Layout>(
         }
     }
     let prompt = Prompt::new(Purpose::Modes)
-        .count(modal.choose)
-        .most(modal.choose - picks.len());
+        .count(u16::from(modal.choose))
+        .most(u16::from(modal.choose - picks.len()));
     Ok(
         Decision::options(c.player, DecisionKind::Mode, list, prompt)
             .about(Bitboard::single(entry.spell().expect("a spell").slot)),

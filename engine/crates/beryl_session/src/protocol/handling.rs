@@ -43,7 +43,7 @@ pub(super) fn card_handling<L: Layout>(
             // The top cards the prompt counts, or the whole library.
             let size = obs.library(player).len();
             let count = (d.prompt.count > 0)
-                .then(|| d.prompt.count.min(u8::try_from(size).unwrap_or(u8::MAX)));
+                .then(|| d.prompt.count.min(u16::try_from(size).unwrap_or(u16::MAX)));
             Some(CardHandling::Library {
                 side: side(obs, player),
                 count,

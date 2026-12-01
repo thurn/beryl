@@ -152,14 +152,14 @@ pub(crate) fn add_in_any_combination_instruction<L: Layout>(
     let kind = ChosenKind::Color;
     // Prompt counts are optional byte-sized display hints. The effect can still add
     // more mana in Large, where its amount and the answer record have room.
-    let count = u8::try_from(amount).unwrap_or_default();
+    let count = u16::try_from(amount).unwrap_or_default();
     let prompt = Prompt::new(Purpose::ManaColor).count(count);
     let mut picks = L::Queue::<(Seat, usize), 32>::default();
     let mut outcome = Outcome::NOTHING;
     for player in run.in_turn_order(players) {
         outcome = outcome.with(Outcome::of(Bitboard::EMPTY, amount)?)?;
         for remaining in (1..=amount).rev() {
-            let prompt = prompt.most(u8::try_from(remaining).unwrap_or_default());
+            let prompt = prompt.most(u16::try_from(remaining).unwrap_or_default());
             let (game, resolution) = run.resolving();
             let ChosenValue::Color(color) =
                 choices::catalog_among(game, resolution, player, kind, prompt, about, |_| true)?

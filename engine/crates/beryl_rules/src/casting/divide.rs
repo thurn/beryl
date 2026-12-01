@@ -140,7 +140,7 @@ pub(super) fn decision<L: Layout>(
         .map(|r| r.slot)
         .collect();
     let prompt = Prompt::new(Purpose::DivideDamage)
-        .count(remaining)
-        .most(remaining);
+        .count(u16::from(remaining))
+        .most(u16::from(remaining));
     Ok(Decision::options(player, DecisionKind::ChooseObject, options, prompt).about(about))
 }

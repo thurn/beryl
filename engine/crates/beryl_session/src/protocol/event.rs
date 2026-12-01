@@ -151,8 +151,8 @@ fn library_event<L: Layout>(obs: Observation<'_, L>, e: &Event<L>) -> GameEvent 
             bottom,
         } => GameEvent::Scry {
             player: side(player),
-            top,
-            bottom,
+            top: u32::try_from(beryl_engine::Number::to_i64(top)).unwrap_or(u32::MAX),
+            bottom: u32::try_from(beryl_engine::Number::to_i64(bottom)).unwrap_or(u32::MAX),
         },
         Event::Surveil {
             player,
@@ -160,8 +160,8 @@ fn library_event<L: Layout>(obs: Observation<'_, L>, e: &Event<L>) -> GameEvent 
             graveyard,
         } => GameEvent::Surveil {
             player: side(player),
-            top,
-            graveyard,
+            top: u32::try_from(beryl_engine::Number::to_i64(top)).unwrap_or(u32::MAX),
+            graveyard: u32::try_from(beryl_engine::Number::to_i64(graveyard)).unwrap_or(u32::MAX),
         },
         Event::TopOrBottom { player, top } => GameEvent::TopOrBottom {
             player: side(player),

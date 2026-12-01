@@ -206,7 +206,7 @@ impl Damage {
         view.body = ShapeBody::Pick {
             tray: Vec::new(),
             least: 0,
-            most: u8::try_from(all).unwrap_or(u8::MAX),
+            most: u16::try_from(all).unwrap_or(u16::MAX),
             picked: (self.picked.iter())
                 .map(|&slot| Subject::Object { slot })
                 .collect(),

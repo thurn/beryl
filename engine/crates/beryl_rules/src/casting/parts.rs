@@ -631,7 +631,7 @@ pub(super) fn decision<L: Layout>(
         Measure::ForGeneric(_) if action == CostAction::Exile => (
             DecisionKind::ChooseUpTo,
             Candidates::Options(substitute_options(s, t, c)?),
-            prompt.most(left),
+            prompt.most(u16::from(left)),
         ),
         // Each object pays one generic mana, or for convoke one mana of its color, or the
         // rest is paid with mana.
@@ -647,12 +647,12 @@ pub(super) fn decision<L: Layout>(
         Measure::TotalPower(n) => (
             DecisionKind::ChooseObject,
             Candidates::Objects(choices(s, t, entry, c)?),
-            prompt.count(n).most(left),
+            prompt.count(u16::from(n)).most(u16::from(left)),
         ),
         Measure::Count(_) => (
             DecisionKind::ChooseObject,
             Candidates::Objects(choices(s, t, entry, c)?),
-            prompt.most(left),
+            prompt.most(u16::from(left)),
         ),
     };
     Ok(Decision {
