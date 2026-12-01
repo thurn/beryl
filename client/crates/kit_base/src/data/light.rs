@@ -219,23 +219,21 @@ pub struct Own {
     pub lift: f32,
     #[serde(deserialize_with = "positive")]
     pub fade_ms: f32,
-    pub sickness: SicknessTuning,
+    pub orbiting_mist: MistTuning,
     pub coin: OwnIcon,
     pub away: AwayHalo,
     pub mythic_stack: MythicStack,
-    pub scry_glow: ScryTuning,
+    pub pile_glow: PileGlowTuning,
     pub ambient: AmbientTuning,
     pub wedge: Wedge,
     pub crescent: Crescent,
     pub combat_fx: CombatFx,
 }
 
-/// The glow over a pile of cards while its owner scries, and the burst that ends it (`own.json`'s
-/// `scry_glow`). MTG Arena shows a symbol, blue wisps and a polar wave over the library while
-/// the prompt is up (`UrGalw_f35w` at 24:33.5).
+/// A looping glow over a pile and the burst that ends it.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
-pub struct ScryTuning {
+pub struct PileGlowTuning {
     /// How far the quad reaches past each side of the pile's card, as a share of its width.
     /// Must match `SCRY_CARD_HALF` in `fx/scry.wgsl`: the card's half width there is
     /// 1 / (2 * (1 + 2 * pad)).
@@ -257,8 +255,7 @@ pub struct ScryTuning {
 
 /// The Enhanced tier's slow ambient light over the table, drawn under the cards for as long as
 /// the table shows (`own.json`'s `ambient`): soft light shafts (`Vfx::Ambient`) and a few
-/// drifting motes. Arena's battlefield scenes keep a dozen or so motes alive at once, each living
-/// 5 to 8 s and drifting at about one card width a second (`Scene_Battlefield_FDN`'s fireflies).
+/// drifting motes.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct AmbientTuning {
@@ -378,10 +375,10 @@ pub struct BlockerFx {
     pub height_edge_max: f32,
 }
 
-/// The card-art effect on a summoning-sick creature (`own.json`'s `sickness`).
+/// The orbiting mist drawn inside the subject's outline.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
-pub struct SicknessTuning {
+pub struct MistTuning {
     /// The centre as shares of the card's width and height.
     #[serde(deserialize_with = "vector")]
     pub at: Vec2,

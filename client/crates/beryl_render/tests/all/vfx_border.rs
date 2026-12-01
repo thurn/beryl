@@ -78,7 +78,7 @@ fn entry_smoke_and_dust_end_inside_an_oval_in_their_quads() {
     let size = Vec2::new(WIDTH, WIDTH * SETTLE_ASPECT);
     // Every landing dust style (three sizes, on the ground and flying) and the mythic glow.
     let effects = (0..6).map(|style| (Vfx::Settle, style));
-    for effect in effects.chain([(Vfx::MythicArrival, 0)]) {
+    for effect in effects.chain([(Vfx::PrismaticArrival, 0)]) {
         for step in 0..20 {
             let t = (step as f32 + 0.5) / 20.0;
             let picture = shade(&mut renderer, effect, size, [t, 1.0, 0.3, SETTLE_ASPECT]);
@@ -210,35 +210,35 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
         | Vfx::ShieldAdd
         | Vfx::ShieldRemove
         | Vfx::ChoiceFlash
-        | Vfx::PtPlump
-        | Vfx::LoyaltyUp
-        | Vfx::LoyaltyDown
+        | Vfx::FrameSwell
+        | Vfx::RisingSparks
+        | Vfx::FallingSparks
         | Vfx::StackEnter
         | Vfx::StackExit => Sweep::once(1, 1.4),
         Vfx::Settle => Sweep::once(6, SETTLE_ASPECT),
-        Vfx::MythicArrival => Sweep::once(1, SETTLE_ASPECT),
+        Vfx::PrismaticArrival => Sweep::once(1, SETTLE_ASPECT),
         Vfx::HighlightShimmer => Sweep::looped(3, 1.32),
         Vfx::HighlightPop => Sweep::once(3, 1.29),
         Vfx::Probe
-        | Vfx::ManaBirth
-        | Vfx::ManaHit
+        | Vfx::PulseRelease
+        | Vfx::PulseImpact
         | Vfx::BoltBirth
         | Vfx::BoltHit
         | Vfx::Bounce
         | Vfx::TransformFlare
-        | Vfx::ScryEnd
+        | Vfx::PileGlowEnd
         | Vfx::LifeLoss
-        | Vfx::MythicStackOutro
+        | Vfx::PrismaticOutro
         | Vfx::Death
-        | Vfx::Exile => Sweep::once(1, 1.0),
+        | Vfx::VanishSpiral => Sweep::once(1, 1.0),
         Vfx::CombatHit | Vfx::LifeUp => Sweep::once(3, 1.0),
         Vfx::Defeat => Sweep::once(2, 1.0),
         // The comet is long along its way, with its front a fifth of the quad from its leading
         // edge, as `game_play::light::streaks` draws it. Its tail joins the bolt's streak.
         Vfx::Bolt => Sweep::once(1, 1.0 / 3.0).open(&[Side::Left]),
-        Vfx::MythicStack => Sweep::looped(1, 1.6),
+        Vfx::PrismaticAura => Sweep::looped(1, 1.6),
         // The scry glow, and one ambient mote: a round dot in a square quad.
-        Vfx::Scry | Vfx::AmbientMote | Vfx::SummoningSickness => Sweep::looped(1, 1.0),
+        Vfx::PileGlow | Vfx::AmbientMote | Vfx::OrbitingMist => Sweep::looped(1, 1.0),
         // The life orb's glows, on the quads `data/client/hud.json` gives them; the turn glow's
         // style 1 adds the combat spikes.
         Vfx::TurnFrame => Sweep::looped(2, 0.5),
@@ -251,16 +251,16 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
             let pad = 2.0 * vfx::SELECT_BURST_PAD * 63.0;
             Sweep::once(3, (88.0 + pad) / (63.0 + pad))
         }
-        Vfx::GraveyardWisps => {
-            let pad = 2.0 * vfx::GRAVEYARD_WISPS_PAD * 63.0;
+        Vfx::VioletWisps => {
+            let pad = 2.0 * vfx::VIOLET_WISPS_PAD * 63.0;
             Sweep::looped(1, (88.0 + pad) / (63.0 + pad))
         }
         Vfx::StackCopy => {
             let pad = 2.0 * vfx::STACK_COPY_PAD * 63.0;
             Sweep::looped(1, (88.0 + pad) / (63.0 + pad))
         }
-        Vfx::ExileCastWisps => {
-            let pad = 2.0 * vfx::EXILE_CAST_WISPS_PAD * 63.0;
+        Vfx::DarkWisps => {
+            let pad = 2.0 * vfx::DARK_WISPS_PAD * 63.0;
             Sweep::looped(1, (88.0 + pad) / (63.0 + pad))
         }
     };
@@ -282,14 +282,14 @@ const KNOWN: &[(Vfx, u8)] = &[
     (Vfx::CounterAddNeg, 29),
     (Vfx::CounterRemove, 29),
     (Vfx::ShieldAdd, 35),
-    (Vfx::MythicStack, 4),
+    (Vfx::PrismaticAura, 4),
     (Vfx::Bolt, 7),
     (Vfx::BoltHit, 3),
     (Vfx::Bounce, 57),
-    (Vfx::LoyaltyDown, 50),
+    (Vfx::FallingSparks, 50),
     (Vfx::CombatHit, 5),
-    (Vfx::Scry, 35),
-    (Vfx::ScryEnd, 59),
+    (Vfx::PileGlow, 35),
+    (Vfx::PileGlowEnd, 59),
     (Vfx::Death, 34),
 ];
 

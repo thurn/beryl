@@ -2,13 +2,13 @@
 // as the spell leaves the stack. MTG Arena draws these from `VFX_Stack_Mythic_Tier2_loop_LUT`
 // and `VFX_Stack_Mythic_Tier2_outro_LUT`, tinted through a color ramp by the card's colors.
 //
-// `Vfx::MythicStack` loops for as long as the spell is on the stack (`t` is a wrapped clock in
+// `Vfx::PrismaticAura` loops for as long as the spell is on the stack (`t` is a wrapped clock in
 // seconds). Its layers are a card-shaped outline whose glow scrolls upward in wisps, slow rays,
 // a chromatic shockwave that leaves the card's edge every few seconds, three layers of sparks
 // rising past the edges, a four-point star flare that travels round the outline, and slow dust
 // motes.
 //
-// `Vfx::MythicStackOutro` plays once as the spell leaves (`t` is its progress, 0 to 1): the
+// `Vfx::PrismaticOutro` plays once as the spell leaves (`t` is its progress, 0 to 1): the
 // outline flares, a card-shaped shockwave and a ring of rays run outward, a star flare bursts
 // and sparks are thrown out.
 //

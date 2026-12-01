@@ -11,7 +11,7 @@
 //! - A card the hand shows from its owner's graveyard wears rising violet wisps in Enhanced
 //!   and two soft halos in Baseline. The mark follows the card from the pile to the fan.
 //! - A mythic rare spell on the stack: in the Enhanced tier, a looping aura in the spell's colors
-//!   round the card (`Vfx::MythicStack`), which bursts (`Vfx::MythicStackOutro`) as the spell
+//!   round the card (`Vfx::PrismaticAura`), which bursts (`Vfx::PrismaticOutro`) as the spell
 //!   leaves the stack, as MTG Arena's `VFX_Stack_Mythic_Tier2` does (`9-iWvWANENU` at 28:46,
 //!   `0VsYGs88NXA` at 1:11:36). The Baseline tier draws two breathing halos in its colors.
 //! - An attacker: a wedge along the edge facing the defender. It turns gold as the creature
@@ -37,7 +37,7 @@ use super::Look;
 use kit_base::atlas::Tier;
 use kit_base::data::light::Own;
 use kit_base::tokens::color;
-use kit_frame::frame::vfx::{EXILE_CAST_WISPS_PAD, GRAVEYARD_WISPS_PAD, STACK_COPY_PAD};
+use kit_frame::frame::vfx::{DARK_WISPS_PAD, STACK_COPY_PAD, VIOLET_WISPS_PAD};
 use kit_frame::frame::{Band, Draw, FrameBuilder, PaintBand, Sprite, Vfx, sprites};
 use kit_fx::effects::edge::{Edge, past_edge, with_opacity, write_away_halo, write_halo};
 use kit_fx::effects::vfx::{
@@ -243,7 +243,7 @@ fn mythic_stack(
         if builder.tier() == Tier::Enhanced {
             let (transform, aspect) = place(tuning.pad);
             let fx = StateLoop {
-                kind: Vfx::MythicStack,
+                kind: Vfx::PrismaticAura,
                 band: glows,
                 seed,
                 now,
@@ -282,7 +282,7 @@ fn mythic_stack(
     let draw = Draw::vfx(
         transform,
         mythic.tint,
-        Vfx::MythicStackOutro,
+        Vfx::PrismaticOutro,
         [progress, opacity, seed, aspect],
     );
     builder.draw(glows, draw);
@@ -355,7 +355,7 @@ fn from_graveyard(
     let reduced_motion = builder.reduced_motion();
     if builder.tier() == Tier::Enhanced {
         let card = builder.card();
-        let size = card + Vec2::splat(2.0 * GRAVEYARD_WISPS_PAD * card.x);
+        let size = card + Vec2::splat(2.0 * VIOLET_WISPS_PAD * card.x);
         let transform = pose
             * Affine3A::from_scale_rotation_translation(
                 size.extend(1.0),
@@ -366,7 +366,7 @@ fn from_graveyard(
             builder,
             transform,
             &StateLoop {
-                kind: Vfx::GraveyardWisps,
+                kind: Vfx::VioletWisps,
                 band: glows,
                 seed: unit_hash(slot, 0),
                 now,
@@ -403,7 +403,7 @@ fn from_exile(
     let reduced_motion = builder.reduced_motion();
     if builder.tier() == Tier::Enhanced {
         let card = builder.card();
-        let size = card + Vec2::splat(2.0 * EXILE_CAST_WISPS_PAD * card.x);
+        let size = card + Vec2::splat(2.0 * DARK_WISPS_PAD * card.x);
         let transform = pose
             * Affine3A::from_scale_rotation_translation(
                 size.extend(1.0),
@@ -414,7 +414,7 @@ fn from_exile(
             builder,
             transform,
             &StateLoop {
-                kind: Vfx::ExileCastWisps,
+                kind: Vfx::DarkWisps,
                 band: glows,
                 seed: unit_hash(slot, 3),
                 now,
@@ -480,17 +480,17 @@ impl<'b, 'f> Marks<'b, 'f> {
 
     fn sickness(&mut self, slot: usize, now: u64, card: Vec2) {
         let seed = unit_hash(slot, 11);
-        let tuning = self.own.sickness;
+        let tuning = self.own.orbiting_mist;
         let at = tuning.at * card;
         if self.builder.tier() == Tier::Enhanced {
             let size = Vec2::splat(tuning.enhanced_size * card.x);
             let fx = StateLoop {
-                kind: Vfx::SummoningSickness,
+                kind: Vfx::OrbitingMist,
                 band: self.band,
                 seed,
                 now,
                 aspect: 1.0,
-                tint: color::SICKNESS,
+                tint: color::ORBITING_MIST,
                 opacity: self.opacity,
                 reduced_motion: false,
             };
@@ -500,7 +500,7 @@ impl<'b, 'f> Marks<'b, 'f> {
             let angle = -TAU * (loop_time_s(now) / tuning.period_s + seed);
             let draw = Draw::icon(
                 self.place(at, tuning.baseline_size * card.x, angle),
-                with_opacity(color::SICKNESS, self.opacity * tuning.baseline_opacity),
+                with_opacity(color::ORBITING_MIST, self.opacity * tuning.baseline_opacity),
                 sprites::RING,
             );
             self.builder.draw_tier_only(self.band, draw);

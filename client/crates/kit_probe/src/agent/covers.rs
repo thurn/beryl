@@ -62,8 +62,8 @@ enum Kind {
 
 /// Covers nothing: no interactive control, line of text or standalone icon on a panel of its
 /// own (`Kind::Icon`) of the flat layer covers a pile on the table, and no such icon meets a
-/// card at rest, a control or a line of another element's text. A pile is the stack of cards a library or graveyard is drawn as:
-/// a control or a line of text over it hides how many cards it holds and the card on top, and a
+/// card at rest, a control or a line of another element's text. A control or line of text over
+/// a pile hides how many cards it holds and its top face, and a
 /// player expects a touch there to open it. A standalone icon passes the pointer, so nothing
 /// else notices it, but it hides what is under it, or is hidden by a control drawn over it.
 /// Cards other than piles are left out for controls and text, as they are of "no overlap",

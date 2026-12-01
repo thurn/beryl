@@ -18,7 +18,7 @@
     {
       "kind": "vfx",
       "enhanced_only": true,
-      "vfx": "loyalty_up",
+      "vfx": "rising_sparks",
       "size": 1.8,
       "aspect": 1.4,
       "tint": [255, 226, 140, 255],

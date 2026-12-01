@@ -49,15 +49,13 @@ pub struct Pile {
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct SharedPiles {
-    /// Each shared pile's centre in normalized device coordinates. The three stand in one
-    /// column at the table's left edge: the graveyard above the seam between the players'
-    /// creature rows, the library on it and the exile pile below it.
+    /// The middle, upper and lower anchors, in normalized device coordinates.
     #[serde(deserialize_with = "vector")]
-    pub library: Vec2,
+    pub centre: Vec2,
     #[serde(deserialize_with = "vector")]
-    pub graveyard: Vec2,
+    pub upper: Vec2,
     #[serde(deserialize_with = "vector")]
-    pub exile: Vec2,
+    pub lower: Vec2,
     #[serde(deserialize_with = "positive")]
     pub scale: f32,
 }

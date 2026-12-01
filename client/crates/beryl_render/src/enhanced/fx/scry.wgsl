@@ -1,5 +1,5 @@
-// Procedural Enhanced-tier glow over a library while its owner scries (`Vfx::Scry`, a loop) and
-// the burst it ends with (`Vfx::ScryEnd`, one shot over `progress` in `[0, 1]`), after Arena's
+// Procedural Enhanced-tier glow over a library while its owner scries (`Vfx::PileGlow`, a loop) and
+// the burst it ends with (`Vfx::PileGlowEnd`, one shot over `progress` in `[0, 1]`), after Arena's
 // `Bucket_Card.MultistepEffects_FX` Start and End for the scry sub-category: a symbol, pale
 // blue wisps rising, and a polar wave spreading from the library.
 //

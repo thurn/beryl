@@ -269,7 +269,7 @@ fn what_is_drawn_on_a_card_turns_over_with_it() {
 }
 
 /// A bowed segment whose start and end differ only in height (as when a card flies from a
-/// graveyard to exile directly beneath it on the phone layout and is bowed to clear a peer)
+/// upper pile to lower pile directly beneath it on the phone layout and is bowed to clear a peer)
 /// still shifts visually. A straight vertical verb segment (`Follows::Start`) is recognized by
 /// `Track::acted`, while a layer-change settle segment (`Follows::Room`) is neither.
 #[test]

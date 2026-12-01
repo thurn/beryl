@@ -59,7 +59,7 @@ fn run_probe(effects: &Effects, tier: Tier, colors: SubjectColors, now: u64) -> 
         half: Vec2::new(31.5, 44.0),
         colors,
         settle: kit_base::data::effect::SettleKind::Small,
-        mythic: false,
+        emphasized: false,
     };
     let mut frame = Frame::with_capacity(16, 32, 256);
     let mut builder = FrameBuilder::new(&mut frame, tier, Vec2::new(63.0, 88.0));
@@ -183,7 +183,7 @@ fn state_loop_animates_in_enhanced_and_freezes_under_reduced_motion() {
 }
 
 #[test]
-fn settle_effect_encodes_mana_tier_and_flying_in_enhanced_and_sprites_in_baseline() {
+fn settle_effect_encodes_size_and_airborne_style_in_enhanced_and_sprites_in_baseline() {
     use kit_base::data::effect::SettleKind;
 
     let palette = EffectPalette::parse(PALETTE_JSON).expect("palette.json");
@@ -207,13 +207,13 @@ fn settle_effect_encodes_mana_tier_and_flying_in_enhanced_and_sprites_in_baselin
         curve: Curve::LINEAR,
         step: 0,
     };
-    let draw_settle = |tier: Tier, settle: SettleKind, mythic: bool| {
+    let draw_settle = |tier: Tier, settle: SettleKind, emphasized: bool| {
         let reach = Reach {
             pose: Pose::default(),
             half: Vec2::new(31.5, 44.0),
             colors: SubjectColors::BLUE,
             settle,
-            mythic,
+            emphasized,
         };
         let mut frame = Frame::with_capacity(16, 32, 256);
         let mut builder = FrameBuilder::new(&mut frame, tier, Vec2::new(63.0, 88.0));
@@ -231,12 +231,12 @@ fn settle_effect_encodes_mana_tier_and_flying_in_enhanced_and_sprites_in_baselin
 
     let sm = draw_settle(Tier::Enhanced, SettleKind::Small, false);
     let lg = draw_settle(Tier::Enhanced, SettleKind::Large, false);
-    let fly = draw_settle(Tier::Enhanced, SettleKind::FlyingMedium, false);
+    let fly = draw_settle(Tier::Enhanced, SettleKind::AirborneMedium, false);
     assert_eq!(glows(&sm).len(), 1);
     assert_eq!(glows(&sm)[0].uv[0], Vfx::Settle as u16);
     assert_eq!(glows(&sm)[0].uv[3], SettleKind::Small as u16);
     assert_eq!(glows(&lg)[0].uv[3], SettleKind::Large as u16);
-    assert_eq!(glows(&fly)[0].uv[3], SettleKind::FlyingMedium as u16);
+    assert_eq!(glows(&fly)[0].uv[3], SettleKind::AirborneMedium as u16);
 
     let sm_w = Vec3::from_slice(&glows(&sm)[0].model[0..3]).length();
     let lg_w = Vec3::from_slice(&glows(&lg)[0].model[0..3]).length();
@@ -247,7 +247,7 @@ fn settle_effect_encodes_mana_tier_and_flying_in_enhanced_and_sprites_in_baselin
 
     let mythic_enh = draw_settle(Tier::Enhanced, SettleKind::Small, true);
     assert_eq!(glows(&mythic_enh).len(), 2);
-    assert_eq!(glows(&mythic_enh)[1].uv[0], Vfx::MythicArrival as u16);
+    assert_eq!(glows(&mythic_enh)[1].uv[0], Vfx::PrismaticArrival as u16);
     assert_eq!(
         glows(&mythic_enh)[1].tint,
         effects.palette().resolve(SubjectColors::BLUE)
@@ -261,7 +261,7 @@ fn settle_effect_encodes_mana_tier_and_flying_in_enhanced_and_sprites_in_baselin
     );
     assert!(
         glows(&mythic_base).len() > glows(&base).len(),
-        "Baseline mythic settle adds subject-colored sprite/burst/ring layers"
+        "Baseline emphasized settle adds subject-colored sprite/burst/ring layers"
     );
 }
 
@@ -370,7 +370,7 @@ fn effect_draws(name: &str, json: &str, tier: Tier, amount: Option<u32>) -> Vec<
         half: Vec2::new(31.5, 44.0),
         colors: SubjectColors::NONE,
         settle: kit_base::data::effect::SettleKind::Small,
-        mythic: false,
+        emphasized: false,
     };
     let mut frame = Frame::with_capacity(16, 32, 256);
     let mut builder = FrameBuilder::new(&mut frame, tier, Vec2::new(63.0, 88.0));
@@ -388,7 +388,7 @@ fn effect_draws(name: &str, json: &str, tier: Tier, amount: Option<u32>) -> Vec<
 
 #[test]
 fn the_cause_of_a_loss_picks_the_look_of_the_defeat_burst() {
-    // The loss reason selects the generic or empty-library burst.
+    // The supplied amount selects the warm or cool burst.
     let defeat = include_str!("../../../../../data/client/effects/defeat.json");
     for (amount, style) in [(0, 0), (1, 1)] {
         let draws = effect_draws("defeat", defeat, Tier::Enhanced, Some(amount));

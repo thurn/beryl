@@ -420,8 +420,8 @@ fn row_zoom(camera: &Camera, (lands_y, far_y): (f32, f32), (rows, width): (Rows,
     // The opponent's other permanents lie farthest from the camera, where a card is smallest.
     let least = (rows.least_width / full(far_y)).min(1.0);
     // A land's height on screen is its width over the card's ratio.
-    let land_least = rows.land_least_height.map_or(rows.land_least, |height| {
-        (height * ratio(camera.data.card) / full(lands_y)).clamp(rows.land_least, 1.0)
+    let land_least = rows.outer_least_height.map_or(rows.outer_least, |height| {
+        (height * ratio(camera.data.card) / full(lands_y)).clamp(rows.outer_least, 1.0)
     });
     RowZoom::independent(least)
         .with_lands(land_least, width / full(lands_y))
@@ -455,9 +455,9 @@ pub(crate) fn fit_camera(
         return (Camera::fit_inside(table.camera, window, area), None);
     };
     // Lands beside the other permanents take no room of their own beyond the required rectangle.
-    if rows.land_room == 0.0 {
+    if rows.outer_room == 0.0 {
         let camera = centred(table.camera, window, area);
-        let width = rows.land_width;
+        let width = rows.outer_width;
         return (
             camera,
             Some(LandRows {
@@ -476,10 +476,10 @@ pub(crate) fn fit_camera(
         let wide = camera.data.card.width * camera.points_per_millimetre(far);
         (camera, wide)
     };
-    let (mut camera, wide) = fit(rows.land_room);
-    let mut room = rows.land_room;
+    let (mut camera, wide) = fit(rows.outer_room);
+    let mut room = rows.outer_room;
     if wide < rows.least_width {
-        let (mut low, mut high) = (0.0, rows.land_room);
+        let (mut low, mut high) = (0.0, rows.outer_room);
         for _ in 0..12 {
             let middle = f32::midpoint(low, high);
             if fit(middle).1 >= rows.least_width {
@@ -496,7 +496,7 @@ pub(crate) fn fit_camera(
     let card = camera.data.card;
     let tall =
         (room - 2.0 * table.gap).max(0.0) * camera.points_per_millimetre(Vec3::new(0.0, -y, 0.0));
-    let width = rows.land_width.min(tall * card.width / card.height);
+    let width = rows.outer_width.min(tall * card.width / card.height);
     // The viewer's lands lie on the negative side of the table's middle line.
     let row = Row {
         y: -y,
@@ -652,7 +652,7 @@ pub(super) fn layout(profile: &ProfileData, window: Window, data: Banded) -> Lay
         bands: Some(bands),
         region_fit: RegionFit::default(),
         row_zoom: data.rows.map(|rows| {
-            let width = land_rows.map_or(rows.land_width, |lands| lands.width);
+            let width = land_rows.map_or(rows.outer_width, |lands| lands.width);
             row_zoom(&camera, (lands.y, -table.others.y), (rows, width))
         }),
         fitted: None,

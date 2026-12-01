@@ -85,7 +85,7 @@ fn graveyard_wisps_mark_only_the_eligible_card_and_can_freeze() {
         frame
             .draws
             .iter()
-            .filter(|draw| draw.is_vfx() && draw.uv[0] == Vfx::GraveyardWisps as u16)
+            .filter(|draw| draw.is_vfx() && draw.uv[0] == Vfx::VioletWisps as u16)
             .map(|draw| draw.params[0].to_bits())
             .collect::<Vec<_>>()
     };
@@ -157,7 +157,7 @@ fn exile_cast_wisps_follow_visible_permission() {
         frame
             .draws
             .iter()
-            .filter(|draw| draw.is_vfx() && draw.uv[0] == Vfx::ExileCastWisps as u16)
+            .filter(|draw| draw.is_vfx() && draw.uv[0] == Vfx::DarkWisps as u16)
             .count()
     };
     let mut client = client();
@@ -213,7 +213,7 @@ fn card(frame: &Frame) -> Draw {
 
 /// The one card-space draw that shows summoning sickness in either tier.
 fn is_sickness(draw: &Draw) -> bool {
-    (draw.is_vfx() && draw.uv[0] == Vfx::SummoningSickness as u16)
+    (draw.is_vfx() && draw.uv[0] == Vfx::OrbitingMist as u16)
         || (draw.material == Material::Icon as u8 && draw.uv == sprites::RING.rect)
 }
 

@@ -109,9 +109,7 @@ impl Track {
     }
 
     /// Whether a step's own verb segment that changes the object's pose has begun by `t`, even
-    /// if it only changes height above the table (for example, on the phone layout where exile
-    /// lies directly under the graveyard and a card flown from graveyard to exile drops straight
-    /// down in `z`).
+    /// if it only changes height above the table, such as a drop straight down in `z`.
     #[must_use]
     pub fn acted(&self, t: u64) -> bool {
         self.segments().iter().any(|segment| {

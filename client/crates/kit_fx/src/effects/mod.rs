@@ -29,10 +29,10 @@ pub struct Reach {
     pub half: Vec2,
     /// Subject card colors for `"tint": "subject_colors"` layers.
     pub colors: SubjectColors,
-    /// Mana-value size tier and flying variant for `Vfx::Settle`.
+    /// Size and air/ground variant for the landing effect.
     pub settle: SettleKind,
-    /// Whether the subject card is a mythic rare (`"mythic_only"` layers).
-    pub mythic: bool,
+    /// Whether the subject uses layers marked `"emphasized_only"`.
+    pub emphasized: bool,
 }
 
 /// Writes the effects that draw in table space, using the subject's current or earlier pose.
@@ -71,9 +71,7 @@ pub struct EffectRun {
     pub on_point: bool,
     /// Seed for particle emitters. A run with no seed emits no particles.
     pub particle_seed: Option<u32>,
-    /// Colors the step carries, which `"subject_colors"` tints use in place of the subject's
-    /// own: the color of the mana a streak brings, on the source it leaves and on what it pays
-    /// for. `None` uses the subject's colors.
+    /// Optional tint colors carried by the run. With no override the subject supplies them.
     pub colors: Option<SubjectColors>,
     /// What the run is drawn in the colors of, where that is not what it is on: the flash a bolt
     /// makes on the permanent it destroys is in the colors of the spell that fired it. `colors`,

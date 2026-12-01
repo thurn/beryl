@@ -4,8 +4,8 @@
 
 const VFX_GRAVEYARD_WISPS: u32 = 43u;
 const BLOOM_GAIN_GRAVEYARD_WISPS: f32 = 0.08;
-// Matches kit_frame's GRAVEYARD_WISPS_PAD.
-const GRAVEYARD_WISPS_PAD: f32 = 0.18;
+// Matches kit_frame's VIOLET_WISPS_PAD.
+const VIOLET_WISPS_PAD: f32 = 0.18;
 
 fn shade_graveyard_wisps(
     uv: vec2<f32>,
@@ -14,7 +14,7 @@ fn shade_graveyard_wisps(
     aspect: f32,
     tint: vec4<f32>,
 ) -> vec4<f32> {
-    let frame = highlight_frame(uv, aspect, GRAVEYARD_WISPS_PAD);
+    let frame = highlight_frame(uv, aspect, VIOLET_WISPS_PAD);
     let p = frame.xy;
     let d = highlight_sd_box(p, frame.zw, 0.045);
     if (d <= -0.015 || d >= 0.16) {

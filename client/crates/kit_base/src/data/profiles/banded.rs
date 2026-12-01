@@ -26,58 +26,42 @@ pub struct Banded {
     /// right edge.
     #[serde(default, deserialize_with = "vector")]
     pub pool_align: glam::Vec2,
-    /// How the battlefield's rows shrink, or `None` to keep their cards at full size and let a
-    /// crowded row overlap and scroll.
+    /// How the rows scale. With no tuning they overlap and scroll at full size.
     #[serde(default)]
     pub rows: Option<Rows>,
-    /// The least distance from the top of the safe area to the middle of the opponent's life
-    /// total, in logical points, so that what the HUD draws around it, a change of life or
-    /// combat damage, stays in the window where the opponent's strip is at its top edge.
+    /// The minimum distance from the top safe inset to the centre of the top score.
     #[serde(default, deserialize_with = "nonnegative")]
     pub opponent_life_below_safe: f32,
-    /// The room both players' lands and other permanents keep free at the battlefield's right,
-    /// in logical points, where the prompt's buttons stack upward from the viewer's strip.
+    /// Width reserved for controls to the right of the back rows, in logical points.
     #[serde(default, deserialize_with = "nonnegative")]
     pub dock_room: f32,
-    /// Whether both players' back rows start right of their piles, which stand in the players'
-    /// strips and, on a short window, reach down beside those rows.
+    /// Whether the back rows start to the right of the adjacent piles.
     #[serde(default)]
     pub rows_clear_piles: bool,
-    /// The room the creatures' rows keep free at the battlefield's left, in logical points,
-    /// where the phase icon stands at the left end of the middle band.
+    /// Width reserved for controls to the left of the middle rows, in logical points.
     #[serde(default, deserialize_with = "nonnegative")]
     pub phase_room: f32,
 }
 
-/// How a banded table's battlefield rows shrink to fit their cards.
+/// Scale and overflow tuning for the horizontal rows.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Rows {
-    /// The narrowest a card of the creatures' and other permanents' rows is drawn, in logical
-    /// points, so that each stays a target a finger can press. A row shrinks only as far as it
-    /// needs to fit its room, and past this its cards overlap.
+    /// The minimum item width in the main rows, in logical points.
     #[serde(deserialize_with = "positive")]
     pub least_width: f32,
-    /// The least scale of a crowded lands' row, as a fraction of a full-size card. Lands are no
-    /// targets of their own, so their row may shrink further than the others.
+    /// Minimum scale of the outer rows, as a fraction of full size.
     #[serde(deserialize_with = "positive_fraction")]
-    pub land_least: f32,
-    /// The shortest a land is drawn, in logical points, where that is taller than `land_least`
-    /// makes it: a land stays this tall so that it can still be told apart and pressed.
+    pub outer_least: f32,
+    /// Optional minimum height of the outer items, in logical points.
     #[serde(default)]
-    pub land_least_height: Option<f32>,
-    /// The widest a land is drawn, in logical points, so that the lands' rows leave the other
-    /// permanents most of the battlefield. Lands this small are read by pressing them, and are not
-    /// targets of their own for the touch-target checks (`Layout::too_small_to_press`).
+    pub outer_least_height: Option<f32>,
+    /// Maximum width of the outer items, in logical points.
     #[serde(deserialize_with = "positive")]
-    pub land_width: f32,
-    /// The table the lands' rows take beyond the camera's required rectangle on each side, in
-    /// millimetres, where the cards of the other rows can stay `least_width` points wide with
-    /// it; on a phone too short for that, the lands get less (`phone::fit_camera`). Zero puts
-    /// the lands where the table's `lands` row says, beside the other permanents, as the
-    /// landscape layout does.
+    pub outer_width: f32,
+    /// Preferred extension of the camera region for each outer row, in millimetres.
     #[serde(deserialize_with = "nonnegative")]
-    pub land_room: f32,
+    pub outer_room: f32,
     /// Whether a row whose cards do not fit at its least size collapses into one pile, which a
     /// press opens in the viewer, instead of overlapping its cards and scrolling. Every card a
     /// finger presses then keeps its touch target (`client/AGENTS.md`, "Sizes on a phone").
@@ -110,8 +94,7 @@ pub struct Pile {
 pub struct SharedPiles {
     #[serde(deserialize_with = "positive")]
     pub width: f32,
-    /// The piles' centre from the left edge of the safe area, in logical points. The three
-    /// stand in one column there: the graveyard above the library and the exile pile below it.
+    /// Horizontal centre of the pile column from the left safe inset, in logical points.
     #[serde(deserialize_with = "positive")]
     pub left: f32,
     /// The space between two piles of the column, in logical points.
@@ -129,17 +112,13 @@ fn centres<'de, D: Deserializer<'de>>(de: D) -> Result<Vec3, D::Error> {
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Stack {
-    /// The width of a column at the right of the battlefield, in logical points, in which the
-    /// stack's items stand, or 0 to use the whole middle band.
-    /// Portrait places the top card at the right edge when the cards fit beside the battlefield.
+    /// Width of the right-hand column, in logical points, or 0 to use the whole middle band.
     #[serde(default, deserialize_with = "nonnegative")]
     pub side_width: f32,
-    /// The room the column keeps free at its right, in logical points, where the HUD's phase
-    /// icon stands at the right end of the middle band.
+    /// Space reserved to the right of the column, in logical points.
     #[serde(default, deserialize_with = "nonnegative")]
     pub side_right: f32,
-    /// Whether the rows keep clear of the column at the right, rather than lying under the
-    /// stack's items, so that a creature is never covered by a spell cast above it.
+    /// Whether rows reserve horizontal space for the column.
     #[serde(default)]
     pub reserved: bool,
     #[serde(deserialize_with = "positive")]
@@ -152,13 +131,10 @@ pub struct Stack {
     pub depth: f32,
     #[serde(deserialize_with = "nonnegative")]
     pub step_depth: f32,
-    /// The room a stack centred in the middle band leaves free at each end of the band, in
-    /// logical points. The HUD's phase icon stands at the band's right end, and the stack keeps
-    /// the same room at its left end so that it stays centred.
+    /// How much room to reserve at each end of the column, in logical points.
     #[serde(default, deserialize_with = "nonnegative")]
     pub ends: f32,
-    /// The same room on a table whose players share one library and graveyard, which lie at the
-    /// band's two ends with the phase icon inside the graveyard.
+    /// How much room to reserve at each end in the shared-pile layout.
     #[serde(default, deserialize_with = "nonnegative")]
     pub shared_ends: f32,
 }
@@ -176,10 +152,7 @@ pub struct Hand {
     pub gap: f32,
     #[serde(deserialize_with = "finite")]
     pub bias_degrees: f32,
-    /// Whether every row of the viewer's hand above the front row starts right of the viewer's
-    /// piles and Mana button, so that a hand too large for one row leaves them in view. Without
-    /// it the rows are centred and hold as nearly the same number of cards as they can, as the
-    /// phone's do.
+    /// Whether back rows start to the right of the adjacent piles and controls.
     #[serde(default)]
     pub clear_piles: bool,
 }

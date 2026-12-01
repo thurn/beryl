@@ -33,7 +33,7 @@
     {
       "kind": "vfx",
       "enhanced_only": true,
-      "vfx": "mana_hit",
+      "vfx": "pulse_impact",
       "size": 1.9,
       "tint": "subject_colors",
       "fade": { "from": 0, "by": 1, "start": 0.9 }

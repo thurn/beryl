@@ -115,7 +115,7 @@ impl Scene<'_> {
                 half: table.camera().data.card.size() * 0.5 * pose.scale,
                 colors: kit_base::data::effect::SubjectColors::NONE,
                 settle: kit_base::data::effect::SettleKind::Small,
-                mythic: false,
+                emphasized: false,
             });
         }
         let subject = game_table::effect::subject(target)?;
@@ -123,7 +123,7 @@ impl Scene<'_> {
         if ago == 0 {
             reach.colors = self.subject_colors(subject);
             reach.settle = self.subject_settle(subject);
-            reach.mythic = self.subject_is_mythic(subject);
+            reach.emphasized = self.subject_is_mythic(subject);
             if matches!(subject, Subject::Player { .. }) {
                 let table = self.table();
                 let card = table.camera().data.card;
@@ -155,7 +155,7 @@ impl Scene<'_> {
             .name
             .as_deref()
             .and_then(|name| self.show.faces.mana_value(name));
-        kit_base::data::effect::SettleKind::from_card(mana_value, flying)
+        game_art::faces::landing_kind(mana_value, flying)
     }
 
     /// The subject card's colors as a compact bitmask for `"tint": "subject_colors"` VFX layers.
@@ -183,10 +183,10 @@ impl Scene<'_> {
         let Some(face) = listed else {
             return kit_base::data::effect::SubjectColors::NONE;
         };
-        kit_base::data::effect::SubjectColors::from_codes(face.colors.iter().map(String::as_str))
+        face.effect_colors()
     }
 
-    /// Whether the subject card is a mythic rare (`"mythic_only"` layers on `settle`).
+    /// Whether the subject card is a mythic rare (`"emphasized_only"` layers on `settle`).
     #[must_use]
     pub fn subject_is_mythic(&self, subject: Subject) -> bool {
         let Subject::Object { slot } = subject else {
@@ -250,7 +250,7 @@ impl Scene<'_> {
                     half,
                     colors: kit_base::data::effect::SubjectColors::NONE,
                     settle: kit_base::data::effect::SettleKind::Small,
-                    mythic: false,
+                    emphasized: false,
                 },
                 element: None,
                 band: PaintBand::Table,
@@ -267,7 +267,7 @@ impl Scene<'_> {
                 half: camera.data.card.half() * pose.scale,
                 colors: kit_base::data::effect::SubjectColors::NONE,
                 settle: kit_base::data::effect::SettleKind::Small,
-                mythic: false,
+                emphasized: false,
             },
             element: Some((index, node)),
             band: builder.node_band(index),

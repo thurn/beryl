@@ -1,10 +1,10 @@
 // Procedural Enhanced-tier mana tap effects, tinted by the color of the mana.
 //
-// `Vfx::ManaBirth`, on the source as its mana leaves (Arena's `vfx_ManaTap_<Color>_Birth`): a
+// `Vfx::PulseRelease`, on the source as its mana leaves (Arena's `vfx_ManaTap_<Color>_Birth`): a
 // dark under-glow, a soft additive glow, a ring of swirling light in the mana's color round a hot
 // pip, a ring burst that runs outward, and 20 white sparks thrown out from the middle.
 //
-// `Vfx::ManaHit`, on what the mana pays for as it lands (Arena's `vfx_manaStack_<color>_hit`): a
+// `Vfx::PulseImpact`, on what the mana pays for as it lands (Arena's `vfx_manaStack_<color>_hit`): a
 // white four-point light-ping flare with long side flares, colored wisps that spread over the
 // card, and 12 sparks in the mana's color.
 //

@@ -18,6 +18,7 @@ use beryl_protocol::protocol::{
     ObjectView, PlayerView, StackItem, ZoneName, is_activated_ability_paragraph,
 };
 
+use kit_base::data::effect::{SettleKind, SubjectColors};
 use kit_ui::input::{AssetReady, FaceId, FaceSize};
 
 /// The card back's [`FaceId`]: always the first face.
@@ -46,6 +47,38 @@ pub struct ListedFace {
     /// the card's rules text or type line: Beryl's drawn frame sets `text`, and only the art is
     /// taken from the scan.
     pub art_only: bool,
+}
+
+impl ListedFace {
+    /// Maps card-store color codes to the colors the effect palette understands.
+    #[must_use]
+    pub fn effect_colors(&self) -> SubjectColors {
+        self.colors
+            .iter()
+            .fold(SubjectColors::NONE, |colors, code| {
+                colors.union(match code.as_str() {
+                    "W" => SubjectColors::WHITE,
+                    "U" => SubjectColors::BLUE,
+                    "B" => SubjectColors::BLACK,
+                    "R" => SubjectColors::RED,
+                    "G" => SubjectColors::GREEN,
+                    _ => SubjectColors::NONE,
+                })
+            })
+    }
+}
+
+/// Chooses landing dust by mana value and whether the card has flying.
+#[must_use]
+pub const fn landing_kind(mana_value: Option<u32>, flying: bool) -> SettleKind {
+    match (mana_value, flying) {
+        (Some(6..), false) => SettleKind::Large,
+        (Some(4..=5), false) => SettleKind::Medium,
+        (_, false) => SettleKind::Small,
+        (Some(6..), true) => SettleKind::AirborneLarge,
+        (Some(4..=5), true) => SettleKind::AirborneMedium,
+        (_, true) => SettleKind::AirborneSmall,
+    }
 }
 
 /// The words a face prints, as the card store gives them, which Beryl's drawn frame sets.

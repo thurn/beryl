@@ -16,3 +16,7 @@ serde_path_to_error.workspace = true
 
 [build-dependencies]
 serde_json.workspace = true
+
+[dev-dependencies]
+# Records the effect fixtures the tuning tests read from the checkout.
+beryl_test_files = { path = "../../../engine/crates/beryl_test_files" }

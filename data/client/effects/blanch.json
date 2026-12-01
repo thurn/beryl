@@ -54,7 +54,7 @@
     {
       "kind": "vfx",
       "enhanced_only": true,
-      "vfx": "exile",
+      "vfx": "vanish_spiral",
       "size": 2.2,
       "aspect": 1.0,
       "tint": [255, 255, 255, 255],

@@ -61,8 +61,8 @@
     {
       "kind": "vfx",
       "enhanced_only": true,
-      "mythic_only": true,
-      "vfx": "mythic_arrival",
+      "emphasized_only": true,
+      "vfx": "prismatic_arrival",
       "size": 4.2,
       "aspect": 1.35,
       "tint": "subject_colors",
@@ -71,7 +71,7 @@
     {
       "kind": "sprite",
       "baseline_only": true,
-      "mythic_only": true,
+      "emphasized_only": true,
       "shape": "disc",
       "quad": {
         "scale": { "from": 1.5, "by": 1.4, "start": 0.0, "end": 0.95 },
@@ -86,7 +86,7 @@
     {
       "kind": "burst",
       "baseline_only": true,
-      "mythic_only": true,
+      "emphasized_only": true,
       "quad": {
         "scale": { "from": 1.4, "by": 1.8, "start": 0.06, "end": 0.42 },
         "tint": "subject_colors",
@@ -99,7 +99,7 @@
     {
       "kind": "ring",
       "baseline_only": true,
-      "mythic_only": true,
+      "emphasized_only": true,
       "quad": {
         "scale": { "from": 1.0, "by": 1.85, "start": 0.08, "end": 0.65 },
         "tint": "subject_colors",

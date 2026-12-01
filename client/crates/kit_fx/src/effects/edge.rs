@@ -30,7 +30,7 @@ pub fn write_away_halo(
 }
 
 /// Writes two breathing `HALO` glows round a card, as `write_away_halo` does, tinted `outer`
-/// and `inner`. The Baseline tier draws the aura round a mythic rare spell on the stack this
+/// and `inner`. The Baseline tier draws the aura round a emphasized rare spell on the stack this
 /// way, in the spell's colors.
 pub fn write_halo(
     builder: &mut FrameBuilder<'_>,

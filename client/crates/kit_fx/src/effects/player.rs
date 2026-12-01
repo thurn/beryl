@@ -95,7 +95,7 @@ pub(super) fn write_light(
         }
         let Some(mut reach) = reach_at(0) else { return };
         reach.colors = colors.unwrap_or(reach.colors);
-        if layer.mythic_only && !reach.mythic {
+        if layer.emphasized_only && !reach.emphasized {
             continue;
         }
         let tier_only = layer.baseline_only || layer.enhanced_only;

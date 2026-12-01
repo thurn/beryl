@@ -2,7 +2,7 @@
 //!
 //! In MTG Arena a symbol, pale blue wisps and a polar wave rise over the library while the
 //! prompt is up, and end in a burst (`UrGalw_f35w` at 24:33.5 and 43:24.5). The Enhanced tier
-//! draws `Vfx::Scry` and `Vfx::ScryEnd`; the Baseline tier draws one pale halo while it lasts.
+//! draws `Vfx::PileGlow` and `Vfx::PileGlowEnd`; the Baseline tier draws one pale halo while it lasts.
 //! The prompt holds the library's top card in its tray (`Table::in_tray`) for exactly that long,
 //! so the tray is the signal, and no script or protocol message is needed.
 
@@ -11,7 +11,7 @@ use std::cell::Cell;
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use kit_base::atlas::Tier;
 use kit_base::data::effect::Vfx;
-use kit_base::data::light::ScryTuning;
+use kit_base::data::light::PileGlowTuning;
 use kit_base::pose::Pose;
 use kit_frame::frame::{Band, Draw, FrameBuilder, sprites};
 use kit_fx::effects::vfx::{StateLoop, write_state_loop};
@@ -44,7 +44,7 @@ impl ScryGlow {
     /// lies as `top`, at `now`, when `held` says whether a prompt holds that card in its tray.
     pub(super) fn write(
         &self,
-        tuning: &ScryTuning,
+        tuning: &PileGlowTuning,
         which: usize,
         (top, card): (Pose, Vec2),
         (held, now): (bool, u64),
@@ -75,7 +75,7 @@ impl ScryGlow {
             Phase::Idle => {}
             Phase::Up if enhanced => {
                 let fx = StateLoop {
-                    kind: Vfx::Scry,
+                    kind: Vfx::PileGlow,
                     band: Band::Glows,
                     seed,
                     now,
@@ -106,7 +106,7 @@ impl ScryGlow {
                     let draw = Draw::vfx(
                         place(square),
                         tuning.tint,
-                        Vfx::ScryEnd,
+                        Vfx::PileGlowEnd,
                         [progress, 1.0, seed, aspect],
                     );
                     builder.draw(Band::Glows, draw);
@@ -121,8 +121,8 @@ mod tests {
     use super::*;
     use kit_frame::frame::{Frame, Material};
 
-    fn tuning() -> ScryTuning {
-        ScryTuning {
+    fn tuning() -> PileGlowTuning {
+        PileGlowTuning {
             pad: 0.6,
             end_ms: 650.0,
             lift: 2.0,
@@ -161,19 +161,19 @@ mod tests {
         assert_eq!(frame(&glow, Tier::Enhanced, false, 0).0, Vec::<u16>::new());
         assert_eq!(
             frame(&glow, Tier::Enhanced, true, 10 * ms).0,
-            [Vfx::Scry as u16]
+            [Vfx::PileGlow as u16]
         );
         assert_eq!(
             frame(&glow, Tier::Enhanced, true, 900 * ms).0,
-            [Vfx::Scry as u16]
+            [Vfx::PileGlow as u16]
         );
         assert_eq!(
             frame(&glow, Tier::Enhanced, false, 1000 * ms).0,
-            [Vfx::ScryEnd as u16]
+            [Vfx::PileGlowEnd as u16]
         );
         assert_eq!(
             frame(&glow, Tier::Enhanced, false, 1300 * ms).0,
-            [Vfx::ScryEnd as u16]
+            [Vfx::PileGlowEnd as u16]
         );
         assert!(frame(&glow, Tier::Enhanced, false, 1700 * ms).0.is_empty());
         assert!(frame(&glow, Tier::Enhanced, false, 3000 * ms).0.is_empty());

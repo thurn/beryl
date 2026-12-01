@@ -165,7 +165,7 @@ pub fn write(
                     half: builder.card() * (0.5 * look.pose.scale),
                     colors: kit_base::data::effect::SubjectColors::NONE,
                     settle: kit_base::data::effect::SettleKind::Small,
-                    mythic: false,
+                    emphasized: false,
                 };
                 player::write_surface_burst(
                     quad,

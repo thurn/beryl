@@ -136,7 +136,7 @@ fn is_card_mark(draw: &Draw) -> bool {
             || m == Material::BoxShadow as u8
             || m == Material::Glow as u8
             || m == Material::Gradient as u8
-    ) || (draw.is_vfx() && draw.uv[0] == Vfx::SummoningSickness as u16)
+    ) || (draw.is_vfx() && draw.uv[0] == Vfx::OrbitingMist as u16)
 }
 
 fn project_origin(frame: &Frame, draw: &Draw, context: &Context) -> Option<(Vec2, f32)> {

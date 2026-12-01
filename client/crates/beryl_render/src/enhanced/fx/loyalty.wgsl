@@ -1,4 +1,4 @@
-// Procedural Enhanced-tier loyalty VFX (`Vfx::LoyaltyUp`, `Vfx::LoyaltyDown`).
+// Procedural Enhanced-tier loyalty VFX (`Vfx::RisingSparks`, `Vfx::FallingSparks`).
 //
 // Arena's `VFX_Planeswalker_Loyalty_Increase` and `_Decrease` send five glow bits rising (or
 // falling) from the loyalty badge, a tall vertical beam through it (about 5 units up, 7 down),

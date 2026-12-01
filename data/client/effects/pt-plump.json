@@ -18,7 +18,7 @@
     {
       "kind": "vfx",
       "enhanced_only": true,
-      "vfx": "pt_plump",
+      "vfx": "frame_swell",
       "size": 1.8,
       "aspect": 1.4,
       "tint": [235, 242, 255, 255],

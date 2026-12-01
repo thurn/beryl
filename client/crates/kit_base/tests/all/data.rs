@@ -9,144 +9,25 @@ use kit_base::data::{Card, Data, profiles};
 use serde_json::Value;
 
 const VERBS: &str = include_str!("../../../../../data/client/verbs.json");
-const EFFECTS: [(&str, &str); 34] = [
-    (
-        "glow",
-        include_str!("../../../../../data/client/effects/glow.json"),
-    ),
-    (
-        "dissolve",
-        include_str!("../../../../../data/client/effects/dissolve.json"),
-    ),
-    (
-        "death",
-        include_str!("../../../../../data/client/effects/death.json"),
-    ),
-    (
-        "loss",
-        include_str!("../../../../../data/client/effects/loss.json"),
-    ),
-    (
-        "defeat",
-        include_str!("../../../../../data/client/effects/defeat.json"),
-    ),
-    (
-        "defeat-library",
-        include_str!("../../../../../data/client/effects/defeat-library.json"),
-    ),
-    (
-        "settle",
-        include_str!("../../../../../data/client/effects/settle.json"),
-    ),
-    (
-        "dim",
-        include_str!("../../../../../data/client/effects/dim.json"),
-    ),
-    (
-        "blanch",
-        include_str!("../../../../../data/client/effects/blanch.json"),
-    ),
-    (
-        "cover",
-        include_str!("../../../../../data/client/effects/cover.json"),
-    ),
-    (
-        "impact",
-        include_str!("../../../../../data/client/effects/impact.json"),
-    ),
-    (
-        "shake",
-        include_str!("../../../../../data/client/effects/shake.json"),
-    ),
-    (
-        "trail",
-        include_str!("../../../../../data/client/effects/trail.json"),
-    ),
-    (
-        "flash",
-        include_str!("../../../../../data/client/effects/flash.json"),
-    ),
-    (
-        "beam",
-        include_str!("../../../../../data/client/effects/beam.json"),
-    ),
-    (
-        "pulse",
-        include_str!("../../../../../data/client/effects/pulse.json"),
-    ),
-    (
-        "gain",
-        include_str!("../../../../../data/client/effects/gain.json"),
-    ),
-    (
-        "counter-add",
-        include_str!("../../../../../data/client/effects/counter-add.json"),
-    ),
-    (
-        "counter-add-neg",
-        include_str!("../../../../../data/client/effects/counter-add-neg.json"),
-    ),
-    (
-        "counter-remove",
-        include_str!("../../../../../data/client/effects/counter-remove.json"),
-    ),
-    (
-        "shield-add",
-        include_str!("../../../../../data/client/effects/shield-add.json"),
-    ),
-    (
-        "shield-remove",
-        include_str!("../../../../../data/client/effects/shield-remove.json"),
-    ),
-    (
-        "mana-birth",
-        include_str!("../../../../../data/client/effects/mana-birth.json"),
-    ),
-    (
-        "mana-hit",
-        include_str!("../../../../../data/client/effects/mana-hit.json"),
-    ),
-    (
-        "stack-enter",
-        include_str!("../../../../../data/client/effects/stack-enter.json"),
-    ),
-    (
-        "stack-exit",
-        include_str!("../../../../../data/client/effects/stack-exit.json"),
-    ),
-    (
-        "choice-helpful",
-        include_str!("../../../../../data/client/effects/choice-helpful.json"),
-    ),
-    (
-        "choice-harmful",
-        include_str!("../../../../../data/client/effects/choice-harmful.json"),
-    ),
-    (
-        "pt-plump",
-        include_str!("../../../../../data/client/effects/pt-plump.json"),
-    ),
-    (
-        "bolt-birth",
-        include_str!("../../../../../data/client/effects/bolt-birth.json"),
-    ),
-    (
-        "bolt-hit",
-        include_str!("../../../../../data/client/effects/bolt-hit.json"),
-    ),
-    (
-        "bounce",
-        include_str!("../../../../../data/client/effects/bounce.json"),
-    ),
-    (
-        "loyalty-up",
-        include_str!("../../../../../data/client/effects/loyalty-up.json"),
-    ),
-    (
-        "loyalty-down",
-        include_str!("../../../../../data/client/effects/loyalty-down.json"),
-    ),
-];
+const GLOW: &str = include_str!("../../../../../data/client/effects/glow.json");
+
+fn shipped_effects() -> impl Iterator<Item = (&'static str, &'static str)> {
+    use std::sync::LazyLock;
+
+    static FILES: LazyLock<Vec<(&str, String)>> = LazyLock::new(|| {
+        kit_base::data::effect::SHIPPED
+            .iter()
+            .map(|&name| {
+                let path = format!("data/client/effects/{name}.json");
+                let text = beryl_test_files::read_to_string(&path)
+                    .unwrap_or_else(|error| panic!("{path}: {error}"));
+                (name, text)
+            })
+            .collect()
+    });
+    FILES.iter().map(|(name, text)| (*name, text.as_str()))
+}
+
 const AUDIT: &str = include_str!("../../../../../data/client/audit.json");
 const CARD: &str = include_str!("../../../../../data/client/card.json");
 const BADGES: &str = include_str!("../../../../../data/client/badges.json");
@@ -156,7 +37,7 @@ fn card() -> Card {
 }
 
 fn parse(changed: Option<(&str, &str)>) -> Result<Data, String> {
-    parse_with_effects(changed, EFFECTS)
+    parse_with_effects(changed, shipped_effects())
 }
 
 fn parse_with_effects(
@@ -259,8 +140,8 @@ fn an_out_of_range_value_names_its_file_and_path() {
 
 #[test]
 fn every_shipped_effect_is_required() {
-    for (missing, _) in EFFECTS {
-        let effects = EFFECTS.into_iter().filter(|&(name, _)| name != missing);
+    for (missing, _) in shipped_effects() {
+        let effects = shipped_effects().filter(|&(name, _)| name != missing);
         let error = parse_with_effects(None, effects)
             .expect_err("missing shipped effects must fail tuning validation");
         assert!(
@@ -274,7 +155,7 @@ fn every_shipped_effect_is_required() {
 fn effect_errors_name_the_file_and_bad_layer() {
     use kit_base::data::effect::Effects;
 
-    let mut glow: Value = serde_json::from_str(EFFECTS[0].1).unwrap();
+    let mut glow: Value = serde_json::from_str(GLOW).unwrap();
     glow["layers"][0]["shape"] = "missing_sprite".into();
     let why = Effects::parse([("glow", glow.to_string().as_str())]).unwrap_err();
     assert!(why.contains("effects/glow.json: layers[0]"), "{why}");
@@ -311,7 +192,7 @@ fn reversed_ramps_name_the_layer_parameter() {
         (json!({"rise": reversed, "fall": ordinary}), ".rise"),
         (json!({"rise": ordinary, "fall": reversed}), ".fall"),
     ] {
-        let mut glow: Value = serde_json::from_str(EFFECTS[0].1).unwrap();
+        let mut glow: Value = serde_json::from_str(GLOW).unwrap();
         glow["layers"][0]["quad"]["record"]["scale"] = curve;
         let error = Effects::parse([("glow", glow.to_string().as_str())]).unwrap_err();
         assert!(

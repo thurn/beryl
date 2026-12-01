@@ -46,11 +46,10 @@ pub const HIGHLIGHT_POP_PAD: f32 = 0.19;
 /// Quad padding ratio around a picked card's burst (`Vfx::SelectBurst`), which throws dust and
 /// smoke farther out than the pop. Must match `fx/highlight.wgsl`.
 pub const SELECT_BURST_PAD: f32 = 0.32;
-/// Quad padding around graveyard wisps as a share of the card width. Matches
-/// the padding in the Enhanced graveyard wisps shader.
-pub const GRAVEYARD_WISPS_PAD: f32 = 0.18;
-/// Quad padding in card widths for the dark exile-casting wisps.
-pub const EXILE_CAST_WISPS_PAD: f32 = 0.30;
+/// Quad padding for violet wisps, measured as a share of the subject's width.
+pub const VIOLET_WISPS_PAD: f32 = 0.18;
+/// Quad padding for dark wisps, measured as a share of the subject's width.
+pub const DARK_WISPS_PAD: f32 = 0.30;
 /// Padding around a stack copy, in card widths. Matches `fx/stack_copy.wgsl`.
 pub const STACK_COPY_PAD: f32 = 0.14;
 /// Duration of a picked card's burst, in nanoseconds (1.1 s).

@@ -1,4 +1,4 @@
-// Procedural Enhanced-tier mythic rare arrival glow (`Vfx::MythicArrival`,
+// Procedural Enhanced-tier mythic rare arrival glow (`Vfx::PrismaticArrival`,
 // `VFX_ETB_Mythic_Tier2_LUT`): wide soft color-tinted glow, sharp starburst diamond flare,
 // smoldering edge residue, and dual expanding shockwave rings. Zero texture samples.
 

@@ -18,7 +18,7 @@
     {
       "kind": "vfx",
       "enhanced_only": true,
-      "vfx": "loyalty_down",
+      "vfx": "falling_sparks",
       "size": 1.8,
       "aspect": 1.4,
       "tint": [200, 120, 255, 255],

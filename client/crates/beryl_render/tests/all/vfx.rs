@@ -482,7 +482,7 @@ fn mythic_arrival_vfx_renders_tinted_glow_flare_and_smolder() {
         Draw::vfx(
             tf,
             [64, 168, 255, 255],
-            Vfx::MythicArrival,
+            Vfx::PrismaticArrival,
             [0.22, 1.0, 0.3, 1.35],
         ),
     );
@@ -491,7 +491,7 @@ fn mythic_arrival_vfx_renders_tinted_glow_flare_and_smolder() {
         Draw::vfx(
             tf,
             [255, 88, 46, 255],
-            Vfx::MythicArrival,
+            Vfx::PrismaticArrival,
             [0.22, 1.0, 0.3, 1.35],
         ),
     );
@@ -500,7 +500,7 @@ fn mythic_arrival_vfx_renders_tinted_glow_flare_and_smolder() {
         Draw::vfx(
             tf,
             [64, 168, 255, 255],
-            Vfx::MythicArrival,
+            Vfx::PrismaticArrival,
             [0.72, 1.0, 0.3, 1.35],
         ),
     );
@@ -529,7 +529,7 @@ fn mana_birth_and_hit_take_the_mana_color_and_stay_inside_their_quads() {
     let shade = |renderer: &mut beryl_render::Renderer, kind, tint, t| {
         render_vfx(renderer, Draw::vfx(tf, tint, kind, [t, 1.0, 0.4, 1.0]))
     };
-    for kind in [Vfx::ManaBirth, Vfx::ManaHit] {
+    for kind in [Vfx::PulseRelease, Vfx::PulseImpact] {
         let [br, _, bb] = channel_sums(&shade(&mut renderer, kind, blue, 0.2));
         let [rr, _, rb] = channel_sums(&shade(&mut renderer, kind, red, 0.2));
         assert!(bb > br && rr > rb, "{kind:?} takes the mana's color");
@@ -548,7 +548,7 @@ fn mana_birth_and_hit_take_the_mana_color_and_stay_inside_their_quads() {
             "{kind:?} is nearly gone by its end: {late:?} against {early:?}"
         );
     }
-    let hit = shade(&mut renderer, Vfx::ManaHit, red, 0.08);
+    let hit = shade(&mut renderer, Vfx::PulseImpact, red, 0.08);
     let [r, g, b] = hit.at(100, 100);
     assert!(
         r > 200 && g > 200 && b > 150,
@@ -618,7 +618,7 @@ fn mythic_stack_aura_hugs_the_card_in_its_colors_and_its_burst_fades() {
         let draw = Draw::vfx(
             place(aura_size),
             tint,
-            Vfx::MythicStack,
+            Vfx::PrismaticAura,
             [t, 1.0, 0.3, aspect(aura_size)],
         );
         render_vfx(renderer, draw)
@@ -647,7 +647,7 @@ fn mythic_stack_aura_hugs_the_card_in_its_colors_and_its_burst_fades() {
         let draw = Draw::vfx(
             place(burst_size),
             blue,
-            Vfx::MythicStackOutro,
+            Vfx::PrismaticOutro,
             [t, 1.0, 0.3, aspect(burst_size)],
         );
         channel_sums(&render_vfx(renderer, draw))
@@ -775,15 +775,15 @@ fn scry_glow_stays_inside_its_quad_runs_blue_and_its_burst_is_gone_by_its_end() 
     let blue = [130, 190, 255, 255];
     let mut shade =
         |kind, t| render_vfx(&mut renderer, Draw::vfx(tf, blue, kind, [t, 1.0, 0.3, 1.0]));
-    let looped = shade(Vfx::Scry, 0.7);
+    let looped = shade(Vfx::PileGlow, 0.7);
     for (x, y) in [(0, 0), (199, 0), (0, 199), (199, 199)] {
         assert_eq!(looped.at(x, y), [0, 0, 0], "corner ({x},{y}) stays dark");
     }
     let [r, g, b] = channel_sums(&looped);
     assert!(b > g && g > r, "the loop runs blue: {:?}", [r, g, b]);
-    let burst = channel_sums(&shade(Vfx::ScryEnd, 0.12));
+    let burst = channel_sums(&shade(Vfx::PileGlowEnd, 0.12));
     assert!(burst[2] > burst[0], "the burst runs blue: {burst:?}");
-    let late = channel_sums(&shade(Vfx::ScryEnd, 0.99));
+    let late = channel_sums(&shade(Vfx::PileGlowEnd, 0.99));
     assert!(late.iter().sum::<u64>() * 10 < burst.iter().sum::<u64>());
 }
 

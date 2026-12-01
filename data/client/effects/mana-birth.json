@@ -48,7 +48,7 @@
     {
       "kind": "vfx",
       "enhanced_only": true,
-      "vfx": "mana_birth",
+      "vfx": "pulse_release",
       "size": 2.0,
       "tint": "subject_colors",
       "fade": { "from": 0, "by": 1, "start": 0.85 }

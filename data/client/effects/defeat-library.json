@@ -1,6 +1,6 @@
 {
   "name": "defeat-library",
-  "target": "player_library",
+  "target": "mapped",
   "layers": [
     {
       "kind": "vfx",

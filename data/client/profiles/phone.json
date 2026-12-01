@@ -150,9 +150,9 @@
       "pool_align": [1, 0.5],
       "rows": {
         "least_width": 48,
-        "land_least": 0.15,
-        "land_width": 40,
-        "land_room": 70
+        "outer_least": 0.15,
+        "outer_width": 40,
+        "outer_room": 70
       }
     }
   },

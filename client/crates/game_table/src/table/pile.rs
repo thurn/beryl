@@ -577,7 +577,7 @@ impl Table {
                     });
                 let which = usize::from(side == Some(Side::Opponent));
                 let card = builder.card();
-                let tuning = &self.data().own.scry_glow;
+                let tuning = &self.data().own.pile_glow;
                 (self.scry_glow).write(tuning, which, (top, card), (scrying, at), builder);
             }
             if self.layout().style.show_pile_sides {

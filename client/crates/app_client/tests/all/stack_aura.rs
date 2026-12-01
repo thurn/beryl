@@ -98,8 +98,8 @@ fn played(page: &mut Page) -> Vec<(usize, usize)> {
         page.step(Duration::from_millis(10));
         let frame = page.frame();
         frames.push((
-            drawn(frame, Vfx::MythicStack),
-            drawn(frame, Vfx::MythicStackOutro),
+            drawn(frame, Vfx::PrismaticAura),
+            drawn(frame, Vfx::PrismaticOutro),
         ));
     }
     frames

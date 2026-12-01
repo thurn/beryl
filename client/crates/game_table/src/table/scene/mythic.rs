@@ -56,9 +56,9 @@ impl Table {
         faces: &Faces,
     ) -> own::StackAura {
         let mythic = !name.is_empty() && faces.is_mythic(name);
-        let colors = (listed.filter(|_| mythic)).map_or(SubjectColors::NONE, |face| {
-            SubjectColors::from_codes(face.colors.iter().map(String::as_str))
-        });
+        let colors = listed
+            .filter(|_| mythic)
+            .map_or(SubjectColors::NONE, ListedFace::effect_colors);
         own::StackAura {
             mythic,
             on_stack,

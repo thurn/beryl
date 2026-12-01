@@ -436,7 +436,7 @@ fn a_badged_table_allocates_nothing(tier: Tier) {
             Tier::Baseline => {
                 draw.material == Material::Icon as u8 && draw.uv == sprites::RING.rect
             }
-            Tier::Enhanced => draw.is_vfx() && draw.uv[0] == Vfx::SummoningSickness as u16,
+            Tier::Enhanced => draw.is_vfx() && draw.uv[0] == Vfx::OrbitingMist as u16,
         })
         .count();
     assert_eq!(sickness, cards, "one sickness effect on each card drawn");

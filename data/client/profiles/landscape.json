@@ -138,10 +138,10 @@
       "phase_room": 44,
       "rows": {
         "least_width": 36,
-        "land_least": 0.15,
-        "land_least_height": 36,
-        "land_width": 1000,
-        "land_room": 0,
+        "outer_least": 0.15,
+        "outer_least_height": 36,
+        "outer_width": 1000,
+        "outer_room": 0,
         "collapse": true
       }
     },

@@ -81,8 +81,7 @@ impl EffectPalette {
     }
 }
 
-/// Compact 5-bit mask of a subject's colors (W, U, B, R, G) carried through effect playback
-/// without allocating.
+/// A compact mask of the tint colors a subject supplies during effect playback.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SubjectColors(u8);
 
@@ -104,24 +103,6 @@ impl SubjectColors {
     #[must_use]
     pub const fn union(self, other: Self) -> Self {
         Self(self.0 | other.0)
-    }
-
-    /// Parses single-letter color codes (`"W"`, `"U"`, `"B"`, `"R"`, `"G"`). Unknown codes are
-    /// ignored.
-    #[must_use]
-    pub fn from_codes<'a>(codes: impl IntoIterator<Item = &'a str>) -> Self {
-        let mut mask = 0_u8;
-        for code in codes {
-            mask |= match code {
-                "W" => Self::WHITE_BIT,
-                "U" => Self::BLUE_BIT,
-                "B" => Self::BLACK_BIT,
-                "R" => Self::RED_BIT,
-                "G" => Self::GREEN_BIT,
-                _ => 0,
-            };
-        }
-        Self(mask)
     }
 }
 
@@ -266,8 +247,8 @@ impl Definition {
 pub enum Target {
     Subject,
     Named,
-    /// The library belonging to the step's player subject, or the shared library.
-    PlayerLibrary,
+    /// The caller maps the subject to a related anchor.
+    Mapped,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -292,7 +273,7 @@ pub struct Layer {
     #[serde(default)]
     pub baseline_only: bool,
     #[serde(default)]
-    pub mythic_only: bool,
+    pub emphasized_only: bool,
     /// The numbers the run must carry for the layer to play, such as the damage a blow deals.
     /// A run that carries no number plays no layer with a range.
     #[serde(default)]
