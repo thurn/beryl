@@ -201,18 +201,22 @@ fn a_phased_out_permanent_is_faded_and_a_copy_names_its_card() {
 }
 
 #[test]
-fn a_picked_card_lies_apart_from_its_hand_face_up_only_for_its_player() {
+fn a_picked_card_stays_in_its_hand_and_is_marked_only_for_its_player() {
     let (frame, slots) = frame();
     let mine = card(&frame, slots.mine_picked);
     let theirs = card(&frame, slots.theirs_picked);
-    assert!(mine.state.has(PICKED) && theirs.state.has(PICKED));
+    assert!(mine.state.has(PICKED));
+    assert!(!theirs.state.has(PICKED));
     assert!(!mine.state.has(StateBits::FACE_DOWN));
     assert!(theirs.state.has(StateBits::FACE_DOWN));
-    // Each lies on its player's side of the table. The opponent's pick is off the
-    // centre line of the battlefield, where it could cover a creature.
+    // Both cards remain in their hands: yours at the bottom, the opponent's at the top.
     let (mine_at, theirs_at) = (middle(mine), middle(theirs));
     assert!(theirs_at.y < mine_at.y, "{theirs_at} above {mine_at}");
-    assert!(theirs_at.x < mine_at.x, "{theirs_at} left of {mine_at}");
+    assert!(mine_at.y > 700.0, "your pick stays in your hand: {mine_at}");
+    assert!(
+        theirs_at.y < 100.0,
+        "opponent pick stays in opponent hand: {theirs_at}"
+    );
 }
 
 #[test]

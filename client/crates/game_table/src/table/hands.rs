@@ -3,7 +3,6 @@
 use beryl_protocol::protocol::{ObjectView, Side, ZoneName};
 use glam::{Quat, Vec2};
 use kit_base::data::presentation::Jolt;
-use kit_base::data::verbs::Lift;
 use kit_base::pose::Pose;
 use kit_space::arrange::{
     CentredFan, Container, Fan, Item, Limits, Policy, Region, Solved, arrange,
@@ -16,19 +15,10 @@ pub(super) fn hand(
     placement: &mut Placement,
     objects: &[&ObjectView],
     (side, scroll): (Side, usize),
-    (layout, lift): (&Layout, &Lift),
+    layout: &Layout,
     camera: &Camera,
     cache: Option<&mut HandFits>,
 ) {
-    // A hidden pick separates its cards from the fan without changing the order of the others.
-    let (picked, fan): (Vec<&ObjectView>, Vec<&ObjectView>);
-    let objects = if objects.iter().any(|object| object.hidden_pick) {
-        (picked, fan) = objects.iter().partition(|object| object.hidden_pick);
-        &fan[..]
-    } else {
-        picked = Vec::new();
-        objects
-    };
     let count = objects.len();
     let place = Place::Card {
         zone: ZoneName::Hand,
@@ -58,7 +48,7 @@ pub(super) fn hand(
 
     if let Some(decisions) = placement.decisions.as_mut() {
         decisions.hand[usize::from(!yours)] = Some(super::place::ContainerDecision {
-            items: count + picked.len(),
+            items: count,
             overflow: solved.overflow,
             press_points: if yours { strip } else { 0.0 },
         });
@@ -99,7 +89,6 @@ pub(super) fn hand(
             place_card(placement, object, laid);
         }
     }
-    super::lifted::lay_picked(&picked, side, (layout, camera, lift), placement);
 }
 
 /// Fan layouts by card count in a single script, whose camera and hand regions stay fixed.

@@ -5,6 +5,12 @@
       "at": "end",
       "shows": "card \"Smuggler's Copter\" battlefield.yours.others"
     },
+    "A card picked face down": {
+      "recording": "show-and-tell/puts-an-artifact-and-an-enchantment",
+      "at": "step:4.1.2",
+      "still": false,
+      "shows": "card \"Blood Moon\" revealed"
+    },
     "A companion": {
       "recording": "companion-pay",
       "at": "start",

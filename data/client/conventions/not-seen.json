@@ -27,13 +27,6 @@
       "at": "end",
       "shows": "card \"Serra Angel\" battlefield.yours.creatures interactive note(\"Blocks the first attacker each turn\")"
     },
-    "A card picked face down": {
-      "recording": "show-and-tell/puts-an-artifact-and-an-enchantment",
-      "at": "step:3.0.0",
-      "still": false,
-      "seat": "opponent",
-      "shows": "card hand.theirs face-down picked"
-    },
     "Inspecting a face-down manual card": {
       "recording": "screen/table",
       "at": "end",

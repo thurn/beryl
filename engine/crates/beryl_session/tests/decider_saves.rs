@@ -6,7 +6,7 @@
 
 use beryl_cards::CARDS;
 use beryl_session::perturb::{self, Perturbation};
-use beryl_session::protocol::ObjectView;
+use beryl_session::protocol::Side;
 use beryl_session::replay::Entry;
 use beryl_session::save::Described;
 use beryl_session::{
@@ -46,7 +46,11 @@ enum Until {
 }
 
 fn hidden_pick(view: &PlayerView) -> bool {
-    view.objects.iter().any(|o: &ObjectView| o.hidden_pick)
+    matches!(
+        &view.status,
+        Status::Deciding { decision }
+            if decision.resolving.is_some() && view.turn.active == Side::Opponent
+    )
 }
 
 /// A game in which the human plays an Island, casts Mana Crypt, Show and Tell, Mindslaver and

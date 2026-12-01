@@ -93,6 +93,16 @@ restore the old behavior.
   overlay headed "Seen Cards" with the card large in the center and "Done" below
   it. The opponent's Bauble shows the watcher nothing (2VW6ZzmS8U4 8:43,
   AhTcvQ-lQQQ 17:42).
+- **A card picked face down.** While the other player still has to pick, a card
+  a player has picked from their hand stays in their hand. The opponent sees no
+  card separated from the hand and cannot tell which opposing card was picked
+  early. Once both players have chosen, the chosen cards leave their hands for
+  the battlefield together, and the opponent's card joins Revealed Cards once it
+  lands. After submitting a card, the picker still sees it in their hand while
+  the other player chooses. The opponent sees no card separated from the hand
+  while making their own choice. Both chosen cards start entering together, and
+  the opponent's card joins Revealed Cards (AhTcvQ-lQQQ 29:08.5, AhTcvQ-lQQQ
+  29:10.6, AhTcvQ-lQQQ 29:11.4, FGsR_FGChOU 39:03.0, 3SEgIYXJgdQ 40:44.5).
 - **A card you may cast from outside your hand.** While you may cast a card from
   your graveyard (flashback, escape, or a permanent that lets you) or from exile
   (Ragavan, Elite Spellbinder, adventures, or warp), it lies at the right end of
@@ -788,14 +798,6 @@ recordings do not show them.
   cards off its ends: a row shrinks its cards far enough that it scrolls only on
   a board far larger than any game reaches. On the landscape layout a crowded
   row collapses into one pile instead ("A crowded row on the landscape layout").
-- **A card picked face down.** While the other player still has to pick, a card
-  a player has picked from their hand lies apart from that hand: face up for its
-  player and face down for the other. On the phone it lies beside its owner's
-  library, toward the table. The recordings do not show which opposing card was
-  picked while that player waits. After submitting a card, the picker still sees
-  it in their hand while the other player chooses. The opponent sees no card
-  separated from the hand while making their own choice (AhTcvQ-lQQQ 29:08.5,
-  FGsR_FGChOU 39:03.0, 3SEgIYXJgdQ 40:44.5).
 - **A card turning face up.** A face-down permanent turning face up enlarges in
   place and flips; one leaving reveals its face during its flight, and one that
   leaves for a hand or a library, where no face shows, joins the Revealed Cards
@@ -1102,11 +1104,11 @@ recordings do not show them.
 - **The Revealed Cards between reveals.** The pile holds what one spell or
   ability revealed, and what another reveals takes its place; a card revealed
   and then put where its face shows (a graveyard, exile, the battlefield, the
-  stack) is not held up, since its flight shows it, and the face of a card put
-  into a library leaves the pile as the card goes, since a shuffle gives its
-  place another card. The pile opens into the viewer every pile opens into.
-  Beryl does not hold up a card put onto the battlefield from the opponent's
-  hand with Show and Tell. One spell's four revealed cards lie in the pile
+  stack) is not held up, since its flight shows it, except for an opposing card
+  put onto the battlefield from a hidden choice, which joins the pile once it
+  lands. The face of a card put into a library leaves the pile as the card goes,
+  since a shuffle gives its place another card. The pile opens into the viewer
+  every pile opens into. One spell's four revealed cards lie in the pile
   together; the next reveal seen comes after the pile was dismissed. A card the
   opponent puts onto the battlefield from their hand with Show and Tell also
   appears in the pile (I3Te0m1bBFw 22:08.8, I3Te0m1bBFw 29:45.5, AhTcvQ-lQQQ

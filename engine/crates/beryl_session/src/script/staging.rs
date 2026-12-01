@@ -76,8 +76,24 @@ fn staged(previous: &GameEvent, was: Cause, event: &GameEvent, by: Cause) -> boo
         (Reveal { player: p1, .. }, Reveal { player: p2, .. }) => was == by && (one || p1 == p2),
         // Consecutive draws from the same resolving spell or ability (such as each player drawing
         // seven, or alternating draws from a shared library) stagger in one beat so they deal out
-        // in a single burst (Arena, `UrGalw_f35w 17:43.5`, `XYkigNjhINU 31:39.0`).
-        (Draw { .. }, Draw { .. }) => was == by && one,
+        // in a single burst (Arena, `UrGalw_f35w 17:43.5`, `XYkigNjhINU 31:39.0`), and cards put
+        // onto the battlefield from hidden choices by one resolving spell or ability enter in one
+        // beat (Arena, `AhTcvQ-lQQQ 29:10.6`).
+        (Draw { .. }, Draw { .. })
+        | (
+            ZoneChange {
+                from: ZoneName::Hand,
+                to: ZoneName::Battlefield,
+                reason: Why::HiddenPick,
+                ..
+            },
+            ZoneChange {
+                from: ZoneName::Hand,
+                to: ZoneName::Battlefield,
+                reason: Why::HiddenPick,
+                ..
+            },
+        ) => was == by && one,
         // A countered spell leaves before the spell that countered it, which goes in the
         // same beat (UI Conventions, "A countered spell", by-kxyq; Arena,
         // `I3Te0m1bBFw 39:50.0`): the countered spell's move is the counterspell's effect,

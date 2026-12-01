@@ -581,3 +581,97 @@ fn an_intermediate_zone_move_keeps_the_cards_printing() {
         .expect("intermediate battlefield step");
     assert_eq!(arrived_on_battlefield.printing, Some(PrintingIx(1)));
 }
+
+/// Simultaneous hidden-choice arrivals from Show and Tell enter in one beat with the second
+/// flight starting alongside the first (`with: true`), and only the opponent's card joins
+/// Revealed Cards (`showcase`) once its flight lands.
+#[test]
+fn simultaneous_hidden_picks_enter_in_one_beat_and_showcase_the_opponents_card() {
+    use crate::common::fixtures::SHOW_AND_TELL;
+    use beryl_session::protocol::Why;
+
+    let views = common::views(SHOW_AND_TELL, |_, _, _| {});
+    for (seat, expected_shown) in [(0, "Wetland Sambar"), (1, "Griselbrand")] {
+        let script = views
+            .iter()
+            .filter_map(|pair| pair[seat].script.as_ref())
+            .find(|script| {
+                script.beats.iter().flatten().any(|step| {
+                    matches!(
+                        &step.act,
+                        Act::Fly {
+                            from: ZoneName::Hand,
+                            why: Why::HiddenPick,
+                            object,
+                            ..
+                        } if object.zone == ZoneName::Battlefield
+                    )
+                })
+            })
+            .expect("a script with Show and Tell's hidden-pick arrivals");
+        let mut step_index = 0;
+        let mut arrival_beat = None;
+        for beat in &script.beats {
+            let start = step_index;
+            step_index += beat.len();
+            if beat.iter().any(|step| {
+                matches!(
+                    &step.act,
+                    Act::Fly {
+                        from: ZoneName::Hand,
+                        why: Why::HiddenPick,
+                        ..
+                    }
+                )
+            }) {
+                arrival_beat = Some((beat, &script.timing[start..step_index]));
+                break;
+            }
+        }
+        let (beat, timings) = arrival_beat.expect("hidden-pick arrival beat");
+        let flights: Vec<(usize, &ObjectView)> = beat
+            .iter()
+            .enumerate()
+            .filter_map(|(i, step)| match &step.act {
+                Act::Fly {
+                    from: ZoneName::Hand,
+                    why: Why::HiddenPick,
+                    object,
+                    ..
+                } if object.zone == ZoneName::Battlefield => Some((i, object)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            flights.len(),
+            2,
+            "both chosen cards arrive in one beat: {beat:?}"
+        );
+        assert!(
+            !timings[flights[0].0].with && timings[flights[1].0].with,
+            "second hidden-pick arrival starts with the first: {timings:?}"
+        );
+        let showcases: Vec<(usize, &ObjectView)> = beat
+            .iter()
+            .enumerate()
+            .filter_map(|(i, step)| match &step.act {
+                Act::Showcase { object } => Some((i, object)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            showcases.len(),
+            1,
+            "only the opponent's card is showcased: {beat:?}"
+        );
+        let (showcase_i, shown) = showcases[0];
+        assert_eq!(shown.name.as_deref(), Some(expected_shown));
+        assert_eq!(shown.owner, Side::Opponent);
+        assert_eq!(
+            timings[showcase_i].after,
+            vec![beryl_session::script::Subject::Object { slot: shown.slot }],
+            "showcase waits for the opponent's card to land: {:?}",
+            timings[showcase_i]
+        );
+    }
+}

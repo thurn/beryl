@@ -662,8 +662,9 @@ pub(crate) fn choose_instruction<L: Layout>(
         let chosen = resolution.described_by(described, |resolution| {
             hidden_pick(game, resolution, player, candidates, prompt)
         })?;
-        return Ok(chosen.map_or(Outcome::NOTHING, |slot| {
-            Outcome::acted_on(Bitboard::single(slot))
+        return Ok(chosen.map_or(Outcome::NOTHING, |slot| Outcome {
+            hidden: true,
+            ..Outcome::acted_on(Bitboard::single(slot))
         }));
     }
     if candidates.is_empty() {

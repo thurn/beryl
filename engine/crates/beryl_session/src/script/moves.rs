@@ -157,8 +157,23 @@ impl Builder<'_> {
                 self.lift_through(below);
             }
         }
+        let hidden_arrival = why == Why::HiddenPick
+            && from == ZoneName::Hand
+            && to == ZoneName::Battlefield
+            && object.owner == Side::Opponent;
         self.travel(from, why, object, at, item, still, cause);
         if unveiled && let Some(object) = self.table.objects.get(&slot).cloned() {
+            self.showcase(object, cause);
+        } else if hidden_arrival && let Some(object) = self.table.objects.get(&slot).cloned() {
+            self.hidden_showcases.push((object, cause));
+        }
+    }
+
+    /// Showcase opposing cards put onto the battlefield from hidden choices after all of this
+    /// beat's simultaneous arrivals have been written.
+    pub(super) fn flush_hidden_showcases(&mut self) {
+        let shown = std::mem::take(&mut self.hidden_showcases);
+        for (object, cause) in shown {
             self.showcase(object, cause);
         }
     }

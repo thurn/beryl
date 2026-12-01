@@ -68,7 +68,8 @@ impl Table {
             state |= StateBits::FACE_DOWN;
         }
         state |= u32::from(shown.phased_out) * PHASED_OUT;
-        state |= u32::from(shown.hidden_pick) * PICKED;
+        state |= u32::from(shown.hidden_pick && shown.owner == beryl_protocol::protocol::Side::You)
+            * PICKED;
         state |= u32::from(object.overlapped) * OVERLAPPED;
         // The desktop hand and stack show the full frame. The phone uses the board frame
         // (`scanOrFrame` in `ui/src/mobile/faces.tsx`).

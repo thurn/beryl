@@ -16,7 +16,7 @@ use beryl_protocol::script::{Act, Span, Table as Played};
 use glam::Vec2;
 
 use super::place::{Group, Placement, Zones, members};
-use super::{Camera, Layout, Place};
+use super::{Camera, Layout};
 use kit_base::data::verbs::{Lift, LiftHand};
 use kit_base::pose::Pose;
 use kit_space::arrange::{LiftedFan, LiftedPlane};
@@ -328,54 +328,6 @@ fn held_turn(object: &ObjectView, backs: bool) -> f32 {
         1.0
     } else {
         0.0
-    }
-}
-
-/// Lays out the cards a player picked while a resolution is paused, apart from their hand:
-/// face up for their player and face down for the other ([CR 101.4a]): "each player must
-/// clearly indicate which face-down card they are choosing." On the desktop the viewer's
-/// picks use the held-up hand position (`pickedPlacements` in `ui/src/game/layout.ts`) and the
-/// opponent's the upper corner, clear of the permanents the viewer may still choose. On the
-/// phone both lie beside their library (UI Conventions, "A card picked face down"), since the
-/// held-up hand's place is over the opponent's creatures.
-///
-/// [CR 101.4a]: https://yawgatog.com/resources/magic-rules/#R1014a
-pub(crate) fn lay_picked(
-    picked: &[&ObjectView],
-    side: Side,
-    (layout, camera, lift): (&Layout, &Camera, &Lift),
-    placement: &mut Placement,
-) {
-    let (fan, plane, band) = if layout.bands.is_some() {
-        let library = (!layout.shape.is_shared()).then_some(side);
-        beside_pile((layout, camera, lift), (library, side), placement)
-    } else {
-        held_up(
-            side,
-            side == Side::Opponent,
-            layout.hand.ceiling,
-            &lift.hand,
-        )
-    };
-    for (object, mut pose) in picked
-        .iter()
-        .zip(fan.poses(camera, picked.len(), plane, band))
-    {
-        pose.turn = held_turn(object, false);
-        placement.set(
-            object.slot,
-            super::Rest {
-                pose,
-                place: Place::Card {
-                    zone: ZoneName::Hand,
-                    side,
-                    row: None,
-                },
-                visible: true,
-                copies: 1,
-                overlapped: false,
-            },
-        );
     }
 }
 

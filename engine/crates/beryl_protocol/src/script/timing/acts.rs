@@ -32,6 +32,45 @@ pub(super) fn meets(a: &Act, b: Option<&Act>) -> bool {
     )
 }
 
+/// Whether `a` and `b` are two cards put onto the battlefield together from hidden choices
+/// (Arena, `AhTcvQ-lQQQ 29:10.6`).
+pub(super) fn same_hidden_arrival(a: &Act, b: Option<&Act>) -> bool {
+    let is_hidden = |act: &Act| {
+        matches!(
+            act,
+            Act::Fly {
+                from: ZoneName::Hand,
+                why: Why::HiddenPick,
+                object,
+                ..
+            } if object.zone == ZoneName::Battlefield
+        )
+    };
+    is_hidden(a) && b.is_some_and(is_hidden)
+}
+
+/// The card `act` showcases once its hidden-choice flight onto the battlefield in `beside`
+/// lands (Arena, `AhTcvQ-lQQQ 29:11.4`).
+pub(super) fn hidden_arrival_showcase(act: &Act, beside: &[&Act]) -> Option<Subject> {
+    let Act::Showcase { object } = act else {
+        return None;
+    };
+    beside
+        .iter()
+        .any(|other| {
+            matches!(
+                other,
+                Act::Fly {
+                    from: ZoneName::Hand,
+                    why: Why::HiddenPick,
+                    object: flown,
+                    ..
+                } if flown.slot == object.slot && flown.zone == ZoneName::Battlefield
+            )
+        })
+        .then_some(Subject::Object { slot: object.slot })
+}
+
 /// Whether `act` is a card's vanish or appearance that the step after it in `beside` follows
 /// with a card's vanish or appearance of the same verb that goes from, or to, another zone.
 pub(super) fn next_zone(act: &Act, beside: &[&Act]) -> bool {

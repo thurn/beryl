@@ -111,6 +111,11 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
         self.game.state
     }
 
+    /// Whether the outcome carried into this instruction came from a hidden pick.
+    pub(crate) fn outcome_hidden(&self) -> bool {
+        self.registers.outcome.hidden
+    }
+
     /// A snapshot of the objects in game order, for instructions that act on each separately.
     pub(crate) fn in_game_order(
         &self,

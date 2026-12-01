@@ -49,6 +49,8 @@ pub enum Reason {
     Mill,
     /// A revealed companion enters the game through its special action (see CR 702.139c).
     Companion,
+    /// Put into a zone from a hidden choice (see CR 101.4a).
+    HiddenPick,
 }
 
 /// A kind of event a triggered ability can listen to (§6.4). A card's [`Listens`] has one

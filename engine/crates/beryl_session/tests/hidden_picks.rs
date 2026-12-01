@@ -1,8 +1,8 @@
 //! What each player sees of a hidden pick while the other player still has to pick
 //! ([CR 101.4a]): "If an effect has each player choose a card in a hidden zone, such as their
-//! hand or library, those cards may remain face down as they're chosen. However, each player
-//! must clearly indicate which face-down card they are choosing." Both players see which card
-//! in the picker's hand was picked; only the picker sees what it is.
+//! hand or library, those cards may remain face down as they're chosen." Matching Arena, the
+//! picker's view marks their own chosen card while it stays in hand, and the other player's
+//! view does not mark which opposing slot was chosen.
 //!
 //! [CR 101.4a]: https://yawgatog.com/resources/magic-rules/#R1014a
 
@@ -19,7 +19,7 @@ fn picked(view: impl IntoIterator<Item = ObjectView>) -> Vec<ObjectView> {
 }
 
 #[test]
-fn a_hidden_pick_is_marked_for_both_players_and_named_only_for_its_picker() {
+fn a_hidden_pick_is_marked_only_for_its_picker() {
     let mut seen = None;
     beryl_scenario::visit(&CARDS, SHOW_AND_TELL, |t, s, d| {
         if d.decider != Seat::P1 || seen.is_some() {
@@ -38,11 +38,12 @@ fn a_hidden_pick_is_marked_for_both_players_and_named_only_for_its_picker() {
     .unwrap_or_else(|e| panic!("{e}"));
     let [mine, theirs] = seen.expect("player 1's pick");
     assert_eq!(mine.len(), 1, "the picker's view marks their pick");
-    assert_eq!(theirs.len(), 1, "the other player's view marks it too");
-    assert_eq!(mine[0].slot, theirs[0].slot);
+    assert!(
+        theirs.is_empty(),
+        "the other player's view must not identify the opposing pick: {theirs:?}"
+    );
     assert_eq!(mine[0].zone, ZoneName::Hand);
     assert_eq!(mine[0].name.as_deref(), Some(names::GRISELBRAND));
-    assert_eq!(theirs[0].name, None);
 }
 
 /// A session's view while the other player picks is drawn from the position the paused

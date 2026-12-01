@@ -41,6 +41,7 @@ pub(crate) struct Outcome<L: Layout> {
     pub(crate) objects: Bitboard<L::Slot>,
     pub(crate) number: L::Count,
     pub(crate) did: bool,
+    pub(crate) hidden: bool,
     pub(crate) subgame_nonwinners: PlayerSet,
 }
 
@@ -50,6 +51,7 @@ impl<L: Layout> Outcome<L> {
         objects: Bitboard::EMPTY,
         number: L::Count::ZERO,
         did: false,
+        hidden: false,
         subgame_nonwinners: PlayerSet::NOBODY,
     };
 
@@ -75,6 +77,7 @@ impl<L: Layout> Outcome<L> {
             objects: self.objects | other.objects,
             number: self.number.checked_add(other.number).ok_or(Full)?,
             did: self.did || other.did,
+            hidden: self.hidden || other.hidden,
             subgame_nonwinners: self.subgame_nonwinners.union(other.subgame_nonwinners),
         })
     }

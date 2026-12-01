@@ -709,7 +709,7 @@ fn lay(
         }
         Group::Hand(side) => {
             let h = (side, scroll.hand);
-            hand(placement, objects, h, (layout, lift), camera, hands);
+            hand(placement, objects, h, layout, camera, hands);
         }
         Group::Row { side, row } => {
             let offset = scroll.battlefield[side_index(side)][row_index(row)];

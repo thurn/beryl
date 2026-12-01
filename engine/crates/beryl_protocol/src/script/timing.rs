@@ -26,7 +26,9 @@ use std::ptr;
 
 use serde::{Deserialize, Serialize};
 
-use self::acts::{draws, draws_to_read, meets, next_zone};
+use self::acts::{
+    draws, draws_to_read, hidden_arrival_showcase, meets, next_zone, same_hidden_arrival,
+};
 use self::conventions::{Band, Conventions, curve, snap};
 use super::{Act, Arrow, Fact, Notice, Script, Span, Stream, Subject, Table, Tally, Verb, replay};
 use crate::protocol::{CardHandling, ObjectId, ObjectView, ZoneName};
@@ -454,9 +456,16 @@ fn motion(
             ..own
         };
     }
-    // The blow a creature deals back is one with the strike at it, the step `before`.
-    if meets(act, before) {
+    // The blow a creature deals back is one with the strike at it, and cards put onto the
+    // battlefield together from hidden choices leave their hands together.
+    if meets(act, before) || same_hidden_arrival(act, before) {
         return StepTiming { with: true, ..own };
+    }
+    if let Some(card) = hidden_arrival_showcase(act, beside) {
+        return StepTiming {
+            after: vec![card],
+            ..own
+        };
     }
     // The mana count updates as the source flashes, while the streak is still in flight.
     if let Act::Count {

@@ -216,6 +216,7 @@ fn onto_battlefield<L: Layout>(
     objects: Objects,
     entry: Entry<L>,
 ) -> Result<Outcome<L>, Full> {
+    let hidden_pick = matches!(objects, Objects::Those) && run.outcome_hidden();
     let objects = run.elsewhere_than(objects, Zone::Battlefield);
     // "Under its owner's control" of a card in a shared zone, which has no owner, is under the
     // control of the player who performs the instruction.
@@ -231,7 +232,12 @@ fn onto_battlefield<L: Layout>(
     }
     // See CR 608.2h: "the effect uses the object's last known information."
     run.remember(objects)?;
-    let (to, reason) = (Zone::Battlefield, Reason::Effect);
+    let reason = if hidden_pick {
+        Reason::HiddenPick
+    } else {
+        Reason::Effect
+    };
+    let to = Zone::Battlefield;
     let game = run.game();
     let (s, t, sink) = (&mut *game.state, game.table, &mut *game.sink);
     event::move_batch_by(s, t, sink, taker, objects, to, reason, entry)?;

@@ -516,11 +516,10 @@ pub struct ObjectView {
     pub named_counters: Vec<NamedCounter>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub doesnt_untap: bool,
-    /// In a hand: its player picked it in a hidden pick of the resolution that is paused,
-    /// which puts the cards picked onto the battlefield once every player has picked. Which
-    /// card was picked is public; the card itself is not, so it is drawn set apart from the
-    /// hand, face down for a viewer who does not know it ([CR 101.4a]): "each player must
-    /// clearly indicate which face-down card they are choosing."
+    /// In the viewer's own hand: the viewer picked it in a hidden pick of the resolution that
+    /// is paused, which moves the picked cards once every player has picked ([CR 101.4a]).
+    /// The card remains in the hand; never set for an opponent's card, so the other seat cannot
+    /// identify which opposing card was chosen early.
     ///
     /// [CR 101.4a]: https://yawgatog.com/resources/magic-rules/#R1014a
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
