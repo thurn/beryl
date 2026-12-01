@@ -1,9 +1,7 @@
 //! Picks of cards from a hand, a library or a graveyard answered by clicks alone:
 //! a search, a look that may take a card, discards, cards exiled for a cost, the cards put on
-//! the bottom after a mulligan and a manifest dread. Each test holds the prompt's state after
-//! each click of one worked example to a text written by hand from what the screen shows
-//!, and checks that the clicks end where the picks a UI holding the prompt's state
-//! itself would send end.
+//! the bottom after a mulligan and a manifest dread. The tests check the prompt state shown
+//! to the player and compare the game after clicks with the game after direct picks.
 
 use crate::play;
 
@@ -15,11 +13,12 @@ use beryl_cards::names::{
 use beryl_engine::card::Purpose;
 use beryl_engine::{Seat, TurnStep};
 use beryl_scenario::{P0, P1, Permanent, Scenario};
-use beryl_session::prompt::ButtonId;
+use beryl_session::prompt::{ButtonId, Marked, ShapeBody};
 use beryl_session::protocol::ObjectId;
 use beryl_session::protocol::{Candidate, Kind, Side, ZoneName};
 use beryl_session::replay::Entry;
 use beryl_session::save::Kind as SavedKind;
+use beryl_session::script::Mark;
 use beryl_session::{StartGame, StopsSetting};
 use play::{Play, cards};
 
@@ -280,31 +279,54 @@ fn to_the_peek(play: &mut Play) {
     cast_to(play, Purpose::Look);
 }
 
-/// A look at an opponent's hand lays the hand out, and the one card it can take opens
-/// picked.
+/// A look at an opponent's hand shows both cards, blocks the land, and opens with
+/// the only nonland card selected.
 #[test]
 fn a_look_at_a_hand_opens_with_its_one_card_picked() {
     let mut play = Play::scenario(&PEEK);
     to_the_peek(&mut play);
     let theirs = |name: &str| play.named(name, ZoneName::Hand, Side::Opponent)[0];
     let (plains, counterspell) = (theirs(PLAINS), theirs(COUNTERSPELL));
-    let hand: Vec<String> = (play.view.objects.iter())
+    let hand: Vec<_> = (play.view.objects.iter())
         .filter(|o| o.zone == ZoneName::Hand && o.owner == Side::Opponent)
-        .map(|o| format!(" #{}", o.slot))
+        .map(|o| o.slot)
         .collect();
-    assert_eq!(hand.len(), 2);
-    assert!(hand.contains(&format!(" #{plains}")));
+    let prompt = play.decision().prompt.clone();
+    let ShapeBody::Pick {
+        tray,
+        least,
+        most,
+        picked,
+        blocked,
+        ..
+    } = &prompt.body
+    else {
+        panic!("expected a card picker, got {:?}", prompt.body);
+    };
+    assert_eq!(tray, &hand);
+    assert_eq!(tray.len(), 2);
+    assert_eq!((*least, *most), (0, 1));
+    assert_eq!(blocked, &[plains]);
+    assert_eq!(picked, &[play::card(counterspell)]);
     assert_eq!(
-        play.prompt(),
-        format!(
-            "pick look: Exile a nonland card?\n\
-             tray{}\n\
-             picked 1 of 0..1: #{counterspell}\n\
-             selected #{counterspell}\n\
-             confirm[Submit 1]* decline[Decline]\n",
-            hand.concat()
-        )
+        prompt.marks,
+        [Marked {
+            on: play::card(counterspell),
+            mark: Mark::Selected,
+        }]
     );
+    assert!(
+        prompt
+            .buttons
+            .iter()
+            .any(|button| button.id == ButtonId::Decline && button.enabled)
+    );
+    assert!(
+        play.on(plains).is_some(),
+        "clicking the land keeps the prompt open"
+    );
+    assert_eq!(play.decision().prompt, prompt);
+
     // The button exiles it, as a yes does: with one card to take, the engine asks no more.
     let mut picked = Play::scenario(&PEEK);
     to_the_peek(&mut picked);
