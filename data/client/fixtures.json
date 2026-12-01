@@ -1703,6 +1703,12 @@
       "clicks": ["Remote Isle"]
     },
     {
+      "name": "ways-unavailable-cast",
+      "board": "ways-unavailable-cast",
+      "until": "first priority decision for seat 0",
+      "clicks": ["Troll of Khazad-dûm"]
+    },
+    {
       "name": "shape-activation",
       "board": "shape-order",
       "until": "first priority decision for seat 0",

@@ -8,7 +8,8 @@ use beryl_card_names::names::{
     JACE_WIELDER_OF_MYSTERIES, MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN, OUST,
     OVERLORD_OF_THE_MISTMOORS, PLAINS, REMOTE_ISLE, REPRIEVE, REVERSE_ENGINEER, SINK_INTO_STUPOR,
     SNAPCASTER_MAGE, STOCK_UP, STORMCHASERS_TALENT, SWIFT_RECONFIGURATION, THE_WANDERING_EMPEROR,
-    THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER, TRINKET_MAGE, TUNDRA,
+    THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER, TRINKET_MAGE,
+    TROLL_OF_KHAZAD_DUM, TUNDRA,
 };
 use beryl_engine::state::CounterKind;
 use beryl_engine::{DecisionKind, Seat, TurnStep};
@@ -324,6 +325,18 @@ const fn cycle(name: &'static str) -> Scenario {
         .library(P1, LANDS)
 }
 
+/// A creature with cycling on the opponent's turn with one mana: its cast face is unavailable
+/// and shown dimmed beside its cycling ability.
+const fn unavailable_cast() -> Scenario {
+    Scenario::new("ways-unavailable-cast")
+        .at(2, P1, TurnStep::PrecombatMain)
+        .hand(P0, &[TROLL_OF_KHAZAD_DUM])
+        .permanents(P0, &[ISLAND_])
+        .permanents(P1, &[ISLAND_])
+        .library(P0, LANDS)
+        .library(P1, LANDS)
+}
+
 /// Both costs of the Overlord are affordable.
 const fn impending() -> Scenario {
     Scenario::new("ways-impending")
@@ -443,6 +456,7 @@ pub(super) const SHAPES: &[Scenario] = &[
     // The fixtures' clicks play these.
     pick("shape-pick"),
     cycle("shape-cycle"),
+    unavailable_cast(),
     impending(),
     class_ways(),
     improvise(),

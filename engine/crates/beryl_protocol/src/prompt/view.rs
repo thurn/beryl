@@ -232,6 +232,10 @@ pub enum ButtonId {
     /// ([`CandidateView::nth`](crate::protocol::CandidateView::nth)): shown in the card's
     /// order, never enabled.
     Ability { nth: u8 },
+    /// On the choice among a card's ways, a face of the card (its spell or land face, `face`
+    /// as in [`Candidate::Cast`](crate::protocol::Candidate::Cast)) that the priority does not
+    /// offer now: shown dimmed beside an available way, never enabled.
+    Face { face: u8 },
 }
 
 /// What an option shows above its card face in the "Choose One" prompt.

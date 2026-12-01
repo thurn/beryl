@@ -233,8 +233,7 @@ pub(in crate::prompts) fn way_faces<'a>(
         .flat_map(|way| &way.captions)
         .any(|caption| caption.casting.is_none());
     ways(prompt).map(move |way| {
-        let faces = input.faces?;
-        let object = object?;
+        let (faces, object) = (input.faces?, object?);
         if payment {
             return object
                 .printing
@@ -245,9 +244,8 @@ pub(in crate::prompts) fn way_faces<'a>(
     })
 }
 
-/// The face the way `id` of using `object` shows, as the web's `Way` draws it: the face a spell
-/// is cast with, the face a land is played as, and for an activated ability its plate face, as
-/// the stack shows the ability.
+/// The face the way `id` of using `object` shows: the cast or land face, or an activated
+/// ability's plate face as the stack shows it.
 fn way_face(
     faces: &FaceList,
     object: &ObjectView,
@@ -255,14 +253,17 @@ fn way_face(
     candidates: &[CandidateView],
 ) -> Option<FaceId> {
     let name = object.name.as_deref()?;
+    let printed = || object.printing.and_then(|ix| faces.printing(ix));
     let nth = match id {
         ButtonId::Ability { nth } => nth,
+        ButtonId::Face { face: 0 } => return printed().or_else(|| faces.face_of(name, 0)),
+        ButtonId::Face { face } => return faces.face_of(name, face),
         ButtonId::Option { index } => {
             let candidate = candidates.get(usize::from(index))?;
             match candidate.option {
                 Candidate::Cast { face, .. } => return faces.face_of(name, face),
                 Candidate::PlayLand { .. } => {
-                    return (object.printing.and_then(|ix| faces.printing(ix)))
+                    return printed()
                         .or_else(|| faces.land_face(name))
                         .or_else(|| faces.find(name));
                 }

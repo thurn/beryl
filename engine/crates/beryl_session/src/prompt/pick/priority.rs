@@ -10,7 +10,9 @@ use crate::prompt::open::act_prompt;
 use crate::prompt::wording::{PassLeads, pass_words};
 use crate::prompt::{ButtonId, Click, Marked, PromptButton, PromptView, ShapeBody, TapPreview};
 use crate::protocol::ObjectId;
-use crate::protocol::{Candidate, DecisionView, ObjectView, PassTo, Side, own_activated};
+use crate::protocol::{
+    Candidate, DecisionView, ObjectView, PassTo, Side, hand_face, own_activated,
+};
 use crate::script::{Mark, Subject};
 
 /// What the player may do with their priority, or at a halt, where passing is all.
@@ -310,7 +312,7 @@ fn default_taps(decision: &DecisionView, ways: &[Way]) -> Vec<ObjectId> {
     (ways.iter())
         .filter_map(|way| match *way {
             Way::Offered { index: i, .. } => Some(&decision.candidates[usize::from(i)]),
-            Way::Unusable { .. } => None,
+            Way::Unusable { .. } | Way::UnusableFace { .. } => None,
         })
         .filter_map(|candidate| candidate.payments.iter().min_by_key(|p| p.x.unwrap_or(0)))
         .map(|payment| payment.taps.clone())
@@ -319,10 +321,13 @@ fn default_taps(decision: &DecisionView, ways: &[Way]) -> Vec<ObjectId> {
 }
 
 /// The ways to use the card in `slot` that the priority `decision` offers, `offered`, as the
-/// choice among them shows them. A permanent with two or more activated abilities that are not
-/// mana abilities shows each of those in the order its face lists them, those it cannot
-/// activate now among them, and then its other ways: Arena's "Choose One" for a planeswalker
-/// has a frame for every loyalty ability, one its loyalty cannot pay dimmed
+/// choice among them shows them. A card in hand with a hand-activated ability (such as cycling
+/// or channel) always shows its cast or land face beside its hand-activated abilities, dimming
+/// whichever is unavailable now (`9-iWvWANENU 42:50.37–42:50.90`, `3sEoP_s4DQE 28:16.00`,
+/// `5UHzpVvUkfI 42:18.75`, `bJQDi6NIrZA 26:12.50`). A permanent with two or more activated
+/// abilities that are not mana abilities shows each of those in the order its face lists them,
+/// those it cannot activate now among them, and then its other ways: Arena's "Choose One" for
+/// a planeswalker has a frame for every loyalty ability, one its loyalty cannot pay dimmed
 /// (`2VW6ZzmS8U4 6:24.5`), so that a click on such a permanent always opens the choice. Any
 /// other card shows what is offered.
 fn in_face_order<L: Layout>(
@@ -341,7 +346,14 @@ fn in_face_order<L: Layout>(
                     merged: None,
                 }
         }
-        Way::Unusable { .. } => false,
+        Way::Unusable { .. } | Way::UnusableFace { .. } => false,
+    };
+    let is_play_or_cast = |way: &Way| match *way {
+        Way::Offered { index: i, .. } => matches!(
+            decision.candidates[usize::from(i)].option,
+            Candidate::Cast { .. } | Candidate::PlayLand { .. }
+        ),
+        Way::Unusable { .. } | Way::UnusableFace { .. } => false,
     };
     let own = |way: &Way| match *way {
         Way::Offered { index: i, .. } => matches!(
@@ -352,20 +364,14 @@ fn in_face_order<L: Layout>(
                 ..
             }
         ),
-        Way::Unusable { .. } => false,
+        Way::Unusable { .. } | Way::UnusableFace { .. } => false,
     };
     let (Some(d), Some(object)) = (table.d, L::Slot::from_num(slot.0)) else {
         return offered;
     };
-    if !offered.iter().any(own) {
-        return offered;
-    }
     let mut scratch = Scratch::new();
-    let mut abilities = own_activated(
-        table.t,
-        observe(table.shown, table.t, &mut scratch, d.decider),
-        object,
-    );
+    let obs = observe(table.shown, table.t, &mut scratch, d.decider);
+    let mut abilities = own_activated(table.t, obs, object);
     // A Class's past levels leave the choices. At level 2, clicking the Class
     // activates its only remaining level directly (3sEoP_s4DQE 26:32).
     if let Some(current) = table
@@ -377,10 +383,22 @@ fn in_face_order<L: Layout>(
     {
         abilities.retain(|ability| ability.level.is_none_or(|level| level > current));
     }
-    if abilities.len() < 2 {
+    let primary = hand_face(table.t, obs, object).filter(|_| !abilities.is_empty());
+    if primary.is_none() && (!offered.iter().any(own) || abilities.len() < 2) {
         return offered;
     }
-    let mut ways = Vec::with_capacity(abilities.len() + offered.len());
+    let has_primary = primary.is_some();
+    let mut ways = Vec::with_capacity(usize::from(has_primary) + abilities.len() + offered.len());
+    if let Some(primary) = primary {
+        if offered.iter().any(is_play_or_cast) {
+            ways.extend(offered.iter().filter(|way| is_play_or_cast(way)).cloned());
+        } else {
+            ways.push(Way::UnusableFace {
+                face: primary.face,
+                label: primary.label,
+            });
+        }
+    }
     for ability in &abilities {
         let before = ways.len();
         ways.extend(offered.iter().filter_map(|way| match *way {
@@ -398,7 +416,9 @@ fn in_face_order<L: Layout>(
             });
         }
     }
-    let shown = |way: &Way| abilities.iter().any(|a| activates(way, a.ability));
+    let shown = |way: &Way| {
+        (has_primary && is_play_or_cast(way)) || abilities.iter().any(|a| activates(way, a.ability))
+    };
     ways.extend(offered.into_iter().filter(|way| !shown(way)));
     ways
 }

@@ -178,20 +178,18 @@ pub(super) fn on_table(prompt: &PromptView) -> bool {
     !(prompt.is(Purpose::PlayOrDraw) || prompt.is(Purpose::Mulligan))
 }
 
-/// The buttons of `prompt` that are the ways to use a card, where it is the choice among them
-/// (a mode of purpose `act`): each way the card can be cast, played or activated, and each
-/// activated ability it cannot use now. The web's `waysOf` (`ui/src/stage/prompt.ts`). These
-/// stand over the table as the card once a way (`Mode`), not in the prompt bar.
+/// The buttons of `prompt` that are the ways to use a card (a mode of purpose `act`): each
+/// offered way and each unavailable ability or face. These stand over the table (`Mode`), not
+/// in the prompt bar.
 pub fn ways(prompt: &PromptView) -> impl Iterator<Item = &PromptButton> {
     let choosing = matches!(prompt.body, ShapeBody::Mode { .. }) && prompt.is(Purpose::Act);
-    (prompt.buttons.iter())
-        .filter(move |_| choosing)
-        .filter(|button| {
-            matches!(
+    prompt.buttons.iter().filter(move |button| {
+        choosing
+            && matches!(
                 button.id,
-                ButtonId::Option { .. } | ButtonId::Ability { .. }
+                ButtonId::Option { .. } | ButtonId::Ability { .. } | ButtonId::Face { .. }
             )
-        })
+    })
 }
 
 /// The buttons of `prompt` that belong in the prompt bar: everything except `ways` (which stand

@@ -8,7 +8,8 @@ use crate::play;
 
 use beryl_cards::names::{
     COUNTERSPELL, ELITE_SPELLBINDER, ISLAND, MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, PLAINS,
-    SNAPCASTER_MAGE, TEFERI_TIME_RAVELER, THIEVING_SKYDIVER,
+    REMOTE_ISLE, SNAPCASTER_MAGE, SWAMP, TEFERI_TIME_RAVELER, THIEVING_SKYDIVER,
+    TROLL_OF_KHAZAD_DUM,
 };
 use beryl_engine::card::Purpose;
 use beryl_engine::state::CounterKind;
@@ -160,6 +161,102 @@ fn a_planeswalker_shows_the_abilities_it_cannot_use() {
     picked.choose(|c| matches!(c, Candidate::Activate { .. }));
     assert_eq!(play.press(option(plus)), None);
     assert_eq!(play.game.replay().log, picked.game.replay().log);
+}
+
+/// The opponent's main phase with Troll of Khazad-dûm in hand and one Island to pay
+/// Swampcycling {1}; the creature cannot be cast on the opponent's turn or with one mana.
+const TROLL_CYCLE_THEIRS: Scenario = Scenario::new("troll cycle theirs")
+    .at(2, P1, TurnStep::PrecombatMain)
+    .hand(P0, &[TROLL_OF_KHAZAD_DUM])
+    .permanents(P0, &[Permanent::new(ISLAND)])
+    .library(P0, &[SWAMP, ISLAND, ISLAND, ISLAND, ISLAND, ISLAND])
+    .library(P1, &[ISLAND; 6]);
+
+/// A click on a creature with cycling when only its cycling ability is offered still opens
+/// Choose One, with its cast face shown dimmed beside the actionable cycling ability
+/// (`9-iWvWANENU 42:50.37–42:50.90`). Pressing the dimmed cast face does nothing; pressing
+/// the cycling ability activates it.
+#[test]
+fn a_creature_with_cycling_shows_its_unavailable_cast_face() {
+    let mut play = Play::scenario(&TROLL_CYCLE_THEIRS);
+    let troll = play.named(TROLL_OF_KHAZAD_DUM, ZoneName::Hand, Side::You)[0];
+    let cycle = index(&play, |c| matches!(c, Candidate::Activate { .. }));
+    let priority = play.prompt();
+    let ways = format!(
+        "mode act: Choose One\n\
+         about #{troll}\n\
+         face0(Cast Troll of Khazad-dûm) \
+         {cycle}[Troll of Khazad-dûm: {{1}}, Discard this card] \
+         decline[Cancel]\n"
+    );
+    assert_eq!(play.on(troll).as_deref(), Some(ways.as_str()));
+    assert_eq!(
+        play.press(ButtonId::Face { face: 0 }).as_deref(),
+        Some(ways.as_str())
+    );
+    assert_eq!(
+        play.press(ButtonId::Decline).as_deref(),
+        Some(priority.as_str())
+    );
+    let mut picked = Play::scenario(&TROLL_CYCLE_THEIRS);
+    picked.choose(|c| matches!(c, Candidate::Activate { .. }));
+    play.on(troll);
+    assert_eq!(play.press(option(cycle)), None);
+    assert_eq!(play.game.replay().log, picked.game.replay().log);
+}
+
+/// The opponent's main phase with Remote Isle in hand and two Islands to cycle it, when it
+/// cannot be played as a land (`3sEoP_s4DQE 28:16.00`).
+const LAND_CYCLE_THEIRS: Scenario = Scenario::new("land cycle theirs")
+    .at(2, P1, TurnStep::PrecombatMain)
+    .hand(P0, &[REMOTE_ISLE])
+    .permanents(P0, &[Permanent::new(ISLAND), Permanent::new(ISLAND)])
+    .library(P0, &[ISLAND; 6])
+    .library(P1, &[ISLAND; 6]);
+
+/// Your first main phase with Remote Isle in hand and no mana to cycle it (`bJQDi6NIrZA 26:12.50`).
+const LAND_PLAY_ONLY: Scenario = Scenario::new("land play only")
+    .at(1, P0, TurnStep::PrecombatMain)
+    .hand(P0, &[REMOTE_ISLE])
+    .library(P0, &[ISLAND; 6])
+    .library(P1, &[ISLAND; 6]);
+
+/// A cycling land opens Choose One whether its land play or its cycling ability is the
+/// unavailable half, dimming whichever priority does not offer.
+#[test]
+fn a_cycling_land_shows_its_unavailable_way() {
+    let mut play = Play::scenario(&LAND_CYCLE_THEIRS);
+    let isle = play.named(REMOTE_ISLE, ZoneName::Hand, Side::You)[0];
+    let cycle = index(&play, |c| matches!(c, Candidate::Activate { .. }));
+    let ways = format!(
+        "mode act: Choose One\n\
+         about #{isle}\n\
+         face0(Play Remote Isle) \
+         {cycle}[Remote Isle: {{2}}, Discard this card] \
+         decline[Cancel]\n"
+    );
+    assert_eq!(play.on(isle).as_deref(), Some(ways.as_str()));
+    assert_eq!(
+        play.press(ButtonId::Face { face: 0 }).as_deref(),
+        Some(ways.as_str())
+    );
+
+    let mut play = Play::scenario(&LAND_PLAY_ONLY);
+    let isle = play.named(REMOTE_ISLE, ZoneName::Hand, Side::You)[0];
+    let land = index(&play, |c| matches!(c, Candidate::PlayLand { .. }));
+    let ways = format!(
+        "mode act: Choose One\n\
+         about #{isle}\n\
+         {land}[Play Remote Isle] \
+         ability1(Remote Isle: {{2}}, Discard this card) \
+         decline[Cancel]\n"
+    );
+    assert_eq!(play.on(isle).as_deref(), Some(ways.as_str()));
+    assert_eq!(
+        play.press(ButtonId::Ability { nth: 1 }).as_deref(),
+        Some(ways.as_str())
+    );
+    assert_eq!(play.press(option(land)), None);
 }
 
 /// The value of X opens at the least the decision offers, says the cost each value makes and

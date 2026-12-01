@@ -385,7 +385,8 @@ pub(crate) struct OwnActivated {
 }
 
 /// Each activated ability of the face the object in `slot` has up that is not a mana
-/// ability, in the order the face lists them, whether or not it may be activated now
+/// ability and works in the object's current zone, in the order the face lists them, whether
+/// or not it may be activated now
 /// ([CR 602.5](https://yawgatog.com/resources/magic-rules/#R6025): "A player can't begin to
 /// activate an ability that's prohibited from being activated").
 pub(crate) fn own_activated<L: Layout>(
@@ -396,9 +397,11 @@ pub(crate) fn own_activated<L: Layout>(
     let Some(card) = obs.card(slot) else {
         return Vec::new();
     };
-    let abilities = t.def(card).face(obs.object(slot).face()).abilities;
+    let object = obs.object(slot);
+    let zone = object.zone();
+    let abilities = t.def(card).face(object.face()).abilities;
     (abilities.iter().enumerate())
-        .filter(|(_, a)| a.kind() == AbilityKind::Activated)
+        .filter(|(_, a)| a.kind() == AbilityKind::Activated && a.zones().contains(zone))
         .map(|(i, printed)| {
             let ability = u8::try_from(i).expect("a face has fewer than 256 abilities");
             let activate = Opt::Activate {
@@ -416,6 +419,40 @@ pub(crate) fn own_activated<L: Layout>(
             }
         })
         .collect()
+}
+
+/// The front face of a card in hand as a way to cast or play it, whether or not priority
+/// offers it now.
+pub(crate) struct HandFace {
+    /// Its face index, as [`Candidate::Cast`] names it.
+    pub face: u8,
+    /// What casting or playing it is called.
+    pub label: String,
+}
+
+/// The card in `slot`'s front face as a way to cast or play it from hand, when the object is
+/// in hand and the viewer knows what card it is.
+pub(crate) fn hand_face<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    slot: L::Slot,
+) -> Option<HandFace> {
+    if obs.object(slot).zone() != Zone::Hand {
+        return None;
+    }
+    let card = obs.card(slot)?;
+    let def = t.def(card);
+    let face = FaceIx::FRONT;
+    let name = def.face_name(face);
+    let label = if def.face(face).types.intersects(Types::LAND) {
+        format!("Play {name}")
+    } else {
+        format!("Cast {name}")
+    };
+    Some(HandFace {
+        face: face.get(),
+        label,
+    })
 }
 
 /// The name of the face of the card in `slot` it is played with as a land, if the viewer knows

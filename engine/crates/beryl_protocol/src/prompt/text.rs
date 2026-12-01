@@ -125,6 +125,7 @@ impl Display for PromptButton {
             ButtonId::PassOn => f.write_str("passOn")?,
             ButtonId::Option { index } => write!(f, "{index}")?,
             ButtonId::Ability { nth } => write!(f, "ability{nth}")?,
+            ButtonId::Face { face } => write!(f, "face{face}")?,
         }
         f.write_char(open)?;
         f.write_str(&self.label)?;

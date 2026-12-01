@@ -576,8 +576,11 @@ days-undoing/shuffles-both-hands-and-the-shared-graveyard-draws-alternately-and-
 daze/for-mana-when-the-spells-controller-pays
 daze/for-mana-when-the-spells-controller-pays-1
 daze/for-mana-when-the-spells-controller-pays-no-2
+daze/returning-an-island-when-cast-for-its-alternative-cost
 daze/returning-an-island-when-cast-for-its-alternative-cost-1
+daze/returning-an-island-when-cast-for-its-alternative-cost-ask-3
 daze/returning-an-island-when-cast-for-its-alternative-cost-ways-1
+daze/returning-an-island-when-cast-for-its-alternative-cost-yes-3
 daze/returning-an-island-when-the-spells-controller-declines
 daze/returning-an-island-when-the-spells-controller-declines-yes-2
 death-ward/saves-a-creature-from-get-lost
@@ -1665,6 +1668,7 @@ quicksilver-gargantuan/the-gargantuan-enters-as-a-77-copy-0
 ragavan-nimble-pilferer/a-normal-cast-stays-in-play-and-an-exiled-land-cannot-be-played
 ragavan-nimble-pilferer/a-normal-cast-stays-in-play-and-an-exiled-land-cannot-be-played-0
 ragavan-nimble-pilferer/a-tapped-treasure-cannot-pay-for-the-exiled-spell
+ragavan-nimble-pilferer/combat-damage-exiles-a-spell-that-may-be-cast-until-end-of-turn
 ragavan-nimble-pilferer/combat-damage-to-a-player-with-an-empty-library-still-makes-treasure
 ragavan-nimble-pilferer/dash-attacks-immediately-and-casts-the-damaged-players-card
 ragavan-nimble-pilferer/dash-attacks-immediately-and-casts-the-damaged-players-card-0
@@ -2395,6 +2399,7 @@ waterbend-tap
 ways-class
 ways-impending
 ways-improvise
+ways-unavailable-cast
 wear-tear/both-targets-of-fused-wear-tear-can-regenerate
 wear-tear/flashback-offers-only-the-individual-halves-of-wear-tear
 wear-tear/fused-wear-tear-can-target-the-same-permanent-twice

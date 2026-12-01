@@ -71,6 +71,10 @@ pub(crate) enum Way {
         label: String,
         level: Option<u8>,
     },
+    /// A spell or land face of the card that the priority does not offer now, such as a
+    /// creature with cycling selected on the opponent's turn or without enough mana to cast
+    /// it (`9-iWvWANENU 42:50.37–42:50.90`).
+    UnusableFace { face: u8, label: String },
 }
 
 /// What a click on a mode prompt did.
@@ -157,6 +161,7 @@ impl Mode {
                         ref label,
                         level,
                     } => (ButtonId::Ability { nth }, label, level),
+                    Way::UnusableFace { face, ref label } => (ButtonId::Face { face }, label, None),
                 };
                 let level_label = level.map(super::wording::class_level);
                 button(
@@ -176,6 +181,7 @@ impl Mode {
             .filter_map(|(way, button)| {
                 let level = match *way {
                     Way::Offered { level, .. } | Way::Unusable { level, .. } => level,
+                    Way::UnusableFace { .. } => None,
                 };
                 if level.is_some() {
                     return Some(WayDisplay {
