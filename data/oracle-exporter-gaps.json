@@ -544,5 +544,23 @@
     "card": "Devourer of Destiny",
     "scenario": "Devourer of Destiny's cast trigger happens once, not for a spell cast in response",
     "gap": "XMage offers the opening-hand action of this card (revealing it, or beginning the game with it on the battlefield) before the first turn, and the exporter has no answer to that choice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Ugin, Eye of the Storms",
+    "scenario": "Ugin's −11 exiles colorless nonland cards and leaves the rest",
+    "gap": "XMage fails with a missing target definition after the scripted picks of an any-number library search: Beryl ends the choice once every candidate is picked, and the exporter scripts no skip for the further card XMage asks for."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Ugin, Eye of the Storms",
+    "scenario": "Ugin's −11 lets its controller cast an exiled card without paying",
+    "gap": "XMage fails with a missing target definition after the scripted picks of an any-number library search: Beryl ends the choice once every candidate is picked, and the exporter scripts no skip for the further card XMage asks for."
+  },
+  {
+    "oracle": "forge",
+    "card": "Ugin, Eye of the Storms",
+    "scenario": "Ugin's −11 lets its controller cast an exiled card without paying",
+    "gap": "Forge offers no castable spell for a card its search exiled, so the harness cannot cast it without paying its mana cost."
   }
 ]

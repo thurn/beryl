@@ -227,6 +227,8 @@ impl Ctx {
                 format!("{whose} {zones} for {cards} and {found}")
             }
         });
+        // "Exile them, then cast those cards": later instructions name what was found.
+        self.plural = several;
         let mut clauses = vec![search];
         if library && !own {
             // The owner was named in the search, so the shuffle refers back to them.

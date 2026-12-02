@@ -553,7 +553,14 @@ impl Ctx {
             return said.replacen(" in your graveyard", " from your graveyard", 1);
         }
         if first_graveyard_target && !said.ends_with(" graveyard") {
-            said.push_str(" from a graveyard");
+            // "Exile up to X target cards from graveyards": X targets may come from several.
+            let several = matches!(objects, Objects::Target(spec)
+                if self.targets.get(spec.index()).is_some_and(|t| t.up_to_x));
+            said.push_str(if several {
+                " from graveyards"
+            } else {
+                " from a graveyard"
+            });
         }
         said
     }
@@ -628,6 +635,10 @@ fn joined_by_then(before: &Effect, after: &Effect) -> bool {
             Effect::Discard { .. } | Effect::ShuffleInto { .. } | Effect::PutAnyOnBottom { .. },
             Effect::Draw { .. }
         ) | (
+            // "Target player scries X, then draws a card".
+            Effect::Scry { .. },
+            Effect::Draw { .. }
+        ) | (
             Effect::Exile(Objects::InZoneOf { .. }),
             Effect::ShuffleInto { .. }
         ) | (
@@ -669,6 +680,16 @@ fn joined_by_and(before: &Effect, after: &Effect) -> bool {
                 ..
             },
             Effect::Exile(_)
+        ) | (
+            // "You gain 3 life and draw a card".
+            Effect::GainLife {
+                player: Players::You,
+                ..
+            },
+            Effect::Draw {
+                player: Players::You,
+                ..
+            }
         )
     )
 }

@@ -1579,6 +1579,12 @@ public final class BerylForgeHarness {
                 }
                 chosen.add(printed.get(index));
             }
+            // Beryl announces a spell's modes before its X (CR 601.2b), where `prepare` reads
+            // the X of any other spell before anything else.
+            JsonObject x = run.takeFollowing(player, Set.of("X"));
+            if (x != null) {
+                sa.setXManaCostPaid(x.get("n").getAsInt());
+            }
             if (chosen.size() < min || chosen.size() > max) {
                 throw new StepFailed("expected " + min + " to " + max + " scripted modes for " + sa
                         + ", got " + chosen.size());

@@ -511,7 +511,16 @@
     "note": "The condition is checked as the sacrifice ability resolves, as in the unless clause. The other trigger performs the same instructions in order; a card in your hand is yours, so it enters under your control, its owner.",
     "diff": [
       "Uro, Titan of Nature's Wrath: when ~ enters , {+if it didn't escape ,+} sacrifice [-it unless it escaped-] {+~+} .",
-      "Uro, Titan of Nature's Wrath: whenever ~ enters or attacks , you gain 3 life [-and-] {+.+} draw a card [-, then-] {+.+} you may [-put-] {+choose+} a land card [-from-] {+in+} your hand [-onto-] {+. return it to+} the battlefield {+under its owner's control+} ."
+      "Uro, Titan of Nature's Wrath: whenever ~ enters or attacks , you gain 3 life and draw a card [-, then-] {+.+} you may [-put-] {+choose+} a land card [-from-] {+in+} your hand [-onto-] {+. return it to+} the battlefield {+under its owner's control+} ."
+    ]
+  },
+  "Ugin, Eye of the Storms": {
+    "reason": "wording",
+    "note": "Oracle says \"permanent that's one or more colors\"; the renderer says \"colored permanent\", which is the same test (a colored object has one or more colors). Oracle puts \"Until end of turn\" first and says \"those cards\"; the renderer ends the sentence with \"this turn\" and says \"them\". Same cards, same duration, same free cast.",
+    "diff": [
+      "Ugin, Eye of the Storms: when you cast ~ , exile up to one target {+colored+} permanent [-that's one or more colors-] .",
+      "Ugin, Eye of the Storms: whenever you cast a colorless spell , exile up to one target {+colored+} permanent [-that's one or more colors-] .",
+      "Ugin, Eye of the Storms: -11 : search your library for any number of colorless nonland cards , exile them , then shuffle . [-until end of turn ,-] you may cast [-those cards-] {+them this turn+} without paying their mana costs ."
     ]
   }
 }

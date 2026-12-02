@@ -200,6 +200,10 @@ class Exporter:
         ]
         for i, (action, p) in enumerate(zip(actions, trace)):
             self.index = i
+            if p.kind == "X" and i > 0 and trace[i - 1].kind == "Mode":
+                # Beryl announces a spell's modes before its X (CR 601.2b), and the
+                # exporter's queue of targets and X choices is in XMage's order.
+                raise Unsupported("an X announced after the modes of a modal spell")
             if p.kind == "Priority":
                 self.payments.resolve_at = None
             self.unasked(p)
