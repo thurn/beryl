@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The SessionStart hook in `.claude/settings.json`. In a cloud container (`CLAUDE_CODE_REMOTE`
 # is `true`) it runs `tools/cloud/setup.sh` again when the snapshot was not built by the script
-# in this checkout; anywhere else it does nothing.
+# in this checkout, or when one of its steps failed or was skipped; anywhere else it does
+# nothing.
 #
 # The environment rebuilds its snapshot only when its own setup script changes or after about
 # seven days, not when `setup.sh` changes in the repository. A snapshot built by an older
@@ -21,13 +22,20 @@ record=${SETUP_RECORD:-/var/lib/beryl/setup.json}
 
 want=$(sha256sum "$script" | cut -d ' ' -f 1)
 have=$(sed -n 's/.*"script":"\([0-9a-f]*\)".*/\1/p' "$record" 2> /dev/null)
-[ "$want" = "$have" ] && exit 0
+# A step that failed or was skipped for lack of budget left its tool missing, as the `ignite`
+# build did when it needed a few seconds more than the snapshot's budget. Each step skips work
+# already done, so running the script again costs only what is left.
+unfinished=$(grep -cE '"outcome":"(failed|skipped)"' "$record" 2> /dev/null || true)
+[ "$want" = "$have" ] && [ "${unfinished:-0}" -eq 0 ] && exit 0
 
-# The hook's timeout in `.claude/settings.json` is 420 s. The budget leaves room for the step
-# that is running when it ends, and keeps the session's first message, which must trade its
-# one-time code within 15 minutes of the reservation, well inside that limit.
+# The hook's timeout in `.claude/settings.json` is 420 s. The session waits for the hook before
+# its first message, which must trade the one-time code before it expires, so the budget covers
+# what a session needs first (`ignite`, `just`, the packages) and leaves the slow steps (the
+# count gate's runner, the warm engine build) to finish only as far as it reaches. The engine
+# build carries on in the session's own first build anyway.
 log=/tmp/beryl-session-setup.log
-SETUP_BUDGET_SECONDS=${SETUP_BUDGET_SECONDS:-300} bash "$script" > "$log" 2>&1
-echo "The container's setup snapshot was stale, so tools/cloud/setup.sh ran at session start" \
+SETUP_BUDGET_SECONDS=${SETUP_BUDGET_SECONDS:-180} bash "$script" > "$log" 2>&1
+echo "The container's setup snapshot was stale or unfinished, so tools/cloud/setup.sh ran at" \
+  "session start" \
   "(log $log, record $record): $(sed -n 's/.*"steps":\(.*\)}$/\1/p' "$record" 2> /dev/null)"
 exit 0

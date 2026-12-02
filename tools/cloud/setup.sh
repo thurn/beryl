@@ -72,15 +72,20 @@ step() {
 }
 
 case "$(uname -m)" in
-  aarch64 | arm64) NEXTEST_TARGET=linux-arm ;;
-  *) NEXTEST_TARGET=linux ;;
+  aarch64 | arm64) NEXTEST_TARGET=linux-arm JUST_TARGET=aarch64-unknown-linux-musl ;;
+  *) NEXTEST_TARGET=linux JUST_TARGET=x86_64-unknown-linux-musl ;;
 esac
+# just.systems' install script asks api.github.com for the latest release, which refuses
+# unauthenticated requests from the containers' shared egress address, so the step failed in
+# every container. The release archive itself downloads from github.com without the API.
+JUST_VERSION=1.59.0
 
 # Release binaries: `cargo install --locked` took 6 and 2.5 minutes.
 install_just() {
   command -v just > /dev/null 2>&1 && return 0
-  bounded 60 curl -LsSf https://just.systems/install.sh \
-    | bash -s -- --force --to "$BIN"
+  local base=https://github.com/casey/just/releases/download/$JUST_VERSION
+  bounded 60 curl -LsSf "$base/just-$JUST_VERSION-$JUST_TARGET.tar.gz" \
+    | tar -xzf - -C "$BIN" just
 }
 install_uv() {
   command -v uv > /dev/null 2>&1 && return 0
@@ -102,9 +107,13 @@ install_nextest() {
 # `ignite start` can tell which commit it was built from and build the release ref's `ignite`
 # when this one is behind it (ignite/crates/ignite_daemon/src/cloud_version.rs). Building the
 # release ref here saves that second build of about four minutes.
+#
+# The build takes about 200 s on a container's 4 cores, as long as the whole budget, so its
+# target folder is fixed rather than temporary: the crates finished when the budget runs out
+# stay in the snapshot, and the session-start hook's run finishes the build in seconds.
 build_ignite() {
   [ -f "$REPO/ignite/Cargo.toml" ] || return 0
-  local tree commit store release base=origin/master
+  local tree target commit store release base=origin/master
   release=$(sed -n 's/^release *= *"\(.*\)"/\1/p' "$REPO/ignite.toml" | head -n 1)
   if [ -n "$release" ] && bounded 60 git -C "$REPO" fetch --quiet --no-tags origin \
     "+$release:refs/remotes/origin/ignite-release" 2> /dev/null; then
@@ -117,10 +126,11 @@ build_ignite() {
     return 0
   fi
   tree=$(mktemp -d)/ignite
+  target="$HOME/.ignite/build-target"
   git -C "$REPO" worktree add --detach "$tree" "$commit" > /dev/null 2>&1 || return 1
   bounded 600 cargo build --quiet --release --manifest-path "$tree/ignite/Cargo.toml" \
-    -p ignite_cli --target-dir "$tree/ignite/target" || return 1
-  mkdir -p "$store" && cp "$tree/ignite/target/release/ignite" "$store/ignite" \
+    -p ignite_cli --target-dir "$target" || return 1
+  mkdir -p "$store" && cp "$target/release/ignite" "$store/ignite" \
     && ln -sf "$store/ignite" "$BIN/ignite"
 }
 # The engine's dependency `openssl-sys` needs the OpenSSL headers and `pkg-config`. The oracle
