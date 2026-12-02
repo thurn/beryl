@@ -229,6 +229,26 @@ pub const fn search(player: Players, filter: Filter, found: Found) -> Effect {
     }
 }
 
+/// [`Effect::SearchZones`]: "[searcher] searches [owner]'s [zones] for any number of [filter]
+/// cards", as Surgical Extraction searches "its owner's graveyard, hand, and library for any
+/// number of cards with the same name as that card and exile them".
+pub const fn search_zones(
+    searcher: Players,
+    owner: &'static Players,
+    zones: &'static [Zone],
+    filter: Filter,
+    found: Found,
+) -> Effect {
+    Effect::SearchZones {
+        searcher,
+        owner,
+        zones,
+        filter,
+        count: Amount::Fixed(u8::MAX),
+        found,
+    }
+}
+
 /// The search made by a typecycling ability. The ability borrows the effect so it can
 /// use the same instructions as any other library search.
 pub struct TypecyclingSearch(pub(crate) Effect);
@@ -276,6 +296,7 @@ pub(crate) const fn is_typecycling_type(filter: Filter) -> bool {
         | Filter::WithCounter(_)
         | Filter::Token
         | Filter::Named(_)
+        | Filter::SameNameAs(_)
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)

@@ -437,6 +437,7 @@ impl Filter {
             | Filter::InZone(_) => {}
             Filter::Whose(players) | Filter::Owned(players) => players.walk(visit),
             Filter::ManaValueIs(amount) => amount.walk(visit),
+            Filter::SameNameAs(objects) => objects.walk(visit),
             Filter::Not(filter) => filter.walk(visit),
             Filter::All(filters) | Filter::AnyOf(filters) => {
                 for filter in *filters {
@@ -651,6 +652,7 @@ impl Effect {
                 | Effect::Fateseal { .. }
                 | Effect::Wish { .. }
                 | Effect::Search { .. }
+                | Effect::SearchZones { .. }
                 | Effect::Draw { .. }
                 | Effect::Discard { .. }
                 | Effect::DiscardCards(_)

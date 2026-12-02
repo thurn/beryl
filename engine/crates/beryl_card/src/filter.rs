@@ -73,6 +73,17 @@ pub enum Filter {
     /// value ([CR 707.2](https://yawgatog.com/resources/magic-rules/#R7072)), so a copy of a
     /// permanent with the name has it too. A face-down permanent has no name and never passes.
     Named(&'static str),
+    /// Has a name in common with one of these objects, as Surgical Extraction's "cards with the
+    /// same name as that card" and Maelstrom Pulse's "all other permanents with the same name
+    /// as that permanent" ([CR 201.2a]): "Two or more objects have the same name if they have
+    /// at least one name in common, even if one or more of those objects have additional names."
+    /// Names are copiable values, which no text-changing effect touches, and a split card off
+    /// the stack has both its names. An object with no name, such as a face-down permanent,
+    /// shares none. Only a resolution names the objects, so only the interpreter reads it
+    /// ([`Filter::compares_names`]).
+    ///
+    /// [CR 201.2a]: https://yawgatog.com/resources/magic-rules/#R2012a
+    SameNameAs(&'static crate::Objects),
     ManaValueAtMost(u8),
     /// Power N or less: "creature an opponent controls with power 3 or less". A permanent's
     /// power is its derived one, after continuous effects
@@ -167,6 +178,7 @@ impl Filter {
             | Filter::WithCounter(_)
             | Filter::Token
             | Filter::Named(_)
+            | Filter::SameNameAs(_)
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
@@ -209,6 +221,7 @@ impl Filter {
             | Filter::WithCounter(_)
             | Filter::Token
             | Filter::Named(_)
+            | Filter::SameNameAs(_)
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
@@ -239,6 +252,7 @@ impl Filter {
             | Filter::Tapped
             | Filter::Token
             | Filter::Named(_)
+            | Filter::SameNameAs(_)
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
@@ -249,6 +263,49 @@ impl Filter {
             | Filter::Not(_)
             | Filter::AnyOf(_)
             | Filter::InZone(_) => None,
+        }
+    }
+
+    /// Whether this compares names with other objects ([`Filter::SameNameAs`]), itself or
+    /// through a filter it is made of.
+    pub const fn compares_names(&self) -> bool {
+        match self {
+            Filter::SameNameAs(_) => true,
+            Filter::Not(filter) => filter.compares_names(),
+            Filter::All(filters) | Filter::AnyOf(filters) => {
+                let mut i = 0;
+                while i < filters.len() {
+                    if filters[i].compares_names() {
+                        return true;
+                    }
+                    i += 1;
+                }
+                false
+            }
+            Filter::Any
+            | Filter::Types(_)
+            | Filter::Supertypes(_)
+            | Filter::SubtypeWord(_)
+            | Filter::ColorWords(_)
+            | Filter::Colorless
+            | Filter::Colored
+            | Filter::Whose(_)
+            | Filter::Owned(_)
+            | Filter::Tapped
+            | Filter::Attacking
+            | Filter::Unblocked
+            | Filter::AttackedThisTurn
+            | Filter::WithCounter(_)
+            | Filter::Token
+            | Filter::Named(_)
+            | Filter::ManaValueAtMost(_)
+            | Filter::ManaCostIs(_)
+            | Filter::PowerAtMost(_)
+            | Filter::ManaValueAtMostX
+            | Filter::ManaValueAtMostPower
+            | Filter::ManaValueIs(_)
+            | Filter::Keywords(_)
+            | Filter::InZone(_) => false,
         }
     }
 
@@ -291,6 +348,7 @@ impl Filter {
             | Filter::ManaValueAtMostPower
             | Filter::InZone(_) => false,
             Filter::ManaValueAtMostX => true,
+            Filter::SameNameAs(objects) => objects.needs_a_resolution(),
             Filter::ManaValueIs(amount) => amount.needs_a_resolution(),
             Filter::Whose(players) | Filter::Owned(players) => players.needs_a_resolution(),
             Filter::Not(filter) => filter.needs_a_resolution(),

@@ -26,6 +26,7 @@ fn requires_basic(filter: Filter) -> bool {
         | Filter::WithCounter(_)
         | Filter::Token
         | Filter::Named(_)
+        | Filter::SameNameAs(_)
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
@@ -82,7 +83,7 @@ impl Effect {
             | Effect::RestartGame { .. } => true,
             // A search puts what it finds onto the battlefield only when it says so, and a
             // basic land never chooses as it enters.
-            Effect::Search { filter, found, .. } => {
+            Effect::Search { filter, found, .. } | Effect::SearchZones { filter, found, .. } => {
                 matches!(found, Found::OntoBattlefield | Found::OntoBattlefieldTapped)
                     && !requires_basic(filter)
             }

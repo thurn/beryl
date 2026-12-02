@@ -13,7 +13,7 @@ pub use beryl_card::{
     Abilities, Ability, AbilityIx, AbilityKind, Amount, BasicLandTypes, Behavior, CardDef,
     CastingIx, CastingKind, CastingKinds, CastingOption, Castings, Chosen, ChosenKind, Colors,
     Comparison, Condition, Cost, CostAction, CostPart, Custom, Designation, Effect, ExceptIx,
-    FACE_DOWN, FACE_DOWN_COPY, Face, FaceAbility, FaceIx, FilterIx, GrantIx, Hybrid,
+    FACE_DOWN, FACE_DOWN_COPY, Face, FaceAbility, FaceIx, FilterIx, Found, GrantIx, Hybrid,
     INTRINSIC_MANA, Keywords, Layer, LayerSpec, ManaColor, ManaCost, ManaSet, Measure, Modal, Mode,
     ModeIx, ModePicks, Modification, ObjectAbility, Objects, Part, Place, Players, Prompt, Purpose,
     Recipients, Replaced, Replacement, Rewrite, RuleChange, Says, Shape, SpecIx, Subject, Subtype,

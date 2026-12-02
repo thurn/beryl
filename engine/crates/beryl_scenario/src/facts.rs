@@ -490,7 +490,9 @@ fn leaf(effect: &Effect, shape: &Shape) -> Instruction {
                 beryl_card::LibraryRest::Exile => "Exile".to_owned(),
             });
         }
-        Effect::Search { found, .. } => out.rest = Some(variant(&found)),
+        Effect::Search { found, .. } | Effect::SearchZones { found, .. } => {
+            out.rest = Some(variant(&found));
+        }
         Effect::DealDamage {
             to: beryl_card::Recipients::Divided { total, .. },
             ..

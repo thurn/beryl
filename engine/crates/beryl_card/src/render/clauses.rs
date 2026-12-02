@@ -691,15 +691,13 @@ fn joined_by_and(before: &Effect, after: &Effect) -> bool {
 }
 
 /// The player an instruction is about, when it is one a player carries out.
-#[allow(
-    clippy::too_many_lines,
-    reason = "every effect is classified explicitly"
-)]
+#[allow(clippy::too_many_lines, reason = "each effect is listed")]
 pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
     match *effect {
         Effect::Sequence(effects) => effects.first().and_then(subject_of),
         Effect::May { effect, .. } | Effect::Unless { effect, .. } => subject_of(effect),
         Effect::If { then, .. } => subject_of(then),
+        Effect::SearchZones { searcher, .. } => Some(searcher),
         Effect::Choose { player, .. }
         | Effect::ChooseCards { player, .. }
         | Effect::ChooseValue { player, .. }

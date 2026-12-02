@@ -323,7 +323,9 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                 &mut add,
             );
         }
-        Effect::Wish { .. } | Effect::Search { .. } => search::neighbours(*effect, &mut add),
+        Effect::Wish { .. } | Effect::Search { .. } | Effect::SearchZones { .. } => {
+            search::neighbours(*effect, &mut add);
+        }
         Effect::Draw { player, count } => {
             player_count(
                 player,

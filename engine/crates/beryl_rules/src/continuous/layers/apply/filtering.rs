@@ -51,6 +51,7 @@ pub(super) fn passes<L: Layout>(
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::SameNameAs(_)
         | Filter::PowerAtMost(_)
         | Filter::Attacking
         | Filter::Unblocked
@@ -102,6 +103,7 @@ pub(crate) fn filter_reads(filter: Filter) -> Characteristics {
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::SameNameAs(_)
         | Filter::InZone(_) => Characteristics::NONE,
         Filter::Types(_) => Characteristics::TYPES,
         Filter::Supertypes(_) => Characteristics::SUPERTYPES,

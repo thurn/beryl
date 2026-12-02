@@ -47,6 +47,33 @@ pub(super) fn neighbours(effect: Effect, add: &mut impl FnMut(Kind, String, Effe
                 );
             }
         }
+        Effect::SearchZones {
+            searcher,
+            owner,
+            zones,
+            filter,
+            count,
+            found,
+        } => {
+            let with = |filter, count| Effect::SearchZones {
+                searcher,
+                owner,
+                zones,
+                filter,
+                count,
+                found,
+            };
+            if filter != Filter::Any {
+                add(
+                    Kind::SearchFilter,
+                    "filter Filter::Any".to_owned(),
+                    with(Filter::Any, count),
+                );
+            }
+            for (name, count) in amounts(count) {
+                add(Kind::Amount, name, with(filter, count));
+            }
+        }
         _ => unreachable!("only search instructions"),
     }
 }

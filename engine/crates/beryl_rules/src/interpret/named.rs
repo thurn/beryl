@@ -8,16 +8,19 @@
 //! so far, so the value is chosen again from the record each time.
 //!
 //! The instruction and the condition apply rules that other modules own: choosing a card
-//! name (`beryl_kernel`'s table of names) and mill.
+//! name (`beryl_kernel`'s table of names) and mill. A filter that compares names with an
+//! object the resolution names ([`Filter::SameNameAs`]) is read here too.
 //!
 //! Implements: none. It carries out rules that other modules implement.
 
-use beryl_card::{ChosenKind, Objects, Players};
+use beryl_card::{ChosenKind, Filter, Objects, Players, Words};
 
 use crate::bitboard::Bitboard;
 use crate::card::Stop;
+use crate::filter::Evaluate as _;
 use crate::interpret::{Outcome, Run, Scene, choices};
 use crate::layout::Layout;
+use crate::query::Copiable;
 use beryl_kernel::event::Event;
 
 /// [`Effect::ChooseValue`](beryl_card::Effect::ChooseValue): "[player] chooses a [kind]", as
@@ -70,5 +73,81 @@ impl<L: Layout> Scene<'_, L> {
         self.objects(names).any(|slot| {
             self.s.object(slot).zone().is_public() && self.s.copiable(slot).has_name(self.t, name)
         })
+    }
+
+    /// The members of `objects` that pass `filter`, which compares names with objects the
+    /// resolution names ([`Filter::SameNameAs`]); its other parts are read as
+    /// [`Scene::passing`] reads any filter. Out of line: only a game with a card that compares
+    /// names comes here.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn passing_by_name(
+        &self,
+        objects: Bitboard<L::Slot>,
+        filter: Filter,
+    ) -> Bitboard<L::Slot> {
+        let words = self.words();
+        objects.filter(|slot| self.passes_by_name(filter, slot, &words))
+    }
+
+    fn passes_by_name(&self, filter: Filter, slot: L::Slot, words: &Words) -> bool {
+        match filter {
+            Filter::SameNameAs(others) => self.shares_a_name(slot, *others),
+            Filter::Not(filter) => !self.passes_by_name(*filter, slot, words),
+            Filter::All(filters) => filters.iter().all(|&f| self.passes_by_name(f, slot, words)),
+            Filter::AnyOf(filters) => filters.iter().any(|&f| self.passes_by_name(f, slot, words)),
+            other @ (Filter::Any
+            | Filter::Types(_)
+            | Filter::Supertypes(_)
+            | Filter::Keywords(_)
+            | Filter::SubtypeWord(_)
+            | Filter::ColorWords(_)
+            | Filter::Colorless
+            | Filter::Colored
+            | Filter::Whose(_)
+            | Filter::Owned(_)
+            | Filter::Tapped
+            | Filter::AttackedThisTurn
+            | Filter::WithCounter(_)
+            | Filter::Token
+            | Filter::Named(_)
+            | Filter::ManaValueAtMost(_)
+            | Filter::ManaCostIs(_)
+            | Filter::PowerAtMost(_)
+            | Filter::ManaValueAtMostX
+            | Filter::ManaValueAtMostPower
+            | Filter::ManaValueIs(_)
+            | Filter::InZone(_)
+            | Filter::Attacking
+            | Filter::Unblocked) => {
+                other.matches_x(self.s, self.t, slot, self.you(), words, u32::from(self.x))
+            }
+        }
+    }
+
+    /// Whether the object in `slot` has a name in common with one of the objects `others`
+    /// names (see [CR 201.2a]): "Two or more objects have the same name if they have at least
+    /// one name in common, even if one or more of those objects have additional names." Names
+    /// are copiable values, so a split card off the stack has both of its halves' and a copy
+    /// has the name it copied. A target the effect has already moved is read as it was last
+    /// known (see [CR 608.2h]): "if it's no longer in that zone, ... the effect uses the
+    /// object's last known information."
+    ///
+    /// [CR 201.2a]: https://yawgatog.com/resources/magic-rules/#R2012a
+    /// [CR 608.2h]: https://yawgatog.com/resources/magic-rules/#R6082h
+    fn shares_a_name(&self, slot: L::Slot, others: Objects) -> bool {
+        let names = self.s.copiable(slot).names(self.t);
+        let shares = |other: Copiable<L>| {
+            names
+                .into_iter()
+                .flatten()
+                .any(|name| other.has_name(self.t, name))
+        };
+        self.objects(others)
+            .any(|other| shares(self.s.copiable(other)))
+            || self
+                .moved(others)
+                .filter_map(|known| known.copiable)
+                .any(shares)
     }
 }

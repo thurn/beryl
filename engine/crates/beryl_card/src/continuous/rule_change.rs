@@ -567,6 +567,7 @@ fn spells(filter: Filter) -> &'static str {
         | Filter::Tapped
         | Filter::Token
         | Filter::Named(_)
+        | Filter::SameNameAs(_)
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)

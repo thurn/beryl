@@ -252,7 +252,7 @@ pub enum LibraryRest {
     Exile,
 }
 
-/// Where the cards a search finds go ([`Effect::Search`]).
+/// Where the cards a search finds go ([`Effect::Search`], [`Effect::SearchZones`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Found {
     /// "Put that card into your hand", without revealing it
@@ -274,6 +274,10 @@ pub enum Found {
     /// "Then shuffle and put that card on top." The card stays hidden and is set
     /// aside from the shuffle (see CR 701.24b).
     OnTopAfterShuffle,
+    /// "Exile them", face up, as Ugin, Eye of the Storms' "Search your library for any
+    /// number of colorless nonland cards, exile them, then shuffle" and Surgical Extraction's
+    /// search.
+    Exile,
 }
 
 /// "Put [objects] onto the battlefield", or "return" them there from a graveyard or exile:

@@ -247,6 +247,7 @@ fn depends_on_you(filter: Filter) -> bool {
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::SameNameAs(_)
         | Filter::InZone(_) => false,
     }
 }

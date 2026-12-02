@@ -182,6 +182,9 @@ pub(crate) fn instruction<L: Layout>(
             Found::IntoGraveyard => {
                 zones::move_all_by(game, player, cards, Zone::Graveyard, Reason::Effect)?;
             }
+            Found::Exile => {
+                zones::move_all_by(game, player, cards, Zone::Exile, Reason::Effect)?;
+            }
             Found::OnTopAfterShuffle => {
                 all |= shuffle_then_put_on_top(game, resolution, player, cards)?;
                 continue;
@@ -231,6 +234,79 @@ pub(crate) fn cards_instruction<L: Layout>(
     let prompt = prompt.most(u16::try_from(count).unwrap_or(u16::MAX));
     let found = choices::pick_up_to(game, resolution, player, candidates, count, count, prompt)?;
     Ok(Outcome::acted_on(found))
+}
+
+/// [`Effect::SearchZones`](beryl_card::Effect::SearchZones): "[Searcher] searches [owner]'s
+/// [zones] for [count] [filter] cards", as Surgical Extraction searches "its owner's
+/// graveyard, hand, and library". One pick covers every zone. The searcher looks at every card
+/// of a hidden zone among them
+/// ([CR 701.23a](https://yawgatog.com/resources/magic-rules/#R70123a)): "look at all cards in
+/// that zone (even if it's a hidden zone)", and no other player sees them. With a quality
+/// stated, they may find fewer or none
+/// ([CR 701.23b](https://yawgatog.com/resources/magic-rules/#R70123b)): "that player isn't
+/// required to find some or all of those cards even if they're present in that zone." Nothing
+/// is revealed (CR 701.23e). A library searched is shuffled by its owner, whether or not
+/// anything was found in it. The outcome is the cards found.
+///
+/// Out of line: a game without a card that searches so never comes here.
+#[cold]
+#[inline(never)]
+pub(crate) fn zones_instruction<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    searcher: Players,
+    owner: Players,
+    zones: &[Zone],
+    filter: Filter,
+    count: Amount,
+    found: Found,
+) -> Result<Outcome<L>, Stop> {
+    let count = run.scene().count_amount(count)?;
+    let (Some(searcher), Some(owner)) = (run.one(searcher), run.one(owner)) else {
+        return Ok(Outcome::NOTHING);
+    };
+    if count == 0 {
+        return Ok(Outcome::NOTHING);
+    }
+    let mut looked_through = Bitboard::EMPTY;
+    for &zone in zones {
+        looked_through |= run.state().zone(ZoneKey::Of(owner, zone));
+    }
+    let candidates = run.scene().passing(looked_through, filter);
+    let (game, resolution) = run.resolving();
+    let s = &*game.state;
+    let hidden = looked_through.filter(|slot| !s.object(slot).zone().is_public());
+    zones::look_at(game, searcher, hidden);
+    let limit = count.min(candidates.count());
+    let min = if filter == Filter::Any { limit } else { 0 };
+    let prompt = Prompt::new(Purpose::Search).most(u16::try_from(count).unwrap_or(u16::MAX));
+    let cards = resolution.described_by(filter, |resolution| {
+        choices::pick_up_to(game, resolution, searcher, candidates, min, limit, prompt)
+    })?;
+    match found {
+        Found::Exile => zones::move_all_by(game, searcher, cards, Zone::Exile, Reason::Effect)?,
+        Found::IntoGraveyard => {
+            zones::move_all_by(game, searcher, cards, Zone::Graveyard, Reason::Effect)?;
+        }
+        Found::ToHand | Found::RevealToHand => {
+            for &slot in game.state.in_game_order(game.table, cards)?.iter() {
+                if found == Found::RevealToHand {
+                    reveal::reveal(game, searcher, slot);
+                }
+                let card = game.state.object_ref(slot);
+                zones::move_to_by(game, searcher, card, Zone::Hand, Reason::Effect)?;
+            }
+        }
+        Found::OntoBattlefield => zones::put_onto_battlefield_by(game, searcher, cards)?,
+        Found::OntoBattlefieldTapped => zones::put_onto_battlefield_tapped(game, searcher, cards)?,
+        Found::OnTopAfterShuffle => {
+            let placed = shuffle_then_put_on_top(game, resolution, owner, cards)?;
+            return Ok(Outcome::acted_on(placed));
+        }
+    }
+    if zones.contains(&Zone::Library) {
+        shuffle::shuffle(game, owner)?;
+    }
+    Ok(Outcome::acted_on(cards))
 }
 
 /// The selected cards stay in the library while the others are shuffled.

@@ -4,7 +4,7 @@
 
 use super::Ctx;
 use super::filters::{Kind, zone_name};
-use super::words::with_article;
+use super::words::{list, with_article};
 use super::zones::owners;
 use crate::effect::{Amount, Found, Objects, Players, Regeneration};
 use crate::filter::Filter;
@@ -168,9 +168,71 @@ impl Ctx {
                 Found::OntoBattlefieldTapped => {
                     format!("{put} {it} onto the battlefield tapped")
                 }
+                Found::Exile => format!("{} {it}", c.verb("exile", "exiles")),
             };
             format!("{library} library for {cards}, {found}, then {shuffle}")
         })]
+    }
+
+    /// "Search its owner's graveyard, hand, and library for any number of cards with the same
+    /// name as that card and exile them. Then that player shuffles." A search of the
+    /// searcher's own zones reads as [`Ctx::search`] does: "exile them, then shuffle".
+    pub(super) fn search_zones(
+        &mut self,
+        searcher: Players,
+        owner: Players,
+        zones: &[Zone],
+        filter: Filter,
+        count: Amount,
+        found: Found,
+    ) -> Vec<String> {
+        let several = !matches!(count, Amount::Fixed(1));
+        let library = zones.contains(&Zone::Library);
+        let own = owner == searcher;
+        let search = self.clause(searcher, ("search", "searches"), |c| {
+            // The owner is said first, so a target both name is "that card" in the filter.
+            let whose = c.possessive(owner);
+            let noun = c.noun(filter, Kind::Card(None));
+            let (one, many) = (
+                noun.singular(Kind::Card(None)),
+                noun.plural(Kind::Card(None)),
+            );
+            let names: Vec<String> = zones.iter().map(|&z| zone_name(z).to_owned()).collect();
+            let cards = c.count_of(count, &one, &many);
+            let it = if several { "them" } else { "it" };
+            let found = match found {
+                Found::Exile => format!("{} {it}", c.verb("exile", "exiles")),
+                Found::ToHand => format!("{} {it} into {whose} hand", c.verb("put", "puts")),
+                Found::RevealToHand => format!(
+                    "{} {it}, {} {it} into {whose} hand",
+                    c.verb("reveal", "reveals"),
+                    c.verb("put", "puts")
+                ),
+                Found::OntoBattlefield => {
+                    format!("{} {it} onto the battlefield", c.verb("put", "puts"))
+                }
+                Found::OntoBattlefieldTapped => {
+                    format!("{} {it} onto the battlefield tapped", c.verb("put", "puts"))
+                }
+                Found::IntoGraveyard => {
+                    format!("{} {it} into {whose} graveyard", c.verb("put", "puts"))
+                }
+                Found::OnTopAfterShuffle => format!("{} {it} on top", c.verb("put", "puts")),
+            };
+            let zones = list(&names, "and");
+            if own && library {
+                let shuffle = c.verb("shuffle", "shuffles");
+                format!("{whose} {zones} for {cards}, {found}, then {shuffle}")
+            } else {
+                format!("{whose} {zones} for {cards} and {found}")
+            }
+        });
+        let mut clauses = vec![search];
+        if library && !own {
+            // The owner was named in the search, so the shuffle refers back to them.
+            clauses.push("then that player shuffles".to_owned());
+        }
+        clauses
     }
 
     /// "You may reveal a sorcery card you own from outside the game and put it into your

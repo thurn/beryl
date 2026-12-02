@@ -311,6 +311,18 @@ impl Effect {
             } => Operands::of_players(player)
                 .amount(count)
                 .filter(Some(filter)),
+            Effect::SearchZones {
+                searcher,
+                owner,
+                filter,
+                count,
+                ..
+            } => Operands {
+                others: Some(owner),
+                ..Operands::of_players(searcher)
+                    .amount(count)
+                    .filter(Some(filter))
+            },
             Effect::DealDamage { to, amount } => match to {
                 Recipients::Players(players) => Operands::of_players(players).amount(amount),
                 Recipients::Permanents(objects) => Operands::of_objects(objects).amount(amount),

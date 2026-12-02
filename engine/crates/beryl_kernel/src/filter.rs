@@ -166,6 +166,9 @@ impl Evaluate for Filter {
             Filter::ManaValueAtMostX | Filter::ManaValueAtMostPower => s.mana_value(t, slot) <= x,
             // The reader passes the amount, read for the filter's source, where it would pass X.
             Filter::ManaValueIs(_) => s.mana_value(t, slot) == x,
+            // Only a resolution names the other object, and its interpreter reads the names
+            // itself (`beryl_rules`' `Scene::passing`): here there is no object to compare with.
+            Filter::SameNameAs(_) => false,
             Filter::PowerAtMost(n) => s.power(t, slot) <= L::Pt::from(n),
             Filter::InZone(zone) => o.zone == zone,
             Filter::Not(_) | Filter::All(_) | Filter::AnyOf(_) => {
@@ -237,6 +240,7 @@ fn combined<L: Layout>(
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::SameNameAs(_)
         | Filter::InZone(_) => filter.matches_x(s, t, slot, you, words, x),
     }
 }
@@ -286,6 +290,7 @@ pub(crate) fn passes_so_far<L: Layout>(
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::SameNameAs(_)
         | Filter::PowerAtMost(_)
         | Filter::InZone(_) => filter.matches(s, t, slot, you, words),
     }
@@ -397,6 +402,7 @@ fn matches_printed(
         | Filter::WithCounter(_)
         | Filter::Tapped
         | Filter::Token
+        | Filter::SameNameAs(_)
         | Filter::InZone(_) => false,
     }
 }

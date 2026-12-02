@@ -5,7 +5,7 @@
 use super::Ctx;
 use super::words::{article, colors, keywords, list, plural, supertypes, types, with_article};
 use crate::Types;
-use crate::effect::Players;
+use crate::effect::{Objects, Players};
 use crate::filter::Filter;
 use crate::ids::Zone;
 use crate::target::{Abilities, TargetKind, TargetSpec};
@@ -139,6 +139,24 @@ impl Ctx {
         noun.plural(kind)
     }
 
+    /// The object a name is compared with ([`Filter::SameNameAs`]): a target said before is
+    /// "that card" in a graveyard, "that spell" on the stack and "that permanent" otherwise,
+    /// as Surgical Extraction and Maelstrom Pulse word it.
+    pub(super) fn same_name_as(&mut self, objects: Objects) -> String {
+        let Objects::Target(n) = objects else {
+            return self.objects(objects);
+        };
+        if let Some(phrase) = self.target(n) {
+            return phrase;
+        }
+        match self.targets.get(n.index()).map(|spec| spec.kind) {
+            Some(TargetKind::GraveyardCard) => "that card",
+            Some(TargetKind::Spell) => "that spell",
+            _ => "that permanent",
+        }
+        .to_owned()
+    }
+
     /// Adds what `filter` says to `noun`: each entry's template.
     fn add(&mut self, noun: &mut Noun, filter: Filter, kind: Kind) {
         match filter {
@@ -198,6 +216,10 @@ impl Ctx {
             }
             Filter::Token => noun.token = true,
             Filter::Named(name) => noun.suffix(format!("named {name}")),
+            Filter::SameNameAs(objects) => {
+                let that = self.same_name_as(*objects);
+                noun.suffix(format!("with the same name as {that}"));
+            }
             Filter::ManaValueAtMost(n) => {
                 noun.suffix(format!("with mana value {n} or less"));
             }
@@ -314,6 +336,7 @@ impl Ctx {
             | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
             | Filter::ManaValueIs(_)
+            | Filter::SameNameAs(_)
             | Filter::InZone(_)
             | Filter::Unblocked
             | Filter::Not(_)
@@ -679,6 +702,7 @@ fn in_stack(filter: Filter) -> bool {
         | Filter::WithCounter(_)
         | Filter::Token
         | Filter::Named(_)
+        | Filter::SameNameAs(_)
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
@@ -713,6 +737,7 @@ pub(super) fn zone_of(filter: Filter) -> Option<Zone> {
         | Filter::Tapped
         | Filter::Token
         | Filter::Named(_)
+        | Filter::SameNameAs(_)
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)

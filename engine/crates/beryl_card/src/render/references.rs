@@ -92,7 +92,7 @@ impl Ctx {
     }
 
     /// The `n`th target: its phrase the first time it is said, `None` after.
-    fn target(&mut self, n: SpecIx) -> Option<String> {
+    pub(super) fn target(&mut self, n: SpecIx) -> Option<String> {
         let spec = *self.targets.get(n.index())?;
         let said = self.mentioned.get_mut(n.index())?;
         if *said {
@@ -725,6 +725,7 @@ pub(super) fn mentions_owner(filter: Filter) -> bool {
         | Filter::Tapped
         | Filter::Token
         | Filter::Named(_)
+        | Filter::SameNameAs(_)
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)

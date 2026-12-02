@@ -14,7 +14,7 @@
 use std::cell::Cell;
 
 use beryl_engine::card::{
-    AbilityKind, Amount, Behavior, CardDef, Effect, Face, Modification, Objects, Players,
+    AbilityKind, Amount, Behavior, CardDef, Effect, Face, Found, Modification, Objects, Players,
     Recipients, Taken, TriggerEvent, Types,
 };
 use beryl_engine::{TurnPhase, Zone};
@@ -216,12 +216,14 @@ impl Effects {
             Effect::Draw {
                 player: Players::You,
                 count,
-            }
-            | Effect::Search {
+            } => e.cards = amount(count),
+            // Cards a search exiles are no cards gained: "any number" is not 255 of them.
+            Effect::Search {
                 player: Players::You,
                 count,
+                found,
                 ..
-            } => e.cards = amount(count),
+            } if found != Found::Exile => e.cards = amount(count),
             Effect::Dig {
                 player: Players::You,
                 look,

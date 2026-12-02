@@ -46,7 +46,10 @@ pub(super) fn with_article(word: &str) -> String {
 
 /// `count` things: "a card", "two cards", "X cards".
 pub(super) fn counted(count: u8, singular: &str, plural: &str) -> String {
-    if count == 1 {
+    // The most a count holds stands for "any number", as a search for any number of cards.
+    if count == u8::MAX {
+        format!("any number of {plural}")
+    } else if count == 1 {
         with_article(singular)
     } else {
         format!("{} {plural}", number(count))

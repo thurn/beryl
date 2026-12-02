@@ -517,7 +517,7 @@ pub(crate) fn may_instruction<L: Layout>(
             }
             (MAY_EXILE, cards)
         }
-        Effect::Search { filter, .. } => {
+        Effect::Search { filter, .. } | Effect::SearchZones { filter, .. } => {
             described = filter;
             (MAY_SEARCH, Bitboard::EMPTY)
         }

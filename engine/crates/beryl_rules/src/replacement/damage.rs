@@ -459,6 +459,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         | Effect::Fateseal { .. }
         | Effect::Wish { .. }
         | Effect::Search { .. }
+        | Effect::SearchZones { .. }
         | Effect::Draw { .. }
         | Effect::Discard { .. }
         | Effect::DiscardCards(_)

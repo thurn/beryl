@@ -77,6 +77,7 @@ impl Effect {
             | Effect::Fateseal { .. }
             | Effect::Wish { .. }
             | Effect::Search { .. }
+            | Effect::SearchZones { .. }
             | Effect::GainLife { .. }
             | Effect::LoseLife { .. }
             | Effect::CreateTokens { .. }

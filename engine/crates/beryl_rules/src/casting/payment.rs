@@ -361,6 +361,7 @@ fn discards_of<L: Layout>(
         | Effect::Fateseal { .. }
         | Effect::Wish { .. }
         | Effect::Search { .. }
+        | Effect::SearchZones { .. }
         | Effect::Draw { .. }
         | Effect::Discard { .. }
         | Effect::DiscardCards(_)

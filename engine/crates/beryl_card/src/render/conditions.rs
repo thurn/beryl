@@ -556,6 +556,7 @@ fn without_you(filter: Filter) -> Option<Filter> {
         | Filter::Tapped
         | Filter::Token
         | Filter::Named(_)
+        | Filter::SameNameAs(_)
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)

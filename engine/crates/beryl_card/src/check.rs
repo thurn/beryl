@@ -769,6 +769,7 @@ impl Scope<'_> {
             Filter::Not(filter) => self.filter(filter),
             Filter::All(filters) | Filter::AnyOf(filters) => self.filters(filters),
             Filter::ManaValueIs(amount) => self.amount(amount),
+            Filter::SameNameAs(objects) => self.objects(objects),
             Filter::Any
             | Filter::Types(_)
             | Filter::Supertypes(_)

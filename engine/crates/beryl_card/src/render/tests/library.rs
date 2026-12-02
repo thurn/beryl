@@ -94,3 +94,78 @@ fn a_free_permission_to_play_renders_as_the_card_says() {
          paying its mana cost."
     );
 }
+
+/// Surgical Extraction: "Search its owner's graveyard, hand, and library for any number of
+/// cards with the same name as that card and exile them. Then that player shuffles."
+#[test]
+fn a_search_of_another_players_zones_renders_as_the_card_says() {
+    use crate::Supertypes;
+    use crate::effect::Found;
+    use crate::effect::build::search_zones;
+    use crate::index::SpecIx;
+    use crate::target::TargetSpec;
+    const THAT_CARD: Objects = Objects::Target(SpecIx::new(0));
+    const NOT_BASIC_LAND: Filter = Filter::Not(&Filter::All(&[
+        Filter::Supertypes(Supertypes::BASIC),
+        Filter::Types(Types::LAND),
+    ]));
+    const EXTRACTION: Effect = search_zones(
+        Players::You,
+        &Players::OwnerOf(THAT_CARD),
+        &[Zone::Graveyard, Zone::Hand, Zone::Library],
+        Filter::SameNameAs(&THAT_CARD),
+        Found::Exile,
+    );
+    const TARGETS: &[TargetSpec] = &[TargetSpec::graveyard_card(NOT_BASIC_LAND)];
+    let rendered = render_ability(&Ability::spell().targeting(TARGETS).effect(&EXTRACTION));
+    // The card's first sentence, "Choose target card in a graveyard other than a basic land
+    // card", is its own instruction: here the target is first said in the search.
+    assert!(
+        rendered.ends_with(
+            "owner's graveyard, hand, and library for any number of cards with the same name as \
+             that card and exile them. Then that player shuffles."
+        ),
+        "{rendered}"
+    );
+}
+
+/// Ugin, Eye of the Storms: "Search your library for any number of colorless nonland cards,
+/// exile them, then shuffle."
+#[test]
+fn a_search_of_your_library_into_exile_renders_as_the_card_says() {
+    use crate::effect::Found;
+    const UGIN: Effect = Effect::Search {
+        player: Players::You,
+        filter: Filter::All(&[Filter::Colorless, Filter::Not(&Filter::Types(Types::LAND))]),
+        count: Amount::Fixed(u8::MAX),
+        found: Found::Exile,
+    };
+    assert_eq!(
+        render_ability(&Ability::spell().effect(&UGIN)),
+        "Search your library for any number of colorless nonland cards, exile them, then \
+         shuffle."
+    );
+}
+
+/// Maelstrom Pulse: "Destroy target nonland permanent and all other permanents with the same
+/// name as that permanent."
+#[test]
+fn permanents_with_the_same_name_as_a_target_render_as_the_card_says() {
+    use crate::effect::build::destroy;
+    use crate::index::SpecIx;
+    use crate::target::TargetSpec;
+    const THAT: Objects = Objects::Target(SpecIx::new(0));
+    const OTHERS: Objects = Objects::Other(&Objects::All {
+        zone: Zone::Battlefield,
+        filter: Filter::SameNameAs(&THAT),
+    });
+    const TARGETS: &[TargetSpec] = &[TargetSpec::permanent(Filter::Not(&Filter::Types(
+        Types::LAND,
+    )))];
+    const PULSE: Effect = Effect::Sequence(&[destroy(THAT), destroy(OTHERS)]);
+    let rendered = render_ability(&Ability::spell().targeting(TARGETS).effect(&PULSE));
+    assert!(
+        rendered.contains("with the same name as that permanent"),
+        "{rendered}"
+    );
+}

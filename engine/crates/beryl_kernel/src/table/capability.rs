@@ -312,9 +312,13 @@ pub enum Capability {
     /// equal to the number of charge counters on this artifact", so matching a cast reads that
     /// amount for the ability's source.
     ManaValueAmount,
+    /// A filter compares names with another object's ([`beryl_card::Filter::SameNameAs`]), as
+    /// Surgical Extraction's "cards with the same name as that card", so the interpreter reads
+    /// that object's names where it evaluates a filter.
+    SameName,
 }
 
-const _: () = assert!((Capability::ManaValueAmount as u32) < Capabilities::BITS);
+const _: () = assert!((Capability::SameName as u32) < Capabilities::BITS);
 
 impl Capability {
     /// The capabilities of every face and subtype the game can contain.

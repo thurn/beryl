@@ -41,6 +41,7 @@ impl Effect {
             | Effect::Fateseal { .. }
             | Effect::Wish { .. }
             | Effect::Search { .. }
+            | Effect::SearchZones { .. }
             | Effect::MayCast { .. }
             // State-based actions can ask which legendary permanent to keep.
             | Effect::RestartGame { .. }
@@ -229,6 +230,7 @@ impl Effect {
             | Effect::Fateseal { .. }
             | Effect::Wish { .. }
             | Effect::Search { .. }
+            | Effect::SearchZones { .. }
             | Effect::Draw { .. }
             | Effect::Discard { .. }
             | Effect::DiscardUpTo { .. }

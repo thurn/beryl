@@ -26,10 +26,9 @@ use crate::effect::{
 /// nothing.
 #[derive(Clone, Copy, Debug)]
 pub enum Effect {
-    /// Each instruction in turn
-    /// ([CR 608.2c](https://yawgatog.com/resources/magic-rules/#R6082c)): "The controller of
-    /// the spell or ability follows its instructions in the order written." None is no
-    /// instruction at all ([`Effect::NOTHING`]).
+    /// Each instruction in turn ([CR 608.2c](https://yawgatog.com/resources/magic-rules/#R6082c)):
+    /// "The controller of the spell or ability follows its instructions in the order written." None
+    /// is no instruction at all ([`Effect::NOTHING`]).
     Sequence(&'static [Effect]),
     /// "If [condition], [then]. Otherwise, [otherwise]." The condition is read as the
     /// instruction is reached ([CR 608.2h](https://yawgatog.com/resources/magic-rules/#R6082h)):
@@ -70,14 +69,13 @@ pub enum Effect {
         players: Players,
         effect: &'static Effect,
     },
-    /// "[Player] chooses one of [objects]", as the instruction is reached (CR 608.2d): what
-    /// "a card exiled with this" or "a nonland card from it" says before the card says what
-    /// is done with it, which the instruction after does to [`Objects::Those`]. With
-    /// `optional`, "you may": the player may choose none. With none to choose among, no one
-    /// is asked and nothing is chosen
-    /// ([CR 609.3](https://yawgatog.com/resources/magic-rules/#R6093)). The `prompt` is what
-    /// the choice is for ([`Prompt`]): a pick of one object. With `hidden`, the pick is not
-    /// revealed to the other players as it is made ([`Effect::hidden_pick`] says how).
+    /// "[Player] chooses one of [objects]", as the instruction is reached (CR 608.2d): what "a card
+    /// exiled with this" or "a nonland card from it" says before the card says what is done with
+    /// it, which the instruction after does to [`Objects::Those`]. With `optional`, "you may": the
+    /// player may choose none. With none to choose among, no one is asked and nothing is chosen
+    /// ([CR 609.3](https://yawgatog.com/resources/magic-rules/#R6093)). The `prompt` is what the
+    /// choice is for ([`Prompt`]): a pick of one object. With `hidden`, the pick is not revealed to
+    /// the other players as it is made ([`Effect::hidden_pick`] says how).
     Choose {
         player: Players,
         among: Objects,
@@ -315,6 +313,18 @@ pub enum Effect {
         count: Amount,
         found: Found,
     },
+    /// "[Searcher] searches [owner]'s [zones] for [count] [filter] cards", one pick over every
+    /// zone, as Surgical Extraction searches "its owner's graveyard, hand, and library"
+    /// (CR 701.23a). `Amount::Fixed(u8::MAX)` is "any number". The searcher looks at the cards
+    /// of a hidden zone, and nobody else does. A library searched is shuffled by its owner.
+    SearchZones {
+        searcher: Players,
+        owner: &'static Players,
+        zones: &'static [Zone],
+        filter: Filter,
+        count: Amount,
+        found: Found,
+    },
     /// "[Player] draws [count] cards"
     /// ([CR 121.1](https://yawgatog.com/resources/magic-rules/#R1211)): "A player draws a
     /// card by putting the top card of their library into their hand", one at a time
@@ -384,18 +394,16 @@ pub enum Effect {
     /// the ability is on, or the spell
     /// ([CR 120.2b](https://yawgatog.com/resources/magic-rules/#R1202b)).
     DealDamage { to: Recipients, amount: Amount },
-    /// A prevention shield on each of the recipients for the rest of the turn
-    /// ([CR 615.1a](https://yawgatog.com/resources/magic-rules/#R6151a)): "Effects that use
-    /// the word 'prevent' are prevention effects. Prevention effects use 'prevent' to indicate
-    /// what damage will not be dealt." It prevents what `prevention` says of the next damage
-    /// dealt to the recipient this turn. With `from`, only damage from a source of the
-    /// controller's choice that the filter accepts as the instruction is carried out: "the
-    /// next time a red source of your choice would deal damage to you this turn". The source
-    /// is chosen then and is not a target
-    /// ([CR 609.7a](https://yawgatog.com/resources/magic-rules/#R6097a)): "If an effect
-    /// requires a player to choose a source of damage, they may choose a permanent; a spell
-    /// on the stack (including a permanent spell); any object referred to by an object on the
-    /// stack".
+    /// A prevention shield on each of the recipients for the rest of the turn ([CR
+    /// 615.1a](https://yawgatog.com/resources/magic-rules/#R6151a)): "Effects that use the word
+    /// 'prevent' are prevention effects. Prevention effects use 'prevent' to indicate what damage
+    /// will not be dealt." It prevents what `prevention` says of the next damage dealt to the
+    /// recipient this turn. With `from`, only damage from a source of the controller's choice that
+    /// the filter accepts as the instruction is carried out: "the next time a red source of your
+    /// choice would deal damage to you this turn". The source is chosen then and is not a target
+    /// ([CR 609.7a](https://yawgatog.com/resources/magic-rules/#R6097a)): "If an effect requires a
+    /// player to choose a source of damage, they may choose a permanent; a spell on the stack
+    /// (including a permanent spell); any object referred to by an object on the stack".
     PreventDamage {
         to: Recipients,
         prevention: Prevention,
@@ -524,18 +532,16 @@ pub enum Effect {
     /// that holds its argument, so the effect names no terms of its own.
     AddProduct { player: Players },
     /// "[Objects] get, gain or become [modifications] [duration]": a continuous effect from a
-    /// resolving spell or ability
-    /// ([CR 611.2a](https://yawgatog.com/resources/magic-rules/#R6112a)): it "lasts as long as
-    /// stated by the spell or ability creating it (such as 'until end of turn')." What it
-    /// affects is settled as it begins
-    /// ([CR 611.2c](https://yawgatog.com/resources/magic-rules/#R6112c)): "the set of objects
-    /// it affects is determined when that continuous effect begins. After that point, the set
-    /// won't change."
-    /// Its modifications are the parts of one effect, which begin together with one timestamp
-    /// and each apply in their own layer
-    /// ([CR 613.6](https://yawgatog.com/resources/magic-rules/#R6136)): "If an effect should
-    /// be applied in different layers and/or sublayers, the parts of the effect each apply in
-    /// their appropriate ones."
+    /// resolving spell or ability ([CR
+    /// 611.2a](https://yawgatog.com/resources/magic-rules/#R6112a)): it "lasts as long as stated by
+    /// the spell or ability creating it (such as 'until end of turn')." What it affects is settled
+    /// as it begins ([CR 611.2c](https://yawgatog.com/resources/magic-rules/#R6112c)): "the set of
+    /// objects it affects is determined when that continuous effect begins. After that point, the
+    /// set won't change." Its modifications are the parts of one effect, which begin together with
+    /// one timestamp and each apply in their own layer ([CR
+    /// 613.6](https://yawgatog.com/resources/magic-rules/#R6136)): "If an effect should be applied
+    /// in different layers and/or sublayers, the parts of the effect each apply in their
+    /// appropriate ones."
     Modify {
         objects: Objects,
         modifications: &'static [Modification],
@@ -563,13 +569,11 @@ pub enum Effect {
     /// ([CR 701.12a](https://yawgatog.com/resources/magic-rules/#R70112a)): "if the entire
     /// exchange can't be completed, no part of the exchange occurs."
     ExchangeControl(Objects, Objects),
-    /// "Attach [objects] to [host]": an Equipment the objects name moves onto the one
-    /// creature `to` names
-    /// ([CR 701.3a](https://yawgatog.com/resources/magic-rules/#R7013a)): "To attach an Aura,
-    /// Equipment, or Fortification to an object or player means to take it from where it
-    /// currently is and put it onto that object or player." Equip's ability says it
-    /// ([`crate::Ability::equip`]), and so does Thieving Skydiver's "attach it to this
-    /// creature".
+    /// "Attach [objects] to [host]": an Equipment the objects name moves onto the one creature `to`
+    /// names ([CR 701.3a](https://yawgatog.com/resources/magic-rules/#R7013a)): "To attach an Aura,
+    /// Equipment, or Fortification to an object or player means to take it from where it currently
+    /// is and put it onto that object or player." Equip's ability says it
+    /// ([`crate::Ability::equip`]), and so does Thieving Skydiver's "attach it to this creature".
     Attach { objects: Objects, to: Objects },
     /// "[Rule change] [duration]": a continuous effect from a resolving spell or ability that
     /// changes a rule of the game for the players it names
@@ -643,12 +647,10 @@ pub enum Effect {
         face: CastFace,
         within_x: bool,
     },
-    /// "[Player] untaps up to [count] [permanents]", of their choice as the instruction is
-    /// reached
-    /// ([CR 701.26b](https://yawgatog.com/resources/magic-rules/#R70126b)): "To untap a
-    /// permanent, rotate it back to the upright position from a sideways position. Only
-    /// tapped permanents can be untapped." The permanents are any the expression names,
-    /// whoever controls them.
+    /// "[Player] untaps up to [count] [permanents]", of their choice as the instruction is reached
+    /// ([CR 701.26b](https://yawgatog.com/resources/magic-rules/#R70126b)): "To untap a permanent,
+    /// rotate it back to the upright position from a sideways position. Only tapped permanents can
+    /// be untapped." The permanents are any the expression names, whoever controls them.
     UntapUpTo {
         player: Players,
         count: Amount,

@@ -287,6 +287,7 @@ impl Scope<'_> {
             | Effect::ExileUntil { .. }
             | Effect::Wish { .. }
             | Effect::Search { .. }
+            | Effect::SearchZones { .. }
             | Effect::Draw { .. }
             | Effect::Discard { .. }
             | Effect::DiscardCards(_)

@@ -705,6 +705,11 @@ impl<L: Layout> Scene<'_, L> {
     }
 
     pub(crate) fn passing(&self, objects: Bitboard<L::Slot>, filter: Filter) -> Bitboard<L::Slot> {
+        // A filter that compares names with another object needs that object, which only the
+        // resolution knows (`beryl_kernel`'s `Capability::SameName`).
+        if self.t.can(crate::table::Capability::SameName) && filter.compares_names() {
+            return self.passing_by_name(objects, filter);
+        }
         filter.select_x(
             self.s,
             self.t,
