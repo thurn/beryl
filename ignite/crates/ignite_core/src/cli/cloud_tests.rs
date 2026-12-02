@@ -169,6 +169,14 @@ fn a_silent_session_is_released_and_a_stalled_one_woken_once_then_released() {
     };
     assert_eq!(watch(&fresh, at(1799.0)), Watch::Wait);
     assert!(matches!(watch(&fresh, at(1800.0)), Watch::Release(r) if r.contains("30 minutes")));
+    // A session that claimed its ticket but whose digest never reached the hub is woken after
+    // 30 minutes of silence from its claim, and only then given back.
+    let claimed_silent = Watched {
+        claimed_at: Some(at(1000.0)),
+        ..fresh
+    };
+    assert_eq!(watch(&claimed_silent, at(2799.0)), Watch::Wait);
+    assert_eq!(watch(&claimed_silent, at(2800.0)), Watch::Wake);
     let claimed = Watched {
         claimed_at: Some(at(30.0)),
         last_post: Some(at(60.0)),

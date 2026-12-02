@@ -307,13 +307,20 @@ pub enum Watch {
 /// - A session that has posted nothing for [`STALL_S`] is sent one wake message. One that then
 ///   posts nothing for another [`STALL_S`] gives the ticket back. A post after the wake message
 ///   starts the count again.
+/// - Trading the code to claim the ticket counts as a post. A session that claimed its ticket
+///   holds work in its container that only it can save (with `ignite release`), so it is woken
+///   before its ticket is taken back, even when its digest never reaches the hub.
 pub fn watch(session: &Watched, now: Timestamp) -> Watch {
     if session.claimed_at.is_none() && now >= session.code_expires_at {
         return Watch::Release(
             "the cloud session did not trade its one-time code before it expired".to_owned(),
         );
     }
-    let Some(last_post) = session.last_post else {
+    let last_post = match (session.last_post, session.claimed_at) {
+        (Some(post), Some(claim)) => Some(post.max(claim)),
+        (post, claim) => post.or(claim),
+    };
+    let Some(last_post) = last_post else {
         return if now.seconds_since(session.prompted_at) >= FIRST_POST_S {
             Watch::Release(
                 "the cloud session posted nothing within 30 minutes of its prompt".to_owned(),
