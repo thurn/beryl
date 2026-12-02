@@ -73,19 +73,41 @@ const CLI_TURN_RULE: &str = "\
   Read `ignite guide cli-worker` now.
 ";
 
-/// The workflow every desktop-app worker reads.
-pub fn prime(config: &Config) -> String {
-    prime_for(config, false)
+/// The rules of a cloud worker, in place of the turn and title rules (see `ignite guide
+/// cloud-worker`): its container freezes after its turn ends and nobody can answer it.
+const CLOUD_TURN_RULE: &str = "\
+- You are a cloud worker: the container freezes about 4.5 minutes after your turn ends and
+  kills detached processes. Run `check`, `land`, `test` and any build over two minutes as a
+  Bash command with `run_in_background: true`, then end the turn and continue when woken.
+  Never use `nohup`, `setsid` or `sleep` loops. Never ask a person. Land or release before you
+  stop. Read `ignite guide cloud-worker` now.
+";
+
+/// Which kind of session reads the workflow.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Worker {
+    /// A desktop-app session, which has a title.
+    Desktop,
+    /// A headless CLI worker (`ignite guide cli-worker`).
+    Cli,
+    /// A session in a cloud container, which has `IGNITE_CLOUD_TOKEN` set (`ignite guide
+    /// cloud-worker`).
+    Cloud,
 }
 
-/// The workflow a worker reads. A CLI worker (`cli`) gets the rules of `ignite guide
-/// cli-worker` and no title rule, since it has no title.
-pub fn prime_for(config: &Config, cli: bool) -> String {
+/// The workflow every desktop-app worker reads.
+pub fn prime(config: &Config) -> String {
+    prime_for(config, Worker::Desktop)
+}
+
+/// The workflow a worker reads. A CLI or cloud worker gets the rules of its guide and no title
+/// rule, since it has no title.
+pub fn prime_for(config: &Config, worker: Worker) -> String {
     let staging = &config.repository.staging;
-    let (turn_rule, title_rule) = if cli {
-        (CLI_TURN_RULE, "")
-    } else {
-        (DESKTOP_TURN_RULE, DESKTOP_TITLE_RULE)
+    let (turn_rule, title_rule) = match worker {
+        Worker::Desktop => (DESKTOP_TURN_RULE, DESKTOP_TITLE_RULE),
+        Worker::Cli => (CLI_TURN_RULE, ""),
+        Worker::Cloud => (CLOUD_TURN_RULE, ""),
     };
     let mut text = format!(
         "\
@@ -195,7 +217,7 @@ mod tests {
 
     #[test]
     fn prime_for_a_cli_session_names_the_guide_and_prints_no_title_line() {
-        let text = prime_for(&config(), true);
+        let text = prime_for(&config(), Worker::Cli);
         let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(flat.contains("`ignite guide cli-worker`"), "{text}");
         assert!(
@@ -212,8 +234,21 @@ mod tests {
     }
 
     #[test]
+    fn prime_for_a_cloud_session_names_the_guide_and_prints_no_title_line() {
+        let text = prime_for(&config(), Worker::Cloud);
+        let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(flat.contains("`ignite guide cloud-worker`"), "{text}");
+        assert!(flat.contains("`run_in_background: true`"), "{text}");
+        assert!(flat.contains("Never use `nohup`, `setsid`"), "{text}");
+        assert!(flat.contains("Never ask a person"));
+        assert!(!flat.contains("The title shows the state"), "{text}");
+        assert!(!flat.contains("cli-worker"), "{text}");
+        assert!(text.lines().count() < MAX_PRIME_LINES);
+    }
+
+    #[test]
     fn prime_for_a_desktop_session_keeps_the_title_rule() {
-        let text = prime_for(&config(), false);
+        let text = prime_for(&config(), Worker::Desktop);
         assert!(text.contains("The title shows the state"));
         assert!(!text.contains("cli-worker"));
         assert_eq!(text, prime(&config()));

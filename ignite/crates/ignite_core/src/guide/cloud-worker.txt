@@ -1,0 +1,42 @@
+CLOUD-WORKER: working in a cloud container
+
+IGNITE_CLOUD_TOKEN is set. You run in a container that nobody watches and that
+freezes about 4.5 minutes after a turn ends, killing every detached process.
+Nobody can answer you. You have no Arena recordings, no iOS Simulator and no
+other platform than this Linux container.
+
+Rules, and why:
+- Run ignite check, ignite land, ignite test and any build that takes more than
+  two minutes as a Bash command with run_in_background: true, then end the
+  turn. You are woken when it ends, with its result. Continue from that result.
+- Never use nohup, setsid, & or a sleep loop to keep something running past
+  your turn, and never poll. The container freezes after the turn ends, so
+  anything detached is killed and a sleep loop only burns the turn.
+- Short commands (under two minutes) run in the foreground as usual.
+- Never ask a person. Decide, act, and record the choice and why on the ticket.
+- Land or release before you stop. A turn that ends with nothing running and
+  the ticket still held releases it with your last message as the note.
+- Follow the next line after a failed ignite check or ignite land. Pass
+  ignite test on each failure before you retry.
+
+When the ticket needs something this container lacks:
+  Arena recordings, the iOS Simulator, Windows or macOS behavior, a GPU, stable
+  timing for benchmarks, or the fleet's private data. Finish what you can, then
+
+    ignite release --needs <capability> -m <note>
+
+  where <capability> is one of:
+    arena   the Arena recording indexes
+    bench   stable timing for benchmarks, tournaments and model trials
+    fleet   the hub's private data, fleet commands, or Ignite's own refs
+    gpu     a real GPU
+    oracle  the built reference engines
+
+  The note says what you found missing and what you finished. The ticket then
+  carries a needs: label, so it is never offered to the cloud again.
+
+Do not guess at a capability you are not sure of. A ticket that merely builds
+slowly is not a reason to release it.
+
+When Ignite has released your ticket, stop. Do not claim it again and do not
+restart its commands (see ignite guide turn-end).

@@ -61,6 +61,9 @@ pub fn start_with(
     let mut text = format!("{saved}\n{}", shown.text.trim_end());
     if shown.exit == Exit::Success {
         text.push_str(
+            "\nguide    ignite guide cloud-worker   (read it before you change anything)",
+        );
+        text.push_str(
             "\nnote     claiming the ticket and running check, land and release in a cloud \
              session are not built yet",
         );

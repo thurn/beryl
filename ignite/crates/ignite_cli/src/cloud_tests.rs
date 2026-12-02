@@ -162,6 +162,11 @@ fn a_cloud_session_reads_its_ticket_and_a_bug_reports_files_through_the_cloud_li
     assert_eq!(started.exit, Exit::Success, "{}", started.text);
     assert!(started.text.contains("Doubled"), "{}", started.text);
     assert!(started.text.contains(&format!("session {SESSION}")));
+    assert!(
+        started.text.contains("ignite guide cloud-worker"),
+        "{}",
+        started.text
+    );
     let saved = dir.load().unwrap().unwrap();
     assert_eq!(saved.tokens.ticket.as_str(), bug);
     assert_eq!(saved.listener, hubs.listener());

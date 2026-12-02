@@ -211,8 +211,19 @@ fn prime(cwd: &std::path::Path) -> Reply {
     use ignite_core::protocol::client::Exit;
     // A CLI worker's session is named by the daemon in `IGNITE_SESSION`.
     let cli = std::env::var("IGNITE_SESSION").is_ok_and(|session| session.starts_with("cli-"));
+    // A cloud container's session has `IGNITE_CLOUD_TOKEN` set.
+    let worker = if std::env::var_os("IGNITE_CLOUD_TOKEN").is_some() {
+        ignite_core::prime::Worker::Cloud
+    } else if cli {
+        ignite_core::prime::Worker::Cli
+    } else {
+        ignite_core::prime::Worker::Desktop
+    };
     match config_above(cwd) {
-        Ok((_, config)) => Reply::text(Exit::Success, ignite_core::prime::prime_for(&config, cli)),
+        Ok((_, config)) => Reply::text(
+            Exit::Success,
+            ignite_core::prime::prime_for(&config, worker),
+        ),
         Err(failure) => failure.into_reply(),
     }
 }

@@ -151,3 +151,25 @@ fn cli_worker_says_what_a_cli_worker_never_does_and_why() {
         assert!(flat.contains(phrase), "missing {phrase}: {text}");
     }
 }
+
+#[test]
+fn cloud_worker_says_how_to_run_long_verbs_and_how_to_release_for_a_need() {
+    let text = reply(Some("cloud-worker")).text;
+    let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    for phrase in [
+        "run_in_background: true",
+        "end the turn",
+        "Never use nohup, setsid",
+        "sleep loop",
+        "Never ask a person",
+        "Land or release before you stop",
+        "ignite release --needs <capability>",
+        "arena",
+        "bench",
+        "fleet",
+        "gpu",
+        "oracle",
+    ] {
+        assert!(flat.contains(phrase), "missing {phrase}: {text}");
+    }
+}

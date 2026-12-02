@@ -47,6 +47,11 @@ pub const TOPICS: &[Topic] = &[
         text: include_str!("cli-worker.txt"),
     },
     Topic {
+        name: "cloud-worker",
+        summary: "working in a cloud container, which freezes between turns",
+        text: include_str!("cloud-worker.txt"),
+    },
+    Topic {
         name: "blocked",
         summary: "a landing that was refused, or landed past a failing check",
         text: include_str!("blocked.txt"),
