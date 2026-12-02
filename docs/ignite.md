@@ -3482,9 +3482,9 @@ output (last 40 lines; whole output on jarvis at ...)
   first seen after the ticket was filed, reopened, or last given another check.
   A switched-off check has no pass, so it keeps the ticket open until the
   ticket's landing switches it on or retires it. Closes once counted it as
-  passing, which left the check with no ticket whose landing could switch it
-  on, and tip verification skipped it for days. The close reason names the tip
-  and any landings known to have produced passing results.
+  passing, which left the check with no ticket whose landing could switch it on,
+  and tip verification skipped it for days. The close reason names the tip and
+  any landings known to have produced passing results.
 - Upkeep files a P1 regression ticket for each switched-off regression check
   that no open ticket holds: no open regression on a ticket that is not closed,
   and no open flaky or remedy ticket. The new ticket takes the check's

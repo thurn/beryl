@@ -206,7 +206,10 @@ fn upkeep_files_a_regression_ticket_for_each_switched_off_check_no_open_ticket_h
     assert_eq!((first_bad.as_str(), last_good.as_str()), ("eeee", "eeee"));
     // A check that had a regression keeps its platform.
     let rollouts = tickets::load(&conn, &rollouts).unwrap().unwrap();
-    assert_eq!(rollouts.needs_os.map(ignite_core::config::Os::as_str), Some("linux"));
+    assert_eq!(
+        rollouts.needs_os.map(ignite_core::config::Os::as_str),
+        Some("linux")
+    );
     assert_eq!(holder(&conn, "rust:held"), Some(open));
     assert_eq!(holder(&conn, "rust:quarantined"), None);
     assert_eq!(holder(&conn, "rust:deleted"), None);

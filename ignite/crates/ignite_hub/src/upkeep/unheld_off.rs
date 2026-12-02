@@ -23,9 +23,7 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, 
 use serde_json::json;
 
 use ignite_core::config::Os;
-use ignite_core::protocol::tickets::{
-    BatchRequest, Operation, Status, TicketFields, TicketType,
-};
+use ignite_core::protocol::tickets::{BatchRequest, Operation, Status, TicketFields, TicketType};
 use ignite_core::time::Timestamp;
 use ignite_store::hub::batch::{self, BatchOutcome};
 use ignite_store::hub::{check_state, tickets, tips};
@@ -108,9 +106,11 @@ fn file_one(tx: &mut Transaction<'_>, check: &str, now: Timestamp) -> Result<Opt
         }
         tip
     };
-    let needs_os = platform
-        .flatten()
-        .and_then(|name| [Os::Macos, Os::Windows, Os::Linux].into_iter().find(|os| os.as_str() == name));
+    let needs_os = platform.flatten().and_then(|name| {
+        [Os::Macos, Os::Windows, Os::Linux]
+            .into_iter()
+            .find(|os| os.as_str() == name)
+    });
     let switch: Option<(String, String, String)> = tx
         .query_row(
             "SELECT actor, at, note FROM check_state_changes
