@@ -243,6 +243,8 @@
     }
   },
   "slots": {
+    "emblems.opponent": { "inset": [44, 0, 0, 60], "max_width": 140, "max_height": 56 },
+    "emblems.you": { "inset": [0, 0, 75, 60], "max_width": 140, "max_height": 56, "align_y": "end" },
     "companion.opponent": { "inset": [2, 0, 0, 145], "max_width": 94, "max_height": 40 },
     "companion.you": { "region": "your_strip", "inset": [0, 0, 0, 145], "max_width": 106, "max_height": 40, "align_y": "center" },
     "designation.opponent": { "region": "player_opponent", "inset": [0, 67, 0, 0], "max_width": 56, "max_height": 40, "align_x": "end", "align_y": "center" },

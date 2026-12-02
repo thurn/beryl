@@ -213,6 +213,16 @@ restore the old behavior.
   from the creatures, from both seats. Its stats appear as the last counter
   comes off, and it slides into the creatures' row (6aai5sMxV1o 5:10.5,
   EyXrltZ1IBE 3:10.0, G-0349Izc0U 5:16.1).
+- **A planeswalker that becomes a creature.** While a planeswalker is a creature
+  it stands in the creatures' row, its plaque shows its power and toughness, and
+  a disc in the plaque's colors at the top of its right edge shows its loyalty.
+  When it stops being a creature it moves back among the planeswalkers, as a
+  permanent that is not yet a creature moves. Kaito, Bane of Nightmares stands
+  in the creatures' row during his controller's turn with his power and
+  toughness at the bottom right and his loyalty shield at the top right. In the
+  opponent's turn he moves to the planeswalkers' place at the right, and back on
+  his controller's next turn (0VsYGs88NXA 57:06.5, 0VsYGs88NXA 57:08.3,
+  0VsYGs88NXA 57:13.7, 0VsYGs88NXA 31:07.0).
 - **A player's counters.** A player's counters stand to the right of their life
   total. Energy has a lightning symbol and a count. Each other kind uses the
   same badge with an abbreviated name. The phone puts the counters beside the
@@ -291,6 +301,14 @@ restore the old behavior.
   selected, and what may be chosen is outlined (IEXcjBn3BXk 23:13.17,
   6aai5sMxV1o 32:38.9, 6aai5sMxV1o 3:14.3, 0VsYGs88NXA 25:59.7, G-0349Izc0U
   7:24.2, G-0349Izc0U 13:51.7).
+- **An emblem.** Each player's emblems stand at the left edge of the table on
+  that player's side, just above their lands for the human and just below them
+  for the opponent, each drawn as its own small face. One appears once the
+  ability that made it has resolved. A player's emblems are one button: pressing
+  it opens them at full size with their text, and a close button. A small shield
+  with the source's art appears at the left edge of the table, just above its
+  owner's lands, as the ability that made it resolves (0VsYGs88NXA 57:07.2,
+  UrGalw_f35w 29:50.5).
 - **An opponent's spell returned to hand.** It breaks up in place on the stack
   over 0.5 to 1 s; it does not fly or flip toward their hand (by-e0l). Seen for
   Remand on the opponent's spells (3sEoP_s4DQE 45:32.0, 3sEoP_s4DQE 56:19.5,
@@ -557,6 +575,13 @@ restore the old behavior.
   s; the spell then goes to its graveyard. The row closes up after the permanent
   is gone (RwKoGGUmw2k 27:36.4, bJQDi6NIrZA 51:46, TbrYIs2juCw 30:37,
   5UHzpVvUkfI 58:17.0, 3sEoP_s4DQE 24:49.6).
+- **Stun counters.** Stun counters show as a counter disc with their count, and
+  the inspector names them ("2 Stun Counters"). A tapped permanent with a stun
+  counter shows the lock of a permanent that doesn't untap. In its untap step it
+  stays tapped and its disc counts one fewer. The stunned creature is tapped,
+  with a round counter badge showing the count at its top right and Arena's
+  chain for a permanent that doesn't untap across it. Hovering it shows a Stun
+  Counter reminder (0VsYGs88NXA 31:13.0, 5UHzpVvUkfI 27:57.0).
 - **Summoning sickness on the battlefield.** From the moment a summoning-sick
   creature lands on the battlefield, a slate-blue effect orbits over its art.
   Enhanced draws two tapered strokes of mist. Baseline draws a softly shaded

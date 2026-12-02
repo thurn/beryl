@@ -47,6 +47,7 @@ impl Client {
             self.cancel_touch();
             self.features.inspect(&Inspect::Pin(None));
             self.features.companion_inspected = None;
+            self.features.emblems_inspected = None;
         }
         self.features.inspect(&Inspect::Invalidate);
         self.refresh_screen_state();
@@ -67,9 +68,8 @@ impl Client {
             placement_scene: placement_scene.as_ref(),
             ..self.screen_in()
         };
-        let mut full = game_hud::prompts::faces(&input.hud());
+        let mut full = self.full_faces(&input.hud());
         full.extend(menu_face);
-        full.extend(game_hud::hud::furniture_faces(&input.hud()));
         // On the desktop the hand and the stack show cards' full frames, as the web interface
         // does; on the phone the battlefield frame.
         let read_whole = view
@@ -196,6 +196,8 @@ impl Client {
                 &input,
                 self.features.companion_inspected,
             ),
+            emblems: game_hud::hud::emblems::furniture(&input),
+            emblem_dialog: game_hud::hud::emblems::dialog(&input, self.features.emblems_inspected),
             steps: self.features.step_view(steps),
             dock_full_control: dock.map(|input| self.features.full_control_view(input)),
             band_full_control: band.map(|input| self.features.full_control_view(input)),
@@ -205,6 +207,17 @@ impl Client {
             prompt: None,
             tools: None,
         }
+    }
+
+    /// The faces the open prompt, the table's furniture and the emblem dialog show at full size.
+    fn full_faces(&self, hud: &game_hud::hud::HudIn<'_>) -> Vec<FaceId> {
+        let mut full = game_hud::prompts::faces(hud);
+        full.extend(game_hud::hud::furniture_faces(hud));
+        full.extend(game_hud::hud::emblems::faces(
+            hud,
+            self.features.emblems_inspected,
+        ));
+        full
     }
 
     /// Adds the mounted prompt to the game screen's furniture and overlays.

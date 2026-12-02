@@ -448,6 +448,8 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
     let (owner, controller) = owner_and_controller(obs, slot);
     let class_bars = class_bars(t, obs, slot, on_battlefield);
     let designations = designations(obs, slot, on_battlefield, !class_bars.is_empty());
+    let counters = counter_views(obs, slot);
+    let doesnt_untap = on_battlefield && o.is_tapped() && stunned(&counters);
     ObjectView {
         slot: ObjectId(slot.num()),
         zone: o.zone().into(),
@@ -469,7 +471,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         tapped: o.is_tapped(),
         summoning_sick: creature && o.is_summoning_sick(),
         damage: i32::try_from(beryl_engine::UnsignedNumber::to_u32(o.damage())).unwrap_or(i32::MAX),
-        counters: counter_views(obs, slot),
+        counters,
         saga_chapters: saga_chapters(t, obs, slot, on_battlefield && o.face() != FaceIx::DOWN),
         class_bars,
         types: CardType::ALL
@@ -528,7 +530,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         pinned: None,
         face: super::FaceName::Front,
         named_counters: Vec::new(),
-        doesnt_untap: false,
+        doesnt_untap,
         hidden_pick: owner == Side::You && obs.hidden_picks().contains(slot),
         castable_from_graveyard: false,
         castable_from_exile: false,
@@ -538,6 +540,19 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         exile_cast_kind: None,
         designations,
     }
+}
+
+/// Whether a permanent with `counters` has a stun counter, so that, tapped, it will not untap
+/// the next time it would ([CR 122.1d]): "One or more stun counters on a permanent create a
+/// single replacement effect that stops the permanent from untapping. That effect is “If a
+/// permanent with a stun counter on it would become untapped, instead remove a stun counter
+/// from it.”" Arena marks such a permanent as one that doesn't untap (`0VsYGs88NXA` 31:13).
+///
+/// [CR 122.1d]: https://yawgatog.com/resources/magic-rules/#R1221d
+fn stunned(counters: &[CounterView]) -> bool {
+    counters
+        .iter()
+        .any(|counter| counter.kind == super::Counter::Stun && counter.count > 0)
 }
 
 fn counter_views<L: Layout>(obs: Observation<'_, L>, slot: L::Slot) -> Vec<CounterView> {

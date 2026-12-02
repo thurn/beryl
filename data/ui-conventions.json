@@ -540,6 +540,32 @@
     },
     {
       "kind": "settled",
+      "name": "A planeswalker that becomes a creature",
+      "rule": "While a planeswalker is a creature it stands in the creatures' row, its plaque shows its power and toughness, and a disc in the plaque's colors at the top of its right edge shows its loyalty. When it stops being a creature it moves back among the planeswalkers, as a permanent that is not yet a creature moves.",
+      "arena": {
+        "does": "Kaito, Bane of Nightmares stands in the creatures' row during his controller's turn with his power and toughness at the bottom right and his loyalty shield at the top right. In the opponent's turn he moves to the planeswalkers' place at the right, and back on his controller's next turn.",
+        "evidence": [
+          {
+            "recording": "0VsYGs88NXA",
+            "time": "57:06.5"
+          },
+          {
+            "recording": "0VsYGs88NXA",
+            "time": "57:08.3"
+          },
+          {
+            "recording": "0VsYGs88NXA",
+            "time": "57:13.7"
+          },
+          {
+            "recording": "0VsYGs88NXA",
+            "time": "31:07.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "A player's counters",
       "rule": "A player's counters stand to the right of their life total. Energy has a lightning symbol and a count. Each other kind uses the same badge with an abbreviated name. The phone puts the counters beside the life total in its resource area. Inspecting the life orb names the counters.",
       "arena": {
@@ -792,6 +818,24 @@
           {
             "recording": "G-0349Izc0U",
             "time": "13:51.7"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
+      "name": "An emblem",
+      "rule": "Each player's emblems stand at the left edge of the table on that player's side, just above their lands for the human and just below them for the opponent, each drawn as its own small face. One appears once the ability that made it has resolved. A player's emblems are one button: pressing it opens them at full size with their text, and a close button.",
+      "arena": {
+        "does": "A small shield with the source's art appears at the left edge of the table, just above its owner's lands, as the ability that made it resolves.",
+        "evidence": [
+          {
+            "recording": "0VsYGs88NXA",
+            "time": "57:07.2"
+          },
+          {
+            "recording": "UrGalw_f35w",
+            "time": "29:50.5"
           }
         ]
       }
@@ -1553,6 +1597,24 @@
           {
             "recording": "3sEoP_s4DQE",
             "time": "24:49.6"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
+      "name": "Stun counters",
+      "rule": "Stun counters show as a counter disc with their count, and the inspector names them (\"2 Stun Counters\"). A tapped permanent with a stun counter shows the lock of a permanent that doesn't untap. In its untap step it stays tapped and its disc counts one fewer.",
+      "arena": {
+        "does": "The stunned creature is tapped, with a round counter badge showing the count at its top right and Arena's chain for a permanent that doesn't untap across it. Hovering it shows a Stun Counter reminder.",
+        "evidence": [
+          {
+            "recording": "0VsYGs88NXA",
+            "time": "31:13.0"
+          },
+          {
+            "recording": "5UHzpVvUkfI",
+            "time": "27:57.0"
           }
         ]
       }

@@ -584,7 +584,10 @@ impl ProfileData {
             | SlotName::PromptClearance
             | SlotName::PromptDock
             | SlotName::PromptStacked => floating_prompt,
-            SlotName::Log
+            // Every profile places each player's emblems, which any game can make.
+            SlotName::EmblemsOpponent
+            | SlotName::EmblemsYou
+            | SlotName::Log
             | SlotName::Opening
             | SlotName::PlayerOpponent
             | SlotName::PlayerYou

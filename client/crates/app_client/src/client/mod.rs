@@ -267,6 +267,7 @@ impl Client {
         if self.session.is_none_or(|shown| update.session > shown) {
             self.update_start(&start::Message::NewSession);
             self.features.companion_inspected = None;
+            self.features.emblems_inspected = None;
         }
         self.views += 1;
         self.show.faces_mut().sync_view(&update.view);

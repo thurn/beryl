@@ -68,20 +68,20 @@
   "cap_lines": 12000,
   "cap_allowances": {
     "app_client": {
-      "lines": 12043,
-      "reason": "Pointer routing owns the refusal sound for a pick the open prompt marks blocked, and turns a vertical mouse wheel into sideways scrolling over a reveal tray that holds one row. Both need the client's open prompt, layer and scroll routes, which no lower crate holds. The client builds the game screen again when the shown view changes who holds a designation badge, as it does for a revealed companion."
+      "lines": 12080,
+      "reason": "Pointer routing owns the refusal sound for a pick the open prompt marks blocked, and turns a vertical mouse wheel into sideways scrolling over a reveal tray that holds one row. Both need the client's open prompt, layer and scroll routes, which no lower crate holds. The client builds the game screen again when the shown view changes who holds a designation badge, as it does for a revealed companion. The emblem dialog's open side and each player's emblem count are client state beside the companion's, cleared and refreshed by the same view and session changes."
     },
     "game_hud": {
-      "lines": 14543,
-      "reason": "A pick from cards revealed to both players puts its heading above the tray and its buttons below it, clear of the phase stops, which needs the HUD's face placement. The desktop dock layout, mana wheel geometry and card chooser widgets live in kit_ui. The graveyard tabs, mana wheel and surveil controls share HudIn, prompt action routing and profile placement. Counted conditions use the card inspector's layout, and player counters and protection share the life display and inspector. The HUD places the companion line and builds its inspector and payment action from the current view, decision and layout profile. The paw artwork lives in game_art. The prompt pill keeps clear of the words the tray writes under a pile ordered on the library, which need the tray boxes and the held piles that only the HUD reads. The HUD places the monarch's badge in its holder's half from the shown view and the layout profile, and builds the tip that shows the designation's card. The crown artwork lives in game_art."
+      "lines": 14708,
+      "reason": "A pick from cards revealed to both players puts its heading above the tray and its buttons below it, clear of the phase stops, which needs the HUD's face placement. The desktop dock layout, mana wheel geometry and card chooser widgets live in kit_ui. The graveyard tabs, mana wheel and surveil controls share HudIn, prompt action routing and profile placement. Counted conditions use the card inspector's layout, and player counters and protection share the life display and inspector. The HUD places the companion line and builds its inspector and payment action from the current view, decision and layout profile. The paw artwork lives in game_art. The prompt pill keeps clear of the words the tray writes under a pile ordered on the library, which need the tray boxes and the held piles that only the HUD reads. The HUD places the monarch's badge in its holder's half from the shown view and the layout profile, and builds the tip that shows the designation's card. The crown artwork lives in game_art. Each player's emblems are drawn and inspected beside the companion line, from the same played view, faces and profile slots."
     },
     "game_play": {
       "lines": 13772,
       "reason": "Script playback includes timed player counter changes and streaks for energy and floating mana, plus per-step and follower card record and place turns so cards keep their prior face and row until the step that changes them. The count changes use playback's queued views and clock, and streaks use the same scene reach as other lights. Separating verbs or light effects would first require extracting their shared inputs. A companion flight starts at its line using the origin lookup shared by playback's other flights."
     },
     "game_table": {
-      "lines": 13742,
-      "reason": "Table placement includes the player counter and floating mana anchors, the surveil tray, and per-step card record and place lookup during playback. Surveil shares the tray solver, drop targets, and card placement with other piles. Moving the tray out would require separating its geometry and output types from table placement. The companion line and its flight share the profile slot, projected at the hand's depth with the table camera. The layout profile resolves the designation badge slots as it does the companion's."
+      "lines": 13763,
+      "reason": "Table placement includes the player counter and floating mana anchors, the surveil tray, and per-step card record and place lookup during playback. Surveil shares the tray solver, drop targets, and card placement with other piles. Moving the tray out would require separating its geometry and output types from table placement. The companion line and its flight share the profile slot, projected at the hand's depth with the table camera. The layout profile resolves the designation badge slots as it does the companion's. The emblems' profile slots resolve beside the companion's, and the loyalty of a planeswalker that is a creature joins the counter discs' column."
     }
   },
   "protocol_literals": {},

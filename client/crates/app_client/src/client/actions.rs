@@ -30,6 +30,13 @@ impl Client {
             }
             self.show_screen();
             self.wake = kit_frame::frame::Wake::Now;
+        } else if let Some(message) = action.downcast_ref::<game_hud::hud::emblems::Message>() {
+            self.features.emblems_inspected = match *message {
+                game_hud::hud::emblems::Message::Inspect(side) => Some(side),
+                game_hud::hud::emblems::Message::Close => None,
+            };
+            self.show_screen();
+            self.wake = kit_frame::frame::Wake::Now;
         } else if action.downcast_ref::<DismissMenu>().is_some() {
             self.dismiss_menu();
             self.wake = kit_frame::frame::Wake::Now;

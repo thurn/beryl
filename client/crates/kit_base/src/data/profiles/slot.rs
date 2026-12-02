@@ -18,6 +18,8 @@ pub enum SlotName {
     DesignationYou,
     DivideEdge,
     DivideSide,
+    EmblemsOpponent,
+    EmblemsYou,
     FullControl,
     Gear,
     Inspector,
@@ -58,7 +60,7 @@ pub enum SlotName {
 
 impl SlotName {
     /// Every slot name, in the order of their spellings.
-    pub const ALL: [Self; 45] = [
+    pub const ALL: [Self; 47] = [
         Self::BugHint,
         Self::BugSheet,
         Self::BugTools,
@@ -68,6 +70,8 @@ impl SlotName {
         Self::DesignationYou,
         Self::DivideEdge,
         Self::DivideSide,
+        Self::EmblemsOpponent,
+        Self::EmblemsYou,
         Self::FullControl,
         Self::Gear,
         Self::Inspector,
@@ -119,6 +123,8 @@ impl SlotName {
             Self::DesignationYou => "designation.you",
             Self::DivideEdge => "divide.edge",
             Self::DivideSide => "divide.side",
+            Self::EmblemsOpponent => "emblems.opponent",
+            Self::EmblemsYou => "emblems.you",
             Self::FullControl => "full_control",
             Self::Gear => "gear",
             Self::Inspector => "inspector",
