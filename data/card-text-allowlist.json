@@ -291,6 +291,16 @@
       "Stormchaser's Talent: when [-this Class-] {+~+} enters , create a 1/1 blue and red Otter creature token with prowess ."
     ]
   },
+  "Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar": {
+    "reason": "wording",
+    "note": "Four differences of phrasing, none of meaning. The renderer has no keyword action for investigate, so it says what investigate means, \"create a Clue token\" (the token is the predefined Clue). The draw trigger fires once, as the third card of a turn is drawn, so \"whenever you draw your third card each turn\" is \"when you draw your third card in a turn\"; the renderer also says \"it\" and \"its\" for Tamiyo. The -3 asks whether the returned card is green, and \"a green card\" and \"green\" are the same test. The -7 draws the same number of cards, and the renderer adds \"a number of\".",
+    "diff": [
+      "Tamiyo, Inquisitive Student: whenever ~ attacks , [-investigate-] {+create a Clue token+} .",
+      "Tamiyo, Inquisitive Student: [-when-] {+whenever+} you draw your third card [-in a-] {+each+} turn , exile ~ , then return [-its-] {+it+} to the battlefield transformed under its owner's control .",
+      "Tamiyo, Seasoned Scholar: -3 : return target instant or sorcery card from your graveyard to your hand . if it's [-a-] green [-card-] , add one mana of any color .",
+      "Tamiyo, Seasoned Scholar: -7 : draw {+a number of+} cards equal to half the number of cards in your library , rounded up . you get an emblem with \" you have no maximum hand size . \""
+    ]
+  },
   "Thassa's Oracle": {
     "reason": "wording",
     "note": "Oracle defines X as the devotion to blue and writes \"greater than or equal to\"; the renderer says \"your devotion to blue\" in both places X appears and \"at least\". Devotion is read as the ability resolves and the comparison is the same.",

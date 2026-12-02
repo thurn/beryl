@@ -3,9 +3,9 @@
 //! the card that creates it.
 
 use crate::Token;
-use beryl_card::effect::build::{gain_life, you};
+use beryl_card::effect::build::{create_tokens, draw, gain_life, you};
 use beryl_card::{
-    Ability, Army, CardDef, Cost, CostPart, ManaColor, ManaCost, ManaSet, Subtype, card,
+    Ability, Army, CardDef, Cost, CostPart, Effect, ManaColor, ManaCost, ManaSet, Subtype, card,
 };
 
 /// A token's name where the effect creating it gives none
@@ -33,6 +33,29 @@ pub static FOOD: CardDef = card(
     ))
     .effect(&gain_life(you(), 3))])],
 );
+
+/// The Clue token's name: its subtype plus the word "Token"
+/// ([CR 111.4](https://yawgatog.com/resources/magic-rules/#R1114)).
+pub const CLUE_TOKEN: &str = "Clue Token";
+
+/// The predefined Clue token
+/// ([CR 111.10f](https://yawgatog.com/resources/magic-rules/#R11110f)): "A Clue token is a
+/// colorless Clue artifact token with "{2}, Sacrifice this token: Draw a card.""
+pub static CLUE: CardDef = card(
+    CLUE_TOKEN,
+    &[Token::ClueToken.abilities(&[Ability::activated(Cost::of(
+        ManaCost::generic(2),
+        &[CostPart::SACRIFICE],
+    ))
+    .effect(&draw(you(), 1))])],
+);
+
+/// Investigate ([CR 701.36a](https://yawgatog.com/resources/magic-rules/#R70136a)): "To
+/// investigate means 'Create a Clue token.'" It lives here, not in `beryl_card`'s `phrases`,
+/// because it names [`CLUE`], which `beryl_card` cannot see.
+pub const fn investigate() -> Effect {
+    create_tokens(you(), &CLUE, 1)
+}
 
 /// The Treasure token's name: its subtype plus the word "Token"
 /// ([CR 111.4](https://yawgatog.com/resources/magic-rules/#R1114)).

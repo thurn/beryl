@@ -478,5 +478,11 @@
     "card": "Doomsday",
     "scenario": "Doomsday with fewer than five cards keeps them all and halves odd life up",
     "gap": "With fewer than five cards to find, Beryl chooses all of them unasked, while XMage still asks which cards to find; the exporter has no answer for a question Beryl never asks."
+  },
+  {
+    "oracle": "forge",
+    "card": "Tamiyo, Inquisitive Student",
+    "scenario": "generated 11: face an opponent attack on the battlefield",
+    "gap": "the opponent declares no attackers on turn 4 and Forge skips the end of combat step of a combat with no attackers, so the harness never gets the priority there that the scenario waits for"
   }
 ]
