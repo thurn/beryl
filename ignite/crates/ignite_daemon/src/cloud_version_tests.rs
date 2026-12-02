@@ -74,3 +74,41 @@ fn only_a_newer_change_to_ignite_makes_the_executable_behind() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A clone has only branches, so the release ref outside `refs/heads/` is compared only after
+/// [`fetch_release`] brings it in.
+#[test]
+fn a_release_ref_outside_the_branches_is_fetched_before_it_is_compared() {
+    let dir = ignite_core::test_files::temp_dir()
+        .join(format!("ignite-cloud-release-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let origin = dir.join("origin");
+    std::fs::create_dir_all(&origin).unwrap();
+    git(&origin, &["init", "-q", "-b", "master"]);
+    let built = commit(&origin, "ignite/a.rs");
+    git(&origin, &["checkout", "-q", "-b", "next"]);
+    let released = commit(&origin, "ignite/b.rs");
+    git(
+        &origin,
+        &["update-ref", "refs/ignite/release", released.as_str()],
+    );
+    git(&origin, &["checkout", "-q", "master"]);
+    git(&origin, &["branch", "-q", "-D", "next"]);
+    git(&dir, &["clone", "-q", "origin", "clone"]);
+    let clone = dir.join("clone");
+    let release = "refs/ignite/release";
+    assert!(
+        compare(&clone, "origin", release, Some(&built)).is_err(),
+        "a clone has no copy of the release ref"
+    );
+    fetch_release(&clone, "origin", release).unwrap();
+    assert_eq!(
+        compare(&clone, "origin", release, Some(&built)).unwrap(),
+        Version::Behind {
+            newest: released.clone(),
+            master: released.clone()
+        }
+    );
+    assert!(fetch_release(&clone, "nowhere", release).is_err());
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -31,6 +31,18 @@ pub enum Version {
     Behind { newest: Commit, master: Commit },
 }
 
+/// Fetches the remote's `release` ref into its tracking ref, which [`compare`] reads. A clone
+/// fetches only branches, and the release ref is usually outside `refs/heads/` (such as
+/// `refs/ignite/release`), so without this a container never has it to compare with.
+pub fn fetch_release(repo: &Path, remote: &str, release: &str) -> Result<()> {
+    let refspec = format!(
+        "+{}:{}",
+        refname::remote_ref(release),
+        refname::tracking_ref(remote, release)
+    );
+    git(repo, &["fetch", "--quiet", "--no-tags", remote, &refspec]).map(|_| ())
+}
+
 /// Compares `own`, the commit the running executable was built from, with the remote's
 /// `release` branch as the checkout `repo` last fetched it.
 pub fn compare(repo: &Path, remote: &str, release: &str, own: Option<&Commit>) -> Result<Version> {
@@ -124,6 +136,8 @@ fn git(repo: &Path, args: &[&str]) -> Result<String> {
     let out = std::process::Command::new("git")
         .current_dir(repo)
         .args(args)
+        // A fetch that needs credentials fails instead of waiting for someone to type them.
+        .env("GIT_TERMINAL_PROMPT", "0")
         .output()
         .map_err(|e| Error::Io(format!("cannot run git: {e}")))?;
     if out.status.success() {

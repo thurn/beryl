@@ -18,6 +18,11 @@ pub fn run_newest(cwd: &Path) -> Option<Reply> {
     let version = ExecutableStore::version_of(&own);
     let release = config.repository.release_branch();
     let remote = &config.repository.remote;
+    if let Err(error) = cloud_version::fetch_release(&repo, remote, release) {
+        eprintln!(
+            "note     {release} was not fetched, so this compares with an older copy: {error}"
+        );
+    }
     let master = match cloud_version::compare(&repo, remote, release, version.as_ref()) {
         Ok(Version::Behind { newest, master }) => {
             eprintln!(

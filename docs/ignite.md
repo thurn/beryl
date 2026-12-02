@@ -4601,8 +4601,8 @@ not run on a `deferred` line, and tip verification runs them on the machines
 that can. `land` pushes `staging` as any landing does. `release` sends the
 ticket's saved work to the hub as a git bundle, and the hub's machine pushes it
 to the ticket's saved-work ref, because the container may push no ref but a
-branch and may delete none. Before it trades the code, `ignite start` builds the
-release branch's `ignite` and runs again with it when the release branch has
+branch and may delete none. Before it trades the code, `ignite start` fetches
+the release ref, which a clone lacks, and builds the release branch's `ignite` and runs again with it when the release branch has
 changed Ignite's source since the commit the container's `ignite` was built
 from.
 
