@@ -183,21 +183,18 @@ def test_the_work_starts_where_the_branch_meets_the_landing_branch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     git(tmp_path, "init", "-q")
-    for name in ("start", "work"):
-        git(
-            tmp_path,
-            "-c",
-            "user.name=t",
-            "-c",
-            "user.email=t@t",
-            "commit",
-            "-q",
-            "--allow-empty",
-            "-m",
-            name,
-        )
-        if name == "start":
-            start = git(tmp_path, "rev-parse", "HEAD")
+    commit = [
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "commit",
+        "-q",
+        "--allow-empty",
+    ]
+    git(tmp_path, *commit, "-m", "start")
+    start = git(tmp_path, "rev-parse", "HEAD")
+    git(tmp_path, *commit, "-m", "work")
     monkeypatch.setattr(count_relative.paths, "REPO", tmp_path)
     assert count_relative.started_from() is None
     git(tmp_path, "update-ref", "refs/remotes/origin/master", start)
