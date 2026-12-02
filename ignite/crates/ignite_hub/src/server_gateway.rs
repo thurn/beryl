@@ -164,7 +164,13 @@ fn relay(mut client: TcpStream, inner: SocketAddr) -> io::Result<()> {
         })
     };
     let early = &head[body_start..];
-    let forwarded = forward_body(&mut client, &mut upstream, early, request.length, &mut buffer);
+    let forwarded = forward_body(
+        &mut client,
+        &mut upstream,
+        early,
+        request.length,
+        &mut buffer,
+    );
     if forwarded.is_err() {
         // The client stalled or went away: the server's read of the body ends too, and with it
         // the server's side of the connection and the thread relaying its answer.
@@ -187,10 +193,11 @@ fn forward_body(
     length: u64,
     buffer: &mut [u8],
 ) -> io::Result<()> {
-    let deadline = Instant::now()
-        + READ_TIMEOUT
-        + Duration::from_secs(length.div_ceil(MIN_BODY_RATE));
-    let first = early.len().min(usize::try_from(length).unwrap_or(usize::MAX));
+    let deadline =
+        Instant::now() + READ_TIMEOUT + Duration::from_secs(length.div_ceil(MIN_BODY_RATE));
+    let first = early
+        .len()
+        .min(usize::try_from(length).unwrap_or(usize::MAX));
     let mut left = length - first as u64;
     if upstream.write_all(&early[..first]).is_err() {
         return Ok(());
@@ -201,7 +208,9 @@ fn forward_body(
             return Err(io::ErrorKind::TimedOut.into());
         }
         client.set_read_timeout(Some(remaining.min(READ_TIMEOUT)))?;
-        let want = buffer.len().min(usize::try_from(left).unwrap_or(usize::MAX));
+        let want = buffer
+            .len()
+            .min(usize::try_from(left).unwrap_or(usize::MAX));
         let count = client.read(&mut buffer[..want])?;
         if count == 0 {
             return Err(io::ErrorKind::UnexpectedEof.into());

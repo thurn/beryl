@@ -238,7 +238,11 @@ fn expired_rows_are_deleted_a_week_later() {
 fn a_session_is_capped_by_its_own_comments_and_usage_only() {
     let mut conn = open_in_memory().unwrap();
     let tokens = traded(&mut conn, "T1");
-    for (n, author, text) in [(1, SESSION, "héllo"), (2, "someone", "xx"), (3, SESSION, "ab")] {
+    for (n, author, text) in [
+        (1, SESSION, "héllo"),
+        (2, "someone", "xx"),
+        (3, SESSION, "ab"),
+    ] {
         conn.execute(
             "INSERT INTO comments (ticket, n, author, at, text) VALUES ('T1', ?1, ?2, 'now', ?3)",
             params![n, author, text],
