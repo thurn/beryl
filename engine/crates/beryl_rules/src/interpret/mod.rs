@@ -436,6 +436,7 @@ pub(crate) fn without_a_scene<L: Layout>(
         | Condition::WonFlip
         | Condition::DrewInDrawStep(_)
         | Condition::TurnOf(_)
+        | Condition::Holds(..)
         | Condition::AttackedThisTurn(_)
         | Condition::LostLifeThisTurn(_)
         | Condition::MeldPair(_)

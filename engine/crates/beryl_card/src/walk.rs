@@ -130,6 +130,28 @@ impl CardDef {
     }
 }
 
+impl CardDef {
+    /// Calls `visit` with each designation the effect data of the card's faces gives a
+    /// player ([`Effect::TakeDesignation`]): the card must list the designation's definition
+    /// among what it creates ([`CardDef::tokens`]) for a game to have its abilities.
+    pub fn gives(&self, visit: &mut dyn FnMut(crate::PlayerDesignation)) {
+        let visit = std::cell::RefCell::new(visit);
+        for face in self.faces {
+            for ability in face.abilities.iter().chain(face.grants) {
+                let Behavior::Data(effect) = ability.body() else {
+                    continue;
+                };
+                effect.any(&|instruction| {
+                    if let Effect::TakeDesignation { designation, .. } = *instruction {
+                        (visit.borrow_mut())(designation);
+                    }
+                    false
+                });
+            }
+        }
+    }
+}
+
 /// Which of an ability's filters a question asks with: the place of the first filter equal to
 /// it among those [`Ability::filters`] meets. Stored one-based in a [`NonZeroU8`] so
 /// `Option<FilterIx>` fits in one byte on a decision, where the filter itself would not fit.
@@ -491,6 +513,7 @@ impl Condition {
             Condition::Did | Condition::WonFlip | Condition::Paid(_) => {}
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
+            | Condition::Holds(players, _)
             | Condition::AttackedThisTurn(players)
             | Condition::LostLifeThisTurn(players) => players.walk(visit),
             Condition::Compare(left, _, right) => {
@@ -631,6 +654,8 @@ impl Effect {
                 | Effect::Reflexive { .. }
                 | Effect::GetEmblem { .. }
                 | Effect::WinGame(_)
+                | Effect::TakeDesignation { .. }
+                | Effect::VentureIntoUndercity { .. }
                 | Effect::LoseGame(_)
                 | Effect::ControlPlayer(_)
                 | Effect::RestartGame { .. }

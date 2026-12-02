@@ -216,6 +216,8 @@ impl<L: Layout> State<L> {
             memos: _,
             counters: _,
             player_counters: _,
+            // Its holders and places need no room a layout lacks.
+            player_marks: _,
             trackers: _,
             // Its own match says ([`State::pending_fits`]).
             pending: _,

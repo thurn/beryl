@@ -21,7 +21,7 @@ use super::{
     halt_view, outcome_view, own_number, stack_item,
 };
 
-mod players;
+pub(super) mod players;
 
 use players::{companion_payer, player_state};
 

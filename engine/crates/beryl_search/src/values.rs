@@ -275,7 +275,8 @@ pub(crate) fn by_shape(def: &CardDef, face_value: impl Fn(&Face) -> i16) -> i16 
         | CardShape::Modal
         | CardShape::Split { .. }
         | CardShape::Meld { .. }
-        | CardShape::Melded => faces.max().unwrap_or(0),
+        | CardShape::Melded
+        | CardShape::Designation(_) => faces.max().unwrap_or(0),
     }
 }
 

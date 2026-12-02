@@ -1,0 +1,58 @@
+//! The rules of the designations a player can have, as card definitions that no deck holds
+//! ([`Shape::Designation`]). A card that can give a player one lists its
+//! definition among what it creates ([`CardDef::creating`]), as a card lists its emblem, so a
+//! game's table holds the designation's abilities.
+
+use crate::definition::Shape;
+use crate::effect::build::{
+    become_monarch, creature, draw, take_initiative, venture_into_undercity, you,
+};
+use crate::{
+    Ability, CardDef, CombatDamageRecipient, Face, Objects, PlayerDesignation, Players, Subject,
+    Trigger, TriggerEvent, TurnStep, card_with_shape,
+};
+
+/// The monarch's two abilities
+/// ([CR 726.2](https://yawgatog.com/resources/magic-rules/#R7262)): "The full texts of these
+/// abilities are “At the beginning of the monarch’s end step, that player draws a card” and
+/// “Whenever a creature deals combat damage to the monarch, its controller becomes the
+/// monarch.”" They have no source and are controlled by the monarch, so "you" is the monarch.
+pub static THE_MONARCH: CardDef = card_with_shape(
+    "The Monarch",
+    Shape::Designation(PlayerDesignation::Monarch),
+    &[Face::EMPTY.abilities(&[
+        Ability::triggered(&Trigger::step(TurnStep::End, Players::You)).effect(&draw(you(), 1)),
+        Ability::triggered(
+            &Trigger::of(
+                TriggerEvent::DealsCombatDamageToPlayer(CombatDamageRecipient::Player),
+                Subject::A(creature()),
+            )
+            .whose(Players::You),
+        )
+        .effect(&become_monarch(Players::ControllerOf(Objects::TriggeredOn))),
+    ])],
+);
+
+/// The initiative's three abilities
+/// ([CR 727.2](https://yawgatog.com/resources/magic-rules/#R7272)): "The full text of these
+/// abilities are “At the beginning of the upkeep of the player who has the initiative, that
+/// player ventures into Undercity,” “Whenever one or more creatures a player controls deal
+/// combat damage to the player who has the initiative, the controller of those creatures
+/// takes the initiative,” and “Whenever a player takes the initiative, that player ventures
+/// into Undercity.”" They have no source and are controlled by the player who has the
+/// initiative, so "you" is that player.
+pub static THE_INITIATIVE: CardDef = card_with_shape(
+    "The Initiative",
+    Shape::Designation(PlayerDesignation::Initiative),
+    &[Face::EMPTY.abilities(&[
+        Ability::triggered(&Trigger::step(TurnStep::Upkeep, Players::You))
+            .effect(&venture_into_undercity(you())),
+        Ability::triggered(&Trigger::combat_damage_batch(creature(), Players::You))
+            .effect(&take_initiative(Players::ThatPlayer)),
+        Ability::triggered(&Trigger::takes(
+            PlayerDesignation::Initiative,
+            Players::EachPlayer,
+        ))
+        .effect(&venture_into_undercity(Players::ThatPlayer)),
+    ])],
+);

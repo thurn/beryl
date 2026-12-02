@@ -712,6 +712,26 @@ pub enum Effect {
         player: Players,
         emblem: &'static CardDef,
     },
+    /// "[Player] becomes the monarch", "[player] takes the initiative": the player takes the
+    /// designation from whoever holds it ([CR 726.3]): "As a player becomes the monarch, the
+    /// current monarch ceases to be the monarch." A player who already holds it takes it
+    /// again, which triggers what waits for a player to take it ([CR 727.5]): "this causes the
+    /// last triggered ability in 727.2 to trigger but does not create a second initiative
+    /// designation." The card lists the designation's definition among what it creates
+    /// ([`CardDef::tokens`]), which gives a game its abilities.
+    ///
+    /// [CR 726.3]: https://yawgatog.com/resources/magic-rules/#R7263
+    /// [CR 727.5]: https://yawgatog.com/resources/magic-rules/#R7275
+    TakeDesignation {
+        player: Players,
+        designation: crate::PlayerDesignation,
+    },
+    /// "[Player] ventures into Undercity" ([CR 701.49d]): "Venture into [quality] is a variant
+    /// of venture into the dungeon." The initiative's. Until a game keeps dungeons it does
+    /// nothing.
+    ///
+    /// [CR 701.49d]: https://yawgatog.com/resources/magic-rules/#R70149d
+    VentureIntoUndercity { player: Players },
     /// "[Player] wins the game"
     /// ([CR 104.2b](https://yawgatog.com/resources/magic-rules/#R1042b)): "An effect may
     /// state that a player wins the game."

@@ -56,8 +56,21 @@ pub fn deal<L: Layout>(
     amount: L::Count,
     combat: bool,
 ) -> Result<L::Count, Full> {
+    dealt(game, source, to, amount, combat).map(|(amount, _)| amount)
+}
+
+/// [`deal`], which also returns what was dealt the damage once replacement effects applied:
+/// one may have dealt it to another recipient.
+#[inline]
+pub(crate) fn dealt<L: Layout>(
+    game: &mut Game<'_, L>,
+    source: ObjectRef<L>,
+    to: Recipient<L>,
+    amount: L::Count,
+    combat: bool,
+) -> Result<(L::Count, Recipient<L>), Full> {
     if amount.is_zero() {
-        return Ok(L::Count::ZERO);
+        return Ok((L::Count::ZERO, to));
     }
     let proposal = replacement::Damage {
         source,
@@ -74,7 +87,7 @@ pub fn deal<L: Layout>(
         ..
     } = replacement::damage(game, proposal)?;
     if amount.is_zero() {
-        return Ok(L::Count::ZERO);
+        return Ok((L::Count::ZERO, to));
     }
     // Read before the damage: a player's lower life total may make a static ability's layer
     // results stale (`Inputs::LIFE`), and lifelink uses the source as it was when it dealt the
@@ -95,7 +108,7 @@ pub fn deal<L: Layout>(
         }
         Recipient::Permanent(r) => {
             let Some(permanent) = game.state.permanent(r) else {
-                return Ok(L::Count::ZERO);
+                return Ok((L::Count::ZERO, to));
             };
             if game.table.can(Capability::Deathtouch) {
                 mark_damage_with_deathtouch(game, source, permanent, amount, combat)?
@@ -108,7 +121,7 @@ pub fn deal<L: Layout>(
     if let Some(controller) = lifelink {
         life::gain(game, controller, amount.to_layout().ok_or(Full)?)?;
     }
-    Ok(amount)
+    Ok((amount, to))
 }
 
 /// Accounts for deathtouch from current and departed sources. Per [CR 702.2d],

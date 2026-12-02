@@ -275,6 +275,14 @@ fn triggers(trigger: &Trigger, ability: &Ability) -> Vec<(&'static str, Kind, St
         | Event::Mutates
         | Event::TurnedFaceUp => Event::BecomesTarget,
         Event::FirstStep(step) => Event::Step(step),
+        Event::Takes(beryl_card::PlayerDesignation::Monarch) => {
+            Event::Takes(beryl_card::PlayerDesignation::Initiative)
+        }
+        Event::Takes(beryl_card::PlayerDesignation::Initiative) => {
+            Event::Takes(beryl_card::PlayerDesignation::Monarch)
+        }
+        // One trigger for the batch, or one for each creature of it.
+        Event::CombatDamageBatch => Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER.event,
         Event::Step(TurnStep::Upkeep) | Event::Draws(beryl_card::Draws::Each) => {
             Event::Step(TurnStep::Draw)
         }

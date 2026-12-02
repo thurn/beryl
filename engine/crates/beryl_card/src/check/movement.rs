@@ -100,6 +100,8 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::Reflexive { .. }
         | Effect::GetEmblem { .. }
         | Effect::WinGame(_)
+        | Effect::TakeDesignation { .. }
+        | Effect::VentureIntoUndercity { .. }
         | Effect::LoseGame(_)
         | Effect::ControlPlayer(_)
         | Effect::RestartGame { .. }

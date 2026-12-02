@@ -17,13 +17,14 @@ use crate::engine::collapse;
 use crate::fixed::Full;
 use crate::game::Game;
 use crate::ids::Seat;
-use crate::layout::{Layout, Queue, Small};
-use crate::replacement::event::{Recipient, Sink};
+use crate::layout::{Layout, PerSeat, Queue, Small};
+use crate::replacement::event::{EventKind, Recipient, Sink};
 use crate::state::{
     AttackTarget, BATTLEFIELD, CombatRole, LethalAssignment, ObjectRef, Pending, State, TurnStep,
 };
 use crate::table::{Capability, GameTable};
 
+mod batch;
 mod exact_damage;
 
 pub(crate) use exact_damage::decision as exact_decision;
@@ -381,13 +382,28 @@ fn deal<L: Layout>(
     sink: &mut Sink<L>,
     assigned: &[Assignment<L>],
 ) -> Result<(), Full> {
+    // Only a game with a card that listens for the batch keeps who was dealt damage by whom.
+    let batches = t.listens_anywhere().hears(EventKind::CombatDamageBatch);
+    let mut dealt_to: PerSeat<Bitboard<L::Slot>> = [Bitboard::EMPTY; Seat::BOTH.len()];
     sink.together();
     let dealt = assigned.iter().try_for_each(|a| {
         let Some(to) = a.to else { return Ok(()) };
-        damage::deal(&mut Game::new(s, t, sink), a.source, to, a.amount, true).map(drop)
+        let game = &mut Game::new(s, t, sink);
+        let (amount, to) = damage::dealt(game, a.source, to, a.amount, true)?;
+        if batches
+            && !amount.is_zero()
+            && let Recipient::Player(player) = to
+        {
+            dealt_to[player.index()].insert(a.source.slot);
+        }
+        Ok(())
     });
     sink.apart();
-    dealt
+    dealt?;
+    if batches {
+        batch::announce(s, t, sink, dealt_to)?;
+    }
+    Ok(())
 }
 
 /// The combat damage of this step, including the players' lethal assignments.

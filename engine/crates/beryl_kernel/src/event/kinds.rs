@@ -87,6 +87,11 @@ pub enum EventKind {
     Chapter,
     ClassLevel,
     Block,
+    /// A player taking a designation ([`crate::event::Event::DesignationTaken`]).
+    DesignationTaken,
+    /// The creatures of one controller dealing combat damage to one player at once
+    /// ([`crate::event::Event::CombatDamageBatch`]).
+    CombatDamageBatch,
 }
 
 impl EventKind {
@@ -309,6 +314,8 @@ impl<L: Layout> Event<L> {
             Event::Mutated { .. } => EventKind::Mutated,
             Event::TurnedFaceUp { .. } => EventKind::TurnedFaceUp,
             Event::ClassLevel { .. } => EventKind::ClassLevel,
+            Event::DesignationTaken { .. } => EventKind::DesignationTaken,
+            Event::CombatDamageBatch { .. } => EventKind::CombatDamageBatch,
             Event::ZoneChange { .. }
             | Event::DrawCard { .. }
             | Event::Scry { .. }

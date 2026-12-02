@@ -4,9 +4,11 @@
 //! Implements: none. Builds card and deck indexes for a game.
 
 use beryl_card::{
-    AbilityKind, BasicLandTypes, CardDef, Condition, Face, FaceIx, ManaRestriction, RuleChange,
-    Words, Zone, ZoneSet,
+    AbilityKind, BasicLandTypes, CardDef, Condition, Face, FaceIx, ManaRestriction,
+    PlayerDesignation, RuleChange, Words, Zone, ZoneSet,
 };
+
+use beryl_card::definition::Shape;
 
 use crate::event::{Listens, Replaces};
 use crate::format::Format;
@@ -195,6 +197,10 @@ pub struct GameTable {
     face_subtypes: Vec<[GameSubtypes; 2]>,
     /// The abilities of each face whose presence depends on a Class level or solved Case.
     designated: Vec<[u64; 2]>,
+    /// By [`PlayerDesignation::index`], the game index of the definition that holds the
+    /// designation's abilities ([`beryl_card::Shape::Designation`]), in the width of each
+    /// layout, if the game has it.
+    designations: [Option<(CardIx, LargeCardIx)>; PlayerDesignation::ALL.len()],
 }
 
 /// A card's replacement mask ([`Replaces`]), with the rule changes its abilities name numbered
@@ -230,12 +236,28 @@ fn listed(def: &CardDef, defs: &[&'static CardDef]) -> Result<(), TableError> {
             unlisted.get_or_insert(made.name);
         }
     });
+    def.gives(&mut |designation| {
+        if !defs
+            .iter()
+            .any(|d| d.shape == Shape::Designation(designation))
+        {
+            unlisted.get_or_insert(designation_name(designation));
+        }
+    });
     match unlisted {
         Some(creates) => Err(TableError::Unlisted {
             card: def.name,
             creates,
         }),
         None => Ok(()),
+    }
+}
+
+/// What a [`TableError::Unlisted`] names for a designation whose definition a game lacks.
+fn designation_name(designation: PlayerDesignation) -> &'static str {
+    match designation {
+        PlayerDesignation::Monarch => "the monarch",
+        PlayerDesignation::Initiative => "the initiative",
     }
 }
 
@@ -362,6 +384,15 @@ impl GameTable {
             capabilities |= Capability::LooksBackOnLeaving.bit();
         }
         let designated = face_facts::designated_by_face(&defs, capabilities);
+        let designations = PlayerDesignation::ALL.map(|designation| {
+            let at = defs
+                .iter()
+                .position(|d| d.shape == Shape::Designation(designation))?;
+            Some((
+                CardIx::try_from_index(at).unwrap_or_default(),
+                LargeCardIx::try_from_index(at).unwrap_or_default(),
+            ))
+        });
         Ok(Self {
             format,
             cards,
@@ -392,6 +423,7 @@ impl GameTable {
             subtypes,
             face_subtypes,
             designated,
+            designations,
             names,
             additional_face_names,
         })
@@ -437,6 +469,15 @@ impl GameTable {
     #[inline]
     pub fn face_down_copy<L: Layout>(&self) -> L::Card {
         L::of::<GameIndex>(self.face_down_copy.0, self.face_down_copy.1)
+    }
+
+    /// The game index of the definition that holds the abilities of `designation`
+    /// ([`beryl_card::Shape::Designation`]), as a state of layout `L` stores it, if the game
+    /// has it.
+    #[inline]
+    pub fn designation_card<L: Layout>(&self, designation: PlayerDesignation) -> Option<L::Card> {
+        self.designations[designation.index()]
+            .map(|(small, large)| L::of::<GameIndex>(small, large))
     }
 
     /// The game index of a card or token, if the game can contain it.

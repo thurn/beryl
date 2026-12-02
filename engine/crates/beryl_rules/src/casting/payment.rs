@@ -367,6 +367,8 @@ fn discards_of<L: Layout>(
         | Effect::Reflexive { .. }
         | Effect::GetEmblem { .. }
         | Effect::WinGame(_)
+        | Effect::TakeDesignation { .. }
+        | Effect::VentureIntoUndercity { .. }
         | Effect::LoseGame(_)
         | Effect::ControlPlayer(_)
         | Effect::RestartGame { .. }

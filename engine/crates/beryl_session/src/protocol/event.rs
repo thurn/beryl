@@ -417,6 +417,16 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
             slot: ObjectId(object.slot.num()),
             level,
         },
+        Event::DesignationTaken {
+            player,
+            designation,
+        } => GameEvent::DesignationTaken {
+            player: side(player),
+            designation: super::build::players::viewed(designation),
+        },
+        Event::CombatDamageBatch { .. } => {
+            unreachable!("a batch of combat damage is matched by triggers and kept from the sink")
+        }
         Event::AbilityFinished => GameEvent::AbilityFinished,
         Event::GameRestarted => unreachable!("a restart is shown by the script's reset"),
         Event::StackArrival { .. } | Event::StackDeparture { .. } => {

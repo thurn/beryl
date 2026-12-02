@@ -34,6 +34,7 @@ pub mod cost;
 pub mod counter;
 pub mod decision;
 pub mod definition;
+pub mod designations;
 pub mod effect;
 mod facts;
 pub mod filter;
@@ -42,6 +43,7 @@ pub mod index;
 pub mod mana;
 pub mod mana_notation;
 pub mod phrases;
+pub mod player_designation;
 pub mod prompt;
 pub mod render;
 pub mod target;
@@ -84,6 +86,7 @@ pub use mana::{
     Hybrid, INTRINSIC_MANA, Kinds, ManaColor, ManaCost, ManaRestriction, ManaSet, Term, mana,
 };
 pub use phrases::Army;
+pub use player_designation::PlayerDesignation;
 pub use prompt::{Part, Place, Prompt, Purpose, Shape};
 pub use target::{Abilities, Takes, TargetKind, TargetSpec};
 pub use trigger::{CastNumber, CombatDamageRecipient, Subject, Trigger, TriggerEvent};
@@ -108,10 +111,10 @@ pub mod prelude {
         Duration, Effect, ExceptIx, ExileMatch, Face, FaceIx, Filter, Found, Governed, GrantIx,
         Keywords, Kinds, LayerSpec, Lends, Lent, LentFrom, LibraryOrder, LibraryPosition,
         LibraryRest, ManaChange, ManaColor, ManaCost, ManaRestriction, ManaSet, Modal, Mode,
-        Modification, Named, Objects, Place, PlayerRules, Players, Prevention, Prompt, Protection,
-        Purpose, PutOnto, Recipients, Replacement, Rewrite, RuleChange, SpellCost, Subtype,
-        Subtypes, Supertypes, Taken, Tapped, TargetKind, TargetSpec, Term, TextWord, TextWords,
-        Trigger, TriggerEvent, TurnPhase, TurnStep, Types, When, Zone, ZoneSet, card,
-        card_with_shape, mana,
+        Modification, Named, Objects, Place, PlayerDesignation, PlayerRules, Players, Prevention,
+        Prompt, Protection, Purpose, PutOnto, Recipients, Replacement, Rewrite, RuleChange,
+        SpellCost, Subtype, Subtypes, Supertypes, Taken, Tapped, TargetKind, TargetSpec, Term,
+        TextWord, TextWords, Trigger, TriggerEvent, TurnPhase, TurnStep, Types, When, Zone,
+        ZoneSet, card, card_with_shape, mana,
     };
 }

@@ -18,7 +18,7 @@ use crate::actions::{
 };
 use crate::card::Stop;
 use crate::casting::{payment, start};
-use crate::game::{ending, life, restart, subgame};
+use crate::game::{designations, ending, life, restart, subgame};
 use crate::interpret::named;
 use crate::interpret::run::Run;
 use crate::interpret::scene::Outcome;
@@ -323,6 +323,11 @@ impl<L: Layout> Run<'_, '_, L> {
             Effect::GetEmblem { player, emblem } => emblems::instruction(self, player, emblem)?,
             Effect::WinGame(players) => ending::win_instruction(self, players),
             Effect::LoseGame(players) => ending::lose_instruction(self, players),
+            Effect::TakeDesignation {
+                player,
+                designation,
+            } => designations::instruction(self, player, designation)?,
+            Effect::VentureIntoUndercity { player } => designations::venture_instruction(player),
         })
     }
 }

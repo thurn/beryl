@@ -210,9 +210,11 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         TriggerEvent::Attacks | TriggerEvent::PlayerAttacks => on(event, Recipe::Attack),
         TriggerEvent::Blocks => vec![Recipe::Attack(P1)],
         // For combat damage the trigger's player is the recipient.
-        TriggerEvent::DealsCombatDamageToPlayer(_) => on(event, |recipient| {
-            Recipe::Attack(if recipient == P0 { P1 } else { P0 })
-        }),
+        TriggerEvent::DealsCombatDamageToPlayer(_) | TriggerEvent::CombatDamageBatch => {
+            on(event, |recipient| {
+                Recipe::Attack(if recipient == P0 { P1 } else { P0 })
+            })
+        }
         TriggerEvent::Step(step) | TriggerEvent::FirstStep(step) => {
             on(event, |player| Recipe::Step(player, step))
         }
@@ -245,9 +247,12 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         TriggerEvent::DealsDamage => vec![Recipe::Attack(P0)],
         // A reflexive ability triggers as an instruction of its own face runs, which the
         // recipes of that instruction's ability reach.
-        TriggerEvent::TurnedFaceUp | TriggerEvent::CastsFrom(_) | TriggerEvent::Reflexive => {
-            Vec::new()
-        }
+        // A player takes a designation as an instruction of a card that gives it runs, which
+        // the recipes of that instruction's ability reach.
+        TriggerEvent::TurnedFaceUp
+        | TriggerEvent::CastsFrom(_)
+        | TriggerEvent::Reflexive
+        | TriggerEvent::Takes(_) => Vec::new(),
         TriggerEvent::Chapter { first, .. } => vec![Recipe::Chapter(first)],
         TriggerEvent::ClassLevel(level) => vec![Recipe::ClassLevel(level)],
         TriggerEvent::State(condition) => vec![match *condition {

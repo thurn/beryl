@@ -121,6 +121,21 @@ impl Ctx {
             TriggerEvent::State(&condition) => format!("when {}", self.condition(condition)),
             // Its condition is the instruction's that makes it trigger (`Ctx::reflexive`).
             TriggerEvent::Reflexive => "when you do".to_owned(),
+            TriggerEvent::Takes(designation) => {
+                let ((base, _), words) = super::references::taking(designation);
+                format!("whenever {} {words}", player_verb(base))
+            }
+            TriggerEvent::CombatDamageBatch => {
+                let creatures = match trigger.subject {
+                    Subject::A(filter) | Subject::Another(filter) => {
+                        self.noun(filter, Kind::Permanent).plural(Kind::Permanent)
+                    }
+                    Subject::This
+                    | Subject::AttachedTo
+                    | Subject::AttackingYouOrYourPlaneswalkers => "creatures".to_owned(),
+                };
+                format!("whenever one or more {creatures} deal combat damage to {who}")
+            }
         }
     }
 
@@ -221,6 +236,8 @@ impl Ctx {
             | TriggerEvent::ClassLevel(_)
             | TriggerEvent::Chapter { .. }
             | TriggerEvent::Reflexive
+            | TriggerEvent::Takes(_)
+            | TriggerEvent::CombatDamageBatch
             | TriggerEvent::State(_) => String::new(),
         }
     }

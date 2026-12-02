@@ -734,6 +734,8 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::ManifestDread(player)
         | Effect::FlipCoin(player)
         | Effect::WinGame(player)
+        | Effect::TakeDesignation { player, .. }
+        | Effect::VentureIntoUndercity { player }
         | Effect::LoseGame(player)
         | Effect::ExtraTurn(player, _) => Some(player),
         Effect::Subgame

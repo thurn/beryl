@@ -1,6 +1,6 @@
 //! Builders for instructions that change the turn or end the game.
 
-use crate::{AbilityIx, Effect, Filter, Players};
+use crate::{AbilityIx, Effect, Filter, PlayerDesignation, Players};
 
 /// [`Effect::ControlPlayer`]: "you control [player] during that player's next turn".
 pub const fn control_player(player: Players) -> Effect {
@@ -37,4 +37,25 @@ pub const fn win_game(player: Players) -> Effect {
 /// [`Effect::LoseGame`]: "[player] loses the game".
 pub const fn lose_game(player: Players) -> Effect {
     Effect::LoseGame(player)
+}
+
+/// [`Effect::TakeDesignation`] of the monarch: "[player] becomes the monarch".
+pub const fn become_monarch(player: Players) -> Effect {
+    Effect::TakeDesignation {
+        player,
+        designation: PlayerDesignation::Monarch,
+    }
+}
+
+/// [`Effect::TakeDesignation`] of the initiative: "[player] takes the initiative".
+pub const fn take_initiative(player: Players) -> Effect {
+    Effect::TakeDesignation {
+        player,
+        designation: PlayerDesignation::Initiative,
+    }
+}
+
+/// [`Effect::VentureIntoUndercity`]: "[player] ventures into Undercity".
+pub const fn venture_into_undercity(player: Players) -> Effect {
+    Effect::VentureIntoUndercity { player }
 }

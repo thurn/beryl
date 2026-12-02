@@ -448,7 +448,9 @@ impl<'a> Builder<'a> {
             }
             // An ability's departure says it finished ([`Move::Departure`]), and how the game
             // ended is chrome.
+            // The player's view names who holds a designation.
             GameEvent::LookedAt { .. }
+            | GameEvent::DesignationTaken { .. }
             | GameEvent::AbilityFinished
             | GameEvent::TokensCreated { .. }
             | GameEvent::Lose { .. }

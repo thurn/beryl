@@ -719,6 +719,30 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                 add(Kind::EffectPlayers, name, Effect::LoseGame(player));
             }
         }
+        Effect::TakeDesignation {
+            player,
+            designation,
+        } => {
+            for (name, player) in players(player) {
+                add(
+                    Kind::EffectPlayers,
+                    name,
+                    Effect::TakeDesignation {
+                        player,
+                        designation,
+                    },
+                );
+            }
+        }
+        Effect::VentureIntoUndercity { player } => {
+            for (name, player) in players(player) {
+                add(
+                    Kind::EffectPlayers,
+                    name,
+                    Effect::VentureIntoUndercity { player },
+                );
+            }
+        }
         Effect::ControlPlayer(player) => {
             for (name, player) in players(player) {
                 add(Kind::EffectPlayers, name, Effect::ControlPlayer(player));

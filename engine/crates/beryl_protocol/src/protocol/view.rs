@@ -345,6 +345,10 @@ pub struct CompanionView {
 #[serde(rename_all = "camelCase")]
 pub enum PlayerDesignation {
     ProtectionFromEverything,
+    /// The player is the monarch.
+    Monarch,
+    /// The player has the initiative.
+    Initiative,
 }
 
 impl PlayerDesignation {
@@ -353,6 +357,8 @@ impl PlayerDesignation {
     pub const fn title(self) -> &'static str {
         match self {
             Self::ProtectionFromEverything => "Protection from Everything",
+            Self::Monarch => "The Monarch",
+            Self::Initiative => "The Initiative",
         }
     }
 }

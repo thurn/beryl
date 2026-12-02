@@ -27,6 +27,7 @@ mod convoke;
 mod counter_replacements;
 mod dash;
 mod delayed;
+mod designations;
 mod devoid;
 mod discard;
 mod divided_damage;

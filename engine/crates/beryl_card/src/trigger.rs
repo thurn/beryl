@@ -187,6 +187,18 @@ pub enum TriggerEvent {
     /// "Whenever [subject] blocks": once for each creature declared as a blocker, even if
     /// it blocks several attackers (see CR 509.3a).
     Blocks,
+    /// "Whenever [whose] become the monarch", "whenever [whose] take the initiative": each
+    /// time a player takes the designation, even one who already held it (see CR 727.5).
+    /// No subject. The player is the one who takes it.
+    Takes(crate::PlayerDesignation),
+    /// "Whenever one or more [subject] deal combat damage to [whose]": once for the creatures
+    /// of one controller that dealt combat damage to one player at the same time, however
+    /// many (see [CR 510.2]): "all combat damage that's been assigned is dealt
+    /// simultaneously." The player is the controller of those creatures, and the amount how
+    /// many of them did.
+    ///
+    /// [CR 510.2]: https://yawgatog.com/resources/magic-rules/#R5102
+    CombatDamageBatch,
 }
 
 impl TriggerEvent {
@@ -197,7 +209,14 @@ impl TriggerEvent {
 
     /// Whether the effect may refer to the player named by this event as "that player".
     pub const fn names_a_player(self) -> bool {
-        self.is_cast() || matches!(self, Self::Discards | Self::DealsCombatDamageToPlayer(_))
+        self.is_cast()
+            || matches!(
+                self,
+                Self::Discards
+                    | Self::DealsCombatDamageToPlayer(_)
+                    | Self::Takes(_)
+                    | Self::CombatDamageBatch
+            )
     }
 
     /// Whether this cast trigger accepts a spell cast from `origin`.
@@ -221,6 +240,7 @@ impl PartialEq for TriggerEvent {
             TriggerEvent::FirstStep(a) => matches!(other, TriggerEvent::FirstStep(b) if a == b),
             TriggerEvent::ClassLevel(a) => matches!(other, TriggerEvent::ClassLevel(b) if a == b),
             TriggerEvent::Step(a) => matches!(other, TriggerEvent::Step(b) if a == b),
+            TriggerEvent::Takes(a) => matches!(other, TriggerEvent::Takes(b) if a == b),
             TriggerEvent::State(a) => {
                 matches!(other, TriggerEvent::State(b) if std::ptr::eq(*a, *b))
             }
@@ -240,6 +260,7 @@ impl PartialEq for TriggerEvent {
             | TriggerEvent::Mutates
             | TriggerEvent::DealsDamage
             | TriggerEvent::TurnedFaceUp
+            | TriggerEvent::CombatDamageBatch
             | TriggerEvent::Reflexive => {
                 std::mem::discriminant(self) == std::mem::discriminant(other)
             }
@@ -260,6 +281,7 @@ impl std::hash::Hash for TriggerEvent {
             TriggerEvent::ClassLevel(level) => level.hash(h),
             TriggerEvent::CastsFrom(zone) => zone.hash(h),
             TriggerEvent::Draws(draws) => draws.hash(h),
+            TriggerEvent::Takes(designation) => designation.hash(h),
             TriggerEvent::Chapter { first, last } => (first, last).hash(h),
             TriggerEvent::Enters
             | TriggerEvent::EntersUntapped
@@ -278,6 +300,7 @@ impl std::hash::Hash for TriggerEvent {
             | TriggerEvent::DealsDamage
             | TriggerEvent::TurnedFaceUp
             | TriggerEvent::Reflexive
+            | TriggerEvent::CombatDamageBatch
             | TriggerEvent::State(_) => {}
         }
     }
@@ -383,6 +406,17 @@ impl Trigger {
     /// "At the beginning of [whose] main phase."
     pub const fn main_phase(whose: Players) -> Trigger {
         Trigger::of(TriggerEvent::MainPhase, Subject::A(Filter::Any)).whose(whose)
+    }
+
+    /// "Whenever [whose] become the monarch", "whenever [whose] take the initiative".
+    pub const fn takes(designation: crate::PlayerDesignation, whose: Players) -> Trigger {
+        Trigger::of(TriggerEvent::Takes(designation), Subject::A(Filter::Any)).whose(whose)
+    }
+
+    /// "Whenever one or more [creatures] deal combat damage to [whose]", once for each
+    /// controller of such creatures.
+    pub const fn combat_damage_batch(creatures: Filter, whose: Players) -> Trigger {
+        Trigger::of(TriggerEvent::CombatDamageBatch, Subject::A(creatures)).whose(whose)
     }
 
     /// "Whenever [whose] attack."

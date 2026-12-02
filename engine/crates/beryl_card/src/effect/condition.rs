@@ -111,6 +111,12 @@ pub enum Condition {
     ///
     /// [CR 701.17c]: https://yawgatog.com/resources/magic-rules/#R70117c
     HasChosenName(Objects),
+    /// "If you're the monarch", "if you have the initiative": there is such a player, and
+    /// every one holds the designation ([CR 726.3]): "Only one player can be the monarch at
+    /// a time." With no holder in the game, it is false.
+    ///
+    /// [CR 726.3]: https://yawgatog.com/resources/magic-rules/#R7263
+    Holds(Players, crate::PlayerDesignation),
     Not(&'static Condition),
     /// Every one of them: "if ... and ...".
     All(&'static [Condition]),
@@ -130,6 +136,7 @@ impl Condition {
             Condition::MeldPair(partner) => partner.needs_a_resolution(),
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
+            | Condition::Holds(players, _)
             | Condition::AttackedThisTurn(players)
             | Condition::LostLifeThisTurn(players) => players.needs_a_resolution(),
             Condition::Compare(left, _, right) => {
@@ -166,6 +173,7 @@ impl Condition {
             }
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
+            | Condition::Holds(players, _)
             | Condition::AttackedThisTurn(players)
             | Condition::LostLifeThisTurn(players) => players.names_paid(),
             Condition::Compare(left, _, right) => left.names_paid() || right.names_paid(),
@@ -212,6 +220,7 @@ impl Condition {
                 | Condition::MeldPair(_)
                 | Condition::DrewInDrawStep(_)
                 | Condition::TurnOf(_)
+                | Condition::Holds(..)
                 | Condition::AttackedThisTurn(_)
                 | Condition::LostLifeThisTurn(_) => false,
             }

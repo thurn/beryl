@@ -31,6 +31,8 @@ pub(in crate::stack) fn begins(
         | TriggerEvent::Blocks
         | TriggerEvent::PlayerAttacks
         | TriggerEvent::DealsCombatDamageToPlayer(_)
+        | TriggerEvent::Takes(_)
+        | TriggerEvent::CombatDamageBatch
         | TriggerEvent::CreatesTokens
         | TriggerEvent::Casts
         | TriggerEvent::CastsFrom(_)

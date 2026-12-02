@@ -41,13 +41,21 @@ pub enum Shape {
     ///
     /// [CR 713.1b]: https://yawgatog.com/resources/magic-rules/#R7131b
     Melded,
+    /// The rules of a designation a player can have, as one face of triggered abilities
+    /// ([`crate::PlayerDesignation`]). It is never a card in a deck or in any zone: its
+    /// abilities have no source and are controlled by the designation's holder (see
+    /// [CR 726.2]): "These triggered abilities have no source and are controlled by the
+    /// player who was the monarch at the time the abilities triggered."
+    ///
+    /// [CR 726.2]: https://yawgatog.com/resources/magic-rules/#R7262
+    Designation(crate::PlayerDesignation),
 }
 
 impl Shape {
     /// The number of printed faces or sets of alternative characteristics in the definition.
     pub const fn face_count(self) -> usize {
         match self {
-            Self::Single | Self::Meld { .. } | Self::Melded => 1,
+            Self::Single | Self::Meld { .. } | Self::Melded | Self::Designation(_) => 1,
             Self::Transforming
             | Self::Modal
             | Self::Split { .. }
@@ -96,7 +104,8 @@ impl Shape {
             | Self::Adventure
             | Self::Prepared
             | Self::Flip
-            | Self::Melded => None,
+            | Self::Melded
+            | Self::Designation(_) => None,
         }
     }
 }

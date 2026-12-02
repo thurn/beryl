@@ -76,6 +76,13 @@ pub(super) fn player_state<L: Layout>(
         designations: beryl_engine::protected_from_everything(obs.shown(), t, p)
             .then_some(PlayerDesignation::ProtectionFromEverything)
             .into_iter()
+            .chain(
+                beryl_card::PlayerDesignation::ALL
+                    .into_iter()
+                    .filter_map(|designation| {
+                        (obs.shown().holder(designation) == Some(p)).then_some(viewed(designation))
+                    }),
+            )
             .collect(),
     }
 }
@@ -87,5 +94,13 @@ fn own_pile<L: Layout>(obs: Observation<'_, L>, pile: &[L::Slot]) -> Vec<ObjectI
         Vec::new()
     } else {
         slots(pile.iter().copied())
+    }
+}
+
+/// The designation a player holds, as the view names it.
+pub(crate) fn viewed(designation: beryl_card::PlayerDesignation) -> PlayerDesignation {
+    match designation {
+        beryl_card::PlayerDesignation::Monarch => PlayerDesignation::Monarch,
+        beryl_card::PlayerDesignation::Initiative => PlayerDesignation::Initiative,
     }
 }

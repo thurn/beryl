@@ -3,7 +3,7 @@
 //!
 //! Implements: CR 107.3m, CR 603.2, CR 603.3, CR 603.4, CR 603.6a, CR 603.8, CR 603.10
 
-use beryl_card::CombatDamageRecipient;
+use beryl_card::{CombatDamageRecipient, PlayerDesignation};
 use beryl_kernel::Number as _;
 
 use crate::PlayerSet;
@@ -15,6 +15,7 @@ use crate::card::{
 use crate::continuous::layers;
 use crate::filter::is_for;
 use crate::fixed::Full;
+use crate::game::designations;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
 use crate::query::Copiable;
@@ -32,11 +33,13 @@ mod other_zones;
 mod state;
 mod step;
 mod subject;
+mod times;
 mod waiting;
 
 pub(crate) use state::match_states;
 pub(super) use step::begins;
 use subject::MatchSubject;
+use times::times;
 pub(crate) use waiting::{next_to_stack, put_on_stack, same_trigger_again, waiting_or_on_stack};
 
 /// The triggered ability a waiting trigger or stack entry names: one of its face's own, or one
@@ -194,18 +197,16 @@ pub(crate) fn match_event<L: Layout>(
         for player in s.players().in_seat_order() {
             for index in 0..s.player(player).emblems().len() {
                 let card = s.player(player).emblems()[index];
-                if !Copiable::<L>::of_card(card).may_listen(t).intersects(mask) {
-                    continue;
-                }
-                for l in t.listeners(card, FaceIx::FRONT, k) {
-                    let of = AbilityRef {
-                        source: None,
-                        card,
-                        face: FaceIx::FRONT,
-                        ability: TriggeredAbility::own(l.ability),
-                        controller: player.into(),
-                    };
-                    fire(s, t, l.trigger, of, e)?;
+                fire_sourceless(s, t, k, e, player, card)?;
+            }
+        }
+        // The abilities of each designation a player holds, which its holder controls (see
+        // CR 726.2): "These triggered abilities have no source and are controlled by the player
+        // who was the monarch at the time the abilities triggered."
+        if t.can(Capability::PlayerMarks) {
+            for designation in PlayerDesignation::ALL {
+                if let Some((holder, card)) = designations::held(s, t, designation) {
+                    fire_sourceless(s, t, k, e, holder, card)?;
                 }
             }
         }
@@ -218,6 +219,32 @@ pub(crate) fn match_event<L: Layout>(
         } else {
             delayed::match_delayed(s, t, e)?;
         }
+    }
+    Ok(())
+}
+
+/// Fires the triggered abilities of the card `card` that no object has, an emblem's or a
+/// designation's, on `e`, an event of kind `k`, with `controller` as their controller.
+fn fire_sourceless<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    k: EventKind,
+    e: &Event<L>,
+    controller: Seat,
+    card: L::Card,
+) -> Result<(), Full> {
+    if !Copiable::<L>::of_card(card).may_listen(t).hears(k) {
+        return Ok(());
+    }
+    for l in t.listeners(card, FaceIx::FRONT, k) {
+        let of = AbilityRef {
+            source: None,
+            card,
+            face: FaceIx::FRONT,
+            ability: TriggeredAbility::own(l.ability),
+            controller: controller.into(),
+        };
+        fire(s, t, l.trigger, of, e)?;
     }
     Ok(())
 }
@@ -263,58 +290,6 @@ fn fire_through<L: Layout>(
         }
     }
     Ok(())
-}
-
-/// How many times a trigger that fires on `e` triggers: for a draw event, as many as the cards it
-/// matches ([`draw::times`]) ([CR 603.2c]): "An ability triggers only once each time its trigger
-/// event occurs. However, it can trigger repeatedly if one event contains multiple occurrences."
-///
-/// [CR 603.2c]: https://yawgatog.com/resources/magic-rules/#R6032c
-fn times<L: Layout>(s: &State<L>, trigger: &Trigger, e: &Event<L>) -> u8 {
-    match *e {
-        Event::Draw { player, cards } => draw::times(s, trigger, player, cards),
-        Event::ZoneChange { .. }
-        | Event::Damage { .. }
-        | Event::DrawCard { .. }
-        | Event::Scry { .. }
-        | Event::Surveil { .. }
-        | Event::TopOrBottom { .. }
-        | Event::ValueChosen { .. }
-        | Event::PermanentAffected { .. }
-        | Event::Attached { .. }
-        | Event::LibraryShuffled { .. }
-        | Event::LibraryCardPlacedOnTop { .. }
-        | Event::Reveal { .. }
-        | Event::LookedAt(_)
-        | Event::LifeGain { .. }
-        | Event::LifeLoss { .. }
-        | Event::CountersAdded { .. }
-        | Event::CountersRemoved { .. }
-        | Event::PlayerCounters { .. }
-        | Event::Tap { .. }
-        | Event::Untap { .. }
-        | Event::Mana { .. }
-        | Event::ResolutionPayment { .. }
-        | Event::AbilityFinished
-        | Event::GameRestarted
-        | Event::StackArrival { .. }
-        | Event::StackDeparture { .. }
-        | Event::TokensCreated { .. }
-        | Event::Cast { .. }
-        | Event::Ability { .. }
-        | Event::Attack { .. }
-        | Event::Block { .. }
-        | Event::StepBegins { .. }
-        | Event::TurnPlanChanged(_)
-        | Event::GainControl { .. }
-        | Event::CoinFlip { .. }
-        | Event::Lose { .. }
-        | Event::Targeted { .. }
-        | Event::Win { .. }
-        | Event::Mutated { .. }
-        | Event::TurnedFaceUp { .. }
-        | Event::ClassLevel { .. } => 1,
-    }
 }
 
 /// Whether a trigger of a source controlled by `you` fires on `e`, an event of the kind it
@@ -417,6 +392,29 @@ fn fires<L: Layout>(
             if subject.matches(source, words) =>
         {
             Some(info(Some(source), you, amount))
+        }
+        (
+            TriggerEvent::Takes(wanted),
+            &Event::DesignationTaken {
+                player,
+                designation,
+            },
+        ) if wanted == designation && whose(player) => Some(info(None, player, L::Count::ZERO)),
+        (
+            TriggerEvent::CombatDamageBatch,
+            &Event::CombatDamageBatch {
+                controller,
+                player,
+                sources,
+            },
+        ) if whose(player) => {
+            let dealing = subject.count(sources, &words());
+            if dealing > 0 {
+                let count = L::Count::try_from_i64(dealing.into()).ok_or(Full)?;
+                Some(info(None, controller, count))
+            } else {
+                None
+            }
         }
         (TriggerEvent::TurnedFaceUp, &Event::TurnedFaceUp { object })
             if subject.matches(object, words) =>

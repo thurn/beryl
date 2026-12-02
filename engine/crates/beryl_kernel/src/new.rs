@@ -306,6 +306,7 @@ impl<L: Layout> State<L> {
             memos: Memos::empty(),
             counters: CounterTable::empty(),
             player_counters: PlayerCounters::default(),
+            player_marks: crate::player_marks::PlayerMarks::default(),
             elsewhere: Default::default(),
             grants: Grants::default(),
             sideboard_taken: crate::sideboard::Taken::default(),

@@ -119,7 +119,7 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         TriggerEvent::PlayerAttacks => (EventKind::Attack, About::Filtered, true),
         TriggerEvent::DealsDamage => (EventKind::Damage, About::This, false),
         TriggerEvent::TurnedFaceUp => (EventKind::TurnedFaceUp, About::Either, false),
-        TriggerEvent::DealsCombatDamageToPlayer(_) => (EventKind::Damage, About::This, true),
+        TriggerEvent::DealsCombatDamageToPlayer(_) => (EventKind::Damage, About::Either, true),
         TriggerEvent::Step(_) | TriggerEvent::FirstStep(_) | TriggerEvent::MainPhase => {
             (EventKind::Step, About::Nothing, true)
         }
@@ -139,6 +139,8 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         }
         TriggerEvent::Chapter { .. } => return Err(Unmatched::Zone),
         TriggerEvent::Mutates => (EventKind::Mutated, About::This, true),
+        TriggerEvent::Takes(_) => (EventKind::DesignationTaken, About::Nothing, true),
+        TriggerEvent::CombatDamageBatch => (EventKind::CombatDamageBatch, About::Filtered, true),
         // A reflexive ability waits for no event: the instruction that names it makes it
         // trigger (see CR 603.12), so no object listens for it.
         TriggerEvent::Reflexive if trigger.delayed => return Ok(None),
@@ -219,6 +221,8 @@ fn delayed(trigger: &Trigger, kind: EventKind) -> Result<Option<EventKind>, Unma
         | EventKind::Draw
         | EventKind::Targeted
         | EventKind::TurnedFaceUp
+        | EventKind::DesignationTaken
+        | EventKind::CombatDamageBatch
             if !matches!(trigger.subject, Subject::This | Subject::AttachedTo) =>
         {
             Ok(None)
@@ -233,6 +237,8 @@ fn delayed(trigger: &Trigger, kind: EventKind) -> Result<Option<EventKind>, Unma
         | EventKind::Draw
         | EventKind::Targeted
         | EventKind::TurnedFaceUp
+        | EventKind::DesignationTaken
+        | EventKind::CombatDamageBatch
         | EventKind::Step
         | EventKind::Leaves
         | EventKind::Dies
@@ -373,7 +379,9 @@ pub fn granted_kind(ability: &Ability) -> Option<EventKind> {
                 | EventKind::State
                 | EventKind::Mutated
                 | EventKind::Chapter
-                | EventKind::ClassLevel,
+                | EventKind::ClassLevel
+                | EventKind::DesignationTaken
+                | EventKind::CombatDamageBatch,
             )
             | None,
         )

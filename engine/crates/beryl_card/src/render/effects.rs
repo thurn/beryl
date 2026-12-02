@@ -363,6 +363,18 @@ impl Ctx {
             Effect::LoseGame(player) => {
                 vec![self.stated(player, ("lose", "loses"), |_| "the game".to_owned())]
             }
+            Effect::TakeDesignation {
+                player,
+                designation,
+            } => {
+                let (verb, words) = super::references::taking(designation);
+                vec![self.stated(player, verb, |_| words.to_owned())]
+            }
+            Effect::VentureIntoUndercity { player } => {
+                vec![self.stated(player, ("venture", "ventures"), |_| {
+                    "into Undercity".to_owned()
+                })]
+            }
             Effect::AdditionalStep(step) => super::phases::additional_step(step),
             Effect::AdditionalPhases { after, phases } => {
                 super::phases::additional_phases(after, phases)

@@ -268,6 +268,7 @@ impl<L: Layout> State<L> {
         self.trackers.check(self, t)?;
         self.counters.check(self, t)?;
         self.player_counters.check(t)?;
+        self.player_marks.check(t)?;
         check(
             self.keyed == self.store_keys(),
             "the keyed slots disagree with the stores",

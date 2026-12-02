@@ -317,6 +317,8 @@ impl Scope<'_> {
             | Effect::UntapUpTo { .. }
             | Effect::GetEmblem { .. }
             | Effect::WinGame(_)
+            | Effect::TakeDesignation { .. }
+            | Effect::VentureIntoUndercity { .. }
             | Effect::LoseGame(_)
             | Effect::ControlPlayer(_)
             | Effect::RestartGame { .. }

@@ -350,6 +350,21 @@ pub enum Event<L: Layout = Small> {
         object: ObjectRef<L>,
         level: u8,
     },
+    /// `player` became the monarch or took the initiative, even if they already held it (see
+    /// CR 727.5): [`crate::State::take_designation`].
+    DesignationTaken {
+        player: Seat,
+        designation: beryl_card::PlayerDesignation,
+    },
+    /// The creatures `sources`, which `controller` controls, dealt combat damage to `player` at
+    /// the same time (see CR 510.2): one event for each controller and player, after the
+    /// [`Event::Damage`] events of those creatures. Only trigger matching reads it: the rules
+    /// raise it in a game whose cards listen to it and keep it from the sink.
+    CombatDamageBatch {
+        controller: Seat,
+        player: Seat,
+        sources: Bitboard<L::Slot>,
+    },
     /// The previous game ended by restarting. Views start over with the next game.
     GameRestarted,
     /// A searched card was put on top after the shuffle. Its slot is the new library handle.

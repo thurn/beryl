@@ -114,6 +114,11 @@ pub enum GameEvent {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         amass: bool,
     },
+    /// The player became the monarch or took the initiative, even if they already held it.
+    DesignationTaken {
+        player: Side,
+        designation: super::PlayerDesignation,
+    },
     /// The new count of this kind of counter on the player.
     PlayerCounters {
         player: Side,

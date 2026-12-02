@@ -338,6 +338,12 @@ impl Capability {
         if defs.iter().any(|def| def.shape == Shape::Prepared) {
             capabilities |= Self::Preparation.bit();
         }
+        if defs
+            .iter()
+            .any(|def| matches!(def.shape, Shape::Designation(_)))
+        {
+            capabilities |= Self::PlayerMarks.bit();
+        }
         capabilities
     }
 

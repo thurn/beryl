@@ -376,6 +376,9 @@ impl<L: Layout> Board<'_, L> {
         if !t.can(crate::table::Capability::PlayerCounters) {
             self.0.player_counters = crate::player_counters::PlayerCounters::default();
         }
+        if !t.can(crate::table::Capability::PlayerMarks) {
+            self.0.player_marks = crate::player_marks::PlayerMarks::default();
+        }
         self.0.flags.derived_dirty = true;
     }
 

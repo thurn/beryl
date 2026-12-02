@@ -581,6 +581,8 @@ pub(crate) fn may_instruction<L: Layout>(
         | Effect::Reflexive { .. }
         | Effect::GetEmblem { .. }
         | Effect::WinGame(_)
+        | Effect::TakeDesignation { .. }
+        | Effect::VentureIntoUndercity { .. }
         | Effect::LoseGame(_)
         | Effect::ControlPlayer(_)
         | Effect::RestartGame { .. }

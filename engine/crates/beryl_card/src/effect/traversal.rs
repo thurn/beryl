@@ -125,6 +125,8 @@ impl Effect {
             | Effect::Reflexive { .. }
             | Effect::GetEmblem { .. }
             | Effect::WinGame(_)
+            | Effect::TakeDesignation { .. }
+            | Effect::VentureIntoUndercity { .. }
             | Effect::LoseGame(_)
             | Effect::ControlPlayer(_)
             | Effect::RestartGame { .. }
@@ -257,6 +259,8 @@ impl Effect {
             | Effect::Reflexive { .. }
             | Effect::GetEmblem { .. }
             | Effect::WinGame(_)
+            | Effect::TakeDesignation { .. }
+            | Effect::VentureIntoUndercity { .. }
             | Effect::LoseGame(_)
             | Effect::ControlPlayer(_)
             | Effect::RestartGame { .. }
@@ -420,6 +424,8 @@ impl Effect {
             | Effect::Reflexive { .. }
             | Effect::GetEmblem { .. }
             | Effect::WinGame(_)
+            | Effect::TakeDesignation { .. }
+            | Effect::VentureIntoUndercity { .. }
             | Effect::LoseGame(_)
             | Effect::ControlPlayer(_)
             | Effect::RestartGame { .. }

@@ -55,6 +55,10 @@ impl Ctx {
                 self.player(players)
             ),
             Condition::TurnOf(players) => format!("it's {} turn", self.possessive(players)),
+            Condition::Holds(players, designation) => {
+                let you = players == Players::You;
+                holding(&self.player(players), designation, you, true)
+            }
             Condition::AttackedThisTurn(players) => {
                 format!("{} attacked this turn", self.player(players))
             }
@@ -191,6 +195,10 @@ impl Ctx {
                 self.player(players)
             ),
             Condition::TurnOf(players) => format!("it isn't {} turn", self.possessive(players)),
+            Condition::Holds(players, designation) => {
+                let you = players == Players::You;
+                holding(&self.player(players), designation, you, false)
+            }
             Condition::AttackedThisTurn(players) => {
                 format!("{} didn't attack this turn", self.player(players))
             }
@@ -537,5 +545,24 @@ impl Ctx {
             None => format!("for whom {said}"),
         };
         (format!("{one} {who}"), format!("{many} {who}"))
+    }
+}
+
+/// "You're the monarch", "you aren't the monarch", "an opponent has the initiative": `who`
+/// holding a designation or not, said of "you" when `you`.
+fn holding(who: &str, designation: crate::PlayerDesignation, you: bool, holds: bool) -> String {
+    match (designation, you, holds) {
+        (crate::PlayerDesignation::Monarch, true, true) => "you're the monarch".to_owned(),
+        (crate::PlayerDesignation::Monarch, true, false) => "you aren't the monarch".to_owned(),
+        (crate::PlayerDesignation::Monarch, false, true) => format!("{who} is the monarch"),
+        (crate::PlayerDesignation::Monarch, false, false) => format!("{who} isn't the monarch"),
+        (crate::PlayerDesignation::Initiative, true, true) => "you have the initiative".to_owned(),
+        (crate::PlayerDesignation::Initiative, true, false) => {
+            "you don't have the initiative".to_owned()
+        }
+        (crate::PlayerDesignation::Initiative, false, true) => format!("{who} has the initiative"),
+        (crate::PlayerDesignation::Initiative, false, false) => {
+            format!("{who} doesn't have the initiative")
+        }
     }
 }

@@ -467,7 +467,9 @@ impl Ctx {
             | TriggerEvent::FirstStep(_)
             | TriggerEvent::MainPhase
             | TriggerEvent::Reflexive
+            | TriggerEvent::Takes(_)
             | TriggerEvent::State(_) => "it",
+            TriggerEvent::CombatDamageBatch => "those creatures",
         }
         .to_owned()
     }
@@ -788,5 +790,16 @@ impl Ctx {
                     .conjunction()
                     .map_or_else(|| yours(&t.filter), |parts| parts.iter().any(yours))
         })
+    }
+}
+
+/// The verb and the words of taking a designation: "become the monarch", "take the
+/// initiative".
+pub(super) fn taking(
+    designation: crate::PlayerDesignation,
+) -> ((&'static str, &'static str), &'static str) {
+    match designation {
+        crate::PlayerDesignation::Monarch => (("become", "becomes"), "the monarch"),
+        crate::PlayerDesignation::Initiative => (("take", "takes"), "the initiative"),
     }
 }

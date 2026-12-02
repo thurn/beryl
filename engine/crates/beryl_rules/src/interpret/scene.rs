@@ -637,6 +637,10 @@ impl<L: Layout> Scene<'_, L> {
             }
             // See CR 102.1: whether the active player is one of `players`.
             Condition::TurnOf(players) => self.players(players).contains(self.s.turn().active()),
+            // See CR 726.3: whether each of the players holds the designation.
+            Condition::Holds(players, designation) => {
+                crate::game::designations::hold(self.s, self.players(players), designation)
+            }
             // See CR 508.4: whether each of the players declared at least one creature as an
             // attacker this turn, counted in a game with a card that asks
             // (`beryl_kernel`'s `Capability::AttackersDeclared`).

@@ -155,6 +155,8 @@ impl Effect {
             | Effect::ChooseValue { player, .. }
             | Effect::FlipCoin(player)
             | Effect::WinGame(player)
+            | Effect::TakeDesignation { player, .. }
+            | Effect::VentureIntoUndercity { player }
             | Effect::LoseGame(player)
             | Effect::ControlPlayer(player)
             | Effect::ExtraTurn(player, _) => Operands::of_players(player),

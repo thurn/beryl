@@ -302,6 +302,22 @@ impl<L: Layout> Relayout for Event<L> {
                 object: object.relayout(),
                 level,
             },
+            &Event::DesignationTaken {
+                player,
+                designation,
+            } => Event::DesignationTaken {
+                player,
+                designation,
+            },
+            &Event::CombatDamageBatch {
+                controller,
+                player,
+                sources,
+            } => Event::CombatDamageBatch {
+                controller,
+                player,
+                sources: bits(sources),
+            },
             &Event::TurnedFaceUp { object } => Event::TurnedFaceUp {
                 object: object.relayout(),
             },

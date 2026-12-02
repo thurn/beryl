@@ -63,6 +63,7 @@ pub fn watched(condition: &Condition) -> bool {
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
         | Condition::TurnOf(_)
+        | Condition::Holds(..)
         | Condition::AttackedThisTurn(_)
         | Condition::LostLifeThisTurn(_)
         | Condition::MeldPair(_)
@@ -92,6 +93,7 @@ fn condition_reads_filter(condition: &Condition, mentions: fn(Filter) -> bool) -
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
         | Condition::TurnOf(_)
+        | Condition::Holds(..)
         | Condition::AttackedThisTurn(_)
         | Condition::LostLifeThisTurn(_)
         | Condition::MeldPair(_)
@@ -121,6 +123,7 @@ fn compares(condition: &Condition, read: &dyn Fn(&Counted) -> bool) -> bool {
         | Condition::WonFlip
         | Condition::DrewInDrawStep(_)
         | Condition::TurnOf(_)
+        | Condition::Holds(..)
         | Condition::AttackedThisTurn(_)
         | Condition::LostLifeThisTurn(_) => false,
     }
@@ -494,6 +497,7 @@ fn reads(condition: &Condition) -> bool {
         | Condition::Cast(_)
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
+        | Condition::Holds(..)
         | Condition::AttackedThisTurn(_)
         | Condition::LostLifeThisTurn(_)
         | Condition::MeldPair(_)
@@ -528,6 +532,7 @@ pub fn reads_results(condition: &Condition) -> bool {
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
         | Condition::TurnOf(_)
+        | Condition::Holds(..)
         | Condition::AttackedThisTurn(_)
         | Condition::LostLifeThisTurn(_)
         | Condition::MeldPair(_)
@@ -725,6 +730,7 @@ pub fn holds<L: Layout>(
         | Condition::Cast(_)
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
+        | Condition::Holds(..)
         | Condition::AttackedThisTurn(_)
         | Condition::LostLifeThisTurn(_)
         | Condition::MeldPair(_)
