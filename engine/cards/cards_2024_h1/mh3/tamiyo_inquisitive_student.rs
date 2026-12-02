@@ -135,12 +135,20 @@ pub mod scenarios {
                 .transformed()
                 .counters(CounterKind::Loyalty, 2)],
         )
+        .battlefield(P0, &[Prop::Vanilla])
         .battlefield(P1, &[Prop::Vanilla])
         .library(P0, &[Card::Island, Card::Island])
         .library(P1, &[Card::Island, Card::Island, Card::Island])
         .actions(&[
             ME.activates(SCHOLAR, 0), // +2
             ME.has_loyalty(SCHOLAR, 4),
+            // Only creatures that attack her controller shrink: the controller's own do not.
+            advance_to(1, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.attacks_with(Prop::Vanilla),
+            THEM.answers(DecisionKind::Blocker, Pick::Done),
+            advance_to(1, TurnStep::CombatDamage),
+            THEM.life(18),
             advance_to(2, TurnStep::BeginningOfCombat),
             THEM.passes(),
             THEM.attacks_with(Prop::Vanilla),
@@ -148,11 +156,18 @@ pub mod scenarios {
             // The trigger waits for priority, then -1/-0 leaves 1 of its 2 damage.
             advance_to(2, TurnStep::CombatDamage),
             ME.has_loyalty(SCHOLAR, 3),
+            // The -1/-0 lasts until end of turn only.
+            advance_to(3, TurnStep::PrecombatMain),
+            THEM.pt(Prop::Vanilla, 2, 1),
             // Her controller's next turn has begun, so a later attack is at full strength.
+            advance_to(3, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.answers(DecisionKind::Attacker, Pick::Done),
             advance_to(4, TurnStep::BeginningOfCombat),
             THEM.passes(),
             THEM.attacks_with(Prop::Vanilla),
             THEM.answers(DecisionKind::AttackTarget, Pick::DefendingPlayer),
+            ME.answers(DecisionKind::Blocker, Pick::Done),
             advance_to(4, TurnStep::CombatDamage),
             ME.life(18),
         ]),
