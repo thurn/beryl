@@ -3462,8 +3462,7 @@ output (last 40 lines; whole output on jarvis at ...)
   names the step. Incident and justiciar tickets are exempt, and so are
   regression tickets, which the limit of three already bounds. While the limit
   is reached, upkeep files one P0 ticket labeled `incident` and `needs:person`
-  that counts the hour's tickets by who filed them
-  (`upkeep::filing_limit`).
+  that counts the hour's tickets by who filed them (`upkeep::filing_limit`).
 - A worker who finds that a grouped check belongs to another ticket moves it
   with `ignite ticket regression move <check> <ticket>`
   (`POST /regressions/move`). The target must be open. It gets the `regression`

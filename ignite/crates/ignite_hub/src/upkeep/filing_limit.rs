@@ -143,7 +143,11 @@ mod tests {
         assert!(incident.id.as_str().starts_with('I'), "{}", incident.id);
         assert_eq!(incident.status, Status::Open);
         assert_eq!(incident.priority, 0);
-        assert!(incident.body.contains("- ignite-upkeep: 20"), "{}", incident.body);
+        assert!(
+            incident.body.contains("- ignite-upkeep: 20"),
+            "{}",
+            incident.body
+        );
 
         let again = file(&mut conn, at(3.0)).unwrap();
         assert_eq!(
