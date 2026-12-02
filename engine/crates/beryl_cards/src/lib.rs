@@ -19,6 +19,8 @@ pub mod generate;
 pub mod library;
 #[cfg(feature = "scenarios")]
 pub mod mutation;
+#[cfg(feature = "scenarios")]
+pub mod scenario_names;
 
 pub use beryl_card_shared::{designations, props, tokens};
 

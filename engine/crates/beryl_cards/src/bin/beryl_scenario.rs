@@ -17,8 +17,9 @@
 //! `beryl_scenario run --card NAME`: plays one card's scenarios in the strict runner
 //! ([`beryl_scenario::run`]), for `just card check`: the hand-written ones of its file, those of
 //! the rules library's entries it is listed under, and the ones generated for it. It
-//! prints a line per scenario and a count of each kind, and exits 1 when any fails or a
-//! generated run could not be played, and 2 when no card has that name.
+//! prints a line per scenario and a count of each kind, and exits 1 when any fails, a
+//! generated run could not be played or a scenario names a card it may not
+//! ([`beryl_cards::scenario_names`]), and 2 when no card has that name.
 //!
 //! `beryl_scenario inventory` lists the runtime card definitions and their face names,
 //! including definitions generated from the store.
@@ -157,6 +158,17 @@ fn run_card(name: &str) -> ExitCode {
     for why in unplayable {
         println!("fail generated: a run could not be played: {why}");
     }
+    let naming = beryl_cards::scenario_names::problems(
+        def.name,
+        written
+            .iter()
+            .copied()
+            .chain(derived.iter().flat_map(|d| &d.scenarios)),
+    );
+    for problem in &naming {
+        println!("fail names: {problem}");
+    }
+    let failed = failed + naming.len();
     let cut = match derived.as_ref().map_or(0, |generated| generated.cut) {
         0 => String::new(),
         cut => format!(" ({cut} generated answers cut at the per-opening limit)"),

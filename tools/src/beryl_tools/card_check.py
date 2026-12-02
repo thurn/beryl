@@ -8,6 +8,8 @@ stops the rest:
 2. `tests`: that crate's tests in the card's own module, if its file has any.
 3. `beryl`: the card's scenarios in Beryl's strict runner, `beryl_scenario run --card`: the
    hand-written ones of its file and the rules library's, and the ones generated for it (K3).
+   It also fails a scenario that names another handwritten card without declaring it in
+   `Scenario::interaction` (`beryl_cards::scenario_names`).
 4. `generated`: mutation coverage from generated scenarios alone. A file with no
    scenarios of its own must have generated scenarios that kill every mutant.
 5. `oracles`: the same scenarios in XMage and Forge, `by oracle <name> --no-sim`, which holds

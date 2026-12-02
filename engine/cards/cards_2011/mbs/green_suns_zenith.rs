@@ -93,15 +93,14 @@ pub mod scenarios {
         // The spell does not resolve, so none of its effects happen: it goes to the
         // graveyard rather than into the library and nothing is found.
         Scenario::new("a countered Green Sun's Zenith goes to the graveyard")
-            .interaction(&[Card::Counterspell])
             .battlefield(P0, &[Card::Forest])
             .battlefield(P1, &[Card::Island, Card::Island])
             .hand(P0, &[ZENITH])
-            .hand(P1, &[Card::Counterspell])
+            .hand(P1, &[Prop::Instant])
             .library(P0, &[Prop::GreenCreature, Card::Forest])
             .actions(&[
                 ME.casts(ZENITH),
-                THEM.casts(Card::Counterspell),
+                THEM.casts(Prop::Instant),
                 ME.has(Zone::Graveyard, ZENITH, 1),
                 ME.has(Zone::Library, ZENITH, 0),
                 ME.controls(Prop::GreenCreature, 0),

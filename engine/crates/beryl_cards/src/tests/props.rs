@@ -1,30 +1,9 @@
-//! A scenario needs an interaction declaration to name another handwritten card, its faces or
-//! its tokens, except for basic lands and designated props ([`crate::props`]). Every declared
-//! interaction must appear in the scenario, including interactions with cards from the store.
+//! Every card's scenarios keep the rule of [`crate::scenario_names`], and every prop card keeps
+//! its contract.
 
-use std::collections::BTreeSet;
+use beryl_engine::card::CardDef;
 
-use beryl_engine::card::{CardDef, Supertypes};
-use beryl_scenario::Scenario;
-use serde_json::Value;
-
-use crate::{CARDS, props};
-
-/// `def`'s name, its faces' names and those of the tokens it makes.
-fn names_of(def: &'static CardDef, into: &mut BTreeSet<&'static str>) {
-    into.insert(def.name);
-    into.extend(
-        def.faces
-            .iter()
-            .map(|face| face.name)
-            .filter(|n| !n.is_empty()),
-    );
-    for &token in def.tokens {
-        if !into.contains(token.name) {
-            names_of(token, into);
-        }
-    }
-}
+use crate::{CARDS, props, scenario_names};
 
 fn card(name: &str) -> &'static CardDef {
     CARDS
@@ -32,101 +11,16 @@ fn card(name: &str) -> &'static CardDef {
         .unwrap_or_else(|| panic!("{name} is not a card"))
 }
 
-/// The names of handwritten cards, their faces and their tokens.
-fn handwritten_names() -> BTreeSet<&'static str> {
-    let mut all = BTreeSet::new();
-    for &def in CARDS.cards() {
-        names_of(def, &mut all);
-    }
-    all
-}
-
-/// The strings in a scenario's setup, actions and assertions.
-fn scenario_strings(scenario: &Scenario) -> BTreeSet<String> {
-    fn walk(value: &Value, into: &mut BTreeSet<String>) {
-        match value {
-            Value::String(s) => {
-                into.insert(s.clone());
-            }
-            Value::Array(items) => items.iter().for_each(|v| walk(v, into)),
-            Value::Object(fields) => {
-                for (field, value) in fields {
-                    // An enum tag such as a counter kind can share a spelling
-                    // with a card name without naming that card.
-                    if field != "kind" || !value.is_string() {
-                        walk(value, into);
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-    let json = serde_json::to_value(beryl_scenario::Json(scenario)).expect("a scenario serializes");
-    let mut into = BTreeSet::new();
-    walk(&json["setup"], &mut into);
-    walk(&json["actions"], &mut into);
-    into
-}
-
-/// What every scenario may name: basic lands and the props, with their faces and tokens.
-fn shared() -> BTreeSet<&'static str> {
-    let mut allowed = BTreeSet::new();
-    for &def in CARDS.cards() {
-        if def.front().supertypes.contains(Supertypes::BASIC) {
-            names_of(def, &mut allowed);
-        }
-    }
-    for prop in props::ALL {
-        names_of(card(prop.card), &mut allowed);
-    }
-    allowed
-}
-
 #[test]
 fn scenarios_name_only_their_card_its_tokens_basic_lands_and_props() {
-    let handwritten = handwritten_names();
-    let shared = shared();
-    let mut failures = Vec::new();
     let generated = crate::derive::all().iter().copied();
-    for (name, scenarios) in crate::scenarios()
+    let failures: Vec<String> = crate::scenarios()
         .iter()
         .copied()
         .chain(crate::library::by_card())
         .chain(generated)
-    {
-        let mut own = shared.clone();
-        names_of(card(name), &mut own);
-        for scenario in scenarios {
-            let mut allowed = own.clone();
-            for &other in scenario.interaction {
-                names_of(card(other), &mut allowed);
-            }
-            let strings = scenario_strings(scenario);
-            let strays: Vec<_> = strings
-                .iter()
-                .filter(|n| handwritten.contains(n.as_str()) && !allowed.contains(n.as_str()))
-                .collect();
-            if !strays.is_empty() {
-                failures.push(format!("{name}: \"{}\" names {strays:?}", scenario.name));
-            }
-            for &other in scenario.interaction {
-                if !strings.contains(other) {
-                    failures.push(format!(
-                        "{name}: \"{}\" is marked as an interaction with {other}, which it \
-                         never names",
-                        scenario.name
-                    ));
-                }
-                if own.contains(other) {
-                    failures.push(format!(
-                        "{name}: \"{}\" marks {other} as an interaction, which it may name \
-                         without",
-                        scenario.name
-                    ));
-                }
-            }
-        }
-    }
+        .flat_map(|(name, scenarios)| scenario_names::problems(name, scenarios))
+        .collect();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 

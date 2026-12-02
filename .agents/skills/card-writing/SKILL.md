@@ -135,6 +135,16 @@ Describe the role in the scenario and use assertions for stats that matter.
 If the scenario needs a behavior beyond the contract, use a named card and
 `Scenario::interaction`.
 
+A scenario may name only its own card, that card's faces and tokens, basic
+lands and props. Naming any other handwritten card without listing it in
+`interaction` fails card check's `beryl` step and the
+`scenarios_name_only_their_card_its_tokens_basic_lands_and_props` test, because
+the card's tests would then depend on another card's definition with nothing
+in either file saying so. Don't reach for a familiar card such as Lightning
+Bolt as "some instant": find the `Prop::` for the role. List a card in
+`interaction` only when the scenario is about how the two cards meet, and
+never list the card itself, its tokens, a basic land or a prop.
+
 Choose an implemented or store-complete card first. If none fits, implement
 the simplest real card that sets up the case, even if it is outside the deck
 pool, and run its full card check too. Leonin Scimitar was implemented to
