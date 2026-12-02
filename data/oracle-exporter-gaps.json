@@ -430,5 +430,53 @@
     "card": "Brazen Borrower",
     "scenario": "Petty Theft returns a token and Teferi restricts the creature from exile",
     "gap": "The replay does not offer the Treasure token seeded in the starting position as a target for Petty Theft."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Thassa's Oracle",
+    "scenario": "Thassa's Oracle wins when devotion reaches the library size",
+    "gap": "XMage asks \"Select up to one card\" for the Oracle's optional top card with no yes-or-no question first, while Beryl asks whether to put one back and then which; the exporter has no answer in that shape."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Thassa's Oracle",
+    "scenario": "Thassa's Oracle looks at two cards and puts one back on top",
+    "gap": "XMage asks \"Select up to one card\" for the Oracle's optional top card with no yes-or-no question first, while Beryl asks whether to put one back and then which; the exporter has no answer in that shape."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Thassa's Oracle",
+    "scenario": "generated 1: cast from hand",
+    "gap": "XMage asks \"Select up to one card\" for the Oracle's optional top card with no yes-or-no question first, while Beryl asks whether to put one back and then which; the exporter has no answer in that shape."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Thassa's Oracle",
+    "scenario": "generated 2: cast from hand",
+    "gap": "XMage asks \"Select up to one card\" for the Oracle's optional top card with no yes-or-no question first, while Beryl asks whether to put one back and then which; the exporter has no answer in that shape."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Thassa's Oracle",
+    "scenario": "generated 3: cast from hand",
+    "gap": "XMage asks \"Select up to one card\" for the Oracle's optional top card with no yes-or-no question first, while Beryl asks whether to put one back and then which; the exporter has no answer in that shape."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Doomsday",
+    "scenario": "Doomsday keeps five cards from library and graveyard and exiles the rest",
+    "gap": "The exporter's order for cards put on top of the library in any order comes out reversed against Beryl's picks: XMage ends with the first pick lowest where Beryl puts it on top."
+  },
+  {
+    "oracle": "forge",
+    "card": "Doomsday",
+    "scenario": "Doomsday keeps five cards from library and graveyard and exiles the rest",
+    "gap": "The Forge harness ends the game before answering the order of the cards put on top, so the arrangement picks have nothing to answer."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Doomsday",
+    "scenario": "Doomsday with fewer than five cards keeps them all and halves odd life up",
+    "gap": "With fewer than five cards to find, Beryl chooses all of them unasked, while XMage still asks which cards to find; the exporter has no answer for a question Beryl never asks."
   }
 ]

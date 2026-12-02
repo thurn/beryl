@@ -92,6 +92,13 @@
       "Delver of Secrets: at the beginning of your upkeep , look at the top card of your library . you may reveal [-that card-] {+it+} . if {+it's+} an instant or sorcery card [-is revealed this way-] , transform ~ ."
     ]
   },
+  "Doomsday": {
+    "reason": "wording",
+    "note": "Oracle says \"search your library and graveyard for five cards and exile the rest. Put the chosen cards on top of your library in any order\"; the renderer says the same steps as: search for five cards, put them on top of their owners' libraries, then exile the library and graveyard other than those cards. The chosen cards go on top before the exile so that \"the rest\" is every card the put did not move. The cards are the caster's own, so their owner's library is the caster's. Same cards kept, same choice of order, same exile.",
+    "diff": [
+      "Doomsday: search your library and graveyard for five cards [-and exile the rest-] . put [-the chosen cards-] {+them+} on top of [-your library-] {+their owners' libraries+} in any order {+. exile your library and graveyard other than those+} . you lose half your life , rounded up ."
+    ]
+  },
   "Elite Spellbinder": {
     "reason": "wording",
     "note": "The definition chooses a nonland card in the hand it looked at and exiles it, which is what \"you may exile a nonland card from it\" does; the renderer writes the choice and the exile as two sentences.",
@@ -267,6 +274,13 @@
     "note": "The renderer names the Class where Oracle refers to it as this Class; both identify the source of the enters trigger.",
     "diff": [
       "Stormchaser's Talent: when [-this Class-] {+~+} enters , create a 1/1 blue and red Otter creature token with prowess ."
+    ]
+  },
+  "Thassa's Oracle": {
+    "reason": "wording",
+    "note": "Oracle defines X as the devotion to blue and writes \"greater than or equal to\"; the renderer says \"your devotion to blue\" in both places X appears and \"at least\". Devotion is read as the ability resolves and the comparison is the same.",
+    "diff": [
+      "Thassa's Oracle: when ~ enters , look at the top [-X-] {+your devotion to blue+} cards of your library [-, where X is your devotion to blue-] . put up to one of them on top of your library and the rest on the bottom of your library in a random order . if [-X-] {+your devotion to blue+} is [-greater than or equal to-] {+at least+} the number of cards in your library , you win the game ."
     ]
   },
   "The One Ring": {

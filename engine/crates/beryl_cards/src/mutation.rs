@@ -125,6 +125,14 @@ const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
         "only creatures you don't control are exiled, so you control none of them and search \
          for zero cards, and a search for zero cards does nothing",
     ),
+    (
+        "Doomsday",
+        "ability 0, step 0",
+        "Players::EachPlayer",
+        "a search by `EachPlayer` is made by the first player in turn order, which is the active \
+         player, and a sorcery is cast only on its controller's own turn, so that player is the \
+         caster either way",
+    ),
 ];
 
 /// Mutants of cards with no hand-written scenarios that their generated scenarios kill only at

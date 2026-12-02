@@ -65,6 +65,12 @@ const UNREACHED: &[(&str, &str)] = &[
          seven cards and with six",
     ),
     (
+        "Doomsday: ability 0 (Spell)",
+        "its first instruction is an exact pick of five cards from a library and graveyard, then \
+         an order for the cards put on top, and the generator scripts neither, so it generates no \
+         scenario; the card's hand-written scenarios cast it with thirteen cards and with four",
+    ),
+    (
         "Gisela, the Broken Blade: ability 0 (Triggered)",
         "its end step trigger needs a Bruna, the Fading Light its controller owns and controls, \
          which no generated position has; the card's hand-written scenarios meld the pair",
