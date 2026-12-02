@@ -197,7 +197,7 @@ aliases = ["beryl"]
 wordmark = "ignite/wordmark.html"
 # The hub's public read-only listener (Tailscale Funnel, IGNITE_HUB_PUBLIC_LISTEN on jarvis).
 # Anyone can download build artifacts from it without a token, at
-# <public_url>/artifacts/<name>, which is where a cloud container's setup script
+# <public_url>/<project>/api/artifacts/<name>, which is where a cloud container's setup script
 # fetches the prebuilt oracles.
 public_url = "https://jarvis.tail4b0774.ts.net"
 

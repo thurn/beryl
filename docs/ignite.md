@@ -3935,7 +3935,10 @@ setup script, can download them.
 - **Serving.** `PUT /artifacts/<name>` uploads one on the private listener with
   a machine's write token, replacing an artifact of the same name.
   `GET /artifacts/<name>` downloads one on either listener, including the public
-  one at `[hub] public_url`. Both are streamed, never held in memory.
+  one at `[hub] public_url`. Like every hub route, these are under
+  `/<project>/api`, so the public address of an artifact is
+  `<public_url>/<project>/api/artifacts/<name>`. Both are streamed, never held
+  in memory.
   `GET /artifacts` lists them, on the private listener only.
 - **Budget and removal.** `[hub] artifact_budget_gb` (default 10) caps the
   total, and an upload that would pass it is refused with 507. Upkeep keeps the

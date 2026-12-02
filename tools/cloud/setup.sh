@@ -152,13 +152,24 @@ install_packages() {
   dpkg -s "${PACKAGES[@]}" > /dev/null 2>&1 && return 0
   apt_install || { bounded 60 apt-get update -qq > /dev/null 2>&1 && apt_install; }
 }
+# The address the hub's public listener serves artifacts at. Every hub route is under
+# `/<project>/api`, so an artifact is `<public_url>/<project>/api/artifacts/<name>`, with both
+# settings from `[hub]` in `ignite.toml`. Until 2026-12-02 this script asked for
+# `<public_url>/artifacts/<name>`, which answers 404, so no container got the prebuilt oracles.
+# Prints nothing when either setting is missing.
+artifacts_url() {
+  local url project
+  url=$(sed -n '/^\[hub\]/,/^\[/s/^public_url *= *"\(.*\)"/\1/p' "$REPO/ignite.toml" | head -n 1)
+  project=$(sed -n '/^\[hub\]/,/^\[/s/^project *= *"\(.*\)"/\1/p' "$REPO/ignite.toml" | head -n 1)
+  [ -n "$url" ] && [ -n "$project" ] && echo "${url%/}/$project/api/artifacts"
+}
 # The prebuilt XMage and Forge (`by oracle-pack`), from the hub's public URL. The archive's name
-# holds a key computed from the checkout, so it is the one built for these pins and harnesses.
+# holds a key computed from the checkout, so it is the one built for these pins.
 # Skipped quietly when the setting, the key or the archive is missing: the oracle families are
 # then incomplete, as they are on a machine without `just oracle-setup`.
 fetch_oracles() {
   local url key cache
-  url=$(sed -n 's/^public_url *= *"\(.*\)"/\1/p' "$REPO/ignite.toml" | head -n 1)
+  url=$(artifacts_url)
   [ -n "$url" ] || return 0
   key=$(python3 -I "$REPO/tools/src/beryl_tools/oracle_pack.py" key 2> /dev/null) || return 0
   cache=${BERYL_CACHE:-$HOME/Library/Caches/beryl}/oracles
@@ -167,7 +178,7 @@ fetch_oracles() {
   local marker="$cache/.oracles-$key"
   [ -f "$marker" ] && return 0
   local archive="$cache/oracles-$key.tar.zst"
-  if ! bounded 600 curl -fsSL -o "$archive" "$url/artifacts/oracles-$key.tar.zst"; then
+  if ! bounded 600 curl -fsSL -o "$archive" "$url/oracles-$key.tar.zst"; then
     rm -f "$archive"
     log "no oracles-$key archive on the hub; skipped"
     return 0
@@ -192,9 +203,9 @@ install_gungraun() {
   version=$(sed -n '/^name = "gungraun"$/{n;s/^version = "\(.*\)"$/\1/p;}' "$REPO/engine/Cargo.lock")
   [ -n "$version" ] || return 0
   gungraun-runner --version 2> /dev/null | grep -qF "$version" && return 0
-  url=$(sed -n 's/^public_url *= *"\(.*\)"/\1/p' "$REPO/ignite.toml" | head -n 1)
+  url=$(artifacts_url)
   key=$(printf '%s %s' "$version" "$(uname -m)" | sha256sum | cut -c1-12)
-  if [ -n "$url" ] && bounded 60 curl -fsSL "$url/artifacts/gungraun-runner-$key.tar.gz" \
+  if [ -n "$url" ] && bounded 60 curl -fsSL "$url/gungraun-runner-$key.tar.gz" \
     | tar -xzf - -C "$BIN" gungraun-runner 2> /dev/null \
     && "$BIN/gungraun-runner" --version 2> /dev/null | grep -qF "$version"; then
     return 0
