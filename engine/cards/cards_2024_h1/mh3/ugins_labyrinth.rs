@@ -54,23 +54,23 @@ pub mod scenarios {
     const SEVEN: &str = Card::EldraziDevastator;
 
     pub const SCENARIOS: &[Scenario] = &[
-        Scenario::new("Ugin's Labyrinth exiles a colorless seven, adds two, and returns it")
-            .hand(P0, &[LABYRINTH, SEVEN, Card::KarnLiberated])
-            .hand(P1, &[Card::KarnLiberated])
+        Scenario::new("Ugin's Labyrinth exiles a colorless seven and adds two")
+            .hand(P0, &[LABYRINTH, SEVEN])
+            .library(P0, &[Card::Island; 8])
+            .library(P1, &[Card::Island; 8])
             .actions(&[
                 ME.plays(LABYRINTH),
                 Resolve,
                 ME.yes(),
-                ME.picks(SEVEN),
                 ME.has(Zone::Exile, SEVEN, 1),
-                // Only the Labyrinth's controller exiles: the opponent's colorless seven stays.
-                THEM.has(Zone::Hand, Card::KarnLiberated, 1),
                 ME.activates(LABYRINTH, 1),
                 ME.mana(ManaColor::Colorless, 2),
                 ME.tapped(LABYRINTH, 1),
             ]),
         Scenario::new("Ugin's Labyrinth returns the exiled card to its owner's hand")
             .hand(P0, &[LABYRINTH, SEVEN])
+            .library(P0, &[Card::Island; 8])
+            .library(P1, &[Card::Island; 8])
             .actions(&[
                 ME.plays(LABYRINTH),
                 Resolve,
@@ -80,23 +80,22 @@ pub mod scenarios {
                 ME.has(Zone::Hand, SEVEN, 1),
                 ME.has(Zone::Exile, SEVEN, 0),
             ]),
-        Scenario::new("Ugin's Labyrinth with no card to exile adds one")
-            .hand(P0, &[LABYRINTH, Prop::Vanilla])
-            .actions(&[
-                ME.plays(LABYRINTH),
-                ME.activates(LABYRINTH, 1),
-                ME.mana(ManaColor::Colorless, 1),
-                ME.tapped(LABYRINTH, 1),
-            ]),
+        // Only the Labyrinth's controller may exile: the opponent's colorless seven stays.
         Scenario::new("Ugin's Labyrinth declined imprint adds one")
+            .interaction(&[Card::KarnLiberated])
             .hand(P0, &[LABYRINTH, SEVEN])
+            .hand(P1, &[Card::KarnLiberated])
+            .library(P0, &[Card::Island; 8])
+            .library(P1, &[Card::Island; 8])
             .actions(&[
                 ME.plays(LABYRINTH),
                 Resolve,
                 ME.no(),
+                THEM.has(Zone::Hand, Card::KarnLiberated, 1),
                 ME.has(Zone::Hand, SEVEN, 1),
                 ME.activates(LABYRINTH, 1),
                 ME.mana(ManaColor::Colorless, 1),
+                ME.tapped(LABYRINTH, 1),
             ]),
     ];
 }

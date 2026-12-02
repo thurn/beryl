@@ -581,7 +581,7 @@ pub fn prepare(
         beryl_scenario::position(catalog.cards, &moment.board).map_err(|e| e.to_string())?;
     // A mana ability the variant taps at priority is offered only to a player the profile
     // names, as the scenario runner does for that action.
-    let taps_mana = (moment.play.first())
+    let mut taps_mana = (moment.play.first())
         .and_then(|action| beryl_scenario::mana_activation(&table, &state, action));
     state.set_profile(beryl_engine::Profile {
         stops: beryl_engine::Stops::Forced,
@@ -600,6 +600,19 @@ pub fn prepare(
             return Err("Game ended during playground setup".to_owned());
         };
         boards::lock(&progress).turn = state.turn().number();
+        // A land that enters during the setup, as an imprint land does, is not on the
+        // battlefield when the profile is first set, so the mana ability the variant taps is
+        // looked for again as the setup goes on.
+        if taps_mana.is_none() {
+            taps_mana = (moment.play.first())
+                .and_then(|action| beryl_scenario::mana_activation(&table, &state, action));
+            if taps_mana.is_some() {
+                state.set_profile(beryl_engine::Profile {
+                    taps_mana,
+                    ..state.profile()
+                });
+            }
+        }
         let ready = boards::lock(&progress).done()
             && moment.play.first().is_none_or(|a| {
                 actor(a).is_none_or(|seat| seat == decision.decider)

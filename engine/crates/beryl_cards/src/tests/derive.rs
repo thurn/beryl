@@ -87,6 +87,12 @@ const UNREACHED: &[(&str, &str)] = &[
          scenario; the card's hand-written scenarios cast it with thirteen cards and with four",
     ),
     (
+        "Eldrazi Temple: ability 1 (Mana)",
+        "its mana pays only for a colorless Eldrazi spell or an ability of a colorless Eldrazi, \
+         and no generated position casts one with it; the card's hand-written scenarios cast \
+         Eldrazi Devastator with four Temples and show another spell is never offered",
+    ),
+    (
         "Gemstone Caverns: ability 0 (Static)",
         "the opening-hand action is taken between the mulligans and the first turn, which generated \
          scenarios begin after; the card's hand-written scenarios exercise it",
