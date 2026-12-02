@@ -4602,10 +4602,10 @@ wakes it when the command ends. It never uses `nohup`, `&` or a sleep loop. It
 gives each such command the Bash tool's timeout of 7200000 ms (2 hours, the most
 allowed), because the harness otherwise stops a background command after 30
 minutes, and in a container the count gate and a cold build of the engine's
-tests take longer. It passes `ignite check` before `ignite land`: the container's
-local database keeps each finished check family's results, so the landing reruns
-only what changed since, and a command stopped at 2 hours loses only the family
-it was running. `ignite guide cloud-worker` holds the rules, and
+tests take longer. It passes `ignite check` before `ignite land`: the
+container's local database keeps each finished check family's results, so the
+landing reruns only what changed since, and a command stopped at 2 hours loses
+only the family it was running. `ignite guide cloud-worker` holds the rules, and
 `ignite prime` names it when `IGNITE_CLOUD_TOKEN` is set.
 
 **What stays local.** `ignite release --needs <capability> -m <note>` gives the
