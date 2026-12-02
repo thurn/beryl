@@ -114,7 +114,6 @@ pub mod scenarios {
 
     pub const ENTRANCE: Scenario =
         Scenario::new("venturing for the first time enters Secret Entrance and finds a basic land")
-            .interaction(&[ADVENTURER])
             .hand(P0, &[ADVENTURER])
             .battlefield(P0, &[Card::Mountain; 4])
             .library(P0, &[Card::Forest, Card::Island])
@@ -133,7 +132,6 @@ pub mod scenarios {
 
     pub const FORGE_TO_THRONE: Scenario =
         Scenario::new("Forge, Trap!, Archives and the Throne of the Dead Three")
-            .interaction(&[ADVENTURER])
             .hand(P0, &[ADVENTURER])
             .battlefield(
                 P0,
@@ -230,7 +228,6 @@ pub mod scenarios {
     /// The search shuffles the library, so the cards Lost Well shows are not known: only how
     /// many there are is.
     pub const LOST_WELL: Scenario = Scenario::new("Lost Well scries two cards")
-        .interaction(&[ADVENTURER])
         .hand(P0, &[ADVENTURER])
         .battlefield(P0, &[Card::Mountain; 4])
         .library(P0, &[Card::Forest, Card::Island, Card::Swamp, Card::Plains])
@@ -250,7 +247,6 @@ pub mod scenarios {
         ]);
 
     pub const STASH_AND_CATACOMBS: Scenario = Scenario::new("Lost Well, Stash and Catacombs")
-        .interaction(&[ADVENTURER])
         .hand(P0, &[ADVENTURER, Prop::Sorcery])
         .battlefield(P0, &[Card::Mountain; 4])
         .library(
@@ -289,7 +285,6 @@ pub mod scenarios {
         ]);
 
     pub const ARENA: Scenario = Scenario::new("Forge leads to Arena, which goads a creature")
-        .interaction(&[ADVENTURER])
         .hand(P0, &[ADVENTURER])
         .battlefield(P0, &[Card::Mountain; 4])
         .library(
@@ -320,10 +315,10 @@ pub mod scenarios {
     /// dungeon card a player ventures into comes from outside the game (CR 309.2a). The
     /// Adventurer's file plays the same scenarios with the dungeon its `creating` lists.
     pub const SCENARIOS: &[Scenario] = &[
-        ENTRANCE.sideboard(P0, &[UNDERCITY]),
-        FORGE_TO_THRONE.sideboard(P0, &[UNDERCITY]),
-        LOST_WELL.sideboard(P0, &[UNDERCITY]),
-        STASH_AND_CATACOMBS.sideboard(P0, &[UNDERCITY]),
-        ARENA.sideboard(P0, &[UNDERCITY]),
+        ENTRANCE.sideboard(P0, &[UNDERCITY]).interaction(&[ADVENTURER]),
+        FORGE_TO_THRONE.sideboard(P0, &[UNDERCITY]).interaction(&[ADVENTURER]),
+        LOST_WELL.sideboard(P0, &[UNDERCITY]).interaction(&[ADVENTURER]),
+        STASH_AND_CATACOMBS.sideboard(P0, &[UNDERCITY]).interaction(&[ADVENTURER]),
+        ARENA.sideboard(P0, &[UNDERCITY]).interaction(&[ADVENTURER]),
     ];
 }

@@ -51,7 +51,7 @@ pub mod scenarios {
 
     pub const SCENARIOS: &[Scenario] = &[
         Scenario::new("Stoneforge Mystic searches for an Equipment")
-            .interaction(&[Card::Skullclamp, Card::LeoninScimitar])
+            .interaction(&[Card::Skullclamp])
             .hand(P0, &[MYSTIC])
             .battlefield(P0, &[Card::Plains, Card::Plains])
             .library(P0, LIBRARY)
@@ -68,7 +68,7 @@ pub mod scenarios {
                 ME.has_cards(Zone::Library, 4),
             ]),
         Scenario::new("Stoneforge Mystic declines to search")
-            .interaction(&[Card::Skullclamp, Card::LeoninScimitar])
+            .interaction(&[Card::Skullclamp])
             .hand(P0, &[MYSTIC])
             .battlefield(P0, &[Card::Plains, Card::Plains])
             .library(P0, LIBRARY)
@@ -82,7 +82,7 @@ pub mod scenarios {
                 ME.has_cards(Zone::Library, 5),
             ]),
         Scenario::new("Stoneforge Mystic puts an Equipment from hand onto the battlefield")
-            .interaction(&[Card::Skullclamp, Card::LeoninScimitar])
+            .interaction(&[Card::Skullclamp])
             .hand(P0, &[Card::Skullclamp, Card::LeoninScimitar, Card::Oust])
             .hand(P1, &[Card::LeoninScimitar])
             .battlefield(P0, &[MYSTIC, Card::Plains, Card::Plains])

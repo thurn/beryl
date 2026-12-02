@@ -115,6 +115,7 @@ pub mod scenarios {
         // Plains milled with it, Emrakul itself and Mental Note, which has finished resolving
         // and drawn the Island by then.
         Scenario::new("Emrakul milled shuffles the graveyard into the library")
+            .interaction(&[Card::MentalNote])
             .library(P0, &[EMRAKUL, Card::Plains, Card::Island])
             .graveyard(P0, &[Prop::Flier])
             .battlefield(P0, &[Card::Island])
