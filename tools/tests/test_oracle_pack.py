@@ -18,7 +18,9 @@ def test_key_follows_pins_and_build_arguments_but_not_harnesses(tmp_path: Path) 
     a = oracle_pack.key(make_repo(tmp_path / "a", "a", build, "class H {}"))
     assert len(a) == oracle_pack.KEY_LENGTH
     # Each oracle run compiles the harnesses, so the archive does not change with them.
-    assert a == oracle_pack.key(make_repo(tmp_path / "b", "a", build, "class H { int x; }"))
+    assert a == oracle_pack.key(
+        make_repo(tmp_path / "b", "a", build, "class H { int x; }")
+    )
     assert a != oracle_pack.key(make_repo(tmp_path / "c", "b", build, "class H {}"))
     other = '"-pl", "Mage.Tests", "-am", "install"'
     assert a != oracle_pack.key(make_repo(tmp_path / "d", "a", other, "class H {}"))
