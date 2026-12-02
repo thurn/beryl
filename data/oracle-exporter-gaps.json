@@ -484,5 +484,65 @@
     "card": "Tamiyo, Inquisitive Student",
     "scenario": "generated 11: face an opponent attack on the battlefield",
     "gap": "the opponent declares no attackers on turn 4 and Forge skips the end of combat step of a combat with no attackers, so the harness never gets the priority there that the scenario waits for"
+  },
+  {
+    "oracle": "xmage",
+    "card": "Leyline of the Void",
+    "scenario": "generated 1: cast from hand",
+    "gap": "XMage offers the opening-hand action of this card (revealing it, or beginning the game with it on the battlefield) before the first turn, and the exporter has no answer to that choice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Devourer of Destiny",
+    "scenario": "generated 1: cast from hand",
+    "gap": "XMage offers the opening-hand action of this card (revealing it, or beginning the game with it on the battlefield) before the first turn, and the exporter has no answer to that choice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Devourer of Destiny",
+    "scenario": "generated 2: cast from hand",
+    "gap": "XMage offers the opening-hand action of this card (revealing it, or beginning the game with it on the battlefield) before the first turn, and the exporter has no answer to that choice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Devourer of Destiny",
+    "scenario": "generated 3: cast from hand",
+    "gap": "XMage offers the opening-hand action of this card (revealing it, or beginning the game with it on the battlefield) before the first turn, and the exporter has no answer to that choice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Devourer of Destiny",
+    "scenario": "generated 4: cast from hand with filter partners",
+    "gap": "XMage offers the opening-hand action of this card (revealing it, or beginning the game with it on the battlefield) before the first turn, and the exporter has no answer to that choice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Devourer of Destiny",
+    "scenario": "generated 5: cast from hand with filter partners",
+    "gap": "XMage offers the opening-hand action of this card (revealing it, or beginning the game with it on the battlefield) before the first turn, and the exporter has no answer to that choice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Devourer of Destiny",
+    "scenario": "generated 6: cast from hand with filter partners",
+    "gap": "XMage offers the opening-hand action of this card (revealing it, or beginning the game with it on the battlefield) before the first turn, and the exporter has no answer to that choice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Devourer of Destiny",
+    "scenario": "generated 7: cast from hand with filter partners",
+    "gap": "XMage offers the opening-hand action of this card (revealing it, or beginning the game with it on the battlefield) before the first turn, and the exporter has no answer to that choice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Gemstone Caverns",
+    "scenario": "generated 2: cast Wetland Sambar paying beside Island",
+    "gap": "XMage's test payment does not use Gemstone Caverns's mana ability, whose product depends on a luck counter: it reports that no untapped Gemstone Caverns has the ability."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Devourer of Destiny",
+    "scenario": "Devourer of Destiny's cast trigger happens once, not for a spell cast in response",
+    "gap": "XMage offers the opening-hand action of this card (revealing it, or beginning the game with it on the battlefield) before the first turn, and the exporter has no answer to that choice."
   }
 ]

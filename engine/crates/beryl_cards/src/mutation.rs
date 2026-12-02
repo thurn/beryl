@@ -56,6 +56,18 @@ const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
         "the -1/-0 is given to a creature that attacks on the opponent's turn, the only turn the trigger lasts, and Tamiyo's controller's next turn begins right after that turn ends, so \"until your next turn\" and \"until end of turn\" end at the same moment",
     ),
     (
+        "Gemstone Caverns",
+        "ability 0, step 0",
+        "under Players::You",
+        "the card is in its owner's opening hand and \"you\" is that owner, so it begins the game under its owner's control either way",
+    ),
+    (
+        "Leyline of the Void",
+        "ability 0",
+        "under Players::You",
+        "the card is in its owner's opening hand and \"you\" is that owner, so it begins the game under its owner's control either way",
+    ),
+    (
         "Uro, Titan of Nature's Wrath",
         "ability 1, step 3",
         "under Players::You",

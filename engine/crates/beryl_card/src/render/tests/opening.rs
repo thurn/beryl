@@ -111,3 +111,19 @@ fn a_chancellor_reveals_itself_for_a_delayed_ability() {
          first main phase, add {G}."
     );
 }
+
+/// The Leylines' "If a card would be put into an opponent's graveyard from anywhere, exile it
+/// instead."
+#[test]
+fn a_replacement_for_an_opponents_graveyard_says_whose_graveyard() {
+    use crate::continuous::Replacement;
+    use crate::filter::Filter;
+    use crate::ids::Zone;
+    static OPPONENTS: Filter = Filter::Owned(&Players::EachOpponent);
+    static REPLACEMENT: Replacement =
+        Replacement::put_into(&OPPONENTS, Zone::Graveyard, Zone::Exile);
+    assert_eq!(
+        super::render_ability(&Ability::replacing(&REPLACEMENT)),
+        "If a card would be put into an opponent's graveyard from anywhere, exile it instead."
+    );
+}

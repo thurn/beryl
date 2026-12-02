@@ -65,10 +65,26 @@ const UNREACHED: &[(&str, &str)] = &[
          seven cards and with six",
     ),
     (
+        "Devourer of Destiny: ability 0 (Static)",
+        "the opening-hand action is taken between the mulligans and the first turn, which generated \
+         scenarios begin after; the card's hand-written scenarios exercise it",
+    ),
+    (
+        "Devourer of Destiny: ability 1 (Triggered)",
+        "it is the delayed trigger that the opening-hand action creates for the owner's first \
+         upkeep, so only a game that reveals the card reaches it; the card's hand-written \
+         scenarios exercise it",
+    ),
+    (
         "Doomsday: ability 0 (Spell)",
         "its first instruction is an exact pick of five cards from a library and graveyard, then \
          an order for the cards put on top, and the generator scripts neither, so it generates no \
          scenario; the card's hand-written scenarios cast it with thirteen cards and with four",
+    ),
+    (
+        "Gemstone Caverns: ability 0 (Static)",
+        "the opening-hand action is taken between the mulligans and the first turn, which generated \
+         scenarios begin after; the card's hand-written scenarios exercise it",
     ),
     (
         "Gisela, the Broken Blade: ability 0 (Triggered)",
@@ -85,6 +101,11 @@ const UNREACHED: &[(&str, &str)] = &[
         "Kaito, Bane of Nightmares: ability 0 (Activated)",
         "it is ninjutsu, which needs an unblocked attacker once blockers are declared, and \
          generated scenarios stop before combat; the card's hand-written scenarios activate it",
+    ),
+    (
+        "Leyline of the Void: ability 0 (Static)",
+        "the opening-hand action is taken between the mulligans and the first turn, which generated \
+         scenarios begin after; the card's hand-written scenarios exercise it",
     ),
     (
         "Myr Retriever: ability 0 (Triggered)",

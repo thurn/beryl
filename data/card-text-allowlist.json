@@ -92,6 +92,13 @@
       "Delver of Secrets: at the beginning of your upkeep , look at the top card of your library . you may reveal [-that card-] {+it+} . if {+it's+} an instant or sorcery card [-is revealed this way-] , transform ~ ."
     ]
   },
+  "Devourer of Destiny": {
+    "reason": "wording",
+    "note": "Oracle says \"target permanent that's one or more colors\"; the renderer says \"target colored permanent\". `Filter::Colored` accepts an object with one or more colors, read after devoid and color effects.",
+    "diff": [
+      "Devourer of Destiny: when you cast ~ , exile target {+colored+} permanent [-that's one or more colors-] ."
+    ]
+  },
   "Doomsday": {
     "reason": "wording",
     "note": "Oracle says \"search your library and graveyard for five cards and exile the rest. Put the chosen cards on top of your library in any order\"; the renderer says the same steps as: search for five cards, put them on top of their owners' libraries, then exile the library and graveyard other than those cards. The chosen cards go on top before the exile so that \"the rest\" is every card the put did not move. The cards are the caster's own, so their owner's library is the caster's. Same cards kept, same choice of order, same exile.",
