@@ -11,13 +11,13 @@ use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::state::{RuleKind, State, Zone};
-use crate::table::GameTable;
+use crate::table::{Capability, GameTable};
 
-use super::super::costs::From;
+use super::super::costs::{From, option_sets};
 use super::super::start;
 use super::super::timing::instant_speed;
 use super::activation::activatable;
-use super::ways::Ways;
+use super::ways::{Ways, free_by_rule};
 use super::{Situation, preparation, refused, special};
 
 /// Keeps in `most` whichever of it and `r` got further through [`refused`]'s checks, which
@@ -93,6 +93,18 @@ pub(crate) fn refusal<L: Layout>(
                 return Ok(None);
             };
             keep_furthest(&mut most, r);
+        }
+        if t.can(Capability::AlternativeCostRule)
+            && ways.may_be_free()
+            && free_by_rule(s, t, player, slot, face)
+        {
+            for costs in option_sets::<false>(face, true, || in_own_hand) {
+                let free = from.without_paying();
+                let Some(r) = refused(s, t, &now, slot, f, costs, free, ways.increase) else {
+                    return Ok(None);
+                };
+                keep_furthest(&mut most, r);
+            }
         }
     }
     for (face, costs) in special::casts(s, t, player, slot, def, ways) {

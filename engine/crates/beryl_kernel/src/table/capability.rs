@@ -480,6 +480,11 @@ impl Capability {
             {
                 found |= Capability::SelfCostReduction.bit();
             }
+            if a.rule().is_some_and(|rule| {
+                matches!(rule.what, beryl_card::Governed::AlternativeCost { .. })
+            }) {
+                found |= Capability::AlternativeCostRule.bit();
+            }
             if a.rule()
                 .is_some_and(|rule| RuleKind::of(rule).is_ok_and(RuleKind::is_combat))
             {

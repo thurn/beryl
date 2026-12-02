@@ -397,6 +397,23 @@ fn spend_as_any_color_renders_as_a_rule_sentence() {
     );
 }
 
+/// An alternative cost a rule gives, as Omniscience's and Aluren's.
+#[test]
+fn an_alternative_cost_rule_renders_as_oracle_text_says_it() {
+    static FROM_HAND: RuleChange =
+        RuleChange::cast_without_paying(Players::You, Filter::Any, Some(crate::Zone::Hand));
+    static ANYWHERE: RuleChange =
+        RuleChange::cast_without_paying(Players::EachPlayer, Filter::Types(Types::CREATURE), None);
+    assert_eq!(
+        render_ability(&Ability::rule_change(&FROM_HAND)),
+        "You may cast spells from your hand without paying their mana costs."
+    );
+    assert_eq!(
+        render_ability(&Ability::rule_change(&ANYWHERE)),
+        "Each player may cast creature spells without paying their mana costs."
+    );
+}
+
 /// A counter total across a set of permanents, as in Chronicler of Heroes' "When this creature
 /// enters, if you control a creature with a +1/+1 counter on it, draw a card." It must not
 /// read as a counter on every creature, while a single permanent still says "on".

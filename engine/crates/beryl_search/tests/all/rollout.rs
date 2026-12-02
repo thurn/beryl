@@ -92,3 +92,83 @@ fn rollout_policy_takes_free_mulligan_when_offered_for_a_mulligan_hand() {
     let c = policy.choose(&t, obs, &d);
     assert_eq!(d.candidates.option(c), Some(Opt::FreeMulligan));
 }
+
+/// "You may cast spells from your hand without paying their mana costs.", on a test-only
+/// enchantment, as Omniscience says it.
+static FREE_FROM_HAND: beryl_engine::card::RuleChange =
+    beryl_engine::card::RuleChange::cast_without_paying(
+        beryl_engine::card::Players::You,
+        beryl_engine::filter::Filter::Any,
+        Some(beryl_engine::Zone::Hand),
+    );
+
+static OMNI: beryl_engine::card::CardDef = beryl_engine::card::CardDef {
+    name: "Test Omni",
+    shape: beryl_engine::card::CardShape::Single,
+    tokens: &[],
+    faces: &[beryl_engine::card::Face::EMPTY
+        .types(beryl_engine::card::Types::ENCHANTMENT)
+        .abilities(&[beryl_engine::card::Ability::rule_change(&FREE_FROM_HAND)])],
+};
+
+/// Where the rule lets a spell in hand be cast free, the rollout policy never pays its mana
+/// cost: greedy casts it free, and a hot softmax never draws the paid cast.
+#[test]
+fn the_rollout_policy_casts_free_where_it_may() {
+    use beryl_engine::{CardTable, Seat, TurnStep, Zone};
+    use std::sync::LazyLock;
+    static TEST_CARDS: &[&beryl_engine::card::CardDef] = &[&OMNI];
+    static WITH_OMNI: LazyLock<CardTable> =
+        LazyLock::new(|| CardTable::overriding(&CARDS, TEST_CARDS));
+    let deck = &[
+        (1, OMNI.name),
+        (4, names::PLAINS),
+        (5, names::SAVANNAH_LIONS),
+    ][..];
+    let t = GameTable::new(Format::CONSTRUCTED, &WITH_OMNI, [deck, deck]).unwrap();
+    let mut s: State = State::new(&t, 0, Profile::SMART).unwrap();
+    s.board().begin_at(3, Seat::P0, TurnStep::PrecombatMain);
+    let mut lions = 0;
+    for slot in s.library(Seat::P0).to_vec() {
+        let zone = match s.definition_name(&t, slot) {
+            name if name == OMNI.name => Zone::Battlefield,
+            names::PLAINS => Zone::Battlefield,
+            names::SAVANNAH_LIONS if lions == 0 => {
+                lions += 1;
+                Zone::Hand
+            }
+            _ => continue,
+        };
+        s.board().place(slot, zone).unwrap();
+    }
+    let mut x = Scratch::new();
+    let Step::Decide(d) = next(&mut s, &t, &mut x, &mut Replay) else {
+        panic!("the game ended");
+    };
+    let casts = |c: Choice| match d.candidates.option(c) {
+        Some(Opt::Cast { costs, .. }) => Some(costs.is_free()),
+        _ => None,
+    };
+    let offered: Vec<_> = (0..d.len())
+        .filter_map(|i| casts(Choice(i as u16)))
+        .collect();
+    assert!(
+        offered.contains(&true) && offered.contains(&false),
+        "{offered:?}"
+    );
+    let policy = RolloutPolicy::new(&t);
+    let obs = observe(&s, &t, &mut x, d.decider);
+    assert_eq!(casts(policy.choose(&t, obs, &d)), Some(true));
+    let mut rng = SplitMix64::new(5);
+    for _ in 0..64 {
+        let mut soft = Softmax {
+            rng: &mut rng,
+            temperature: 1e6,
+        };
+        let obs = observe(&s, &t, &mut x, d.decider);
+        assert_ne!(
+            casts(policy.choose_soft(&t, obs, &d, &mut soft)),
+            Some(false)
+        );
+    }
+}

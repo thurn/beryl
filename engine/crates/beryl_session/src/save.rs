@@ -661,6 +661,7 @@ impl Act {
                         .enumerate()
                         .filter(|&(i, _)| costs.bits() & (1 << i) != 0)
                         .map(|(_, &option)| option.into())
+                        .chain(costs.is_free().then_some(CastingName::WithoutPaying))
                         .chain(costs.escapes().then_some(CastingName::Escape))
                         .collect(),
                 }

@@ -215,6 +215,7 @@ fn spells_of(rule: &RuleChange) -> Filter {
         | Governed::ActivateAbilities { .. }
         | Governed::Counter(_)
         | Governed::SpellCosts { .. }
+        | Governed::AlternativeCost { .. }
         | Governed::PreventDamage
         | Governed::TakeStep(_)
         | Governed::Player(_)

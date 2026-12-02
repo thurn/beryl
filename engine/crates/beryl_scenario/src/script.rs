@@ -272,6 +272,7 @@ fn casting_source(face: FaceIx, costs: Castings) -> Option<(&'static str, String
     let costs = match costs {
         Castings::NONE => "Castings::NONE".to_owned(),
         Castings::ESCAPE => "Castings::ESCAPE".to_owned(),
+        Castings::FREE => "Castings::FREE".to_owned(),
         _ if costs.bits().is_power_of_two() => {
             format!("Castings::only({})", costs.bits().trailing_zeros())
         }

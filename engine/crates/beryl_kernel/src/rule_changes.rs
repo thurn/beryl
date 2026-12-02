@@ -106,6 +106,13 @@ pub enum RuleKind {
     ///
     /// [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
     SpellCost,
+    /// Some players may cast some spells from a zone without paying their mana costs, an
+    /// alternative cost (see [CR 118.9]): "An alternative cost is a cost listed in a spell's
+    /// text, or applied to it from another effect, that its controller may pay rather than
+    /// paying the spell's mana cost." Only a cost of no mana is checked.
+    ///
+    /// [CR 118.9]: https://yawgatog.com/resources/magic-rules/#R1189
+    AlternativeCost,
     /// A change to some players themselves ([`beryl_card::PlayerRules`]): their life totals
     /// can't change (see [CR 119.8]), or they have protection from everything (see [CR 702.16j]). Each
     /// rule asked about reads which changes it makes.
@@ -231,12 +238,10 @@ impl RuleKind {
         };
         match (rule.what, rule.when) {
             (Governed::CastSpells(filter), when) => of_casting(filter, when, supported_players),
-            (Governed::SpellCosts { spells, .. }, When::AsUsual) => {
-                if !of_a_spells_characteristics(spells) {
-                    return Err(Unchecked::Filter);
-                }
-                for_players(RuleKind::SpellCost)
-            }
+            (
+                Governed::SpellCosts { spells, .. } | Governed::AlternativeCost { spells, .. },
+                When::AsUsual,
+            ) => of_cost(rule.what, spells).and_then(for_players),
             // Only its controller activates a permanent's abilities (see CR 606.3), so the
             // change is asked of the permanent, and is for "you" or for nobody.
             (Governed::ActivateLoyaltyAbilities(Objects::This), When::AsInstant) => {
@@ -332,6 +337,7 @@ impl RuleKind {
                 | Governed::ActivateAbilities { .. }
                 | Governed::Counter(_)
                 | Governed::SpellCosts { .. }
+                | Governed::AlternativeCost { .. }
                 | Governed::Player(_)
                 | Governed::PreventDamage
                 | Governed::TakeStep(_)
@@ -352,6 +358,7 @@ impl RuleKind {
                 | RuleKind::CastAsInstant
                 | RuleKind::CantCast
                 | RuleKind::CantActivateNamed
+                | RuleKind::AlternativeCost
                 | RuleKind::Player
                 | RuleKind::CantPreventDamage
                 | RuleKind::SkipStep
@@ -411,6 +418,24 @@ impl RuleKind {
     #[inline]
     const fn reads_a_chosen_value(self) -> bool {
         matches!(self, RuleKind::CantActivateNamed)
+    }
+}
+
+/// [`RuleKind::of`] for a change to what casting the spells `spells` accepts costs: a change
+/// to the total cost, or an alternative cost. An alternative cost other than none would be
+/// priced where the mana cost is, and no code does that yet.
+fn of_cost(what: Governed, spells: Filter) -> Result<RuleKind, Unchecked> {
+    if !of_a_spells_characteristics(spells) {
+        return Err(Unchecked::Filter);
+    }
+    if let Governed::AlternativeCost { cost, .. } = what {
+        if cost == beryl_card::ManaCost::NONE {
+            Ok(RuleKind::AlternativeCost)
+        } else {
+            Err(Unchecked::Rule)
+        }
+    } else {
+        Ok(RuleKind::SpellCost)
     }
 }
 

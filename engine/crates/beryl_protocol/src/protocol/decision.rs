@@ -26,6 +26,9 @@ pub enum CastingName {
     Prototype,
     Flashback,
     Miracle,
+    /// Without paying the mana cost, the alternative cost a rule change gives, as
+    /// Omniscience's "You may cast spells from your hand without paying their mana costs."
+    WithoutPaying,
 }
 
 impl From<CastingOption> for CastingName {

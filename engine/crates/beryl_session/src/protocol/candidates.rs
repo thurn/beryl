@@ -532,6 +532,13 @@ fn cast_candidate<L: Layout>(
         if flashback {
             options.for_each(drop);
             " with flashback".to_owned()
+        } else if costs.is_free() {
+            let words = format!("{} without paying its mana cost", casting_options(options));
+            casting_costs.push(CastingCost {
+                kind: CastingName::WithoutPaying,
+                mana: String::new(),
+            });
+            words
         } else {
             casting_options(options)
         }

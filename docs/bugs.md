@@ -6,6 +6,15 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A spell cast free under a rule paid an escape cost instead.** `Castings`
+  (`beryl_card`'s `cost/casting.rs`) keeps the face's options in its low bits
+  and the granted escape in a bit defined as `1 << Castings::MOST`. Lowering
+  `MOST` to make room for the new `Castings::FREE` bit moved the escape bit onto
+  it, so a free cast from hand asked for three cards to exile from the
+  graveyard. Both bits are now written at fixed places, and a `const` assertion
+  beside the type checks that the options, `FREE` and `ESCAPE` each have their
+  own bits.
+
 - **A fifth source of restricted mana stopped the game even in the large
   layout.** `restricted_classes` (`beryl_rules`' `mana/sources.rs`) counted the
   sources against the small layout's limit of four with a plain counter and

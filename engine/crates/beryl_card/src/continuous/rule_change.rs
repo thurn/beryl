@@ -109,6 +109,23 @@ pub enum Governed {
     ///
     /// [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
     SpellCosts { spells: Filter, change: SpellCost },
+    /// Casting the spells a filter accepts from `from`, or from any zone where it is `None`,
+    /// for `cost` rather than their mana costs, as "You may cast spells from your hand without
+    /// paying their mana costs." says: an alternative cost ([CR 118.9]): "Some spells have
+    /// alternative costs. An alternative cost is a cost listed in a spell's text, or applied to
+    /// it from another effect, that its controller may pay rather than paying the spell's mana
+    /// cost." So X is 0 (see CR 107.3b), and it is never paid with another alternative cost
+    /// (see CR 118.9a). Additional costs and cost increases are still paid. Made with
+    /// [`When::AsUsual`]: the spells are cast when they always may be. Omniscience says it;
+    /// Rooftop Storm ("You may pay {0} rather than pay the mana cost for Zombie creature spells
+    /// you cast.") and Aluren would too.
+    ///
+    /// [CR 118.9]: https://yawgatog.com/resources/magic-rules/#R1189
+    AlternativeCost {
+        spells: Filter,
+        from: Option<crate::ids::Zone>,
+        cost: ManaCost,
+    },
     /// The players themselves: what [`PlayerRules`] names, as "your life total can't change and
     /// you gain protection from everything" says. Made with [`When::AsUsual`]: the change is to
     /// the players, not to when they do something.
@@ -248,6 +265,7 @@ impl Governed {
             | Governed::ActivateAbilities { .. }
             | Governed::PreventDamage
             | Governed::SpellCosts { .. }
+            | Governed::AlternativeCost { .. }
             | Governed::Player(_)
             | Governed::Goaded
             | Governed::CombatLimit { .. }
@@ -388,6 +406,25 @@ impl RuleChange {
         }
     }
 
+    /// "[Players] may cast [spells] from [zone] without paying their mana costs": the
+    /// alternative cost of no mana a rule gives ([`Governed::AlternativeCost`]), as
+    /// Omniscience's "You may cast spells from your hand without paying their mana costs."
+    pub const fn cast_without_paying(
+        players: Players,
+        spells: Filter,
+        from: Option<crate::ids::Zone>,
+    ) -> RuleChange {
+        RuleChange {
+            players,
+            what: Governed::AlternativeCost {
+                spells,
+                from,
+                cost: ManaCost::NONE,
+            },
+            when: When::AsUsual,
+        }
+    }
+
     /// "This spell costs {1} less to cast for each [`count`]": a change to what casting a spell
     /// costs its caster, made by a static ability of the spell itself that works on the stack,
     /// as [`crate::Ability::affinity`] or [`crate::Ability::on_the_stack`] say. Its filter
@@ -464,6 +501,9 @@ impl RuleChange {
                     SpellCost::LessBy(_) => format!("paying less for {spells} by a count"),
                     SpellCost::AtLeast(n) => format!("paying at least {n} for {spells}"),
                 }
+            }
+            (Governed::AlternativeCost { spells: filter, .. }, _) => {
+                format!("casting {} for an alternative cost", spells(filter))
             }
             (Governed::PreventDamage, _) => "unable to prevent damage".to_owned(),
             (Governed::Player(changes), _) => player_words(changes).to_owned(),
@@ -553,6 +593,7 @@ fn combat_words(what: Governed) -> String {
         | Governed::Counter(_)
         | Governed::PreventDamage
         | Governed::SpellCosts { .. }
+        | Governed::AlternativeCost { .. }
         | Governed::Player(_)
         | Governed::ExtraLandPlays(_)
         | Governed::SpendAsAnyColor(_) => unreachable!("a combat rule"),

@@ -69,6 +69,7 @@ pub(super) fn of_combat(rule: &RuleChange) -> Result<RuleKind, Unchecked> {
         | Governed::Counter(_)
         | Governed::PreventDamage
         | Governed::SpellCosts { .. }
+        | Governed::AlternativeCost { .. }
         | Governed::Player(_)
         | Governed::ExtraLandPlays(_)
         | Governed::SpendAsAnyColor(_) => Err(Unchecked::Rule),

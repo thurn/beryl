@@ -2,14 +2,16 @@
 //!
 //! Implements: CR 702.102a, CR 702.138a
 
+use beryl_card::Governed;
 use beryl_kernel::reference::Graveyard;
 
 use crate::bitboard::Bitboard;
 use crate::card::{CardDef, CastingOption, Castings, Face, FaceIx};
+use crate::continuous::rule_change;
 use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::state::ZoneKey;
-use crate::state::{State, Zone};
+use crate::state::{RuleKind, State, Zone};
 use crate::table::{Capability, GameTable};
 
 use super::super::costs::{From, option_sets, x_range_start};
@@ -19,7 +21,7 @@ use super::copies;
 
 /// How `player` may cast one card now, apart from its face's own options: for free during a
 /// resolution, under a flashback permission, under another permission or from their hand,
-/// and with escape.
+/// with escape, and for free under a rule change ([`Ways::may_be_free`]).
 #[derive(Clone, Copy)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -120,6 +122,14 @@ impl Ways {
         }
     }
 
+    /// Whether the plain way may also be taken without paying the mana cost, where a rule
+    /// change in force lets the player cast the face so from where the card is
+    /// ([`free_by_rule`]), as Omniscience does: the plain way pays no other alternative cost.
+    #[inline]
+    pub(super) fn may_be_free(self) -> bool {
+        self.plain && !self.alternative
+    }
+
     /// Where a cast these ways is from: at priority, free if the permission waives the mana
     /// cost (see CR 118.9).
     #[inline]
@@ -184,6 +194,34 @@ impl Ways {
             .flatten()
             .chain(printed.into_iter().flatten())
     }
+}
+
+/// Whether a rule change in force for `player` lets them cast `face` of the card in `slot`
+/// from where it is without paying its mana cost, as Omniscience's "You may cast spells from
+/// your hand without paying their mana costs." does: the filter reads the spell's own
+/// characteristics, and "your hand" is the player's own. Out of line: only a game with such a
+/// rule comes here ([`Ways::may_be_free`]).
+#[cold]
+#[inline(never)]
+pub(super) fn free_by_rule<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    face: &Face,
+) -> bool {
+    let object = s.object(slot);
+    let zone = object.zone();
+    let own = zone != Zone::Hand || object.owner() == Some(player);
+    let in_force = s
+        .rules_for(player)
+        .common(t.rules_of(RuleKind::AlternativeCost));
+    own && in_force.iter().any(|id| {
+        let Governed::AlternativeCost { spells, from, .. } = t.rule(id).what else {
+            unreachable!("a rule of kind AlternativeCost");
+        };
+        from.is_none_or(|from| from == zone) && rule_change::accepts(spells, face)
+    })
 }
 
 /// Whether the card in `slot` is a card in a graveyard that an effect gives escape.

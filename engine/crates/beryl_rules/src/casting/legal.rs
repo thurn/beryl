@@ -374,6 +374,8 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
             }) || (special && special::in_time(s, t, now, slot, def, from))
         })
     });
+    // Only a game with a rule that lets spells be cast free looks for that way.
+    let free_rule = t.can(Capability::AlternativeCostRule);
     // Each card cast during a search leaves its own place in the library.
     let cards = if SEARCH { cards } else { collapse(s, cards) };
     Candidates::<L>::extend_options(out, cards, |out, slot| {
@@ -409,6 +411,9 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
                         })?;
                     }
                 }
+            }
+            if free_rule && ways.may_be_free() {
+                free_options(s, t, now, slot, f, ways, from, &in_own_hand, out)?;
             }
             if ways.granted_escape || ways.printed_escape {
                 escape_options(s, t, now, slot, f, ways, out)?;
@@ -455,6 +460,50 @@ fn escape_options<L: Layout, const TARGETS: bool>(
     for costs in ways.escape_sets(def_face) {
         if refused(s, t, now, slot, face, costs, From::Priority, 0).is_none() {
             out.push(Opt::Cast { slot, face, costs })?;
+        }
+    }
+    Ok(())
+}
+
+/// Appends the casts of `face` without paying its mana cost that a rule change in force
+/// allows ([`Castings::FREE`]), with any of the face's additional costs and none of its
+/// alternative costs (see [CR 118.9a]): "Only one alternative cost can be applied to any one spell
+/// as it's being cast." A cost increase is still paid, and X is 0 (see CR 107.3b). Out of
+/// line: only a game with such a rule in force comes here.
+///
+/// [CR 118.9a]: https://yawgatog.com/resources/magic-rules/#R1189a
+#[cold]
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads the face being cast (see CR 709.3b)"
+)]
+fn free_options<L: Layout, const TARGETS: bool>(
+    s: &State<L>,
+    t: &GameTable,
+    now: &Situation<L, TARGETS>,
+    slot: L::Slot,
+    face: FaceIx,
+    ways: Ways,
+    from: From,
+    in_own_hand: &dyn Fn() -> bool,
+    out: &mut L::Queue<Opt<L>, OPTIONS>,
+) -> Result<(), Full> {
+    let def_face = s.copiable(slot).turned(t, face).face(t);
+    if !ways::free_by_rule(s, t, now.player, slot, def_face) {
+        return Ok(());
+    }
+    let from = from.without_paying();
+    for costs in option_sets::<false>(def_face, true, in_own_hand) {
+        if ways.permitted(s, t, now.player, def_face, costs)
+            && refused(s, t, now, slot, face, costs, from, ways.increase).is_none()
+        {
+            out.push(Opt::Cast {
+                slot,
+                face,
+                costs: costs.with_free(),
+            })?;
         }
     }
     Ok(())

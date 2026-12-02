@@ -101,6 +101,7 @@ impl Ctx {
                 let whose = self.possessive(rule.players);
                 return format!("{who} may play {lands} on each of {whose} turns");
             }
+            Governed::AlternativeCost { .. } => return self.alternative_cost(rule, &who),
             Governed::SpendAsAnyColor(filter) => {
                 let permanents = self.noun(filter, Kind::Permanent).plural(Kind::Permanent);
                 return format!(
@@ -207,6 +208,7 @@ impl Ctx {
             | Governed::Counter(_)
             | Governed::PreventDamage
             | Governed::SpellCosts { .. }
+            | Governed::AlternativeCost { .. }
             | Governed::Player(_)
             | Governed::ExtraLandPlays(_)
             | Governed::SpendAsAnyColor(_) => unreachable!("a combat rule"),
@@ -260,6 +262,47 @@ impl Ctx {
                 )
             }
         }
+    }
+
+    /// An alternative cost a rule gives: "you may cast spells from your hand without paying
+    /// their mana costs", or "you may pay {1} rather than pay the mana cost for creature
+    /// spells you cast".
+    fn alternative_cost(&mut self, rule: &RuleChange, who: &str) -> String {
+        let Governed::AlternativeCost { spells, from, cost } = rule.what else {
+            unreachable!("an alternative cost");
+        };
+        let players = rule.players;
+        let noun = self.noun(spells, Kind::Spell).plural(Kind::Spell);
+        if cost != crate::mana::ManaCost::NONE {
+            let caster = if players == Players::You {
+                "you"
+            } else {
+                "they"
+            };
+            let price = super::words::mana_text(cost);
+            return format!(
+                "{who} may pay {price} rather than pay the mana cost for {noun} {caster} cast"
+            );
+        }
+        let place = match from {
+            None => String::new(),
+            Some(crate::Zone::Exile) => " from exile".to_owned(),
+            Some(zone) => {
+                let whose = self.possessive(players);
+                let zone = match zone {
+                    crate::Zone::Graveyard => "graveyard",
+                    crate::Zone::Library => "library",
+                    crate::Zone::Hand
+                    | crate::Zone::Battlefield
+                    | crate::Zone::Exile
+                    | crate::Zone::Stack
+                    | crate::Zone::Nowhere
+                    | crate::Zone::Merged => "hand",
+                };
+                format!(" from {whose} {zone}")
+            }
+        };
+        format!("{who} may cast {noun}{place} without paying their mana costs")
     }
 
     /// What a spell's own static ability makes it cost: "this spell costs {1} less to cast for

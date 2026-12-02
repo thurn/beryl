@@ -163,3 +163,28 @@ fn spend_as_any_color_is_a_player_rule_for_you_as_usual() {
     };
     assert_eq!(RuleKind::of(&never), Err(Unchecked::Rule));
 }
+
+/// An alternative cost of no mana a rule gives is a rule of players; a cost of some mana,
+/// which no code prices yet, or a filter that reads more than a spell's own characteristics,
+/// is refused.
+#[test]
+fn a_free_cast_rule_is_a_player_rule() {
+    let rule =
+        RuleChange::cast_without_paying(Players::You, Filter::Any, Some(beryl_card::Zone::Hand));
+    assert_eq!(RuleKind::of(&rule), Ok(RuleKind::AlternativeCost));
+    assert!(RuleKind::AlternativeCost.of_players());
+    let Governed::AlternativeCost { spells, from, .. } = rule.what else {
+        unreachable!("an alternative cost");
+    };
+    let priced = RuleChange {
+        what: Governed::AlternativeCost {
+            spells,
+            from,
+            cost: beryl_card::ManaCost::generic(1),
+        },
+        ..rule
+    };
+    assert_eq!(RuleKind::of(&priced), Err(Unchecked::Rule));
+    let tapped = RuleChange::cast_without_paying(Players::You, Filter::Tapped, None);
+    assert_eq!(RuleKind::of(&tapped), Err(Unchecked::Filter));
+}

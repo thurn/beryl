@@ -297,7 +297,9 @@ impl Ability {
                         amount.walk(visit);
                     }
                 }
-                Governed::CastSpells(filter) | Governed::SpendAsAnyColor(filter) => {
+                Governed::CastSpells(filter)
+                | Governed::SpendAsAnyColor(filter)
+                | Governed::AlternativeCost { spells: filter, .. } => {
                     filter.walk(visit);
                 }
                 Governed::ActivateLoyaltyAbilities(objects)

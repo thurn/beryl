@@ -503,6 +503,22 @@ fn governed(what: Governed) -> Neighbours<Governed> {
             },
         )],
         G::SpellCosts { spells, change } => spell_cost_neighbours(spells, change),
+        G::AlternativeCost { spells, from, cost } => {
+            let mut out: Neighbours<Governed> = filters(spells)
+                .into_iter()
+                .map(|(name, spells)| (name, G::AlternativeCost { spells, from, cost }))
+                .collect();
+            let from = if from.is_some() {
+                None
+            } else {
+                Some(Zone::Hand)
+            };
+            out.push((
+                format!("from {from:?}"),
+                G::AlternativeCost { spells, from, cost },
+            ));
+            out
+        }
         // Goaded: only `Effect::Goad` starts it, as the one shared `GOADED`, and that effect's
         // own neighbours change what it goads.
         G::PreventDamage | G::Goaded => Vec::new(),
@@ -610,6 +626,7 @@ fn combat_neighbours(what: Governed) -> Neighbours<Governed> {
         | G::BlockAnyNumber(_)
         | G::Attack { .. }
         | G::ActivateAbilities { .. }
+        | G::AlternativeCost { .. }
         | G::Counter(_)
         | G::PreventDamage
         | G::SpellCosts { .. }

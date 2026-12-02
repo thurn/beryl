@@ -316,6 +316,12 @@ impl RolloutPolicy {
             return self.worst(t, obs, d, expert);
         }
         let p = self.view(t, obs, d.player, expert);
+        // A spell offered both paid and free is cast free.
+        if t.can(beryl_engine::table::Capability::AlternativeCostRule)
+            && matches!(d.kind, DecisionKind::Priority | DecisionKind::CastOffer)
+        {
+            return pick.choose(d, |c| free_way_first(&p, d, c));
+        }
         match d.kind {
             DecisionKind::Priority => pick.choose(d, |c| c.option().map(|o| p.action(o))),
             // A cast offered during a resolution cannot be held for a later step.
@@ -460,6 +466,38 @@ impl RolloutPolicy {
                 pick.fixed(d, Choice(0))
             }
         }
+    }
+}
+
+/// The score of candidate `c` of a priority or a resolution's offer to cast, in a game where a
+/// rule change can let a spell be cast without paying its mana cost
+/// ([`Castings::FREE`](beryl_engine::card::Castings::FREE)): none for a cast that pays its mana
+/// cost where `d` offers the same cast free, so that the policy never pays for what it could
+/// have for free. Out of line: only a game with such a rule comes here.
+#[cold]
+#[inline(never)]
+fn free_way_first<L: Layout>(p: &Policy<'_, L>, d: &Decision<L>, c: Candidate<L>) -> Option<i32> {
+    let o = c.option()?;
+    if let Opt::Cast { slot, face, costs } = o
+        && !costs.is_free()
+        && let Candidates::Options(options) = &d.candidates
+    {
+        let free = Opt::Cast {
+            slot,
+            face,
+            costs: costs.with_free(),
+        };
+        if options.iter().any(|&other| other == free) {
+            return None;
+        }
+    }
+    match (d.kind, o) {
+        (DecisionKind::CastOffer, Opt::Cast { slot, face, costs }) => {
+            Some(p.cast(slot, face, costs))
+        }
+        (DecisionKind::CastOffer, Opt::Pass) => Some(0),
+        (DecisionKind::CastOffer, _) => None,
+        _ => Some(p.action(o)),
     }
 }
 

@@ -60,7 +60,7 @@ fn omitted_alternative(costs: Option<Castings>, index: usize, option: CastingOpt
     matches!(option, CastingOption::Alternative { .. })
         && costs.is_some_and(|costs| {
             !costs.contains(CastingIx::new(
-                u8::try_from(index).expect("at most seven options"),
+                u8::try_from(index).expect("at most six options"),
             ))
         })
 }

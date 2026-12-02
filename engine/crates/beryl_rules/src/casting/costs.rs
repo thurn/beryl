@@ -36,6 +36,19 @@ pub(super) enum From {
 }
 
 impl From {
+    /// The same place, cast without paying the mana cost: how a cast that takes the free way
+    /// a rule change gives ([`Castings::FREE`]) is priced.
+    #[inline]
+    pub(super) fn without_paying(self) -> From {
+        match self {
+            From::Priority | From::PriorityFree => From::PriorityFree,
+            From::Resolution { miracle, .. } => From::Resolution {
+                free: true,
+                miracle,
+            },
+        }
+    }
+
     /// Whether the spell is cast without paying its mana cost.
     #[inline]
     pub(super) fn free(self) -> bool {

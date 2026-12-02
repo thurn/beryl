@@ -376,27 +376,42 @@ impl CastingOption {
 
 /// A set of a face's casting options ([`Face::casting`]): those chosen for one cast, as its
 /// decision option and stack entry record them. A bit for each option the face lists, at
-/// most [`Castings::MOST`], and [`Castings::ESCAPE`] for a cast with the escape an effect
-/// grants the card.
+/// most [`Castings::MOST`], [`Castings::FREE`] for a cast without paying its mana cost that a
+/// rule change gives, and [`Castings::ESCAPE`] for a cast with the escape an effect grants
+/// the card.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Castings(u8);
+
+// The face's options, the free cast and the granted escape each have their own bits.
+const _: () = assert!(
+    Castings::FREE.0 == 1 << Castings::MOST
+        && Castings::ESCAPE.0 == 1 << (Castings::MOST + 1)
+        && Castings::MOST + 2 == u8::BITS as usize
+);
 
 impl Castings {
     pub const NONE: Castings = Castings(0);
     /// The fuse option of the combined spell characteristics.
     pub const FUSE: Castings = Castings::only(0);
 
-    /// The most options a face lists: the last bit is [`Castings::ESCAPE`].
-    pub const MOST: usize = 7;
+    /// The most options a face lists: the last two bits are [`Castings::FREE`] and
+    /// [`Castings::ESCAPE`].
+    pub const MOST: usize = 6;
+
+    /// Cast without paying its mana cost, the alternative cost a rule change in force gives
+    /// ([`crate::Governed::AlternativeCost`]), as Omniscience's "You may cast spells from your
+    /// hand without paying their mana costs." It lists no option of the face, and no
+    /// alternative cost of the face is paid with it (see CR 118.9a).
+    pub const FREE: Castings = Castings(1 << Castings::MOST);
 
     /// Cast with the escape an effect grants the card ([`CastingOption::Escape`]), its cost
     /// the card's mana cost and [`ESCAPE_EXILES`].
-    pub const ESCAPE: Castings = Castings(1 << Castings::MOST);
+    pub const ESCAPE: Castings = Castings(1 << (Castings::MOST + 1));
 
     /// The option at index `i` in [`Face::casting`] alone, counting from 0, as a scenario
     /// writes it.
     pub const fn only(i: u8) -> Castings {
-        assert!((i as usize) < Castings::MOST, "seven options at most");
+        assert!((i as usize) < Castings::MOST, "six options at most");
         Castings(1 << i)
     }
 
@@ -404,13 +419,24 @@ impl Castings {
     pub fn subsets(face: &Face) -> impl Iterator<Item = Castings> {
         let n = face.casting.len();
         debug_assert!(n <= Castings::MOST);
-        (0..(1u16 << n)).map(|m| Castings(u8::try_from(m).expect("seven options at most")))
+        (0..(1u16 << n)).map(|m| Castings(u8::try_from(m).expect("six options at most")))
     }
 
     /// The same options, with the granted escape too.
     #[must_use]
     pub const fn with_escape(self) -> Castings {
         Castings(self.0 | Castings::ESCAPE.0)
+    }
+
+    /// The same options, cast without paying the mana cost under a rule ([`Castings::FREE`]).
+    #[must_use]
+    pub const fn with_free(self) -> Castings {
+        Castings(self.0 | Castings::FREE.0)
+    }
+
+    /// Whether it is a cast without paying the mana cost under a rule ([`Castings::FREE`]).
+    pub const fn is_free(self) -> bool {
+        self.0 & Castings::FREE.0 != 0
     }
 
     /// Whether it is a cast with the escape an effect grants ([`Castings::ESCAPE`]).
@@ -441,8 +467,8 @@ impl Castings {
         self.0
     }
 
-    /// The indices in [`Face::casting`] of its options, in order: not the granted escape,
-    /// which the face doesn't list.
+    /// The indices in [`Face::casting`] of its options, in order: not the granted escape or
+    /// the free cast, which the face doesn't list.
     pub fn indices(self) -> impl Iterator<Item = CastingIx> {
         (0..u8::try_from(Castings::MOST).expect("the option count fits in a byte"))
             .filter(move |&i| self.0 & (1 << i) != 0)
