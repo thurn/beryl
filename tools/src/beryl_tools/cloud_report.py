@@ -509,7 +509,9 @@ def run(
     state_dir: Path,
 ) -> int:
     """The hook: report what is new for this event. Always 0."""
-    claude_session = text(event.get("session_id")) or env.get("CLAUDE_CODE_SESSION_ID", "")
+    claude_session = text(event.get("session_id")) or env.get(
+        "CLAUDE_CODE_SESSION_ID", ""
+    )
     found = settings(env, claude_session)
     if found is None:
         return 0
