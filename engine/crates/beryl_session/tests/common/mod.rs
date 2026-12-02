@@ -33,7 +33,17 @@ pub fn views(
 /// built its script from.
 pub fn views_heard(
     scenario: &Scenario,
+    tweak: impl FnMut(usize, u8, &mut PlayerView),
+) -> Vec<[(PlayerView, Heard); 2]> {
+    views_hearing(scenario, tweak, |_, _, _, _| {})
+}
+
+/// [`views_heard`], where `hearing` may also change what the engine said of view `n` of a seat
+/// (with the view's events) before the seat's screen builds its script from it.
+pub fn views_hearing(
+    scenario: &Scenario,
     mut tweak: impl FnMut(usize, u8, &mut PlayerView),
+    mut hearing: impl FnMut(usize, u8, &PlayerView, &mut Heard),
 ) -> Vec<[(PlayerView, Heard); 2]> {
     let (table, _) = beryl_scenario::position(&CARDS, scenario).unwrap_or_else(|e| panic!("{e}"));
     // The decision open in each state an action answers.
@@ -70,7 +80,8 @@ pub fn views_heard(
                 events,
             );
             tweak(n, seat, &mut view);
-            let heard = heard(&table, obs, events, &said, names.stack().to_vec());
+            let mut heard = heard(&table, obs, events, &said, names.stack().to_vec());
+            hearing(n, seat, &view, &mut heard);
             view.script = Some(screens[usize::from(seat)].script(&view, &heard));
             (view, heard)
         }));

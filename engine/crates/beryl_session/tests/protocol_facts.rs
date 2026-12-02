@@ -1,0 +1,377 @@
+//! Protocol facts that the presentation depends on and only the session produces: a player's
+//! protection, the energy streaks, a Saga's chapters and a crewed Vehicle's change. Client
+//! fixtures and the corpus show these as pictures, so a regression here would otherwise
+//! surface late.
+
+use beryl_cards::{names, props::Prop};
+use beryl_engine::Seat;
+use beryl_scenario::Permanent;
+use beryl_scenario::prelude::{
+    CounterKind, ME, P0, P1, Resolve, Scenario, THEM, TurnStep, advance_to,
+};
+use beryl_session::protocol::{
+    CardType, ConditionProgress, GameEvent, ObjectId, PlayerDesignation, PlayerState, PlayerView,
+    Side, StackItem,
+};
+use beryl_session::script::{Act, Cause, Script, Subject, Table, Tally, replay, time_script};
+
+use crate::common;
+
+/// Whether each seat's view says its own player, or its opponent, is protected from everything:
+/// `[you, opponent]` for the first player's view and then for the second's.
+fn protected(views: &[PlayerView; 2]) -> [[bool; 2]; 2] {
+    let has = |state: &PlayerState| {
+        state
+            .designations
+            .contains(&PlayerDesignation::ProtectionFromEverything)
+    };
+    views
+        .each_ref()
+        .map(|view| [has(&view.players.you), has(&view.players.opponent)])
+}
+
+/// The One Ring gives its caster protection from everything until their next turn. Both seats
+/// see the caster protected once the Ring has entered, each as "you" or "the opponent", and no
+/// one is protected after the caster's next turn begins.
+#[test]
+fn both_seats_see_the_casters_protection_until_their_next_turn() {
+    const SCENARIO: Scenario = Scenario::new("The One Ring is cast")
+        .hand(P0, &[names::THE_ONE_RING])
+        .battlefield(P0, &[names::ISLAND; 4])
+        .library(P0, &[names::ISLAND; 8])
+        .library(P1, &[names::ISLAND; 8])
+        .actions(&[
+            ME.casts(names::THE_ONE_RING),
+            Resolve,
+            Resolve,
+            advance_to(2, TurnStep::Upkeep),
+            advance_to(3, TurnStep::Upkeep),
+        ]);
+    let views = common::views(&SCENARIO, |_, _, _| {});
+    let seen: Vec<_> = views.iter().map(protected).collect();
+    // The caster is the first player: protected "you" in their view, protected opponent in
+    // the other's.
+    assert_eq!(seen[0], [[false; 2]; 2], "the Ring is still in hand");
+    assert_eq!(seen[2], [[false; 2]; 2], "the Ring is still on the stack");
+    assert_eq!(
+        seen[3],
+        [[true, false], [false, true]],
+        "both seats see the caster protected on the Ring's entering"
+    );
+    assert_eq!(
+        seen[4],
+        [[true, false], [false, true]],
+        "the opponent's turn does not end it"
+    );
+    assert_eq!(seen[5], [[false; 2]; 2], "the caster's next turn ends it");
+}
+
+/// Guide of Souls' scenario: three creatures cast under it give it three energy, and an
+/// attack pays them for its second ability.
+const GUIDE: Scenario = Scenario::new("Guide of Souls gains and pays energy")
+    .battlefield(
+        P0,
+        &[
+            names::GUIDE_OF_SOULS,
+            names::PLAINS,
+            names::PLAINS,
+            names::PLAINS,
+        ],
+    )
+    .battlefield(P1, &[Prop::Vanilla])
+    .hand(
+        P0,
+        &[
+            names::MOTHER_OF_RUNES,
+            names::SAVANNAH_LIONS,
+            names::SUNTAIL_HAWK,
+        ],
+    )
+    .actions(&[
+        ME.casts(names::MOTHER_OF_RUNES),
+        Resolve,
+        Resolve,
+        ME.casts(names::SAVANNAH_LIONS),
+        Resolve,
+        Resolve,
+        ME.casts(names::SUNTAIL_HAWK),
+        Resolve,
+        Resolve,
+        advance_to(1, TurnStep::BeginningOfCombat),
+        ME.passes(),
+        ME.done_attacking(),
+        advance_to(2, TurnStep::BeginningOfCombat),
+        THEM.passes(),
+        THEM.done_attacking(),
+        advance_to(3, TurnStep::BeginningOfCombat),
+        ME.passes(),
+        ME.attacks_with(names::SAVANNAH_LIONS),
+        ME.done_attacking(),
+        Resolve,
+        ME.yes(),
+        ME.player_counters(CounterKind::Energy, 0),
+    ]);
+
+/// The lines of `scripts` (the scripts of one seat, in order) that stream energy.
+fn energy_streaks(scripts: &[String]) -> Vec<&str> {
+    scripts
+        .iter()
+        .flat_map(|script| script.lines())
+        .filter(|line| line.contains("streak") && line.contains("energy"))
+        .collect()
+}
+
+/// An energy counter that a resolving ability gives its controller streams from the ability
+/// to their counters, and the energy it takes streams back to the ability, in both seats'
+/// scripts. A change with no spell or ability on the stack to name as its source makes no
+/// streak, though the count still changes. The streak finds the counter by the name
+/// "energy".
+#[test]
+fn energy_streams_from_and_to_the_ability_that_changes_it() {
+    let scripts = common::scripts(&GUIDE);
+    for (seat, you) in [(0, "you"), (1, "opponent")] {
+        let own: Vec<String> = scripts.iter().map(|seats| seats[seat].clone()).collect();
+        let expected = [
+            format!("streak a1 > {you} energy 1 <- a1"),
+            format!("streak a2 > {you} energy 1 <- a2"),
+            format!("streak a3 > {you} energy 1 <- a3"),
+            format!("streak {you} > a4 energy 3 <- a4"),
+        ];
+        assert_eq!(energy_streaks(&own), expected, "seat {seat}");
+    }
+}
+
+/// An energy change whose source is not on the stack streams nowhere. The first gain of energy
+/// is heard as a player's own doing, naming an ability that never arrived, as an opponent's
+/// activation is heard while its cost is paid: the count changes and no streak is drawn for
+/// it, while the others still are.
+#[test]
+fn an_energy_change_with_no_source_on_the_stack_makes_no_streak() {
+    let views = common::views_hearing(
+        &GUIDE,
+        |_, _, _| {},
+        |n, seat, view, heard| {
+            let index = (view.events.iter())
+                .position(|event| matches!(event, GameEvent::PlayerCounters { .. }));
+            if let (0, 3, Some(index)) = (seat, n, index) {
+                heard.causes[index] = Cause::Player {
+                    player: Side::You,
+                    entry: Some(Subject::Ability { id: 99 }),
+                };
+            }
+        },
+    );
+    let scripts: Vec<String> = views
+        .iter()
+        .map(|seats| seats[0].0.script.as_ref().expect("a script").to_string())
+        .collect();
+    let streaks = energy_streaks(&scripts);
+    assert_eq!(
+        streaks,
+        [
+            "streak a2 > you energy 1 <- a2",
+            "streak a3 > you energy 1 <- a3",
+            "streak you > a4 energy 3 <- a4",
+        ]
+    );
+    assert!(
+        scripts
+            .iter()
+            .any(|s| s.contains("count you counters energy 1 <- you")),
+        "the count still changes: {scripts:?}"
+    );
+}
+
+/// A Saga with two lore counters says it has three chapters, and the chapter II trigger on the
+/// stack says it is chapter II, `chapter: Some(2)`, with its text lacking the chapter's number
+/// and dash, which the stack plate's badge supplies.
+#[test]
+fn a_saga_says_its_chapters_and_its_chapter_on_the_stack() {
+    const SCENARIO: Scenario = Scenario::new("Fable of the Mirror-Breaker's second chapter")
+        .permanents(
+            P0,
+            &[Permanent::new(names::FABLE_OF_THE_MIRROR_BREAKER).counters(CounterKind::Lore, 1)],
+        )
+        .hand(P0, &[names::MOUNTAIN, names::PLAINS])
+        .library(P0, &[names::ISLAND; 4])
+        .at(3, P0, TurnStep::Draw)
+        .actions(&[advance_to(3, TurnStep::PrecombatMain)]);
+    let views = common::views(&SCENARIO, |_, _, _| {});
+    for view in views.last().expect("a view") {
+        let [fable] = (view.objects.iter())
+            .filter(|o| o.name.as_deref() == Some(names::FABLE_OF_THE_MIRROR_BREAKER))
+            .collect::<Vec<_>>()[..]
+        else {
+            panic!("one Fable");
+        };
+        assert_eq!(fable.saga_chapters, Some(3));
+        let lore: Vec<_> = fable.counters.iter().map(|c| (c.kind, c.count)).collect();
+        assert_eq!(lore, [(CounterKind::Lore.into(), 2)]);
+        let [StackItem::Ability { chapter, text, .. }] = view.stack.as_slice() else {
+            panic!("the chapter's ability alone: {:?}", view.stack);
+        };
+        assert_eq!(*chapter, Some(2));
+        assert_eq!(
+            text.as_deref(),
+            Some("You may discard up to two cards. If you do, draw that many cards.")
+        );
+    }
+}
+
+/// Crewing Smuggler's Copter: when the ability resolves, the script's crew effect is on the
+/// Vehicle, and the one step that makes the Vehicle a creature, the change of its row, also
+/// changes its types and its power and toughness.
+#[test]
+fn a_crewed_vehicle_gets_the_crew_effect_and_changes_in_one_step() {
+    const SCENARIO: Scenario = Scenario::new("Smuggler's Copter is crewed")
+        .battlefield(P0, &[names::SMUGGLERS_COPTER, names::SOUL_WARDEN])
+        .library(P0, &[names::ISLAND; 4])
+        .library(P1, &[names::ISLAND; 4])
+        .actions(&[ME.activates(names::SMUGGLERS_COPTER, 2), Resolve]);
+    let views = common::views(&SCENARIO, |_, _, _| {});
+    let copter: ObjectId = views[0][0]
+        .objects
+        .iter()
+        .find(|o| o.name.as_deref() == Some(names::SMUGGLERS_COPTER))
+        .expect("the Copter")
+        .slot;
+    let is_creature = |table: &Table| table.objects[&copter].types.contains(&CardType::Creature);
+
+    // Play each of the seat's scripts over the table the one before left.
+    let mut table = Table::of(&views[0][0]);
+    let mut crewed = false;
+    let mut made_creature = false;
+    for seats in &views {
+        let script = seats[0].script.as_ref().expect("a script");
+        let timings = time_script(script, &table);
+        let steps: Vec<_> = script.beats.iter().flatten().collect();
+        assert_eq!(steps.len(), timings.len());
+        for (step, timing) in steps.iter().zip(&timings) {
+            let crew_effect = (timing.effects.iter())
+                .find(|effect| effect.name == "crew")
+                .map(|effect| effect.on);
+            if matches!(
+                step.act,
+                Act::Vanish {
+                    subject: Subject::Ability { .. },
+                    ..
+                }
+            ) {
+                crewed = true;
+                assert_eq!(
+                    crew_effect,
+                    Some(Some(Subject::Object { slot: copter })),
+                    "the crew effect is on the Vehicle: {step}"
+                );
+            } else {
+                assert_eq!(crew_effect, None, "only crew resolving has it: {step}");
+            }
+        }
+        // The first step after which the Vehicle is a creature.
+        let reset = Script {
+            reset: script.reset.clone(),
+            ..Script::default()
+        };
+        let mut before = replay(table.clone(), &reset).expect("the reset applies");
+        let mut changed = None;
+        for step in &steps {
+            let was = is_creature(&before);
+            before.apply(&step.act).expect("the step plays");
+            if !was && is_creature(&before) {
+                changed = Some(*step);
+            }
+        }
+        if let Some(step) = changed {
+            made_creature = true;
+            let Act::Count {
+                tally: Tally::Stats { object },
+            } = &step.act
+            else {
+                panic!("the row changes in the step of its power and toughness: {step}");
+            };
+            assert_eq!(object.slot, copter);
+            assert!(object.types.contains(&CardType::Creature));
+            let pt = object.pt.expect("a creature has power and toughness");
+            assert_eq!((pt.power, pt.toughness), (3, 3));
+        }
+        table = replay(table, script).expect("the script plays");
+    }
+    assert!(crewed, "the crew ability resolved");
+    assert!(made_creature, "the Vehicle became a creature");
+    assert!(is_creature(&table));
+}
+
+/// The progress toward a condition that `viewer` is told of the permanent named `card`, in the
+/// position `scenario` sets up.
+fn progress(scenario: &Scenario, card: &str, viewer: Seat) -> Vec<ConditionProgress> {
+    let (table, mut state) = beryl_scenario::position(&beryl_cards::CARDS, scenario).unwrap();
+    beryl_engine::rederive(&mut state, &table).unwrap();
+    let view = beryl_session::protocol::player_view(
+        &table,
+        beryl_engine::Observation::new(&state, viewer),
+        beryl_session::protocol::Moment::Playing,
+        beryl_session::StopsSetting::SMART,
+        &[],
+    );
+    let [object] = (view.objects.iter())
+        .filter(|o| o.name.as_deref() == Some(card))
+        .collect::<Vec<_>>()[..]
+    else {
+        panic!("one {card}");
+    };
+    object.condition_progress.clone()
+}
+
+/// Skyknight Squire with two +1/+1 counters is two counters short of "three or more +1/+1
+/// counters on it": both seats read 2 of 3.
+#[test]
+fn counters_on_the_permanent_count_toward_its_condition() {
+    const SCENARIO: Scenario = Scenario::new("a Squire with two counters").permanents(
+        P0,
+        &[Permanent::new(names::SKYKNIGHT_SQUIRE).counters(CounterKind::PlusOne, 2)],
+    );
+    for viewer in [Seat::P0, Seat::P1] {
+        let facts = progress(&SCENARIO, names::SKYKNIGHT_SQUIRE, viewer);
+        let [fact] = facts.as_slice() else {
+            panic!("one progress entry");
+        };
+        assert_eq!((fact.count, fact.of), (2, 3));
+        assert!(fact.label.contains("+1/+1"), "{}", fact.label);
+    }
+}
+
+/// Wild Nacatl's two bonuses each turn on with one more permanent of a kind: with a Mountain and
+/// no Plains, one reads 1 of 1 and the other 0 of 1.
+#[test]
+fn a_battlefield_count_counts_the_permanents_that_match() {
+    const SCENARIO: Scenario = Scenario::new("a Nacatl with a Mountain")
+        .battlefield(P0, &[names::WILD_NACATL, names::MOUNTAIN])
+        .battlefield(P1, &[names::PLAINS]);
+    for viewer in [Seat::P0, Seat::P1] {
+        let mut counts: Vec<_> = progress(&SCENARIO, names::WILD_NACATL, viewer)
+            .iter()
+            .map(|fact| (fact.count, fact.of))
+            .collect();
+        counts.sort_unstable();
+        assert_eq!(counts, [(0, 1), (1, 1)], "{viewer:?}");
+    }
+}
+
+/// Crypt Feaster's threshold, "seven or more cards in your graveyard", counts only its
+/// controller's graveyard, and both seats read 5 of 7, each naming the graveyard as theirs or the opponent's.
+#[test]
+fn a_zone_count_counts_the_cards_in_the_controllers_zone() {
+    const SCENARIO: Scenario = Scenario::new("a Feaster over five cards")
+        .battlefield(P0, &[names::CRYPT_FEASTER])
+        .graveyard(P0, &[names::ISLAND; 5])
+        .graveyard(P1, &[names::ISLAND; 4]);
+    for viewer in [Seat::P0, Seat::P1] {
+        let facts = progress(&SCENARIO, names::CRYPT_FEASTER, viewer);
+        let [fact] = facts.as_slice() else {
+            panic!("one progress entry");
+        };
+        let place = if viewer == Seat::P0 { "your" } else { "their" };
+        assert_eq!(fact.label, format!("Cards in {place} graveyard"));
+        assert_eq!((fact.count, fact.of), (5, 7));
+    }
+}

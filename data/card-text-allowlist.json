@@ -218,6 +218,13 @@
       "Scute Swarm: [-landfall —-] whenever a land you control enters , [-create a 1/1 green Insect creature token .-] if you control six or more lands , create a token that's a copy of ~ [-instead-] . {+otherwise , create a 1/1 green Insect creature token .+}"
     ]
   },
+  "Skyknight Squire": {
+    "reason": "wording",
+    "note": "Oracle says \"as long as this creature has three or more +1/+1 counters on it\"; the renderer says \"as long as there are three or more +1/+1 counters on ~\". Both count the counters on the Squire itself, and the same clause gives it flying and the Knight type.",
+    "diff": [
+      "Skyknight Squire: as long as [-~ has-] {+there are+} three or more +1/+1 counters on [-it-] {+~+} , [-it-] {+~+} has flying and is a Knight in addition to its other types ."
+    ]
+  },
   "Solitude": {
     "reason": "wording",
     "note": "The renderer says \"its controller\" for the controller of the creature just exiled, the same creature Oracle names.",
@@ -312,6 +319,13 @@
     "note": "\"The end step\" and \"each end step\" both mean every player's end step, which is what the trigger waits for; Dress Down's sacrifice trigger reads the same.",
     "diff": [
       "Underworld Breach: at the beginning of [-the-] {+each+} end step , sacrifice ~ ."
+    ]
+  },
+  "Crypt Feaster": {
+    "reason": "wording",
+    "note": "Threshold is an ability word with no rules meaning. \"There are seven or more cards in your graveyard\" and \"you have seven or more cards in graveyard\" count the same cards, those in the controller's graveyard.",
+    "diff": [
+      "Crypt Feaster: [-threshold —-] whenever ~ attacks , if [-there are-] {+you have+} seven or more cards in [-your-] graveyard , ~ gets +2/+0 until end of turn ."
     ]
   },
   "Dragon's Rage Channeler": {

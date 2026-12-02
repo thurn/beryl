@@ -57,6 +57,7 @@ mod preview;
 mod printings;
 mod promotion;
 mod prompt;
+mod protocol_facts;
 mod refused;
 mod replacement_saves;
 mod saves;
