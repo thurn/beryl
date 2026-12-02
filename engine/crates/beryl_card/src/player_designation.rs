@@ -12,6 +12,14 @@
 /// designation a player can have. There is no initiative in a game until an effect instructs
 /// a player to take the initiative."
 ///
+/// A player takes a designation from whoever holds it
+/// ([CR 726.3](https://yawgatog.com/resources/magic-rules/#R7263)): "As a player becomes the
+/// monarch, the current monarch ceases to be the monarch." A player who already holds it can
+/// take it again, which triggers what waits for a player to take it
+/// ([CR 727.5](https://yawgatog.com/resources/magic-rules/#R7275)): "this causes the last
+/// triggered ability in 727.2 to trigger but does not create a second initiative
+/// designation."
+///
 /// Its abilities are those of a card definition that no deck holds, whose shape is
 /// [`crate::Shape::Designation`] of it: a card that can give the designation lists that
 /// definition among what it creates ([`crate::CardDef::creating`]), as a card lists its

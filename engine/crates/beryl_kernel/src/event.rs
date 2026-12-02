@@ -6,9 +6,7 @@
 //!
 //! Implements: none. Defines event records and collects them for consumers.
 
-use beryl_card::{
-    Castings, CounterKind, FaceAbility, FaceIx, ManaColor, ObjectAbility, TurnStep, Zone,
-};
+use beryl_card::{Castings, CounterKind, ManaColor, ObjectAbility, TurnStep, Zone};
 
 use crate::asking::Asking;
 use crate::bitboard::Bitboard;
@@ -23,45 +21,16 @@ use crate::relayout::Relayout;
 use crate::stack::{StackEntry, TARGETS, Target};
 
 mod kinds;
+mod loss;
 pub use crate::knowledge::LookedAt;
 pub use kinds::{EventKind, Impact, Listens, Reason, ReplacementKind, Replaces};
+pub use loss::LossCause;
 
 /// The player or permanent dealt damage.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Recipient<L: Layout = Small> {
     Player(Seat),
     Permanent(ObjectRef<L>),
-}
-
-/// Why a player lost the game (see [CR 104.3]): "There are several ways to lose the game."
-///
-/// [CR 104.3]: https://yawgatog.com/resources/magic-rules/#R1043
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum LossCause<L: Layout = Small> {
-    /// See [CR 704.5a](https://yawgatog.com/resources/magic-rules/#R7045a): "If a player has 0 or less
-    /// life, that player loses the game." What lowered it is in the events before.
-    Life,
-    /// See [CR 704.5b](https://yawgatog.com/resources/magic-rules/#R7045b): "If a player attempted to
-    /// draw a card from a library with no cards in it since the last time state-based actions were
-    /// checked, that player loses the game."
-    Library,
-    /// An effect had their opponent win (see [CR 104.2b]: "An effect may state that a player wins the
-    /// game") or had them lose (see [CR 104.3e]: "An effect may state that a player loses the game"):
-    /// the ability of `face` of `card` that did, or its spell when `ability` is none, and the
-    /// object that had it, if any.
-    ///
-    /// [CR 104.2b]: https://yawgatog.com/resources/magic-rules/#R1042b
-    /// [CR 104.3e]: https://yawgatog.com/resources/magic-rules/#R1043e
-    Effect {
-        source: Option<ObjectRef<L>>,
-        card: L::Card,
-        face: FaceIx,
-        ability: Option<FaceAbility>,
-    },
-    /// See [CR 104.3a](https://yawgatog.com/resources/magic-rules/#R1043a): "A player can concede the
-    /// game at any time. A player who concedes leaves the game immediately. That player loses the
-    /// game."
-    Concede,
 }
 
 /// One thing that happened (architecture §8.1). Simultaneous happenings that rules read as

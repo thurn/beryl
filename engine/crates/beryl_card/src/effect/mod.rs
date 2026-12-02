@@ -49,3 +49,8 @@ pub use terms::{
     LibraryPosition, LibraryRest, Prevention, PutOnto, Regeneration, Taken,
 };
 pub(crate) use traversal::Branches;
+
+impl Effect {
+    /// No instruction: what an ability that never resolves does, such as a static ability.
+    pub const NOTHING: Effect = Effect::Sequence(&[]);
+}

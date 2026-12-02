@@ -44,11 +44,9 @@ pub fn take<L: Layout>(
 
 /// [`Effect::TakeDesignation`](beryl_card::Effect::TakeDesignation): "[player] becomes the
 /// monarch", "[player] takes the initiative". Of several players, each in turn order, so the
-/// last holds it (see [CR 727.1]): "There is no initiative in a game until an effect instructs
-/// a player to take the initiative." A designation is no object the instructions after can
-/// name, so the outcome is nothing.
-///
-/// [CR 727.1]: https://yawgatog.com/resources/magic-rules/#R7271
+/// last holds it ([CR 727.1](https://yawgatog.com/resources/magic-rules/#R7271)): "There is
+/// no initiative in a game until an effect instructs a player to take the initiative." A
+/// designation is no object the instructions after can name, so the outcome is nothing.
 pub(crate) fn instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
     players: Players,
@@ -61,10 +59,10 @@ pub(crate) fn instruction<L: Layout>(
 }
 
 /// [`Effect::VentureIntoUndercity`](beryl_card::Effect::VentureIntoUndercity): "[player]
-/// ventures into Undercity", which the initiative's abilities say (see [CR 727.2]). A game
-/// keeps no dungeon yet, so venturing does nothing.
-///
-/// [CR 727.2]: https://yawgatog.com/resources/magic-rules/#R7272
+/// ventures into Undercity", which the initiative's abilities say
+/// ([CR 727.2](https://yawgatog.com/resources/magic-rules/#R7272)): "There are three
+/// inherent triggered abilities associated with having the initiative." A game keeps no
+/// dungeon yet, so venturing does nothing.
 pub(crate) fn venture_instruction<L: Layout>(_players: Players) -> Outcome<L> {
     Outcome::NOTHING
 }
@@ -93,10 +91,9 @@ pub(crate) fn leave<L: Layout>(s: &mut State<L>, sink: &mut Sink<L>, leaving: Pl
 
 /// The definition of `designation`'s abilities, as a state of layout `L` stores it, if the
 /// game has it and a player holds the designation: its holder, who controls its abilities
-/// (see [CR 726.2]): "These triggered abilities have no source and are controlled by the
-/// player who was the monarch at the time the abilities triggered."
-///
-/// [CR 726.2]: https://yawgatog.com/resources/magic-rules/#R7262
+/// ([CR 726.2](https://yawgatog.com/resources/magic-rules/#R7262)): "These triggered
+/// abilities have no source and are controlled by the player who was the monarch at the
+/// time the abilities triggered."
 #[inline]
 pub(crate) fn held<L: Layout>(
     s: &State<L>,

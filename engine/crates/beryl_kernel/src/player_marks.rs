@@ -6,6 +6,8 @@
 //!
 //! Implements: CR 726.3, CR 726.4, CR 727.3, CR 727.4
 
+use std::hash::{Hash, Hasher};
+
 use beryl_card::PlayerDesignation;
 
 use crate::event::Event;
@@ -31,10 +33,21 @@ pub struct DungeonPlace {
 
 /// The holder of each designation, by [`PlayerDesignation::index`], and each player's place in
 /// a dungeon. Eight bytes at a table of two.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct PlayerMarks {
     holders: [Option<Seat>; PlayerDesignation::ALL.len()],
     dungeons: PerSeat<DungeonPlace>,
+}
+
+/// Nothing while it is empty, as it is in every game with no card that gives a designation,
+/// so such a game hashes as it did before the store.
+impl Hash for PlayerMarks {
+    fn hash<H: Hasher>(&self, h: &mut H) {
+        if !self.is_empty() {
+            self.holders.hash(h);
+            self.dungeons.hash(h);
+        }
+    }
 }
 
 impl PlayerMarks {

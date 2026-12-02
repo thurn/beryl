@@ -484,7 +484,7 @@ fn end<L: Layout>(s: &mut State<L>, format: Format, sink: &mut Sink<L>, causes: 
     let left = s
         .players()
         .filter(|player| causes[player.index()].is_none());
-    // A designation a loser holds passes on as they leave (see CR 726.4 and CR 727.4).
+    // A designation a loser holds passes on as they leave (see CR 726.4, and see CR 727.4).
     let leaving = s
         .players()
         .filter(|player| causes[player.index()].is_some());

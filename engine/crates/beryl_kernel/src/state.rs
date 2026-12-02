@@ -307,9 +307,7 @@ pub struct State<L: Layout = Small> {
     /// Turns in games that ended by restarting. They date checkpoints and search horizons.
     pub(crate) restarted_turns: u16,
     pub(crate) player_counters: crate::player_counters::PlayerCounters<L>,
-    /// The PlayerMarks store ([`crate::player_marks`]): who holds each designation a player
-    /// can have, and where each player is in a dungeon. Written only in a game whose table
-    /// has [`crate::table::Capability::PlayerMarks`].
+    /// The PlayerMarks store ([`crate::player_marks`]): who holds each designation.
     pub(crate) player_marks: crate::player_marks::PlayerMarks,
 }
 
@@ -449,11 +447,7 @@ impl<L: Layout> State<L> {
         if !player_counters.is_empty() {
             player_counters.hash(h);
         }
-        // Empty in a game with no card that gives a designation, which hashes as it did
-        // before the store.
-        if !player_marks.is_empty() {
-            player_marks.hash(h);
-        }
+        player_marks.hash(h);
         pending.hash(h);
         knowledge.hash(h);
         rng.hash(h);
