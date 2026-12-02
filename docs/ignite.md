@@ -4421,6 +4421,64 @@ gets one wake message, and its ticket is taken back after 30 more silent
 minutes. The sessions it follows are kept in `cloud-launches.json` in the Ignite
 home, so a restarted daemon goes on following them.
 
+### Cloud workers
+
+A cloud worker is a Claude Code session in an Anthropic Linux container. The
+sections above say how dispatch picks its ticket, how many may be open and how
+the launcher starts it. This section says what happens inside the container.
+
+**The container.** It starts from a snapshot that `tools/cloud/setup.sh` builds:
+system packages (OpenSSL headers, a JDK and Maven for the oracles),
+`cargo-nextest`, `just`, `uv`, `ignite` built from `origin/master` and linked
+onto `PATH`, the prebuilt XMage and Forge fetched from the hub's public
+artifacts (see [Build artifacts](#build-artifacts)), and a warm `engine/target`.
+The script runs as root within a budget of 200 seconds, and each step tolerates
+failure so that the snapshot is still taken. A change to the script reaches
+containers only when the environment's snapshot is rebuilt, which is why
+`[capabilities.paths]` makes `tools/cloud/**` need `fleet`.
+
+**Tokens and routes.** The first command is
+`ignite start <ticket> --cloud-code <code> --cloud-hub <listener>`. It trades the
+one-time code at `POST /cloud/v1/exchange` and saves the two tokens it gets where
+only the container's user can read them. The work token reads the session's
+ticket and its ancestors (`GET /cloud/v1/tickets/{id}`,
+`GET /cloud/v1/attachments` and `GET /cloud/v1/attachments/{name}`), comments on
+the ticket (`POST /cloud/v1/comments`) and sends its saved work as a git bundle
+(`PUT /cloud/v1/bundle`). The hub's machine pushes the bundle, because the
+container's GitHub proxy accepts only branches. A landing, release or close of
+the ticket revokes the work token, and it ends 24 hours after it was minted at
+the latest. The report token posts only to the three reporting routes below, and
+expires 2 hours after the work token ends. A route refuses a token of the other
+scope, and the listener answers 404 to every other path.
+
+**Reporting.** The repository's hooks in `.claude/settings.json` run
+`tools/src/beryl_tools/cloud_report.py` after every tool call and at every turn
+end. It posts new transcript digest lines (`POST /cloud/v1/digest`), the token
+use of each finished model request (`POST /cloud/v1/usage`) and, at the turn end
+after `ignite land`, `ignite release` or `ignite close`, the whole transcript
+once (`PUT /cloud/v1/transcript`). It does nothing where there is no report
+token, so a checkout outside the cloud pays nothing, and it always exits 0 so
+that it never fails a turn.
+
+**The turn-end rule.** A container freezes about 4.5 minutes after a turn ends
+and kills every detached process, so nothing may outlive the turn. A worker runs
+`ignite check`, `ignite land`, `ignite test` and any build over two minutes as a
+Bash command with `run_in_background: true` and ends its turn, and the harness
+wakes it when the command ends. It never uses `nohup`, `&` or a sleep loop.
+`ignite guide cloud-worker` holds the rules, and `ignite prime` names it when
+`IGNITE_CLOUD_TOKEN` is set.
+
+**What stays local.** `ignite release --needs <capability> -m <note>` gives the
+ticket back with a `needs:` label, so dispatch never offers it to the cloud
+again. A container has no Arena recordings, iOS Simulator, Windows or macOS, and
+no stable timing, so work that needs those (including calibrated frame limits)
+stays on the fleet. Check families a container cannot run are left to tip
+verification on the machines that can, as `defer_platforms` does for Windows.
+
+Claiming the ticket and running `check`, `land` and `release` inside a container
+are not built yet: `ignite start --cloud-code` saves the tokens, prints the
+ticket and says so.
+
 ### Allocating workers
 
 Pool allocations divide concurrent workers across epics, the General pool and
@@ -5034,6 +5092,13 @@ How the machines divide verification:
 - A daemon prefers the checks only it can run, then claims portable ones. Fleet
   policy controls which machines can take tickets and verify tips. See
   [Fleet settings](#fleet-settings).
+
+On Linux, which the cloud's containers use, `ignite_os` has Linux halves for
+`clones`, `hostcpu`, `occupants`, `proc`, `service`, `system` and `usage`, and
+the Unix code in `files`, `ipc`, `jobserver` and `terminate` is shared with
+macOS. Check manifests list `linux` as a platform beside `macos` and `windows`,
+and `defer_platforms = ["linux"]` leaves a family to tip verification on the
+machines that can run it.
 
 On Windows the daemon uses a named pipe for the client (a client that
 disconnects ends its `ignite run`), job objects to end a tree's processes, and
