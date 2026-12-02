@@ -42,10 +42,15 @@ def record_payment_pick(
     return True
 
 
-def refuse_unknown_escape_pick(
+def refuse_unexported_pick(
     paying: JsonObject | None, answer: JsonObject, purpose: object
 ) -> None:
-    """Do not let Forge choose a card that an escape payment failed to export."""
+    """Do not let Forge choose a card that an escape payment failed to export, or decide for
+    itself how many Phyrexian mana symbols to pay with life."""
+    if purpose == "phyrexian-cost":
+        raise Unsupported(
+            "a choice of how many Phyrexian mana symbols to pay with life"
+        )
     if (
         paying is not None
         and paying.get("cost") == "Escape"

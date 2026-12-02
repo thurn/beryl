@@ -18,7 +18,7 @@ from typing import cast
 
 from . import card_store, cards, paths
 from .forge_payment import mixed_mana, payment, record_payment_pick, taps
-from .forge_payment import refuse_unknown_escape_pick
+from .forge_payment import refuse_unexported_pick
 from .outlets import refuse_outlet_payments
 from .card_facts import (
     as_their_own,
@@ -341,11 +341,6 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
             raise Unsupported("assigning an exact share of combat damage")
         if pick["pick"] == "Plan":
             raise Unsupported("a chosen payment plan")
-        if purpose == "phyrexian-cost":
-            # Forge's AI decides itself whether to pay life for a Phyrexian mana symbol.
-            raise Unsupported(
-                "a choice of how many Phyrexian mana symbols to pay with life"
-            )
         if action["kind"] == "Priority" and pick["pick"] == "Card":
             raise Unsupported("a mana ability activated at priority")
         if purpose in ("exile-cost", "exile-other-cost"):
@@ -546,7 +541,7 @@ def export(
                     answer = as_their_own(forced, forced.get("decides_for"))
                     if record_payment_pick(paying, answer, purpose):
                         continue
-                    refuse_unknown_escape_pick(paying, answer, purpose)
+                    refuse_unexported_pick(paying, answer, purpose)
                     pick = cast(JsonObject, forced["pick"]).get("pick")
                     # Forge already attacks the opponent by default. An AttackTarget can
                     # also belong to a token entering attacking, outside declaration.
@@ -600,7 +595,7 @@ def export(
                     action = {**action, "kind": "ChooseUpTo"}
                 if record_payment_pick(paying, action, purpose):
                     continue
-                refuse_unknown_escape_pick(paying, action, purpose)
+                refuse_unexported_pick(paying, action, purpose)
                 if (
                     action["action"] == "Answer"
                     and position.get("paying_objects")

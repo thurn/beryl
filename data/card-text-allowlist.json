@@ -214,7 +214,7 @@
   },
   "Prismatic Ending": {
     "reason": "wording",
-    "note": "Oracle opens with the ability word \"Converge\", which has no rules meaning of its own ([CR 207.2c]), and says \"Exile target nonland permanent if its mana value is less than or equal to the number of colors of mana spent to cast this spell\". The renderer writes the same condition first and says \"at most\" for \"less than or equal to\", then \"exile it\". The condition is read as the spell resolves in both.",
+    "note": "Oracle opens with the ability word \"Converge\", which has no rules meaning of its own, and says \"Exile target nonland permanent if its mana value is less than or equal to the number of colors of mana spent to cast this spell\". The renderer writes the same condition first and says \"at most\" for \"less than or equal to\", then \"exile it\". The condition is read as the spell resolves in both.",
     "diff": [
       "Prismatic Ending: [-converge — exile-] {+if+} target nonland [-permanent if its-] {+permanent's+} mana value is [-less than or equal to-] {+at most+} the number of colors of mana spent to cast ~ {+, exile it+} ."
     ]
