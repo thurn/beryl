@@ -15,8 +15,9 @@
 
 use beryl_card::{AbilityIx, Behavior, Effect, ManaRestriction, ObjectAbility, Players};
 
-use crate::card::{Face, FaceIx, ManaColor};
+use crate::card::{Face, FaceIx, ManaColor, Words};
 use crate::continuous::rule_change;
+use crate::filter::Evaluate;
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue, Small};
@@ -31,7 +32,7 @@ use crate::table::{Capability, GameTable, is_tap_for_mana};
 use super::sources::{allowed, can_tap};
 
 /// What a payment is for, as mana whose restriction reads it sees it: the spell it casts, if
-/// it casts one.
+/// it casts one, or the permanent whose activated ability it activates.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Paying<L: Layout = Small> {
     /// The spell's card and the face it is cast as.
@@ -39,6 +40,11 @@ pub(crate) struct Paying<L: Layout = Small> {
     /// The spell on the stack, which a rider changes: none while the rules check whether a
     /// card could be cast at all.
     object: Option<Spell<L>>,
+    /// For an activated ability of a permanent, the restrictions whose
+    /// [`ManaRestriction::abilities`] accept that permanent, a bit per restriction by the
+    /// game's number: read as the payment starts, while the permanent is on the battlefield.
+    /// The game numbers such restrictions first ([`GameTable::restriction`]).
+    abilities: u32,
 }
 
 impl<L: Layout> Paying<L> {
@@ -47,6 +53,7 @@ impl<L: Layout> Paying<L> {
     pub(crate) const NOTHING: Paying<L> = Paying {
         spell: None,
         object: None,
+        abilities: 0,
     };
 
     /// A payment for casting `face` of `card`, which is not yet on the stack.
@@ -54,7 +61,20 @@ impl<L: Layout> Paying<L> {
         Paying {
             spell: Some((card, face)),
             object: None,
+            abilities: 0,
         }
+    }
+
+    /// A payment for activating an activated ability of the object in `slot`: in a game whose
+    /// cards make no restricted mana, or for an object that is not a permanent, one for
+    /// nothing. Mana whose restriction lets it pay for "abilities of colorless Eldrazi" pays
+    /// for no ability of an Eldrazi card in a graveyard, which is no permanent.
+    #[inline]
+    pub(crate) fn activating(s: &State<L>, t: &GameTable, slot: L::Slot) -> Paying<L> {
+        if !t.can(Capability::RemembersMana) || !s.object(slot).on_battlefield() {
+            return Paying::NOTHING;
+        }
+        abilities_of(s, t, slot)
     }
 
     /// A payment for casting the card in `slot` as its face `face`, not yet on the stack: in a
@@ -79,16 +99,22 @@ impl<L: Layout> Paying<L> {
             StackItem::Spell { card, face, .. } => Paying {
                 spell: Some((card, face)),
                 object: entry.spell().and_then(|spell| s.spell(spell)),
+                abilities: 0,
             },
-            StackItem::Activated { .. } | StackItem::Triggered { .. } => Paying::NOTHING,
+            StackItem::Activated { of } => (of.source)
+                .and_then(|source| s.permanent(source))
+                .map_or(Paying::NOTHING, |permanent| {
+                    abilities_of(s, t, permanent.slot())
+                }),
+            StackItem::Triggered { .. } => Paying::NOTHING,
         }
     }
 
-    /// Whether restricted mana may pay any of it: a spell, in a game whose cards make such
-    /// mana. One AND in any other game.
+    /// Whether restricted mana may pay any of it: a spell, or an ability of a permanent some
+    /// restriction accepts, in a game whose cards make such mana. One AND in any other game.
     #[inline]
     pub(crate) fn reads_restrictions(&self, t: &GameTable) -> bool {
-        self.spell.is_some() && t.can(Capability::RemembersMana)
+        (self.spell.is_some() || self.abilities != 0) && t.can(Capability::RemembersMana)
     }
 
     /// Whether mana under the restriction the game numbered `restriction` may be spent on it,
@@ -104,14 +130,37 @@ impl<L: Layout> Paying<L> {
         restriction: RestrictionId,
         chosen_type: u8,
     ) -> bool {
-        let restriction: &ManaRestriction = t.restriction(restriction);
         let Some((card, face)) = self.spell else {
-            return false;
+            return restriction.index() < 32 && self.abilities & (1 << restriction.index()) != 0;
         };
+        let restriction: &ManaRestriction = t.restriction(restriction);
         let spell: &Face = t.def(card).face(face);
         rule_change::accepts(restriction.cast, spell)
             && (!restriction.of_chosen_type
                 || t.face_subtypes(card, face).has_creature_type(chosen_type))
+    }
+}
+
+/// [`Paying::activating`] for the permanent in `slot`: out of line, as only a game whose cards
+/// make restricted mana comes here.
+#[cold]
+#[inline(never)]
+fn abilities_of<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> Paying<L> {
+    let you = s.controller(slot);
+    let mut abilities = 0u32;
+    for (i, restriction) in t.restrictions().iter().enumerate() {
+        // The game numbers the restrictions that pay for abilities first.
+        let Some(filter) = restriction.abilities else {
+            break;
+        };
+        if filter.matches(s, t, slot, you, &Words::NONE) {
+            abilities |= 1 << i;
+        }
+    }
+    Paying {
+        spell: None,
+        object: None,
+        abilities,
     }
 }
 
@@ -126,6 +175,9 @@ pub(crate) struct Restricted<L: Layout = Small> {
     pub(crate) restriction: RestrictionId,
     /// The creature type the permanent chose as it entered, by the game's number.
     pub(super) chosen_type: u8,
+    /// How much mana the ability makes: "{T}: Add {C}{C}." makes two, each of which floats
+    /// as mana that remembers if the payment leaves it unspent.
+    pub(super) amount: u8,
 }
 
 /// The creature type the permanent in `slot` chose as it entered, by the game's number, as a
@@ -179,14 +231,10 @@ pub(super) fn restricted_of_slot<L: Layout>(
     d: &Derived<L>,
 ) -> Option<Restricted<L>> {
     let (_, a) = restricted_ability(s, t, player, slot, d)?;
-    debug_assert_eq!(
-        a.produces().amount,
-        1,
-        "a restricted source makes one mana: more would float as mana that remembers"
-    );
     Some(Restricted {
         slot,
         kinds: a.produces().colors,
+        amount: a.produces().amount,
         restriction: (a.spend())
             .and_then(|r| t.restriction_id(r))
             .expect("numbered"),
@@ -262,7 +310,9 @@ pub(super) fn makes<L: Layout>(
 
 /// Adds the mana a restricted mana ability of `source` makes, of the kind
 /// `color`, as mana that remembers its restriction and what the restriction reads of the
-/// source now (CR 106.6), its costs paid. The ability's whole effect is to add the mana.
+/// source now (CR 106.6), its costs paid. The ability's whole effect is to add the mana. Each
+/// unit it makes is an entry of its own: "{T}: Add {C}{C}." adds two, and the one a payment
+/// leaves unspent floats with its restriction.
 pub(super) fn add<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
@@ -291,8 +341,10 @@ pub(super) fn add<L: Layout>(
     };
     let player = s.controller(source.slot());
     let source = Some(source.into());
-    let added = s.add_remembered_mana(player, source, mana)?;
-    sink.note_from(source, added);
+    for _ in 0..ability.produces().amount {
+        let added = s.add_remembered_mana(player, source, mana)?;
+        sink.note_from(source, added);
+    }
     crate::continuous::layers::refresh(s, t, sink)
 }
 

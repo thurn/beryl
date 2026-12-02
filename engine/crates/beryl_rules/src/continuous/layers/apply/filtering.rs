@@ -27,6 +27,8 @@ pub(super) fn passes<L: Layout>(
         Filter::Supertypes(supertypes) => d.supertypes.intersects(supertypes),
         Filter::SubtypeWord(word) => d.subtypes.contains(t.subtypes(), word.read(&by.words)),
         Filter::ColorWords(colors) => d.colors.intersects(colors.read(&by.words)),
+        Filter::Colorless => d.colors.is_empty(),
+        Filter::Colored => !d.colors.is_empty(),
         Filter::Whose(players) => filter::is_for(players, d.controller, by.you),
         Filter::Owned(players) => (s.object(s.battlefield()[i]).owner())
             .is_some_and(|o| filter::is_for(players, o, by.you)),
@@ -99,7 +101,7 @@ pub(crate) fn filter_reads(filter: Filter) -> Characteristics {
         Filter::Types(_) => Characteristics::TYPES,
         Filter::Supertypes(_) => Characteristics::SUPERTYPES,
         Filter::SubtypeWord(_) => Characteristics::SUBTYPES,
-        Filter::ColorWords(_) => Characteristics::COLORS,
+        Filter::ColorWords(_) | Filter::Colorless | Filter::Colored => Characteristics::COLORS,
         Filter::Whose(_) => Characteristics::CONTROLLER,
         // The card table refuses it in a layer effect ([`passes`]), but it would read power.
         Filter::PowerAtMost(_) => Characteristics::PT,

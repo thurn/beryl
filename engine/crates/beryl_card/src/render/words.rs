@@ -57,7 +57,10 @@ pub(super) fn counted(count: u8, singular: &str, plural: &str) -> String {
 pub(super) fn plural(noun: &str) -> String {
     // A subtype is capitalized; the few that do not take an "s" are the ones the pool names.
     // "Plains" is its own plural, as Oracle text writes "control no Plains".
-    if matches!(noun, "Equipment" | "Fish" | "Sheep" | "Elk" | "Plains") {
+    if matches!(
+        noun,
+        "Equipment" | "Fish" | "Sheep" | "Elk" | "Plains" | "Eldrazi"
+    ) {
         return noun.to_owned();
     }
     // "Sorceries", "libraries", "Allies": a "y" after a consonant becomes "ies".

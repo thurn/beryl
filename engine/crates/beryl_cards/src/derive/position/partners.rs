@@ -216,6 +216,8 @@ pub(in crate::derive) fn printed(
                     && word.read(&Words::NONE).card_type() == Types::CREATURE)
         }
         Filter::ColorWords(words) => face.defined_colors().intersects(words.read(&Words::NONE)),
+        Filter::Colorless => face.defined_colors().is_empty(),
+        Filter::Colored => !face.defined_colors().is_empty(),
         Filter::Tapped => permanent.tapped,
         Filter::Attacking
         | Filter::Unblocked

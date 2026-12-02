@@ -701,6 +701,8 @@ impl Scope<'_> {
             | Filter::Supertypes(_)
             | Filter::SubtypeWord(_)
             | Filter::ColorWords(_)
+            | Filter::Colorless
+            | Filter::Colored
             | Filter::Attacking
             | Filter::Unblocked
             | Filter::AttackedThisTurn

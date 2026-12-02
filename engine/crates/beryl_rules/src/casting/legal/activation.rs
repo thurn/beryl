@@ -184,6 +184,7 @@ fn activation_mana_payable<L: Layout, const TARGETS: bool>(
         && s.object(slot).on_battlefield()
         && activation_payment::has_colored_symbols(cost);
     let spent = spent_by_cost(slot, a);
+    let paying = mana::Paying::activating(s, t, slot);
     let substitute = if a.cost().chooses() {
         parts::substitute(a.cost().parts())
     } else {
@@ -207,16 +208,16 @@ fn activation_mana_payable<L: Layout, const TARGETS: bool>(
                 most,
                 objects,
                 spent,
-                mana::Paying::NOTHING,
+                paying,
             );
             reduced.map_or(true, |cost| match &payment {
                 Some(payment) => payment.payable_with_funds(s, t, funds, cost),
-                None => funds.pays_for(s, t, cost, spent, mana::Paying::NOTHING),
+                None => funds.pays_for(s, t, cost, spent, paying),
             })
         } else if let Some(payment) = payment {
             payment.payable_with_funds(s, t, funds, cost.map_generic(L::Mana::from))
         } else {
-            funds.pays_for(s, t, cost, spent, mana::Paying::NOTHING)
+            funds.pays_for(s, t, cost, spent, paying)
         }
     })
 }

@@ -565,6 +565,8 @@ fn typecycling_type(filter: Filter, words: &Words) -> String {
         Filter::Any
         | Filter::Keywords(_)
         | Filter::ColorWords(_)
+        | Filter::Colorless
+        | Filter::Colored
         | Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Tapped

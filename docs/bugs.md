@@ -6,6 +6,16 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A fifth source of restricted mana stopped the game even in the large
+  layout.** `restricted_classes` (`beryl_rules`' `mana/sources.rs`) counted the
+  sources against the small layout's limit of four with a plain counter and
+  returned `Full` past it in every layout, so the game switched to the large
+  layout and failed there the same way. The count is now a queue of the layout's
+  own kind, which grows in the large layout, as `discarded-push` expects of
+  every bounded list. The guard is the engine test
+  `a_fifth_restricted_source_is_full_in_small_and_pays_in_large`; no lint can
+  tell a counter compared with a capacity from any other number.
+
 - **Putting creatures on the bottom of their owners' libraries in an order the
   owners choose panicked in a debug build.** `Effect::asks` listed only
   `LibraryPosition::TopOrBottom` as a library placement that asks a question, so

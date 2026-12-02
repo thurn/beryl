@@ -25,6 +25,17 @@ pub enum Filter {
     /// Is at least one of these colors: "a blue card". The words are read as
     /// [`Filter::SubtypeWord`]'s is; [`Filter::Colors`] builds it.
     ColorWords(ColorWords),
+    /// Has no color ([CR 105.2c]): "A colorless object has no color." Read of the object's
+    /// colors after characteristic-defining abilities and effects, so a card with devoid is
+    /// colorless and a colorless card an effect made blue is not: "colorless Eldrazi spells".
+    ///
+    /// [CR 105.2c]: https://yawgatog.com/resources/magic-rules/#R1052c
+    Colorless,
+    /// Has one or more colors ([CR 105.2]): "An object can be one or more of the five colors,
+    /// or it can be no color at all." Read as [`Filter::Colorless`] is: "colored spell".
+    ///
+    /// [CR 105.2]: https://yawgatog.com/resources/magic-rules/#R1052
+    Colored,
     /// Controlled by (on the battlefield or stack) or owned by (elsewhere) one of these
     /// players, read for the controller of the spell or ability the filter is part of: "you
     /// control", "an opponent controls", "your graveyard"
@@ -123,6 +134,8 @@ impl Filter {
             | Filter::Supertypes(_)
             | Filter::SubtypeWord(_)
             | Filter::ColorWords(_)
+            | Filter::Colorless
+            | Filter::Colored
             | Filter::Whose(_)
             | Filter::Owned(_)
             | Filter::Tapped
@@ -149,6 +162,8 @@ impl Filter {
             | Filter::Supertypes(_)
             | Filter::SubtypeWord(_)
             | Filter::ColorWords(_)
+            | Filter::Colorless
+            | Filter::Colored
             | Filter::Whose(_)
             | Filter::Owned(_)
             | Filter::Attacking
@@ -192,6 +207,8 @@ impl Filter {
             | Filter::Supertypes(_)
             | Filter::SubtypeWord(_)
             | Filter::ColorWords(_)
+            | Filter::Colorless
+            | Filter::Colored
             | Filter::Attacking
             | Filter::Unblocked
             | Filter::AttackedThisTurn

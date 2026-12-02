@@ -91,6 +91,13 @@ pub(crate) fn number(defs: &[&'static CardDef]) -> Vec<&'static ManaRestriction>
             list.push(restriction);
         }
     }
+    // Those that may also pay for abilities first, so that a payment for an ability can say
+    // which accept its source in a bit each of a word (`beryl_rules`' `Paying`).
+    list.sort_by_key(|r| r.abilities.is_none());
+    assert!(
+        list.iter().filter(|r| r.abilities.is_some()).count() <= 32,
+        "a game has at most 32 mana restrictions that pay for abilities"
+    );
     assert!(
         u8::try_from(list.len()).is_ok(),
         "a game numbers its mana restrictions in a byte"

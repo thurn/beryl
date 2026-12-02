@@ -342,6 +342,18 @@ impl Ctx {
             Some(_) => ", and that spell is changed",
             None => "",
         };
+        if let Some(&abilities) = restriction.abilities {
+            // "Spend this mana only to cast colorless Eldrazi spells or activate abilities of
+            // colorless Eldrazi.": Oracle text says both halves in the plural.
+            let spells = self.noun(restriction.cast, Kind::Spell).plural(Kind::Spell);
+            let sources = self
+                .noun(abilities, Kind::Permanent)
+                .plural(Kind::Permanent);
+            return format!(
+                "Spend this mana only to cast {spells}{chosen} or activate abilities of \
+                 {sources}{rider}."
+            );
+        }
         format!("Spend this mana only to cast {spell}{chosen}{rider}.")
     }
 }

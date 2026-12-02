@@ -322,11 +322,14 @@ impl<L: Layout> Funds<L> {
                 continue;
             }
             match self.plain_source_capacity(s, t, r.slot) {
+                // Tapped for either ability, it makes the most the two can say together.
                 Some((kinds, 1)) => {
                     u.take(kinds, 1_u8.into());
-                    u.add(kinds | r.kinds, 1_u8.into());
+                    let (kinds, amount) =
+                        super::sources::capacity(r.kinds, r.amount, Some((kinds, 1)));
+                    u.add(kinds, amount.into());
                 }
-                _ => u.add(r.kinds, 1_u8.into()),
+                _ => u.add(r.kinds, r.amount.into()),
             }
         }
         for &(_, kind, _) in entries.iter() {

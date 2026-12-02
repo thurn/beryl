@@ -29,6 +29,11 @@ macro_rules! bitset {
                 self.0 & other.0 != 0
             }
 
+            /// Whether it has no member: a colorless object's colors.
+            pub const fn is_empty(self) -> bool {
+                self.0 == 0
+            }
+
             /// The members of `self` not in `other`.
             #[must_use]
             pub const fn minus(self, other: $name) -> $name {

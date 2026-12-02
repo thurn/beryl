@@ -424,6 +424,8 @@ pub fn read_by_the_layers(filter: Filter) -> bool {
         | Filter::Supertypes(_)
         | Filter::SubtypeWord(_)
         | Filter::ColorWords(_)
+        | Filter::Colorless
+        | Filter::Colored
         | Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Tapped

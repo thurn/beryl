@@ -226,6 +226,8 @@ fn depends_on_you(filter: Filter) -> bool {
         | Filter::Supertypes(_)
         | Filter::SubtypeWord(_)
         | Filter::ColorWords(_)
+        | Filter::Colorless
+        | Filter::Colored
         | Filter::Tapped
         | Filter::Attacking
         | Filter::Unblocked

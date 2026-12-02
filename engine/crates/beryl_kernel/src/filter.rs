@@ -123,6 +123,10 @@ impl Evaluate for Filter {
                 None => elsewhere().map_or_else(|| face().colors, |c| c.colors),
             }
             .intersects(colors.read(words)),
+            // The object's colors after characteristic-defining abilities (see CR 105.2c), so a
+            // card with devoid is colorless wherever it is.
+            Filter::Colorless => s.colors(t, slot).is_empty(),
+            Filter::Colored => !s.colors(t, slot).is_empty(),
             // See CR 108.4a: a card that is no permanent or spell has no controller, and "its
             // owner" is used instead, which is what the query answers ([`State::controller`]).
             // A card in a shared library or graveyard has no owner and is each player's, as
@@ -211,6 +215,8 @@ fn combined<L: Layout>(
         | Filter::Supertypes(_)
         | Filter::SubtypeWord(_)
         | Filter::ColorWords(_)
+        | Filter::Colorless
+        | Filter::Colored
         | Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Attacking
@@ -252,6 +258,8 @@ pub(crate) fn passes_so_far<L: Layout>(
         Filter::Supertypes(supertypes) => so_far.supertypes.intersects(supertypes),
         Filter::SubtypeWord(word) => so_far.subtypes.contains(t.subtypes(), word.read(words)),
         Filter::ColorWords(colors) => so_far.colors.intersects(colors.read(words)),
+        Filter::Colorless => so_far.colors.is_empty(),
+        Filter::Colored => !so_far.colors.is_empty(),
         Filter::Not(f) => !passes(f),
         Filter::All(fs) => fs.iter().all(passes),
         Filter::AnyOf(fs) => fs.iter().any(passes),
@@ -340,6 +348,13 @@ fn matches_printed(
                 .keywords
                 .union(back.map_or(Keywords::NONE, |f| f.keywords));
             keywords.define_colors(combined).intersects(colors)
+        }
+        Filter::Colorless | Filter::Colored => {
+            let combined = front.colors.union(back.map_or(Colors::NONE, |f| f.colors));
+            let keywords = front
+                .keywords
+                .union(back.map_or(Keywords::NONE, |f| f.keywords));
+            keywords.define_colors(combined).is_empty() == matches!(filter, Filter::Colorless)
         }
         Filter::Whose(players) | Filter::Owned(players) => is_for(players, owner, owner),
         Filter::ManaValueAtMost(n) => mana_value() <= u32::from(n),

@@ -388,7 +388,9 @@ fn complete<L: Layout, const MEMORY: bool>(
     let mut left = subtract_spend();
     for (i, c) in classes.iter().enumerate() {
         let made = u32::from(plan.taps[i]) * u32::from(c.amount);
-        if made > spent[i] {
+        // A restricted source's unspent mana floats as mana that remembers, apart from the
+        // pool's counts (see CR 106.6).
+        if made > spent[i] && !(MEMORY && c.is_restricted()) {
             let rem = L::Mana::try_from_i64(i64::from(made - spent[i])).ok_or(Full)?;
             let fl = &mut left[lowest_kind(c.kinds)];
             *fl = fl.checked_add(rem).ok_or(Full)?;

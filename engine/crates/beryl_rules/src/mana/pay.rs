@@ -236,9 +236,7 @@ fn pay_units<L: Layout, const MEMORY: bool>(
         match unit.from {
             From::Remembered(_) => {}
             From::Restricted(slot) => {
-                activate_as::<L, true>(s, t, sink, tapped_source(s, slot), color, false)?;
-                let last = s.player(player).remembered_mana().len() - 1;
-                remembered::spend(s, t, player, last, paying)?;
+                spend_restricted(s, t, sink, player, slot, color, unit.n.to_u32(), paying)?;
             }
             From::Tap(slot) | From::Consumed(slot) => {
                 let consume = matches!(unit.from, From::Consumed(_));
@@ -250,6 +248,28 @@ fn pay_units<L: Layout, const MEMORY: bool>(
     }
     debug_assert_eq!(s.player(player).mana().amounts(), plan.left);
     Ok(spent)
+}
+
+/// Taps the source in `slot` for its restricted mana of the kind `color` and spends `n` of it
+/// on what `paying` is for. Its mana is the last in the pool: the rest floats with its
+/// restriction (see CR 106.6).
+#[allow(clippy::too_many_arguments)]
+fn spend_restricted<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    player: Seat,
+    slot: L::Slot,
+    color: ManaColor,
+    n: u32,
+    paying: Paying<L>,
+) -> Result<(), Full> {
+    activate_as::<L, true>(s, t, sink, tapped_source(s, slot), color, false)?;
+    for _ in 0..n {
+        let last = s.player(player).remembered_mana().len() - 1;
+        remembered::spend(s, t, player, last, paying)?;
+    }
+    Ok(())
 }
 
 /// For a wide payment, a pool bucket can be kept together because all of its mana is

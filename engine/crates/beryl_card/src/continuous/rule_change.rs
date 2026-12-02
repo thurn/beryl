@@ -508,6 +508,8 @@ fn spells(filter: Filter) -> &'static str {
         | Filter::Supertypes(_)
         | Filter::SubtypeWord(_)
         | Filter::ColorWords(_)
+        | Filter::Colorless
+        | Filter::Colored
         | Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Attacking

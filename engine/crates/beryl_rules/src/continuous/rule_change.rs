@@ -242,6 +242,8 @@ pub(crate) fn accepts(filter: Filter, face: &Face) -> bool {
         filter @ (Filter::Supertypes(_)
         | Filter::SubtypeWord(_)
         | Filter::ColorWords(_)
+        | Filter::Colorless
+        | Filter::Colored
         | Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Attacking
@@ -276,6 +278,8 @@ fn accepts_composed(filter: Filter, face: &Face) -> bool {
             .read(&Words::NONE)
             .contains(word.read(&Words::NONE)),
         Filter::ColorWords(colors) => face.defined_colors().intersects(colors.read(&Words::NONE)),
+        Filter::Colorless => face.defined_colors().is_empty(),
+        Filter::Colored => !face.defined_colors().is_empty(),
         Filter::Not(filter) => !accepts_composed(*filter, face),
         Filter::All(filters) => filters.iter().all(|&filter| accepts_composed(filter, face)),
         Filter::AnyOf(filters) => filters.iter().any(|&filter| accepts_composed(filter, face)),

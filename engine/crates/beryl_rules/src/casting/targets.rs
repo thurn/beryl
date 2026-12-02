@@ -90,6 +90,8 @@ pub(crate) fn player_matches(spec: &TargetSpec, player: Seat, you: Seat) -> bool
             | Filter::Supertypes(_)
             | Filter::SubtypeWord(_)
             | Filter::ColorWords(_)
+            | Filter::Colorless
+            | Filter::Colored
             | Filter::Owned(_)
             | Filter::Attacking
             | Filter::Unblocked

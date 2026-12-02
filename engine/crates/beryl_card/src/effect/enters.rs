@@ -15,6 +15,8 @@ fn requires_basic(filter: Filter) -> bool {
         | Filter::Types(_)
         | Filter::SubtypeWord(_)
         | Filter::ColorWords(_)
+        | Filter::Colorless
+        | Filter::Colored
         | Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Tapped

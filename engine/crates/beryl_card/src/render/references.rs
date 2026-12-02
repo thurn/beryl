@@ -715,6 +715,8 @@ pub(super) fn mentions_owner(filter: Filter) -> bool {
         | Filter::Supertypes(_)
         | Filter::SubtypeWord(_)
         | Filter::ColorWords(_)
+        | Filter::Colorless
+        | Filter::Colored
         | Filter::Owned(_)
         | Filter::Attacking
         | Filter::Unblocked
@@ -759,6 +761,8 @@ fn zone_of(filter: Filter) -> Option<Zone> {
         | Filter::Supertypes(_)
         | Filter::SubtypeWord(_)
         | Filter::ColorWords(_)
+        | Filter::Colorless
+        | Filter::Colored
         | Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Attacking

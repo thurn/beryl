@@ -533,6 +533,8 @@ fn of_a_spells_characteristics(filter: Filter) -> bool {
         | Filter::Supertypes(_)
         | Filter::SubtypeWord(_)
         | Filter::ColorWords(_)
+        | Filter::Colorless
+        | Filter::Colored
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_) => true,
         Filter::Whose(_)
@@ -770,6 +772,8 @@ fn reads_block_rule_source(filter: Filter) -> bool {
         | Filter::Types(_)
         | Filter::Supertypes(_)
         | Filter::Keywords(_)
+        | Filter::Colorless
+        | Filter::Colored
         | Filter::Tapped
         | Filter::Attacking
         | Filter::Unblocked

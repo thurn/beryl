@@ -155,6 +155,8 @@ impl Ctx {
             Filter::ColorWords(set) => noun
                 .adjectives
                 .push(list(&colors(set.read(&self.words)), "or")),
+            Filter::Colorless => noun.adjectives.push("colorless".to_owned()),
+            Filter::Colored => noun.adjectives.push("colored".to_owned()),
             Filter::Whose(players) => match kind {
                 Kind::Card(Some(zone)) => {
                     let owner = self.zone_owner(*players);
@@ -268,6 +270,8 @@ impl Ctx {
                     .into_iter()
                     .map(|c| format!("non{c}")),
             ),
+            Filter::Colorless => noun.adjectives.push("colored".to_owned()),
+            Filter::Colored => noun.adjectives.push("colorless".to_owned()),
             Filter::Tapped => noun.adjectives.push("untapped".to_owned()),
             Filter::Attacking => noun.adjectives.push("nonattacking".to_owned()),
             Filter::AttackedThisTurn => noun.suffix("that didn't attack this turn".to_owned()),
@@ -652,6 +656,8 @@ fn in_stack(filter: Filter) -> bool {
         | Filter::Supertypes(_)
         | Filter::SubtypeWord(_)
         | Filter::ColorWords(_)
+        | Filter::Colorless
+        | Filter::Colored
         | Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Tapped

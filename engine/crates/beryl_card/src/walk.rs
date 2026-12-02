@@ -340,6 +340,9 @@ impl Ability {
         }
         if let Some(restriction) = self.spend() {
             restriction.cast.walk(visit);
+            if let Some(abilities) = restriction.abilities {
+                abilities.walk(visit);
+            }
             if let Some(rider) = restriction.rider {
                 rider.players.walk(visit);
             }
@@ -410,6 +413,8 @@ impl Filter {
             | Filter::Supertypes(_)
             | Filter::SubtypeWord(_)
             | Filter::ColorWords(_)
+            | Filter::Colorless
+            | Filter::Colored
             | Filter::Attacking
             | Filter::Unblocked
             | Filter::AttackedThisTurn

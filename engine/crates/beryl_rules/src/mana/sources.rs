@@ -425,6 +425,8 @@ impl<L: Layout> Sources<L> {
                     paying,
                     &mut out.classes,
                 )?;
+                // "{T}: Add {C}{C}." with a restriction is a source of several mana too.
+                out.has_several |= (out.classes.iter()).any(|c| c.is_restricted() && c.amount > 1);
             }
             if !s.player(player).remembered_mana().is_empty() {
                 out.remembered = remembered::accepted_entries(s, t, player, paying);
@@ -649,22 +651,21 @@ fn restricted_classes<L: Layout>(
     classes: &mut L::Queue<Class<L>, CLASSES>,
 ) -> Result<bool, Full> {
     let mut added = false;
-    let mut found = 0usize;
+    // A [`Small`] payment holds this many restricted sources, and one more is [`Full`]: the
+    // game goes on in a larger layout, whose queue grows.
+    let mut found: L::Queue<L::Slot, { remembered::RESTRICTED }> = Default::default();
     for &slot in restricted_slots {
         let Some(r) = remembered::restricted_of_slot(s, t, player, slot, s.derived(slot)) else {
             continue;
         };
-        found += 1;
-        if found > remembered::RESTRICTED {
-            return Err(Full);
-        }
+        found.push(slot)?;
         if !paying.accepts(t, r.restriction, r.chosen_type) {
             continue;
         }
         let rider = u8::from(t.restriction(r.restriction).rider.is_some()) * CLASS_RIDER;
         classes.push(Class {
             kinds: r.kinds,
-            amount: 1,
+            amount: r.amount,
             rank: RESTRICTED_RANK,
             count: 1,
             members: Bitboard::single(r.slot),

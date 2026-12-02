@@ -573,6 +573,11 @@ impl Term {
 pub struct ManaRestriction {
     /// The spells it may be spent to cast, read of each spell's own characteristics.
     pub cast: Filter,
+    /// The permanents whose activated abilities it may also be spent to activate, read of each
+    /// permanent's characteristics as it is: "or activate abilities of colorless Eldrazi". A
+    /// card that is not on the battlefield is no permanent, so the mana pays for none of its
+    /// abilities. `None` where the mana pays only for spells.
+    pub abilities: Option<&'static Filter>,
     /// Whether the spell must also have the creature type the mana's source chose as it
     /// entered ([`crate::Replacement::choose_as_enters`]). The type is remembered with the
     /// mana as it is made: the source may be gone by the time the mana is spent.

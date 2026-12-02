@@ -266,6 +266,8 @@ pub(crate) const fn is_typecycling_type(filter: Filter) -> bool {
         Filter::Any
         | Filter::Keywords(_)
         | Filter::ColorWords(_)
+        | Filter::Colorless
+        | Filter::Colored
         | Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Tapped

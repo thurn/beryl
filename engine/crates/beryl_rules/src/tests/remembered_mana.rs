@@ -31,6 +31,7 @@ static CANT_BE_COUNTERED: RuleChange = RuleChange {
 
 static CHOSEN_CREATURES: ManaRestriction = ManaRestriction {
     cast: beryl_card::Filter::Types(Types::CREATURE),
+    abilities: None,
     of_chosen_type: true,
     rider: Some(&CANT_BE_COUNTERED),
 };
@@ -57,6 +58,7 @@ static CAVERN: CardDef = CardDef {
 
 static CREATURE_SPELLS: ManaRestriction = ManaRestriction {
     cast: beryl_card::Filter::Types(Types::CREATURE),
+    abilities: None,
     of_chosen_type: false,
     rider: None,
 };

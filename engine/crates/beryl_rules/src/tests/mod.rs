@@ -69,6 +69,7 @@ mod remembered_mana;
 mod replace;
 mod replay;
 mod resolving_mana;
+mod restricted_mana;
 mod rules;
 mod sacrifice_mana;
 mod saga;

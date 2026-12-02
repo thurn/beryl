@@ -192,6 +192,8 @@ impl<L: Layout> SoFar<'_, '_, L> {
             | Filter::Keywords(_)
             | Filter::Supertypes(_)
             | Filter::ColorWords(_)
+            | Filter::Colorless
+            | Filter::Colored
             | Filter::Whose(_)
             | Filter::Owned(_)
             | Filter::Tapped
