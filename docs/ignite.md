@@ -3055,10 +3055,10 @@ How a daemon verifies a tip:
   failures hold `master` until their fixes land, and a failed round never
   reaches the checks past the budget, so a second breakage among them waited
   unseen behind the first. On 2026-12-02 a pytest check that a 19:17 landing
-  broke was first run at 22:41, after two client checks and an oracle
-  regression had each held `master` in turn, and `master` then waited for its
-  fix as well. The landing of a regression ticket's fix hands the candidate on,
-  which ends the sweep at its next batch.
+  broke was first run at 22:41, after two client checks and an oracle regression
+  had each held `master` in turn, and `master` then waited for its fix as well.
+  The landing of a regression ticket's fix hands the candidate on, which ends
+  the sweep at its next batch.
 
 - When a required check fails, the round still reports the failure. It looks
   back through up to eight landing boundaries before the earliest landing known
@@ -3388,18 +3388,17 @@ A round that sees a required check fail tells the hub at once
 candidate, since a newer landing may hold the fix. It does not when every check
 reported has an open regression ticket: such a check fails at every tip until
 its fix lands, and that landing hands the candidate on itself. Replacing the
-candidate at each such failure stopped every round, because the tip loop stops
-a round 15 minutes after its candidate is replaced and rounds took 25 to 45
+candidate at each such failure stopped every round, because the tip loop stops a
+round 15 minutes after its candidate is replaced and rounds took 25 to 45
 minutes. From 21:10 to 22:37 on 2026-12-02 an open regression's oracle check
 failed at each tip, and five rounds in a row on both machines were stopped
-before their verdicts. On a busy day the round is
-replaced before it reaches its verdict and its culprit search, and so is the
-next. So the hub also reports a check itself once it has failed on the same
-platform at two consecutive tips with failures on record, matched by name rather
-than input hash. The report's range runs from the last verified tip to the
-oldest tip of the streak, says that no search ran, and names the machine and
-path of the failing run's output. A round that later finishes its search adds
-the culprit to the same ticket.
+before their verdicts. On a busy day the round is replaced before it reaches its
+verdict and its culprit search, and so is the next. So the hub also reports a
+check itself once it has failed on the same platform at two consecutive tips
+with failures on record, matched by name rather than input hash. The report's
+range runs from the last verified tip to the oldest tip of the streak, says that
+no search ran, and names the machine and path of the failing run's output. A
+round that later finishes its search adds the culprit to the same ticket.
 
 Once a round sees a runnable required check fail before `master` moves, it stops
 starting further families or batches for that tip, publishes the failed keys
