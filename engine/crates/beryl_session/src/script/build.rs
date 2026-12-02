@@ -351,6 +351,7 @@ impl<'a> Builder<'a> {
         drains
     }
 
+    #[allow(clippy::too_many_lines)] // One exhaustive match, a line or five per event.
     fn event(&mut self, i: usize, told: Told) {
         let said = self.causes[i];
         self.unhold(said);
@@ -446,9 +447,8 @@ impl<'a> Builder<'a> {
                     self.drain(*player, to, cause);
                 }
             }
-            // An ability's departure says it finished ([`Move::Departure`]), and how the game
-            // ended is chrome.
-            // The player's view names who holds a designation.
+            // An ability's departure says it finished ([`Move::Departure`]), how the game ended
+            // is chrome, and the players' views name who holds a designation.
             GameEvent::LookedAt { .. }
             | GameEvent::DesignationTaken { .. }
             | GameEvent::AbilityFinished

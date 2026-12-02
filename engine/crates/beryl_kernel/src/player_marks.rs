@@ -1,4 +1,4 @@
-//! The PlayerMarks store: who holds each designation a player can have (the monarch and the
+//! The `PlayerMarks` store: who holds each designation a player can have (the monarch and the
 //! initiative), and where each player is in a dungeon.
 //!
 //! Nothing is written here in a game whose table lacks [`Capability::PlayerMarks`], so an
@@ -53,12 +53,12 @@ impl Hash for PlayerMarks {
 impl PlayerMarks {
     /// Whether nothing is held: what every game without the capability keeps.
     #[inline]
-    pub(crate) fn is_empty(&self) -> bool {
-        *self == PlayerMarks::default()
+    pub(crate) fn is_empty(self) -> bool {
+        self == PlayerMarks::default()
     }
 
     /// Its invariants: empty in a game whose table lacks the capability.
-    pub(crate) fn check(&self, t: &GameTable) -> Result<(), Violation> {
+    pub(crate) fn check(self, t: &GameTable) -> Result<(), Violation> {
         check(
             self.is_empty() || t.can(Capability::PlayerMarks),
             "a player designation in a game with no card that gives one",

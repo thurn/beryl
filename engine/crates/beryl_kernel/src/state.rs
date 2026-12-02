@@ -307,7 +307,7 @@ pub struct State<L: Layout = Small> {
     /// Turns in games that ended by restarting. They date checkpoints and search horizons.
     pub(crate) restarted_turns: u16,
     pub(crate) player_counters: crate::player_counters::PlayerCounters<L>,
-    /// The PlayerMarks store ([`crate::player_marks`]): who holds each designation.
+    /// The `PlayerMarks` store ([`crate::player_marks`]): who holds each designation.
     pub(crate) player_marks: crate::player_marks::PlayerMarks,
 }
 

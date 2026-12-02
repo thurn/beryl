@@ -296,12 +296,12 @@ fn the_initiative_moves_once_for_all_the_creatures_that_dealt_its_holder_damage(
     );
 }
 
-/// The PlayerMarks store adds eight bytes to the state, and a game with no card that gives
+/// The `PlayerMarks` store adds eight bytes to the state, and a game with no card that gives
 /// a designation never writes it.
 #[test]
 fn a_game_without_designations_writes_nothing() {
-    assert_eq!(size_of::<State>(), STATE_BYTES);
     static PLAIN: CardTable = CardTable::new(&[&LAND, &BEAR]);
+    assert_eq!(size_of::<State>(), STATE_BYTES);
     let mut g = Game::with(&PLAIN, &[(30, LAND.name), (10, BEAR.name)], Profile::EXACT);
     assert!(!g.t.can(Capability::PlayerMarks));
     let (me, them) = (g.me, g.them);

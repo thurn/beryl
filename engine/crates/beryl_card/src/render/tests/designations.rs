@@ -43,6 +43,11 @@ fn a_player_taking_the_initiative_triggers_as_its_rules_say() {
 /// "Whenever you become the monarch" and "whenever an opponent becomes the monarch".
 #[test]
 fn becoming_the_monarch_as_a_trigger_says_who() {
+    static THEIRS: Ability = Ability::triggered(&Trigger::takes(
+        PlayerDesignation::Monarch,
+        Players::EachOpponent,
+    ))
+    .effect(&draw(you(), 1));
     static YOURS: Ability =
         Ability::triggered(&Trigger::takes(PlayerDesignation::Monarch, Players::You))
             .effect(&gain_life(you(), 1));
@@ -50,11 +55,6 @@ fn becoming_the_monarch_as_a_trigger_says_who() {
         render_ability(&YOURS),
         "Whenever you become the monarch, you gain 1 life."
     );
-    static THEIRS: Ability = Ability::triggered(&Trigger::takes(
-        PlayerDesignation::Monarch,
-        Players::EachOpponent,
-    ))
-    .effect(&draw(you(), 1));
     assert_eq!(
         render_ability(&THEIRS),
         "Whenever an opponent becomes the monarch, draw a card."

@@ -266,9 +266,11 @@ fn triggers(trigger: &Trigger, ability: &Ability) -> Vec<(&'static str, Kind, St
         }
         Event::Casts if matches!(trigger.subject, Subject::This) => Event::BecomesTarget,
         Event::Casts => Event::Discards,
+        // One trigger for the batch, or one for each creature of it.
         Event::DealsCombatDamageToPlayer(
             beryl_card::CombatDamageRecipient::PlayerOrPlaneswalker,
-        ) => Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER.event,
+        )
+        | Event::CombatDamageBatch => Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER.event,
         Event::BecomesTargetOfSpell
         | Event::DealsCombatDamageToPlayer(_)
         | Event::DealsDamage
@@ -281,8 +283,6 @@ fn triggers(trigger: &Trigger, ability: &Ability) -> Vec<(&'static str, Kind, St
         Event::Takes(beryl_card::PlayerDesignation::Initiative) => {
             Event::Takes(beryl_card::PlayerDesignation::Monarch)
         }
-        // One trigger for the batch, or one for each creature of it.
-        Event::CombatDamageBatch => Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER.event,
         Event::Step(TurnStep::Upkeep) | Event::Draws(beryl_card::Draws::Each) => {
             Event::Step(TurnStep::Draw)
         }
