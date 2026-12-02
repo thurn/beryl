@@ -548,7 +548,11 @@ fn close(conn: &mut Connection, close: &Close, now: Timestamp) -> Answer {
             &close.machine,
             now,
         )?;
-        if let Some(passing) = regressions::passing(&tx, &ticket).map_err(|e| store_failure(&e))? {
+        // A justiciar's `--allow-off-checks` close can leave a switched-off check, which
+        // `mark_fixed` keeps open for upkeep to give a new ticket.
+        if let Some(passing) =
+            regressions::passing_ignoring_off(&tx, &ticket).map_err(|e| store_failure(&e))?
+        {
             passing.mark_fixed(&tx).map_err(|e| store_failure(&e))?;
         }
     }

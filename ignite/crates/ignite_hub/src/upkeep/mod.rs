@@ -10,6 +10,8 @@
 //!   ([`regressions`]);
 //! - files remedies for test-only regression fixes and flakes, and switches off ordinary
 //!   checks that fail for those reasons ([`invalid_checks`], [`flaky`]);
+//! - files a regression ticket for each switched-off regression check that no open ticket
+//!   holds, since only the landing of such a ticket switches the check back on ([`unheld_off`]);
 //! - files a P1 ticket for a tip that has waited an hour on a machine that has not reported,
 //!   and one for an epic in which nothing can start ([`stuck`]);
 //! - files a P0 ticket for a person when a machine that is not off stops reporting for half
@@ -78,6 +80,7 @@ pub mod signature;
 pub mod silent;
 pub mod source_release;
 pub mod stuck;
+mod unheld_off;
 mod unproven_holds;
 
 #[cfg(test)]
@@ -110,6 +113,8 @@ mod source_release_tests;
 mod stuck_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod unheld_off_tests;
 #[cfg(test)]
 mod unproven_holds_tests;
 
@@ -261,6 +266,9 @@ impl Upkeep {
             unproven_holds::switch_off(conn, &self.rules, now)
                 .map(|off| report.checks_switched_off.extend(off)),
         );
+        // After every step that switches checks off, so a check switched off on this pass with no
+        // ticket gets one on the same pass.
+        keep(unheld_off::file(conn, now).map(|filed| report.tickets_filed.extend(filed)));
         keep(stuck::tips_waiting(conn, now).map(|filed| note(&mut report, filed)));
         keep(silent::machines_silent(conn, now).map(|filed| note(&mut report, filed)));
         keep(stuck::stuck_epics(conn, now).map(|filed| note(&mut report, filed)));
