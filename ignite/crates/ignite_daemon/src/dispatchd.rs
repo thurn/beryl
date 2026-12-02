@@ -377,6 +377,13 @@ impl HeadlessDispatch {
         &self.pool
     }
 
+    /// Whether `session` is a worker of this machine's pool: a CLI worker, or a desktop session
+    /// that joined the pool. Any other session is a person's own, which ends turns to talk to
+    /// the person and was never handed its ticket by the pool.
+    pub(crate) fn is_pool_worker(&self, session: &SessionId) -> bool {
+        session.is_cli() || matches!(self.pool.member(session), Ok(Some(_)))
+    }
+
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }

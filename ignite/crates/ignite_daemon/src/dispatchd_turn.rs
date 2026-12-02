@@ -216,7 +216,7 @@ impl HeadlessDispatch {
             return Reply::text(Exit::Usage, "no session");
         };
         let pass = |why: &str| Reply::text(Exit::Success, format!("pass     {why}"));
-        if !session.is_cli() && !matches!(self.pool.member(session), Ok(Some(_))) {
+        if !self.is_pool_worker(session) {
             return pass("not a worker of this machine's pool");
         }
         let Some(ticket) = self.host.holders().get(session).cloned() else {

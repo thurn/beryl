@@ -204,7 +204,8 @@ fn a_worker_blocked_in_wait_is_shed_without_its_help() {
 
 #[test]
 fn shedding_one_desktop_ticket_leaves_its_sessions_other_tree_and_landing_alone() {
-    let rig = rig(&[]);
+    // A desktop session that joined the pool.
+    let rig = rig(&["local_desktop"]);
     let pool = cli(&rig, 8);
     let desktop = session("local_desktop");
     let newest = ticket_id("T.1");
@@ -253,6 +254,69 @@ fn shedding_one_desktop_ticket_leaves_its_sessions_other_tree_and_landing_alone(
     assert_eq!(
         rig.headless_dispatch.build_line().as_deref(),
         Some("held 1 of limit 1 build tickets")
+    );
+}
+
+#[test]
+fn a_persons_own_session_keeps_its_newest_ticket_and_an_older_workers_is_shed() {
+    let rig = rig(&[]);
+    let pool = cli(&rig, 8);
+    let mut far_over = hold_builds(&rig, 6);
+    // A person's own desktop session, not in the pool, claimed an ad-hoc ticket last, and is
+    // in the middle of an `ignite check` in its tree.
+    let person = session("local_person");
+    let own = ticket_id("T.own");
+    rig.hold(person.as_str(), own.as_str());
+    far_over.tickets.insert(
+        0,
+        HeldBuild {
+            ticket: own.clone(),
+            session: Some(person.clone()),
+            since: Some(Timestamp::from_millis(super::tests::START + 60_000)),
+            master_blocker: false,
+        },
+    );
+    lock(&rig.host.verbs).insert(
+        person.clone(),
+        vec![RunningVerb {
+            verb: "check".to_owned(),
+            ticket: Some(own.clone()),
+            handle: None,
+            started: Timestamp::from_millis(super::tests::START),
+            step: None,
+            build_wait: None,
+            admission_waits: Vec::new(),
+            declared_s: None,
+        }],
+    );
+    rig.headless_dispatch
+        .heard_builds(&rig.ctx, &reply(Some(far_over.clone()), None));
+    rig.clock.advance(AUTO_SHED_AFTER_S);
+    rig.headless_dispatch
+        .heard_builds(&rig.ctx, &reply(Some(far_over), None));
+
+    assert_eq!(
+        released(&rig),
+        [
+            ticket_id("T.6"),
+            ticket_id("T.5"),
+            ticket_id("T.4"),
+            ticket_id("T.3")
+        ],
+        "the person's ticket counts against the limit, so four workers' tickets go"
+    );
+    assert_eq!(pool.retired(), sessions(&[6, 5, 4, 3]));
+    assert!(
+        rig.host
+            .ticket_holders()
+            .contains(&(person.clone(), own.clone())),
+        "the person's session keeps its ticket and tree"
+    );
+    assert!(
+        !lock(&rig.host.stopped_tickets)
+            .iter()
+            .any(|(s, _)| *s == person),
+        "its check goes on"
     );
 }
 

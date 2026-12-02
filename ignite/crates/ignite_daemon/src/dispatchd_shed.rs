@@ -11,6 +11,14 @@
 //! with a comment that says who shed it and why. The CLI worker's slot is freed. Nothing
 //! waits for the worker, which is what failed when an incident commander had to tell each
 //! worker to release its ticket and several could not read the order.
+//!
+//! Only pool workers' tickets are shed. A person's own session (one that is neither a CLI
+//! worker nor a desktop session in the pool) keeps its ticket, which still counts against the
+//! limit, so an older pool worker's ticket is shed in its place. The hub never handed that
+//! ticket out, and shedding it takes the tree and running commands from under someone who is
+//! working: on 2026-12-02 a person's session working an ad-hoc ticket lost its tree twice in
+//! eight minutes, each time in the middle of an `ignite check`, because its claim was the
+//! newest on a machine holding 7 build tickets against a limit of 3.
 
 use std::sync::PoisonError;
 
@@ -57,7 +65,7 @@ impl Shed {
         if self.released.is_empty() {
             lines.push(format!(
                 "shed     nothing: no ticket above {} can be shed (a landing, a ticket that \
-                 holds master back or a reservation is kept)",
+                 holds master back, a reservation and a person's own session are kept)",
                 self.to
             ));
         }
@@ -131,8 +139,10 @@ impl HeadlessDispatch {
         let picked: Vec<(TicketId, SessionId)> = holdings
             .to_shed(to, |held| {
                 held.session.as_ref().is_none_or(|session| {
-                    self.check_take_back(&holders, session, &held.ticket)
-                        .is_err()
+                    !self.is_pool_worker(session)
+                        || self
+                            .check_take_back(&holders, session, &held.ticket)
+                            .is_err()
                 })
             })
             .into_iter()
