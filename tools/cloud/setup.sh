@@ -3,6 +3,10 @@
 # The environment snapshots the filesystem only if setup ends within about five minutes, and
 # its own apt step runs first, so this script keeps to a budget (`SETUP_BUDGET_SECONDS`).
 #
+# Every step first checks whether its result is already in place and returns at once if so, so
+# running the script again over a snapshot an older version built costs only the steps whose
+# result changed (see `tools/cloud/session_start.sh`).
+#
 # Steps run in the order of what a session cannot work without: `just`, `uv` and
 # `cargo-nextest`, then `ignite`, then the system packages, then the oracles,
 # `gungraun-runner` and a warm engine build. Each step states the fewest seconds it needs; a
@@ -74,6 +78,7 @@ esac
 
 # Release binaries: `cargo install --locked` took 6 and 2.5 minutes.
 install_just() {
+  command -v just > /dev/null 2>&1 && return 0
   bounded 60 curl -LsSf https://just.systems/install.sh \
     | bash -s -- --force --to "$BIN"
 }
@@ -85,6 +90,7 @@ install_uv() {
       | UV_INSTALL_DIR="$BIN" UV_NO_MODIFY_PATH=1 sh
 }
 install_nextest() {
+  command -v cargo-nextest > /dev/null 2>&1 && return 0
   bounded 60 curl -LsSf "https://get.nexte.st/latest/$NEXTEST_TARGET" \
     | tar -xzf - -C "$BIN"
 }
@@ -104,10 +110,14 @@ build_ignite() {
     "+$release:refs/remotes/origin/ignite-release" 2> /dev/null; then
     base=refs/remotes/origin/ignite-release
   fi
-  tree=$(mktemp -d)/ignite
-  git -C "$REPO" worktree add --detach "$tree" "$base" > /dev/null 2>&1 || return 1
-  commit=$(git -C "$tree" rev-parse HEAD) || return 1
+  commit=$(git -C "$REPO" rev-parse "$base") || return 1
   store="$HOME/.ignite/bin/$commit"
+  if [ -x "$store/ignite" ]; then
+    ln -sf "$store/ignite" "$BIN/ignite"
+    return 0
+  fi
+  tree=$(mktemp -d)/ignite
+  git -C "$REPO" worktree add --detach "$tree" "$commit" > /dev/null 2>&1 || return 1
   bounded 600 cargo build --quiet --release --manifest-path "$tree/ignite/Cargo.toml" \
     -p ignite_cli --target-dir "$tree/ignite/target" || return 1
   mkdir -p "$store" && cp "$tree/ignite/target/release/ignite" "$store/ignite" \
@@ -129,6 +139,7 @@ apt_install() {
 }
 install_packages() {
   command -v apt-get > /dev/null 2>&1 || return 0
+  dpkg -s "${PACKAGES[@]}" > /dev/null 2>&1 && return 0
   apt_install || { bounded 60 apt-get update -qq > /dev/null 2>&1 && apt_install; }
 }
 # The prebuilt XMage and Forge (`by oracle-pack`), from the hub's public URL. The archive's name
@@ -142,6 +153,9 @@ fetch_oracles() {
   key=$(python3 -I "$REPO/tools/src/beryl_tools/oracle_pack.py" key 2> /dev/null) || return 0
   cache=${BERYL_CACHE:-$HOME/Library/Caches/beryl}/oracles
   mkdir -p "$cache" || return 1
+  # The marker says the archive for this key was unpacked here, by this or an earlier run.
+  local marker="$cache/.oracles-$key"
+  [ -f "$marker" ] && return 0
   local archive="$cache/oracles-$key.tar.zst"
   if ! bounded 600 curl -fsSL -o "$archive" "$url/artifacts/oracles-$key.tar.zst"; then
     rm -f "$archive"
@@ -151,6 +165,7 @@ fetch_oracles() {
   bounded 120 tar --use-compress-program zstd -xf "$archive" -C "$cache"
   local status=$?
   rm -f "$archive"
+  [ "$status" -eq 0 ] && touch "$marker"
   return "$status"
 }
 # The count gate's runner must be the release `engine/Cargo.lock` pins. Installed here, the

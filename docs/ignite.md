@@ -4526,9 +4526,14 @@ rebuilds its snapshot only when its own setup script changes or after about
 seven days, not when `setup.sh` changes in the repository. So the record also
 holds the SHA-256 of the script that wrote it, and the repository's SessionStart
 hook, `tools/cloud/session_start.sh`, runs `setup.sh` again with a budget of 300
-seconds when the record is missing or names another version. That costs a
-session up to five minutes until the snapshot is rebuilt; changing the
-environment's setup script on claude.ai (a comment is enough) rebuilds it.
+seconds when the record is missing or names another version. Each step returns
+at once when its result is already in place (the tool is on `PATH`, the store
+holds `ignite` for the commit, the packages are installed, the oracle archive
+for the key was unpacked), so that run costs only the steps whose result
+changed. Sessions clone `[repository] staging`, so a change to `setup.sh`
+reaches the next session a few minutes after it lands. Changing the
+environment's setup script on claude.ai (a comment is enough) rebuilds the
+snapshot, which makes the rerun free again.
 `[capabilities.paths]` makes `tools/cloud/**` need `fleet`, because a change
 there is proved only in a real container.
 
