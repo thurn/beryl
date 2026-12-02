@@ -369,6 +369,7 @@
     {
       "crate": "cards_2024_h1",
       "sets": [
+        "plst",
         "mkc",
         "mkm",
         "clu",
@@ -387,7 +388,6 @@
         "blb",
         "blc",
         "mb2",
-        "plst",
         "dsc",
         "dsk",
         "fdn",

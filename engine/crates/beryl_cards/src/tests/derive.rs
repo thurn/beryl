@@ -108,6 +108,12 @@ const UNREACHED: &[(&str, &str)] = &[
          the card's hand-written scenarios exercise both",
     ),
     (
+        "Palace Jailer: ability 2 (Triggered)",
+        "it is the delayed ability that returns the exiled creature when an opponent becomes the \
+         monarch, and generated scenarios never have an opponent take the monarch after the \
+         exile; the card's hand-written scenarios exercise it",
+    ),
+    (
         "Panglacial Wurm: ability 0 (Static)",
         "the generator does not start the card in a library and play a search; the card's \
          hand-written scenarios cast it during the search",

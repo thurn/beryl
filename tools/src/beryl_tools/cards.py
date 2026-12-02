@@ -290,11 +290,18 @@ def is_dungeon(card: Json) -> bool:
     return str(faces[0].get("type_line", "")).startswith("Dungeon")
 
 
+# Cards that stand for a designation a player can hold (CR 726 and CR 727). Like a dungeon, each
+# is outside every format, and the engine draws it by name when a player takes the designation.
+# The initiative has no record of its own: it is the back face of Undercity.
+DESIGNATION_CARDS: frozenset[str] = frozenset({"The Monarch"})
+
+
 def drop_reason(card: Json, excluded: dict[str, str]) -> str | None:
-    """Why a card is out of the pool, or None for a card in it. A dungeon card stays,
-    though none is legal in Vintage."""
+    """Why a card is out of the pool, or None for a card in it. A dungeon card and a
+    designation's card stay, though none is legal in Vintage."""
     legalities = cast(Json, card.get("legalities", {}))
-    if legalities.get("vintage", "not_legal") == "not_legal" and not is_dungeon(card):
+    kept = is_dungeon(card) or card["name"] in DESIGNATION_CARDS
+    if legalities.get("vintage", "not_legal") == "not_legal" and not kept:
         return NOT_LEGAL
     return excluded.get(str(card["name"]))
 
