@@ -22,7 +22,8 @@
 //!
 //!    A launch that fails at any step gives the ticket back (`POST /cloud/sessions/release`).
 //!    A routine whose launches failed twice in a row is created again, and so is one whose
-//!    stored model is not the tier's model in `ignite.toml` now, or is unknown.
+//!    stored model is not the tier's model in `ignite.toml` now, or is unknown, and one that
+//!    does not clone `[repository] staging`.
 //!
 //! The launch and create turns are supervised commands, so each has an output log, a hang
 //! limit and a cost recorded against the ticket. Their command lines hold no secret. The ticket
@@ -328,22 +329,31 @@ impl CloudLauncher {
     }
 
     /// The routine `tier`'s sessions start from: the hub's, unless its launches failed twice in
-    /// a row or it runs another model than `model` (the tier's model in `ignite.toml` now, or a
-    /// model it never recorded), or else a new one, which the hub then keeps. A routine fixes the
-    /// model of every session it starts, so a stale one would go on running the old model with
-    /// no sign of it.
+    /// a row, it runs another model than `model` (the tier's model in `ignite.toml` now, or a
+    /// model it never recorded), or it clones another branch than `[repository] staging`, or
+    /// else a new one, which the hub then keeps. A routine fixes the model and the branch of
+    /// every session it starts, so a stale one would go on running the old model, or starting
+    /// sessions with the hooks and setup of an old branch, with no sign of it.
     fn routine(&self, ticket: &TicketId, tier: &str, model: &str) -> Result<CloudRoutine> {
+        let revision = self.config.repository.staging.as_str();
         let stored = self.hub.routine(tier)?;
         if let Some(routine) = &stored {
             let failures = lock(&self.state).failures.get(&routine.id).copied();
-            let current = routine.model.as_deref() == Some(model);
+            let current = routine.model.as_deref() == Some(model)
+                && routine.revision.as_deref() == Some(revision);
             if current && failures.unwrap_or(0) < ROUTINE_FAILURES {
                 return Ok(routine.clone());
             }
             self.update(|state| state.failures.remove(&routine.id));
         }
         let launch_model = self.launch_model()?;
-        let body = cloud::routine_body(&self.cloud, tier, model, &crate::clid::new_uuid()?);
+        let body = cloud::routine_body(
+            &self.cloud,
+            tier,
+            model,
+            revision,
+            &crate::clid::new_uuid()?,
+        );
         let command = cloud::create_command(&self.program(), &launch_model, &body);
         let output = self.turn(ticket, &command);
         let id = cloud::routine_in(&cloud::reply(&output)).ok_or_else(|| {
@@ -353,6 +363,7 @@ impl CloudLauncher {
             id,
             created_at: self.now(),
             model: Some(model.to_owned()),
+            revision: Some(revision.to_owned()),
         };
         self.hub.set_routine(tier, &routine)?;
         Ok(routine)

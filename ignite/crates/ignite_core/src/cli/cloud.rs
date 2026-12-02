@@ -112,8 +112,16 @@ pub fn send_command(program: &[String], session: &CloudSessionId) -> Vec<String>
 }
 
 /// The `RemoteTrigger create` body of the routine whose sessions run `model` for `tier`, in the
-/// cloud's environment on its repository. `event` is the UUID of the routine's one message.
-pub fn routine_body(cloud: &CloudPool, tier: &str, model: &str, event: &str) -> Value {
+/// cloud's environment on its repository, cloning the branch `revision`. Without `revision` a
+/// session clones the repository's default branch. `event` is the UUID of the routine's one
+/// message.
+pub fn routine_body(
+    cloud: &CloudPool,
+    tier: &str,
+    model: &str,
+    revision: &str,
+    event: &str,
+) -> Value {
     json!({
         "name": format!("ignite-{tier}"),
         "enabled": false,
@@ -127,7 +135,7 @@ pub fn routine_body(cloud: &CloudPool, tier: &str, model: &str, event: &str) -> 
             }}],
             "session_context": {
                 "model": model,
-                "sources": [{"git_repository": {"url": cloud.repository}}],
+                "sources": [{"git_repository": {"url": cloud.repository, "revision": revision}}],
                 "disallowed_tools": DISALLOWED_TOOLS,
             },
         }},

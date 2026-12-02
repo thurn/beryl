@@ -372,6 +372,12 @@ pub struct CloudRoutine {
     /// whose model is unknown.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// The branch the routine's sessions clone (`[repository] staging`). The clone holds the
+    /// hooks and the container setup a session starts with, so a routine that clones another
+    /// branch, such as the default branch that lags behind, starts sessions with old ones.
+    /// `None` for a routine stored before the branch was kept, which cloned the default branch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<String>,
 }
 
 /// The address of a cloud session on claude.ai, where a person can read it. The page names the

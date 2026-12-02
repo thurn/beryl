@@ -4466,10 +4466,14 @@ each reservation the cloud gets, it asks the hub for the ticket's one-time code
 (`POST /cloud/launches`), which also names the ticket's model tier. It reads the
 tier's routine from the hub setting `cloud.routines.<tier>`, or creates one with
 a short `claude -p` turn whose only tool is `RemoteTrigger` and stores its ID
-there with the model it was made for. A routine whose launches failed twice in a
-row is created again, and so is one whose stored model is not the tier's model
-in `ignite.toml` now, or is unknown, since a routine fixes the model of every
-session it starts. A second such turn, the launch turn, fires the routine and
+there with the model and branch it was made for. The routine's repository
+source names `[repository] staging` as its `revision`, so its sessions clone
+staging, not the default branch, which lags behind it by hours. The clone holds
+the hooks and `tools/cloud/setup.sh` a session starts with, while `ignite start`
+still leases the work's tree at the green ref. A routine whose launches failed
+twice in a row is created again, and so is one whose stored model is not the
+tier's model in `ignite.toml` now, or is unknown, and one that clones another
+branch, since a routine fixes the model and branch of every session it starts. A second such turn, the launch turn, fires the routine and
 replies with the new session's `cse_...` ID, which must have that shape exactly.
 The launcher registers the session with the hub (`POST /cloud/sessions`) and
 sends the ticket prompt with `claude -p --cloud <session>` on standard input.

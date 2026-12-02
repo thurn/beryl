@@ -99,7 +99,7 @@ fn a_routine_starts_sessions_on_its_tiers_model_without_the_extra_tools() {
         listener: None,
         delegates: std::collections::BTreeMap::default(),
     };
-    let body = routine_body(&cloud, "light", "model-1", "u-1");
+    let body = routine_body(&cloud, "light", "model-1", "staging", "u-1");
     let ccr = &body["job_config"]["ccr"];
     assert_eq!(ccr["environment_id"], "env_1");
     assert_eq!(
@@ -110,6 +110,10 @@ fn a_routine_starts_sessions_on_its_tiers_model_without_the_extra_tools() {
     assert_eq!(
         ccr["session_context"]["sources"][0]["git_repository"]["url"],
         "https://example.com/repository"
+    );
+    assert_eq!(
+        ccr["session_context"]["sources"][0]["git_repository"]["revision"],
+        "staging"
     );
     assert_eq!(
         ccr["session_context"]["disallowed_tools"],

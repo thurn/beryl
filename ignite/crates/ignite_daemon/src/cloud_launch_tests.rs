@@ -285,16 +285,17 @@ impl Rig {
 
     /// Stores the `light` tier's routine, made for the tier's model in `CONFIG`.
     fn store_routine(&self) {
-        self.store_routine_of(Some("claude-light-1"));
+        self.store_routine_of(Some("claude-light-1"), Some("staging"));
     }
 
-    fn store_routine_of(&self, model: Option<&str>) {
+    fn store_routine_of(&self, model: Option<&str>, revision: Option<&str>) {
         lock(&self.hub.routines).insert(
             "light".to_owned(),
             CloudRoutine {
                 id: ROUTINE.to_owned(),
                 created_at: Timestamp::from_millis(START),
                 model: model.map(str::to_owned),
+                revision: revision.map(str::to_owned),
             },
         );
     }
@@ -440,13 +441,21 @@ fn cloud_launch_e2e_a_failed_launch_gives_the_ticket_back_and_a_failing_routine_
     assert_eq!(rig.launcher.followed().len(), 1);
 }
 
-/// A routine made for another model than the tier's, or one stored before the model was kept,
-/// is created again before the launch; the new one records the tier's model.
+/// A routine made for another model than the tier's, one stored before the model was kept, and
+/// one that clones another branch than `[repository] staging` (or the default branch, stored
+/// before the branch was kept) are created again before the launch; the new one records the
+/// tier's model and the branch.
 #[test]
 fn cloud_launch_e2e_a_routine_of_another_model_is_made_again() {
-    for (name, stored) in [("stale", Some("claude-light-0")), ("unknown", None)] {
+    let cases = [
+        ("stale", Some("claude-light-0"), Some("staging")),
+        ("unknown", None, Some("staging")),
+        ("branch", Some("claude-light-1"), Some("master")),
+        ("default-branch", Some("claude-light-1"), None),
+    ];
+    for (name, stored, revision) in cases {
         let rig = Rig::new(name);
-        rig.store_routine_of(stored);
+        rig.store_routine_of(stored, revision);
         let created = "trig_03AbCdEfGhIjKlMnOpQrStUv";
         let reply = json!({"type": "result", "subtype": "success", "is_error": false,
                            "result": created});
@@ -461,9 +470,11 @@ fn cloud_launch_e2e_a_routine_of_another_model_is_made_again() {
             "{prompt}"
         );
         assert!(prompt.contains("\"model\":\"claude-light-1\""), "{prompt}");
+        assert!(prompt.contains("\"revision\":\"staging\""), "{prompt}");
         let routine = lock(&rig.hub.routines)["light"].clone();
         assert_eq!(routine.id, created);
         assert_eq!(routine.model.as_deref(), Some("claude-light-1"));
+        assert_eq!(routine.revision.as_deref(), Some("staging"));
         assert_eq!(
             rig.args(2).last().unwrap(),
             &format!("Call RemoteTrigger run on {created}")
