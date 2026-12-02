@@ -26,6 +26,7 @@ use crate::state::{
 use crate::table::{Capability, GameTable};
 
 mod cast_number;
+mod delayed;
 mod draw;
 mod other_zones;
 mod state;
@@ -128,7 +129,7 @@ pub(crate) fn away<L: Layout>(s: &State<L>, t: &GameTable) -> Bitboard<L::Slot> 
 
 /// Matches an event against listeners on the battlefield, in other zones ([`away`]), and on
 /// emblems (see [CR 114.4]: "Abilities of emblems function in the command zone"), then checks
-/// delayed triggers waiting for a step. For entries ([CR 603.6a]): "all permanents on the
+/// the delayed triggers waiting for a step or for another event. For entries ([CR 603.6a]): "all permanents on the
 /// battlefield (including the newcomers) are checked for any enters-the-battlefield triggers".
 ///
 /// [`GameTable::listeners`] indexes triggers by event kind. With no listeners for that kind,
@@ -209,8 +210,14 @@ pub(crate) fn match_event<L: Layout>(
             }
         }
     }
-    if let Event::StepBegins { step, active, .. } = *e {
-        super::delayed_triggers::fire_step(s, t, step, active)?;
+    // A delayed ability waits in the state for its event (see CR 603.7), which with none waiting
+    // costs one length test.
+    if !s.delayed().is_empty() {
+        if let Event::StepBegins { step, active, .. } = *e {
+            super::delayed_triggers::fire_step(s, t, step, active)?;
+        } else {
+            delayed::match_delayed(s, t, e)?;
+        }
     }
     Ok(())
 }

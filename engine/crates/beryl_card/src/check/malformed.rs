@@ -65,7 +65,9 @@ pub enum Malformed {
     /// delayed triggered ability ([`crate::Trigger::next`]): nothing would wait for it. Or
     /// one carrying a set named by what is in it ([`Objects::All`] and the like), where it
     /// carries one object. Or [`Effect::Reflexive`] of an ability that is not written with
-    /// [`crate::Trigger::REFLEXIVE`], or an [`Effect::Delay`] of one that is.
+    /// [`crate::Trigger::REFLEXIVE`], or an [`Effect::Delay`] of one that is. Or
+    /// [`Effect::GrantTrigger`] of an ability whose trigger states no duration
+    /// ([`crate::Trigger::until`]), or an [`Effect::Delay`] of one that does.
     Delayed,
     /// [`Amount::Carried`] or [`Objects::Carried`] in an ability that is not a delayed
     /// triggered ability: no effect made it, so it carries nothing.
@@ -193,7 +195,7 @@ impl Malformed {
                 "a condition or amount reads an object that an earlier instruction of the same effect moved: read it before the move, or read it of a target or `Objects::Those`, whose controller and numbers are kept"
             }
             Malformed::Delayed => {
-                "`Effect::Delay` or `Effect::ExtraTurn` must name, by index, one of the face's own abilities whose trigger is delayed (`Trigger::next()`; for an extra turn, a step trigger of that turn), and a delay carries one object, not a set such as `Objects::All`. `Effect::Reflexive` must name one whose trigger is `Trigger::REFLEXIVE`, which no `Effect::Delay` may name"
+                "`Effect::Delay` or `Effect::ExtraTurn` must name, by index, one of the face's own abilities whose trigger is delayed (`Trigger::next()`; for an extra turn, a step trigger of that turn), and a delay carries one object, not a set such as `Objects::All`. `Effect::Reflexive` must name one whose trigger is `Trigger::REFLEXIVE`, which no `Effect::Delay` may name. `Effect::GrantTrigger` must name one whose trigger states a duration (`Trigger::until`), which no `Effect::Delay` may name"
             }
             Malformed::Carried => {
                 "`Objects::Carried` and `Amount::Carried` work only in a delayed triggered ability (`Trigger::next()`), and `Amount::Carried` also in a deals-damage trigger: name the object or the amount directly here"

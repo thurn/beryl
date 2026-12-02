@@ -20,7 +20,7 @@ use crate::layout::Layout;
 use crate::resolution::Resolution;
 use crate::stack::trigger;
 use crate::state::{
-    AbilityRef, PendingTrigger, State, TriggerInfo, TriggeredAbility, TurnStep, Zone,
+    AbilityRef, Duration, PendingTrigger, State, TriggerInfo, TriggeredAbility, TurnStep, Zone,
 };
 use crate::table::GameTable;
 
@@ -84,6 +84,52 @@ pub(crate) fn instruction<L: Layout>(
         .and_then(|_| NonZeroU16::new(game.state.turn().number() + 1));
     game.state.delay_trigger(of, amount, objects, turn)?;
     Ok(Outcome::NOTHING)
+}
+
+/// [`Effect::GrantTrigger`](beryl_card::Effect::GrantTrigger): "Until [duration], whenever
+/// [event], [effect]", said by a resolving spell or ability: a delayed triggered ability with a
+/// stated duration ([CR 603.7b]): "A delayed triggered ability will trigger only once—the next
+/// time its trigger event occurs—unless it has a stated duration, such as “this turn.”" It
+/// waits in the delayed-trigger store with no expiry of its own: it triggers on every event its
+/// trigger matches (`trigger::delayed`), and [`expire`] removes it as its duration ends. It acts
+/// on nothing, so its outcome is nothing.
+///
+/// [CR 603.7b]: https://yawgatog.com/resources/magic-rules/#R6037b
+#[cold]
+#[inline(never)]
+pub(crate) fn grant<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    ability: AbilityIx,
+) -> Result<Outcome<L>, Full> {
+    let (game, resolution) = run.resolving();
+    let of = source(resolution, ability);
+    game.state
+        .delay_trigger(of, L::Count::default(), Bitboard::EMPTY, None)?;
+    Ok(Outcome::NOTHING)
+}
+
+/// Removes the delayed abilities whose stated duration ([`Trigger::until`]) is `ended`, as the
+/// continuous effects of that duration end ([`State::expire`]): "until end of turn" in the
+/// cleanup step, and "until your next turn" as the next turn of the ability's controller
+/// begins (see CR 603.7b, and see CR 611.2a).
+///
+/// [`Trigger::until`]: beryl_card::Trigger::until
+#[cold]
+#[inline(never)]
+pub(crate) fn expire<L: Layout>(s: &mut State<L>, t: &GameTable, ended: Duration) {
+    s.retain_delayed(|d| {
+        let Some(until) = trigger::ability(t, &d.of).trigger().and_then(|t| t.until) else {
+            return true;
+        };
+        let lasts = match until {
+            beryl_card::Duration::EndOfTurn => Duration::EndOfTurn,
+            beryl_card::Duration::UntilYourNextTurn => {
+                Duration::UntilYourNextTurn(d.of.controller.seat())
+            }
+            beryl_card::Duration::Indefinite => Duration::Indefinite,
+        };
+        lasts != ended
+    });
 }
 
 /// [`Effect::Reflexive`](beryl_card::Effect::Reflexive): "When [something happens] this way,

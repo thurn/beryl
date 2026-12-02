@@ -170,6 +170,9 @@ impl Ctx {
             Subject::This if from.is_none() => return "when you cast this spell".to_owned(),
             Subject::This => self.this.clone(),
             Subject::AttachedTo => self.attached_to(),
+            Subject::AttackingYouOrYourPlaneswalkers => {
+                unreachable!("the card table refuses an attacker as the subject of a cast trigger")
+            }
         };
         if let Some(zone) = from {
             let name = super::filters::zone_name(zone);
@@ -781,6 +784,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::ControlPlayer(_)
         | Effect::Wish { .. }
         | Effect::Delay { .. }
+        | Effect::GrantTrigger { .. }
         | Effect::Reflexive { .. } => Some(Players::You),
     }
 }

@@ -76,9 +76,10 @@ enum About {
 
 /// The kind of event a trigger listens to, or why the engine cannot match it. A delayed trigger
 /// listens to none (`None`): it waits in the state, not in the table, for the beginning of a step,
-/// or for its source to leave the battlefield, as Animate Dead's "When this Aura leaves the
-/// battlefield" (see [CR 603.7]): "An effect may create a delayed triggered ability that can do
-/// something at a later time."
+/// for its source to leave the battlefield, as Animate Dead's "When this Aura leaves the
+/// battlefield", or for another event that names no source permanent, as "until your next turn,
+/// whenever a creature attacks you" (see [CR 603.7]): "An effect may create a delayed triggered
+/// ability that can do something at a later time."
 ///
 /// [CR 603.7]: https://yawgatog.com/resources/magic-rules/#R6037
 ///
@@ -87,6 +88,7 @@ enum About {
 /// zones it can trigger from."
 ///
 /// [CR 113.6k]: https://yawgatog.com/resources/magic-rules/#R1136k
+#[allow(clippy::too_many_lines)] // One arm per trigger event, subject and player.
 pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>, Unmatched> {
     if trigger.next_turn
         && !(trigger.delayed
@@ -150,6 +152,12 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
     }
     let cast_on_the_stack = trigger.event.is_cast() && zones.contains(Zone::Stack);
     let subject = match (about, trigger.subject) {
+        // A delayed ability matched against each attacker of a declaration in turn, in the
+        // delayed-trigger store (`beryl_rules`' `delayed_triggers`).
+        (
+            About::This,
+            Subject::A(_) | Subject::Another(_) | Subject::AttackingYouOrYourPlaneswalkers,
+        ) if trigger.delayed && kind == EventKind::Attack => Ok(()),
         (About::Filtered, Subject::This) if cast_on_the_stack => Ok(()),
         (About::This | About::Either, Subject::AttachedTo)
             if !matches!(kind, EventKind::Chapter | EventKind::ClassLevel) =>
@@ -161,7 +169,9 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         | (About::Nothing, Subject::A(Filter::Any)) => Ok(()),
         (About::Filtered | About::Nothing, Subject::This)
         | (About::This | About::Nothing, Subject::A(_) | Subject::Another(_))
-        | (_, Subject::AttachedTo) => Err(Unmatched::Subject),
+        | (_, Subject::AttachedTo | Subject::AttackingYouOrYourPlaneswalkers) => {
+            Err(Unmatched::Subject)
+        }
     };
     let whose = match trigger.whose {
         Players::EachPlayer => Ok(()),
@@ -182,11 +192,54 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         | Players::EachOther(_) => Err(Unmatched::Whose),
     };
     subject.and(whose)?;
-    match (trigger.delayed, kind) {
-        (false, kind) => Ok(Some(kind)),
-        (true, EventKind::Step) if !matches!(trigger.event, TriggerEvent::FirstStep(_)) => Ok(None),
-        (true, EventKind::Leaves) if matches!(trigger.subject, Subject::This) => Ok(None),
-        (true, _) => Err(Unmatched::Delayed),
+    if trigger.delayed {
+        delayed(trigger, kind)
+    } else {
+        Ok(Some(kind))
+    }
+}
+
+/// Where a delayed trigger whose event is of `kind` waits: in the state (`None`), for a step's
+/// beginning or its source's leaving, which their own paths match, or for another event, which
+/// is offered to the delayed-trigger store as it happens (`beryl_rules`' `trigger`).
+fn delayed(trigger: &Trigger, kind: EventKind) -> Result<Option<EventKind>, Unmatched> {
+    let once = trigger.until.is_none();
+    match kind {
+        EventKind::Step if once && !matches!(trigger.event, TriggerEvent::FirstStep(_)) => Ok(None),
+        EventKind::Leaves if once && matches!(trigger.subject, Subject::This) => Ok(None),
+        // Other events are offered to the delayed-trigger store as they happen, matched as a
+        // permanent's ability is but with no source permanent to name ("this").
+        EventKind::Enters
+        | EventKind::Attack
+        | EventKind::Block
+        | EventKind::Damage
+        | EventKind::Tokens
+        | EventKind::Cast
+        | EventKind::Discard
+        | EventKind::Draw
+        | EventKind::Targeted
+        | EventKind::TurnedFaceUp
+            if !matches!(trigger.subject, Subject::This | Subject::AttachedTo) =>
+        {
+            Ok(None)
+        }
+        EventKind::Enters
+        | EventKind::Attack
+        | EventKind::Block
+        | EventKind::Damage
+        | EventKind::Tokens
+        | EventKind::Cast
+        | EventKind::Discard
+        | EventKind::Draw
+        | EventKind::Targeted
+        | EventKind::TurnedFaceUp
+        | EventKind::Step
+        | EventKind::Leaves
+        | EventKind::Dies
+        | EventKind::State
+        | EventKind::Mutated
+        | EventKind::Chapter
+        | EventKind::ClassLevel => Err(Unmatched::Delayed),
     }
 }
 
@@ -432,12 +485,44 @@ mod tests {
             listens_to(&Trigger::main_phase(Players::You).next(), B),
             Ok(None)
         );
+        // Another event is offered to the delayed-trigger store as it happens, so long as the
+        // trigger names no source permanent, which a delayed ability has none of.
         assert_eq!(
             listens_to(&Trigger::draws(Players::You).next(), B),
-            Err(Unmatched::Delayed)
+            Ok(None)
         );
         assert_eq!(
             listens_to(&Trigger::ENTERS.next(), B),
+            Err(Unmatched::Delayed)
+        );
+    }
+
+    #[test]
+    fn a_delayed_trigger_with_a_duration_waits_for_its_event_in_the_state() {
+        let attacks = Trigger::of(
+            TriggerEvent::Attacks,
+            Subject::AttackingYouOrYourPlaneswalkers,
+        );
+        let until = attacks.until(beryl_card::Duration::UntilYourNextTurn);
+        assert_eq!(listens_to(&until, B), Ok(None));
+        let creature = Subject::A(Filter::Types(Types::CREATURE));
+        assert_eq!(
+            listens_to(
+                &Trigger::of(TriggerEvent::Attacks, creature)
+                    .until(beryl_card::Duration::EndOfTurn),
+                B
+            ),
+            Ok(None)
+        );
+        // A permanent's ability is matched on its own attacks only.
+        assert_eq!(listens_to(&attacks, B), Err(Unmatched::Subject));
+        // A step's beginning is matched by `fire_step`, which removes what fires.
+        assert_eq!(
+            listens_to(
+                &Trigger::step(TurnStep::Upkeep, Players::EachPlayer)
+                    .until(beryl_card::Duration::UntilYourNextTurn),
+                B
+            ),
             Err(Unmatched::Delayed)
         );
     }

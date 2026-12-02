@@ -7,7 +7,7 @@ use crate::card::{Subject, Words};
 use crate::filter::{Evaluate, Filter};
 use crate::ids::Seat;
 use crate::layout::Layout;
-use crate::state::{ObjectRef, State};
+use crate::state::{AttackTarget, ObjectRef, State};
 use crate::table::GameTable;
 
 /// The subject of a triggered ability, read from the state at the time it triggers.
@@ -36,6 +36,9 @@ impl<L: Layout> MatchSubject<'_, L> {
             }
             Subject::AttachedTo => {
                 return self.attached_host() == Some(object.slot) && self.state.is_current(object);
+            }
+            Subject::AttackingYouOrYourPlaneswalkers => {
+                return self.state.is_current(object) && self.attacks_controller(object.slot);
             }
             Subject::A(Filter::Any) => return true,
             Subject::A(filter) => filter,
@@ -69,6 +72,25 @@ impl<L: Layout> MatchSubject<'_, L> {
             .and_then(|slot| self.state.object(slot).attached_to())
     }
 
+    /// Whether the creature in `slot` attacks the ability's controller or a planeswalker they
+    /// control (see [CR 506.2]): "During the combat phase of a two-player game, the nonactive
+    /// player is the defending player; that player, planeswalkers they control, and battles they
+    /// protect may be attacked." A creature whose planeswalker left combat attacks nothing (see
+    /// CR 506.4c).
+    ///
+    /// [CR 506.2]: https://yawgatog.com/resources/magic-rules/#R5062
+    #[cold]
+    #[inline(never)]
+    fn attacks_controller(&self, slot: L::Slot) -> bool {
+        match self.state.object(slot).attack_target() {
+            Some(AttackTarget::Player(player)) => player == self.controller,
+            Some(AttackTarget::Planeswalker(walker)) => {
+                self.state.controller(walker) == self.controller
+            }
+            Some(AttackTarget::Removed) | None => false,
+        }
+    }
+
     /// How many of the event's objects the subject accepts. "One or more" triggers once,
     /// with the number of matching permanents.
     pub(super) fn count(&self, mut objects: Bitboard<L::Slot>, words: &Words) -> u32 {
@@ -80,7 +102,7 @@ impl<L: Layout> MatchSubject<'_, L> {
                 }
                 filter
             }
-            Subject::This | Subject::AttachedTo => {
+            Subject::This | Subject::AttachedTo | Subject::AttackingYouOrYourPlaneswalkers => {
                 unreachable!("the card table refuses a single subject for a set of objects")
             }
         };

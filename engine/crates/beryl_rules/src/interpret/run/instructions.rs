@@ -311,6 +311,7 @@ impl<L: Layout> Run<'_, '_, L> {
                 carrying,
                 object,
             } => delayed_triggers::instruction(self, ability, carrying, object)?,
+            Effect::GrantTrigger { ability } => delayed_triggers::grant(self, ability)?,
             Effect::Reflexive { condition, ability } => reflexive(self, condition, ability)?,
             Effect::GetEmblem { player, emblem } => emblems::instruction(self, player, emblem)?,
             Effect::WinGame(players) => ending::win_instruction(self, players),

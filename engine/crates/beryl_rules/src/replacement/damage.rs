@@ -457,6 +457,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         | Effect::MayCast { .. }
         | Effect::UntapUpTo { .. }
         | Effect::Delay { .. }
+        | Effect::GrantTrigger { .. }
         | Effect::Reflexive { .. }
         | Effect::GetEmblem { .. }
         | Effect::WinGame(_)

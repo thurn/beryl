@@ -121,6 +121,8 @@ impl Effect {
             | Effect::ChangeRule { .. }
             // Its condition is read where the instruction's branches are walked.
             | Effect::Reflexive { .. }
+            // Its ability's expressions are that ability's own.
+            | Effect::GrantTrigger { .. }
             | Effect::AdditionalStep(_)
             | Effect::Subgame
             | Effect::AdditionalPhases { .. }

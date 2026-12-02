@@ -1,7 +1,7 @@
 //! Triggers: what a triggered ability triggers on, said as an event, the object it is about
 //! and the player it happens to or who does it.
 
-use crate::continuous::Draws;
+use crate::continuous::{Draws, Duration};
 use crate::effect::{Condition, Players};
 use crate::filter::Filter;
 use crate::ids::{TurnStep, Zone};
@@ -41,6 +41,10 @@ pub struct Trigger {
     pub exact_turn: bool,
     /// The ordinal and scope of a cast event, if this trigger counts spells this turn.
     pub cast_number: Option<CastNumber>,
+    /// How long a delayed triggered ability with a stated duration lasts ([`Trigger::until`]):
+    /// it triggers every time its event happens until then, not once
+    /// ([CR 603.7b](https://yawgatog.com/resources/magic-rules/#R6037b)).
+    pub until: Option<Duration>,
 }
 
 /// Which cast this turn a trigger listens for. In both cases all spells count, even ones
@@ -295,6 +299,10 @@ pub enum Subject {
     /// The permanent the source is attached to: "equipped creature" or "enchanted permanent".
     /// A trigger that looks back sees the attachment just before the event (see CR 603.10a).
     AttachedTo,
+    /// A creature that attacks the ability's controller or a planeswalker they control:
+    /// "whenever a creature attacks you or a planeswalker you control". Each such attacker
+    /// is its own event, so the ability triggers once for each.
+    AttackingYouOrYourPlaneswalkers,
 }
 
 impl Trigger {
@@ -350,6 +358,7 @@ impl Trigger {
             next_turn: false,
             exact_turn: false,
             cast_number: None,
+            until: None,
         }
     }
 
@@ -443,6 +452,23 @@ impl Trigger {
     pub const fn next(self) -> Trigger {
         Trigger {
             delayed: true,
+            ..self
+        }
+    }
+
+    /// This trigger as a delayed one with a stated duration
+    /// ([CR 603.7b](https://yawgatog.com/resources/magic-rules/#R6037b)): "A delayed
+    /// triggered ability will trigger only once—the next time its trigger event occurs—unless
+    /// it has a stated duration, such as “this turn.”" It triggers every time its event
+    /// happens until `duration` ends: "until your next turn, whenever a creature attacks you
+    /// or a planeswalker you control" is
+    /// `Trigger::of(TriggerEvent::Attacks, Subject::AttackingYouOrYourPlaneswalkers)
+    /// .until(Duration::UntilYourNextTurn)`, made by [`crate::Effect::GrantTrigger`].
+    #[must_use]
+    pub const fn until(self, duration: Duration) -> Trigger {
+        Trigger {
+            delayed: true,
+            until: Some(duration),
             ..self
         }
     }

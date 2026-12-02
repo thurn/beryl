@@ -191,6 +191,7 @@ impl Effect {
             | Effect::MayCast { .. }
             | Effect::UntapUpTo { .. }
             | Effect::Delay { .. }
+            | Effect::GrantTrigger { .. }
             | Effect::Reflexive { .. }
             | Effect::GetEmblem { .. }
             | Effect::WinGame(_)

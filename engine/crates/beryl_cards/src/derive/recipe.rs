@@ -168,7 +168,9 @@ pub(super) fn counter_payment_setup(def: &CardDef) -> [&'static [Counters]; 2] {
 /// Exhaustive so a new trigger event must say how to produce it.
 fn trigger(event: Trigger) -> Vec<Recipe> {
     let filter = match event.subject {
-        Subject::This | Subject::AttachedTo => Filter::Any,
+        Subject::This | Subject::AttachedTo | Subject::AttackingYouOrYourPlaneswalkers => {
+            Filter::Any
+        }
         Subject::A(filter) | Subject::Another(filter) => filter,
     };
     match event.event {

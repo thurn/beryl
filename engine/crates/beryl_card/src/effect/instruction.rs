@@ -674,6 +674,11 @@ pub enum Effect {
         carrying: Option<Amount>,
         object: Option<Objects>,
     },
+    /// "Until [duration], whenever [event], [effect]": a delayed triggered ability with a
+    /// stated duration, which triggers every time its event happens until that ends (CR 603.7b).
+    /// Its controller and source are an [`Effect::Delay`]'s. The ability is one of its face's,
+    /// written with [`crate::Trigger::until`] and named by its place, as for [`Effect::Delay`].
+    GrantTrigger { ability: AbilityIx },
     /// "When [condition], [effect]", said in the middle of an effect: a reflexive triggered
     /// ability ([CR 603.12]): "A resolving spell or ability may allow or instruct a player to
     /// take an action and create a triggered ability that triggers “when [a player] [does or

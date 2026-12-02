@@ -95,6 +95,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::MayCast { .. }
         | Effect::UntapUpTo { .. }
         | Effect::Delay { .. }
+        | Effect::GrantTrigger { .. }
         | Effect::Reflexive { .. }
         | Effect::GetEmblem { .. }
         | Effect::WinGame(_)

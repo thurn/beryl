@@ -13,6 +13,7 @@ impl Ctx {
     /// When a triggered ability triggers: "when this creature enters", "whenever you cast a
     /// noncreature spell", "at the beginning of your upkeep"
     /// ([CR 603.2](https://yawgatog.com/resources/magic-rules/#R6032)).
+    #[allow(clippy::too_many_lines)] // One arm per trigger event, each a line or few.
     pub(super) fn trigger_text(&mut self, trigger: &Trigger) -> String {
         let (who, third) = self.trigger_player(trigger.whose);
         let player_verb = |base: &str| {
@@ -40,7 +41,10 @@ impl Ctx {
             | TriggerEvent::TurnedFaceUp
             | TriggerEvent::DealsCombatDamageToPlayer(_) => self.object_trigger_text(trigger),
             TriggerEvent::PlayerAttacks => match trigger.subject {
-                Subject::A(crate::Filter::Any) | Subject::This | Subject::AttachedTo => {
+                Subject::A(crate::Filter::Any)
+                | Subject::This
+                | Subject::AttachedTo
+                | Subject::AttackingYouOrYourPlaneswalkers => {
                     format!("whenever {}", player_verb("attack"))
                 }
                 Subject::A(filter) | Subject::Another(filter) => {
@@ -70,9 +74,10 @@ impl Ctx {
             ),
             TriggerEvent::CreatesTokens => {
                 let tokens = match trigger.subject {
-                    Subject::A(crate::Filter::Any) | Subject::This | Subject::AttachedTo => {
-                        "tokens".to_owned()
-                    }
+                    Subject::A(crate::Filter::Any)
+                    | Subject::This
+                    | Subject::AttachedTo
+                    | Subject::AttackingYouOrYourPlaneswalkers => "tokens".to_owned(),
                     Subject::Another(crate::Filter::Any) => "other tokens".to_owned(),
                     Subject::A(filter) | Subject::Another(filter) => {
                         let noun = self.noun(filter, Kind::Permanent).singular(Kind::Permanent);
@@ -96,7 +101,10 @@ impl Ctx {
                         let kind = Kind::Card(None);
                         format!("another {}", self.noun(filter, kind).singular(kind))
                     }
-                    Subject::This | Subject::AttachedTo | Subject::A(_) => "a card".to_owned(),
+                    Subject::This
+                    | Subject::AttachedTo
+                    | Subject::AttackingYouOrYourPlaneswalkers
+                    | Subject::A(_) => "a card".to_owned(),
                 };
                 format!("whenever {} {card}", player_verb("discard"))
             }
@@ -136,6 +144,7 @@ impl Ctx {
                 self.this.clone(),
             ),
             Subject::AttachedTo => ("whenever", self.attached_to()),
+            Subject::AttackingYouOrYourPlaneswalkers => ("whenever", "a creature".to_owned()),
             Subject::A(filter) => (
                 "whenever",
                 self.noun(filter, Kind::Permanent)
@@ -168,6 +177,11 @@ impl Ctx {
             }
             TriggerEvent::Dies => "dies".to_owned(),
             TriggerEvent::Leaves => "leaves the battlefield".to_owned(),
+            TriggerEvent::Attacks
+                if matches!(trigger.subject, Subject::AttackingYouOrYourPlaneswalkers) =>
+            {
+                "attacks you or a planeswalker you control".to_owned()
+            }
             TriggerEvent::Attacks => "attacks".to_owned(),
             TriggerEvent::Blocks => "blocks".to_owned(),
             TriggerEvent::BecomesTarget => "becomes the target of a spell or ability".to_owned(),

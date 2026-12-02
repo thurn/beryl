@@ -145,6 +145,15 @@ pub const fn delay_with(ability: u8, object: Objects) -> Effect {
     }
 }
 
+/// [`Effect::GrantTrigger`]: "until [duration], whenever [event], [effect]", the delayed
+/// triggered ability with a stated duration ([`crate::Trigger::until`]) that is the
+/// `ability`th of its face, counting from 0.
+pub const fn grant_trigger(ability: u8) -> Effect {
+    Effect::GrantTrigger {
+        ability: AbilityIx::new(ability),
+    }
+}
+
 /// [`Effect::Reflexive`]: "when [condition], [effect]", the reflexive triggered ability that is
 /// the `ability`th of its face, counting from 0, triggering if `condition` holds as this
 /// instruction is reached: "when a creature card is exiled this way" is

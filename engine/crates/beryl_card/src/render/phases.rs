@@ -4,6 +4,7 @@
 use super::Ctx;
 use crate::TurnPhase;
 use crate::ability::Behavior;
+use crate::continuous::Duration;
 use crate::definition::CardDef;
 use crate::effect::{Condition, Effect, Objects, Players};
 use crate::index::AbilityIx;
@@ -24,6 +25,29 @@ impl Ctx {
             }
             None => vec!["[delayed ability]".to_owned()],
         }
+    }
+
+    /// A delayed triggered ability with a stated duration ([`Effect::GrantTrigger`]), its
+    /// duration first: "until your next turn, whenever a creature attacks you or a
+    /// planeswalker you control, it gets -1/-0 until end of turn" (CR 603.7b).
+    pub(super) fn grant_trigger(&mut self, ability: AbilityIx) -> Vec<String> {
+        let granted = self
+            .face
+            .and_then(|face| face.abilities.get(ability.index()));
+        let Some(granted) = granted else {
+            return vec!["[delayed ability]".to_owned()];
+        };
+        let mut clauses = self.delayed(granted);
+        let lead = match granted.trigger().and_then(|trigger| trigger.until) {
+            Some(Duration::EndOfTurn) => "until end of turn",
+            Some(Duration::UntilYourNextTurn) => "until your next turn",
+            Some(Duration::Indefinite) | None => return clauses,
+        };
+        match clauses.first_mut() {
+            Some(first) => *first = format!("{lead}, {}", super::words::uncapitalized(first)),
+            None => clauses.push(lead.to_owned()),
+        }
+        clauses
     }
 
     /// A reflexive triggered ability made in the middle of an effect ([`Effect::Reflexive`]):
@@ -240,4 +264,43 @@ fn emblem_text(emblem: &'static CardDef) -> String {
         .map(|ability| ctx.paragraph(ability))
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::continuous::{Duration, Modification};
+    use crate::definition::{Face, card};
+    use crate::effect::build::{grant_trigger, modify, that_card};
+    use crate::trigger::{Subject, Trigger, TriggerEvent};
+    use crate::{Ability, CardDef, Types};
+
+    /// A delayed ability with a stated duration says its duration first, and calls the
+    /// attacker it is about "it": Tamiyo, Seasoned Scholar's "+2: Until your next turn, whenever
+    /// a creature attacks you or a planeswalker you control, it gets -1/-0 until end of turn."
+    #[test]
+    fn a_delayed_ability_with_a_duration_says_it_first() {
+        static WATCH: CardDef = card(
+            "Watch",
+            &[Face::EMPTY.types(Types::SORCERY).abilities(&[
+                Ability::spell().effect(&grant_trigger(1)),
+                Ability::triggered(
+                    &Trigger::of(
+                        TriggerEvent::Attacks,
+                        Subject::AttackingYouOrYourPlaneswalkers,
+                    )
+                    .until(Duration::UntilYourNextTurn),
+                )
+                .effect(&modify(
+                    that_card(),
+                    &[Modification::ModifyPt(-1, 0)],
+                    Duration::EndOfTurn,
+                )),
+            ])],
+        );
+        assert_eq!(
+            super::super::render(&WATCH),
+            "Until your next turn, whenever a creature attacks you or a planeswalker you \
+             control, it gets -1/-0 until end of turn."
+        );
+    }
 }

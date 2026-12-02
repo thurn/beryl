@@ -291,6 +291,12 @@ impl<L: Layout> State<L> {
         self.delayed.retain(keep);
     }
 
+    /// Removes the delayed ability at `index` of [`State::delayed`], one that triggered once
+    /// and is done (see CR 603.7b).
+    pub fn remove_delayed(&mut self, index: usize) {
+        self.delayed.remove(index);
+    }
+
     /// The player who learns what `player` learns, besides them: the player controlling them
     /// this turn, if one does (see [CR 724.4]): "If information about an object in the game would
     /// be visible to the player being controlled, it's visible to both that player and the

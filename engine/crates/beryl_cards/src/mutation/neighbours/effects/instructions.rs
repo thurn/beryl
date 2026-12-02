@@ -730,6 +730,8 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
         | Effect::AddProduct { .. }
         | Effect::ChangeMana { .. }
         | Effect::GetEmblem { .. }
+        // Its ability's neighbours are that ability's own.
+        | Effect::GrantTrigger { .. }
         | Effect::Reflexive {
             condition: None, ..
         } => {}

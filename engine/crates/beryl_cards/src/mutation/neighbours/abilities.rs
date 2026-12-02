@@ -229,10 +229,26 @@ fn trigger_subject(trigger: &Trigger, ability: &Ability) -> Subject {
         {
             Subject::Another(Filter::Any)
         }
-        Subject::This => Subject::A(Filter::Any),
+        // From this permanent, or from an attacker of you, to every attacker.
+        Subject::This | Subject::AttackingYouOrYourPlaneswalkers => Subject::A(Filter::Any),
         Subject::A(_) | Subject::AttachedTo => Subject::This,
         Subject::Another(filter) => Subject::A(filter),
     }
+}
+
+/// A delayed trigger with a stated duration lasting the other common duration instead.
+fn duration(trigger: &Trigger) -> Option<(&'static str, Kind, String, Trigger)> {
+    use beryl_card::Duration;
+    let other = match trigger.until? {
+        Duration::UntilYourNextTurn => Duration::EndOfTurn,
+        Duration::EndOfTurn | Duration::Indefinite => Duration::UntilYourNextTurn,
+    };
+    Some((
+        "trigger duration",
+        Kind::TriggerFrequency,
+        format!("{other:?}"),
+        trigger.until(other),
+    ))
 }
 
 fn triggers(trigger: &Trigger, ability: &Ability) -> Vec<(&'static str, Kind, String, Trigger)> {
@@ -320,6 +336,7 @@ fn triggers(trigger: &Trigger, ability: &Ability) -> Vec<(&'static str, Kind, St
             trigger.numbered(other),
         ));
     }
+    out.extend(duration(trigger));
     if !trigger.delayed {
         out.push((
             "trigger frequency",

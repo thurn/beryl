@@ -164,6 +164,7 @@ impl Scope<'_> {
                         Some(trigger) => {
                             trigger.delayed
                                 && !trigger.exact_turn
+                                && trigger.until.is_none()
                                 && !matches!(trigger.event, crate::TriggerEvent::Reflexive)
                         }
                         None => false,
@@ -180,6 +181,21 @@ impl Scope<'_> {
                         )
                     );
                 if delayed {
+                    Ok(())
+                } else {
+                    Err(Malformed::Delayed)
+                }
+            }
+            // A delayed ability with a duration is one of the face's own, written with
+            // `Trigger::until`.
+            Effect::GrantTrigger { ability } => {
+                let abilities = self.face.abilities;
+                let granted = ability.index() < abilities.len()
+                    && matches!(
+                        abilities[ability.index()].trigger(),
+                        Some(t) if t.delayed && t.until.is_some()
+                    );
+                if granted {
                     Ok(())
                 } else {
                     Err(Malformed::Delayed)

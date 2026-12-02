@@ -113,6 +113,9 @@ fn take_turn<L: Layout>(
     // See CR 611.2a: an effect lasts "as long as stated by the spell or ability creating it";
     // one that lasts until a player's next turn ends as that turn begins.
     s.expire(Duration::UntilYourNextTurn(active));
+    if !s.delayed().is_empty() {
+        crate::stack::delayed_triggers::expire(s, t, Duration::UntilYourNextTurn(active));
+    }
     layers::refresh(s, t, sink)?;
     // See CR 302.6: the active player's permanents have now been under their control since their
     // most recent turn began.
@@ -472,7 +475,7 @@ fn cleanup<L: Layout>(s: &mut State<L>, t: &GameTable) {
     if cleanup_discards(s, t) > 0 {
         s.ask(Pending::Discard);
     } else {
-        finish_cleanup(s);
+        finish_cleanup(s, t);
     }
 }
 
@@ -511,7 +514,7 @@ pub(crate) fn cleanup_discard<L: Layout>(
     )?;
     if cleanup_discards(s, t) == 0 {
         s.settle_question();
-        finish_cleanup(s);
+        finish_cleanup(s, t);
     }
     Ok(())
 }
@@ -527,9 +530,12 @@ pub(crate) fn cleanup_discard<L: Layout>(
 /// be put onto the stack ... If so, ... the active player gets priority." That check runs
 /// where every priority check runs, in `next`; `cleanup_check` tells it to end the turn
 /// instead when nothing happens.
-fn finish_cleanup<L: Layout>(s: &mut State<L>) {
+fn finish_cleanup<L: Layout>(s: &mut State<L>, t: &GameTable) {
     s.clear_damage();
     s.expire(Duration::EndOfTurn);
+    if !s.delayed().is_empty() {
+        crate::stack::delayed_triggers::expire(s, t, Duration::EndOfTurn);
+    }
     s.set_cleanup_check(true);
 }
 
