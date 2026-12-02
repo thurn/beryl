@@ -542,12 +542,8 @@ mod tests {
     fn a_subject_the_engine_does_not_match_is_refused() {
         let creature = Subject::A(Filter::Types(Types::CREATURE));
         for trigger in [
-            // Another object attacking or dealing damage.
+            // Another object attacking.
             Trigger::of(TriggerEvent::Attacks, creature),
-            Trigger {
-                subject: creature,
-                ..Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER
-            },
             // The object itself where the event is matched by a filter.
             Trigger::of(TriggerEvent::Casts, Subject::This),
             Trigger::of(TriggerEvent::Discards, Subject::This),
@@ -564,6 +560,17 @@ mod tests {
                 "{trigger:?}"
             );
         }
+    }
+
+    /// Combat damage to a player is matched against a filter of the creature that dealt it, as
+    /// the monarch's "whenever a creature deals combat damage to the monarch" says.
+    #[test]
+    fn a_filtered_creature_dealing_combat_damage_is_matched() {
+        let trigger = Trigger {
+            subject: Subject::A(Filter::Types(Types::CREATURE)),
+            ..Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER
+        };
+        assert_eq!(listens_to(&trigger, B), Ok(Some(EventKind::Damage)));
     }
 
     #[test]
