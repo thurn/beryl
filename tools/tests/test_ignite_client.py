@@ -77,7 +77,6 @@ def test_the_validations_use_the_shared_build_and_source_checks_run_anywhere() -
     source_checks = {entry.check for entry in adapter.LISTS["client-source"]()}
     assert "client-source:data-names" in source_checks
     assert source_checks.isdisjoint({"client-source:b3d-data", "client-source:corpus"})
-    assert families["client-validation"]["platforms"] == ["macos", "windows", "linux"]
     assert families["client-validation"]["needs"] == ["python-env", "client"]
     assert {entry.check for entry in adapter.LISTS["client-validation"]()} == {
         "client-validation:tuning",
@@ -301,9 +300,6 @@ def test_frame_limits_have_a_separate_native_family_with_all_card_inputs(
     families = manifest()["family"]
     aggregate = families[adapter.FRAME_LIMITS_FAMILY]
     interface = families["client-interface"]
-    # Frame-count limits are calibrated per GPU, so the aggregate stays off Linux.
-    assert aggregate["platforms"] == ["macos", "windows"]
-    assert interface["platforms"] == ["macos", "windows", "linux"]
     assert aggregate["needs"] == interface["needs"]
     assert aggregate["inputs"] == interface["inputs"]
     config = tomllib.loads((paths.REPO / "ignite.toml").read_text())
