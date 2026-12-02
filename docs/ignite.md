@@ -4483,7 +4483,9 @@ no stable timing, so work that needs those (including calibrated frame limits)
 stays on the fleet. Check families a container cannot run are left to tip
 verification on the machines that can, as `defer_platforms` does for Windows.
 
-**Claiming, landing and releasing.** Inside the container, `ignite start <ticket> --cloud-code <code> --cloud-hub
+**Claiming, landing and releasing.** Inside the container, \`ignite start
+<ticket> --cloud-code <code> --cloud-hub
+
 <address>` trades the code and saves the tokens in
 `$IGNITE_CLOUD_DIR/session.json` (by default `/run/ignite-cloud/session.json`).
 While that file exists, every verb that would go to a daemon goes to one that

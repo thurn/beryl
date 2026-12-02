@@ -160,9 +160,13 @@ fn seed_cloud_ticket(database: &Path) -> Result<(String, String), String> {
     )
     .map_err(|e| text(&e))?;
     let code = cloud_tokens::mint_code(&conn, &id, now).map_err(|e| text(&e))?;
-    let ticket: String = id.as_str().chars().filter(char::is_ascii_alphanumeric).collect();
-    let session = CloudSessionId::new(format!("cse_previewsessionfor{ticket}"))
-        .map_err(|e| text(&e))?;
+    let ticket: String = id
+        .as_str()
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .collect();
+    let session =
+        CloudSessionId::new(format!("cse_previewsessionfor{ticket}")).map_err(|e| text(&e))?;
     cloud_tokens::register_session(&conn, &id, &session, now).map_err(|e| text(&e))?;
     Ok((id.to_string(), code.code))
 }
