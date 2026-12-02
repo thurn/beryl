@@ -77,6 +77,26 @@ pub struct Hub {
     /// dashboard can name the session by its title (`ignite_daemon::session_title`).
     pub actor_title: Option<String>,
     pub retry_for: Duration,
+    /// In a cloud session (see `ignite_daemon::cloud`), `base` is the hub's cloud listener and
+    /// `token` the session's work token, which every request carries, reads included. Only the
+    /// reads the cloud listener serves are sent ([`cloud_path`]); anything else is refused here.
+    pub cloud: bool,
+}
+
+/// What a ticket command run in a cloud session is told when it asks for something the cloud
+/// listener does not serve.
+pub const CLOUD_REFUSAL: &str = "in a cloud session, the ticket commands only read this \
+     session's ticket, its ancestors and their attachments";
+
+/// The cloud listener's route for the private API's `path`, for the reads it serves: a ticket,
+/// and an attachment's file. The cloud listener serves the attachments of the session's ticket
+/// and its ancestors by name alone, from the nearest ticket in that chain holding the name.
+pub fn cloud_path<'a>(path: &[&'a str]) -> Option<Vec<&'a str>> {
+    match path {
+        ["tickets", id] => Some(vec!["tickets", id]),
+        ["tickets", _, "attachments", name] => Some(vec!["attachments", name]),
+        _ => None,
+    }
 }
 
 impl Hub {
@@ -104,7 +124,23 @@ impl Hub {
             actor,
             actor_title: None,
             retry_for,
+            cloud: false,
         }
+    }
+
+    /// The cloud session's hub: its cloud listener, with its work token, writing as its
+    /// machine `cloud-<session>`.
+    pub fn cloud(session: &ignite_core::protocol::cloud::CloudSessionFile, retry_for: Duration) -> Hub {
+        let mut hub = Hub::new(
+            &session.listener,
+            "",
+            Some(session.tokens.work_token.clone()),
+            session.tokens.machine.clone(),
+            retry_for,
+        );
+        hub.base = session.url("");
+        hub.cloud = true;
+        hub
     }
 
     /// The hub named by the `ignite.toml` above `cwd`, with the token from `IGNITE_TOKEN`, the
@@ -112,12 +148,18 @@ impl Hub {
     /// `~/.config/ignite`), or the file `token` beside it. Reads need no token, so a missing one is reported only when a
     /// write is attempted.
     pub fn load(cwd: &Path, actor: String, env: impl Fn(&str) -> Option<String>) -> Result<Hub> {
-        let (file, text) = find_config(cwd)?;
-        let config = Config::parse(&file.display().to_string(), &text).map_err(usage)?;
         let retry_for = env("IGNITE_RETRY_FOR_S")
             .and_then(|seconds| seconds.parse::<f64>().ok())
             .filter(|seconds| Duration::try_from_secs_f64(*seconds).is_ok())
             .unwrap_or(DEFAULT_RETRY_S);
+        let cloud = ignite_daemon::cloud::CloudDir::from_env(&env)
+            .load()
+            .map_err(usage)?;
+        if let Some(session) = cloud {
+            return Ok(Hub::cloud(&session, Duration::from_secs_f64(retry_for)));
+        }
+        let (file, text) = find_config(cwd)?;
+        let config = Config::parse(&file.display().to_string(), &text).map_err(usage)?;
         let ignite_home = env("IGNITE_HOME").map(PathBuf::from).or_else(|| {
             ignite_core::config::home_dir(|name| env(name).map(Into::into))
                 .map(|home| home.join(".config").join("ignite"))
@@ -153,7 +195,7 @@ impl Hub {
         query: &[(&str, String)],
         budget: Duration,
     ) -> Result<Response> {
-        self.send(&self.url(path, query), None, true, budget, None)
+        self.send(&self.url(path, query)?, None, true, budget, None)
     }
 
     /// `GET`, with each long poll allowed `wait` more than the hub holds it.
@@ -164,7 +206,7 @@ impl Hub {
         wait: Duration,
     ) -> Result<Response> {
         self.send(
-            &self.url(path, query),
+            &self.url(path, query)?,
             None,
             true,
             self.retry_for,
@@ -175,8 +217,9 @@ impl Hub {
     /// `POST path`. `replay_safe` says whether repeating the request after an unclear failure
     /// can do no harm.
     pub fn post(&self, path: &[&str], body: &Value, replay_safe: bool) -> Result<Response> {
+        self.refuse_cloud_write()?;
         self.send(
-            &self.url(path, &[]),
+            &self.url(path, &[])?,
             Some((WriteMethod::Post, body)),
             replay_safe,
             self.retry_for,
@@ -186,8 +229,9 @@ impl Hub {
 
     /// `PUT path` with a version precondition, safe to replay after an unclear failure.
     pub fn put_versioned(&self, path: &[&str], body: &Value) -> Result<Response> {
+        self.refuse_cloud_write()?;
         self.send(
-            &self.url(path, &[]),
+            &self.url(path, &[])?,
             Some((WriteMethod::Put, body)),
             true,
             self.retry_for,
@@ -210,8 +254,9 @@ impl Hub {
             bytes,
             content_type,
         };
+        self.refuse_cloud_write()?;
         let raw = self.send_raw(
-            &self.url(path, query),
+            &self.url(path, query)?,
             Some(body),
             true,
             self.retry_for,
@@ -232,7 +277,8 @@ impl Hub {
             .ok_or_else(|| usage("no write token: run `ignite install`, or set IGNITE_TOKEN"))?;
         let body =
             std::fs::File::open(file).map_err(|e| usage(format!("{}: {e}", file.display())))?;
-        let url = self.url(path, &[]);
+        self.refuse_cloud_write()?;
+        let url = self.url(path, &[])?;
         let result = self
             .agent
             .put(&url)
@@ -258,17 +304,20 @@ impl Hub {
 
     /// `GET path?query`, answering the body's bytes, such as an image.
     pub fn get_bytes(&self, path: &[&str], query: &[(&str, String)]) -> Result<Vec<u8>> {
-        self.send_raw(&self.url(path, query), None, true, self.retry_for, None)
+        self.send_raw(&self.url(path, query)?, None, true, self.retry_for, None)
     }
 
     /// `POST path` once, waiting at most `timeout`, for a report whose loss does no harm.
     /// Returns whether the hub accepted it.
     pub fn post_once(&self, path: &[&str], body: &Value, timeout: Duration) -> bool {
-        let Some(token) = &self.token else {
+        let Some(token) = self.token.as_ref().filter(|_| !self.cloud) else {
+            return false;
+        };
+        let Ok(url) = self.url(path, &[]) else {
             return false;
         };
         self.agent
-            .post(&self.url(path, &[]))
+            .post(&url)
             .header("Authorization", &format!("Bearer {token}"))
             .header("X-Actor", &self.actor)
             .header("Content-Type", "application/json")
@@ -279,7 +328,24 @@ impl Hub {
             .is_ok_and(|response| response.status().is_success())
     }
 
-    fn url(&self, path: &[&str], query: &[(&str, String)]) -> String {
+    /// Refuses a write in a cloud session: the cloud listener takes none through the ticket
+    /// commands.
+    fn refuse_cloud_write(&self) -> Result<()> {
+        if self.cloud {
+            Err(usage(CLOUD_REFUSAL))
+        } else {
+            Ok(())
+        }
+    }
+
+    fn url(&self, path: &[&str], query: &[(&str, String)]) -> Result<String> {
+        let cloud;
+        let path = if self.cloud {
+            cloud = cloud_path(path).ok_or_else(|| usage(CLOUD_REFUSAL))?;
+            &cloud[..]
+        } else {
+            path
+        };
         let mut url = self.base.clone();
         for segment in path {
             url.push('/');
@@ -291,7 +357,7 @@ impl Hub {
             url.push('=');
             url.push_str(&encode(value));
         }
-        url
+        Ok(url)
     }
 
     fn send(
@@ -325,6 +391,7 @@ impl Hub {
         hold: Option<Duration>,
     ) -> Result<Vec<u8>> {
         let authorization = match body {
+            None if self.cloud => self.token.as_ref().map(|token| format!("Bearer {token}")),
             Some(_) => Some(format!(
                 "Bearer {}",
                 self.token.as_deref().ok_or_else(|| usage(
@@ -362,6 +429,14 @@ impl Hub {
                         .build()
                         .send(body.bytes)
                 }
+                (None, Some(authorization)) => self
+                    .agent
+                    .get(url)
+                    .header("Authorization", authorization)
+                    .config()
+                    .timeout_global(Some(timeout))
+                    .build()
+                    .call(),
                 _ => self
                     .agent
                     .get(url)
@@ -510,7 +585,9 @@ mod tests {
     #[test]
     fn urls_encode_segments_and_query_values() {
         let hub = Hub::new("http://h:1/", "pj", None, "a".into(), Duration::ZERO);
-        let url = hub.url(&["tickets", "a b"], &[("search", "x&y=z".into())]);
+        let url = hub
+            .url(&["tickets", "a b"], &[("search", "x&y=z".into())])
+            .unwrap();
         assert_eq!(url, "http://h:1/pj/api/tickets/a%20b?search=x%26y%3Dz");
     }
 

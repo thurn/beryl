@@ -4,6 +4,7 @@
 mod args;
 mod artifact;
 mod client;
+mod cloud;
 mod emergency;
 mod flaky;
 mod fleet;
@@ -95,6 +96,13 @@ fn answer(cli: &Cli, raw: &[String]) -> Reply {
             history: *history,
         }),
         Command::Fleet { command } => fleet::run(command.as_ref(), &current_dir()),
+        // Answered here: a cloud session's container runs no daemon.
+        Command::Start {
+            ticket,
+            cloud_code: Some(code),
+            cloud_hub: Some(listener),
+            ..
+        } => cloud::start(ticket, code, listener),
         // Answered here: it provisions this machine's volume. `trees evict` goes to the daemon.
         Command::Trees {
             command: command @ args::TreesCommand::Volume { .. },

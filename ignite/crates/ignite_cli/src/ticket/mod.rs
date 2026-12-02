@@ -302,7 +302,7 @@ fn export(hub: &Hub) -> Result<Reply> {
 
 /// Parses `ignite ticket ...` as the real command line does, for the tests.
 #[cfg(test)]
-fn parse(line: &str) -> TicketCommand {
+pub(crate) fn parse(line: &str) -> TicketCommand {
     use crate::args::Cli;
     use clap::Parser;
     match Cli::parse_from(line.split_whitespace()).command {

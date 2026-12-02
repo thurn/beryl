@@ -32,6 +32,13 @@ pub enum Command {
         /// The code of the reservation a hand-off made for this session.
         #[arg(long)]
         reservation: Option<String>,
+        /// In a cloud session: the one-time code from the session's prompt, traded for the
+        /// session's tokens.
+        #[arg(long, requires = "cloud_hub")]
+        cloud_code: Option<String>,
+        /// In a cloud session: the address of the hub's cloud listener, from the prompt.
+        #[arg(long, requires = "cloud_code")]
+        cloud_hub: Option<String>,
     },
     /// Print the ticket's brief again.
     Brief,

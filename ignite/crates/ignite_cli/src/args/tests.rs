@@ -186,7 +186,7 @@ fn parses_the_documented_commands() {
     );
     assert!(matches!(
         parse("ignite start Tq44s.9.48 --reservation 7f3a"),
-        Command::Start { ticket, reservation: Some(code) } if ticket == "Tq44s.9.48" && code == "7f3a"
+        Command::Start { ticket, reservation: Some(code), .. } if ticket == "Tq44s.9.48" && code == "7f3a"
     ));
     assert!(matches!(
         parse("ignite release -m blocked --needs person"),

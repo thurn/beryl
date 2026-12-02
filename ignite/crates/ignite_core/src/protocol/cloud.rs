@@ -132,6 +132,35 @@ pub struct ExchangeReply {
     pub report_expires_at: Timestamp,
 }
 
+/// The folder a cloud session keeps its tokens in, readable only by its owner, unless
+/// [`CLOUD_DIR_VARIABLE`] names another.
+pub const CLOUD_DIR: &str = "/run/ignite-cloud";
+
+/// The environment variable that names another folder than [`CLOUD_DIR`], as tests do.
+pub const CLOUD_DIR_VARIABLE: &str = "IGNITE_CLOUD_DIR";
+
+/// The file in the cloud folder that holds a [`CloudSessionFile`].
+pub const SESSION_FILE: &str = "session.json";
+
+/// What `ignite start <ticket> --cloud-code <code> --cloud-hub <address>` saves in the cloud
+/// folder after the exchange, and what every later `ignite` command in the container reads: the
+/// address of the hub's cloud listener and the session's tokens. While the file exists, `ignite`
+/// sends its hub requests only to [`CLOUD_PREFIX`] routes there.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudSessionFile {
+    /// The cloud listener's address, such as `https://hub.example:8444`, without
+    /// [`CLOUD_PREFIX`].
+    pub listener: String,
+    pub tokens: ExchangeReply,
+}
+
+impl CloudSessionFile {
+    /// The address of the cloud route `path`, such as `/tickets/T1`.
+    pub fn url(&self, path: &str) -> String {
+        format!("{}{CLOUD_PREFIX}{path}", self.listener.trim_end_matches('/'))
+    }
+}
+
 /// `POST /cloud/v1/comments`: a comment on the token's own ticket.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CloudComment {
