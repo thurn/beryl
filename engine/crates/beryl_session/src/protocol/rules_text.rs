@@ -20,7 +20,7 @@ use beryl_card_store::STORE;
 use beryl_engine::card::{Amount, CastingOption, FaceAbility, FaceIx, Players, Words};
 use beryl_engine::state::{CastStep, Count, Pending, StackEntry};
 use beryl_engine::{CardId, GameTable, Layout, Observation, UnsignedNumber as _, Zone};
-use beryl_protocol::protocol::is_activated_ability_paragraph;
+use beryl_protocol::protocol::{is_activated_ability_paragraph, is_triggered_ability_paragraph};
 
 use super::outcome::ability_ref;
 use super::{AbilityClass, AbilityRef};
@@ -321,47 +321,14 @@ fn paragraphs(text: &str, at: AbilityRef) -> usize {
 
 fn ability_paragraphs(text: &str, kind: AbilityClass) -> impl Iterator<Item = &str> {
     text.lines().filter(move |&p| match kind {
-        AbilityClass::Triggered => says_triggered(p),
+        AbilityClass::Triggered => is_triggered_ability_paragraph(p),
         AbilityClass::Activated => is_activated_ability_paragraph(p),
         AbilityClass::Static => {
             (p.ends_with('.') || p.ends_with(".)"))
-                && !says_triggered(p)
+                && !is_triggered_ability_paragraph(p)
                 && !is_activated_ability_paragraph(p)
         }
     })
-}
-
-/// Whether paragraph `p` says a triggered ability
-/// ([CR 603.1](https://yawgatog.com/resources/magic-rules/#R6031)): "Triggered abilities have
-/// a trigger condition and an effect. They are written as '[When/Whenever/At] [trigger
-/// condition or event], [effect]. [Instructions (if any).]'". A keyword whose reminder text
-/// says one, as offspring's does, counts too.
-fn says_triggered(p: &str) -> bool {
-    let lead = ["When", "Whenever", "At"]
-        .iter()
-        .any(|w| p.strip_prefix(w).is_some_and(word_ends));
-    let reminder = p.split_once('(').is_some_and(|(_, rest)| {
-        ["when", "When", "whenever", "Whenever", "At the beginning"]
-            .iter()
-            .any(|w| has_word(rest, w))
-    });
-    lead || reminder
-}
-
-/// Whether `text` holds `word` as a whole word.
-fn has_word(text: &str, word: &str) -> bool {
-    text.match_indices(word).any(|(i, _)| {
-        let starts = text[..i]
-            .chars()
-            .next_back()
-            .is_none_or(|c| !c.is_alphanumeric());
-        starts && word_ends(&text[i + word.len()..])
-    })
-}
-
-/// Whether the text after a word, `rest`, ends that word.
-fn word_ends(rest: &str) -> bool {
-    rest.chars().next().is_none_or(|c| !c.is_alphanumeric())
 }
 
 #[cfg(test)]

@@ -99,3 +99,40 @@ pub fn is_activated_ability_paragraph(paragraph: &str) -> bool {
                 .step_by(2)
                 .any(|part| part.contains(':')))
 }
+
+/// Whether a printed paragraph says a triggered ability, for a protocol ability reference.
+/// The session and the client count paragraphs with this as they do with
+/// [`is_activated_ability_paragraph`], so they agree on which paragraph a reference names.
+///
+/// [CR 603.1](https://yawgatog.com/resources/magic-rules/#R6031): "Triggered abilities have
+/// a trigger condition and an effect. They are written as '[When/Whenever/At] [trigger
+/// condition or event], [effect]. [Instructions (if any).]'" A keyword whose reminder text
+/// says one, as offspring's does, counts too.
+#[must_use]
+pub fn is_triggered_ability_paragraph(paragraph: &str) -> bool {
+    let lead = ["When", "Whenever", "At"]
+        .iter()
+        .any(|word| paragraph.strip_prefix(word).is_some_and(word_ends));
+    let reminder = paragraph.split_once('(').is_some_and(|(_, inside)| {
+        ["when", "When", "whenever", "Whenever", "At the beginning"]
+            .iter()
+            .any(|word| has_word(inside, word))
+    });
+    lead || reminder
+}
+
+/// Whether `text` holds `word` as a whole word.
+fn has_word(text: &str, word: &str) -> bool {
+    text.match_indices(word).any(|(at, _)| {
+        let starts = text[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !c.is_alphanumeric());
+        starts && word_ends(&text[at + word.len()..])
+    })
+}
+
+/// Whether the text after a word, `rest`, ends that word.
+fn word_ends(rest: &str) -> bool {
+    rest.chars().next().is_none_or(|c| !c.is_alphanumeric())
+}

@@ -109,6 +109,19 @@ fn an_activated_ability_is_found_by_its_colon_outside_quotes_and_bare_reminder_t
 }
 
 #[test]
+fn a_triggered_ability_is_found_by_its_lead_word_or_reminder_text() {
+    use game_table::faces::says_ability;
+    let triggered = |paragraph| says_ability(paragraph, true);
+    assert!(triggered("When this creature enters, draw a card."));
+    assert!(triggered("At the beginning of your upkeep, scry 1."));
+    assert!(triggered(
+        "Offspring {2} (You may pay an additional {2} as you cast this spell. If you do, when this creature enters, create a 1/1 token copy of it.)"
+    ));
+    assert!(!triggered("Atop the library."));
+    assert!(!triggered("Flying"));
+}
+
+#[test]
 fn an_ability_wears_the_picture_of_the_printing_its_source_object_shows() {
     use beryl_protocol::protocol::{Side, StackItem, ZoneName};
     let name = "Dandân";

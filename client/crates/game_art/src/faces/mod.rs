@@ -19,6 +19,7 @@ use self::dynamic::{ChangedFace, CustomPlate};
 use beryl_protocol::card_records::{CardEntry, CardFace, CardRecords, PrintingIx};
 use beryl_protocol::protocol::{
     ObjectView, PlayerView, StackItem, ZoneName, is_activated_ability_paragraph,
+    is_triggered_ability_paragraph,
 };
 
 use kit_base::data::effect::{SettleKind, SubjectColors};
@@ -528,39 +529,13 @@ pub fn name_hash(name: &str) -> u64 {
 }
 
 /// Whether `paragraph` of a face's rules text supplies a triggered or activated ability plate.
-/// Triggered abilities begin "When", "Whenever" or "At", or appear in a keyword's reminder
-/// text, as offspring's trigger does.
 #[must_use]
 pub fn says_ability(paragraph: &str, triggered: bool) -> bool {
-    if !triggered {
-        return is_activated_ability_paragraph(paragraph);
+    if triggered {
+        is_triggered_ability_paragraph(paragraph)
+    } else {
+        is_activated_ability_paragraph(paragraph)
     }
-    let begins = ["When", "Whenever", "At"].iter().any(|word| {
-        paragraph
-            .strip_prefix(word)
-            .is_some_and(|rest| !rest.starts_with(|c: char| c.is_alphanumeric() || c == '_'))
-    });
-    let reminder = paragraph.find('(').is_some_and(|open| {
-        let inside = &paragraph[open..];
-        ["when", "When", "whenever", "Whenever"]
-            .iter()
-            .any(|word| has_word(inside, word))
-            || inside.contains("At the beginning")
-    });
-    begins || reminder
-}
-
-/// Whether `word` appears in `text` with no letter, digit or underscore on either side.
-fn has_word(text: &str, word: &str) -> bool {
-    let joins = |c: char| c.is_alphanumeric() || c == '_';
-    text.match_indices(word).any(|(at, _)| {
-        let before = text[..at].chars().next_back().is_none_or(|c| !joins(c));
-        let after = text[at + word.len()..]
-            .chars()
-            .next()
-            .is_none_or(|c| !joins(c));
-        before && after
-    })
 }
 
 /// The client's faces: the match's list, and the layer each face has landed in at each size.
