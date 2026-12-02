@@ -44,6 +44,7 @@ pub mod adapters;
 mod batches;
 pub use batches::BatchCallbacks;
 mod code_ids;
+mod deferred;
 mod execute;
 mod express;
 mod gate;

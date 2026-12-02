@@ -201,6 +201,7 @@ impl Landing {
                 "from_cache": summary.map(|s| s.gated.run.from_cache),
                 "ran": summary.map(|s| s.gated.run.ran),
                 "left_to_tip": summary.map(|s| s.gated.left),
+                "deferred_families": summary.map(|s| s.gated.deferred.clone()),
                 "checks_s": summary.map(|s| s.gated.run.wall_s),
                 "build_s": summary.map(|s| s.gated.run.builds.iter().map(|b| b.wall_s).sum::<f64>()),
                 "budget_billions": budget.map(crate::checks::GateBudget::billions),

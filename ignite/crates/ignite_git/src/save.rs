@@ -61,6 +61,38 @@ pub fn save(tree: &Path, remote: &str, branch: &str, message: &str) -> Result<Sa
     }
 }
 
+/// Saves the tree's work as [`save`] does, but into the git bundle `file` instead of pushing
+/// it, for a worker that may push no ref but a branch. The bundle's one head is a temporary
+/// local ref named `branch` under `refs/ignite-bundle/`, deleted again before this returns, and
+/// it leaves out every commit `base` (such as `origin/staging`) already has. Returns what was
+/// saved with how many commits the bundle holds, or `None` when the tree holds no commit that
+/// `base` lacks, so there is nothing to save.
+pub fn bundle(
+    tree: &Path,
+    branch: &str,
+    message: &str,
+    base: &str,
+    file: &Path,
+) -> Result<Option<(Saved, u32)>> {
+    let saved = snapshot(tree, branch, message)?;
+    let range = format!("{base}..{}", saved.commit);
+    let count: u32 = cmd::run(tree, ["rev-list", "--count", &range])?
+        .trim()
+        .parse()
+        .unwrap_or(0);
+    if count == 0 {
+        return Ok(None);
+    }
+    let head = format!("refs/ignite-bundle/{}", branch.trim_start_matches("refs/"));
+    cmd::run(tree, ["update-ref", &head, saved.commit.as_str()])?;
+    let mut create = cmd::git(tree, ["bundle", "create", "--quiet"]);
+    create.arg(file).arg(&head).arg(format!("^{base}"));
+    let created = cmd::checked(&mut create);
+    let _ = cmd::run(tree, ["update-ref", "-d", &head]);
+    created?;
+    Ok(Some((saved, count)))
+}
+
 /// Saves against the remote ref the caller observed. With no observed ref, the push can
 /// only create it. The caller rechecks the claim after the snapshot and before the push.
 pub fn save_if(

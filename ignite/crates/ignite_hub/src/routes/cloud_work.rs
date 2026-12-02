@@ -1,6 +1,7 @@
 //! The work token's routes (see [`super`]): reading its ticket and the ticket's ancestors with
-//! their attachments, commenting on its own ticket, and sending the ticket's saved work as a git
-//! bundle, which the hub's machine pushes to the ticket's saved-work ref.
+//! their attachments, commenting on its own ticket, sending the ticket's saved work as a git
+//! bundle, which the hub's machine pushes to the ticket's saved-work ref, and claiming, landing
+//! and releasing the ticket (see `dispatch_cloud_work.rs`).
 //!
 //! A ticket that is neither the token's own nor one of its ancestors answers 404, as an unknown
 //! ticket does, so a token learns nothing about other tickets.
@@ -10,8 +11,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use rusqlite::Connection;
 use serde_json::json;
 
-use ignite_core::ids::TicketId;
-use ignite_core::protocol::cloud::{BundleStored, CloudComment};
+use ignite_core::ids::{SessionId, TicketId};
+use ignite_core::protocol::cloud::{BundleStored, CloudClaim, CloudComment, CloudRelease};
+use ignite_core::protocol::hub::Landed;
 use ignite_core::protocol::tickets::{BatchRequest, Operation};
 use ignite_core::time::Timestamp;
 use ignite_core::traits::Error as GitError;
@@ -19,10 +21,11 @@ use ignite_store::hub::batch::{self, BatchOutcome};
 use ignite_store::hub::cloud_tokens::{self, Grant};
 use ignite_store::hub::{attachments, tickets};
 
-use super::{CloudFiles, MAX_BUNDLE_BYTES, cloud_writer, failure, redact_text};
+use super::{BundleTarget, CloudFiles, MAX_BUNDLE_BYTES, cloud_writer, failure, redact_text};
 use crate::attachments::AttachmentFiles;
 use crate::routes::Response;
 use crate::routes::attachments::file_response;
+use crate::routes::dispatch::{CloudWorker, claim_for_cloud, land_for_cloud, release_for_cloud};
 
 /// The longest comment a cloud session may post, in bytes.
 const MAX_COMMENT_BYTES: usize = 64 * 1024;
@@ -168,6 +171,7 @@ pub(super) fn bundle(
     grant: &Grant,
     body: &[u8],
     files: &CloudFiles<'_>,
+    now: Timestamp,
 ) -> Response {
     let Some(target) = files.target else {
         return failure(503, "this hub has no checkout to push bundles from");
@@ -192,19 +196,91 @@ pub(super) fn bundle(
     if let Err(error) = std::fs::write(&file, body) {
         return failure(500, &error.to_string());
     }
-    let saved = format!("{}{}", target.saved_prefix, grant.ticket);
+    let saved = saved_ref(target, grant);
     let pushed = ignite_git::bundle::push(&target.repo, &file, &target.remote, &saved);
     let _ = std::fs::remove_file(&file);
     match pushed {
-        Ok(_) => Response::json(
-            200,
-            &json!(BundleStored {
-                saved,
-                bytes: body.len() as u64,
-            }),
-        ),
+        Ok(_) => {
+            if let Err(error) = cloud_tokens::mark_bundle_pushed(conn, &grant.hash, now) {
+                return failure(500, &error.to_string());
+            }
+            Response::json(
+                200,
+                &json!(BundleStored {
+                    saved,
+                    bytes: body.len() as u64,
+                }),
+            )
+        }
         Err(GitError::Invalid(message)) => failure(422, &message),
         Err(GitError::Unreachable(message)) => failure(502, &message),
         Err(error) => failure(500, &error.to_string()),
     }
+}
+
+/// The saved-work ref the hub pushes the token's bundles to, such as `refs/ignite/tickets/T1`.
+fn saved_ref(target: &BundleTarget, grant: &Grant) -> String {
+    format!("{}{}", target.saved_prefix, grant.ticket)
+}
+
+/// The machine and session the token works as, and its ticket.
+fn worker(grant: &Grant) -> CloudWorker {
+    let writer = cloud_writer(grant);
+    CloudWorker {
+        ticket: grant.ticket.clone(),
+        machine: writer.machine,
+        session: SessionId::new(grant.session.as_str())
+            .expect("a cloud session ID makes a valid session ID"),
+    }
+}
+
+/// `POST /cloud/v1/claim`: claims the token's ticket from the cloud's reservation, in the tree
+/// the [`CloudClaim`] names, and answers its brief.
+pub(super) fn claim(conn: &mut Connection, grant: &Grant, body: &[u8], now: Timestamp) -> Response {
+    let Ok(claim) = serde_json::from_slice::<CloudClaim>(body) else {
+        return failure(400, "the body must name a tree");
+    };
+    claim_for_cloud(conn, &worker(grant), claim.tree, now)
+}
+
+/// `POST /cloud/v1/landed`: records the landing of the token's ticket.
+pub(super) fn landed(
+    conn: &mut Connection,
+    grant: &Grant,
+    body: &[u8],
+    files: &CloudFiles<'_>,
+    now: Timestamp,
+) -> Response {
+    let landed = match serde_json::from_slice::<Landed>(body) {
+        Ok(landed) => landed,
+        Err(error) => return failure(400, &format!("invalid landing: {error}")),
+    };
+    land_for_cloud(conn, &worker(grant), landed, now, files.test_paths)
+}
+
+/// `POST /cloud/v1/release`: gives the token's ticket back as its worker's release, with the
+/// saved-work ref as its branch when a bundle was pushed with this token.
+pub(super) fn release(
+    conn: &mut Connection,
+    grant: &Grant,
+    body: &[u8],
+    files: &CloudFiles<'_>,
+    now: Timestamp,
+) -> Response {
+    let Ok(release) = serde_json::from_slice::<CloudRelease>(body) else {
+        return failure(400, "the body must be a release");
+    };
+    let saved = match (files.target, cloud_tokens::bundle_pushed(conn, &grant.hash)) {
+        (_, Err(error)) => return failure(500, &error.to_string()),
+        (Some(target), Ok(true)) => Some(saved_ref(target, grant)),
+        _ => None,
+    };
+    release_for_cloud(
+        conn,
+        &worker(grant),
+        release.reason,
+        release.needs,
+        saved,
+        now,
+    )
 }

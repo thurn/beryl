@@ -22,6 +22,11 @@ impl Trees {
     /// Puts the tree at `path` on `branch` at `at`, as a clean checkout that keeps its build
     /// directories, after freeing the branch from any other tree.
     pub(super) fn check_out_branch(&self, path: &Path, branch: &str, at: &Commit) -> Result<()> {
+        // The main checkout as the one tree: refuse rather than overwrite local changes (see
+        // `checkout_only.rs`).
+        if self.inner.config.checkout_only {
+            return worktree::check_out_keeping(path, branch, at);
+        }
         self.free_branch(path, branch)?;
         worktree::reset(path, branch, at, &self.inner.config.keep.get())
     }

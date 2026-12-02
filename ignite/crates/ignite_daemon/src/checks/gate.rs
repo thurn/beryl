@@ -55,6 +55,9 @@ pub struct GateRun {
     /// ticket: those the hub has an open regression ticket for, and those the landing found
     /// failing at the tip it was rebased onto (see [`Excused`]).
     pub known_failing: Vec<(CheckName, TicketId)>,
+    /// The families the change may affect that this machine's `families` list leaves out, which
+    /// tip verification runs on the machines that run them (see `deferred.rs`).
+    pub deferred: Vec<String>,
     /// What comparing the gate's failures with the tip the landing was rebased onto found, when
     /// they still refuse the landing.
     pub base: Option<String>,
@@ -174,6 +177,7 @@ impl Checks {
     ) -> GateRun {
         let started = Stopwatch::start(ctx);
         let mut gated = self.gate_stages(ctx, tree, options, carried, excused);
+        gated.deferred = self.deferred_families(ctx, tree);
         let gate = started.ended("gate", ctx.clock.now());
         gated.seconds = gate.seconds;
         self.record_gate(&tree.id, options, &gate, &gated.run);
@@ -555,7 +559,23 @@ pub(crate) fn gate_lines(gated: &GateRun) -> Vec<(String, String)> {
     lines.extend(carried_line(gated));
     lines.extend(known_line(gated));
     lines.extend(tip_line(gated));
+    lines.extend(deferred_line(gated));
     lines
+}
+
+/// The `deferred` line: the families this machine does not run that tip verification runs.
+fn deferred_line(gated: &GateRun) -> Option<(String, String)> {
+    let n = gated.deferred.len();
+    let families = if n == 1 { "family" } else { "families" };
+    (n > 0).then(|| {
+        (
+            "deferred".to_owned(),
+            format!(
+                "{n} {families} this machine does not run, left to tip verification: {}",
+                gated.deferred.join(", ")
+            ),
+        )
+    })
 }
 
 /// The `known` line: the checks left out because they already fail at the tip, with their

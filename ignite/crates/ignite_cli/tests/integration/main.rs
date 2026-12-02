@@ -9,6 +9,7 @@
 
 mod adopt;
 mod cli;
+mod cloud;
 mod end_to_end;
 mod fixture;
 mod restart;

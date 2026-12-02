@@ -93,6 +93,14 @@ pub fn list(repo: &Path) -> Result<Vec<Worktree>> {
     Ok(trees)
 }
 
+/// Puts `tree` on `branch` at `at` without `--force` and without cleaning: git refuses, and
+/// nothing changes, when an edit to a tracked file or an untracked file would be overwritten.
+/// Already on `branch` at `at`, it changes nothing.
+pub fn check_out_keeping(tree: &Path, branch: &str, at: &Commit) -> Result<()> {
+    cmd::run(tree, ["checkout", "--quiet", "-B", branch, at.as_str()])?;
+    Ok(())
+}
+
 /// Detaches the worktree at `tree` from its branch, leaving its HEAD at `at` and its files and
 /// index as they are, so that another worktree may check the branch out. Only `HEAD` is
 /// rewritten, so a lock that a killed command left on the index does not stop it.

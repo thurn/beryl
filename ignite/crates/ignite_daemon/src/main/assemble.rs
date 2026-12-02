@@ -2,8 +2,7 @@
 //! runs commands and keeps trees, the check runner with landing and idle work on top of it, the
 //! claims, headless dispatch, and the verbs.
 
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use rusqlite::Connection;
@@ -292,7 +291,7 @@ pub fn checking_with(
             families: base.families(),
             tip_families: base.declared.tip_families.clone(),
             hostname: base.options.hostname.clone(),
-            toolchain: toolchain(&base.options.repo),
+            toolchain: super::toolchain(&base.options.repo),
             outputs: base.home("outputs"),
             cores: per_command,
             ignite: base.options.version.clone(),
@@ -306,10 +305,15 @@ pub fn checking_with(
             base.clock.clone(),
         ),
         Box::new(base.trees_source()?),
-        Box::new(HubHistory {
-            base: base.client.base.clone(),
-            token: base.token.clone(),
-        }),
+        // Every machine but a cloud session's has a token for the hub's private API.
+        if base.token.is_empty() {
+            Box::new(crate::cloud_hub::NoHistory)
+        } else {
+            Box::new(HubHistory {
+                base: base.client.base.clone(),
+                token: base.token.clone(),
+            })
+        },
     ));
     let landing = Arc::new(Landing {
         trees: landing_trees,
@@ -750,19 +754,6 @@ fn explain_refused_registration(error: Error) -> Error {
         }
         other => other,
     }
-}
-
-/// The Rust toolchain every input hash includes: `rustc --version`, run in the checkout so that
-/// its toolchain file applies, or empty where `rustc` cannot run.
-fn toolchain(repo: &Path) -> String {
-    Command::new("rustc")
-        .arg("--version")
-        .current_dir(repo)
-        .output()
-        .ok()
-        .filter(|out| out.status.success())
-        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
-        .unwrap_or_default()
 }
 
 /// Answers older clients until they stop sending desktop dispatch requests.

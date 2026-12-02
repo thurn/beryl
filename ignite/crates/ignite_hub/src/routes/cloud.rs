@@ -11,7 +11,8 @@
 //! ([`cloud_writer`]): machine `cloud-<session>`, actor the session.
 //!
 //! - [`cloud_work`] serves the work token's routes: its ticket and the ticket's ancestors, their
-//!   attachments, comments on its own ticket and its saved work as a bundle.
+//!   attachments, comments on its own ticket, its saved work as a bundle, and the ticket's
+//!   claim, landing and release.
 //! - [`cloud_report`] serves the report token's routes: the digest, the usage and the one
 //!   transcript, each redacted of anything shaped like a code or token ([`redact`]).
 //!
@@ -79,6 +80,8 @@ pub struct CloudFiles<'a> {
     pub bundles: &'a Path,
     /// `None` on a hub with no checkout, which answers 503 to a bundle.
     pub target: Option<&'a BundleTarget>,
+    /// The repository's test paths, which a landing's fix outcome is classified by.
+    pub test_paths: &'a [String],
 }
 
 /// One request to a cloud route, its token checked and its body read.
@@ -167,7 +170,10 @@ pub fn handle(
     match (call.method, path) {
         ("POST", "/comments") => cloud_work::comment(conn, grant, call.body, now),
         ("GET", "/attachments") => cloud_work::attachments(conn, grant),
-        ("PUT", "/bundle") => cloud_work::bundle(conn, grant, call.body, files),
+        ("PUT", "/bundle") => cloud_work::bundle(conn, grant, call.body, files, now),
+        ("POST", "/claim") => cloud_work::claim(conn, grant, call.body, now),
+        ("POST", "/landed") => cloud_work::landed(conn, grant, call.body, files, now),
+        ("POST", "/release") => cloud_work::release(conn, grant, call.body, files, now),
         ("POST", "/digest") => cloud_report::digest(conn, grant, call.body, now),
         ("POST", "/usage") => cloud_report::usage(conn, grant, call.body, now),
         ("GET", _) if path.starts_with("/tickets/") => {

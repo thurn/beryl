@@ -4483,9 +4483,25 @@ no stable timing, so work that needs those (including calibrated frame limits)
 stays on the fleet. Check families a container cannot run are left to tip
 verification on the machines that can, as `defer_platforms` does for Windows.
 
-Claiming the ticket and running `check`, `land` and `release` inside a container
-are not built yet: `ignite start --cloud-code` saves the tokens, prints the
-ticket and says so.
+**Claiming, landing and releasing.** Inside the container, `ignite start <ticket> --cloud-code <code> --cloud-hub
+<address>` trades the code and saves the tokens in
+`$IGNITE_CLOUD_DIR/session.json` (by default `/run/ignite-cloud/session.json`).
+While that file exists, every verb that would go to a daemon goes to one that
+the `ignite` command starts in its own process and stops when the verb ends:
+there is no login service and nothing is registered. That daemon is the machine
+`cloud-<session>`, running Linux and only the families in `[pool.cloud]
+families`. Its one tree is the container's checkout, which is also where a
+landing gates, and its hub sends everything to `/cloud/v1/`: it claims, lands
+and releases its own ticket there, and keeps results, records and verdicts to
+itself. A landing names the families the change may affect that the cloud does
+not run on a `deferred` line, and tip verification runs them on the machines
+that can. `land` pushes `staging` as any landing does. `release` sends the
+ticket's saved work to the hub as a git bundle, and the hub's machine pushes it
+to the ticket's saved-work ref, because the container may push no ref but a
+branch and may delete none. Before it trades the code, `ignite start` builds the
+release branch's `ignite` and runs again with it when the release branch has
+changed Ignite's source since the commit the container's `ignite` was built
+from.
 
 ### Allocating workers
 

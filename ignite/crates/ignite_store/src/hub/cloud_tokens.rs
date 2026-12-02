@@ -316,6 +316,27 @@ fn add_bytes(
     Ok(changed > 0)
 }
 
+/// Records that a bundle sent with the work token `grant_hash` was pushed to the ticket's
+/// saved-work ref, in the token's `used_at`, which a work token uses for nothing else.
+pub fn mark_bundle_pushed(conn: &Connection, grant_hash: &str, now: Timestamp) -> Result<()> {
+    conn.execute(
+        "UPDATE cloud_tokens SET used_at = ?2 WHERE hash = ?1 AND scope = 'work'",
+        params![grant_hash, now.to_string()],
+    )?;
+    Ok(())
+}
+
+/// Whether a bundle sent with the work token `grant_hash` was pushed (see
+/// [`mark_bundle_pushed`]).
+pub fn bundle_pushed(conn: &Connection, grant_hash: &str) -> Result<bool> {
+    Ok(conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM cloud_tokens
+          WHERE hash = ?1 AND scope = 'work' AND used_at IS NOT NULL)",
+        [grant_hash],
+        |row| row.get(0),
+    )?)
+}
+
 /// How many comments `session` wrote on `ticket`, and their total length in bytes, which a
 /// cloud session's comments are capped by.
 pub fn session_comments(

@@ -25,11 +25,15 @@
 //! began) or does not end in time leaves the tree leased, and the release says why.
 
 mod branch;
+mod checkout_only;
+pub use checkout_only::CHECKOUT_TREE;
 mod choice;
 mod disk;
 mod elastic;
 pub mod head;
+mod kind;
 mod landing;
+pub use kind::Kind;
 mod main_checkout;
 mod pressure;
 pub(crate) use pressure::LargestTree;
@@ -112,6 +116,9 @@ pub struct TreeConfig {
     /// ticket's files ([`TreeConfig::prebuild_order`]).
     pub prebuild_outputs: Live<BTreeMap<String, Vec<String>>>,
     pub compiled_outputs: Live<BTreeSet<String>>,
+    /// The main checkout is the one ticket tree and there are no others (see
+    /// [`TreeConfig::checkout_only`]).
+    pub checkout_only: bool,
 }
 
 impl TreeConfig {
@@ -143,6 +150,7 @@ impl TreeConfig {
             prebuild: prebuild.into(),
             prebuild_outputs: prebuild_outputs.into(),
             compiled_outputs: Self::compiled_outputs(manifest).into(),
+            checkout_only: false,
         }
     }
 
@@ -150,22 +158,6 @@ impl TreeConfig {
     fn configured_landings(&self) -> impl Iterator<Item = TreeId> + '_ {
         (1..=self.landing_trees)
             .map(|n| TreeId::new(format!("landing-{n}")).expect("a tree ID is a token"))
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Kind {
-    Ticket,
-    Landing,
-}
-
-impl Kind {
-    fn as_str(self) -> &'static str {
-        match self {
-            Kind::Ticket => "ticket",
-            Kind::Landing => "landing",
-        }
     }
 }
 

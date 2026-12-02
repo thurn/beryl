@@ -17,6 +17,8 @@
 
 pub(crate) mod assemble;
 mod cli;
+mod cloud;
+pub use cloud::{CloudDaemon, cloud_options};
 mod desk;
 pub mod drill;
 mod loops;
@@ -574,6 +576,19 @@ pub(crate) fn checkout(cwd: &Path, home: &Home) -> PathBuf {
     }
     std::fs::read_to_string(home.checkout_file())
         .map_or_else(|_| cwd.to_path_buf(), |text| PathBuf::from(text.trim()))
+}
+
+/// The Rust toolchain every input hash includes: `rustc --version`, run in the checkout so that
+/// its toolchain file applies, or empty where `rustc` cannot run.
+pub(crate) fn toolchain(repo: &Path) -> String {
+    std::process::Command::new("rustc")
+        .arg("--version")
+        .current_dir(repo)
+        .output()
+        .ok()
+        .filter(|out| out.status.success())
+        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+        .unwrap_or_default()
 }
 
 pub(crate) fn read_config(repo: &Path) -> Result<Config> {

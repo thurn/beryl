@@ -309,7 +309,7 @@ impl Checks {
     /// Everything a family's checks can read by its manifest alone: its listing patterns, the
     /// inputs of every product it needs and the manifest file that declares it, with
     /// `crate-closure` standing for the packages of the workspaces the family reaches.
-    fn declared_patterns(
+    pub(super) fn declared_patterns(
         &self,
         ctx: &Context,
         tree: &OpenTree,

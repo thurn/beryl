@@ -66,7 +66,11 @@ mod landing_move;
 
 #[path = "dispatch_closing.rs"]
 mod closing;
+
+#[path = "dispatch_cloud_work.rs"]
+mod cloud_work;
 use closing::{closing, repeat, retire_deleted, settle, switch_on_fixed};
+pub use cloud_work::{CloudWorker, claim_for_cloud, land_for_cloud, release_for_cloud};
 use releasing::free_worker;
 
 pub use queue::{named_files, resolve_named_file, ticket_needs, view};
@@ -230,6 +234,18 @@ fn route(
 /// Claims a ticket for the session and tree, or returns the existing brief on retry.
 /// The checks, claim and reservation removal are one `IMMEDIATE` transaction.
 fn claim(conn: &mut Connection, claim: &Claim, now: Timestamp) -> Answer {
+    claim_reserved(conn, claim, claim.machine.as_str(), now)
+}
+
+/// [`claim`] of a ticket whose reservation was made for the machine `reserved_for`, which is
+/// the claiming machine except for a cloud session: the hub reserves cloud work for the
+/// pseudo-machine `cloud`, and the session claims it as `cloud-<session>`.
+fn claim_reserved(
+    conn: &mut Connection,
+    claim: &Claim,
+    reserved_for: &str,
+    now: Timestamp,
+) -> Answer {
     let id = claim.ticket.as_str();
     let mut tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)
@@ -260,9 +276,9 @@ fn claim(conn: &mut Connection, claim: &Claim, now: Timestamp) -> Answer {
     }
     let reservation = fleet::reservation_of(&tx, id).map_err(|e| store_failure(&e))?;
     let refused = match (&reservation, &claim.code) {
-        (Some((machine, code, _)), Some(sent)) => (machine != claim.machine.as_str()
-            || code != sent)
-            .then_some("is reserved under another code"),
+        (Some((machine, code, _)), Some(sent)) => {
+            (machine != reserved_for || code != sent).then_some("is reserved under another code")
+        }
         (Some(_), None) => Some(
             "is reserved for a worker that is starting; nobody else can claim it, so take another ticket",
         ),

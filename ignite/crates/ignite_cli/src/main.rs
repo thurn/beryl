@@ -5,6 +5,7 @@ mod args;
 mod artifact;
 mod client;
 mod cloud;
+mod cloud_version;
 mod emergency;
 mod flaky;
 mod fleet;
@@ -96,13 +97,13 @@ fn answer(cli: &Cli, raw: &[String]) -> Reply {
             history: *history,
         }),
         Command::Fleet { command } => fleet::run(command.as_ref(), &current_dir()),
-        // Answered here: a cloud session's container runs no daemon.
+        // Answered here: a cloud session's container runs no daemon of its own.
         Command::Start {
             ticket,
             cloud_code: Some(code),
             cloud_hub: Some(listener),
             ..
-        } => cloud::start(ticket, code, listener),
+        } => cloud::start(ticket, code, listener, current_dir()),
         // Answered here: it provisions this machine's volume. `trees evict` goes to the daemon.
         Command::Trees {
             command: command @ args::TreesCommand::Volume { .. },
@@ -159,30 +160,50 @@ fn answer(cli: &Cli, raw: &[String]) -> Reply {
         Command::Internal {
             command: InternalCommand::CliTurn { home, command },
         } => exit_reply(ignite_daemon::clid::start::cli_turn(home, command)),
-        _ => {
-            let session = client::session_from_env(|name| std::env::var(name).ok())
-                .filter(|_| !client::UNRECORDED_VERBS.contains(&verb));
-            let mut request = client::request(verb, raw, current_dir(), session);
-            if cli.detach {
-                request.wait_s = 0;
-            }
-            if !cli.detach && !cli.json && client::SHOWS_STEPS.contains(&verb) {
-                client::send_showing_steps(&request)
-            } else {
-                let mut reply = client::send(&request);
-                if cli.detach
-                    && reply.exit == Exit::Running
-                    && request
-                        .session
-                        .is_some_and(|session| session.as_str().starts_with("cli-"))
-                {
-                    reply.text.push_str(
-                        "\nworker   End the turn if waiting. Ignite will resume you when this finishes.",
-                    );
-                }
-                reply
-            }
+        _ => to_daemon(cli, raw, verb),
+    }
+}
+
+/// Sends the verb to the machine's daemon, or in a cloud session to a daemon started in this
+/// process.
+fn to_daemon(cli: &Cli, raw: &[String], verb: &str) -> Reply {
+    let session = client::session_from_env(|name| std::env::var(name).ok())
+        .filter(|_| !client::UNRECORDED_VERBS.contains(&verb));
+    let mut request = client::request(verb, raw, current_dir(), session);
+    if cli.detach {
+        request.wait_s = 0;
+    }
+    // In a cloud session, the verb goes to a daemon started in this process.
+    match cloud::session() {
+        Ok(Some(_)) if cli.detach => {
+            return Reply::text(
+                Exit::Usage,
+                "failed   a cloud session runs each verb in the foreground: run it \
+                 without --detach, as a background command of your own",
+            );
         }
+        Ok(Some(session)) => {
+            let steps = !cli.json && client::SHOWS_STEPS.contains(&verb);
+            return cloud::send(&session, request, steps);
+        }
+        Ok(None) => {}
+        Err(reply) => return reply,
+    }
+    if !cli.detach && !cli.json && client::SHOWS_STEPS.contains(&verb) {
+        client::send_showing_steps(&request)
+    } else {
+        let mut reply = client::send(&request);
+        if cli.detach
+            && reply.exit == Exit::Running
+            && request
+                .session
+                .is_some_and(|session| session.as_str().starts_with("cli-"))
+        {
+            reply.text.push_str(
+                "\nworker   End the turn if waiting. Ignite will resume you when this finishes.",
+            );
+        }
+        reply
     }
 }
 

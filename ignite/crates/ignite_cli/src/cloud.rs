@@ -1,37 +1,127 @@
-//! `ignite start <ticket> --cloud-code <code> --cloud-hub <address>`: the first command of a
-//! cloud session. It trades the one-time code from the session's prompt for the session's
+//! A cloud session's commands. The first, `ignite start <ticket> --cloud-code <code>
+//! --cloud-hub <address>`, trades the one-time code from the session's prompt for the session's
 //! tokens at the hub's cloud listener, saves them where only the container's user can read them
-//! (`ignite_daemon::cloud`), and prints the ticket, read through the cloud listener.
+//! (`ignite_daemon::cloud`), and claims the ticket.
 //!
 //! From then on the ticket commands in the container read through the cloud listener (see
-//! `ticket::http::Hub::cloud`). Claiming the ticket and running `check`, `land` and `release`
-//! in a cloud session need the daemon to run inside the command, which is not built yet, so
-//! this says so instead of asking a daemon the container does not have.
+//! `ticket::http::Hub::cloud`), and every verb that goes to a daemon goes to one this command
+//! starts inside its own process ([`send`]): the container has no login service and no daemon
+//! of its own. That daemon serves its socket for as long as the command runs, so the compiler
+//! wrapper of the builds it starts can still reach it, and it ends with the command. A second
+//! command while the first runs sends its verb to the first's daemon.
 
-use ignite_core::protocol::client::{Exit, Reply};
+use std::path::PathBuf;
+
+use ignite_core::ids::SessionId;
+use ignite_core::protocol::client::{Exit, Reply, Request};
+use ignite_core::protocol::cloud::CloudSessionFile;
 use ignite_daemon::cloud::{CloudDir, exchange};
+use ignite_os::ipc::Ipc as _;
 
-use crate::args::TicketCommand;
+/// How long a verb sent to the session's daemon is waited for: the work token's longest life.
+/// The daemon ends with the command, so the command waits for its verb to end.
+const CLOUD_WAIT_S: u32 = 24 * 60 * 60;
+
+/// The cloud session saved in this container, or `None` outside a cloud session. A saved file
+/// that cannot be read is an error, so a broken session never falls back to a daemon or the
+/// hub's private API.
+pub fn session() -> std::result::Result<Option<CloudSessionFile>, Reply> {
+    let env = |name: &str| std::env::var(name).ok();
+    CloudDir::from_env(env)
+        .load()
+        .map_err(|error| failed(&error))
+}
 
 /// `ignite start <ticket> --cloud-code <code> --cloud-hub <listener>`.
-pub fn start(ticket: &str, code: &str, listener: &str) -> Reply {
+pub fn start(ticket: &str, code: &str, listener: &str, cwd: PathBuf) -> Reply {
     let env = |name: &str| std::env::var(name).ok();
+    if let Some(reply) = crate::cloud_version::run_newest(&cwd) {
+        return reply;
+    }
     start_with(&CloudDir::from_env(env), ticket, code, listener, |id| {
-        crate::ticket::run(&TicketCommand::Show {
-            ids: vec![id.to_owned()],
-            comments: true,
-            history: false,
-        })
+        let session = match session() {
+            Ok(Some(session)) => session,
+            Ok(None) => return Reply::text(Exit::Usage, "failed   the session was not saved"),
+            Err(reply) => return reply,
+        };
+        let request = Request {
+            verb: "start".to_owned(),
+            args: vec![id.to_owned()],
+            cwd,
+            session: None,
+            wait_s: CLOUD_WAIT_S,
+            pid: Some(std::process::id()),
+        };
+        send(&session, request, false)
     })
 }
 
-/// [`start`], saving in `dir` and reading the ticket with `show`.
+/// Sends `request` to the session's daemon: the one another command in the container serves,
+/// or else one started in this process for as long as the verb runs. The request is sent as
+/// the session, and waits for the verb to end.
+pub fn send(session: &CloudSessionFile, mut request: Request, show_steps: bool) -> Reply {
+    let socket = ignite_daemon::server::default_socket();
+    let listener = match ignite_os::Native.listen(&socket.to_string_lossy()) {
+        Ok(listener) => Some(listener),
+        // Another command of the session serves the socket.
+        Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => None,
+        Err(error) => {
+            return Reply::text(
+                Exit::Usage,
+                format!("failed   cannot serve {}: {error}", socket.display()),
+            );
+        }
+    };
+    if let Some(listener) = listener {
+        let daemon = match start_daemon(session, &request.cwd) {
+            Ok(daemon) => daemon,
+            Err(error) => return failed(&error),
+        };
+        let server = daemon.server.clone();
+        std::thread::spawn(move || {
+            ignite_daemon::server::serve_listener(&server, listener.as_ref())
+        });
+    }
+    match SessionId::new(session.tokens.session.as_str()) {
+        Ok(id) => request.session = Some(id),
+        Err(error) => return Reply::text(Exit::Usage, format!("failed   {error}")),
+    }
+    request.wait_s = CLOUD_WAIT_S;
+    if show_steps {
+        crate::client::send_showing_steps(&request)
+    } else {
+        crate::client::send(&request)
+    }
+}
+
+/// The session's daemon for the checkout that holds `cwd`.
+fn start_daemon(
+    session: &CloudSessionFile,
+    cwd: &std::path::Path,
+) -> ignite_core::traits::Result<ignite_daemon::main::CloudDaemon> {
+    let (file, _) = crate::ticket::http::find_config(cwd)
+        .map_err(|failure| ignite_core::traits::Error::Invalid(failure.into_reply().text))?;
+    let checkout = file
+        .parent()
+        .map(std::path::Path::to_path_buf)
+        .unwrap_or_default();
+    let repo = ignite_daemon::update::main_checkout(&checkout);
+    let ignite = std::env::current_exe()
+        .and_then(ignite_os::paths::canonicalize)
+        .unwrap_or_default();
+    let version = ignite_daemon::update::ExecutableStore::version_of(&ignite)
+        .map_or_else(|| "unknown".to_owned(), |commit| commit.to_string());
+    let options = ignite_daemon::main::cloud_options(repo, ignite, version);
+    ignite_daemon::main::Daemon::start_cloud(options, session)
+}
+
+/// [`start`], saving in `dir` and then claiming the ticket with `claim`.
 pub fn start_with(
     dir: &CloudDir,
     ticket: &str,
     code: &str,
     listener: &str,
-    show: impl FnOnce(&str) -> Reply,
+    claim: impl FnOnce(&str) -> Reply,
 ) -> Reply {
     let session = match exchange(listener, code) {
         Ok(session) => session,
@@ -57,22 +147,18 @@ pub fn start_with(
             ),
         );
     }
-    let shown = show(granted);
-    let mut text = format!("{saved}\n{}", shown.text.trim_end());
-    if shown.exit == Exit::Success {
+    let claimed = claim(granted);
+    let mut text = format!("{saved}\n{}", claimed.text.trim_end());
+    if claimed.exit == Exit::Success {
         text.push_str(
             "\nguide    ignite guide cloud-worker   (read it before you change anything)",
         );
-        text.push_str(
-            "\nnote     claiming the ticket and running check, land and release in a cloud \
-             session are not built yet",
-        );
     }
     Reply {
-        exit: shown.exit,
+        exit: claimed.exit,
         text,
-        json: shown.json,
-        handle: None,
+        json: claimed.json,
+        handle: claimed.handle,
     }
 }
 

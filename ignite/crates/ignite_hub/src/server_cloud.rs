@@ -93,6 +93,7 @@ pub(super) fn respond(
         transcripts: &state.transcripts,
         bundles: &state.bundles,
         target: state.target.as_ref(),
+        test_paths: &shared.test_paths,
     };
     let limit = match route.path {
         "/transcript" => MAX_TRANSCRIPT_BYTES,

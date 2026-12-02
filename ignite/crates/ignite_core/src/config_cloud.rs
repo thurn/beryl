@@ -113,7 +113,24 @@ fn default_cloud_program() -> String {
     "claude".to_owned()
 }
 
+/// The prefix of the machine a cloud session works as, `cloud-<session>`.
+pub const CLOUD_MACHINE_PREFIX: &str = "cloud-";
+
 impl super::Config {
+    /// The machine a cloud session works as when `hostname` is `cloud-<session>`: Linux,
+    /// running only the families of `[pool.cloud]`. `None` for any other name, or with no
+    /// `[pool.cloud]`.
+    pub fn cloud_machine(&self, hostname: &str) -> Option<super::Machine> {
+        let cloud = self.pool.cloud.as_ref()?;
+        hostname
+            .starts_with(CLOUD_MACHINE_PREFIX)
+            .then(|| super::Machine {
+                os: Some(super::Os::Linux),
+                families: Some(cloud.families.clone()),
+                ..super::Machine::default()
+            })
+    }
+
     /// The capabilities the fleet machine named `hostname` offers: every declared capability
     /// except those its `lacks` lists.
     pub fn machine_offers(&self, hostname: &str) -> BTreeSet<&str> {

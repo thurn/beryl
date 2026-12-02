@@ -545,3 +545,120 @@ fn a_refused_request_is_answered_before_its_body_arrives() {
     let padded = format!("{{\"code\":\"igcc_00\",\"pad\":\"{}\"}}", " ".repeat(8192));
     assert_eq!(hubs.exchange_body(padded.as_bytes()).status, 413);
 }
+
+/// A landing of `ticket` by the session, as the session's daemon sends it.
+fn cloud_landing(ticket: &str, session: &str) -> Vec<u8> {
+    json!({
+        "ticket": ticket, "machine": format!("cloud-{session}"), "session": session,
+        "work": {"commits": ["3a9e4c1"], "files": ["src/a.rs"], "note": "Done"},
+    })
+    .to_string()
+    .into_bytes()
+}
+
+#[test]
+fn a_session_claims_and_lands_its_reserved_ticket() {
+    let hubs = Hubs::start("claim");
+    let id = hubs.create("Cloud work", None);
+    let unreserved = hubs.create("Not the cloud's", None);
+    let tokens = hubs.session(&id);
+    let work = Some(tokens.work.as_str());
+    let tree = br#"{"tree":"checkout"}"#;
+
+    let claimed = hubs.cloud("POST", "/claim", work, tree);
+    assert_eq!(claimed.status, 200, "{}", claimed.text());
+    let brief = claimed.json();
+    assert_eq!(brief["ticket"]["id"], id.as_str());
+    assert_eq!(brief["ticket"]["assignee"], SESSION);
+    assert_eq!(brief["ticket"]["machine"], format!("cloud-{SESSION}"));
+    // A retry after a lost reply answers the same brief, though the reservation is gone.
+    let again = hubs.cloud("POST", "/claim", work, tree);
+    assert_eq!(again.status, 200, "{}", again.text());
+    assert_eq!(hubs.cloud("POST", "/claim", work, b"{}").status, 400);
+
+    // A landing names the token's own ticket, machine and session.
+    let other = cloud_landing(&unreserved, SESSION);
+    assert_eq!(hubs.cloud("POST", "/landed", work, &other).status, 400);
+    let impostor = cloud_landing(&id, "cse_9999999999abcdefghijKLMN");
+    assert_eq!(hubs.cloud("POST", "/landed", work, &impostor).status, 400);
+    let landed = hubs.cloud("POST", "/landed", work, &cloud_landing(&id, SESSION));
+    assert_eq!(landed.status, 200, "{}", landed.text());
+    let ticket = send(
+        hubs.private(),
+        "GET",
+        &format!("/pj/api/tickets/{id}"),
+        Some(&hubs.machine_token),
+        b"",
+    )
+    .json();
+    assert_eq!(ticket["status"], "closed");
+    // Closing the ticket ended the work token.
+    assert_eq!(
+        hubs.cloud("GET", &format!("/tickets/{id}"), work, b"")
+            .status,
+        401
+    );
+}
+
+#[test]
+fn a_ticket_not_reserved_for_the_cloud_is_not_claimed() {
+    let hubs = Hubs::start("unreserved");
+    let id = hubs.create("Cloud work", None);
+    let tokens = hubs.session(&id);
+    hubs.db()
+        .execute(
+            "UPDATE reservations SET machine = 'm-1' WHERE ticket = ?1",
+            [&id],
+        )
+        .unwrap();
+    let reply = hubs.cloud("POST", "/claim", Some(&tokens.work), br#"{"tree":"t"}"#);
+    assert_eq!(reply.status, 409, "{}", reply.text());
+}
+
+#[test]
+fn a_release_records_the_ref_the_last_bundle_was_pushed_to() {
+    let hubs = Hubs::start("release");
+    let id = hubs.create("Cloud work", None);
+    let tokens = hubs.session(&id);
+    let work = Some(tokens.work.as_str());
+    let claimed = hubs.cloud("POST", "/claim", work, br#"{"tree":"checkout"}"#);
+    assert_eq!(claimed.status, 200, "{}", claimed.text());
+
+    git(&hubs.dir, &["clone", "--quiet", "remote.git", "worker"]);
+    let worker = hubs.dir.join("worker");
+    git(
+        &worker,
+        &["commit", "--quiet", "--allow-empty", "-m", "work"],
+    );
+    git(
+        &worker,
+        &[
+            "bundle",
+            "create",
+            "--quiet",
+            "../w.bundle",
+            "origin/main..HEAD",
+        ],
+    );
+    let bundle = std::fs::read(hubs.dir.join("w.bundle")).unwrap();
+    assert_eq!(hubs.cloud("PUT", "/bundle", work, &bundle).status, 200);
+
+    let body = json!({ "reason": "Blocked on the rules", "needs": null }).to_string();
+    let released = hubs.cloud("POST", "/release", work, body.as_bytes());
+    assert_eq!(released.status, 200, "{}", released.text());
+    let ticket = send(
+        hubs.private(),
+        "GET",
+        &format!("/pj/api/tickets/{id}"),
+        Some(&hubs.machine_token),
+        b"",
+    )
+    .json();
+    assert_eq!(ticket["status"], "open", "{ticket}");
+    assert_eq!(ticket["metadata"]["saved_branch"], format!("ignite/{id}"));
+    // Releasing ended the work token.
+    assert_eq!(
+        hubs.cloud("POST", "/release", work, body.as_bytes()).status,
+        401
+    );
+}

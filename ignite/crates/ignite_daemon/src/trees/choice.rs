@@ -185,6 +185,7 @@ mod tests {
             prebuild: outputs.keys().cloned().collect::<Vec<_>>().into(),
             compiled_outputs: BTreeSet::from(["out".to_owned()]).into(),
             prebuild_outputs: outputs.into(),
+            checkout_only: false,
         }
     }
 

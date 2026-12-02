@@ -132,6 +132,7 @@ impl Fixture {
             branches: vec!["main".to_owned()],
             ticket_tree_ceiling: ticket_trees,
             landing_trees,
+            checkout_only: false,
             keep: vec!["out".to_owned()].into(),
             prebuild: vec!["bin".to_owned()].into(),
             compiled_outputs: BTreeSet::from(["out".to_owned()]).into(),

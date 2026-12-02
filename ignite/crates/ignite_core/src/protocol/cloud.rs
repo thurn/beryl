@@ -18,7 +18,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::ids::{CloudSessionId, TicketId};
+use crate::ids::{CloudSessionId, TicketId, TreeId};
 use crate::protocol::cli::TranscriptLine;
 use crate::time::Timestamp;
 
@@ -60,6 +60,13 @@ pub const CLOUD_ROUTES: &[CloudRoute] = &[
     // The ticket's saved work as a git bundle in the body, answered with `BundleStored`. The hub
     // pushes it to the remote, because a container may push no ref but a branch.
     route("PUT", "/bundle", Some(TokenScope::Work)),
+    // A `CloudClaim`: turns the cloud's reservation of the token's ticket into an assignment to
+    // the session's machine, answered with the `TicketBrief`.
+    route("POST", "/claim", Some(TokenScope::Work)),
+    // A `Landed` for the token's ticket, machine and session, answered with `LandedReply`.
+    route("POST", "/landed", Some(TokenScope::Work)),
+    // A `CloudRelease`: gives the token's ticket back, with the work the last bundle saved.
+    route("POST", "/release", Some(TokenScope::Work)),
     // A `CloudDigest`, answered with `TranscriptAppendReply`.
     route("POST", "/digest", Some(TokenScope::Report)),
     // A `CloudUsage`, answered with `UsageStored`.
@@ -168,6 +175,22 @@ impl CloudSessionFile {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CloudComment {
     pub text: String,
+}
+
+/// `POST /cloud/v1/claim`: the tree the session works the token's ticket in. The ticket,
+/// machine and session come from the token.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudClaim {
+    pub tree: TreeId,
+}
+
+/// `POST /cloud/v1/release`: why the session gives the token's ticket back, and what the ticket
+/// needs, as in `Release`. The hub sets the saved work to the ref the last bundle was pushed to.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudRelease {
+    pub reason: String,
+    #[serde(default)]
+    pub needs: Option<String>,
 }
 
 /// The reply to `PUT /cloud/v1/bundle`.

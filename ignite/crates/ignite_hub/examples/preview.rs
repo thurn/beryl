@@ -3,7 +3,7 @@
 //! live hub.
 //!
 //! ```text
-//! cargo run -p ignite_hub --example preview -- [--repo <dir>] [--from <hub.db>] [--listen <addr>] [--refresh]
+//! cargo run -p ignite_hub --example preview -- [--repo <dir>] [--from <hub.db>] [--listen <addr>] [--refresh] [--cloud]
 //! ```
 //!
 //! - `--repo`: the repository whose `ignite.toml` (and `[hub] wordmark`) to use; the current
@@ -14,6 +14,9 @@
 //! - `--listen`: the address to serve on, `127.0.0.1:7399` by default.
 //! - `--refresh`: copy the database again. Otherwise the copy from an earlier run is reused,
 //!   since a large hub database takes a while to copy.
+//! - `--cloud`: also serve a cloud listener (see `ignite_core::protocol::cloud`), and file a
+//!   ticket reserved for the cloud with a one-time code, printing the `ignite start` that a
+//!   cloud session, such as one in a Linux VM, runs to claim it.
 //!
 //! The copy also gets one ticket, "Preview: attachments", with an image embedded in its text,
 //! one that no text embeds and one whose file was removed, so the ticket page shows all three.
@@ -39,6 +42,7 @@ fn run() -> Result<(), String> {
     let mut from = None;
     let mut listen = "127.0.0.1:7399".to_owned();
     let mut refresh = false;
+    let mut cloud = false;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or(format!("{arg} needs a value"));
@@ -47,6 +51,7 @@ fn run() -> Result<(), String> {
             "--from" => from = Some(PathBuf::from(value()?)),
             "--listen" => listen = value()?,
             "--refresh" => refresh = true,
+            "--cloud" => cloud = true,
             _ => return Err(format!("unknown argument {arg}")),
         }
     }
@@ -81,14 +86,34 @@ fn run() -> Result<(), String> {
         println!("preview: attachments are shown on /{id}");
     }
 
-    let running = HubServer {
+    let server = HubServer {
         config,
         listen,
         database: database.clone(),
         wordmark,
-    }
-    .start()
-    .map_err(|e| e.to_string())?;
+    };
+    let running = server.start().map_err(|e| e.to_string())?;
+    let _cloud = if cloud {
+        // The cloud listener's relay takes an address of its own.
+        let listener = HubServer {
+            listen: "127.0.0.1:0".to_owned(),
+            config: server.config.clone(),
+            database: database.clone(),
+            wordmark: None,
+        }
+        .start_cloud(repo.clone())
+        .map_err(|e| e.to_string())?;
+        let (id, code) = seed_cloud_ticket(&database)?;
+        println!(
+            "preview: cloud listener at http://{0}/; a session claims {id} with\n  \
+             ignite start {id} --cloud-code {code} --cloud-hub http://<this host>:{1}",
+            listener.address(),
+            listener.address().port(),
+        );
+        Some(listener)
+    } else {
+        None
+    };
     println!(
         "preview: serving {} at http://{}/",
         database.display(),
@@ -96,6 +121,50 @@ fn run() -> Result<(), String> {
     );
     running.wait();
     Ok(())
+}
+
+/// Files a ticket reserved for the cloud, as dispatch reserves one, with a code minted for it
+/// and a session registered as the launcher registers one. Returns the ticket and the code.
+fn seed_cloud_ticket(database: &Path) -> Result<(String, String), String> {
+    use ignite_core::ids::CloudSessionId;
+    use ignite_core::protocol::tickets::{BatchRequest, Operation, TicketFields};
+    use ignite_core::time::SystemClock;
+    use ignite_core::traits::Clock;
+    use ignite_store::hub::{self, batch, cloud_tokens};
+
+    let text = |e: &dyn std::fmt::Display| e.to_string();
+    let mut conn = hub::open(database).map_err(|e| text(&e))?;
+    let now = SystemClock.now();
+    let request = BatchRequest {
+        preconditions: Vec::new(),
+        ops: vec![Operation::Create {
+            fields: TicketFields {
+                title: Some("Preview: a cloud session's ticket".to_owned()),
+                ..TicketFields::default()
+            },
+            parent: None,
+            deps: Vec::new(),
+            request_key: None,
+        }],
+    };
+    let id = match batch::apply(&mut conn, &request, "preview", "preview", now)
+        .map_err(|e| text(&e))?
+    {
+        batch::BatchOutcome::Applied(reply) => reply.results[0].id.clone(),
+        batch::BatchOutcome::Conflict(_) => return Err("seeding the ticket conflicted".to_owned()),
+    };
+    conn.execute(
+        "INSERT INTO reservations (ticket, machine, session, expires_at, code)
+         VALUES (?1, 'cloud', 'preview', ?2, 'preview')",
+        [id.as_str(), &now.plus_seconds(86_400.0).to_string()],
+    )
+    .map_err(|e| text(&e))?;
+    let code = cloud_tokens::mint_code(&conn, &id, now).map_err(|e| text(&e))?;
+    let ticket: String = id.as_str().chars().filter(char::is_ascii_alphanumeric).collect();
+    let session = CloudSessionId::new(format!("cse_previewsessionfor{ticket}"))
+        .map_err(|e| text(&e))?;
+    cloud_tokens::register_session(&conn, &id, &session, now).map_err(|e| text(&e))?;
+    Ok((id.to_string(), code.code))
 }
 
 /// The current directory or its nearest ancestor that holds an `ignite.toml`.

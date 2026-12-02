@@ -140,7 +140,8 @@ pub fn machine_families(
 }
 
 /// The `[machine.<hostname>]` table of the `ignite.toml` at `root`: `None` when there is no
-/// such file, and `Some(None)` when the file does not declare this machine. A file that cannot
+/// such file, and `Some(None)` when the file does not declare this machine. A cloud session's
+/// machine is the one `[pool.cloud]` declares ([`Config::cloud_machine`]). A file that cannot
 /// be read or parsed is an error.
 pub fn machine_table(root: &Path, hostname: &str) -> Result<Option<Option<Machine>>, String> {
     let path = root.join("ignite.toml");
@@ -151,7 +152,12 @@ pub fn machine_table(root: &Path, hostname: &str) -> Result<Option<Option<Machin
     };
     let (config, _unknown) =
         Config::parse_with_unknown(&path.to_string_lossy(), &text).map_err(|e| e.to_string())?;
-    Ok(Some(config.machine(hostname).cloned()))
+    Ok(Some(
+        config
+            .machine(hostname)
+            .cloned()
+            .or_else(|| config.cloud_machine(hostname)),
+    ))
 }
 
 /// Reads the main checkout's manifests again and hands any change to the daemon's components.
