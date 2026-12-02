@@ -84,6 +84,9 @@ pub(crate) fn leave<L: Layout>(s: &mut State<L>, sink: &mut Sink<L>, leaving: Pl
 /// game has it and a player holds the designation: its holder, who controls its abilities
 /// ([CR 726.2](https://yawgatog.com/resources/magic-rules/#R7262)): "These triggered
 /// abilities have no source and are controlled by the player who was the monarch at the
+/// time the abilities triggered." The initiative's are held the same way
+/// ([CR 727.2](https://yawgatog.com/resources/magic-rules/#R7272)): "These triggered
+/// abilities have no source and are controlled by the player who had the initiative at the
 /// time the abilities triggered."
 #[inline]
 pub(crate) fn held<L: Layout>(

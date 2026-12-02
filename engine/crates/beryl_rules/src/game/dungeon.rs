@@ -92,8 +92,11 @@ pub(crate) fn venture_instruction<L: Layout>(
 /// remove that dungeon card from the game. Doing so causes the player to complete that
 /// dungeon (see rule 309.7). They then choose an appropriate dungeon card they own from
 /// outside the game, put it into the command zone, and put their venture marker on the
-/// topmost room of that dungeon."
+/// topmost room of that dungeon." So do the rules of dungeons ([CR 309.5b]): "they remove
+/// that dungeon card from the game. They then choose a dungeon card they own from outside the
+/// game and put it into the command zone. They put their venture marker on the topmost room."
 ///
+/// [CR 309.5b]: https://yawgatog.com/resources/magic-rules/#R3095b
 /// [CR 701.49a]: https://yawgatog.com/resources/magic-rules/#R70149a
 /// [CR 701.49b]: https://yawgatog.com/resources/magic-rules/#R70149b
 /// [CR 701.49c]: https://yawgatog.com/resources/magic-rules/#R70149c
