@@ -82,6 +82,11 @@ const UNREACHED: &[(&str, &str)] = &[
          Adaptive Shimmerer",
     ),
     (
+        "Kaito, Bane of Nightmares: ability 0 (Activated)",
+        "it is ninjutsu, which needs an unblocked attacker once blockers are declared, and \
+         generated scenarios stop before combat; the card's hand-written scenarios activate it",
+    ),
+    (
         "Myr Retriever: ability 0 (Triggered)",
         "its death trigger needs another artifact in its controller's graveyard, which the \
          generated death scenario does not provide; the card's hand-written scenario does",
