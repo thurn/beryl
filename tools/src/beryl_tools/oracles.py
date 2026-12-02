@@ -44,6 +44,7 @@ from typing import cast
 from . import card_store, cards, deps, forge, oracle_summary, paths, system
 from . import (
     oracle_exports,
+    oracle_linux,
     xmage,
     xmage_java,
 )
@@ -209,6 +210,11 @@ def ensure_formulas(log: Path) -> list[str]:
     """Installs the missing formulas; returns the ones it installed."""
     if system.WINDOWS:
         return ensure_windows_tools(log)
+    if sys.platform.startswith("linux"):
+        # Java comes from `java_home()` and Maven from the PATH; both are apt packages.
+        if oracle_linux.linux_jdk() is None or shutil.which("mvn") is None:
+            raise StepFailed("apt install openjdk-21-jdk-headless maven")
+        return []
     if shutil.which("brew") is None:
         raise StepFailed("Homebrew is missing: https://brew.sh")
     missing = [f for f in FORMULAS if brew_prefix(f) is None]
@@ -222,6 +228,13 @@ def java_home() -> Path:
         home = windows_jdk()
         if home is None:
             raise StepFailed("JDK 21 is not installed; run `just oracle-setup`")
+        return home
+    if sys.platform.startswith("linux"):
+        home = oracle_linux.linux_jdk()
+        if home is None:
+            raise StepFailed(
+                "JDK 21 is not installed: set JAVA_HOME or apt install openjdk-21-jdk-headless"
+            )
         return home
     prefix = brew_prefix("openjdk@21")
     if prefix is None:
@@ -281,6 +294,11 @@ def build(oracle: Oracle, log: Path) -> bool:
     """Builds the oracle unless its stamp matches. Returns whether it built."""
     if built(oracle):
         return False
+    if sys.platform.startswith("linux"):
+        if oracle is FORGE:
+            oracle_linux.skip_launch4j(
+                checkout(oracle) / "forge-gui-desktop" / "pom.xml"
+            )
     run(mvn(*oracle.build), log, checkout(oracle), JAVA_HOME=str(java_home()))
     stamp_path(oracle).write_text(stamp(oracle) + "\n")
     return True
@@ -350,6 +368,10 @@ def require_built(oracles: Sequence[Oracle] = ORACLES) -> None:
         raise StepFailed(
             f"{', '.join(stale)} not built at its pin; run `just oracle-setup`"
         )
+    # The profile names the cache directory, which differs on a machine that unpacked
+    # `by oracle-pack`'s archive.
+    if (checkout(FORGE) / "forge-gui").is_dir():
+        configure_forge()
 
 
 def smoke_xmage(log: Path) -> str:

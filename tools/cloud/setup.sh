@@ -37,12 +37,14 @@ install_uv() {
     || python3 -m pip install --quiet uv 2> /dev/null \
     || curl -LsSf --max-time 60 https://astral.sh/uv/install.sh | UV_INSTALL_DIR="$BIN" UV_NO_MODIFY_PATH=1 sh
 }
-# The engine's dependency `openssl-sys` needs the OpenSSL headers and `pkg-config`.
+# The engine's dependency `openssl-sys` needs the OpenSSL headers and `pkg-config`. The oracle
+# checks need JDK 21 and Maven (`tools/src/beryl_tools/oracles.py` finds them under
+# /usr/lib/jvm and on the PATH), and `zstd` unpacks the prebuilt oracles.
 install_packages() {
   command -v apt-get > /dev/null 2>&1 || return 0
-  DEBIAN_FRONTEND=noninteractive timeout 90 apt-get install -y -qq pkg-config libssl-dev > /dev/null 2>&1 \
+  DEBIAN_FRONTEND=noninteractive timeout 90 apt-get install -y -qq pkg-config libssl-dev openjdk-21-jdk-headless maven zstd > /dev/null 2>&1 \
     || { timeout 60 apt-get update -qq > /dev/null 2>&1 \
-      && DEBIAN_FRONTEND=noninteractive timeout 90 apt-get install -y -qq pkg-config libssl-dev > /dev/null 2>&1; }
+      && DEBIAN_FRONTEND=noninteractive timeout 90 apt-get install -y -qq pkg-config libssl-dev openjdk-21-jdk-headless maven zstd > /dev/null 2>&1; }
 }
 # `ignite` is built from `origin/master`, never from the branch the session checked out.
 build_ignite() {
@@ -58,6 +60,26 @@ build_ignite() {
     log "ignite does not build here yet; skipped"
   fi
 }
+# The prebuilt XMage and Forge (`by oracle-pack`), from the hub's public URL. The archive's name
+# holds a key computed from the checkout, so it is the one built for these pins and harnesses.
+# Skipped quietly when the setting, the key or the archive is missing: the oracle families are
+# then incomplete, as they are on a machine without `just oracle-setup`.
+fetch_oracles() {
+  local url key cache
+  url=$(sed -n 's/^public_url *= *"\(.*\)"/\1/p' "$REPO/ignite.toml" | head -n 1)
+  [ -n "$url" ] || return 0
+  key=$(python3 -I "$REPO/tools/src/beryl_tools/oracle_pack.py" key 2> /dev/null) || return 0
+  cache=${BERYL_CACHE:-$HOME/Library/Caches/beryl}/oracles
+  mkdir -p "$cache" || return 1
+  local archive="$cache/oracles-$key.tar.zst"
+  if ! curl -fsSL --max-time "$(( $(left) - 60 ))" -o "$archive" "$url/artifacts/oracles-$key.tar.zst"; then
+    rm -f "$archive"
+    log "no oracles-$key archive on the hub; skipped"
+    return 0
+  fi
+  tar --use-compress-program zstd -xf "$archive" -C "$cache"
+  rm -f "$archive"
+}
 build_engine() {
   local remaining
   remaining=$(left)
@@ -70,6 +92,7 @@ step "cargo-nextest" install_nextest
 step "just" install_just
 step "uv" install_uv
 step "ignite" build_ignite
+step "oracles" fetch_oracles
 step "engine tests build" build_engine
 log "done in $(( $(date +%s) - START )) seconds"
 exit 0

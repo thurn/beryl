@@ -104,7 +104,13 @@ Each of these checks explains itself when it fails.
   directory with `beryl_cards` as a dev-dependency.
 - `just oracle <card names>` plays a card's generated, rules-library and
   hand-written scenarios against XMage and Forge. It needs `just oracle-setup`
-  once per machine.
+  once per machine. Cloud workers don't build the oracles:
+  `tools/cloud/setup.sh` downloads the archive that `by oracle-pack` builds in
+  the Linux VM, so a change to the oracle pins in `oracles.py` or to the Java
+  harnesses needs `by oracle-pack` run on a fleet machine (then
+  `ignite artifact put` of the file it prints) for cloud workers to get the
+  oracles. Until then they lack them and the two oracle families are incomplete
+  there.
 - Rules engine code cites the Comprehensive Rules by linking to
   https://yawgatog.com/resources/magic-rules/ and quoting the relevant text from
   the rules release pinned in `data/rules-version.json`. In a doc comment, cite
