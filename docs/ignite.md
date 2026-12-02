@@ -4433,10 +4433,13 @@ Cloud sessions talk to the hub only through its third listener,
 to everything else. Each session authorizes with tokens it gets by trading a
 one-time code from its prompt.
 
-The cloud listener has to be reachable from the internet, so it gets a Funnel
-port of its own. Funnel allows only ports 443, 8443 and 10000. On jarvis, 443
-serves the public dashboard and 8443 the private hub, so the cloud listener is
-on 10000. To set it up on the hub's machine:
+The cloud listener has to be reachable from the internet, and from a
+container. A container's outbound HTTPS goes through an egress proxy that allows
+only port 443: a request to Funnel's port 10000 is reset before it reaches the
+hub. So Funnel serves the listener's `/cloud/v1` routes on port 443, beside the
+public dashboard that 443 serves at `/`. Tailscale sends each request to the
+handler with the longest matching path, so the dashboard keeps every other path.
+To set it up on the hub's machine:
 
 1. Add `IGNITE_HUB_CLOUD_LISTEN` to the hub's login service with a free local
    address. Either run `ignite install` with the variable in its environment,
@@ -4447,15 +4450,16 @@ on 10000. To set it up on the hub's machine:
    is `launchctl bootout gui/$(id -u)/ignite.hub` and then
    `launchctl bootstrap gui/$(id -u) <plist>`. A kickstart restarts the process
    with the environment launchd already loaded, without the new variable.
-3. Publish it with `tailscale funnel --bg --https=10000 http://127.0.0.1:7347`.
+3. Publish it with
+   `tailscale funnel --bg --https=443 --set-path=/cloud/v1 http://127.0.0.1:7347/cloud/v1`.
    This adds to the existing Funnel configuration and does not replace it, so
-   the public listener keeps working.
+   the public dashboard keeps working.
 4. Check it from outside the tailnet. A `POST /cloud/v1/exchange` with the body
-   `{"code":"bogus"}` answers 401, and `/`, `/pool` and `/batch` answer 404. On
+   `{"code":"bogus"}` answers 401, and `/` still serves the public dashboard. On
    the hub's machine its own name resolves to its tailnet address, so resolve
    the name with public DNS and pin curl to that address with `--resolve`.
-5. Set `[pool.cloud] listener` in `ignite.toml` to the public address, here
-   `https://jarvis.tail4b0774.ts.net:10000`.
+5. Set `[pool.cloud] listener` in `ignite.toml` to the public address without a
+   path, here `https://jarvis.tail4b0774.ts.net`.
 
 The launcher's daemon runs the loop `ignite-cloud-launch` every 15 seconds. For
 each reservation the cloud gets, it asks the hub for the ticket's one-time code
@@ -4513,9 +4517,16 @@ fewest seconds it needs and is skipped when less is left, every timed command is
 limited to what is left, and each step tolerates failure so that the snapshot is
 still taken. The script writes `/var/lib/beryl/setup.json`, which lists each
 step's name, outcome (`ok`, `failed` or `skipped`) and seconds; a session that
-finds a tool missing comments that record on its ticket. A change to the script
-reaches containers only when the environment's snapshot is rebuilt, which is why
-`[capabilities.paths]` makes `tools/cloud/**` need `fleet`.
+finds a tool missing comments that record on its ticket. The environment
+rebuilds its snapshot only when its own setup script changes or after about
+seven days, not when `setup.sh` changes in the repository. So the record also
+holds the SHA-256 of the script that wrote it, and the repository's SessionStart
+hook, `tools/cloud/session_start.sh`, runs `setup.sh` again with a budget of 300
+seconds when the record is missing or names another version. That costs a
+session up to five minutes until the snapshot is rebuilt; changing the
+environment's setup script on claude.ai (a comment is enough) rebuilds it.
+`[capabilities.paths]` makes `tools/cloud/**` need `fleet`, because a change
+there is proved only in a real container.
 
 **Tokens and routes.** The first command is
 `ignite start <ticket> --cloud-code <code> --cloud-hub <listener>`. It trades

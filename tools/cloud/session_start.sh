@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# The SessionStart hook in `.claude/settings.json`. In a cloud container (`CLAUDE_CODE_REMOTE`
+# is `true`) it runs `tools/cloud/setup.sh` again when the snapshot was not built by the script
+# in this checkout; anywhere else it does nothing.
+#
+# The environment rebuilds its snapshot only when its own setup script changes or after about
+# seven days, not when `setup.sh` changes in the repository. A snapshot built by an older
+# `setup.sh` can lack `ignite` and the packages the checks need: the first cloud trial found no
+# `ignite` on PATH and no setup record. `setup.sh` writes the SHA-256 of itself into its record,
+# so a record that is missing or names another hash means the snapshot is stale.
+#
+# What it prints is added to the session's context, so it prints one line only when it ran setup.
+# It always exits 0, so that a failed setup never stops the session; the record says what failed.
+set -u -o pipefail
+
+[ "${CLAUDE_CODE_REMOTE:-}" = "true" ] || exit 0
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+script="$here/setup.sh"
+record=${SETUP_RECORD:-/var/lib/beryl/setup.json}
+[ -f "$script" ] || exit 0
+
+want=$(sha256sum "$script" | cut -d ' ' -f 1)
+have=$(sed -n 's/.*"script":"\([0-9a-f]*\)".*/\1/p' "$record" 2> /dev/null)
+[ "$want" = "$have" ] && exit 0
+
+# The hook's timeout in `.claude/settings.json` is 420 s. The budget leaves room for the step
+# that is running when it ends, and keeps the session's first message, which must trade its
+# one-time code within 15 minutes of the reservation, well inside that limit.
+log=/tmp/beryl-session-setup.log
+SETUP_BUDGET_SECONDS=${SETUP_BUDGET_SECONDS:-300} bash "$script" > "$log" 2>&1
+echo "The container's setup snapshot was stale, so tools/cloud/setup.sh ran at session start" \
+  "(log $log, record $record): $(sed -n 's/.*"steps":\(.*\)}$/\1/p' "$record" 2> /dev/null)"
+exit 0

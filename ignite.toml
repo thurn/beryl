@@ -357,10 +357,11 @@ offers = ["arena"]
 cores = 4
 launch_tier = "haiku"
 # The public address of the hub's cloud listener (`IGNITE_HUB_CLOUD_LISTEN`, 127.0.0.1:7347 on
-# jarvis, behind Funnel port 10000), which each session's prompt names. Unset, the hub starts no
-# cloud session. Funnel allows only ports 443, 8443 and 10000, and on jarvis 443 serves the
-# public dashboard and 8443 the private hub, so 10000 is the one left.
-listener = "https://jarvis.tail4b0774.ts.net:10000"
+# jarvis), which each session's prompt names. Unset, the hub starts no cloud session. A
+# container's egress proxy allows HTTPS only on port 443, so Funnel serves the listener's
+# `/cloud/v1` routes on 443 beside the public dashboard (docs/ignite.md, "Capabilities and cloud
+# workers").
+listener = "https://jarvis.tail4b0774.ts.net"
 
 # `just video` (the `arena-video` skill) for cloud sessions. The Arena recordings and their
 # indexes are only on fleet machines and are never served publicly, so a machine that offers

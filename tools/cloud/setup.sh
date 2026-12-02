@@ -11,8 +11,11 @@
 # the snapshot is still taken when one fails.
 #
 # The script writes `/var/lib/beryl/setup.json` with each step's name, outcome (`ok`,
-# `failed` or `skipped`) and seconds, so that a session can tell why a tool is missing. A
-# change here reaches containers only when the snapshot is rebuilt.
+# `failed` or `skipped`) and seconds, so that a session can tell why a tool is missing, and the
+# SHA-256 of this script. The environment rebuilds its snapshot only when its own setup script
+# (which calls this one) changes or after about seven days, so a change here would otherwise not
+# reach containers: `tools/cloud/session_start.sh` runs this script again at session start when
+# the record is missing or names another version of it.
 
 # The step functions are called through `step`, which shellcheck cannot follow.
 # shellcheck disable=SC2329
@@ -24,6 +27,9 @@ BIN=/usr/local/bin
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 RECORD=${SETUP_RECORD:-/var/lib/beryl/setup.json}
 RECORDS=()
+# The record names the version of this script that wrote it, so that
+# `tools/cloud/session_start.sh` can tell a snapshot built by an older version and run this one.
+SCRIPT_HASH=$(sha256sum "${BASH_SOURCE[0]}" | cut -d ' ' -f 1)
 
 log() { echo "setup: $*"; }
 left() { echo $(( BUDGET - ($(date +%s) - START) )); }
@@ -41,8 +47,8 @@ bounded() {
 write_record() {
   local IFS=,
   mkdir -p "$(dirname "$RECORD")" \
-    && printf '{"budget":%s,"seconds":%s,"steps":[%s]}\n' \
-      "$BUDGET" "$(( $(date +%s) - START ))" "${RECORDS[*]}" > "$RECORD"
+    && printf '{"script":"%s","budget":%s,"seconds":%s,"steps":[%s]}\n' \
+      "$SCRIPT_HASH" "$BUDGET" "$(( $(date +%s) - START ))" "${RECORDS[*]}" > "$RECORD"
 }
 # `step <name> <minimum seconds> <function>`: runs the function when at least the minimum is
 # left of the budget, and records its outcome either way.
@@ -82,18 +88,24 @@ install_nextest() {
   bounded 60 curl -LsSf "https://get.nexte.st/latest/$NEXTEST_TARGET" \
     | tar -xzf - -C "$BIN"
 }
-# The snapshot's `ignite` is built from `origin/master`, never from the branch the session
-# checked out: a clone holds only branches, and master holds every released change to Ignite.
-# It is kept as `$HOME/.ignite/bin/<commit>/ignite`, the layout of Ignite's executable store, so
-# that `ignite start` can tell which commit it was built from. The daemons run the release ref
-# (`[repository] release`), which moves at each landing of Ignite's source, ahead of master, so
-# `ignite start` builds the release ref's `ignite` when it has changed Ignite since this commit
-# (ignite/crates/ignite_cli/src/cloud_version.rs).
+# The snapshot's `ignite` is built from the release ref (`[repository] release` in
+# `ignite.toml`), which the daemons run and which moves at each landing of Ignite's source, ahead
+# of master. A clone holds only branches, so the ref is fetched first; when that fails, the build
+# falls back to `origin/master`, never the branch the session checked out. It is kept as
+# `$HOME/.ignite/bin/<commit>/ignite`, the layout of Ignite's executable store, so that
+# `ignite start` can tell which commit it was built from and build the release ref's `ignite`
+# when this one is behind it (ignite/crates/ignite_daemon/src/cloud_version.rs). Building the
+# release ref here saves that second build of about four minutes.
 build_ignite() {
   [ -f "$REPO/ignite/Cargo.toml" ] || return 0
-  local tree commit store
-  tree=$(mktemp -d)/master
-  git -C "$REPO" worktree add --detach "$tree" origin/master > /dev/null 2>&1 || return 1
+  local tree commit store release base=origin/master
+  release=$(sed -n 's/^release *= *"\(.*\)"/\1/p' "$REPO/ignite.toml" | head -n 1)
+  if [ -n "$release" ] && bounded 60 git -C "$REPO" fetch --quiet --no-tags origin \
+    "+$release:refs/remotes/origin/ignite-release" 2> /dev/null; then
+    base=refs/remotes/origin/ignite-release
+  fi
+  tree=$(mktemp -d)/ignite
+  git -C "$REPO" worktree add --detach "$tree" "$base" > /dev/null 2>&1 || return 1
   commit=$(git -C "$tree" rev-parse HEAD) || return 1
   store="$HOME/.ignite/bin/$commit"
   bounded 600 cargo build --quiet --release --manifest-path "$tree/ignite/Cargo.toml" \
