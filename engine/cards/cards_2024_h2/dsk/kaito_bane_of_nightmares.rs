@@ -87,7 +87,10 @@ pub mod scenarios {
         // and attacking the player the returned creature attacked, and deals his 3 damage.
         Scenario::new("ninjutsu returns the unblocked attacker and Kaito attacks in its place")
             .hand(P0, &[KAITO])
-            .battlefield(P0, &[Prop::Vanilla, Card::Island, Card::Island, Card::Swamp])
+            .battlefield(
+                P0,
+                &[Prop::Vanilla, Card::Island, Card::Island, Card::Swamp],
+            )
             .battlefield(P1, &[Prop::Flier])
             .actions(&[
                 advance_to(1, TurnStep::BeginningOfCombat),
