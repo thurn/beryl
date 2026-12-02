@@ -594,7 +594,7 @@ fn a_card_is_exiled_from_the_hand_for_a_cost_by_a_button() {
         "pick exile-cost: Exile a blue card.\n\
          picked 0 of 1\n\
          eligible {}\n\
-         confirm(Submit 0)\n",
+         cancel[Cancel] confirm(Submit 0)\n",
         cards(&[counterspell, drain]),
     );
     assert_eq!(play.prompt(), open);
@@ -606,7 +606,7 @@ fn a_card_is_exiled_from_the_hand_for_a_cost_by_a_button() {
              picked 1 of 1: #{drain}\n\
              eligible #{counterspell}\n\
              selected #{drain}\n\
-             confirm[Submit 1]*\n"
+             cancel[Cancel] confirm[Submit 1]*\n"
         )
     );
     let mut picked = Play::scenario(&EVOKE);
