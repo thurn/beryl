@@ -1,4 +1,5 @@
-//! Frame positions, movement, and orientation for lights and effects.
+//! What the writers of light and effects are given to ask where things are in a frame, whether
+//! they are moving, and which way their controllers face.
 
 use beryl_protocol::protocol::{ObjectId, PlayerView, Side, ZoneName};
 use beryl_protocol::script::Subject;
@@ -69,12 +70,15 @@ impl<'a> Scene<'a> {
 }
 
 impl Scene<'_> {
-    /// Samples the subject's track `ago` nanoseconds back, clamped to its start and rest poses.
+    /// Where `subject` was `ago` nanoseconds before the frame's time, on the playing script's
+    /// track: at the script's start for a time before it, and where it rests once no script
+    /// moves it.
     #[must_use]
     pub fn reach_before(&self, subject: Subject, ago: u64) -> Option<Reach> {
         self.show.reach(subject, self.now.saturating_sub(ago))
     }
 
+    /// The table, for its camera and layout.
     #[must_use]
     pub fn table(&self) -> &Table {
         self.show.table()
@@ -326,8 +330,10 @@ impl Scene<'_> {
         track.is_some_and(|track| track.moving(playing.clock(self.now)))
     }
 
-    /// Screen direction for arrow approach: -1 for the viewer and abilities, 1 for the
-    /// opponent, and 0 for players and piles so arrows arch over the table.
+    /// Which way across the table `subject`'s controller faces, on the screen: -1 up it for the
+    /// viewer's, 1 down it for the opponent's. An ability is the viewer's way; a player or a
+    /// card in a pile (graveyard, exile, library) faces neither way (0), so arrows to it arch
+    /// over the table instead of approaching from in front of a battlefield row.
     #[must_use]
     pub fn toward(&self, subject: Subject) -> f32 {
         match subject {

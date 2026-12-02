@@ -530,7 +530,8 @@ impl<'a> Zones<'a> {
                 (ZoneName::Hand, Some(side)) => Group::Hand(side),
                 _ => Group::Pile { side, zone },
             };
-            // Keep only the zone's own cards that stay in the zone (excluding `in_hand_fan`).
+            // The hand's group also orders the viewer's graveyard cards it shows (`in_hand_fan`),
+            // which `members` adds from the graveyard itself, so only the zone's own are kept.
             order[group.index()]
                 .iter()
                 .filter_map(|&slot| self.get(slot))
@@ -631,6 +632,8 @@ pub fn zone_members<'a>(zones: &Zones<'a>) -> Vec<Vec<&'a ObjectView>> {
         all[lib] = zones.listed(pile);
         let fan;
         (all[gy], fan) = graveyard_pile(zones, side);
+        // The viewer's graveyard cards they may cast from there, which the hand lists after its
+        // own cards once those are in order.
         castable.extend(fan);
     }
     // The cards that lie under permanents, each put after the permanents of its row, and the

@@ -1,6 +1,14 @@
-//! Pile counts appear over the hovered library, graveyard or exile. The stack
-//! shows its count from four items onward. Labels are laid out when updates
-//! arrive so playback only selects and positions them.
+//! Pile counts appear over the hovered library, graveyard or exile. A count is a
+//! float of the flat layer (`floats::PILE_COUNT`; docs/beryl-3d.md, "Floats"). It
+//! shows only while the pointer is over the pile, at once, as a tooltip naming
+//! the zone and the count ("Graveyard · 5"). The tooltip is centred over the
+//! middle of the viewer's pile and under the foot of the opponent's. An empty
+//! pile shows none. The stack shows its count from four items onward.
+//!
+//! A pile's count changes as the table takes the view a script leads to. Every
+//! count the scripts to come will show is laid out ahead, as each update arrives
+//! (`PileCounts::prepare`), so that a frame only chooses which laid-out element
+//! each float shows and sets its look, and allocates nothing.
 
 use beryl_protocol::protocol::{ObjectId, ObjectView, PlayerView, Side, ZoneName};
 
@@ -102,7 +110,16 @@ impl StateUpdate<PileCounts> for Draw<'_> {
 }
 
 impl PileCounts {
-    /// Keep the table's own pile counts while a script or mulligan is still showing it.
+    /// Lays out ahead, in `layer`, each count that `views`, the view the table shows and
+    /// those the scripts to come lead to, give a pile, and each count `table` holds now,
+    /// and forgets those laid out before that none of them gives. The client calls it as
+    /// each update arrives.
+    ///
+    /// The table's own counts are kept because the table can still be playing an earlier
+    /// script when the update arrives: a pile whose top card a box of the flat layer shows
+    /// has no count, and once the box lets the card go, the pile shows the count the table
+    /// holds, which no view still to come may give. The opening hand's boxes do this during
+    /// a mulligan, while the table still holds the whole library.
     fn prepare<'a>(
         &mut self,
         Prepare {
@@ -153,6 +170,10 @@ impl PileCounts {
         hovered != self.hovered
     }
 
+    /// Shows the count of the hovered pile, as found in the last frame, over its top card on
+    /// the table at rest, and no other pile's, or none unless `visible`. It also shows the
+    /// stack's count above the stack's window once the stack holds `FIRST_STACK_COUNT`
+    /// items. Lays nothing out and allocates nothing for what `prepare` laid out.
     fn write(
         &mut self,
         Draw {
@@ -189,6 +210,7 @@ impl PileCounts {
         }
     }
 
+    /// Shows `want` as the count of the float at `index`, if it is not already shown.
     fn show_count(&mut self, layer: &mut Layer, index: usize, want: Option<usize>) {
         let id = float(index);
         if want != self.shown[index] {
@@ -204,6 +226,8 @@ impl PileCounts {
     }
 }
 
+/// The float that shows the count of the pile at `index` (`PileShown::index`), or of the
+/// stack when `index` is `PILE_SLOTS`.
 fn float(index: usize) -> FloatId {
     if index == PILE_SLOTS {
         floats::STACK_COUNT
@@ -212,10 +236,12 @@ fn float(index: usize) -> FloatId {
     }
 }
 
+/// The key a count is prepared under.
 fn key_of(count: usize) -> u64 {
     count as u64
 }
 
+/// The count a key was prepared under.
 fn count_of(key: u64) -> usize {
     usize::try_from(key).unwrap_or(usize::MAX)
 }

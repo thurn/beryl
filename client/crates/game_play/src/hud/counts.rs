@@ -1,5 +1,11 @@
 //! The totals that playback updates and the HUD displays: life, mana, player
-//! counters and the number of items on the stack.
+//! counters and the number of items on the stack (docs/beryl-3d.md, "Effects"
+//! and "Floats").
+//!
+//! The verb writes each `Count` as a `CountChange` at the start of its step, and the
+//! show applies the change to its `Counts` when the script's clock reaches it. As a
+//! script ends, `Counts` takes the numbers of the view it leads to. So a total changes
+//! as its step begins, not when the view that holds it arrives.
 
 use std::rc::Rc;
 

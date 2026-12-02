@@ -16,12 +16,17 @@ mod names;
 pub use change::RowChange;
 pub use names::{NameIds, SameName};
 
-/// The cards tucked to the left of their hosts, with held and merged cards in front of attachments.
+/// The cards that lie under a row's permanents (`place::under`), each with the permanent it
+/// lies under: the other cards of a merged permanent and the cards a permanent holds in exile,
+/// which peek out to its left, and the Auras and Equipment attached to it, which peek out to
+/// its right.
 pub struct Beneath<'a> {
     cards: Vec<(ObjectId, &'a ObjectView)>,
 }
 
 impl<'a> Beneath<'a> {
+    /// The cards of `under` that lie under one of `permanents`, each with the permanent it lies
+    /// under.
     pub fn new(under: Vec<&'a ObjectView>, permanents: &[&'a ObjectView]) -> Self {
         let find = |slot: ObjectId| permanents.iter().copied().find(|p| p.slot == slot);
         let cards = under
@@ -31,7 +36,9 @@ impl<'a> Beneath<'a> {
         Self { cards }
     }
 
-    /// Either battlefield attachments or held and merged cards of `host`, in row order.
+    /// The cards under the permanent in `host` that peek out to its right (`attached`, the
+    /// Auras and Equipment on the battlefield) or to its left (the merged and held cards), in
+    /// the order the row lists them.
     pub fn of(&self, host: ObjectId, attached: bool) -> impl Iterator<Item = &'a ObjectView> + '_ {
         self.cards
             .iter()
@@ -76,6 +83,7 @@ impl<'a> Groups<'a, '_> {
             }
         }
     }
+    /// The groups, in order.
     pub fn piles(&self) -> impl Iterator<Item = &[&'a ObjectView]> {
         (0..self.len()).map(|index| self.get(index))
     }
@@ -133,6 +141,7 @@ impl Groups<'_, '_> {
         self.piles().map(move |pile| {
             let face = pile[0];
             let card_size = Vec2::new(layout.camera.card.width, layout.camera.card.height);
+            // Keeping tucks level on compact rows keeps them clear of adjacent rows.
             let mut held_step = layout.beneath_step * card_size;
             if face.types.contains(&CardType::Land) || !layout.style.tuck_rise {
                 held_step.y = 0.0;
@@ -219,11 +228,15 @@ fn card_width(object: &ObjectView, card: Card) -> f32 {
     }
 }
 
-/// Refreshes the face and opacity when a card can keep its place in the row.
+/// `pose` with what `object`'s own record decides of a permanent's pose in its row and nothing
+/// else does: whether it shows its face, and how faded it is (`card`'s phased-out opacity). A
+/// step that changes only those (`RowChange::Pose`) gives the card its new pose with this, and
+/// lays out nothing else.
 pub fn reposed(object: &ObjectView, pose: Pose, card: Card) -> Pose {
     Pose {
         turn: if face_up(object) { 0.0 } else { 1.0 },
-        // Phased-out cards stay in place, faded ([CR 702.26b](https://yawgatog.com/resources/magic-rules/#R70226b)).
+        // A phased-out permanent stays where it lay, faded: it is treated as though it does
+        // not exist ([CR 702.26b](https://yawgatog.com/resources/magic-rules/#R70226b)).
         opacity: if object.phased_out {
             card.phased_out_opacity
         } else if object.impending {

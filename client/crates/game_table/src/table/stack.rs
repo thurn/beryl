@@ -1,4 +1,7 @@
-//! Spells and abilities fan out to the left of the top item, at the right of the screen.
+//! The stack's placement: its spells and its abilities, bottom first, at the right of
+//! the screen and placed relative to the camera (docs/beryl-3d.md, "Objects and
+//! placement"). The top item is in front, and each item beneath it peeks out above and
+//! to its left.
 
 use beryl_protocol::protocol::{ObjectId, ObjectView, Side, StackItem, ZoneName};
 
@@ -97,7 +100,10 @@ pub(super) fn spells(stack: &[OnStack]) -> Vec<ObjectId> {
         .collect()
 }
 
-/// Place spells by object slot and abilities by their script's number.
+/// Places the stack's items, `stack` bottom first, at the right of the screen: the top
+/// item in front, and each item beneath it peeking out above and to its left. A spell is
+/// its card, one of `spells`, placed by object slot. An ability is drawn as a card too,
+/// showing its source's face, and rests by its script's number in `placement.abilities`.
 pub(super) fn place_stack(
     placement: &mut Placement,
     spells: &[&ObjectView],
