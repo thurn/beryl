@@ -9,13 +9,15 @@ use crate::casting::payment as costs;
 use crate::decision::Candidates;
 use crate::game::Game;
 use crate::ids::{Seat, Slot, SlotId};
+#[cfg(debug_assertions)]
+use crate::interpret::choices;
 use crate::replacement::event::{self, Event, Reason};
 use crate::resolution::Resolution;
 use crate::state::{ObjectRef, StackEntry, StackItem, TargetPlaces, TurnStep, Zone, ZoneKey};
 use crate::zone::Place;
 use crate::{
     CardTable, Choice, Decision, DecisionKind, GameTable, Opt, PlayerSet, Profile, Scratch, State,
-    actions::coins, interpret::choices, zones::library, zones::tokens,
+    actions::coins, zones::library, zones::tokens,
 };
 use beryl_card::effect::build::{scry, you};
 use beryl_kernel::format::Format;

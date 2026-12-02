@@ -10,6 +10,8 @@ use beryl_card::effect::build::{
 use beryl_card::{Amount, Comparison, CopyException, Effect, ExceptIx};
 use beryl_kernel::memos::LinkKind;
 
+#[cfg(debug_assertions)]
+use crate::Outcome;
 use crate::actions::destroy::destroy;
 use crate::additions::Addition;
 use crate::bitboard::Bitboard;
@@ -35,8 +37,8 @@ use crate::state::{
 use crate::zone::Place;
 use crate::zones;
 use crate::{
-    CardTable, Choice, Decision, DecisionKind, Decklist, GameTable, Opt, Outcome, Profile, Replay,
-    Scratch, State, Step, apply, next,
+    CardTable, Choice, Decision, DecisionKind, Decklist, GameTable, Opt, Profile, Replay, Scratch,
+    State, Step, apply, next,
 };
 use crate::{CustomBody, Layout, custom_body};
 use crate::{continuous, objects::linked, objects::one_shot, zones::counters, zones::tokens};
