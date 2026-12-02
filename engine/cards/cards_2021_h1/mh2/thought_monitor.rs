@@ -1,0 +1,52 @@
+// Generated from the card store by `just card header`: notes go below the end marker.
+//! Thought Monitor {6}{U}
+//! Artifact Creature — Construct, 2/2
+//!
+//! Affinity for artifacts (This spell costs {1} less to cast for each artifact you control.)
+//! Flying
+//! When this creature enters, draw two cards.
+// End of the generated card header.
+
+use crate::prelude::*;
+
+pub static CARD: CardDef = Printed::ThoughtMonitor
+    .keywords(Keywords::FLYING)
+    .abilities(&[
+        Ability::affinity(&AFFINITY_FOR_ARTIFACTS),
+        when_enters(&draw(you(), 2)),
+    ])
+    .card();
+
+#[cfg(feature = "scenarios")]
+pub mod scenarios {
+    use crate::prelude::*;
+
+    const MONITOR: &str = Card::ThoughtMonitor;
+
+    pub const SCENARIOS: &[Scenario] = &[Scenario::new(
+        "Thought Monitor costs one less for each artifact its controller controls",
+    )
+    .battlefield(
+        P0,
+        &[
+            Card::Island,
+            Card::Island,
+            Card::Island,
+            Card::Island,
+            Card::Island,
+            Prop::Artifact,
+            Prop::Artifact,
+        ],
+    )
+    .battlefield(P1, &[Prop::Artifact])
+    .hand(P0, &[MONITOR])
+    .library(P0, &[Card::Island; 3])
+    .actions(&[
+        ME.casts(MONITOR),
+        ME.tapped(Card::Island, 5),
+        Resolve,
+        Resolve,
+        ME.controls(MONITOR, 1),
+        ME.has_cards(Zone::Hand, 2),
+    ])];
+}

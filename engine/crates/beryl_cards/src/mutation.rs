@@ -50,6 +50,20 @@ const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
         "miracle's triggered ability offers the cast only for the miracle cost, an alternative cost that replaces the mana cost, and \"without paying its mana cost\" changes only a mana cost that is being paid (`with_options` in `beryl_rules/src/casting/costs.rs`), so the miracle cost is paid either way",
     ),
     (
+        "Thought Monitor",
+        "ability 0, rule",
+        "rule players Players::EachPlayer",
+        "affinity is a rule of the spell itself, read only for the spell on the stack, so it \
+         applies to its own caster's cost whichever players the rule names",
+    ),
+    (
+        "Thought Monitor",
+        "ability 0, rule",
+        "rule governed filter creatures",
+        "affinity is read only for the spell it is printed on, which is a creature spell, so \
+         a filter that accepts creature spells accepts that spell as well",
+    ),
+    (
         "Tamiyo, Inquisitive Student",
         "Tamiyo, Seasoned Scholar: ability 3",
         "lasting UntilYourNextTurn",

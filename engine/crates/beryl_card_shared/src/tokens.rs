@@ -5,7 +5,8 @@
 use crate::Token;
 use beryl_card::effect::build::{create_tokens, draw, gain_life, you};
 use beryl_card::{
-    Ability, Army, CardDef, Cost, CostPart, Effect, ManaColor, ManaCost, ManaSet, Subtype, card,
+    Ability, Amount, Army, CardDef, Cost, CostPart, Effect, Filter, LayerSpec, ManaColor, ManaCost,
+    ManaSet, Modification, Objects, Players, Subtype, Types, Zone, card,
 };
 
 /// A token's name where the effect creating it gives none
@@ -98,3 +99,28 @@ pub static GOBLIN_ARMY: CardDef = Token::GoblinArmyToken.card();
 pub const ORCS: Army = Army::new(Subtype::Orc, &ORC_ARMY);
 pub const ZOMBIES: Army = Army::new(Subtype::Zombie, &ZOMBIE_ARMY);
 pub const GOBLINS: Army = Army::new(Subtype::Goblin, &GOBLIN_ARMY);
+
+/// The artifacts "you control", counted by the Construct token's ability.
+static ARTIFACTS_YOU_CONTROL: Amount = Amount::Count(&Objects::All {
+    zone: Zone::Battlefield,
+    filter: Filter::All(&[Filter::Types(Types::ARTIFACT), Filter::Whose(&Players::You)]),
+});
+
+/// The ability of the 0/0 colorless Construct artifact creature token of Urza's Saga and Urza,
+/// Lord High Artificer: "This token gets +1/+1 for each artifact you control." The count is
+/// read as the layers apply ([CR 613.4c]), so the token grows and shrinks as artifacts come
+/// and go. Each card file starts its own Construct token and adds this ability,
+/// because the store's printings of a Construct token differ and only a card file's link to
+/// its own token chooses one.
+///
+/// [CR 613.4c]: https://yawgatog.com/resources/magic-rules/#R6134c
+pub const CONSTRUCT_ABILITY: Ability = Ability::static_ability(&CONSTRUCT_LAYER);
+
+static CONSTRUCT_LAYER: LayerSpec = LayerSpec {
+    affected: Objects::This,
+    condition: None,
+    modifications: &[Modification::ModifyPtBy(
+        &ARTIFACTS_YOU_CONTROL,
+        &ARTIFACTS_YOU_CONTROL,
+    )],
+};

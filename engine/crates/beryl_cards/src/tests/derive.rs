@@ -108,6 +108,12 @@ const UNREACHED: &[(&str, &str)] = &[
          scenarios begin after; the card's hand-written scenarios exercise it",
     ),
     (
+        "Mox Opal: ability 0 (Mana)",
+        "its mana ability may be activated only while its controller controls three or more \
+         artifacts, and a generated position gives the Mox at most one artifact beside it; the \
+         card's hand-written scenarios give it three artifacts and two",
+    ),
+    (
         "Myr Retriever: ability 0 (Triggered)",
         "its death trigger needs another artifact in its controller's graveyard, which the \
          generated death scenario does not provide; the card's hand-written scenario does",
@@ -143,6 +149,18 @@ const UNREACHED: &[(&str, &str)] = &[
         "Panglacial Wurm: ability 0 (Static)",
         "the generator does not start the card in a library and play a search; the card's \
          hand-written scenarios cast it during the search",
+    ),
+    (
+        "Urza's Saga: ability 1 (Triggered)",
+        "it is the chapter II trigger, which needs a lore counter placed after the Saga has \
+         entered, and generated positions stop in the turn the Saga enters; the card's \
+         hand-written scenarios play every chapter",
+    ),
+    (
+        "Urza's Saga: ability 2 (Triggered)",
+        "it is the chapter III trigger, which needs two lore counters placed after the Saga \
+         has entered, and generated positions stop in the turn the Saga enters; the card's \
+         hand-written scenarios play every chapter",
     ),
     (
         "Skullclamp: ability 1 (Triggered)",

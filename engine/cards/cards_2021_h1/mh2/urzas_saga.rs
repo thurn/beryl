@@ -1,0 +1,130 @@
+// Generated from the card store by `just card header`: notes go below the end marker.
+//! Urza's Saga
+//! Enchantment Land — Urza's Saga
+//!
+//! (As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)
+//! I — This Saga gains "{T}: Add {C}."
+//! II — This Saga gains "{2}, {T}: Create a 0/0 colorless Construct artifact creature token with
+//! 'This token gets +1/+1 for each artifact you control.'"
+//! III — Search your library for an artifact card with mana cost {0} or {1}, put it onto the
+//! battlefield, then shuffle.
+// End of the generated card header.
+
+use crate::prelude::*;
+use crate::tokens::CONSTRUCT_ABILITY;
+
+pub static CONSTRUCT: CardDef = Token::ConstructToken.abilities(&[CONSTRUCT_ABILITY]).card();
+
+/// An artifact card with mana cost {0} or {1}, which is not a test of mana value: a card with no
+/// mana cost, or with {X}, is not found.
+const ARTIFACT_WITH_LOW_COST: Filter = Filter::All(&[
+    Filter::Types(Types::ARTIFACT),
+    Filter::ManaCostIs(&[ManaCost::generic(0), ManaCost::generic(1)]),
+]);
+
+pub static CARD: CardDef = Printed::UrzasSaga
+    .abilities(&[
+        Ability::chapter(1).effect(&modify(
+            this(),
+            &[Modification::grant(0)],
+            Duration::Indefinite,
+        )),
+        Ability::chapter(2).effect(&modify(
+            this(),
+            &[Modification::grant(1)],
+            Duration::Indefinite,
+        )),
+        Ability::chapter(3).effect(&sequence(&[search(
+            you(),
+            ARTIFACT_WITH_LOW_COST,
+            Found::OntoBattlefield,
+        )])),
+    ])
+    .grants(&[
+        Ability::mana(Cost::TAP, ManaSet::one(ManaColor::Colorless)),
+        Ability::activated(Cost::of(ManaCost::generic(2), &[CostPart::TAP]))
+            .effect(&create_tokens(you(), &CONSTRUCT, 1)),
+    ])
+    .card()
+    .creating(&[&CONSTRUCT]);
+
+#[cfg(feature = "scenarios")]
+pub mod scenarios {
+    use crate::prelude::*;
+
+    const SAGA: &str = Card::UrzasSaga;
+    const CONSTRUCT: &str = "Construct Token";
+
+    pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Urza's Saga gains a mana ability that pays for a spell")
+            .interaction(&[Card::SpringleafDrum])
+            .hand(P0, &[SAGA, Card::SpringleafDrum, Prop::Artifact])
+            .actions(&[
+                ME.plays(SAGA),
+                ME.counters(SAGA, CounterKind::Lore, 1),
+                stack(1),
+                Resolve,
+                // The mana is colorless: it pays for the Drum but not for a spell costing {W}.
+                ME.deciding(DecisionKind::Priority, 2),
+                ME.casts(Card::SpringleafDrum),
+                Resolve,
+                ME.tapped(SAGA, 1),
+                ME.controls(Card::SpringleafDrum, 1),
+            ]),
+        Scenario::new("Urza's Saga gains an ability that makes a Construct counting artifacts")
+            .hand(P0, &[SAGA])
+            .battlefield(P0, &[Card::Mountain, Card::Mountain, Prop::Vanilla])
+            .actions(&[
+                ME.plays(SAGA),
+                ME.counters(SAGA, CounterKind::Lore, 1),
+                stack(1),
+                Resolve,
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.done_attacking(),
+                advance_to(3, TurnStep::Draw),
+                ME.passes(),
+                ME.counters(SAGA, CounterKind::Lore, 2),
+                Action::activate_granted(P0, SAGA, 1),
+                Resolve,
+                ME.tapped(Card::Mountain, 2),
+                ME.controls(CONSTRUCT, 1),
+                ME.token_pt(CONSTRUCT, 1, 1),
+                ME.pt(Prop::Vanilla, 2, 1),
+            ]),
+        Scenario::new(
+            "Urza's Saga fetches an artifact with mana cost zero or one, then is sacrificed",
+        )
+        .interaction(&[Card::ThoughtMonitor, Card::SpringleafDrum, Card::MoxOpal])
+        .permanents(P0, &[Permanent::new(SAGA).counters(CounterKind::Lore, 2)])
+        .library(
+            P0,
+            &[
+                Card::ThoughtMonitor,
+                Card::SpringleafDrum,
+                Card::MoxOpal,
+                Card::Island,
+            ],
+        )
+        .at(5, P0, TurnStep::Draw)
+        .actions(&[
+            advance_to(5, TurnStep::Draw),
+            ME.passes(),
+            ME.counters(SAGA, CounterKind::Lore, 3),
+            ME.picks_up_to(Card::MoxOpal),
+            ME.controls(Card::MoxOpal, 1),
+            ME.has(Zone::Graveyard, SAGA, 1),
+        ]),
+        Scenario::new("Urza's Saga finds nothing when no artifact costs zero or one")
+            .interaction(&[Card::ThoughtMonitor])
+            .permanents(P0, &[Permanent::new(SAGA).counters(CounterKind::Lore, 2)])
+            .library(P0, &[Card::ThoughtMonitor, Card::Island])
+            .at(5, P0, TurnStep::Draw)
+            .actions(&[
+                advance_to(5, TurnStep::Draw),
+                ME.passes(),
+                ME.controls(Card::ThoughtMonitor, 0),
+                ME.has(Zone::Graveyard, SAGA, 1),
+            ]),
+    ];
+}

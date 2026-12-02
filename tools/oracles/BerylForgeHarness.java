@@ -731,7 +731,8 @@ public final class BerylForgeHarness {
         }
 
         SpellAbility landPlay(Player player, JsonObject step) {
-            Card card = find(player, step.get("card").getAsString(), ZoneType.Hand);
+            // A land card may be played from exile under a permission, as Urza's is.
+            Card card = find(player, step.get("card").getAsString(), ZoneType.Hand, ZoneType.Exile);
             for (SpellAbility sa : card.getAllPossibleAbilities(player, true)) {
                 if (sa.isLandAbility()) {
                     return sa;

@@ -339,7 +339,8 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
             raise Unsupported("declaring an attacking band")
         if action["kind"] == "DamageDivision" and pick["pick"] == "Number":
             raise Unsupported("assigning an exact share of combat damage")
-        if pick["pick"] == "Plan":
+        # A plan, or the permanent chosen to pay a tap cost: Forge's AI pays its own costs.
+        if pick["pick"] == "Plan" or action["kind"] == "PaymentPlan":
             raise Unsupported("a chosen payment plan")
         if action["kind"] == "Priority" and pick["pick"] == "Card":
             raise Unsupported("a mana ability activated at priority")

@@ -79,6 +79,16 @@ const LIBRARY: &[&str] = &[
 /// If offspring makes an enters trigger look twice, keep both looks above the cards
 /// the first look puts on the bottom at random. Each oracle randomizes independently.
 fn library_for(def: &CardDef, library: &'static [&'static str]) -> &'static [&'static str] {
+    // A shuffle that always happens leaves chance which card is on top, and each oracle
+    // shuffles its own way, so a scenario that then looks at the top card would end
+    // differently in each. A library of one name gives every shuffle the same result.
+    if def.faces.iter().any(|face| {
+        face.abilities.iter().any(
+            |ability| matches!(ability.body(), Behavior::Data(effect) if always_shuffles(effect)),
+        )
+    }) {
+        return leak(vec![names::ISLAND; library.len()]);
+    }
     let needed = Cell::new(library.len());
     for face in def.faces.iter().filter(|face| {
         face.casting
@@ -111,6 +121,16 @@ fn library_for(def: &CardDef, library: &'static [&'static str]) -> &'static [&'s
     let mut padded = library.to_vec();
     padded.resize(needed.get(), names::ISLAND);
     leak(padded)
+}
+
+/// Whether the effect shuffles a library every time it resolves, as opposed to a shuffle that a
+/// player may choose or that a condition decides.
+fn always_shuffles(effect: &Effect) -> bool {
+    match effect {
+        Effect::Shuffle { .. } => true,
+        Effect::Sequence(effects) => effects.iter().any(always_shuffles),
+        _ => false,
+    }
 }
 
 /// The basic lands a mana source of the card's pays beside, one at a time: whichever its
