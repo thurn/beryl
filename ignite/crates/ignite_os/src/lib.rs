@@ -14,6 +14,8 @@ pub mod notify;
 pub mod occupants;
 pub mod paths;
 pub mod proc;
+#[cfg(target_os = "linux")]
+mod procfs;
 pub mod service;
 pub mod system;
 pub mod terminate;

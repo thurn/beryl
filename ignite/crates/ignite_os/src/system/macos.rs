@@ -6,17 +6,14 @@ use std::process::Command;
 
 use super::DiskSpace;
 
-#[cfg(target_os = "macos")]
 pub(super) fn awake_millis() -> i64 {
     clock_millis(libc::CLOCK_UPTIME_RAW)
 }
 
-#[cfg(target_os = "macos")]
 pub(super) fn continuous_millis() -> i64 {
     clock_millis(libc::CLOCK_MONOTONIC_RAW)
 }
 
-#[cfg(target_os = "macos")]
 fn clock_millis(clock: libc::clockid_t) -> i64 {
     let mut time = libc::timespec {
         tv_sec: 0,
@@ -26,20 +23,6 @@ fn clock_millis(clock: libc::clockid_t) -> i64 {
     let result = unsafe { libc::clock_gettime(clock, &raw mut time) };
     assert_eq!(result, 0, "cannot read monotonic clock {clock}");
     time.tv_sec * 1_000 + time.tv_nsec / 1_000_000
-}
-
-#[cfg(not(target_os = "macos"))]
-pub(super) fn awake_millis() -> i64 {
-    use std::sync::OnceLock;
-    use std::time::Instant;
-
-    static START: OnceLock<Instant> = OnceLock::new();
-    START.get_or_init(Instant::now).elapsed().as_millis() as i64
-}
-
-#[cfg(not(target_os = "macos"))]
-pub(super) fn continuous_millis() -> i64 {
-    awake_millis()
 }
 
 pub fn disk_space(path: &Path) -> io::Result<DiskSpace> {
@@ -112,8 +95,6 @@ mod tests {
     }
 }
 
-#[cfg(target_os = "macos")]
 mod volumes;
 
-#[cfg(target_os = "macos")]
 pub use volumes::{ApfsVolume, NativeVolumeSystem, VolumeSystem, mount_points};

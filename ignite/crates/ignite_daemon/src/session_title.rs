@@ -9,7 +9,8 @@
 //! <app data>/Claude/claude-code-sessions/<account uuid>/<org uuid>/local_<uuid>.json
 //! ```
 //!
-//! where `<app data>` is `~/Library/Application Support` on macOS and `%APPDATA%` on Windows.
+//! where `<app data>` is `~/Library/Application Support` on macOS and `%APPDATA%` on Windows. Linux has no desktop
+//! app, so there are no titles.
 //! The format belongs to the app and is undocumented, so every failure here means "no title", and
 //! the caller goes on as it would without one.
 
@@ -32,6 +33,9 @@ use crate::server::{Context, Hook};
 pub fn app_data(env: &impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
     if cfg!(windows) {
         env("APPDATA").map(|dir| PathBuf::from(dir).join("Claude"))
+    } else if cfg!(target_os = "linux") {
+        // The desktop app has no Linux version, so no session there has a title.
+        None
     } else {
         env("HOME").map(|home| {
             PathBuf::from(home)

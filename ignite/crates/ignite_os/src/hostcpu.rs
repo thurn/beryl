@@ -3,11 +3,15 @@
 
 use std::io;
 
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(windows)]
 mod windows;
 
+#[cfg(target_os = "linux")]
+pub use linux::HostMeter;
 #[cfg(target_os = "macos")]
 pub use macos::HostMeter;
 #[cfg(windows)]
@@ -15,13 +19,13 @@ pub use windows::HostMeter;
 
 /// How long [`Native`](crate::Native) waits between its two readings in [`HostCpu::busy`],
 /// which keeps no earlier reading to compare against.
-#[cfg(any(target_os = "macos", windows))]
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 const NATIVE_WINDOW: std::time::Duration = std::time::Duration::from_millis(100);
 
 /// The error for a reading with nothing to compare against: the first one of a [`HostMeter`],
 /// or one taken before the operating system's counters moved. Callers keep their previous
 /// reading, as they do for any failed one.
-#[cfg(any(target_os = "macos", windows))]
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 fn no_reading() -> io::Error {
     io::Error::new(
         io::ErrorKind::WouldBlock,

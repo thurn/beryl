@@ -1,4 +1,5 @@
-//! Starting the daemon at login: a launch agent on macOS, a scheduled task on Windows.
+//! Starting the daemon at login: a launch agent on macOS, a scheduled task on Windows and nothing
+//! on Linux.
 //!
 //! The hub's machine has a third login service beside the daemon and the monitor: the hub
 //! itself, `ignite hub`, so that a daemon restart or crash loop on that machine does not take
@@ -7,6 +8,8 @@
 use std::io;
 use std::path::Path;
 
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(windows)]

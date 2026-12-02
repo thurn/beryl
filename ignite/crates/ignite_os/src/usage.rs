@@ -4,6 +4,8 @@
 use std::io;
 use std::process::{Child, ExitStatus};
 
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(windows)]
@@ -13,7 +15,7 @@ mod windows;
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ProcessUsage {
     pub cpu_s: f64,
-    /// `None` where the operating system does not count instructions (Windows).
+    /// `None` where the operating system does not count instructions (Linux and Windows).
     pub instructions: Option<u64>,
     pub peak_bytes: u64,
 }
@@ -27,6 +29,8 @@ pub trait UsageReader {
     fn reap(&self, child: &mut Child) -> io::Result<(ExitStatus, ProcessUsage)>;
 }
 
+#[cfg(target_os = "linux")]
+pub use linux::TreeMeter;
 #[cfg(target_os = "macos")]
 pub use macos::TreeMeter;
 #[cfg(windows)]

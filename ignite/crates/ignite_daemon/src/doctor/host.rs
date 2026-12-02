@@ -41,14 +41,23 @@ impl Host for NativeHost {
     /// the computer name's case, such as `JARVIS`.
     ///
     /// Windows's `hostname` takes no `-s`, and the computer name is in `COMPUTERNAME` in upper
-    /// case, such as `CYGNUS`.
+    /// case, such as `CYGNUS`. Linux reads `/proc/sys/kernel/hostname`.
     fn hostname(&self) -> String {
         if cfg!(windows) {
             return std::env::var("COMPUTERNAME")
                 .unwrap_or_default()
                 .to_lowercase();
         }
-        command_output("hostname", &["-s"])
+        // A minimal Linux container may have no `hostname` program, so read the kernel's name.
+        #[cfg(target_os = "linux")]
+        let name = std::fs::read_to_string("/proc/sys/kernel/hostname").ok();
+        #[cfg(not(target_os = "linux"))]
+        let name = command_output("hostname", &["-s"]);
+        // The kernel's name may be fully qualified; the short name is what comes before a dot.
+        let name = name.unwrap_or_default();
+        name.trim()
+            .split('.')
+            .next()
             .unwrap_or_default()
             .to_lowercase()
     }
@@ -62,9 +71,9 @@ impl Host for NativeHost {
     }
 
     fn memory_mb(&self) -> u64 {
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         let bytes = ignite_os::system::total_memory_bytes().ok();
-        #[cfg(not(windows))]
+        #[cfg(target_os = "macos")]
         let bytes = command_output("sysctl", &["-n", "hw.memsize"])
             .and_then(|text| text.parse::<u64>().ok());
         bytes.map_or(0, |bytes| bytes / (1024 * 1024))

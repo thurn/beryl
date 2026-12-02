@@ -11,8 +11,12 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod unix;
 #[cfg(windows)]
 mod windows;
 
@@ -87,3 +91,6 @@ pub trait Occupants {
     /// and every process it ended is returned.
     fn end(&self, pids: &[u32], grace: Duration) -> io::Result<Vec<u32>>;
 }
+
+#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
+mod tests;

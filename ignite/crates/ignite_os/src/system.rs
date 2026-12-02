@@ -7,15 +7,26 @@ use std::path::Path;
 use ignite_core::time::Timestamp;
 use ignite_core::traits::Clock;
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "macos")]
 mod macos;
 #[cfg(windows)]
 mod windows;
 
+#[cfg(target_os = "linux")]
+use linux as native;
+#[cfg(target_os = "macos")]
+use macos as native;
+#[cfg(windows)]
+use windows as native;
+
+#[cfg(target_os = "linux")]
+pub use linux::total_memory_bytes;
 #[cfg(target_os = "macos")]
 pub use macos::{ApfsVolume, NativeVolumeSystem, VolumeSystem, mount_points};
-#[cfg(not(windows))]
-pub use macos::{booted_at_millis, disk_space};
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub use native::{booted_at_millis, disk_space};
 #[cfg(windows)]
 pub use windows::{booted_at_millis, disk_space, mount_points, total_memory_bytes};
 
@@ -25,11 +36,7 @@ pub struct AwakeClock;
 
 impl Clock for AwakeClock {
     fn now(&self) -> Timestamp {
-        #[cfg(not(windows))]
-        let millis = macos::awake_millis();
-        #[cfg(windows)]
-        let millis = windows::awake_millis();
-        Timestamp::from_millis(millis)
+        Timestamp::from_millis(native::awake_millis())
     }
 }
 
@@ -38,11 +45,7 @@ pub struct ContinuousClock;
 
 impl Clock for ContinuousClock {
     fn now(&self) -> Timestamp {
-        #[cfg(not(windows))]
-        let millis = macos::continuous_millis();
-        #[cfg(windows)]
-        let millis = windows::continuous_millis();
-        Timestamp::from_millis(millis)
+        Timestamp::from_millis(native::continuous_millis())
     }
 }
 
@@ -57,7 +60,7 @@ pub fn disk_free_bytes(path: &Path) -> io::Result<u64> {
     disk_space(path).map(|space| space.available)
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(target_os = "linux")]
 pub fn mount_points() -> Vec<std::path::PathBuf> {
     Vec::new()
 }

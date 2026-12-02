@@ -52,7 +52,8 @@ pub(super) struct Machine {
     pub processes: Option<(usize, usize)>,
     /// `ulimit -u`: the most processes this user may have.
     pub process_limit: Option<String>,
-    /// `kern.maxprocperuid`: the system's own limit of processes per user, on macOS.
+    /// `kern.maxprocperuid`: the system's own limit of processes per user, on macOS. Linux has no
+    /// such limit apart from `ulimit -u`.
     pub max_per_user: Option<String>,
     /// Free memory in megabytes, from `vm_stat` on macOS.
     pub free_memory_mb: Option<u64>,
@@ -77,8 +78,8 @@ impl Machine {
             processes,
             process_limit: shell("ulimit -u"),
             max_per_user: command_output("sysctl", &["-n", "kern.maxprocperuid"]),
-            free_memory_mb: command_output("vm_stat", &[]).and_then(|text| free_mb(&text)),
-            swap: command_output("sysctl", &["-n", "vm.swapusage"]),
+            free_memory_mb: free_memory_mb(),
+            swap: swap(),
             disk_free_gb: NativeHost.disk_free_gb(tree),
         }
     }
@@ -113,6 +114,23 @@ impl Machine {
             ),
         ]
     }
+}
+
+/// Free memory in megabytes: `MemAvailable` on Linux, `vm_stat` on macOS.
+fn free_memory_mb() -> Option<u64> {
+    if cfg!(target_os = "linux") {
+        return ignite_os::hostcpu::HostCpu::free_memory_mb(&ignite_os::Native).ok();
+    }
+    command_output("vm_stat", &[]).and_then(|text| free_mb(&text))
+}
+
+/// The swap in use: the `vm.swapusage` sysctl on macOS, and on Linux the megabytes used.
+fn swap() -> Option<String> {
+    if cfg!(target_os = "linux") {
+        let used = ignite_os::hostcpu::HostCpu::swap_used_mb(&ignite_os::Native).ok()?;
+        return Some(format!("used = {used}M"));
+    }
+    command_output("sysctl", &["-n", "vm.swapusage"])
 }
 
 /// Free memory in megabytes from `vm_stat`'s output: its free and speculative pages, which
