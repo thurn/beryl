@@ -305,9 +305,11 @@ impl<L: Layout> Policy<'_, L> {
                 | CastingOption::Offspring(_)
                 | CastingOption::Escape { .. }
                 | CastingOption::Mutate { .. } => 10,
-                CastingOption::Morph(_) | CastingOption::Fuse | CastingOption::Prototype { .. } => {
-                    0
-                }
+                // Miracle: the same spell, cheaper, as its card is drawn.
+                CastingOption::Morph(_)
+                | CastingOption::Fuse
+                | CastingOption::Prototype { .. }
+                | CastingOption::Miracle(_) => 0,
                 // Dash trades a lasting blocker for an immediate attacker and keeps the card.
                 CastingOption::Impending { .. }
                 | CastingOption::Overload { .. }

@@ -690,6 +690,11 @@ fn casting_capabilities(face: &Face) -> Capabilities {
                 CastingOption::Mutate { .. } => Capability::Merges.bit(),
                 CastingOption::Morph(_) => Capability::Morph.bit(),
                 CastingOption::Escape { .. } => Capability::PrintedEscape.bit(),
+                // Miracle asks only of the first card a player draws each turn, so the cards
+                // each player drew this turn are counted.
+                CastingOption::Miracle(_) => {
+                    Capability::Miracle.bit() | Capability::CardsDrawn.bit()
+                }
                 CastingOption::Kicker { .. }
                 | CastingOption::Offspring(_)
                 | CastingOption::Impending { .. }

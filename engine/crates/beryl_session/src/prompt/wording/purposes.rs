@@ -380,6 +380,9 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
             no: BOTTOM,
             ..NONE
         },
+        // No recording shows a card revealed for miracle. Built as an optional question is,
+        // about the card drawn.
+        Purpose::Miracle => may(composed("Reveal for miracle?")),
         // No recording shows a player mutating their own creature. Built as the top-or-bottom
         // choice is, under the mutating card's name.
         Purpose::Mutate => Wording {

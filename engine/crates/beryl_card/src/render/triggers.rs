@@ -25,6 +25,7 @@ impl Ctx {
         };
         match trigger.event {
             TriggerEvent::ClassLevel(level) => format!("when this Class becomes level {level}"),
+            TriggerEvent::Miracle => "when you reveal this card this way".to_owned(),
             TriggerEvent::Chapter { first, last } => {
                 (first..=last).map(roman).collect::<Vec<_>>().join(", ")
             }
@@ -202,6 +203,7 @@ impl Ctx {
             TriggerEvent::BecomesTarget => "becomes the target of a spell or ability".to_owned(),
             TriggerEvent::BecomesTargetOfSpell => "becomes the target of a spell".to_owned(),
             TriggerEvent::Mutates => "mutates".to_owned(),
+            TriggerEvent::Miracle => "is revealed this way".to_owned(),
             TriggerEvent::DealsDamage => "deals damage".to_owned(),
             TriggerEvent::TurnedFaceUp => "is turned face up".to_owned(),
             TriggerEvent::DealsCombatDamageToPlayer(recipient) => {

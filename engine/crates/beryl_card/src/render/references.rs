@@ -468,6 +468,7 @@ impl Ctx {
             | TriggerEvent::MainPhase
             | TriggerEvent::Reflexive
             | TriggerEvent::Takes(_)
+            | TriggerEvent::Miracle
             | TriggerEvent::State(_) => "it",
             TriggerEvent::CombatDamageBatch => "those creatures",
         }

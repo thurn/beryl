@@ -102,6 +102,14 @@ pub enum CastingOption {
     ///
     /// [CR 702.185a]: https://yawgatog.com/resources/magic-rules/#R702185a
     Warp(ManaCost),
+    /// Miracle ([CR 702.94a]): "'Miracle [cost]' means 'You may reveal this card from your
+    /// hand as you draw it if it's the first card you've drawn this turn. When you reveal this
+    /// card this way, you may cast it by paying [cost] rather than its mana cost.'" Priority
+    /// never offers it: only the linked trigger's cast does. The face lists
+    /// [`crate::Ability::miracle`] for that trigger.
+    ///
+    /// [CR 702.94a]: https://yawgatog.com/resources/magic-rules/#R70294a
+    Miracle(ManaCost),
 }
 
 /// The part of a granted escape cost that is not mana ([`CastingOption::Escape`]): "exile
@@ -128,6 +136,7 @@ pub enum CastingKind {
     Mutate,
     Dash,
     Warp,
+    Miracle,
 }
 
 impl CastingKind {
@@ -229,7 +238,8 @@ impl CastingOption {
             | CastingOption::Mutate { .. }
             | CastingOption::Morph(_)
             | CastingOption::Fuse
-            | CastingOption::Prototype { .. } => None,
+            | CastingOption::Prototype { .. }
+            | CastingOption::Miracle(_) => None,
         }
     }
 
@@ -268,7 +278,8 @@ impl CastingOption {
             | CastingOption::Escape { .. }
             | CastingOption::Morph(_)
             | CastingOption::Fuse
-            | CastingOption::Prototype { .. } => None,
+            | CastingOption::Prototype { .. }
+            | CastingOption::Miracle(_) => None,
         }
     }
 
@@ -286,6 +297,7 @@ impl CastingOption {
             CastingOption::Alternative { .. } => CastingKind::Alternative,
             CastingOption::Escape { .. } => CastingKind::Escape,
             CastingOption::Mutate { .. } => CastingKind::Mutate,
+            CastingOption::Miracle(_) => CastingKind::Miracle,
             CastingOption::Morph(_) | CastingOption::Fuse | CastingOption::Prototype { .. } => {
                 return None;
             }
@@ -307,6 +319,7 @@ impl CastingOption {
                 | CastingOption::Escape { .. }
                 | CastingOption::Mutate { .. }
                 | CastingOption::Morph(_)
+                | CastingOption::Miracle(_)
         )
     }
 
@@ -322,7 +335,8 @@ impl CastingOption {
             | CastingOption::Warp(cost)
             | CastingOption::Alternative { cost, .. }
             | CastingOption::Escape { cost, .. }
-            | CastingOption::Mutate { cost, .. } => cost,
+            | CastingOption::Mutate { cost, .. }
+            | CastingOption::Miracle(cost) => cost,
             CastingOption::Morph(_) => ManaCost::generic(3),
             // The prototyped face's own mana cost is the spell's: nothing is added to it.
             CastingOption::Fuse | CastingOption::Prototype { .. } => ManaCost::NONE,
@@ -344,7 +358,8 @@ impl CastingOption {
             | CastingOption::Mutate { .. }
             | CastingOption::Morph(_)
             | CastingOption::Fuse
-            | CastingOption::Prototype { .. } => &[],
+            | CastingOption::Prototype { .. }
+            | CastingOption::Miracle(_) => &[],
         }
     }
 

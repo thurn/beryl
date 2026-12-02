@@ -19,7 +19,7 @@ use crate::state::{RuleKind, State, Zone};
 use crate::table::{Capability, GameTable};
 
 use super::convoke;
-use super::costs::{From, base_spell_cost, option_sets, x_range_start};
+use super::costs::{From, base_spell_cost, miracle_sets, option_sets, x_range_start};
 use super::delve;
 use super::mana_payment;
 use super::parts;
@@ -240,7 +240,7 @@ fn refused<L: Layout, const TARGETS: bool>(
     if !in_time(s, t, now, face, from) || rule_change::cant_cast(s, t, player, face) {
         return Some(Refusal::Timing { by: None });
     }
-    let free = matches!(from, From::Resolution { free: true });
+    let free = matches!(from, From::Resolution { free: true, .. });
     // The checks are pure, so their order changes nothing but their cost: the mana, found
     // once for the decision, first, and the targets, which read the battlefield, last.
     // [CR 118.3](https://yawgatog.com/resources/magic-rules/#R1183): "A player can't pay a
@@ -365,6 +365,9 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
             if ways.granted_escape || ways.printed_escape {
                 escape_options(s, t, now, slot, f, ways, out)?;
             }
+            if ways.miracle {
+                miracle_options(s, t, now, slot, f, from, out)?;
+            }
         }
         if special {
             special::options(s, t, now, slot, def, ways, from, out)?;
@@ -407,6 +410,52 @@ fn escape_options<L: Layout, const TARGETS: bool>(
         }
     }
     Ok(())
+}
+
+/// Appends the casts of `face` for its miracle cost, with any of the face's additional costs,
+/// that miracle's triggered ability offers ([`miracle_sets`]). Out of line: only that
+/// ability's resolution comes here.
+#[cold]
+#[inline(never)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads the face being cast (see CR 709.3b)"
+)]
+fn miracle_options<L: Layout, const TARGETS: bool>(
+    s: &State<L>,
+    t: &GameTable,
+    now: &Situation<L, TARGETS>,
+    slot: L::Slot,
+    face: FaceIx,
+    from: From,
+    out: &mut L::Queue<Opt<L>, OPTIONS>,
+) -> Result<(), Full> {
+    let def_face = s.copiable(slot).turned(t, face).face(t);
+    for costs in miracle_sets(def_face) {
+        if refused(s, t, now, slot, face, costs, from, 0).is_none() {
+            out.push(Opt::Cast { slot, face, costs })?;
+        }
+    }
+    Ok(())
+}
+
+/// Whether `player` could cast the card in `slot` for its miracle cost now, as miracle's
+/// triggered ability would offer it, whatever its targets: what the rollout policy reads
+/// before it reveals a card with miracle. A card it cannot tell about is castable.
+pub fn miracle_payable<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+) -> bool {
+    let now = Situation::<L, false>::of(player);
+    let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
+    let from = From::Resolution {
+        free: false,
+        miracle: true,
+    };
+    let found = cast_options::<L, false, false>(s, t, &now, Bitboard::single(slot), from, &mut out);
+    found.is_err() || now.complete().is_err() || !out.is_empty()
 }
 
 /// Appends the priority actions casting and activation add: spells and abilities.

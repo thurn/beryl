@@ -1,5 +1,5 @@
 //! Keyword abilities that are a fixed ability of their own: cycling, ninjutsu, crew, equip,
-//! offspring, storm, cascade, impending, evoke, dash, warp and escape.
+//! offspring, storm, cascade, impending, evoke, dash, warp, escape and miracle.
 
 use crate::characteristics::{Keywords, Types};
 use crate::continuous::{Duration, LayerSpec, Modification};
@@ -361,6 +361,34 @@ impl Ability {
             zones: ZoneSet::of(Zone::Graveyard),
             ..Ability::of(AbilityKind::Static)
         }
+    }
+
+    /// Miracle's triggered ability ([CR 702.94a]): "When you reveal this card this way, you
+    /// may cast it by paying [cost] rather than its mana cost." It works from the hand, and
+    /// the draw that reveals the card makes it trigger. The face lists the cost in
+    /// [`crate::CastingOption::Miracle`], which is the only way the cast this ability offers
+    /// may be paid for. The card must still be the object that was revealed: one that left the
+    /// hand and came back is a new object (see CR 400.7).
+    ///
+    /// [CR 702.94a]: https://yawgatog.com/resources/magic-rules/#R70294a
+    pub const fn miracle() -> Ability {
+        const CAST_IT: Effect = Effect::MayCast {
+            player: Players::You,
+            card: Objects::This,
+            free: false,
+            free_below: None,
+            copy: false,
+            face: crate::CastFace::Up,
+            within_x: false,
+        };
+        Ability::triggered(&Trigger::MIRACLE)
+            .in_zones(ZoneSet::of(Zone::Hand))
+            .effect(&CAST_IT)
+    }
+
+    /// Whether this ability is miracle's triggered ability ([`Ability::miracle`]).
+    pub const fn is_miracle(&self) -> bool {
+        matches!(self.trigger(), Some(trigger) if matches!(trigger.event, crate::TriggerEvent::Miracle))
     }
 
     /// Whether this ability is the face's escape keyword.

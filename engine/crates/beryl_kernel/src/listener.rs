@@ -137,7 +137,10 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         TriggerEvent::Chapter { .. } if zones == ZoneSet::BATTLEFIELD => {
             (EventKind::Chapter, About::This, false)
         }
-        TriggerEvent::Chapter { .. } => return Err(Unmatched::Zone),
+        // Miracle's triggered ability waits for no event: the draw that reveals the card from
+        // its owner's hand makes it trigger (see CR 702.94a), so no object listens for it.
+        TriggerEvent::Miracle if zones == ZoneSet::of(Zone::Hand) => return Ok(None),
+        TriggerEvent::Chapter { .. } | TriggerEvent::Miracle => return Err(Unmatched::Zone),
         TriggerEvent::Mutates => (EventKind::Mutated, About::This, true),
         TriggerEvent::Takes(_) => (EventKind::DesignationTaken, About::Nothing, true),
         TriggerEvent::CombatDamageBatch => (EventKind::CombatDamageBatch, About::Filtered, true),

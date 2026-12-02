@@ -46,6 +46,7 @@ pub(in crate::stack) fn begins(
         | TriggerEvent::ClassLevel(_)
         | TriggerEvent::Chapter { .. }
         | TriggerEvent::Reflexive
+        | TriggerEvent::Miracle
         | TriggerEvent::State(_) => false,
     }
 }

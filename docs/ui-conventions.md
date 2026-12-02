@@ -1177,7 +1177,8 @@ recordings do not show them.
   entries of their own describe: "Choose which enters first.", "Choose the
   bottom card.", "Choose an effect to apply.", "Choose Companion", "Put cards on
   the bottom.", and "Over or Under?" answered "OVER" or "UNDER". Cards put back
-  from a hand: "Put a card on top.", "Put {most:words} cards on top." A
+  from a hand: "Put a card on top.", "Put {most:words} cards on top." A card
+  with miracle, the first its owner drew this turn: "Reveal for miracle?". A
   fateseal: "Top of Library", answered "BOTTOM" or "TOP" as a scry's piles are
   named. A card that goes on top or bottom with no asker to name: "Top or
   Bottom?". Looked-at cards sent to a graveyard or the battlefield: "Put

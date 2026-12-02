@@ -47,7 +47,9 @@ use beryl_kernel::replacement::{self as card_replacement, Instead};
 /// made. With no such permanent on the battlefield a draw reads no ability.
 ///
 /// A card drawn remembers it until it leaves the hand or the turn ends, in a game with a card
-/// that asks which cards were drawn this turn (`Memo::Drawn`).
+/// that asks which cards were drawn this turn (`Memo::Drawn`). In a game with a card with
+/// miracle, the first card a player draws each turn may be revealed as it is drawn, before the
+/// next draw ([`crate::keywords::miracle::as_drawn`]).
 ///
 /// Each card drawn is counted for the player this turn, and in their own draw step for that occurrence (see [CR 504.1]): "First, the active player draws a card." A replaced draw never happened
 /// (see [CR 614.6]): "If an event is replaced, it never happens." Neither is a draw from an empty
@@ -95,6 +97,7 @@ fn draw_cards<L: Layout>(game: &mut Game<'_, L>, player: Seat, cards: u8) -> Res
     let table_replacements = game.table.replaces_any();
     let dredge = game.table.can(Capability::Dredge);
     let remembers = game.table.can(Capability::DrawnMemo);
+    let miracle = game.table.can(Capability::Miracle);
     let turn = game.state.turn();
     let in_draw_step = turn.step() == TurnStep::Draw && turn.active() == player;
     let mut left = cards;
@@ -137,6 +140,9 @@ fn draw_cards<L: Layout>(game: &mut Game<'_, L>, player: Seat, cards: u8) -> Res
                 s.count(game.table, Count::CardsDrawn, player)?;
                 if in_draw_step {
                     s.count(game.table, Count::DrewInDrawStep, player)?;
+                }
+                if miracle {
+                    crate::keywords::miracle::as_drawn(game, player, slot)?;
                 }
             }
         }

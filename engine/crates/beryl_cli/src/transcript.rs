@@ -413,6 +413,7 @@ fn option(t: &GameTable, s: &State, o: Opt) -> String {
                     CastingOption::Morph(_) => " face down",
                     CastingOption::Fuse => " fused",
                     CastingOption::Prototype { .. } => " prototyped",
+                    CastingOption::Miracle(_) => " for miracle",
                 });
             }
             text

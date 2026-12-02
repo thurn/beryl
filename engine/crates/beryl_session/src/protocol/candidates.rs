@@ -556,6 +556,7 @@ fn casting_options(options: impl Iterator<Item = CastingOption>) -> String {
             CastingOption::Offspring(cost) => format!(" with offspring {}", mana_text(cost)),
             CastingOption::Dash(cost) => format!(" with dash {}", mana_text(cost)),
             CastingOption::Warp(cost) => format!(" with warp {}", mana_text(cost)),
+            CastingOption::Miracle(cost) => format!(" with miracle {}", mana_text(cost)),
             CastingOption::Impending { cost, counters } => {
                 format!(" with impending {counters}, {}", mana_text(cost))
             }

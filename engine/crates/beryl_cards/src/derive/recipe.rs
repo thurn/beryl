@@ -248,11 +248,13 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         // A reflexive ability triggers as an instruction of its own face runs, which the
         // recipes of that instruction's ability reach.
         // A player takes a designation as an instruction of a card that gives it runs, which
-        // the recipes of that instruction's ability reach.
+        // the recipes of that instruction's ability reach. Miracle's ability triggers as its
+        // own card is revealed while it is drawn, which no recipe of another object reaches.
         TriggerEvent::TurnedFaceUp
         | TriggerEvent::CastsFrom(_)
         | TriggerEvent::Reflexive
-        | TriggerEvent::Takes(_) => Vec::new(),
+        | TriggerEvent::Takes(_)
+        | TriggerEvent::Miracle => Vec::new(),
         TriggerEvent::Chapter { first, .. } => vec![Recipe::Chapter(first)],
         TriggerEvent::ClassLevel(level) => vec![Recipe::ClassLevel(level)],
         TriggerEvent::State(condition) => vec![match *condition {

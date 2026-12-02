@@ -357,7 +357,9 @@ pub(crate) fn exiled_instead<L: Layout>(s: &State<L>, spell: Spell<L>, to: Zone)
 /// ([`ReplacementKind::Damage`]), token creation ([`ReplacementKind::Tokens`]) or counters
 /// being put ([`ReplacementKind::Counters`]): the affected player chooses the order of
 /// replacements when different orders change the result ([`damage`], [`tokens`],
-/// [`counters`]). A game whose cards have none of these pays two
+/// [`counters`]). A game with a card with miracle asks too: the first card a player draws
+/// each turn may be revealed as it is drawn ([`crate::keywords::miracle::as_drawn`]), in any
+/// run that draws. A game whose cards have none of these pays two
 /// ANDs. Two replacements of a move that send an object to different zones would be a choice
 /// too, but every card with such a replacement sends it to exile. Two replacements of the
 /// same draw that give different players the win would also differ. With the current card
@@ -368,7 +370,7 @@ pub(crate) fn exiled_instead<L: Layout>(s: &State<L>, spell: Spell<L>, to: Zone)
 #[inline]
 pub(crate) fn may_ask(t: &GameTable) -> bool {
     let replaces = t.replaces_any();
-    t.can(Capability::Dredge)
+    t.can_either(Capability::Dredge, Capability::Miracle)
         || replaces.replaces(ReplacementKind::DrawInstructions)
         || replaces.replaces(ReplacementKind::Damage)
         || replaces.replaces(ReplacementKind::Tokens)

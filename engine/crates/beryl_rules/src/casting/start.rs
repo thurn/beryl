@@ -29,7 +29,7 @@ use crate::state::{
     Continuous, CostChange, Duration, Memo, MoveReplacement, ObjectRef, Pending, Permission,
     Permitted, State,
 };
-use crate::table::GameTable;
+use crate::table::{Capability, GameTable};
 
 use super::costs::From;
 use super::legal::special::face_down_casts;
@@ -91,8 +91,11 @@ fn offer_spell<L: Layout>(
     // exile with an object that a static ability reads, say) may have made stale, so they
     // are brought up to date before the options are found.
     layers::refresh(game.state, game.table, game.sink)?;
+    // Miracle's triggered ability offers the cast only for the card's miracle cost (see
+    // CR 702.94a): "you may cast it by paying [cost] rather than its mana cost."
+    let miracle = game.table.can(Capability::Miracle) && resolution.ability.is_miracle();
     let mut options = match face {
-        CastFace::Up => offer_options(game.state, game.table, cards, player, free)?,
+        CastFace::Up => offer_options(game.state, game.table, cards, player, free, miracle)?,
         CastFace::DownTurnedUpWhenUsed => {
             face_down_offer_options(game.state, game.table, cards, player, free)?
         }
@@ -158,11 +161,13 @@ fn offer_options<L: Layout>(
     cards: Bitboard<L::Slot>,
     player: Seat,
     free: bool,
+    miracle: bool,
 ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
     out.push(Opt::Pass)?;
     let now = Situation::of(player);
-    cast_options::<L, true, false>(s, t, &now, cards, From::Resolution { free }, &mut out)?;
+    let from = From::Resolution { free, miracle };
+    cast_options::<L, true, false>(s, t, &now, cards, from, &mut out)?;
     now.complete()?;
     Ok(out)
 }
@@ -180,7 +185,11 @@ fn face_down_offer_options<L: Layout>(
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
     out.push(Opt::Pass)?;
     let now = Situation::of(player);
-    face_down_casts::<L, true>(s, t, &now, cards, From::Resolution { free }, &mut out)?;
+    let from = From::Resolution {
+        free,
+        miracle: false,
+    };
+    face_down_casts::<L, true>(s, t, &now, cards, from, &mut out)?;
     now.complete()?;
     Ok(out)
 }
@@ -195,7 +204,11 @@ pub(crate) fn search_cast_options<L: Layout>(
     out: &mut L::Queue<Opt<L>, OPTIONS>,
 ) -> Result<(), Full> {
     let now = Situation::of(player);
-    cast_options::<L, true, true>(s, t, &now, library, From::Resolution { free: false }, out)?;
+    let from = From::Resolution {
+        free: false,
+        miracle: false,
+    };
+    cast_options::<L, true, true>(s, t, &now, library, from, out)?;
     now.complete()
 }
 

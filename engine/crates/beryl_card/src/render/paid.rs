@@ -21,6 +21,7 @@ impl Ctx {
             CastingKind::Evoke => "evoke",
             CastingKind::Dash => "dash",
             CastingKind::Warp => "warp",
+            CastingKind::Miracle => "miracle",
             CastingKind::Alternative => "alternative",
             CastingKind::Mutate => "mutate",
             CastingKind::Escape => {

@@ -25,6 +25,7 @@ pub enum CastingName {
     Fuse,
     Prototype,
     Flashback,
+    Miracle,
 }
 
 impl From<CastingOption> for CastingName {
@@ -43,6 +44,7 @@ impl From<CastingOption> for CastingName {
             CastingOption::Morph(_) => CastingName::Morph,
             CastingOption::Fuse => CastingName::Fuse,
             CastingOption::Prototype { .. } => CastingName::Prototype,
+            CastingOption::Miracle(_) => CastingName::Miracle,
         }
     }
 }

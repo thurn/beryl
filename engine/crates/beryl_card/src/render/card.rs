@@ -278,7 +278,7 @@ fn printed(ability: &Ability) -> bool {
         && says_nothing(ability.body())
         && ability.targets().is_empty()
         && ability.modes().is_none();
-    !(ability.is_escape() || part_of_keyword(ability) || delayed || silent)
+    !(ability.is_escape() || ability.is_miracle() || part_of_keyword(ability) || delayed || silent)
 }
 
 /// Two triggered abilities of the object with one effect, printed as one paragraph:
@@ -423,6 +423,16 @@ fn casting_line(ctx: &mut Ctx, types: Types, option: CastingOption, first: bool)
             format!("Prototype {} \u{2014} {power}/{toughness}", mana_text(cost)),
         ),
         CastingOption::Escape { cost, parts } => (false, escape_line(ctx, cost, parts)),
+        // CR 702.94a: "Miracle [cost]", the last line of the text. Its triggered ability
+        // ([`crate::Ability::miracle`]) prints nothing of its own.
+        CastingOption::Miracle(cost) => (
+            false,
+            format!(
+                "Miracle {} (You may cast this card for its miracle cost when you draw it if \
+                 it's the first card you drew this turn.)",
+                mana_text(cost)
+            ),
+        ),
     };
     (line.0 == first).then_some(line.1)
 }

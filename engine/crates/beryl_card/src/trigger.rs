@@ -199,6 +199,15 @@ pub enum TriggerEvent {
     ///
     /// [CR 510.2]: https://yawgatog.com/resources/magic-rules/#R5102
     CombatDamageBatch,
+    /// "When you reveal this card this way", the triggered ability miracle's static ability is
+    /// linked to ([CR 702.94a]): "You may reveal this card from your hand as you draw it if
+    /// it's the first card you've drawn this turn. When you reveal this card this way, you may
+    /// cast it by paying [cost] rather than its mana cost." Written only as
+    /// [`Trigger::MIRACLE`] on an ability that works from the hand: the draw that reveals the
+    /// card makes it trigger, so no object listens for it.
+    ///
+    /// [CR 702.94a]: https://yawgatog.com/resources/magic-rules/#R70294a
+    Miracle,
 }
 
 impl TriggerEvent {
@@ -261,7 +270,8 @@ impl PartialEq for TriggerEvent {
             | TriggerEvent::DealsDamage
             | TriggerEvent::TurnedFaceUp
             | TriggerEvent::CombatDamageBatch
-            | TriggerEvent::Reflexive => {
+            | TriggerEvent::Reflexive
+            | TriggerEvent::Miracle => {
                 std::mem::discriminant(self) == std::mem::discriminant(other)
             }
         }
@@ -301,6 +311,7 @@ impl std::hash::Hash for TriggerEvent {
             | TriggerEvent::TurnedFaceUp
             | TriggerEvent::Reflexive
             | TriggerEvent::CombatDamageBatch
+            | TriggerEvent::Miracle
             | TriggerEvent::State(_) => {}
         }
     }
@@ -350,6 +361,8 @@ impl Trigger {
         Trigger::of(TriggerEvent::BecomesTargetOfSpell, Subject::This);
     /// "Whenever this creature mutates."
     pub const MUTATES: Trigger = Trigger::of(TriggerEvent::Mutates, Subject::This);
+    /// "When you reveal this card this way" ([`TriggerEvent::Miracle`]).
+    pub const MIRACLE: Trigger = Trigger::of(TriggerEvent::Miracle, Subject::This);
     /// "Whenever this deals damage."
     pub const DEALS_DAMAGE: Trigger = Trigger::of(TriggerEvent::DealsDamage, Subject::This);
     pub const TURNED_FACE_UP: Trigger = Trigger::of(TriggerEvent::TurnedFaceUp, Subject::This);

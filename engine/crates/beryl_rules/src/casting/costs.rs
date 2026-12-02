@@ -22,8 +22,10 @@ use super::targets::source_of;
 pub(super) enum From {
     /// At priority, from a hand or under a permission.
     Priority,
-    /// During a resolution that offers it (see CR 608.2g), for free or not.
-    Resolution { free: bool },
+    /// During a resolution that offers it (see CR 608.2g), for free or not. With `miracle`,
+    /// the resolution is miracle's triggered ability, which offers the cast only for the
+    /// miracle cost ([`miracle_sets`]).
+    Resolution { free: bool, miracle: bool },
 }
 
 /// The sets of a face's casting options that may be chosen together: any of the additional
@@ -60,7 +62,10 @@ pub(super) fn option_sets<'a, const PRINTED_ESCAPE: bool>(
         let mut escaped = false;
         for option in costs.paid(face) {
             match option {
-                CastingOption::Morph(_) | CastingOption::Fuse => return false,
+                // Only miracle's triggered ability offers its cost ([`miracle_sets`]).
+                CastingOption::Morph(_) | CastingOption::Fuse | CastingOption::Miracle(_) => {
+                    return false;
+                }
                 CastingOption::Warp(_) if !in_own_hand() => return false,
                 CastingOption::Prototype { .. } => prototyped = true,
                 CastingOption::Escape { .. } if !PRINTED_ESCAPE => return false,
@@ -80,6 +85,37 @@ pub(super) fn option_sets<'a, const PRINTED_ESCAPE: bool>(
         alternatives <= usize::from(!alternative)
             && prototyped == face.is_prototyped()
             && escaped == PRINTED_ESCAPE
+    })
+}
+
+/// The sets of a face's casting options that miracle's triggered ability lets its card be
+/// cast with (see [CR 702.94a]): "you may cast it by paying [cost] rather than its mana
+/// cost." The miracle cost is an alternative cost, so no other alternative cost joins it (see
+/// CR 118.9a), and the additional costs may.
+///
+/// [CR 702.94a]: https://yawgatog.com/resources/magic-rules/#R70294a
+pub(super) fn miracle_sets(face: &Face) -> impl Iterator<Item = Castings> + '_ {
+    Castings::subsets(face).filter(move |&costs| {
+        let mut miracle = false;
+        for option in costs.paid(face) {
+            match option {
+                CastingOption::Miracle(_) if !miracle => miracle = true,
+                CastingOption::Kicker { .. } | CastingOption::Offspring(_) => {}
+                CastingOption::Miracle(_)
+                | CastingOption::Impending { .. }
+                | CastingOption::Overload { .. }
+                | CastingOption::Evoke { .. }
+                | CastingOption::Dash(_)
+                | CastingOption::Warp(_)
+                | CastingOption::Alternative { .. }
+                | CastingOption::Escape { .. }
+                | CastingOption::Mutate { .. }
+                | CastingOption::Morph(_)
+                | CastingOption::Fuse
+                | CastingOption::Prototype { .. } => return false,
+            }
+        }
+        miracle && !face.is_prototyped()
     })
 }
 
@@ -110,7 +146,8 @@ pub(super) fn x_range_start(face: &Face, costs: Castings, free: bool) -> Option<
                 | CastingOption::Mutate { .. }
                 | CastingOption::Morph(_)
                 | CastingOption::Fuse
-                | CastingOption::Prototype { .. } => 0,
+                | CastingOption::Prototype { .. }
+                | CastingOption::Miracle(_) => 0,
             };
             min = Some(min.map_or(least, |m: u8| m.max(least)));
         }

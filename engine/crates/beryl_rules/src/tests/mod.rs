@@ -53,6 +53,7 @@ mod library;
 mod life_costs;
 mod life_lost;
 mod many_layers;
+mod miracle;
 mod modal;
 mod mulligan;
 mod ninjutsu;

@@ -427,6 +427,7 @@ impl ChosenKind {
             | Purpose::Fateseal
             | Purpose::TopOrBottom
             | Purpose::Mutate
+            | Purpose::Miracle
             | Purpose::Explore
             | Purpose::PayCounters
             | Purpose::UnlessPays

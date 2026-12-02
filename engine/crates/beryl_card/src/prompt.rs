@@ -256,6 +256,12 @@ purposes! {
     ///
     /// [CR 702.140c]: https://yawgatog.com/resources/magic-rules/#R702140c
     Mutate = "mutate" => YesNo,
+    /// Whether to reveal a card with miracle as it is drawn, the first card its owner drew
+    /// this turn ([CR 702.94a]): "You may reveal this card from your hand as you draw it if
+    /// it's the first card you've drawn this turn." The question is about that card.
+    ///
+    /// [CR 702.94a]: https://yawgatog.com/resources/magic-rules/#R70294a
+    Miracle = "miracle" => YesNo,
     /// Whether the card an explore revealed goes to the graveyard
     /// ([CR 701.44a](https://yawgatog.com/resources/magic-rules/#R70144a)): the controller
     /// "may put the revealed card into their graveyard."

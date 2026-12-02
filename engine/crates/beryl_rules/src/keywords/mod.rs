@@ -11,3 +11,4 @@
 //! Implements: none. Groups rules modules for keyword abilities.
 
 pub mod flashback;
+pub mod miracle;

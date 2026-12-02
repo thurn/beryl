@@ -46,6 +46,9 @@ pub(super) struct Ways {
     ///
     /// [CR 716.3d]: https://yawgatog.com/resources/magic-rules/#R7163d
     pub(super) on_adventure: bool,
+    /// Only for the miracle cost, as miracle's triggered ability offers the cast
+    /// ([`super::super::costs::miracle_sets`]), instead of the plain ways.
+    pub(super) miracle: bool,
 }
 
 impl Ways {
@@ -57,14 +60,15 @@ impl Ways {
         from: From,
     ) -> Ways {
         match from {
-            From::Resolution { free } => Ways {
-                plain: true,
+            From::Resolution { free, miracle } => Ways {
+                plain: !miracle,
                 alternative: free,
                 increase: 0,
                 granted_escape: false,
                 printed_escape: false,
                 graveyard: false,
                 on_adventure: false,
+                miracle,
             },
             From::Priority => {
                 let permission = start::permission(s, player, slot, FaceIx::FRONT);
@@ -91,6 +95,7 @@ impl Ways {
                     printed_escape,
                     graveyard,
                     on_adventure: permission.is_some_and(|p| p.terms.on_adventure),
+                    miracle: false,
                 }
             }
         }

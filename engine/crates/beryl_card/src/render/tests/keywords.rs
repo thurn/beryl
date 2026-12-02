@@ -64,3 +64,24 @@ fn ninjutsu_renders_as_its_keyword_with_its_reminder() {
     let text = render(&RETURN);
     assert!(text.contains("tapped and attacking"), "{text}");
 }
+
+/// Miracle prints its keyword line last, with Oracle's reminder text, and its linked
+/// triggered ability prints nothing of its own.
+#[test]
+fn miracle_renders_as_its_keyword_line_after_the_spell() {
+    use crate::Ability;
+    use crate::effect::build::{draw, you};
+    static DRAW: crate::Effect = draw(you(), 1);
+    static CARD: CardDef = one_face(
+        "Test Miracle",
+        &[Face::EMPTY
+            .types(Types::SORCERY)
+            .casting(&[CastingOption::Miracle(mana("{1}{U}"))])
+            .abilities(&[Ability::spell().effect(&DRAW), Ability::miracle()])],
+    );
+    assert_eq!(
+        render(&CARD),
+        "Draw a card.\nMiracle {1}{U} (You may cast this card for its miracle cost when you draw \
+         it if it's the first card you drew this turn.)"
+    );
+}

@@ -48,6 +48,17 @@ pub use play::{Inline, rollout, rollout_to, soft_rollout, soft_rollout_after, so
 pub(crate) use play::{RolloutEnd, soft_rollout_after_within, soft_rollout_within};
 pub(crate) use policy::Policy;
 
+/// Whether the card a miracle question is about could be cast for its miracle cost, as the
+/// deciding player, who drew it and knows their own mana, can tell. Out of line: only a game
+/// with miracle asks.
+#[cold]
+#[inline(never)]
+fn miracle_castable<L: Layout>(t: &GameTable, obs: Observation<'_, L>, d: &Decision<L>) -> bool {
+    d.about
+        .sole()
+        .is_some_and(|slot| beryl_engine::miracle_payable(obs.shown(), t, d.player, slot))
+}
+
 /// The least value of a permanent worth a removal spell or ability.
 pub const REMOVAL_MIN: i32 = 25;
 
@@ -299,10 +310,14 @@ impl RolloutPolicy {
                 let keep = p.keep();
                 pick.choose_fixed(d, |c| Some(mulligan_score(keep, c.option())))
             }
-            // A "may" is taken; life for an untapped land is paid only from above 10.
+            // A "may" is taken; life for an untapped land is paid only from above 10, and a
+            // card is revealed for miracle only when its miracle cost could be paid.
             DecisionKind::YesNo => {
-                let yes = d.prompt.purpose != Purpose::PayLife
-                    || obs.player(p.me).life() > L::Life::from(10u8);
+                let yes = match d.prompt.purpose {
+                    Purpose::PayLife => obs.player(p.me).life() > L::Life::from(10u8),
+                    Purpose::Miracle => miracle_castable(t, obs, d),
+                    _ => true,
+                };
                 pick.choose_fixed(d, |c| {
                     Some(i32::from((c.option() == Some(Opt::Yes)) == yes))
                 })
