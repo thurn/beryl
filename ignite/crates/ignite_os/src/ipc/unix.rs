@@ -1,5 +1,5 @@
-//! The macOS half of `ipc`: a Unix domain socket at the path `name`, inside a folder only the
-//! user can enter, and itself readable and writable only by the user.
+//! The Unix half of `ipc`, for macOS and Linux: a Unix domain socket at the path `name`, inside
+//! a folder only the user can enter, and itself readable and writable only by the user.
 //!
 //! The listener also holds an exclusive `flock` on `<name>.lock` for as long as it lives. That
 //! lock, not whether the socket answers, says whether a daemon is listening: macOS creates a
@@ -214,7 +214,7 @@ mod tests {
         let name = dir.join("d.sock");
         let name = name.to_str().unwrap().to_owned();
         let stopped = std::process::Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", "ipc::macos::tests::listen_and_stop", "--ignored"])
+            .args(["--exact", "ipc::unix::tests::listen_and_stop", "--ignored"])
             .env(STOPPED_SOCKET, &name)
             .output()
             .unwrap();

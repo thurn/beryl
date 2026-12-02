@@ -1,6 +1,6 @@
-//! The macOS half of `jobserver`: a FIFO in the GNU make protocol, one byte per slot. The FIFO
-//! is made with `mkfifo` and opened with `O_RDWR | O_NONBLOCK`. Holding both ends in one
-//! descriptor keeps the pipe open while no other process has it open, a write never waits for a
+//! The Unix half of `jobserver`, for macOS and Linux: a FIFO in the GNU make protocol, one byte
+//! per slot. The FIFO is made with `mkfifo` and opened with `O_RDWR | O_NONBLOCK`. Holding both
+//! ends in one descriptor keeps the pipe open while no other process has it open, a write never waits for a
 //! reader, and a read of the empty pipe fails with [`io::ErrorKind::WouldBlock`] at once.
 
 use std::ffi::CString;

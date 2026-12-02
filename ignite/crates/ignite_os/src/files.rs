@@ -10,8 +10,8 @@
 
 use std::io;
 
-#[cfg(target_os = "macos")]
-mod macos;
+#[cfg(unix)]
+mod unix;
 #[cfg(windows)]
 mod windows;
 
@@ -27,8 +27,8 @@ pub const WANTED_OPEN_FILES: u64 = 65_536;
 /// # Errors
 /// The limits cannot be read, or none of the values tried could be set.
 pub fn raise_open_file_limit(wanted: u64) -> io::Result<u64> {
-    #[cfg(target_os = "macos")]
-    return macos::raise_open_file_limit(wanted);
+    #[cfg(unix)]
+    return unix::raise_open_file_limit(wanted);
     #[cfg(windows)]
     return windows::raise_open_file_limit(wanted);
 }
@@ -38,13 +38,13 @@ pub fn raise_open_file_limit(wanted: u64) -> io::Result<u64> {
 /// # Errors
 /// The limit cannot be read.
 pub fn open_file_limit() -> io::Result<u64> {
-    #[cfg(target_os = "macos")]
-    return macos::open_file_limit();
+    #[cfg(unix)]
+    return unix::open_file_limit();
     #[cfg(windows)]
     return windows::open_file_limit();
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

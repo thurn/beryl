@@ -1,11 +1,11 @@
-//! The local channel between the client and its daemon: a Unix socket on macOS, a named pipe on
-//! Windows. `name` is a path on macOS and a pipe name on Windows.
+//! The local channel between the client and its daemon: a Unix socket on macOS and Linux, a named
+//! pipe on Windows. `name` is a path on Unix and a pipe name on Windows.
 
 use std::io::{self, Read, Write};
 use std::time::Duration;
 
-#[cfg(target_os = "macos")]
-mod macos;
+#[cfg(unix)]
+mod unix;
 #[cfg(windows)]
 mod windows;
 

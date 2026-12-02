@@ -1,6 +1,7 @@
 //! The operating system, behind one trait per module. [`Native`] implements every trait: the
-//! macOS half of each module is in `<module>/macos.rs` and the Windows half in
-//! `<module>/windows.rs`, so the two can be written apart.
+//! macOS half of each module is in `<module>/macos.rs`, the Linux half in `<module>/linux.rs` and
+//! the Windows half in `<module>/windows.rs`, so they can be written apart. Code that macOS and
+//! Linux share is in `<module>/unix.rs`.
 //!
 //! This is the only crate where `unsafe` is allowed.
 

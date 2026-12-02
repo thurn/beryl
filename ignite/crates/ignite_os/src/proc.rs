@@ -4,10 +4,16 @@
 use std::io;
 use std::process::{Child, Command};
 
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+pub use linux::{become_program, replace_image};
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
 pub use macos::{become_program, replace_image};
+#[cfg(unix)]
+mod unix;
 #[cfg(windows)]
 pub(crate) mod windows;
 #[cfg(windows)]

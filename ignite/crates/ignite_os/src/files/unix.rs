@@ -1,4 +1,5 @@
-//! The macOS half of `files`: `getrlimit` and `setrlimit` on `RLIMIT_NOFILE`.
+//! The Unix half of `files`, for macOS and Linux: `getrlimit` and `setrlimit` on
+//! `RLIMIT_NOFILE`.
 
 use std::io;
 

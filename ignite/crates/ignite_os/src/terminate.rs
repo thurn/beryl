@@ -1,7 +1,7 @@
 //! One last step before the process ends because it was asked to stop.
 //!
 //! On macOS that request is `SIGTERM`, which launchd sends for `launchctl kickstart -k`,
-//! `bootout` and an unload. Without a handler the process ends at once; [`on_terminate`] runs
+//! `bootout` and an unload; Linux's service managers send it too. Without a handler the process ends at once; [`on_terminate`] runs
 //! the step on a thread of its own and then ends the process with the same signal, so whoever
 //! sent it sees the same exit as before.
 //!
@@ -10,8 +10,8 @@
 
 use std::io;
 
-#[cfg(target_os = "macos")]
-mod macos;
+#[cfg(unix)]
+mod unix;
 #[cfg(windows)]
 mod windows;
 
@@ -21,12 +21,12 @@ pub type LastStep = Box<dyn FnOnce() + Send + 'static>;
 /// Runs `last` when the process is asked to stop, then lets it end as it would have without a
 /// handler. Call it at most once per process.
 pub fn on_terminate(last: LastStep) -> io::Result<()> {
-    #[cfg(target_os = "macos")]
-    return macos::on_terminate(last);
+    #[cfg(unix)]
+    return unix::on_terminate(last);
     #[cfg(windows)]
     return windows::on_terminate(last);
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(test, unix))]
 #[path = "terminate/tests.rs"]
 mod tests;

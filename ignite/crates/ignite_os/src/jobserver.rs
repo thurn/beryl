@@ -3,8 +3,8 @@
 //! job puts its slot back when it ends. The supervisor of a command keeps one slot in the
 //! jobserver for each core its grant has beyond the first.
 //!
-//! On macOS the jobserver is a FIFO in the GNU make protocol, holding one byte per slot, and
-//! Cargo finds it through `--jobserver-auth=fifo:<path>`. On Windows it is a named semaphore whose
+//! On macOS and Linux the jobserver is a FIFO in the GNU make protocol, holding one byte per
+//! slot, and Cargo finds it through `--jobserver-auth=fifo:<path>`. On Windows it is a named semaphore whose
 //! count is the number of slots, and Cargo finds it through `--jobserver-auth=<name>`: the
 //! `jobserver` crate that Cargo uses opens it with `OpenSemaphore`, takes a slot by waiting on it
 //! and puts one back with `ReleaseSemaphore`.
@@ -12,17 +12,17 @@
 use std::io;
 use std::path::Path;
 
-#[cfg(target_os = "macos")]
-mod macos;
+#[cfg(unix)]
+mod unix;
 #[cfg(windows)]
 mod windows;
 
 /// Whether this system has a jobserver that a supervisor can resize while its command runs.
-pub const AVAILABLE: bool = cfg!(any(target_os = "macos", windows));
+pub const AVAILABLE: bool = cfg!(any(unix, windows));
 
 /// An open jobserver: the slots it holds, and how another process finds it.
 pub struct Slots {
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     fifo: std::fs::File,
     #[cfg(windows)]
     semaphore: windows::Semaphore,
