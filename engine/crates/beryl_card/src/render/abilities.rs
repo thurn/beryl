@@ -250,29 +250,8 @@ impl Ctx {
         {
             return Some("Storm".to_owned());
         }
-        // Living weapon's whole ability (CR 702.92a): "'Living weapon' means 'When this
-        // Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this
-        // Equipment to it.'"
-        if let Behavior::Data(Effect::Sequence(
-            [
-                Effect::CreateTokens { .. },
-                Effect::Attach {
-                    objects: Objects::This,
-                    to: Objects::Those,
-                },
-            ],
-        )) = ability.body()
-            && ability
-                .trigger()
-                .is_some_and(|trigger| trigger.is_this(TriggerEvent::Enters))
-        {
-            return Some(if reminder {
-                "Living weapon (When this Equipment enters, create a 0/0 black Phyrexian Germ \
-                 creature token, then attach this to it.)"
-                    .to_owned()
-            } else {
-                "Living weapon".to_owned()
-            });
+        if let Some(line) = living_weapon(ability, reminder) {
+            return Some(line);
         }
         // Affinity's whole ability (CR 702.41a), with Oracle's reminder text.
         if ability.is_affinity()
@@ -751,6 +730,37 @@ pub(super) fn land_types(set: crate::BasicLandTypes, plural: bool) -> String {
         })
         .collect();
     list(&names, "and")
+}
+
+/// Living weapon's whole ability (CR 702.92a): "'Living weapon' means 'When this Equipment
+/// enters, create a 0/0 black Phyrexian Germ creature token, then attach this Equipment to
+/// it.'"
+fn living_weapon(ability: &Ability, reminder: bool) -> Option<String> {
+    let Behavior::Data(Effect::Sequence(
+        [
+            Effect::CreateTokens { .. },
+            Effect::Attach {
+                objects: Objects::This,
+                to: Objects::Those,
+            },
+        ],
+    )) = ability.body()
+    else {
+        return None;
+    };
+    if !ability
+        .trigger()
+        .is_some_and(|trigger| trigger.is_this(TriggerEvent::Enters))
+    {
+        return None;
+    }
+    Some(if reminder {
+        "Living weapon (When this Equipment enters, create a 0/0 black Phyrexian Germ creature \
+         token, then attach this to it.)"
+            .to_owned()
+    } else {
+        "Living weapon".to_owned()
+    })
 }
 
 /// Cumulative upkeep's whole ability (CR 702.24a): a mana cost follows the keyword after a
