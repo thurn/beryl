@@ -427,13 +427,15 @@ impl<L: Layout> State<L> {
     ///
     /// One read off the battlefield: the zone move gives an object back to its owner, and
     /// only becoming a spell or entering the battlefield names another controller
-    /// ([`State::become_spell`], [`State::arrive`]). An unclaimed card in a shared zone
-    /// has no owner and this query returns the stored `Seat::P0`. Use
-    /// [`State::controller_or_owner`] when a query may reach such a card.
+    /// ([`State::become_spell`], [`State::arrive`]). An unclaimed card in a shared library
+    /// or graveyard has neither, and an empty slot is no object: a query that may reach
+    /// either uses [`State::controller_or_owner`] and says what it wants in their place.
     ///
     /// # Panics
     ///
-    /// In debug builds, for a permanent while the layer results are stale.
+    /// In debug builds, for a permanent while the layer results are stale, and for an
+    /// object off the battlefield with no owner. Release builds return the stored
+    /// `Seat::P0` for the latter, which would count the card as player 0's.
     ///
     /// [CR 110.2]: https://yawgatog.com/resources/magic-rules/#R1102
     /// [CR 112.2]: https://yawgatog.com/resources/magic-rules/#R1122
@@ -445,6 +447,10 @@ impl<L: Layout> State<L> {
         if o.on_battlefield() {
             self.derived(slot).controller
         } else {
+            debug_assert!(
+                o.owner().is_some(),
+                "State::controller of a card with no owner; use State::controller_or_owner"
+            );
             o.base_controller
         }
     }

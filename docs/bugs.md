@@ -2164,7 +2164,14 @@ fixed in the same session. Newest first.
   policy. When scoring a target in a shared zone, the policy can treat the card
   as belonging to either side. `beryl_kernel/tests/queries.rs` checks that the
   observation reports `Seat::P1` after a claim and no player again on return to
-  the shared graveyard.
+  the shared graveyard. `State::controller` (and `Observation::controller`,
+  which calls it) panics in debug builds when asked about an object off the
+  battlefield with no owner, so a caller that can reach an unclaimed shared card
+  must use `State::controller_or_owner` and say what it wants instead. Every
+  shared-deck game in the debug test suite now checks this. Adding the
+  assertion found one such caller: the save format's object description,
+  `beryl_session::save::Obj::of`, which now records player 0 explicitly as it
+  always had.
 
 - **`without_floating` panicked on a source that can sacrifice itself for
   mana.** `beryl_session::game::playing::without_floating` asserts that every

@@ -162,7 +162,9 @@ impl Designated {
 impl Obj {
     pub(super) fn of<L: Layout>(t: &GameTable, s: &State<L>, slot: L::Slot, legacy: bool) -> Obj {
         let o = s.object(slot);
-        let controller = s.controller(slot);
+        // A card with no owner, in a shared library or graveyard, records player 0 as its
+        // controller and no owner, as saves always have.
+        let controller = s.controller_or_owner(slot).unwrap_or(Seat::P0);
         let permanent = o.zone() == Zone::Battlefield;
         let public_name = |slot| {
             if !legacy && s.object(slot).face() == FaceIx::DOWN {
@@ -176,7 +178,6 @@ impl Obj {
             name: public_name(slot).to_owned(),
             zone: o.zone().into(),
             controller: controller.get(),
-            // A card with no owner, in a shared library or graveyard, records none.
             owner: o
                 .owner()
                 .filter(|&owner| owner != controller)
