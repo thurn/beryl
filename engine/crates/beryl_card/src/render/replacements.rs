@@ -3,7 +3,7 @@
 
 use super::Ctx;
 use super::filters::{Kind, zone_name};
-use super::words::{number, with_article};
+use super::words::{number, ordinal, with_article};
 use crate::ability::Ability;
 use crate::continuous::{ChosenKind, Draws, Replaced, Replacement, Rewrite};
 use crate::counter::CounterKind;
@@ -156,10 +156,18 @@ impl Ctx {
 
     /// "If [player] would draw a card", including any restriction on which draws it replaces.
     fn replaced_draw(&mut self, ability: &Ability, players: Players, draws: Draws) -> Vec<String> {
-        let except = match draws {
-            Draws::Each => "",
+        let card = match draws {
+            Draws::Each => "a card".to_owned(),
             Draws::ExceptFirstInDrawStep => {
-                " except the first one they draw in each of their draw steps"
+                "a card except the first one they draw in each of their draw steps".to_owned()
+            }
+            Draws::Nth(n) => {
+                let their = if players == Players::You {
+                    "your"
+                } else {
+                    "their"
+                };
+                format!("{their} {} card each turn", ordinal(n))
             }
         };
         let condition = ability
@@ -174,7 +182,7 @@ impl Ctx {
             } else {
                 "you "
             };
-            *first = format!("if {who} would draw a card{except}{condition}, {you}{first} instead");
+            *first = format!("if {who} would draw {card}{condition}, {you}{first} instead");
         }
         instead
     }

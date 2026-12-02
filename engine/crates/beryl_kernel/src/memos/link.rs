@@ -182,6 +182,7 @@ impl<L: Layout> crate::state::State<L> {
             | Memo::CastFromGraveyard
             | Memo::ClassLevel(_)
             | Memo::Modes(_)
+            | Memo::Drawn
             | Memo::Solved
             | Memo::CombatBand(_)
             | Memo::Prepared(_)

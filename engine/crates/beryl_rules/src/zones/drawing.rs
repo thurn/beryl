@@ -46,6 +46,9 @@ use beryl_kernel::replacement::{self as card_replacement, Instead};
 /// the cards drawn before it ([`instead`]). Where it ends the game, the draws left are never
 /// made. With no such permanent on the battlefield a draw reads no ability.
 ///
+/// A card drawn remembers it until it leaves the hand or the turn ends, in a game with a card
+/// that asks which cards were drawn this turn (`Memo::Drawn`).
+///
 /// Each card drawn is counted for the player this turn, and in their own draw step for that occurrence (see [CR 504.1]): "First, the active player draws a card." A replaced draw never happened
 /// (see [CR 614.6]): "If an event is replaced, it never happens." Neither is a draw from an empty
 /// library, which draws no card.
@@ -91,6 +94,7 @@ fn draw_with_replaced_count<L: Layout>(
 fn draw_cards<L: Layout>(game: &mut Game<'_, L>, player: Seat, cards: u8) -> Result<(), Full> {
     let table_replacements = game.table.replaces_any();
     let dredge = game.table.can(Capability::Dredge);
+    let remembers = game.table.can(Capability::DrawnMemo);
     let turn = game.state.turn();
     let in_draw_step = turn.step() == TurnStep::Draw && turn.active() == player;
     let mut left = cards;
@@ -127,6 +131,9 @@ fn draw_cards<L: Layout>(game: &mut Game<'_, L>, player: Seat, cards: u8) -> Res
             if let Some(slot) = s.draw(game.sink, player)? {
                 drawn += 1;
                 game.sink.note(Event::DrawCard { slot });
+                if remembers {
+                    s.remember_drawn(slot)?;
+                }
                 s.count(game.table, Count::CardsDrawn, player)?;
                 if in_draw_step {
                     s.count(game.table, Count::DrewInDrawStep, player)?;

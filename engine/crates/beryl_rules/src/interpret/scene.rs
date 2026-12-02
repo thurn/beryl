@@ -259,6 +259,7 @@ impl<L: Layout> Scene<'_, L> {
             | Objects::ExceptThose(_)
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
+            | Objects::DrawnThisTurn(_)
             | Objects::All { .. }
             | Objects::InZoneOf { .. }
             | Objects::CardsIn { .. }
@@ -346,6 +347,16 @@ impl<L: Layout> Scene<'_, L> {
             Objects::Convoked => (self.subject.of.source).map_or(Bitboard::EMPTY, |s0| {
                 linked::convoked(s, self.t, s0, self.you())
             }),
+            // See CR 121.1: "A player draws a card by putting the top card of their library
+            // into their hand." Each such card remembers it until it leaves the hand or the
+            // turn ends.
+            Objects::DrawnThisTurn(players) => {
+                let mut drawn = Bitboard::EMPTY;
+                for player in self.players(*players).in_seat_order() {
+                    drawn |= s.drawn_this_turn(player);
+                }
+                drawn
+            }
             Objects::Paid(_) => {
                 unreachable!("the card table refuses an effect that names what a cost took")
             }

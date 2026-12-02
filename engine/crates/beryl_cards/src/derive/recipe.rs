@@ -230,7 +230,9 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
             })
         }
         TriggerEvent::Discards => on(event, |player| Recipe::Discard(player, filter)),
-        TriggerEvent::Draws(Draws::Each) => on(event, Recipe::Draw),
+        // A draw outside the draw step reaches the second card of a turn, and an `n`th card
+        // trigger it doesn't reach is a scenario in which nothing triggers.
+        TriggerEvent::Draws(Draws::Each | Draws::Nth(_)) => on(event, Recipe::Draw),
         TriggerEvent::Draws(Draws::ExceptFirstInDrawStep) => {
             let mut recipes = on(event, Recipe::Draw);
             recipes.extend(on(event, |player| Recipe::Step(player, TurnStep::Draw)));

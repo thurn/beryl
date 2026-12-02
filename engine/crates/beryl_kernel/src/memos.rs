@@ -218,6 +218,15 @@ pub enum Memo<L: Layout = Small> {
     Convoked(Link<L>),
     /// The modes chosen for a spell on the stack (see CR 601.2b).
     Modes(ModePicks),
+    /// This card in a hand was drawn this turn: what "cards drawn this turn" reads
+    /// (`beryl_card`'s `Objects::DrawnThisTurn`). Written as a card is drawn, only in a game
+    /// with a card that reads it ([`crate::Capability::DrawnMemo`]), and ended at cleanup or
+    /// as the card leaves the hand, after which it is a new object (see CR 400.7) that was
+    /// never drawn. A card put into a hand any other way was not drawn (see [CR 121.1]): "A
+    /// player draws a card by putting the top card of their library into their hand."
+    ///
+    /// [CR 121.1]: https://yawgatog.com/resources/magic-rules/#R1211
+    Drawn,
 }
 
 /// The kinds of memo among a store's entries: its index by kind, so that a reader of a kind
@@ -249,6 +258,7 @@ impl Kinds {
     const CONTROLLED_BY: u32 = 1 << 26;
     const CONVOKED: u32 = 1 << 27;
     const MODES: u32 = 1 << 28;
+    const DRAWN: u32 = 1 << 30;
     /// The kinds whose memo names a slot ([`Memo::names`]).
     const NAMING: u32 = Kinds::EXILED_WITH
         | Kinds::EXILED_UNTIL
@@ -397,12 +407,12 @@ impl<L: Layout> Store<L> for Memos<L> {
         self.end(|e| e.slot != slot)
     }
 
-    /// Convoke memos last until cleanup ([`Duration::EndOfTurn`]); every other memo lasts as
-    /// long as its object and no longer.
+    /// Convoke and drawn memos last until cleanup ([`Duration::EndOfTurn`]); every other
+    /// memo lasts as long as its object and no longer.
     #[inline]
     fn expire(&mut self, ended: Duration) -> Ended {
-        if ended == Duration::EndOfTurn && self.kinds.0 & Kinds::CONVOKED != 0 {
-            self.end(|e| !matches!(e.memo, Memo::Convoked(_)))
+        if ended == Duration::EndOfTurn && self.kinds.0 & (Kinds::CONVOKED | Kinds::DRAWN) != 0 {
+            self.end(|e| !matches!(e.memo, Memo::Convoked(_) | Memo::Drawn))
         } else {
             Ended::default()
         }
@@ -716,6 +726,29 @@ impl<L: Layout> State<L> {
                 Some(picks)
             })
             .unwrap_or_default()
+    }
+
+    /// Has the card in `slot`, just drawn into its owner's hand, remember that it was drawn
+    /// this turn ([`Memo::Drawn`]).
+    ///
+    /// # Errors
+    ///
+    /// If the memo store has no room.
+    #[cold]
+    #[inline(never)]
+    pub fn remember_drawn(&mut self, slot: L::Slot) -> Result<(), Full> {
+        self.remember(slot, Memo::Drawn)
+    }
+
+    /// The cards in `player`'s hand drawn this turn ([`Memo::Drawn`]). With no such card in
+    /// the game, one AND.
+    #[inline]
+    pub fn drawn_this_turn(&self, player: Seat) -> Bitboard<L::Slot> {
+        if self.memos.kinds.0 & Kinds::DRAWN == 0 {
+            return Bitboard::EMPTY;
+        }
+        self.memos.remembering(Kinds::DRAWN, Memo::Drawn)
+            & self.zone(crate::state::ZoneKey::Of(player, Zone::Hand))
     }
 
     /// Everything the object in `slot` remembers: for [`State::signature`], tools, tests

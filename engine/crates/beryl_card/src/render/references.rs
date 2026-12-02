@@ -143,6 +143,12 @@ impl Ctx {
             }
             Objects::PutOntoBattlefieldWithThis => "that creature".to_owned(),
             Objects::Convoked => "each creature that convoked it".to_owned(),
+            Objects::DrawnThisTurn(&players) => {
+                format!(
+                    "the cards in {} hand drawn this turn",
+                    self.possessive(players)
+                )
+            }
             Objects::Carried | Objects::CarriedYouControl => match self.carried_tokens_plural {
                 Some(false) => "it",
                 Some(true) => "them",
@@ -211,6 +217,12 @@ impl Ctx {
             Objects::ExiledWithThis => format!("a card exiled with {}", self.this),
             Objects::PutOntoBattlefieldWithThis => "that creature".to_owned(),
             Objects::Convoked => "a creature that convoked it".to_owned(),
+            Objects::DrawnThisTurn(&players) => {
+                format!(
+                    "a card in {} hand drawn this turn",
+                    self.possessive(players)
+                )
+            }
             Objects::All { zone, filter } => {
                 let kind = Kind::of_zone(zone);
                 self.noun(filter, kind).indefinite(kind)
@@ -292,6 +304,9 @@ impl Ctx {
                 let kind = Kind::of_zone(zone);
                 format!("other {}", self.noun(filter, kind).plural(kind))
             }
+            Objects::DrawnThisTurn(&players) => {
+                format!("cards in {} hand drawn this turn", self.possessive(players))
+            }
             other @ (Objects::This
             | Objects::Target(_)
             | Objects::AttachedTo
@@ -337,6 +352,7 @@ impl Ctx {
             | Objects::ExceptThose(_)
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
+            | Objects::DrawnThisTurn(_)
             | Objects::Carried
             | Objects::CarriedYouControl
             | Objects::All { .. }
@@ -356,6 +372,7 @@ impl Ctx {
             | Objects::InZoneOf { .. }
             | Objects::CardsIn { .. }
             | Objects::ExiledWithThis
+            | Objects::DrawnThisTurn(_)
             | Objects::ExceptThose(_) => true,
             Objects::LibraryTop { count, .. } => count != 1,
             // "Each nonland card in your graveyard has": one at a time.
@@ -640,6 +657,9 @@ impl Ctx {
                     noun.singular(Kind::Card(None)),
                     zone_name(zone)
                 )
+            }
+            Objects::DrawnThisTurn(&players) => {
+                format!("card in {} hand drawn this turn", self.possessive(players))
             }
             other @ (Objects::This
             | Objects::Target(_)

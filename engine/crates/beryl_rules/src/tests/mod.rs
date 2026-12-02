@@ -30,6 +30,7 @@ mod delayed;
 mod devoid;
 mod discard;
 mod divided_damage;
+mod drawn;
 mod effects;
 mod entering;
 mod entering_together;

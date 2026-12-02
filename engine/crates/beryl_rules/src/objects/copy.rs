@@ -86,6 +86,7 @@ pub(crate) fn instruction<L: Layout>(
         | Objects::ExceptThose(_)
         | Objects::PutOntoBattlefieldWithThis
         | Objects::Convoked
+        | Objects::DrawnThisTurn(_)
         | Objects::Carried
         | Objects::CarriedYouControl
         | Objects::All { .. }

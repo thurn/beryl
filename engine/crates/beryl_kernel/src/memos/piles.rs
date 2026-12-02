@@ -49,6 +49,7 @@ impl<L: Layout> State<L> {
                 | Memo::CastFromGraveyard
                 | Memo::ClassLevel(_)
                 | Memo::Modes(_)
+                | Memo::Drawn
                 | Memo::Solved
                 | Memo::CombatBand(_)
                 | Memo::Prepared(_)

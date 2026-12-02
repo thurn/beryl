@@ -3,7 +3,7 @@
 //!
 //! Implements: CR 107.3m, CR 603.2, CR 603.3, CR 603.4, CR 603.6a, CR 603.8, CR 603.10
 
-use beryl_card::{CombatDamageRecipient, Draws};
+use beryl_card::CombatDamageRecipient;
 use beryl_kernel::Number as _;
 
 use crate::PlayerSet;
@@ -265,22 +265,14 @@ fn fire_through<L: Layout>(
     Ok(())
 }
 
-/// How many times a trigger that fires on `e` triggers: once for each card of a draw event, whose
-/// cards are individual draws ([CR 603.2c]): "An ability triggers only once each time its trigger
+/// How many times a trigger that fires on `e` triggers: for a draw event, as many as the cards it
+/// matches ([`draw::times`]) ([CR 603.2c]): "An ability triggers only once each time its trigger
 /// event occurs. However, it can trigger repeatedly if one event contains multiple occurrences."
 ///
 /// [CR 603.2c]: https://yawgatog.com/resources/magic-rules/#R6032c
 fn times<L: Layout>(s: &State<L>, trigger: &Trigger, e: &Event<L>) -> u8 {
     match *e {
-        Event::Draw { player, cards }
-            if matches!(
-                trigger.event,
-                TriggerEvent::Draws(Draws::ExceptFirstInDrawStep)
-            ) =>
-        {
-            draw::extra_draws(s, player, cards)
-        }
-        Event::Draw { cards, .. } => cards,
+        Event::Draw { player, cards } => draw::times(s, trigger, player, cards),
         Event::ZoneChange { .. }
         | Event::Damage { .. }
         | Event::DrawCard { .. }

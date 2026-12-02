@@ -298,6 +298,15 @@ pub enum Draws {
     /// player draws a card." A draw that was replaced was never made, so the first card they
     /// do draw in their draw step is that first one.
     ExceptFirstInDrawStep,
+    /// Only the player's `n`th card drawn this turn, counting from 1: "your third card each
+    /// turn". A draw that was replaced was never made (see
+    /// [CR 614.6](https://yawgatog.com/resources/magic-rules/#R6146)): "If an event is
+    /// replaced, it never happens." So it is not counted, and the next card they do draw is
+    /// the one it would have been. Of a draw of several cards, only the `n`th
+    /// ([CR 121.2](https://yawgatog.com/resources/magic-rules/#R1212)): "If a player is
+    /// instructed to draw multiple cards, that player performs that many individual card
+    /// draws."
+    Nth(u8),
 }
 
 /// What a replacement effect has happen instead of the event it replaces.

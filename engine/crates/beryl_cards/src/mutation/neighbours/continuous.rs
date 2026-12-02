@@ -258,7 +258,7 @@ fn replacement_events(
             player,
             match draws {
                 Draws::Each => Draws::ExceptFirstInDrawStep,
-                Draws::ExceptFirstInDrawStep => Draws::Each,
+                Draws::ExceptFirstInDrawStep | Draws::Nth(_) => Draws::Each,
             },
         )),
         Replaced::Enters { objects, not_cast } => Some(Replaced::Enters {

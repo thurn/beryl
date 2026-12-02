@@ -74,6 +74,13 @@ pub enum Objects {
     ///
     /// [CR 702.51a]: https://yawgatog.com/resources/magic-rules/#R70251a
     Convoked,
+    /// "Cards in your hand drawn this turn": the cards in the named players' hands that they
+    /// drew this turn ([CR 121.1]): "A player draws a card by putting the top card of their
+    /// library into their hand." A card put into a hand any other way was not drawn, and one
+    /// that left the hand and came back is a new object (CR 400.7) that was never drawn.
+    ///
+    /// [CR 121.1]: https://yawgatog.com/resources/magic-rules/#R1211
+    DrawnThisTurn(&'static Players),
     /// The objects a delayed triggered ability carries from the effect that created it
     /// ([`crate::Effect::Delay`]): "that card" in "return that card to the battlefield at the
     /// beginning of the next end step". Each object must still be where it was when the delayed
@@ -149,7 +156,9 @@ impl Objects {
         match self {
             Objects::Paid(_) => true,
             Objects::Other(objects) | Objects::ExceptThose(objects) => objects.names_paid(),
-            Objects::LibraryTop { players, .. } => players.names_paid(),
+            Objects::LibraryTop { players, .. } | Objects::DrawnThisTurn(players) => {
+                players.names_paid()
+            }
             Objects::This
             | Objects::Target(_)
             | Objects::AttachedTo
@@ -289,7 +298,9 @@ impl Objects {
             Objects::InZoneOf {
                 players, filter, ..
             } => players.needs_a_resolution() || filter.needs_a_resolution(),
-            Objects::CardsIn { players, .. } => players.needs_a_resolution(),
+            Objects::CardsIn { players, .. } | Objects::DrawnThisTurn(players) => {
+                players.needs_a_resolution()
+            }
             Objects::Other(objects) => objects.needs_a_resolution(),
         }
     }

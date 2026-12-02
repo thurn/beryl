@@ -86,6 +86,7 @@ pub(in crate::continuous::layers) fn static_members<L: Layout>(
         | Objects::ExceptThose(_)
         | Objects::PutOntoBattlefieldWithThis
         | Objects::Convoked
+        | Objects::DrawnThisTurn(_)
         | Objects::InZoneOf { .. }
         | Objects::CardsIn { .. }
         | Objects::Paid(_) => {

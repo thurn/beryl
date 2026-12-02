@@ -278,7 +278,7 @@ fn triggers(trigger: &Trigger, ability: &Ability) -> Vec<(&'static str, Kind, St
         Event::Step(TurnStep::Upkeep) | Event::Draws(beryl_card::Draws::Each) => {
             Event::Step(TurnStep::Draw)
         }
-        Event::Draws(beryl_card::Draws::ExceptFirstInDrawStep) => {
+        Event::Draws(beryl_card::Draws::ExceptFirstInDrawStep | beryl_card::Draws::Nth(_)) => {
             Event::Draws(beryl_card::Draws::Each)
         }
         Event::Step(_) => Event::Step(TurnStep::Upkeep),

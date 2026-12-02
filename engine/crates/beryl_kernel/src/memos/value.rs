@@ -30,6 +30,7 @@ impl<L: Layout> Memo<L> {
             Memo::ControlledBy(_) => Kinds::CONTROLLED_BY,
             Memo::Convoked(_) => Kinds::CONVOKED,
             Memo::Modes(_) => Kinds::MODES,
+            Memo::Drawn => Kinds::DRAWN,
         }
     }
 
@@ -58,6 +59,7 @@ impl<L: Layout> Memo<L> {
             Memo::ExiledWith(_) | Memo::ExiledUntil(_) | Memo::ExiledFromPileOf(_) => Zone::Exile,
             Memo::PartOf(_) => Zone::Merged,
             Memo::Modes(_) => Zone::Stack,
+            Memo::Drawn => Zone::Hand,
         }
     }
 
@@ -96,7 +98,8 @@ impl<L: Layout> Memo<L> {
             | Memo::ClassLevel(_)
             | Memo::CombatBand(_)
             | Memo::Solved
-            | Memo::Modes(_) => None,
+            | Memo::Modes(_)
+            | Memo::Drawn => None,
             Memo::Prepared(copy) => copy,
             Memo::ExiledWith(link)
             | Memo::PutOntoBattlefieldWith(link)
@@ -132,6 +135,7 @@ impl<L: Layout> Memo<L> {
             | Memo::CastFromGraveyard
             | Memo::Cast
             | Memo::Solved
+            | Memo::Drawn
             | Memo::CombatBand(_) => true,
             // Somebody knew the face-down card: at least its controller (see CR 708.5).
             Memo::FaceDownUnder(knew) => !knew.is_empty(),
@@ -172,6 +176,7 @@ impl<L: Layout> Memo<L> {
             Memo::CastFromGraveyard => Memo::CastFromGraveyard,
             Memo::Convoked(link) => Memo::Convoked(link.relayout()),
             Memo::Modes(picks) => Memo::Modes(picks),
+            Memo::Drawn => Memo::Drawn,
         }
     }
 

@@ -4,7 +4,7 @@
 use super::Ctx;
 use super::designations::roman;
 use super::filters::Kind;
-use super::words::step_name;
+use super::words::{ordinal, step_name};
 use crate::continuous::Draws;
 use crate::effect::{Amount, Comparison, Condition, Objects, Players};
 use crate::trigger::{CombatDamageRecipient, Subject, Trigger, TriggerEvent};
@@ -109,8 +109,8 @@ impl Ctx {
                 format!("whenever {} {card}", player_verb("discard"))
             }
             TriggerEvent::Draws(draws) => {
-                let except = draw_exception(draws, trigger.whose);
-                format!("whenever {} a card{except}", player_verb("draw"))
+                let card = drawn_card(draws, trigger.whose);
+                format!("whenever {} {card}", player_verb("draw"))
             }
             // "When Dark Depths has no ice counters on it": the object is the subject.
             TriggerEvent::State(&Condition::Compare(
@@ -264,15 +264,18 @@ impl Ctx {
     }
 }
 
-/// The part of a draw trigger that names the exempt draw, when there is one.
-fn draw_exception(draws: Draws, whose: Players) -> &'static str {
+/// The card a draw trigger is about: "a card", "a card except the first one you draw in each
+/// of your draw steps", "your third card each turn".
+fn drawn_card(draws: Draws, whose: Players) -> String {
     match (draws, whose) {
-        (Draws::Each, _) => "",
+        (Draws::Each, _) => "a card".to_owned(),
         (Draws::ExceptFirstInDrawStep, Players::You) => {
-            " except the first one you draw in each of your draw steps"
+            "a card except the first one you draw in each of your draw steps".to_owned()
         }
         (Draws::ExceptFirstInDrawStep, _) => {
-            " except the first one they draw in each of their draw steps"
+            "a card except the first one they draw in each of their draw steps".to_owned()
         }
+        (Draws::Nth(n), Players::You) => format!("your {} card each turn", ordinal(n)),
+        (Draws::Nth(n), _) => format!("their {} card each turn", ordinal(n)),
     }
 }

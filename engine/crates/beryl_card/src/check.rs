@@ -371,6 +371,7 @@ impl Scope<'_> {
             | Objects::ExceptThose(_)
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
+            | Objects::DrawnThisTurn(_)
             | Objects::Carried
             | Objects::CarriedYouControl
             | Objects::All { .. }
@@ -507,6 +508,7 @@ impl Scope<'_> {
             | Objects::ExceptThose(_)
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
+            | Objects::DrawnThisTurn(_)
             | Objects::Carried
             | Objects::CarriedYouControl
             | Objects::All { .. }
@@ -550,9 +552,9 @@ impl Scope<'_> {
                 }
                 Zone::Exile | Zone::Stack | Zone::Nowhere | Zone::Merged => Err(Malformed::ZoneOf),
             },
-            Objects::CardsIn { players, .. } | Objects::LibraryTop { players, .. } => {
-                self.players(players)
-            }
+            Objects::CardsIn { players, .. }
+            | Objects::LibraryTop { players, .. }
+            | Objects::DrawnThisTurn(players) => self.players(players),
             Objects::Everywhere(_) => Err(Malformed::Everywhere),
             Objects::Other(objects) | Objects::ExceptThose(objects) => self.objects(objects),
         }

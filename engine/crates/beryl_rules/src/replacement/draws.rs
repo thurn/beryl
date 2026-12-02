@@ -251,7 +251,8 @@ fn choose_draw_replacement<L: Layout>(
 }
 
 /// Whether a replacement of `player`'s draws that replaces those `draws` replaces the one they
-/// would make now. Every draw but the first one they draw in their own draw step
+/// would make now. Their `n`th card this turn is the one after the `n - 1` they have drawn.
+/// Every draw but the first one they draw in their own draw step
 /// (see [CR 504.1]): "First, the active player draws a card." That is the count of cards they
 /// have drawn in this draw step, which counts only cards drawn: a draw that was
 /// replaced never happened ([CR 614.6]), so the next one is still the first.
@@ -267,6 +268,9 @@ fn replaces_this_draw<L: Layout>(s: &State<L>, player: Seat, draws: Draws) -> bo
                 && turn.active() == player
                 && beryl_kernel::Number::is_zero(s.counted(Count::DrewInDrawStep, player));
             !first
+        }
+        Draws::Nth(n) => {
+            beryl_kernel::Number::to_i64(s.counted(Count::CardsDrawn, player)) + 1 == i64::from(n)
         }
     }
 }

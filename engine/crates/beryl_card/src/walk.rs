@@ -413,6 +413,7 @@ impl Objects {
             | Objects::ExiledWithThis
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked => {}
+            Objects::DrawnThisTurn(players) => players.walk(visit),
             Objects::All { filter, .. } | Objects::Everywhere(filter) => filter.walk(visit),
             Objects::InZoneOf {
                 players, filter, ..

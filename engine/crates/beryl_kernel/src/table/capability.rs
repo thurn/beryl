@@ -565,6 +565,9 @@ fn replacement_capabilities(replacement: &Replacement) -> Capabilities {
     ) {
         found |= Capability::DrewInDrawStep.bit();
     }
+    if matches!(replacement.replaces, Replaced::Draw(_, Draws::Nth(_))) {
+        found |= Capability::CardsDrawn.bit();
+    }
     if matches!(
         replacement.rewrite,
         Rewrite::Choose(_) | Rewrite::EnterAsCopy { .. }

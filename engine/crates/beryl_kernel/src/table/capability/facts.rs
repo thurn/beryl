@@ -29,6 +29,12 @@ pub(super) fn facts_read_by(ability: &Ability) -> Capabilities {
     }) {
         found |= Capability::DrewInDrawStep.bit();
     }
+    if ability
+        .trigger()
+        .is_some_and(|trigger| matches!(trigger.event, TriggerEvent::Draws(Draws::Nth(_))))
+    {
+        found |= Capability::CardsDrawn.bit();
+    }
     if ability.cost().parts().iter().any(is_counter_payment) {
         found |= Capability::PlayerCounters.bit();
     }
@@ -51,6 +57,7 @@ pub(super) fn facts_read_by(ability: &Ability) -> Capabilities {
             Node::Condition(Condition::Cast(_)) => Capability::RemembersCast.bit(),
             Node::Filter(Filter::ManaValueAtMostPower) => Capability::ReadsSourcePower.bit(),
             Node::Objects(Objects::Convoked) => Capability::ReadsConvokers.bit(),
+            Node::Objects(Objects::DrawnThisTurn(_)) => Capability::DrawnMemo.bit(),
             Node::Filter(_) | Node::Amount(_) | Node::Condition(_) | Node::Objects(_) => {
                 Capabilities::NONE
             }

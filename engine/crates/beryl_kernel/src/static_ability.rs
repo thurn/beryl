@@ -331,6 +331,7 @@ fn found_by_the_layers(affected: Objects) -> bool {
         | Objects::ExceptThose(_)
         | Objects::PutOntoBattlefieldWithThis
         | Objects::Convoked
+        | Objects::DrawnThisTurn(_)
         | Objects::InZoneOf { .. }
         | Objects::CardsIn { .. }
         | Objects::All { .. }
