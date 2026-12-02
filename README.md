@@ -71,4 +71,4 @@ The step icons beside each life total are from
 [Phosphor Icons](https://phosphoricons.com), Copyright (c) 2023 Phosphor Icons,
 under the MIT License.
 
-[tickets]: https://jarvis.tail4b0774.ts.net:8443/by/
+[tickets]: https://jarvis.tail4b0774.ts.net/
