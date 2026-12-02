@@ -80,6 +80,14 @@ const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
         "shuffling the opponent's library as well changes only the order of cards that no action of a scenario can read, and no card in the pool reacts to a shuffle",
     ),
     (
+        "Emrakul, the Aeons Torn",
+        "ability 4",
+        "Players::ControllerOf",
+        "the shuffle happens while Emrakul is in a graveyard, where it has no controller and \
+         \"its controller\" is its owner (CR 108.4); a stolen Emrakul is never in a graveyard \
+         under its thief's control, so owner and controller are the same player there",
+    ),
+    (
         "Terminus",
         "ability 1",
         "free: true",

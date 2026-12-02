@@ -404,5 +404,12 @@
     "scenario": "generated 4: cast from hand with filter partners",
     "cr": "CR 401.4 (https://yawgatog.com/resources/magic-rules/#R4014): \"If an effect puts two or more cards in a specific position in a library at the same time, the owner of those cards may arrange them in any order. That library's owner doesn't reveal the order in which the cards go into the library.\"",
     "reason": "Forge puts the creatures on the bottom of each library in an order it picks and never asks their owner to arrange them, so the scenario's answer to the arrangement has no question to answer."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Emrakul, the Aeons Torn",
+    "scenario": "Emrakul can't be countered and its cast gives an extra turn",
+    "cr": "CR 702.16b (https://yawgatog.com/resources/magic-rules/#R70216b): \"A permanent or player with protection can't be targeted by spells with the stated quality and can't be targeted by abilities from a source with the stated quality.\"",
+    "reason": "XMage applies protection to a card on the stack (CardImpl.canBeTargetedBy reads its protection abilities in any zone), so the opponent's Counterspell cannot target Emrakul as a spell."
   }
 ]

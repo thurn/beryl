@@ -120,6 +120,15 @@
       "Elite Spellbinder: when ~ enters , look at target opponent's hand . you may [-exile-] {+choose+} a nonland card [-from-] {+in that player's hand . exile+} it . for as long as that card remains exiled , its owner may play it . a spell cast this way costs {2} more to cast ."
     ]
   },
+  "Emrakul, the Aeons Torn": {
+    "reason": "wording",
+    "note": "Oracle prints \"Flying, protection from spells that are one or more colors, annihilator 6\" on one line after the cast trigger; the renderer prints the keyword lines first, flying on its own line and protection and annihilator after the cast trigger, in the same abilities. It also says \"this card's owner\" where Oracle says \"its owner\", for the same player.",
+    "diff": [
+      "Emrakul, the Aeons Torn: {+flying+}",
+      "Emrakul, the Aeons Torn: [-flying-]",
+      "Emrakul, the Aeons Torn: when ~ is put into a graveyard from anywhere , [-its-] {+~'s+} owner shuffles their graveyard into their library ."
+    ]
+  },
   "Enchanted Evening": {
     "reason": "wording",
     "note": "The renderer uses singular words for the enchantment type and the permanent's other types. The effect applies to every permanent as Oracle says.",

@@ -1,0 +1,131 @@
+// Generated from the card store by `just card header`: notes go below the end marker.
+//! Emrakul, the Aeons Torn {15}
+//! Legendary Creature — Eldrazi, 15/15
+//!
+//! This spell can't be countered.
+//! When you cast this spell, take an extra turn after this one.
+//! Flying, protection from spells that are one or more colors, annihilator 6
+//! When Emrakul is put into a graveyard from anywhere, its owner shuffles their graveyard into
+//! their library.
+// End of the generated card header.
+
+use crate::prelude::*;
+
+/// "This spell can't be countered."
+static CANT_BE_COUNTERED: RuleChange = RuleChange {
+    players: Players::EachPlayer,
+    what: Governed::Counter(Objects::This),
+    when: When::Never,
+};
+
+/// "This creature has protection from spells that are one or more colors."
+static PROTECTION: LayerSpec = LayerSpec {
+    affected: this(),
+    condition: None,
+    modifications: &[Modification::AddProtection(Protection::From(
+        SourceClass::ColoredSpells,
+    ))],
+};
+
+/// Its owner, whoever that is, shuffles their graveyard into their library, wherever the card
+/// came from.
+static OWNER: Players = owner_of(Objects::This);
+
+pub static CARD: CardDef = Printed::EmrakulTheAeonsTorn
+    .keywords(Keywords::FLYING)
+    .abilities(&[
+        Ability::rule_change(&CANT_BE_COUNTERED),
+        Ability::triggered(&Trigger::CAST)
+            .on_the_stack()
+            .effect(&extra_turn(you())),
+        Ability::static_ability(&PROTECTION),
+        Ability::annihilator(6),
+        Ability::triggered(&Trigger::put_into_graveyard(Players::EachPlayer, None))
+            .in_graveyard()
+            .effect(&shuffle_into(OWNER, graveyard_of(&OWNER))),
+    ])
+    .card();
+
+#[cfg(feature = "scenarios")]
+pub mod scenarios {
+    use crate::prelude::*;
+
+    const EMRAKUL: &str = Card::EmrakulTheAeonsTorn;
+
+    /// P0 controls an Emrakul that can attack.
+    const ATTACKER: Scenario = Scenario::setup().permanents(P0, &[Permanent::new(EMRAKUL)]);
+
+    pub const SCENARIOS: &[Scenario] = &[
+        // The cast trigger resolves first and the extra turn is P0's own (P0 draws at the start
+        // of turn 2). Emrakul can't be countered: P1's Counterspell resolves and does nothing.
+        Scenario::new("Emrakul can't be countered and its cast gives an extra turn")
+            .battlefield(P0, &[Card::Plains; 15])
+            .hand(P0, &[EMRAKUL])
+            .battlefield(P1, &[Card::Island, Card::Island])
+            .hand(P1, &[Prop::Instant])
+            .actions(&[
+                ME.casts(EMRAKUL),
+                THEM.casts(Prop::Instant),
+                Resolve,
+                THEM.has(Zone::Graveyard, Prop::Instant, 1),
+                Resolve,
+                ME.controls(EMRAKUL, 1),
+                advance_to(2, TurnStep::PrecombatMain),
+                ME.has_cards(Zone::Hand, 1),
+            ]),
+        // Annihilator 6 against eight permanents leaves two.
+        ATTACKER
+            .battlefield(P1, &[Card::Plains; 8])
+            .titled("Annihilator 6 against eight permanents leaves two")
+            .actions(&[
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(EMRAKUL),
+                Resolve,
+                THEM.controls(Card::Plains, 2),
+            ]),
+        // Against four permanents, annihilator takes all of them.
+        ATTACKER
+            .battlefield(P1, &[Card::Plains; 4])
+            .titled("Annihilator 6 against four permanents leaves none")
+            .actions(&[
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(EMRAKUL),
+                Resolve,
+                THEM.controls(Card::Plains, 0),
+            ]),
+        // The defending player's own Emrakul is sacrificed to annihilator. Its owner shuffles
+        // their graveyard, the Plains and the Flier in it too, into their library.
+        ATTACKER
+            .battlefield(P1, &[EMRAKUL, Card::Plains, Card::Plains])
+            .titled("Emrakul sacrificed from the battlefield shuffles its owner's graveyard away")
+            .graveyard(P1, &[Prop::Flier])
+            .library(P1, &[Card::Island])
+            .actions(&[
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(EMRAKUL),
+                Resolve,
+                Resolve,
+                THEM.has_cards(Zone::Graveyard, 0),
+                THEM.has_cards(Zone::Library, 5),
+            ]),
+        // Milled, Emrakul shuffles its owner's graveyard into the library: the Flier, the
+        // Plains milled with it, Emrakul itself and Mental Note, which has finished resolving
+        // and drawn the Island by then.
+        Scenario::new("Emrakul milled shuffles the graveyard into the library")
+            .library(P0, &[EMRAKUL, Card::Plains, Card::Island])
+            .graveyard(P0, &[Prop::Flier])
+            .battlefield(P0, &[Card::Island])
+            .hand(P0, &[Card::MentalNote])
+            .actions(&[
+                ME.casts(Card::MentalNote),
+                Resolve,
+                Resolve,
+                ME.has_cards(Zone::Graveyard, 0),
+                ME.has_cards(Zone::Library, 4),
+                ME.has_cards(Zone::Hand, 1),
+            ]),
+    ];
+}

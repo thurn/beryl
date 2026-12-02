@@ -658,5 +658,35 @@
     "card": "Caves of Chaos Adventurer",
     "scenario": "attacking after completing a dungeon exiles a card that may be played for free",
     "gap": "XMage's test player needs a CHOICE command for the room the venture marker moves into, and the exporter writes none for Beryl's room choice (`Purpose::Room`)"
+  },
+  {
+    "oracle": "xmage",
+    "card": "Emrakul, the Aeons Torn",
+    "scenario": "Annihilator 6 against four permanents leaves none",
+    "gap": "XMage asks the defending player to choose the permanents annihilator sacrifices even when they have no more than that many, and the exporter has no answer to that choice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Emrakul, the Aeons Torn",
+    "scenario": "Emrakul sacrificed from the battlefield shuffles its owner's graveyard away",
+    "gap": "XMage asks the defending player to choose the permanents annihilator sacrifices even when they have no more than that many, and the exporter has no answer to that choice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Emrakul, the Aeons Torn",
+    "scenario": "generated 1: attack on the battlefield with a stolen creature",
+    "gap": "XMage asks the defending player to choose the permanents annihilator sacrifices even when they have no more than that many, and the exporter has no answer to that choice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Emrakul, the Aeons Torn",
+    "scenario": "generated 3: attack with your creatures on the battlefield",
+    "gap": "XMage asks the defending player to choose the permanents annihilator sacrifices even when they have no more than that many, and the exporter has no answer to that choice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Emrakul, the Aeons Torn",
+    "scenario": "generated 5: face an opponent attack on the battlefield",
+    "gap": "XMage asks the defending player to choose the permanents annihilator sacrifices even when they have no more than that many, and the exporter has no answer to that choice."
   }
 ]
