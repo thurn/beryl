@@ -97,6 +97,10 @@ pub enum Takes {
 /// One instance of the word "target" in a spell or ability: what it may choose and how many
 /// ([CR 115.1](https://yawgatog.com/resources/magic-rules/#R1151)).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag is a separate word of Oracle text: up to, other, put with this, up to X"
+)]
 pub struct TargetSpec {
     pub kind: TargetKind,
     pub filter: Filter,
@@ -113,6 +117,9 @@ pub struct TargetSpec {
     /// Only a permanent an ability of the object with this spec put onto the battlefield,
     /// as Animate Dead's "enchant creature put onto the battlefield with this Aura" says.
     pub put_with_this: bool,
+    /// "Up to X target": at most the X announced for the spell or ability, in place of
+    /// `count` ([`TargetSpec::up_to_x`]).
+    pub up_to_x: bool,
 }
 
 impl TargetSpec {
@@ -126,6 +133,7 @@ impl TargetSpec {
             minimum: 0,
             other: false,
             put_with_this: false,
+            up_to_x: false,
         }
     }
 
@@ -143,6 +151,33 @@ impl TargetSpec {
             count,
             ..TargetSpec::up_to_one(kind, filter)
         }
+    }
+
+    /// "Up to X target": from none to the X announced for the spell or ability, as Kozilek's
+    /// Command's "exile up to X target cards from graveyards" and Comet Storm say. X is
+    /// announced before the targets ([CR 601.2c]): "In some cases, the number of targets will
+    /// be defined by the spell's text. Once the number of targets the spell has is
+    /// determined, that number doesn't change, even if the information used to determine the
+    /// number of targets does." `count` is 1 and stands for no number: [`TargetSpec::most`]
+    /// reads X in its place.
+    ///
+    /// [CR 601.2c]: https://yawgatog.com/resources/magic-rules/#R6012c
+    pub const fn up_to_x(kind: TargetKind, filter: Filter) -> TargetSpec {
+        TargetSpec {
+            up_to_x: true,
+            ..TargetSpec::up_to_one(kind, filter)
+        }
+    }
+
+    /// The most targets it may choose, with `x` the X announced for its spell or ability.
+    pub const fn most(self, x: u8) -> u8 {
+        if self.up_to_x { x } else { self.count }
+    }
+
+    /// Whether it may choose more than one, which Oracle text says in the plural ("target
+    /// creatures", "them").
+    pub const fn several(self) -> bool {
+        self.count > 1 || self.up_to_x
     }
 
     /// A variable number of targets, from `minimum` to `maximum`, inclusive.

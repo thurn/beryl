@@ -171,6 +171,16 @@ pub(crate) fn instruction<L: Layout>(
                 };
                 LayerChange::SetBasePt(number(power)?, number(toughness)?)
             }
+            // "Gets +1/+1 for each [object]" is settled as the effect begins too (see CR
+            // 608.2h).
+            Modification::ModifyPtBy(power, toughness) => {
+                use beryl_kernel::Number as _;
+                let scene = run.scene();
+                let number = |amount: &Amount| {
+                    L::Pt::try_from_i64(scene.amount(*amount)?.to_i64()).ok_or(Full)
+                };
+                LayerChange::ModifyPt(number(power)?, number(toughness)?)
+            }
             // "The color of your choice" is chosen as the effect begins, by the controller
             // of what is resolving (see CR 608.2d), and the effect gives protection from that
             // color for as long as it lasts.

@@ -159,6 +159,7 @@ impl<L: Layout> LayerChange<L> {
             Modification::SetPower(_)
             | Modification::SetPt(..)
             | Modification::SetBasePt(..)
+            | Modification::ModifyPtBy(..)
             | Modification::Lend(_) => {
                 return Ok(None);
             }
@@ -373,12 +374,13 @@ impl<L: Layout> LayerChange<L> {
 }
 
 /// The layer a modification applies in, for a static ability's part whose amount the
-/// layers read ([`LayerChange::Read`]): 7a for a characteristic-defining power and 7b for a
-/// base power and toughness.
+/// layers read ([`LayerChange::Read`]): 7a for a characteristic-defining power, 7b for a
+/// base power and toughness and 7c for a change by an amount.
 #[inline]
 pub fn read_layer(modification: Modification) -> Layer {
     match modification {
         Modification::SetPower(_) | Modification::SetPt(..) => Layer::PtDefining,
+        Modification::ModifyPtBy(..) => Layer::PtModifying,
         Modification::Control
         | Modification::AddTypes(_)
         | Modification::RemoveTypes(_)

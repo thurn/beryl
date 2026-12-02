@@ -15,7 +15,7 @@
 //! [CR 614.12]: https://yawgatog.com/resources/magic-rules/#R61412
 
 use beryl_card::prompt::Purpose;
-use beryl_card::{ChosenKind, Prompt};
+use beryl_card::{Amount, ChosenKind, Prompt};
 use beryl_kernel::chosen::ChosenValue;
 use beryl_kernel::copiable::additions::Addition;
 use beryl_kernel::query::Copiable;
@@ -175,8 +175,17 @@ pub(super) fn entering<L: Layout>(
                 }
             }
             // CR 614.1c: "Effects that read '[This permanent] enters with . . . ,' ... are
-            // replacement effects."
-            Rewrite::EntersWithCounters(kind, n) => entry.counters = Some((kind, n.into())),
+            // replacement effects." X is its spell's, which a permanent that was not cast
+            // enters with as zero (see CR 107.3m).
+            Rewrite::EntersWithCounters(kind, Amount::X) => {
+                entry.counters = Some((kind, entry.x.into()));
+            }
+            Rewrite::EntersWithCounters(kind, &Amount::Fixed(n)) => {
+                entry.counters = Some((kind, n.into()));
+            }
+            Rewrite::EntersWithCounters(..) => {
+                unreachable!("the card table refuses any other amount of counters")
+            }
             Rewrite::Choose(kind) => {
                 let value = choose_value(s, t, sink, slot, controller, kind)?;
                 sink.chosen.push((slot, value))?;

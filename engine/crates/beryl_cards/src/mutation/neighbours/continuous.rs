@@ -1,9 +1,9 @@
 //! Neighbours of static abilities, replacements and rules.
 
 use beryl_card::{
-    Ability, Condition, CounterKind, Draws, Duration, Filter, Governed, LayerSpec, ManaCost,
-    Modification, Objects, PlayerRules, Replaced, Replacement, Rewrite, RuleChange, SpellCost,
-    Types, When, Zone,
+    Ability, Amount, Condition, CounterKind, Draws, Duration, Filter, Governed, LayerSpec,
+    ManaCost, Modification, Objects, PlayerRules, Replaced, Replacement, Rewrite, RuleChange,
+    SpellCost, Types, When, Zone,
 };
 
 use super::{Kind, Neighbours, costs, leak, leak_slice, operands};
@@ -368,12 +368,19 @@ fn replacements(replacement: &Replacement) -> Vec<(&'static str, Kind, String, R
         }));
     }
     if let Rewrite::EntersWithCounters(kind, n) = replacement.rewrite {
-        out.extend(costs::unsigned(n).map(|n| {
+        // A fixed number is named by its value alone, as it was when the field was a number.
+        let neighbours: Neighbours<Amount> = match *n {
+            Amount::Fixed(n) => costs::unsigned(n)
+                .map(|n| (n.to_string(), Amount::Fixed(n)))
+                .collect(),
+            other => operands::amounts(other),
+        };
+        out.extend(neighbours.into_iter().map(|(name, n)| {
             (
                 "replacement rewrite",
                 Kind::ReplacementRewrite,
-                n.to_string(),
-                rewrite(Rewrite::EntersWithCounters(kind, n)),
+                name,
+                rewrite(Rewrite::EntersWithCounters(kind, leak(n))),
             )
         }));
     }

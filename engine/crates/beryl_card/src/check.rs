@@ -326,7 +326,7 @@ impl Scope<'_> {
                 | Rewrite::EntersTappedUnlessFewLands(_)
                 | Rewrite::EntersTappedUnlessYouControl(..)
                 | Rewrite::EntersTappedUnlessPayLife(_)
-                | Rewrite::EntersWithCounters(..)
+                | Rewrite::EntersWithCounters(_, Amount::Fixed(_) | Amount::X)
                 | Rewrite::Instead
                 | Rewrite::Dredge(_)
                 | Rewrite::Choose(_)
@@ -335,6 +335,7 @@ impl Scope<'_> {
                 | Rewrite::Plus(_)
                 | Rewrite::PreventAll
                 | Rewrite::EnterAsCopy { .. } => Ok(()),
+                Rewrite::EntersWithCounters(..) => Err(Malformed::EntersWith),
             },
             None => Ok(()),
         };
@@ -396,6 +397,7 @@ impl Scope<'_> {
                 | Modification::SetPower(_)
                 | Modification::SetPt(..)
                 | Modification::ModifyPt(..)
+                | Modification::ModifyPtBy(..)
                 | Modification::LoseAllAbilities
                 | Modification::SetColorWords(_)
                 | Modification::AddColorWords(_)
@@ -782,6 +784,7 @@ impl Scope<'_> {
             | Filter::Token
             | Filter::Named(_)
             | Filter::ManaValueAtMost(_)
+            | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::Keywords(_)

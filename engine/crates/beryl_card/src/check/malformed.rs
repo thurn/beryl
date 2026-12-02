@@ -126,6 +126,9 @@ pub enum Malformed {
     /// An [`Ability::room`] that leads to a room its face does not have, or on a face that is
     /// no dungeon.
     Room,
+    /// A [`crate::Rewrite::EntersWithCounters`] of an amount other than a number or X, which
+    /// is all the engine reads as a permanent enters.
+    EntersWith,
 }
 
 impl Malformed {
@@ -233,6 +236,9 @@ impl Malformed {
             }
             Malformed::Room => {
                 "an `Ability::room` belongs on a face of type Dungeon, and each name in its `leads_to` must be the name of another `Ability::room` of the same face, as the card prints it"
+            }
+            Malformed::EntersWith => {
+                "`Replacement::enters_with_counters` takes `&Amount::Fixed(n)` or `&Amount::X`: escalate any other amount in `data/card-escalations.json`"
             }
             Malformed::Everywhere => {
                 "`Objects::Everywhere` works only as what a static ability's `LayerSpec` affects, with no condition and with modifications that change only types, subtypes or colors, or grant escape: elsewhere, use `Objects::All` with a zone"

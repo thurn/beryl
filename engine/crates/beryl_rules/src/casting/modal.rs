@@ -15,17 +15,42 @@ use crate::table::{Capability, GameTable};
 use super::steps::top;
 use super::targets::{Itself, enough_candidates, printed_on};
 
-/// The first casting step after announcing X, if any
-/// (see [CR 601.2b]): "If the spell is modal, the player announces the mode choice".
-///
-/// [CR 601.2b]: https://yawgatog.com/resources/magic-rules/#R6012b
+/// The step after announcing X and Phyrexian payments, if any: the modes of a modal spell
+/// whose modes were not chosen yet, else its targets. A spell with X and modes chose its modes
+/// before X ([`before_x`]).
 #[inline]
-pub(super) fn first<L: Layout>(t: &GameTable, entry: &StackEntry<L>) -> CastStep<L> {
-    if t.can(Capability::ModalSpells) && definition(t, entry).is_some() {
+pub(super) fn first<L: Layout>(s: &State<L>, t: &GameTable, entry: &StackEntry<L>) -> CastStep<L> {
+    if t.can(Capability::ModalSpells) && definition(t, entry).is_some() && !chosen(s, entry) {
         CastStep::Modes(ModePicks::default())
     } else {
         CastStep::TargetCount
     }
+}
+
+/// The first step of a spell with an X to announce: its modes, if it is modal, and X after
+/// them ([CR 601.2b]): "If the spell is modal, the player announces the mode choice (see rule
+/// 700.2). ... If the spell has a variable cost that will be paid as it's being cast (such as
+/// an {X} in its mana cost; see rule 107.3), the player announces the value of that
+/// variable." Kozilek's Command asks its two modes, then X, then its targets.
+///
+/// [CR 601.2b]: https://yawgatog.com/resources/magic-rules/#R6012b
+#[inline]
+pub(super) fn before_x<L: Layout>(t: &GameTable, entry: &StackEntry<L>) -> CastStep<L> {
+    if t.can(Capability::ModalSpells) && definition(t, entry).is_some() {
+        CastStep::Modes(ModePicks::default())
+    } else {
+        CastStep::X
+    }
+}
+
+/// Whether the spell of `entry` has its modes chosen already, as one with an X does once X is
+/// announced ([`before_x`]).
+#[cold]
+#[inline(never)]
+fn chosen<L: Layout>(s: &State<L>, entry: &StackEntry<L>) -> bool {
+    entry
+        .spell()
+        .is_some_and(|spell| !s.spell_modes(spell.slot).is_empty())
 }
 
 pub(crate) fn definition<L: Layout>(
@@ -119,6 +144,7 @@ pub(super) fn pick<L: Layout>(
     t: &GameTable,
     picks: ModePicks,
     mode: ModeIx,
+    x: bool,
 ) -> Result<CastStep<L>, Full> {
     let entry = top(s);
     let modal = definition(t, entry).expect("a modal spell");
@@ -128,7 +154,12 @@ pub(super) fn pick<L: Layout>(
     }
     let slot = entry.spell().expect("a spell").slot;
     s.remember(slot, Memo::Modes(picks))?;
-    Ok(CastStep::TargetCount)
+    // A spell with an X to announce announces it after its modes (see CR 601.2b).
+    Ok(if x {
+        CastStep::X
+    } else {
+        CastStep::TargetCount
+    })
 }
 
 /// CR 700.2c: "its controller will need to choose those targets only if they chose

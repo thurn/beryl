@@ -29,6 +29,7 @@ pub(super) fn mentions_tapped(filter: Filter) -> bool {
         | Filter::Token
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
+        | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
@@ -62,6 +63,7 @@ pub(super) fn mentions_counter(filter: Filter) -> bool {
         | Filter::Token
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
+        | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)

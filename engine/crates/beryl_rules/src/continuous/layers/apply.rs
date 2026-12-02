@@ -243,6 +243,9 @@ fn read<L: Layout>(
         Modification::SetBasePt(power, toughness) => {
             LayerChange::SetBasePt(number(power)?, number(toughness)?)
         }
+        Modification::ModifyPtBy(power, toughness) => {
+            LayerChange::ModifyPt(number(power)?, number(toughness)?)
+        }
         Modification::Control
         | Modification::AddTypes(_)
         | Modification::RemoveTypes(_)

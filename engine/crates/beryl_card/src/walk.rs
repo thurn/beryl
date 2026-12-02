@@ -429,6 +429,7 @@ impl Filter {
             | Filter::Token
             | Filter::Named(_)
             | Filter::ManaValueAtMost(_)
+            | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::Keywords(_)

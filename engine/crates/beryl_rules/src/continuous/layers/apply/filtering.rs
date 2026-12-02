@@ -40,6 +40,8 @@ pub(super) fn passes<L: Layout>(
         // A name is a copiable value, settled before the layers this function serves.
         Filter::Named(name) => s.definition(s.battlefield()[i]).name(t) == name,
         Filter::ManaValueAtMost(n) => s.mana_value(t, s.battlefield()[i]) <= u32::from(n),
+        // A mana cost is a copiable value too.
+        Filter::ManaCostIs(costs) => filter::mana_cost_is(s, t, s.battlefield()[i], costs),
         // The layers apply to permanents, which are on the battlefield.
         Filter::InZone(zone) => zone == Zone::Battlefield,
         Filter::Not(filter) => !passes(s, t, *filter, i, by),
@@ -95,6 +97,7 @@ pub(crate) fn filter_reads(filter: Filter) -> Characteristics {
         | Filter::Token
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
+        | Filter::ManaCostIs(_)
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower

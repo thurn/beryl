@@ -211,6 +211,11 @@ impl Ctx {
                 noun.suffix(format!("with mana value equal to {amount}"));
             }
             Filter::PowerAtMost(n) => noun.suffix(format!("with power {n} or less")),
+            // "With mana cost {0} or {1}", as Urza's Saga says.
+            Filter::ManaCostIs(costs) => {
+                let each: Vec<String> = costs.iter().map(|&c| super::words::mana_text(c)).collect();
+                noun.suffix(format!("with mana cost {}", list(&each, "or")));
+            }
             Filter::Not(inner) => self.add_not(noun, *inner, kind),
             Filter::All(
                 [
@@ -303,6 +308,7 @@ impl Ctx {
             Filter::Named(name) => noun.suffix(format!("not named {name}")),
             Filter::Any
             | Filter::ManaValueAtMost(_)
+            | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::Keywords(_)
@@ -359,7 +365,7 @@ impl Ctx {
         if spec == TargetSpec::any_target() {
             return "any target".to_owned();
         }
-        let several = spec.count > 1;
+        let several = spec.several();
         let (prefix, named) = if spec.kind == TargetKind::SpellOrPermanent
             && let Filter::AnyOf(branches) = spec.filter
             && branches.iter().any(|&branch| in_stack(branch))
@@ -400,6 +406,7 @@ impl Ctx {
             ""
         };
         let count = match (spec.optional, spec.count) {
+            (true, _) if spec.up_to_x => "up to X ".to_owned(),
             (true, n) => format!("up to {} ", super::words::number(n)),
             (false, 1) => String::new(),
             (false, n) => format!("{} ", super::words::number(n)),
@@ -673,6 +680,7 @@ fn in_stack(filter: Filter) -> bool {
         | Filter::Token
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
+        | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
@@ -681,5 +689,38 @@ fn in_stack(filter: Filter) -> bool {
         | Filter::Not(_)
         | Filter::AnyOf(_)
         | Filter::InZone(_) => false,
+    }
+}
+
+/// The zone `filter` names its objects in ([`Filter::InZone`]), itself or in a conjunction.
+pub(super) fn zone_of(filter: Filter) -> Option<Zone> {
+    match filter {
+        Filter::InZone(zone) => Some(zone),
+        Filter::All(filters) => filters.iter().find_map(|&f| zone_of(f)),
+        Filter::Any
+        | Filter::Types(_)
+        | Filter::Supertypes(_)
+        | Filter::SubtypeWord(_)
+        | Filter::ColorWords(_)
+        | Filter::Colorless
+        | Filter::Colored
+        | Filter::Whose(_)
+        | Filter::Owned(_)
+        | Filter::Attacking
+        | Filter::Unblocked
+        | Filter::AttackedThisTurn
+        | Filter::WithCounter(_)
+        | Filter::Tapped
+        | Filter::Token
+        | Filter::Named(_)
+        | Filter::ManaValueAtMost(_)
+        | Filter::ManaCostIs(_)
+        | Filter::PowerAtMost(_)
+        | Filter::ManaValueAtMostX
+        | Filter::Keywords(_)
+        | Filter::ManaValueAtMostPower
+        | Filter::ManaValueIs(_)
+        | Filter::Not(_)
+        | Filter::AnyOf(_) => None,
     }
 }

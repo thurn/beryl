@@ -25,7 +25,10 @@ pub static MARIT_LAGE: CardDef = Token::MaritLage
 /// [CR 603.8]: https://yawgatog.com/resources/magic-rules/#R6038
 pub static CARD: CardDef = Printed::DarkDepths
     .abilities(&[
-        Ability::replacing(&Replacement::enters_with_counters(CounterKind::Ice, 10)),
+        Ability::replacing(&Replacement::enters_with_counters(
+            CounterKind::Ice,
+            &Amount::Fixed(10),
+        )),
         Ability::activated(Cost::mana(ManaCost::generic(3))).effect(&remove_counters(
             this(),
             CounterKind::Ice,

@@ -326,14 +326,19 @@ fn found_by_the_layers(affected: Objects) -> bool {
 /// amounts are read for each permanent as that layer applies. There, and only there, "its
 /// mana value" ([`Amount::ManaValue`] of [`Objects::Those`]) is the mana value of each
 /// permanent the ability affects: Opalescence's "has base power and base toughness each
-/// equal to its mana value" ([`reads_each`]).
+/// equal to its mana value" ([`reads_each`]). "Gets +1/+1 for each [object]"
+/// ([`Modification::ModifyPtBy`]) applies in layer 7c on any set, its amounts read as
+/// [`Modification::SetBasePt`]'s are.
 pub fn read_amounts(spec: &LayerSpec) -> Result<(), Unapplied> {
     for modification in spec.modifications {
         let Some((power, toughness)) = modification.pt_amounts() else {
             continue;
         };
         let base = matches!(modification, Modification::SetBasePt(..));
-        if !base {
+        if matches!(
+            modification,
+            Modification::SetPower(_) | Modification::SetPt(..)
+        ) {
             defines(spec)?;
         }
         for amount in [Some(power), toughness].into_iter().flatten() {
@@ -445,6 +450,7 @@ pub fn read_by_the_layers(filter: Filter) -> bool {
         | Filter::Token
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
+        | Filter::ManaCostIs(_)
         | Filter::InZone(_) => true,
         // The layers have no resolution X input and do not watch changes to combat roles or
         // attack history. Reading power in earlier layers requires dependency ordering because

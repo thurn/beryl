@@ -9,6 +9,7 @@ use super::abilities::{a_types, land_types, other_types, possessive};
 use super::words::{colors, keywords, list, protection, pt_change, types, with_article};
 use crate::characteristics::Types;
 use crate::continuous::Modification;
+use crate::effect::Amount;
 use crate::effect::{Objects, Players};
 
 /// One part of the effect in words: a whole clause, or what the objects do, said after them.
@@ -18,6 +19,29 @@ enum Said {
 }
 
 impl Ctx {
+    /// The change of a [`Modification::ModifyPtBy`] after "gets": "+1/+1 for each artifact
+    /// you control", "+2/+2 for each Aura attached to it", "+X/+X", or "+X/+X, where X is
+    /// [amount]".
+    pub(super) fn pt_by(&mut self, power: Amount, toughness: Amount) -> String {
+        if power != toughness {
+            return format!(
+                "+X/+Y, where X is {} and Y is {}",
+                self.amount(power),
+                self.amount(toughness)
+            );
+        }
+        if let Amount::Count(objects) = power {
+            return format!("+1/+1 for each {}", self.one_of_counted(*objects));
+        }
+        if let Amount::Times(n, Amount::Count(objects)) = power {
+            return format!("+{n}/+{n} for each {}", self.one_of_counted(**objects));
+        }
+        if power == Amount::X {
+            return "+X/+X".to_owned();
+        }
+        format!("+X/+X, where X is {}", self.amount(power))
+    }
+
     /// What a resolving spell's continuous effect does, its parts in one sentence with its
     /// subject once ([CR 611.2a](https://yawgatog.com/resources/magic-rules/#R6112a)).
     pub(super) fn modify(&mut self, objects: Objects, modifications: &[Modification]) -> String {
@@ -90,6 +114,7 @@ impl Ctx {
                 | Modification::SetPower(_)
                 | Modification::SetPt(..)
                 | Modification::ModifyPt(..)
+                | Modification::ModifyPtBy(..)
                 | Modification::LoseAllAbilities
                 | Modification::LoseAbility(_)
                 | Modification::AddColorWords(_)
@@ -115,6 +140,7 @@ impl Ctx {
     }
 
     /// One part of the effect, said of `who`.
+    #[allow(clippy::too_many_lines)] // One exhaustive match, a phrase per modification.
     fn part(
         &mut self,
         objects: Objects,
@@ -194,8 +220,9 @@ impl Ctx {
                 format!("{} {}", verb("gains", "gain"), gained(modification))
             }
             Modification::Lend(lent) => format!("{} {}", verb("has", "have"), self.lent(lent)),
-            Modification::ModifyPt(power, toughness) => {
-                format!("{} {}", verb("gets", "get"), pt_change(power, toughness))
+            Modification::ModifyPt(p, t) => format!("{} {}", verb("gets", "get"), pt_change(p, t)),
+            Modification::ModifyPtBy(p, t) => {
+                format!("{} {}", verb("gets", "get"), self.pt_by(*p, *t))
             }
             Modification::LoseAllAbilities => format!("{} all abilities", verb("loses", "lose")),
             Modification::LoseAbility(ix) => {

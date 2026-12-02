@@ -1,7 +1,7 @@
 //! What the expressions of an effect say: which players ([`Players`]), which objects
 //! ([`Objects`]), how many ([`Amount`]).
 
-use super::filters::{Kind, zone_name};
+use super::filters::{Kind, zone_name, zone_of};
 use super::words::{counted, list, plural};
 use super::{Attached, Ctx};
 use crate::cost::CostAction;
@@ -106,7 +106,7 @@ impl Ctx {
     pub(super) fn target_is_plural(&self, n: SpecIx) -> bool {
         self.targets
             .get(n.index())
-            .is_some_and(|spec| spec.count > 1)
+            .is_some_and(|spec| spec.several())
     }
 
     /// Objects as the object of a verb: "target creature" the first time and "it" after,
@@ -404,7 +404,7 @@ impl Ctx {
     fn pronoun(&self, n: SpecIx) -> String {
         match self.targets.get(n.index()) {
             Some(spec) if spec.kind == TargetKind::Player => "that player".to_owned(),
-            Some(spec) if spec.count > 1 => "them".to_owned(),
+            Some(spec) if spec.several() => "them".to_owned(),
             _ => "it".to_owned(),
         }
     }
@@ -726,6 +726,7 @@ pub(super) fn mentions_owner(filter: Filter) -> bool {
         | Filter::Token
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
+        | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
@@ -748,38 +749,6 @@ fn paid(action: CostAction) -> &'static str {
         CostAction::Exile => "the exiled card",
         CostAction::Reveal => "the revealed card",
         CostAction::RemoveCounter(_) => "it",
-    }
-}
-
-/// The zone `filter` names its objects in ([`Filter::InZone`]), itself or in a conjunction.
-fn zone_of(filter: Filter) -> Option<Zone> {
-    match filter {
-        Filter::InZone(zone) => Some(zone),
-        Filter::All(filters) => filters.iter().find_map(|&f| zone_of(f)),
-        Filter::Any
-        | Filter::Types(_)
-        | Filter::Supertypes(_)
-        | Filter::SubtypeWord(_)
-        | Filter::ColorWords(_)
-        | Filter::Colorless
-        | Filter::Colored
-        | Filter::Whose(_)
-        | Filter::Owned(_)
-        | Filter::Attacking
-        | Filter::Unblocked
-        | Filter::AttackedThisTurn
-        | Filter::WithCounter(_)
-        | Filter::Tapped
-        | Filter::Token
-        | Filter::Named(_)
-        | Filter::ManaValueAtMost(_)
-        | Filter::PowerAtMost(_)
-        | Filter::ManaValueAtMostX
-        | Filter::Keywords(_)
-        | Filter::ManaValueAtMostPower
-        | Filter::ManaValueIs(_)
-        | Filter::Not(_)
-        | Filter::AnyOf(_) => None,
     }
 }
 

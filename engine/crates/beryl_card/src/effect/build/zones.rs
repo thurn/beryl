@@ -277,6 +277,7 @@ pub(crate) const fn is_typecycling_type(filter: Filter) -> bool {
         | Filter::Token
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
+        | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower

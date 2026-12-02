@@ -13,7 +13,10 @@ use crate::prelude::*;
 pub static CARD: CardDef = Printed::KalonianHydra
     .keywords(Keywords::TRAMPLE)
     .abilities(&[
-        Ability::replacing(&Replacement::enters_with_counters(CounterKind::PlusOne, 4)),
+        Ability::replacing(&Replacement::enters_with_counters(
+            CounterKind::PlusOne,
+            &Amount::Fixed(4),
+        )),
         whenever_attacks(&double_counters(
             permanents(creature_you_control()),
             CounterKind::PlusOne,

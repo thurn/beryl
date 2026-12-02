@@ -45,6 +45,7 @@ impl Scope<'_> {
                 | Modification::SetPower(_)
                 | Modification::SetPt(..)
                 | Modification::ModifyPt(..)
+                | Modification::ModifyPtBy(..)
                 | Modification::LoseAllAbilities
                 | Modification::SetColorWords(_)
                 | Modification::AddColorWords(_)
@@ -67,7 +68,9 @@ impl Scope<'_> {
                 Err(Malformed::Grant)
             }
             Modification::SetPower(amount) => self.amount(amount),
-            Modification::SetPt(power, toughness) | Modification::SetBasePt(power, toughness) => {
+            Modification::SetPt(power, toughness)
+            | Modification::SetBasePt(power, toughness)
+            | Modification::ModifyPtBy(power, toughness) => {
                 both(self.amount(power), self.amount(toughness))
             }
             // A resolving effect names an ability of its own permanent's face only of that

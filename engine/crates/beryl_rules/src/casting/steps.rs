@@ -136,9 +136,9 @@ pub(crate) fn begin_cast<L: Layout>(
         resolving: resolving.is_some(),
     };
     let step = if x_range_start(def_face, costs, free).is_some() {
-        CastStep::X
+        super::modal::before_x(t, top(s))
     } else {
-        phyrexian::after_x(t, top(s), free)
+        phyrexian::after_x(s, t, top(s), free)
     };
     let mut c = Casting {
         from,
@@ -616,16 +616,18 @@ pub(crate) fn decision<L: Layout>(
         CastStep::Phyrexian => phyrexian::decision(s, t, c)?,
         CastStep::Modes(picks) => super::modal::decision(s, t, c, picks)?,
         CastStep::TargetCount => {
-            let spec = target_spec(s, t, top(s), c.spec).expect("the pending target spec");
-            let most = u8::try_from(target_options(s, t, c).count())
-                .unwrap_or(u8::MAX)
-                .min(spec.count);
+            let entry = top(s);
+            let spec = target_spec(s, t, entry, c.spec).expect("the pending target spec");
+            // "Up to X" reads the X announced before the targets (see CR 601.2c).
+            let most = spec.most(entry.x);
+            let candidates = u8::try_from(target_options(s, t, c).count()).unwrap_or(u8::MAX);
+            let most = candidates.min(most);
             let mut list: L::Queue<Opt<L>, OPTIONS> = Default::default();
             for n in spec.minimum..=most {
                 list.push(Opt::Number(n))?;
             }
             let count = Prompt::new(Purpose::Target)
-                .most(u16::from(spec.count))
+                .most(u16::from(spec.most(entry.x)))
                 .part(Part::Count);
             options(DecisionKind::TargetCount, list, count)
         }
@@ -686,7 +688,7 @@ pub(crate) fn perform<L: Layout>(
                 unreachable!("an X answer");
             };
             s.announce_x(x);
-            c.step = phyrexian::after_x(t, top(s), c.free());
+            c.step = phyrexian::after_x(s, t, top(s), c.free());
             if matches!(c.step, CastStep::Phyrexian) {
                 phyrexian::settle(s, t, &mut c)?;
             }
@@ -696,13 +698,14 @@ pub(crate) fn perform<L: Layout>(
                 unreachable!("a number of Phyrexian symbols paid with life");
             };
             c.phyrexian_life = life;
-            c.step = super::modal::first(t, top(s));
+            c.step = super::modal::first(s, t, top(s));
         }
         CastStep::Modes(picks) => {
             let Some(Opt::Number(mode)) = option else {
                 unreachable!("a mode answer");
             };
-            c.step = super::modal::pick(s, t, picks, ModeIx::new(mode))?;
+            let x = super::costs::announces_x(t, top(s), c.free());
+            c.step = super::modal::pick(s, t, picks, ModeIx::new(mode), x)?;
         }
         CastStep::TargetCount => {
             let Some(Opt::Number(n)) = option else {

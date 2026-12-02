@@ -12,6 +12,6 @@ pub static CARD: CardDef = Printed::AdaptiveShimmerer
     .keywords(Keywords::FLASH)
     .abilities(&[Ability::replacing(&Replacement::enters_with_counters(
         CounterKind::PlusOne,
-        3,
+        &Amount::Fixed(3),
     ))])
     .card();

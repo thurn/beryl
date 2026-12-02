@@ -118,6 +118,17 @@ pub enum Modification {
     SetPt(&'static Amount, &'static Amount),
     /// Layer 7c: "gets +X/+Y".
     ModifyPt(i8, i8),
+    /// Layer 7c: "gets +1/+1 for each [object]", or "+N/+N" of any amount
+    /// ([CR 613.4c]): "Effects and counters that modify power and/or toughness (but don't set
+    /// power and/or toughness to a specific number or value) are applied." A static ability's
+    /// amounts are read for each permanent as the layer applies, as [`Modification::SetPt`]'s
+    /// are, so the Construct token's "+1/+1 for each artifact you control" grows and shrinks
+    /// as artifacts arrive and leave. A resolving spell or ability settles them as its effect
+    /// begins ([CR 608.2h]), as Karn, Scion of Urza's -2 ability does for its Construct.
+    ///
+    /// [CR 613.4c]: https://yawgatog.com/resources/magic-rules/#R6134c
+    /// [CR 608.2h]: https://yawgatog.com/resources/magic-rules/#R6082h
+    ModifyPtBy(&'static Amount, &'static Amount),
     /// Layer 6: "loses all abilities" ([CR 613.1f]): "Layer 6: Ability-adding effects,
     /// keyword counters, ability-removing effects, and effects that say an object can't have
     /// an ability are applied." It removes its printed abilities and those that effects
@@ -243,6 +254,7 @@ impl Modification {
             | Modification::SetPower(_)
             | Modification::SetPt(..)
             | Modification::ModifyPt(..)
+            | Modification::ModifyPtBy(..)
             | Modification::LoseAllAbilities
             | Modification::LoseAbility(_)
             | Modification::SetColorWords(_)
@@ -260,7 +272,8 @@ impl Modification {
     /// Whether this grants a keyword or increases power or toughness without reducing either.
     pub(crate) fn helps_target(&self) -> bool {
         match *self {
-            Modification::AddKeywords(_) => true,
+            // An amount is never less than zero (CR 107.1b).
+            Modification::AddKeywords(_) | Modification::ModifyPtBy(..) => true,
             Modification::ModifyPt(power, toughness) => {
                 power >= 0 && toughness >= 0 && (power, toughness) != (0, 0)
             }
@@ -292,9 +305,9 @@ impl Modification {
     pub const fn pt_amounts(self) -> Option<(&'static Amount, Option<&'static Amount>)> {
         match self {
             Modification::SetPower(power) => Some((power, None)),
-            Modification::SetPt(power, toughness) | Modification::SetBasePt(power, toughness) => {
-                Some((power, Some(toughness)))
-            }
+            Modification::SetPt(power, toughness)
+            | Modification::SetBasePt(power, toughness)
+            | Modification::ModifyPtBy(power, toughness) => Some((power, Some(toughness))),
             Modification::Control
             | Modification::AddTypes(_)
             | Modification::RemoveTypes(_)

@@ -160,6 +160,8 @@ impl Evaluate for Filter {
             // A face-down permanent's name is the empty string, which no card names.
             Filter::Named(name) => s.definition(slot).name(t) == name,
             Filter::ManaValueAtMost(n) => s.mana_value(t, slot) <= u32::from(n),
+            // Its copiable mana cost, which a face with no mana cost lacks (see CR 202.1b).
+            Filter::ManaCostIs(costs) => mana_cost_is(s, t, slot, costs),
             // The reader passes the power of the filter's source where it would pass X.
             Filter::ManaValueAtMostX | Filter::ManaValueAtMostPower => s.mana_value(t, slot) <= x,
             // The reader passes the amount, read for the filter's source, where it would pass X.
@@ -229,6 +231,7 @@ fn combined<L: Layout>(
         | Filter::Token
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
+        | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
@@ -278,6 +281,7 @@ pub(crate) fn passes_so_far<L: Layout>(
         | Filter::Token
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
+        | Filter::ManaCostIs(_)
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
@@ -285,6 +289,19 @@ pub(crate) fn passes_so_far<L: Layout>(
         | Filter::PowerAtMost(_)
         | Filter::InZone(_) => filter.matches(s, t, slot, you, words),
     }
+}
+
+/// Whether the object in `slot` has a mana cost and it is one of `costs`
+/// ([`Filter::ManaCostIs`]): its copiable one, so a copy has the cost of what it copies and a
+/// face-down permanent, which has no mana cost (see CR 708.2a), has none of them.
+pub fn mana_cost_is<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    costs: &[beryl_card::ManaCost],
+) -> bool {
+    let face = s.definition(slot).face(t);
+    face.has_mana_cost && costs.contains(&face.cost)
 }
 
 /// Tests a card that a wish could bring in. No zone effects or status apply here
@@ -362,6 +379,11 @@ fn matches_printed(
         }
         Filter::Whose(players) | Filter::Owned(players) => is_for(players, owner, owner),
         Filter::ManaValueAtMost(n) => mana_value() <= u32::from(n),
+        // A split card's mana cost is its two halves' together (see CR 709.4b), which is never
+        // one cost of a list such as {0} and {1}, so only a card of one face is compared.
+        Filter::ManaCostIs(costs) => {
+            back.is_none() && front.has_mana_cost && costs.contains(&front.cost)
+        }
         Filter::ManaValueAtMostX | Filter::ManaValueAtMostPower => mana_value() <= x,
         Filter::ManaValueIs(_) => mana_value() == x,
         Filter::PowerAtMost(n) => front.power.unwrap_or(0) <= n,

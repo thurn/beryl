@@ -33,11 +33,16 @@ use super::steps::top;
 /// the modes or the targets. Arena asks for the Phyrexian payment before the targets ("Select
 /// Cost", then "Target a creature.", `g_Oit-lEcs4 10:46`).
 #[inline]
-pub(super) fn after_x<L: Layout>(t: &GameTable, entry: &StackEntry<L>, free: bool) -> CastStep<L> {
+pub(super) fn after_x<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    entry: &StackEntry<L>,
+    free: bool,
+) -> CastStep<L> {
     if t.can(Capability::Phyrexian) && symbols(t, entry, free) > 0 {
         CastStep::Phyrexian
     } else {
-        super::modal::first(t, entry)
+        super::modal::first(s, t, entry)
     }
 }
 
@@ -89,7 +94,7 @@ pub(super) fn settle<L: Layout>(
     if let Some(&Opt::Number(life)) = options.as_slice().first() {
         c.phyrexian_life = life;
     }
-    c.step = super::modal::first(t, top(s));
+    c.step = super::modal::first(s, t, top(s));
     Ok(())
 }
 

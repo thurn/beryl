@@ -81,6 +81,7 @@ impl<L: Layout> State<L> {
                     | Modification::AddKeywords(_)
                     | Modification::Grant(_)
                     | Modification::ModifyPt(..)
+                    | Modification::ModifyPtBy(..)
                     | Modification::LoseAllAbilities
                     | Modification::LoseAbility(_)
                     | Modification::SetColorWords(_)
@@ -240,6 +241,7 @@ fn depends_on_you(filter: Filter) -> bool {
         | Filter::Token
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
+        | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)

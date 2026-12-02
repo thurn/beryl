@@ -202,6 +202,7 @@ impl<L: Layout> SoFar<'_, '_, L> {
             | Filter::Token
             | Filter::Named(_)
             | Filter::ManaValueAtMost(_)
+            | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::ManaValueAtMostPower

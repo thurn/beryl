@@ -104,6 +104,16 @@ pub enum Filter {
     ///
     /// [CR 202.3e]: https://yawgatog.com/resources/magic-rules/#R2023e
     ManaValueIs(&'static crate::Amount),
+    /// Its printed mana cost is exactly one of these, as Urza's Saga's "artifact card with
+    /// mana cost {0} or {1}" says ([CR 202.1a]): "The mana cost of an object represents what
+    /// a player must spend from their mana pool to cast that card." This is no test of mana
+    /// value: a card whose cost is {U} or {X} is not one of {0} and {1}, and a card with no
+    /// mana cost has none to compare ([CR 202.1b]): "Some objects have no mana cost." The
+    /// cost is the object's copiable one, so a copy has the cost of what it copies.
+    ///
+    /// [CR 202.1a]: https://yawgatog.com/resources/magic-rules/#R2021a
+    /// [CR 202.1b]: https://yawgatog.com/resources/magic-rules/#R2021b
+    ManaCostIs(&'static [crate::mana::ManaCost]),
     Not(&'static Filter),
     All(&'static [Filter]),
     AnyOf(&'static [Filter]),
@@ -158,6 +168,7 @@ impl Filter {
             | Filter::Token
             | Filter::Named(_)
             | Filter::ManaValueAtMost(_)
+            | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::ManaValueIs(_)
@@ -199,6 +210,7 @@ impl Filter {
             | Filter::Token
             | Filter::Named(_)
             | Filter::ManaValueAtMost(_)
+            | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::ManaValueAtMostPower
@@ -228,6 +240,7 @@ impl Filter {
             | Filter::Token
             | Filter::Named(_)
             | Filter::ManaValueAtMost(_)
+            | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::Keywords(_)
@@ -272,6 +285,7 @@ impl Filter {
             | Filter::Token
             | Filter::Named(_)
             | Filter::ManaValueAtMost(_)
+            | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
             | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower

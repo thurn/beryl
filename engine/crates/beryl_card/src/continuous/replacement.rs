@@ -1,6 +1,7 @@
 //! Replacement effects a static ability makes: what event they replace and what happens
 //! instead.
 
+use crate::Amount;
 use crate::counter::CounterKind;
 use crate::effect::Players;
 use crate::filter::Filter;
@@ -70,13 +71,19 @@ impl Replacement {
         Replacement::this_enters(Rewrite::EntersTappedUnlessPayLife(n))
     }
 
-    /// "This enters with N [kind] counters on it" (Dark Depths), a replacement effect
+    /// "This enters with N [kind] counters on it" (Dark Depths), or "with X [kind] counters"
+    /// (Chalice of the Void, Walking Ballista), a replacement effect
     /// ([CR 614.1c]): "Effects that read '[This permanent] enters with . . . ,' 'As [this
     /// permanent] enters . . . ,' or '[This permanent] enters as . . . ' are replacement
     /// effects." A permanent that becomes a copy of it without entering does not get them.
+    /// X is the X of the spell that became the permanent, and zero for a permanent that was
+    /// not cast ([CR 107.3m]): "the value of X for that ability is the same as the value of X
+    /// for that spell". The amount is [`Amount::Fixed`] or [`Amount::X`]: the card table
+    /// refuses any other.
     ///
     /// [CR 614.1c]: https://yawgatog.com/resources/magic-rules/#R6141c
-    pub const fn enters_with_counters(kind: CounterKind, n: u8) -> Replacement {
+    /// [CR 107.3m]: https://yawgatog.com/resources/magic-rules/#R1073m
+    pub const fn enters_with_counters(kind: CounterKind, n: &'static Amount) -> Replacement {
         Replacement::this_enters(Rewrite::EntersWithCounters(kind, n))
     }
 
@@ -342,8 +349,9 @@ pub enum Rewrite {
     /// Its controller may pay N life as it enters; if they don't, it enters tapped. Whoever
     /// puts it onto the battlefield asks its controller first.
     EntersTappedUnlessPayLife(u8),
-    /// It enters with N counters of a kind on it ([`Replacement::enters_with_counters`]).
-    EntersWithCounters(CounterKind, u8),
+    /// It enters with an amount of counters of a kind on it
+    /// ([`Replacement::enters_with_counters`]).
+    EntersWithCounters(CounterKind, &'static Amount),
     /// While this permanent is tapped, its controller may skip the turn to untap it.
     MaySkipTurnToUntap,
     /// The ability's [`body`](crate::Ability::body) happens instead.

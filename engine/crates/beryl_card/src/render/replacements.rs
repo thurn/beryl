@@ -44,12 +44,11 @@ impl Ctx {
                     self.controlled(n, *filter)
                 )]
             }
-            (_, Rewrite::EntersWithCounters(kind, n)) => vec![format!(
-                "{this} enters with {} {} counter{} on it",
-                number(n),
-                kind.name(),
-                if n == 1 { "" } else { "s" }
-            )],
+            (_, Rewrite::EntersWithCounters(kind, n)) => {
+                let singular = format!("{} counter", kind.name());
+                let counters = self.count_of(*n, &singular, &format!("{singular}s"));
+                vec![format!("{this} enters with {counters} on it")]
+            }
             (_, Rewrite::EntersTappedUnlessPayLife(n)) => vec![
                 format!("as {this} enters, you may pay {n} life"),
                 "if you don't, it enters tapped".to_owned(),

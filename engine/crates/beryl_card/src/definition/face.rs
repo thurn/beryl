@@ -20,6 +20,15 @@ pub struct Face {
     /// stack, it has only the characteristics of its front face."
     pub name: &'static str,
     pub cost: ManaCost,
+    /// Whether it has a mana cost at all, which [`Face::cost`] sets. A face with none has
+    /// [`ManaCost::NONE`] as its cost, as one whose cost is {0} does, and differs from it only
+    /// here ([CR 202.1b]): "Some objects have no mana cost. This normally includes all land
+    /// cards, any other cards that have no mana symbols where their mana cost would appear,
+    /// tokens (unless the effect that creates them specifies otherwise), and nontraditional
+    /// Magic cards."
+    ///
+    /// [CR 202.1b]: https://yawgatog.com/resources/magic-rules/#R2021b
+    pub has_mana_cost: bool,
     pub supertypes: Supertypes,
     pub types: Types,
     /// Its type line's subtypes, words of its text ([`crate::words`]).
@@ -158,6 +167,7 @@ impl Face {
                 return Self {
                     name: self.name,
                     cost,
+                    has_mana_cost: true,
                     supertypes: self.supertypes,
                     types: self.types,
                     subtypes: self.subtypes,
@@ -330,7 +340,11 @@ impl Face {
 
     #[must_use]
     pub const fn cost(self, cost: ManaCost) -> Face {
-        Face { cost, ..self }
+        Face {
+            cost,
+            has_mana_cost: true,
+            ..self
+        }
     }
 
     #[must_use]
@@ -444,6 +458,7 @@ impl Face {
     pub const EMPTY: Face = Face {
         name: "",
         cost: ManaCost::NONE,
+        has_mana_cost: false,
         supertypes: Supertypes::NONE,
         types: Types::NONE,
         subtypes: SubtypeWords::NONE,

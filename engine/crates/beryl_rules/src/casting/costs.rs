@@ -137,6 +137,21 @@ pub(super) fn miracle_sets(face: &Face) -> impl Iterator<Item = Castings> + '_ {
     })
 }
 
+/// Whether the spell of `entry`, cast with no payment of its mana cost if `free`, announces
+/// an X ([`x_range_start`]). An ability's X is asked before anything else.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads the cost of the face the spell is cast with"
+)]
+pub(super) fn announces_x<L: Layout>(t: &GameTable, entry: &StackEntry<L>, free: bool) -> bool {
+    match entry.item {
+        StackItem::Spell {
+            card, face, costs, ..
+        } => x_range_start(t.def(card).face(face), costs, free).is_some(),
+        StackItem::Activated { .. } | StackItem::Triggered { .. } => false,
+    }
+}
+
 /// Whether X is announced for this cast, and the least value it may take.
 ///
 /// [CR 107.3b](https://yawgatog.com/resources/magic-rules/#R1073b): an effect that lets a

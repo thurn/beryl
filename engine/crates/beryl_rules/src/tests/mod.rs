@@ -95,6 +95,7 @@ mod turn_plan;
 mod upkeep_costs;
 mod warp;
 mod widths;
+mod xvalues;
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 

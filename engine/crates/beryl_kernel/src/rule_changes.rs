@@ -432,7 +432,8 @@ fn of_a_spells_characteristics(filter: Filter) -> bool {
         | Filter::Colorless
         | Filter::Colored
         | Filter::Named(_)
-        | Filter::ManaValueAtMost(_) => true,
+        | Filter::ManaValueAtMost(_)
+        | Filter::ManaCostIs(_) => true,
         Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Attacking
@@ -695,6 +696,7 @@ fn reads_block_rule_source(filter: Filter) -> bool {
         | Filter::Token
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
+        | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower

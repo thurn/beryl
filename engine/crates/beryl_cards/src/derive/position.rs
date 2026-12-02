@@ -244,11 +244,13 @@ fn permanent(def: &'static CardDef, f: FaceIx) -> Permanent {
         permanent = permanent.counters(CounterKind::Loyalty, most as u8);
     }
     // The counters it enters with, as a permanent that entered has them ("enters with ten
-    // ice counters on it").
+    // ice counters on it"). One cast for X is placed as if X were 1, so that a 0/0 that
+    // enters with X +1/+1 counters starts on the battlefield alive.
     let enters_with = (face.abilities.iter())
         .filter_map(Ability::replacement)
         .find_map(|r| match r.rewrite {
-            Rewrite::EntersWithCounters(kind, n) => Some((kind, n)),
+            Rewrite::EntersWithCounters(kind, &Amount::Fixed(n)) => Some((kind, n)),
+            Rewrite::EntersWithCounters(kind, _) => Some((kind, 1)),
             _ => None,
         });
     if let Some((kind, n)) = enters_with {

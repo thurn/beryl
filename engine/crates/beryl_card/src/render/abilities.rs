@@ -479,6 +479,9 @@ impl Ctx {
             Modification::ModifyPt(power, toughness) => {
                 format!("{} {}", verb("gets", "get"), pt_change(power, toughness))
             }
+            Modification::ModifyPtBy(power, toughness) => {
+                format!("{} {}", verb("gets", "get"), self.pt_by(*power, *toughness))
+            }
             Modification::LoseAllAbilities => format!("{} all abilities", verb("loses", "lose")),
             Modification::LoseAbility(ix) => {
                 format!("{} {}", verb("loses", "lose"), self.own_ability(ix))
@@ -611,6 +614,7 @@ fn typecycling_type(filter: Filter, words: &Words) -> String {
         | Filter::Token
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
+        | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower

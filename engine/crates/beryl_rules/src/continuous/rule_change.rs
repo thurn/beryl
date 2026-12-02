@@ -255,6 +255,7 @@ pub(crate) fn accepts(filter: Filter, face: &Face) -> bool {
         | Filter::Token
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
+        | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
@@ -287,6 +288,7 @@ fn accepts_composed(filter: Filter, face: &Face) -> bool {
         Filter::AnyOf(filters) => filters.iter().any(|&filter| accepts_composed(filter, face)),
         // A card yet to be cast is not on the stack, so its X is 0 (see CR 202.3e).
         Filter::ManaValueAtMost(n) => face.cost.total(0) <= u32::from(n),
+        Filter::ManaCostIs(costs) => face.has_mana_cost && costs.contains(&face.cost),
         Filter::Named(name) => face.name == name,
         Filter::Whose(_)
         | Filter::Owned(_)

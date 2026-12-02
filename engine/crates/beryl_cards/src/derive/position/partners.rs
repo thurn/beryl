@@ -226,6 +226,7 @@ pub(in crate::derive) fn printed(
         Filter::Token => permanent.token,
         Filter::Named(name) => face.name == name,
         Filter::ManaValueAtMost(value) => face.cost.mana_value() <= value,
+        Filter::ManaCostIs(costs) => face.has_mana_cost && costs.contains(&face.cost),
         Filter::PowerAtMost(power) => face.power.is_some_and(|p| p <= power),
         Filter::InZone(expected) => zone == expected,
         Filter::Keywords(keywords) => face.keywords.contains(keywords),
