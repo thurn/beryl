@@ -4490,12 +4490,12 @@ The code lives 30 minutes from the launch, and the launch keeps the ticket's
 reservation live as long, because a lapsed reservation revokes the code. A
 session first waits for the environment's setup and the repository's
 session-start hook, and may build `ignite`, before its `ignite start` trades the
-code, and 15 minutes proved too short for that.
-It sends a new `ignite tell` on the ticket to the session, after the fixed
-paragraph `Message from Ignite:`. A session that posts nothing for 30 minutes
-gets one wake message, and its ticket is taken back after 30 more silent
-minutes. The sessions it follows are kept in `cloud-launches.json` in the Ignite
-home, so a restarted daemon goes on following them.
+code, and 15 minutes proved too short for that. It sends a new `ignite tell` on
+the ticket to the session, after the fixed paragraph `Message from Ignite:`. A
+session that posts nothing for 30 minutes gets one wake message, and its ticket
+is taken back after 30 more silent minutes. The sessions it follows are kept in
+`cloud-launches.json` in the Ignite home, so a restarted daemon goes on
+following them.
 
 Inside the container, the repository's `Stop` hook finds the session in the
 cloud session file and calls `ignite turn-ended`, which the daemon inside the

@@ -327,7 +327,10 @@ fn the_launcher_turns_a_cloud_reservation_into_a_code_and_can_give_it_back() {
     // neither the code nor the ticket is lost while the session is still starting, and the open
     // session is still dated from its launch.
     hub::cloud_tokens::revoke_unheld(&conn, at(1200.0)).unwrap();
-    assert_eq!(hub::cloud_tokens::open_sessions(&conn, at(1200.0)).unwrap(), 1);
+    assert_eq!(
+        hub::cloud_tokens::open_sessions(&conn, at(1200.0)).unwrap(),
+        1
+    );
     let status = super::cloud_status(&conn, at(1200.0)).unwrap().unwrap();
     assert_eq!(status.sessions.len(), 1, "{:?}", status.sessions);
     assert_eq!(status.sessions[0].since, at(1.0), "{:?}", status.sessions);
