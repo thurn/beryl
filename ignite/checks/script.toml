@@ -8,6 +8,7 @@
 # `crate:beryl_cli_main` would pull in every card, so the crates `beryl_cli` builds on are named
 # instead, with the card crates' manifests and build scripts but none of their cards. Regenerate
 # the list with `cargo metadata` when `beryl_cli` gains a dependency.
+# Linux: `platforms = "any"` includes Linux, where the family passed in the spike.
 [family.script]
 kind = "regression"
 adapter = "jsonl"
@@ -59,6 +60,7 @@ inputs = [
 
 # Launch the native desktop executable headlessly and wait for its start screen.
 # The new family name gives it its own result history.
+# Not on Linux: it needs a host that Linux cannot provide.
 [family.native-app]
 kind = "regression"
 adapter = "jsonl"
@@ -103,9 +105,14 @@ inputs = [
   "tools/src/beryl_tools/mobile_sdk.py",
   "tools/src/beryl_tools/paths.py",
   "tools/src/beryl_tools/system.py",
+  "tools/src/beryl_tools/bug_bundles.py",
+  "tools/src/beryl_tools/bug_receiver.py",
+  "tools/src/beryl_tools/client/key_delays.py",
+  "tools/src/beryl_tools/client/pointer_gaps.py",
 ]
 
 # Build the unsigned arm64 Simulator app with Xcode and check for its executable.
+# Not on Linux: it needs a host that Linux cannot provide (iOS needs macOS).
 [family.native-ios]
 kind = "regression"
 adapter = "jsonl"
@@ -152,9 +159,14 @@ inputs = [
   "tools/src/beryl_tools/mobile_sdk.py",
   "tools/src/beryl_tools/paths.py",
   "tools/src/beryl_tools/system.py",
+  "tools/src/beryl_tools/bug_bundles.py",
+  "tools/src/beryl_tools/bug_receiver.py",
+  "tools/src/beryl_tools/client/key_delays.py",
+  "tools/src/beryl_tools/client/pointer_gaps.py",
 ]
 
 # Build the native arm64 debug APK with Gradle and the pinned Android NDK.
+# Not on Linux: it needs a host that Linux cannot provide.
 [family.native-android]
 kind = "regression"
 adapter = "jsonl"
@@ -200,4 +212,8 @@ inputs = [
   "tools/src/beryl_tools/mobile_sdk.py",
   "tools/src/beryl_tools/paths.py",
   "tools/src/beryl_tools/system.py",
+  "tools/src/beryl_tools/bug_bundles.py",
+  "tools/src/beryl_tools/bug_receiver.py",
+  "tools/src/beryl_tools/client/key_delays.py",
+  "tools/src/beryl_tools/client/pointer_gaps.py",
 ]

@@ -136,7 +136,7 @@ pub struct TreeVolumes {
 impl TreeVolumes {
     pub fn allows_auto(&self, root: Option<&str>, os: Os) -> bool {
         let normalize = |path: &str| match os {
-            Os::Macos => path.trim_end_matches('/').to_owned(),
+            Os::Macos | Os::Linux => path.trim_end_matches('/').to_owned(),
             Os::Windows => path.replace('\\', "/").trim_end_matches('/').to_lowercase(),
         };
         let root = normalize(root.unwrap_or(&self.default_root));
@@ -166,7 +166,7 @@ pub fn absolute_trees_root(path: &str, os: Option<Os>) -> bool {
     let windows = drive_root(path) || path.strip_prefix(r"\\?\").is_some_and(drive_root);
     !path.chars().any(char::is_control)
         && match os {
-            Some(Os::Macos) => mac,
+            Some(Os::Macos | Os::Linux) => mac,
             Some(Os::Windows) => windows,
             None => mac || windows,
         }

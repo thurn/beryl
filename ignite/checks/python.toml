@@ -8,6 +8,7 @@ inputs = ["tools/pyproject.toml", "tools/uv.lock"]
 outputs = ["tools/.venv"]
 
 # Formatting: one check per project, since black cannot check a part of one.
+# Linux: `platforms = "any"` includes Linux, where the family passed in the spike.
 [family.black]
 kind = "regression"
 adapter = "jsonl"
@@ -27,6 +28,7 @@ inputs = [
 ]
 
 # Types: one check per project. Windows runs the locked Linux tool through WSL.
+# Not on Linux: it needs a host that Linux cannot provide.
 [family.pyre]
 kind = "regression"
 adapter = "jsonl"
@@ -51,6 +53,7 @@ inputs = [
 # (directly or not), its conftest files and the files data/pytest-reads.json says those
 # modules read at run time; these are what every test reads. The adapter's reads plugin
 # fails a test that reads a tracked file the record does not list.
+# Linux: `platforms = "any"` includes Linux, where the family passed in the spike.
 [family.pytest]
 kind = "regression"
 adapter = "jsonl"

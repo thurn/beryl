@@ -49,6 +49,8 @@ digest_inputs = [
   "tools/src/beryl_tools/BerylScenarioTest.java",
   "data/oracle-divergences.json",
   "data/oracle-exporter-gaps.json",
+  "tools/src/beryl_tools/deck_printings.py",
+  "tools/src/beryl_tools/outlets.py",
 ]
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.oracle run oracle {checks}"
 inputs = [
@@ -119,4 +121,6 @@ inputs = [
   "tools/src/beryl_tools/xmage_java.py",
   "tools/src/beryl_tools/xmage_payment.py",
   "tools/src/beryl_tools/xmage_trace.py",
+  "tools/src/beryl_tools/deck_printings.py",
+  "tools/src/beryl_tools/outlets.py",
 ]

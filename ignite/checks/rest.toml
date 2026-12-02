@@ -26,6 +26,7 @@
 # `counts:rollouts`, and each family's present cost against its ratio there, as
 # `counts:family/<name>` on both platforms. Each verifier uses its own calibrated limits
 # and trend. Missing or incompatible calibration makes the check incomplete.
+# Not on Linux: its instruction counts are calibrated per verifier (`counts:family/<name>`).
 [family.counts]
 kind = "regression"
 adapter = "jsonl"

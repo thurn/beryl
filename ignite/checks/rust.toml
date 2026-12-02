@@ -49,6 +49,7 @@
 # builds) to run one test in beryl_cards. `ignite test` now lists this family for the packages
 # of the tests it names, and every run selects only its tests' packages (docs/ignite.md,
 # "Declaring a family").
+# Linux: `platforms = "any"` includes Linux, where the family passed in the spike.
 [family.rust]
 kind = "regression"
 adapter = "nextest"

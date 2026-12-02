@@ -21,9 +21,11 @@ inputs = [
 # player, the board and discarded pushes out of generic code, the citations of the rules, and
 # check-inputs, which requires the Rust tests to open repository files through the helper that
 # records the read.
-# The citations, rule-ownership and divergences checks need the pinned Comprehensive Rules in
-# the machine's cache; without it they report incomplete. The rulings check downloads the
-# Scryfall rulings when its cache file is missing, and reports incomplete only if that fails.
+# The citations, rule-ownership and divergences checks need the pinned Comprehensive Rules.
+# They read the machine's cache and download the text into it when it is missing, so a fresh
+# machine or Linux container can run them; they report incomplete only if that download fails.
+# The rulings check likewise downloads the Scryfall rulings when its cache file is missing.
+# Linux: `platforms = "any"` includes Linux, where the family passed in the spike.
 [family.source]
 kind = "regression"
 adapter = "jsonl"

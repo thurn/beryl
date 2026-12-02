@@ -26,6 +26,7 @@ pub use land::{Land, LandMode, Revert};
 pub enum Os {
     Macos,
     Windows,
+    Linux,
 }
 
 impl Os {
@@ -33,6 +34,7 @@ impl Os {
         match self {
             Os::Macos => "macos",
             Os::Windows => "windows",
+            Os::Linux => "linux",
         }
     }
 
@@ -42,6 +44,8 @@ impl Os {
             Some(Os::Macos)
         } else if cfg!(windows) {
             Some(Os::Windows)
+        } else if cfg!(target_os = "linux") {
+            Some(Os::Linux)
         } else {
             None
         }
@@ -599,7 +603,14 @@ impl Config {
                 crate::manifest::Platforms::Each(list) => list.iter().copied().map(Some).collect(),
             };
             for os in platforms {
-                if !self.runs_family(os, name) {
+                // A platform the family defers, on which no machine is declared at all, is
+                // verified after promotion once a machine of that platform exists, so master
+                // does not wait for it (the Linux families before the first Linux machine).
+                let deferred_without_machine = os.is_some_and(|os| {
+                    declared.family.defer_platforms.contains(&os)
+                        && !self.machine.values().any(|machine| machine.os == Some(os))
+                });
+                if !deferred_without_machine && !self.runs_family(os, name) {
                     missing.push((name.clone(), os));
                 }
             }

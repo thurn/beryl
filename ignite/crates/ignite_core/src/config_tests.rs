@@ -384,6 +384,30 @@ fn a_family_no_machine_of_its_platform_runs_is_unrunnable() {
 }
 
 #[test]
+fn a_deferred_platform_with_no_machine_does_not_make_a_family_unrunnable() {
+    // No Linux machine is declared, and the family defers Linux, so tip verification does not
+    // wait for it. Without the deferral the family is unrunnable on Linux.
+    let family = |defer: &str| {
+        format!(
+            "[family.native]\nkind = \"regression\"\nadapter = \"nextest\"\n\
+             platforms = [\"macos\", \"linux\"]\n{defer}list = \"cargo nextest list\"\n\
+             run = \"cargo nextest run\"\ninputs = [\"crate-closure\"]\n"
+        )
+    };
+    let manifest = |text: String| {
+        crate::manifest::Manifest::from_files(&[(PathBuf::from("checks/rest.toml"), text)]).unwrap()
+    };
+    let listed = DOCUMENT_EXAMPLES.replace("\"python\"]", "\"python\", \"native\"]");
+    let config = Config::parse("ignite.toml", &listed).unwrap();
+    assert_eq!(
+        config.unrunnable_families(&manifest(family(""))),
+        vec![("native".to_owned(), Some(Os::Linux))]
+    );
+    let deferred = manifest(family("defer_platforms = [\"linux\"]\n"));
+    assert!(config.unrunnable_families(&deferred).is_empty());
+}
+
+#[test]
 fn a_machine_without_a_declared_os_runs_only_families_that_pass_anywhere() {
     let text = DOCUMENT_EXAMPLES.replace("os = \"macos\"\n", "");
     let config = Config::parse("ignite.toml", &text).unwrap();
