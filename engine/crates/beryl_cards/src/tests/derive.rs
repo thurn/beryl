@@ -168,6 +168,17 @@ const UNREACHED: &[(&str, &str)] = &[
          the card's hand-written scenarios exercise both",
     ),
     (
+        "Nethergoyf: ability 1 (Static)",
+        "it is the escape ability, which only marks that the card may be cast from a graveyard, \
+         and the generated scenarios cast it from the hand; the card's hand-written scenarios \
+         escape it",
+    ),
+    (
+        "Nethergoyf: casting option 0 (Escape { cost: ManaCost { generic: 2, symbols: [0, 0, 1, 0, 0, 0], x: 0 }, parts: [Chosen(Exile, Chosen { zone: Graveyard, filter: Any, other: true, measure: CardTypes(4) })] })",
+        "no generated position puts Nethergoyf in a graveyard with four other card types; the \
+         card's hand-written scenarios escape it with four and with five",
+    ),
+    (
         "Palace Jailer: ability 2 (Triggered)",
         "it is the delayed ability that returns the exiled creature when an opponent becomes the \
          monarch, and generated scenarios never have an opponent take the monarch after the \
