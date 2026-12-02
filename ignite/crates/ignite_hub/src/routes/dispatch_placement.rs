@@ -44,6 +44,8 @@ struct Peer {
     speed: Speed,
     offers: Vec<ProviderOffer>,
     loads: Vec<ProviderLoad>,
+    /// The capabilities the peer offers; `None` offers every one.
+    capabilities: Option<Vec<String>>,
 }
 
 fn compares(ticket: &ReadyTicket) -> bool {
@@ -79,6 +81,7 @@ impl<'a> Placement<'a> {
             return Ok(placement);
         }
         let speeds = machine_speeds::speeds(conn, settings)?;
+        let routing = super::families::routing::Routing::load(conn)?;
         for machine in fleet::machines(conn)? {
             if machine.id == asker.machine.as_str() {
                 // An asker's request may leave out its registered name.
@@ -104,13 +107,15 @@ impl<'a> Placement<'a> {
             let (os, families) =
                 fleet::parse_dispatch_capabilities(&machine.os, &machine.families)?;
             let speed = machine_speeds::of(&speeds, &machine.name);
-            placement.peers.push(Peer::new(
+            let mut peer = Peer::new(
                 (machine.id, machine.name),
                 (os, families, speed),
                 report,
                 settings,
                 holds,
-            ));
+            );
+            peer.capabilities = routing.offers(&peer.name);
+            placement.peers.push(peer);
         }
         Ok(placement)
     }
@@ -145,6 +150,7 @@ impl<'a> Placement<'a> {
             speed: self.speed,
             provider,
             busy: false,
+            offers: self.asker.offers.as_deref(),
         };
         let ticket = PlacementTicket {
             ready,
@@ -232,6 +238,7 @@ impl Peer {
             speed,
             offers,
             loads,
+            capabilities: None,
         }
     }
 
@@ -285,6 +292,7 @@ impl Peer {
             speed: self.speed,
             provider: Some(provider),
             busy,
+            offers: self.capabilities.as_deref(),
         })
     }
 }

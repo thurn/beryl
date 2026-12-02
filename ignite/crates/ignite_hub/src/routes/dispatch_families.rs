@@ -15,6 +15,10 @@ use ignite_core::protocol::tickets::TicketType;
 use ignite_store::{Result, StoreError};
 
 use super::queue::held;
+use routing::Routing;
+
+#[path = "dispatch_routing.rs"]
+pub(super) mod routing;
 
 const KEY: &str = "dispatch_check_families";
 
@@ -95,6 +99,8 @@ pub fn publish(conn: &Connection, manifest: &Manifest) -> Result<()> {
 pub(super) struct Requirements {
     declarations: BTreeMap<String, Declaration>,
     regressions: HashMap<String, Vec<CheckName>>,
+    /// What each machine offers and what a ticket's labels and files make it need.
+    pub(super) routing: Routing,
 }
 
 impl Requirements {
@@ -125,6 +131,7 @@ impl Requirements {
         Ok(Self {
             declarations,
             regressions,
+            routing: Routing::load(conn)?,
         })
     }
 
@@ -164,6 +171,17 @@ impl Requirements {
                         .as_ref()
                         .is_some_and(|paths| matches_files(paths, files))
             })
+    }
+
+    /// The capabilities the ticket `id` needs from its labels, its ancestors' labels and the
+    /// files it names (resolved to repository paths), each with its source.
+    pub(super) fn needs(
+        &self,
+        conn: &Connection,
+        id: &ignite_core::ids::TicketId,
+        files: &[String],
+    ) -> Result<Vec<ignite_core::needs::Need>> {
+        self.routing.needs(conn, id, files)
     }
 
     pub(super) fn for_ticket(

@@ -34,7 +34,7 @@ pub fn page(
     root: &str,
     project: &str,
     data: &TicketData,
-    pin_properties: [(String, String); 4],
+    pin_properties: [(String, String); 5],
     seq: &str,
     (editable, private): (bool, bool),
 ) -> PageOptions {
@@ -632,7 +632,10 @@ pub(crate) fn options(
         return Ok(None);
     };
     let data = ticket_data(conn, project, row)?;
-    let pin_properties = pins::properties(conn, id, &data.ticket.labels, editable)?;
+    let [machine, provider, tier, effort] =
+        pins::properties(conn, id, &data.ticket.labels, editable)?;
+    let needs = pins::needs(conn, id)?;
+    let pin_properties = [machine, provider, tier, effort, needs];
     Ok(Some(page(
         root,
         project,

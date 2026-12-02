@@ -60,6 +60,7 @@ pub(crate) fn view_in_snapshot(
                 os: match machine.os.as_str() {
                     "macos" => Os::Macos,
                     "windows" => Os::Windows,
+                    "linux" => Os::Linux,
                     other => return Err(invalid(format!("unknown machine OS {other}"))),
                 },
                 last_seen: machine.last_seen.parse().map_err(invalid)?,
@@ -79,6 +80,7 @@ pub(crate) fn view_in_snapshot(
         machines,
         usage,
         holds,
+        cloud: super::dispatch::cloud_status(conn, now)?,
     })
 }
 

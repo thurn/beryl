@@ -230,6 +230,57 @@ pub struct CloudRoutine {
     pub created_at: Timestamp,
 }
 
+/// The address of a cloud session on claude.ai, where a person can read it.
+pub fn session_url(session: &str) -> String {
+    format!("https://claude.ai/code/{session}")
+}
+
+/// The cloud's part of `GET /fleet`, for `ignite fleet` and the Fleet page: the sessions open
+/// now, the latest reason dispatch gave for starting none, and how often cloud work turned out
+/// to need something the cloud lacks.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct CloudStatus {
+    pub sessions: Vec<OpenCloudSession>,
+    /// The latest answer to a cloud ask that started no session, and when it was given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refusal: Option<(Timestamp, String)>,
+    pub misroutes: Misroutes,
+}
+
+/// A cloud session counted against the cap: reserved for the cloud and not yet claimed, or
+/// claimed by a cloud machine (`cloud-<session>`) and still in progress.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpenCloudSession {
+    pub ticket: TicketId,
+    /// The cloud session, once one has claimed the ticket; `None` while it is only reserved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
+    /// When the ticket was reserved or claimed.
+    pub since: Timestamp,
+    /// When the session last posted a line of its transcript.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_post: Option<Timestamp>,
+}
+
+/// Over the last [`MISROUTE_DAYS`] days: the tickets cloud sessions claimed, and the releases by
+/// cloud sessions that added a `needs:` label because the ticket needed a capability the cloud
+/// lacks.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Misroutes {
+    pub claims: u32,
+    pub releases: u32,
+}
+
+/// The days [`Misroutes`] counts over.
+pub const MISROUTE_DAYS: u32 = 7;
+
+impl Misroutes {
+    /// Releases with a `needs:` label per 100 claims, or `None` before any claim.
+    pub fn per_hundred(self) -> Option<f64> {
+        (self.claims > 0).then(|| f64::from(self.releases) * 100.0 / f64::from(self.claims))
+    }
+}
+
 #[cfg(test)]
 #[path = "cloud_tests.rs"]
 mod tests;

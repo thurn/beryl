@@ -62,6 +62,17 @@ fn shown_alias(alias: &str) -> String {
     }
 }
 
+/// The line listing the capabilities the ticket needs, each with its source, if it needs any.
+fn needs(ticket: &Value) -> Option<String> {
+    let needs: Vec<ignite_core::needs::Need> =
+        serde_json::from_value(ticket["needs"].clone()).unwrap_or_default();
+    let needs: Vec<String> = needs
+        .iter()
+        .map(|need| format!("{} ({})", need.capability, need.source))
+        .collect();
+    (!needs.is_empty()).then(|| format!("needs: {}", needs.join(", ")))
+}
+
 /// A ticket with its text, edges and, when asked for, comments and history.
 pub fn detail(ticket: &Value) -> String {
     let mut out = vec![line(ticket)];
@@ -118,6 +129,7 @@ pub fn detail(ticket: &Value) -> String {
     if let Some(reason) = ticket["held_back"].as_str() {
         out.push(format!("held back: {reason}"));
     }
+    out.extend(needs(ticket));
     let attachments: Vec<ignite_core::protocol::attachments::Attachment> =
         serde_json::from_value(ticket["attachments"].clone()).unwrap_or_default();
     if !attachments.is_empty() {

@@ -22,7 +22,6 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use rusqlite::Connection;
 
 use ignite_core::admission::{self, Worked};
-use ignite_core::config::Improvement;
 use ignite_core::dispatch::{self, ReadyTicket, SavedWork, TicketKind};
 use ignite_core::dispatch_pressure::{Budget, DispatchPressure, HandoffWait};
 use ignite_core::fleet::{Allocations, FleetSettings, MachineState};
@@ -36,7 +35,6 @@ use ignite_store::hub::{flaky_triage, fleet, fleet_settings, provider_usage, rel
 use ignite_store::{Result, StoreError};
 
 use super::{families::Requirements, mix, placement, usage};
-use crate::rules;
 use crate::upkeep::filing::{SOURCE_FIELDS, allocation_source};
 use crate::upkeep::regressions;
 
@@ -51,6 +49,9 @@ use held::Paused;
 mod capacity;
 #[path = "dispatch_named_files.rs"]
 mod files;
+#[path = "dispatch_improvements.rs"]
+mod improvements;
+use improvements::improvements_due;
 #[path = "dispatch_shed.rs"]
 pub(super) mod shed;
 use files::{areas, resolved_files};
@@ -585,6 +586,8 @@ impl Snapshot {
             let pins = pins::effective(conn, &ticket, &self.heard, now)?;
             let mut candidate = self.ready_ticket(ticket, pins, history, landed, &mut memo, now);
             candidate.saved_work = saved;
+            let resolved = resolved_files(&candidate.files, landed);
+            candidate.needs = self.requirements.needs(conn, id, &resolved)?;
             if fallback.is_some_and(|fallback| !fallback.allows(&candidate)) {
                 continue;
             }
@@ -660,8 +663,27 @@ impl Snapshot {
             saving,
             labels: ticket.labels,
             id: ticket.id,
+            // The caller sets it from `Requirements::needs`, which reads the labels.
+            needs: Vec::new(),
         }
     }
+}
+
+/// The capabilities the ticket `id` needs, each with its source, worked out as dispatch does:
+/// from its labels, its ancestors' labels and the files its body or acceptance names.
+pub fn ticket_needs(conn: &Connection, id: &TicketId) -> Result<Vec<ignite_core::needs::Need>> {
+    let routing = super::families::routing::Routing::load(conn)?;
+    if routing.capabilities.names.is_empty() {
+        return Ok(Vec::new());
+    }
+    let text: Option<String> = rusqlite::OptionalExtension::optional(conn.query_row(
+        "SELECT body || char(10) || acceptance FROM tickets WHERE id = ?1",
+        [id.as_str()],
+        |row| row.get(0),
+    ))?;
+    let files = named_files(&text.unwrap_or_default());
+    let resolved = resolved_files(&files, &landed_files(conn)?);
+    routing.needs(conn, id, &resolved)
 }
 
 /// A ticket's expected cores ([`admission::expected_cores`]) from the planner's figure, the
@@ -719,56 +741,6 @@ fn history(conn: &Connection, machine: &str) -> Result<Vec<Worked>> {
         });
     }
     Ok(history)
-}
-
-/// `None` when improvements have their share of the machine's recent hand-offs, and otherwise
-/// the unit whose largest saving goes first: the one after the last improvement's unit.
-fn improvements_due(conn: &Connection, machine: &str) -> Result<Option<Unit>> {
-    let config = Improvement::default();
-    let recent = taken_handoffs(conn, machine, config.window)?;
-    let kinds: Vec<TicketKind> = recent
-        .iter()
-        .rev()
-        .map(|(_, kind)| match kind.as_str() {
-            "improvement" => TicketKind::Improvement,
-            "regression" => TicketKind::Regression,
-            _ => TicketKind::Ordinary,
-        })
-        .collect();
-    let share = shares::improvement_share(rules::backlog::ratios(conn)?.fraction, &config);
-    if !shares::improvements_due(&kinds, share, &config) {
-        return Ok(None);
-    }
-    let mut last = None;
-    if let Some((ticket, _)) = recent.iter().find(|(_, kind)| kind == "improvement") {
-        last = tickets::load(conn, ticket)?
-            .and_then(|ticket| ticket.saving)
-            .and_then(|saving| Unit::parse(&saving.unit));
-    }
-    Ok(Some(shares::first_unit(last)))
-}
-
-/// The last `n` hand-offs to a machine that were not regressions and whose reservation did not
-/// lapse, newest first, as `(ticket, kind)`: the improvement share is a share of these. A
-/// hand-off counts while its reservation stands, and once the machine has claimed the ticket
-/// since; a reservation that lapsed unclaimed was never work, so it does not count.
-fn taken_handoffs(conn: &Connection, machine: &str, n: u32) -> Result<Vec<(String, String)>> {
-    let mut statement = conn.prepare(
-        "SELECT h.ticket, h.kind FROM handoffs h
-         WHERE h.machine = ?1 AND h.kind != 'regression'
-           AND (EXISTS (SELECT 1 FROM reservations r
-                        WHERE r.ticket = h.ticket AND r.machine = h.machine)
-                OR EXISTS (SELECT 1 FROM tickets t
-                           WHERE t.id = h.ticket AND t.machine = h.machine
-                             AND t.claimed_at >= h.at))
-         ORDER BY h.seq DESC LIMIT ?2",
-    )?;
-    let rows = statement
-        .query_map(rusqlite::params![machine, i64::from(n)], |row| {
-            Ok((row.get(0)?, row.get(1)?))
-        })?
-        .collect::<std::result::Result<_, _>>()?;
-    Ok(rows)
 }
 
 /// Each worker's last ticket's files, as its machine last reported them.

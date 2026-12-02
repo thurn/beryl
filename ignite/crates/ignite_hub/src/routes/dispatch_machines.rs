@@ -5,15 +5,79 @@ use serde_json::json;
 
 use ignite_core::fleet::MachineState;
 use ignite_core::protocol::hub::{
-    Heartbeat, HeartbeatReply, MachineRegister, MachineRegistered, Pause,
+    Heartbeat, HeartbeatReply, MachineFree, MachineRegister, MachineRegistered, NextReply, Pause,
 };
 use ignite_core::time::Timestamp;
 use ignite_store::StoreError;
-use ignite_store::hub::{action_runs, emergency, fleet, fleet_settings, tokens};
+use ignite_store::hub::{action_runs, emergency, fleet, fleet_settings, machine_asks, tokens};
 
 use super::{
-    Answer, HUB_VERSION, Request, Response, done, failure, sql_failure, store_failure, usage,
+    Answer, HUB_VERSION, Request, Response, done, failure, queue, sql_failure, store_failure, usage,
 };
+use cloud::Ask;
+
+#[path = "dispatch_cloud.rs"]
+pub mod cloud;
+
+/// `POST /next`: reserves the next ticket for the asking machine, or for the cloud when the
+/// cloud's launcher asks on its behalf (`cloud`), or says why there is none.
+pub(super) fn next(conn: &mut Connection, free: &MachineFree, now: Timestamp) -> Answer {
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(sql_failure)?;
+    fleet::lapse(&tx, now).map_err(|e| store_failure(&e))?;
+    let mut free = free.clone();
+    if let Some((name, os, families)) =
+        fleet::dispatch_capabilities(&tx, free.machine.as_str()).map_err(|e| store_failure(&e))?
+    {
+        if os != free.os {
+            return Err(failure(
+                400,
+                "request OS differs from the machine's registration",
+            ));
+        }
+        free.name = Some(name);
+        free.families = families;
+    }
+    if free.name.is_none() {
+        free.name = Some(free.machine.to_string());
+    }
+    if free.cloud {
+        let asker = free.name.clone().unwrap_or_default();
+        match cloud::ask(&tx, &free, &asker, now).map_err(|e| store_failure(&e))? {
+            Err(refusal) => return Err(failure(403, &refusal)),
+            Ok(Ask::Refused(reason)) => {
+                tx.commit().map_err(sql_failure)?;
+                let reply = NextReply::Nothing(free.explain.then_some(reason));
+                return Ok(Response::json(200, &json!(reply)));
+            }
+            Ok(Ask::Machine(machine)) => free = *machine,
+        }
+    } else {
+        let routing = super::families::routing::Routing::load(&tx);
+        free.offers = routing
+            .map_err(|e| store_failure(&e))?
+            .offers(free.name.as_deref().unwrap_or_default());
+    }
+    let mut answer = queue::next(&tx, &free, now).map_err(|e| store_failure(&e))?;
+    if free.room.is_none()
+        && let Ok(reservation) = &mut answer
+    {
+        reservation.provider = None;
+    }
+    let said = answer
+        .as_ref()
+        .map(|reservation| reservation.ticket.as_str())
+        .map_err(|wait| wait.reason.as_str());
+    machine_asks::record(&tx, &free, said, now).map_err(|e| store_failure(&e))?;
+    let reply = match answer {
+        Ok(reservation) => NextReply::Reserved(reservation),
+        // Only a daemon that asked for the reason gets it; an older one reads `null`.
+        Err(wait) => NextReply::Nothing(free.explain.then_some(wait.reason)),
+    };
+    tx.commit().map_err(sql_failure)?;
+    Ok(Response::json(200, &json!(reply)))
+}
 
 /// Refuses only the named reservation. A retry cannot affect a replacement or a claim.
 pub(super) fn refuse_reservation(

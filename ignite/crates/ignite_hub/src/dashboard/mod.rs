@@ -29,4 +29,5 @@ pub mod status;
 pub mod ticket;
 pub mod tips;
 
+mod fleet_cloud;
 mod fleet_providers;

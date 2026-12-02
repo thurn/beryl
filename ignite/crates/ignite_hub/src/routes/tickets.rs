@@ -165,8 +165,9 @@ fn forget_releases(conn: &Connection, batch: &BatchRequest) -> Result<(), StoreE
 }
 
 /// `GET /tickets/<id>`'s reply: the ticket, with its counted releases under `releases` when it
-/// has any, why it is held back under `held_back` when it is, and its image attachments under
-/// `attachments` when it has any. `ignite ticket show` prints all three.
+/// has any, why it is held back under `held_back` when it is, the capabilities it needs with
+/// their sources under `needs` when it needs any, and its image attachments under
+/// `attachments` when it has any. `ignite ticket show` prints all four.
 fn with_releases(
     conn: &Connection,
     detail: &ignite_core::protocol::tickets::TicketDetail,
@@ -181,6 +182,11 @@ fn with_releases(
     }
     if let Some(reason) = counted.reason() {
         value["held_back"] = json!(reason);
+    }
+    let needs =
+        super::dispatch::ticket_needs(conn, &detail.ticket.id).map_err(|e| store_failure(&e))?;
+    if !needs.is_empty() {
+        value["needs"] = json!(needs);
     }
     let attached =
         attachments::list(conn, detail.ticket.id.as_str()).map_err(|e| store_failure(&e))?;

@@ -17,8 +17,8 @@ use crate::routes::fleet::view_in_snapshot;
 use super::attention::{MACHINE_SILENT_SECONDS, age, frame, seconds_since};
 use super::components::{self as c, PageOptions, Tone, esc};
 use super::data::ReadError;
-use super::fleet_providers;
 use super::references::{display_id, ticket_url};
+use super::{fleet_cloud, fleet_providers};
 
 /// Commands newer than this count toward a machine's work by class.
 const RECENT_SECONDS: f64 = 86_400.0;
@@ -379,7 +379,9 @@ pub(crate) fn options(
     if machines.is_empty() {
         body = c::empty("No machine has registered.");
     }
-    body = fleet_providers::section(&snapshot, &view, &machines, editable)? + &body;
+    body = fleet_providers::section(&snapshot, &view, &machines, editable)?
+        + &fleet_cloud::section(root, &view, editable, now)
+        + &body;
     body += &change_log(&view.changes);
     snapshot.commit()?;
     if let Some(project) = editor_project {

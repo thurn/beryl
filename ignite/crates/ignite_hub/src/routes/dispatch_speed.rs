@@ -39,6 +39,8 @@ struct Peer {
     families: Vec<String>,
     has_room: bool,
     build_slot_free: bool,
+    /// The capabilities the peer offers; `None` offers every one.
+    offers: Option<Vec<String>>,
 }
 
 pub(super) struct Fastest {
@@ -80,6 +82,7 @@ impl Fastest {
         }
         fastest.speeds = machine_speeds::speeds(conn, settings)?;
         let reports = capacity::latest(conn, now)?;
+        let routing = super::families::routing::Routing::load(conn)?;
         for machine in fleet::machines(conn)? {
             if machine.id == asker.machine.as_str() {
                 // An asker's request may leave out its registered name.
@@ -110,6 +113,7 @@ impl Fastest {
             let (os, families) =
                 fleet::parse_dispatch_capabilities(&machine.os, &machine.families)?;
             fastest.peers.push(Peer {
+                offers: routing.offers(&machine.name),
                 name: machine.name,
                 os,
                 families,
@@ -172,6 +176,7 @@ impl Fastest {
                 .filter(|peer| {
                     ticket.pins.admits_machine(&peer.name)
                         && ticket.platform_fits(peer.os, &peer.families)
+                        && ticket.unmet_need(peer.offers.as_deref()).is_none()
                         && (peer_free(peer)
                             || speed(&peer.name).value() > 2.0 * asker_speed.value())
                 })

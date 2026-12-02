@@ -146,6 +146,8 @@ pub struct IdleWorker {
 }
 
 /// `POST /next`: what a machine has free.
+// Each flag is a separate field of the request, which older daemons leave out.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MachineFree {
     pub machine: MachineId,
@@ -193,6 +195,16 @@ pub struct MachineFree {
     /// How many more workers can start and which providers can run them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub room: Option<Room>,
+    /// The capabilities the machine offers (`[capabilities]` in `ignite.toml`), which every
+    /// need of a ticket must be among. The hub fills it from the configuration it published;
+    /// `None` offers every capability, as when no `[capabilities]` table is published.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offers: Option<Vec<String>>,
+    /// Ask on behalf of the cloud pseudo-machine (`[pool.cloud]`) instead of the asking
+    /// machine. Only the machine `[pool.cloud] launcher` names may ask this way; the hub then
+    /// answers as for the machine `cloud`, under the fleet's cloud policy.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cloud: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

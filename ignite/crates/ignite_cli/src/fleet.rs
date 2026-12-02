@@ -8,10 +8,12 @@ use clap::{Subcommand, ValueEnum};
 use serde_json::{Value, json};
 
 use ignite_core::fleet::{
-    FleetSettings, FleetUpdate, FleetView, MachineState, SESSION_STATE_HOURS, TreeSpace, summary,
+    CloudPolicy, FleetSettings, FleetUpdate, FleetView, MachineState, SESSION_STATE_HOURS,
+    TreeSpace, summary,
 };
 use ignite_core::machine_speed::Speed;
 use ignite_core::protocol::client::{Exit, Reply};
+use ignite_core::protocol::cloud::{CloudStatus, MISROUTE_DAYS, session_url};
 use ignite_core::time::Timestamp;
 
 use crate::client::session_from_env;
@@ -70,6 +72,16 @@ pub enum FleetCommand {
         /// Continue past the usage threshold and let the provider enforce its limits.
         #[arg(long, action = clap::ArgAction::Set)]
         ignore_usage_threshold: Option<bool>,
+    },
+    /// Turn cloud sessions on or off, or change how many may be open at once.
+    Cloud {
+        #[arg(long, conflicts_with = "off")]
+        on: bool,
+        #[arg(long)]
+        off: bool,
+        /// The most cloud sessions open at once. Zero starts none while the cloud is on.
+        #[arg(long)]
+        max_sessions: Option<u32>,
     },
 }
 
@@ -180,6 +192,23 @@ impl FleetCommand {
                     provider.ignore_usage_threshold = *ignore;
                 }
                 settings.providers.insert(name.clone(), provider);
+            }
+            Self::Cloud {
+                on,
+                off,
+                max_sessions,
+            } => {
+                if !*on && !*off && max_sessions.is_none() {
+                    return;
+                }
+                let mut cloud = settings.cloud();
+                if *on || *off {
+                    cloud.enabled = *on;
+                }
+                if let Some(max) = max_sessions {
+                    cloud.max_sessions = *max;
+                }
+                settings.cloud = Some(cloud);
             }
         }
     }
@@ -325,6 +354,9 @@ fn render(view: &FleetView) -> String {
             let _ = writeln!(text, "    Held: {}", hold.describe());
         }
     }
+    if let Some(status) = &view.cloud {
+        cloud_lines(&mut text, view.settings.cloud(), status);
+    }
     if !view.changes.is_empty() {
         text.push_str("Recent changes\n");
         for change in &view.changes {
@@ -332,6 +364,42 @@ fn render(view: &FleetView) -> String {
         }
     }
     text
+}
+
+fn cloud_lines(text: &mut String, policy: CloudPolicy, status: &CloudStatus) {
+    let state = if policy.enabled { "on" } else { "off" };
+    let _ = writeln!(
+        text,
+        "  cloud: {state}, {} of at most {} sessions open",
+        status.sessions.len(),
+        policy.max_sessions
+    );
+    for session in &status.sessions {
+        let _ = write!(text, "    {} since {}", session.ticket, session.since);
+        match &session.session {
+            Some(id) => {
+                let _ = write!(text, ", {}", session_url(id));
+            }
+            None => text.push_str(", reserved"),
+        }
+        if let Some(at) = session.last_post {
+            let _ = write!(text, ", last post {at}");
+        }
+        text.push('\n');
+    }
+    if let Some((at, reason)) = &status.refusal {
+        let _ = writeln!(text, "    Latest refusal: {reason} ({at})");
+    }
+    let misroutes = status.misroutes;
+    let rate = misroutes.per_hundred().map_or_else(
+        || "no claims".to_owned(),
+        |rate| format!("{rate:.0} per 100 claims"),
+    );
+    let _ = writeln!(
+        text,
+        "    Misroutes over {MISROUTE_DAYS} days: {} of {} claims released with --needs ({rate})",
+        misroutes.releases, misroutes.claims
+    );
 }
 
 #[cfg(test)]
@@ -377,6 +445,45 @@ mod tests {
             Some(now.plus_seconds(3600.0))
         );
         assert_eq!(until(&machine(State::Active, Some(1.0), false), true), None);
+    }
+
+    /// `ignite fleet cloud --max-sessions 0` changes only the cap, keeps the cloud on, and the
+    /// change's summary (which the hub records in the settings history) names the new policy.
+    #[test]
+    fn fleet_cloud_edits_the_cloud_policy() {
+        let before = FleetSettings {
+            cloud: Some(CloudPolicy {
+                enabled: true,
+                max_sessions: 3,
+            }),
+            ..FleetSettings::default()
+        };
+        let command = FleetCommand::Cloud {
+            on: false,
+            off: false,
+            max_sessions: Some(0),
+        };
+        let mut sent = Vec::new();
+        let result = edit(&command, before.clone(), operator(), |update| {
+            sent.push(update.settings.clone());
+            Ok(update.settings.clone())
+        })
+        .unwrap();
+        let after = CloudPolicy {
+            enabled: true,
+            max_sessions: 0,
+        };
+        assert_eq!(sent[0].cloud, Some(after));
+        assert_eq!(result.text, "cloud: on, at most 0 sessions");
+        let mut off = before;
+        FleetCommand::Cloud {
+            on: false,
+            off: true,
+            max_sessions: None,
+        }
+        .apply(&mut off, operator());
+        assert_eq!(off.cloud().max_sessions, 3);
+        assert!(!off.cloud().enabled);
     }
 
     #[test]

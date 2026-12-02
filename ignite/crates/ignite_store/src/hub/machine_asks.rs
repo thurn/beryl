@@ -95,6 +95,8 @@ mod tests {
             master_only: false,
             explain: true,
             room: None,
+            offers: None,
+            cloud: false,
         };
         let first = Timestamp::from_millis(1_000);
         record(&conn, &free, Ok("TA"), first).unwrap();

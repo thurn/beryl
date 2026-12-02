@@ -22,6 +22,7 @@ fn ready() -> ReadyTicket {
         saving: None,
         pins: Pins::default(),
         needs_os: None,
+        needs: Vec::new(),
     }
 }
 
@@ -42,6 +43,7 @@ fn machine<'a>(name: &'a str, capacity: &'a CapacityReport) -> MachineView<'a> {
         speed: Speed::ONE,
         provider: Some("codex"),
         busy: false,
+        offers: None,
     }
 }
 

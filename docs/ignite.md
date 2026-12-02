@@ -4328,9 +4328,18 @@ through a `needs:<capability>` label, its own or one inherited from an ancestor
 (each capability from the nearest ancestor that has it, so a label on an epic
 covers its children), or through a changed file that matches a pattern in
 `[capabilities.paths]`. A `needs:` label whose value is not a declared
-capability constrains nothing. `person` is the capability no machine offers.
-`ignite_core::needs::effective_needs` works out a ticket's needs with the source
-of each.
+capability constrains nothing. `person` is the capability no machine offers, so
+every `[machine]` table lacks it. `ignite_core::needs::effective_needs` works
+out a ticket's needs with the source of each.
+
+The hub's private listener publishes `[capabilities]`, each machine's `lacks`
+and `[pool.cloud]` when it starts, and dispatch reads them back with the check
+families. A machine is offered a ticket only when it offers every capability the
+ticket needs, and a refusal names the first one missing, as in `needs arena`.
+Placement and the move of `master`-holding work to the fastest machine compare
+only with peers that offer the ticket's needs. `ignite ticket show` and the
+ticket page list each need with its source: the ticket's own label, a label
+inherited from a named ancestor, or a file that matches a path pattern.
 
 The cloud is a fourth source of workers: Claude Code sessions in Anthropic's
 Linux containers, which dispatch treats as one pseudo-machine named `cloud`.
@@ -4340,7 +4349,22 @@ capabilities the cloud offers (exactly those listed, none by default) and its
 cores. The fleet's cloud policy, `{enabled, max_sessions}`, says whether
 sessions start and how many may be open at once; it is off with a cap of 1 until
 the operator turns it on, and a fleet write that omits it keeps the stored
-policy. Cloud sessions talk to the hub only through its third listener,
+policy.
+
+The launcher's daemon asks `POST /next` with `cloud: true` on the cloud's
+behalf, and only the machine `[pool.cloud] launcher` names may. The hub then
+answers as for a Linux machine named `cloud` whose families, capabilities and
+cores come from `[pool.cloud]`, and records the reservation for `cloud`. It
+starts nothing while the cloud is off, while the cap is 0, or while the open
+sessions reach the cap, and says which. A session is open from its reservation
+until its ticket is no longer in progress on a cloud machine
+(`cloud-<session>`). Each container has its own cores and build, so tickets in
+the cloud do not share cores. The Fleet page's Cloud section shows the policy
+(editable on the private dashboard), the open sessions with their claude.ai
+links, the latest refusal, and the misroute rate: releases from a cloud machine
+that added a `needs:` label, per 100 cloud claims over 7 days.
+
+Cloud sessions talk to the hub only through its third listener,
 `IGNITE_HUB_CLOUD_LISTEN`, which serves the routes in
 `ignite_core::protocol::cloud::CLOUD_ROUTES` under `/cloud/v1/` and answers 404
 to everything else. Each session authorizes with tokens it gets by trading a
@@ -5072,6 +5096,10 @@ Its edit commands are:
   relative to the fastest machine (1.0) in place of the hub's measurement, or
   goes back to the measurement. Dispatch uses it to send work that holds
   `master` back to the fastest machine.
+- `ignite fleet cloud [--on|--off] [--max-sessions <n>]` edits the cloud policy:
+  whether cloud sessions start, and the most open at once, from 0 to 100.
+  `ignite fleet` shows the policy, the open sessions, the latest refusal and the
+  misroute rate.
 - `ignite fleet provider <name> [--on|--off] [--share <n>] [--stop-percent <n>] [--five-hour-stop-percent <n>]`
   edits provider policy. A share is a weight from 0 to 1,000. A share of zero
   keeps the provider out of the mix: it takes only tickets whose `provider:`

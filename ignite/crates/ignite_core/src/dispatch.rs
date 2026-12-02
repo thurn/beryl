@@ -23,8 +23,8 @@
 //!
 //! A machine can take a ticket when it has a free ticket tree, an idle worker that suits the
 //! ticket (the machine and provider satisfy its pins and the worker runs the model of the
-//! `tier:` label), room for the ticket's expected cores ([`room`]), and the required operating
-//! system and check families.
+//! `tier:` label), room for the ticket's expected cores ([`room`]), the required operating
+//! system and check families, and every capability the ticket needs ([`crate::needs`]).
 //! Among suitable workers, the one whose last ticket shared the most files gets it; dispatch
 //! never waits for a particular worker. Everything here is a pure function of its arguments, so
 //! the same snapshot always gives the same answer.
@@ -35,6 +35,7 @@ use crate::admission;
 use crate::config::Os;
 use crate::ids::{SessionId, TicketId};
 use crate::manifest::Platforms;
+use crate::needs::{Capability, Need};
 use crate::pins::Pins;
 use crate::protocol::hub::{IdleWorker, MachineFree};
 use crate::shares::{Group, Unit};
@@ -80,6 +81,9 @@ pub struct ReadyTicket {
     pub saving: Option<(Unit, f64)>,
     pub pins: Pins,
     pub needs_os: Option<Os>,
+    /// The capabilities the ticket needs, each with its source ([`crate::needs`]). A machine
+    /// that does not offer one of them is never offered the ticket.
+    pub needs: Vec<Need>,
 }
 
 /// The committed work a ready ticket already has, which dispatch offers ahead of new work.
@@ -120,6 +124,16 @@ impl ReadyTicket {
 
     pub fn platform_fits(&self, os: Os, families: &[String]) -> bool {
         self.needs_os.is_none_or(|needed| needed == os) && self.families_fit(os, families)
+    }
+
+    /// The first capability the ticket needs that a machine offering `offers` lacks, or `None`
+    /// when it offers them all. `None` for `offers` offers every capability.
+    pub fn unmet_need(&self, offers: Option<&[String]>) -> Option<&Capability> {
+        let offers = offers?;
+        self.needs
+            .iter()
+            .map(|need| &need.capability)
+            .find(|capability| !offers.iter().any(|offer| offer == capability.as_str()))
     }
 }
 
@@ -167,9 +181,11 @@ pub fn room(free: &MachineFree, in_progress: &[f64]) -> f64 {
     })
 }
 
-/// Whether the machine has the operating system and check families the ticket requires.
+/// Whether the machine has the operating system and check families the ticket requires, and
+/// offers every capability it needs.
 pub fn platform_fits(free: &MachineFree, ticket: &ReadyTicket) -> bool {
     ticket.platform_fits(free.os, &free.families)
+        && ticket.unmet_need(free.offers.as_deref()).is_none()
 }
 
 /// Whether the scheduler admits the ticket's expected core use. Justiciar and regression tickets

@@ -97,8 +97,14 @@ fn project_next_start(
         master_only: false,
         explain: false,
         room: None,
+        offers: None,
+        cloud: false,
     };
     let queue = Snapshot::load(conn, now)?;
+    free.offers = queue
+        .requirements
+        .routing
+        .offers(free.name.as_deref().unwrap_or(machine));
     let history = history(conn, machine)?;
     let landed = landed_files(conn)?;
     let capacity = capacity::read(

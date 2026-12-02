@@ -117,6 +117,12 @@ pub(super) fn allows_continuation(
     if !ticket.pins.admits_machine(name) || !ticket.pins.admits_provider(app) {
         return Ok(false);
     }
+    if !ticket.needs.is_empty() {
+        let offers = super::super::families::routing::Routing::load(conn)?.offers(name);
+        if ticket.unmet_need(offers.as_deref()).is_some() {
+            return Ok(false);
+        }
+    }
     if ticket.needs_os.is_none() && ticket.families.is_empty() {
         return Ok(true);
     }

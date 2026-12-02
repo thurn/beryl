@@ -12,7 +12,7 @@ use ignite_core::ids::{MachineId, SessionId, TicketId};
 use ignite_core::protocol::hub::landing_move::LandingMove;
 use ignite_core::protocol::hub::{
     AdhocClaim, Claim, Close, DependencyNote, FixOutcome, Heartbeat, Landed, LandedReply,
-    MachineFree, NextReply, Pause, SessionTitle, TicketBrief,
+    MachineFree, Pause, SessionTitle, TicketBrief,
 };
 use ignite_core::protocol::tickets::{
     BatchRequest, CLI_LANDING_KEY, CliLanding, Operation, OperationResult, Status, Ticket,
@@ -22,7 +22,7 @@ use ignite_core::time::Timestamp;
 use ignite_store::StoreError;
 use ignite_store::hub::batch::{self, BatchOutcome};
 use ignite_store::hub::fix_outcomes::LandingFix;
-use ignite_store::hub::{edges, feed, findings, fleet, machine_asks, session_titles, tickets};
+use ignite_store::hub::{edges, feed, findings, fleet, session_titles, tickets};
 
 use super::{Request, Response};
 use crate::upkeep::regressions;
@@ -37,6 +37,8 @@ mod emergency_route;
 #[path = "dispatch_families.rs"]
 mod families;
 pub use families::publish as publish_check_families;
+pub use families::routing::{CLOUD_MACHINE, Routing};
+pub use machines::cloud::status as cloud_status;
 
 #[path = "dispatch_usage.rs"]
 mod usage;
@@ -64,7 +66,7 @@ mod closing;
 use closing::{closing, repeat, retire_deleted, settle, switch_on_fixed};
 use releasing::free_worker;
 
-pub use queue::{named_files, resolve_named_file, view};
+pub use queue::{named_files, resolve_named_file, ticket_needs, view};
 
 /// The label on a ticket filed by `ignite start "<summary>"`.
 const ADHOC: &str = "adhoc";
@@ -168,7 +170,7 @@ fn route(
         "/next" => {
             let parsed: MachineFree = body(request)?;
             same_machine(request, &parsed.machine)?;
-            next(conn, &parsed, now)
+            machines::next(conn, &parsed, now)
         }
         "/reservations/refuse" => machines::refuse_reservation(conn, request, &body(request)?),
         "/claims" => {
@@ -220,47 +222,6 @@ fn route(
         "/shed/done" => machines::sheds::record(conn, request, &body(request)?, now),
         other => Err(failure(404, &format!("no route {other}"))),
     }
-}
-
-fn next(conn: &mut Connection, free: &MachineFree, now: Timestamp) -> Answer {
-    let tx = conn
-        .transaction_with_behavior(TransactionBehavior::Immediate)
-        .map_err(sql_failure)?;
-    fleet::lapse(&tx, now).map_err(|e| store_failure(&e))?;
-    let mut free = free.clone();
-    if let Some((name, os, families)) =
-        fleet::dispatch_capabilities(&tx, free.machine.as_str()).map_err(|e| store_failure(&e))?
-    {
-        if os != free.os {
-            return Err(failure(
-                400,
-                "request OS differs from the machine's registration",
-            ));
-        }
-        free.name = Some(name);
-        free.families = families;
-    }
-    if free.name.is_none() {
-        free.name = Some(free.machine.to_string());
-    }
-    let mut answer = queue::next(&tx, &free, now).map_err(|e| store_failure(&e))?;
-    if free.room.is_none()
-        && let Ok(reservation) = &mut answer
-    {
-        reservation.provider = None;
-    }
-    let said = answer
-        .as_ref()
-        .map(|reservation| reservation.ticket.as_str())
-        .map_err(|wait| wait.reason.as_str());
-    machine_asks::record(&tx, &free, said, now).map_err(|e| store_failure(&e))?;
-    let reply = match answer {
-        Ok(reservation) => NextReply::Reserved(reservation),
-        // Only a daemon that asked for the reason gets it; an older one reads `null`.
-        Err(wait) => NextReply::Nothing(free.explain.then_some(wait.reason)),
-    };
-    tx.commit().map_err(sql_failure)?;
-    Ok(Response::json(200, &json!(reply)))
 }
 
 /// Claims a ticket for the session and tree, or returns the existing brief on retry.
@@ -752,6 +713,10 @@ mod pressure_tests;
 #[cfg(test)]
 #[path = "dispatch_emergency_tests.rs"]
 mod emergency_tests;
+
+#[cfg(test)]
+#[path = "dispatch_cloud_tests.rs"]
+mod cloud_tests;
 
 #[cfg(test)]
 #[path = "dispatch_pins_tests.rs"]

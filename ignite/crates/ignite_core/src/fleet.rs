@@ -520,6 +520,9 @@ pub struct FleetView {
     pub machines: Vec<FleetMachine>,
     pub usage: Vec<ProviderSample>,
     pub holds: BTreeMap<String, Vec<Hold>>,
+    /// The cloud's sessions and dispatch answers, when `[pool.cloud]` is configured.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloud: Option<crate::protocol::cloud::CloudStatus>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

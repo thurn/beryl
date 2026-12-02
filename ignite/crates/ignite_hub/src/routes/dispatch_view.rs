@@ -624,6 +624,8 @@ fn asks(
                         master_only: false,
                         explain: false,
                         room: None,
+                        offers: None,
+                        cloud: false,
                     };
                     (None, free)
                 })

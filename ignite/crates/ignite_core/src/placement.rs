@@ -49,6 +49,8 @@ pub struct MachineView<'a> {
     /// Whether this peer currently has no free worker room or build handoff, so a ticket placed
     /// on it must wait for one of its active tickets to finish first.
     pub busy: bool,
+    /// The capabilities the machine offers; `None` offers every one.
+    pub offers: Option<&'a [String]>,
 }
 
 pub struct PlacementTicket<'a> {
@@ -115,6 +117,7 @@ pub fn cost(ticket: &PlacementTicket<'_>, machine: &MachineView<'_>) -> Option<f
             .provider
             .is_some_and(|provider| ticket.pins.admits_provider(provider))
         || !ticket.ready.platform_fits(machine.os, machine.families)
+        || ticket.ready.unmet_need(machine.offers).is_some()
     {
         return None;
     }

@@ -1,5 +1,6 @@
-//! Machine and provider pins on ticket cards, and the pins and the tier and effort labels in
-//! ticket properties. A value the ticket inherits from an ancestor is marked "inherited".
+//! Machine and provider pins on ticket cards, and the pins, the tier and effort labels and the
+//! capabilities the ticket needs in ticket properties. A value the ticket inherits from an
+//! ancestor is marked "inherited".
 
 use ignite_core::pins::{ModelLabels, Pins, from_labels};
 use ignite_store::Result;
@@ -74,6 +75,32 @@ pub(super) fn properties(
             None,
         ),
     ])
+}
+
+/// The "Needs" property: each capability the ticket needs and where the need comes from (its
+/// own label, an ancestor's, or a file it names), as dispatch works them out.
+pub(super) fn needs(conn: &Connection, id: &str) -> Result<(String, String)> {
+    let needs = match id.parse() {
+        Ok(id) => crate::routes::dispatch::ticket_needs(conn, &id)?,
+        Err(_) => Vec::new(),
+    };
+    let view = if needs.is_empty() {
+        c::muted("None")
+    } else {
+        needs
+            .iter()
+            .map(|need| {
+                format!(
+                    r#"<span data-need="{}">{} {}</span>"#,
+                    esc(need.capability.as_str()),
+                    esc(need.capability.as_str()),
+                    c::muted(&esc(&need.source.to_string()))
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("<br>")
+    };
+    Ok(("Needs".to_owned(), view))
 }
 
 fn property(

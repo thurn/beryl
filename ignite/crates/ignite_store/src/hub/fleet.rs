@@ -433,6 +433,7 @@ pub fn parse_dispatch_capabilities(os: &str, families: &str) -> Result<(Os, Vec<
     let os = match os {
         "macos" => Os::Macos,
         "windows" => Os::Windows,
+        "linux" => Os::Linux,
         _ => return Err(StoreError::Invalid(format!("unknown machine OS {os}"))),
     };
     let families =

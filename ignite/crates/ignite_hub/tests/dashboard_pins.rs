@@ -1,4 +1,4 @@
-//! Effective pins on ticket pages and a ticket's own pins on its card.
+//! Effective pins and capability needs on ticket pages, and a ticket's own pins on its card.
 #![allow(clippy::format_collect)]
 
 use std::io::{Read, Write};
@@ -48,6 +48,13 @@ landing_trees = 1
 os = "windows"
 ticket_trees = 1
 landing_trees = 1
+
+[capabilities]
+arena = "the recordings"
+fleet = "the hub's private data"
+
+[capabilities.paths]
+"tools/hub/**" = "fleet"
 "#;
 
 const BROWSER: &[(&str, &str)] = &[
@@ -122,8 +129,9 @@ fn ticket_properties_show_effective_pins_and_cards_show_own_pins() {
     let create = json!({"ops": [
         {"op": "create", "fields": {"title": "Windows work", "type": "epic",
                                     "labels": ["machine:cygnus", "provider:codex",
-                                               "tier:opus", "effort:medium"]}},
+                                               "tier:opus", "effort:medium", "needs:arena"]}},
         {"op": "create", "parent": "$0", "fields": {"title": "Port it", "type": "task",
+                                                    "body": "Change `tools/hub/serve.py`.",
                                                     "labels": ["provider:claude", "tier:light"]}},
         {"op": "create", "fields": {"title": "Anything", "type": "task"}},
     ]});
@@ -144,12 +152,39 @@ fn ticket_properties_show_effective_pins_and_cards_show_own_pins() {
     assert!(child.contains("<dt>Tier</dt><dd>light</dd>"), "{child}");
     assert!(child.contains("medium <span class=\"c-muted\">inherited</span>"));
     assert!(child.contains("claude"));
+    // The child needs the epic's `arena` and, through the file it names, `fleet`.
+    let needs = child.split("<dt>Needs</dt>").nth(1).unwrap_or_default();
+    assert!(
+        needs.contains(&format!(
+            r#"<span data-need="arena">arena <span class="c-muted">inherited from {}</span>"#,
+            id(0)
+        )),
+        "{child}"
+    );
+    assert!(
+        needs.contains(r#"<span data-need="fleet">fleet <span class="c-muted">path tools/hub/serve.py matches tools/hub/**</span>"#),
+        "{needs}"
+    );
+    // `ignite ticket show` reads the same needs from the API.
+    let (status, detail) = send(
+        private.address(),
+        "GET",
+        &format!("/pj/api/tickets/{}", id(1)),
+        BROWSER,
+        "",
+    );
+    assert_eq!(status, 200, "{detail}");
+    let detail: Value = serde_json::from_str(&detail).unwrap();
+    assert_eq!(detail["needs"][0]["capability"], "arena");
+    assert_eq!(detail["needs"][0]["source"]["kind"], "inherited");
+    assert_eq!(detail["needs"][1]["capability"], "fleet");
+    assert_eq!(detail["needs"][1]["source"]["kind"], "path");
     let (_, loose) = send(public.address(), "GET", &format!("/{}", id(2)), &[], "");
     assert_eq!(
         loose
             .matches("<dd><span class=\"c-muted\">None</span></dd>")
             .count(),
-        4
+        5
     );
     let (_, home) = send(public.address(), "GET", "/", &[], "");
     // The epic's own pins: its machine, and the model its pinned provider runs for its tier.

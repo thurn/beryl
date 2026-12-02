@@ -23,23 +23,28 @@
         const input = event.target;
         if (!(input instanceof HTMLInputElement) || !input.dataset.fleetField) return;
         const context = editor();
-        const row = input.closest("[data-fleet-machine], [data-fleet-provider]");
+        const row = input.closest("[data-fleet-machine], [data-fleet-provider], [data-fleet-cloud]");
         if (!context?.contains(row) || context.classList.contains("c-editing")) return;
         if (!input.reportValidity()) return;
 
         const settings = JSON.parse(context.dataset.settings);
+        // The cloud policy is one object, not an entry in a table of machines or providers.
+        const cloud = row.hasAttribute("data-fleet-cloud");
         const provider = row.hasAttribute("data-fleet-provider");
         const group = provider ? "providers" : "machines";
         const name = provider ? row.dataset.fleetProvider : row.dataset.fleetMachine;
         const field = input.dataset.fleetField;
         const entries = settings[group];
-        const current = Object.hasOwn(entries, name)
+        const fromControls = () => Object.fromEntries([...row.querySelectorAll("[data-fleet-field]")].map((control) => [
+            control.dataset.fleetField,
+            control.type === "checkbox" ? control.defaultChecked : Number(control.defaultValue),
+        ]));
+        const current = cloud
+            ? settings.cloud ?? fromControls()
+            : Object.hasOwn(entries, name)
             ? entries[name]
             : provider
-                ? Object.fromEntries([...row.querySelectorAll("[data-fleet-field]")].map((control) => [
-                    control.dataset.fleetField,
-                    control.type === "checkbox" ? control.defaultChecked : Number(control.defaultValue),
-                ]))
+                ? fromControls()
                 : {
                     state: "active",
                     trees_root: null,
@@ -64,10 +69,12 @@
                 cache: "no-store",
                 body: JSON.stringify({
                     version: settings.version,
-                    settings: {
-                        ...settings,
-                        [group]: { ...entries, [name]: { ...current, [field]: value } },
-                    },
+                    settings: cloud
+                        ? { ...settings, cloud: { ...current, [field]: value } }
+                        : {
+                            ...settings,
+                            [group]: { ...entries, [name]: { ...current, [field]: value } },
+                        },
                 }),
             });
             if (!context.isConnected) return;

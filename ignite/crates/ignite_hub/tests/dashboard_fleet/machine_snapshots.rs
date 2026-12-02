@@ -139,6 +139,8 @@ fn fleet_greys_stale_capacity_and_shows_the_last_dispatch_reason() {
         master_only: false,
         explain: true,
         room: None,
+        offers: None,
+        cloud: false,
     };
     let request = Request {
         method: "POST".into(),

@@ -39,6 +39,8 @@ fn machine(workers: Vec<IdleWorker>) -> MachineFree {
         justiciar_only: false,
         master_only: false,
         explain: false,
+        offers: None,
+        cloud: false,
     }
 }
 
@@ -60,6 +62,7 @@ fn ticket(name: &str, epic: Option<&str>) -> ReadyTicket {
         saving: None,
         pins: crate::pins::Pins::default(),
         needs_os: None,
+        needs: Vec::new(),
     }
 }
 

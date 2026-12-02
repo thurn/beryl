@@ -356,7 +356,9 @@ cores = 4
 launch_tier = "haiku"
 
 # What a machine may offer and a ticket may need beyond check families. A fleet machine offers
-# every capability unless its `[machine.<name>]` table lists it in `lacks`. A ticket needs one
+# every capability unless its `[machine.<name>]` table lists it in `lacks`, so every machine
+# lists `person` there: a ticket that needs a person, by its own label or an ancestor's, goes to
+# no machine. A ticket needs one
 # through a `needs:<capability>` label, its own or its nearest ancestor's, or through a file it
 # changes that matches a pattern in `[capabilities.paths]`.
 [capabilities]
@@ -392,6 +394,7 @@ seconds = 300
 # The Mac Studio that runs the hub.
 [machine.jarvis]
 os = "macos"
+lacks = ["person"]
 
 [machine.jarvis.resources]
 oracle = 1
@@ -401,6 +404,7 @@ bench-vm = 1
 # calibration. Jarvis and Cygnus run the frame gates with their own profiles.
 [machine.multivac]
 os = "macos"
+lacks = ["person"]
 families = [
   "rust", "doctests", "clippy", "rust-format", "ignite", "ignite-lint", "source", "markdown",
   "repository", "commit", "black", "pytest", "pyre", "client-format", "client-source", "ignite-platform",
@@ -438,6 +442,7 @@ oracle = 1
 # average and tip commands waited up to 1,500 s for cores behind agent work.
 [machine.cygnus]
 os = "windows"
+lacks = ["person"]
 tip_build_cores = 6
 families = [
   "rust", "doctests", "clippy", "rust-format", "ignite", "ignite-lint", "source", "markdown",

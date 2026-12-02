@@ -125,7 +125,8 @@ pub fn why_nothing(free: &MachineFree, ready: &[ReadyTicket], epic_order: &[Grou
         );
     }
     let runnable: Vec<&ReadyTicket> = in_order
-        .into_iter()
+        .iter()
+        .copied()
         .filter(|t| super::platform_fits(free, t))
         .collect();
     let Some(smallest) = runnable
@@ -133,11 +134,7 @@ pub fn why_nothing(free: &MachineFree, ready: &[ReadyTicket], epic_order: &[Grou
         .map(|t| t.expected_cores)
         .min_by(f64::total_cmp)
     else {
-        return format!(
-            "{} ready {} need an operating system or check families this machine cannot run",
-            for_us.len(),
-            plural(for_us.len())
-        );
+        return cannot_run(free, &in_order, for_us.len());
     };
     format!(
         "{} ready {} wait for cores: the smallest expects {smallest:.1}, and {:.1} of the \
@@ -145,6 +142,25 @@ pub fn why_nothing(free: &MachineFree, ready: &[ReadyTicket], epic_order: &[Grou
         runnable.len(),
         plural(runnable.len()),
         free.free_cores.max(0.0)
+    )
+}
+
+/// Why none of `count` tickets in order for this machine runs on it: an operating system or
+/// check families it lacks, and, when one needs a capability it does not offer, the first such.
+fn cannot_run(free: &MachineFree, in_order: &[&ReadyTicket], count: usize) -> String {
+    if let Some(need) = in_order
+        .iter()
+        .find_map(|t| t.unmet_need(free.offers.as_deref()))
+    {
+        return format!(
+            "{count} ready {} need an operating system, check families or capabilities this \
+             machine lacks, such as {need}",
+            plural(count)
+        );
+    }
+    format!(
+        "{count} ready {} need an operating system or check families this machine cannot run",
+        plural(count)
     )
 }
 
@@ -169,7 +185,9 @@ pub fn why_nothing_with_room(
     let candidate = ordered
         .iter()
         .find(|(ticket, _)| {
-            ticket.pins.admits_machine(machine) && ticket.needs_os.is_none_or(|os| os == free.os)
+            ticket.pins.admits_machine(machine)
+                && ticket.needs_os.is_none_or(|os| os == free.os)
+                && ticket.unmet_need(free.offers.as_deref()).is_none()
         })
         .or_else(|| ordered.first());
     if let Some((ticket, _)) = candidate {
@@ -185,8 +203,8 @@ pub fn why_nothing_with_room(
 pub const MASTER_ONLY: &str = "only tickets that hold master back start here";
 
 /// Why the machine `free` describes cannot take `ticket` now, in a few words, or `None` when it
-/// can: it has a free ticket tree, an idle worker that suits the ticket, the check families the
-/// ticket needs and room for its expected cores. The tests run in the order a person would fix
+/// can: it has a free ticket tree, an idle worker that suits the ticket, the check families and
+/// capabilities the ticket needs and room for its expected cores. The tests run in the order a person would fix
 /// them, so the first reason is the one to read. `free.free_cores` is the machine's room for
 /// expected cores ([`super::room`]).
 pub fn blocker(free: &MachineFree, ticket: &ReadyTicket) -> Option<String> {
@@ -224,6 +242,9 @@ pub fn blocker_with(
         && os != free.os
     {
         return Some(format!("needs {}", os.as_str()));
+    }
+    if let Some(capability) = ticket.unmet_need(free.offers.as_deref()) {
+        return Some(format!("needs {capability}"));
     }
     if free.master_only && !justiciar && ticket.kind != TicketKind::Regression {
         return Some(MASTER_ONLY.to_owned());

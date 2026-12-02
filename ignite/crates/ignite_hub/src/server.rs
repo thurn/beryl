@@ -152,7 +152,8 @@ impl HubServer {
     }
 
     /// Starts serving as `listener` in the background. Only the private listener seeds the
-    /// fleet settings from `ignite.toml`. A cloud listener started this way has no checkout to
+    /// fleet settings from `ignite.toml` and publishes the capability tables dispatch reads
+    /// (`routes::dispatch::Routing`). A cloud listener started this way has no checkout to
     /// push a session's saved work from, and answers 503 to it; see [`HubServer::start_cloud`].
     pub fn start_as(&self, listener: Listener) -> io::Result<RunningHub> {
         self.start_with(listener, None)
@@ -178,6 +179,9 @@ impl HubServer {
         if listener == Listener::Private {
             let now = SystemClock.now();
             routes::fleet::seed(&mut first, &self.config, now).map_err(io::Error::other)?;
+            routes::dispatch::Routing::from_config(&self.config)
+                .publish(&first)
+                .map_err(io::Error::other)?;
             hub::fleet_settings::migrate_pauses(&mut first, now).map_err(io::Error::other)?;
         }
         // The cloud listener's server listens on the loopback address behind its relay.

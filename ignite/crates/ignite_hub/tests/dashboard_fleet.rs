@@ -710,3 +710,6 @@ mod machine_snapshots;
 
 #[path = "dashboard_fleet/machine_settings.rs"]
 mod machine_settings_tests;
+
+#[path = "dashboard_fleet/cloud.rs"]
+mod cloud;

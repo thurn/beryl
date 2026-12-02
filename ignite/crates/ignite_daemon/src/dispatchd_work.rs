@@ -272,6 +272,8 @@ impl HeadlessDispatch {
                 justiciar_only: false,
                 master_only: master_only || backlog.is_some() || shared.is_some(),
                 explain: false,
+                offers: None,
+                cloud: false,
             };
             let reservation = match ctx.hub.next_explained(&free) {
                 Ok(NextReply::Reserved(reservation)) => reservation,

@@ -563,3 +563,22 @@ fn a_deleted_check_retires_after_verified_tip_absence_and_close_stays_clean() {
         closed.text
     );
 }
+
+#[test]
+fn show_lists_each_need_with_its_source() {
+    let ticket = json!({
+        "id": "T1.2", "title": "Port it", "status": "open", "priority": 2, "labels": [],
+        "needs": [
+            {"capability": "arena", "source": {"kind": "inherited", "ticket": "T1"}},
+            {"capability": "fleet",
+             "source": {"kind": "path", "pattern": "ignite/**", "file": "ignite/a.rs"}},
+        ],
+    });
+    let text = super::render::detail(&ticket);
+    assert!(
+        text.contains(
+            "needs: arena (inherited from T1), fleet (path ignite/a.rs matches ignite/**)"
+        ),
+        "{text}"
+    );
+}

@@ -1,0 +1,236 @@
+//! Dispatch for the cloud pseudo-machine under the fleet's cloud policy, and capability needs
+//! deciding which machines may take a ticket.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use rusqlite::Connection;
+use serde_json::{Value, json};
+
+use ignite_core::config::{Capabilities, CloudPool};
+use ignite_core::fleet::CloudPolicy;
+use ignite_core::ids::TicketId;
+use ignite_core::manifest::Manifest;
+use ignite_core::time::Timestamp;
+use ignite_store::hub;
+
+use super::families::routing::Routing;
+use super::tests::{Parent, at, file, file_under, free, open, post, register, start};
+
+/// Two macOS machines, `jarvis` (`m-1`, the cloud's launcher) and `multivac` (`m-2`, which
+/// lacks `gpu`); a Linux-capable `rust` family for `engine/**` and a macOS-only `mac` family
+/// for `client/**`; `ignite/**` needing `fleet`; and a cloud that runs only `rust` and offers no
+/// capability. No machine offers `person`.
+fn hub_with_cloud() -> Connection {
+    let mut conn = open();
+    register(&mut conn);
+    let second = json!({"machine": "m-2", "name": "multivac", "os": "macos",
+                        "cores": 18, "memory_mb": 65536, "families": [], "version": "v"});
+    assert_eq!(
+        post(&mut conn, "/machines/register", &second, start()).0,
+        200
+    );
+    let manifest = r#"
+[family.rust]
+kind = "regression"
+adapter = "jsonl"
+platforms = "any"
+list = "list"
+run = "run"
+inputs = ["engine/**"]
+
+[family.mac]
+kind = "regression"
+adapter = "jsonl"
+platforms = ["macos"]
+list = "list"
+run = "run"
+inputs = ["client/**"]
+"#;
+    let manifest =
+        Manifest::from_files(&[(PathBuf::from("checks.toml"), manifest.to_owned())]).unwrap();
+    super::publish_check_families(&conn, &manifest).unwrap();
+    let names =
+        ["arena", "fleet", "gpu", "person"].map(|name| (name.to_owned(), format!("the {name}")));
+    Routing {
+        capabilities: Capabilities {
+            paths: BTreeMap::from([("ignite/**".to_owned(), "fleet".to_owned())]),
+            names: names.into_iter().collect(),
+        },
+        lacks: BTreeMap::from([
+            ("jarvis".to_owned(), vec!["person".to_owned()]),
+            (
+                "multivac".to_owned(),
+                vec!["gpu".to_owned(), "person".to_owned()],
+            ),
+        ]),
+        cloud: Some(CloudPool {
+            launcher: "jarvis".to_owned(),
+            environment: "env_test".to_owned(),
+            repository: "https://example.com/repository".to_owned(),
+            families: vec!["rust".to_owned()],
+            offers: Vec::new(),
+            cores: 4,
+            launch_tier: "haiku".to_owned(),
+            program: "claude".to_owned(),
+        }),
+    }
+    .publish(&conn)
+    .unwrap();
+    conn
+}
+
+/// Files a ticket whose body names `file`, expecting one core.
+fn ticket(conn: &mut Connection, title: &str, labels: &[&str], file_named: &str) -> TicketId {
+    let id = file(conn, &[(title, labels, &[])]).remove(0);
+    conn.execute(
+        "UPDATE tickets SET cores = 1, body = ?2 WHERE id = ?1",
+        rusqlite::params![id.as_str(), format!("Edit `{file_named}`.")],
+    )
+    .unwrap();
+    id
+}
+
+fn set_cloud(conn: &mut Connection, enabled: bool, max_sessions: u32) {
+    let mut settings = hub::fleet_settings::settings(conn).unwrap();
+    let version = settings.version;
+    settings.cloud = Some(CloudPolicy {
+        enabled,
+        max_sessions,
+    });
+    hub::fleet_settings::put(conn, version, settings, "operator", start()).unwrap();
+}
+
+/// An explained ask from `machine`, or from the launcher on the cloud's behalf. Each ask names
+/// a worker of its own, because a worker that already holds a reservation is given it again.
+fn ask(conn: &mut Connection, machine: &str, cloud: bool, now: Timestamp) -> Value {
+    let session = format!("local_{}", now.seconds_since(start()));
+    let mut body = free(machine, &[session.as_str()]);
+    body["explain"] = json!(true);
+    body["cloud"] = json!(cloud);
+    let (status, reply) = post(conn, "/next", &body, now);
+    assert_eq!(status, 200, "{reply}");
+    reply
+}
+
+fn refusal(reply: &Value) -> &str {
+    reply["nothing"]
+        .as_str()
+        .unwrap_or_else(|| panic!("expected a refusal, got {reply}"))
+}
+
+#[test]
+fn a_cloud_ask_is_refused_when_off_at_the_cap_and_for_families_it_cannot_run() {
+    let mut conn = hub_with_cloud();
+    let mac = ticket(&mut conn, "mac work", &[], "client/src/view.rs");
+    let engine = ticket(&mut conn, "engine work", &[], "engine/src/rules.rs");
+
+    // Off by default.
+    let reply = ask(&mut conn, "m-1", true, start());
+    assert_eq!(refusal(&reply), "the cloud is off");
+    // On with a cap of zero starts nothing, and says so.
+    set_cloud(&mut conn, true, 0);
+    let reply = ask(&mut conn, "m-1", true, at(1.0));
+    assert_eq!(
+        refusal(&reply),
+        "the cloud's cap is 0 sessions, so none start"
+    );
+
+    // On with a cap of one: the macOS-only ticket is passed over for the one Linux can run.
+    set_cloud(&mut conn, true, 1);
+    let reply = ask(&mut conn, "m-1", true, at(2.0));
+    assert_eq!(reply["ticket"], engine.as_str(), "{reply}");
+    assert_eq!(reply["machine"], "cloud");
+    let status = super::cloud_status(&conn, at(3.0)).unwrap().unwrap();
+    assert_eq!(status.sessions.len(), 1);
+    assert_eq!(status.sessions[0].ticket, engine);
+    assert_eq!(status.sessions[0].session, None);
+
+    // The reservation is open, so the cap is reached.
+    let reply = ask(&mut conn, "m-1", true, at(3.0));
+    assert_eq!(
+        refusal(&reply),
+        "the cloud is at its cap: 1 of 1 sessions open"
+    );
+    let status = super::cloud_status(&conn, at(4.0)).unwrap().unwrap();
+    assert_eq!(
+        status.refusal.map(|(_, reason)| reason).as_deref(),
+        Some("the cloud is at its cap: 1 of 1 sessions open")
+    );
+
+    // Under a higher cap, the macOS-only ticket is still refused for its family.
+    set_cloud(&mut conn, true, 2);
+    let reply = ask(&mut conn, "m-1", true, at(4.0));
+    assert!(refusal(&reply).contains("check families"), "{reply}");
+    // A machine that runs it takes it.
+    let reply = ask(&mut conn, "m-1", false, at(5.0));
+    assert_eq!(reply["ticket"], mac.as_str(), "{reply}");
+
+    // A machine other than the launcher may not ask on the cloud's behalf.
+    let mut body = free("m-2", &["local_b"]);
+    body["cloud"] = json!(true);
+    let (status, reply) = post(&mut conn, "/next", &body, at(6.0));
+    assert_eq!(status, 403, "{reply}");
+}
+
+#[test]
+fn a_path_derived_need_keeps_a_ticket_off_the_cloud_and_names_the_need() {
+    let mut conn = hub_with_cloud();
+    set_cloud(&mut conn, true, 1);
+    let hub_work = ticket(&mut conn, "hub work", &[], "ignite/crates/hub/src/a.rs");
+    let reply = ask(&mut conn, "m-1", true, start());
+    assert!(refusal(&reply).contains("such as fleet"), "{reply}");
+    // Every fleet machine offers `fleet`.
+    let reply = ask(&mut conn, "m-2", false, at(1.0));
+    assert_eq!(reply["ticket"], hub_work.as_str(), "{reply}");
+}
+
+#[test]
+fn a_machine_that_lacks_a_needed_capability_is_not_offered_the_ticket() {
+    let mut conn = hub_with_cloud();
+    let gpu = ticket(&mut conn, "render", &["needs:gpu"], "docs/render.md");
+    let reply = ask(&mut conn, "m-2", false, start());
+    assert!(refusal(&reply).contains("such as gpu"), "{reply}");
+    let reply = ask(&mut conn, "m-1", false, at(1.0));
+    assert_eq!(reply["ticket"], gpu.as_str(), "{reply}");
+}
+
+#[test]
+fn an_inherited_need_covers_an_epics_children_and_needs_person_goes_nowhere() {
+    let mut conn = hub_with_cloud();
+    set_cloud(&mut conn, true, 2);
+    let (epic, children) = file_under(&mut conn, Parent::Epic(Some(2)), &[("watch", &[], &[])]);
+    let epic = epic.unwrap();
+    conn.execute(
+        "UPDATE tickets SET labels = '[\"needs:arena\"]' WHERE id = ?1",
+        [epic.as_str()],
+    )
+    .unwrap();
+    conn.execute(
+        "UPDATE tickets SET cores = 1, body = 'Read `docs/arena.md`.' WHERE id = ?1",
+        [children[0].as_str()],
+    )
+    .unwrap();
+    // The cloud offers no capability, so it is not offered the child.
+    let reply = ask(&mut conn, "m-1", true, start());
+    assert!(refusal(&reply).contains("such as arena"), "{reply}");
+    let needs = super::ticket_needs(&conn, &children[0]).unwrap();
+    assert_eq!(needs[0].capability.as_str(), "arena");
+    assert_eq!(
+        needs[0].source,
+        ignite_core::needs::NeedSource::Inherited {
+            ticket: epic.clone()
+        }
+    );
+
+    // With `needs:person` on the epic instead, no machine takes the child.
+    conn.execute(
+        "UPDATE tickets SET labels = '[\"needs:person\"]' WHERE id = ?1",
+        [epic.as_str()],
+    )
+    .unwrap();
+    for (n, machine) in ["m-1", "m-2"].into_iter().enumerate() {
+        let reply = ask(&mut conn, machine, false, at(1.0 + n as f64));
+        assert!(refusal(&reply).contains("such as person"), "{reply}");
+    }
+}

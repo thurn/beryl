@@ -1,0 +1,189 @@
+use super::*;
+
+use ignite_core::fleet::CloudPolicy;
+use ignite_core::protocol::hub::MachineFree;
+
+const CLOUD_CONFIG: &str = r#"
+[pool.cloud]
+launcher = "fixture"
+environment = "env_test"
+repository = "https://example.com/repository"
+families = ["rust"]
+offers = []
+launch_tier = "haiku"
+
+[capabilities]
+fleet = "the hub's private data"
+"#;
+
+const SESSION: &str = "cse_01AbCdEfGhIjKlMnOpQrStUv";
+
+/// One ticket reserved for the cloud, one claimed by a cloud session that has posted, an
+/// earlier cloud claim that was released with a `needs:` label, and a refused cloud ask.
+fn seed_cloud(conn: &Connection) {
+    conn.execute_batch(&format!(
+        "INSERT INTO tickets (id, parent, title, type, status, labels, notes, machine, session,
+                              claimed_at, created_at, updated_at, created_by, version) VALUES
+           ('c1', NULL, 'Reserved for the cloud', 'task', 'open', '[]', '', NULL, NULL, NULL,
+            '2026-11-16T00:00:00.000Z', '2026-11-16T00:00:00.000Z', 'x', 1),
+           ('c2', NULL, 'Worked in the cloud', 'task', 'in_progress', '[]', '', 'cloud-{SESSION}',
+            'cli-cloud', '2026-11-17T11:30:00.000Z', '2026-11-16T00:00:00.000Z',
+            '2026-11-16T00:00:00.000Z', 'x', 1),
+           ('c3', NULL, 'Needed the hub', 'task', 'open', '[\"needs:fleet\"]', '', NULL, NULL, NULL,
+            '2026-11-16T00:00:00.000Z', '2026-11-16T00:00:00.000Z', 'x', 1);
+         INSERT INTO reservations (ticket, machine, session, expires_at, code)
+           VALUES ('c1', 'cloud', 'reservation-1', '2026-11-17T12:05:00.000Z', 'abcd1234');
+         INSERT INTO transcript_lines (machine, session, ticket, turn, line_index, kind, text, stored_at)
+           VALUES ('cloud-{SESSION}', 'cli-cloud', 'c2', 1, 0, 'text', 'Reading', '2026-11-17T11:50:00.000Z');
+         INSERT INTO history (ticket, seq, actor, at, change) VALUES
+           ('c2', 101, 'cli-cloud', '2026-11-17T11:30:00.000Z',
+            '{{\"machine\":[null,\"cloud-{SESSION}\"]}}'),
+           ('c3', 102, 'cli-cloud-old', '2026-11-16T09:00:00.000Z',
+            '{{\"machine\":[null,\"cloud-cse_01ZyXwVuTsRqPoNmLkJiHgFe\"]}}'),
+           ('c3', 103, 'cli-cloud-old', '2026-11-16T10:00:00.000Z',
+            '{{\"labels\":[[],[\"needs:fleet\"]],\"status\":[\"in_progress\",\"open\"]}}'),
+           ('c3', 104, 'cli-cloud-old', '2026-11-16T10:00:00.000Z',
+            '{{\"machine\":[\"cloud-cse_01ZyXwVuTsRqPoNmLkJiHgFe\",null]}}');"
+    ))
+    .unwrap();
+    let ask: MachineFree = serde_json::from_value(serde_json::json!({
+        "machine": "cloud", "os": "linux", "free_ticket_trees": 0, "free_cores": 4.0,
+        "families": ["rust"], "cloud": true,
+    }))
+    .unwrap();
+    hub::machine_asks::record(
+        conn,
+        &ask,
+        Err("the cloud is at its cap: 2 of 2 sessions open"),
+        Timestamp::parse("2026-11-17T11:58:00.000Z").unwrap(),
+    )
+    .unwrap();
+}
+
+fn fleet_view(address: SocketAddr) -> FleetView {
+    let (status, reply) = browser_request(address, "GET", "/proj/api/fleet", "");
+    assert_eq!(status, 200);
+    serde_json::from_str(&reply).unwrap()
+}
+
+/// The Fleet page at [`NOW`], as the private listener's operator sees it or as the public
+/// listener shows it.
+fn rendered(conn: &Connection, private: bool) -> String {
+    let request = Request {
+        method: "GET".to_owned(),
+        path: "/fleet".to_owned(),
+        query: Vec::new(),
+        writer: None,
+        body: Vec::new(),
+        headers: Vec::new(),
+    };
+    let site = Site {
+        project: "proj",
+        private,
+        editable: private,
+        ..Site::default()
+    };
+    let response = serve_with(conn, &request, &site, Timestamp::parse(NOW).unwrap()).unwrap();
+    assert_eq!(response.status, 200);
+    String::from_utf8(response.body).unwrap()
+}
+
+fn cloud_section(page: &str) -> &str {
+    let start = page.find("data-fleet-cloud").expect("a Cloud section");
+    let end = page[start..].find("</section>").unwrap();
+    &page[start..start + end]
+}
+
+#[test]
+fn the_cloud_section_shows_the_policy_sessions_refusal_and_misroutes_and_edits_the_policy() {
+    let dir = ignite_core::test_files::temp_dir()
+        .join(format!("ignite-fleet-cloud-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let config = Config::parse("ignite.toml", &format!("{FLEET_CONFIG}{CLOUD_CONFIG}")).unwrap();
+    let server = HubServer {
+        config,
+        listen: "127.0.0.1:0".to_owned(),
+        database: dir.join("fleet.sqlite"),
+        wordmark: None,
+    };
+    let mut conn = hub::open(&server.database).unwrap();
+    seed_cloud(&conn);
+    let mut settings = hub::fleet_settings::settings(&conn).unwrap();
+    let version = settings.version;
+    settings.cloud = Some(CloudPolicy {
+        enabled: true,
+        max_sessions: 2,
+    });
+    let hub::fleet_settings::PutOutcome::Stored(settings) = hub::fleet_settings::put(
+        &mut conn,
+        version,
+        settings,
+        "operator",
+        Timestamp::parse(NOW).unwrap(),
+    )
+    .unwrap() else {
+        panic!("seeding the fleet settings conflicted");
+    };
+    let private = server.start().unwrap();
+    let public = server.start_read_only().unwrap();
+
+    // Rendered at the seeded time, after the private start published `[pool.cloud]`.
+    let page = rendered(&conn, true);
+    let cloud = cloud_section(&page);
+    for expected in [
+        r#"aria-label="Cloud enabled" checked>On"#,
+        r#"data-fleet-field="max_sessions" aria-label="Cloud session cap" min="0" max="100" step="1" required value="2""#,
+        "<dd>2 of 2</dd>",
+        "5 min old, no post yet",
+        "Reserved",
+        &format!(r#"href="https://claude.ai/code/{SESSION}""#),
+        "last post 10 min ago",
+        "the cloud is at its cap: 2 of 2 sessions open (asked 2 min ago)",
+        "50 per 100 claims (1 of 2 released with --needs)",
+    ] {
+        assert!(cloud.contains(expected), "{expected} in {cloud}");
+    }
+
+    let page = rendered(&conn, false);
+    let cloud = cloud_section(&page);
+    assert!(!cloud.contains("data-fleet-field"), "{cloud}");
+    let (status, page) = browser_request(public.address(), "GET", "/fleet", "");
+    assert_eq!(status, 200);
+    assert!(!cloud_section(&page).contains("data-fleet-field"));
+    assert!(
+        cloud.contains("<dd>On</dd>") && cloud.contains("<dd>2</dd>"),
+        "{cloud}"
+    );
+
+    // The page's edit sends the whole settings with the cloud's field changed, as for a
+    // provider; the hub stores it and records it in the settings history.
+    let mut desired = settings.clone();
+    desired.cloud = Some(CloudPolicy {
+        enabled: true,
+        max_sessions: 0,
+    });
+    let body = serde_json::to_string(&FleetUpdate {
+        version: settings.version,
+        settings: desired,
+    })
+    .unwrap();
+    let (status, reply) = browser_request(public.address(), "PUT", "/proj/api/fleet", &body);
+    assert_eq!(status, 405, "{reply}");
+    let (status, saved) = browser_request(private.address(), "PUT", "/proj/api/fleet", &body);
+    assert_eq!(status, 200, "{saved}");
+    let view = fleet_view(private.address());
+    assert_eq!(view.settings.cloud().max_sessions, 0);
+    assert_eq!(view.changes[0].summary, "cloud: on, at most 0 sessions");
+    // The live hub reads the real clock, by which the reservation has lapsed; the claimed
+    // session is still open.
+    let sessions = view.cloud.unwrap().sessions;
+    assert_eq!(sessions.len(), 1);
+    assert_eq!(sessions[0].session.as_deref(), Some(SESSION));
+    let (_, page) = browser_request(private.address(), "GET", "/fleet", "");
+    assert!(page.contains("cloud: on, at most 0 sessions"));
+
+    private.stop();
+    public.stop();
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -1,0 +1,207 @@
+//! The cloud as a dispatch machine: the launcher's daemon asks `POST /next` with `cloud: true`,
+//! and the hub answers as for one Linux pseudo-machine named `cloud` whose check families,
+//! capabilities and cores come from `[pool.cloud]`. Whether it starts anything is the fleet's
+//! cloud policy ([`ignite_core::fleet::CloudPolicy`]): the cloud must be on, and the sessions
+//! open now must be fewer than its cap.
+//!
+//! A cloud session is open from its reservation, which is recorded for the machine `cloud`,
+//! until its ticket is no longer in progress on a cloud machine (`cloud-<session>`), which is
+//! when its work token is revoked.
+
+use rusqlite::{Connection, params};
+
+use ignite_core::config::Os;
+use ignite_core::dispatch_pressure::DispatchPressure;
+use ignite_core::ids::{MachineId, TicketId};
+use ignite_core::protocol::cloud::{CloudStatus, MISROUTE_DAYS, Misroutes, OpenCloudSession};
+use ignite_core::protocol::hub::MachineFree;
+use ignite_core::time::Timestamp;
+use ignite_store::hub::{fleet, fleet_settings, machine_asks};
+use ignite_store::{Result, StoreError};
+
+use super::super::families::routing::{CLOUD_MACHINE, Routing};
+
+/// The prefix of the machine a cloud session claims and works as, `cloud-<session>`.
+pub const CLOUD_MACHINE_PREFIX: &str = "cloud-";
+
+/// What a cloud ask becomes: the pseudo-machine to dispatch for, or why nothing starts.
+pub(in crate::routes::dispatch) enum Ask {
+    Machine(Box<MachineFree>),
+    Refused(String),
+}
+
+/// Turns the launcher's ask on the cloud's behalf into the cloud pseudo-machine's, or says why
+/// no session starts. `asker` is the asking machine's registered name. `Err` holds a refusal
+/// of the request itself: no `[pool.cloud]`, or an asker that is not its launcher.
+pub(in crate::routes::dispatch) fn ask(
+    conn: &Connection,
+    free: &MachineFree,
+    asker: &str,
+    now: Timestamp,
+) -> Result<std::result::Result<Ask, String>> {
+    let routing = Routing::load(conn)?;
+    let Some(cloud) = &routing.cloud else {
+        return Ok(Err("no [pool.cloud] is configured".to_owned()));
+    };
+    if !asker.eq_ignore_ascii_case(&cloud.launcher) {
+        return Ok(Err(format!(
+            "only {} asks on the cloud's behalf",
+            cloud.launcher
+        )));
+    }
+    let policy = fleet_settings::settings(conn)?.cloud();
+    let open = u32::try_from(open_sessions(conn, now)?.len()).unwrap_or(u32::MAX);
+    let refusal = if !policy.enabled {
+        Some("the cloud is off".to_owned())
+    } else if policy.max_sessions == 0 {
+        Some("the cloud's cap is 0 sessions, so none start".to_owned())
+    } else if open >= policy.max_sessions {
+        Some(format!(
+            "the cloud is at its cap: {open} of {} sessions open",
+            policy.max_sessions
+        ))
+    } else {
+        None
+    };
+    // Each session has a container of its own, so a ticket always has the whole container's
+    // cores and its own build: with no `admit_cores` the cores are not shared among the
+    // cloud's tickets, and each free session is a free build slot.
+    let free_sessions = policy.max_sessions.saturating_sub(open);
+    let machine = MachineFree {
+        machine: MachineId::new(CLOUD_MACHINE).map_err(|e| StoreError::Invalid(e.to_string()))?,
+        os: Os::Linux,
+        idle_workers: free.idle_workers.clone(),
+        free_ticket_trees: free_sessions,
+        free_cores: f64::from(cloud.cores),
+        admit_cores: None,
+        pressure: Some(DispatchPressure {
+            build_slots: policy.max_sessions,
+            build_slots_free: free_sessions,
+            ..DispatchPressure::default()
+        }),
+        families: cloud.families.clone(),
+        name: Some(CLOUD_MACHINE.to_owned()),
+        justiciar_only: false,
+        master_only: free.master_only,
+        explain: free.explain,
+        room: free.room.clone(),
+        offers: routing.offers(CLOUD_MACHINE),
+        cloud: true,
+    };
+    Ok(Ok(match refusal {
+        Some(reason) => {
+            // Recorded like any answer, so the Fleet page shows the latest reason.
+            machine_asks::record(conn, &machine, Err(&reason), now)?;
+            Ask::Refused(reason)
+        }
+        None => Ask::Machine(Box::new(machine)),
+    }))
+}
+
+/// The cloud sessions open at `now`, oldest first: live reservations for the cloud, then
+/// tickets in progress on a cloud machine.
+pub fn open_sessions(conn: &Connection, now: Timestamp) -> Result<Vec<OpenCloudSession>> {
+    let mut reserved = conn.prepare_cached(
+        "SELECT ticket, expires_at FROM reservations WHERE machine = ?1 AND expires_at > ?2",
+    )?;
+    let reserved = reserved
+        .query_map(params![CLOUD_MACHINE, now.to_string()], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut sessions = Vec::new();
+    for (ticket, expires) in reserved {
+        sessions.push(OpenCloudSession {
+            ticket: parse(&ticket)?,
+            session: None,
+            since: stamp(&expires)?.plus_seconds(-fleet::RESERVATION_SECONDS),
+            last_post: None,
+        });
+    }
+    let mut claimed = conn.prepare_cached(
+        "SELECT t.id, t.machine, t.claimed_at,
+                (SELECT max(l.stored_at) FROM transcript_lines l
+                 WHERE l.machine = t.machine AND l.ticket = t.id)
+         FROM tickets t
+         WHERE t.status = 'in_progress' AND t.machine LIKE ?1 || '%' AND t.claimed_at IS NOT NULL",
+    )?;
+    let claimed = claimed
+        .query_map([CLOUD_MACHINE_PREFIX], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, Option<String>>(3)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for (ticket, machine, claimed_at, last_post) in claimed {
+        sessions.push(OpenCloudSession {
+            ticket: parse(&ticket)?,
+            session: machine
+                .strip_prefix(CLOUD_MACHINE_PREFIX)
+                .map(str::to_owned),
+            since: stamp(&claimed_at)?,
+            last_post: last_post.as_deref().map(stamp).transpose()?,
+        });
+    }
+    sessions.sort_by_key(|session| session.since);
+    Ok(sessions)
+}
+
+/// The cloud's part of the Fleet view, or `None` without a `[pool.cloud]`.
+pub fn status(conn: &Connection, now: Timestamp) -> Result<Option<CloudStatus>> {
+    if Routing::load(conn)?.cloud.is_none() {
+        return Ok(None);
+    }
+    let refusal =
+        machine_asks::latest(conn, CLOUD_MACHINE)?.and_then(|ask| Some((ask.at, ask.nothing?)));
+    Ok(Some(CloudStatus {
+        sessions: open_sessions(conn, now)?,
+        refusal,
+        misroutes: misroutes(conn, now)?,
+    }))
+}
+
+/// Cloud claims, and cloud releases that added a `needs:` label, over the last
+/// [`MISROUTE_DAYS`] days. A claim is a history entry that set a cloud machine on the ticket;
+/// a misroute is a release from a cloud machine (`ignite release --needs <capability>`) that
+/// added a `needs:` label.
+fn misroutes(conn: &Connection, now: Timestamp) -> Result<Misroutes> {
+    let since = now
+        .plus_seconds(-f64::from(MISROUTE_DAYS) * 86_400.0)
+        .to_string();
+    let count = |sql: &str| -> Result<u32> {
+        Ok(conn.query_row(sql, params![since, CLOUD_MACHINE_PREFIX], |row| row.get(0))?)
+    };
+    Ok(Misroutes {
+        claims: count(
+            "SELECT count(*) FROM history
+             WHERE at >= ?1 AND json_extract(change, '$.machine[1]') LIKE ?2 || '%'",
+        )?,
+        releases: count(
+            // A release writes the labels it adds and the machine it clears as two history
+            // entries at the same moment.
+            "SELECT count(*) FROM history h
+             WHERE h.at >= ?1
+               AND EXISTS (SELECT 1 FROM json_each(json_extract(h.change, '$.labels[1]')) l
+                           WHERE l.value LIKE 'needs:%'
+                             AND NOT EXISTS (
+                               SELECT 1 FROM json_each(json_extract(h.change, '$.labels[0]')) o
+                               WHERE o.value = l.value))
+               AND EXISTS (SELECT 1 FROM history m
+                           WHERE m.ticket = h.ticket AND m.at = h.at
+                             AND json_extract(m.change, '$.machine[0]') LIKE ?2 || '%')",
+        )?,
+    })
+}
+
+fn parse(id: &str) -> Result<TicketId> {
+    id.parse()
+        .map_err(|_| StoreError::Invalid(format!("bad ticket ID {id}")))
+}
+
+fn stamp(text: &str) -> Result<Timestamp> {
+    text.parse()
+        .map_err(|_| StoreError::Invalid(format!("bad time {text}")))
+}

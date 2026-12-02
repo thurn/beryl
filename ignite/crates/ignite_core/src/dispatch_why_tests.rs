@@ -28,6 +28,8 @@ fn machine() -> MachineFree {
         justiciar_only: false,
         master_only: false,
         explain: true,
+        offers: None,
+        cloud: false,
     }
 }
 
@@ -49,6 +51,7 @@ fn ticket(name: &str, cores: f64) -> ReadyTicket {
         saving: None,
         pins: crate::pins::Pins::default(),
         needs_os: None,
+        needs: Vec::new(),
     }
 }
 
@@ -201,4 +204,27 @@ fn order_lists_each_ticket_once_in_the_order_next_for_tries_them() {
             ("TA".to_owned(), Stage::Group),
         ]
     );
+}
+
+#[test]
+fn a_ticket_needing_a_capability_the_machine_lacks_names_the_need() {
+    use crate::needs::{Capability, Need, NeedSource};
+    let mut free = machine();
+    free.offers = Some(vec!["gpu".to_owned()]);
+    let mut needy = ticket("T1", 1.0);
+    needy.needs = vec![Need {
+        capability: Capability::new("arena"),
+        source: NeedSource::Label,
+    }];
+    assert_eq!(blocker(&free, &needy).as_deref(), Some("needs arena"));
+    assert!(
+        why(&free, std::slice::from_ref(&needy), &[Group::General]).contains("such as arena"),
+        "{}",
+        why(&free, std::slice::from_ref(&needy), &[Group::General])
+    );
+    // A machine whose offers are unknown offers every capability.
+    free.offers = None;
+    assert_eq!(blocker(&free, &needy), None);
+    free.offers = Some(vec!["arena".to_owned()]);
+    assert_eq!(blocker(&free, &needy), None);
 }

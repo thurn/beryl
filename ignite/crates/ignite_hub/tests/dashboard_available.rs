@@ -34,6 +34,8 @@ fn page(conn: &Connection, path: &str) -> String {
 
 fn free(machine: &str, idle: &[&str], trees: u32) -> MachineFree {
     MachineFree {
+        offers: None,
+        cloud: false,
         machine: MachineId::new(machine).unwrap(),
         os: Os::Macos,
         idle_workers: idle
