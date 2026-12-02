@@ -224,8 +224,10 @@ pub enum ButtonId {
     Auto,
     /// Passes priority on to the viewer's next stop in a later step.
     PassOn,
-    /// Shows this player's graveyard in the chooser and keeps the targets already picked.
-    ShowGraveyard { player: Side },
+    /// Shows this zone of this player's in a browser of one zone at a time, and keeps what is
+    /// already picked: a graveyard of a target chooser across both graveyards, or the library
+    /// or the graveyard of a choice of cards from both.
+    ShowZone { player: Side, zone: ZoneName },
     /// One of the answers a mode, a yes or no or a number offers as buttons: a candidate of
     /// the open decision, by index.
     Option { index: u16 },

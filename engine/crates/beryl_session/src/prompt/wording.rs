@@ -53,7 +53,11 @@ mod priority;
 mod purposes;
 mod ways;
 use chooser::SUBMIT;
-pub(super) use chooser::{GRAVEYARD_AURA_TARGET, GRAVEYARD_TABS, GRAVEYARD_TARGET, SUBMIT_NONE};
+#[cfg(test)]
+use chooser::zone_tabs;
+pub(super) use chooser::{
+    GRAVEYARD_AURA_TARGET, GRAVEYARD_TARGET, SUBMIT_NONE, ZONES_BROWSER, zone_tab,
+};
 pub(crate) use holes::Holes;
 pub(crate) use piles::{end_words, pile_word};
 pub(crate) use priority::{PassLeads, pass_words};

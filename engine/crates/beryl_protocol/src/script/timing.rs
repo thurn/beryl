@@ -9,6 +9,7 @@
 //! verb has several, and the effects each verb's steps begin.
 
 mod acts;
+mod batch;
 mod bolt;
 mod cases;
 mod conventions;
@@ -29,6 +30,7 @@ use serde::{Deserialize, Serialize};
 use self::acts::{
     draws, draws_to_read, hidden_arrival_showcase, meets, next_zone, same_hidden_arrival,
 };
+use self::batch::batched;
 use self::conventions::{Band, Conventions, curve, snap};
 use super::{Act, Arrow, Fact, Notice, Script, Span, Stream, Subject, Table, Tally, Verb, replay};
 use crate::protocol::{CardHandling, ObjectId, ObjectView, ZoneName};
@@ -447,7 +449,7 @@ fn motion(
     }
     // The cards of one draw are all in the hand as the first leaves the library: the hand
     // opens their places once, and each card then flies to a place that stays where it is.
-    // Compress multi-draw stagger so total stagger time never exceeds `BATCH_STAGGER`.
+    // Compress multi-draw stagger so total stagger time never exceeds `batch::BATCH_STAGGER`.
     if draws(act) {
         let count = beside.iter().filter(|other| draws(other)).count();
         return StepTiming {
@@ -567,10 +569,14 @@ fn motion(
     // batch of draws does: Day's Undoing late in a game shuffled 49 cards from graveyards into
     // libraries one every 0.33 s, about 16 s, before its seven-card draws began. Cards leaving
     // a hand keep their stagger, since the hand regroups after each, and so do cards dealt from
-    // a library, which a phone's pile at the window's edge turns over as they leave.
+    // a library, which a phone's pile at the window's edge turns over as they leave. Cards
+    // exiled from a library are the exception: Doomsday exiles all but five of a library,
+    // forty cards late in a game, which at a draw's stagger took over six seconds where Arena
+    // takes the rest away in about half a second (`XQi0k3X_Zu0 6:00.0`).
     let from_pile = |act: &Act| {
-        matches!(act, Act::Fly { from, .. }
-            if matches!(from, ZoneName::Graveyard | ZoneName::Exile))
+        matches!(act, Act::Fly { from, object, .. }
+            if matches!(from, ZoneName::Graveyard | ZoneName::Exile)
+                || (*from == ZoneName::Library && object.zone == ZoneName::Exile))
     };
     let own = if from_pile(act) {
         let count = beside.iter().filter(|other| from_pile(other)).count();
@@ -588,22 +594,6 @@ fn motion(
         };
     }
     own
-}
-
-/// The longest a batch of like moves in one beat staggers, first start to last, in
-/// milliseconds.
-const BATCH_STAGGER: f64 = 1500.0;
-
-/// `stagger`, the time between the starts of two like moves, shortened so that `count` of
-/// them stagger no longer than `BATCH_STAGGER` in all.
-fn batched(stagger: f64, count: usize) -> f64 {
-    if count > 1 && stagger > 0.0 {
-        #[allow(clippy::cast_precision_loss)]
-        let capped = BATCH_STAGGER / count as f64;
-        stagger.min(capped)
-    } else {
-        stagger
-    }
 }
 
 /// The effects the step `act` begins, which finds the table `found`: its verb's that fit it

@@ -204,12 +204,12 @@
     {
       "kind": "settled",
       "name": "A batch exile",
-      "rule": "Cards exiled together leave one at a time, about 0.3 s apart.",
+      "rule": "Cards exiled together leave one at a time, about 0.3 s apart. A batch from a graveyard, from exile or from a library spreads its starts over at most 1.5 s, however many cards it holds.",
       "reports": [
         "by-5pj"
       ],
       "arena": {
-        "does": "Delve's cards gather on the graveyard, then peel off its top one by one into a vortex. Delve is the only batch exile in the recordings, all in one recording.",
+        "does": "Delve's cards gather on the graveyard, then peel off its top one by one into a vortex. Doomsday's exile of the rest of a library and a graveyard is over in about half a second, after its \"Order Cards\" closes and before the life loss.",
         "evidence": [
           {
             "recording": "5UHzpVvUkfI",
@@ -218,6 +218,10 @@
           {
             "recording": "5UHzpVvUkfI",
             "time": "47:36.2"
+          },
+          {
+            "recording": "XQi0k3X_Zu0",
+            "time": "6:00.0"
           }
         ]
       }
@@ -952,6 +956,28 @@
     },
     {
       "kind": "settled",
+      "name": "Choosing cards from two zones",
+      "rule": "A search of a library and a graveyard together opens one browser headed \"Choose Cards\" over \"Click a zone name on the left to view that zone. Choose a card by clicking it.\", with a tab for each zone at its left (\"Your Library\", then \"Your Graveyard\"). The library's tab opens shown, and the shown zone's cards lie in one fan sorted by name, which scrolls sideways where it cannot show every card with room to press it. Cards picked stay picked when the other tab is shown. \"Done\" carries no count and answers once as many cards as the effect takes are picked. The spell stays on the stack at the right. On portrait phones the tabs sit below the fan, as the graveyard target chooser's do.",
+      "arena": {
+        "does": "Doomsday's search opens \"Choose Cards\" about 1 s after the spell reaches the stack, over the shaded table with \"View Battlefield\" at the upper right. The \"Your Library\" and \"Your Graveyard\" tabs sit at the left with the open one filled, the zone's cards fan in the middle sorted by name with a slider under them, every card glows as selectable, and a chosen card gets a gold outline. One \"Done\" button under the fan shows no count. The spell's card stays at the right edge.",
+        "evidence": [
+          {
+            "recording": "XQi0k3X_Zu0",
+            "time": "4:39.0"
+          },
+          {
+            "recording": "XQi0k3X_Zu0",
+            "time": "4:41.0"
+          },
+          {
+            "recording": "XQi0k3X_Zu0",
+            "time": "5:40.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "Choosing from a list",
       "rule": "The entries stand in a column over the shaded table. A press lights an entry and \"Submit 1\" answers with it. A choice of color for a card effect keeps this column. A choice of mana uses the wheel.",
       "arena": {
@@ -1130,9 +1156,18 @@
       "arena": {
         "does": "The heading reads Choose Up To 4. The ten cards share one scrolling fan, with Submit and Decline beneath it. Picking a creature removes the cyan outlines of the other creatures. After Submit, the unpicked cards fly toward the library and turn face down.",
         "evidence": [
-          {"recording": "krskVfn2v5Q", "time": "23:46.5"},
-          {"recording": "krskVfn2v5Q", "time": "23:52.6"},
-          {"recording": "AhTcvQ-lQQQ", "time": "12:52.0"}
+          {
+            "recording": "krskVfn2v5Q",
+            "time": "23:46.5"
+          },
+          {
+            "recording": "krskVfn2v5Q",
+            "time": "23:52.6"
+          },
+          {
+            "recording": "AhTcvQ-lQQQ",
+            "time": "12:52.0"
+          }
         ]
       }
     },
@@ -1701,6 +1736,14 @@
           {
             "recording": "UrGalw_f35w",
             "time": "38:07.0"
+          },
+          {
+            "recording": "XQi0k3X_Zu0",
+            "time": "15:11.5"
+          },
+          {
+            "recording": "XQi0k3X_Zu0",
+            "time": "8:01.5"
           }
         ]
       }
@@ -1712,7 +1755,10 @@
       "arena": {
         "does": "The opponent's four revealed cards appear in one pile. Done returns from the centered viewer to the same pile. A card the opponent puts onto the battlefield from their hand with Show and Tell also appears in the pile.",
         "evidence": [
-          {"recording": "krskVfn2v5Q", "time": "22:36.75"},
+          {
+            "recording": "krskVfn2v5Q",
+            "time": "22:36.75"
+          },
           {
             "recording": "IHPV6yRaFlk",
             "time": "20:23.0"
@@ -2409,6 +2455,11 @@
       "kind": "not-seen",
       "name": "Text-changed cards",
       "rule": "A spell or permanent whose text or type line was changed by a text-changing effect shows a \"Text changed\" tag on the table, renders Beryl's card frame with its new type line and rules text, around the art of its printed card, on the table and in the zoom view, and renders any ability it puts on the stack with its changed text on the ability plate."
+    },
+    {
+      "kind": "not-seen",
+      "name": "Thassa's Oracle's look",
+      "rule": "A look at the top cards of a library that may put one back on top and sends the rest to the bottom in a random order uses the look-and-take screen Beryl has: the cards fanned over the shaded table under \"Put one of them on top of your library?\", answered by \"Submit\" with the count or \"Decline\". The random order of the rest asks nothing. The recordings show Thassa's Oracle only when it wins at once, with no look on screen (XQi0k3X_Zu0 15:08.0, Qrd11-wXZrk 26:57.5)."
     },
     {
       "kind": "not-seen",
@@ -4654,8 +4705,14 @@
       "arena": {
         "does": "The cycling ability resolves before the search opens or the card is drawn.",
         "evidence": [
-          { "recording": "9-iWvWANENU", "time": "42:53.0" },
-          { "recording": "RwKoGGUmw2k", "time": "19:25.0" }
+          {
+            "recording": "9-iWvWANENU",
+            "time": "42:53.0"
+          },
+          {
+            "recording": "RwKoGGUmw2k",
+            "time": "19:25.0"
+          }
         ]
       },
       "values": {

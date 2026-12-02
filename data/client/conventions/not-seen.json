@@ -228,6 +228,11 @@
       "at": "step:10.2.0",
       "still": false,
       "shows": "card \"Plains\" graveyard moving"
+    },
+    "Thassa's Oracle's look": {
+      "recording": "thassas-oracle/wins-when-devotion-reaches-the-library-size-0",
+      "at": "prompt:1",
+      "shows": "text \"Put one of them on top of your library?\""
     }
   }
 }

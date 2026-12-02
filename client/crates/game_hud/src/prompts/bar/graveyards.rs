@@ -1,4 +1,5 @@
-//! Pile buttons in a chooser that targets cards in either graveyard.
+//! The tabs of a browser that shows one zone at a time: a chooser that targets cards in either
+//! graveyard, or a choice of cards from a library and a graveyard.
 
 use beryl_protocol::prompt::{ButtonId, PromptView};
 use glam::Vec2;
@@ -11,15 +12,15 @@ use super::Message;
 use crate::hud::HudIn;
 
 pub(super) fn tabs(prompt: &PromptView, input: &HudIn<'_>) -> Option<Element> {
-    let active = prompt.from?.player;
+    let active = prompt.from?;
     let mut buttons = prompt
         .buttons
         .iter()
         .filter_map(|button_view| {
-            let ButtonId::ShowGraveyard { player } = button_view.id else {
+            let ButtonId::ShowZone { player, zone } = button_view.id else {
                 return None;
             };
-            Some((button_view, player == active))
+            Some((button_view, player == active.player && zone == active.zone))
         })
         .peekable();
     buttons.peek()?;
@@ -37,26 +38,25 @@ pub(super) fn tabs(prompt: &PromptView, input: &HudIn<'_>) -> Option<Element> {
         slot.width
     };
     let group = if compact { row() } else { column() };
-    let mut tabs =
-        group
-            .name("graveyard tabs")
-            .gap(gap)
-            .children(buttons.map(|(tab, selected)| {
-                let widget = if selected { primary } else { button };
-                let mut tab_button = widget(&tab.label)
-                    .height(height)
-                    .width(width)
-                    .min_width(0.0)
-                    .enabled(tab.enabled)
-                    .on_press(Message::Button(tab.id));
-                tab_button.style.padding = [0.0, gap, 0.0, gap];
-                if let Some(metrics) = floating {
-                    // Keep both words readable when the stack leaves room for a narrow tab.
-                    tab_button.style.text.size = metrics.button_text;
-                    tab_button.style.fit = false;
-                }
-                tab_button
-            }));
+    let mut tabs = group
+        .name("zone tabs")
+        .gap(gap)
+        .children(buttons.map(|(tab, selected)| {
+            let widget = if selected { primary } else { button };
+            let mut tab_button = widget(&tab.label)
+                .height(height)
+                .width(width)
+                .min_width(0.0)
+                .enabled(tab.enabled)
+                .on_press(Message::Button(tab.id));
+            tab_button.style.padding = [0.0, gap, 0.0, gap];
+            if let Some(metrics) = floating {
+                // Keep both words readable when the stack leaves room for a narrow tab.
+                tab_button.style.text.size = metrics.button_text;
+                tab_button.style.fit = false;
+            }
+            tab_button
+        }));
     let (y, aligned) = if compact {
         (slot.y, 0.0)
     } else {

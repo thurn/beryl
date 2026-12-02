@@ -4,7 +4,7 @@ use beryl_engine::Zone;
 use beryl_engine::card::{Part, Place, Prompt, Purpose};
 
 use super::{
-    AUTO_PAY, DECLINE, DONE, NONE, Worded, Wording, arranges, choose_count, composed, may,
+    AUTO_PAY, BLANK, DECLINE, DONE, NONE, Worded, Wording, arranges, choose_count, composed, may,
     mode_subtitle, of_them, of_what, picks, picks_named, seen,
 };
 
@@ -36,7 +36,7 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
         purpose,
         part,
         most,
-        places: [to, _],
+        places: [to, rest],
         ..
     } = *prompt;
     match purpose {
@@ -314,13 +314,27 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
         }
         // "Choose Two" over "Put two of them into your hand.", whose button counts the cards
         // picked, "Submit 0" to "Submit 2". A prompt that opens at its second part, the first's
-        // picks made, is Arena's "Order Cards" over "Drag cards to order them on the bottom of
-        // your library."
+        // picks made, is Arena's "Order Cards" over the end of the library its cards go to:
+        // "Drag cards to order them on the bottom of your library." or "Drag cards to order
+        // them on top of your library." (Doomsday's, `XQi0k3X_Zu0 5:48.0`).
         Purpose::Arrange => match part {
-            Part::Second => arranges(seen(
-                "Order Cards",
-                &["SN9QFe2kM4Y 29:52.0", "yvNZVakbnrQ 22:50.5"],
-            )),
+            Part::Second => Wording {
+                subtitle: match rest {
+                    Place::Bottom => seen(
+                        "Drag cards to order them on the bottom of your library.",
+                        &["SN9QFe2kM4Y 29:52.0"],
+                    ),
+                    Place::Top | Place::OnTop => seen(
+                        "Drag cards to order them on top of your library.",
+                        &["XQi0k3X_Zu0 5:48.0", "AhTcvQ-lQQQ 1:12.5"],
+                    ),
+                    _ => BLANK,
+                },
+                ..arranges(seen(
+                    "Order Cards",
+                    &["SN9QFe2kM4Y 29:52.0", "yvNZVakbnrQ 22:50.5"],
+                ))
+            },
             _ => picks(of_them(to, false)),
         },
         // Composed from "Drag cards to order them on top of your library."

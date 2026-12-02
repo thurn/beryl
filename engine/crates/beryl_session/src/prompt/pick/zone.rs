@@ -2,13 +2,15 @@
 //! searched, a graveyard. A library's cards and a graveyard's are laid out in a tray; the
 //! viewer's own hand is picked where it lies. None answers by a click: each has a button that
 //! confirms what is picked, and one that declines where the prompt may answer with nothing.
+//! A search of cards that lie in two zones, a library and a graveyard, shows one zone at a time
+//! behind a tab for each (`tabs.rs`).
 
 use std::collections::VecDeque;
 
 use beryl_engine::card::{Place, Purpose};
 use beryl_engine::{Layout, SlotId as _};
 
-use super::{Objects, Opens, card};
+use super::{Objects, Opens, Tabs, card};
 use crate::prompt::held::{Table, offered};
 use crate::prompt::{Lies, ObjectId, PartName};
 use crate::protocol::{Candidate, DecisionView, Side, ZoneName};
@@ -94,6 +96,8 @@ impl Objects {
         } else {
             cards.clone()
         };
+        // A search whose cards lie in two zones shows one at a time, behind a tab for each.
+        let tabs = searched.then(|| Tabs::zones(table, &tray)).flatten();
         let optional_hand_exile = own_hand
             && purpose == Purpose::Look
             && table.record.places[0] == Place::Exile
@@ -119,7 +123,7 @@ impl Objects {
             title: prompt.title.clone(),
             eligible: takes.iter().copied().map(card).collect(),
             tray,
-            graveyards: None,
+            tabs,
             type_picks,
             least: if ends || opens == Opens::Whether {
                 0

@@ -79,9 +79,12 @@ Arena's way stands where an earlier report asked for something else, so do not
 restore the old behavior.
 
 - **A batch exile.** Cards exiled together leave one at a time, about 0.3 s
-  apart (by-5pj). Delve's cards gather on the graveyard, then peel off its top
-  one by one into a vortex. Delve is the only batch exile in the recordings, all
-  in one recording (5UHzpVvUkfI 26:06.7, 5UHzpVvUkfI 47:36.2).
+  apart. A batch from a graveyard, from exile or from a library spreads its
+  starts over at most 1.5 s, however many cards it holds (by-5pj). Delve's cards
+  gather on the graveyard, then peel off its top one by one into a vortex.
+  Doomsday's exile of the rest of a library and a graveyard is over in about
+  half a second, after its "Order Cards" closes and before the life loss
+  (5UHzpVvUkfI 26:06.7, 5UHzpVvUkfI 47:36.2, XQi0k3X_Zu0 6:00.0).
 - **A card a look puts in the graveyard.** It appears on the graveyard at pile
   size once the chooser closes; it is not shown large first (by-2ma). A
   surveilled card lands on the graveyard as the overlay closes; kept cards close
@@ -335,6 +338,23 @@ restore the old behavior.
   stack. The two slots above Manamorphose's wheel fill one at a time as the
   player chooses (tovCPHl-gOM 44:03.17, IHPV6yRaFlk 23:04.40, 2VW6ZzmS8U4
   6:17.03).
+- **Choosing cards from two zones.** A search of a library and a graveyard
+  together opens one browser headed "Choose Cards" over "Click a zone name on
+  the left to view that zone. Choose a card by clicking it.", with a tab for
+  each zone at its left ("Your Library", then "Your Graveyard"). The library's
+  tab opens shown, and the shown zone's cards lie in one fan sorted by name,
+  which scrolls sideways where it cannot show every card with room to press it.
+  Cards picked stay picked when the other tab is shown. "Done" carries no count
+  and answers once as many cards as the effect takes are picked. The spell stays
+  on the stack at the right. On portrait phones the tabs sit below the fan, as
+  the graveyard target chooser's do. Doomsday's search opens "Choose Cards"
+  about 1 s after the spell reaches the stack, over the shaded table with "View
+  Battlefield" at the upper right. The "Your Library" and "Your Graveyard" tabs
+  sit at the left with the open one filled, the zone's cards fan in the middle
+  sorted by name with a slider under them, every card glows as selectable, and a
+  chosen card gets a gold outline. One "Done" button under the fan shows no
+  count. The spell's card stays at the right edge (XQi0k3X_Zu0 4:39.0,
+  XQi0k3X_Zu0 4:41.0, XQi0k3X_Zu0 5:40.0).
 - **Choosing from a list.** The entries stand in a column over the shaded table.
   A press lights an entry and "Submit 1" answers with it. A choice of color for
   a card effect keeps this column. A choice of mana uses the wheel. Mother of
@@ -601,7 +621,7 @@ restore the old behavior.
   moves up and the rank panel arrives
   (`Bucket_Prefab.VictoryMatchEndDisplayPrefab`). The defeat display has the
   same shape in violet (UrGalw_f35w 51:13.0, UrGalw_f35w 1:03:20.0, UrGalw_f35w
-  38:07.0).
+  38:07.0, XQi0k3X_Zu0 15:11.5, XQi0k3X_Zu0 8:01.5).
 - **The Revealed Cards between reveals.** The opponent's reveals appear in a
   small pile at the upper left. The pile lists the effect's revealed library
   cards together, including cards that will move to the graveyard. Opening the
@@ -1072,6 +1092,13 @@ recordings do not show them.
   renders Beryl's card frame with its new type line and rules text, around the
   art of its printed card, on the table and in the zoom view, and renders any
   ability it puts on the stack with its changed text on the ability plate.
+- **Thassa's Oracle's look.** A look at the top cards of a library that may put
+  one back on top and sends the rest to the bottom in a random order uses the
+  look-and-take screen Beryl has: the cards fanned over the shaded table under
+  "Put one of them on top of your library?", answered by "Submit" with the count
+  or "Decline". The random order of the rest asks nothing. The recordings show
+  Thassa's Oracle only when it wins at once, with no look on screen (XQi0k3X_Zu0
+  15:08.0, Qrd11-wXZrk 26:57.5).
 - **The companion action button.** The player's companion line shows the
   three-mana cost. Press the line to inspect the card and open the action when
   the player can pay. The card flies from the line into the hand, then the line

@@ -7,8 +7,8 @@
 //! takes. A division of combat damage is a pick of the blockers that die ([`Damage`]).
 
 mod damage;
-mod graveyards;
 mod priority;
+mod tabs;
 mod untap;
 mod zone;
 
@@ -17,11 +17,11 @@ use beryl_engine::card::{Part, Purpose, Types};
 use beryl_engine::{Layout, SlotId as _, target_takes};
 
 use self::damage::Damage;
-use self::graveyards::Graveyards;
 use self::priority::Priority;
+use self::tabs::Tabs;
 use super::held::{Clicked, Run, Step, Table, Want, button, offered};
 use super::wording::{AIMED, Holes, OWN_TARGET, RETARGET_PLAYER, Wording};
-use super::{ButtonId, Click, Marked, PartName, PromptButton, PromptView, ShapeBody};
+use super::{ButtonId, Click, Lies, Marked, PartName, PromptButton, PromptView, ShapeBody};
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, DecisionView, ObjectView, Side, TargetRef, ZoneName};
 use crate::script::{Mark, Subject};
@@ -123,8 +123,9 @@ pub(crate) struct Objects {
     eligible: Vec<Subject>,
     /// The cards laid out to pick from; empty when they are picked where they lie.
     tray: Vec<ObjectId>,
-    /// The active pile when targets are chosen from either player's graveyard.
-    graveyards: Option<Graveyards>,
+    /// The tabs of a browser that shows one zone at a time, with the one shown: targets in
+    /// either player's graveyard, or cards from two zones of the player who chooses.
+    tabs: Option<Tabs>,
     /// The card types of each pick in a choice that takes one card of each type.
     type_picks: Vec<(ObjectId, Types)>,
     least: u16,
@@ -273,11 +274,10 @@ impl Objects {
             prompt.title.clone()
         };
         let tray = target_tray(&eligible, objects);
-        let graveyards = (tray.len() == eligible.len())
-            .then(|| Graveyards::open(table, &tray))
+        let tabs = (tray.len() == eligible.len())
+            .then(|| Tabs::graveyards(table, &tray))
             .flatten();
-        let cancel =
-            (graveyards.is_some() && decision.cancellable).then(|| prompt.words.cancel.clone());
+        let cancel = (tabs.is_some() && decision.cancellable).then(|| prompt.words.cancel.clone());
         let may_target = !counted
             && !retarget
             && least == 1
@@ -290,7 +290,7 @@ impl Objects {
             title,
             eligible,
             tray,
-            graveyards,
+            tabs,
             type_picks: Vec::new(),
             least,
             most,
@@ -356,7 +356,7 @@ impl Objects {
             title: prompt.title.clone(),
             eligible,
             tray,
-            graveyards: None,
+            tabs: None,
             type_picks: Vec::new(),
             least: if ends { 0 } else { most },
             most,
@@ -432,6 +432,10 @@ impl Objects {
 
     /// What the button that answers with what is picked says with `picked` of them picked.
     fn confirm_label(&self, picked: usize) -> String {
+        // A browser of one zone at a time may have words of its own, with no count.
+        if let Some(words) = self.tabs.as_ref().and_then(Tabs::confirm) {
+            return words.to_owned();
+        }
         let words = if self.most > 1 && !self.several.is_empty() {
             &self.several
         } else {
@@ -487,10 +491,7 @@ impl Objects {
 
     fn pick(&mut self, on: Subject) -> Clicked {
         if !self.eligible.contains(&on)
-            || self
-                .graveyards
-                .as_ref()
-                .is_some_and(|piles| !piles.shows(on))
+            || (self.tabs.as_ref()).is_some_and(|tabs| tabs.picks_shown_only() && !tabs.shows(on))
         {
             return Clicked::Same;
         }
@@ -525,11 +526,9 @@ impl Objects {
         match click {
             Click::On { on } => self.pick(on),
             Click::Button {
-                button: ButtonId::ShowGraveyard { player },
-            } => self
-                .graveyards
-                .as_mut()
-                .map_or(Clicked::Same, |piles| piles.switch(player)),
+                button: ButtonId::ShowZone { player, zone },
+            } => (self.tabs.as_mut())
+                .map_or(Clicked::Same, |tabs| tabs.switch(Lies { player, zone })),
             Click::Button {
                 button: ButtonId::Confirm,
             } if self.asking().is_some() || (!self.answers_by_click() && self.ready()) => {
@@ -610,22 +609,16 @@ impl Objects {
             .clone_into(&mut view.title);
         // Past the most, a click picks nothing more; with one to pick, it picks another.
         let open = self.most == 1 || self.picked.len() < usize::from(self.most);
-        let tray = self
-            .graveyards
-            .as_ref()
-            .map_or(self.tray.as_slice(), Graveyards::cards);
+        let tray = (self.tabs.as_ref()).map_or(self.tray.as_slice(), Tabs::cards);
         let hand = view.from.is_some_and(|lies| lies.zone == ZoneName::Hand);
-        let ineligible = tray.iter().copied().filter(|&slot| {
-            (hand || self.graveyards.is_some()) && !self.eligible.contains(&card(slot))
-        });
+        let ineligible = tray
+            .iter()
+            .copied()
+            .filter(|&slot| (hand || self.tabs.is_some()) && !self.eligible.contains(&card(slot)));
         let mut blocked: Vec<_> = self.blocked_by_picks(self.matched_types()).collect();
         view.marks = (self.eligible.iter())
             .filter_map(|&on| {
-                if self
-                    .graveyards
-                    .as_ref()
-                    .is_some_and(|piles| !piles.shows(on))
-                {
+                if (self.tabs.as_ref()).is_some_and(|tabs| !tabs.shows(on)) {
                     return None;
                 }
                 if matches!(on, Subject::Object { slot } if blocked.contains(&slot)) {
@@ -652,8 +645,8 @@ impl Objects {
         } else {
             self.buttons()
         };
-        if let Some(piles) = &self.graveyards {
-            piles.show(view, self.answers_by_click());
+        if let Some(tabs) = &self.tabs {
+            tabs.show(view, self.answers_by_click());
         }
         blocked.extend(ineligible);
         view.body = ShapeBody::Pick {

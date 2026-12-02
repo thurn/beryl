@@ -119,7 +119,7 @@ impl<'a> Piles<'a> {
         match &prompt.body {
             ShapeBody::Pick { tray, .. } if !tray.is_empty() => {
                 let tabs = (prompt.buttons.iter())
-                    .any(|button| matches!(button.id, ButtonId::ShowGraveyard { .. }));
+                    .any(|button| matches!(button.id, ButtonId::ShowZone { .. }));
                 let kind = if prompt.is(Purpose::TakeByType)
                     || (prompt.is(Purpose::Look)
                         && prompt.part == PartName::Whether

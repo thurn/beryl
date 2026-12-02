@@ -328,6 +328,11 @@
       "at": "7952ms",
       "still": false,
       "shows": "card \"Jace, Telepath Unbound\" battlefield.yours.others interactive moving"
+    },
+    "Choosing cards from two zones": {
+      "recording": "doomsday/keeps-five-cards-from-library-and-graveyard-and-exiles-the-rest-0",
+      "at": "prompt:1",
+      "shows": "button \"Your Library\""
     }
   }
 }

@@ -5,10 +5,10 @@ use beryl_engine::card::{Part, Place, Prompt, Purpose, Shape};
 
 use super::{
     AIMED, CHOOSE_FROM_HAND, CHOOSE_FROM_REVEAL, CLASS_LEVEL, GRAVEYARD_AURA_TARGET,
-    GRAVEYARD_TABS, GRAVEYARD_TARGET, Holes, KICKER_OPTIONS, MODAL_ANY_TARGET, MODAL_PICK,
-    MODAL_TARGET, OWN_TARGET, PassLeads, RETARGET_PLAYER, SEEN_CARDS, SUBMIT_NONE, Source,
-    TAP_FOR_IMPROVISE, Worded, Wording, X_VALUE, cancel_word, end_words, mode_subtitle, pass_words,
-    pile_word, ways, wording,
+    GRAVEYARD_TARGET, Holes, KICKER_OPTIONS, MODAL_ANY_TARGET, MODAL_PICK, MODAL_TARGET,
+    OWN_TARGET, PassLeads, RETARGET_PLAYER, SEEN_CARDS, SUBMIT_NONE, Source, TAP_FOR_IMPROVISE,
+    Worded, Wording, X_VALUE, ZONES_BROWSER, cancel_word, end_words, mode_subtitle, pass_words,
+    pile_word, ways, wording, zone_tabs,
 };
 use crate::protocol::Step;
 
@@ -352,7 +352,8 @@ fn table() -> Vec<Worded> {
         ways::IMPROVISE_SACRIFICE_MANA,
         ways::COMPANION_ACTION,
     ]);
-    words.extend(GRAVEYARD_TABS);
+    words.extend(zone_tabs());
+    words.extend(ZONES_BROWSER.all());
     words.extend(ways::IMPROVISE_CAPTION);
     words.extend(ways::cast_words());
     for &purpose in Purpose::ALL {

@@ -1,8 +1,10 @@
-//! Picks from a graveyard: a target from either player's graveyard, and a look at the
-//! player's own graveyard that may return a card the filter describes.
+//! Picks from a graveyard: a target from either player's graveyard, a look at the player's
+//! own graveyard that may return a card the filter describes, and a search of a library and a
+//! graveyard together, one zone shown at a time.
 
 use beryl_cards::names::{
-    ELITE_SPELLBINDER, OVERLORD_OF_THE_BALEMURK, REANIMATE, SNAPCASTER_MAGE, SWAMP,
+    COUNTERSPELL, DOOMSDAY, ELITE_SPELLBINDER, ISLAND, OVERLORD_OF_THE_BALEMURK, PLAINS, REANIMATE,
+    SNAPCASTER_MAGE, SWAMP, TUNDRA,
 };
 use beryl_engine::TurnStep;
 use beryl_scenario::{P0, P1, Scenario};
@@ -56,7 +58,10 @@ fn either_graveyard_can_supply_a_target() {
             .iter()
             .filter_map(|button| {
                 match button.id {
-                    ButtonId::ShowGraveyard { player } => Some(player),
+                    ButtonId::ShowZone { player, zone } => {
+                        assert_eq!(zone, ZoneName::Graveyard);
+                        Some(player)
+                    }
                     _ => None,
                 }
             })
@@ -67,15 +72,19 @@ fn either_graveyard_can_supply_a_target() {
     assert_eq!(play.on(their_land).as_deref(), Some(opening.as_str()));
     assert_eq!(play.on(your_creature).as_deref(), Some(opening.as_str()));
 
-    play.press(ButtonId::ShowGraveyard { player: Side::You });
+    play.press(ButtonId::ShowZone {
+        player: Side::You,
+        zone: ZoneName::Graveyard,
+    });
     let prompt = &play.decision().prompt;
     assert_eq!(shown(prompt), Side::You);
     assert!(matches!(
         &prompt.body,
         ShapeBody::Pick { tray, blocked, .. } if tray == &[your_creature] && blocked.is_empty()
     ));
-    play.press(ButtonId::ShowGraveyard {
+    play.press(ButtonId::ShowZone {
         player: Side::Opponent,
+        zone: ZoneName::Graveyard,
     });
     assert_eq!(play.prompt(), opening);
 
@@ -87,7 +96,10 @@ fn either_graveyard_can_supply_a_target() {
                 slot: your_creature,
             }
     });
-    play.press(ButtonId::ShowGraveyard { player: Side::You });
+    play.press(ButtonId::ShowZone {
+        player: Side::You,
+        zone: ZoneName::Graveyard,
+    });
     assert_eq!(play.on(your_creature), None);
     assert_eq!(play.game.state(), direct.game.state());
 }
@@ -132,4 +144,104 @@ fn a_graveyard_return_is_worded_from_its_filter() {
         play.named(SNAPCASTER_MAGE, ZoneName::Hand, Side::You).len(),
         1
     );
+}
+
+/// Doomsday with three cards in its caster's graveyard and six in the library.
+const DOOMSDAY_BOARD: Scenario = Scenario::new("doomsday")
+    .at(3, P0, TurnStep::PrecombatMain)
+    .hand(P0, &[DOOMSDAY])
+    .battlefield(P0, &[SWAMP; 3])
+    .graveyard(P0, &[COUNTERSPELL, PLAINS, ELITE_SPELLBINDER])
+    .library(
+        P0,
+        &[TUNDRA, ISLAND, ISLAND, ISLAND, ISLAND, SNAPCASTER_MAGE],
+    )
+    .library(P1, &[SWAMP; 6]);
+
+/// The zone tabs a prompt offers, in their order, with their words.
+fn zone_tabs(prompt: &PromptView) -> Vec<(Lies, &str)> {
+    (prompt.buttons.iter())
+        .filter_map(|button| match button.id {
+            ButtonId::ShowZone { player, zone } => {
+                Some((Lies { player, zone }, button.label.as_str()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// A search of a library and a graveyard together is Arena's "Choose Cards" browser
+/// (`XQi0k3X_Zu0 4:39.0`): "Your Library" and "Your Graveyard" tabs, the library shown first,
+/// the cards picked kept across tabs, and "Done" with no count, which answers once five are
+/// picked.
+#[test]
+fn a_search_of_library_and_graveyard_shows_one_zone_at_a_time() {
+    let mut play = Play::scenario(&DOOMSDAY_BOARD);
+    play.choose(|candidate| matches!(candidate, Candidate::Cast { .. }));
+    while !play.decision().prompt.is(Purpose::Search) {
+        play.choose(|candidate| *candidate == Candidate::Pass);
+    }
+    let library = Lies {
+        player: Side::You,
+        zone: ZoneName::Library,
+    };
+    let graveyard = Lies {
+        player: Side::You,
+        zone: ZoneName::Graveyard,
+    };
+    let prompt = &play.decision().prompt;
+    assert_eq!(prompt.title, "Choose Cards");
+    assert_eq!(
+        prompt.subtitle,
+        "Click a zone name on the left to view that zone. Choose a card by clicking it."
+    );
+    assert_eq!(
+        zone_tabs(prompt),
+        [(library, "Your Library"), (graveyard, "Your Graveyard")]
+    );
+    assert_eq!(prompt.from, Some(library));
+    let tray = |play: &Play| match &play.decision().prompt.body {
+        ShapeBody::Pick { tray, .. } => tray.clone(),
+        _ => panic!("expected a pick"),
+    };
+    let snapcaster = play.named(SNAPCASTER_MAGE, ZoneName::Library, Side::You)[0];
+    let tundra = play.named(TUNDRA, ZoneName::Library, Side::You)[0];
+    let island = play.named(ISLAND, ZoneName::Library, Side::You)[0];
+    assert_eq!(tray(&play).len(), 6);
+    assert!(tray(&play).contains(&snapcaster));
+    play.on(snapcaster);
+    play.on(tundra);
+    play.on(island);
+
+    play.press(ButtonId::ShowZone {
+        player: Side::You,
+        zone: ZoneName::Graveyard,
+    });
+    assert_eq!(play.decision().prompt.from, Some(graveyard));
+    // The graveyard's cards, sorted by name as a search's are.
+    let (mut shown, mut lying) = (tray(&play), play.view.players.you.graveyard.clone());
+    shown.sort();
+    lying.sort();
+    assert_eq!(shown, lying);
+    let counterspell = play.named(COUNTERSPELL, ZoneName::Graveyard, Side::You)[0];
+    let plains = play.named(PLAINS, ZoneName::Graveyard, Side::You)[0];
+    play.on(counterspell);
+    let done = |play: &Play| {
+        let prompt = &play.decision().prompt;
+        let button = (prompt.buttons.iter())
+            .find(|button| button.id == ButtonId::Confirm)
+            .expect("a Done button");
+        assert_eq!(button.label, "Done");
+        button.enabled
+    };
+    assert!(!done(&play), "four picked of five");
+    play.on(plains);
+    assert!(done(&play), "five picked");
+    assert!(
+        play.prompt().contains("picked 5 of 5:"),
+        "the library's picks are kept across tabs: {}",
+        play.prompt()
+    );
+    play.press(ButtonId::Confirm);
+    assert!(!play.decision().prompt.is(Purpose::Search));
 }

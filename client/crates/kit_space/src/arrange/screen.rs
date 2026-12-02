@@ -244,8 +244,10 @@ impl ScreenFit {
         ScreenLayout::grid(grid, count, region, true)
     }
 
-    /// Fits a fan when every rotated item has a press square. A flat grid wraps
-    /// and scrolls when that fan would hide a card.
+    /// Fits a fan when every rotated item has a press square. When that fan would hide a
+    /// card, the cards stay in one row that scrolls sideways, as Arena's browser of a zone
+    /// scrolls its one fan with a slider under it (`XQi0k3X_Zu0 4:39.0`), so that the row
+    /// keeps clear of a heading under it.
     #[must_use]
     pub fn fan(self, count: usize, region: Rect, shape: FanShape) -> ScreenLayout {
         let gaps = gaps(count);
@@ -264,7 +266,7 @@ impl ScreenFit {
                 return fan;
             }
         }
-        self.scrolling_rows(count, region)
+        self.scrolling_fan(count, region, shape)
     }
 
     /// Keeps the cards in one row. The viewport clips the ends when the fan's natural
