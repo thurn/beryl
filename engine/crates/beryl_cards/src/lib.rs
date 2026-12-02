@@ -20,7 +20,7 @@ pub mod library;
 #[cfg(feature = "scenarios")]
 pub mod mutation;
 
-pub use beryl_card_shared::{props, tokens};
+pub use beryl_card_shared::{designations, props, tokens};
 
 use beryl_card::CardDef;
 use beryl_engine::CardTable;

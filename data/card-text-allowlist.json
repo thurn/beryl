@@ -269,6 +269,13 @@
       "Overlord of the Balemurk: whenever ~ enters or attacks , mill four cards [-, then-] {+.+} you may [-return-] {+choose+} a non-Avatar creature card or a planeswalker card [-from-] {+in+} your graveyard {+. return it+} to [-your-] {+its owner's+} hand ."
     ]
   },
+  "Palace Jailer": {
+    "reason": "wording",
+    "note": "Oracle says \"exile target creature an opponent controls until an opponent becomes the monarch\"; the renderer says the exile and then a delayed \"whenever an opponent becomes the monarch, return that card to the battlefield under its owner's control\". Same exile now, and the same return the first time an opponent becomes the monarch, so an opponent who already is the monarch does not return it.",
+    "diff": [
+      "Palace Jailer: when ~ enters , exile target creature an opponent controls [-until-] {+. whenever+} an opponent becomes the monarch {+, return that card to the battlefield under its owner's control+} ."
+    ]
+  },
   "Stormchaser's Talent": {
     "reason": "wording",
     "note": "The renderer names the Class where Oracle refers to it as this Class; both identify the source of the enters trigger.",
