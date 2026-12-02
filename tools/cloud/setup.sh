@@ -46,16 +46,22 @@ install_packages() {
     || { timeout 60 apt-get update -qq > /dev/null 2>&1 \
       && DEBIAN_FRONTEND=noninteractive timeout 90 apt-get install -y -qq pkg-config libssl-dev openjdk-21-jdk-headless maven zstd > /dev/null 2>&1; }
 }
-# `ignite` is built from `origin/master`, never from the branch the session checked out.
+# `ignite` is built from `origin/master`, never from the branch the session checked out. It is
+# kept as `$HOME/.ignite/bin/<commit>/ignite`, the layout of Ignite's executable store, so that
+# `ignite start` can tell which commit it was built from and build a newer one when
+# `origin/master` has changed Ignite since.
 build_ignite() {
   [ -f "$REPO/ignite/Cargo.toml" ] || return 0
-  local tree
+  local tree commit store
   tree=$(mktemp -d)/master
   git -C "$REPO" worktree add --detach "$tree" origin/master > /dev/null 2>&1 || return 1
+  commit=$(git -C "$tree" rev-parse HEAD) || return 1
+  store="$HOME/.ignite/bin/$commit"
   # Skips quietly while `ignite` does not yet build on Linux.
   if timeout "$(( $(left) - 60 ))" cargo build --release --manifest-path "$tree/ignite/Cargo.toml" \
-    -p ignite --target-dir "$tree/ignite/target" > /dev/null 2>&1; then
-    ln -sf "$tree/ignite/target/release/ignite" "$BIN/ignite"
+    -p ignite_cli --target-dir "$tree/ignite/target" > /dev/null 2>&1; then
+    mkdir -p "$store" && cp "$tree/ignite/target/release/ignite" "$store/ignite" \
+      && ln -sf "$store/ignite" "$BIN/ignite"
   else
     log "ignite does not build here yet; skipped"
   fi
