@@ -158,7 +158,7 @@ impl<L: Layout> Run<'_, '_, L> {
             Effect::PutOntoBattlefield(onto) => zones::put_onto_instruction(self, onto)?,
             Effect::Reveal(cards) => crate::actions::reveal::instruction(self, cards)?,
             Effect::RevealUntil { player, filter } => {
-                crate::actions::reveal::until_instruction(self, player, filter)?
+                crate::actions::reveal::until_instruction(self, player, filter)
             }
             Effect::Transform(objects) => transform::instruction(self, objects)?,
             Effect::Meld(partner) => meld::instruction(self, partner)?,

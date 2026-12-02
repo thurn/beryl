@@ -19,7 +19,10 @@ pub const fn reveal(objects: Objects) -> Effect {
 }
 
 /// [`Effect::RevealUntil`]: "[player] reveals cards from the top of their library until they
-/// reveal a [filter] card".
+/// reveal a [filter] card", one card at a time, stopping after the first card the filter
+/// accepts. With no such card the whole library is revealed (CR 609.3, quoted on [`Effect`]).
+/// The cards stay in the library. The outcome, [`Objects::Those`], is every card revealed, and
+/// [`Objects::LastOfThose`] is the one the filter accepted.
 pub const fn reveal_until(player: Players, filter: Filter) -> Effect {
     Effect::RevealUntil { player, filter }
 }

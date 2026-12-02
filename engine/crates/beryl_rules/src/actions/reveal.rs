@@ -49,30 +49,30 @@ pub(crate) fn until_instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
     player: Players,
     filter: Filter,
-) -> Result<Outcome<L>, Full> {
+) -> Outcome<L> {
     let Some(revealer) = run.one(player) else {
-        return Ok(Outcome::NOTHING);
+        return Outcome::NOTHING;
     };
     let (game, resolving) = run.resolving();
     let words = resolving.words(game);
     let you = resolving.entry.controller();
     let x = u32::from(resolving.entry.x);
-    let mut revealed = Bitboard::EMPTY;
+    let mut shown = Bitboard::EMPTY;
     let mut last = None;
     // Read the library anew for each card: revealing a card may fix which card it is.
     loop {
         let next =
-            (game.state.library_cards_from_top(revealer)).find(|&slot| !revealed.contains(slot));
+            (game.state.library_cards_from_top(revealer)).find(|&slot| !shown.contains(slot));
         let Some(slot) = next else { break };
         reveal(game, revealer, slot);
-        revealed.insert(slot);
+        shown.insert(slot);
         if filter.matches_x(game.state, game.table, slot, you, &words, x) {
             last = Some(slot);
             break;
         }
     }
-    Ok(Outcome {
+    Outcome {
         last,
-        ..Outcome::acted_on(revealed)
-    })
+        ..Outcome::acted_on(shown)
+    }
 }

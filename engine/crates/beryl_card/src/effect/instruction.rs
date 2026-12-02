@@ -252,13 +252,7 @@ pub enum Effect {
     Flip(Objects),
     /// Shows cards to every player without moving them (CR 701.20a).
     Reveal(Objects),
-    /// "[Player] reveals cards from the top of their library until they reveal a [filter]
-    /// card": one card at a time, stopping after the first card the filter accepts, or when
-    /// every card of the library has been revealed. With no such card, the whole library is
-    /// revealed ([CR 609.3](https://yawgatog.com/resources/magic-rules/#R6093)): "If an
-    /// effect attempts to do something impossible, it does only as much as possible." The
-    /// cards stay in the library. The outcome, [`Objects::Those`], is every card revealed, and
-    /// [`Objects::LastOfThose`] is the one the filter accepted.
+    /// "[Player] reveals cards from the top of their library until they reveal a [filter] card".
     RevealUntil { player: Players, filter: Filter },
     /// "Put [objects] into their owners' libraries [position]" (CR 400.3).
     PutIntoLibrary {
@@ -271,10 +265,8 @@ pub enum Effect {
     /// or more cards in a specific position in a library at the same time, the owner of
     /// those cards may arrange them in any order."
     PutBack { player: Players, count: Amount },
-    /// The player chooses any number of hand cards and their order on the library bottom
-    /// (see [CR 401.4]). The outcome is the cards put there.
-    ///
-    /// [CR 401.4]: https://yawgatog.com/resources/magic-rules/#R4014
+    /// The player chooses any number of hand cards and their order on the library bottom (see
+    /// [CR 401.4](https://yawgatog.com/resources/magic-rules/#R4014)). The outcome is the cards.
     PutAnyOnBottom { player: Players },
     /// "[Player] shuffles [cards] into their library": the cards go to their owners'
     /// libraries (CR 400.3) and each of the players shuffles

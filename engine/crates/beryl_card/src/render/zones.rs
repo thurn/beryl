@@ -298,6 +298,19 @@ impl Ctx {
         clause
     }
 
+    /// A sequence that begins by revealing cards and then acts on them, which Oracle text says
+    /// in words of its own, followed by the clauses of the instructions after.
+    pub(super) fn revealed_then(&mut self, effects: &[Effect]) -> Option<Vec<String>> {
+        let (mut clauses, used) = if let Some(clauses) = self.revealed_until_into_graveyard(effects)
+        {
+            (clauses, 2)
+        } else {
+            (self.revealed_hand_discard(effects)?, 3)
+        };
+        clauses.extend(self.sequence(&effects[used..]));
+        Some(clauses)
+    }
+
     /// Balustrade Spy and Undercity Informer: "reveals cards from the top of their library
     /// until they reveal a land card, then puts those cards into their graveyard". The cards
     /// stay the revealing player's, so the graveyard is theirs.

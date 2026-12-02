@@ -246,12 +246,7 @@ impl Ctx {
             ));
             return clauses;
         }
-        if let Some(mut clauses) = self.revealed_until_into_graveyard(effects) {
-            clauses.extend(self.sequence(&effects[2..]));
-            return clauses;
-        }
-        if let Some(mut clauses) = self.revealed_hand_discard(effects) {
-            clauses.extend(self.sequence(&effects[3..]));
+        if let Some(clauses) = self.revealed_then(effects) {
             return clauses;
         }
         if let Some(clause) = self.chosen_sacrifice(effects) {

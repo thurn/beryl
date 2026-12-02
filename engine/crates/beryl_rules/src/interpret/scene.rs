@@ -329,11 +329,7 @@ impl<L: Layout> Scene<'_, L> {
                 .and_then(|source| s.object(source.slot).attached_to())
                 .map_or(Bitboard::EMPTY, Bitboard::single),
             Objects::Those => self.registers.outcome.objects,
-            Objects::LastOfThose => self
-                .registers
-                .outcome
-                .last
-                .map_or(Bitboard::EMPTY, Bitboard::single),
+            Objects::LastOfThose => self.registers.outcome.last.into_iter().collect(),
             Objects::ExceptThose(objects) => {
                 self.objects(*objects) & !self.registers.outcome.objects
             }
