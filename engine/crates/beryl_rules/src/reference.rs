@@ -570,12 +570,14 @@ fn spendable<L: Layout>(
             .is_some_and(|id| paying.accepts(t, id, chosen_type))
 }
 
-/// Whether `player` meets a mana ability's "Activate only if you control" condition
+/// Whether `player` meets a mana ability's "Activate only if you control" and "Activate only
+/// if" conditions, of its source in `source`
 /// (see [CR 602.5](https://yawgatog.com/resources/magic-rules/#R6025)).
 fn controls<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
+    source: L::Slot,
     a: &crate::card::Ability,
     words: &crate::card::Words,
 ) -> bool {
@@ -583,7 +585,9 @@ fn controls<L: Layout>(
         s.battlefield().iter().any(|&slot: &L::Slot| {
             s.controller(slot) == player && f.matches(s, t, slot, player, words)
         })
-    })
+    }) && a
+        .condition()
+        .is_none_or(|condition| crate::interpret::holds_for_source(s, t, source, condition, *words))
 }
 
 /// Whether `units` pay `cost`: each colored or colorless symbol matched to a distinct unit

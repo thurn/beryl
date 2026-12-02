@@ -366,6 +366,23 @@ pub(crate) fn amount_through<L: Layout>(
     without_resolution(s, t, &subject, words, |scene| scene.byte_amount(amount))
 }
 
+/// Whether `condition` holds for the permanent in `slot` as "this" and its controller as
+/// "you", read through `words`: a mana ability's "Activate only if" (see CR 602.5), read
+/// before it is activated.
+#[cold]
+#[inline(never)]
+pub(crate) fn holds_for_source<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    condition: &Condition,
+    words: Words,
+) -> bool {
+    let (card, face) = s.definition(slot).record(t);
+    let subject = ability_of(s, slot, card, face, TriggeredAbility::default());
+    without_resolution(s, t, &subject, Some(words), |scene| scene.holds(condition))
+}
+
 /// Reads the amount a resolving mana ability makes. The activation keeps its own source
 /// and controller even if paying the cost removed the permanent (see CR 113.7a).
 pub(crate) fn mana_product_amount<L: Layout>(
@@ -476,6 +493,8 @@ fn own_amount<L: Layout>(s: &State<L>, you: Seat, amount: Amount) -> Option<u8> 
         | Amount::Life(_)
         | Amount::Most(..)
         | Amount::PlayersWho(..)
+        | Amount::Devotion { .. }
+        | Amount::If { .. }
         | Amount::SpellsCast(_)
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore => None,

@@ -145,7 +145,7 @@ fn permanent<L: Layout>(
         if a.kind() != AbilityKind::Mana
             || a.timing() == Timing::AsInstant
             || !spendable(s, t, paying, slot, a)
-            || !controls(s, t, player, a, &words)
+            || !controls(s, t, player, slot, a, &words)
         {
             continue;
         }

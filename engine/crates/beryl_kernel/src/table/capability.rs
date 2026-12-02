@@ -548,8 +548,9 @@ fn mana_capabilities(a: &Ability) -> Capabilities {
     if super::mana_abilities::is_sacrifice_only(a) {
         found |= Capability::SacrificeAlternative.bit();
     }
-    // Only an ability `Ability::mana_of` makes has a product no set says.
-    if a.produces() == beryl_card::ManaSet::NONE {
+    // Only an ability `Ability::mana_of` makes has a product no set says. A mana ability with
+    // a condition ("Activate only if ...") is planned on the same path, which reads it.
+    if a.produces() == beryl_card::ManaSet::NONE || a.condition().is_some() {
         found |= Capability::ManaChanges.bit();
     }
     found

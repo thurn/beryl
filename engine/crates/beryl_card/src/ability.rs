@@ -472,15 +472,19 @@ impl Ability {
         }
     }
 
-    /// A triggered ability's intervening "if" (CR 603.4), or the "as long as" of a static
-    /// ability that changes a rule or of a replacement effect. A static ability generating a
-    /// continuous effect says its own in its [`LayerSpec`].
+    /// A triggered ability's intervening "if" (CR 603.4), the "as long as" of a static ability
+    /// that changes a rule or of a replacement effect, or a mana ability's "Activate only if"
+    /// (see CR 602.5), as Mox Opal's metalcraft. A static ability generating a continuous
+    /// effect says its own in its [`LayerSpec`].
     #[must_use]
     pub const fn only_if(self, condition: &'static Condition) -> Ability {
         assert!(
-            matches!(self.kind, AbilityKind::Triggered | AbilityKind::Replacement)
-                || matches!(self.kind, AbilityKind::Static) && self.rule.is_some(),
-            "only a triggered ability, a rule change or a replacement has a condition"
+            matches!(
+                self.kind,
+                AbilityKind::Triggered | AbilityKind::Replacement | AbilityKind::Mana
+            ) || matches!(self.kind, AbilityKind::Static) && self.rule.is_some(),
+            "only a triggered ability, a mana ability, a rule change or a replacement has a \
+             condition"
         );
         Ability {
             condition: Some(condition),

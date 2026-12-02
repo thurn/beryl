@@ -65,6 +65,8 @@ pub(in crate::continuous::layers) fn amount_reads<L: Layout>(
             | Amount::Life(_)
             | Amount::Most(..)
             | Amount::PlayersWho(..)
+            | Amount::Devotion { .. }
+            | Amount::If { .. }
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore => Characteristics::FILTERED,

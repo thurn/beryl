@@ -23,6 +23,7 @@ mod chosen;
 mod class_level;
 mod combat;
 mod companion;
+mod conditional_mana;
 mod convoke;
 mod counter_replacements;
 mod dash;

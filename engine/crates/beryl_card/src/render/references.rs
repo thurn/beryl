@@ -538,6 +538,8 @@ impl Ctx {
                 let (_, plural) = self.players_who(players, *condition);
                 format!("the number of {plural}")
             }
+            Amount::Devotion { players, colors } => self.devotion(players, colors),
+            Amount::If { .. } => self.amount_if(amount),
         }
     }
 
@@ -597,22 +599,14 @@ impl Ctx {
             | Amount::PlayerCounters(..)
             | Amount::Life(_)
             | Amount::Most(..)
+            | Amount::Devotion { .. }
+            | Amount::If { .. }
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore) => {
                 format!("a number of {plural} equal to {}", self.amount(other))
             }
         }
-    }
-
-    fn half(&mut self, of: Amount, round_up: bool) -> String {
-        let whole = if let Amount::Life(players) = of {
-            format!("{} life", self.possessive(players))
-        } else {
-            self.amount(of)
-        };
-        let direction = if round_up { "up" } else { "down" };
-        format!("half {whole}, rounded {direction}")
     }
 
     /// An amount of something measured: "3 life", "X damage", "that much life", "2 damage
@@ -650,6 +644,8 @@ impl Ctx {
             | Amount::PlayerCounters(..)
             | Amount::Life(_)
             | Amount::Most(..)
+            | Amount::Devotion { .. }
+            | Amount::If { .. }
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore) => format!("{unit} equal to {}", self.amount(other)),

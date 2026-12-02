@@ -152,6 +152,8 @@ fn reads_graveyards(amount: &Amount) -> bool {
         | Amount::Life(_)
         | Amount::Most(..)
         | Amount::PlayersWho(..)
+        | Amount::Devotion { .. }
+        | Amount::If { .. }
         | Amount::SpellsCast(_)
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore => false,
@@ -407,6 +409,8 @@ fn read_as_the_layer_applies(amount: &Amount) -> Result<(), Unapplied> {
         | Amount::Life(_)
         | Amount::Most(..)
         | Amount::PlayersWho(..)
+        | Amount::Devotion { .. }
+        | Amount::If { .. }
         | Amount::SpellsCast(_)
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore => Err(Unapplied::Amount),
@@ -610,6 +614,8 @@ fn counted(amount: &Amount) -> Option<Counted> {
         | Amount::Life(_)
         | Amount::Most(..)
         | Amount::PlayersWho(..)
+        | Amount::Devotion { .. }
+        | Amount::If { .. }
         | Amount::SpellsCast(_)
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore => None,

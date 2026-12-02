@@ -239,7 +239,15 @@ impl Ctx {
         } else {
             format!("on {}", self.objects(objects))
         };
-        if n == 0 && matches!(comparison, Comparison::Equal | Comparison::AtMost) {
+        let set = matches!(objects, Objects::All { .. } | Objects::InZoneOf { .. });
+        if n == 1 && comparison == Comparison::AtLeast && !set {
+            // "If Gemstone Caverns has a luck counter on it".
+            format!(
+                "{} has a {} counter on it",
+                self.objects(objects),
+                kind.name()
+            )
+        } else if n == 0 && matches!(comparison, Comparison::Equal | Comparison::AtMost) {
             format!("there are no {} counters {on}", kind.name())
         } else {
             let counters = if n == 1 && comparison == Comparison::AtLeast {
@@ -295,6 +303,12 @@ impl Ctx {
                 Amount::Counters(objects, kind) => {
                     return self.counter_condition(objects, kind, comparison, n);
                 }
+                // "If a card is exiled with Ugin's Labyrinth".
+                Amount::Count(Objects::ExiledWithThis)
+                    if n == 1 && comparison == Comparison::AtLeast =>
+                {
+                    return format!("a card is exiled with {}", self.objects(Objects::This));
+                }
                 Amount::Count(objects) => {
                     if let Some((players, zone)) = whole_zone(*objects)
                         && n <= 1
@@ -329,6 +343,8 @@ impl Ctx {
                 | Amount::PlayerCounters(..)
                 | Amount::Most(..)
                 | Amount::PlayersWho(..)
+                | Amount::Devotion { .. }
+                | Amount::If { .. }
                 | Amount::SpellsCast(_)
                 | Amount::CardsDrawn(_)
                 | Amount::SpellsCastBefore => {}
@@ -397,6 +413,8 @@ impl Ctx {
             | Amount::Life(_)
             | Amount::Most(..)
             | Amount::PlayersWho(..)
+            | Amount::Devotion { .. }
+            | Amount::If { .. }
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore => None,

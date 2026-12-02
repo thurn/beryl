@@ -1,8 +1,9 @@
-//! Evaluating the amount a card's effect asks for in the current scene.
+//! Evaluating the amount a card's effect asks for in the current scene, under the rules the
+//! parent declares, and a player's devotion.
 //!
-//! Implements: none. Reads quantities under the rules declared by the parent.
+//! Implements: CR 700.5
 
-use beryl_card::{Amount, CounterKind, Objects, Players, Types};
+use beryl_card::{Amount, Colors, CounterKind, Hybrid, Objects, Players, Types};
 use beryl_kernel::Number as _;
 
 use crate::fixed::Full;
@@ -121,6 +122,8 @@ impl<L: Layout> Scene<'_, L> {
                 }
                 n
             }
+            Amount::Devotion { players, colors } => self.devotion(players, colors),
+            Amount::If { .. } => self.value_if(amount)?,
             Amount::Power(objects) => self.total(
                 objects,
                 |scene, slot| scene.s.power(scene.t, slot).to_i64(),
@@ -163,6 +166,58 @@ impl<L: Layout> Scene<'_, L> {
             .in_seat_order()
             .map(|player| self.s.player_counters_of(player, kind).to_i64())
             .sum()
+    }
+
+    /// The value of an [`Amount::If`]: its `then` while its condition holds, else its
+    /// `otherwise`.
+    #[cold]
+    #[inline(never)]
+    fn value_if(&self, amount: Amount) -> Result<i64, Full> {
+        let Amount::If {
+            condition,
+            then,
+            otherwise,
+        } = amount
+        else {
+            return self.value(amount);
+        };
+        if self.try_holds(condition)? {
+            self.value(*then)
+        } else {
+            self.value(*otherwise)
+        }
+    }
+
+    /// The devotion of the players `players` names to `colors` ([CR 700.5]): "A player's
+    /// devotion to [color 1] and [color 2] is equal to the number of mana symbols among the
+    /// mana costs of permanents that player controls that are [color 1], [color 2], or both
+    /// colors." Each symbol counts once, a hybrid symbol if either of its colors is one of
+    /// `colors`. The costs are the permanents' copiable ones (see CR 700.5a), and a
+    /// permanent's controller is the one the layers give it.
+    ///
+    /// [CR 700.5]: https://yawgatog.com/resources/magic-rules/#R7005
+    #[cold]
+    #[inline(never)]
+    fn devotion(&self, players: Players, colors: Colors) -> i64 {
+        let who = self.players(players);
+        let mut n = 0;
+        for &slot in self.s.battlefield() {
+            if !who.contains(self.s.controller(slot)) {
+                continue;
+            }
+            let cost = self.s.copiable(slot).mana_cost(self.t);
+            for (i, &count) in cost.symbols.iter().take(5).enumerate() {
+                if colors.0 & (1 << i) != 0 {
+                    n += i64::from(count);
+                }
+            }
+            for (pair, &halves) in Hybrid::PAIRS.iter().enumerate() {
+                if halves & colors.0 != 0 {
+                    n += i64::from(cost.hybrid.count(pair));
+                }
+            }
+        }
+        n
     }
 
     /// The total of `count` this turn over the players `players` names.

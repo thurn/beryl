@@ -1,5 +1,6 @@
 //! Amounts: how many, or how much.
 
+use crate::Colors;
 use crate::counter::CounterKind;
 use crate::effect::{Objects, Players};
 
@@ -110,6 +111,28 @@ pub enum Amount {
     /// each opponent who lost life this turn
     /// ([`crate::Condition::LostLifeThisTurn`] of [`Players::You`]).
     PlayersWho(Players, &'static crate::Condition),
+    /// "Your devotion to [color]" ([CR 700.5]): "A player's devotion to [color] is equal to the
+    /// number of mana symbols of that color among the mana costs of permanents that player
+    /// controls. A player's devotion to [color 1] and [color 2] is equal to the number of mana
+    /// symbols among the mana costs of permanents that player controls that are [color 1],
+    /// [color 2], or both colors." Each symbol counts once if any of its colors is one of
+    /// `colors`, so a hybrid symbol counts toward each of its colors. The mana costs are the
+    /// permanents' copiable ones ([CR 700.5a]): "calculated after considering any copy,
+    /// control, or text-changing effects but before any other effects". Of several players,
+    /// their total. Gray Merchant of Asphodel, Nykthos, Shrine to Nyx and the Theros gods read
+    /// it.
+    ///
+    /// [CR 700.5]: https://yawgatog.com/resources/magic-rules/#R7005
+    /// [CR 700.5a]: https://yawgatog.com/resources/magic-rules/#R7005a
+    Devotion { players: Players, colors: Colors },
+    /// One of two amounts: `then` while the condition holds, else `otherwise`, as "Add {C}. If a
+    /// card is exiled with Ugin's Labyrinth, add {C}{C} instead." makes two colorless mana or
+    /// one. Gemstone Caverns, Incubation Druid and Ilysian Caryatid make mana this way.
+    If {
+        condition: &'static crate::Condition,
+        then: &'static Amount,
+        otherwise: &'static Amount,
+    },
 }
 
 impl Amount {
@@ -131,6 +154,7 @@ impl Amount {
             | Amount::Half { of: amount, .. } => amount.needs_a_resolution(),
             Amount::PlayerCounters(players, _)
             | Amount::Life(players)
+            | Amount::Devotion { players, .. }
             | Amount::SpellsCast(players)
             | Amount::CardsDrawn(players) => players.needs_a_resolution(),
             Amount::Most(players, amount) => {
@@ -138,6 +162,15 @@ impl Amount {
             }
             Amount::PlayersWho(players, condition) => {
                 players.needs_a_resolution() || condition.needs_a_resolution()
+            }
+            Amount::If {
+                condition,
+                then,
+                otherwise,
+            } => {
+                condition.needs_a_resolution()
+                    || then.needs_a_resolution()
+                    || otherwise.needs_a_resolution()
             }
             Amount::Power(objects)
             | Amount::Toughness(objects)
@@ -161,6 +194,7 @@ impl Amount {
             | Amount::Plus(_, amount)
             | Amount::Half { of: amount, .. } => amount.names_paid(),
             Amount::Life(players)
+            | Amount::Devotion { players, .. }
             | Amount::PlayerCounters(players, _)
             | Amount::ThoseOf(players)
             | Amount::SpellsCast(players)
@@ -169,6 +203,11 @@ impl Amount {
             Amount::PlayersWho(players, condition) => {
                 players.names_paid() || condition.names_paid()
             }
+            Amount::If {
+                condition,
+                then,
+                otherwise,
+            } => condition.names_paid() || then.names_paid() || otherwise.names_paid(),
             Amount::Power(objects)
             | Amount::Toughness(objects)
             | Amount::ManaValue(objects)

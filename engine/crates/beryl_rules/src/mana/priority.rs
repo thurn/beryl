@@ -42,9 +42,12 @@ fn needs_ability_options<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) 
 }
 
 /// An unrestricted tap ability offered by ability index because it has a product the
-/// plain mana options cannot express, or shares a source that needs individual options.
+/// plain mana options cannot express, a condition the plain sources do not read ("Activate
+/// only if ..."), or shares a source that needs individual options.
 fn is_tap_product(a: &Ability, individual: bool) -> bool {
-    is_simple(a) && a.timing() != Timing::AsInstant && (individual || a.produces() == ManaSet::NONE)
+    is_simple(a)
+        && a.timing() != Timing::AsInstant
+        && (individual || a.produces() == ManaSet::NONE || a.condition().is_some())
 }
 
 fn has_tap_product<L: Layout>(
@@ -59,7 +62,8 @@ fn has_tap_product<L: Layout>(
     }
     let individual = needs_ability_options(s, t, slot);
     s.abilities(t, slot).any(|(ability, a)| {
-        is_tap_product(a, individual) && allowed(s, t, a, player, &s.ability_words(slot, ability))
+        is_tap_product(a, individual)
+            && allowed(s, t, slot, a, player, &s.ability_words(slot, ability))
     })
 }
 
@@ -93,7 +97,7 @@ fn is_mana_priced_now<L: Layout>(
     words: &crate::card::Words,
     funds: &std::cell::OnceCell<Option<Funds<L>>>,
 ) -> bool {
-    if !is_mana_priced(a) || !allowed(s, t, a, player, words) {
+    if !is_mana_priced(a) || !allowed(s, t, slot, a, player, words) {
         return false;
     }
     let price = mana_price(s, t, player, slot, a);
@@ -201,7 +205,7 @@ fn list_instant_options<L: Layout>(
         s.abilities(t, slot).filter(move |&(ability, a)| {
             let can_pay_tap =
                 !a.cost().does(CostAction::Tap) || can_tap(s, player, slot, s.derived(slot));
-            if !can_pay_tap || !allowed(s, t, a, player, &s.ability_words(slot, ability)) {
+            if !can_pay_tap || !allowed(s, t, slot, a, player, &s.ability_words(slot, ability)) {
                 return false;
             }
             if has_instant && is_instant_mana(a) {
@@ -580,7 +584,7 @@ fn add_activations<L: Layout, const AT_PRIORITY: bool>(
                 }
                 let words = s.ability_words(slot, ability);
                 let tap_product = is_tap_product(a, individual)
-                    && allowed(s, t, a, player, &words)
+                    && allowed(s, t, slot, a, player, &words)
                     && (AT_PRIORITY
                         || !has_dynamic_kinds(a)
                         || super::changes::dynamic_kinds(s, t, slot, a, &words) == 0);

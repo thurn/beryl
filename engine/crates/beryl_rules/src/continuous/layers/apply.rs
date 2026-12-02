@@ -491,6 +491,8 @@ fn defined<L: Layout>(
         | Amount::Life(_)
         | Amount::Most(..)
         | Amount::PlayersWho(..)
+        | Amount::Devotion { .. }
+        | Amount::If { .. }
         | Amount::SpellsCast(_)
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore => {

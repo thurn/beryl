@@ -133,7 +133,7 @@ pub(in crate::mana) fn sacrifice_without_tap<L: Layout>(
             && a.timing() != Timing::AsInstant
             && !a.cost().does(CostAction::Tap)
             && a.produces().colors != 0
-            && allowed(s, t, a, player, &s.ability_words(slot, ability))
+            && allowed(s, t, slot, a, player, &s.ability_words(slot, ability))
     })?;
     Some((ability, a.produces()))
 }
@@ -164,9 +164,9 @@ fn read_source<L: Layout>(
     let mut abilities = s.abilities(t, slot);
     for (ability, a) in abilities.clone().filter(|(_, a)| is_simple(a)) {
         let words = || s.ability_words(slot, ability);
-        if a.only_if_you_control().is_some() {
+        if a.only_if_you_control().is_some() || a.condition().is_some() {
             conditional = true;
-            if !allowed(s, t, a, player, &words()) {
+            if !allowed(s, t, slot, a, player, &words()) {
                 continue;
             }
         }
@@ -189,7 +189,7 @@ fn read_source<L: Layout>(
         let (_, a) = abilities.find(|&(ability, a)| {
             is_sacrificed(a)
                 && a.timing() != Timing::AsInstant
-                && allowed(s, t, a, player, &s.ability_words(slot, ability))
+                && allowed(s, t, slot, a, player, &s.ability_words(slot, ability))
         })?;
         debug_assert!(
             a.produces().amount == 1 || a.produces().colors.is_power_of_two(),

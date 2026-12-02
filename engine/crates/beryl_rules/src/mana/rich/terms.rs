@@ -29,6 +29,7 @@ pub(in crate::mana) struct EvaluatedTerm<M> {
 
 /// One mana ability on an [`super::Extra`] permanent, with its terms evaluated for the board now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[allow(clippy::struct_excessive_bools)] // Each is one independent fact about the activation.
 pub(in crate::mana) struct RichActivation<M> {
     /// `None` for the intrinsic mana ability of a basic land type (see CR 305.6).
     pub(super) ability: Option<ObjectAbility>,
@@ -47,6 +48,9 @@ pub(in crate::mana) struct RichActivation<M> {
     pub(super) restricted: bool,
     /// Whether the ability's restriction attaches a rider to the spell it pays for.
     pub(super) rider: bool,
+    /// Whether the ability has a condition ("Activate only if ..."), read as the board stood
+    /// before the payment, so the payment activates it before it sacrifices anything.
+    pub(super) conditional: bool,
 }
 
 impl<M: UnsignedNumber> RichActivation<M> {
@@ -243,28 +247,27 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
     } else {
         0
     };
-    for k in 0..KINDS {
-        if intrinsic & (1 << k) != 0 {
-            let mut terms = [EvaluatedTerm::default(); 8];
-            terms[0] = EvaluatedTerm {
-                kinds: 1 << k,
-                amount: changes.multiplier.into(),
-                uniform: false,
-            };
-            let mut count = 1usize;
-            super::super::changes::append_extra_mana(&mut terms, 1, &mut count, changes.fixed)?;
-            activations.push(RichActivation {
-                ability: None,
-                price: ManaCost::NONE,
-                terms,
-                own_term_count: 1,
-                term_count: u8::try_from(count).expect("fits u8"),
-                type_produced: changes.type_produced,
-                consumed: false,
-                restricted: false,
-                rider: false,
-            });
-        }
+    for k in (0..KINDS).filter(|k| intrinsic & (1 << k) != 0) {
+        let mut terms = [EvaluatedTerm::default(); 8];
+        terms[0] = EvaluatedTerm {
+            kinds: 1 << k,
+            amount: changes.multiplier.into(),
+            uniform: false,
+        };
+        let mut count = 1usize;
+        super::super::changes::append_extra_mana(&mut terms, 1, &mut count, changes.fixed)?;
+        activations.push(RichActivation {
+            ability: None,
+            price: ManaCost::NONE,
+            terms,
+            own_term_count: 1,
+            term_count: u8::try_from(count).expect("fits u8"),
+            type_produced: changes.type_produced,
+            consumed: false,
+            restricted: false,
+            rider: false,
+            conditional: false,
+        });
     }
     let reads_restrictions = paying.reads_restrictions(t);
     let mut has_restricted = false;
@@ -272,7 +275,7 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
         if a.kind() != AbilityKind::Mana
             || (!can_tap && a.cost().does(CostAction::Tap))
             || a.timing() == Timing::AsInstant
-            || !allowed(s, t, a, player, &s.ability_words(slot, obj_ability))
+            || !allowed(s, t, slot, a, player, &s.ability_words(slot, obj_ability))
         {
             continue;
         }
@@ -428,6 +431,7 @@ fn eval_activation<L: Layout>(
         consumed: a.cost().does(CostAction::Sacrifice),
         restricted,
         rider,
+        conditional: a.condition().is_some(),
     }))
 }
 

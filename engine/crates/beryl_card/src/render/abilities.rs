@@ -100,6 +100,11 @@ impl Ctx {
                     text.push_str(&noun);
                     text.push('.');
                 }
+                if let Some(&condition) = ability.condition() {
+                    text.push_str(" Activate only if ");
+                    text.push_str(&self.condition(condition));
+                    text.push('.');
+                }
                 if let Some(restriction) = ability.spend() {
                     text.push(' ');
                     text.push_str(&self.spend_only(restriction));
@@ -379,29 +384,12 @@ impl Ctx {
             Modification::SetPt(power, toughness) => {
                 // "Its toughness is equal to that number plus 1": a toughness said from the
                 // power names it as "that number".
-                let toughness = match *toughness {
-                    Amount::Plus(n, of) if of == power => format!("that number plus {n}"),
-                    other @ (Amount::Fixed(_)
-                    | Amount::X
-                    | Amount::ThatMany
-                    | Amount::Carried
-                    | Amount::ThoseOf(_)
-                    | Amount::Count(_)
-                    | Amount::Times(..)
-                    | Amount::Half { .. }
-                    | Amount::Plus(..)
-                    | Amount::CardTypesAmong(_)
-                    | Amount::Power(_)
-                    | Amount::Toughness(_)
-                    | Amount::ManaValue(_)
-                    | Amount::Counters(..)
-                    | Amount::PlayerCounters(..)
-                    | Amount::Life(_)
-                    | Amount::Most(..)
-                    | Amount::PlayersWho(..)
-                    | Amount::SpellsCast(_)
-                    | Amount::CardsDrawn(_)
-                    | Amount::SpellsCastBefore) => self.amount(other),
+                let toughness = if let Amount::Plus(n, of) = *toughness
+                    && of == power
+                {
+                    format!("that number plus {n}")
+                } else {
+                    self.amount(*toughness)
                 };
                 return Part::Clause(format!(
                     "{} power is equal to {} and its toughness is equal to {toughness}",

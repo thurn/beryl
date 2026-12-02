@@ -298,6 +298,8 @@ impl Ctx {
             | Amount::Life(_)
             | Amount::Most(..)
             | Amount::PlayersWho(..)
+            | Amount::Devotion { .. }
+            | Amount::If { .. }
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore) => format!("{} cards", self.amount(other)),

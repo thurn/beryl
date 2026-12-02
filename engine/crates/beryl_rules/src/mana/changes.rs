@@ -276,7 +276,7 @@ pub(super) fn standalone_kinds<L: Layout>(
     let mut kinds = s.intrinsic_mana(t, slot);
     for (ability, a) in s.abilities(t, slot) {
         let words = s.ability_words(slot, ability);
-        if crate::table::is_simple(a) && super::sources::allowed(s, t, a, player, &words) {
+        if crate::table::is_simple(a) && super::sources::allowed(s, t, slot, a, player, &words) {
             if has_dynamic_kinds(a) {
                 kinds |= dynamic_kinds(s, t, slot, a, &words);
             } else {
@@ -287,12 +287,16 @@ pub(super) fn standalone_kinds<L: Layout>(
     kinds
 }
 
-/// Whether `player` may activate a mana ability now (see
+/// Whether `player` may activate a mana ability of the permanent in `slot` now (see
 /// [CR 602.5](https://yawgatog.com/resources/magic-rules/#R6025)): "A player can't begin to
-/// activate an ability that's prohibited from being activated." Read through `words`.
+/// activate an ability that's prohibited from being activated." Its "Activate only if you
+/// control" and its "Activate only if [condition]" ([`Ability::condition`]) are read through
+/// `words`, the second out of line, since only a game with such a card reads one.
+#[inline]
 pub(super) fn allowed<L: Layout>(
     s: &State<L>,
     t: &GameTable,
+    slot: L::Slot,
     a: &Ability,
     player: Seat,
     words: &Words,
@@ -300,8 +304,10 @@ pub(super) fn allowed<L: Layout>(
     a.only_if_you_control().is_none_or(|f| {
         s.battlefield()
             .iter()
-            .any(|&slot| s.controller(slot) == player && f.matches(s, t, slot, player, words))
-    })
+            .any(|&other| s.controller(other) == player && f.matches(s, t, other, player, words))
+    }) && a
+        .condition()
+        .is_none_or(|condition| crate::interpret::holds_for_source(s, t, slot, condition, *words))
 }
 
 /// The current kinds of a single-term mana ability with dynamic kinds ([`has_dynamic_kinds`]).

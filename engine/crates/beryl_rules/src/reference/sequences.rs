@@ -204,7 +204,7 @@ fn activations<L: Layout>(
                 || a.timing() == Timing::AsInstant
                 || super::outlets::is_outlet(a)
                 || !spendable(s, t, paying, slot, a)
-                || !controls(s, t, player, a, &words)
+                || !controls(s, t, player, slot, a, &words)
             {
                 continue;
             }

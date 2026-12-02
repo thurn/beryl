@@ -1,4 +1,4 @@
-use crate::prelude::{Ability, Amount, add_mana_in_any_combination, draw, sequence, you};
+use crate::prelude::{Ability, Amount, Effect, add_mana_in_any_combination, draw, sequence, you};
 use crate::render::render_ability;
 
 #[test]
@@ -44,5 +44,114 @@ fn restricted_mana_for_spells_and_abilities_renders_as_its_oracle_text() {
     assert_eq!(
         render_ability(&Ability::tap_for_mana(two).spent_only(&COLORED)),
         "{T}: Add {C}{C}. Spend this mana only to cast a colored spell."
+    );
+}
+
+/// Ugin's Labyrinth's mana ability: two colorless mana with a card exiled with it, else one.
+#[test]
+fn a_product_that_doubles_under_a_condition_says_instead_after_the_mana() {
+    use crate::prelude::{Comparison, Cost, ManaColor, Objects, Term};
+    static TERMS: [Term; 1] = [Term::counted(
+        ManaColor::Colorless,
+        Amount::If {
+            condition: &crate::Condition::Compare(
+                Amount::Count(&Objects::ExiledWithThis),
+                Comparison::AtLeast,
+                Amount::Fixed(1),
+            ),
+            then: &Amount::Fixed(2),
+            otherwise: &Amount::Fixed(1),
+        },
+    )];
+    assert_eq!(
+        render_ability(&Ability::mana_of(Cost::TAP, &TERMS)),
+        "{T}: Add {C}. If a card is exiled with this permanent, add {C}{C} instead."
+    );
+}
+
+/// Gemstone Caverns's mana ability: one mana of any color with a luck counter on it, else
+/// one colorless mana.
+#[test]
+fn a_product_that_changes_kind_under_a_condition_says_instead_before_the_mana() {
+    use crate::prelude::{Comparison, Cost, CounterKind, Kinds, Objects, Term};
+    static LUCKY: crate::Condition = crate::Condition::Compare(
+        Amount::Counters(Objects::This, CounterKind::Luck),
+        Comparison::AtLeast,
+        Amount::Fixed(1),
+    );
+    static TERMS: [Term; 2] = [
+        Term {
+            kinds: Kinds::Fixed(1 << 5),
+            amount: Amount::If {
+                condition: &LUCKY,
+                then: &Amount::Fixed(0),
+                otherwise: &Amount::Fixed(1),
+            },
+            uniform: false,
+        },
+        Term {
+            kinds: Kinds::Fixed(0b1_1111),
+            amount: Amount::If {
+                condition: &LUCKY,
+                then: &Amount::Fixed(1),
+                otherwise: &Amount::Fixed(0),
+            },
+            uniform: true,
+        },
+    ];
+    assert_eq!(
+        render_ability(&Ability::mana_of(Cost::TAP, &TERMS)),
+        "{T}: Add {C}. If this permanent has a luck counter on it, instead add one mana of \
+         any color."
+    );
+}
+
+/// Mox Opal's metalcraft ability.
+#[test]
+fn a_mana_ability_with_a_condition_says_when_it_may_be_activated() {
+    use crate::prelude::{Comparison, Cost, Filter, ManaSet, Objects, Players, Types, Zone};
+    static ABILITY: Ability =
+        Ability::mana(Cost::TAP, ManaSet::any_color(1)).only_if(&crate::Condition::Compare(
+            Amount::Count(&Objects::All {
+                zone: Zone::Battlefield,
+                filter: Filter::All(&[
+                    Filter::Types(Types::ARTIFACT),
+                    Filter::Whose(&Players::You),
+                ]),
+            }),
+            Comparison::AtLeast,
+            Amount::Fixed(3),
+        ));
+    assert_eq!(
+        render_ability(&ABILITY),
+        "{T}: Add one mana of any color. Activate only if you control three or more artifacts."
+    );
+}
+
+/// Gray Merchant of Asphodel's X, and a devotion to two colors.
+#[test]
+fn devotion_renders_as_the_players_devotion_to_its_colors() {
+    use crate::prelude::{Colors, Players};
+    static ONE: Effect = Effect::GainLife {
+        player: you(),
+        amount: Amount::Devotion {
+            players: Players::You,
+            colors: Colors::BLACK,
+        },
+    };
+    static TWO: Effect = Effect::GainLife {
+        player: you(),
+        amount: Amount::Devotion {
+            players: Players::You,
+            colors: Colors(Colors::WHITE.0 | Colors::BLACK.0),
+        },
+    };
+    assert_eq!(
+        render_ability(&Ability::spell().effect(&ONE)),
+        "You gain life equal to your devotion to black."
+    );
+    assert_eq!(
+        render_ability(&Ability::spell().effect(&TWO)),
+        "You gain life equal to your devotion to white and black."
     );
 }

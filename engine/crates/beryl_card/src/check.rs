@@ -616,6 +616,7 @@ impl Scope<'_> {
             | Amount::Plus(_, amount)
             | Amount::Half { of: amount, .. } => self.amount(amount),
             Amount::Life(players)
+            | Amount::Devotion { players, .. }
             | Amount::PlayerCounters(players, _)
             | Amount::ThoseOf(players)
             | Amount::SpellsCast(players)
@@ -624,6 +625,14 @@ impl Scope<'_> {
             Amount::PlayersWho(players, condition) => {
                 both(self.players(players), self.condition(condition))
             }
+            Amount::If {
+                condition,
+                then,
+                otherwise,
+            } => both(
+                self.condition(condition),
+                both(self.amount(then), self.amount(otherwise)),
+            ),
             Amount::Power(objects)
             | Amount::Toughness(objects)
             | Amount::ManaValue(objects)

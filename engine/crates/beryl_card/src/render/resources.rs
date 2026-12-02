@@ -158,6 +158,8 @@ impl Ctx {
             | Amount::Life(_)
             | Amount::Most(..)
             | Amount::PlayersWho(..)
+            | Amount::Devotion { .. }
+            | Amount::If { .. }
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore) => {
@@ -192,6 +194,8 @@ impl Ctx {
             | Amount::Life(_)
             | Amount::Most(..)
             | Amount::PlayersWho(..)
+            | Amount::Devotion { .. }
+            | Amount::If { .. }
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore) => format!(
@@ -210,9 +214,105 @@ impl Ctx {
     /// the terms of the mana ability being written ([`crate::Ability::product`]).
     pub(super) fn add_product(&mut self, player: Players) -> Vec<String> {
         let terms = self.ability.map_or(&[][..], |a| a.product());
+        // A product whose amounts say "instead" ([`Amount::If`]): what it makes without the
+        // condition, then what it makes with it, as "Add {C}. If a card is exiled with Ugin's
+        // Labyrinth, add {C}{C} instead."
+        if let Some(condition) = instead_condition(terms) {
+            let pick = |take_then: bool| {
+                terms.iter().filter_map(move |term| {
+                    let amount = match term.amount {
+                        Amount::If {
+                            then, otherwise, ..
+                        } => {
+                            if take_then {
+                                *then
+                            } else {
+                                *otherwise
+                            }
+                        }
+                        other @ (Amount::Fixed(_)
+                        | Amount::X
+                        | Amount::ThatMany
+                        | Amount::Carried
+                        | Amount::ThoseOf(_)
+                        | Amount::Count(_)
+                        | Amount::Times(..)
+                        | Amount::Plus(..)
+                        | Amount::Half { .. }
+                        | Amount::CardTypesAmong(_)
+                        | Amount::Power(_)
+                        | Amount::Toughness(_)
+                        | Amount::ManaValue(_)
+                        | Amount::Counters(..)
+                        | Amount::Life(_)
+                        | Amount::Most(..)
+                        | Amount::SpellsCast(_)
+                        | Amount::CardsDrawn(_)
+                        | Amount::SpellsCastBefore
+                        | Amount::PlayerCounters(..)
+                        | Amount::PlayersWho(..)
+                        | Amount::Devotion { .. }) => other,
+                    };
+                    (amount != Amount::Fixed(0)).then_some(Term { amount, ..*term })
+                })
+            };
+            let without = self.product_text(pick(false));
+            let with = self.product_text(pick(true));
+            let first = self.clause(player, ("add", "adds"), |_| without.clone());
+            let condition = self.condition(condition);
+            // Oracle text puts "instead" after the mana when the kinds stay the same, as
+            // "add two mana of any one color instead", and before it when they change, as
+            // "instead add one mana of any color".
+            let kinds = |take_then: bool| pick(take_then).map(|t| t.kinds).collect::<Vec<_>>();
+            let second = if kinds(false) == kinds(true) {
+                format!("if {condition}, add {with} instead")
+            } else {
+                format!("if {condition}, instead add {with}")
+            };
+            return vec![first, second];
+        }
+        let text = self.product_text(terms.iter().copied());
+        vec![self.clause(player, ("add", "adds"), |_| text.clone())]
+    }
+
+    /// "Your devotion to black", "your devotion to white and black" (CR 700.5).
+    pub(super) fn devotion(&mut self, players: Players, colors: crate::Colors) -> String {
+        let colors = super::words::list(&super::words::colors(colors), "and");
+        format!("{} devotion to {colors}", self.possessive(players))
+    }
+
+    /// "Half [amount], rounded up" ([`Amount::Half`]).
+    pub(super) fn half(&mut self, of: Amount, round_up: bool) -> String {
+        let whole = if let Amount::Life(players) = of {
+            format!("{} life", self.possessive(players))
+        } else {
+            self.amount(of)
+        };
+        let direction = if round_up { "up" } else { "down" };
+        format!("half {whole}, rounded {direction}")
+    }
+
+    /// One of two amounts ([`Amount::If`]) where no sentence says "instead" around it.
+    pub(super) fn amount_if(&mut self, amount: Amount) -> String {
+        let Amount::If {
+            condition,
+            then,
+            otherwise,
+        } = amount
+        else {
+            return self.amount(amount);
+        };
+        let (then, otherwise) = (self.amount(*then), self.amount(*otherwise));
+        let condition = self.condition(*condition);
+        format!("{then} if {condition}, or {otherwise} otherwise")
+    }
+
+    /// The terms of a product as Oracle text lists them: "{W}{U}", "{C} and one mana of any
+    /// color".
+    fn product_text(&mut self, terms: impl Iterator<Item = Term>) -> String {
         let mut parts: Vec<String> = Vec::new();
         for term in terms {
-            let text = self.term(*term);
+            let text = self.term(term);
             // Fixed symbols run together, as "{W}{U}" does.
             match parts.last_mut() {
                 Some(last)
@@ -223,8 +323,7 @@ impl Ctx {
                 _ => parts.push(text),
             }
         }
-        let text = parts.join(" and ");
-        vec![self.clause(player, ("add", "adds"), |_| text.clone())]
+        parts.join(" and ")
     }
 
     /// One term of a mana ability's product ([`Term`]).
@@ -314,6 +413,8 @@ impl Ctx {
                 | Amount::Life(_)
                 | Amount::Most(..)
                 | Amount::PlayersWho(..)
+                | Amount::Devotion { .. }
+                | Amount::If { .. }
                 | Amount::SpellsCast(_)
                 | Amount::CardsDrawn(_)
                 | Amount::SpellsCastBefore) => c.amount(other),
@@ -398,4 +499,47 @@ fn choices(kinds: &[ManaColor], n: usize) -> Vec<Vec<ManaColor>> {
         }
     }
     out
+}
+
+/// The one condition of a product whose terms' amounts are each fixed or one of two fixed
+/// amounts under it ([`Amount::If`]); `None` for any other product.
+fn instead_condition(terms: &[Term]) -> Option<crate::Condition> {
+    let mut found = None;
+    for term in terms {
+        match term.amount {
+            Amount::If {
+                condition,
+                then: Amount::Fixed(_),
+                otherwise: Amount::Fixed(_),
+            } => match found {
+                None => found = Some(*condition),
+                Some(seen) if seen == *condition => {}
+                Some(_) => return None,
+            },
+            Amount::Fixed(_) => {}
+            Amount::X
+            | Amount::ThatMany
+            | Amount::Carried
+            | Amount::ThoseOf(_)
+            | Amount::Count(_)
+            | Amount::Times(..)
+            | Amount::Plus(..)
+            | Amount::Half { .. }
+            | Amount::CardTypesAmong(_)
+            | Amount::Power(_)
+            | Amount::Toughness(_)
+            | Amount::ManaValue(_)
+            | Amount::Counters(..)
+            | Amount::Life(_)
+            | Amount::Most(..)
+            | Amount::SpellsCast(_)
+            | Amount::CardsDrawn(_)
+            | Amount::SpellsCastBefore
+            | Amount::PlayerCounters(..)
+            | Amount::PlayersWho(..)
+            | Amount::Devotion { .. }
+            | Amount::If { .. } => return None,
+        }
+    }
+    found
 }
