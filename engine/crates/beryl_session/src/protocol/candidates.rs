@@ -82,6 +82,11 @@ pub(crate) fn catalog_label<L: Layout>(
     {
         return super::rules_text::mode_label(t, obs, index);
     }
+    if d.prompt.purpose == beryl_card::Purpose::Room
+        && let Opt::Number(index) = o
+    {
+        return super::rules_text::room_label(t, obs, d.player, index);
+    }
     if matches!(
         d.prompt.purpose,
         beryl_engine::card::Purpose::Wish | beryl_engine::card::Purpose::Companion

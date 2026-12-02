@@ -6,6 +6,10 @@ use crate::effect::{Condition, Players};
 use crate::filter::Filter;
 use crate::ids::{TurnStep, Zone};
 
+mod room;
+
+pub use room::Room;
+
 /// What a triggered ability triggers on
 /// ([CR 603.2](https://yawgatog.com/resources/magic-rules/#R6032)): "Whenever a game event
 /// or game state matches a triggered ability's trigger event, that ability automatically
@@ -208,6 +212,10 @@ pub enum TriggerEvent {
     ///
     /// [CR 702.94a]: https://yawgatog.com/resources/magic-rules/#R70294a
     Miracle,
+    /// "When you move your venture marker into this room", the trigger of the ability of the
+    /// room it holds ([`crate::Ability::room`], see CR 309.4c). Venturing moves the marker and
+    /// makes the room's ability trigger, so no object listens for it.
+    Room(&'static Room),
 }
 
 impl TriggerEvent {
@@ -250,6 +258,7 @@ impl PartialEq for TriggerEvent {
             TriggerEvent::ClassLevel(a) => matches!(other, TriggerEvent::ClassLevel(b) if a == b),
             TriggerEvent::Step(a) => matches!(other, TriggerEvent::Step(b) if a == b),
             TriggerEvent::Takes(a) => matches!(other, TriggerEvent::Takes(b) if a == b),
+            TriggerEvent::Room(a) => matches!(other, TriggerEvent::Room(b) if a == b),
             TriggerEvent::State(a) => {
                 matches!(other, TriggerEvent::State(b) if std::ptr::eq(*a, *b))
             }
@@ -292,6 +301,7 @@ impl std::hash::Hash for TriggerEvent {
             TriggerEvent::CastsFrom(zone) => zone.hash(h),
             TriggerEvent::Draws(draws) => draws.hash(h),
             TriggerEvent::Takes(designation) => designation.hash(h),
+            TriggerEvent::Room(room) => room.name.hash(h),
             TriggerEvent::Chapter { first, last } => (first, last).hash(h),
             TriggerEvent::Enters
             | TriggerEvent::EntersUntapped

@@ -35,6 +35,7 @@ mod discard;
 mod divided_damage;
 mod draw_limit;
 mod drawn;
+mod dungeons;
 mod effects;
 mod emblem_statics;
 mod entering;

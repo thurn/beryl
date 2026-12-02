@@ -124,6 +124,12 @@ pub enum Condition {
     ///
     /// [CR 726.3]: https://yawgatog.com/resources/magic-rules/#R7263
     Holds(Players, crate::PlayerDesignation),
+    /// "If you've completed a dungeon": there is such a player, and every one has completed
+    /// at least one dungeon this game ([CR 309.7]): "A player completes a dungeon as that
+    /// dungeon card is removed from the game."
+    ///
+    /// [CR 309.7]: https://yawgatog.com/resources/magic-rules/#R3097
+    CompletedDungeon(Players),
     Not(&'static Condition),
     /// Every one of them: "if ... and ...".
     All(&'static [Condition]),
@@ -145,6 +151,7 @@ impl Condition {
             | Condition::TurnOf(players)
             | Condition::StartingPlayer(players)
             | Condition::Holds(players, _)
+            | Condition::CompletedDungeon(players)
             | Condition::AttackedThisTurn(players)
             | Condition::LostLifeThisTurn(players) => players.needs_a_resolution(),
             Condition::Compare(left, _, right) => {
@@ -183,6 +190,7 @@ impl Condition {
             | Condition::TurnOf(players)
             | Condition::StartingPlayer(players)
             | Condition::Holds(players, _)
+            | Condition::CompletedDungeon(players)
             | Condition::AttackedThisTurn(players)
             | Condition::LostLifeThisTurn(players) => players.names_paid(),
             Condition::Compare(left, _, right) => left.names_paid() || right.names_paid(),
@@ -231,6 +239,7 @@ impl Condition {
                 | Condition::TurnOf(_)
                 | Condition::StartingPlayer(_)
                 | Condition::Holds(..)
+                | Condition::CompletedDungeon(_)
                 | Condition::AttackedThisTurn(_)
                 | Condition::LostLifeThisTurn(_) => false,
             }

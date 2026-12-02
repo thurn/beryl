@@ -40,8 +40,14 @@ NAMES: tuple[str, ...] = (
     "keyword-actions",
     "ability-words",
 )
+# The catalog of dungeon types (CR 205.3p), which Scryfall does not serve: the pool's dungeon
+# type lines fill it (`with_pool_subtypes`).
+DUNGEON_TYPES = "dungeon-types"
 # The catalogs of subtypes: what follows the dash of a type line.
-SUBTYPES: tuple[str, ...] = tuple(n for n in NAMES if n.endswith("-types"))[1:]
+SUBTYPES: tuple[str, ...] = (
+    *tuple(n for n in NAMES if n.endswith("-types"))[1:],
+    DUNGEON_TYPES,
+)
 # Scryfall asks clients to wait 50 to 100 ms between requests.
 PAUSE = 0.1
 # Words before a counter's kind that say how many: "a", "three", "that many".
@@ -66,6 +72,7 @@ TYPE_CATALOGS: dict[str, str] = {
     "Planeswalker": "planeswalker-types",
     "Instant": "spell-types",
     "Sorcery": "spell-types",
+    "Dungeon": DUNGEON_TYPES,
 }
 POOL_RULE = "A subtype on a pool type line that no catalog lists joins the catalog of its card type."
 COUNTER_RULE = (
@@ -112,7 +119,8 @@ def with_pool_subtypes(
     the line's card type, sorted. A line whose unknown subtype could belong to two catalogs
     is an error: no rule says which."""
     out = {name: list(entries) for name, entries in catalogs.items()}
-    known = {s for name in SUBTYPES for s in catalogs[name]}
+    out.setdefault(DUNGEON_TYPES, [])
+    known = {s for name in SUBTYPES for s in out[name]}
     for line in type_lines:
         _, unknown = subtypes(line, known)
         if not unknown:

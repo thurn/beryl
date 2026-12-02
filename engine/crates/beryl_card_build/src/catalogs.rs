@@ -14,7 +14,7 @@ use std::path::Path;
 /// ([CR 205.3m](https://yawgatog.com/resources/magic-rules/#R2053m): "Creatures and kindreds
 /// share their lists of subtypes; these subtypes are called creature types."). The order is
 /// `Subtype`'s, so a catalog is a run of its variants.
-const SUBTYPE_CATALOGS: [(&str, &str); 7] = [
+const SUBTYPE_CATALOGS: [(&str, &str); 8] = [
     ("land-types", "LAND"),
     ("artifact-types", "ARTIFACT"),
     ("enchantment-types", "ENCHANTMENT"),
@@ -22,6 +22,7 @@ const SUBTYPE_CATALOGS: [(&str, &str); 7] = [
     ("planeswalker-types", "PLANESWALKER"),
     ("battle-types", "BATTLE"),
     ("creature-types", "CREATURE.union(Types::KINDRED)"),
+    ("dungeon-types", "DUNGEON"),
 ];
 
 /// The variants the counter kinds kept from the list written by hand, which no spelling rule

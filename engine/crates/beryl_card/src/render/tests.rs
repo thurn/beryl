@@ -5,6 +5,7 @@
 mod creature_types;
 mod designations;
 mod draws;
+mod dungeons;
 mod keywords;
 mod library;
 mod life;

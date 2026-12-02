@@ -58,6 +58,7 @@ impl PlayerState {
             named_counters: Vec::new(),
             designations: Vec::new(),
             companion: None,
+            dungeon: None,
         }
     }
 }

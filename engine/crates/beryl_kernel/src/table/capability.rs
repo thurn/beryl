@@ -345,6 +345,11 @@ impl Capability {
         {
             capabilities |= Self::PlayerMarks.bit();
         }
+        // A dungeon comes into the game only as a player ventures (see CR 309.2), and a
+        // player's place in it is marked on them.
+        if defs.iter().any(|def| super::dungeons::is_dungeon(def)) {
+            capabilities |= Self::Dungeons.bit() | Self::PlayerMarks.bit();
+        }
         if defs.iter().any(|def| gives_static_emblem(def)) {
             capabilities |= Self::EmblemStatics.bit();
         }

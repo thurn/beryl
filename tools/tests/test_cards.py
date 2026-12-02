@@ -422,3 +422,21 @@ def test_a_card_keeps_its_printing_s_rarity() -> None:
         "special",
     }
     assert all(rarity for rarity in rarities.values())
+
+
+def test_a_dungeon_stays_in_the_pool_though_no_format_holds_it() -> None:
+    not_legal: dict[str, object] = {"legalities": {"vintage": "not_legal"}}
+    undercity = {
+        **not_legal,
+        "name": "Undercity // The Initiative",
+        "card_faces": [{"type_line": "Dungeon — Undercity"}, {"type_line": "Card"}],
+    }
+    mine = {**not_legal, "name": "Lost Mine of Phandelver", "type_line": "Dungeon"}
+    treasure = {
+        **not_legal,
+        "name": "Treasure",
+        "type_line": "Token Artifact — Treasure",
+    }
+    assert cards.drop_reason(undercity, {}) is None
+    assert cards.drop_reason(mine, {}) is None
+    assert cards.drop_reason(treasure, {}) == cards.NOT_LEGAL

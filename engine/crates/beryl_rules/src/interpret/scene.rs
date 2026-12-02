@@ -645,6 +645,10 @@ impl<L: Layout> Scene<'_, L> {
             Condition::Holds(players, designation) => {
                 crate::game::designations::hold(self.s, self.players(players), designation)
             }
+            // See CR 309.7: whether each of the players has completed a dungeon.
+            Condition::CompletedDungeon(players) => {
+                crate::game::dungeon::completed(self.s, self.players(players))
+            }
             // See CR 508.4: whether each of the players declared at least one creature as an
             // attacker this turn, counted in a game with a card that asks
             // (`beryl_kernel`'s `Capability::AttackersDeclared`).

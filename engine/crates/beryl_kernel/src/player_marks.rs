@@ -4,13 +4,14 @@
 //! Nothing is written here in a game whose table lacks [`Capability::PlayerMarks`], so an
 //! ordinary game keeps it empty and hashes as it did before the store.
 //!
-//! Implements: CR 726.3, CR 726.4, CR 727.3, CR 727.4
+//! Implements: CR 309.3, CR 726.3, CR 726.4, CR 727.3, CR 727.4
 
 use std::hash::{Hash, Hasher};
 
 use beryl_card::PlayerDesignation;
 
 use crate::event::Event;
+use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::invariants::{Violation, check};
 use crate::layout::{Layout, PerSeat};
@@ -57,11 +58,18 @@ impl PlayerMarks {
         self == PlayerMarks::default()
     }
 
-    /// Its invariants: empty in a game whose table lacks the capability.
+    /// Its invariants: empty in a game whose table lacks the capability, and no place in a
+    /// dungeon in a game with none.
     pub(crate) fn check(self, t: &GameTable) -> Result<(), Violation> {
         check(
             self.is_empty() || t.can(Capability::PlayerMarks),
             "a player designation in a game with no card that gives one",
+            None,
+        )?;
+        check(
+            t.can(Capability::Dungeons)
+                || self.dungeons.iter().all(|p| *p == DungeonPlace::default()),
+            "a place in a dungeon in a game with no dungeon card",
             None,
         )
     }
@@ -79,6 +87,48 @@ impl<L: Layout> State<L> {
     #[inline]
     pub fn dungeon_place(&self, player: Seat) -> DungeonPlace {
         self.player_marks.dungeons[player.index()]
+    }
+
+    /// `player` brings dungeon number `dungeon` (from 1, `GameTable::dungeon`) into the
+    /// command zone, with their venture marker on its topmost room, the first. They have no
+    /// dungeon there ([CR 309.3]): "A player can own only one dungeon card in the command
+    /// zone at a time, and they can't bring a dungeon card into the game if a dungeon card
+    /// they own is in the command zone."
+    ///
+    /// [CR 309.3]: https://yawgatog.com/resources/magic-rules/#R3093
+    #[cold]
+    #[inline(never)]
+    pub fn enter_dungeon(&mut self, player: Seat, dungeon: u8) {
+        let place = &mut self.player_marks.dungeons[player.index()];
+        debug_assert!(place.dungeon == 0 && dungeon != 0, "one dungeon at a time");
+        place.dungeon = dungeon;
+        place.room = 0;
+    }
+
+    /// `player` moves their venture marker onto the room `room` of their dungeon, by its place
+    /// among the dungeon's rooms.
+    #[cold]
+    #[inline(never)]
+    pub fn move_venture_marker(&mut self, player: Seat, room: u8) {
+        let place = &mut self.player_marks.dungeons[player.index()];
+        debug_assert!(place.dungeon != 0, "a venture marker on a dungeon");
+        place.room = room;
+    }
+
+    /// `player`'s dungeon leaves the game, and they have completed one more dungeon. A count
+    /// past what a byte holds is [`Full`], though no game completes 255 dungeons: each takes
+    /// at least four ventures.
+    #[cold]
+    #[inline(never)]
+    pub fn complete_dungeon(&mut self, player: Seat) -> Result<(), Full> {
+        let place = &mut self.player_marks.dungeons[player.index()];
+        debug_assert!(place.dungeon != 0, "a dungeon to complete");
+        *place = DungeonPlace {
+            dungeon: 0,
+            room: 0,
+            completed: place.completed.checked_add(1).ok_or(Full)?,
+        };
+        Ok(())
     }
 
     /// `player` takes `designation`, from whoever held it: the event of taking it, which

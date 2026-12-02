@@ -89,7 +89,7 @@ pub use phrases::Army;
 pub use player_designation::PlayerDesignation;
 pub use prompt::{Part, Place, Prompt, Purpose, Shape};
 pub use target::{Abilities, Takes, TargetKind, TargetSpec};
-pub use trigger::{CastNumber, CombatDamageRecipient, Subject, Trigger, TriggerEvent};
+pub use trigger::{CastNumber, CombatDamageRecipient, Room, Subject, Trigger, TriggerEvent};
 pub use walk::{FilterIx, Node};
 pub use words::{
     ColorChanges, ColorWords, LandChanges, LandTypeWords, SubtypeWord, SubtypeWords, TextChange,
@@ -113,8 +113,8 @@ pub mod prelude {
         LibraryPosition, LibraryRest, ManaChange, ManaColor, ManaCost, ManaRestriction, ManaSet,
         Modal, Mode, Modification, Named, Objects, OpeningHand, Place, PlayerDesignation,
         PlayerRules, Players, Prevention, Prompt, Protection, Purpose, PutOnto, Recipients,
-        Replacement, Rewrite, RuleChange, SpellCost, Subtype, Subtypes, Supertypes, Taken, Tapped,
-        TargetKind, TargetSpec, Term, TextWord, TextWords, Trigger, TriggerEvent, TurnPhase,
-        TurnStep, Types, When, Zone, ZoneSet, card, card_with_shape, mana,
+        Replacement, Rewrite, Room, RuleChange, SpellCost, Subtype, Subtypes, Supertypes, Taken,
+        Tapped, TargetKind, TargetSpec, Term, TextWord, TextWords, Trigger, TriggerEvent,
+        TurnPhase, TurnStep, Types, When, Zone, ZoneSet, card, card_with_shape, mana,
     };
 }

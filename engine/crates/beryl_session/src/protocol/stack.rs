@@ -118,12 +118,13 @@ pub(super) fn stack_item_cast<L: Layout>(
         let number = u8::try_from(e.info()?.amount.to_u32()).ok()?;
         (first..=last).contains(&number).then_some(number)
     });
-    let text = if chapter.is_some() {
-        // The badge supplies the chapter number. The stack plate reads only its instructions.
+    let text = if chapter.is_some() || ability.room_of().is_some() {
+        // A chapter's badge has its number, so its plate drops it; a room keeps its name.
         let mut text = beryl_card::render::render_ability_of_read(def, e.face(), ability, &words);
-        if let Some((symbols, _)) = text.split_once(" — ") {
-            text.drain(..symbols.len() + " — ".len());
-        }
+        let symbols = chapter
+            .and(text.split_once(" — "))
+            .map(|(s, _)| s.len() + " — ".len());
+        text.drain(..symbols.unwrap_or(0));
         Some(text)
     } else if let Some(id) = id {
         super::rules_text::unprinted_read(t, e.card(), e.face(), id, &words)

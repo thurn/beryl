@@ -122,6 +122,9 @@ pub enum Malformed {
     /// permanent with a static ability remembers, and a resolving effect has no such
     /// permanent.
     ChosenColor,
+    /// An [`Ability::room`] that leads to a room its face does not have, or on a face that is
+    /// no dungeon.
+    Room,
 }
 
 impl Malformed {
@@ -226,6 +229,9 @@ impl Malformed {
             }
             Malformed::ChosenColor => {
                 "`Modification::AddChosenColor` works only in a static ability: in a resolving `Effect::Modify`, name the color with `Modification::AddColorWords`"
+            }
+            Malformed::Room => {
+                "an `Ability::room` belongs on a face of type Dungeon, and each name in its `leads_to` must be the name of another `Ability::room` of the same face, as the card prints it"
             }
             Malformed::Everywhere => {
                 "`Objects::Everywhere` works only as what a static ability's `LayerSpec` affects, with no condition and with modifications that change only types, subtypes or colors, or grant escape: elsewhere, use `Objects::All` with a zone"

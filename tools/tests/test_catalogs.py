@@ -47,3 +47,10 @@ def test_a_subtype_no_catalog_lists_joins_its_card_type() -> None:
     lines = ["Token Artifact — Lander", "Artifact — Clue", "Land"]
     added = catalogs.with_pool_subtypes(found, lines)
     assert added["artifact-types"] == ["Clue", "Lander"]
+
+
+def test_dungeon_types_have_a_catalog_of_their_own() -> None:
+    # Scryfall serves no catalog of dungeon types (CR 205.3p), so the pool's fill one.
+    found = {name: [] for name in catalogs.SUBTYPES}
+    added = catalogs.with_pool_subtypes(found, ["Dungeon — Undercity", "Dungeon"])
+    assert added[catalogs.DUNGEON_TYPES] == ["Undercity"]

@@ -307,8 +307,10 @@ fn triggers(trigger: &Trigger, ability: &Ability) -> Vec<(&'static str, Kind, St
         Event::State(condition) => Event::State(leak(Condition::Not(condition))),
         // What makes a reflexive ability trigger is the condition of the instruction that
         // names it, whose neighbours negate it. Miracle's ability is linked to the reveal of
-        // its own card as it is drawn: no other event makes it trigger.
-        Event::Reflexive | Event::Miracle => return Vec::new(),
+        // its own card as it is drawn: no other event makes it trigger. A room's ability
+        // triggers as the venture marker moves into its room, and no other room's event is
+        // one this room could have.
+        Event::Reflexive | Event::Miracle | Event::Room(_) => return Vec::new(),
     };
     let subject = trigger_subject(trigger, ability);
     let mut out = vec![

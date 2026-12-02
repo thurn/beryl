@@ -63,6 +63,7 @@ bitset! {
         INSTANT = 8,
         SORCERY = 9,
         CONSPIRACY = 10,
+        DUNGEON = 11,
     }
 }
 

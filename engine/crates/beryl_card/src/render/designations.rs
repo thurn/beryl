@@ -1,8 +1,9 @@
-//! Class level bars, Case keywords and Saga chapter numerals.
+//! Class level bars, Case keywords, Saga chapter numerals and the rooms of a dungeon.
 
 use super::Ctx;
+use super::abilities::sentences;
 use super::words::{capitalized, keywords};
-use crate::{Ability, Amount, Designation, Modification};
+use crate::{Ability, Amount, Designation, Modification, Room};
 
 impl Ctx {
     pub(super) fn designation_paragraph(&mut self, ability: &Ability) -> Option<String> {
@@ -24,6 +25,17 @@ impl Ctx {
             | Designation::Solved
             | Designation::Imprint => None,
         }
+    }
+
+    /// A room of a dungeon: its name, its effect, and the rooms it leads to, as its card
+    /// prints them: "Forge — Put two +1/+1 counters on target creature. (Leads to: Trap!,
+    /// Arena)". The trigger every room has is not printed (see CR 309.4c).
+    pub(super) fn room(&mut self, room: &Room, ability: &Ability) -> String {
+        let text = format!("{} — {}", room.name, sentences(&self.body(ability.body())));
+        if room.is_bottommost() {
+            return text;
+        }
+        format!("{text} (Leads to: {})", room.leads_to.join(", "))
     }
 
     /// A leveler's level symbol and what it gives, a line each (see CR 711.2a): the symbol

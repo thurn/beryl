@@ -1,5 +1,5 @@
-//! The designations a player can have: becoming the monarch and taking the initiative, and
-//! venturing into Undercity, which the initiative makes a player do.
+//! The designations a player can have: becoming the monarch and taking the initiative. The
+//! initiative makes its holder venture into Undercity (`game::dungeon`).
 //!
 //! Their triggered abilities are those of the definitions the game table indexes for them
 //! (`beryl_kernel`'s `GameTable::designation_card`), which trigger matching fires for each
@@ -56,15 +56,6 @@ pub(crate) fn instruction<L: Layout>(
         take(run.game(), player, designation)?;
     }
     Ok(Outcome::NOTHING)
-}
-
-/// [`Effect::VentureIntoUndercity`](beryl_card::Effect::VentureIntoUndercity): "[player]
-/// ventures into Undercity", which the initiative's abilities say
-/// ([CR 727.2](https://yawgatog.com/resources/magic-rules/#R7272)): "There are three
-/// inherent triggered abilities associated with having the initiative." A game keeps no
-/// dungeon yet, so venturing does nothing.
-pub(crate) fn venture_instruction<L: Layout>(_players: Players) -> Outcome<L> {
-    Outcome::NOTHING
 }
 
 /// Whether there is a player among `players` and every one holds `designation`.

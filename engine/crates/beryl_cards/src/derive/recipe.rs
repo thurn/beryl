@@ -250,11 +250,14 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         // A player takes a designation as an instruction of a card that gives it runs, which
         // the recipes of that instruction's ability reach. Miracle's ability triggers as its
         // own card is revealed while it is drawn, which no recipe of another object reaches.
+        // A room's ability triggers as its owner ventures, which the recipes of the
+        // instruction that makes them venture reach.
         TriggerEvent::TurnedFaceUp
         | TriggerEvent::CastsFrom(_)
         | TriggerEvent::Reflexive
         | TriggerEvent::Takes(_)
-        | TriggerEvent::Miracle => Vec::new(),
+        | TriggerEvent::Miracle
+        | TriggerEvent::Room(_) => Vec::new(),
         TriggerEvent::Chapter { first, .. } => vec![Recipe::Chapter(first)],
         TriggerEvent::ClassLevel(level) => vec![Recipe::ClassLevel(level)],
         TriggerEvent::State(condition) => vec![match *condition {

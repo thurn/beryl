@@ -63,6 +63,9 @@ impl Ctx {
         if let Some(opening) = ability.opening_hand_action() {
             return self.opening_hand(opening);
         }
+        if let Some(room) = ability.room_of() {
+            return self.room(room, ability);
+        }
         if let Some((first, last)) = ability.chapter_numbers() {
             let chapters = (first..=last).map(roman).collect::<Vec<_>>().join(", ");
             return format!("{chapters} — {}", sentences(&self.body(ability.body())));

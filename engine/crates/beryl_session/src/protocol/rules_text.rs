@@ -93,6 +93,22 @@ pub(crate) fn mode_label<L: Layout>(
     ))
 }
 
+/// The room at place `index` of the dungeon `player` has in the command zone, as its card
+/// prints it: its name, its text and the rooms it leads to.
+pub(crate) fn room_label<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    player: beryl_engine::Seat,
+    index: u8,
+) -> Option<String> {
+    let (_, def) = t.dungeon::<L::Card>(obs.shown().dungeon_place(player).dungeon)?;
+    let face = def.face(FaceIx::FRONT);
+    let room = (face.abilities.iter())
+        .filter(|ability| ability.room_of().is_some())
+        .nth(usize::from(index))?;
+    Some(render_ability_of(def, FaceIx::FRONT, room))
+}
+
 /// What a modal spell on the stack will do, after its modes have been announced.
 fn chosen_modes<L: Layout>(
     t: &GameTable,

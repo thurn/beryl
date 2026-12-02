@@ -408,6 +408,13 @@ purposes! {
     /// process (see rule 103.5) is complete, the starting player may take any such actions in
     /// any order. Then each other player in turn order may do the same."
     OpeningHand = "opening-hand" => Pick,
+    /// The room a player's venture marker moves to, where the room it is on has more than
+    /// one arrow pointing away from it
+    /// ([CR 701.49b](https://yawgatog.com/resources/magic-rules/#R70149b)): "If there are
+    /// multiple arrows pointing away from the room the player's venture marker is in, they
+    /// choose one of them to follow." Each option is a room, by its place among its
+    /// dungeon's rooms.
+    Room = "room" => Mode,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

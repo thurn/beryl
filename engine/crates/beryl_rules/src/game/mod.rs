@@ -5,6 +5,7 @@
 
 pub(crate) mod companion;
 pub mod designations;
+pub(crate) mod dungeon;
 pub mod ending;
 pub mod life;
 pub(crate) mod opening_hand;

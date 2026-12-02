@@ -26,6 +26,7 @@ use lists::{gather_extra, gather_lists};
 
 mod capability;
 mod cards;
+mod dungeons;
 mod face_facts;
 mod listeners;
 mod lists;

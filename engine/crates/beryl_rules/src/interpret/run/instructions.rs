@@ -327,7 +327,9 @@ impl<L: Layout> Run<'_, '_, L> {
                 player,
                 designation,
             } => designations::instruction(self, player, designation)?,
-            Effect::VentureIntoUndercity { player } => designations::venture_instruction(player),
+            Effect::VentureIntoUndercity { player } => {
+                crate::game::dungeon::venture_instruction(self, player)?
+            }
         })
     }
 }

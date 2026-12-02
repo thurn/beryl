@@ -105,6 +105,33 @@ fn option<L: Layout>(
     Ok(d.candidates.option(c).expect("an answer among the options"))
 }
 
+/// Asks `player` to take one of `numbers`, the options of a [`Shape::Mode`] whose purpose
+/// says what each number names (a room among its dungeon's rooms, for [`Purpose::Room`]).
+pub(crate) fn number_among<L: Layout>(
+    game: &mut Game<'_, L>,
+    resolution: &mut Resolution<'_, L>,
+    player: Seat,
+    numbers: impl IntoIterator<Item = u8>,
+    prompt: Prompt,
+) -> Result<u8, Stop> {
+    debug_assert_eq!(prompt.purpose.shape(), Shape::Mode);
+    let opts = numbers.into_iter().map(Opt::Number);
+    let about = Bitboard::EMPTY;
+    let chosen = option(
+        game,
+        resolution,
+        player,
+        DecisionKind::Mode,
+        opts,
+        prompt,
+        about,
+    )?;
+    let Opt::Number(number) = chosen else {
+        unreachable!("a mode is answered with one of its numbers")
+    };
+    Ok(number)
+}
+
 /// Asks `player` for a value of `kind`: a color, a creature type or a card name, one entry of
 /// the catalog [`crate::interpret::catalog`] numbers, about the objects `about`. The whole of a
 /// [`Shape::Catalog`].

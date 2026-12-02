@@ -757,6 +757,7 @@ pub use fit::Misfit;
 pub use ids::{CardId, CardIx, LargeCardIx, LargeSlot, Seat, Slot, SlotId, SlotPlace};
 pub use layout::{Large, Layout, LifeNumber, Number, SignedNumber, Small, UnsignedNumber};
 pub use observation::Observation;
+pub use player_marks::DungeonPlace;
 pub use player_set::PlayerSet;
 pub use query::Copiable;
 pub use state::{Attachment, State};

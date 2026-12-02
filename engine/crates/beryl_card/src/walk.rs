@@ -548,6 +548,7 @@ impl Condition {
             | Condition::TurnOf(players)
             | Condition::StartingPlayer(players)
             | Condition::Holds(players, _)
+            | Condition::CompletedDungeon(players)
             | Condition::AttackedThisTurn(players)
             | Condition::LostLifeThisTurn(players) => players.walk(visit),
             Condition::Compare(left, _, right) => {

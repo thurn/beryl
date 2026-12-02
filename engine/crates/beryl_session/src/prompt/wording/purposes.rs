@@ -84,6 +84,13 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
             confirm: if prompt.count > 1 { DONE } else { NONE.confirm },
             ..NONE
         },
+        // Which room a venture moves into, where the room the venture marker is on leads to
+        // more than one (CR 701.49b). The recordings show no dungeon: the options are the
+        // rooms, each with its name and text.
+        Purpose::Room => Wording {
+            title: composed("Choose a room"),
+            ..NONE
+        },
         // A browser's heading, over a line from the card: "Choose One" over "Put a card
         // exiled with Currency Converter into its owner's graveyard.", "Choose Two", "Choose 3".
         Purpose::Choose => picks(choose_count(most)),

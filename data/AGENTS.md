@@ -13,10 +13,10 @@ This adds to the root `AGENTS.md`, whose rules all apply here.
   `uv run --project tools python -m beryl_tools.ignite.python reads` runs every
   test and adds what they read.
 - `card-store.tsv` is the card store, built by `just cards` from Scryfall's bulk
-  data. It has a record for every card in the pool and every token those cards
-  make, sorted so it can be searched by seeking
-  (`tools/src/beryl_tools/card_store.py` defines the format). The app embeds it
-  (`beryl_card_store`).
+  data. It has a record for every card in the pool, every token those cards
+  make, and the dungeon cards, which no format holds but venturing brings in,
+  sorted so it can be searched by seeking (`tools/src/beryl_tools/card_store.py`
+  defines the format). The app embeds it (`beryl_card_store`).
 - `set-groups.json`, also written by `just cards`, says which crate each card
   file goes in. Each crate covers a fixed range of first-printing sets that
   never changes (`set_groups.py`).

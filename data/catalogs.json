@@ -968,6 +968,9 @@
       "Void",
       "Will of the Planeswalkers",
       "Will of the council"
+    ],
+    "dungeon-types": [
+      "Undercity"
     ]
   },
   "counter_kinds": [

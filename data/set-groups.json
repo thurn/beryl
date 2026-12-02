@@ -309,6 +309,7 @@
       "sets": [
         "afc",
         "afr",
+        "tafr",
         "mic",
         "mid",
         "voc",
@@ -322,7 +323,8 @@
         "neo",
         "ncc",
         "snc",
-        "clb"
+        "clb",
+        "tclb"
       ]
     },
     {

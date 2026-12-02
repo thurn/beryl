@@ -20,11 +20,12 @@ pub const SUPERTYPES: [(&str, &str); 4] = [
 /// The card types the engine knows
 /// ([CR 205.2a](https://yawgatog.com/resources/magic-rules/#R2052a)): "The card types are artifact, battle, conspiracy, creature, dungeon, enchantment, instant,
 /// kindred, land, phenomenon, plane, planeswalker, scheme, sorcery, and vanguard."
-pub const TYPES: [(&str, &str); 10] = [
+pub const TYPES: [(&str, &str); 11] = [
     ("Artifact", "ARTIFACT"),
     ("Battle", "BATTLE"),
     ("Conspiracy", "CONSPIRACY"),
     ("Creature", "CREATURE"),
+    ("Dungeon", "DUNGEON"),
     ("Enchantment", "ENCHANTMENT"),
     ("Instant", "INSTANT"),
     ("Kindred", "KINDRED"),
@@ -228,7 +229,8 @@ fn prototype_source(face: &Face) -> Result<Option<String>, String> {
 /// supplies. A meld result is a separate record with one face.
 pub fn shape_source(record: &Record) -> Option<String> {
     let variant = match record.layout.as_str() {
-        "transform" | "double_faced_token" => "Transforming".into(),
+        // A double-faced token is its front alone ([`faces`]).
+        "transform" => "Transforming".into(),
         "modal_dfc" => "Modal".into(),
         "split" => {
             let fuse = record.keywords.iter().any(|keyword| keyword == "Fuse");
@@ -348,8 +350,14 @@ pub fn face_source(face: &Face, index: usize, subtypes: &Subtypes) -> Result<Str
 ///
 /// As [`face_source`].
 pub fn faces(record: &Record, subtypes: &Subtypes) -> Result<Vec<(String, String)>, String> {
-    record
-        .faces
+    // A double-faced token's back is no face of the card, as Undercity's back holds the
+    // initiative's rules (CR 727.2), which another definition has: the card is its front.
+    let printed = if record.layout == "double_faced_token" {
+        &record.faces[..1]
+    } else {
+        &record.faces[..]
+    };
+    printed
         .iter()
         .enumerate()
         .map(|(i, face)| {
@@ -380,7 +388,7 @@ pub fn faces(record: &Record, subtypes: &Subtypes) -> Result<Vec<(String, String
                 .unwrap();
             }
             // The front of a split or preparation card has a name of its own.
-            if record.faces.len() == 1
+            if printed.len() == 1
                 || (i == 0 && matches!(record.layout.as_str(), "split" | "prepare"))
             {
                 source = source.replacen(

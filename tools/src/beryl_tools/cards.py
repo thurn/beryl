@@ -11,7 +11,8 @@ type and keyword catalogs and the pool's counter kinds (catalogs.py).
 The pool is every card in Scryfall's Oracle data except un-set, dexterity and Alchemy cards: a
 card whose Vintage legality is anything but not_legal (which drops un-cards, Alchemy and other
 digital-only cards, tokens, art cards and oversized cards in one test), less the cards
-data/card-pool-exclusions.json names with its reason. A run prints how many it kept and how
+data/card-pool-exclusions.json names with its reason, plus the dungeon cards, which no format
+holds but venturing puts into the command zone (`is_dungeon`). A run prints how many it kept and how
 many it dropped for each reason.
 
 Each card shows one printing. data/card-printings.csv pins some (name, set, collector_number).
@@ -280,10 +281,20 @@ def oracle_id(card: Json) -> str:
     return str(card.get("oracle_id") or faces[0].get("oracle_id"))
 
 
+def is_dungeon(card: Json) -> bool:
+    """Whether a record is a dungeon card (CR 309), whose first face's type line begins with
+    "Dungeon". No dungeon is legal in Vintage: each is a card outside the game that a player
+    puts into the command zone as they venture, and Undercity is the first face of a
+    double-faced token whose back is the initiative's rules."""
+    faces = cast(list[Json], card.get("card_faces", [card]))
+    return str(faces[0].get("type_line", "")).startswith("Dungeon")
+
+
 def drop_reason(card: Json, excluded: dict[str, str]) -> str | None:
-    """Why a card is out of the pool, or None for a card in it."""
+    """Why a card is out of the pool, or None for a card in it. A dungeon card stays,
+    though none is legal in Vintage."""
     legalities = cast(Json, card.get("legalities", {}))
-    if legalities.get("vintage", "not_legal") == "not_legal":
+    if legalities.get("vintage", "not_legal") == "not_legal" and not is_dungeon(card):
         return NOT_LEGAL
     return excluded.get(str(card["name"]))
 

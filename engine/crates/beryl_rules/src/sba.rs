@@ -51,6 +51,9 @@ pub(crate) fn check<L: Layout>(
     // State triggers are no state-based actions (see CR 603.8: "Note that state triggers aren't the
     // same as state-based actions."), but they are found at the same moments.
     crate::stack::trigger::match_states(s, t)?;
+    // See CR 309.6: a finished dungeon leaves the game. It changes no object, so it is
+    // performed as it is found, in the same check as the actions below.
+    let dungeons = t.can(Capability::Dungeons) && crate::game::dungeon::complete_finished(s, t)?;
     let (mut graveyard, tokens, legendary) = doomed(s, t);
     // One table test skips these scans in games without these state-based actions.
     let extra = if t.can_any([
@@ -68,7 +71,7 @@ pub(crate) fn check<L: Layout>(
     let legends = !moves && any_group(s, t, &legendary);
     if !moves && extra.loose.is_empty() && !legends {
         s.reset_state_based_checks();
-        return Ok(false);
+        return Ok(dungeons);
     }
     perform(s, t, sink, graveyard, tokens, extra, legends)
 }

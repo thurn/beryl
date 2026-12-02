@@ -31,6 +31,8 @@ impl Effect {
             | Effect::ChooseCards { .. }
             | Effect::ChooseValue { .. }
             | Effect::AddManaInAnyCombination { .. }
+            // Which room to move into, where the room the marker is on leads to two.
+            | Effect::VentureIntoUndercity { .. }
             // The two words are chosen as it resolves.
             | Effect::ChangeText { .. }
             | Effect::PutBack { .. }
@@ -134,7 +136,6 @@ impl Effect {
             | Effect::GetEmblem { .. }
             | Effect::WinGame(_)
             | Effect::TakeDesignation { .. }
-            | Effect::VentureIntoUndercity { .. }
             | Effect::LoseGame(_)
             | Effect::ControlPlayer(_)
             | Effect::AdditionalStep(_)

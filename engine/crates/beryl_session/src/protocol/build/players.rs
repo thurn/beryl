@@ -4,7 +4,8 @@ use beryl_engine::layout::Queue;
 use beryl_engine::{Candidates, GameTable, Layout, Observation, Opt, Seat};
 
 use super::super::{
-    CompanionView, ManaPool, NamedCounter, ObjectId, PlayerDesignation, PlayerState, slots,
+    CompanionView, DungeonView, ManaPool, NamedCounter, ObjectId, PlayerDesignation, PlayerState,
+    slots,
 };
 
 /// The player whose open decision offers the companion special action.
@@ -84,7 +85,22 @@ pub(super) fn player_state<L: Layout>(
                     }),
             )
             .collect(),
+        dungeon: dungeon(t, obs, p),
     }
+}
+
+/// The dungeon `p` has in the command zone, its rooms and the one their venture marker is on.
+fn dungeon<L: Layout>(t: &GameTable, obs: Observation<'_, L>, p: Seat) -> Option<DungeonView> {
+    let place = obs.shown().dungeon_place(p);
+    let (_, def) = t.dungeon::<L::Card>(place.dungeon)?;
+    Some(DungeonView {
+        name: def.name.to_owned(),
+        rooms: (def.faces[0].abilities.iter())
+            .filter_map(|ability| Some(ability.room_of()?.name.to_owned()))
+            .collect(),
+        room: place.room,
+        completed: place.completed,
+    })
 }
 
 /// A player's own library or graveyard, `pile`: empty in a shared-deck game, whose piles are
