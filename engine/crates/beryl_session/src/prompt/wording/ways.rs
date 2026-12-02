@@ -46,6 +46,8 @@ pub(in crate::prompt) fn improvise_mana_label(mana: &str, consumed: bool) -> Str
     template.replace("{mana}", mana)
 }
 
+/// The caption over the improvise option of the same artifact: "Pay With" over "Improvise"
+/// (hLEgbzXzmhM 9:15.0 and 9:19.5).
 pub(in crate::prompt) fn improvise_caption() -> WayCaption {
     WayCaption {
         heading: "Pay With".to_owned(),

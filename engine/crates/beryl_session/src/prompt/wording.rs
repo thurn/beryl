@@ -423,6 +423,8 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
         Purpose::ExileCost if matches!(zone, Some(Zone::Graveyard)) => {
             let title = choose_count(most);
             if most <= 1 {
+                // Composed: no recording shows a graveyard cost of one card, so this is
+                // Frog's "Choose 3" over "Exile three cards." for a single card.
                 Wording {
                     subtitle: "Exile {what}.",
                     unnamed: "Exile a card.",

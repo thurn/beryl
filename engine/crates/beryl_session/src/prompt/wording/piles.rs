@@ -15,6 +15,8 @@ pub(crate) const fn pile_word(purpose: Purpose, place: Place) -> &'static str {
         (Place::None, _) => "",
         (Place::Top | Place::OnTop, Purpose::Scry) => "TOP",
         (Place::Bottom, Purpose::Scry) => "BOTTOM",
+        // Surveil's boxes are "Graveyard" and "Library" (`3SEgIYXJgdQ 7:04.5`,
+        // `2VW6ZzmS8U4 12:47.0`).
         (Place::Top | Place::OnTop, Purpose::Surveil) => "Library",
         (Place::Top | Place::OnTop, _) => "Top",
         (Place::Bottom, _) => "Bottom",
