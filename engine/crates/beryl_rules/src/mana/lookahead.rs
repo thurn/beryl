@@ -303,7 +303,7 @@ fn enters_untapped<L: Layout>(s: &State<L>, t: &GameTable, player: Seat, face: &
 /// and the lands in their hand, while they may still play one this turn.
 ///
 /// See [CR 305.2](https://yawgatog.com/resources/magic-rules/#R3052): "A player can normally play
-/// one land during their turn".
+/// one land during their turn; however, continuous effects may increase this number."
 #[allow(
     clippy::disallowed_methods,
     reason = "reads each face a card in hand may be cast as"
@@ -311,7 +311,9 @@ fn enters_untapped<L: Layout>(s: &State<L>, t: &GameTable, player: Seat, face: &
 fn ahead<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Ahead<L> {
     let mut ahead: Ahead<L> = Ahead::default();
     let sorcery = sorcery_window(s, t.format(), player);
-    let land_drop = sorcery && s.player(player).lands_played() < t.format().lands_each_turn();
+    let land_drop = sorcery
+        && u32::from(s.player(player).lands_played())
+            < crate::continuous::land_plays::land_plays(s, t, player);
     // A transforming card's back face is never cast: "A double-faced spell is cast with its
     // front face up by default" (see [CR 712.8](https://yawgatog.com/resources/magic-rules/#R7128)).
     // A land is played, not cast (see [CR 305.1](https://yawgatog.com/resources/magic-rules/#R3051)).

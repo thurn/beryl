@@ -166,6 +166,7 @@ pub(super) fn counter_payment_setup(def: &CardDef) -> [&'static [Counters]; 2] {
 }
 
 /// Exhaustive so a new trigger event must say how to produce it.
+#[allow(clippy::too_many_lines)] // One arm per trigger event.
 fn trigger(event: Trigger) -> Vec<Recipe> {
     let filter = match event.subject {
         Subject::This | Subject::AttachedTo | Subject::AttackingYouOrYourPlaneswalkers => {
@@ -196,6 +197,14 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
             recipes.extend(on(event, |player| {
                 Recipe::Cast(player, filter, Zone::Battlefield, 1)
             }));
+            if matches!(event.subject, Subject::Another(_)) {
+                recipes.push(Recipe::PlaySource);
+            }
+            recipes
+        }
+        // A land played, and the source played first for "another land".
+        TriggerEvent::PlaysLand => {
+            let mut recipes = on(event, |player| Recipe::PlayLand(player, filter));
             if matches!(event.subject, Subject::Another(_)) {
                 recipes.push(Recipe::PlaySource);
             }

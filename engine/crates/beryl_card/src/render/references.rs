@@ -210,8 +210,7 @@ impl Ctx {
         }
     }
 
-    /// One of the objects, with its article: "a card exiled with this artifact", "a nonland
-    /// card in that player's hand".
+    /// One of the objects, with its article: "a card exiled with this artifact".
     pub(super) fn one_of(&mut self, objects: Objects) -> String {
         match objects {
             Objects::ExiledWithThis => format!("a card exiled with {}", self.this),
@@ -449,6 +448,7 @@ impl Ctx {
             | TriggerEvent::CastsFrom(_)
             | TriggerEvent::BecomesTargetOfSpell => "that spell",
             TriggerEvent::CreatesTokens => "those tokens",
+            TriggerEvent::PlaysLand => "that land",
             TriggerEvent::Leaves
             | TriggerEvent::BecomesTarget
             | TriggerEvent::ClassLevel(_)

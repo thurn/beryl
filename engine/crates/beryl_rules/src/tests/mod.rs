@@ -54,6 +54,7 @@ mod graveyard_return;
 mod hexproof_stun;
 mod identical_triggers;
 mod invariants;
+mod land_plays;
 mod land_types;
 mod layer_inputs;
 mod layer_sets;

@@ -93,6 +93,27 @@ impl Ctx {
                 };
                 format!("whenever {} one or more {tokens}", player_verb("create"))
             }
+            TriggerEvent::PlaysLand => {
+                // "When you play another land" is City of Traitors' wording, whose ability
+                // sacrifices it; the others say "whenever".
+                let (word, land) = match trigger.subject {
+                    Subject::Another(crate::Filter::Any) => ("when", "another land".to_owned()),
+                    Subject::Another(filter) => {
+                        let noun = self.noun(filter, Kind::Permanent).singular(Kind::Permanent);
+                        ("when", format!("another {noun}"))
+                    }
+                    Subject::A(crate::Filter::Any)
+                    | Subject::This
+                    | Subject::AttachedTo
+                    | Subject::AttackingYouOrYourPlaneswalkers => ("whenever", "a land".to_owned()),
+                    Subject::A(filter) => (
+                        "whenever",
+                        self.noun(filter, Kind::Permanent)
+                            .indefinite(Kind::Permanent),
+                    ),
+                };
+                format!("{word} {} {land}", player_verb("play"))
+            }
             TriggerEvent::Casts => self.cast_trigger_text(trigger, &player_verb("cast"), None),
             TriggerEvent::CastsFrom(zone) => {
                 self.cast_trigger_text(trigger, &player_verb("cast"), Some(zone))
@@ -229,6 +250,7 @@ impl Ctx {
                 format!("deals combat damage to {whom}{planeswalker}")
             }
             TriggerEvent::PlayerAttacks
+            | TriggerEvent::PlaysLand
             | TriggerEvent::Step(_)
             | TriggerEvent::FirstStep(_)
             | TriggerEvent::MainPhase

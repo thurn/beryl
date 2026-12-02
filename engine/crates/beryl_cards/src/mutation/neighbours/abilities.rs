@@ -251,6 +251,7 @@ fn duration(trigger: &Trigger) -> Option<(&'static str, Kind, String, Trigger)> 
     ))
 }
 
+#[allow(clippy::too_many_lines)] // One arm per trigger event.
 fn triggers(trigger: &Trigger, ability: &Ability) -> Vec<(&'static str, Kind, String, Trigger)> {
     use TriggerEvent as Event;
     // Choose an event with the same kind of subject, and prefer adjacent timing for
@@ -261,9 +262,11 @@ fn triggers(trigger: &Trigger, ability: &Ability) -> Vec<(&'static str, Kind, St
         Event::EntersUntapped => Event::Enters,
         Event::Leaves | Event::BecomesTarget | Event::Attacks => Event::Dies,
         Event::Blocks => Event::Attacks,
-        Event::PlayerAttacks | Event::CreatesTokens | Event::Discards | Event::CastsFrom(_) => {
-            Event::Casts
-        }
+        Event::PlayerAttacks
+        | Event::PlaysLand
+        | Event::CreatesTokens
+        | Event::Discards
+        | Event::CastsFrom(_) => Event::Casts,
         Event::Casts if matches!(trigger.subject, Subject::This) => Event::BecomesTarget,
         Event::Casts => Event::Discards,
         // One trigger for the batch, or one for each creature of it.

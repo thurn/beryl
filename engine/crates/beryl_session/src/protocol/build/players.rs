@@ -60,6 +60,8 @@ pub(super) fn player_state<L: Layout>(
             colorless,
         },
         lands_played: player.lands_played(),
+        land_plays_left: u8::try_from(beryl_engine::land_plays_left(obs.shown(), t, p))
+            .unwrap_or(u8::MAX),
         mulligans: player.mulligans(),
         mulligan: player.mulligan().into(),
         library: own_pile(obs, obs.library(p)),

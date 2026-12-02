@@ -216,7 +216,7 @@ pub(crate) fn priority_decision<L: Layout>(
         unreachable!("built with options");
     };
     list.push(Opt::Pass)?;
-    if turn::may_play_land(s, player, t.format()) {
+    if turn::may_play_land(s, t, player) {
         let mut lands = turn::hand(s, player).filter(|slot| land_face(s, t, slot).is_some());
         if s.cast_permissions().next().is_some() {
             lands |= permitted_lands(s, t, player);
@@ -326,7 +326,7 @@ pub fn refusal<L: Layout>(
     let (s, player) = (obs.shown(), obs.viewer());
     let land = match land_face(s, t, slot) {
         None => None,
-        Some(_) if turn::may_play_land(s, player, t.format()) => return None,
+        Some(_) if turn::may_play_land(s, t, player) => return None,
         Some(_) if casting::sorcery_timing(s, player) => Some(Refusal::LandPlayed),
         Some(_) => Some(Refusal::Timing { by: None }),
     };

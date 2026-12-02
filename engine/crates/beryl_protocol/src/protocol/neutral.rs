@@ -50,6 +50,7 @@ impl PlayerState {
             life,
             mana: ManaPool::default(),
             lands_played: 0,
+            land_plays_left: 0,
             mulligans: 0,
             mulligan: Declaration::Kept,
             library: Vec::new(),

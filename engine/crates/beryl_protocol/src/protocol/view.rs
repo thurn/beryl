@@ -311,6 +311,10 @@ pub struct PlayerState {
     /// Unspent mana.
     pub mana: ManaPool,
     pub lands_played: u8,
+    /// How many more lands they may play this turn (see CR 305.2a): the format's one and any
+    /// extra land plays in force for them, less those they have played. Left out when none.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub land_plays_left: u8,
     pub mulligans: u8,
     /// Where they are in the mulligan (CR 103.5): kept, once the game begins.
     pub mulligan: Declaration,
@@ -779,4 +783,13 @@ pub enum TargetRef {
     Ability {
         place: u16,
     },
+}
+
+/// Whether a count is zero, which a view leaves out.
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes the field by reference"
+)]
+const fn is_zero(n: &u8) -> bool {
+    *n == 0
 }

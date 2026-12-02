@@ -338,7 +338,8 @@ impl Ability {
                 | Governed::TakeStep(_)
                 | Governed::Goaded
                 | Governed::CombatLimit { .. }
-                | Governed::AttackCost(_) => {}
+                | Governed::AttackCost(_)
+                | Governed::ExtraLandPlays(_) => {}
             }
         }
         if let Some(filter) = &self.only_if_you_control() {

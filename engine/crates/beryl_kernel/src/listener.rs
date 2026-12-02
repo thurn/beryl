@@ -113,6 +113,8 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         TriggerEvent::Enters | TriggerEvent::EntersUntapped => {
             (EventKind::Enters, About::Either, false)
         }
+        // A land played enters the battlefield (see CR 305.1): the matcher reads why it moved.
+        TriggerEvent::PlaysLand => (EventKind::Enters, About::Filtered, true),
         TriggerEvent::Dies => (EventKind::Dies, About::Either, false),
         TriggerEvent::Leaves => (EventKind::Leaves, About::Either, false),
         TriggerEvent::Attacks => (EventKind::Attack, About::This, false),

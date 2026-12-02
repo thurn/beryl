@@ -307,6 +307,7 @@ pub use casting::{
     payable_responses, pointless, target_takes,
 };
 pub use combat::{attack_refusal, preferred_damage};
+pub use continuous::land_plays::land_plays_left;
 pub use continuous::layers::rederive;
 pub use continuous::rule_change::protected_from_everything;
 pub use engine::{

@@ -13,6 +13,7 @@ impl Ctx {
     /// A change to a rule of the game, such as "each opponent can cast spells only any time
     /// they could cast a sorcery" or "you may cast sorcery spells as though they had flash"
     /// ([CR 613.11](https://yawgatog.com/resources/magic-rules/#R61311)).
+    #[allow(clippy::too_many_lines)] // One arm per rule a card may change.
     pub(super) fn rule_change(&mut self, rule: &RuleChange) -> String {
         let who = self.player(rule.players);
         let they = if rule.players == Players::You {
@@ -89,6 +90,16 @@ impl Ctx {
             Governed::Player(changes) => return self.player_rules(rule.players, changes),
             Governed::SpellCosts { spells, change } => {
                 return self.spell_cost_change(spells, change, rule.players, &who);
+            }
+            // "You may play an additional land on each of your turns."
+            Governed::ExtraLandPlays(n) => {
+                let lands = if n == 1 {
+                    "an additional land".to_owned()
+                } else {
+                    format!("{} additional lands", number(n))
+                };
+                let whose = self.possessive(rule.players);
+                return format!("{who} may play {lands} on each of {whose} turns");
             }
             Governed::SpendAsAnyColor(filter) => {
                 let permanents = self.noun(filter, Kind::Permanent).plural(Kind::Permanent);
@@ -197,6 +208,7 @@ impl Ctx {
             | Governed::PreventDamage
             | Governed::SpellCosts { .. }
             | Governed::Player(_)
+            | Governed::ExtraLandPlays(_)
             | Governed::SpendAsAnyColor(_) => unreachable!("a combat rule"),
         }
     }

@@ -19,7 +19,7 @@ use crate::game::designations;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
 use crate::query::Copiable;
-use crate::replacement::event::{Event, EventKind, Listens, Recipient};
+use crate::replacement::event::{Event, EventKind, Listens, Reason, Recipient};
 use crate::state::TriggeredAbility;
 use crate::state::{
     AbilityController, AbilityRef, ObjectRef, PendingTrigger, State, TriggerInfo, Zone, ZoneKey,
@@ -328,6 +328,12 @@ fn fires<L: Layout>(
             if wanted == level && subject.matches(object, words) =>
         {
             Some(info(Some(object), you, level.into()))
+        }
+        // A land played (see CR 305.1), never one put onto the battlefield (see CR 305.4).
+        (TriggerEvent::PlaysLand, &Event::ZoneChange { object, reason, .. }) => {
+            let player = s.controller(object.slot);
+            (reason == Reason::Play && whose(player) && subject.matches(object, words))
+                .then(|| info(Some(object), player, L::Count::ZERO))
         }
         // The amount is the X its spell was cast with
         // ([CR 107.3m](https://yawgatog.com/resources/magic-rules/#R1073m)): "If an object's

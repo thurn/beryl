@@ -227,7 +227,8 @@ fn spells_of(rule: &RuleChange) -> Filter {
         | Governed::CombatLimit { .. }
         | Governed::BlockedByAtLeast { .. }
         | Governed::BlocksOnly { .. }
-        | Governed::AttackCost(_) => unreachable!("a rule change about casting"),
+        | Governed::AttackCost(_)
+        | Governed::ExtraLandPlays(_) => unreachable!("a rule change about casting"),
     }
 }
 

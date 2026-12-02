@@ -8,11 +8,11 @@ pub(crate) use end::end_the_turn;
 pub(crate) mod paused_step;
 pub(crate) mod stops;
 
-use beryl_kernel::format::{FirstDraw, Format};
+use beryl_kernel::format::FirstDraw;
 
 use crate::bitboard::Bitboard;
 use crate::combat;
-use crate::continuous::{layers, rule_change};
+use crate::continuous::{land_plays, layers, rule_change};
 use crate::decision::{Opt, Outcome, StallReason};
 use crate::fixed::Full;
 use crate::game::Game;
@@ -546,15 +546,18 @@ fn finish_cleanup<L: Layout>(s: &mut State<L>, t: &GameTable) {
 /// empty."
 ///
 /// [CR 305.2](https://yawgatog.com/resources/magic-rules/#R3052): "A player can normally play
-/// one land during their turn".
-pub(crate) fn may_play_land<L: Layout>(s: &State<L>, player: Seat, format: Format) -> bool {
+/// one land during their turn; however, continuous effects may increase this number."
+/// [CR 305.2a](https://yawgatog.com/resources/magic-rules/#R3052a): "If the number of lands the
+/// player can play is greater, the play is legal." The number they can play is the format's and
+/// any extra land plays in force for them ([`land_plays::land_plays`]).
+pub(crate) fn may_play_land<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> bool {
     player == s.turn().active()
         && matches!(
             s.turn().step(),
             TurnStep::PrecombatMain | TurnStep::PostcombatMain
         )
         && s.stack().is_empty()
-        && s.player(player).lands_played() < format.lands_each_turn()
+        && u32::from(s.player(player).lands_played()) < land_plays::land_plays(s, t, player)
 }
 
 /// The cards in a player's hand.

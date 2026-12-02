@@ -511,6 +511,11 @@ fn governed(what: Governed) -> Neighbours<Governed> {
             .into_iter()
             .map(|(name, f)| (name, G::SpendAsAnyColor(f)))
             .collect(),
+        // A number of extra land plays of none is refused by the card table.
+        G::ExtraLandPlays(n) => costs::unsigned(n)
+            .filter(|&n| n > 0)
+            .map(|n| (format!("extra land plays {n}"), G::ExtraLandPlays(n)))
+            .collect(),
         what @ (G::MustBlock(_)
         | G::MustBeBlocked(_)
         | G::BlockedByAtLeast { .. }
@@ -610,6 +615,7 @@ fn combat_neighbours(what: Governed) -> Neighbours<Governed> {
         | G::SpellCosts { .. }
         | G::Player(_)
         | G::Goaded
+        | G::ExtraLandPlays(_)
         | G::SpendAsAnyColor(_) => unreachable!("a combat rule"),
     }
 }

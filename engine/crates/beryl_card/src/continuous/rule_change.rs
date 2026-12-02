@@ -207,6 +207,15 @@ pub enum Governed {
     /// [CR 508.1h]: https://yawgatog.com/resources/magic-rules/#R5081h
     /// [CR 508.1d]: https://yawgatog.com/resources/magic-rules/#R5081d
     AttackCost(ManaCost),
+    /// "You may play [n] additional lands on each of your turns": more land plays each turn
+    /// for the players it applies to ([CR 305.2]): "A player can normally play one land during
+    /// their turn; however, continuous effects may increase this number." Each permanent that
+    /// makes one adds its `n`, so two that each add one let a player play three lands. Made
+    /// with [`When::AsUsual`] for "you", as Exploration, Azusa, Lost but Seeking and Oracle of
+    /// Mul Daya say it.
+    ///
+    /// [CR 305.2]: https://yawgatog.com/resources/magic-rules/#R3052
+    ExtraLandPlays(u8),
 }
 
 impl Governed {
@@ -243,6 +252,7 @@ impl Governed {
             | Governed::Goaded
             | Governed::CombatLimit { .. }
             | Governed::AttackCost(_)
+            | Governed::ExtraLandPlays(_)
             | Governed::SpendAsAnyColor(_) => None,
         }
     }
@@ -473,6 +483,9 @@ impl RuleChange {
             (Governed::TakeStep(step), When::OnlyAsSorcery | When::AsInstant) => {
                 format!("taking their {step:?} steps at a changed time")
             }
+            (Governed::ExtraLandPlays(n), _) => {
+                format!("able to play {n} additional lands each turn")
+            }
             (Governed::SpendAsAnyColor(_), _) => {
                 "spending mana as though it were mana of any color to activate some abilities"
                     .to_owned()
@@ -541,6 +554,7 @@ fn combat_words(what: Governed) -> String {
         | Governed::PreventDamage
         | Governed::SpellCosts { .. }
         | Governed::Player(_)
+        | Governed::ExtraLandPlays(_)
         | Governed::SpendAsAnyColor(_) => unreachable!("a combat rule"),
     }
 }

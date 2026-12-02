@@ -79,6 +79,16 @@ pub enum TriggerEvent {
     /// "When [subject] enters"
     /// ([CR 603.6a](https://yawgatog.com/resources/magic-rules/#R6036a)).
     Enters,
+    /// "Whenever [whose] play [subject]", a land: a player plays a land
+    /// ([CR 305.1](https://yawgatog.com/resources/magic-rules/#R3051)): "Playing a land is a
+    /// special action ... the player simply puts the land onto the battlefield." Only a land
+    /// played: one an effect puts onto the battlefield was not played
+    /// ([CR 305.4](https://yawgatog.com/resources/magic-rules/#R3054)): "Effects may also allow
+    /// players to “put” lands onto the battlefield. This isn't the same as “playing a land”".
+    /// The player is the one who played it, who controls it as it enters. City of Traitors'
+    /// "When you play another land", Burgeoning's "Whenever an opponent plays a land" and Horn
+    /// of Greed's "Whenever a player plays a land" say it.
+    PlaysLand,
     /// "When [subject] enters untapped": it enters, and is untapped as it does. A permanent
     /// that enters tapped never triggers it, even if it untaps before the ability would
     /// trigger: an ability triggers as its event happens
@@ -230,6 +240,7 @@ impl TriggerEvent {
             || matches!(
                 self,
                 Self::Discards
+                    | Self::PlaysLand
                     | Self::DealsCombatDamageToPlayer(_)
                     | Self::Takes(_)
                     | Self::CombatDamageBatch
@@ -263,6 +274,7 @@ impl PartialEq for TriggerEvent {
                 matches!(other, TriggerEvent::State(b) if std::ptr::eq(*a, *b))
             }
             TriggerEvent::Enters
+            | TriggerEvent::PlaysLand
             | TriggerEvent::EntersUntapped
             | TriggerEvent::Dies
             | TriggerEvent::Leaves
@@ -304,6 +316,7 @@ impl std::hash::Hash for TriggerEvent {
             TriggerEvent::Room(room) => room.name.hash(h),
             TriggerEvent::Chapter { first, last } => (first, last).hash(h),
             TriggerEvent::Enters
+            | TriggerEvent::PlaysLand
             | TriggerEvent::EntersUntapped
             | TriggerEvent::Dies
             | TriggerEvent::Leaves

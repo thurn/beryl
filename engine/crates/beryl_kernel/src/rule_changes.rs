@@ -174,6 +174,12 @@ pub enum RuleKind {
     ///
     /// [CR 509.1b]: https://yawgatog.com/resources/magic-rules/#R5091b
     BlocksOnly,
+    /// The players this applies to may play more lands each turn (see [CR 305.2]): "A player
+    /// can normally play one land during their turn; however, continuous effects may increase
+    /// this number." Each permanent that makes one adds its number.
+    ///
+    /// [CR 305.2]: https://yawgatog.com/resources/magic-rules/#R3052
+    ExtraLandPlays,
     /// The creature this is about is goaded (see [CR 701.15b]): it "attacks each combat if
     /// able and attacks a player other than the controller of the permanent, spell, or
     /// ability that caused it to be goaded if able". Only an effect starts it, once for each
@@ -309,6 +315,9 @@ impl RuleKind {
             (Governed::SpendAsAnyColor(_), When::AsUsual) => {
                 for_controller(RuleKind::SpendAsAnyColor)
             }
+            (Governed::ExtraLandPlays(n), When::AsUsual) if n > 0 => {
+                for_players(RuleKind::ExtraLandPlays)
+            }
             // A change to players said with a time, other permanents' loyalty abilities, attacks
             // or blocks, a restriction to the timing the rules have already, a change to when a
             // creature attacks or blocks, mana abilities or the timing of named sources'
@@ -326,6 +335,7 @@ impl RuleKind {
                 | Governed::Player(_)
                 | Governed::PreventDamage
                 | Governed::TakeStep(_)
+                | Governed::ExtraLandPlays(_)
                 | Governed::SpendAsAnyColor(_),
                 _,
             ) => Err(Unchecked::Rule),
@@ -348,6 +358,7 @@ impl RuleKind {
                 | RuleKind::SpendAsAnyColor
                 | RuleKind::CombatLimit
                 | RuleKind::AttackCost
+                | RuleKind::ExtraLandPlays
         )
     }
 

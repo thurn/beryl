@@ -70,6 +70,7 @@ pub(super) fn of_combat(rule: &RuleChange) -> Result<RuleKind, Unchecked> {
         | Governed::PreventDamage
         | Governed::SpellCosts { .. }
         | Governed::Player(_)
+        | Governed::ExtraLandPlays(_)
         | Governed::SpendAsAnyColor(_) => Err(Unchecked::Rule),
     }
 }

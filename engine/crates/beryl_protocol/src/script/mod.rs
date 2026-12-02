@@ -43,9 +43,9 @@
 //!
 //! Everything else in a view is prompt and chrome, replaced whole when the script ends:
 //! `status` and its decision, `stops`, `pending_attackers`, `undone`, the turn's `priority`,
-//! `starting` and `flip_winner`, and each player's `lands_played`, `mulligans`, `mulligan` and
-//! `emblems`. How the game ended is chrome too: the result shows once the script that ended it
-//! has played.
+//! `starting` and `flip_winner`, and each player's `lands_played`, `land_plays_left`,
+//! `mulligans`, `mulligan` and `emblems`. How the game ended is chrome too: the result shows
+//! once the script that ended it has played.
 //!
 //! # Spans
 //!
