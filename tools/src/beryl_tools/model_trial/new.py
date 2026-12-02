@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import io
+from . import candidates, io
 from .spec import HEADING, Spec, SpecError, from_file
 
 TEMPLATES: Path = Path(__file__).with_name("templates")
@@ -71,7 +71,7 @@ def build(title: str, spec: Spec, raw: object, machine: str) -> dict[str, Any]:
                 "body": body,
                 "acceptance": acceptance,
                 "notes": notes(raw),
-                "labels": [f"machine:{machine}"],
+                "labels": [f"machine:{machine}", candidates.NEEDS_BENCH],
             },
         }
     ]

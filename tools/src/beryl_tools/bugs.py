@@ -41,6 +41,9 @@ RUN_LABEL = "bug-report-run"
 # And a report of a questionable play of the AI's (`kind: ai`) carries this one too.
 AI_LABEL = "ai-play"
 SPEC_VIEWER_LABEL = "spec-viewer"
+# Every report carries this, so that only a worker with access to MTG Arena's recordings picks it
+# up. `bugfix` removes it from a report that is clearly a logic bug.
+NEEDS_ARENA_LABEL = "needs:arena"
 # The report's images that go on its ticket as attachments, in the order they are shown. The
 # ticket names each one by its file name, which `![..](attachment:<name>)` in the body uses.
 IMAGES: tuple[tuple[str, str], ...] = (
@@ -443,7 +446,7 @@ def file_ticket(report: Report) -> str:
     if report.id in filed:
         return filed[report.id]
     key = f"{LABEL}:{report.id}"
-    labels = [LABEL, key]
+    labels = [LABEL, key, NEEDS_ARENA_LABEL]
     if report.kind == "ai":
         labels.append(AI_LABEL)
     elif report.kind == "spec-viewer":

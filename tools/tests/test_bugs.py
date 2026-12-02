@@ -210,7 +210,7 @@ def test_file_and_done(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "The arrow\njumps." in body and "seed 77, turn 5" in body
     assert calls[0]["title"] == "Arrow jumps: on block"
     assert calls[0]["type"] == "bug"
-    assert calls[0]["labels"] == ["bug-report", f"bug-report:{folder.name}"]
+    assert calls[0]["labels"] == ["bug-report", f"bug-report:{folder.name}", "needs:arena"]
     assert calls[0]["allocation"] == 0, "a report waits for the planner's review"
     assert calls[0]["parent"] is None
     filed = bugs.load(folder)
@@ -426,6 +426,7 @@ def test_an_ai_report_files_an_incident_ticket(
     assert ignite.tickets[0]["labels"] == [
         "bug-report",
         f"bug-report:{folder.name}",
+        "needs:arena",
         "ai-play",
     ]
 
@@ -451,7 +452,12 @@ def test_spec_viewer_report_files_reproduction_context(
     assert "bug in the spec viewer" in body
     assert page in body and "oust/review-0/theirs" in body
     assert "1280×800 CSS px at 2× scale" in body
-    assert ignite.tickets[0]["labels"][-1] == "spec-viewer"
+    assert ignite.tickets[0]["labels"] == [
+        "bug-report",
+        f"bug-report:{folder.name}",
+        "needs:arena",
+        "spec-viewer",
+    ]
     saved = bugs.load(folder)
     assert saved is not None and saved.ticket == "by-viewer"
 

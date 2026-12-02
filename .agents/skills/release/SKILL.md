@@ -9,6 +9,10 @@ File tickets at your judgment from the discussion above, then activate any of
 them still parked, along with parked work this session already filed. The
 user's `/release` authorizes activating tickets filed in this session.
 
+- When a ticket you file needs Arena's recordings, benchmarks or fleet access,
+  put `needs:<capability>` (`needs:arena`, `needs:bench`, `needs:fleet`) on
+  its epic. Cloud workers lack these, so Ignite leaves such tickets for a
+  worker that has them.
 - Set a parked epic's Allocation with `ignite ticket update <epic> --allocation <weight>`.
   Use the agreed weight, a positive weight already recorded on the ticket, or
   3 if neither exists. This also opens pending descendants. A descendant with

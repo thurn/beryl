@@ -87,6 +87,11 @@ each report.
   by following each original report to its recorded evidence and landing. Link
   each lead to [the worker handoff](#worker-fixing-one-report).
 
+Every filed report carries `needs:arena`, which keeps it from cloud workers
+that cannot read Arena's recordings. Remove it from a report that is clearly a
+logic bug, one that needs no recording or screenshot to fix, with
+`ignite ticket update <ticket> --remove-label needs:arena`.
+
 ## Release the prepared work
 
 1. Use a version-checked `ignite ticket batch` to update the plan. Put

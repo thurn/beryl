@@ -433,6 +433,7 @@ def test_the_copy_has_the_copy_arms_labels_and_the_sources_pins() -> None:
         "provider:claude",
         "effort:high",
         "machine:jarvis",
+        "needs:bench",
     }
     assert fields["needs_os"] == "macos"
 
@@ -918,6 +919,7 @@ def test_another_arms_copy_clones_the_main_copys_text_with_its_own_routing() -> 
         "tier:hydrogen",
         "provider:agy-gemini",
         "effort:high",
+        "needs:bench",
         "machine:jarvis",
     ]
     assert (fields["needs_os"], fields["priority"]) == ("macos", 1)

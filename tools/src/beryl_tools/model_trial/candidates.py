@@ -19,6 +19,8 @@ COPY_LABEL = "trial:copy"
 HUB_LABEL = "hub"
 # A review's main output is follow-up tickets, which a copy would file a second time.
 REVIEW_LABEL = "review"
+# Trial tickets run benchmarks, so only a worker that can run them picks them up.
+NEEDS_BENCH = "needs:bench"
 # A lead's worker verifies and closes its followers, so a copy would close real tickets.
 LEAD: re.Pattern[str] = re.compile(r"\*\*Lead\.\*\*|\bFollowers:")
 # The metadata key of a released ticket's saved work. The source's session resumes that work,

@@ -185,6 +185,12 @@ record why.
    ]}
    ```
 
+   If the epic's tickets need something only some workers have, put
+   `needs:<capability>` on the epic: `needs:arena` for the MTG Arena
+   recordings, `needs:bench` for benchmarks and tournaments, `needs:fleet` for
+   access to the fleet's machines. Cloud workers have none of these, so Ignite
+   leaves such tickets for a worker that does.
+
 2. `ignite ticket batch <file>`. It succeeds or fails as a whole.
 3. Run `ignite plan check <epic>`. Check the estimated effort and size any
    tickets listed under `needs estimate`. Fix the graph and file-reference

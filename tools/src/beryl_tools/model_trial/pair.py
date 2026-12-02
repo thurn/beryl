@@ -219,6 +219,7 @@ def build_filing(
         candidates.COPY_LABEL,
         f"trial:pair-{pair.pair}",
         *spec.copy.labels(),
+        candidates.NEEDS_BENCH,
     ]
     pin = candidates.machine_pin(source, tickets) or home_machine
     if pin:
@@ -253,6 +254,7 @@ def build_extra(
         candidates.COPY_LABEL,
         f"trial:pair-{token}",
         *arm.labels(),
+        candidates.NEEDS_BENCH,
         *(l for l in candidates.labels(main_copy) if l.startswith("machine:")),
     ]
     fields: dict[str, Any] = {

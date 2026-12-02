@@ -67,7 +67,7 @@ def test_dry_run_prints_epic_blocks_and_report_in_order(
     assert epic["type"] == "epic"
     assert epic["allocation"] == 0
     assert epic["status"] == "pending_approval"
-    assert epic["labels"] == ["machine:testbox"]
+    assert epic["labels"] == ["machine:testbox", "needs:bench"]
     assert from_notes(epic["notes"]).tickets == tuple(SPEC["tickets"])
     for index, op in enumerate(created[1:], start=1):
         assert op["parent"] == "$0"
