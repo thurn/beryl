@@ -44,6 +44,12 @@ use neighbours::mutants;
 #[cfg(test)]
 const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
     (
+        "Tamiyo, Inquisitive Student",
+        "Tamiyo, Seasoned Scholar: ability 3",
+        "lasting UntilYourNextTurn",
+        "the -1/-0 is given to a creature that attacks on the opponent's turn, the only turn the trigger lasts, and Tamiyo's controller's next turn begins right after that turn ends, so \"until your next turn\" and \"until end of turn\" end at the same moment",
+    ),
+    (
         "Uro, Titan of Nature's Wrath",
         "ability 1, step 3",
         "under Players::You",
