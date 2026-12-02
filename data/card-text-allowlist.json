@@ -403,6 +403,14 @@
       "Winds of Abandon: exile target creature you don't control . [-for-] each [-creature exiled this way , its controller-] {+player+} searches their library for a basic land card [-.-] {+for each of+} those [-players put those cards-] {+permanents they controlled , puts them+} onto the battlefield tapped , then [-shuffle-] {+shuffles+} ."
     ]
   },
+  "Undercity // The Initiative": {
+    "reason": "wording",
+    "note": "Oracle's first line, \"You can't enter this dungeon unless you \"venture into Undercity.\"\", restricts how the dungeon enters the game. The engine only ever brings a dungeon in when a player ventures (the initiative's abilities, and any card that says \"venture into Undercity\"), so the line needs no clause of its own and the rooms are complete. The back face, The Initiative, is the designation's rules (`THE_INITIATIVE`), which a player holds apart from this card, so the card has no second face to render.",
+    "diff": [
+      "Undercity: [-you can't enter this dungeon unless you \" venture into ~ . \"-]",
+      "The Initiative: no rendered face"
+    ]
+  },
   "Underworld Breach": {
     "reason": "wording",
     "note": "\"The end step\" and \"each end step\" both mean every player's end step, which is what the trigger waits for; Dress Down's sacrifice trigger reads the same.",

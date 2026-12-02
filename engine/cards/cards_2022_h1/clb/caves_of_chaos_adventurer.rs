@@ -27,16 +27,164 @@ pub static CARD: CardDef = Printed::CavesOfChaosAdventurer
                     Duration::EndOfTurn,
                     CastTerms::PLAIN.played().free(),
                 ),
-                &permit_cast(you(), those(), Duration::EndOfTurn, CastTerms::PLAIN.played()),
+                &permit_cast(
+                    you(),
+                    those(),
+                    Duration::EndOfTurn,
+                    CastTerms::PLAIN.played(),
+                ),
             ),
         ])),
     ])
     .card()
-    .creating(&[&crate::designations::THE_INITIATIVE]);
+    .creating(&[
+        &crate::designations::THE_INITIATIVE,
+        &crate::tclb::undercity::CARD,
+    ]);
 
 #[cfg(feature = "scenarios")]
 pub mod scenarios {
     use crate::prelude::*;
+    use crate::tclb::undercity::scenarios as undercity;
 
-    pub const SCENARIOS: &[Scenario] = &[];
+    const ADVENTURER: &str = Card::CavesOfChaosAdventurer;
+
+    /// The library holds a land to find, then two copies of one spell: the search shuffles the
+    /// library, and the copies make the card the attack exiles known whichever way it falls.
+    /// The spell costs {W}, and nothing the Adventurer's controller has makes white mana.
+    const NOT_COMPLETED: Scenario =
+        Scenario::new("attacking before completing a dungeon exiles a card that must be paid for")
+            .hand(P0, &[ADVENTURER])
+            .battlefield(P0, &[Card::Mountain; 4])
+            .library(P0, &[Card::Forest, Prop::Sorcery, Prop::Sorcery])
+            .library(P1, &[Card::Island; 8])
+            .actions(&[
+                ME.casts(ADVENTURER),
+                Resolve,
+                Resolve,
+                Resolve,
+                Resolve,
+                ME.picks_up_to(Card::Forest),
+                advance_to(3, TurnStep::Upkeep),
+                Resolve,
+                ME.answers(DecisionKind::Mode, Pick::Number { n: 2 }),
+                Resolve,
+                ME.done_picking(),
+                advance_to(3, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(ADVENTURER),
+                Resolve,
+                ME.has(Zone::Exile, Prop::Sorcery, 1),
+                advance_to(3, TurnStep::PostcombatMain),
+                // Only passing and playing the land found by Secret Entrance: the exiled spell costs {W}.
+                ME.deciding(DecisionKind::Priority, 2),
+            ]);
+
+    /// The Throne of the Dead Three completes the dungeon on the fifth turn's upkeep, and the
+    /// attack that turn exiles a spell that can then be played without paying {W}. Every card
+    /// of the library but the land is the same spell, because the search shuffles the library
+    /// and nothing else is then known about the top card.
+    const COMPLETED: Scenario = Scenario::new(
+        "attacking after completing a dungeon exiles a card that may be played for free",
+    )
+    .hand(P0, &[ADVENTURER])
+    .battlefield(P0, &[Card::Mountain; 4])
+    .library(
+        P0,
+        &[
+            Card::Forest,
+            Prop::Sorcery,
+            Prop::Sorcery,
+            Prop::Sorcery,
+            Prop::Sorcery,
+            Prop::Sorcery,
+            Prop::Sorcery,
+            Prop::Sorcery,
+            Prop::Sorcery,
+            Prop::Sorcery,
+            Prop::Sorcery,
+        ],
+    )
+    .library(P1, &[Card::Island; 8])
+    .actions(&[
+        ME.casts(ADVENTURER),
+        Resolve,
+        Resolve,
+        Resolve,
+        Resolve,
+        ME.picks_up_to(Card::Forest),
+        advance_to(3, TurnStep::Upkeep),
+        Resolve,
+        ME.answers(DecisionKind::Mode, Pick::Number { n: 1 }),
+        advance_to(3, TurnStep::BeginningOfCombat),
+        ME.passes(),
+        ME.done_attacking(),
+        advance_to(5, TurnStep::Upkeep),
+        Resolve,
+        ME.answers(DecisionKind::Mode, Pick::Number { n: 3 }),
+        ME.targets_player(THEM),
+        Resolve,
+        advance_to(5, TurnStep::BeginningOfCombat),
+        ME.passes(),
+        ME.done_attacking(),
+        advance_to(7, TurnStep::Upkeep),
+        Resolve,
+        Resolve,
+        advance_to(7, TurnStep::BeginningOfCombat),
+        ME.passes(),
+        ME.done_attacking(),
+        advance_to(9, TurnStep::Upkeep),
+        Resolve,
+        Resolve,
+        advance_to(9, TurnStep::BeginningOfCombat),
+        ME.passes(),
+        ME.attacks_with(ADVENTURER),
+        stack(1),
+        Resolve,
+        ME.has(Zone::Exile, Prop::Sorcery, 1),
+        advance_to(9, TurnStep::PostcombatMain),
+        ME.casts(Prop::Sorcery),
+        Resolve,
+        ME.life(23),
+    ]);
+
+    /// The opponent's creature deals combat damage to the player with the initiative, so the
+    /// opponent takes it and ventures into the Undercity themselves.
+    const TAKEN_IN_COMBAT: Scenario =
+        Scenario::new("combat damage to the player with the initiative takes it")
+            .hand(P0, &[ADVENTURER])
+            .battlefield(P0, &[Card::Mountain; 4])
+            .library(P0, &[Card::Forest, Card::Island])
+            .battlefield(P1, &[Prop::Vanilla])
+            .library(P1, &[Card::Island, Card::Forest, Card::Island])
+            .actions(&[
+                ME.casts(ADVENTURER),
+                Resolve,
+                Resolve,
+                Resolve,
+                Resolve,
+                ME.picks_up_to(Card::Forest),
+                advance_to(2, TurnStep::BeginningOfCombat),
+                THEM.passes(),
+                THEM.attacks_with(Prop::Vanilla),
+                ME.answers(DecisionKind::Blocker, Pick::Done),
+                advance_to(2, TurnStep::CombatDamage),
+                stack(1),
+                Resolve,
+                Resolve,
+                Resolve,
+                THEM.picks_up_to(Card::Forest),
+                THEM.has(Zone::Hand, Card::Forest, 1),
+            ]);
+
+    pub const SCENARIOS: &[Scenario] = &[
+        TAKEN_IN_COMBAT,
+        NOT_COMPLETED,
+        COMPLETED,
+        undercity::ENTRANCE,
+        undercity::FORGE_TO_THRONE,
+        undercity::LOST_WELL,
+        undercity::STASH_AND_CATACOMBS,
+        undercity::ARENA,
+    ];
 }

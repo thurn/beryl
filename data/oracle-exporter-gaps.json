@@ -580,5 +580,83 @@
     "card": "Ugin's Labyrinth",
     "scenario": "generated 3: cast Wetland Sambar paying beside Island",
     "gap": "the exporter finds a mana ability by the text of its cost and effect, and finds none for a mana ability whose text has a second sentence, \"If a card is exiled with this land, add {C}{C} instead\"."
+  },
+  {
+    "oracle": "forge",
+    "card": "Undercity",
+    "scenario": "Forge, Trap!, Archives and the Throne of the Dead Three",
+    "gap": "Forge's stack is already empty at the fourth Resolve, where Beryl still holds the room ability of Secret Entrance: with the opponent holding a castable spell, the exporter's pass for the opponent after the cast and its Resolve steps no longer line up with Forge's priority"
+  },
+  {
+    "oracle": "forge",
+    "card": "Undercity",
+    "scenario": "Lost Well scries two cards",
+    "gap": "the Forge harness plays on until the game is over at the second venture, turn 3's upkeep, so the scripted choice of a room finds no game left; the exporter has no answer to Forge's choice of the next room of a dungeon"
+  },
+  {
+    "oracle": "forge",
+    "card": "Undercity",
+    "scenario": "Lost Well, Stash and Catacombs",
+    "gap": "the Forge harness plays on until the game is over at the second venture, turn 3's upkeep, so the scripted choice of a room finds no game left; the exporter has no answer to Forge's choice of the next room of a dungeon"
+  },
+  {
+    "oracle": "forge",
+    "card": "Undercity",
+    "scenario": "Forge leads to Arena, which goads a creature",
+    "gap": "the Forge harness plays on until the game is over at the second venture, turn 3's upkeep, so the scripted choice of a room finds no game left; the exporter has no answer to Forge's choice of the next room of a dungeon"
+  },
+  {
+    "oracle": "forge",
+    "card": "Caves of Chaos Adventurer",
+    "scenario": "Forge, Trap!, Archives and the Throne of the Dead Three",
+    "gap": "Forge's stack is already empty at the fourth Resolve, where Beryl still holds the room ability of Secret Entrance: with the opponent holding a castable spell, the exporter's pass for the opponent after the cast and its Resolve steps no longer line up with Forge's priority"
+  },
+  {
+    "oracle": "forge",
+    "card": "Caves of Chaos Adventurer",
+    "scenario": "Lost Well scries two cards",
+    "gap": "the Forge harness plays on until the game is over at the second venture, turn 3's upkeep, so the scripted choice of a room finds no game left; the exporter has no answer to Forge's choice of the next room of a dungeon"
+  },
+  {
+    "oracle": "forge",
+    "card": "Caves of Chaos Adventurer",
+    "scenario": "Lost Well, Stash and Catacombs",
+    "gap": "the Forge harness plays on until the game is over at the second venture, turn 3's upkeep, so the scripted choice of a room finds no game left; the exporter has no answer to Forge's choice of the next room of a dungeon"
+  },
+  {
+    "oracle": "forge",
+    "card": "Caves of Chaos Adventurer",
+    "scenario": "Forge leads to Arena, which goads a creature",
+    "gap": "the Forge harness plays on until the game is over at the second venture, turn 3's upkeep, so the scripted choice of a room finds no game left; the exporter has no answer to Forge's choice of the next room of a dungeon"
+  },
+  {
+    "oracle": "forge",
+    "card": "Caves of Chaos Adventurer",
+    "scenario": "attacking before completing a dungeon exiles a card that must be paid for",
+    "gap": "the Forge harness plays on until the game is over at the second venture, turn 3's upkeep, so the scripted choice of a room finds no game left; the exporter has no answer to Forge's choice of the next room of a dungeon"
+  },
+  {
+    "oracle": "forge",
+    "card": "Caves of Chaos Adventurer",
+    "scenario": "attacking after completing a dungeon exiles a card that may be played for free",
+    "gap": "the Forge harness plays on until the game is over at the second venture, turn 3's upkeep, so the scripted choice of a room finds no game left; the exporter has no answer to Forge's choice of the next room of a dungeon"
+  },
+  {
+    "oracle": "xmage",
+    "card": "Caves of Chaos Adventurer",
+    "scenario": "Lost Well scries two cards",
+    "gap": "XMage's test player needs a CHOICE command for the room the venture marker moves into, and the exporter writes none for Beryl's room choice (`Purpose::Room`)"
+  },
+  {
+    "oracle": "xmage",
+    "card": "Caves of Chaos Adventurer",
+    "scenario": "Forge leads to Arena, which goads a creature",
+    "gap": "XMage's test player needs a CHOICE command for the room the venture marker moves into, and the exporter writes none for Beryl's room choice (`Purpose::Room`)"
+  },
+  {
+    "oracle": "xmage",
+    "card": "Caves of Chaos Adventurer",
+    "scenario": "attacking after completing a dungeon exiles a card that may be played for free",
+    "gap": "XMage's test player needs a CHOICE command for the room the venture marker moves into, and the exporter writes none for Beryl's room choice (`Purpose::Room`)"
   }
 ]

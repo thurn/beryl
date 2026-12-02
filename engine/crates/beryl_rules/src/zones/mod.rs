@@ -195,10 +195,14 @@ pub(crate) fn put_onto_instruction<L: Layout>(
         },
         None => None,
     };
-    let source = run.resolution().source();
+    // Only an instruction that attacks or links reads its ability's source. A room of a dungeon
+    // has none (CR 309.4c: a room ability is the dungeon card's), so a room that puts a card onto
+    // the battlefield, as the Undercity's last room does, must not ask for one.
+    let source = (onto.attacking.is_some() || onto.linked).then(|| run.resolution().source());
     let attacking = onto.attacking.and_then(|how| {
         // Under its owner's control, which for the card an ability puts onto the battlefield
         // from its owner's hand is the player who activated it.
+        let source = source?;
         let s = run.state();
         let under = controller.or_else(|| s.object(source.slot).owner());
         attacking::target(s, how, source, under?)
@@ -219,7 +223,9 @@ pub(crate) fn put_onto_instruction<L: Layout>(
     }
     if onto.linked {
         let link = LinkKind::PutOntoBattlefieldWith;
-        linked::link(run.game(), outcome.objects, source, link)?;
+        if let Some(source) = source {
+            linked::link(run.game(), outcome.objects, source, link)?;
+        }
     }
     Ok(outcome)
 }

@@ -6,6 +6,19 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A room of a dungeon that put a card onto the battlefield panicked.** The
+  Undercity's last room, Throne of the Dead Three, puts a creature card onto the
+  battlefield. `put_onto_instruction` (`beryl_rules`' `zones/mod.rs`) read
+  `Resolution::source` for every such instruction, but a room ability has the
+  dungeon card for its card and no source object, so the game stopped with "an
+  ability with a source". The instruction now reads the source only when it
+  attacks or links the permanent, the two uses that need one. The guard is the
+  Undercity's scenario
+  `Forge, Trap!, Archives and the Throne of the Dead Three`, which plays the
+  room; nothing in the types says which instructions need a source, so another
+  instruction that reads one would fail the same way in the first room that uses
+  it.
+
 - **A land with two mana abilities of different amounts stopped a debug build.**
   The mana solver's `read_source` (`beryl_rules`' `mana/sources/production.rs`)
   asserted that every mana ability of a permanent makes the same amount. Ancient
@@ -17,6 +30,7 @@ fixed in the same session. Newest first.
   `just card check`; the solver then pays at most one mana from such a land,
   which is safe but not exact.
 
+||||||| parent of 39c656cb3 (feat: Undercity and Caves of Chaos Adventurer scenarios)
 - **A delayed "whenever a creature enters" ability could trigger on a discarded
   creature card.** The delayed-trigger store is offered every event that has a
   kind, and the trigger matcher's arms for "enters" and "discards"

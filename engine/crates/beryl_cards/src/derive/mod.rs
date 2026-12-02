@@ -166,6 +166,16 @@ pub(super) fn for_card_with(cards: &'static CardTable, def: &'static CardDef) ->
         failures: Vec::new(),
         cut: 0,
     };
+    // A dungeon is never in a hand or on the stack: a player brings it into the command zone by
+    // venturing (CR 309.2a), so no scenario can cast or play it. Its rooms are played from the
+    // cards that venture.
+    if def
+        .faces
+        .first()
+        .is_some_and(|face| face.types.contains(beryl_card::Types::DUNGEON))
+    {
+        return generated;
+    }
     let mut generator = Generator {
         cards,
         def,

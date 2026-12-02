@@ -44,6 +44,42 @@ use neighbours::mutants;
 #[cfg(test)]
 const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
     (
+        "Undercity",
+        "ability 8",
+        "drop step 0",
+        "revealing the top ten cards of the library changes no game state, and no card in the pool reacts to a card being revealed",
+    ),
+    (
+        "Undercity",
+        "ability 8, step 2",
+        "under Players::You",
+        "the creature card is put onto the battlefield from its controller's library, so you own it and it enters under your control either way",
+    ),
+    (
+        "Undercity",
+        "ability 8, step 4",
+        "Players::EachPlayer",
+        "shuffling the opponent's library as well changes only the order of cards that no action of a scenario can read, and no card in the pool reacts to a shuffle",
+    ),
+    (
+        "Caves of Chaos Adventurer",
+        "Undercity: ability 8",
+        "drop step 0",
+        "revealing the top ten cards of the library changes no game state, and no card in the pool reacts to a card being revealed",
+    ),
+    (
+        "Caves of Chaos Adventurer",
+        "Undercity: ability 8, step 2",
+        "under Players::You",
+        "the creature card is put onto the battlefield from its controller's library, so you own it and it enters under your control either way",
+    ),
+    (
+        "Caves of Chaos Adventurer",
+        "Undercity: ability 8, step 4",
+        "Players::EachPlayer",
+        "shuffling the opponent's library as well changes only the order of cards that no action of a scenario can read, and no card in the pool reacts to a shuffle",
+    ),
+    (
         "Terminus",
         "ability 1",
         "free: true",
