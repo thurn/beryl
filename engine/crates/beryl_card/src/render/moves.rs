@@ -86,6 +86,11 @@ impl Ctx {
         if self.own_graveyard_target(objects) {
             return vec![self.acts(("return", "returns"), objects, " to your hand")];
         }
+        // "Return the exiled card to its owner's hand", as Ugin's Labyrinth says of the card its
+        // imprint ability exiled.
+        if objects == Objects::ExiledWithThis {
+            return vec!["return the exiled card to its owner's hand".to_owned()];
+        }
         let to = owners(self.is_plural(objects), "hand");
         vec![self.acts(("return", "returns"), objects, &format!(" to {to}"))]
     }

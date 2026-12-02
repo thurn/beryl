@@ -260,6 +260,11 @@ impl Ctx {
                 let each: Vec<String> = costs.iter().map(|&c| super::words::mana_text(c)).collect();
                 noun.suffix(format!("with mana cost {}", list(&each, "or")));
             }
+            // "A card with mana value 7 or greater": not at most 6 (CR 202.3 gives a card its
+            // mana value). Ugin's Labyrinth says it of the card it imprints.
+            Filter::Not(Filter::ManaValueAtMost(n)) if *n < u8::MAX => {
+                noun.suffix(format!("with mana value {} or greater", n + 1));
+            }
             Filter::Not(inner) => self.add_not(noun, *inner, kind),
             Filter::All(
                 [
