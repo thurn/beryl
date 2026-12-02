@@ -2168,8 +2168,8 @@ fixed in the same session. Newest first.
   which calls it) panics in debug builds when asked about an object off the
   battlefield with no owner, so a caller that can reach an unclaimed shared card
   must use `State::controller_or_owner` and say what it wants instead. Every
-  shared-deck game in the debug test suite now checks this. Adding the
-  assertion found one such caller: the save format's object description,
+  shared-deck game in the debug test suite now checks this. Adding the assertion
+  found one such caller: the save format's object description,
   `beryl_session::save::Obj::of`, which now records player 0 explicitly as it
   always had.
 
