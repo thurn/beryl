@@ -44,6 +44,12 @@ use neighbours::mutants;
 #[cfg(test)]
 const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
     (
+        "Terminus",
+        "ability 1",
+        "free: true",
+        "miracle's triggered ability offers the cast only for the miracle cost, an alternative cost that replaces the mana cost, and \"without paying its mana cost\" changes only a mana cost that is being paid (`with_options` in `beryl_rules/src/casting/costs.rs`), so the miracle cost is paid either way",
+    ),
+    (
         "Tamiyo, Inquisitive Student",
         "Tamiyo, Seasoned Scholar: ability 3",
         "lasting UntilYourNextTurn",

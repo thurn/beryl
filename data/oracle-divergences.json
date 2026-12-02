@@ -369,5 +369,40 @@
     "scenario": "The One Ring copied by Clever Impersonator grants no protection",
     "cr": "CR 603.4 (https://yawgatog.com/resources/magic-rules/#R6034): \"A triggered ability may read 'When/Whenever/At [trigger event], if [condition], [effect].' When the trigger event occurs, the ability checks whether the stated condition is true. The ability triggers only if it is; otherwise it does nothing. If the ability triggers, it checks the stated condition again as it resolves. If the condition isn't true at that time, the ability is removed from the stack and does nothing. Note that this mirrors the check for legal targets. This rule is referred to as the 'intervening 'if' clause' rule. (The word 'if' has only its normal English meaning anywhere else in the text of a card; this rule only applies to an 'if' that immediately follows a trigger condition.)\"",
     "reason": "XMage grants protection from everything when Clever Impersonator enters as a copy of The One Ring, even though it was not cast"
+  },
+  {
+    "oracle": "forge",
+    "card": "Terminus",
+    "scenario": "Terminus puts every creature on the bottom of its owner's library",
+    "cr": "CR 401.4 (https://yawgatog.com/resources/magic-rules/#R4014): \"If an effect puts two or more cards in a specific position in a library at the same time, the owner of those cards may arrange them in any order. That library's owner doesn't reveal the order in which the cards go into the library.\"",
+    "reason": "Forge puts the creatures on the bottom of each library in an order it picks and never asks their owner to arrange them, so the scenario's answer to the arrangement has no question to answer."
+  },
+  {
+    "oracle": "forge",
+    "card": "Terminus",
+    "scenario": "generated 1: cast from hand",
+    "cr": "CR 401.4 (https://yawgatog.com/resources/magic-rules/#R4014): \"If an effect puts two or more cards in a specific position in a library at the same time, the owner of those cards may arrange them in any order. That library's owner doesn't reveal the order in which the cards go into the library.\"",
+    "reason": "Forge puts the creatures on the bottom of each library in an order it picks and never asks their owner to arrange them, so the scenario's answer to the arrangement has no question to answer."
+  },
+  {
+    "oracle": "forge",
+    "card": "Terminus",
+    "scenario": "generated 2: cast from hand",
+    "cr": "CR 401.4 (https://yawgatog.com/resources/magic-rules/#R4014): \"If an effect puts two or more cards in a specific position in a library at the same time, the owner of those cards may arrange them in any order. That library's owner doesn't reveal the order in which the cards go into the library.\"",
+    "reason": "Forge puts the creatures on the bottom of each library in an order it picks and never asks their owner to arrange them, so the scenario's answer to the arrangement has no question to answer."
+  },
+  {
+    "oracle": "forge",
+    "card": "Terminus",
+    "scenario": "generated 3: cast from hand with filter partners",
+    "cr": "CR 401.4 (https://yawgatog.com/resources/magic-rules/#R4014): \"If an effect puts two or more cards in a specific position in a library at the same time, the owner of those cards may arrange them in any order. That library's owner doesn't reveal the order in which the cards go into the library.\"",
+    "reason": "Forge puts the creatures on the bottom of each library in an order it picks and never asks their owner to arrange them, so the scenario's answer to the arrangement has no question to answer."
+  },
+  {
+    "oracle": "forge",
+    "card": "Terminus",
+    "scenario": "generated 4: cast from hand with filter partners",
+    "cr": "CR 401.4 (https://yawgatog.com/resources/magic-rules/#R4014): \"If an effect puts two or more cards in a specific position in a library at the same time, the owner of those cards may arrange them in any order. That library's owner doesn't reveal the order in which the cards go into the library.\"",
+    "reason": "Forge puts the creatures on the bottom of each library in an order it picks and never asks their owner to arrange them, so the scenario's answer to the arrangement has no question to answer."
   }
 ]
