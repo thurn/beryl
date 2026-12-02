@@ -202,7 +202,9 @@ const KEYSTONES: &[Keystone] = &[
         face: None,
         mulligans: 0,
         expect: &[Moment::Resolved, Moment::SecondChapter],
-        words: &["I — Each opponent sacrifices a creature or planeswalker of their choice."],
+        // The stack's chapter badge shows the numeral, so the text sent reads only the
+        // chapter's instructions.
+        words: &["Each opponent sacrifices a creature or planeswalker of their choice."],
     },
     Keystone {
         card: names::WIZARD_CLASS,
@@ -443,7 +445,7 @@ fn outside_the_game(decision: &DecisionView, sideboard: &[&str]) -> Option<Momen
             assert!(
                 sideboard
                     .iter()
-                    .any(|name| action.label == format!("Put {name} into hand")),
+                    .any(|name| action.label == format!("Put {name} into your hand")),
                 "the companion action names no sideboard card: {:?}",
                 action.label
             );

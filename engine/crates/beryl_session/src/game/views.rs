@@ -22,24 +22,7 @@ impl Game {
     /// asked, not after. The body executes them again whenever it runs on, after an answer,
     /// and those repeats go unreported.
     pub(super) fn view(&mut self) -> PlayerView {
-        let mut fresh = self.fresh_events();
-        let seen = self.paused.len();
-        if seen > 0
-            && let Some(at) = fresh.windows(seen).position(|w| w == self.paused)
-        {
-            fresh.drain(at..at + seen);
-        }
-        let paused: Vec<Tagged<Large>> = on_board!(&mut self.board, b => {
-            paused_events(&b.state, &self.table, &mut b.scratch)
-                .iter()
-                .map(Relayout::relayout)
-                .collect()
-        });
-        fresh.extend_from_slice(
-            paused
-                .strip_prefix(self.paused.as_slice())
-                .unwrap_or(&paused),
-        );
+        let (fresh, paused) = self.unreported_events();
         self.note_hurt(&fresh);
         self.note_exiled(&fresh);
         // The loser's cause, from the event that ended the game.
@@ -115,18 +98,43 @@ impl Game {
     /// Drops the engine's events since the last view, as a replay does where live play drew a
     /// view, still noting what hurt each player ([`Game::note_hurt`]): a game replayed to its
     /// end names the culprit of its loss as live play did.
+    ///
+    /// It keeps the paused resolution's events as [`Game::view`] does, so that the next view
+    /// drawn leaves out their repeats as live play did. Otherwise a replay that skipped the
+    /// view of a "you may reveal it" question, asked after a look at the top card of a library,
+    /// reported that look again in the view after the answer.
     pub(super) fn skip_events(&mut self) {
-        let mut events = self.fresh_events();
+        let (events, paused) = self.unreported_events();
+        self.paused = paused;
+        self.pending_revealed.clear();
+        self.note_hurt(&events);
+        self.note_exiled(&events);
+    }
+
+    /// The engine's events since the last view that it has not reported yet, and the events
+    /// of the paused resolution's body up to its question, if one is paused. A view in a paused
+    /// resolution reports that body's events once (§7.3); the body executes them again
+    /// whenever it runs on after an answer, and those repeats are left out.
+    fn unreported_events(&mut self) -> (Vec<Tagged<Large>>, Vec<Tagged<Large>>) {
+        let mut fresh = self.fresh_events();
+        let seen = self.paused.len();
+        if seen > 0
+            && let Some(at) = fresh.windows(seen).position(|w| w == self.paused)
+        {
+            fresh.drain(at..at + seen);
+        }
         let paused: Vec<Tagged<Large>> = on_board!(&mut self.board, b => {
             paused_events(&b.state, &self.table, &mut b.scratch)
                 .iter()
                 .map(Relayout::relayout)
                 .collect()
         });
-        events.extend(paused);
-        self.pending_revealed.clear();
-        self.note_hurt(&events);
-        self.note_exiled(&events);
+        fresh.extend_from_slice(
+            paused
+                .strip_prefix(self.paused.as_slice())
+                .unwrap_or(&paused),
+        );
+        (fresh, paused)
     }
 
     /// Starts a new screen and forgets stack names and damage from the old game at a restart.
