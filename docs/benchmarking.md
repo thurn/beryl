@@ -69,6 +69,20 @@ just bench -p beryl_bench --bench example_timing
   ([The present-cost gate](#the-present-cost-gate)). Ignite runs the family
   checks against the calibrated ratios on macOS and Windows.
 
+- `just count-gate --relative [<base>] [--family <name>]...` counts the base
+  commit (by default `HEAD`) and this checkout on the same host, then prints the
+  rollout count before and after, the change in percent, and each named family's
+  present-cost ratio before and after. It fails when the rollout rises past the
+  file's `tolerance_percent` or a family's after ratio passes its
+  `[family.<name>] ratio`. It needs no calibration, so it works on a machine
+  with no profile, such as a cloud worker's container, whose verifier name is
+  new in every session. It runs only on a Linux host, which counts on itself
+  instead of in a VM, and builds the base in a temporary worktree. Pass the
+  commit your change started from when your work is already committed. These are
+  the before and after counts a change to the kernel, the rules or the
+  vocabulary reports in its landing note. Tip verification still judges the
+  calibrated bars on the fleet's verifiers.
+
 Name benchmark targets by kind: `<subject>_counts`, `<subject>_abba`,
 `<subject>_timing`.
 

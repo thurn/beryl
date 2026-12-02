@@ -26,6 +26,9 @@ never stopped under a command that has just joined it.
 
 Windows runs its machines as WSL distributions. Builds receive their sources as tar
 archives so they can run on the guest's Linux filesystem.
+
+Linux needs no machine: the engine's counts run on the host itself ([`NATIVE`]). A cloud
+worker's container is the same Ubuntu that Lima and WSL provide elsewhere.
 """
 
 from __future__ import annotations
@@ -42,6 +45,10 @@ from pathlib import Path
 
 from . import paths, system
 from .deps import CANNOT_RUN
+
+# On Linux the engine's instruction counts run on this machine with no VM. `bench` and
+# `count_gate` then run their guest scripts in a local shell.
+NATIVE: bool = sys.platform.startswith("linux")
 
 # How long a machine may sit with no user before `stop_idle` stops it. Booting takes about
 # 10 s, and the count gate runs several times an hour while sessions push Rust changes, so a
@@ -337,7 +344,9 @@ def vm_failed(code: int, vm: str) -> int:
     """The code for a counting script that exited `code` (non-zero): `CANNOT_RUN` when the
     VM was the problem, ssh's 255 or a VM no longer running (one stopped as idle mid-run once
     failed the count gate with `ha.sock: no such file or directory` on
-    2026-11-16), else `code`."""
+    2026-11-16), else `code`. With no VM ([`NATIVE`]) it is always `code`."""
+    if NATIVE:
+        return code
     if code == 255 or status(vm) != "Running":
         message = f"the {vm} VM stopped or could not be reached (exit {code})"
         print(f"bench: {message}; nothing was counted", file=sys.stderr)

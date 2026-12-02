@@ -204,7 +204,10 @@ Benchmarks follow `docs/benchmarking.md`: `just bench-count` counts instructions
 and `just bench` measures time under the machine's normal load.
 `just count-gate` checks the rollout benchmark's instruction count against the
 limit in `engine/crates/beryl_bench/count-gate.toml`. That file's comments say
-when the limit may go up.
+when the limit may go up. On a Linux host, such as a cloud worker's container,
+the counts run on the host with no VM, and `just count-gate --relative <base>`
+counts the base commit and this checkout there and judges the change without a
+calibrated verifier.
 
 `just count-gate --family <name>` is the present-cost gate: it rolls out
 positions with a family of cards in play and counts every step on that state and

@@ -27,6 +27,13 @@ Currently in use:
 """
 
 
+@pytest.fixture(autouse=True)
+def counts_in_a_vm(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests describe the Lima and WSL paths, also when pytest runs on Linux, where
+    counts would otherwise run on the host (`test_count_gate_native.py`)."""
+    monkeypatch.setattr(bench.vm_host, "NATIVE", False)
+
+
 def plugged_in() -> bench.Machine:
     return bench.Machine(busy_percent=4.0, on_battery=False, low_power=False)
 

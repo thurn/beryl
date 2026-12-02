@@ -6,7 +6,8 @@
   and after. It builds them under the `search` profile for this CPU (architecture §18) unless
   the arguments name a `--profile`.
 - `bench-count` runs the Gungraun (Valgrind) instruction-count benchmarks in Linux under Lima or
-  WSL, creating and provisioning it on first use. Counts don't depend on load.
+  WSL, creating and provisioning it on first use, or on a Linux host itself
+  (`vm_host.NATIVE`). Counts don't depend on load.
   Each worktree builds into a target dir of its own there: Cargo names a path package's
   artifacts the same in every worktree and trusts mtimes, so a shared dir would let one
   worktree link another's code. Runs take turns under a lock in the VM.
@@ -359,17 +360,21 @@ def locked_version(lock: str, package: str) -> str | None:
 
 def provision_script(channel: str, runner: str | None) -> str:
     """Idempotent: installs Valgrind, the pinned Rust and, unless `runner` is `None`, the
-    Gungraun runner of that release, which must match Cargo.lock's."""
+    Gungraun runner of that release, which must match Cargo.lock's. It runs as root in a cloud
+    container, which has no `sudo`, and as an ordinary user in Lima. A host that already has
+    `rustup` on its `PATH` keeps it."""
     script = f"""set -euo pipefail
+sudo=sudo
+if [ "$(id -u)" = 0 ]; then sudo=; fi
 if ! command -v valgrind >/dev/null || ! command -v cc >/dev/null; then
-  sudo apt-get update -qq
-  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq valgrind build-essential
+  $sudo apt-get update -qq
+  $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq valgrind build-essential
 fi
-if [ ! -x "$HOME/.cargo/bin/rustup" ]; then
+if [ ! -x "$HOME/.cargo/bin/rustup" ] && ! command -v rustup >/dev/null; then
   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \\
     | sh -s -- -y --quiet --profile minimal --default-toolchain none
 fi
-. "$HOME/.cargo/env"
+if [ -f "$HOME/.cargo/env" ]; then . "$HOME/.cargo/env"; fi
 rustup toolchain install {channel} --profile minimal >/dev/null 2>&1
 """
     if runner is None:
@@ -385,8 +390,11 @@ fi
 
 def vm_command(script: str, vm: str = VM, workdir: str | None = None) -> list[str]:
     """`script` run in `vm`'s login shell from `workdir`, by default this checkout's engine/
-    directory. Scripts that send sources from an unmounted worktree start at `/`."""
+    directory. Scripts that send sources from an unmounted worktree start at `/`. On a Linux
+    host ([`vm_host.NATIVE`]) it runs in a local shell instead."""
     where = str(paths.ENGINE) if workdir is None else workdir
+    if vm_host.NATIVE:
+        return ["bash", "-c", f"cd {shlex.quote(where)}\n{script}"]
     if system.WINDOWS:
         # Windows' command line would mangle the script's quotes on the way through wsl.exe:
         # it goes as base64, and runs from a file so that its commands' stdin is not it.
@@ -456,12 +464,12 @@ done
 
 
 def count_jobs() -> int:
-    """Parallel Callgrind workers inside the guest. Windows WSL has abundant CPUs and RAM so
-    it uses Ignite's core grant (or 4 when run by hand); Lima's 4 GiB guest caps parallelism
-    at 2 so concurrent Valgrind processes stay within memory."""
+    """Parallel Callgrind workers inside the guest. Windows WSL and a Linux host have abundant
+    CPUs and RAM so they use Ignite's core grant (or 4 when run by hand); Lima's 4 GiB guest
+    caps parallelism at 2 so concurrent Valgrind processes stay within memory."""
     raw = os.environ.get("IGNITE_CORES")
     grant = max(1, int(raw)) if raw and raw.isdigit() else 4
-    return grant if system.WINDOWS else min(grant, 2)
+    return grant if system.WINDOWS or vm_host.NATIVE else min(grant, 2)
 
 
 def count_script(
@@ -504,7 +512,8 @@ fi
     else:
         work = f"export CARGO_TARGET_DIR={target}\nexport GUNGRAUN_HOME={home}\n{body}"
     # Parallel Rust compilers can exhaust the Lima guest's default 4 GiB on a cold build.
-    grant = os.environ.get("IGNITE_CORES") if system.WINDOWS else "1"
+    roomy = system.WINDOWS or vm_host.NATIVE
+    grant = os.environ.get("IGNITE_CORES") if roomy else "1"
     jobs = f"export CARGO_BUILD_JOBS={shlex.quote(grant)}\n" if grant else ""
     return locked(f"{source}{provision}{jobs}{prepare}{work}\n")
 
@@ -528,7 +537,10 @@ def wsl_ensure(vm: str = VM) -> int:
 def vm_ensure(vm: str = VM, cpus: int = 4, memory_gib: int = 4) -> int:
     """Creates the machine `vm` with `cpus` CPUs and `memory_gib` GiB, or starts it. A stopped
     machine smaller than that grows first. A running one is left as it is, since stopping it
-    would kill another session's run, and grows the next time it is found stopped."""
+    would kill another session's run, and grows the next time it is found stopped. A Linux
+    host needs no machine."""
+    if vm_host.NATIVE:
+        return 0
     if system.WINDOWS:
         return wsl_ensure(vm)
     if not output("which", "limactl").strip():
@@ -573,17 +585,27 @@ def run_count(
     then: list[list[str]] | None = None,
     body: str | None = None,
     capture: bool = True,
+    root: Path | None = None,
 ) -> tuple[int, str]:
-    runner = locked_version((paths.ENGINE / "Cargo.lock").read_text(), "gungraun")
+    """Counts with `cargo` in the checkout `root`, by default this one. Only a Linux host
+    counts another checkout: a VM sees this one alone."""
+    root = paths.REPO if root is None else root
+    if root != paths.REPO and not vm_host.NATIVE:
+        log("only a Linux host counts a checkout other than this one")
+        return 2, ""
+    engine = root / "engine"
+    runner = locked_version((engine / "Cargo.lock").read_text(), "gungraun")
     if runner is None:
         log("no gungraun in engine/Cargo.lock")
         return 2, ""
-    mounted = not system.WINDOWS and vm_host.vm_sees(paths.ENGINE, VM)
+    mounted = vm_host.NATIVE or (
+        not system.WINDOWS and vm_host.vm_sees(paths.ENGINE, VM)
+    )
     # Streamed runs sync into a single `$HOME/bench-source` with `rsync --checksum`, which
     # preserves unchanged mtimes and updates changed ones even across different host worktrees.
     # A constant owner keeps the Cargo target dir warm instead of running `cargo clean` on
     # every landing-tree switch.
-    owner = str(paths.REPO) if mounted else "streamed"
+    owner = str(root) if mounted else "streamed"
     script = count_script(
         provision_script(toolchain(), runner),
         cargo,
@@ -596,7 +618,7 @@ def run_count(
     )
     if mounted:
         run = subprocess.run(
-            vm_command(script),
+            vm_command(script, workdir=str(engine)),
             cwd=vm_host.shell_host_cwd(),
             stdout=subprocess.PIPE if capture else None,
             text=True,

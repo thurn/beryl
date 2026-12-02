@@ -39,12 +39,13 @@ install_uv() {
 }
 # The engine's dependency `openssl-sys` needs the OpenSSL headers and `pkg-config`. The oracle
 # checks need JDK 21 and Maven (`tools/src/beryl_tools/oracles.py` finds them under
-# /usr/lib/jvm and on the PATH), and `zstd` unpacks the prebuilt oracles.
+# /usr/lib/jvm and on the PATH), `zstd` unpacks the prebuilt oracles, and the count gate
+# (`just count-gate --relative`) runs its benchmarks under Valgrind.
 install_packages() {
   command -v apt-get > /dev/null 2>&1 || return 0
-  DEBIAN_FRONTEND=noninteractive timeout 90 apt-get install -y -qq pkg-config libssl-dev openjdk-21-jdk-headless maven zstd > /dev/null 2>&1 \
+  DEBIAN_FRONTEND=noninteractive timeout 90 apt-get install -y -qq pkg-config libssl-dev openjdk-21-jdk-headless maven zstd valgrind > /dev/null 2>&1 \
     || { timeout 60 apt-get update -qq > /dev/null 2>&1 \
-      && DEBIAN_FRONTEND=noninteractive timeout 90 apt-get install -y -qq pkg-config libssl-dev openjdk-21-jdk-headless maven zstd > /dev/null 2>&1; }
+      && DEBIAN_FRONTEND=noninteractive timeout 90 apt-get install -y -qq pkg-config libssl-dev openjdk-21-jdk-headless maven zstd valgrind > /dev/null 2>&1; }
 }
 # `ignite` is built from `origin/master`, never from the branch the session checked out. It is
 # kept as `$HOME/.ignite/bin/<commit>/ignite`, the layout of Ignite's executable store, so that
@@ -86,6 +87,15 @@ fetch_oracles() {
   tar --use-compress-program zstd -xf "$archive" -C "$cache"
   rm -f "$archive"
 }
+# The count gate's runner must be the release `engine/Cargo.lock` pins. Installed here, the
+# snapshot keeps it; otherwise `bench.provision_script` installs it in every session that counts.
+install_gungraun() {
+  local version
+  version=$(sed -n '/^name = "gungraun"$/{n;s/^version = "\(.*\)"$/\1/p;}' "$REPO/engine/Cargo.lock")
+  [ -n "$version" ] || return 0
+  gungraun-runner --version 2> /dev/null | grep -qF "$version" && return 0
+  (cd "$REPO" && timeout 150 cargo install --quiet --locked gungraun-runner --version "$version")
+}
 build_engine() {
   local remaining
   remaining=$(left)
@@ -99,6 +109,7 @@ step "just" install_just
 step "uv" install_uv
 step "ignite" build_ignite
 step "oracles" fetch_oracles
+step "gungraun-runner" install_gungraun
 step "engine tests build" build_engine
 log "done in $(( $(date +%s) - START )) seconds"
 exit 0
