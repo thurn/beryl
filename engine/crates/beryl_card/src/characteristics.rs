@@ -251,6 +251,10 @@ bitset! {
         /// [CR 702.18a](https://yawgatog.com/resources/magic-rules/#R70218a): “This permanent
         /// or player can’t be the target of spells or abilities.”
         SHROUD = 29,
+        /// [CR 702.11b](https://yawgatog.com/resources/magic-rules/#R70211b): "“Hexproof” on
+        /// a permanent means “This permanent can’t be the target of spells or abilities your
+        /// opponents control.”"
+        HEXPROOF = 6,
         /// [CR 702.114a](https://yawgatog.com/resources/magic-rules/#R702114a): "Devoid is a
         /// characteristic-defining ability. 'Devoid' means 'This object is colorless.'"
         DEVOID = 30,

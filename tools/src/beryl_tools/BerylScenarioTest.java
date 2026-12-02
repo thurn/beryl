@@ -42,6 +42,7 @@ import mage.abilities.keyword.FlashAbility;
 import mage.abilities.keyword.FlyingAbility;
 import mage.abilities.keyword.ForestwalkAbility;
 import mage.abilities.keyword.HasteAbility;
+import mage.abilities.keyword.HexproofAbility;
 import mage.abilities.keyword.IndestructibleAbility;
 import mage.abilities.keyword.IslandwalkAbility;
 import mage.abilities.keyword.LifelinkAbility;
@@ -1155,6 +1156,7 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
         SNAPSHOT_KEYWORDS.put("DEATHTOUCH", DeathtouchAbility.class);
         SNAPSHOT_KEYWORDS.put("INDESTRUCTIBLE", IndestructibleAbility.class);
         SNAPSHOT_KEYWORDS.put("SHROUD", ShroudAbility.class);
+        SNAPSHOT_KEYWORDS.put("HEXPROOF", HexproofAbility.class);
         SNAPSHOT_KEYWORDS.put("CHANGELING", ChangelingAbility.class);
         SNAPSHOT_KEYWORDS.put("DEVOID", DevoidAbility.class);
         SNAPSHOT_KEYWORDS.put("PLAINSWALK", PlainswalkAbility.class);

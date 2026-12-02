@@ -1,6 +1,6 @@
 //! Counters (see [CR 122](https://yawgatog.com/resources/magic-rules/#R122)).
 //!
-//! Implements: CR 122.6, CR 701.10e
+//! Implements: CR 122.1d, CR 122.6, CR 701.10e
 
 use beryl_kernel::Number as _;
 
@@ -15,7 +15,9 @@ use crate::game::Game;
 use crate::interpret::{Outcome, Run};
 use crate::layout::Layout;
 use crate::replacement;
-use crate::state::{CounterKind, ObjectRef};
+use crate::replacement::event::{self, Sink};
+use crate::state::{CounterKind, ObjectRef, State};
+use crate::table::GameTable;
 
 /// Puts `amount` counters of a kind on a permanent
 /// ([CR 122.6](https://yawgatog.com/resources/magic-rules/#R1226)), as many as the
@@ -104,6 +106,35 @@ fn add_lore<L: Layout>(
         crate::saga::match_lore(game.state, game.table, slot, before)?;
     }
     Ok(())
+}
+
+/// The replacement effect of stun counters ([CR 122.1d]): "One or more stun counters on a
+/// permanent create a single replacement effect that stops the permanent from untapping. That
+/// effect is “If a permanent with a stun counter on it would become untapped, instead remove a
+/// stun counter from it.”" Called for a tapped `permanent` that would untap, whether in its
+/// controller's untap step or by an effect. Returns whether it had a stun counter, in which
+/// case one counter came off and the permanent stays tapped.
+///
+/// [CR 122.1d]: https://yawgatog.com/resources/magic-rules/#R1221d
+#[cold]
+#[inline(never)]
+pub(crate) fn stun_instead_of_untap<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    permanent: Permanent<L>,
+) -> Result<bool, Full> {
+    let slot = permanent.slot();
+    if s.counters_of(slot, CounterKind::Stun).is_zero() {
+        return Ok(false);
+    }
+    let Some(object) = s.current(ObjectRef::from(permanent)) else {
+        return Ok(false);
+    };
+    let layered = s.layers_read_counters(t, slot, CounterKind::Stun);
+    let e = s.remove_counters(object, CounterKind::Stun, L::Count::ONE, layered);
+    event::settle(s, t, sink, e)?;
+    Ok(true)
 }
 
 /// Removes up to `amount` counters of a kind from a permanent: as many as it has

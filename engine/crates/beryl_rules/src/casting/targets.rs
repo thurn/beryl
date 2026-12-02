@@ -1,7 +1,7 @@
 //! Choosing targets (CR 601.2c), what the target being announced is chosen for, and whether
 //! targets are still legal (CR 115.3, see CR 608.2b).
 //!
-//! Implements: CR 115.3, CR 115.5, CR 702.18
+//! Implements: CR 115.3, CR 115.5, CR 702.11b, CR 702.18
 
 use crate::PlayerSet;
 use crate::bitboard::Bitboard;
@@ -272,8 +272,8 @@ fn domain<L: Layout>(
     if let Some(source) = source.filter(|_| spec.other) {
         within.remove(source);
     }
-    if s.may_protect() || t.can(Capability::Shroud) {
-        within = targetable_objects(s, t, within, source.or(itself.spell));
+    if s.may_protect() || t.can_either(Capability::Shroud, Capability::Hexproof) {
+        within = targetable_objects(s, t, within, source.or(itself.spell), you);
     }
     TargetSet {
         objects: within,
@@ -282,11 +282,15 @@ fn domain<L: Layout>(
     }
 }
 
-/// Removes permanents with protection from the source (see CR 702.16b) or with shroud
-/// ([CR 702.18a]): “This permanent or player can’t be the target of spells or abilities.”
+/// Removes permanents with protection from the source (see CR 702.16b), with shroud
+/// ([CR 702.18a]): “This permanent or player can’t be the target of spells or abilities.”, and
+/// with hexproof when `you`, who control the spell or ability, are an opponent of the
+/// permanent's controller ([CR 702.11b]): "“Hexproof” on a permanent means “This permanent
+/// can’t be the target of spells or abilities your opponents control.”"
 ///
-/// Shroud applies even when the spell or ability's source is unavailable.
+/// Shroud and hexproof apply even when the spell or ability's source is unavailable.
 ///
+/// [CR 702.11b]: https://yawgatog.com/resources/magic-rules/#R70211b
 /// [CR 702.18a]: https://yawgatog.com/resources/magic-rules/#R70218a
 #[cold]
 #[inline(never)]
@@ -295,15 +299,24 @@ fn targetable_objects<L: Layout>(
     t: &GameTable,
     objects: Bitboard<L::Slot>,
     source: Option<L::Slot>,
+    you: Seat,
 ) -> Bitboard<L::Slot> {
     let objects = protection::targetable_by(s, t, objects, source);
-    if t.can(Capability::Shroud) {
-        objects.filter(|slot| {
-            s.permanent_at(slot).is_none() || !s.keywords(t, slot).contains(Keywords::SHROUD)
-        })
-    } else {
-        objects
+    let shroud = t.can(Capability::Shroud);
+    let hexproof = t.can(Capability::Hexproof);
+    if !shroud && !hexproof {
+        return objects;
     }
+    objects.filter(|slot| {
+        if s.permanent_at(slot).is_none() {
+            return true;
+        }
+        let keywords = s.keywords(t, slot);
+        !(shroud && keywords.contains(Keywords::SHROUD)
+            || hexproof
+                && keywords.contains(Keywords::HEXPROOF)
+                && s.opponents_of(s.controller(slot)).contains(you))
+    })
 }
 
 /// Whether [`candidates_through`] holds at least `spec.count` targets, found without testing the

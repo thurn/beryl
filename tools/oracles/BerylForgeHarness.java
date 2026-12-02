@@ -1187,7 +1187,7 @@ public final class BerylForgeHarness {
                 Keyword.BANDING, Keyword.MENACE, Keyword.FIRST_STRIKE, Keyword.DOUBLE_STRIKE, Keyword.FLYING, Keyword.REACH,
                 Keyword.VIGILANCE,
                 Keyword.FLASH, Keyword.HASTE, Keyword.DELVE, Keyword.CONVOKE, Keyword.TRAMPLE, Keyword.LIFELINK,
-                Keyword.DEATHTOUCH, Keyword.INDESTRUCTIBLE, Keyword.SHROUD, Keyword.CHANGELING, Keyword.DEVOID);
+                Keyword.DEATHTOUCH, Keyword.INDESTRUCTIBLE, Keyword.SHROUD, Keyword.HEXPROOF, Keyword.CHANGELING, Keyword.DEVOID);
 
         static List<String> strings(JsonArray values) {
             List<String> result = new ArrayList<>();

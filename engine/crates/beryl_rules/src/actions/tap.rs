@@ -45,7 +45,7 @@ pub(crate) fn instruction<L: Layout>(
 /// Only tapped permanents can be untapped."
 #[inline]
 pub fn untap<L: Layout>(game: &mut Game<'_, L>, permanent: Permanent<L>) -> Result<(), Full> {
-    event::set_tapped(game.state, game.table, game.sink, permanent, false)
+    event::untap(game.state, game.table, game.sink, permanent)
 }
 
 /// `player` untaps up to `n` of `permanents`, of their choice, whoever controls them: "untap

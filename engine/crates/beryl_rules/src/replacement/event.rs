@@ -722,6 +722,25 @@ pub(crate) fn set_tapped<L: Layout>(
     settle(s, t, sink, e)
 }
 
+/// Untaps a permanent, unless a stun counter comes off it instead (see CR 122.1d). Every
+/// untap goes through here: the untap step's, and an effect's. Paying a cost taps through
+/// [`set_tapped`] alone, so a game with no stun counters pays one capability test per untap.
+#[inline]
+pub(crate) fn untap<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    permanent: Permanent<L>,
+) -> Result<(), Full> {
+    if t.can(Capability::Stun)
+        && s.object(permanent.slot()).is_tapped()
+        && crate::zones::counters::stun_instead_of_untap(s, t, sink, permanent)?
+    {
+        return Ok(());
+    }
+    set_tapped(s, t, sink, permanent, false)
+}
+
 /// What a face-down spell passes on to the permanent it becomes as it resolves, read before
 /// it moves, which ends the spell's own memos.
 #[derive(Clone, Copy)]

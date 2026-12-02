@@ -125,7 +125,7 @@ fn take_turn<L: Layout>(
             continue;
         };
         sink.enter_source(|| object);
-        let result = event::set_tapped(s, t, sink, permanent, false);
+        let result = event::untap(s, t, sink, permanent);
         sink.leave();
         result?;
     }
@@ -239,7 +239,7 @@ fn untap_all<L: Layout, const RESTRICTED: bool>(
             && let Some(permanent) = s.permanent_at(slot)
             && (!RESTRICTED || !rule_change::own_rule_holds(s, t, slot, RuleKind::StaysTapped))
         {
-            event::set_tapped(s, t, sink, permanent, false)?;
+            event::untap(s, t, sink, permanent)?;
         }
         i += 1;
     }

@@ -580,13 +580,15 @@ fn replacement_capabilities(replacement: &Replacement) -> Capabilities {
     found
 }
 
-/// A counter can add a keyword that itself switches on a rules path, such as menace.
+/// A counter can add a keyword that itself switches on a rules path, such as menace, and a
+/// stun counter changes how its permanent untaps.
 fn counter_capabilities(kind: CounterKind) -> Capabilities {
+    let stun = Capabilities::when(kind == CounterKind::Stun, Capability::Stun);
     let keywords = kind.keywords();
     if keywords == Keywords::NONE {
-        return Capabilities::NONE;
+        return stun;
     }
-    Capability::KeywordCounters.bit()
+    stun | Capability::KeywordCounters.bit()
         | Capability::LayerInputs.bit()
         | keyword_capabilities(keywords)
 }
@@ -620,6 +622,9 @@ fn granted_keyword_capabilities(keywords: Keywords) -> Capabilities {
     }
     if keywords.contains(Keywords::SHROUD) {
         found |= Capability::Shroud.bit();
+    }
+    if keywords.contains(Keywords::HEXPROOF) {
+        found |= Capability::Hexproof.bit();
     }
     found
 }

@@ -40,6 +40,7 @@ mod floating_triggers;
 mod game;
 mod grants;
 mod graveyard_return;
+mod hexproof_stun;
 mod identical_triggers;
 mod invariants;
 mod land_types;

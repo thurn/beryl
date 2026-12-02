@@ -85,6 +85,8 @@ pub(super) fn body_capabilities(body: Behavior) -> Capabilities {
                 Capability::CombatRequirements,
                 Capability::Deathtouch,
                 Capability::Shroud,
+                Capability::Hexproof,
+                Capability::Stun,
             ] {
                 if effect.any(&|instruction| {
                     matches!(instruction, Effect::Modify { modifications, .. }
