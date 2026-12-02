@@ -506,6 +506,24 @@ fn sequences_pay_with(
     let (flexible, plain): (Vec<_>, Vec<_>) = permanents
         .iter()
         .partition(|options| options.iter().any(Activation::is_priced));
+    // Every start holds the pool, the spare units and at least the fewest units each plain
+    // permanent makes. Past `UNITS`, `search` answers `None` from every start, so answer it
+    // here, before the starts are listed: with a hundred lands of two ways each, the list
+    // would take minutes to build and none of it would be searched.
+    let fewest: usize = plain
+        .iter()
+        .map(|options| {
+            options
+                .iter()
+                .flat_map(|a| &a.makes)
+                .map(|(u, r)| u.len() + r.len())
+                .min()
+                .unwrap_or(0)
+        })
+        .sum();
+    if pool.len() + spare.len() + fewest > UNITS {
+        return None;
+    }
     let mut init_spare = spare.to_vec();
     init_spare.sort_unstable();
     let mut starts: BTreeSet<(Vec<u8>, Vec<u8>)> = BTreeSet::from([(pool.to_vec(), init_spare)]);

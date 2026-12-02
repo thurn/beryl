@@ -30,7 +30,10 @@ fixed in the same session. Newest first.
   but damage shares and target legality still used eight places. Per-target
   storage now follows the layout. The regression retries the ninth pick in the
   large layout, resolves nine and ten recipients, and checks that an illegal
-  target loses only its own share.
+  target loses only its own share. The class is also watched by the `crowded` tests in
+  `beryl_search` (`tests/all/crowded.rs`), which play large-layout games that
+  start with more than 255 permanents, so a fixed limit of the small layout
+  that any of their cards reaches in the large layout stalls them.
 
 - **A modal spell skipped independent instructions in a mode whose target was
   illegal.** Target legality determines whether the whole spell resolves. If it
@@ -2216,7 +2219,10 @@ fixed in the same session. Newest first.
   `Event::Scry` use `L::Count`. Prevention: `Large`-layout unit tests in
   `beryl_rules::tests::{surveil,discard,search}` resolve dynamic amounts of 256
   on both two-card zones and full 256-card zones and check the resulting events
-  and subsequent instructions.
+  and subsequent instructions. The class is also watched by the `crowded` tests in
+  `beryl_search` (`tests/all/crowded.rs`), which play large-layout games that
+  start with more than 255 permanents, so a fixed limit of the small layout
+  that any of their cards reaches in the large layout stalls them.
 
 - **One upkeep pass filed 811 regression tickets.** At 03:31 UTC on 2026-12-02,
   minutes after the hub took up a new upkeep step, `ignite-upkeep` filed one P1
