@@ -4422,9 +4422,8 @@ on 10000. To set it up on the hub's machine:
 1. Add `IGNITE_HUB_CLOUD_LISTEN` to the hub's login service with a free local
    address. Either run `ignite install` with the variable in its environment,
    or, on macOS, add it to `~/Library/LaunchAgents/ignite.hub.plist` with
-   `plutil -insert EnvironmentVariables.IGNITE_HUB_CLOUD_LISTEN -string
-   127.0.0.1:7347 <plist>`. A later `ignite install` keeps the value it finds
-   in the installed service.
+   `plutil -insert EnvironmentVariables.IGNITE_HUB_CLOUD_LISTEN -string 127.0.0.1:7347 <plist>`.
+   A later `ignite install` keeps the value it finds in the installed service.
 2. Reload the hub's service so that the hub binds the new address. On macOS that
    is `launchctl bootout gui/$(id -u)/ignite.hub` and then
    `launchctl bootstrap gui/$(id -u) <plist>`. A kickstart restarts the process
