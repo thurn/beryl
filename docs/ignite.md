@@ -4414,6 +4414,31 @@ Cloud sessions talk to the hub only through its third listener,
 to everything else. Each session authorizes with tokens it gets by trading a
 one-time code from its prompt.
 
+The cloud listener has to be reachable from the internet, so it gets a Funnel
+port of its own. Funnel allows only ports 443, 8443 and 10000. On jarvis, 443
+serves the public dashboard and 8443 the private hub, so the cloud listener is
+on 10000. To set it up on the hub's machine:
+
+1. Add `IGNITE_HUB_CLOUD_LISTEN` to the hub's login service with a free local
+   address. Either run `ignite install` with the variable in its environment,
+   or, on macOS, add it to `~/Library/LaunchAgents/ignite.hub.plist` with
+   `plutil -insert EnvironmentVariables.IGNITE_HUB_CLOUD_LISTEN -string
+   127.0.0.1:7347 <plist>`. A later `ignite install` keeps the value it finds
+   in the installed service.
+2. Reload the hub's service so that the hub binds the new address. On macOS that
+   is `launchctl bootout gui/$(id -u)/ignite.hub` and then
+   `launchctl bootstrap gui/$(id -u) <plist>`. A kickstart restarts the process
+   with the environment launchd already loaded, without the new variable.
+3. Publish it with `tailscale funnel --bg --https=10000 http://127.0.0.1:7347`.
+   This adds to the existing Funnel configuration and does not replace it, so
+   the public listener keeps working.
+4. Check it from outside the tailnet. A `POST /cloud/v1/exchange` with the body
+   `{"code":"bogus"}` answers 401, and `/`, `/pool` and `/batch` answer 404. On
+   the hub's machine its own name resolves to its tailnet address, so resolve
+   the name with public DNS and pin curl to that address with `--resolve`.
+5. Set `[pool.cloud] listener` in `ignite.toml` to the public address, here
+   `https://jarvis.tail4b0774.ts.net:10000`.
+
 The launcher's daemon runs the loop `ignite-cloud-launch` every 15 seconds. For
 each reservation the cloud gets, it asks the hub for the ticket's one-time code
 (`POST /cloud/launches`), which also names the ticket's model tier. It reads the

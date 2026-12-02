@@ -361,9 +361,11 @@ families = [
 offers = []
 cores = 4
 launch_tier = "haiku"
-# The public address of the hub's cloud listener (`IGNITE_HUB_CLOUD_LISTEN` behind its Funnel
-# port), which each session's prompt names. Until it is set the hub starts no cloud session.
-# listener = "https://<hub host>:<cloud Funnel port>"
+# The public address of the hub's cloud listener (`IGNITE_HUB_CLOUD_LISTEN`, 127.0.0.1:7347 on
+# jarvis, behind Funnel port 10000), which each session's prompt names. Unset, the hub starts no
+# cloud session. Funnel allows only ports 443, 8443 and 10000, and on jarvis 443 serves the
+# public dashboard and 8443 the private hub, so 10000 is the one left.
+listener = "https://jarvis.tail4b0774.ts.net:10000"
 
 # What a machine may offer and a ticket may need beyond check families. A fleet machine offers
 # every capability unless its `[machine.<name>]` table lists it in `lacks`, so every machine
