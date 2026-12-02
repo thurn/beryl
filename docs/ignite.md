@@ -4319,8 +4319,8 @@ For an unpinned ordinary ticket, the hub also checks whether
 
 ### Capabilities and cloud workers
 
-Some work needs something no file shows: the Arena recordings, stable timing
-for a benchmark, a real GPU, or the hub's private data. `ignite.toml`'s
+Some work needs something no file shows: the Arena recordings, stable timing for
+a benchmark, a real GPU, or the hub's private data. `ignite.toml`'s
 `[capabilities]` table names each such capability with a one-line description,
 so Ignite's code names none. A fleet machine offers every capability unless its
 `[machine.<name>]` table lists it in `lacks`. A ticket needs a capability
@@ -4329,8 +4329,8 @@ through a `needs:<capability>` label, its own or one inherited from an ancestor
 covers its children), or through a changed file that matches a pattern in
 `[capabilities.paths]`. A `needs:` label whose value is not a declared
 capability constrains nothing. `person` is the capability no machine offers.
-`ignite_core::needs::effective_needs` works out a ticket's needs with the
-source of each.
+`ignite_core::needs::effective_needs` works out a ticket's needs with the source
+of each.
 
 The cloud is a fourth source of workers: Claude Code sessions in Anthropic's
 Linux containers, which dispatch treats as one pseudo-machine named `cloud`.
