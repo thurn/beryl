@@ -44,6 +44,7 @@ impl Effect {
             Effect::ExileUntil { when_found, .. } => Branches::WhenFound(when_found),
             Effect::Choose { .. }
             | Effect::ChooseCards { .. }
+            | Effect::SacrificeChosen { .. }
             | Effect::ChooseAtRandom(_)
             | Effect::LookAt { .. }
             | Effect::ChooseValue { .. }
@@ -182,6 +183,7 @@ impl Effect {
             | Effect::ForEachPlayer { .. }
             | Effect::Choose { .. }
             | Effect::ChooseCards { .. }
+            | Effect::SacrificeChosen { .. }
             | Effect::ChooseAtRandom(_)
             | Effect::LookAt { .. }
             | Effect::ChooseValue { .. }
@@ -352,6 +354,7 @@ impl Effect {
             | Effect::ForEachPlayer { .. }
             | Effect::Choose { .. }
             | Effect::ChooseCards { .. }
+            | Effect::SacrificeChosen { .. }
             | Effect::ChooseAtRandom(_)
             | Effect::LookAt { .. }
             | Effect::ChooseValue { .. }

@@ -170,6 +170,7 @@ pub(super) fn matches(
             Players::ThatPlayer
             | Players::SubgameNonwinners
             | Players::Enchanted
+            | Players::DefendingPlayer
             | Players::EachOther(_)
             | Players::ControllerOf(_)
             | Players::OwnerOf(_)

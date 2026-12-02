@@ -361,6 +361,19 @@ impl RolloutPolicy {
             DecisionKind::ChooseObject if let Some(catalog) = Catalog::of(&p, d) => {
                 pick.choose_fixed(d, |c| catalog.score(c))
             }
+            // A permanent to sacrifice by an effect's count, as annihilator's "defending player
+            // sacrifices six permanents": a nonland one, the first offered, and a land only
+            // when nothing else is left, so that a pick of six costs six passes and the seat
+            // keeps its mana. Its scores are fixed, even in a softmax rollout.
+            DecisionKind::ChooseObject if d.prompt.purpose == Purpose::Sacrifice => pick
+                .choose_fixed(d, |c| {
+                    let slot = c.object()?;
+                    Some(i32::from(
+                        !obs.derived(slot)
+                            .types
+                            .intersects(beryl_engine::card::Types::LAND),
+                    ))
+                }),
             // A search of more than a library, as Doomsday's of "your library and graveyard":
             // the first card in library order, with nothing scored, so that a pick among sixty
             // or more cards costs one pass over them.

@@ -22,6 +22,7 @@ impl Ctx {
             Players::EachPlayer => "each player".to_owned(),
             Players::SubgameNonwinners => "each player who doesn't win the subgame".to_owned(),
             Players::Enchanted => "enchanted player".to_owned(),
+            Players::DefendingPlayer => "defending player".to_owned(),
             Players::Target(n) => self.target(n).unwrap_or_else(|| "that player".to_owned()),
             Players::ControllerOf(Objects::Target(n)) if self.opponents_target(n) => {
                 "that opponent".to_owned()
@@ -42,6 +43,7 @@ impl Ctx {
                 | Players::ControllerOf(_)
                 | Players::OwnerOf(_)
                 | Players::Enchanted
+                | Players::DefendingPlayer
                 | Players::ThatPlayer
                 | Players::SubgameNonwinners
                 | Players::EachOther(_)) => {
@@ -70,6 +72,7 @@ impl Ctx {
             | Players::ControllerOf(_)
             | Players::OwnerOf(_)
             | Players::Enchanted
+            | Players::DefendingPlayer
             | Players::ThatPlayer
             | Players::SubgameNonwinners
             | Players::EachOther(_)) => format!("{}'s", self.player(other)),
@@ -568,6 +571,7 @@ impl Ctx {
                     | Players::ControllerOf(_)
                     | Players::OwnerOf(_)
                     | Players::Enchanted
+                    | Players::DefendingPlayer
                     | Players::SubgameNonwinners
                     | Players::EachOther(_)) => {
                         if self.subject == Some(other) {

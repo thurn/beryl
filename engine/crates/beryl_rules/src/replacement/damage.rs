@@ -423,6 +423,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         | Effect::ForEachPlayer { effect, .. } => prevention_filter(effect),
         Effect::Choose { .. }
         | Effect::ChooseCards { .. }
+        | Effect::SacrificeChosen { .. }
         | Effect::ChooseAtRandom(_)
         | Effect::LookAt { .. }
         | Effect::ChooseValue { .. }

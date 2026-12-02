@@ -231,6 +231,7 @@ impl Ctx {
             | Players::ControllerOf(_)
             | Players::OwnerOf(_)
             | Players::Enchanted
+            | Players::DefendingPlayer
             | Players::ThatPlayer
             | Players::SubgameNonwinners
             | Players::EachOther(_) => format!(" {who} casts"),

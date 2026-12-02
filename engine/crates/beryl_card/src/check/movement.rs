@@ -37,6 +37,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::ForEachPlayer { .. }
         | Effect::Choose { .. }
         | Effect::ChooseCards { .. }
+        | Effect::SacrificeChosen { .. }
         | Effect::ChooseAtRandom(_)
         | Effect::Transform(_)
         | Effect::Flip(_)

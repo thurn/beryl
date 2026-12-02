@@ -540,6 +540,7 @@ pub(crate) fn may_instruction<L: Layout>(
         | Effect::ForEachPlayer { .. }
         | Effect::Choose { .. }
         | Effect::ChooseCards { .. }
+        | Effect::SacrificeChosen { .. }
         | Effect::ChooseAtRandom(_)
         | Effect::LookAt { .. }
         | Effect::ChooseValue { .. }

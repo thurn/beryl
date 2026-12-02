@@ -497,7 +497,8 @@ impl Players {
             | Players::Target(_)
             | Players::ThatPlayer
             | Players::SubgameNonwinners
-            | Players::Enchanted => {}
+            | Players::Enchanted
+            | Players::DefendingPlayer => {}
             Players::ControllerOf(objects) | Players::OwnerOf(objects) => objects.walk(visit),
             Players::EachOther(players) => players.walk(visit),
         }
@@ -624,6 +625,7 @@ impl Effect {
                 | Effect::ForEachPlayer { .. }
                 | Effect::Choose { .. }
                 | Effect::ChooseCards { .. }
+                | Effect::SacrificeChosen { .. }
                 | Effect::ChooseAtRandom(_)
                 | Effect::LookAt { .. }
                 | Effect::ChooseValue { .. }

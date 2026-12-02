@@ -722,6 +722,7 @@ pub fn holds<L: Layout>(
                 | Players::OwnerOf(_)
                 | Players::Enchanted
                 | Players::ThatPlayer
+                | Players::DefendingPlayer
                 | Players::SubgameNonwinners
                 | Players::EachOther(_) => s.opponents_of(controller),
             };

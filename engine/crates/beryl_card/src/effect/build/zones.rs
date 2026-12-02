@@ -69,6 +69,16 @@ pub const fn sacrifice(objects: Objects) -> Effect {
     Effect::Sacrifice(objects)
 }
 
+/// [`Effect::SacrificeChosen`]: "[player] sacrifices [count] [permanents the filter accepts] of
+/// their choice".
+pub const fn sacrifice_chosen(player: Players, filter: Filter, count: u8) -> Effect {
+    Effect::SacrificeChosen {
+        player,
+        filter,
+        count: Amount::Fixed(count),
+    }
+}
+
 /// [`Effect::ReturnToHand`]: "return [objects] to their owners' hands".
 pub const fn return_to_hand(objects: Objects) -> Effect {
     Effect::ReturnToHand(objects)

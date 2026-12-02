@@ -20,10 +20,9 @@ use crate::effect::{
 /// that happens in the game as a result of a spell or ability."
 ///
 /// An instruction that cannot be done in full does what it can
-/// ([CR 609.3](https://yawgatog.com/resources/magic-rules/#R6093)): "If an effect attempts to
-/// do something impossible, it does only as much as possible." One whose target has become
-/// illegal does nothing to that target (CR 608.2b), so [`Objects::Target`] then names
-/// nothing.
+/// ([CR 609.3](https://yawgatog.com/resources/magic-rules/#R6093)): "If an effect attempts to do
+/// something impossible, it does only as much as possible." One whose target has become illegal
+/// does nothing to that target (CR 608.2b), so [`Objects::Target`] then names nothing.
 #[derive(Clone, Copy, Debug)]
 pub enum Effect {
     /// Each instruction in turn ([CR 608.2c](https://yawgatog.com/resources/magic-rules/#R6082c)):
@@ -47,12 +46,11 @@ pub enum Effect {
         effect: &'static Effect,
     },
     /// "[Effect] unless [player] pays [cost]", or "unless [player] [does something else]"
-    /// ([CR 118.12a](https://yawgatog.com/resources/magic-rules/#R11812a)): "This means the
-    /// same thing as '[A player may do something else]. If [that player doesn't], [do
-    /// something].'" What the player may do is a cost paid as it resolves (see CR 118.12), and a
-    /// player who cannot pay is not asked (see CR 118.3). The engine takes mana alone, life
-    /// alone, or the discard of one card from the player's hand that a filter accepts
-    /// ([`crate::Malformed::Cost`]).
+    /// ([CR 118.12a](https://yawgatog.com/resources/magic-rules/#R11812a)): "This means the same
+    /// thing as '[A player may do something else]. If [that player doesn't], [do something].'" What
+    /// the player may do is a cost paid as it resolves (see CR 118.12), and a player who cannot pay
+    /// is not asked (see CR 118.3). The engine takes mana alone, life alone, or the discard of one
+    /// card from the player's hand that a filter accepts ([`crate::Malformed::Cost`]).
     Unless {
         effect: &'static Effect,
         player: Players,
@@ -189,17 +187,25 @@ pub enum Effect {
     /// one-shot effect is created immediately after the specified event. This second one-shot
     /// effect returns the object to its previous zone."
     ExileUntilThisLeaves(Objects),
-    /// "Exile [cards]", by an ability of an object that has another ability referring to the
-    /// cards "exiled with" it: the two are linked
+    /// "Exile [cards]", by an ability of an object that has another ability referring to the cards
+    /// "exiled with" it: the two are linked
     /// ([CR 607.2a](https://yawgatog.com/resources/magic-rules/#R6072a)): "The second ability
-    /// refers only to cards in the exile zone that were put there as a result of an
-    /// instruction to exile them in the first ability." Those cards are
-    /// [`Objects::ExiledWithThis`].
+    /// refers only to cards in the exile zone that were put there as a result of an instruction to
+    /// exile them in the first ability." Those cards are [`Objects::ExiledWithThis`].
     ExileLinked(Objects),
     /// "Sacrifice [permanents]": each one's controller does
     /// ([CR 701.21a](https://yawgatog.com/resources/magic-rules/#R70121a)): "To sacrifice a
     /// permanent, its controller moves it from the battlefield directly to its owner's graveyard."
     Sacrifice(Objects),
+    /// "[Players] sacrifices [count] [permanents] of their choice": each chooses that many they
+    /// control that the filter accepts, or all when they control no more, in turn order, and then
+    /// all are sacrificed at once (CR 101.4, CR 701.21a). Barter in Blood's "Each player sacrifices
+    /// two creatures of their choice", and annihilator's ([`crate::Ability::annihilator`]).
+    SacrificeChosen {
+        player: Players,
+        filter: Filter,
+        count: Amount,
+    },
     /// "Return [objects] to their owners' hands"
     /// ([CR 400.3](https://yawgatog.com/resources/magic-rules/#R4003)): "If an object would
     /// go to any library, graveyard, or hand other than its owner's, it goes to its owner's
@@ -209,12 +215,11 @@ pub enum Effect {
     /// no keyword action: a card put there from exile was not destroyed, sacrificed, milled
     /// or discarded.
     PutIntoGraveyard(Objects),
-    /// "Return [cards] to the battlefield under their owners' control", from whatever zone
-    /// each is in
-    /// ([CR 110.2a](https://yawgatog.com/resources/magic-rules/#R1102a)): "If an effect
-    /// instructs a player to put an object onto the battlefield, that object enters the
-    /// battlefield under that player's control unless the effect states otherwise." Each
-    /// enters untapped as a new object (CR 400.7).
+    /// "Return [cards] to the battlefield under their owners' control", from whatever zone each is
+    /// in ([CR 110.2a](https://yawgatog.com/resources/magic-rules/#R1102a)): "If an effect
+    /// instructs a player to put an object onto the battlefield, that object enters the battlefield
+    /// under that player's control unless the effect states otherwise." Each enters untapped as a
+    /// new object (CR 400.7).
     ReturnToBattlefield(Objects),
     /// [`PutOnto`]: "return [objects] to the battlefield under your control", tapped or not,
     /// remembered by the ability's source or not. An instant or sorcery card stays where it
@@ -331,11 +336,10 @@ pub enum Effect {
     /// ([CR 121.2](https://yawgatog.com/resources/magic-rules/#R1212)).
     Draw { player: Players, count: Amount },
     /// "[Player] discards [count] cards", of that player's choice
-    /// ([CR 701.9a](https://yawgatog.com/resources/magic-rules/#R7019a)): "To discard a card,
-    /// move it from its owner's hand to that player's graveyard."
-    /// [CR 701.9b](https://yawgatog.com/resources/magic-rules/#R7019b): "By default, effects
-    /// that cause a player to discard a card allow the affected player to choose which card
-    /// to discard."
+    /// ([CR 701.9a](https://yawgatog.com/resources/magic-rules/#R7019a)): "To discard a card, move
+    /// it from its owner's hand to that player's graveyard."
+    /// [CR 701.9b](https://yawgatog.com/resources/magic-rules/#R7019b): "By default, effects that
+    /// cause a player to discard a card allow the affected player to choose which card to discard."
     Discard { player: Players, count: Amount },
     /// "[Player] mills [count] cards"
     /// ([CR 701.17a](https://yawgatog.com/resources/magic-rules/#R70117a)): "that player puts
@@ -351,11 +355,10 @@ pub enum Effect {
     /// top N cards of your library, then put any number of them into your graveyard and
     /// the rest on top of your library in any order."
     Surveil { player: Players, count: Amount },
-    /// "[Permanents] explore"
-    /// ([CR 701.44a](https://yawgatog.com/resources/magic-rules/#R70144a)): "that permanent's
-    /// controller reveals the top card of their library. If a land card is revealed this
-    /// way, that player puts that card into their hand. Otherwise, that player puts a +1/+1
-    /// counter on the exploring permanent and may put the revealed card into their
+    /// "[Permanents] explore" ([CR 701.44a](https://yawgatog.com/resources/magic-rules/#R70144a)):
+    /// "that permanent's controller reveals the top card of their library. If a land card is
+    /// revealed this way, that player puts that card into their hand. Otherwise, that player puts a
+    /// +1/+1 counter on the exploring permanent and may put the revealed card into their
     /// graveyard."
     Explore(Objects),
     /// "[Player] manifests dread"
@@ -375,10 +378,9 @@ pub enum Effect {
         army: crate::Army,
         count: Amount,
     },
-    /// "[Player] flips a coin"
-    /// ([CR 705.2](https://yawgatog.com/resources/magic-rules/#R7052)): "the player that
-    /// flips the coin calls 'heads' or 'tails.' If the call matches the result, the player
-    /// wins the flip. Otherwise, the player loses the flip." Whether they won is what
+    /// "[Player] flips a coin" ([CR 705.2](https://yawgatog.com/resources/magic-rules/#R7052)):
+    /// "the player that flips the coin calls 'heads' or 'tails.' If the call matches the result,
+    /// the player wins the flip. Otherwise, the player loses the flip." Whether they won is what
     /// [`Condition::WonFlip`] then reads.
     FlipCoin(Players),
     /// "Players play a Magic subgame, using their libraries as their decks." The players
@@ -389,10 +391,9 @@ pub enum Effect {
     /// [CR 730.1a]: https://yawgatog.com/resources/magic-rules/#R7301a
     Subgame,
     /// "This deals [amount] damage to [recipients]", to each of them
-    /// ([CR 120.1](https://yawgatog.com/resources/magic-rules/#R1201)): "Objects can deal
-    /// damage to battles, creatures, planeswalkers, and players." The source is the object
-    /// the ability is on, or the spell
-    /// ([CR 120.2b](https://yawgatog.com/resources/magic-rules/#R1202b)).
+    /// ([CR 120.1](https://yawgatog.com/resources/magic-rules/#R1201)): "Objects can deal damage to
+    /// battles, creatures, planeswalkers, and players." The source is the object the ability is on,
+    /// or the spell ([CR 120.2b](https://yawgatog.com/resources/magic-rules/#R1202b)).
     DealDamage { to: Recipients, amount: Amount },
     /// A prevention shield on each of the recipients for the rest of the turn ([CR
     /// 615.1a](https://yawgatog.com/resources/magic-rules/#R6151a)): "Effects that use the word
@@ -429,13 +430,12 @@ pub enum Effect {
         count: Amount,
     },
     /// "[Player] creates [count] [token] tokens that are tapped and attacking [players] or a
-    /// planeswalker they control"
-    /// ([CR 508.4](https://yawgatog.com/resources/magic-rules/#R5084)): "If a creature is put
-    /// onto the battlefield attacking, its controller chooses which defending player,
-    /// planeswalker a defending player controls, or battle a defending player protects it's
-    /// attacking as it enters the battlefield (unless the effect that put it onto the
-    /// battlefield specifies what it's attacking)." A token whose controller is not attacking
-    /// one of those players enters tapped and attacks nothing (CR 506.3b, CR 506.3c).
+    /// planeswalker they control" ([CR 508.4](https://yawgatog.com/resources/magic-rules/#R5084)):
+    /// "If a creature is put onto the battlefield attacking, its controller chooses which defending
+    /// player, planeswalker a defending player controls, or battle a defending player protects it's
+    /// attacking as it enters the battlefield (unless the effect that put it onto the battlefield
+    /// specifies what it's attacking)." A token whose controller is not attacking one of those
+    /// players enters tapped and attacks nothing (CR 506.3b, CR 506.3c).
     CreateAttackingTokens {
         player: Players,
         token: &'static CardDef,

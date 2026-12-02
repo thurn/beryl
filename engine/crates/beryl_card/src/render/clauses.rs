@@ -76,6 +76,7 @@ impl Ctx {
             | Players::ControllerOf(_)
             | Players::OwnerOf(_)
             | Players::Enchanted
+            | Players::DefendingPlayer
             | Players::ThatPlayer
             | Players::SubgameNonwinners
             | Players::EachOther(_)) => self.player(other),
@@ -700,6 +701,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         Effect::SearchZones { searcher, .. } => Some(searcher),
         Effect::Choose { player, .. }
         | Effect::ChooseCards { player, .. }
+        | Effect::SacrificeChosen { player, .. }
         | Effect::ChooseValue { player, .. }
         | Effect::LookAt { player, .. }
         | Effect::PutBack { player, .. }

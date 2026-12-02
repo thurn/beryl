@@ -28,6 +28,7 @@
   "effect:Scry": "Effect::Scry",
   "effect:Subgame": "Effect::Subgame",
   "effect:Token": "Effect::CreateTokens",
+  "keyword:Annihilator": "Ability::annihilator",
   "keyword:Banding": "Keywords::BANDING",
   "keyword:Cascade": "Ability::cascade",
   "keyword:Changeling": "Subtypes::every",

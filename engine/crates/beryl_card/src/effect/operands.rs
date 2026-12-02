@@ -272,6 +272,13 @@ impl Effect {
                 count,
                 ..
             } => Operands::of_players(player).objects(among).amount(count),
+            Effect::SacrificeChosen {
+                player,
+                filter,
+                count,
+            } => Operands::of_players(player)
+                .filter(Some(filter))
+                .amount(count),
             Effect::MayCast {
                 player,
                 card,

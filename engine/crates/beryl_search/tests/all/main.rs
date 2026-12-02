@@ -24,6 +24,7 @@ mod outgrow;
 mod overlay;
 mod random_discard;
 mod rollout;
+mod sacrifice;
 mod search_zones;
 mod shared;
 mod shrink;

@@ -15,6 +15,7 @@ mod life;
 mod mana;
 mod opening;
 mod protection;
+mod sacrifice;
 mod upkeep;
 mod xvalues;
 

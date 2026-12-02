@@ -401,6 +401,15 @@ impl Trigger {
     pub const LEAVES: Trigger = Trigger::of(TriggerEvent::Leaves, Subject::This);
     /// "Whenever this attacks."
     pub const ATTACKS: Trigger = Trigger::of(TriggerEvent::Attacks, Subject::This);
+
+    /// Whether it triggers on one creature's attack, "Whenever this creature attacks" or
+    /// "Whenever equipped creature attacks", and so records the player that creature attacks,
+    /// which [`Players::DefendingPlayer`] names in its effect.
+    pub const fn records_defending_player(&self) -> bool {
+        matches!(self.event, TriggerEvent::Attacks)
+            && matches!(self.subject, Subject::This | Subject::AttachedTo)
+            && !self.delayed
+    }
     /// "Whenever this blocks."
     pub const BLOCKS: Trigger = Trigger::of(TriggerEvent::Blocks, Subject::This);
     /// "When this becomes the target of a spell or ability."

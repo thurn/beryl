@@ -469,6 +469,11 @@ impl<L: Layout> Scene<'_, L> {
             // See CR 102.1: "A player is one of the people in the game."
             Players::EachPlayer => self.s.players(),
             // See CR 303.4b: "The object or player an Aura is attached to is called enchanted."
+            // See CR 508.5: "the defending player it's referring to is the player that creature
+            // is attacking, the controller of the planeswalker that creature is attacking". The
+            // card table accepts it only in a trigger on the creature's attack, which recorded
+            // that player as it triggered.
+            Players::DefendingPlayer => PlayerSet::only(self.subject.info.player()),
             Players::Enchanted => self
                 .source()
                 .and_then(|source| self.s.object(source.slot).enchanted_player())

@@ -98,6 +98,7 @@ impl Effect {
             | Effect::Explore(_)
             | Effect::Choose { .. }
             | Effect::ChooseCards { .. }
+            | Effect::SacrificeChosen { .. }
             | Effect::ChooseAtRandom(_)
             | Effect::LookAt { .. }
             | Effect::ChooseValue { .. }

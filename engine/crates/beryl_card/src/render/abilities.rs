@@ -260,6 +260,9 @@ impl Ctx {
         if ability.is_cumulative_upkeep() {
             return Some(cumulative_upkeep(ability, reminder));
         }
+        if let Some(n) = ability.annihilator_count() {
+            return Some(annihilator(n, reminder));
+        }
         if ability.kind() != AbilityKind::Activated {
             return None;
         }
@@ -741,4 +744,17 @@ fn cumulative_upkeep(ability: &Ability, reminder: bool) -> String {
         "{keyword} (At the beginning of your upkeep, put an age counter on this permanent, then \
          sacrifice it unless you pay its upkeep cost for each age counter on it.)"
     )
+}
+
+/// Annihilator's whole ability (CR 702.86a), "Annihilator 2", with Oracle's reminder text.
+fn annihilator(n: u8, reminder: bool) -> String {
+    if reminder {
+        let permanents = super::words::counted(n, "permanent", "permanents");
+        format!(
+            "Annihilator {n} (Whenever this creature attacks, defending player sacrifices \
+             {permanents} of their choice.)"
+        )
+    } else {
+        format!("Annihilator {n}")
+    }
 }

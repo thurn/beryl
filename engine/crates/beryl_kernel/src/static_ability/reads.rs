@@ -35,6 +35,7 @@ pub(super) const fn turn_of(players: Players) -> Option<Players> {
         | Players::OwnerOf(_)
         | Players::Enchanted
         | Players::ThatPlayer
+        | Players::DefendingPlayer
         | Players::SubgameNonwinners
         | Players::EachOther(_) => None,
     }

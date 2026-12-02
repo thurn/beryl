@@ -325,6 +325,7 @@ fn discards_of<L: Layout>(
         | Effect::ForEachPlayer { .. }
         | Effect::Choose { .. }
         | Effect::ChooseCards { .. }
+        | Effect::SacrificeChosen { .. }
         | Effect::ChooseAtRandom(_)
         | Effect::LookAt { .. }
         | Effect::ChooseValue { .. }

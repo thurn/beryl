@@ -901,6 +901,7 @@ fn passing_goes_to_the_next_smart_stop() {
     ));
 }
 
+mod annihilator;
 mod assignments;
 mod attack_cost;
 mod creature_planeswalkers;

@@ -231,6 +231,17 @@ pub enum Players {
     ///
     /// [CR 303.4b]: https://yawgatog.com/resources/magic-rules/#R3034b
     Enchanted,
+    /// "Defending player", in an ability of an attacking creature: the player it attacks, or
+    /// the controller of the planeswalker it attacks
+    /// ([CR 508.5](https://yawgatog.com/resources/magic-rules/#R5085)): "If an ability of an
+    /// attacking creature refers to a defending player, ... the defending player it's referring
+    /// to is the player that creature is attacking, the controller of the planeswalker that
+    /// creature is attacking, or the protector of the battle that creature is attacking. If
+    /// that creature is no longer attacking, the defending player it's referring to is the
+    /// player that creature was attacking before it was removed from combat". A trigger on its
+    /// attack records that player as it triggers. Annihilator's
+    /// ([`crate::Ability::annihilator`]), and Ulamog's Crusher's and Artisan of Kozilek's with it.
+    DefendingPlayer,
 }
 
 /// What damage is dealt to
@@ -315,7 +326,10 @@ impl Players {
             Players::You | Players::EachOpponent | Players::EachPlayer | Players::Enchanted => {
                 false
             }
-            Players::Target(_) | Players::ThatPlayer | Players::SubgameNonwinners => true,
+            Players::Target(_)
+            | Players::ThatPlayer
+            | Players::SubgameNonwinners
+            | Players::DefendingPlayer => true,
             Players::ControllerOf(objects) | Players::OwnerOf(objects) => {
                 objects.needs_a_resolution()
             }
@@ -336,7 +350,8 @@ impl Players {
             | Players::Target(_)
             | Players::ThatPlayer
             | Players::SubgameNonwinners
-            | Players::Enchanted => false,
+            | Players::Enchanted
+            | Players::DefendingPlayer => false,
         }
     }
 }

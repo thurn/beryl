@@ -29,6 +29,7 @@ impl Effect {
             | Effect::CreateAttackingTokens { .. }
             | Effect::Choose { .. }
             | Effect::ChooseCards { .. }
+            | Effect::SacrificeChosen { .. }
             | Effect::ChooseValue { .. }
             | Effect::AddManaInAnyCombination { .. }
             // Which room to move into, where the room the marker is on leads to two.
@@ -187,6 +188,7 @@ impl Effect {
             // With none to choose among, the instructions after it still run, as Doomsday's
             // loss of life does.
             Effect::ChooseCards { .. }
+            | Effect::SacrificeChosen { .. }
             | Effect::Sequence(_)
             | Effect::If { .. }
             | Effect::May { .. }

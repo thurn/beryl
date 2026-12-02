@@ -123,6 +123,23 @@ impl Ctx {
             Effect::Sacrifice(objects) => {
                 vec![self.acts(("sacrifice", "sacrifices"), objects, "")]
             }
+            // "Each player sacrifices two creatures of their choice", and "you sacrifice two
+            // lands", where the choice is plainly the reader's own.
+            Effect::SacrificeChosen {
+                player,
+                filter,
+                count,
+            } => vec![self.clause(player, ("sacrifice", "sacrifices"), |c| {
+                let kind = super::filters::Kind::Permanent;
+                let noun = c.noun(filter, kind);
+                let (one, many) = (noun.singular(kind), noun.plural(kind));
+                let chosen = c.count_of(count, &one, &many);
+                if player == Players::You {
+                    chosen
+                } else {
+                    format!("{chosen} of their choice")
+                }
+            })],
             Effect::ReturnToHand(objects) => self.return_to_hand(objects),
             Effect::PutIntoGraveyard(objects) => self.put_into_graveyard(objects),
             Effect::ReturnToBattlefield(objects) => {

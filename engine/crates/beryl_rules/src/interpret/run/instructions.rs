@@ -141,6 +141,11 @@ impl<L: Layout> Run<'_, '_, L> {
             }
             Effect::ExileLinked(cards) => linked::exile_instruction(self, cards)?,
             Effect::Sacrifice(objects) => sacrifice::instruction(self, objects)?,
+            Effect::SacrificeChosen {
+                player,
+                filter,
+                count,
+            } => sacrifice::chosen_instruction(self, player, filter, count)?,
             Effect::ReturnToHand(objects) => zones::return_to_hand_instruction(self, objects)?,
             Effect::PutIntoGraveyard(objects) => {
                 zones::put_into_graveyard_instruction(self, objects)?

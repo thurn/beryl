@@ -29,6 +29,10 @@ pub enum Malformed {
     /// condition) of a replacement of draws or an event that names a player: no player the
     /// instruction can refer to.
     ThatPlayer,
+    /// [`Players::DefendingPlayer`] outside a triggered ability on its creature's attack
+    /// ("Whenever this creature attacks", "Whenever equipped creature attacks"): the only
+    /// abilities that record which player the creature attacks.
+    DefendingPlayer,
     /// [`Condition::Paid`] of a kind of cost its face has no [`crate::CastingOption`] for:
     /// it could never have been paid.
     Paid,
@@ -155,6 +159,9 @@ impl Malformed {
             }
             Malformed::ThatPlayer => {
                 "`Players::ThatPlayer` names no player here: use it only inside `for_each_player(...)`, in the effect of a replacement of draws or in a cast, discard or combat damage to a player trigger, and otherwise name the player (`you()`, `Players::Target(n)`, `Players::ControllerOf(...)`)"
+            }
+            Malformed::DefendingPlayer => {
+                "`Players::DefendingPlayer` names no player here: use it only in a triggered ability on this creature's or the equipped or enchanted creature's attack (`Trigger::ATTACKS`), which records the player that creature attacks"
             }
             Malformed::Paid => {
                 "`Condition::Paid` asks about a cost the face cannot be cast with: add the matching `CastingOption` to the face's `.casting(...)`, or remove the condition"

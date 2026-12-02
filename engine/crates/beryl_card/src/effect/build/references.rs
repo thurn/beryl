@@ -125,6 +125,12 @@ pub const fn that_player() -> Players {
     Players::ThatPlayer
 }
 
+/// "Defending player" in a triggered ability on a creature's attack:
+/// [`Players::DefendingPlayer`].
+pub const fn defending_player() -> Players {
+    Players::DefendingPlayer
+}
+
 /// The player chosen for the `n`th target, counting from 0.
 pub const fn nth_target_player(n: u8) -> Players {
     Players::Target(SpecIx::new(n))

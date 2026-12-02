@@ -400,9 +400,16 @@ fn fires<L: Layout>(
             } else {
                 this
             };
+            // The player the creature attacks, or the controller of the planeswalker it attacks,
+            // is recorded now for `beryl_card::Players::DefendingPlayer`: see CR 508.5, by which
+            // that player stays "the player that creature was attacking before it was removed
+            // from combat".
             subject
                 .filter(|&slot| attackers.contains(slot))
-                .map(|slot| info(Some(s.object_ref(slot)), you, L::Count::ZERO))
+                .map(|slot| {
+                    let defending = s.defending_player(slot).unwrap_or(you);
+                    info(Some(s.object_ref(slot)), defending, L::Count::ZERO)
+                })
         }
         (TriggerEvent::Blocks, &Event::Block { blocker, .. })
             if subject.matches(blocker, words) =>

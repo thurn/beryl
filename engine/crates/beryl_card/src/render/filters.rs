@@ -358,6 +358,7 @@ impl Ctx {
             | Players::ControllerOf(_)
             | Players::OwnerOf(_)
             | Players::Enchanted
+            | Players::DefendingPlayer
             | Players::ThatPlayer
             | Players::SubgameNonwinners
             | Players::EachOther(_)) => (self.player(other), true),
@@ -525,6 +526,7 @@ impl Ctx {
             | Players::ControllerOf(_)
             | Players::OwnerOf(_)
             | Players::Enchanted
+            | Players::DefendingPlayer
             | Players::ThatPlayer
             | Players::SubgameNonwinners
             | Players::EachOther(_)) => self.possessive(other),

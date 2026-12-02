@@ -18,9 +18,13 @@ pub(super) fn players(player: Players) -> Neighbours<Players> {
             .collect(),
         Players::ControllerOf(o) => vec![("Players::OwnerOf".to_owned(), Players::OwnerOf(o))],
         Players::OwnerOf(o) => vec![("Players::ControllerOf".to_owned(), Players::ControllerOf(o))],
-        Players::Target(_) | Players::ThatPlayer | Players::EachOther(_) | Players::Enchanted => {
-            Vec::new()
-        }
+        // In a two-player game each opponent is the defending player, so that neighbour
+        // would be a mutant no scenario could tell from the card.
+        Players::Target(_)
+        | Players::ThatPlayer
+        | Players::EachOther(_)
+        | Players::Enchanted
+        | Players::DefendingPlayer => Vec::new(),
     }
 }
 

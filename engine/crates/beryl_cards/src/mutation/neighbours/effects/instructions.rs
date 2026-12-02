@@ -15,6 +15,7 @@ mod damage;
 mod faces;
 mod modify;
 mod phases;
+mod sacrifice;
 mod search;
 mod turn;
 
@@ -172,6 +173,7 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                 add(Kind::EffectObjects, name, changed);
             }
         }
+        Effect::SacrificeChosen { .. } => sacrifice::neighbours(*effect, &mut add),
         Effect::ChooseAtRandom(among) => {
             for (name, among) in objects(among) {
                 add(Kind::EffectObjects, name, Effect::ChooseAtRandom(among));

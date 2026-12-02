@@ -94,6 +94,7 @@ impl Effect {
             | Effect::ForEachPlayer { .. }
             | Effect::Choose { .. }
             | Effect::ChooseCards { .. }
+            | Effect::SacrificeChosen { .. }
             | Effect::ChooseValue { .. }
             | Effect::ChooseAtRandom(_)
             | Effect::LookAt { .. }

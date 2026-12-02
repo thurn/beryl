@@ -2,12 +2,14 @@
 //!
 //! Implements: CR 701.21
 
-use beryl_card::Objects;
+use beryl_card::{Amount, Filter, Objects, Players, Prompt, Purpose};
 use beryl_kernel::reference::{Permanent, Permanents};
 
+use crate::bitboard::Bitboard;
+use crate::card::Stop;
 use crate::fixed::Full;
 use crate::game::Game;
-use crate::interpret::{Outcome, Run};
+use crate::interpret::{Outcome, Run, choices};
 use crate::layout::Layout;
 use crate::replacement::event::Reason;
 use crate::state::Zone;
@@ -42,6 +44,62 @@ pub(crate) fn instruction<L: Layout>(
     objects: Objects,
 ) -> Result<Outcome<L>, Full> {
     let permanents = run.permanents(objects);
+    if permanents.is_empty() {
+        return Ok(Outcome::NOTHING);
+    }
+    run.remember(permanents.slots())?;
+    let found = run.with_piles(permanents.slots());
+    sacrifice_all(run.game(), permanents)?;
+    Ok(run.left_the_battlefield(found))
+}
+
+/// [`Effect::SacrificeChosen`](beryl_card::Effect::SacrificeChosen): "[Players] sacrifices
+/// [count] [permanents] of their choice", as annihilator's "defending player sacrifices N
+/// permanents" (see [CR 702.86a](https://yawgatog.com/resources/magic-rules/#R70286a)). Each
+/// player, in turn order, chooses that many permanents they control that the filter accepts, in
+/// one prompt whose count falls with each pick; one who controls no more than that many is not
+/// asked, and sacrifices all of them. A player can sacrifice only a permanent they control
+/// (CR 701.21a): "A player can't sacrifice something that isn't a permanent, or something
+/// that's a permanent they don't control." Then every chosen permanent is sacrificed at once
+/// (see [CR 101.4](https://yawgatog.com/resources/magic-rules/#R1014)): "the active player ...
+/// makes any choices required, then the next player in turn order ... Then the actions happen
+/// simultaneously." The outcome is the permanents that left the battlefield.
+///
+/// Out of line: a game without a card that says this never comes here.
+#[cold]
+#[inline(never)]
+pub(crate) fn chosen_instruction<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    players: Players,
+    filter: Filter,
+    count: Amount,
+) -> Result<Outcome<L>, Stop> {
+    let count = run.scene().count_amount(count)?;
+    if count == 0 {
+        return Ok(Outcome::NOTHING);
+    }
+    let mut chosen = Bitboard::EMPTY;
+    for player in run.in_turn_order(players) {
+        let s = run.state();
+        let theirs = s
+            .in_zone(Zone::Battlefield)
+            .filter(|slot| s.controller(slot) == player);
+        let candidates = run.scene().passing(theirs, filter);
+        if candidates.count() <= count {
+            chosen |= candidates;
+            continue;
+        }
+        let (game, resolution) = run.resolving();
+        let mut theirs = Bitboard::EMPTY;
+        while theirs.count() < count {
+            let left = u16::try_from(count - theirs.count()).unwrap_or(u16::MAX);
+            let prompt = Prompt::new(Purpose::Sacrifice).most(left);
+            let slot = choices::pick(game, resolution, player, candidates & !theirs, prompt)?;
+            theirs.insert(slot);
+        }
+        chosen |= theirs;
+    }
+    let permanents = run.state().permanents_in(chosen);
     if permanents.is_empty() {
         return Ok(Outcome::NOTHING);
     }

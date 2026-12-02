@@ -1,6 +1,6 @@
 //! Keyword abilities that are a fixed ability of their own: cycling, ninjutsu, crew, equip,
-//! offspring, storm, cascade, impending, evoke, dash, warp, escape, miracle, affinity and
-//! cumulative upkeep.
+//! offspring, storm, cascade, impending, evoke, dash, warp, escape, miracle, affinity,
+//! cumulative upkeep and annihilator.
 
 use crate::characteristics::{Keywords, Types};
 use crate::continuous::{Duration, Governed, LayerSpec, Modification, RuleChange, SpellCost};
@@ -47,6 +47,30 @@ pub(crate) static CASCADE: Effect = Effect::Sequence(&[
         position: LibraryPosition::BottomRandom,
     },
 ]);
+
+/// The largest N of [`Ability::annihilator`]: no printed card's is above 6.
+pub const ANNIHILATOR_MOST: u8 = 15;
+
+/// Annihilator's effects, by N (CR 702.86a): "defending player sacrifices N permanents". A
+/// const fn cannot make a static of its argument, so each N has its entry here; the entry at 0
+/// is never used.
+static ANNIHILATOR: [Effect; ANNIHILATOR_MOST as usize + 1] = {
+    let mut effects = [Effect::SacrificeChosen {
+        player: Players::DefendingPlayer,
+        filter: Filter::Any,
+        count: Amount::Fixed(0),
+    }; ANNIHILATOR_MOST as usize + 1];
+    let mut n: u8 = 1;
+    while n <= ANNIHILATOR_MOST {
+        effects[n as usize] = Effect::SacrificeChosen {
+            player: Players::DefendingPlayer,
+            filter: Filter::Any,
+            count: Amount::Fixed(n),
+        };
+        n += 1;
+    }
+    effects
+};
 
 /// Equip's target: "target creature you control" (CR 702.6a).
 const EQUIP_TARGET: [TargetSpec; 1] = [TargetSpec::one(
@@ -469,6 +493,40 @@ impl Ability {
     /// its cost.
     pub const fn is_cumulative_upkeep(&self) -> bool {
         matches!(self.body(), Behavior::Data(Effect::CumulativeUpkeep))
+    }
+
+    /// Annihilator N ([CR 702.86a]): "Annihilator is a triggered ability. “Annihilator N”
+    /// means “Whenever this creature attacks, defending player sacrifices N permanents.”"
+    /// Each instance triggers separately ([CR 702.86b]), which a creature with two gets by
+    /// listing it twice. N runs from 1 to [`ANNIHILATOR_MOST`]; a larger N fails to build.
+    ///
+    /// [CR 702.86a]: https://yawgatog.com/resources/magic-rules/#R70286a
+    /// [CR 702.86b]: https://yawgatog.com/resources/magic-rules/#R70286b
+    pub const fn annihilator(n: u8) -> Ability {
+        assert!(
+            n >= 1 && n <= ANNIHILATOR_MOST,
+            "annihilator runs from 1 to 15"
+        );
+        Ability::triggered(&Trigger::ATTACKS).effect(&ANNIHILATOR[n as usize])
+    }
+
+    /// The N of an annihilator ability ([`Ability::annihilator`]), or `None` for any other.
+    pub const fn annihilator_count(&self) -> Option<u8> {
+        match (self.body(), self.trigger()) {
+            (
+                Behavior::Data(Effect::SacrificeChosen {
+                    player: Players::DefendingPlayer,
+                    filter: Filter::Any,
+                    count: Amount::Fixed(n),
+                }),
+                Some(Trigger {
+                    event: crate::TriggerEvent::Attacks,
+                    subject: crate::Subject::This,
+                    ..
+                }),
+            ) => Some(*n),
+            _ => None,
+        }
     }
 
     /// Evoke's triggered ability
