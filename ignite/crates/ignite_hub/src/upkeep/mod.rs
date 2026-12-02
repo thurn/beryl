@@ -59,6 +59,7 @@ mod clearing_kinds;
 pub(crate) mod culprit_affinity;
 pub mod explore;
 pub mod filing;
+pub mod filing_limit;
 mod flaky;
 pub mod freeze;
 mod invalid_checks;
@@ -295,6 +296,8 @@ impl Upkeep {
                 )))),
             }
         }
+        // After every step that files, so that it counts the tickets filed on this pass.
+        keep(filing_limit::file(conn, now).map(|filed| note(&mut report, filed)));
         // After every step that files, so a ticket filed on this pass opens on the same pass.
         keep(source_release::release(conn, now).map(|_| ()));
         // After every step that files, so a fault seen again on this pass keeps its ticket open.

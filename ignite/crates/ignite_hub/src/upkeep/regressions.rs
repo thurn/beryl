@@ -73,7 +73,8 @@ pub(crate) fn settle_after_change(conn: &mut Connection, now: Timestamp) {
 pub const OUTPUT_LINES: usize = 40;
 
 /// How many regression tickets may be open at once; further failing checks are added to them.
-pub const OPEN_TICKETS: usize = 3;
+/// The store refuses an automatic regression create past this limit, whoever asks for it.
+pub const OPEN_TICKETS: usize = ignite_store::hub::batch::automatic::OPEN_REGRESSION_TICKETS;
 
 /// The ticket metadata key that holds when a check was last added to an open regression
 /// ticket, so that only tips seen after that can clear it (see [`resolution`]).

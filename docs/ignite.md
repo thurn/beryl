@@ -3452,6 +3452,18 @@ output (last 40 lines; whole output on jarvis at ...)
   open (`OPEN_TICKETS` in the hub's `upkeep::regressions`); past that, it joins
   the open ticket for the same operating system, else the one with the fewest
   checks.
+- The store enforces the limit of three for every automatic create, not only for
+  the regression filer (`batch::automatic` in `ignite_store`). A create labeled
+  `regression` is refused while three tickets hold open regressions. On
+  2026-12-02 an upkeep step that built its own creates filed 811 regression
+  tickets in one pass, one per switched-off check.
+- Ignite files at most 20 other root tickets on its own in a rolling hour (IDs
+  starting with `A`). Past that, the store refuses the create and the hub log
+  names the step. Incident and justiciar tickets are exempt, and so are
+  regression tickets, which the limit of three already bounds. While the limit
+  is reached, upkeep files one P0 ticket labeled `incident` and `needs:person`
+  that counts the hour's tickets by who filed them
+  (`upkeep::filing_limit`).
 - A worker who finds that a grouped check belongs to another ticket moves it
   with `ignite ticket regression move <check> <ticket>`
   (`POST /regressions/move`). The target must be open. It gets the `regression`

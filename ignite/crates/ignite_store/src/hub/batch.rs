@@ -32,6 +32,7 @@ use crate::hub::{feed, findings, flaky_triage, fleet, placement_deferrals, relea
 use crate::{Result, StoreError};
 
 mod ancestors;
+pub mod automatic;
 mod epic_dependencies;
 mod fields;
 mod moves;
@@ -516,6 +517,12 @@ impl<'a> Run<'a> {
         }
         if meta && fields.every_hours.flatten().is_none() {
             return rejected("A meta-ticket needs a schedule (every_hours)");
+        }
+        if self.filer == Filer::Ignite {
+            let letter = parent.is_none().then(|| self.filer.letter(fields));
+            if let Some(why) = automatic::refusal(self.conn, fields, letter, self.now)? {
+                return rejected(why);
+            }
         }
         let id = match &parent {
             Some(parent) => self.take_child_id(parent)?,
