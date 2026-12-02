@@ -567,7 +567,7 @@ impl Checks {
         }
         // An `ignite.toml` the tree has but that does not parse leaves the runner's own list,
         // as it leaves the daemon's express commands (see `crate::land::express`).
-        match crate::manifests::machine_table(&path, &settings.hostname) {
+        match crate::manifests::machine_table(&path, &settings.hostname, &settings.manifest) {
             Ok(Some(machine)) => {
                 settings.families = machine.as_ref().and_then(|m| m.families.clone());
                 settings.tip_families = machine.and_then(|m| m.tip_families);

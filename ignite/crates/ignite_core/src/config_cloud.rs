@@ -20,7 +20,9 @@
 //! launcher = "slow"
 //! environment = "env_..."
 //! repository = "https://example.com/repository"
-//! families = ["rust"]
+//! # The families a container cannot run, each with the reason. It runs every other family
+//! # whose platforms include Linux.
+//! skips = { native = "needs a macOS host" }
 //! offers = []
 //! cores = 4
 //! launch_tier = "haiku"
@@ -89,10 +91,11 @@ pub struct CloudPool {
     pub environment: String,
     /// The repository address the sessions clone.
     pub repository: String,
-    /// The check families a container can run. A ticket whose files require another family
-    /// is never offered to the cloud.
+    /// The check families a container cannot run, each with the reason. A container runs
+    /// every other family whose platforms include Linux (see [`CloudPool::families`]), so a
+    /// family added later runs in the cloud unless someone says here why it cannot.
     #[serde(default)]
-    pub families: Vec<String>,
+    pub skips: BTreeMap<String, String>,
     /// The capabilities the cloud offers, exactly; a capability added to `[capabilities]`
     /// later is not offered until it is added here.
     #[serde(default)]
@@ -116,6 +119,23 @@ pub struct CloudPool {
     pub delegates: BTreeMap<String, super::Delegate>,
 }
 
+impl CloudPool {
+    /// The families a container runs, by name, from `declared` (each family's name and
+    /// platforms): those whose platforms include Linux, except the ones `skips` names.
+    pub fn families<'a>(
+        &self,
+        declared: impl IntoIterator<Item = (&'a str, &'a crate::manifest::Platforms)>,
+    ) -> Vec<String> {
+        declared
+            .into_iter()
+            .filter(|(name, platforms)| {
+                platforms.supports(super::Os::Linux) && !self.skips.contains_key(*name)
+            })
+            .map(|(name, _)| name.to_owned())
+            .collect()
+    }
+}
+
 fn default_cloud_cores() -> u32 {
     4
 }
@@ -129,17 +149,51 @@ pub const CLOUD_MACHINE_PREFIX: &str = "cloud-";
 
 impl super::Config {
     /// The machine a cloud session works as when `hostname` is `cloud-<session>`: Linux,
-    /// running only the families of `[pool.cloud]`. `None` for any other name, or with no
-    /// `[pool.cloud]`.
-    pub fn cloud_machine(&self, hostname: &str) -> Option<super::Machine> {
+    /// running the families of `manifest` that [`CloudPool::families`] gives. `None` for any
+    /// other name, or with no `[pool.cloud]`.
+    pub fn cloud_machine(
+        &self,
+        hostname: &str,
+        manifest: &crate::manifest::Manifest,
+    ) -> Option<super::Machine> {
         let cloud = self.pool.cloud.as_ref()?;
+        let declared = manifest
+            .families
+            .iter()
+            .map(|(name, declared)| (name.as_str(), &declared.family.platforms));
         hostname
             .starts_with(CLOUD_MACHINE_PREFIX)
             .then(|| super::Machine {
                 os: Some(super::Os::Linux),
-                families: Some(cloud.families.clone()),
+                families: Some(cloud.families(declared)),
                 ..super::Machine::default()
             })
+    }
+
+    /// Each entry of `[pool.cloud] skips` that is wrong for `manifest`, with what is wrong:
+    /// it names no family, its family does not run on Linux anyway, or its reason is empty.
+    pub fn unjustified_cloud_skips(
+        &self,
+        manifest: &crate::manifest::Manifest,
+    ) -> Vec<(String, &'static str)> {
+        let Some(cloud) = &self.pool.cloud else {
+            return Vec::new();
+        };
+        cloud
+            .skips
+            .iter()
+            .filter_map(|(name, reason)| {
+                let problem = match manifest.families.get(name) {
+                    None => "names no family",
+                    Some(declared) if !declared.family.platforms.supports(super::Os::Linux) => {
+                        "names a family that does not run on Linux anyway"
+                    }
+                    Some(_) if reason.trim().is_empty() => "needs a reason",
+                    Some(_) => return None,
+                };
+                Some((name.clone(), problem))
+            })
+            .collect()
     }
 
     /// The capabilities the fleet machine named `hostname` offers: every declared capability

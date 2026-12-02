@@ -28,11 +28,14 @@ inputs = [
 ]
 
 # Types: one check per project. Windows runs the locked Linux tool through WSL.
-# Not on Linux: it needs a host that Linux cannot provide.
+# Linux runs it natively, and the cloud containers' landing gates run it. `pyre-check`
+# publishes Linux wheels for x86_64 only, which is what WSL and the containers run. Linux is
+# deferred, so tip verification does not wait for a Linux fleet machine before one exists.
 [family.pyre]
 kind = "regression"
 adapter = "jsonl"
-platforms = ["macos", "windows"]
+platforms = ["macos", "windows", "linux"]
+defer_platforms = ["linux"]
 needs = ["python-env"]
 always = true
 # A build check: a failure means the code does not type-check, so `green` does not move.

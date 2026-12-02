@@ -4389,26 +4389,28 @@ inherited from a named ancestor, or a file that matches a path pattern.
 The cloud is a fourth source of workers: Claude Code sessions in Anthropic's
 Linux containers, which dispatch treats as one pseudo-machine named `cloud`.
 `[pool.cloud]` names the fleet machine that launches its sessions, the cloud
-environment and repository, the check families a container runs, the
-capabilities the cloud offers (exactly those listed, none by default) and its
-cores. The fleet's cloud policy, `{enabled, max_sessions}`, says whether
+environment and repository, the check families a container cannot run (`skips`),
+the capabilities the cloud offers (exactly those listed, none by default) and
+its cores. The fleet's cloud policy, `{enabled, max_sessions}`, says whether
 sessions start and how many may be open at once; it is off with a cap of 1 until
 the operator turns it on, and a fleet write that omits it keeps the stored
 policy.
 
 The launcher's daemon asks `POST /next` with `cloud: true` on the cloud's
 behalf, and only the machine `[pool.cloud] launcher` names may. The hub then
-answers as for a Linux machine named `cloud` whose families, capabilities and
-cores come from `[pool.cloud]`, and records the reservation for `cloud`. It
-starts nothing while the cloud is off, while the cap is 0, while the open
-sessions reach the cap, or while `[pool.cloud] listener` (the public address of
-the hub's cloud listener) is unset, and says which. A session is open from its
-reservation until its ticket is no longer in progress on a cloud machine
-(`cloud-<session>`). Each container has its own cores and build, so tickets in
-the cloud do not share cores. The Fleet page's Cloud section shows the policy
-(editable on the private dashboard), the open sessions with their claude.ai
-links, the latest refusal, and the misroute rate: releases from a cloud machine
-that added a `needs:` label, per 100 cloud claims over 7 days.
+answers as for a Linux machine named `cloud` whose capabilities and cores come
+from `[pool.cloud]`, and which runs every regression family whose platforms
+include Linux except those `[pool.cloud] skips` names. It records the
+reservation for `cloud`. It starts nothing while the cloud is off, while the cap
+is 0, while the open sessions reach the cap, or while `[pool.cloud] listener`
+(the public address of the hub's cloud listener) is unset, and says which. A
+session is open from its reservation until its ticket is no longer in progress
+on a cloud machine (`cloud-<session>`). Each container has its own cores and
+build, so tickets in the cloud do not share cores. The Fleet page's Cloud
+section shows the policy (editable on the private dashboard), the open sessions
+with their claude.ai links, the latest refusal, and the misroute rate: releases
+from a cloud machine that added a `needs:` label, per 100 cloud claims over 7
+days.
 
 Cloud sessions talk to the hub only through its third listener,
 `IGNITE_HUB_CLOUD_LISTEN`, which serves the routes in
@@ -4515,8 +4517,24 @@ wakes it when the command ends. It never uses `nohup`, `&` or a sleep loop.
 ticket back with a `needs:` label, so dispatch never offers it to the cloud
 again. A container has no Arena recordings, iOS Simulator, Windows or macOS, and
 no stable timing, so work that needs those (including calibrated frame limits)
-stays on the fleet. Check families a container cannot run are left to tip
-verification on the machines that can, as `defer_platforms` does for Windows.
+stays on the fleet.
+
+**Which families a container runs.** A container runs every check family whose
+`platforms` include Linux, so a family added later is checked in the cloud
+unless something says why it cannot be. A family that cannot run in a container
+leaves Linux out of its `platforms`, as the native app and phone smoke tests,
+the frame families calibrated per GPU and the count gate do. A family that runs
+on Linux but not in a container goes in `[pool.cloud] skips` with the reason,
+and `ignite manifest lint` refuses a skip with no reason, one that names no
+family, and one for a family that does not run on Linux anyway. A family the
+container does not run is left to tip verification after the landing, so a bug
+it would catch reaches `staging` first: that is why the cloud no longer lists
+the families it runs. That list held the families a research spike happened to
+run, and it left out the commit subject, Markdown and generated-file checks, the
+card text check and Pyre, all of which run on Linux.
+`defer_platforms = ["linux"]` on a family does not keep it out of a container's
+landing gate: it only means tip verification does not wait for a Linux fleet
+machine, since none exists.
 
 **Delegated commands.** Some commands only read files that exist on fleet
 machines, such as an index of recordings. `[pool.cloud.delegates.<name>]` lists
@@ -4547,8 +4565,8 @@ once. A machine that offers no delegate's capability starts no loop for them.
 While that file exists, every verb that would go to a daemon goes to one that
 the `ignite` command starts in its own process and stops when the verb ends:
 there is no login service and nothing is registered. That daemon is the machine
-`cloud-<session>`, running Linux and only the families in `[pool.cloud]
-families`. Its one tree is the container's checkout, which is also where a
+`cloud-<session>`, running Linux and every family that runs there except those
+`[pool.cloud] skips` names. Its one tree is the container's checkout, which is also where a
 landing gates, and its hub sends everything to `/cloud/v1/`: it claims, lands
 and releases its own ticket there, and keeps results, records and verdicts to
 itself. A landing names the families the change may affect that the cloud does

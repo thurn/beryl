@@ -1,6 +1,7 @@
 //! The cloud as a dispatch machine: the launcher's daemon asks `POST /next` with `cloud: true`,
-//! and the hub answers as for one Linux pseudo-machine named `cloud` whose check families,
-//! capabilities and cores come from `[pool.cloud]`. Whether it starts anything is the fleet's
+//! and the hub answers as for one Linux pseudo-machine named `cloud` whose capabilities and
+//! cores come from `[pool.cloud]`, and which runs every regression family whose platforms
+//! include Linux except those `[pool.cloud] skips` names. Whether it starts anything is the fleet's
 //! cloud policy ([`ignite_core::fleet::CloudPolicy`]): the cloud must be on, and the sessions
 //! open now must be fewer than its cap.
 //!
@@ -69,6 +70,8 @@ pub(in crate::routes::dispatch) fn ask(
     // cores and its own build: with no `admit_cores` the cores are not shared among the
     // cloud's tickets, and each free session is a free build slot.
     let free_sessions = policy.max_sessions.saturating_sub(open);
+    let platforms = super::super::families::platforms(conn)?;
+    let families = cloud.families(platforms.iter().map(|(name, p)| (name.as_str(), p)));
     let machine = MachineFree {
         machine: MachineId::new(CLOUD_MACHINE).map_err(|e| StoreError::Invalid(e.to_string()))?,
         os: Os::Linux,
@@ -81,7 +84,7 @@ pub(in crate::routes::dispatch) fn ask(
             build_slots_free: free_sessions,
             ..DispatchPressure::default()
         }),
-        families: cloud.families.clone(),
+        families,
         name: Some(CLOUD_MACHINE.to_owned()),
         justiciar_only: false,
         master_only: free.master_only,

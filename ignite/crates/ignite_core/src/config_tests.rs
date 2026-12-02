@@ -369,6 +369,42 @@ fn platform_manifest() -> crate::manifest::Manifest {
 }
 
 #[test]
+fn the_cloud_runs_every_linux_family_but_its_skips_and_each_skip_has_a_reason() {
+    let cloud = |skips: &str| {
+        let text = format!(
+            "{DOCUMENT_EXAMPLES}\n[pool.cloud]\nlauncher = \"jarvis\"\nenvironment = \"env_1\"\n\
+             repository = \"https://example.com/repo\"\nlaunch_tier = \"haiku\"\n\
+             skips = {{ {skips} }}\n"
+        );
+        Config::parse("ignite.toml", &text).unwrap()
+    };
+    let manifest = platform_manifest();
+    // `platform` does not run on Linux, so with no skips a container runs `rust`, and would run
+    // any family added later.
+    let config = cloud("");
+    let families = |config: &Config| config.cloud_machine("cloud-cse_1", &manifest).unwrap();
+    assert_eq!(families(&config).families, Some(vec!["rust".to_owned()]));
+    assert_eq!(families(&config).os, Some(Os::Linux));
+    assert!(config.cloud_machine("jarvis", &manifest).is_none());
+    let config = cloud("rust = \"needs a GPU\"");
+    assert_eq!(families(&config).families, Some(Vec::new()));
+    assert!(config.unjustified_cloud_skips(&manifest).is_empty());
+    // A skip of a family that is gone, of one Linux cannot run anyway, or with no reason.
+    let config = cloud("rust = \" \", platform = \"needs Windows\", gone = \"was removed\"");
+    assert_eq!(
+        config.unjustified_cloud_skips(&manifest),
+        vec![
+            ("gone".to_owned(), "names no family"),
+            (
+                "platform".to_owned(),
+                "names a family that does not run on Linux anyway"
+            ),
+            ("rust".to_owned(), "needs a reason"),
+        ]
+    );
+}
+
+#[test]
 fn a_family_no_machine_of_its_platform_runs_is_unrunnable() {
     // The only Windows machine lists its families and leaves out `platform`, which must pass
     // on Windows, so tip verification would wait for it forever.
@@ -525,7 +561,7 @@ fn capabilities_and_the_cloud_pool_parse_with_their_defaults() {
          launcher = \"jarvis\"\n\
          environment = \"env_1\"\n\
          repository = \"https://example.com/repo\"\n\
-         families = [\"rust\"]\n\
+         skips = {{ native = \"needs a macOS host\" }}\n\
          launch_tier = \"haiku\"\n"
     )
     .replace("os = \"windows\"", "os = \"windows\"\nlacks = [\"gpu\"]");
@@ -538,7 +574,7 @@ fn capabilities_and_the_cloud_pool_parse_with_their_defaults() {
         (cloud.cores, cloud.program.as_str(), cloud.offers.len()),
         (4, "claude", 0)
     );
-    assert_eq!(cloud.families, ["rust"]);
+    assert_eq!(cloud.skips["native"], "needs a macOS host");
     assert_eq!(config.machine("cygnus").unwrap().lacks, ["gpu"]);
     assert_eq!(
         config

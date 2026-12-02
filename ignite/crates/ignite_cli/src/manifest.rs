@@ -50,6 +50,14 @@ fn lint(dir: &Path) -> Result<Reply, String> {
                 None => format!("family {family}: no machine in {CONFIG_FILE} runs it"),
             }),
     );
+    // A cloud skip leaves a family's checks to tip verification after the landing, so each
+    // one must name a family a container could otherwise run, and say why it cannot.
+    lines.extend(
+        config
+            .unjustified_cloud_skips(&manifest)
+            .into_iter()
+            .map(|(family, problem)| format!("[pool.cloud] skips: {family} {problem}")),
+    );
     let json = serde_json::json!({ "findings": lines });
     let (exit, text) = if lines.is_empty() {
         (

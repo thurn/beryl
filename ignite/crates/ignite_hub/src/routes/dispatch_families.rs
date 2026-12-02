@@ -96,6 +96,28 @@ pub fn publish(conn: &Connection, manifest: &Manifest) -> Result<()> {
     Ok(())
 }
 
+/// The platforms of each regression family in the published snapshot, by name.
+pub(super) fn platforms(conn: &Connection) -> Result<BTreeMap<String, Platforms>> {
+    Ok(declarations(conn)?
+        .into_iter()
+        .map(|(name, declared)| (name, declared.platforms))
+        .collect())
+}
+
+fn declarations(conn: &Connection) -> Result<BTreeMap<String, Declaration>> {
+    let raw: Option<String> = conn
+        .query_row("SELECT value FROM meta WHERE key = ?1", [KEY], |row| {
+            row.get(0)
+        })
+        .optional()?;
+    Ok(raw
+        .as_deref()
+        .map(serde_json::from_str)
+        .transpose()
+        .map_err(|error| StoreError::Invalid(error.to_string()))?
+        .unwrap_or_default())
+}
+
 pub(super) struct Requirements {
     declarations: BTreeMap<String, Declaration>,
     regressions: HashMap<String, Vec<CheckName>>,
@@ -105,17 +127,7 @@ pub(super) struct Requirements {
 
 impl Requirements {
     pub(super) fn load(conn: &Connection) -> Result<Self> {
-        let raw: Option<String> = conn
-            .query_row("SELECT value FROM meta WHERE key = ?1", [KEY], |row| {
-                row.get(0)
-            })
-            .optional()?;
-        let declarations = raw
-            .as_deref()
-            .map(serde_json::from_str)
-            .transpose()
-            .map_err(|error| StoreError::Invalid(error.to_string()))?
-            .unwrap_or_default();
+        let declarations = declarations(conn)?;
         let mut statement =
             conn.prepare("SELECT ticket, check_name FROM regressions WHERE state IN (?1, ?2)")?;
         let rows = statement.query_map(held::FAILING, |row| {

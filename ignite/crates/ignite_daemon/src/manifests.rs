@@ -136,14 +136,30 @@ pub fn machine_families(
     root: &Path,
     hostname: &str,
 ) -> Result<Option<Option<Vec<String>>>, String> {
-    Ok(machine_table(root, hostname)?.map(|machine| machine.and_then(|m| m.families)))
+    // A cloud session's machine sends no heartbeat, so only `[machine.<hostname>]` matters.
+    Ok(read_config(root)?.map(|config| config.machine(hostname).and_then(|m| m.families.clone())))
 }
 
 /// The `[machine.<hostname>]` table of the `ignite.toml` at `root`: `None` when there is no
 /// such file, and `Some(None)` when the file does not declare this machine. A cloud session's
-/// machine is the one `[pool.cloud]` declares ([`Config::cloud_machine`]). A file that cannot
-/// be read or parsed is an error.
-pub fn machine_table(root: &Path, hostname: &str) -> Result<Option<Option<Machine>>, String> {
+/// machine is the one `[pool.cloud]` declares ([`Config::cloud_machine`]), running the
+/// families of `manifest` that a container runs. A file that cannot be read or parsed is an
+/// error.
+pub fn machine_table(
+    root: &Path,
+    hostname: &str,
+    manifest: &Manifest,
+) -> Result<Option<Option<Machine>>, String> {
+    Ok(read_config(root)?.map(|config| {
+        config
+            .machine(hostname)
+            .cloned()
+            .or_else(|| config.cloud_machine(hostname, manifest))
+    }))
+}
+
+/// The `ignite.toml` at `root`, or `None` when there is no such file.
+fn read_config(root: &Path) -> Result<Option<Config>, String> {
     let path = root.join("ignite.toml");
     let text = match std::fs::read_to_string(&path) {
         Ok(text) => text,
@@ -152,12 +168,7 @@ pub fn machine_table(root: &Path, hostname: &str) -> Result<Option<Option<Machin
     };
     let (config, _unknown) =
         Config::parse_with_unknown(&path.to_string_lossy(), &text).map_err(|e| e.to_string())?;
-    Ok(Some(
-        config
-            .machine(hostname)
-            .cloned()
-            .or_else(|| config.cloud_machine(hostname)),
-    ))
+    Ok(Some(config))
 }
 
 /// Reads the main checkout's manifests again and hands any change to the daemon's components.

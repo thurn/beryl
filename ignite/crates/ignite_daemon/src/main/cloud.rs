@@ -3,9 +3,9 @@
 //!
 //! A container has no login service and keeps nothing between sessions, so this daemon
 //! registers no machine and starts no background loop. It is the ephemeral machine
-//! `cloud-<session>`, running Linux and only the families in `[pool.cloud] families`, whose hub
-//! is the session's [`CloudHub`] and whose one tree is the container's checkout (see
-//! `crate::trees::checkout_only`). It serves the verbs a session needs: `start`, `brief`,
+//! `cloud-<session>`, running Linux and every family that runs there except those
+//! `[pool.cloud] skips` names. Its hub is the session's [`CloudHub`] and its one tree is the
+//! container's checkout (see `crate::trees::checkout_only`). It serves the verbs a session needs: `start`, `brief`,
 //! `release`, the long verbs (`test`, `check`, `land`, `run` and the rest) and `why` and `sync`.
 //! The long verbs run inside the daemon rather than in verb processes, since the daemon lasts
 //! only as long as the command that started it.
@@ -170,18 +170,22 @@ fn machinery(base: &Base) -> Result<Machinery> {
     Ok((scheduler, launcher, builds, trees))
 }
 
-/// What the cloud session's daemon is: the configuration, the session's machine, Linux with the
-/// families of `[pool.cloud]`, and the session's hub, which is returned beside it too. Nothing
-/// is registered with the hub.
+/// What the cloud session's daemon is: the configuration, the session's machine (Linux, with
+/// every Linux family that `[pool.cloud] skips` leaves in), and the session's hub, which is
+/// returned beside it too. Nothing is registered with the hub.
 fn read(mut options: DaemonOptions, session: &CloudSessionFile) -> Result<(Base, Arc<CloudHub>)> {
     let repo = options.repo.clone();
     let config = super::read_config(&repo)?;
     let manifest = super::read_manifest(&repo, &config).map_err(Error::Invalid)?;
     let machine = MachineId::new(session.tokens.machine.as_str())
         .map_err(|error| Error::Invalid(error.to_string()))?;
-    let declared = config.cloud_machine(machine.as_str()).ok_or_else(|| {
-        Error::Invalid("ignite.toml has no [pool.cloud], so no cloud session can run".to_owned())
-    })?;
+    let declared = config
+        .cloud_machine(machine.as_str(), &manifest)
+        .ok_or_else(|| {
+            Error::Invalid(
+                "ignite.toml has no [pool.cloud], so no cloud session can run".to_owned(),
+            )
+        })?;
     // Measured as the host it runs on, which is Linux in a container and the developer's own
     // system in a test.
     let facts = doctor::machine_facts(&NativeHost, Os::current().unwrap_or(Os::Linux));

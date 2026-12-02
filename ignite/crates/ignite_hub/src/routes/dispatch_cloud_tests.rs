@@ -18,9 +18,10 @@ use super::families::routing::Routing;
 use super::tests::{Parent, at, file, file_under, free, open, post, register, start};
 
 /// Two macOS machines, `jarvis` (`m-1`, the cloud's launcher) and `multivac` (`m-2`, which
-/// lacks `gpu`); a Linux-capable `rust` family for `engine/**` and a macOS-only `mac` family
-/// for `client/**`; `ignite/**` needing `fleet`; and a cloud that runs only `rust` and offers no
-/// capability. No machine offers `person`.
+/// lacks `gpu`); a Linux-capable `rust` family for `engine/**`, a macOS-only `mac` family for
+/// `client/**` and a Linux-capable `bench` family for `bench/**` that the cloud skips;
+/// `ignite/**` needing `fleet`; and a cloud that offers no capability. No machine offers
+/// `person`.
 fn hub_with_cloud() -> Connection {
     let mut conn = open();
     register(&mut conn);
@@ -46,6 +47,14 @@ platforms = ["macos"]
 list = "list"
 run = "run"
 inputs = ["client/**"]
+
+[family.bench]
+kind = "regression"
+adapter = "jsonl"
+platforms = "any"
+list = "list"
+run = "run"
+inputs = ["bench/**"]
 "#;
     let manifest =
         Manifest::from_files(&[(PathBuf::from("checks.toml"), manifest.to_owned())]).unwrap();
@@ -68,7 +77,7 @@ inputs = ["client/**"]
             launcher: "jarvis".to_owned(),
             environment: "env_test".to_owned(),
             repository: "https://example.com/repository".to_owned(),
-            families: vec!["rust".to_owned()],
+            skips: BTreeMap::from([("bench".to_owned(), "needs stable timing".to_owned())]),
             offers: Vec::new(),
             cores: 4,
             launch_tier: "haiku".to_owned(),
@@ -160,13 +169,24 @@ fn a_cloud_ask_is_refused_when_off_at_the_cap_and_for_families_it_cannot_run() {
         Some("the cloud is at its cap: 1 of 1 sessions open")
     );
 
-    // Under a higher cap, the macOS-only ticket is still refused for its family.
+    // Under a higher cap, the macOS-only ticket and the one whose family the cloud skips are
+    // still refused for their families.
+    let bench = ticket(&mut conn, "bench work", &[], "bench/rollouts.rs");
     set_cloud(&mut conn, true, 2);
     let reply = ask(&mut conn, "m-1", true, at(4.0));
     assert!(refusal(&reply).contains("check families"), "{reply}");
-    // A machine that runs it takes it.
-    let reply = ask(&mut conn, "m-1", false, at(5.0));
-    assert_eq!(reply["ticket"], mac.as_str(), "{reply}");
+    // The fleet machines, which run both families, take them, in either order.
+    let mut taken: Vec<String> = [("m-1", 5.0), ("m-2", 5.5)]
+        .into_iter()
+        .map(|(machine, seconds)| {
+            let reply = ask(&mut conn, machine, false, at(seconds));
+            reply["ticket"].as_str().unwrap_or_default().to_owned()
+        })
+        .collect();
+    taken.sort();
+    let mut expected = vec![mac.to_string(), bench.to_string()];
+    expected.sort();
+    assert_eq!(taken, expected);
 
     // A machine other than the launcher may not ask on the cloud's behalf.
     let mut body = free("m-2", &["local_b"]);

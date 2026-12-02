@@ -1,8 +1,8 @@
 //! Families a machine leaves to tip verification because its `families` list leaves them out,
-//! as a cloud session's container runs only `[pool.cloud] families`. The gate never lists or
-//! builds such a family, so the landing would otherwise say nothing of it: it names each one
-//! whose declared inputs the change touches as deferred to tip verification, which the machines
-//! that run it do after the landing.
+//! as a cloud session's container leaves out the families `[pool.cloud] skips` names. The gate
+//! never lists or builds such a family, so the landing would otherwise say nothing of it: it
+//! names each one whose declared inputs the change touches as deferred to tip verification,
+//! which the machines that run it do after the landing.
 
 use ignite_core::inputs;
 use ignite_core::manifest::Kind;

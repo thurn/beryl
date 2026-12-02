@@ -325,11 +325,23 @@ dialect = "agy"
 args = ["--dangerously-skip-permissions"]
 
 # Workers in Claude Code cloud sessions, which dispatch treats as one Linux pseudo-machine named
-# `cloud` (see "Capabilities and cloud workers" in docs/ignite.md). The daemon on `launcher` starts each session
-# with a short `launch_tier` turn, in the cloud environment `environment`, which clones
-# `repository`. The cloud is offered a ticket only when every check family its files require is
-# in `families` (the Linux families a research spike on 2026-12-01 saw pass in a container) and
-# it offers every capability the ticket needs: exactly `offers`, so a capability added to
+# `cloud` (see "Capabilities and cloud workers" in docs/ignite.md). The daemon on `launcher`
+# starts each session with a short `launch_tier` turn, in the cloud environment `environment`,
+# which clones `repository`.
+#
+# A container runs every check family whose `platforms` include Linux, except those `skips`
+# names, each with the reason it cannot run there. A family the container does not run is left
+# to tip verification after the landing, so bugs it would catch reach `staging`: a skip needs a
+# reason that is about the container, and `ignite manifest lint` refuses one without a reason,
+# one that names no family, and one for a family that does not run on Linux anyway. None is
+# needed today. The families that cannot run in a container (the native app, iOS and Android
+# smoke tests, the frame families whose limits are calibrated per GPU, and the count gate,
+# calibrated per verifier) leave Linux out of their `platforms`. Ignite's own families need no
+# skip, because a change to Ignite needs `fleet`, which the cloud does not offer. An exploration
+# family, such as `fuzz`, never gates a landing.
+#
+# The cloud is offered a ticket only when it runs every check family the ticket's files require
+# and it offers every capability the ticket needs: exactly `offers`, so a capability added to
 # `[capabilities]` later stays off the cloud until it is added here. A container has `cores`
 # cores, which keeps tickets that ask for more off it. Whether sessions start at all, and how
 # many at once, is the fleet's cloud policy (`ignite fleet cloud`), off until the operator turns
@@ -338,26 +350,7 @@ args = ["--dangerously-skip-permissions"]
 launcher = "jarvis"
 environment = "env_01BNDA6KVSYScBMMp3PUB5rn"
 repository = "https://github.com/thurn/beryl"
-families = [
-  "rust",
-  "doctests",
-  "clippy",
-  "rust-format",
-  "script",
-  "black",
-  "pytest",
-  "source",
-  "client-format",
-  "client-source",
-  "client-test",
-  "client-interface",
-  "client-validation",
-  "client-corpus",
-  "client-gate",
-  "client-clippy",
-  "oracle",
-  "oracle-generated",
-]
+skips = {}
 offers = []
 cores = 4
 launch_tier = "haiku"

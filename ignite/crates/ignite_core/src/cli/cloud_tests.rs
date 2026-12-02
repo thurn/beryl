@@ -91,7 +91,7 @@ fn a_routine_starts_sessions_on_its_tiers_model_without_the_extra_tools() {
         launcher: "m".to_owned(),
         environment: "env_1".to_owned(),
         repository: "https://example.com/repository".to_owned(),
-        families: Vec::new(),
+        skips: std::collections::BTreeMap::new(),
         offers: Vec::new(),
         cores: 4,
         launch_tier: "haiku".to_owned(),

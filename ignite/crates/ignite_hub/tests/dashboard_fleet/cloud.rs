@@ -8,7 +8,6 @@ const CLOUD_CONFIG: &str = r#"
 launcher = "fixture"
 environment = "env_test"
 repository = "https://example.com/repository"
-families = ["rust"]
 offers = []
 launch_tier = "haiku"
 

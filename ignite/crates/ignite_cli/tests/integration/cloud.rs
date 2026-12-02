@@ -66,7 +66,7 @@ cap = 400
 launcher = "alpha"
 environment = "env_test"
 repository = "https://example.invalid/repo"
-families = ["core"]
+skips = {{ native = "runs only on the fleet" }}
 launch_tier = "light"
 "#
     )
