@@ -38,7 +38,7 @@ pub(crate) fn decision<L: Layout>(
 ) -> Result<Decision<L>, Full> {
     // Each arm returns its result as it is, so a decision is built once, in place.
     match *s.pending() {
-        Pending::None => match trigger::next_to_stack(s) {
+        Pending::None => match trigger::next_to_stack(s, t) {
             Some((player, triggers)) => {
                 let mut list: L::Queue<Opt<L>, OPTIONS> = Default::default();
                 for &i in triggers.iter() {

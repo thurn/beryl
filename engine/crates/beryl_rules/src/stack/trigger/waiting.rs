@@ -7,7 +7,7 @@ use std::cell::OnceCell;
 
 use super::ability;
 use crate::bitboard::Bitboard;
-use crate::card::TriggerEvent;
+use crate::card::{FaceAbility, TriggerEvent};
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue, index};
@@ -16,7 +16,7 @@ use crate::state::{
     AbilityRef, ObjectRef, PendingTrigger, StackEntry, StackItem, State, TriggerInfo,
     TriggeredAbility,
 };
-use crate::table::GameTable;
+use crate::table::{Capability, GameTable};
 
 /// Whether a triggered ability that `is` accepts is waiting to be put on the stack or is on it.
 pub(crate) fn waiting_or_on_stack<L: Layout>(
@@ -31,9 +31,20 @@ pub(crate) fn waiting_or_on_stack<L: Layout>(
 /// The player who puts the next waiting trigger on the stack, and the triggers they choose
 /// from: one of each set of equivalent ones (§7.2), as indices into the waiting triggers.
 ///
+/// A player whose profile passes on identical triggers (`Profile::passes_identical_triggers`)
+/// is also offered only the first of the triggers of one granted ability with no targets
+/// ([`same_grant`]), so they put those on the stack in the order they triggered, which is the
+/// order of the battlefield, without being asked. The Tabernacle at Pendrell Vale gives each of
+/// six creatures an upkeep trigger, which would otherwise be 720 orders for a search to tell
+/// apart. Any order is one the player could choose, so every line this allows is legal; a
+/// human is always asked.
+///
 /// [CR 603.3b](https://yawgatog.com/resources/magic-rules/#R6033b): "each player, in APNAP order,
 /// puts each triggered ability they control ... on the stack in any order they choose."
-pub(crate) fn next_to_stack<L: Layout>(s: &State<L>) -> Option<(Seat, L::Queue<L::Index, 64>)> {
+pub(crate) fn next_to_stack<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+) -> Option<(Seat, L::Queue<L::Index, 64>)> {
     let player = s
         .players_in_turn_order(s.players())
         .find(|&p| s.triggers().iter().any(|tr| tr.of.controller.seat() == p))?;
@@ -41,8 +52,13 @@ pub(crate) fn next_to_stack<L: Layout>(s: &State<L>) -> Option<(Seat, L::Queue<L
     let mut firsts: L::Queue<PendingTrigger<L>, 64> = Default::default();
     // Found only once two triggers of one ability have different sources or objects.
     let named = OnceCell::new();
+    let batches =
+        t.can(Capability::GrantsTriggers) && s.profile().passes_identical_triggers[player.index()];
     for (i, tr) in s.triggers().iter().enumerate() {
-        if tr.of.controller.seat() != player || firsts.iter().any(|k| equivalent(s, &named, k, tr))
+        if tr.of.controller.seat() != player
+            || firsts
+                .iter()
+                .any(|k| equivalent(s, &named, k, tr) || (batches && same_grant(t, k, tr)))
         {
             continue;
         }
@@ -52,6 +68,18 @@ pub(crate) fn next_to_stack<L: Layout>(s: &State<L>) -> Option<(Seat, L::Queue<L
         kept.push_bounded(index::<L>(i));
     }
     Some((player, kept))
+}
+
+/// Whether `a` and `b` are triggers of the same ability that continuous effects grant
+/// permanents ([`super::other_zones::match_granted`]), with the same controller and wording,
+/// and the ability has no targets, whatever their sources.
+#[cold]
+#[inline(never)]
+fn same_grant<L: Layout>(t: &GameTable, a: &PendingTrigger<L>, b: &PendingTrigger<L>) -> bool {
+    matches!(a.of.ability.face_ability(), Some(FaceAbility::Grant(_)))
+        && (a.of.card, a.of.face, a.of.ability, a.of.controller, a.words)
+            == (b.of.card, b.of.face, b.of.ability, b.of.controller, b.words)
+        && ability(t, &a.of).targets().is_empty()
 }
 
 /// Triggers of the same ability from interchangeable sources, on the same event with
@@ -129,7 +157,9 @@ fn equivalent<L: Layout>(
 /// Whether `beneath`, the entry under the top of the stack, is the same trigger again as `top`:
 /// both triggered abilities of the same card, face and ability with the same controller, the
 /// same X and the same targets, from the same source or from two sources alike in themselves
-/// ([`State::signature`]). It decides only whether a player who passed on `top` is asked
+/// ([`State::signature`]). Two triggers of one ability that continuous effects grant
+/// permanents, with no targets, are the same trigger again whatever their sources, as
+/// [`next_to_stack`] puts them on the stack unasked. It decides only whether a player who passed on `top` is asked
 /// again before `beneath` resolves (`Profile::passes_identical_triggers`), and a pass is always
 /// legal, so it need not be the exact equivalence of waiting triggers ([`next_to_stack`]).
 ///
@@ -157,10 +187,12 @@ pub(crate) fn same_trigger_again<L: Layout>(
         && (!t.can(crate::table::Capability::DividesDamage)
             || s.stack_damage_shares(s.stack().len() - 1)
                 == s.stack_damage_shares(s.stack().len() - 2))
-        && match (a.source, b.source) {
+        && (match (a.source, b.source) {
             (Some(x), Some(y)) => alike(x, y),
             (x, y) => x == y,
-        }
+        } || (t.can(Capability::GrantsTriggers)
+            && matches!(a.ability.face_ability(), Some(FaceAbility::Grant(_)))
+            && top.targets.is_empty()))
 }
 
 /// Whether two objects that triggers name were alike as they last existed on the

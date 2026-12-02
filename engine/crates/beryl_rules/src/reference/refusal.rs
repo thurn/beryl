@@ -28,7 +28,7 @@ use super::check;
 /// reported as refused.
 pub(super) fn check_refusals<L: Layout>(s: &State<L>, t: &GameTable) -> Result<(), Violation> {
     if let Pending::None = *s.pending() {
-        if trigger::next_to_stack(s).is_none() {
+        if trigger::next_to_stack(s, t).is_none() {
             return check_priority_refusals(s, t);
         }
     } else if let Pending::DeclareAttackers { attacker: None } = *s.pending() {

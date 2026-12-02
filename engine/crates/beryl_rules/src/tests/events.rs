@@ -1143,8 +1143,8 @@ fn a_player_orders_their_own_triggers_only_when_they_differ() {
 }
 
 /// The triggers a player chooses the next from, of those waiting.
-fn firsts(s: &State) -> usize {
-    crate::stack::trigger::next_to_stack(s)
+fn firsts(s: &State, t: &GameTable) -> usize {
+    crate::stack::trigger::next_to_stack(s, t)
         .expect("a trigger")
         .1
         .len()
@@ -1175,19 +1175,19 @@ fn triggers_of_twins_are_equivalent_while_the_waiting_triggers_name_both_alike()
     for twin in [first, second] {
         s.queue_trigger(trigger(&s, twin, twin)).unwrap();
     }
-    assert_eq!(firsts(&s), 1);
+    assert_eq!(firsts(&s, &t), 1);
 
     // A third permanent's ability for each of them: one of each kind to choose from.
     let mut both = s;
     for twin in [first, second] {
         both.queue_trigger(trigger(&both, watcher, twin)).unwrap();
     }
-    assert_eq!(firsts(&both), 2);
+    assert_eq!(firsts(&both, &t), 2);
 
     // For one of them alone: the twins' abilities are told apart.
     let mut one = s;
     one.queue_trigger(trigger(&one, watcher, first)).unwrap();
-    assert_eq!(firsts(&one), 3);
+    assert_eq!(firsts(&one, &t), 3);
 
     // A creature that saw itself enter is no twin of one that saw the other.
     let mut crossed = s;
@@ -1195,7 +1195,7 @@ fn triggers_of_twins_are_equivalent_while_the_waiting_triggers_name_both_alike()
     crossed
         .queue_trigger(trigger(&crossed, second, first))
         .unwrap();
-    assert_eq!(firsts(&crossed), 2);
+    assert_eq!(firsts(&crossed, &t), 2);
 
     // One of them named off the stack's waiting list: by an ability on the stack.
     let mut stacked = s;
@@ -1212,7 +1212,7 @@ fn triggers_of_twins_are_equivalent_while_the_waiting_triggers_name_both_alike()
             }),
         )
         .unwrap();
-    assert_eq!(firsts(&stacked), 2);
+    assert_eq!(firsts(&stacked, &t), 2);
 }
 
 #[test]

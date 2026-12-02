@@ -53,6 +53,7 @@ mod flashback;
 mod floating_triggers;
 mod free_play;
 mod game;
+mod granted_upkeep;
 mod grants;
 mod graveyard_costs;
 mod graveyard_return;

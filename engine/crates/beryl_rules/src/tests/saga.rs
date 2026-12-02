@@ -90,7 +90,7 @@ fn a_final_chapter_waiting_for_targets_prevents_sacrifice() {
     crate::zones::counters::add(&mut game, object, CounterKind::Lore, 2, true).unwrap();
     assert_eq!(state.triggers().len(), 2);
     assert_eq!(
-        crate::stack::trigger::next_to_stack(&state)
+        crate::stack::trigger::next_to_stack(&state, &table)
             .unwrap()
             .1
             .as_slice()
