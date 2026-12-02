@@ -14,6 +14,7 @@ mod library;
 mod life;
 mod mana;
 mod opening;
+mod protection;
 mod upkeep;
 mod xvalues;
 

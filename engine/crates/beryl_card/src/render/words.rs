@@ -2,7 +2,7 @@
 //! characteristics.
 
 use crate::characteristics::{Colors, Keywords, Supertypes, Types};
-use crate::continuous::Protection;
+use crate::continuous::{Protection, SourceClass};
 use crate::ids::TurnStep;
 use crate::mana::{ManaColor, ManaCost, ManaSet};
 use crate::words::Words;
@@ -277,6 +277,15 @@ pub(super) fn protection(protection: Protection, words: &Words) -> String {
             format!("protection {}", list(&from, "and"))
         }
         Protection::ChosenColor => "protection from the color of your choice".to_owned(),
+        Protection::From(class) => format!(
+            "protection from {}",
+            match class {
+                SourceClass::ColoredSpells => "spells that are one or more colors",
+                SourceClass::Creatures => "creatures",
+                SourceClass::Instants => "instants",
+                SourceClass::Artifacts => "artifacts",
+            }
+        ),
     }
 }
 

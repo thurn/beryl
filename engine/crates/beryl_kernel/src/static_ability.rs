@@ -20,8 +20,8 @@
 //! Implements: none. Checks static ability definitions and reads their conditions.
 
 use beryl_card::{
-    Amount, Behavior, CardDef, Comparison, Condition, CounterKind, Effect, Filter, LayerSpec,
-    Modification, Objects, Players, TriggerEvent, Zone,
+    Amount, Behavior, CardDef, Comparison, Condition, CounterKind, Filter, LayerSpec, Modification,
+    Objects, Players, TriggerEvent, Zone,
 };
 
 use crate::player_set::PlayerSet;
@@ -29,6 +29,7 @@ use crate::player_set::PlayerSet;
 mod emblems;
 mod graveyards;
 mod inputs;
+mod refusals;
 pub(crate) use emblems::{check_emblem, has_static as emblem_has_static};
 pub use graveyards::GraveyardScope;
 pub use inputs::Inputs;
@@ -261,6 +262,9 @@ pub enum Unapplied {
     /// An emblem's static ability has parts in several layers, which would have to carry
     /// the set they began on from one to the next ([`check_emblem`]).
     EmblemParts,
+    /// Protection from a class of source, such as from creatures, given by anything but a
+    /// static ability of the face of the permanent it protects ([`refusals::class_protection`]).
+    ClassProtection,
 }
 
 /// Whether the layers apply a static ability's continuous effect, or why they cannot.
@@ -471,27 +475,18 @@ pub fn read_by_the_layers(filter: Filter) -> bool {
     }
 }
 
-/// Whether an instruction, or one inside it, sets a power to an amount.
-fn sets_power(effect: &Effect) -> bool {
-    effect.any(&|effect| {
-        effect
-            .modifications()
-            .iter()
-            .any(|m| matches!(m, Modification::SetPower(_) | Modification::SetPt(..)))
-    })
-}
-
 /// The first static ability of a card's faces, or of the abilities they grant, that the
 /// layers cannot apply.
 pub(crate) fn check(def: &CardDef) -> Result<(), Unapplied> {
     let abilities = || (def.faces.iter()).flat_map(|face| face.abilities.iter().chain(face.grants));
     // A resolving ability's effect cannot set a power to an amount either: it would lock
     // the number in as it begins, in a layer the engine does not have.
-    if abilities()
-        .any(|ability| matches!(ability.body(), Behavior::Data(effect) if sets_power(effect)))
-    {
+    if abilities().any(
+        |ability| matches!(ability.body(), Behavior::Data(effect) if refusals::sets_power(effect)),
+    ) {
         return Err(Unapplied::SetPower);
     }
+    refusals::class_protection(def)?;
     abilities()
         .filter_map(beryl_card::Ability::layer)
         .try_for_each(applied)?;

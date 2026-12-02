@@ -1,8 +1,8 @@
 //! Protection (see [CR 702.16]): what a permanent with protection from a quality is safe from.
 //!
 //! A permanent's protection is part of its layer results (`Derived::protection`), given in
-//! layer 6 by the effects that grant it. Colors are the only quality the engine has yet
-//! ([`beryl_card::Protection`]). Each of the four parts of the ability is read where the rule
+//! layer 6 by the effects that grant it. A class of source, such as creatures, is read from
+//! the permanent's own face instead ([`beryl_card::Protection`]). Each of the four parts of the ability is read where the rule
 //! it changes is:
 //!
 //! - damage (see [CR 702.16e]), a prevention effect applied to the damage proposal
@@ -26,12 +26,12 @@
 //! [CR 702.16f]: https://yawgatog.com/resources/magic-rules/#R70216f
 //! [`Replaces::PROTECTION`]: crate::replacement::event::Replaces::PROTECTION
 
-use beryl_card::Colors;
+use beryl_card::{AbilityIx, Colors, Modification, Protection, SourceClass, Types, Zone};
 
 use crate::bitboard::Bitboard;
 use crate::layout::Layout;
 use crate::state::State;
-use crate::table::GameTable;
+use crate::table::{Capability, GameTable};
 use beryl_kernel::reference::Permanent;
 
 /// Whether the object in `slot` is a permanent with protection from `source`
@@ -49,21 +49,29 @@ pub(crate) fn protected<L: Layout>(
     slot: L::Slot,
     source: L::Slot,
 ) -> bool {
-    s.may_protect() && protected_cold(s, t, slot, source)
+    s.may_protect() && protected_cold(s, t, slot, source, false)
 }
 
-/// [`protected`] once an effect gives protection, out of line.
+/// [`protected`] once an effect gives protection, out of line. `casting` says that `source` is
+/// a spell whose targets are being chosen, which may not be on the stack yet.
 #[cold]
 #[inline(never)]
-fn protected_cold<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot, source: L::Slot) -> bool {
+fn protected_cold<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    source: L::Slot,
+    casting: bool,
+) -> bool {
     s.permanent_at(slot)
-        .is_some_and(|permanent| protected_from(s, t, permanent, source))
+        .is_some_and(|permanent| protected_from(s, t, permanent, source, casting))
 }
 
-/// Whether `permanent` has protection from `source`: from one of the colors `source` has
-/// ([CR 702.16a]): "This quality is usually a color (as in “protection from black”) but can be
-/// any characteristic value or information." A source on the battlefield has the colors of its
-/// layer results, and a spell or a card elsewhere those of its face ([`State::colors`]).
+/// Whether `permanent` has protection from `source`: from one of the colors `source` has, or
+/// from a class of source `source` is in ([CR 702.16a]): "This quality is usually a color (as
+/// in “protection from black”) but can be any characteristic value or information." A source
+/// on the battlefield has the colors of its layer results, and a spell or a card elsewhere
+/// those of its face ([`State::colors`]). `casting` is as for [`protected_cold`].
 ///
 /// [CR 702.16a]: https://yawgatog.com/resources/magic-rules/#R70216a
 #[inline]
@@ -72,15 +80,85 @@ fn protected_from<L: Layout>(
     t: &GameTable,
     permanent: Permanent<L>,
     source: L::Slot,
+    casting: bool,
 ) -> bool {
     let protection = s.protection(permanent);
-    protection != Colors::NONE && protection.intersects(s.colors(t, source))
+    (protection != Colors::NONE && protection.intersects(s.colors(t, source)))
+        || (t.can(Capability::ClassProtection)
+            && protected_by_class(s, t, permanent, source, casting))
 }
 
-/// `objects` without the permanents that have protection from `source`, the spell or the
-/// source of the ability choosing targets ([CR 702.16b]): "A permanent or player with
-/// protection can’t be targeted by spells with the stated quality and can’t be targeted by
-/// abilities from a source with the stated quality."
+/// Whether `permanent` has protection from a class of source ([`Protection::From`]) that
+/// `source` is in. The layer results have no room for a class, so it is read from the static
+/// abilities of the permanent's face that give the permanent protection and that it has not
+/// lost ([`State::has_ability`]); the card table refuses a class of protection said anywhere
+/// else.
+#[cold]
+#[inline(never)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the class of a protection is read from the face whose ability gives it"
+)]
+fn protected_by_class<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    permanent: Permanent<L>,
+    source: L::Slot,
+    casting: bool,
+) -> bool {
+    let slot = permanent.slot();
+    let face = s.copiable(slot).face(t);
+    (face.abilities.iter().enumerate()).any(|(i, ability)| {
+        let Some(spec) = ability.layer() else {
+            return false;
+        };
+        let mut classes = spec.modifications.iter().filter_map(|m| {
+            if let Modification::AddProtection(Protection::From(class)) = m {
+                Some(*class)
+            } else {
+                None
+            }
+        });
+        let own = u8::try_from(i).is_ok_and(|i| s.has_ability(slot, AbilityIx::new(i)));
+        own && classes.any(|class| in_class(s, t, source, casting, class))
+    })
+}
+
+/// Whether `source` is in `class`. A card type is read in any zone ([CR 702.16a]): "If the
+/// quality is a card type, subtype, or supertype, the ability applies to sources that are
+/// permanents with that card type, subtype, or supertype and to any sources not on the
+/// battlefield that are of that card type, subtype, or supertype." A spell is an object on
+/// the stack (see [CR 112.1]): "A spell is a card on the stack."; an ability on the stack has
+/// no slot of its own, and its source is its permanent or card. A spell whose targets are
+/// being chosen (`casting`) is one too, though the engine asks whether it could choose them
+/// before it moves the card to the stack.
+///
+/// [CR 702.16a]: https://yawgatog.com/resources/magic-rules/#R70216a
+/// [CR 112.1]: https://yawgatog.com/resources/magic-rules/#R1121
+fn in_class<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    source: L::Slot,
+    casting: bool,
+    class: SourceClass,
+) -> bool {
+    let types = || s.types(t, source);
+    match class {
+        SourceClass::ColoredSpells => {
+            (casting || s.object(source).zone() == Zone::Stack)
+                && s.colors(t, source) != Colors::NONE
+        }
+        SourceClass::Creatures => types().contains(Types::CREATURE),
+        SourceClass::Instants => types().contains(Types::INSTANT),
+        SourceClass::Artifacts => types().contains(Types::ARTIFACT),
+    }
+}
+
+/// `objects` without the permanents that have protection from what is choosing targets
+/// ([CR 702.16b]): "A permanent or player with protection can’t be targeted by spells with the
+/// stated quality and can’t be targeted by abilities from a source with the stated quality."
+/// `source` is the source of the ability choosing, and `spell` the spell choosing, which an
+/// ability has none of.
 ///
 /// [CR 702.16b]: https://yawgatog.com/resources/magic-rules/#R70216b
 #[inline]
@@ -89,9 +167,10 @@ pub(crate) fn targetable_by<L: Layout>(
     t: &GameTable,
     objects: Bitboard<L::Slot>,
     source: Option<L::Slot>,
+    spell: Option<L::Slot>,
 ) -> Bitboard<L::Slot> {
-    match source {
-        Some(source) if s.may_protect() => unprotected(s, t, objects, source),
+    match source.or(spell) {
+        Some(from) if s.may_protect() => unprotected(s, t, objects, from, source.is_none()),
         _ => objects,
     }
 }
@@ -104,6 +183,7 @@ fn unprotected<L: Layout>(
     t: &GameTable,
     objects: Bitboard<L::Slot>,
     source: L::Slot,
+    casting: bool,
 ) -> Bitboard<L::Slot> {
-    objects.filter(|slot| !protected_cold(s, t, slot, source))
+    objects.filter(|slot| !protected_cold(s, t, slot, source, casting))
 }

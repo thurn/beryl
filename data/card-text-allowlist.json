@@ -432,13 +432,6 @@
       "Fiend Hunter: when ~ leaves the battlefield , return the {+cards+} exiled [-card-] {+with ~+} to the battlefield under [-its owner's-] {+their owners'+} control ."
     ]
   },
-  "White Knight": {
-    "reason": "wording",
-    "note": "The renderer spells out that the creature has protection from black. This is the same protection ability as the standalone keyword.",
-    "diff": [
-      "White Knight: {+~ has+} protection from black {+.+}"
-    ]
-  },
   "Worldgorger Dragon": {
     "reason": "wording",
     "note": "Oracle says \"exile all other permanents you control\"; the renderer says \"each other permanent\", the same set. Oracle's \"the exiled cards\" are the cards the enters ability exiled, linked to this Dragon, which the renderer calls \"the cards exiled with\" it.",

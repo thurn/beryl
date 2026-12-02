@@ -279,7 +279,7 @@ fn domain<L: Layout>(
         within.remove(source);
     }
     if s.may_protect() || t.can_either(Capability::Shroud, Capability::Hexproof) {
-        within = targetable_objects(s, t, within, source.or(itself.spell), you);
+        within = targetable_objects(s, t, within, source, itself.spell, you);
     }
     TargetSet {
         objects: within,
@@ -295,6 +295,7 @@ fn domain<L: Layout>(
 /// can’t be the target of spells or abilities your opponents control.”"
 ///
 /// Shroud and hexproof apply even when the spell or ability's source is unavailable.
+/// `source` is the source of the ability choosing targets and `spell` the spell choosing them.
 ///
 /// [CR 702.11b]: https://yawgatog.com/resources/magic-rules/#R70211b
 /// [CR 702.18a]: https://yawgatog.com/resources/magic-rules/#R70218a
@@ -305,9 +306,10 @@ fn targetable_objects<L: Layout>(
     t: &GameTable,
     objects: Bitboard<L::Slot>,
     source: Option<L::Slot>,
+    spell: Option<L::Slot>,
     you: Seat,
 ) -> Bitboard<L::Slot> {
-    let objects = protection::targetable_by(s, t, objects, source);
+    let objects = protection::targetable_by(s, t, objects, source, spell);
     let shroud = t.can(Capability::Shroud);
     let hexproof = t.can(Capability::Hexproof);
     if !shroud && !hexproof {

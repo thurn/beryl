@@ -62,7 +62,7 @@ pub use check::Malformed;
 pub use continuous::{
     AFFINITY_FOR_ARTIFACTS, Added, ChosenKind, Draws, Duration, GOADED, Governed, Layer, LayerSpec,
     Lends, Lent, LentFrom, MODIFY_PARTS, ManaChange, Modification, Named, PlayerRules, Protection,
-    Replaced, Replacement, Rewrite, RuleChange, SpellCost, Tapped, When,
+    Replaced, Replacement, Rewrite, RuleChange, SourceClass, SpellCost, Tapped, When,
 };
 pub use cost::{
     CastingKind, CastingKinds, CastingOption, Castings, Chosen, Cost, CostAction, CostPart,
@@ -113,8 +113,8 @@ pub mod prelude {
         LibraryPosition, LibraryRest, ManaChange, ManaColor, ManaCost, ManaRestriction, ManaSet,
         Modal, Mode, Modification, Named, Objects, OpeningHand, Place, PlayerDesignation,
         PlayerRules, Players, Prevention, Prompt, Protection, Purpose, PutOnto, Recipients,
-        Replacement, Rewrite, Room, RuleChange, SpellCost, Subtype, Subtypes, Supertypes, Taken,
-        Tapped, TargetKind, TargetSpec, Term, TextWord, TextWords, Trigger, TriggerEvent,
-        TurnPhase, TurnStep, Types, When, Zone, ZoneSet, card, card_with_shape, mana,
+        Replacement, Rewrite, Room, RuleChange, SourceClass, SpellCost, Subtype, Subtypes,
+        Supertypes, Taken, Tapped, TargetKind, TargetSpec, Term, TextWord, TextWords, Trigger,
+        TriggerEvent, TurnPhase, TurnStep, Types, When, Zone, ZoneSet, card, card_with_shape, mana,
     };
 }

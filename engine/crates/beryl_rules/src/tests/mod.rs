@@ -24,6 +24,7 @@ mod casting;
 mod choose_cards;
 mod chosen;
 mod class_level;
+mod class_protection;
 mod colors_spent;
 mod combat;
 mod companion;

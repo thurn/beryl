@@ -170,6 +170,12 @@ impl<L: Layout> LayerChange<L> {
             Modification::AddProtection(Protection::ColorWords(colors)) => {
                 LayerChange::AddProtection(colors.read(words))
             }
+            // Protection from a class of source adds no color. Applied, it still marks that a
+            // permanent may have protection, and the rules read the class from the face of the
+            // permanent that prints it, the only place the card table allows it.
+            Modification::AddProtection(Protection::From(_)) => {
+                LayerChange::AddProtection(Colors::NONE)
+            }
             Modification::GrantEscape => LayerChange::GrantEscape,
             Modification::AddEveryCreatureType => LayerChange::AddEveryCreatureType,
         }))

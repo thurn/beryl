@@ -54,7 +54,9 @@ impl Ctx {
         if let Some(text) = self.level_symbol_paragraph(ability) {
             return text;
         }
-        if let Some(keyword) = self.keyword_line(ability, true) {
+        if let Some(keyword) =
+            (self.protection_line(ability)).or_else(|| self.keyword_line(ability, true))
+        {
             return keyword;
         }
         if let Some(condition) = ability.companion_condition() {
@@ -194,6 +196,21 @@ impl Ctx {
     /// {3}", "Dredge 3" ([CR 702.122a](https://yawgatog.com/resources/magic-rules/#R702122a),
     /// [CR 702.29a](https://yawgatog.com/resources/magic-rules/#R70229a),
     /// [CR 702.52a](https://yawgatog.com/resources/magic-rules/#R70252a)).
+    /// Protection a permanent's own static ability gives it, as its keyword (CR 702.16a):
+    /// "Protection is a static ability, written “Protection from [quality].”"
+    fn protection_line(&self, ability: &Ability) -> Option<String> {
+        let Some(LayerSpec {
+            affected: Objects::This,
+            condition: None,
+            modifications: [Modification::AddProtection(from)],
+        }) = ability.layer()
+        else {
+            return None;
+        };
+        (ability.kind() == AbilityKind::Static)
+            .then(|| capitalized(&protection(*from, &self.words)))
+    }
+
     fn keyword_line(&mut self, ability: &Ability, reminder: bool) -> Option<String> {
         if let Some(&Replacement {
             rewrite: Rewrite::Dredge(n),
