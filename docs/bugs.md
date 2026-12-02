@@ -12,9 +12,9 @@ fixed in the same session. Newest first.
   (`beryl_rules`' `stack/trigger/mod.rs`, `fires`) matched any zone change: the
   table's listeners are indexed by kind, so a permanent's ability never saw the
   wrong event, but a delayed one did. A creature card discarded while "until end
-  of turn, whenever a creature enters" waited triggered it. The arms now name the
-  destination (`to: Zone::Battlefield`) and the reason (`Reason::Discard`), as
-  the new graveyard arms do. The guard is the engine test
+  of turn, whenever a creature enters" waited triggered it. The arms now name
+  the destination (`to: Zone::Battlefield`) and the reason (`Reason::Discard`),
+  as the new graveyard arms do. The guard is the engine test
   `a_delayed_enters_ability_ignores_a_creature_card_put_into_a_graveyard`; no
   type ties an arm of `fires` to the kind of the listener it was found under.
 
