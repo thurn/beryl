@@ -71,7 +71,13 @@ fn a_bundle_that_is_not_one_or_lacks_its_base_is_invalid() {
     let thin = scratch.path("thin.bundle");
     git(
         &other,
-        &["bundle", "create", "--quiet", thin.to_str().unwrap(), "HEAD~1..HEAD"],
+        &[
+            "bundle",
+            "create",
+            "--quiet",
+            thin.to_str().unwrap(),
+            "HEAD~1..HEAD",
+        ],
     );
     assert!(matches!(
         bundle::push(&hub, &thin, "origin", SAVED),

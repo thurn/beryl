@@ -110,7 +110,12 @@ pub(super) fn attachment(
 /// `POST /cloud/v1/comments`: a [`CloudComment`] on the token's own ticket, and nothing else.
 /// The body names no ticket, so it cannot reach another one, and it becomes one comment
 /// operation, never a general batch.
-pub(super) fn comment(conn: &mut Connection, grant: &Grant, body: &[u8], now: Timestamp) -> Response {
+pub(super) fn comment(
+    conn: &mut Connection,
+    grant: &Grant,
+    body: &[u8],
+    now: Timestamp,
+) -> Response {
     let Ok(comment) = serde_json::from_slice::<CloudComment>(body) else {
         return failure(400, "the body must be a comment");
     };

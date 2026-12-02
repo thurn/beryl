@@ -172,7 +172,13 @@ fn download(
     if let Some(at) = found.removed_at {
         return failure(410, &format!("the file of {name} was removed at {at}"));
     }
-    bytes(request.method == "HEAD", files, &found.sha256, &found.media_type, None)
+    bytes(
+        request.method == "HEAD",
+        files,
+        &found.sha256,
+        &found.media_type,
+        None,
+    )
 }
 
 /// The dashboard's `GET /attachments/<sha256>`: the file, while some attachment keeps it, on the
@@ -226,11 +232,7 @@ fn bytes(
     let mut response = Response {
         status: 200,
         content_type: static_media_type(media_type),
-        body: if head {
-            Vec::new()
-        } else {
-            body
-        },
+        body: if head { Vec::new() } else { body },
         headers: vec![("X-Content-Type-Options", "nosniff".to_owned())],
     };
     if let Some(cache) = cache {

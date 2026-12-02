@@ -34,9 +34,7 @@ use ignite_core::protocol::cloud::{
     ExchangeRequest, SESSIONS_ROUTE, cloud_route,
 };
 use ignite_core::time::Timestamp;
-use ignite_store::hub::cloud_tokens::{
-    self, CODE_PREFIX, Grant, REPORT_PREFIX, WORK_PREFIX,
-};
+use ignite_store::hub::cloud_tokens::{self, CODE_PREFIX, Grant, REPORT_PREFIX, WORK_PREFIX};
 
 use super::{Request, Response};
 use crate::attachments::AttachmentFiles;
@@ -252,8 +250,7 @@ pub fn handle_private(conn: &Connection, request: &Request, now: Timestamp) -> O
         .path
         .strip_prefix("/cloud/routines/")
         .is_some_and(|tier| !tier.is_empty() && !tier.contains('/'));
-    (matches!(method, "GET" | "PUT") && routine)
-        .then(|| failure(501, "not implemented yet"))
+    (matches!(method, "GET" | "PUT") && routine).then(|| failure(501, "not implemented yet"))
 }
 
 /// `POST /cloud/sessions`: binds the session the launcher started to the ticket's live code, so
@@ -300,7 +297,10 @@ mod tests {
              {REPORT_PREFIX}9f and igcx_00 and a commit 0123456789abcdef"
         );
         let redacted = redact_text(&text);
-        assert!(!redacted.contains(&token[WORK_PREFIX.len()..]), "{redacted}");
+        assert!(
+            !redacted.contains(&token[WORK_PREFIX.len()..]),
+            "{redacted}"
+        );
         assert!(!redacted.contains("0f0f"), "{redacted}");
         assert!(redacted.contains(&format!("Bearer {WORK_PREFIX}[redacted]'")));
         assert!(redacted.contains(&format!("{REPORT_PREFIX}[redacted] and igcx_00")));

@@ -79,11 +79,9 @@ pub(super) fn respond(
             return response;
         }
     };
-    let (key, rate) = grant
-        .as_ref()
-        .map_or(("exchange", EXCHANGE_RATE), |grant| {
-            (grant.hash.as_str(), TOKEN_RATE)
-        });
+    let (key, rate) = grant.as_ref().map_or(("exchange", EXCHANGE_RATE), |grant| {
+        (grant.hash.as_str(), TOKEN_RATE)
+    });
     if !shared.cloud.rates.allow(key, rate, now) {
         shared.give_back(conn);
         return failure(429, "too many requests");
@@ -100,7 +98,10 @@ pub(super) fn respond(
     } else {
         MAX_CLOUD_BODY
     };
-    if http.body_length().is_some_and(|length| length as u64 > limit) {
+    if http
+        .body_length()
+        .is_some_and(|length| length as u64 > limit)
+    {
         shared.give_back(conn);
         return failure(413, "the request body is too large");
     }

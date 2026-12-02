@@ -138,10 +138,16 @@ impl Hubs {
             .join(format!("hub-cloud-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("remote.git")).unwrap();
-        git(&dir.join("remote.git"), &["init", "--quiet", "--bare", "-b", "main"]);
+        git(
+            &dir.join("remote.git"),
+            &["init", "--quiet", "--bare", "-b", "main"],
+        );
         git(&dir, &["clone", "--quiet", "remote.git", "checkout"]);
         let checkout = dir.join("checkout");
-        git(&checkout, &["commit", "--quiet", "--allow-empty", "-m", "first"]);
+        git(
+            &checkout,
+            &["commit", "--quiet", "--allow-empty", "-m", "first"],
+        );
         git(&checkout, &["push", "--quiet", "origin", "main"]);
         let conn = hub::open(&dir.join("hub.sqlite")).unwrap();
         let machine_token = hub::tokens::issue(&conn, &"m-1".parse().unwrap()).unwrap();
@@ -186,7 +192,8 @@ impl Hubs {
     }
 
     fn create(&self, title: &str, parent: Option<&str>) -> String {
-        let reply = self.batch(&json!([{"op": "create", "fields": {"title": title}, "parent": parent}]));
+        let reply =
+            self.batch(&json!([{"op": "create", "fields": {"title": title}, "parent": parent}]));
         reply["results"][0]["id"].as_str().unwrap().to_owned()
     }
 
@@ -224,7 +231,12 @@ impl Hubs {
     }
 
     fn exchange(&self, code: &str) -> Reply {
-        self.cloud("POST", "/exchange", None, json!({ "code": code }).to_string().as_bytes())
+        self.cloud(
+            "POST",
+            "/exchange",
+            None,
+            json!({ "code": code }).to_string().as_bytes(),
+        )
     }
 
     /// A session at work on `ticket`, its code traded.
@@ -273,7 +285,11 @@ fn a_work_token_acts_only_on_its_ticket() {
     let tokens = hubs.session(&id);
     let work = Some(tokens.work.as_str());
 
-    assert_eq!(hubs.cloud("GET", &format!("/tickets/{id}"), work, b"").status, 200);
+    assert_eq!(
+        hubs.cloud("GET", &format!("/tickets/{id}"), work, b"")
+            .status,
+        200
+    );
     let read = hubs.cloud("GET", &format!("/tickets/{epic}"), work, b"");
     assert_eq!(read.status, 200, "an ancestor is readable");
     assert_eq!(read.json()["title"], "The epic");
@@ -291,7 +307,11 @@ fn a_work_token_acts_only_on_its_ticket() {
     assert_eq!(posted.json()["text"], "Started; see igcw_[redacted]");
     // A body shaped like a batch is not a comment.
     let batch = json!({"ops": [{"op": "close", "id": other, "reason": "x"}]}).to_string();
-    assert_eq!(hubs.cloud("POST", "/comments", work, batch.as_bytes()).status, 400);
+    assert_eq!(
+        hubs.cloud("POST", "/comments", work, batch.as_bytes())
+            .status,
+        400
+    );
 
     // The attachments of the ticket and its ancestors.
     let png = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\0\x02\0\0\0\x02\x08\x06\0\0\0\x01\x01\x01";
@@ -307,13 +327,28 @@ fn a_work_token_acts_only_on_its_ticket() {
     assert_eq!(listed[0]["name"], "plan.png");
     let file = hubs.cloud("GET", "/attachments/plan.png", work, b"");
     assert_eq!((file.status, file.body.as_slice()), (200, png.as_slice()));
-    assert_eq!(hubs.cloud("GET", "/attachments/none.png", work, b"").status, 404);
+    assert_eq!(
+        hubs.cloud("GET", "/attachments/none.png", work, b"").status,
+        404
+    );
 
     // The saved work, sent as a bundle, is pushed to the ticket's saved-work ref.
     let worker = hubs.dir.join("worker");
     git(&hubs.dir, &["clone", "--quiet", "remote.git", "worker"]);
-    git(&worker, &["commit", "--quiet", "--allow-empty", "-m", "work"]);
-    git(&worker, &["bundle", "create", "--quiet", "../work.bundle", "origin/main..HEAD"]);
+    git(
+        &worker,
+        &["commit", "--quiet", "--allow-empty", "-m", "work"],
+    );
+    git(
+        &worker,
+        &[
+            "bundle",
+            "create",
+            "--quiet",
+            "../work.bundle",
+            "origin/main..HEAD",
+        ],
+    );
     let bundle = std::fs::read(hubs.dir.join("work.bundle")).unwrap();
     let stored = hubs.cloud("PUT", "/bundle", work, &bundle);
     assert_eq!(stored.status, 200, "{}", stored.text());
@@ -321,14 +356,25 @@ fn a_work_token_acts_only_on_its_ticket() {
     let saved = format!("ignite/{id}");
     assert_eq!(stored.json()["saved"], saved.as_str());
     let tip = git(&worker, &["rev-parse", "HEAD"]);
-    assert_eq!(git(&hubs.dir.join("remote.git"), &["rev-parse", &saved]), tip);
+    assert_eq!(
+        git(&hubs.dir.join("remote.git"), &["rev-parse", &saved]),
+        tip
+    );
     assert_eq!(hubs.cloud("PUT", "/bundle", work, b"junk").status, 422);
 
     // The work token reports nothing, and a machine token is no cloud token.
     let digest = json!({ "lines": [] }).to_string();
-    assert_eq!(hubs.cloud("POST", "/digest", work, digest.as_bytes()).status, 401);
+    assert_eq!(
+        hubs.cloud("POST", "/digest", work, digest.as_bytes())
+            .status,
+        401
+    );
     let machine = Some(hubs.machine_token.as_str());
-    assert_eq!(hubs.cloud("GET", &format!("/tickets/{id}"), machine, b"").status, 401);
+    assert_eq!(
+        hubs.cloud("GET", &format!("/tickets/{id}"), machine, b"")
+            .status,
+        401
+    );
 }
 
 #[test]
@@ -345,12 +391,14 @@ fn a_report_token_can_only_report() {
         ("GET", "/attachments".to_owned()),
         ("PUT", "/bundle".to_owned()),
     ] {
-        assert_eq!(hubs.cloud(method, &path, report, b"{}").status, 401, "{path}");
+        assert_eq!(
+            hubs.cloud(method, &path, report, b"{}").status,
+            401,
+            "{path}"
+        );
     }
 
-    let line = |index: u32, session: &str, text: &str| {
-        json!({"session": session, "turn": 1, "index": index, "kind": "assistant", "text": text})
-    };
+    let line = |index: u32, session: &str, text: &str| json!({"session": session, "turn": 1, "index": index, "kind": "assistant", "text": text});
     let digest = json!({
         "lines": [line(0, SESSION, "hello"), line(1, SESSION, &format!("token {secret}"))],
         "model": "claude-sonnet-5-5",
@@ -368,7 +416,10 @@ fn a_report_token_can_only_report() {
     let page = page.text();
     assert!(page.contains("hello"), "{page}");
     assert!(page.contains(&format!("cloud-{SESSION}")), "{page}");
-    assert!(!page.contains(&secret[5..]), "the token is redacted: {page}");
+    assert!(
+        !page.contains(&secret[5..]),
+        "the token is redacted: {page}"
+    );
     let foreign = json!({ "lines": [line(2, "cse_someoneelse0123456789", "x")] });
     let refused = hubs.cloud("POST", "/digest", report, foreign.to_string().as_bytes());
     assert_eq!(refused.status, 400);
@@ -378,14 +429,28 @@ fn a_report_token_can_only_report() {
                "input_tokens": 10, "output_tokens": 2})
     };
     let usage = json!({ "requests": [request("r1"), request("r2")] }).to_string();
-    assert_eq!(hubs.cloud("POST", "/usage", report, usage.as_bytes()).json()["stored"], 2);
-    assert_eq!(hubs.cloud("POST", "/usage", report, usage.as_bytes()).json()["stored"], 0);
-    assert_eq!(cloud_tokens::ticket_usage(&hubs.db(), &id).unwrap(), [20, 4, 0, 0]);
+    assert_eq!(
+        hubs.cloud("POST", "/usage", report, usage.as_bytes())
+            .json()["stored"],
+        2
+    );
+    assert_eq!(
+        hubs.cloud("POST", "/usage", report, usage.as_bytes())
+            .json()["stored"],
+        0
+    );
+    assert_eq!(
+        cloud_tokens::ticket_usage(&hubs.db(), &id).unwrap(),
+        [20, 4, 0, 0]
+    );
 
     let transcript = format!("{{\"a\":1}}\n{{\"token\":\"{secret}\"}}\n");
     let stored = hubs.cloud("PUT", "/transcript", report, transcript.as_bytes());
     assert_eq!(stored.status, 200, "{}", stored.text());
-    let file = hubs.dir.join("cloud-transcripts").join(format!("{SESSION}.jsonl"));
+    let file = hubs
+        .dir
+        .join("cloud-transcripts")
+        .join(format!("{SESSION}.jsonl"));
     let kept = std::fs::read_to_string(file).unwrap();
     assert_eq!(kept, "{\"a\":1}\n{\"token\":\"igcw_[redacted]\"}\n");
     let again = hubs.cloud("PUT", "/transcript", report, transcript.as_bytes());
@@ -406,9 +471,16 @@ fn expired_and_revoked_tokens_get_401() {
     // still sends the last digest.
     hubs.batch(&json!([{"op": "close", "id": id, "reason": "landed"}]));
     let refused = hubs.cloud("GET", &ticket, work, b"");
-    assert_eq!((refused.status, refused.body.as_slice()), (401, b"{}".as_slice()));
+    assert_eq!(
+        (refused.status, refused.body.as_slice()),
+        (401, b"{}".as_slice())
+    );
     let digest = json!({ "lines": [] }).to_string();
-    assert_eq!(hubs.cloud("POST", "/digest", report, digest.as_bytes()).status, 200);
+    assert_eq!(
+        hubs.cloud("POST", "/digest", report, digest.as_bytes())
+            .status,
+        200
+    );
 
     // A report token past its time is refused too.
     hubs.db()
@@ -417,7 +489,11 @@ fn expired_and_revoked_tokens_get_401() {
             [],
         )
         .unwrap();
-    assert_eq!(hubs.cloud("POST", "/digest", report, digest.as_bytes()).status, 401);
+    assert_eq!(
+        hubs.cloud("POST", "/digest", report, digest.as_bytes())
+            .status,
+        401
+    );
 
     // A work token past its time, and one whose ticket is neither reserved nor assigned
     // any more, likewise.
@@ -425,13 +501,22 @@ fn expired_and_revoked_tokens_get_401() {
     let tokens = hubs.session(&next);
     let path = format!("/tickets/{next}");
     hubs.db()
-        .execute("UPDATE cloud_tokens SET expires_at = '2000-01-01T00:00:00.000Z' WHERE scope = 'work'", [])
+        .execute(
+            "UPDATE cloud_tokens SET expires_at = '2000-01-01T00:00:00.000Z' WHERE scope = 'work'",
+            [],
+        )
         .unwrap();
-    assert_eq!(hubs.cloud("GET", &path, Some(&tokens.work), b"").status, 401);
+    assert_eq!(
+        hubs.cloud("GET", &path, Some(&tokens.work), b"").status,
+        401
+    );
     let last = hubs.create("Last", None);
     let tokens = hubs.session(&last);
     hubs.db().execute("DELETE FROM reservations", []).unwrap();
     cloud_tokens::revoke_unheld(&hubs.db(), now()).unwrap();
     let path = format!("/tickets/{last}");
-    assert_eq!(hubs.cloud("GET", &path, Some(&tokens.work), b"").status, 401);
+    assert_eq!(
+        hubs.cloud("GET", &path, Some(&tokens.work), b"").status,
+        401
+    );
 }

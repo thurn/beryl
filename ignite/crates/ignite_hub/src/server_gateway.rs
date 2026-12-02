@@ -39,7 +39,11 @@ pub(super) struct Gateway {
 }
 
 /// Starts relaying connections to `listen` to the server at `inner`.
-pub(super) fn start(listen: &str, inner: SocketAddr, max_connections: usize) -> io::Result<Gateway> {
+pub(super) fn start(
+    listen: &str,
+    inner: SocketAddr,
+    max_connections: usize,
+) -> io::Result<Gateway> {
     let listener = TcpListener::bind(listen)?;
     let address = listener.local_addr()?;
     let stop = Arc::new(AtomicBool::new(false));
@@ -138,13 +142,17 @@ fn relay(mut client: TcpStream, inner: SocketAddr) -> io::Result<()> {
     upstream.write_all(&request.head)?;
     client.set_read_timeout(Some(READ_TIMEOUT))?;
     let early = &head[body_start..];
-    let first = early.len().min(usize::try_from(request.length).unwrap_or(usize::MAX));
+    let first = early
+        .len()
+        .min(usize::try_from(request.length).unwrap_or(usize::MAX));
     let mut left = request.length - first as u64;
     // A server that answers before it has read the whole body (a 413, say) closes its side, and
     // the answer is still relayed.
     let mut forwarding = upstream.write_all(&early[..first]).is_ok();
     while forwarding && left > 0 {
-        let want = buffer.len().min(usize::try_from(left).unwrap_or(usize::MAX));
+        let want = buffer
+            .len()
+            .min(usize::try_from(left).unwrap_or(usize::MAX));
         let count = client.read(&mut buffer[..want])?;
         if count == 0 {
             return Ok(());
@@ -248,7 +256,10 @@ mod tests {
         assert!(rewritten.continues);
         let chunked = b"POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n";
         assert_eq!(rewrite(chunked).err(), Some(411));
-        let huge = format!("POST / HTTP/1.1\r\nContent-Length: {}\r\n\r\n", MAX_BODY + 1);
+        let huge = format!(
+            "POST / HTTP/1.1\r\nContent-Length: {}\r\n\r\n",
+            MAX_BODY + 1
+        );
         assert_eq!(rewrite(huge.as_bytes()).err(), Some(413));
         let twice = b"POST / HTTP/1.1\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\n";
         assert_eq!(rewrite(twice).err(), Some(400));

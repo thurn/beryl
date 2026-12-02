@@ -15,9 +15,9 @@ use rusqlite::Connection;
 use serde_json::json;
 
 use ignite_core::ids::SessionId;
+use ignite_core::protocol::cli::TranscriptAppendReply;
 use ignite_core::protocol::cli::TranscriptSession;
 use ignite_core::protocol::cloud::{CloudDigest, CloudUsage, TranscriptStored, UsageStored};
-use ignite_core::protocol::cli::TranscriptAppendReply;
 use ignite_core::time::Timestamp;
 use ignite_store::hub::cloud_tokens::{self, Grant};
 use ignite_store::hub::transcripts;
@@ -34,7 +34,11 @@ pub(super) fn digest(conn: &Connection, grant: &Grant, body: &[u8], now: Timesta
         return failure(400, "the body must be a digest");
     };
     let session = grant.session.as_str();
-    if digest.lines.iter().any(|line| line.session.as_str() != session) {
+    if digest
+        .lines
+        .iter()
+        .any(|line| line.session.as_str() != session)
+    {
         return failure(400, "every line must name the token's session");
     }
     let mut bytes = 0_u64;

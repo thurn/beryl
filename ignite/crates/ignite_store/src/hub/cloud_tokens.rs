@@ -214,7 +214,15 @@ pub fn verify(conn: &Connection, token: &str, now: Timestamp) -> Result<Option<G
             "SELECT ticket, session, expires_at, revoked_at, code FROM cloud_tokens
               WHERE hash = ?1 AND scope = ?2",
             params![token_hash, scope_name(scope)],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                ))
+            },
         )
         .optional()?;
     let Some((ticket, session, expires_at, revoked_at, code)) = found else {

@@ -189,23 +189,40 @@ fn each_listener_serves_its_own_routes_and_nothing_else() {
     for &(method, route) in PRIVATE_ROUTES {
         let path = format!("/pj/api{route}");
         let answer = reply(private.address(), method, &path, "{}");
-        assert!(!unknown_route(&answer), "the private listener serves {method} {path}");
+        assert!(
+            !unknown_route(&answer),
+            "the private listener serves {method} {path}"
+        );
         let refusal = status(public.address(), method, &path, "{}");
         assert!(
             matches!(refusal, 404 | 405),
             "public {method} {path}: {refusal}"
         );
-        assert_eq!(status(cloud.address(), method, &path, "{}"), 404, "cloud {method} {path}");
+        assert_eq!(
+            status(cloud.address(), method, &path, "{}"),
+            404,
+            "cloud {method} {path}"
+        );
         // Nor under the cloud prefix.
         let prefixed = format!("/cloud/v1{route}");
         if ignite_hub::routes::cloud::route_of(method, &prefixed).is_none() {
-            assert_eq!(status(cloud.address(), method, &prefixed, "{}"), 404, "{prefixed}");
+            assert_eq!(
+                status(cloud.address(), method, &prefixed, "{}"),
+                404,
+                "{prefixed}"
+            );
         }
     }
     // The public listener's own API route and pages; the pages with private data are not.
-    assert_eq!(status(public.address(), "GET", "/pj/api/feed?since=0", ""), 200);
+    assert_eq!(
+        status(public.address(), "GET", "/pj/api/feed?since=0", ""),
+        200
+    );
     assert_eq!(status(public.address(), "GET", "/", ""), 200);
-    for path in ["/pool/session/s1", &format!("/attachments/{}", "a".repeat(64))] {
+    for path in [
+        "/pool/session/s1",
+        &format!("/attachments/{}", "a".repeat(64)),
+    ] {
         assert_eq!(status(public.address(), "GET", path, ""), 404, "{path}");
     }
 
@@ -225,15 +242,28 @@ fn each_listener_serves_its_own_routes_and_nothing_else() {
         ("DELETE", "/cloud/v1/bundle"),
         ("GET", "/cloud/v1/attachments/a/b"),
     ] {
-        assert_eq!(status(cloud.address(), method, path, "{}"), 404, "{method} {path}");
+        assert_eq!(
+            status(cloud.address(), method, path, "{}"),
+            404,
+            "{method} {path}"
+        );
     }
     for route in ignite_core::protocol::cloud::CLOUD_ROUTES {
         let path = format!("/cloud/v1{}", route.path)
             .replace("{id}", "T1")
             .replace("{name}", "a.png");
-        let body = if route.scope.is_none() { r#"{"code":"igcc_00"}"# } else { "{}" };
+        let body = if route.scope.is_none() {
+            r#"{"code":"igcc_00"}"#
+        } else {
+            "{}"
+        };
         let answer = reply(cloud.address(), route.method, &path, body);
-        assert_eq!(answer.split(' ').nth(1), Some("401"), "{} {path}: {answer}", route.method);
+        assert_eq!(
+            answer.split(' ').nth(1),
+            Some("401"),
+            "{} {path}: {answer}",
+            route.method
+        );
         assert!(answer.ends_with("\r\n\r\n{}"), "{answer}");
     }
 

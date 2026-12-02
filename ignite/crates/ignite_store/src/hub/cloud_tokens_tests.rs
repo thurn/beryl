@@ -109,7 +109,9 @@ fn each_token_verifies_with_its_own_scope_until_it_expires() {
     let work = verify(&conn, &tokens.work_token, at(61)).unwrap().unwrap();
     assert_eq!(work.scope, TokenScope::Work);
     assert_eq!(work.ticket.as_str(), "T1");
-    let report = verify(&conn, &tokens.report_token, at(61)).unwrap().unwrap();
+    let report = verify(&conn, &tokens.report_token, at(61))
+        .unwrap()
+        .unwrap();
     assert_eq!(report.scope, TokenScope::Report);
     assert_eq!(verify(&conn, "igcw_unknown", at(61)).unwrap(), None);
     assert_eq!(verify(&conn, "anything", at(61)).unwrap(), None);
@@ -118,7 +120,11 @@ fn each_token_verifies_with_its_own_scope_until_it_expires() {
     assert_eq!(verify(&conn, &swapped, at(61)).unwrap(), None);
     let end = tokens.work_expires_at.seconds_since(at(0));
     assert_eq!(verify(&conn, &tokens.work_token, at(end)).unwrap(), None);
-    assert!(verify(&conn, &tokens.report_token, at(end)).unwrap().is_some());
+    assert!(
+        verify(&conn, &tokens.report_token, at(end))
+            .unwrap()
+            .is_some()
+    );
     let report_end = end + REPORT_AFTER_WORK_SECONDS;
     assert_eq!(
         verify(&conn, &tokens.report_token, at(report_end)).unwrap(),
@@ -140,13 +146,21 @@ fn closing_or_releasing_the_ticket_revokes_the_work_token_at_once() {
         )
         .unwrap();
         conn.execute("DELETE FROM reservations", []).unwrap();
-        assert!(verify(&conn, &tokens.work_token, at(100)).unwrap().is_some());
+        assert!(
+            verify(&conn, &tokens.work_token, at(100))
+                .unwrap()
+                .is_some()
+        );
         conn.execute(change, params!["T1", at(200).to_string()])
             .unwrap();
         assert_eq!(verify(&conn, &tokens.work_token, at(201)).unwrap(), None);
         // The report token outlives the work by two hours from when it ended.
         let last = 200.0 + REPORT_AFTER_WORK_SECONDS;
-        assert!(verify(&conn, &tokens.report_token, at(last - 1.0)).unwrap().is_some());
+        assert!(
+            verify(&conn, &tokens.report_token, at(last - 1.0))
+                .unwrap()
+                .is_some()
+        );
         assert_eq!(verify(&conn, &tokens.report_token, at(last)).unwrap(), None);
     }
 }
@@ -168,7 +182,9 @@ fn upkeep_revokes_tokens_of_tickets_neither_reserved_nor_assigned() {
 fn the_digest_cap_and_the_one_transcript_hold_per_token() {
     let mut conn = open_in_memory().unwrap();
     let tokens = traded(&mut conn, "T1");
-    let grant = verify(&conn, &tokens.report_token, at(61)).unwrap().unwrap();
+    let grant = verify(&conn, &tokens.report_token, at(61))
+        .unwrap()
+        .unwrap();
     assert!(add_digest_bytes(&conn, &grant.hash, 60, 100).unwrap());
     assert!(!add_digest_bytes(&conn, &grant.hash, 41, 100).unwrap());
     assert!(add_digest_bytes(&conn, &grant.hash, 40, 100).unwrap());
@@ -182,7 +198,9 @@ fn the_digest_cap_and_the_one_transcript_hold_per_token() {
 fn usage_is_stored_once_per_request_and_summed_per_ticket() {
     let mut conn = open_in_memory().unwrap();
     let tokens = traded(&mut conn, "T1");
-    let grant = verify(&conn, &tokens.report_token, at(61)).unwrap().unwrap();
+    let grant = verify(&conn, &tokens.report_token, at(61))
+        .unwrap()
+        .unwrap();
     let request = |id: &str| RequestUsage {
         request: id.to_owned(),
         model: "claude-sonnet-5-5".to_owned(),
@@ -203,6 +221,9 @@ fn expired_rows_are_deleted_a_week_later() {
     let mut conn = open_in_memory().unwrap();
     traded(&mut conn, "T1");
     let after = WORK_SECONDS + REPORT_AFTER_WORK_SECONDS + KEEP_SECONDS + 61.0;
-    assert_eq!(delete_expired(&conn, at(KEEP_SECONDS + CODE_SECONDS + 1.0)).unwrap(), 1);
+    assert_eq!(
+        delete_expired(&conn, at(KEEP_SECONDS + CODE_SECONDS + 1.0)).unwrap(),
+        1
+    );
     assert_eq!(delete_expired(&conn, at(after)).unwrap(), 2);
 }
