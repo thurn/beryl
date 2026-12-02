@@ -210,7 +210,11 @@ def test_file_and_done(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "The arrow\njumps." in body and "seed 77, turn 5" in body
     assert calls[0]["title"] == "Arrow jumps: on block"
     assert calls[0]["type"] == "bug"
-    assert calls[0]["labels"] == ["bug-report", f"bug-report:{folder.name}", "needs:arena"]
+    assert calls[0]["labels"] == [
+        "bug-report",
+        f"bug-report:{folder.name}",
+        "needs:arena",
+    ]
     assert calls[0]["allocation"] == 0, "a report waits for the planner's review"
     assert calls[0]["parent"] is None
     filed = bugs.load(folder)
