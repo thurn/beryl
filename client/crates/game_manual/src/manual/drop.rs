@@ -8,18 +8,24 @@
 //! library open the order tray instead (`super::order`).
 
 use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::{ObjectId, ObjectView, RowName, Side, TableAction, ZoneName};
+use beryl_protocol::protocol::table_action::{self as table, Position, Row, Selection, Zone};
+use beryl_protocol::protocol::{
+    ObjectId, ObjectView, RowName, Side, TableAction, TableObjectRef, ZoneName,
+};
 use beryl_protocol::script::Subject;
 use glam::Vec2;
-use serde_json::Value;
 
-use super::commands::seat_of;
+use super::commands::{move_cards, seat};
 use game_table::table::{DropZone, Place};
 use kit_base::data::flat::DropTarget;
 use kit_base::tokens::{color, ratio, type_style};
 use kit_frame::frame::{Frame, Resolved, Role, StateBits};
 use kit_ui::element::{Align, Anchor, Element, Justify, column, text};
 use kit_ui::input::Rect;
+
+/// A dropped card: its slot in the view, the reference the table knows it by, and the zone it
+/// was in when it was taken.
+type Found = (ObjectId, TableObjectRef, Zone);
 
 /// What a dropped card lands in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -198,19 +204,20 @@ pub fn actions(
     let Some(table) = &view.table else {
         return Vec::new();
     };
-    let found: Vec<(ObjectId, Value, Value)> = (cards.iter())
+    let found: Vec<Found> = (cards.iter())
         .filter_map(|&slot| {
             let action = (table.object_actions.iter())
                 .find(|action| action.subject == Subject::Object { slot })?;
-            let reference = serde_json::to_value(&action.reference).ok()?;
-            let zone = serde_json::to_value(action.zone).ok()?;
-            Some((slot, reference, zone))
+            Some((slot, action.reference.clone(), action.zone))
         })
         .collect();
+    let seat = seat(view, to.side);
     let zone = match to.area {
-        Area::Stack => Value::from("stack"),
-        Area::Hand => serde_json::json!({ "hand": seat_of(view, to.side) }),
-        Area::Pile(pile) => keyed(word(pile), seat_of(view, to.side).into()),
+        Area::Stack => Zone::Stack,
+        Area::Hand => Zone::Hand(seat),
+        Area::Pile(ZoneName::Library) => Zone::Library(seat),
+        Area::Pile(ZoneName::Exile) => Zone::Exile(seat),
+        Area::Pile(_) => Zone::Graveyard(seat),
         Area::Row(row) => return battlefield(view, frame, &found, to, (row, at)),
     };
     let end = to.end.unwrap_or(if to.area == Area::Hand {
@@ -224,16 +231,13 @@ pub fn actions(
     if end == End::Top {
         groups.reverse();
     }
-    let position = if end == End::Top { "top" } else { "bottom" };
+    let position = match end {
+        End::Top => Position::Top,
+        End::Bottom => Position::Bottom,
+    };
     groups
         .into_iter()
-        .filter_map(|(zone_of, objects)| {
-            let mut fields = serde_json::json!({ "objects": objects, "in": zone_of, "to": zone });
-            if end == End::Bottom {
-                fields["position"] = position.into();
-            }
-            action(serde_json::json!({ "move": fields }))
-        })
+        .map(|(from, objects)| move_cards(objects, from, table::Destination::Zone(zone), position))
         .collect()
 }
 
@@ -255,75 +259,69 @@ pub fn batch(mut actions: Vec<TableAction>) -> Option<TableAction> {
 fn battlefield(
     view: &PlayerView,
     frame: &Frame,
-    found: &[(ObjectId, Value, Value)],
+    found: &[Found],
     to: &Destination,
     (row, at): (RowName, Vec2),
 ) -> Vec<TableAction> {
-    let on_battlefield = |zone: &Value| zone == "battlefield";
     let entering: Vec<_> = found
         .iter()
-        .filter(|(.., zone)| !on_battlefield(zone))
+        .filter(|(.., zone)| *zone != Zone::Battlefield)
         .collect();
     let arrivals: Vec<TableAction> = runs_of(&entering)
         .into_iter()
-        .filter_map(|(zone, objects)| {
-            action(serde_json::json!({ "move": {
-                "objects": objects, "in": zone, "to": "battlefield",
-            }}))
+        .map(|(from, objects)| {
+            let to = table::Destination::Zone(Zone::Battlefield);
+            move_cards(objects, from, to, Position::Top)
         })
         .collect();
-    let permanents: Vec<(ObjectId, &Value, &ObjectView)> = (found.iter())
-        .filter(|(.., zone)| on_battlefield(zone))
+    let permanents: Vec<(ObjectId, &TableObjectRef, &ObjectView)> = (found.iter())
+        .filter(|(.., zone)| *zone == Zone::Battlefield)
         .filter_map(|(slot, reference, _)| Some((*slot, reference, object(view, *slot)?)))
         .collect();
-    let moving = |pick: &dyn Fn(&ObjectView) -> bool| -> Vec<Value> {
-        (permanents.iter())
-            .filter(|(.., object)| pick(object))
+    // The permanents that `pick` chooses, as a selection on the battlefield, or `None` when it
+    // chooses none, so that no action is sent for them.
+    let moving = |pick: &dyn Fn(ObjectId, &ObjectView) -> bool| {
+        let objects: Vec<TableObjectRef> = (permanents.iter())
+            .filter(|(slot, _, object)| pick(*slot, object))
             .map(|(_, reference, _)| (*reference).clone())
-            .collect()
+            .collect();
+        (!objects.is_empty()).then_some(Selection {
+            objects,
+            zone: Zone::Battlefield,
+        })
     };
     let mut actions = Vec::new();
-    let mut push = |kind: &str, objects: Vec<Value>, extra: Option<(&str, Value)>| {
-        if objects.is_empty() {
-            return;
-        }
-        let mut fields = serde_json::json!({ "objects": objects, "in": "battlefield" });
-        if let Some((name, value)) = extra {
-            fields[name] = value;
-        }
-        actions.extend(action(keyed(kind, fields)));
-    };
-    push(
-        "unattach",
-        moving(&|object| object.attached_to.is_some_and(|host| Some(host) != to.on)),
-        None,
-    );
-    push(
-        "give",
-        moving(&|object| object.controller != to.side),
-        Some(("to", seat_of(view, to.side).into())),
-    );
+    let unattached =
+        moving(&|_, object| object.attached_to.is_some_and(|host| Some(host) != to.on));
+    actions.extend(unattached.map(|selection| TableAction::Unattach { selection }));
+    let given = moving(&|_, object| object.controller != to.side);
+    let seat = seat(view, to.side);
+    actions.extend(given.map(|selection| TableAction::Give {
+        selection,
+        to: seat,
+    }));
     let local = |object: &ObjectView| object.controller == to.side && object.attached_to.is_none();
     let row_of = |slot: ObjectId| row_in(frame, slot);
-    let pinned: Vec<Value> = (permanents.iter())
-        .filter(|(slot, _, object)| local(object) && row_of(*slot) != Some(row))
-        .map(|(_, reference, _)| (*reference).clone())
-        .collect();
-    push("pin", pinned, Some(("row", row_word(row).into())));
+    let pinned = moving(&|slot, object| local(object) && row_of(slot) != Some(row));
+    let row_name = match row {
+        RowName::Creatures => Row::Creatures,
+        RowName::Lands => Row::Lands,
+        RowName::Others => Row::Others,
+    };
+    actions.extend(pinned.map(|selection| TableAction::Pin {
+        selection,
+        row: row_name,
+    }));
     let reordered: Vec<ObjectId> = (permanents.iter())
         .filter(|(slot, _, object)| local(object) && row_of(*slot) == Some(row))
         .map(|(slot, ..)| *slot)
         .collect();
     if let Some(nth) = place_in_row(view, frame, (&reordered, row, to.side), at) {
-        let objects: Vec<Value> = (permanents.iter())
-            .filter(|(slot, ..)| reordered.contains(slot))
-            .map(|(_, reference, _)| (*reference).clone())
-            .collect();
-        push(
-            "reorder",
-            objects,
-            Some(("position", serde_json::json!({ "nth": nth }))),
-        );
+        let moved = moving(&|slot, _| reordered.contains(&slot));
+        actions.extend(moved.map(|selection| TableAction::Reorder {
+            selection,
+            position: Position::Nth(nth),
+        }));
     }
     // A reorder counts places in the battlefield as it stands, so the cards from elsewhere
     // arrive after it.
@@ -389,16 +387,16 @@ fn card_element(frame: &Frame, slot: ObjectId) -> Option<&kit_frame::frame::Reso
 }
 
 /// The cards in runs of one zone each, in order, each run's zone and references.
-fn runs(found: &[(ObjectId, Value, Value)]) -> Vec<(Value, Vec<Value>)> {
+fn runs(found: &[Found]) -> Vec<(Zone, Vec<TableObjectRef>)> {
     runs_of(&found.iter().collect::<Vec<_>>())
 }
 
-fn runs_of(found: &[&(ObjectId, Value, Value)]) -> Vec<(Value, Vec<Value>)> {
-    let mut groups: Vec<(Value, Vec<Value>)> = Vec::new();
+fn runs_of(found: &[&Found]) -> Vec<(Zone, Vec<TableObjectRef>)> {
+    let mut groups: Vec<(Zone, Vec<TableObjectRef>)> = Vec::new();
     for (_, reference, zone) in found {
         match groups.last_mut() {
             Some((last, objects)) if last == zone => objects.push(reference.clone()),
-            _ => groups.push((zone.clone(), vec![reference.clone()])),
+            _ => groups.push((*zone, vec![reference.clone()])),
         }
     }
     groups
@@ -407,36 +405,6 @@ fn runs_of(found: &[&(ObjectId, Value, Value)]) -> Vec<(Value, Vec<Value>)> {
 /// The object in `slot` at `view`.
 fn object(view: &PlayerView, slot: ObjectId) -> Option<&ObjectView> {
     view.objects.iter().find(|object| object.slot == slot)
-}
-
-/// The JSON object whose one field is `key`, holding `value`.
-fn keyed(key: &str, value: Value) -> Value {
-    let mut object = serde_json::Map::new();
-    object.insert(key.to_owned(), value);
-    Value::Object(object)
-}
-
-/// `json` read as a table action, if it is one.
-fn action(json: Value) -> Option<TableAction> {
-    serde_json::from_value(json).ok()
-}
-
-/// The word an action names a pile by.
-fn word(zone: ZoneName) -> &'static str {
-    match zone {
-        ZoneName::Library => "library",
-        ZoneName::Exile => "exile",
-        _ => "graveyard",
-    }
-}
-
-/// The word an action names a battlefield row by.
-fn row_word(row: RowName) -> &'static str {
-    match row {
-        RowName::Creatures => "creatures",
-        RowName::Lands => "lands",
-        RowName::Others => "others",
-    }
 }
 
 /// The outline of where a held card would land, as the web's `.table-drop-target`: a bright

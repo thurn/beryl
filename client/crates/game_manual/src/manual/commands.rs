@@ -7,9 +7,10 @@
 use std::collections::BTreeMap;
 
 use beryl_protocol::PlayerView;
+use beryl_protocol::protocol::table_action::{Destination, Position, Seat, Selection, Zone};
 use beryl_protocol::protocol::{
     FaceName, ManualPiles, ObjectId, ObjectView, PlayerState, Side, TableAction, TableObjectAction,
-    TableView, ZoneName,
+    TableObjectRef, TableView, ZoneName,
 };
 use beryl_protocol::script::Subject;
 use serde_json::Value;
@@ -301,15 +302,21 @@ fn token_actions(
 /// one for the opponent (`seatOf` in `ui/src/table/menuRows.ts`).
 #[must_use]
 pub fn seat_of(view: &PlayerView, side: Side) -> u8 {
+    seat(view, side).0
+}
+
+/// The seat of the player on `side` of `view`: the viewer's own, or the other one.
+#[must_use]
+pub fn seat(view: &PlayerView, side: Side) -> Seat {
     let you = view
         .table
         .as_ref()
         .and_then(|table| table.seat)
         .unwrap_or(0);
-    match side {
+    Seat(match side {
         Side::You => you,
         Side::Opponent => 1 - you.min(1),
-    }
+    })
 }
 
 /// Whether the command's row shows a check mark for these cards, or `None` for a command
@@ -629,18 +636,40 @@ pub(crate) fn untap(view: &PlayerView) -> TableAction {
         })
         .map(|object| object.slot)
         .collect();
-    let objects: Vec<Value> = (view.table.iter())
+    let objects: Vec<TableObjectRef> = (view.table.iter())
         .flat_map(|table| &table.object_actions)
         .filter(|action| match action.subject {
             Subject::Object { slot } => tapped.contains(&slot),
             _ => false,
         })
-        .filter_map(|action| serde_json::to_value(&action.reference).ok())
+        .map(|action| action.reference.clone())
         .collect();
-    let action = serde_json::json!({
-        "tap": { "objects": objects, "in": "battlefield", "tapped": false }
-    });
-    serde_json::from_value(action).expect("an untap action is a table action")
+    TableAction::Tap {
+        selection: Selection {
+            objects,
+            zone: Zone::Battlefield,
+        },
+        tapped: false,
+    }
+}
+
+/// The action that moves `objects`, which are in `from`, to `position` in `to`.
+pub(crate) fn move_cards(
+    objects: Vec<TableObjectRef>,
+    from: Zone,
+    to: Destination,
+    position: Position,
+) -> TableAction {
+    TableAction::Move {
+        selection: Selection {
+            objects,
+            zone: from,
+        },
+        to,
+        position,
+        face: None,
+        tapped: None,
+    }
 }
 
 /// `side`'s public state in `view`.

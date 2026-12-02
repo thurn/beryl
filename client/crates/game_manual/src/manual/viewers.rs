@@ -14,10 +14,12 @@ use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::{ObjectId, Side, TableAction, ZoneName};
 use game_hud::inspect::Viewed;
 use glam::Vec2;
-use serde_json::{Value, json};
+
+/// The part of a library a look takes: all of it, or its top or bottom cards.
+pub use beryl_protocol::protocol::table_action::Portion;
 
 use super::Target;
-use super::commands::seat_of;
+use super::commands::seat;
 
 use game_hud::hud::piles::pile_cards;
 use game_table::faces::FaceList;
@@ -58,28 +60,6 @@ impl Sort {
     }
 }
 
-/// The part of a library a look takes: all of it, or its top or bottom cards (the table's
-/// `portion`, which the client reads from the action's JSON as `commands` writes actions).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Portion {
-    All,
-    Top(u16),
-    Bottom(u16),
-}
-
-impl Portion {
-    /// The portion a table action's JSON writes as `portion`.
-    fn read(value: &Value) -> Option<Self> {
-        if value.as_str() == Some("all") {
-            return Some(Self::All);
-        }
-        let count = |key| u16::try_from(value.get(key)?.as_u64()?).ok();
-        count("top")
-            .map(Self::Top)
-            .or_else(|| count("bottom").map(Self::Bottom))
-    }
-}
-
 /// A look at a library that the table took (`TableAction::Look`): whose library, which part of
 /// it, and for a part, the cards that part held when the look began, so that a card that later
 /// arrives in it is not listed, as the web's `PileView` keeps `slots`.
@@ -94,11 +74,14 @@ impl Look {
     /// The look `action` asks for at `view`, if it is one.
     #[must_use]
     pub fn of(action: &TableAction, view: &PlayerView) -> Option<Self> {
-        let value = serde_json::to_value(action).ok()?;
-        let look = value.get("look")?;
-        let seat = look.get("seat")?.as_u64()?;
-        let portion = Portion::read(look.get("portion")?)?;
-        let side = if seat == u64::from(seat_of(view, Side::You)) {
+        let &TableAction::Look {
+            seat: looker,
+            portion,
+        } = action
+        else {
+            return None;
+        };
+        let side = if looker == seat(view, Side::You) {
             Side::You
         } else {
             Side::Opponent
@@ -114,23 +97,20 @@ impl Look {
 
     /// The action that ends the look at `view`: `close_look`, after shuffling the whole
     /// library if `shuffle`, in one batch, as the web's `TableViewers.close` sends it.
-    ///
-    /// # Panics
-    ///
-    /// Never: both actions are ones the table reads.
     #[must_use]
     pub fn close(&self, view: &PlayerView, shuffle: bool) -> TableAction {
-        let close = json!({ "close_look": {} });
-        let action = if shuffle {
-            let seat = seat_of(view, self.side);
-            json!({ "batch": { "actions": [
-                { "shuffle": { "seat": seat, "portion": "all" } },
-                close,
-            ] } })
+        let close = TableAction::CloseLook {};
+        if shuffle {
+            let shuffle = TableAction::Shuffle {
+                seat: seat(view, self.side),
+                portion: Portion::All,
+            };
+            TableAction::Batch {
+                actions: vec![shuffle, close],
+            }
         } else {
             close
-        };
-        serde_json::from_value(action).expect("the table reads close_look and shuffle")
+        }
     }
 
     /// The cards the look shows at `view`, the bottom one first as a library lists them.

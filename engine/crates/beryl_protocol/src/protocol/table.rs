@@ -25,6 +25,13 @@ pub struct TableObjectRef {
 /// The action schema shared with the host log, with viewer references in every object field.
 pub type TableAction = beryl_table::Action<TableObjectRef>;
 
+/// The parts a [`TableAction`] is built from, so that a client builds an action as a typed
+/// value rather than as JSON that it then parses.
+pub mod table_action {
+    pub use beryl_table::action::{Destination, Flow, Portion, Position, SeenObject, Selection};
+    pub use beryl_table::state::{Phase, Row, Seat, Zone};
+}
+
 /// An actionable card or stack marker in this view, with the zone required by commands.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -124,6 +131,24 @@ pub enum TablePhase {
     EndOfCombat,
     SecondMain,
     End,
+}
+
+impl From<TablePhase> for beryl_table::state::Phase {
+    fn from(phase: TablePhase) -> Self {
+        match phase {
+            TablePhase::Untap => Self::Untap,
+            TablePhase::Upkeep => Self::Upkeep,
+            TablePhase::Draw => Self::Draw,
+            TablePhase::FirstMain => Self::FirstMain,
+            TablePhase::BeginningOfCombat => Self::BeginningOfCombat,
+            TablePhase::DeclareAttackers => Self::DeclareAttackers,
+            TablePhase::DeclareBlockers => Self::DeclareBlockers,
+            TablePhase::CombatDamage => Self::CombatDamage,
+            TablePhase::EndOfCombat => Self::EndOfCombat,
+            TablePhase::SecondMain => Self::SecondMain,
+            TablePhase::End => Self::End,
+        }
+    }
 }
 
 /// A zone belonging to a player, relative to the viewer. In a shared-deck game a library or

@@ -4,6 +4,7 @@
 //! that share a submenu folded under one row, each with its key at its end.
 
 use beryl_protocol::PlayerView;
+use beryl_protocol::protocol::table_action::{Flow, SeenObject};
 use beryl_protocol::protocol::{Answer, Side, TableAction, TableObjectRef, ZoneName};
 use game_hud::inspect::Viewed;
 use glam::Vec2;
@@ -211,9 +212,9 @@ pub fn open(target: Target, view: &PlayerView, at: Vec2, context: &Context) -> O
 fn card_rows(command: &Command, target: Target, view: &PlayerView) -> Option<Vec<(MenuRow, Act)>> {
     let kind = match command.when? {
         "activated_abilities" => None,
-        "card_scry" => Some("scry"),
-        "card_surveil" => Some("surveil"),
-        "card_look_at_top" => Some("look_at_top"),
+        "card_scry" => Some(Flow::Scry),
+        "card_surveil" => Some(Flow::Surveil),
+        "card_look_at_top" => Some(Flow::LookAtTop),
         _ => return None,
     };
     let Target::Card(slot) = target else {
@@ -251,39 +252,36 @@ fn card_rows(command: &Command, target: Target, view: &PlayerView) -> Option<Vec
         return Some(Vec::new());
     }
     let mut counts: Vec<u16> = Vec::new();
-    // A flow's kind is compared by the name it is written with, since this crate does not
-    // name the table's own type.
-    let named = |flow: &&beryl_protocol::protocol::TableFlowOption| {
-        serde_json::to_value(flow.kind).is_ok_and(|name| name == kind)
-    };
-    for flow in facts.flows.iter().filter(named) {
+    for flow in facts.flows.iter().filter(|flow| flow.kind == kind) {
         if !counts.contains(&flow.count) {
             counts.push(flow.count);
         }
     }
-    let seat = commands::seat_of(view, Side::You);
-    let rows = counts.into_iter().filter_map(|count| {
-        let json = serde_json::json!({ "flow": {
-            "seat": seat,
-            "flow": kind,
-            "count": count,
-            "source": { "id": action.reference, "in": action.zone },
-        }});
-        let action: TableAction = serde_json::from_value(json).ok()?;
-        Some((
+    let seat = commands::seat(view, Side::You);
+    let rows = counts.into_iter().map(|count| {
+        let action = TableAction::Flow {
+            seat,
+            flow: kind,
+            count,
+            source: Some(SeenObject {
+                id: action.reference.clone(),
+                zone: action.zone,
+            }),
+        };
+        (
             MenuRow::new(&flow_label(kind, count)),
             Act::Actions(vec![action]),
-        ))
+        )
     });
     Some(rows.collect())
 }
 
 /// A card flow's row label, as the web's `flowLabel` writes it.
-fn flow_label(kind: &str, count: u16) -> String {
+fn flow_label(kind: Flow, count: u16) -> String {
     match kind {
-        "scry" => format!("Scry {count}"),
-        "surveil" => format!("Surveil {count}"),
-        _ => {
+        Flow::Scry => format!("Scry {count}"),
+        Flow::Surveil => format!("Surveil {count}"),
+        Flow::LookAtTop => {
             let cards = if count == 1 { "card" } else { "cards" };
             format!("Look at top {count} {cards}")
         }

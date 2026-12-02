@@ -10,6 +10,7 @@
 
 use crate::features::ask::Message as AskMessage;
 use beryl_protocol::PlayerView;
+use beryl_protocol::protocol::table_action::Flow;
 use beryl_protocol::protocol::{Answer, Side, TableAction, TableObjectRef, ZoneName};
 use glam::Vec2;
 use serde_json::Value;
@@ -374,11 +375,13 @@ fn look_flow(
     {
         return None;
     }
-    let count = values.get("number")?.as_u64()?;
-    let seat = commands::seat_of(view, Side::You);
-    let json =
-        serde_json::json!({ "flow": { "seat": seat, "flow": "look_at_top", "count": count } });
-    serde_json::from_value(json).ok()
+    let count = u16::try_from(values.get("number")?.as_u64()?).ok()?;
+    Some(TableAction::Flow {
+        seat: commands::seat(view, Side::You),
+        flow: Flow::LookAtTop,
+        count,
+        source: None,
+    })
 }
 
 /// The prompt for a command that asks for a number, as the web starts and bounds it: a life

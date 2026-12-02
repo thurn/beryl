@@ -88,8 +88,7 @@ pub fn step_command(view: &PlayerView, at: u8, active: bool) -> &'static str {
     }
 }
 
-/// The id of the table command that sets `phase`, whose part after `phase.` is the phase's
-/// name in a table action.
+/// The id of the table command that sets `phase`.
 const fn phase_command(phase: TablePhase) -> &'static str {
     match phase {
         TablePhase::Untap => "phase.untap",
@@ -116,19 +115,14 @@ pub fn advance(view: &PlayerView, with_action: bool) -> Vec<TableAction> {
         return Vec::new();
     };
     let next = next_phase(table.phase);
-    let word = phase_command(next).trim_start_matches("phase.");
-    let Ok(advance) =
-        serde_json::from_value::<TableAction>(serde_json::json!({ "phase": { "phase": word } }))
-    else {
-        return Vec::new();
-    };
+    let advance = TableAction::Phase { phase: next.into() };
     let action = match next {
         _ if !with_action || view.turn.active != Side::You => None,
         TablePhase::Untap => Some(super::commands::untap(view)),
-        TablePhase::Draw => serde_json::from_value(serde_json::json!({
-            "draw": { "seat": super::commands::seat_of(view, Side::You), "count": 1 }
-        }))
-        .ok(),
+        TablePhase::Draw => Some(TableAction::Draw {
+            seat: super::commands::seat(view, Side::You),
+            count: 1,
+        }),
         _ => None,
     };
     match action {

@@ -28,15 +28,13 @@ pub const TITLE: &str = "Log";
 /// The action a line's Undo sends.
 #[must_use]
 pub fn undo(entry: u32) -> TableAction {
-    serde_json::from_value(serde_json::json!({ "undo": { "entry": entry } }))
-        .expect("an undo is a table action")
+    TableAction::Undo { entry: Some(entry) }
 }
 
 /// The action a line's Rewind to here sends.
 #[must_use]
 pub fn rewind(to: u32) -> TableAction {
-    serde_json::from_value(serde_json::json!({ "rewind": { "to": to } }))
-        .expect("a rewind is a table action")
+    TableAction::Rewind { to }
 }
 
 /// The manual log either folds into one slot or opens from a separate button.

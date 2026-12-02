@@ -9,11 +9,12 @@
 
 use crate::features::library_order::Message as LibraryOrderMessage;
 use beryl_protocol::PlayerView;
+use beryl_protocol::protocol::table_action::{Destination, Position, Zone};
 use beryl_protocol::protocol::{ObjectId, Side, TableAction};
 use beryl_protocol::script::Subject;
 use kit_base::data::Card;
 
-use super::commands::seat_of;
+use super::commands::{move_cards, seat};
 use game_hud::inspect::viewer::{object_box, show_grid};
 use kit_base::tokens::size;
 use kit_space::arrange::Grid;
@@ -71,17 +72,17 @@ impl LibraryOrder {
         let Some(table) = &view.table else {
             return Vec::new();
         };
-        let seat = seat_of(view, self.side);
+        let library = Destination::Zone(Zone::Library(seat(view, self.side)));
         let moves: Option<Vec<TableAction>> = (self.cards.iter().rev())
             .map(|&slot| {
                 let action = (table.object_actions.iter())
                     .find(|action| action.subject == Subject::Object { slot })?;
-                let json = serde_json::json!({ "move": {
-                    "objects": [action.reference],
-                    "in": action.zone,
-                    "to": { "library": seat },
-                }});
-                serde_json::from_value(json).ok()
+                Some(move_cards(
+                    vec![action.reference.clone()],
+                    action.zone,
+                    library,
+                    Position::Top,
+                ))
             })
             .collect();
         moves.unwrap_or_default()
