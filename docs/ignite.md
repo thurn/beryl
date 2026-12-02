@@ -4500,13 +4500,21 @@ sections above say how dispatch picks its ticket, how many may be open and how
 the launcher starts it. This section says what happens inside the container.
 
 **The container.** It starts from a snapshot that `tools/cloud/setup.sh` builds:
-system packages (OpenSSL headers, a JDK and Maven for the oracles),
-`cargo-nextest`, `just`, `uv`, `ignite` built from `origin/master` and linked
-onto `PATH`, the prebuilt XMage and Forge fetched from the hub's public
-artifacts (see [Build artifacts](#build-artifacts)), and a warm `engine/target`.
-The script runs as root within a budget of 200 seconds, and each step tolerates
-failure so that the snapshot is still taken. A change to the script reaches
-containers only when the environment's snapshot is rebuilt, which is why
+`just`, `uv` and `cargo-nextest`, then `ignite` built from `origin/master` and
+linked onto `PATH`, then the system packages (OpenSSL and ALSA headers, Mesa's
+software Vulkan driver for the client's pictures, a JDK and Maven for the
+oracles, Valgrind for the count gate), then the prebuilt XMage and Forge fetched
+from the hub's public artifacts (see [Build artifacts](#build-artifacts)),
+`gungraun-runner` and a warm `engine/target`. The steps run in that order, most
+needed first, because the environment snapshots the filesystem only when setup
+ends within about five minutes, after its own apt step. The script runs as root
+within a budget of 200 seconds (`SETUP_BUDGET_SECONDS`). Each step states the
+fewest seconds it needs and is skipped when less is left, every timed command is
+limited to what is left, and each step tolerates failure so that the snapshot is
+still taken. The script writes `/var/lib/beryl/setup.json`, which lists each
+step's name, outcome (`ok`, `failed` or `skipped`) and seconds; a session that
+finds a tool missing comments that record on its ticket. A change to the script
+reaches containers only when the environment's snapshot is rebuilt, which is why
 `[capabilities.paths]` makes `tools/cloud/**` need `fleet`.
 
 **Tokens and routes.** The first command is
