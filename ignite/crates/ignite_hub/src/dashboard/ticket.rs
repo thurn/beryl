@@ -251,7 +251,9 @@ pub fn page(
         }
         add("Comments", &body, Some(comments.len()));
     }
-    if data.spend {
+    // Tokens that cloud sessions reported show on the private listener only.
+    let cloud = private && data.cloud_tokens.iter().any(|&count| count > 0);
+    if data.spend || cloud {
         add(
             "Efficiency",
             &super::spend_view::placeholder(&format!(

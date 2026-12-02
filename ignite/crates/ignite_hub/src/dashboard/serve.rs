@@ -185,13 +185,21 @@ fn spend_fragment(
     conn: &Connection,
     root: &str,
     id: &str,
-    editable: bool,
+    (editable, private): (bool, bool),
 ) -> Result<String, ReadError> {
     let ids = super::spend::subtree(conn, id)?;
-    Ok(match super::spend::load(conn, id, &ids)? {
+    // Tokens that cloud sessions reported show on the private listener only.
+    let cloud = if private {
+        super::spend_view::cloud_figures(super::spend::cloud_tokens(conn, &ids))
+    } else {
+        String::new()
+    };
+    let windows = match super::spend::load(conn, id, &ids)? {
         Some(spend) => super::spend_view::fragment(&spend, root, editable, id),
+        None if !cloud.is_empty() => String::new(),
         None => c::empty("No sessions have reported spending on this ticket yet."),
-    })
+    };
+    Ok(format!("{cloud}{windows}"))
 }
 
 fn page_reply(options: &PageOptions, if_none_match: Option<&str>, head: bool) -> Response {
@@ -404,7 +412,7 @@ fn serve_pages(
             }
             if fragment_kind == Some("spend") {
                 return Some(
-                    spend_fragment(conn, &root, id.as_str(), editable)
+                    spend_fragment(conn, &root, id.as_str(), (editable, private))
                         .map_or_else(|error| failed(&error), |body| fragment(&seq, body, head)),
                 );
             }

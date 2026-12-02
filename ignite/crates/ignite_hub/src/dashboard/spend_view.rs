@@ -175,6 +175,32 @@ pub fn fragment(spend: &Spend, root: &str, private: bool, key: &str) -> String {
     )
 }
 
+/// The tokens that cloud sessions of a ticket reported, in the figures' style: `[input,
+/// output, cache write, cache read]`. Empty when none were reported.
+pub fn cloud_figures(tokens_reported: [u64; 4]) -> String {
+    if tokens_reported.iter().all(|&count| count == 0) {
+        return String::new();
+    }
+    let names = [
+        "Cloud input",
+        "Cloud output",
+        "Cloud cache write",
+        "Cloud cache read",
+    ];
+    let body: String = names
+        .iter()
+        .zip(tokens_reported)
+        .map(|(name, count)| {
+            format!(
+                "<div class=\"c-spend-figure\"><span class=\"c-spend-figure-label\">{name}</span>\
+                 <span class=\"c-spend-figure-value\">{}</span></div>",
+                tokens(count as f64)
+            )
+        })
+        .collect();
+    format!("<div class=\"c-spend-figures\">{body}</div>")
+}
+
 fn figures(spend: &Spend) -> String {
     let totals = &spend.totals;
     let mut items = vec![

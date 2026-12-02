@@ -307,6 +307,19 @@ pub fn exists(conn: &Connection, ids: &[String]) -> bool {
     .unwrap_or(false)
 }
 
+/// The input, output, cache-write and cache-read tokens that cloud sessions reported for the
+/// tickets in `ids`. A database without the table has none.
+pub fn cloud_tokens(conn: &Connection, ids: &[String]) -> [u64; 4] {
+    let mut sum = [0_u64; 4];
+    for id in ids {
+        let found = ignite_store::hub::cloud_tokens::ticket_usage(conn, id).unwrap_or_default();
+        for (total, count) in sum.iter_mut().zip(found) {
+            *total = total.saturating_add(count);
+        }
+    }
+    sum
+}
+
 /// Reads and shapes the windows of `ids`, the subtree of the ticket `root`; `None` when there
 /// are none. A window belongs to the band of the child of `root` above its ticket, or to
 /// `root`'s own band.

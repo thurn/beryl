@@ -62,6 +62,10 @@ fn seeded() -> Connection {
 }
 
 fn get(conn: &Connection, target: &str, editable: bool) -> String {
+    get_on(conn, target, editable, false)
+}
+
+fn get_on(conn: &Connection, target: &str, editable: bool, private: bool) -> String {
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
     let request = Request {
         method: "GET".to_owned(),
@@ -79,7 +83,7 @@ fn get(conn: &Connection, target: &str, editable: bool) -> String {
         project: "proj",
         wordmark: None,
         editable,
-        private: false,
+        private,
         pool: None,
     };
     let response = serve_with(conn, &request, &site, Timestamp::parse(NOW).unwrap()).unwrap();
@@ -169,4 +173,35 @@ fn the_estimated_plan_usage_shows_only_for_windows_that_carry_it() {
     assert!(fragment.contains("0.12% of weekly plan"));
     assert!(fragment.contains("previous week"));
     assert!(!get(&conn, "/TEPIC.1?fragment=spend", false).contains("Est. plan usage"));
+}
+
+#[test]
+fn tokens_that_cloud_sessions_reported_show_on_the_private_listener_only() {
+    let conn = seeded();
+    conn.execute_batch(
+        "INSERT INTO cloud_usage
+           (session, request, ticket, model, at, input_tokens, output_tokens,
+            cache_creation_input_tokens, cache_read_input_tokens, stored_at)
+         VALUES ('cloud-a', 'r1', 'TNONE', 'claude-test', '2026-11-16T10:00:00Z',
+                 1500, 2500000, 30, 400, '2026-11-16T10:00:00Z'),
+                ('cloud-a', 'r2', 'TNONE', 'claude-test', '2026-11-16T10:01:00Z',
+                 500, 0, 0, 0, '2026-11-16T10:01:00Z');",
+    )
+    .unwrap();
+    // The ticket has no windows, but its cloud tokens give it an efficiency section.
+    let page = get_on(&conn, "/TNONE", true, true);
+    assert!(page.contains("id=\"efficiency\""));
+    let fragment = get_on(&conn, "/TNONE?fragment=spend", true, true);
+    for expected in [
+        "Cloud input",
+        "2K",
+        "Cloud output",
+        "2.5M",
+        "Cloud cache read",
+    ] {
+        assert!(fragment.contains(expected), "missing {expected}");
+    }
+    // The public listener shows nothing of it.
+    assert!(!get_on(&conn, "/TNONE", false, false).contains("id=\"efficiency\""));
+    assert!(!get_on(&conn, "/TNONE?fragment=spend", false, false).contains("Cloud input"));
 }

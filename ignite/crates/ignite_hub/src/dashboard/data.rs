@@ -327,6 +327,10 @@ pub struct TicketData {
     /// Whether the ticket or any ticket under it has efficiency windows, which the page shows
     /// in its efficiency section (see [`super::spend`]).
     pub spend: bool,
+    /// The tokens cloud sessions reported for the ticket and the tickets under it: input,
+    /// output, cache write and cache read. The private page shows them in the efficiency
+    /// section.
+    pub cloud_tokens: [u64; 4],
     /// When a meta-ticket files its next copy; `None` for any other ticket.
     pub next_copy: Option<NextCopy>,
     /// The ticket's counted releases, which hold it back from the pool once different sessions
@@ -583,6 +587,7 @@ pub fn ticket_data(
         groups,
         forecasts,
         spend: super::spend::exists(conn, &super::spend::subtree(conn, &id)?),
+        cloud_tokens: super::spend::cloud_tokens(conn, &super::spend::subtree(conn, &id)?),
         next_copy: next_copy(conn, &ticket)?,
         releases: ignite_store::hub::releases::of(conn, &id)?,
         attachments: ignite_store::hub::attachments::list(conn, &id)?,
