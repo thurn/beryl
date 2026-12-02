@@ -7,6 +7,7 @@ pub mod input;
 pub mod scroll;
 mod shortcut;
 mod slot;
+pub mod targets;
 mod touch;
 mod tree;
 

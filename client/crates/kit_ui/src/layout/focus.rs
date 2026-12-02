@@ -64,6 +64,16 @@ impl Layer {
         self.input_modal(open).or(self.screen.as_ref())
     }
 
+    /// The element the focus order stays inside (`focus_scope`): the sheet or menu that holds
+    /// the focus, or the modal overlay that owns input, or `None` when the whole screen takes
+    /// keys. A caller that lists what focus can land on keeps to this element's subtree.
+    #[must_use]
+    pub fn focus_scope_root(&self, open: bool) -> Option<ElementId> {
+        let screen = self.screen.as_ref()?;
+        let scope = focus_scope(self.keyboard_root(open)?, open);
+        (!std::ptr::eq(scope, screen)).then_some(scope.id)
+    }
+
     pub(super) fn focused_node(&self, open: bool) -> Option<&Node> {
         self.keyboard_root(open)?.input_node(self.focused?, open)
     }
