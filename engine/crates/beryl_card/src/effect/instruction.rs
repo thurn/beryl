@@ -712,21 +712,18 @@ pub enum Effect {
         player: Players,
         emblem: &'static CardDef,
     },
-    /// "[Player] becomes the monarch", "[player] takes the initiative", even a player who
-    /// holds it already ([`crate::PlayerDesignation`] says what taking one does).
+    /// "[Player] becomes the monarch" or "takes the initiative" ([`crate::PlayerDesignation`]).
     TakeDesignation {
         player: Players,
         designation: crate::PlayerDesignation,
     },
     /// "[Player] ventures into Undercity", the initiative's: nothing until a game keeps dungeons.
     VentureIntoUndercity { player: Players },
-    /// "[Player] wins the game"
-    /// ([CR 104.2b](https://yawgatog.com/resources/magic-rules/#R1042b)): "An effect may
-    /// state that a player wins the game."
+    /// "[Player] wins the game" ([CR 104.2b](https://yawgatog.com/resources/magic-rules/#R1042b)):
+    /// "An effect may state that a player wins the game."
     WinGame(Players),
-    /// "[Player] loses the game"
-    /// ([CR 104.3e](https://yawgatog.com/resources/magic-rules/#R1043e)): "An effect may
-    /// state that a player loses the game."
+    /// "[Player] loses the game" ([CR 104.3e](https://yawgatog.com/resources/magic-rules/#R1043e)):
+    /// "An effect may state that a player loses the game."
     LoseGame(Players),
     /// "You control [player] during that player's next turn"
     /// ([CR 724.1](https://yawgatog.com/resources/magic-rules/#R7241)): "Some cards allow a
