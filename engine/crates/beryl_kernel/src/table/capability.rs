@@ -22,7 +22,7 @@ use crate::rule_changes::RuleKind;
 use crate::static_ability::Inputs;
 use crate::subtypes::SubtypeNumbers;
 use body::body_capabilities;
-use facts::{facts_read_by, is_counter_payment};
+use facts::{facts_read_by, facts_read_by_rule, is_counter_payment};
 
 /// Something a game's cards may make the stores keep (architecture §6.4, the crate's
 /// contract, "Stores"), found once per game from every face of every card it can contain.
@@ -459,6 +459,7 @@ impl Capability {
             {
                 found |= Capability::CombatRequirements.bit();
             }
+            found |= a.rule().map_or(Capabilities::NONE, facts_read_by_rule);
             if matches!(
                 a.designation(),
                 Designation::LevelUp(_) | Designation::AtLevel(_) | Designation::Solved

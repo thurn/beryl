@@ -10,6 +10,7 @@ use crate::bitboard::Bitboard;
 #[cfg(doc)]
 use crate::card::Replaced;
 use crate::card::{Ability, Stop};
+use crate::continuous::rule_change;
 use crate::decision::{Answers, Choice, Decision};
 use crate::filter;
 use crate::fixed::Full;
@@ -55,11 +56,18 @@ use beryl_kernel::replacement::{self as card_replacement, Instead};
 /// (see [CR 614.6]): "If an event is replaced, it never happens." Neither is a draw from an empty
 /// library, which draws no card.
 ///
+/// A draw a rule change says can't happen, as "Each opponent can't draw more than one card each
+/// turn." says of a second one ([`rule_change::draws_allowed`]), is not made, and is offered to
+/// no dredge ability or replacement effect (see [CR 614.17c]): "If an event can't happen, it can
+/// only be replaced by a self-replacement effect (see rule 614.15). Other replacement and/or
+/// prevention effects can't modify or replace it."
+///
 /// [CR 121.2]: https://yawgatog.com/resources/magic-rules/#R1212
 /// [CR 121.2a]: https://yawgatog.com/resources/magic-rules/#R1212a
 /// [CR 614.11]: https://yawgatog.com/resources/magic-rules/#R61411
 /// [CR 504.1]: https://yawgatog.com/resources/magic-rules/#R5041
 /// [CR 614.6]: https://yawgatog.com/resources/magic-rules/#R6146
+/// [CR 614.17c]: https://yawgatog.com/resources/magic-rules/#R61417c
 pub fn draw<L: Layout>(game: &mut Game<'_, L>, player: Seat, cards: u8) -> Result<(), Full> {
     let table_replacements = game.table.replaces_any();
     if table_replacements.replaces(ReplacementKind::DrawCount) {
@@ -69,7 +77,9 @@ pub fn draw<L: Layout>(game: &mut Game<'_, L>, player: Seat, cards: u8) -> Resul
 }
 
 /// Rewrites the instruction once and keeps that replacement history across all of its draws.
-/// The draw event records at most a byte of cards at a time, even in the large layout.
+/// The draw event records at most a byte of cards at a time, even in the large layout. Only
+/// the draws that may happen are offered to the rewrite ([`rule_change::draws_allowed`]): a
+/// draw that can't happen can't be replaced (see CR 614.17c).
 #[cold]
 #[inline(never)]
 fn draw_with_replaced_count<L: Layout>(
@@ -77,6 +87,7 @@ fn draw_with_replaced_count<L: Layout>(
     player: Seat,
     cards: u8,
 ) -> Result<(), Full> {
+    let cards = rule_change::draws_allowed(game.state, game.table, player, cards);
     let plan = replacement::draw_count(game, player, cards)?;
     plan.with_applied(game, |game| {
         let mut left = plan.cards;
@@ -100,6 +111,9 @@ fn draw_cards<L: Layout>(game: &mut Game<'_, L>, player: Seat, cards: u8) -> Res
     let miracle = game.table.can(Capability::Miracle);
     let turn = game.state.turn();
     let in_draw_step = turn.step() == TurnStep::Draw && turn.active() == player;
+    // Whether a rule change limits the player's draws: it is in force for the whole
+    // instruction, while the cards it counts change with each draw.
+    let limited = rule_change::limits_draws(game.state, game.table, player);
     let mut left = cards;
     loop {
         let mut drawn = 0;
@@ -107,6 +121,9 @@ fn draw_cards<L: Layout>(game: &mut Game<'_, L>, player: Seat, cards: u8) -> Res
         let mut dredged = false;
         while left > 0 {
             left -= 1;
+            if limited && rule_change::draws_allowed(game.state, game.table, player, 1) == 0 {
+                continue;
+            }
             // A dredge mills and moves cards, events of their own after the cards drawn
             // before it, so the draws so far are settled first.
             if dredge && !replacement::dredges(game.state, game.table, player).is_empty() {
@@ -349,7 +366,9 @@ fn deal_alternately<L: Layout, const REWRITE: bool>(
     let mut rounds = u32::from(count);
     if REWRITE {
         for player in drawers.clone() {
-            let plan = replacement::draw_count(run.game(), player, count)?;
+            let game = run.game();
+            let count = rule_change::draws_allowed(game.state, game.table, player, count);
+            let plan = replacement::draw_count(game, player, count)?;
             rounds = rounds.max(plan.cards);
             plans[player.index()] = Some(plan);
         }

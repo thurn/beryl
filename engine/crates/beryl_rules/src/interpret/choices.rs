@@ -461,7 +461,8 @@ const MAY_SEARCH: Prompt = Prompt::new(Purpose::MaySearch);
 /// is applied, and with no such player no one is. Where the effect is to exile cards the
 /// question is about them ([`Purpose::Move`]), and with none to exile there is nothing to
 /// ask; where it is a search, the question is whether to search ([`Purpose::MaySearch`]).
-/// The outcome is the effect's, or nothing when it was declined.
+/// Where it is to draw and no one it names may draw a card ([`draws_nothing`]), nothing is
+/// asked. The outcome is the effect's, or nothing when it was declined.
 #[allow(clippy::too_many_lines)] // One exhaustive match, a line per instruction.
 pub(crate) fn may_instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
@@ -471,6 +472,13 @@ pub(crate) fn may_instruction<L: Layout>(
     let Some(player) = run.one(player) else {
         return run.carry_out_or_nothing(None);
     };
+    if let Effect::Draw {
+        player: drawers, ..
+    } = *effect
+        && draws_nothing(run, drawers)
+    {
+        return run.carry_out_or_nothing(None);
+    }
     // A search's question names what it finds ("Search your library for an artifact card
     // with mana value 1 or less?").
     let mut described = Filter::Any;
@@ -601,6 +609,17 @@ pub(crate) fn may_instruction<L: Layout>(
     } else {
         run.carry_out_or_nothing(None)
     }
+}
+
+/// Whether none of `drawers` may draw a card now, as a player who "can't draw more than one
+/// card each turn" and has drawn one may not (`rule_change::draws_allowed`). Then a "you may
+/// draw" does nothing whichever way it is answered, so it is not asked.
+fn draws_nothing<L: Layout>(run: &mut Run<'_, '_, L>, drawers: Players) -> bool {
+    let mut players = run.in_turn_order(drawers);
+    let game = run.game();
+    players.all(|who| {
+        crate::continuous::rule_change::draws_allowed(game.state, game.table, who, 1) == 0
+    })
 }
 
 /// Asks `player` for one of `candidates`, cards of a hidden zone of theirs, or for none

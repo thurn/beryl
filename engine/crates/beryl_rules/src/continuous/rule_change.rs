@@ -22,7 +22,7 @@ use crate::filter::{self, Evaluate, Filter};
 use crate::ids::Seat;
 use crate::interpret;
 use crate::layout::Layout;
-use crate::state::{RuleId, RuleKind, Rules, State};
+use crate::state::{Count, RuleId, RuleKind, Rules, State};
 use crate::table::{Capability, GameTable};
 
 /// Whether a rule change in force has `player` cast the spell `face` would be only when
@@ -98,6 +98,43 @@ pub(crate) fn maximum_hand<L: Layout>(s: &State<L>, t: &GameTable, player: Seat)
         u32::MAX
     } else {
         t.format().maximum_hand()
+    }
+}
+
+/// How many of `cards` draws `player` may make now. A rule change in force for them that says
+/// they "can't draw more than one card each turn" ([`PlayerRules::ONE_DRAW_EACH_TURN`]) leaves
+/// them one draw while they have drawn no card this turn and none once they have, and the other
+/// draws can't happen. Only a card actually drawn is counted, including one drawn before the
+/// change began (see [CR 614.17a]): "'Can't' effects must exist before the appropriate event
+/// occurs—they can't 'go back in time' and change something that's already happened." One AND
+/// while no card in the game makes a change to players.
+///
+/// [CR 614.17a]: https://yawgatog.com/resources/magic-rules/#R61417a
+#[inline]
+pub(crate) fn draws_allowed<L: Layout>(s: &State<L>, t: &GameTable, player: Seat, cards: u8) -> u8 {
+    if limits_draws(s, t, player) {
+        one_draw_left(s, player, cards)
+    } else {
+        cards
+    }
+}
+
+/// Whether a rule change in force for `player` says they can't draw more than one card each
+/// turn ([`draws_allowed`]). One AND while no card in the game makes a change to players.
+#[inline]
+pub(crate) fn limits_draws<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> bool {
+    player_rule(s, t, player, PlayerRules::ONE_DRAW_EACH_TURN)
+}
+
+/// [`draws_allowed`] for a player who can't draw more than one card each turn. Out of line:
+/// only a game with that change in force comes here.
+#[cold]
+#[inline(never)]
+fn one_draw_left<L: Layout>(s: &State<L>, player: Seat, cards: u8) -> u8 {
+    if beryl_kernel::Number::to_i64(s.counted(Count::CardsDrawn, player)) >= 1 {
+        0
+    } else {
+        cards.min(1)
     }
 }
 

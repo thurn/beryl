@@ -3,8 +3,8 @@
 //! Implements: none. Finds the state a game's abilities read.
 
 use beryl_card::{
-    Ability, AbilityKind, Amount, Condition, CostPart, Draws, Filter, Node, Objects, TriggerEvent,
-    Zone,
+    Ability, AbilityKind, Amount, Condition, CostPart, Draws, Filter, Governed, Node, Objects,
+    PlayerRules, RuleChange, TriggerEvent, Zone,
 };
 
 use super::{Capabilities, Capability};
@@ -65,6 +65,14 @@ pub(super) fn facts_read_by(ability: &Ability) -> Capabilities {
         };
     });
     found
+}
+
+/// The facts a rule change reads: a limit of one card drawn each turn reads how many cards each
+/// player it applies to drew this turn.
+pub(super) fn facts_read_by_rule(rule: &RuleChange) -> Capabilities {
+    let limits_draws = matches!(rule.what, Governed::Player(changes)
+        if changes.contains(PlayerRules::ONE_DRAW_EACH_TURN));
+    Capabilities::when(limits_draws, Capability::CardsDrawn)
 }
 
 pub(super) fn is_counter_payment(part: &CostPart) -> bool {

@@ -36,3 +36,27 @@ fn cards_drawn_this_turn_render_with_their_hand() {
         "Each opponent loses 1 life for each card in your hand drawn this turn."
     );
 }
+
+/// Narset, Parter of Veils' "Each opponent can't draw more than one card each turn.", and
+/// Spirit of the Labyrinth's "Each player can't draw more than one card each turn."
+#[test]
+fn a_limit_of_one_draw_each_turn_renders_as_its_oracle_sentence() {
+    use crate::prelude::{Governed, PlayerRules, RuleChange, When};
+    static OPPONENTS: RuleChange = RuleChange {
+        players: Players::EachOpponent,
+        what: Governed::Player(PlayerRules::ONE_DRAW_EACH_TURN),
+        when: When::AsUsual,
+    };
+    static EVERYONE: RuleChange = RuleChange {
+        players: Players::EachPlayer,
+        ..OPPONENTS
+    };
+    assert_eq!(
+        render_ability(&Ability::rule_change(&OPPONENTS)),
+        "Each opponent can't draw more than one card each turn."
+    );
+    assert_eq!(
+        render_ability(&Ability::rule_change(&EVERYONE)),
+        "Each player can't draw more than one card each turn."
+    );
+}

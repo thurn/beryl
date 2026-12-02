@@ -4,6 +4,7 @@
 
 use beryl_card::{Behavior, Effect, Keywords, Objects};
 
+use super::facts::facts_read_by_rule;
 use super::{Capabilities, Capability, counter_capabilities, keyword_grants};
 use crate::rule_changes::RuleKind;
 
@@ -80,12 +81,7 @@ pub(super) fn body_capabilities(body: Behavior) -> Capabilities {
             }) {
                 found |= Capability::TurnStructure.bit();
             }
-            if effect.any(&|instruction| {
-                matches!(instruction, Effect::ChangeRule { rule, .. }
-                    if RuleKind::of(rule).is_ok_and(RuleKind::is_combat))
-            }) {
-                found |= Capability::CombatRequirements.bit();
-            }
+            found |= rule_change_capabilities(effect);
             for capability in [
                 Capability::CombatRequirements,
                 Capability::Deathtouch,
@@ -109,6 +105,25 @@ pub(super) fn body_capabilities(body: Behavior) -> Capabilities {
         }
         Behavior::Custom(_) => Capabilities::NONE,
     }
+}
+
+/// The capabilities needed by the rule changes `effect` makes: a combat requirement or
+/// restriction, and the facts a rule change reads.
+fn rule_change_capabilities(effect: &Effect) -> Capabilities {
+    let mut found = Capabilities::NONE;
+    if effect.any(&|instruction| {
+        matches!(instruction, Effect::ChangeRule { rule, .. }
+            if RuleKind::of(rule).is_ok_and(RuleKind::is_combat))
+    }) {
+        found |= Capability::CombatRequirements.bit();
+    }
+    if effect.any(&|instruction| {
+        matches!(instruction, Effect::ChangeRule { rule, .. }
+            if facts_read_by_rule(rule).contains(Capability::CardsDrawn))
+    }) {
+        found |= Capability::CardsDrawn.bit();
+    }
+    found
 }
 
 /// Whether `effect`, or an instruction it holds, copies the spell whose ability it is.

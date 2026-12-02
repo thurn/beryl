@@ -280,6 +280,13 @@ impl PlayerRules {
     /// "You have no maximum hand size" (see CR 514.1).
     pub const NO_MAXIMUM_HAND_SIZE: PlayerRules = PlayerRules(1 << 2);
 
+    /// "Can't draw more than one card each turn", as "Each opponent can't draw more than one
+    /// card each turn." says: once a player has drawn a card this turn, each further draw of
+    /// theirs can't happen. The cards counted include those drawn before the change began, and
+    /// a replaced draw drew no card, so it is not counted. A draw that can't happen can't be
+    /// replaced either (see CR 614.17c).
+    pub const ONE_DRAW_EACH_TURN: PlayerRules = PlayerRules(1 << 3);
+
     /// Both sets' changes.
     #[must_use]
     pub const fn union(self, other: PlayerRules) -> PlayerRules {
@@ -432,6 +439,9 @@ impl RuleChange {
 fn player_words(changes: PlayerRules) -> &'static str {
     if changes == PlayerRules::NO_MAXIMUM_HAND_SIZE {
         return "with no maximum hand size";
+    }
+    if changes == PlayerRules::ONE_DRAW_EACH_TURN {
+        return "unable to draw more than one card each turn";
     }
     let life = changes.contains(PlayerRules::LIFE_CANT_CHANGE);
     let protection = changes.contains(PlayerRules::PROTECTION_FROM_EVERYTHING);
