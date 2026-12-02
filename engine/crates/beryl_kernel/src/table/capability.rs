@@ -703,6 +703,17 @@ fn casting_capabilities(face: &Face) -> Capabilities {
     {
         found |= Capability::PlayerCounters.bit();
     }
+    // A Phyrexian symbol in the mana cost, an alternative or additional cost or an ability's
+    // cost has casting ask how many of them are paid with life.
+    if face.cost.phyrexian() > 0
+        || face
+            .casting
+            .iter()
+            .any(|option| option.cost().phyrexian() > 0)
+        || (face.abilities.iter().chain(face.grants)).any(|a| a.cost().mana.phyrexian() > 0)
+    {
+        found |= Capability::Phyrexian.bit();
+    }
     face.casting.iter().fold(found, |found, option| {
         found
             | match option {

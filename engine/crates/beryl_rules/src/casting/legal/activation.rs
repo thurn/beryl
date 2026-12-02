@@ -149,7 +149,8 @@ fn activatable_printed<L: Layout, const TARGETS: bool>(
         return false;
     }
     // Check the mana before finding targets.
-    let paid = activation_mana_payable(s, t, now, slot, ability, a);
+    let paid = activation_mana_payable(s, t, now, slot, ability, a)
+        || (t.can(Capability::Phyrexian) && phyrexian_payable(s, t, player, slot, a));
     paid && (!TARGETS
         || targetable_through(
             s,
@@ -219,6 +220,36 @@ fn activation_mana_payable<L: Layout, const TARGETS: bool>(
         } else {
             funds.pays_for(s, t, cost, spent, paying)
         }
+    })
+}
+
+/// Whether `player` can pay the mana cost of `a`, an ability of the object in `slot`, once some
+/// of its Phyrexian symbols, as many as their life allows, are paid with 2 life each (see
+/// CR 107.4f). The cost with all of them paid with mana was checked already
+/// ([`activation_mana_payable`]). The rest of the cost is checked against the player's mana
+/// alone: no card with Phyrexian mana in an ability's cost also pays part of that cost with
+/// objects or is under a rule about the colors an activation spends.
+#[cold]
+#[inline(never)]
+fn phyrexian_payable<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    a: &Ability,
+) -> bool {
+    let cost = a.cost().mana.with_x(0);
+    let spent = spent_by_cost(slot, a);
+    (1..=mana::life_symbols(s, t, player, cost.phyrexian())).any(|life| {
+        mana::payable(
+            s,
+            t,
+            player,
+            cost.paying_life(life),
+            spent,
+            mana::Paying::NOTHING,
+        )
+        .unwrap_or(false)
     })
 }
 

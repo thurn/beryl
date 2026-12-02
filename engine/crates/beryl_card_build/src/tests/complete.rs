@@ -75,9 +75,11 @@ fn a_creature_with_no_text_or_only_keywords_is_complete() {
         complete_from_store(&reminded, &k),
         Some(vec!["FLYING", "VIGILANCE"])
     );
-    // A two-color hybrid cost is one the engine holds.
+    // A two-color hybrid cost is one the engine holds, and so is a Phyrexian one.
     let hybrid = card("Hybrid", "Creature — Elf", "{1}{G/W}", "");
     assert_eq!(complete_from_store(&hybrid, &k), Some(vec![]));
+    let phyrexian = card("Phyrexian", "Creature — Elf", "{1}{G/P}", "");
+    assert_eq!(complete_from_store(&phyrexian, &k), Some(vec![]));
 }
 
 #[test]
@@ -94,7 +96,7 @@ fn anything_more_needs_a_file() {
             "Flying\\nWhen this enters, draw a card.",
         ),
         // A cost the engine cannot hold.
-        card("Phyrexian", "Creature — Elf", "{1}{G/P}", ""),
+        card("Monocolored", "Creature — Elf", "{2/G}", ""),
         // No creature.
         card("Wall Art", "Artifact", "{1}", ""),
     ];

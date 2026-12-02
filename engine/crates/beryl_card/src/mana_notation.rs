@@ -4,14 +4,16 @@
 //! symbols.
 
 /// A cost's symbols counted: generic mana, the colored and colorless symbols in the order W,
-/// U, B, R, G, C, the {X} symbols, and the two-color hybrid symbols.
+/// U, B, R, G, C (a Phyrexian symbol among them, as a symbol of its color), the {X} symbols,
+/// and the two-color hybrid symbols.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Notation {
     pub generic: u8,
     pub symbols: [u8; 6],
     pub x: u8,
     /// Three bits a pair count the hybrid symbols of each pair, in the order of
-    /// [`HYBRID_PAIRS`]: the word `crate::Hybrid` holds.
+    /// [`HYBRID_PAIRS`], and the two bits above them how many of the symbols are Phyrexian:
+    /// the word `crate::Hybrid` holds.
     pub hybrid: u32,
 }
 
@@ -24,6 +26,12 @@ pub const HYBRID_PAIRS: [u8; 10] = [
 
 /// The most hybrid symbols of one pair a cost holds: three bits of [`Notation::hybrid`].
 const MOST_HYBRID: u32 = 7;
+
+/// Where [`Notation::hybrid`] counts the Phyrexian symbols, in its two top bits.
+const PHYREXIAN_SHIFT: u32 = 30;
+
+/// The most Phyrexian symbols a cost holds. No printed cost has more.
+const MOST_PHYREXIAN: u32 = 3;
 
 /// The bit of a color letter in the order W, U, B, R, G, or none for any other byte.
 const fn color_bit(byte: u8) -> Option<u8> {
@@ -40,12 +48,16 @@ const fn color_bit(byte: u8) -> Option<u8> {
 /// Reads `notation`, such as `{1}{U}`: the symbols a cost can hold
 /// ([CR 107.4](https://yawgatog.com/resources/magic-rules/#R1074)), the colored and
 /// colorless symbols `{W}`, `{U}`, `{B}`, `{R}`, `{G}` and `{C}`, numerical symbols such as
-/// `{3}`, the variable symbol `{X}`, and the two-color hybrid symbols such as `{W/U}`, with
-/// their halves in either order.
+/// `{3}`, the variable symbol `{X}`, the two-color hybrid symbols such as `{W/U}`, with
+/// their halves in either order, and the Phyrexian symbols such as `{B/P}`
+/// ([CR 107.4f](https://yawgatog.com/resources/magic-rules/#R1074f)), up to three of one color
+/// in a cost whose other colored symbols are of that color too, as every printed cost with
+/// them is.
 ///
 /// # Errors
 ///
-/// What is wrong, on anything else: monocolored hybrid, Phyrexian and snow symbols included.
+/// What is wrong, on anything else: monocolored hybrid, hybrid Phyrexian such as `{G/U/P}` and
+/// snow symbols included, and Phyrexian symbols beside a symbol of another color.
 pub const fn read(notation: &str) -> Result<Notation, &'static str> {
     const CANNOT_HOLD: &str = "a mana symbol a cost cannot hold";
     let bytes = notation.as_bytes();
@@ -81,6 +93,22 @@ pub const fn read(notation: &str) -> Result<Notation, &'static str> {
         } else {
             if i >= bytes.len() {
                 return Err("a mana symbol was left open");
+            }
+            if i + 3 < bytes.len()
+                && bytes[i + 1] == b'/'
+                && bytes[i + 2] == b'P'
+                && bytes[i + 3] == b'}'
+            {
+                let Some(color) = color_bit(bytes[i]) else {
+                    return Err(CANNOT_HOLD);
+                };
+                if read.hybrid >> PHYREXIAN_SHIFT == MOST_PHYREXIAN {
+                    return Err("more Phyrexian symbols than a cost holds");
+                }
+                read.hybrid += 1 << PHYREXIAN_SHIFT;
+                read.symbols[color.trailing_zeros() as usize] += 1;
+                i += 4;
+                continue;
             }
             if i + 3 < bytes.len() && bytes[i + 1] == b'/' && bytes[i + 3] == b'}' {
                 let (Some(a), Some(b)) = (color_bit(bytes[i]), color_bit(bytes[i + 2])) else {
@@ -127,5 +155,22 @@ pub const fn read(notation: &str) -> Result<Notation, &'static str> {
         }
         i += 1;
     }
+    if read.hybrid >> PHYREXIAN_SHIFT > 0 && !phyrexian_of_one_color(&read) {
+        return Err("Phyrexian symbols of one color, with no symbol of another");
+    }
     Ok(read)
+}
+
+/// Whether the colored symbols of a cost with Phyrexian symbols are all of one color, with no
+/// hybrid symbol: the color of the Phyrexian symbols is then the one color the cost has.
+const fn phyrexian_of_one_color(read: &Notation) -> bool {
+    let mut colors = 0;
+    let mut c = 0;
+    while c < 5 {
+        if read.symbols[c] > 0 {
+            colors += 1;
+        }
+        c += 1;
+    }
+    colors == 1 && read.hybrid & ((1 << PHYREXIAN_SHIFT) - 1) == 0
 }

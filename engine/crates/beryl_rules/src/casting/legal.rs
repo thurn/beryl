@@ -203,6 +203,48 @@ fn pays_otherwise<L: Layout, const TARGETS: bool>(
         && funds.pays_casting(s, t, cost, slot, face, &now.rich_sources)
 }
 
+/// In a game whose cards have Phyrexian symbols, whether `now.player` can pay the cost of
+/// casting `face` with `costs`, X at its least and `increase` more generic mana, once some of
+/// its Phyrexian symbols are paid with 2 life each (see CR 107.4f). Those symbols leave the
+/// cost before the rule changes apply to it (`phyrexian::paying_life`), so each number of them
+/// paid with life is its own total. The cost with all of them paid with mana was checked
+/// already.
+#[cold]
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads the face being cast, as `refused` does (see CR 709.3b)"
+)]
+fn phyrexian_pays<L: Layout, const TARGETS: bool>(
+    s: &State<L>,
+    t: &GameTable,
+    now: &Situation<L, TARGETS>,
+    slot: L::Slot,
+    face_index: FaceIx,
+    costs: Castings,
+    increase: u8,
+    free: bool,
+) -> bool {
+    let player = now.player;
+    let face = s.copiable(slot).turned(t, face_index).face(t);
+    let Some(funds) = now.funds(s, t) else {
+        return false;
+    };
+    let x = x_range_start(face, costs, free).unwrap_or(0);
+    let base = base_spell_cost(face, costs, x, increase.into(), free);
+    (1..=mana::life_symbols(s, t, player, base.phyrexian())).any(|life| {
+        let paid = now.apply_spell_cost(s, t, slot, face, base.paying_life(life));
+        paid.and_then(super::costs::fit_cost::<L>)
+            .is_ok_and(|cost| {
+                funds.pays(s, t, cost, Bitboard::EMPTY)
+                    || pays_otherwise(
+                        s, t, now, funds, cost, player, slot, face_index, face, costs,
+                    )
+            })
+    })
+}
+
 /// Why `player` may not cast the card in `slot` with this face and these casting options:
 /// the first check it fails, or none if they may. A timing refusal names no permanent here
 /// ([`refusal`] does).
@@ -268,7 +310,9 @@ fn refused<L: Layout, const TARGETS: bool>(
                 && face.keywords.intersects(OBJECT_PAYMENT_KEYWORDS)))
             && pays_otherwise(
                 s, t, now, funds, cost, player, slot, face_index, face, costs,
-            ));
+            ))
+        || (t.can(Capability::Phyrexian)
+            && phyrexian_pays(s, t, now, slot, face_index, costs, increase, free));
     if !pays {
         return Some(Refusal::Mana);
     }

@@ -67,6 +67,7 @@ mod opening_hand;
 mod outlet_payment;
 mod payment;
 mod phasing;
+mod phyrexian;
 mod player_counters;
 mod preparation;
 mod reflexive;

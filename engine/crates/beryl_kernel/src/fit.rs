@@ -392,6 +392,7 @@ impl<L: Layout> State<L> {
                     CastStep::Manual { remaining } => Some(remaining),
                     CastStep::Outlet { remaining, .. } => remaining,
                     CastStep::X
+                    | CastStep::Phyrexian
                     | CastStep::Modes(_)
                     | CastStep::DivideDamage { .. }
                     | CastStep::TargetCount

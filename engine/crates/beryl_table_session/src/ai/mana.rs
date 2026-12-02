@@ -92,6 +92,13 @@ impl Cost {
                 generic = generic.checked_add(part.parse().ok()?)?;
             } else if let Some(fixed) = symbol(part) {
                 symbols.push(fixed);
+            } else if let Some(color) = part.strip_suffix("/p").and_then(symbol) {
+                // A Phyrexian symbol, paid here with mana of its color: the manual table's
+                // opponent pays no life for one.
+                if color & COLORLESS != 0 {
+                    return None;
+                }
+                symbols.push(color);
             } else {
                 let (a, b) = part.split_once('/')?;
                 let hybrid = symbol(a)? | symbol(b)?;
@@ -195,7 +202,10 @@ mod tests {
         }
         assert!(Cost::parse("{U}{U}").unwrap().pay(&sources).is_none());
         assert!(Cost::parse("{C}{C}").unwrap().pay(&sources).is_none());
-        assert!(Cost::parse("{W/P}").is_none());
+        assert_eq!(
+            Cost::parse("{W/P}").unwrap().pay(&sources[1..]),
+            Some(vec![ObjectId(2)])
+        );
         assert!(Cost::parse("{X}").is_none());
     }
 }

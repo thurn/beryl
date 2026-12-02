@@ -46,7 +46,9 @@ pub(crate) use add::{
 pub(crate) use manual::{manual_candidates, manual_float, manual_options, manual_pay};
 pub(crate) use outlet::{activate_paid as activate_outlet, answer_outlet, outlet_decision};
 pub(crate) use pay::{activate, pay, pay_from_sources};
-pub(crate) use pool::{CastingSources, Funds, helps, pay_unit, payable, payable_without_outlets};
+pub(crate) use pool::{
+    CastingSources, Funds, helps, life_symbols, pay_unit, payable, payable_without_outlets,
+};
 pub use printed::{FixedPayment, FixedSource, FixedTap, fixed_payment};
 pub(crate) use priority::{
     activate_chosen, begin_instant, instant_options, is_instant, is_standalone_activate,

@@ -5,18 +5,33 @@ use crate::effect::Amount;
 use crate::filter::Filter;
 
 /// A mana cost: generic mana plus colored and colorless symbols, hybrid symbols, and any {X}.
+///
+/// A Phyrexian symbol, such as {B/P}, is held as an ordinary symbol of its color in
+/// `symbols`, and [`ManaCost::phyrexian`] counts how many of the symbols of that color are
+/// Phyrexian ([CR 107.4f]): "Phyrexian mana symbols are colored mana symbols ... A Phyrexian
+/// mana symbol represents a cost that can be paid either with one mana of its color or by
+/// paying 2 life."
+/// So the mana value and the colors read `symbols` as they would of {B}.
+///
+/// [CR 107.4f]: https://yawgatog.com/resources/magic-rules/#R1074f
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub struct ManaCost<N = u8> {
     pub generic: N,
-    /// Symbols by [`ManaColor`] index: W, U, B, R, G, C.
+    /// Symbols by [`ManaColor`] index: W, U, B, R, G, C. A Phyrexian symbol is one of its
+    /// color's.
     pub symbols: [u8; 6],
     /// How many {X} symbols it has
     /// ([CR 107.3a](https://yawgatog.com/resources/magic-rules/#R1073a)): their value is
     /// announced as the spell is cast or the ability activated.
     pub x: u8,
-    /// Its two-color hybrid symbols, such as {W/B}.
+    /// Its two-color hybrid symbols, such as {W/B}, and how many of its symbols are
+    /// Phyrexian.
     pub hybrid: Hybrid,
 }
+
+// A cost is held by value in a decision's prompt and in the payloads of a pending question,
+// whose sizes are asserted.
+const _: () = assert!(size_of::<ManaCost>() == 12);
 
 impl ManaCost {
     pub const NONE: ManaCost = ManaCost {
@@ -151,6 +166,44 @@ impl<N> ManaCost<N> {
         }
     }
 
+    /// How many of its symbols are Phyrexian, from 0 to 3, all of the color
+    /// [`ManaCost::phyrexian_color`] gives.
+    #[inline]
+    pub const fn phyrexian(&self) -> u8 {
+        self.hybrid.phyrexian()
+    }
+
+    /// The color of its Phyrexian symbols, by [`ManaColor`] index: the one color among its
+    /// colored symbols. None when it has no Phyrexian symbol.
+    pub const fn phyrexian_color(&self) -> Option<usize> {
+        if self.phyrexian() == 0 {
+            return None;
+        }
+        let mut c = 0;
+        while c < 5 {
+            if self.symbols[c] > 0 {
+                return Some(c);
+            }
+            c += 1;
+        }
+        None
+    }
+
+    /// The cost left once `life` of its Phyrexian symbols are paid with 2 life each
+    /// ([CR 107.4f]): those symbols are gone, and the rest of its Phyrexian symbols are
+    /// ordinary symbols of their color, to be paid with mana.
+    ///
+    /// [CR 107.4f]: https://yawgatog.com/resources/magic-rules/#R1074f
+    #[must_use]
+    pub fn paying_life(mut self, life: u8) -> ManaCost<N> {
+        if let Some(color) = self.phyrexian_color() {
+            let n = life.min(self.phyrexian());
+            self.symbols[color] -= n;
+        }
+        self.hybrid = self.hybrid.with_phyrexian(0);
+        self
+    }
+
     /// The colors of its colored symbols, a bit per [`ManaColor`] index, colorless {C}
     /// excluded: both halves of each hybrid symbol ([CR 202.2d]): "An object with one or more
     /// hybrid mana symbols ... in its mana cost is all of the colors of those mana symbols".
@@ -180,9 +233,10 @@ impl<N: Copy + Into<u32>> ManaCost<N> {
     }
 }
 
-/// Every field, but `hybrid` only where the cost has a hybrid symbol: a cost of none hashes as
-/// it did before costs held them, so the states the benchmark corpora pin by their hashes
-/// still hash the same, and the many hashes of decisions that carry a cost hash no more.
+/// Every field, but `hybrid` only where the cost has a hybrid or a Phyrexian symbol: a cost of
+/// neither hashes as it did before costs held them, so the states the benchmark corpora pin by
+/// their hashes still hash the same, and the many hashes of decisions that carry a cost hash no
+/// more.
 impl<N: std::hash::Hash> std::hash::Hash for ManaCost<N> {
     fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
         self.generic.hash(h);
@@ -194,16 +248,20 @@ impl<N: std::hash::Hash> std::hash::Hash for ManaCost<N> {
     }
 }
 
-/// Every field, but `hybrid` only where the cost has a hybrid symbol: a cost of none prints as
-/// it did before costs held them, which names of mutants and test expectations quote.
+/// Every field, but `hybrid` only where the cost has a hybrid symbol and `phyrexian` only
+/// where it has a Phyrexian one: a cost of neither prints as it did before costs held them,
+/// which names of mutants and test expectations quote.
 impl<N: std::fmt::Debug> std::fmt::Debug for ManaCost<N> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut d = f.debug_struct("ManaCost");
         d.field("generic", &self.generic)
             .field("symbols", &self.symbols)
             .field("x", &self.x);
-        if !self.hybrid.is_empty() {
+        if self.hybrid.has_pairs() {
             d.field("hybrid", &self.hybrid);
+        }
+        if self.phyrexian() > 0 {
+            d.field("phyrexian", &self.phyrexian());
         }
         d.finish()
     }
@@ -216,12 +274,16 @@ impl<N: std::fmt::Debug> std::fmt::Debug for ManaCost<N> {
 /// Three bits count each of the ten pairs of [`Hybrid::PAIRS`], up to seven symbols of a pair:
 /// Figure of Destiny's six {R/W} are the most a printed cost has. The counts take four bytes,
 /// which keeps [`ManaCost`] small enough for a decision's prompt (`Prompt`) and an ability
-/// to keep their sizes. A cost of no hybrid symbol is the zero word, so a payment checks
+/// to keep their sizes. A cost of no hybrid symbol has no pair counted, so a payment checks
 /// [`Hybrid::is_empty`] once and goes on as before.
 ///
-/// Monocolored hybrid symbols ({2/W}, {C/W}) and Phyrexian symbols are not held yet: a card
-/// with one is not complete ([`crate::mana_notation::read`] refuses it) until a card that
-/// needs it adds it here.
+/// The ten counts take thirty bits. The last two count the cost's Phyrexian symbols, from 0
+/// to 3 ([`Hybrid::phyrexian`]), which the cost's `symbols` also hold as symbols of their
+/// color: every other method here reads the pairs alone.
+///
+/// Monocolored hybrid symbols ({2/W}, {C/W}) are not held yet: a card with one is not
+/// complete ([`crate::mana_notation::read`] refuses it) until a card that needs it adds it
+/// here.
 ///
 /// [CR 107.4e]: https://yawgatog.com/resources/magic-rules/#R1074e
 #[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
@@ -253,8 +315,30 @@ impl Hybrid {
     /// The most symbols of one pair it counts.
     pub const MOST: u8 = 7;
 
+    /// The bits of the word that count the pairs: the two above them count Phyrexian symbols.
+    const PAIR_BITS: u32 = (1 << 30) - 1;
+
+    /// The pairs' counts, with the Phyrexian count masked off.
     const fn word(self) -> u32 {
+        u32::from_le_bytes(self.0) & Hybrid::PAIR_BITS
+    }
+
+    /// The whole word, Phyrexian count included.
+    const fn raw(self) -> u32 {
         u32::from_le_bytes(self.0)
+    }
+
+    /// How many of the cost's symbols are Phyrexian, from 0 to 3 (see [`ManaCost::phyrexian`]).
+    #[inline]
+    pub const fn phyrexian(self) -> u8 {
+        (self.raw() >> 30) as u8
+    }
+
+    /// The same with `n` Phyrexian symbols, at most three.
+    #[must_use]
+    pub const fn with_phyrexian(self, n: u8) -> Hybrid {
+        let n = if n > 3 { 3 } else { n };
+        Hybrid::of_word(self.word() | ((n as u32) << 30))
     }
 
     const fn of_word(word: u32) -> Hybrid {
@@ -274,10 +358,17 @@ impl Hybrid {
         None
     }
 
-    /// Whether it has no symbol.
+    /// Whether it has no symbol and no Phyrexian count: the one test a payment makes before it
+    /// goes on as for a cost of no hybrid symbol. A cost with Phyrexian symbols and no pair
+    /// takes the paths of hybrid costs, which find no pair in it.
     #[inline]
     pub const fn is_empty(self) -> bool {
-        self.word() == 0
+        self.raw() == 0
+    }
+
+    /// Whether it counts a symbol of some pair.
+    pub const fn has_pairs(self) -> bool {
+        self.word() != 0
     }
 
     /// How many symbols of the pair at `pair` in [`Hybrid::PAIRS`] it has.
@@ -290,7 +381,7 @@ impl Hybrid {
     pub const fn with_count(self, pair: usize, n: u8) -> Hybrid {
         let n = if n > Hybrid::MOST { Hybrid::MOST } else { n };
         let shift = 3 * pair;
-        Hybrid::of_word((self.word() & !(0b111 << shift)) | ((n as u32) << shift))
+        Hybrid::of_word((self.raw() & !(0b111 << shift)) | ((n as u32) << shift))
     }
 
     /// How many symbols it has in all: the counts' low, middle and high bits, each set of
@@ -324,13 +415,17 @@ impl Hybrid {
         self.total()
     }
 
-    /// Both costs' symbols, each pair's count at most [`Hybrid::MOST`].
+    /// Both costs' symbols, each pair's count at most [`Hybrid::MOST`], and their Phyrexian
+    /// symbols, at most three.
     #[must_use]
     pub const fn plus(self, other: Hybrid) -> Hybrid {
         if other.is_empty() {
             return self;
         }
-        let mut sum = self;
+        let mut sum = self.with_phyrexian(self.phyrexian() + other.phyrexian());
+        if !other.has_pairs() {
+            return sum;
+        }
         let mut i = 0;
         while i < Hybrid::PAIRS.len() {
             sum = sum.with_count(i, self.count(i) + other.count(i));
@@ -595,8 +690,8 @@ pub struct ManaRestriction {
 ///
 /// # Panics
 ///
-/// On anything else, monocolored hybrid, Phyrexian and snow symbols included: in a `const` or
-/// `static`, at compile time.
+/// On anything else, monocolored hybrid and snow symbols included, and on Phyrexian symbols
+/// [`crate::mana_notation::read`] refuses: in a `const` or `static`, at compile time.
 pub const fn mana(notation: &str) -> ManaCost {
     match parse_mana(notation) {
         Ok(cost) => cost,
@@ -641,73 +736,4 @@ pub static INTRINSIC_MANA: [crate::Ability; 5] = [
 ];
 
 #[cfg(test)]
-mod tests {
-    use super::{Hybrid, ManaCost, mana};
-
-    #[test]
-    fn mana_reads_scryfall_notation() {
-        const DRAIN: ManaCost = mana("{1}{U}{U}");
-        assert_eq!(DRAIN, ManaCost::new(1, [0, 2, 0, 0, 0, 0]));
-        assert_eq!(mana(""), ManaCost::NONE);
-        assert_eq!(mana("{0}"), ManaCost::NONE);
-        assert_eq!(mana("{12}"), ManaCost::generic(12));
-        assert_eq!(mana("{X}"), ManaCost::X);
-        assert_eq!(
-            mana("{X}{X}{2}{W}{B}{R}{G}{C}"),
-            ManaCost {
-                generic: 2,
-                symbols: [1, 0, 1, 1, 1, 1],
-                x: 2,
-                hybrid: Hybrid::NONE,
-            }
-        );
-    }
-
-    #[test]
-    fn mana_reads_hybrid_symbols() {
-        let lurrus = mana("{1}{W/B}{W/B}");
-        let wb = Hybrid::pair(0b00101).expect("W/B");
-        assert_eq!(lurrus.hybrid.count(wb), 2);
-        assert_eq!(lurrus.hybrid.total(), 2);
-        assert_eq!(lurrus.mana_value(), 3);
-        assert_eq!(lurrus.total(0), 3);
-        assert_eq!(lurrus.color_bits(), 0b00101);
-        assert_eq!(mana("{B/W}"), mana("{W/B}"));
-        let leyline = mana("{G/W}{G/U}{B/G}{R/G}");
-        assert_eq!(leyline.hybrid.pairs().count(), 4);
-        assert_eq!(leyline.color_bits(), 0b11111);
-        assert_eq!(lurrus.plus(lurrus).hybrid.count(wb), 4);
-        assert_eq!(
-            format!("{lurrus:?}"),
-            "ManaCost { generic: 1, symbols: [0, 0, 0, 0, 0, 0], x: 0, hybrid: Hybrid { W/B: 2 } }"
-        );
-        assert_eq!(
-            format!("{:?}", mana("{U}")),
-            "ManaCost { generic: 0, symbols: [0, 1, 0, 0, 0, 0], x: 0 }"
-        );
-    }
-
-    #[test]
-    #[should_panic(expected = "a mana symbol a cost cannot hold")]
-    fn mana_refuses_monocolored_hybrid() {
-        mana("{2/W}");
-    }
-
-    #[test]
-    #[should_panic(expected = "a mana symbol a cost cannot hold")]
-    fn mana_refuses_phyrexian() {
-        mana("{W/P}");
-    }
-
-    #[test]
-    #[should_panic(expected = "a mana symbol a cost cannot hold")]
-    fn mana_refuses_snow() {
-        mana("{S}");
-    }
-
-    #[test]
-    #[should_panic(expected = "a mana symbol closes with a brace")]
-    fn mana_refuses_an_open_symbol() {
-        mana("{1}{U");
-    }
-}
+mod tests;

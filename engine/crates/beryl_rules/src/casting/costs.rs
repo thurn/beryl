@@ -9,11 +9,15 @@ use crate::continuous::rule_change;
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::Layout;
+use crate::mana;
 use crate::state::{CastStep, Casting, PayingObjects, Pending, StackEntry, StackItem, State};
-use crate::table::GameTable;
+use crate::table::{Capability, GameTable};
 use beryl_kernel::{Number as _, UnsignedNumber as _};
 
+use super::activation_payment::ActivationPayment;
+use super::convoke;
 use super::legal::spent_by_cost;
+use super::mana_payment::PermanentCost;
 use super::steps::top;
 use super::targets::source_of;
 
@@ -207,6 +211,8 @@ pub(super) fn base_spell_cost(
     }
 }
 
+/// [`base_spell_cost`] with the rule changes in force, once the Phyrexian symbols the casting
+/// `c` chose to pay with life, if it has chosen, are gone (`phyrexian::paying_life`).
 #[allow(clippy::too_many_arguments)]
 #[inline]
 pub(super) fn spell_cost<L: Layout>(
@@ -219,8 +225,12 @@ pub(super) fn spell_cost<L: Layout>(
     x: u8,
     increase: u64,
     free: bool,
+    c: &Casting<L>,
 ) -> Result<ManaCost<L::Mana>, Full> {
-    let cost = base_spell_cost(face, costs, x, increase, free);
+    let mut cost = base_spell_cost(face, costs, x, increase, free);
+    if cost.phyrexian() > 0 {
+        cost = super::phyrexian::paying_life(cost, c);
+    }
     fit_cost::<L>(rule_change::spell_cost(s, t, player, spell, face, cost)?)
 }
 
@@ -296,6 +306,7 @@ pub(super) fn total_cost<L: Layout>(
                 entry.x,
                 increase,
                 c.free(),
+                c,
             )?;
             // Cards delve exiled pay for generic mana of the locked-in total (see CR 702.66a),
             // as do creatures tapped for convoke (see CR 702.51a) and artifacts tapped for
@@ -314,6 +325,9 @@ pub(super) fn total_cost<L: Layout>(
             let printed = a.cost().mana;
             let mut cost =
                 printed.map_generic(|n| u64::from(n) + u64::from(printed.x) * u64::from(entry.x));
+            if cost.phyrexian() > 0 {
+                cost = super::phyrexian::paying_life(cost, c);
+            }
             cost.x = 0;
             cost.generic -= u64::from(c.substituted);
             fit_cost::<L>(cost)?
@@ -422,6 +436,72 @@ pub(super) fn remember_cost_pick<L: Layout>(
         paying.graveyard_from = u8::try_from(i + 1).unwrap_or(u8::MAX);
     }
     paying.chosen.insert(slot);
+}
+
+/// What the payability of a cost for the entry being cast reads, found once for the many
+/// costs a question tries.
+pub(super) struct Payability<L: Layout> {
+    exclude: Bitboard<L::Slot>,
+    paying: mana::Paying<L>,
+    other: Option<PermanentCost<L>>,
+}
+
+impl<L: Layout> Payability<L> {
+    pub(super) fn of(s: &State<L>, t: &GameTable, entry: &StackEntry<L>) -> Payability<L> {
+        Payability {
+            exclude: spent_by_entry(t, entry),
+            paying: mana::Paying::entry(s, t, entry),
+            other: PermanentCost::of_entry(t, entry),
+        }
+    }
+
+    /// Whether the player casting `c` can pay `cost`, counting the creatures and artifacts
+    /// convoke and improvise may tap.
+    #[inline]
+    pub(super) fn covers(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        c: &Casting<L>,
+        entry: &StackEntry<L>,
+        cost: ManaCost<L::Mana>,
+    ) -> Result<bool, Full> {
+        if cost.phyrexian() > 0 {
+            return self.covers_paying_life(s, t, c, entry, cost);
+        }
+        let available = match &self.other {
+            Some(other) => other.payable(s, t, cost, self.paying)?,
+            None => match ActivationPayment::of_entry(t, entry, cost) {
+                Some(payment) => payment.payable(s, t, cost)?,
+                None => mana::payable(s, t, c.player, cost, self.exclude, self.paying)?,
+            },
+        };
+        Ok(
+            available
+                || (t.can(Capability::PaysWithObjects) && convoke::entry_pays(s, t, c, cost)?),
+        )
+    }
+
+    /// [`Payability::covers`] for a cost whose Phyrexian symbols are not yet chosen, as X is
+    /// announced: payable if it is once some of them, as many as the player's life allows, are
+    /// paid with 2 life each (see CR 107.4f).
+    #[cold]
+    #[inline(never)]
+    fn covers_paying_life(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        c: &Casting<L>,
+        entry: &StackEntry<L>,
+        cost: ManaCost<L::Mana>,
+    ) -> Result<bool, Full> {
+        for life in 0..=mana::life_symbols(s, t, c.player, cost.phyrexian()) {
+            if self.covers(s, t, c, entry, cost.paying_life(life))? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
 }
 
 #[cfg(test)]

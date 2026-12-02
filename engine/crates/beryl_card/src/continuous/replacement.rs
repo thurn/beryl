@@ -456,6 +456,7 @@ impl ChosenKind {
             | Purpose::OpeningHand
             | Purpose::Modes
             | Purpose::Sacrifice
+            | Purpose::PhyrexianCost
             | Purpose::TakeByType => None,
         }
     }

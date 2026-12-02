@@ -411,6 +411,12 @@ impl RolloutPolicy {
                     _ => None,
                 })
             }
+            // Life pays for a Phyrexian symbol only where mana cannot: the answers are the
+            // numbers of symbols paid with life after which the rest is payable, from none up,
+            // so the first pays the least life.
+            DecisionKind::Mode if d.prompt.purpose == Purpose::PhyrexianCost => {
+                pick.fixed(d, Choice(0))
+            }
             DecisionKind::Mode => pick.choose(d, |_| Some(0)),
             DecisionKind::X => pick.choose_fixed(d, |c| match c.option() {
                 Some(Opt::Number(n)) => Some(i32::from(n)),

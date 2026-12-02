@@ -124,7 +124,8 @@ pub(super) fn sentence(text: &str) -> String {
 /// on; the variable symbol {X}; the hybrid symbols {W/U}, {W/B}, {U/B}, {U/R}, {B/R}, {B/G},
 /// {R/G}, {R/W}, {G/W}, and {G/U}; ...". A cost of nothing is "{0}". Hybrid symbols come
 /// before the other colored symbols, as most printed costs that have both write them
-/// ("{2}{W/B}{U}").
+/// ("{2}{W/B}{U}"). The Phyrexian symbols, such as {B/P} (see CR 107.4f), come after the
+/// ordinary symbols of their color ("{2}{U}{U/P}").
 pub fn mana_text(cost: ManaCost<impl Into<u32>>) -> String {
     mana_text_in_order(cost.map_generic(Into::into), ManaColor::ALL)
 }
@@ -161,8 +162,17 @@ fn mana_text_in_order(cost: ManaCost<u32>, colors: [ManaColor; 6]) -> String {
     for (colors, count) in cost.hybrid.pairs() {
         text.push_str(&hybrid_symbol(colors).repeat(usize::from(count)));
     }
+    let phyrexian = cost.phyrexian_color();
     for color in colors {
-        text.push_str(&symbol(color).repeat(usize::from(cost.symbols[color.index()])));
+        let mut n = cost.symbols[color.index()];
+        if phyrexian == Some(color.index()) {
+            n -= cost.phyrexian();
+        }
+        text.push_str(&symbol(color).repeat(usize::from(n)));
+        if phyrexian == Some(color.index()) {
+            let letter = &symbol(color)[1..2];
+            text.push_str(&format!("{{{letter}/P}}").repeat(usize::from(cost.phyrexian())));
+        }
     }
     text
 }

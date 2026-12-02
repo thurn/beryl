@@ -28,7 +28,7 @@ pub enum Unpayable {
     /// A face with two or more of delve, convoke and improvise, whose payments the casting
     /// steps would have to share out between them, or with convoke and a hybrid symbol in its
     /// mana cost, which a creature's color might pay either half of. No card needs either
-    /// yet. A Phyrexian symbol is refused already: a mana cost holds none.
+    /// yet.
     Substitutes,
     /// A modal spell outside the limits of the casting steps and target list.
     Modes,
@@ -161,7 +161,7 @@ fn substitutes(face: &beryl_card::Face) -> Result<(), Unpayable> {
         .into_iter()
         .filter(|&one| k.contains(one))
         .count();
-    if count > 1 || (k.contains(Keywords::CONVOKE) && !face.cost.hybrid.is_empty()) {
+    if count > 1 || (k.contains(Keywords::CONVOKE) && face.cost.hybrid.has_pairs()) {
         return Err(Unpayable::Substitutes);
     }
     Ok(())

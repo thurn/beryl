@@ -566,6 +566,26 @@ fn payable_counting<L: Layout>(
             && super::rich::pays_through_outlets(s, t, player, cost, exclude, paying)?))
 }
 
+/// The most of `phyrexian` Phyrexian symbols `player` can pay with 2 life each, which the
+/// checks of a cost with them try one by one, each with the rest of the cost paid with mana
+/// (see
+/// [CR 107.4f]): "A Phyrexian mana symbol represents a cost that can be paid either with one
+/// mana of its color or by paying 2 life." Life is paid only if the player has as much (see CR 119.4), so
+/// a player with 1 life pays none.
+///
+/// [CR 107.4f]: https://yawgatog.com/resources/magic-rules/#R1074f
+pub(crate) fn life_symbols<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    phyrexian: u8,
+) -> u8 {
+    (0..=phyrexian)
+        .rev()
+        .find(|&n| crate::game::life::can_pay(s, t, player, 2 * n))
+        .unwrap_or(0)
+}
+
 /// Pays one unit toward `remaining`: a colored or colorless symbol of its kind if one is
 /// left, then a hybrid symbol with a half of its kind, generic mana otherwise. Paying a symbol
 /// of the unit's own kind first is never worse, and a hybrid symbol before generic mana

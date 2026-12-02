@@ -26,6 +26,7 @@ pub(crate) mod modal;
 mod outlets;
 pub(crate) mod parts;
 pub mod payment;
+mod phyrexian;
 mod spent;
 mod stack;
 pub mod start;

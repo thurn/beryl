@@ -25,16 +25,16 @@ use crate::state::{
 };
 use crate::table::{Capability, GameTable};
 
-use super::activation_payment::ActivationPayment;
-use super::costs::{spent_by_entry, total_cost, x_range_start};
+use super::costs::{Payability, spent_by_entry, total_cost, x_range_start};
+use super::divide;
 use super::graveyard;
-use super::mana_payment::{self, PermanentCost};
+use super::mana_payment;
 use super::parts;
+use super::phyrexian;
 use super::spent;
 use super::start;
 use super::targets::{target_candidates, target_options};
 use super::timing::activated;
-use super::{convoke, divide};
 
 /// Begins casting a spell: moves it to the stack and starts the machine.
 ///
@@ -138,9 +138,9 @@ pub(crate) fn begin_cast<L: Layout>(
     let step = if x_range_start(def_face, costs, free).is_some() {
         CastStep::X
     } else {
-        super::modal::first(t, top(s))
+        phyrexian::after_x(t, top(s), free)
     };
-    let c = Casting {
+    let mut c = Casting {
         from,
         from_graveyard_permission: resolving.is_none()
             && permission.is_none()
@@ -149,6 +149,9 @@ pub(crate) fn begin_cast<L: Layout>(
             && t.can(Capability::CastsFromGraveyard),
         ..Casting::new(player, kind, step)
     };
+    if matches!(c.step, CastStep::Phyrexian) {
+        phyrexian::settle(s, t, &mut c)?;
+    }
     advance(s, t, sink, c)
 }
 
@@ -209,10 +212,15 @@ pub(crate) fn begin_activate<L: Layout>(
     )?;
     let step = if a.cost().mana.x > 0 {
         CastStep::X
+    } else if t.can(Capability::Phyrexian) && a.cost().mana.phyrexian() > 0 {
+        CastStep::Phyrexian
     } else {
         CastStep::TargetCount
     };
-    let c = Casting::new(player, CastKind::Activation, step);
+    let mut c = Casting::new(player, CastKind::Activation, step);
+    if matches!(c.step, CastStep::Phyrexian) {
+        phyrexian::settle(s, t, &mut c)?;
+    }
     advance(s, t, sink, c)
 }
 
@@ -246,6 +254,7 @@ pub(super) fn advance<L: Layout>(
     loop {
         match c.step {
             CastStep::X
+            | CastStep::Phyrexian
             | CastStep::Modes(_)
             | CastStep::DivideDamage { .. }
             | CastStep::Plan
@@ -560,9 +569,7 @@ fn x_options<L: Layout>(
         } => x_range_start(t.def(card).face(face), costs, c.free()).unwrap_or(0),
         StackItem::Activated { .. } | StackItem::Triggered { .. } => 0,
     };
-    let exclude = spent_by_entry(t, entry);
-    let paying = mana::Paying::entry(s, t, entry);
-    let other = PermanentCost::of_entry(t, entry);
+    let payability = Payability::of(s, t, entry);
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
     // At most 64 candidate X values are offered per decision, capped at `u8::MAX`.
     for x in least..(least.saturating_add(64)) {
@@ -575,16 +582,7 @@ fn x_options<L: Layout>(
         let mut probe = entry.clone();
         probe.x = x;
         let cost = total_cost(s, t, &probe, c)?;
-        let available = match &other {
-            Some(other) => other.payable(s, t, cost, paying)?,
-            None => match ActivationPayment::of_entry(t, entry, cost) {
-                Some(payment) => payment.payable(s, t, cost)?,
-                None => mana::payable(s, t, c.player, cost, exclude, paying)?,
-            },
-        };
-        let available = available
-            || (t.can(Capability::PaysWithObjects) && convoke::entry_pays(s, t, c, cost)?);
-        if !available {
+        if !payability.covers(s, t, c, entry, cost)? {
             break;
         }
         out.push(Opt::Number(x))?;
@@ -615,6 +613,7 @@ pub(crate) fn decision<L: Layout>(
             x_options(s, t, c)?,
             Prompt::new(Purpose::X),
         ),
+        CastStep::Phyrexian => phyrexian::decision(s, t, c)?,
         CastStep::Modes(picks) => super::modal::decision(s, t, c, picks)?,
         CastStep::TargetCount => {
             let spec = target_spec(s, t, top(s), c.spec).expect("the pending target spec");
@@ -687,6 +686,16 @@ pub(crate) fn perform<L: Layout>(
                 unreachable!("an X answer");
             };
             s.announce_x(x);
+            c.step = phyrexian::after_x(t, top(s), c.free());
+            if matches!(c.step, CastStep::Phyrexian) {
+                phyrexian::settle(s, t, &mut c)?;
+            }
+        }
+        CastStep::Phyrexian => {
+            let Some(Opt::Number(life)) = option else {
+                unreachable!("a number of Phyrexian symbols paid with life");
+            };
+            c.phyrexian_life = life;
             c.step = super::modal::first(t, top(s));
         }
         CastStep::Modes(picks) => {

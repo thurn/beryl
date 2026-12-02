@@ -51,6 +51,9 @@ pub struct ManaType<L: Layout> {
 pub enum CastStep<L: Layout = Small> {
     /// Announcing the value of X (see CR 601.2b).
     X,
+    /// Choosing how many of the cost's Phyrexian symbols are paid with 2 life each rather than
+    /// with mana (see CR 107.4f and see CR 601.2f), in a game whose cards have them.
+    Phyrexian,
     /// Announcing how many targets to choose for the current spec (see CR 601.2c).
     TargetCount,
     /// Choosing the targets of the current spec (see CR 601.2c), of which `left` are still to
@@ -169,7 +172,14 @@ pub struct Casting<L: Layout = Small> {
     /// the value of X is limited to what that permission accepts, and the permission is used
     /// as the spell becomes cast.
     pub from_graveyard_permission: bool,
+    /// How many of the cost's Phyrexian symbols are paid with 2 life each, as
+    /// [`CastStep::Phyrexian`] chose (see CR 107.4f). The cost's other Phyrexian symbols
+    /// are paid with mana.
+    pub phyrexian_life: u8,
 }
+
+// `Pending::Casting` is held in the state: a field added to a casting fits in its padding.
+const _: () = assert!(size_of::<Casting<Small>>() == 64);
 
 // Preserve the state hash for ordinary casts and activations in saved rollout corpora.
 impl<L: Layout> std::hash::Hash for Casting<L> {
@@ -191,6 +201,9 @@ impl<L: Layout> std::hash::Hash for Casting<L> {
         if self.paid_colors != 0 {
             self.paid_colors.hash(h);
         }
+        if self.phyrexian_life != 0 {
+            self.phyrexian_life.hash(h);
+        }
     }
 }
 
@@ -206,6 +219,7 @@ impl<L: Layout> Casting<L> {
             paid_colors: 0,
             from: Zone::Nowhere,
             from_graveyard_permission: false,
+            phyrexian_life: 0,
         }
     }
 

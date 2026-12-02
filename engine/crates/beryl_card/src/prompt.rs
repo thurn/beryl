@@ -415,6 +415,12 @@ purposes! {
     /// choose one of them to follow." Each option is a room, by its place among its
     /// dungeon's rooms.
     Room = "room" => Mode,
+    /// How many of a cost's Phyrexian symbols to pay with 2 life each rather than with mana of
+    /// their color ([CR 107.4f](https://yawgatog.com/resources/magic-rules/#R1074f)): "A
+    /// Phyrexian mana symbol represents a cost that can be paid either with one mana of its
+    /// color or by paying 2 life." The prompt's cost is the cost, and most is how many of its
+    /// symbols are Phyrexian. An answer is a number from 0 up.
+    PhyrexianCost = "phyrexian-cost" => Number,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

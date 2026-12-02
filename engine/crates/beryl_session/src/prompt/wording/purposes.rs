@@ -440,6 +440,18 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
                 ..NONE
             }
         }
+        // A browser of the cost's symbols, each toggled between its color and Φ: "Select Cost",
+        // over "Φ represents a cost of 2 life.", with "Done" and "Cancel" (Dismember cast,
+        // `g_Oit-lEcs4 10:46.0`).
+        Purpose::PhyrexianCost => {
+            const AT: &[&str] = &["g_Oit-lEcs4 10:46.0"];
+            Wording {
+                title: seen("Select Cost", AT),
+                subtitle: seen("Φ represents a cost of 2 life.", AT),
+                confirm: seen("Done", AT),
+                ..NONE
+            }
+        }
         // The recordings' games begin with the choice made ("You Go First",
         // `0VsYGs88NXA 16:58.0`).
         Purpose::PlayOrDraw => Wording {

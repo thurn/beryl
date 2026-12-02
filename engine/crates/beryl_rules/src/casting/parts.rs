@@ -103,17 +103,10 @@ pub(super) fn part_being_paid<L: Layout>(
 /// Where the casting at [`CastStep::Objects`], the step every function here but [`pay`] runs
 /// in, has got to.
 fn step<L: Layout>(c: &Casting<L>) -> PayingObjects<L> {
-    match c.step {
-        CastStep::Objects(paying) => paying,
-        CastStep::X
-        | CastStep::Modes(_)
-        | CastStep::TargetCount
-        | CastStep::Target { .. }
-        | CastStep::Plan
-        | CastStep::Manual { .. }
-        | CastStep::DivideDamage { .. }
-        | CastStep::Outlet { .. } => unreachable!("a casting paying with objects"),
-    }
+    let CastStep::Objects(paying) = c.step else {
+        unreachable!("a casting paying with objects");
+    };
+    paying
 }
 
 /// The part of an ability's cost paid rather than generic mana, with its place among the
@@ -307,6 +300,7 @@ pub(super) fn pay<L: Layout>(
 ) -> Result<(), Full> {
     // Paying changes the state, so each read of the entry borrows it anew.
     let mana_paid = c.kind != CastKind::Activation || mana_before_parts(s, t);
+    super::phyrexian::pay_life(s, t, sink, &c, from)?;
     let mut index = from;
     while let Some(part) = part_at(t, top(s), index) {
         match *part {
