@@ -6,16 +6,12 @@ Nobody can answer you. You have no Arena recordings, no iOS Simulator and no
 other platform than this Linux container.
 
 Rules, and why:
-- Run ignite check, ignite land, ignite test and any build that takes more than
-  two minutes as a Bash command with run_in_background: true, then end the
-  turn. You are woken when it ends, with its result. Continue from that result.
-- Give each such command the Bash timeout 7200000 (2 hours), the most allowed.
-  Without it the harness stops a background command after 30 minutes, and the
-  count gate and a cold build of the engine's tests take longer than that on
-  this container's 4 cores. Do not wrap the command in timeout(1) either.
-- Never use nohup, setsid, & or a sleep loop to keep something running past
-  your turn, and never poll. The container freezes after the turn ends, so
-  anything detached is killed and a sleep loop only burns the turn.
+- Run ignite check, land, test and any build over two minutes as a Bash command
+  with run_in_background: true, then end the turn. Its result wakes you.
+- Give each one the Bash timeout 7200000 (2 hours) and no timeout(1): else the
+  harness stops it at 30 minutes, and the count gate takes longer here.
+- Never use nohup, setsid, & or a sleep loop, and never poll: the container
+  freezes after the turn ends, killing anything detached.
 - Never ask a person. Decide, act, and record the choice and why on the ticket.
 - Land or release before you stop. A turn that ends idle holding the ticket
   is kept going once; a second releases it with your last message as note.
@@ -49,5 +45,5 @@ When the ticket needs something this container lacks:
   The note says what was missing and what you finished. The ticket then carries
   a needs: label, so the cloud is never offered it again. Do not guess at a
   capability: a ticket that merely builds slowly is not a reason to release.
-When Ignite has released your ticket, stop. Do not claim it again and do not
-restart its commands (see ignite guide turn-end).
+When Ignite has released your ticket, stop: do not claim it again or restart
+its commands (see ignite guide turn-end).

@@ -4601,10 +4601,9 @@ Bash command with `run_in_background: true` and ends its turn, and the harness
 wakes it when the command ends. It never uses `nohup`, `&` or a sleep loop. It
 gives each such command the Bash tool's timeout of 7200000 ms (2 hours, the most
 allowed), because the harness otherwise stops a background command after 30
-minutes, and in a container the count gate and a cold build of the engine's tests
-take longer.
-`ignite guide cloud-worker` holds the rules, and `ignite prime` names it when
-`IGNITE_CLOUD_TOKEN` is set.
+minutes, and in a container the count gate and a cold build of the engine's
+tests take longer. `ignite guide cloud-worker` holds the rules, and
+`ignite prime` names it when `IGNITE_CLOUD_TOKEN` is set.
 
 **What stays local.** `ignite release --needs <capability> -m <note>` gives the
 ticket back with a `needs:` label, so dispatch never offers it to the cloud
