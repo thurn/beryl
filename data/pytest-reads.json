@@ -264,6 +264,9 @@
       "justfile",
       "engine/Cargo.toml"
     ],
+    "tools/tests/test_cloud_report.py": [
+      "tools/tests/fixtures/cloud-session-transcript.jsonl"
+    ],
     "tools/tests/test_draft.py": [
       "tools/tests/fixtures/phase-draft.json"
     ],
