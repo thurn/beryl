@@ -315,10 +315,18 @@ pub mod scenarios {
     /// dungeon card a player ventures into comes from outside the game (CR 309.2a). The
     /// Adventurer's file plays the same scenarios with the dungeon its `creating` lists.
     pub const SCENARIOS: &[Scenario] = &[
-        ENTRANCE.sideboard(P0, &[UNDERCITY]).interaction(&[ADVENTURER]),
-        FORGE_TO_THRONE.sideboard(P0, &[UNDERCITY]).interaction(&[ADVENTURER]),
-        LOST_WELL.sideboard(P0, &[UNDERCITY]).interaction(&[ADVENTURER]),
-        STASH_AND_CATACOMBS.sideboard(P0, &[UNDERCITY]).interaction(&[ADVENTURER]),
+        ENTRANCE
+            .sideboard(P0, &[UNDERCITY])
+            .interaction(&[ADVENTURER]),
+        FORGE_TO_THRONE
+            .sideboard(P0, &[UNDERCITY])
+            .interaction(&[ADVENTURER]),
+        LOST_WELL
+            .sideboard(P0, &[UNDERCITY])
+            .interaction(&[ADVENTURER]),
+        STASH_AND_CATACOMBS
+            .sideboard(P0, &[UNDERCITY])
+            .interaction(&[ADVENTURER]),
         ARENA.sideboard(P0, &[UNDERCITY]).interaction(&[ADVENTURER]),
     ];
 }
