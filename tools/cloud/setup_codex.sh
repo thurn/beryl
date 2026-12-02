@@ -1,0 +1,279 @@
+#!/usr/bin/env bash
+# Provisions a Codex Cloud container for Beryl as an unprivileged user. It is the Codex
+# counterpart of `tools/cloud/setup.sh`, which assumes root (it writes `/usr/local/bin` and runs
+# `apt-get install`). Run it from the environment's setup phase, the one that has network
+# access, with the checkout as the working tree or as an argument: `setup_codex.sh [checkout]`.
+#
+# Everything lives under one private folder, `BERYL_CODEX_HOME` (default `$HOME/.beryl-codex`):
+#   cargo/, rustup/   the pinned Rust toolchain (`rust-toolchain.toml`)
+#   bin/              `just`, `uv` and a link `ignite` to the release executable
+#   ignite/bin/<sha>/ignite
+#                     the release `ignite`, in the layout of Ignite's executable store, so that
+#                     `ignite start` can tell which commit it was built from and rebuild it when
+#                     it is behind (ignite/crates/ignite_daemon/src/cloud_version.rs)
+#   alsa/, pkgconfig/ the image's ALSA development files, extracted without root
+#   cache/, uv-cache/, uv-tools/
+#                     `BERYL_CACHE` and uv's caches, writable for the worker session
+#   env.sh            the variables a worker session needs; `. $BERYL_CODEX_HOME/env.sh`
+#
+# Every step returns at once when its result is already in place, so a second run changes
+# nothing. A step that cannot continue stops the script with a message that names the missing
+# command, package or folder, and a nonzero status. Downloads are checked against a SHA-256
+# pinned below.
+#
+# Test seams (the tests in `tools/tests/test_cloud_setup_codex.py` use them): `CODEX_MIRROR`
+# replaces the download hosts with a folder or URL of the same file names, and
+# `CODEX_CHECKSUMS` names a file of `<name> <sha256>` lines that replaces the pinned values.
+set -eu -o pipefail
+
+die() {
+  echo "setup_codex: $*" >&2
+  exit 1
+}
+log() { echo "setup_codex: $*"; }
+
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+REPO=$(cd "${1:-$HERE/../..}" && pwd) || die "checkout ${1:-} is not a folder"
+
+STATE=${BERYL_CODEX_HOME:-${HOME:?HOME is not set}/.beryl-codex}
+export CARGO_HOME=${CARGO_HOME:-$STATE/cargo}
+export RUSTUP_HOME=${RUSTUP_HOME:-$STATE/rustup}
+export IGNITE_HOME=${IGNITE_HOME:-$STATE/ignite}
+export BERYL_CACHE=${BERYL_CACHE:-$STATE/cache}
+export UV_CACHE_DIR=${UV_CACHE_DIR:-$STATE/uv-cache}
+export UV_TOOL_DIR=${UV_TOOL_DIR:-$STATE/uv-tools}
+BIN=$STATE/bin
+ALSA=$STATE/alsa
+PKGCONFIG=$STATE/pkgconfig
+WORK=$STATE/work
+
+case "$(uname -m)" in
+  aarch64 | arm64) ARCH=aarch64 ;;
+  *) ARCH=x86_64 ;;
+esac
+
+# Pinned downloads: name, then the SHA-256 of the file as published.
+JUST_VERSION=1.59.0
+UV_VERSION=0.13.12
+RUSTUP_VERSION=1.28.2
+checksum() {
+  if [ -n "${CODEX_CHECKSUMS:-}" ]; then
+    awk -v n="$1" '$1 == n { print $2 }' "$CODEX_CHECKSUMS"
+    return
+  fi
+  case "$1" in
+    just-x86_64) echo 409044617b6f06517c1035e55ca38c8c856ff8b650e41bc2aa1ef82d5903a23e ;;
+    just-aarch64) echo 23871b1702bfd550fb5f901778fd4290ecf2ee034a45a889fbe96d89b188086d ;;
+    uv-x86_64) echo 0bc2e0afabc7791518b20545e54bc5dec8c401b4063ce4b5060133a73210f8ee ;;
+    uv-aarch64) echo 33566e9a9736a658745e843cae59e9d749c46b370ec1a96394a1bbae4cfc64bc ;;
+    rustup-x86_64) echo 20a06e644b0d9bd2fbdbfd52d42540bdde820ea7df86e92e533c073da0cdd43c ;;
+    rustup-aarch64) echo e3853c5a252fca15252d07cb23a1bdd9377a8c6f3efa01531109281ae47f841c ;;
+  esac
+}
+
+# Prerequisites first, so that a container lacking one fails before it downloads anything.
+need() {
+  local missing=()
+  for tool in "$@"; do
+    command -v "$tool" > /dev/null 2>&1 || missing+=("$tool")
+  done
+  [ "${#missing[@]}" -eq 0 ] || die "missing required command(s): ${missing[*]}"
+}
+need curl tar git sha256sum awk sed cc pkg-config readlink cmp
+if [ -z "${CODEX_MIRROR:-}" ]; then need gzip; fi
+
+# A folder counts as writable when it exists and can be written, or when the nearest existing
+# ancestor can be, so that `mkdir -p` will succeed. The message names the folder and the setting
+# that moves it.
+ensure_dir() {
+  local dir=$1 setting=$2 probe=$1
+  while [ ! -e "$probe" ]; do probe=$(dirname "$probe"); done
+  if [ ! -d "$probe" ] || [ ! -w "$probe" ] || [ ! -x "$probe" ]; then
+    die "$dir is not writable (checked $probe); set $setting to a writable folder"
+  fi
+  mkdir -p "$dir" || die "cannot create $dir; set $setting to a writable folder"
+}
+ensure_dir "$STATE" BERYL_CODEX_HOME
+ensure_dir "$CARGO_HOME" CARGO_HOME
+ensure_dir "$RUSTUP_HOME" RUSTUP_HOME
+ensure_dir "$IGNITE_HOME/bin" IGNITE_HOME
+ensure_dir "$BERYL_CACHE" BERYL_CACHE
+ensure_dir "$UV_CACHE_DIR" UV_CACHE_DIR
+ensure_dir "$UV_TOOL_DIR" UV_TOOL_DIR
+ensure_dir "$BIN" BERYL_CODEX_HOME
+ensure_dir "$WORK" BERYL_CODEX_HOME
+[ -w "$REPO/.git" ] || [ -w "$REPO/.git/index" ] \
+  || log "warning: $REPO/.git is not writable; the setup's fetch of the release ref will fail"
+
+# `fetch <name> <path in the release host's URL> <default host> <destination>`: downloads to a
+# temporary file, checks the SHA-256, then moves it into place, so a failed or truncated
+# download never leaves a file that the next run would trust.
+fetch() {
+  local name=$1 path=$2 host=$3 dest=$4 want got tmp
+  want=$(checksum "$name")
+  [ -n "$want" ] || die "no pinned SHA-256 for $name"
+  tmp=$(mktemp "$WORK/download.XXXXXX")
+  if [ -n "${CODEX_MIRROR:-}" ]; then
+    curl -fsSL -o "$tmp" "${CODEX_MIRROR%/}/$(basename "$path")" \
+      || die "cannot download $(basename "$path") from $CODEX_MIRROR"
+  else
+    curl -fsSL -o "$tmp" "$host/$path" || die "cannot download $host/$path"
+  fi
+  got=$(sha256sum "$tmp" | awk '{ print $1 }')
+  if [ "$got" != "$want" ]; then
+    rm -f "$tmp"
+    die "$name from $host/$path has SHA-256 $got, expected $want"
+  fi
+  mv "$tmp" "$dest"
+}
+
+install_toolchain() {
+  local channel
+  channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' "$REPO/rust-toolchain.toml" | head -n 1)
+  [ -n "$channel" ] || die "no channel in $REPO/rust-toolchain.toml"
+  if [ -x "$CARGO_HOME/bin/cargo" ] && [ -f "$STATE/.toolchain-$channel" ]; then
+    return 0
+  fi
+  log "Rust $channel"
+  local init=$WORK/rustup-init
+  fetch "rustup-$ARCH" "rustup/archive/$RUSTUP_VERSION/$ARCH-unknown-linux-gnu/rustup-init" \
+    https://static.rust-lang.org "$init"
+  chmod +x "$init"
+  "$init" -y --no-modify-path --profile minimal --default-toolchain "$channel" \
+    -c rustfmt -c clippy > "$WORK/rustup-init.log" 2>&1 \
+    || { tail -n 20 "$WORK/rustup-init.log" >&2; die "rustup-init failed (log $WORK/rustup-init.log)"; }
+  rm -f "$init"
+  [ -x "$CARGO_HOME/bin/cargo" ] || die "rustup-init did not install $CARGO_HOME/bin/cargo"
+  touch "$STATE/.toolchain-$channel"
+}
+
+install_just() {
+  [ -x "$BIN/just" ] && return 0
+  log "just $JUST_VERSION"
+  local archive=$WORK/just.tar.gz
+  fetch "just-$ARCH" \
+    "casey/just/releases/download/$JUST_VERSION/just-$JUST_VERSION-$ARCH-unknown-linux-musl.tar.gz" \
+    https://github.com "$archive"
+  tar -xzf "$archive" -C "$BIN" just || die "cannot unpack the just archive into $BIN"
+  rm -f "$archive"
+}
+
+install_uv() {
+  [ -x "$BIN/uv" ] && return 0
+  log "uv $UV_VERSION"
+  local archive=$WORK/uv.tar.gz
+  fetch "uv-$ARCH" \
+    "astral-sh/uv/releases/download/$UV_VERSION/uv-$ARCH-unknown-linux-gnu.tar.gz" \
+    https://github.com "$archive"
+  tar -xzf "$archive" -C "$BIN" --strip-components=1 "uv-$ARCH-unknown-linux-gnu/uv" \
+    || die "cannot unpack the uv archive into $BIN"
+  rm -f "$archive"
+}
+
+# The release `ignite` is built from `[repository] release` in `ignite.toml`, which moves at each
+# landing of Ignite's source, and falls back to `origin/master` when the ref cannot be fetched.
+# Only `ignite/` and the toolchain pin are exported from Git, so the build does not touch the
+# checkout's worktree list or its index.
+install_ignite() {
+  [ -f "$REPO/ignite/Cargo.toml" ] || die "$REPO has no ignite/Cargo.toml"
+  local release base=refs/remotes/origin/master commit store source
+  release=$(sed -n 's/^release *= *"\(.*\)"/\1/p' "$REPO/ignite.toml" | head -n 1)
+  if [ -n "$release" ] && git -C "$REPO" fetch --quiet --no-tags origin \
+    "+$release:refs/remotes/origin/ignite-release" 2> "$WORK/fetch.log"; then
+    base=refs/remotes/origin/ignite-release
+  else
+    log "no release ref fetched; building origin/master"
+  fi
+  commit=$(git -C "$REPO" rev-parse "$base") || die "no commit at $base in $REPO"
+  store=$IGNITE_HOME/bin/$commit
+  if [ ! -x "$store/ignite" ]; then
+    log "ignite $commit"
+    source=$WORK/ignite-source
+    rm -rf "$source" && mkdir -p "$source"
+    git -C "$REPO" archive "$commit" ignite rust-toolchain.toml | tar -x -C "$source" \
+      || die "cannot export ignite/ at $commit from $REPO"
+    (cd "$source" && PATH="$CARGO_HOME/bin:$PATH" cargo build --quiet --release \
+      --manifest-path ignite/Cargo.toml -p ignite_cli --target-dir "$STATE/ignite-target") \
+      || die "building ignite at $commit failed"
+    mkdir -p "$store" || die "cannot create $store"
+    cp "$STATE/ignite-target/release/ignite" "$store/ignite.new" \
+      && mv "$store/ignite.new" "$store/ignite" || die "cannot store ignite in $store"
+    rm -rf "$source"
+  fi
+  [ "$(readlink "$BIN/ignite" 2> /dev/null)" = "$store/ignite" ] || ln -sfn "$store/ignite" "$BIN/ignite"
+}
+
+# The client's `alsa-sys` finds the ALSA headers through `pkg-config`. Without root, the image's
+# `libasound2-dev` is not installable, so the version of the runtime library the image already
+# has is downloaded from the image's own APT sources (`apt-get download` checks the signed
+# metadata), extracted into `$ALSA`, and described by a `alsa.pc` whose `prefix` is the extracted
+# folder. `PKG_CONFIG_PATH` gets that folder in front and keeps the system's own search path, so
+# no other library's lookup changes. The development package's `libasound.so` link is relative
+# to the folder it was packed for, so it is pointed at the image's runtime library.
+install_alsa() {
+  if [ -f "$PKGCONFIG/alsa.pc" ] && [ -e "$ALSA/usr/include/alsa/asoundlib.h" ]; then
+    return 0
+  fi
+  need apt-get dpkg-deb dpkg-query
+  local runtime version deb lib
+  for runtime in libasound2t64 libasound2; do
+    version=$(dpkg-query -W -f='${Version}' "$runtime" 2> /dev/null) && [ -n "$version" ] && break
+    version=
+  done
+  [ -n "$version" ] || die "missing package libasound2 (or libasound2t64) in the image"
+  log "libasound2-dev $version"
+  rm -rf "$WORK/alsa-debs" "$ALSA" && mkdir -p "$WORK/alsa-debs" "$ALSA"
+  (cd "$WORK/alsa-debs" && apt-get download "libasound2-dev=$version") > "$WORK/apt.log" 2>&1 \
+    || { cat "$WORK/apt.log" >&2; die "apt-get download libasound2-dev=$version failed"; }
+  deb=$(ls "$WORK"/alsa-debs/libasound2-dev_*.deb 2> /dev/null | head -n 1)
+  [ -n "$deb" ] || die "apt-get download left no libasound2-dev package"
+  dpkg-deb -x "$deb" "$ALSA" || die "cannot extract $deb into $ALSA"
+  # The runtime library the dev link must reach, in the image's own library folders.
+  lib=$(ls /usr/lib/*/libasound.so.2 /usr/lib/libasound.so.2 /lib/*/libasound.so.2 2> /dev/null \
+    | head -n 1) || true
+  if [ -n "$lib" ]; then
+    for link in "$ALSA"/usr/lib/*/libasound.so; do
+      [ -L "$link" ] && ln -sf "$lib" "$link"
+    done
+  fi
+  mkdir -p "$PKGCONFIG"
+  local source
+  source=$(ls "$ALSA"/usr/lib/*/pkgconfig/alsa.pc 2> /dev/null | head -n 1)
+  [ -n "$source" ] || die "libasound2-dev $version has no alsa.pc"
+  # Rewrite every absolute path the entry has into the extracted folder.
+  sed -e "s|^prefix=.*|prefix=$ALSA/usr|" \
+    -e "s|^libdir=.*|libdir=$(dirname "$(dirname "$source")")|" \
+    -e "s|^includedir=.*|includedir=$ALSA/usr/include|" "$source" > "$PKGCONFIG/alsa.pc.new" \
+    && mv "$PKGCONFIG/alsa.pc.new" "$PKGCONFIG/alsa.pc"
+  PKG_CONFIG_PATH="$PKGCONFIG${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" pkg-config --exists alsa \
+    || die "pkg-config does not resolve alsa from $PKGCONFIG"
+  rm -rf "$WORK/alsa-debs"
+}
+
+# What a worker session sources, so that it finds the same tools and writes only to these
+# folders. Written through a temporary file so that a reader never sees half of it.
+write_env() {
+  local env=$STATE/env.sh
+  {
+    echo "# Written by tools/cloud/setup_codex.sh."
+    echo "export BERYL_CODEX_HOME='$STATE'"
+    echo "export CARGO_HOME='$CARGO_HOME'"
+    echo "export RUSTUP_HOME='$RUSTUP_HOME'"
+    echo "export IGNITE_HOME='$IGNITE_HOME'"
+    echo "export BERYL_CACHE='$BERYL_CACHE'"
+    echo "export UV_CACHE_DIR='$UV_CACHE_DIR'"
+    echo "export UV_TOOL_DIR='$UV_TOOL_DIR'"
+    echo "export PATH='$BIN':'$CARGO_HOME/bin':\"\$PATH\""
+    echo "export PKG_CONFIG_PATH='$PKGCONFIG'\"\${PKG_CONFIG_PATH:+:\$PKG_CONFIG_PATH}\""
+  } > "$env.new"
+  if cmp -s "$env.new" "$env"; then rm -f "$env.new"; else mv "$env.new" "$env"; fi
+}
+
+install_toolchain
+install_just
+install_uv
+install_ignite
+# Only Debian-family images have `apt-get`; the image's other packages are its own concern.
+if command -v apt-get > /dev/null 2>&1; then install_alsa; fi
+write_env
+log "done; source $STATE/env.sh in the worker session"

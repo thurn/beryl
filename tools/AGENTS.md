@@ -79,3 +79,9 @@ arms, budget and tickets, and `just model-trial new --title <t> --spec <file>`
 then files the trial epic, its block tickets and the report ticket from the
 templates in `model_trial/templates/`. Tests: `tools/tests/test_model_trial.py`,
 `test_model_trial_report.py` and `test_model_trial_new.py`.
+
+`cloud/setup.sh` bootstraps the Claude cloud container as root, and
+`cloud/setup_codex.sh` does the same for an unprivileged Codex Cloud container
+(see "Codex Cloud containers" in `docs/ignite.md`). Both must stay idempotent.
+Test the Codex one with `tools/tests/test_cloud_setup_codex.py`, which serves
+downloads from a local folder (`CODEX_MIRROR`, `CODEX_CHECKSUMS`).

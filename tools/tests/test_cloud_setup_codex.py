@@ -1,0 +1,384 @@
+"""`tools/cloud/setup_codex.sh` on a fixture of an unprivileged Debian container.
+
+The fixture puts stand-ins for the image's commands (`apt-get`, `dpkg-query`, `dpkg-deb`,
+`pkg-config`, `cc`) first on `PATH`, serves the downloads from a local folder through
+`CODEX_MIRROR`, and builds a one-commit Git repository whose `ignite/` is a stand-in that the
+fake `cargo` "builds". The script itself is the real one.
+"""
+
+import hashlib
+import io
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tarfile
+from pathlib import Path
+
+import pytest
+
+SCRIPT: Path = Path(__file__).resolve().parents[1] / "cloud" / "setup_codex.sh"
+ALSA_VERSION: str = "1.2.11-1"
+
+RUNS_AS_ROOT: bool = hasattr(os, "geteuid") and os.geteuid() == 0
+
+pytestmark: pytest.MarkDecorator = pytest.mark.skipif(
+    sys.platform == "win32", reason="the setup runs on Linux"
+)
+
+
+def executable(path: Path, text: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    path.chmod(path.stat().st_mode | stat.S_IXUSR)
+    return path
+
+
+def tarball(path: Path, members: dict[str, bytes]) -> None:
+    with tarfile.open(path, "w:gz") as archive:
+        for name, data in members.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            info.mode = 0o755
+            archive.addfile(info, io.BytesIO(data))
+
+
+def sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+# The fake `cargo` writes the executable that the script stores as the release `ignite`.
+FAKE_CARGO = """#!/bin/sh
+dir=
+while [ $# -gt 0 ]; do
+  [ "$1" = --target-dir ] && dir=$2
+  shift
+done
+mkdir -p "$dir/release"
+printf '#!/bin/sh\\necho ignite\\n' > "$dir/release/ignite"
+chmod +x "$dir/release/ignite"
+"""
+
+# The fake `rustup-init` installs the fake `cargo` into `$CARGO_HOME/bin`.
+FAKE_RUSTUP_INIT = f"""#!/bin/sh
+mkdir -p "$CARGO_HOME/bin" "$RUSTUP_HOME"
+cat > "$CARGO_HOME/bin/cargo" <<'EOF'
+{FAKE_CARGO}EOF
+chmod +x "$CARGO_HOME/bin/cargo"
+echo "$@" > "$RUSTUP_HOME/args"
+"""
+
+# A `pkg-config` that looks in `PKG_CONFIG_PATH`, then in the fixture's own system folder, the
+# way the real one searches its path and then its built-in folders.
+FAKE_PKG_CONFIG = """#!/bin/sh
+shift_exists=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --exists | --variable=*) mode=$1 ;;
+    *) name=$1 ;;
+  esac
+  shift
+done
+IFS=:
+for dir in $PKG_CONFIG_PATH $FAKE_SYSTEM_PKGCONFIG; do
+  if [ -f "$dir/$name.pc" ]; then
+    case "$mode" in
+      --variable=*) sed -n "s/^${mode#--variable=}=//p" "$dir/$name.pc" ;;
+    esac
+    exit 0
+  fi
+done
+exit 1
+"""
+
+FAKE_APT_GET = f"""#!/bin/sh
+[ "$1" = download ] || exit 2
+case "$2" in
+  libasound2-dev={ALSA_VERSION}) ;;
+  *) echo "E: no such version $2" >&2; exit 100 ;;
+esac
+cd "$PWD"
+cp "$FAKE_DEB_SOURCE" libasound2-dev_{ALSA_VERSION}_amd64.deb
+"""
+
+FAKE_DPKG_QUERY = f"""#!/bin/sh
+case "$*" in
+  *libasound2t64*) [ -n "$FAKE_NO_ALSA_RUNTIME" ] && exit 1; printf '%s' {ALSA_VERSION} ;;
+  *) exit 1 ;;
+esac
+"""
+
+# `dpkg-deb -x <deb> <dir>`: the fixture's ".deb" is a plain tar archive.
+FAKE_DPKG_DEB = """#!/bin/sh
+tar -xf "$2" -C "$3"
+"""
+
+ALSA_PC = """prefix=/usr
+exec_prefix=${prefix}
+libdir=/usr/lib/x86_64-linux-gnu
+includedir=/usr/include
+Name: alsa
+Description: Advanced Linux Sound Architecture (ALSA) - Library
+Version: 1.2.11
+"""
+
+
+class Fixture:
+    def __init__(self, root: Path) -> None:
+        self.root: Path = root
+        self.shims: Path = root / "shims"
+        self.mirror: Path = root / "mirror"
+        self.system_pc: Path = root / "system-pc"
+        self.home: Path = root / "home"
+        self.repo: Path = root / "repo"
+        self.home.mkdir()
+        self.mirror.mkdir()
+        self.system_pc.mkdir()
+        (self.system_pc / "openssl.pc").write_text("prefix=/usr/system-openssl\n")
+        self.make_commands()
+        self.make_downloads()
+        self.make_repo()
+
+    def make_commands(self) -> None:
+        # The system commands the script needs, by symlink, so that a fixture can omit one.
+        for name in (
+            "curl",
+            "tar",
+            "git",
+            "sha256sum",
+            "awk",
+            "sed",
+            "gzip",
+            "dirname",
+            "basename",
+            "mktemp",
+            "head",
+            "tail",
+            "ls",
+            "rm",
+            "mv",
+            "cp",
+            "mkdir",
+            "touch",
+            "chmod",
+            "ln",
+            "readlink",
+            "cmp",
+            "cat",
+            "uname",
+            "sh",
+            "bash",
+            "env",
+            "date",
+            "id",
+            "wc",
+            "tr",
+            "cut",
+            "sort",
+            "grep",
+        ):
+            found = shutil.which(name) or shutil.which(name, path="/sbin:/usr/sbin")
+            if found:
+                self.shims.mkdir(parents=True, exist_ok=True)
+                (self.shims / name).symlink_to(found)
+        executable(self.shims / "cc", "#!/bin/sh\n")
+        executable(self.shims / "pkg-config", FAKE_PKG_CONFIG)
+        executable(self.shims / "apt-get", FAKE_APT_GET)
+        executable(self.shims / "dpkg-query", FAKE_DPKG_QUERY)
+        executable(self.shims / "dpkg-deb", FAKE_DPKG_DEB)
+
+    def make_downloads(self) -> None:
+        deb = self.root / "libasound2-dev.deb"
+        with tarfile.open(deb, "w") as archive:
+            for name, data in {
+                "usr/include/alsa/asoundlib.h": b"/* alsa */\n",
+                "usr/lib/x86_64-linux-gnu/pkgconfig/alsa.pc": ALSA_PC.encode(),
+            }.items():
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                archive.addfile(info, io.BytesIO(data))
+            link = tarfile.TarInfo("usr/lib/x86_64-linux-gnu/libasound.so")
+            link.type = tarfile.SYMTYPE
+            link.linkname = "libasound.so.2.0.0"
+            archive.addfile(link)
+        self.deb: Path = deb
+        arch = "aarch64" if self.arm() else "x86_64"
+        # Each file has the last part of the URL the script would download it from.
+        rustup = executable(self.mirror / "rustup-init", FAKE_RUSTUP_INIT)
+        just = self.mirror / f"just-1.59.0-{arch}-unknown-linux-musl.tar.gz"
+        tarball(just, {"just": b"#!/bin/sh\necho just\n"})
+        uv = self.mirror / f"uv-{arch}-unknown-linux-gnu.tar.gz"
+        tarball(uv, {f"uv-{arch}-unknown-linux-gnu/uv": b"#!/bin/sh\n"})
+        self.checksums: Path = self.root / "checksums"
+        self.checksums.write_text(
+            f"rustup-{arch} {sha(rustup)}\njust-{arch} {sha(just)}\nuv-{arch} {sha(uv)}\n"
+        )
+
+    @staticmethod
+    def arm() -> bool:
+        return os.uname().machine in ("aarch64", "arm64")
+
+    def git(self, *args: str) -> str:
+        return subprocess.run(
+            [
+                "git",
+                "-C",
+                str(self.repo),
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                *args,
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+
+    def make_repo(self) -> None:
+        (self.repo / "ignite").mkdir(parents=True)
+        (self.repo / "ignite/Cargo.toml").write_text("[workspace]\n")
+        (self.repo / "rust-toolchain.toml").write_text(
+            '[toolchain]\nchannel = "1.98.1"\ncomponents = ["rustfmt", "clippy"]\n'
+        )
+        (self.repo / "ignite.toml").write_text(
+            '[repository]\nrelease = "refs/ignite/release"\n'
+        )
+        subprocess.run(
+            ["git", "init", "-q", "-b", "master", str(self.repo)], check=True
+        )
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "init")
+        self.commit: str = self.git("rev-parse", "HEAD")
+        # `origin` is the repository itself, with the release ref pointing at the commit.
+        self.git("remote", "add", "origin", str(self.repo))
+        self.git("update-ref", "refs/ignite/release", self.commit)
+        self.git("fetch", "-q", "origin", "master:refs/remotes/origin/master")
+
+    def env(self, **extra: str) -> dict[str, str]:
+        env = {
+            "PATH": str(self.shims),
+            "HOME": str(self.home),
+            "CODEX_MIRROR": self.mirror.as_uri(),
+            "CODEX_CHECKSUMS": str(self.checksums),
+            "FAKE_DEB_SOURCE": str(self.deb),
+            "FAKE_SYSTEM_PKGCONFIG": str(self.system_pc),
+        }
+        env.update(extra)
+        return env
+
+    def run(self, **extra: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["bash", str(SCRIPT), str(self.repo)],
+            env=self.env(**extra),
+            capture_output=True,
+            text=True,
+        )
+
+    @property
+    def state(self) -> Path:
+        return self.home / ".beryl-codex"
+
+
+@pytest.fixture
+def fixture(tmp_path: Path) -> Fixture:
+    return Fixture(tmp_path)
+
+
+def snapshot(root: Path) -> dict[str, tuple[int, bool]]:
+    return {
+        str(p.relative_to(root)): (p.lstat().st_mtime_ns, p.is_symlink())
+        for p in sorted(root.rglob("*"))
+        if (p.is_file() or p.is_symlink()) and p.parent.name != "work"
+    }
+
+
+def test_fresh_setup_then_repeat(fixture: Fixture) -> None:
+    first = fixture.run()
+    assert first.returncode == 0, first.stderr + first.stdout
+    state = fixture.state
+    assert (state / "cargo/bin/cargo").is_file()
+    assert "--default-toolchain 1.98.1" in (state / "rustup/args").read_text()
+    assert (state / "bin/just").is_file()
+    assert (state / "bin/uv").is_file()
+    stored = state / "ignite/bin" / fixture.commit / "ignite"
+    assert stored.is_file() and os.access(stored, os.X_OK)
+    assert (state / "bin/ignite").resolve() == stored.resolve()
+
+    # The session environment holds the writable tool and cache paths and `ignite` on PATH.
+    probe = subprocess.run(
+        [
+            "bash",
+            "-c",
+            f'. {state}/env.sh; printf \'%s\\n\' "$CARGO_HOME" "$RUSTUP_HOME" '
+            '"$IGNITE_HOME" "$BERYL_CACHE" "$UV_CACHE_DIR" "$UV_TOOL_DIR"; command -v ignite',
+        ],
+        env=fixture.env(),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    *folders, ignite = probe
+    assert ignite == str(state / "bin/ignite")
+    for folder in folders:
+        assert Path(folder).is_dir() and os.access(folder, os.W_OK), folder
+
+    # pkg-config resolves the staged ALSA package, and a system package is still found.
+    env = fixture.env(PKG_CONFIG_PATH="")
+    resolve = subprocess.run(
+        [
+            "bash",
+            "-c",
+            f". {state}/env.sh; pkg-config --variable=prefix alsa; "
+            "pkg-config --variable=prefix openssl",
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    assert resolve == [f"{state}/alsa/usr", "/usr/system-openssl"]
+    link = state / "alsa/usr/lib/x86_64-linux-gnu/libasound.so"
+    assert (state / "alsa/usr/include/alsa/asoundlib.h").is_file() and link.is_symlink()
+
+    before = snapshot(state)
+    second = fixture.run()
+    assert second.returncode == 0, second.stderr + second.stdout
+    assert snapshot(state) == before
+
+
+def test_missing_command_is_named(fixture: Fixture) -> None:
+    (fixture.shims / "pkg-config").unlink()
+    result = fixture.run()
+    assert result.returncode != 0
+    assert "missing required command(s): pkg-config" in result.stderr
+    assert not (fixture.state / "cargo").exists()
+
+
+def test_missing_alsa_runtime_is_named(fixture: Fixture) -> None:
+    result = fixture.run(FAKE_NO_ALSA_RUNTIME="1")
+    assert result.returncode != 0
+    assert "missing package libasound2" in result.stderr
+
+
+def test_changed_download_is_refused(fixture: Fixture) -> None:
+    (fixture.mirror / "rustup-init").write_text("#!/bin/sh\necho tampered\n")
+    result = fixture.run()
+    assert result.returncode != 0
+    assert "expected" in result.stderr and "SHA-256" in result.stderr
+    assert not (fixture.state / "cargo/bin/cargo").exists()
+
+
+@pytest.mark.skipif(RUNS_AS_ROOT, reason="root can write any folder")
+def test_unwritable_directory_is_named(fixture: Fixture) -> None:
+    locked = fixture.root / "locked"
+    locked.mkdir()
+    locked.chmod(0o500)
+    try:
+        result = fixture.run(IGNITE_HOME=str(locked / "ignite"))
+    finally:
+        locked.chmod(0o700)
+    assert result.returncode != 0
+    assert f"{locked}/ignite/bin is not writable" in result.stderr
+    assert "IGNITE_HOME" in result.stderr
