@@ -199,6 +199,7 @@ pub mod scenarios {
             )
             .library(P0, &[Card::Island; 15])
             .hand(P0, &[Card::Island; 3])
+            .hand(P1, &[Card::Island; 9])
             .actions(&[
                 ME.activates(SCHOLAR, 2), // −7
                 Resolve,
@@ -206,6 +207,9 @@ pub mod scenarios {
                 ME.has_cards(Zone::Library, 7),
                 advance_to(2, TurnStep::Upkeep),
                 ME.has_cards(Zone::Hand, 11),
+                // Only her controller has no maximum: the opponent discards down to seven.
+                advance_to(3, TurnStep::Upkeep),
+                THEM.has_cards(Zone::Hand, 7),
             ]),
     ];
 }
