@@ -30,8 +30,7 @@ COUNTER_WORDS: dict[str, str] = {"PlusOne": "+1/+1", "MinusOne": "-1/-1"}
 CHOICES_AS_TARGETS = ("Search", "PutBack", "Fateseal")
 
 # How many words of an ability's effect follow its cost in the text that names it: enough to
-# tell two abilities of one cost apart, and no further than a sentence's end: XMage writes
-# a reminder after "Surveil 2."
+# tell two abilities of one cost apart, but not past a sentence's end (XMage's reminders).
 EFFECT_WORDS = 3
 
 # A card's reference to itself, which XMage writes as the card's name: the text that names an
