@@ -4412,9 +4412,9 @@ with their claude.ai links, the latest refusal, and the misroute rate: releases
 from a cloud machine that added a `needs:` label, per 100 cloud claims over 7
 days.
 
-`ignite fleet cloud launch <ticket>` starts a cloud session for one named
-ticket whether the cloud is on or off. This is how to try the cloud on a known
-ticket before turning it on, since turning it on lets dispatch send any eligible
+`ignite fleet cloud launch <ticket>` starts a cloud session for one named ticket
+whether the cloud is on or off. This is how to try the cloud on a known ticket
+before turning it on, since turning it on lets dispatch send any eligible
 ticket. The hub refuses, with the reason, a ticket that dispatch could not send
 to the cloud: one that is not open and ready, is claimed or reserved, needs a
 capability `[pool.cloud] offers` lacks, or names files whose check families the
