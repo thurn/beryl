@@ -50,8 +50,8 @@ pub static CLUE: CardDef = card(
     .effect(&draw(you(), 1))])],
 );
 
-/// Investigate ([CR 701.36a](https://yawgatog.com/resources/magic-rules/#R70136a)): "To
-/// investigate means 'Create a Clue token.'" It lives here, not in `beryl_card`'s `phrases`,
+/// Investigate ([CR 701.16a](https://yawgatog.com/resources/magic-rules/#R70116a)):
+/// "“Investigate” means “Create a Clue token.”" It lives here, not in `beryl_card`'s `phrases`,
 /// because it names [`CLUE`], which `beryl_card` cannot see.
 pub const fn investigate() -> Effect {
     create_tokens(you(), &CLUE, 1)
