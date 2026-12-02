@@ -112,6 +112,7 @@ pub mod scenarios {
                 ME.has_cards(Zone::Hand, 1),
             ]),
         Scenario::new("the third card drawn in a turn turns her into a planeswalker")
+            .interaction(&[Card::Brainstorm])
             .battlefield(P0, &[STUDENT, Card::Island])
             .hand(P0, &[Card::Brainstorm])
             .library(
@@ -156,6 +157,7 @@ pub mod scenarios {
             ME.life(18),
         ]),
         Scenario::new("−3 returns an instant or sorcery card, and a green one adds mana")
+            .interaction(&[Card::LifeFromTheLoam])
             .permanents(
                 P0,
                 &[Permanent::new(STUDENT)

@@ -160,6 +160,17 @@ const UNREACHED: &[(&str, &str)] = &[
         "generated scenarios stop before combat, so they never declare blockers; the card's \
          hand-written scenario exercises it",
     ),
+    (
+        "Tamiyo, Inquisitive Student: ability 1 (Triggered)",
+        "it triggers on the third card its controller draws in a turn, and generated scenarios \
+         draw at most two cards in one turn; the card's hand-written scenario exercises it",
+    ),
+    (
+        "Tamiyo, Seasoned Scholar: ability 3 (Triggered)",
+        "it is the delayed trigger that ability 0 grants, which fires when a creature attacks its \
+         controller; generated scenarios do not run a combat after a loyalty activation, and \
+         the card's hand-written scenario exercises it",
+    ),
 ];
 
 /// `check` of each card's generated scenarios, the cards shared among threads: the failures,
