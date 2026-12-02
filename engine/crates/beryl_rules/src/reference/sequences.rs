@@ -14,9 +14,9 @@ use crate::bitboard::Bitboard;
 use crate::card::{AbilityKind, Amount, CostAction, CostPart, Keywords, ManaCost, Timing, Types};
 use crate::filter::Evaluate;
 use crate::ids::Seat;
-use crate::layout::Layout;
+use crate::layout::{Layout, Queue};
 use crate::state::{Payload, State};
-use crate::table::GameTable;
+use crate::table::{Capability, GameTable, is_hand_mana};
 use beryl_card::{Added, Behavior, ManaChange, Tapped, Words};
 
 use super::{UNITS, controls, reference_pays, spendable};
@@ -139,6 +139,24 @@ pub(super) fn reference_sequences_with<L: Layout>(
         for mana in s.player(player).remembered_mana() {
             if paying.accepts(t, mana.restriction, mana.chosen_type) {
                 spare.push(crate::card::ManaSet::one(mana.color).colors);
+            }
+        }
+    }
+    if t.can(Capability::HandMana) {
+        // A card in their hand whose mana ability exiles it makes its mana once, as the payment
+        // may activate it (see CR 605.3a): "A player may activate an activated mana ability
+        // whenever they have priority, whenever they are casting a spell or activating an
+        // ability that requires a mana payment, or whenever a rule or effect asks for a mana
+        // payment". It has no price to order, so it pays as a spare unit does.
+        for &slot in s.hand_by_definition(player).as_slice() {
+            if exclude.contains(slot) {
+                continue;
+            }
+            let Some((_, a)) = s.abilities(t, slot).find(|&(_, a)| is_hand_mana(a)) else {
+                continue;
+            };
+            for _ in 0..a.produces().amount {
+                spare.push(a.produces().colors);
             }
         }
     }
