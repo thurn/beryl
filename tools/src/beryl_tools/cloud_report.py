@@ -44,24 +44,24 @@ from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 
-CLOUD_DIR = "/run/ignite-cloud"
-CLOUD_PREFIX = "/cloud/v1"
+CLOUD_DIR: str = "/run/ignite-cloud"
+CLOUD_PREFIX: str = "/cloud/v1"
 
 # The hook's timeout in `.claude/settings.json` is 5 s; stay under it.
-DEADLINE_SECONDS = 4.0
+DEADLINE_SECONDS: float = 4.0
 
 # Mirrors `DIGEST_LINE_CHARS` and `TOOL_RESULT_CHARS` in `ignite_core::protocol::cli`.
-DIGEST_LINE_CHARS = 2000
-TOOL_RESULT_CHARS = 400
+DIGEST_LINE_CHARS: int = 2000
+TOOL_RESULT_CHARS: int = 400
 
 # The most transcript lines in one digest post and usage requests in one usage post, so that a
 # long backlog stays within the listener's body limit.
-LINES_PER_SLICE = 100
-MAX_USAGE_PER_POST = 200
+LINES_PER_SLICE: int = 100
+MAX_USAGE_PER_POST: int = 200
 
 ENDING_COMMAND: re.Pattern[str] = re.compile(r"\bignite\s+(?:land|release|close)\b")
 
-INPUT_KEYS = (
+INPUT_KEYS: tuple[str, ...] = (
     "command",
     "file_path",
     "path",
@@ -77,7 +77,7 @@ class Deadline:
     """The time left for the whole hook run."""
 
     def __init__(self, seconds: float) -> None:
-        self.end = time.monotonic() + seconds
+        self.end: float = time.monotonic() + seconds
 
     def left(self) -> float:
         remaining = self.end - time.monotonic()
@@ -90,9 +90,9 @@ class Settings:
     """Where to post and as whom, from the cloud directory."""
 
     def __init__(self, hub: str, token: str, session: str) -> None:
-        self.hub = hub
-        self.token = token
-        self.session = session
+        self.hub: str = hub
+        self.token: str = token
+        self.session: str = session
 
 
 def read_file(path: Path) -> str:

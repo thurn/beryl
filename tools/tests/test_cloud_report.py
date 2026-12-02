@@ -12,8 +12,8 @@ import pytest
 
 from beryl_tools import cloud_report
 
-FIXTURE = Path(__file__).parent / "fixtures" / "cloud-session-transcript.jsonl"
-SESSION = "sess-1"
+FIXTURE: Path = Path(__file__).parent / "fixtures" / "cloud-session-transcript.jsonl"
+SESSION: str = "sess-1"
 
 
 class FakeHub:
@@ -21,7 +21,7 @@ class FakeHub:
 
     def __init__(self) -> None:
         self.requests: list[tuple[str, str, str | None, bytes]] = []
-        self.status = 200
+        self.status: int = 200
         hub = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -42,8 +42,8 @@ class FakeHub:
             def log_message(self, *args: object) -> None:
                 pass
 
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.server: ThreadingHTTPServer = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread: threading.Thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
 
     @property
@@ -70,17 +70,17 @@ class Session:
     """A home with the transcript, a cloud directory with a report token and a state directory."""
 
     def __init__(self, root: Path, hub: FakeHub) -> None:
-        self.home = root / "home"
-        self.projects = self.home / ".claude" / "projects" / "-home-user-beryl"
+        self.home: Path = root / "home"
+        self.projects: Path = self.home / ".claude" / "projects" / "-home-user-beryl"
         self.projects.mkdir(parents=True)
-        self.transcript = self.projects / f"{SESSION}.jsonl"
-        self.cloud = root / "cloud"
+        self.transcript: Path = self.projects / f"{SESSION}.jsonl"
+        self.cloud: Path = root / "cloud"
         self.cloud.mkdir()
         (self.cloud / "report_token").write_text("igcr_token\n")
         (self.cloud / "hub").write_text(hub.address)
-        self.state = root / "state"
+        self.state: Path = root / "state"
         self.state.mkdir()
-        self.env = {
+        self.env: dict[str, str] = {
             "IGNITE_CLOUD_DIR": str(self.cloud),
             "CLAUDE_CODE_SESSION_ID": SESSION,
         }
