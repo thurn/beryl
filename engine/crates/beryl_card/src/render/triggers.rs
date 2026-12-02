@@ -122,7 +122,7 @@ impl Ctx {
             // Its condition is the instruction's that makes it trigger (`Ctx::reflexive`).
             TriggerEvent::Reflexive => "when you do".to_owned(),
             TriggerEvent::Takes(designation) => {
-                let ((base, _), words) = super::references::taking(designation);
+                let ((base, _), words) = super::conditions::taking(designation);
                 format!("whenever {} {words}", player_verb(base))
             }
             TriggerEvent::CombatDamageBatch => {

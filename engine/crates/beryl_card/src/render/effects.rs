@@ -367,7 +367,7 @@ impl Ctx {
                 player,
                 designation,
             } => {
-                let (verb, words) = super::references::taking(designation);
+                let (verb, words) = super::conditions::taking(designation);
                 vec![self.stated(player, verb, |_| words.to_owned())]
             }
             Effect::VentureIntoUndercity { player } => {

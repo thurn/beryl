@@ -566,3 +566,14 @@ fn holding(who: &str, designation: crate::PlayerDesignation, you: bool, holds: b
         }
     }
 }
+
+/// The verb and the words of taking a designation: "become the monarch", "take the
+/// initiative".
+pub(super) fn taking(
+    designation: crate::PlayerDesignation,
+) -> ((&'static str, &'static str), &'static str) {
+    match designation {
+        crate::PlayerDesignation::Monarch => (("become", "becomes"), "the monarch"),
+        crate::PlayerDesignation::Initiative => (("take", "takes"), "the initiative"),
+    }
+}
