@@ -289,6 +289,7 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
             look,
             take,
             top,
+            top_optional,
             rest,
         } => {
             player_count(
@@ -299,6 +300,7 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                     look,
                     take,
                     top,
+                    top_optional,
                     rest,
                 },
                 &mut add,

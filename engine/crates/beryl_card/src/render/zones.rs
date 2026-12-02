@@ -28,13 +28,17 @@ impl Ctx {
     }
 
     /// "Look at the top four cards of your library. Put two of them into your hand and the
-    /// rest on the bottom of your library in any order."
+    /// rest on the bottom of your library in any order." With `top_optional`, the cards put
+    /// on top are "up to" `top`: "Put up to one of them on top of your library and the rest
+    /// on the bottom of your library in a random order", or, when the rest are exiled, "You
+    /// may put one of those cards back on top of your library. Exile the rest."
     pub(super) fn dig(
         &mut self,
         player: Players,
         look: Amount,
         take: Taken,
         top: u8,
+        top_optional: bool,
         rest: LibraryRest,
     ) -> Vec<String> {
         if matches!(take, Taken::None) && top == 0 && rest == LibraryRest::Top {
@@ -56,24 +60,10 @@ impl Ctx {
             })
         };
         let takes = match take {
-            Taken::None => {
-                let puts = self.clause(player, ("put", "puts"), |c| {
-                    let library = c.possessive(player);
-                    let tail = dig_rest_place(rest, &library);
-                    if top > 0 {
-                        format!(
-                            "{} of them on top of {library} library and the rest {tail}",
-                            number(top)
-                        )
-                    } else {
-                        format!("them {tail}")
-                    }
-                });
-                return vec![looks, puts];
-            }
+            Taken::None => return self.dig_none(player, looks, (top, top_optional), rest),
             // One sentence puts every pile.
             Taken::Put(n) => {
-                let both = self.dig_puts(player, look, n, top, rest);
+                let both = self.dig_puts(player, look, n, (top, top_optional), rest);
                 return vec![looks, both];
             }
             Taken::OneOfEachType => {
@@ -109,19 +99,64 @@ impl Ctx {
                 })
             }
         };
-        let rest_clause = self.clause(player, ("put", "puts"), |c| {
+        let rest_clause = if top == 0 && rest == LibraryRest::Exile {
+            self.clause(player, ("exile", "exiles"), |_| "the rest".to_owned())
+        } else {
+            self.clause(player, ("put", "puts"), |c| {
+                let library = c.possessive(player);
+                if top > 0 {
+                    format!(
+                        "{}{} of the rest on top of {library} library and {}",
+                        up_to(top_optional),
+                        number(top),
+                        dig_rest(c, rest, &library)
+                    )
+                } else {
+                    format!("the rest {}", dig_rest_place(rest, &library))
+                }
+            })
+        };
+        vec![looks, takes, rest_clause]
+    }
+
+    /// The piles of a dig that takes no card into the hand.
+    fn dig_none(
+        &mut self,
+        player: Players,
+        looks: String,
+        (top, top_optional): (u8, bool),
+        rest: LibraryRest,
+    ) -> Vec<String> {
+        if top > 0 && top_optional && rest == LibraryRest::Exile {
+            self.may = true;
+            let puts = self.clause(player, ("put", "puts"), |c| {
+                format!(
+                    "{} of those cards back on top of {} library",
+                    number(top),
+                    c.possessive(player)
+                )
+            });
+            let exiles = self.clause(player, ("exile", "exiles"), |_| "the rest".to_owned());
+            return vec![looks, puts, exiles];
+        }
+        if top == 0 && rest == LibraryRest::Exile {
+            let exiles = self.clause(player, ("exile", "exiles"), |_| "them".to_owned());
+            return vec![looks, exiles];
+        }
+        let puts = self.clause(player, ("put", "puts"), |c| {
             let library = c.possessive(player);
-            let tail = dig_rest_place(rest, &library);
             if top > 0 {
                 format!(
-                    "{} of the rest on top of {library} library and the rest {tail}",
-                    number(top)
+                    "{}{} of them on top of {library} library and {}",
+                    up_to(top_optional),
+                    number(top),
+                    dig_rest(c, rest, &library)
                 )
             } else {
-                format!("the rest {tail}")
+                format!("them {}", dig_rest_place(rest, &library))
             }
         });
-        vec![looks, takes, rest_clause]
+        vec![looks, puts]
     }
 
     /// The hand, top and rest piles of a dig with a fixed number of hand picks.
@@ -130,13 +165,14 @@ impl Ctx {
         player: Players,
         look: Amount,
         n: u8,
-        top: u8,
+        (top, top_optional): (u8, bool),
         rest: LibraryRest,
     ) -> String {
         self.clause(player, ("put", "puts"), |c| {
             let library = c.possessive(player);
             if top > 0 {
                 if let Amount::Fixed(total) = look
+                    && !top_optional
                     && matches!(rest, LibraryRest::Bottom(_))
                     && u16::from(n) + u16::from(top) + 1 == u16::from(total)
                 {
@@ -147,19 +183,20 @@ impl Ctx {
                         number(top)
                     )
                 } else {
-                    let tail = dig_rest_place(rest, &library);
                     format!(
-                        "{} of those cards into {library} hand, {} on top of {library} \
-                                 library, and the rest {tail}",
+                        "{} of those cards into {library} hand, {}{} on top of {library} \
+                                 library, and {}",
                         number(n),
-                        number(top)
+                        up_to(top_optional),
+                        number(top),
+                        dig_rest(c, rest, &library)
                     )
                 }
             } else {
-                let tail = dig_rest_place(rest, &library);
                 format!(
-                    "{} of them into {library} hand and the rest {tail}",
-                    number(n)
+                    "{} of them into {library} hand and {}",
+                    number(n),
+                    dig_rest(c, rest, &library)
                 )
             }
         })
@@ -477,6 +514,21 @@ pub(super) fn owners(plural: bool, zone: &str) -> String {
     }
 }
 
+/// "Up to " before the number of cards a dig puts on top, when that number is a most.
+const fn up_to(optional: bool) -> &'static str {
+    if optional { "up to " } else { "" }
+}
+
+/// The cards left over from a dig and where they go, after "and": "the rest on the bottom
+/// of your library in a random order", or "exile the rest".
+fn dig_rest(c: &Ctx, rest: LibraryRest, library: &str) -> String {
+    if rest == LibraryRest::Exile {
+        format!("{} the rest", c.verb("exile", "exiles"))
+    } else {
+        format!("the rest {}", dig_rest_place(rest, library))
+    }
+}
+
 /// The destination of cards left over from a dig.
 fn dig_rest_place(rest: LibraryRest, library: &str) -> String {
     match rest {
@@ -488,5 +540,6 @@ fn dig_rest_place(rest: LibraryRest, library: &str) -> String {
         }
         LibraryRest::Top => format!("on top of {library} library in any order"),
         LibraryRest::Graveyard => format!("into {library} graveyard"),
+        LibraryRest::Exile => "into exile".to_owned(),
     }
 }

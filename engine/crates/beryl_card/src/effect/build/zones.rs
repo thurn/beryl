@@ -141,6 +141,7 @@ pub const fn dig(player: Players, look: u8, take: Taken, rest: LibraryOrder) -> 
         look: Amount::Fixed(look),
         take,
         top: 0,
+        top_optional: false,
         rest: LibraryRest::Bottom(rest),
     }
 }
@@ -160,7 +161,31 @@ pub const fn dig_with_top(
         look: Amount::Fixed(look),
         take,
         top,
+        top_optional: false,
         rest: LibraryRest::Bottom(rest),
+    }
+}
+
+/// [`Effect::Dig`]: "[player] looks at the top [look] cards of their library", takes some
+/// into their hand, puts up to `top` of them on top of their library in any order, and puts
+/// the rest where `rest` names, as Thassa's Oracle ("Put up to one of them on top of your
+/// library and the rest on the bottom of your library in a random order") and Devourer of
+/// Destiny ("You may put one of those cards back on top of your library. Exile the rest.")
+/// do.
+pub const fn dig_up_to_top(
+    player: Players,
+    look: Amount,
+    take: Taken,
+    top: u8,
+    rest: LibraryRest,
+) -> Effect {
+    Effect::Dig {
+        player,
+        look,
+        take,
+        top,
+        top_optional: true,
+        rest,
     }
 }
 
@@ -172,6 +197,7 @@ pub const fn reorder_top(player: Players, look: u8) -> Effect {
         look: Amount::Fixed(look),
         take: Taken::None,
         top: 0,
+        top_optional: false,
         rest: LibraryRest::Top,
     }
 }

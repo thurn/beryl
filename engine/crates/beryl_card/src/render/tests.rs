@@ -249,6 +249,7 @@ fn a_dig_renders_revealing_then_taking_and_moving_the_rest() {
         look: Amount::Fixed(4),
         take: Taken::MayTakeRevealed(Filter::Types(Types::PERMANENT)),
         top: 0,
+        top_optional: false,
         rest: LibraryRest::Graveyard,
     };
     assert_eq!(

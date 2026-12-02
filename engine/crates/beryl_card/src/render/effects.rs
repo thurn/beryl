@@ -169,8 +169,9 @@ impl Ctx {
                 look,
                 take,
                 top,
+                top_optional,
                 rest,
-            } => self.dig(player, look, take, top, rest),
+            } => self.dig(player, look, take, top, top_optional, rest),
             Effect::Fateseal {
                 player,
                 library,

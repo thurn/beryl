@@ -230,6 +230,8 @@ pub enum LibraryRest {
     Top,
     /// Into their graveyard.
     Graveyard,
+    /// "Exile the rest": into exile, face up, together.
+    Exile,
 }
 
 /// Where the cards a search finds go ([`Effect::Search`]).

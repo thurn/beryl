@@ -18,6 +18,7 @@ pub static CARD: CardDef = Printed::MalevolentRumble
             look: Amount::Fixed(4),
             take: Taken::MayTakeRevealed(Filter::Types(Types::PERMANENT)),
             top: 0,
+            top_optional: false,
             rest: LibraryRest::Graveyard,
         },
         create_tokens(you(), &ELDRAZI_SPAWN, 1),

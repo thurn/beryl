@@ -343,6 +343,7 @@ fn the_operands_of_every_entry_are_checked() {
         look: Amount::ManaValue(target()),
         take: Taken::Put(1),
         top: 0,
+        top_optional: false,
         rest: LibraryRest::Bottom(LibraryOrder::Random),
     })];
     const FATESEAL: &[Ability] = &[Ability::spell().effect(&fateseal(you(), target_player()))];

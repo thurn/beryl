@@ -233,7 +233,9 @@ fn move_hand_cards_in_order<L: Layout>(
 /// - [`Taken::OneOfEachType`]: reveal all the cards, then offer picks that can each count for
 ///   a different card type, with an end available from the first pick.
 /// - `top_count > 0`: one pick for each card placed on top (from the top down), then all
-///   chosen cards move to the top in that order ([CR 401.4]).
+///   chosen cards move to the top in that order ([CR 401.4]). With `top_optional`, each of
+///   those picks opens with whether to put another card on top ([`choices::may_pick`]), and
+///   the first "no" leaves the rest of the cards to `rest`.
 /// - [`LibraryRest::Bottom`] with [`LibraryOrder::Any`]: one pick for each card of the rest at
 ///   the second part of the arrangement, whose count is the cards still to place, each going
 ///   under the ones before ([CR 401.4](https://yawgatog.com/resources/magic-rules/#R4014)):
@@ -243,8 +245,10 @@ fn move_hand_cards_in_order<L: Layout>(
 /// - [`LibraryRest::Top`]: one pick for each card of the rest at the second part of an
 ///   arrangement, from the top down ([CR 401.4]).
 /// - [`LibraryRest::Graveyard`]: put the remaining cards there together, without a pick.
+/// - [`LibraryRest::Exile`]: exile the remaining cards together, face up, without a pick.
 ///
 /// [CR 609.3]: https://yawgatog.com/resources/magic-rules/#R6093
+#[allow(clippy::too_many_arguments)]
 pub fn dig<L: Layout>(
     game: &mut Game<'_, L>,
     resolution: &mut Resolution<'_, L>,
@@ -252,6 +256,7 @@ pub fn dig<L: Layout>(
     n: u32,
     take: Taken,
     top_count: u8,
+    top_optional: bool,
     rest: LibraryRest,
 ) -> Result<Bitboard<L::Slot>, Stop> {
     let looked = top(game.state, player, n);
@@ -260,6 +265,7 @@ pub fn dig<L: Layout>(
         LibraryRest::Bottom(_) => prompt::Place::Bottom,
         LibraryRest::Top => prompt::Place::Top,
         LibraryRest::Graveyard => prompt::Place::Graveyard,
+        LibraryRest::Exile => prompt::Place::Exile,
     };
     let arrange = Prompt::new(Purpose::Arrange).places(prompt::Place::Hand, rest_place);
     let cards = |cards: Bitboard<L::Slot>| u16::try_from(cards.count()).unwrap_or(u16::MAX);
@@ -300,7 +306,9 @@ pub fn dig<L: Layout>(
     }
     let mut left = looked & !taken;
     if top_count > 0 && !left.is_empty() {
-        if cards(left) <= u16::from(top_count) {
+        if top_optional {
+            up_to_on_top(game, resolution, player, &mut left, top_count, rest_place)?;
+        } else if cards(left) <= u16::from(top_count) {
             let top_only =
                 Prompt::new(Purpose::Arrange).places(prompt::Place::Top, prompt::Place::Top);
             order_on_top(game, resolution, player, &mut left, top_only, None)?;
@@ -346,8 +354,46 @@ pub fn dig<L: Layout>(
         LibraryRest::Graveyard => {
             revealed::rest_to_graveyard(game, player, left)?;
         }
+        LibraryRest::Exile => {
+            revealed::rest_to_exile(game, player, left)?;
+        }
     }
     Ok(taken)
+}
+
+/// Puts up to `most` of the cards of `left` on top of `player`'s library, as many as they
+/// choose: each pick, from the top down, opens with whether to put another there
+/// ([`choices::may_pick`]), and the first "no" ends the picks. The chosen cards then go on
+/// top in that order
+/// (see [CR 401.4](https://yawgatog.com/resources/magic-rules/#R4014)): "the owner of those
+/// cards may arrange them in any order."
+#[cold]
+#[inline(never)]
+fn up_to_on_top<L: Layout>(
+    game: &mut Game<'_, L>,
+    resolution: &mut Resolution<'_, L>,
+    player: Seat,
+    left: &mut Bitboard<L::Slot>,
+    most: u8,
+    rest_place: prompt::Place,
+) -> Result<(), Stop> {
+    let mut order: L::Queue<L::Slot, 64> = Default::default();
+    for rem in (1..=u16::from(most)).rev() {
+        let count = u16::try_from(left.count()).unwrap_or(u16::MAX);
+        let look = Prompt::new(Purpose::Look)
+            .count(count)
+            .most(rem)
+            .places(prompt::Place::Top, rest_place);
+        let Some(slot) = choices::may_pick(game, resolution, player, *left, look)? else {
+            break;
+        };
+        left.remove(slot);
+        order.push(slot)?;
+    }
+    for &slot in order.iter().rev() {
+        put_into(game, player, game.state.object_ref(slot), Place::Top)?;
+    }
+    Ok(())
 }
 
 /// Takes an optional card accepted by the filter. Reveal the pick if the other players
@@ -611,13 +657,23 @@ pub(crate) fn dig_instruction<L: Layout>(
     look: Amount,
     take: Taken,
     top: u8,
+    top_optional: bool,
     rest: LibraryRest,
 ) -> Result<Outcome<L>, Stop> {
     let look = run.scene().count_amount(look)?;
     let mut taken = Bitboard::EMPTY;
     for player in run.in_turn_order(players) {
         let (game, resolution) = run.resolving();
-        taken |= dig(game, resolution, player, look, take, top, rest)?;
+        taken |= dig(
+            game,
+            resolution,
+            player,
+            look,
+            take,
+            top,
+            top_optional,
+            rest,
+        )?;
     }
     Ok(Outcome::acted_on(taken))
 }

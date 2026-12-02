@@ -48,6 +48,19 @@ pub(super) fn rest_to_graveyard<L: Layout>(
     zones::move_all_by(game, player, cards, Zone::Graveyard, Reason::Effect)
 }
 
+/// Exiles the remaining cards together, face up
+/// (see [CR 406.3](https://yawgatog.com/resources/magic-rules/#R4063)): "Exiled cards are, by
+/// default, kept face up and may be examined by any player at any time."
+#[cold]
+#[inline(never)]
+pub(super) fn rest_to_exile<L: Layout>(
+    game: &mut Game<'_, L>,
+    player: Seat,
+    cards: Bitboard<L::Slot>,
+) -> Result<(), Full> {
+    zones::move_all_by(game, player, cards, Zone::Exile, Reason::Effect)
+}
+
 /// Reveals the cards of this look to both players
 /// (see [CR 701.20a](https://yawgatog.com/resources/magic-rules/#R70120a)): "To reveal a
 /// card, show that card to all players for a brief time."

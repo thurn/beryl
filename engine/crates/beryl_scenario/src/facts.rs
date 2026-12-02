@@ -468,7 +468,11 @@ fn leaf(effect: &Effect, shape: &Shape) -> Instruction {
             out.hidden = hidden;
         }
         Effect::Dig {
-            take, top, rest, ..
+            take,
+            top,
+            top_optional,
+            rest,
+            ..
         } => {
             out.take = Some(match take {
                 Taken::None => Value::from(0),
@@ -478,10 +482,12 @@ fn leaf(effect: &Effect, shape: &Shape) -> Instruction {
                 Taken::OneOfEachType => Value::from("OneOfEachType"),
             });
             out.top = (top > 0).then_some(top);
+            out.optional = top_optional;
             out.rest = Some(match rest {
                 beryl_card::LibraryRest::Bottom(order) => variant(&order),
                 beryl_card::LibraryRest::Top => "Top".to_owned(),
                 beryl_card::LibraryRest::Graveyard => "Graveyard".to_owned(),
+                beryl_card::LibraryRest::Exile => "Exile".to_owned(),
             });
         }
         Effect::Search { found, .. } => out.rest = Some(variant(&found)),

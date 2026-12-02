@@ -277,19 +277,19 @@ pub enum Effect {
     /// knows their order." A player shuffles though none of the cards were theirs
     /// ([CR 701.24d](https://yawgatog.com/resources/magic-rules/#R70124d)).
     ShuffleInto { player: Players, cards: Objects },
-    /// "[Player] looks at the top [look] cards of their library", takes some of them into
-    /// their hand ([`Taken`], which also specifies any reveals), puts `top` of them on top
-    /// of their library in any order, and
-    /// puts the rest where [`LibraryRest`] names. Looking at cards of a library is an
-    /// exception to [CR 401.2](https://yawgatog.com/resources/magic-rules/#R4012): "Players
-    /// can't look at or change the order of cards in a library." With fewer cards in the
-    /// library, the player looks at them all and follows the instructions in order for the
-    /// cards that are there (CR 609.3).
+    /// "[Player] looks at the top [look] cards of their library", takes some into their hand
+    /// ([`Taken`], which also specifies any reveals), puts `top` of them (with `top_optional`,
+    /// up to `top`) on top of their library in any order, and the rest where [`LibraryRest`]
+    /// names. Looking at cards of a library is an exception to
+    /// [CR 401.2](https://yawgatog.com/resources/magic-rules/#R4012): "Players can't look at
+    /// or change the order of cards in a library." With fewer cards in the library, the player
+    /// looks at them all and follows the instructions in order for the cards there (CR 609.3).
     Dig {
         player: Players,
         look: Amount,
         take: Taken,
         top: u8,
+        top_optional: bool,
         rest: LibraryRest,
     },
     /// "[Player] looks at the top [count] cards of [library]'s library and may put them on

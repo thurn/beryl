@@ -3,8 +3,10 @@
 
 use crate::Types;
 use crate::ability::Ability;
-use crate::effect::build::{choose_cards, permanents, put_into_library};
-use crate::effect::{Effect, LibraryPosition, Objects, Players};
+use crate::effect::build::{choose_cards, dig_up_to_top, permanents, put_into_library, you};
+use crate::effect::{
+    Amount, Effect, LibraryOrder, LibraryPosition, LibraryRest, Objects, Players, Taken,
+};
 use crate::filter::Filter;
 use crate::ids::Zone;
 
@@ -36,5 +38,36 @@ fn a_search_of_two_zones_renders_as_the_card_says() {
     assert_eq!(
         render_ability(&Ability::spell().effect(&SEARCH)),
         "Search your library and graveyard for five cards."
+    );
+}
+
+/// Devourer of Destiny: "look at the top four cards of your library. You may put one of those
+/// cards back on top of your library. Exile the rest."
+#[test]
+fn a_look_that_may_put_one_back_and_exiles_the_rest_renders_as_the_card_says() {
+    const DEVOURER: Effect =
+        dig_up_to_top(you(), Amount::Fixed(4), Taken::None, 1, LibraryRest::Exile);
+    assert_eq!(
+        render_ability(&Ability::spell().effect(&DEVOURER)),
+        "Look at the top four cards of your library. You may put one of those cards back on \
+         top of your library. Exile the rest."
+    );
+}
+
+/// Thassa's Oracle and Nael, Avizoa Aeronaut: "Put up to one of them on top of your library
+/// and the rest on the bottom of your library in a random order."
+#[test]
+fn a_look_that_puts_up_to_one_on_top_renders_as_the_card_says() {
+    const UP_TO_ONE: Effect = dig_up_to_top(
+        you(),
+        Amount::Fixed(3),
+        Taken::None,
+        1,
+        LibraryRest::Bottom(LibraryOrder::Random),
+    );
+    assert_eq!(
+        render_ability(&Ability::spell().effect(&UP_TO_ONE)),
+        "Look at the top three cards of your library. Put up to one of them on top of your \
+         library and the rest on the bottom of your library in a random order."
     );
 }

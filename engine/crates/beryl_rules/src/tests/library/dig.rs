@@ -94,6 +94,7 @@ fn a_reveal_can_take_one_card_for_each_distinct_type() {
                     10,
                     Taken::OneOfEachType,
                     0,
+                    false,
                     LibraryRest::Bottom(LibraryOrder::Random),
                 )
             },
@@ -185,6 +186,7 @@ fn declining_a_reveal_puts_all_revealed_cards_on_the_bottom_in_random_order() {
                     10,
                     Taken::OneOfEachType,
                     0,
+                    false,
                     LibraryRest::Bottom(LibraryOrder::Random),
                 )
             },
@@ -230,6 +232,7 @@ fn a_revealed_permanent_is_optional_and_the_rest_go_to_the_graveyard() {
                     4,
                     Taken::MayTakeRevealed(Filter::Types(Types::PERMANENT)),
                     0,
+                    false,
                     LibraryRest::Graveyard,
                 )
             },
