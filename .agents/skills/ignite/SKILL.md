@@ -65,6 +65,20 @@ that needs a person later.
 When the task is a sentence or two, ask a few clarifying questions at the
 start, because the person may not be there later.
 
+A mechanism ticket is one that adds a new decision (`Purpose`), effect, cost
+part, casting kind or counter kind. It also makes both oracle harnesses
+(`tools/oracles/BerylForgeHarness.java`, `tools/src/beryl_tools/forge.py`,
+`tools/src/beryl_tools/xmage_java.py`, `tools/src/beryl_tools/xmage_answer.py`,
+`tools/src/beryl_tools/card_facts.py`) and the scenario generator
+(`engine/crates/beryl_scenario/src/`) able to play it. Its acceptance includes
+one rules-library scenario of the mechanism
+(`engine/crates/beryl_cards/src/library/`) that passes in Beryl, XMage and
+Forge, shown by `just card check` on the card that scenario plays. Where an
+oracle engine cannot express the mechanism, the ticket itself records the
+divergence in `data/oracle-divergences.json` or the exporter gap in
+`data/oracle-exporter-gaps.json`. Otherwise the first card ticket that uses the
+mechanism is released waiting for the oracle work.
+
 ### The graph
 
 - **One epic** holds the summary, a link to the plan, the decisions,

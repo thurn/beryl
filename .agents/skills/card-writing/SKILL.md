@@ -168,6 +168,9 @@ Keep the card out of staging until the check passes.
   `just card diverge "<name>" "<scenario>" <xmage|forge> --cr <rule> --reason "<text>"`
   and check the card again. The command verifies both outcomes and includes
   the rule quotation. Use it for changes to `data/oracle-divergences.json`.
+- An oracle answers a decision, cost or effect that its harness or the
+  scenario generator does not support yet. File a ticket against the
+  mechanism's epic for that work, and do not release the card ticket for it.
 - `render` shows `[-missing-]` and `{+extra+}` words. Fix differences in
   instructions, amounts, targets, conditions and order. If the instructions
   mean exactly the same thing and only the phrasing differs, add a
