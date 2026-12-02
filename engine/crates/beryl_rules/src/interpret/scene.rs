@@ -43,6 +43,9 @@ pub(crate) struct Outcome<L: Layout> {
     pub(crate) did: bool,
     pub(crate) hidden: bool,
     pub(crate) subgame_nonwinners: PlayerSet,
+    /// The card an [`beryl_card::Effect::RevealUntil`] stopped at, which
+    /// [`Objects::LastOfThose`] names. Every other instruction leaves it `None`.
+    pub(crate) last: Option<L::Slot>,
 }
 
 impl<L: Layout> Outcome<L> {
@@ -53,6 +56,7 @@ impl<L: Layout> Outcome<L> {
         did: false,
         hidden: false,
         subgame_nonwinners: PlayerSet::NOBODY,
+        last: None,
     };
 
     /// The outcome of an instruction that acted on `objects` (every layout's slot count fits in `Count`).
@@ -79,6 +83,7 @@ impl<L: Layout> Outcome<L> {
             did: self.did || other.did,
             hidden: self.hidden || other.hidden,
             subgame_nonwinners: self.subgame_nonwinners.union(other.subgame_nonwinners),
+            last: other.last.or(self.last),
         })
     }
 }
@@ -250,6 +255,7 @@ impl<L: Layout> Scene<'_, L> {
             Objects::This
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::LastOfThose
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::Carried
@@ -323,6 +329,11 @@ impl<L: Layout> Scene<'_, L> {
                 .and_then(|source| s.object(source.slot).attached_to())
                 .map_or(Bitboard::EMPTY, Bitboard::single),
             Objects::Those => self.registers.outcome.objects,
+            Objects::LastOfThose => self
+                .registers
+                .outcome
+                .last
+                .map_or(Bitboard::EMPTY, Bitboard::single),
             Objects::ExceptThose(objects) => {
                 self.objects(*objects) & !self.registers.outcome.objects
             }

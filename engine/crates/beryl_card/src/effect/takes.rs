@@ -112,6 +112,7 @@ impl Effect {
             | Effect::Meld(_)
             | Effect::Flip(_)
             | Effect::Reveal(_)
+            | Effect::RevealUntil { .. }
             | Effect::GainFlashback(_)
             | Effect::PermitCast { .. }
             | Effect::Subgame

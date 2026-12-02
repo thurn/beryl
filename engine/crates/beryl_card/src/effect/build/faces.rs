@@ -18,6 +18,12 @@ pub const fn reveal(objects: Objects) -> Effect {
     Effect::Reveal(objects)
 }
 
+/// [`Effect::RevealUntil`]: "[player] reveals cards from the top of their library until they
+/// reveal a [filter] card".
+pub const fn reveal_until(player: Players, filter: Filter) -> Effect {
+    Effect::RevealUntil { player, filter }
+}
+
 /// [`Effect::ReturnTransformed`]: "return [cards] to the battlefield transformed under their
 /// owners' control".
 pub const fn return_transformed(cards: Objects) -> Effect {

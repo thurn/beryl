@@ -778,6 +778,7 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
         Effect::CumulativeUpkeep
         | Effect::ExileLinked(_)
         | Effect::ExileUntil { .. }
+        | Effect::RevealUntil { .. }
         | Effect::ReturnTransformed { under: None, .. }
         | Effect::Reveal(_)
         | Effect::Explore(_)

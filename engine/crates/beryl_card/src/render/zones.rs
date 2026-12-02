@@ -8,6 +8,7 @@ use crate::effect::{
     Amount, Effect, ExileMatch, LibraryOrder, LibraryPosition, LibraryRest, Objects, Players,
     PutOnto, Taken,
 };
+use crate::filter::Filter;
 use crate::ids::{Zone, ZoneSet};
 
 impl Ctx {
@@ -274,6 +275,50 @@ impl Ctx {
         }
         clauses.extend(found);
         clauses
+    }
+
+    /// "Target player reveals cards from the top of their library until they reveal a land
+    /// card". What it revealed is "those cards" next.
+    pub(super) fn reveal_until(&mut self, player: Players, filter: Filter) -> String {
+        self.discarded = None;
+        self.those_named = None;
+        let clause = self.clause(player, ("reveal", "reveals"), |c| {
+            let library = c.possessive(player);
+            let kind = Kind::Card(None);
+            let matched = with_article(&c.noun(filter, kind).singular(kind));
+            // "Until you reveal", "until they reveal": the pronoun takes the plain verb.
+            let who = if player == Players::You {
+                "you"
+            } else {
+                "they"
+            };
+            format!("cards from the top of {library} library until {who} reveal {matched}")
+        });
+        self.plural = true;
+        clause
+    }
+
+    /// Balustrade Spy and Undercity Informer: "reveals cards from the top of their library
+    /// until they reveal a land card, then puts those cards into their graveyard". The cards
+    /// stay the revealing player's, so the graveyard is theirs.
+    pub(super) fn revealed_until_into_graveyard(
+        &mut self,
+        effects: &[Effect],
+    ) -> Option<Vec<String>> {
+        let &[
+            Effect::RevealUntil { player, filter },
+            Effect::PutIntoGraveyard(Objects::Those),
+            ..,
+        ] = effects
+        else {
+            return None;
+        };
+        let reveal = self.reveal_until(player, filter);
+        self.continued = true;
+        let put = self.clause(player, ("put", "puts"), |c| {
+            format!("those cards into {} graveyard", c.possessive(player))
+        });
+        Some(vec![format!("{reveal}, then {put}")])
     }
 
     /// "The top card of your library", "the top four cards of target player's library".

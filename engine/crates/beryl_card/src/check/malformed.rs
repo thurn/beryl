@@ -97,7 +97,7 @@ pub enum Malformed {
     CastPlayer,
     /// A mana-value limit requires a cast without paying its mana cost.
     CastLimit,
-    /// Exiling from the top until a match only reads one library.
+    /// Exiling or revealing from the top until a match only reads one library.
     ExilePlayer,
     /// [`Effect::Unless`] of a cost the engine cannot take as an effect resolves: one other
     /// than mana alone, life alone or the discard of one card from a hand. Or cumulative
@@ -236,7 +236,7 @@ impl Malformed {
                 "an `Effect::MayCast` with `free_below` must also set `free: true`"
             }
             Malformed::ExilePlayer => {
-                "`Effect::ExileUntil` reads one library: name one player, or wrap it in `for_each_player(...)` with `Players::ThatPlayer`"
+                "`Effect::ExileUntil` and `Effect::RevealUntil` read one library: name one player, or wrap it in `for_each_player(...)` with `Players::ThatPlayer`"
             }
             Malformed::ChosenColor => {
                 "`Modification::AddChosenColor` works only in a static ability: in a resolving `Effect::Modify`, name the color with `Modification::AddColorWords`"

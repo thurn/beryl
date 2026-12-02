@@ -301,6 +301,7 @@ fn found_by_the_layers(affected: Objects) -> bool {
         }
         Objects::Target(_)
         | Objects::Those
+        | Objects::LastOfThose
         | Objects::TriggeredOn
         | Objects::TriggeredOnIn(_)
         | Objects::Carried

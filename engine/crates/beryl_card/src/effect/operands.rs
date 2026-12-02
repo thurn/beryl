@@ -288,6 +288,9 @@ impl Effect {
                 amount: free_below.as_ref(),
                 ..Operands::of_players(player).objects(card)
             },
+            Effect::RevealUntil { player, filter } => {
+                Operands::of_players(player).filter(Some(filter))
+            }
             Effect::ExileUntil {
                 player, matching, ..
             } => match matching {

@@ -252,6 +252,14 @@ pub enum Effect {
     Flip(Objects),
     /// Shows cards to every player without moving them (CR 701.20a).
     Reveal(Objects),
+    /// "[Player] reveals cards from the top of their library until they reveal a [filter]
+    /// card": one card at a time, stopping after the first card the filter accepts, or when
+    /// every card of the library has been revealed. With no such card, the whole library is
+    /// revealed ([CR 609.3](https://yawgatog.com/resources/magic-rules/#R6093)): "If an
+    /// effect attempts to do something impossible, it does only as much as possible." The
+    /// cards stay in the library. The outcome, [`Objects::Those`], is every card revealed, and
+    /// [`Objects::LastOfThose`] is the one the filter accepted.
+    RevealUntil { player: Players, filter: Filter },
     /// "Put [objects] into their owners' libraries [position]" (CR 400.3).
     PutIntoLibrary {
         objects: Objects,

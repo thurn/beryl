@@ -341,6 +341,11 @@ pub(crate) fn put_into_graveyard_instruction<L: Layout>(
     let rest = stack::unstack(run.game(), objects, Zone::Graveyard)?;
     let mut moved = objects & !rest;
     let taker = run.taker();
+    if !rest.is_empty() && (rest & !run.state().in_zone(Zone::Library)).is_empty() {
+        return Ok(Outcome::acted_on(
+            moved | library_cards_into_graveyard(run, taker, rest)?,
+        ));
+    }
     for &slot in run.in_game_order(rest)?.iter() {
         let object = run.state().object_ref(slot);
         let pile = run.with_piles(Bitboard::single(slot));
@@ -350,6 +355,34 @@ pub(crate) fn put_into_graveyard_instruction<L: Layout>(
         }
     }
     Ok(Outcome::acted_on(moved))
+}
+
+/// Cards of libraries put into their owners' graveyards by one instruction, as one move
+/// ([CR 400.3]): "If an object would go to any library, graveyard, or hand other than its
+/// owner's, it goes to its owner's corresponding zone." A whole library revealed and then put
+/// into a graveyard is one move, so the layers are brought up to date once rather than once a
+/// card. A card in a library is no pile of merged cards. Returns the cards that moved,
+/// wherever a replacement effect put them.
+///
+/// [CR 400.3]: https://yawgatog.com/resources/magic-rules/#R4003
+#[cold]
+#[inline(never)]
+fn library_cards_into_graveyard<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    taker: Seat,
+    cards: Bitboard<L::Slot>,
+) -> Result<Bitboard<L::Slot>, Full> {
+    let mut before = L::Queue::<ObjectRef<L>, 128>::default();
+    for &slot in run.in_game_order(cards)?.iter() {
+        before.push(run.state().object_ref(slot))?;
+    }
+    move_all_by(run.game(), taker, cards, Zone::Graveyard, Reason::Effect)?;
+    let s = run.state();
+    Ok(before
+        .iter()
+        .filter(|&&card| !s.is_current(card))
+        .map(|card| card.slot)
+        .collect())
 }
 
 /// Puts the objects `objects` names into their owners' hands or libraries, at `place` in a

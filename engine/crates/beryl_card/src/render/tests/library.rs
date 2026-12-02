@@ -195,3 +195,37 @@ fn a_name_of_a_kind_and_the_cards_with_it_render_as_the_card_says() {
          cards with that name."
     );
 }
+
+/// Balustrade Spy: "target player reveals cards from the top of their library until they
+/// reveal a land card, then puts those cards into their graveyard."
+#[test]
+fn a_reveal_until_a_land_that_mills_what_it_revealed_renders_as_the_card_says() {
+    use crate::effect::build::{put_into_graveyard, reveal_until, sequence, target_player, those};
+    use crate::target::TargetSpec;
+    const SPY: Effect = sequence(&[
+        reveal_until(target_player(), Filter::Types(Types::LAND)),
+        put_into_graveyard(those()),
+    ]);
+    const PLAYER: TargetSpec = TargetSpec::player();
+    assert_eq!(
+        render_ability(&Ability::spell().target(&PLAYER).effect(&SPY)),
+        "Target player reveals cards from the top of their library until they reveal a land \
+         card, then puts those cards into their graveyard."
+    );
+}
+
+/// The card a reveal stopped at, apart from the rest: "Reveal cards from the top of your
+/// library until you reveal a land card. Exile that card."
+#[test]
+fn the_card_a_reveal_stopped_at_renders_as_that_card() {
+    use crate::effect::build::{exile, last_of_those, reveal_until, sequence};
+    const REVEAL: Effect = sequence(&[
+        reveal_until(you(), Filter::Types(Types::LAND)),
+        exile(last_of_those()),
+    ]);
+    assert_eq!(
+        render_ability(&Ability::spell().effect(&REVEAL)),
+        "Reveal cards from the top of your library until you reveal a land card. Exile that \
+         card."
+    );
+}

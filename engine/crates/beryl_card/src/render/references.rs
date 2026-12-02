@@ -130,6 +130,7 @@ impl Ctx {
                 (None, false) => "it",
             }
             .to_owned(),
+            Objects::LastOfThose => "that card".to_owned(),
             Objects::TriggeredOn => self.triggered_on(),
             Objects::TriggeredOnIn(zone) => {
                 format!("{} from {}", self.triggered_on(), owners_zone(zone))
@@ -271,6 +272,7 @@ impl Ctx {
             | Objects::Target(_)
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::LastOfThose
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::Carried
@@ -325,6 +327,7 @@ impl Ctx {
             | Objects::Target(_)
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::LastOfThose
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis
@@ -353,7 +356,10 @@ impl Ctx {
             {
                 "that spell's".to_owned()
             }
-            Objects::TriggeredOn | Objects::TriggeredOnIn(_) | Objects::Paid(_) => "its".to_owned(),
+            Objects::TriggeredOn
+            | Objects::TriggeredOnIn(_)
+            | Objects::Paid(_)
+            | Objects::LastOfThose => "its".to_owned(),
             Objects::This if self.this_is_it => "its".to_owned(),
             Objects::Target(n) => match self.target(n) {
                 Some(phrase) => format!("{phrase}'s"),
@@ -399,6 +405,7 @@ impl Ctx {
             | Objects::Convoked
             | Objects::This
             | Objects::AttachedTo
+            | Objects::LastOfThose
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::Carried
@@ -705,6 +712,7 @@ impl Ctx {
             | Objects::Target(_)
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::LastOfThose
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis

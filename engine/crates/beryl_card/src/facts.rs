@@ -142,6 +142,7 @@ impl Effect {
             | Effect::Meld(_)
             | Effect::Flip(_)
             | Effect::Reveal(_)
+            | Effect::RevealUntil { .. }
             | Effect::PutIntoLibrary { .. }
             | Effect::PutBack { .. }
             | Effect::PutAnyOnBottom { .. }

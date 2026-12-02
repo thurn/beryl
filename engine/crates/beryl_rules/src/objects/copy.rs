@@ -79,6 +79,7 @@ pub(crate) fn instruction<L: Layout>(
         Objects::Target(_)
         | Objects::AttachedTo
         | Objects::Those
+        | Objects::LastOfThose
         | Objects::TriggeredOn
         | Objects::TriggeredOnIn(_)
         | Objects::ExiledWithThis

@@ -34,6 +34,11 @@ pub enum Objects {
     /// What the instruction before acted on: "it", "them", "that card", "those tokens" (the
     /// [module](crate::effect) says which instruction that is).
     Those,
+    /// The card an [`crate::Effect::RevealUntil`] stopped at, the last of [`Objects::Those`]:
+    /// "that card" in "reveal cards from the top of your library until you reveal a basic land
+    /// card. Put that card into your hand". Nothing after any other instruction, and nothing
+    /// when no revealed card matched.
+    LastOfThose,
     /// What the ability's trigger event was about: "that card", "that spell", "that creature"
     /// ([CR 603.2](https://yawgatog.com/resources/magic-rules/#R6032)): "Whenever a game
     /// event or game state matches a triggered ability's trigger event, that ability
@@ -169,6 +174,7 @@ impl Objects {
             | Objects::Target(_)
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::LastOfThose
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis
@@ -302,6 +308,7 @@ impl Objects {
             | Objects::Convoked => false,
             Objects::Target(_)
             | Objects::Those
+            | Objects::LastOfThose
             | Objects::Paid(_)
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)

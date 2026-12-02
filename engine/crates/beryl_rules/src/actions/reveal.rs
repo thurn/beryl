@@ -2,13 +2,15 @@
 //!
 //! Implements: none. Delegates revealing a card to the kernel's knowledge store.
 
+use crate::bitboard::Bitboard;
+use crate::filter::Evaluate;
 use crate::fixed::Full;
 use crate::game::Game;
 use crate::ids::Seat;
 use crate::interpret::{Outcome, Run};
 use crate::layout::{Layout, Queue};
 use crate::state::Zone;
-use beryl_card::Objects;
+use beryl_card::{Filter, Objects, Players};
 
 /// Reveals a card to every player
 /// (see [CR 701.20a](https://yawgatog.com/resources/magic-rules/#R70120a)): "To reveal a card,
@@ -31,4 +33,46 @@ pub(crate) fn instruction<L: Layout>(
         reveal(run.game(), player, slot);
     }
     Ok(Outcome::acted_on(cards))
+}
+
+/// [`Effect::RevealUntil`](beryl_card::Effect::RevealUntil): "[player] reveals cards from the
+/// top of their library until they reveal a [filter] card". Each card is revealed to every
+/// player before the filter reads it, so a card whose identity was not yet fixed is fixed
+/// first. With no such card the whole library is revealed (see [CR 609.3]): "If an effect
+/// attempts to do something impossible, it does only as much as possible." The cards stay in
+/// the library. The outcome is every revealed card, and its `last` is the one that matched.
+///
+/// [CR 609.3]: https://yawgatog.com/resources/magic-rules/#R6093
+#[cold]
+#[inline(never)]
+pub(crate) fn until_instruction<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    player: Players,
+    filter: Filter,
+) -> Result<Outcome<L>, Full> {
+    let Some(revealer) = run.one(player) else {
+        return Ok(Outcome::NOTHING);
+    };
+    let (game, resolving) = run.resolving();
+    let words = resolving.words(game);
+    let you = resolving.entry.controller();
+    let x = u32::from(resolving.entry.x);
+    let mut revealed = Bitboard::EMPTY;
+    let mut last = None;
+    // Read the library anew for each card: revealing a card may fix which card it is.
+    loop {
+        let next =
+            (game.state.library_cards_from_top(revealer)).find(|&slot| !revealed.contains(slot));
+        let Some(slot) = next else { break };
+        reveal(game, revealer, slot);
+        revealed.insert(slot);
+        if filter.matches_x(game.state, game.table, slot, you, &words, x) {
+            last = Some(slot);
+            break;
+        }
+    }
+    Ok(Outcome {
+        last,
+        ..Outcome::acted_on(revealed)
+    })
 }

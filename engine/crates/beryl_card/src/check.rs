@@ -375,6 +375,7 @@ impl Scope<'_> {
             | Objects::Target(_)
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::LastOfThose
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis
@@ -500,6 +501,7 @@ impl Scope<'_> {
             Objects::This
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::LastOfThose
             | Objects::Paid(_)
             | Objects::ExiledWithThis
             | Objects::PutOntoBattlefieldWithThis

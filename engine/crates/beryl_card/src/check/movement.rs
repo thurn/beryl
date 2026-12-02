@@ -44,6 +44,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::Transform(_)
         | Effect::Flip(_)
         | Effect::Reveal(_)
+        | Effect::RevealUntil { .. }
         | Effect::LookAt { .. }
         | Effect::ChooseValue { .. }
         | Effect::CopySpell { .. }
@@ -144,6 +145,7 @@ impl Moved {
             Objects::Carried | Objects::CarriedYouControl => Moved::CARRIED,
             Objects::Target(_)
             | Objects::Those
+            | Objects::LastOfThose
             | Objects::ExiledWithThis
             | Objects::LibraryTop { .. }
             | Objects::Matching(..)
@@ -168,6 +170,7 @@ impl Moved {
             Objects::Target(_)
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::LastOfThose
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis

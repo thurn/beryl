@@ -573,6 +573,7 @@ pub(crate) fn may_instruction<L: Layout>(
         | Effect::ShuffleInto { .. }
         | Effect::Dig { .. }
         | Effect::ExileUntil { .. }
+        | Effect::RevealUntil { .. }
         | Effect::Fateseal { .. }
         | Effect::Draw { .. }
         | Effect::Discard { .. }
@@ -698,6 +699,7 @@ pub(crate) fn choose_instruction<L: Layout>(
         | Objects::Target(_)
         | Objects::AttachedTo
         | Objects::Those
+        | Objects::LastOfThose
         | Objects::TriggeredOn
         | Objects::TriggeredOnIn(_)
         | Objects::ExiledWithThis

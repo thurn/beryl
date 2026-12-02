@@ -123,6 +123,10 @@ impl Scope<'_> {
             Effect::ExileUntil {
                 player: Players::EachPlayer | Players::EachOpponent | Players::EachOther(_),
                 ..
+            }
+            | Effect::RevealUntil {
+                player: Players::EachPlayer | Players::EachOpponent | Players::EachOther(_),
+                ..
             } => Err(Malformed::ExilePlayer),
             Effect::ExileUntil {
                 matching: crate::ExileMatch::SharesTypeWithTriggeringSpell,
@@ -280,6 +284,7 @@ impl Scope<'_> {
             | Effect::Meld(_)
             | Effect::Flip(_)
             | Effect::Reveal(_)
+            | Effect::RevealUntil { .. }
             | Effect::PutIntoLibrary { .. }
             | Effect::PutBack { .. }
             | Effect::PutAnyOnBottom { .. }

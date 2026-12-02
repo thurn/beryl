@@ -359,6 +359,7 @@ fn discards_of<L: Layout>(
         | Effect::ShuffleInto { .. }
         | Effect::Dig { .. }
         | Effect::ExileUntil { .. }
+        | Effect::RevealUntil { .. }
         | Effect::Fateseal { .. }
         | Effect::Wish { .. }
         | Effect::Search { .. }

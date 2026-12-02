@@ -20,6 +20,12 @@ pub const fn those() -> Objects {
     Objects::Those
 }
 
+/// "That card", the one an [`crate::Effect::RevealUntil`] stopped at:
+/// [`Objects::LastOfThose`].
+pub const fn last_of_those() -> Objects {
+    Objects::LastOfThose
+}
+
 /// "That card", "that spell", of a triggered ability's event: [`Objects::TriggeredOn`].
 pub const fn that_card() -> Objects {
     Objects::TriggeredOn

@@ -92,6 +92,7 @@ mod replace;
 mod replay;
 mod resolving_mana;
 mod restricted_mana;
+mod reveal_until;
 mod rules;
 mod sacrifice_mana;
 mod saga;

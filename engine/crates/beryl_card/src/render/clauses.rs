@@ -246,6 +246,10 @@ impl Ctx {
             ));
             return clauses;
         }
+        if let Some(mut clauses) = self.revealed_until_into_graveyard(effects) {
+            clauses.extend(self.sequence(&effects[2..]));
+            return clauses;
+        }
         if let Some(mut clauses) = self.revealed_hand_discard(effects) {
             clauses.extend(self.sequence(&effects[3..]));
             return clauses;
@@ -512,6 +516,7 @@ impl Ctx {
             | Objects::Target(_)
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::LastOfThose
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis
@@ -683,6 +688,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::ShuffleInto { player, .. }
         | Effect::Dig { player, .. }
         | Effect::ExileUntil { player, .. }
+        | Effect::RevealUntil { player, .. }
         | Effect::Fateseal { player, .. }
         | Effect::Search { player, .. }
         | Effect::Draw { player, .. }

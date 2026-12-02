@@ -457,6 +457,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         | Effect::ShuffleInto { .. }
         | Effect::Dig { .. }
         | Effect::ExileUntil { .. }
+        | Effect::RevealUntil { .. }
         | Effect::Fateseal { .. }
         | Effect::Wish { .. }
         | Effect::Search { .. }
