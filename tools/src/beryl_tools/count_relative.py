@@ -1,14 +1,15 @@
 """`just count-gate --relative [<base>]` counts the base commit and this checkout on the same
 host, and judges the change between them. With no base it uses the commit the work started
 from, where this branch meets the landing branch ([`started_from`]). It needs no calibrated
-verifier, so a cloud worker, whose machine is new in every session, can report the before and
-after counts a change to the engine must give. It runs only on a Linux host
-(`vm_host.NATIVE`), where a second checkout can be built without sending it into a VM. Tip
-verification still judges the calibrated bars on the fleet's verifiers.
+verifier. It runs only on a Linux host (`vm_host.NATIVE`), where a second checkout can be built
+without sending it into a VM. It builds and counts twice, so it takes several times as long as
+the calibrated gate. Tip verification still judges the calibrated bars on the fleet's verifiers.
 
-A plain `just count-gate` on a Linux host with no calibration for it runs the relative
-comparison by itself, so a ticket, a skill or a guide can say "run `just count-gate`" for every
-machine and never needs a separate instruction for the cloud.
+A cloud container normally shares cygnus's calibration (`sharers` in count-gate.toml, and
+calibration.py) and gets the calibrated verdict. A plain `just count-gate` on a Linux host whose
+tools match no calibration, such as a container after an Ubuntu update to one of its packages,
+runs the relative comparison by itself, so a ticket, a skill or a guide can say "run
+`just count-gate`" for every machine and never needs a separate instruction for the cloud.
 """
 
 from __future__ import annotations

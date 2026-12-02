@@ -210,6 +210,9 @@
       "engine/crates/beryl_bench/src/family/list.rs",
       "engine/crates/beryl_bench/count-gate.toml"
     ],
+    "tools/tests/test_count_gate_native.py": [
+      "engine/crates/beryl_bench/count-gate.toml"
+    ],
     "tools/tests/test_client_camera.py": [
       "data/client/profiles/desktop.json"
     ],

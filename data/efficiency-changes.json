@@ -1360,5 +1360,10 @@
     "label": "A rebase or landing replay adds up both sides' count changes in data/client/levels.json with a merge driver instead of stopping on a conflict, and the landing rechecks the client-source counts on the replayed commit, so tickets that change the large client crates stop regenerating counts and gating again whenever staging moves.",
     "metric": "bead.lead-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Cloud containers share cygnus's count-gate calibration, since both are Ubuntu 24.04 on x86-64 and a container counted cygnus's bar exactly, so `just count-gate` in the cloud builds and counts once instead of counting the base commit and the branch (20 to 30 minutes on 4 cores), and setup downloads a prebuilt `gungraun-runner` instead of a 72 s `cargo install` that ran out of setup's budget",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

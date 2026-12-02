@@ -237,15 +237,27 @@ def vm_ready() -> None:
         raise error(f"could not start the {bench.VM} VM")
 
 
+# The distribution packages the probe reports as `dpkg:<package>`, which a profile's sharer must
+# match exactly (calibration.py). Their upstream versions are already in the runtime, but a
+# security update changes the package without changing those.
+PROBED_PACKAGES = ("libc6", "valgrind", "gcc-13")
+
+
 def observe_runtime(root: Path) -> dict[str, str]:
-    """Read the tool versions inside the guest that actually runs the counts."""
+    """Read the tool versions inside the guest that actually runs the counts. A Linux host,
+    such as a new cloud container, first installs what `bench.provision_script` provides, with
+    its output kept off the probe's."""
     vm_ready()
     channel = tomllib.loads((root / "rust-toolchain.toml").read_text())["toolchain"][
         "channel"
     ]
     runner = bench.locked_version((root / "engine/Cargo.lock").read_text(), "gungraun")
+    provision = ""
+    if vm_host.NATIVE and runner is not None:
+        provision = f"{{\n{bench.provision_script(channel, runner)}\n}} >&2\n"
+    packages = " ".join(PROBED_PACKAGES)
     script = f"""set -e
-. /etc/os-release
+{provision}. /etc/os-release
 if [ -f "$HOME/.cargo/env" ]; then . "$HOME/.cargo/env"; fi
 printf 'guest=%s %s\\n' "$ID" "$VERSION_ID"
 printf 'arch=%s\\n' "$(uname -m)"
@@ -254,6 +266,7 @@ printf 'libc=%s\\n' "$(getconf GNU_LIBC_VERSION)"
 printf 'cc=%s\\n' "$(cc -dumpfullversion)"
 printf 'rustc=%s\\n' "$(rustc +{shlex.quote(channel)} --version)"
 printf 'gungraun=%s\\n' "$(gungraun-runner --version)"
+dpkg-query -W -f='{calibration.PACKAGE_PREFIX}${{Package}}=${{Version}}\\n' {packages} 2>/dev/null || true
 """
     probe = subprocess.run(
         bench.vm_command(script, workdir="/"),
@@ -280,6 +293,11 @@ printf 'gungraun=%s\\n' "$(gungraun-runner --version)"
     return {
         "backend": backend,
         **{key: observed[key] for key in keys},
+        **{
+            key: value
+            for key, value in observed.items()
+            if key.startswith(calibration.PACKAGE_PREFIX) and value
+        },
     }
 
 
@@ -497,14 +515,17 @@ def count_gate(args: argparse.Namespace) -> int:
         # report has no relative form; anyone else gets the before and after counts.
         if vm_host.NATIVE and not (args.measure or args.environment or args.subgame):
             bench.log(
-                "this Linux host has no calibration, so the gate compares this checkout with"
-                " the commit its work started from instead"
+                "this Linux host has no calibration it matches, so the gate compares this"
+                " checkout with the commit its work started from instead"
             )
             return count_relative.relative_gate(None, args.family or [])
         return CANNOT_RUN
-    bench.log(
-        f"verifier {setup.profile.verifier}, calibration at {setup.profile.revision[:12]}"
+    sharing = (
+        f"{setup.profile.sharer} sharing verifier {setup.profile.verifier}'s calibration"
+        if setup.profile.sharer
+        else f"verifier {setup.profile.verifier}, calibration"
     )
+    bench.log(f"{sharing} at {setup.profile.revision[:12]}")
     if args.subgame:
         return subgame_report()
     families: list[str] = args.family or []

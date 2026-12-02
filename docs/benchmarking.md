@@ -69,6 +69,20 @@ just bench -p beryl_bench --bench example_timing
   ([The present-cost gate](#the-present-cost-gate)). Ignite runs the family
   checks against the calibrated ratios on macOS and Windows.
 
+- A profile can list sharers, `[profile.<verifier>.sharers.<name>]`:
+  environments that count exactly what that verifier counts and so judge against
+  its limits. A sharer must run the same tools as the profile's runtime, except
+  `backend`, and have exactly the Ubuntu package versions the table names
+  (`dpkg-query` of `libc6`, `valgrind` and `gcc-13`), because a security update
+  can change a package without changing its upstream version. Claude Code cloud
+  containers are the sharer `cloud` of cygnus's profile: both are Ubuntu 24.04
+  on x86-64, and a container counted cygnus's bar exactly at its recorded
+  revision. A container is named `cloud` when `IGNITE_MACHINE` is
+  `cloud-<session>` or, run by hand, when `CLAUDE_CODE_REMOTE` is `true`. Its
+  run is one build and one count, against two of each for `--relative`. When
+  cygnus's runtime changes, count at its new revision in a container and update
+  the sharer's table, or drop it.
+
 - `just count-gate --relative [<base>] [--family <name>]...` counts the base
   commit and this checkout on the same host, then prints the rollout count
   before and after, the change in percent, and each named family's present-cost
@@ -78,11 +92,11 @@ just bench -p beryl_bench --bench example_timing
   `tolerance_percent` or a family's after ratio passes its
   `[family.<name>] ratio`. It runs only on a Linux host, which counts on itself
   instead of in a VM, and builds the base in a temporary worktree. It needs no
-  calibration. A plain `just count-gate` on a Linux host with no calibration,
-  such as a cloud worker's container, whose verifier name is new in every
-  session, runs this comparison by itself. So "run `just count-gate`" is the one
-  instruction for every machine. Tip verification still judges the calibrated
-  bars on the fleet's verifiers.
+  calibration. A plain `just count-gate` on a Linux host whose tools match no
+  calibration, such as a cloud container after an Ubuntu update to one of the
+  shared packages, runs this comparison by itself. So "run `just count-gate`" is
+  the one instruction for every machine. Tip verification still judges the
+  calibrated bars on the fleet's verifiers.
 
 Name benchmark targets by kind: `<subject>_counts`, `<subject>_abba`,
 `<subject>_timing`.

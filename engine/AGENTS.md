@@ -204,9 +204,10 @@ Benchmarks follow `docs/benchmarking.md`: `just bench-count` counts instructions
 and `just bench` measures time under the machine's normal load.
 `just count-gate` checks the rollout benchmark's instruction count against the
 limit in `engine/crates/beryl_bench/count-gate.toml`. That file's comments say
-when the limit may go up. On a Linux host with no calibration, such as a cloud
-worker's container, `just count-gate` counts the commit the work started from
-and this checkout on the host itself, and judges the change between them
+when the limit may go up. A cloud worker's container counts exactly what cygnus
+counts, so it judges against cygnus's limit. On a Linux host whose tools match
+no calibration, `just count-gate` counts the commit the work started from and
+this checkout on the host itself, and judges the change between them
 (`--relative` in `docs/benchmarking.md`).
 
 `just count-gate --family <name>` is the present-cost gate: it rolls out

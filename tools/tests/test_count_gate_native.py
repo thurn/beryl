@@ -3,6 +3,7 @@
 import argparse
 import json
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -199,3 +200,84 @@ def test_the_work_starts_where_the_branch_meets_the_landing_branch(
     assert count_relative.started_from() is None
     git(tmp_path, "update-ref", "refs/remotes/origin/master", start)
     assert count_relative.started_from() == start
+
+
+SHARED_GATE = """
+fixture = "wu-control/v1"
+benchmark = "rollout_counts::cube_rollout::rollouts::corpus"
+tolerance_percent = 1.0
+[family.blank]
+ratio = 1.25
+[profile.cygnus]
+revision = "ffffffffffffffffffffffffffffffffffffffff"
+fixture = "wu-control/v1"
+runtime = { backend = "wsl", guest = "ubuntu 24.04", rustc = "1" }
+limits = { instructions = 100, family = { blank = 1.20 } }
+[profile.cygnus.sharers.cloud]
+libc6 = "2.39-0ubuntu8.12"
+valgrind = "1:3.22.0-0ubuntu3"
+"""
+
+CLOUD_RUNTIME = {
+    "backend": "native",
+    "guest": "ubuntu 24.04",
+    "rustc": "1",
+    "dpkg:libc6": "2.39-0ubuntu8.12",
+    "dpkg:valgrind": "1:3.22.0-0ubuntu3",
+    "dpkg:gcc-13": "13.3.0-6ubuntu2~24.04.1",
+}
+
+
+def test_a_cloud_container_judges_against_the_profile_it_shares(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gate = tmp_path / count_gate.GATE_FILE
+    gate.parent.mkdir(parents=True)
+    gate.write_text(SHARED_GATE)
+    monkeypatch.setattr(count_gate, "observe_runtime", lambda root: CLOUD_RUNTIME)
+
+    # Ignite names a container's pseudo-machine `cloud-<session>`.
+    monkeypatch.setenv("IGNITE_MACHINE", "cloud-cse_1")
+    setup = count_gate.load_gate(tmp_path)
+    assert setup.rollout.instructions == 100
+    assert setup.families["blank"].ratio == 1.20
+    assert (setup.profile.verifier, setup.profile.sharer) == ("cygnus", "cloud")
+
+    # A command run by hand in a container has only `CLAUDE_CODE_REMOTE`.
+    monkeypatch.delenv("IGNITE_MACHINE")
+    monkeypatch.setenv("IGNITE_HOME", str(tmp_path / "no-registration"))
+    monkeypatch.setenv("CLAUDE_CODE_REMOTE", "true")
+    assert count_gate.load_gate(tmp_path).profile.sharer == "cloud"
+
+    # An Ubuntu update to a shared package leaves the container without a calibration.
+    updated = {**CLOUD_RUNTIME, "dpkg:libc6": "2.39-0ubuntu8.13"}
+    monkeypatch.setattr(count_gate, "observe_runtime", lambda root: updated)
+    with pytest.raises(
+        count_gate.calibration.SetupError,
+        match=r"cloud \(sharing cygnus's\).*dpkg:libc6",
+    ):
+        count_gate.load_gate(tmp_path)
+
+    # The tools must still match the owner's, other than how the guest is reached.
+    other = {**CLOUD_RUNTIME, "guest": "ubuntu 26.04"}
+    monkeypatch.setattr(count_gate, "observe_runtime", lambda root: other)
+    with pytest.raises(count_gate.calibration.SetupError, match="guest"):
+        count_gate.load_gate(tmp_path)
+
+    # The owner itself is judged on its tools alone, whatever packages its guest reports.
+    monkeypatch.setenv("IGNITE_MACHINE", "cygnus")
+    owner = {**CLOUD_RUNTIME, "backend": "wsl", "dpkg:libc6": "2.39-0ubuntu8.4"}
+    monkeypatch.setattr(count_gate, "observe_runtime", lambda root: owner)
+    setup = count_gate.load_gate(tmp_path)
+    assert (setup.profile.verifier, setup.profile.sharer) == ("cygnus", None)
+
+
+def test_the_checked_in_cloud_sharer_names_every_probed_package() -> None:
+    data = tomllib.loads((bench.paths.REPO / count_gate.GATE_FILE).read_text())
+    shared = [
+        found["sharers"]["cloud"]
+        for found in data["profile"].values()
+        if "cloud" in found.get("sharers", {})
+    ]
+    assert len(shared) == 1
+    assert set(shared[0]) == set(count_gate.PROBED_PACKAGES)

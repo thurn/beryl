@@ -136,7 +136,7 @@ build_ignite() {
 # The engine's dependency `openssl-sys` needs the OpenSSL headers and `pkg-config`. The oracle
 # checks need JDK 21 and Maven (`tools/src/beryl_tools/oracles.py` finds them under
 # /usr/lib/jvm and on the PATH), `zstd` unpacks the prebuilt oracles, and the count gate
-# (`just count-gate --relative`) runs its benchmarks under Valgrind. The client's Linux check
+# (`just count-gate`) runs its benchmarks under Valgrind. The client's Linux check
 # families build `beryl_client`, whose `rodio` playback goes through `cpal` to `alsa-sys`, which
 # finds the ALSA headers through `pkg-config`; and `just client png`, `film`, `spec`, `check`
 # and `test` render through Vulkan, which a container without a GPU gets from Mesa's llvmpipe
@@ -179,12 +179,27 @@ fetch_oracles() {
   return "$status"
 }
 # The count gate's runner must be the release `engine/Cargo.lock` pins. Installed here, the
-# snapshot keeps it; otherwise `bench.provision_script` installs it in every session that counts.
+# snapshot keeps it; otherwise the count gate's probe (`bench.provision_script`) installs it in
+# every session that counts. `cargo install` takes about 72 s on a container's 4 cores, which
+# outlasted what was left of the budget on 2026-12-02, so the step first downloads the binary
+# from the hub as `gungraun-runner-<key>.tar.gz`, keyed by the version and architecture. Cygnus's
+# count guest runs the same Ubuntu 24.04 as a container, so its binary runs here. To upload one,
+# in that guest: `key=$(printf '%s %s' <version> x86_64 | sha256sum | cut -c1-12)`, then
+# `tar -czf gungraun-runner-$key.tar.gz -C ~/.cargo/bin gungraun-runner` and
+# `ignite artifact put gungraun-runner-$key.tar.gz` from a fleet machine.
 install_gungraun() {
-  local version
+  local version url key
   version=$(sed -n '/^name = "gungraun"$/{n;s/^version = "\(.*\)"$/\1/p;}' "$REPO/engine/Cargo.lock")
   [ -n "$version" ] || return 0
   gungraun-runner --version 2> /dev/null | grep -qF "$version" && return 0
+  url=$(sed -n 's/^public_url *= *"\(.*\)"/\1/p' "$REPO/ignite.toml" | head -n 1)
+  key=$(printf '%s %s' "$version" "$(uname -m)" | sha256sum | cut -c1-12)
+  if [ -n "$url" ] && bounded 60 curl -fsSL "$url/artifacts/gungraun-runner-$key.tar.gz" \
+    | tar -xzf - -C "$BIN" gungraun-runner 2> /dev/null \
+    && "$BIN/gungraun-runner" --version 2> /dev/null | grep -qF "$version"; then
+    return 0
+  fi
+  rm -f "$BIN/gungraun-runner"
   (cd "$REPO" && bounded 600 cargo install --quiet --locked gungraun-runner --version "$version")
 }
 # A cold build takes about 200 s, so it rarely finishes. Cargo keeps every crate it finished
@@ -203,7 +218,7 @@ step "cargo-nextest" 10 install_nextest
 step "ignite" 60 build_ignite
 step "system packages" 30 install_packages
 step "oracles" 20 fetch_oracles
-step "gungraun-runner" 60 install_gungraun
+step "gungraun-runner" 10 install_gungraun
 step "engine tests build" 30 build_engine
 log "done in $(( $(date +%s) - START )) seconds; record in $RECORD"
 exit 0
