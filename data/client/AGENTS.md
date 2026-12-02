@@ -27,9 +27,12 @@ profiles.
 - `screens.json` names screens and prompt shapes with the recording, moment and
   tree line that show them.
 - `conventions/` maps entries in `data/ui-conventions.json` to recordings with
-  `at` and `shows`, or gives the reason in an `open` entry. A recording can
-  specify actions (`do`), seat, layout and whether to let the frame settle
-  (`still`). The inspector checks keys and recording names.
+  `at` and `shows`: `settled.json` holds those Arena was seen to do,
+  `not-seen.json` those no recording shows, and `exception.json` and
+  `no-equivalent.json` the rest. An entry moves to `settled.json` when the
+  `arena-video` skill's procedure for settling a convention has been followed. A
+  recording can specify actions (`do`), seat, layout and whether to let the
+  frame settle (`still`). The inspector checks keys and recording names.
 - `profiles/` holds window conditions, cameras, container tuning, slots,
   interface thresholds and test windows. `camera-fit.json` holds Arena card
   corner measurements that `just client camera-fit` fits to the desktop camera.

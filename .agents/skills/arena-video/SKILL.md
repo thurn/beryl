@@ -199,6 +199,23 @@ copying Arena and before "fixing" a difference from it. What the recordings
 cannot show is built from the motions and prompt shapes Beryl already has and
 listed there under "Not seen in Arena".
 
+## Settling a convention
+
+An entry of `data/ui-conventions.json` under "Not seen in Arena" is settled when
+a recording shows what Arena does. Find the moment in at least two recordings
+(three where they exist), one with the opponent acting. Then:
+
+1. In `data/ui-conventions.json`, change the entry's `kind` to `settled`, rewrite
+   `rule` to what Arena does, and add `arena: {does, evidence: [{recording, time}]}`
+   with every recording and time you read.
+2. Move the entry's key from `data/client/conventions/not-seen.json` to
+   `data/client/conventions/settled.json` with a recording of Beryl's, `at` and
+   `shows`.
+3. A new verb, effect or mark also needs its entry in
+   `data/client/motion-recordings.json`.
+4. Run `just conventions` and commit the JSON and the page it writes. Never edit
+   `docs/ui-conventions.md` by hand, and check with `just conventions --check`.
+
 Where you are unsure what Arena does, find another instance rather than ask;
 where the user's eye might be wanted, proceed on Arena; never file a ticket
 asking him to look at it. Never commit a recording, a shot or a filmstrip: they

@@ -229,15 +229,30 @@ shared solver. These are the visible conventions the arrangement serves.
 - An Aura or Equipment peeks from the right of the permanent it is attached to.
   Cards held in exile and the other cards of a merged permanent peek from the
   left. A phased-out permanent stays in place and is faded.
+- An Equipment or Aura sits beside its host as the engine's attachment says, and
+  moves with it. A Saga shows its chapters down the card's left edge with the
+  current one highlighted, and a Class shows a disc for each level, bright once
+  reached. A Vehicle shows its crew requirement, and a condition such as
+  "Delirium" shows its progress as a count ("2/4"). Counters show their names,
+  and a card with a keyword counter shows that counter.
+- A card a player may cast from their graveyard or from exile, now or on a later
+  turn, is shown at the end of the hand with a mark, and returns to its pile
+  when the permission ends. A card in exile that Adventure or warp lets its
+  owner cast carries a badge that names the way.
+- An attacking creature wears an attack mark, which changes colour once it is
+  blocked (the attacker's `blocked` fact in the combat record of the view).
 - A hand fans or arranges its cards in compact rows. Hidden cards show their
   backs. Reading a card lifts or shows its face without removing it from its
   zone in the session.
 - A library, graveyard or exile pile shows its top and the thickness of the
   cards beneath it. Pressing a pile that offers inspection opens its viewer.
-- The stack arranges spells and drawn ability faces together. A selection tray
-  holds cards a prompt offers from another zone, grouped when the prompt names
-  groups. Cards the opponent is looking at from their library lie face down
-  beside it.
+- The stack arranges spells and drawn ability faces together, and from four
+  items shows a count of them. A selection tray holds cards a prompt offers from
+  another zone, grouped when the prompt names groups. Cards the opponent is
+  looking at from their library lie face down beside it.
+- A table toggle ("View Battlefield") lets a player who is choosing from a
+  chooser of cards look at the battlefield behind it. A companion is shown as a
+  line by the hand with the button that pays for it.
 - The revealed-card pile retains faces from a reveal for later inspection. A
   revealed face in that pile has its own element ID.
 - Marks sit on or near their subjects. Prompt marks show which cards can be
@@ -285,6 +300,20 @@ roles and interaction behavior. A context menu can open near the point that
 asked for it. A tooltip is anchored to the item it describes. See
 [Toolkit capabilities](beryl-3d-architecture.md#toolkit-capabilities) for the
 shared style and input vocabulary.
+
+### Player marks
+
+Each player's life orb carries the marks of what the player has besides life and
+mana: a badge for each counter kind they hold (energy), a badge for each
+designation with rules of its own (the monarch), and a protection frame while
+they are protected. All come from the player's `PlayerView` in the protocol
+(`named_counters`, designations), so the client keys on kinds and never on a
+card. Each is a slot in the layout profile and keeps the phone's 40-point press
+target.
+
+A prompt that asks for a mana colour shows a wheel of choices (`prompt.wheel`),
+one round control for each colour the source can make, placed by the profile.
+Mana paid from a pool streaks from the pool to the spell.
 
 ### Floats
 
@@ -347,6 +376,11 @@ an effect playing after the script ends. A later run of the same effect on the
 same subject replaces it. Both tiers play the cue, and Enhanced can add
 particles or bloom. The [effect definitions](beryl-3d-architecture.md#effects)
 describe the data used to draw each cue.
+
+Effects added for particular mechanics are named after the step they play on:
+`energy`, `warp`, `escape`, `cycle`, `amass`, `crew`, `shuffle`, `mill`,
+`storm-pulse` and the shield pair. `data/client/motion-recordings.json` names
+the replay that shows each new effect, verb or mark.
 
 A dissolving card is blended, and its shader computes the breaking edge. `shake`
 offsets the table's rendered picture, as described in [The frame](#the-frame).

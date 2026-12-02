@@ -219,7 +219,7 @@ which items a container holds and how they are grouped. The solver,
 
 - **A press square.** Every item that can be pressed and is in view keeps an
   uncovered square on screen of the profile's target size, 24 points on the
-  desktop and 44 on a phone, measured through the camera.
+  desktop and 40 on a phone, measured through the camera.
 - **One overflow order.** A container with too many items for its region tries,
   in this order: full size; identical items gathered into piles with a count;
   items overlapped down to the press square; the container scaled down to its
@@ -348,8 +348,9 @@ emitter, a parameter of the subject's own surface (whiten, tint, dissolve,
 opacity), a shake of the picture, and a number that floats away. A layer may be
 marked for the Enhanced tier only.
 
-The 14 effects are defined in JSON. An effect's drawing needs a data entry and a
-story. Changes to the primitive set belong in code.
+The 44 effects are defined in JSON, one file each in `data/client/effects/`
+(with `palette.json`, the tints they share). An effect's drawing needs a data
+entry and a story. Changes to the primitive set belong in code.
 
 Each definition in `data/client/effects/` names its default anchor. The shared
 step timing supplies the effect's duration from `data/ui-conventions.json` and
