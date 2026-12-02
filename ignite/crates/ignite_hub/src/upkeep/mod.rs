@@ -307,6 +307,7 @@ impl Upkeep {
                 .map(|deleted| report.metrics_deleted = deleted),
         );
         keep(ignite_store::hub::machine_snapshots::delete_expired(conn, now).map(|_| ()));
+        keep(ignite_store::hub::listings::prune(conn).map(|_| ()));
         keep(ignite_store::hub::machine_speeds::refresh(conn, now).map(|_| ()));
         keep(ignite_store::hub::transcripts::delete_expired(conn, now).map(|_| ()));
         // After `fleet::lapse`, so a reservation that lapsed on this pass ends its tokens now.

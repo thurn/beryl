@@ -55,6 +55,7 @@ pub mod tips;
 pub mod tokens;
 pub mod transcripts;
 pub mod verdicts;
+pub mod write_queue;
 
 use std::path::Path;
 
@@ -391,11 +392,19 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("cloud_manual_launches.sql"),
         code: None,
     },
+    Migration {
+        version: 66,
+        sql: include_str!("listing_texts.sql"),
+        code: None,
+    },
 ];
 
-/// Opens (creating if needed) and migrates the hub's database.
+/// Opens (creating if needed) and migrates the hub's database. Its waits for the write lock
+/// queue in this process (see [`write_queue`]).
 pub fn open(path: &Path) -> Result<Connection> {
-    migrate::open(path, MIGRATIONS)
+    let conn = migrate::open(path, MIGRATIONS)?;
+    write_queue::install(&conn)?;
+    Ok(conn)
 }
 
 /// Opens an existing hub database for reading only: no migration, no write-ahead log setting,

@@ -336,9 +336,18 @@ crate::tables! {
     Listing = "listings" {
         family: String,
         hash: String,
+        /// The text of a listing stored before `digest` existed; empty when `digest` is set.
         listing: String,
         machine: String,
         at: String,
+        /// The SHA-256 of the text in `listing_texts`.
+        digest: Option<String>,
+    }
+
+    /// A listing's text, stored once under its SHA-256.
+    ListingText = "listing_texts" {
+        digest: String,
+        listing: String,
     }
 
     /// A verdict, by tree, base and gate settings, as the machine that passed the gate sent it.
