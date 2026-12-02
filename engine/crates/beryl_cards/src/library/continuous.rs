@@ -244,6 +244,17 @@ pub const LAND_CREATURE: &[Scenario] = &[
             ME.deciding(DecisionKind::Attacker, 2),
             ME.has(Zone::Hand, names::PLAINS, 1),
         ]),
+    // A land that came under its controller's control this turn can't use its {T} ability
+    // (CR 302.6), so the Plains pays for the spell and the Arbor can't.
+    Scenario::new("Dryad Arbor played this turn cannot tap for mana")
+        .hand(P0, &[names::DRYAD_ARBOR, props::ARTIFACT.card])
+        .battlefield(P0, &[names::PLAINS])
+        .actions(&[
+            ME.plays(names::DRYAD_ARBOR),
+            ME.casts(props::ARTIFACT.card),
+            ME.tapped(names::DRYAD_ARBOR, 0),
+            ME.tapped(names::PLAINS, 1),
+        ]),
     // The color indicator contributes green independently of the permanent's rules text.
     Scenario::new("a text change does not change Dryad Arbor's color indicator")
         .interaction(&[names::MIND_BEND])

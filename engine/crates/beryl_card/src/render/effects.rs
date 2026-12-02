@@ -193,6 +193,17 @@ impl Ctx {
                     }
                 })]
             }
+            // "Shuffle Green Sun's Zenith into its owner's library": the card is the one the
+            // player is the owner of, so the clause names the owner after the card.
+            Effect::ShuffleInto {
+                player: Players::OwnerOf(owned),
+                cards,
+            } if owned == cards => {
+                vec![format!(
+                    "shuffle {} into its owner's library",
+                    self.objects(cards)
+                )]
+            }
             Effect::ShuffleInto { player, cards } => {
                 vec![self.clause(player, ("shuffle", "shuffles"), |c| {
                     let cards = c.objects(cards);
@@ -362,6 +373,9 @@ impl Ctx {
                 modifications,
                 duration,
             } => {
+                if let Some(text) = self.animate_land(objects, modifications) {
+                    return vec![format!("{text}{}. It's still a land", duration_suffix(duration))];
+                }
                 let text = self.modify(objects, modifications);
                 vec![format!("{text}{}", duration_suffix(duration))]
             }

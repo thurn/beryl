@@ -87,6 +87,49 @@ impl Ctx {
         list(&clauses, "and")
     }
 
+    /// A land that becomes a creature with a fixed power and toughness, as Mutavault says it:
+    /// "this land becomes a 2/2 creature with all creature types". The caller adds "It's still
+    /// a land", which is true because the types are added to the land's own
+    /// ([CR 205.1b](https://yawgatog.com/resources/magic-rules/#R2051b)): "these effects also
+    /// allow the object to retain all of its prior card types and subtypes." `None` for any
+    /// other effect.
+    pub(super) fn animate_land(
+        &mut self,
+        objects: Objects,
+        modifications: &[Modification],
+    ) -> Option<String> {
+        let is_land = objects == Objects::This
+            && self
+                .face
+                .is_some_and(|face| face.types.contains(Types::LAND));
+        let mut creature = None;
+        let mut base = None;
+        let mut all_types = false;
+        for &modification in modifications {
+            match modification {
+                Modification::AddTypes(set) if creature.is_none() => creature = Some(set),
+                Modification::SetBasePt(Amount::Fixed(p), Amount::Fixed(t)) if base.is_none() => {
+                    base = Some((*p, *t));
+                }
+                Modification::AddEveryCreatureType if !all_types => all_types = true,
+                _ => return None,
+            }
+        }
+        let (creature, (power, toughness)) = creature.zip(base)?;
+        if !is_land {
+            return None;
+        }
+        let who = self.objects(objects);
+        let mut text = format!(
+            "{who} becomes {}",
+            with_article(&format!("{power}/{toughness} {}", types(creature).join(" ")))
+        );
+        if all_types {
+            text.push_str(" with all creature types");
+        }
+        Some(text)
+    }
+
     /// "Becomes a green Elk creature with base power and toughness 3/3": the type, color,
     /// subtype and base power and toughness parts of one effect said together, as a card
     /// says them ([CR 205.1a](https://yawgatog.com/resources/magic-rules/#R2051a)): "the new
