@@ -71,16 +71,26 @@ pub mod scenarios {
                 Resolve,
                 ME.has_cards(Zone::Hand, 3),
             ]),
-        // An opponent's creature that deals combat damage to the monarch makes its
-        // controller the monarch, which returns the exiled creature. The new monarch then
-        // draws at their end step.
+        // The opponent attacks with a creature the monarch owns. Its controller becomes
+        // the monarch, which returns the exiled creature and gives the new monarch an
+        // end-step draw.
         Scenario::new("An opponent's creature that damages the Jailer's controller returns the exiled creature")
+            .interaction(&[Card::ControlMagic])
+            .at(2, P1, TurnStep::PrecombatMain)
             .hand(P0, &[JAILER])
-            .battlefield(P0, &[Card::Plains; 4])
-            .battlefield(P1, &[Prop::Vanilla, Prop::Flier])
+            .hand(P1, &[Card::ControlMagic])
+            .battlefield(P0, &[Card::Plains, Card::Plains, Card::Plains, Card::Plains, Prop::Flier])
+            .battlefield(P1, &[Card::Island, Card::Island, Card::Island, Card::Island, Prop::Vanilla])
             .library(P0, &[Card::Plains; 4])
             .library(P1, &[Card::Plains; 4])
             .actions(&[
+                THEM.casts(Card::ControlMagic),
+                THEM.targets(Prop::Flier),
+                Resolve,
+                advance_to(2, TurnStep::BeginningOfCombat),
+                THEM.passes(),
+                THEM.done_attacking(),
+                advance_to(3, TurnStep::PrecombatMain),
                 ME.casts(JAILER),
                 Resolve,
                 ME.chooses(DecisionKind::TriggerOrder, JAILER),
@@ -88,17 +98,19 @@ pub mod scenarios {
                 Resolve,
                 Resolve,
                 THEM.controls(Prop::Vanilla, 0),
-                advance_to(2, TurnStep::BeginningOfCombat),
+                advance_to(3, TurnStep::End),
+                Resolve,
+                advance_to(4, TurnStep::BeginningOfCombat),
                 THEM.passes(),
                 THEM.attacks_with(Prop::Flier),
-                advance_to(2, TurnStep::EndOfCombat),
+                advance_to(4, TurnStep::EndOfCombat),
                 stack(0),
                 THEM.controls(Prop::Vanilla, 1),
                 THEM.has(Zone::Exile, Prop::Vanilla, 0),
-                advance_to(2, TurnStep::End),
+                advance_to(4, TurnStep::End),
                 Resolve,
                 THEM.has_cards(Zone::Hand, 2),
-                ME.has_cards(Zone::Hand, 1),
+                ME.has_cards(Zone::Hand, 2),
             ]),
     ];
 }
