@@ -135,7 +135,15 @@ impl Ctx {
             };
             return Some(format!("{verb} {things} you control to {hand}"));
         }
-        Some(format!("{verb} {things}{from}"))
+        // "with four or more card types among them" follows where the cards come from.
+        let among = match chosen.measure {
+            Measure::CardTypes(n) => format!(" with {} or more card types among them", number(n)),
+            Measure::Count(_)
+            | Measure::TotalPower(_)
+            | Measure::ForGeneric(_)
+            | Measure::ForMana => String::new(),
+        };
+        Some(format!("{verb} {things}{from}{among}"))
     }
 
     fn chosen_things(&mut self, chosen: Chosen, kind: Kind) -> Option<String> {
@@ -149,6 +157,11 @@ impl Ctx {
             Measure::Count(n) => counted(n, &noun.singular(kind), &noun.plural(kind)),
             Measure::TotalPower(n) => format!(
                 "any number of {}untapped {} with total power {n} or more",
+                if chosen.other { "other " } else { "" },
+                noun.plural(kind)
+            ),
+            Measure::CardTypes(_) => format!(
+                "any number of {}{}",
                 if chosen.other { "other " } else { "" },
                 noun.plural(kind)
             ),

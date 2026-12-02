@@ -53,6 +53,7 @@ mod floating_triggers;
 mod free_play;
 mod game;
 mod grants;
+mod graveyard_costs;
 mod graveyard_return;
 mod graveyard_triggers;
 mod hand_mana;

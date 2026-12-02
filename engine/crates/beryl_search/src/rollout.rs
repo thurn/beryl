@@ -605,6 +605,14 @@ fn up_to<L: Layout>(
         })
     } else if p.rules.waste && zone == Zone::Battlefield && obs.controller(slot) != p.me {
         None
+    } else if matches!(
+        d.prompt.purpose,
+        Purpose::ExileCost | Purpose::ExileOtherCost
+    ) {
+        // Cards exiled for "any number of cards with N card types among them": until there are
+        // enough, the least valuable card that adds a type; then the end, which scores 0, so
+        // nothing more is exiled than the cost needs.
+        Some(-1 - p.in_hand(slot).max(0))
     } else if d.prompt.purpose == Purpose::Replace && zone == Zone::Battlefield {
         // A permanent offered to replace the start of a turn, as Time Vault's untap, costs the
         // whole turn it skips, and its untap waits for the next turn that begins: take the

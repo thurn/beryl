@@ -34,6 +34,7 @@ use super::costs::{graveyard_start, remember_cost_pick, total_cost};
 use super::delve::{DELVE, DELVE_PART, delve_candidates, delve_most, delves};
 use super::steps::{finish, pay_mana, top};
 
+mod card_types;
 mod eligibility;
 mod moving;
 mod player_counters;
@@ -118,7 +119,10 @@ pub(super) fn substitute(
     parts.iter().zip(0..).find_map(|(part, index)| match part {
         CostPart::Chosen(action, chosen) => match chosen.measure {
             Measure::ForGeneric(n) => Some((index, *action, chosen, n)),
-            Measure::Count(_) | Measure::TotalPower(_) | Measure::ForMana => None,
+            Measure::Count(_)
+            | Measure::TotalPower(_)
+            | Measure::ForMana
+            | Measure::CardTypes(_) => None,
         },
         CostPart::This(_)
         | CostPart::Loyalty(_)
@@ -184,43 +188,7 @@ fn spell_parts_payable<L: Layout>(
         }
     }
     // An object can pay for only one part. A single part has already found enough objects.
-    Ok(!shares_objects || parts_share_enough(s, t, player, slot, face, costs))
-}
-
-/// Whether the parts of the cost of casting `face` with the options `costs` that each take a
-/// number of objects from one zone can all be paid together, each object paying for one part
-/// ([CR 601.2h]): "The player pays the total cost. ... Partial payments are not allowed."
-/// Abhorrent Oculus cast with escape takes six cards from its caster's graveyard and three
-/// others, so it needs nine.
-/// [`payable`] answers for each part alone. Here every set of the parts that share a zone
-/// must have, among the objects any of them accepts, as many as the set's parts take
-/// together. By Hall's theorem that is exactly when the objects can be shared out. A spell
-/// has at most a few parts, so the sets are few.
-///
-/// [CR 601.2h]: https://yawgatog.com/resources/magic-rules/#R6012h
-fn parts_share_enough<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    player: Seat,
-    slot: L::Slot,
-    face: &Face,
-    costs: Castings,
-) -> bool {
-    const MOST: usize = 8;
-    let mut counted: [(Zone, u32, Bitboard<L::Slot>); MOST] =
-        [(Zone::Graveyard, 0, Bitboard::EMPTY); MOST];
-    let mut len = 0;
-    for part in face.cost_parts(costs) {
-        if let CostPart::Chosen(action, chosen) = part
-            && let Measure::Count(n) = chosen.measure
-            && len < MOST
-        {
-            let cards = candidates(s, t, player, slot, *action, chosen);
-            counted[len] = (chosen.zone, u32::from(n), cards);
-            len += 1;
-        }
-    }
-    len < 2 || moving::costs_fit(&counted[..len])
+    Ok(!shares_objects || moving::parts_share_enough(s, t, player, slot, face, costs))
 }
 
 /// Whether `player` can pay `cost`, paying up to `most` of its generic mana with one of
@@ -327,7 +295,7 @@ pub(super) fn pay<L: Layout>(
                 // A zero count needs no objects. Generic substitutions are paid with mana
                 // after the other parts ([`pay_substitutes`]).
                 Measure::Count(0) | Measure::ForGeneric(_) | Measure::ForMana => {}
-                Measure::Count(n) | Measure::TotalPower(n) => {
+                Measure::Count(n) | Measure::TotalPower(n) | Measure::CardTypes(n) => {
                     c.step = CastStep::Objects(PayingObjects::start(index, n));
                     s.ask(Pending::Casting(c));
                     return Ok(());
@@ -600,8 +568,10 @@ pub(crate) fn purpose(action: CostAction, chosen: &Chosen) -> Purpose {
         }
         (CostAction::Tap, Measure::ForGeneric(_)) => Purpose::Waterbend,
         (CostAction::Exile, Measure::ForGeneric(_)) => Purpose::Delve,
-        (CostAction::Exile, Measure::Count(_)) if chosen.other => Purpose::ExileOtherCost,
-        (CostAction::Exile, Measure::Count(_)) => Purpose::ExileCost,
+        (CostAction::Exile, Measure::Count(_) | Measure::CardTypes(_)) if chosen.other => {
+            Purpose::ExileOtherCost
+        }
+        (CostAction::Exile, Measure::Count(_) | Measure::CardTypes(_)) => Purpose::ExileCost,
         (CostAction::ReturnToHand, Measure::Count(_)) => Purpose::ReturnToHandCost,
         (CostAction::Sacrifice | CostAction::Tap, Measure::Count(_)) => Purpose::Choose,
         (CostAction::Discard, Measure::Count(_)) => Purpose::Discard,
@@ -647,6 +617,11 @@ pub(super) fn decision<L: Layout>(
             DecisionKind::ChooseObject,
             Candidates::Objects(choices(s, t, entry, c)?),
             prompt.most(u16::from(left)),
+        ),
+        Measure::CardTypes(n) => (
+            DecisionKind::ChooseUpTo,
+            Candidates::Options(card_types::answers(s, t, c)?),
+            prompt.count(u16::from(n)).most(u16::from(left)),
         ),
     };
     Ok(Decision {
@@ -696,6 +671,9 @@ fn end_substitutes<L: Layout>(
     if !paying.chosen.is_empty() {
         let (action, chosen) = part_being_paid(t, top(s), &c);
         pay_with_all(s, t, sink, action, chosen, c.player, paying.chosen)?;
+        if paying.part == DELVE_PART {
+            super::delve::link_exiled(s, t, sink, paying.chosen)?;
+        }
         paying.chosen = Bitboard::EMPTY;
         c.step = CastStep::Objects(paying);
     }
@@ -715,6 +693,7 @@ pub(super) fn perform<L: Layout>(
     let (action, chosen) = part_being_paid(t, top(s), &c);
     let mut paying = step(&c);
     match chosen.measure {
+        Measure::CardTypes(_) => return card_types::perform(s, t, sink, c, option),
         Measure::ForGeneric(_) | Measure::ForMana => {
             // See CR 701.67a: "you may tap an untapped artifact or creature you control rather
             // than pay that mana." see CR 702.66a: "you may exile a card from your graveyard

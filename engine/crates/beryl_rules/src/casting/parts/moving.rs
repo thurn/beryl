@@ -391,3 +391,39 @@ pub(crate) fn pay_with_all<L: Layout>(
         _ => unreachable!("the card table refuses a cost the engine cannot pay"),
     }
 }
+
+/// Whether the parts of the cost of casting `face` with the options `costs` that each take a
+/// number of objects from one zone can all be paid together, each object paying for one part
+/// ([CR 601.2h]): "The player pays the total cost. ... Partial payments are not allowed."
+/// Abhorrent Oculus cast with escape takes six cards from its caster's graveyard and three
+/// others, so it needs nine.
+/// [`payable`] answers for each part alone. Here every set of the parts that share a zone
+/// must have, among the objects any of them accepts, as many as the set's parts take
+/// together. By Hall's theorem that is exactly when the objects can be shared out. A spell
+/// has at most a few parts, so the sets are few.
+///
+/// [CR 601.2h]: https://yawgatog.com/resources/magic-rules/#R6012h
+pub(super) fn parts_share_enough<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    face: &Face,
+    costs: Castings,
+) -> bool {
+    const MOST: usize = 8;
+    let mut counted: [(Zone, u32, Bitboard<L::Slot>); MOST] =
+        [(Zone::Graveyard, 0, Bitboard::EMPTY); MOST];
+    let mut len = 0;
+    for part in face.cost_parts(costs) {
+        if let CostPart::Chosen(action, chosen) = part
+            && let Measure::Count(n) = chosen.measure
+            && len < MOST
+        {
+            let cards = candidates(s, t, player, slot, *action, chosen);
+            counted[len] = (chosen.zone, u32::from(n), cards);
+            len += 1;
+        }
+    }
+    len < 2 || costs_fit(&counted[..len])
+}

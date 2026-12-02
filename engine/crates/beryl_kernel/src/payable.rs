@@ -95,6 +95,13 @@ fn supports(part: &CostPart, context: CostContext) -> bool {
                 zone: Zone::Hand,
                 measure: Measure::Count(_),
                 ..
+            }
+            // Nethergoyf's escape: "Exile any number of other cards from your graveyard with
+            // four or more card types among them".
+            | Chosen {
+                zone: Zone::Graveyard,
+                measure: Measure::CardTypes(_),
+                ..
             },
         )
         | CostPart::Chosen(

@@ -218,6 +218,31 @@ impl<L: Layout> crate::state::State<L> {
         }
     }
 
+    /// Re-points every [`Memo::ExiledWith`] naming `spell` at the `permanent` it resolved
+    /// into: the cards exiled to pay its cost are exiled with that permanent
+    /// (see [CR 607.2q](https://yawgatog.com/resources/magic-rules/#R6072q)): "The second ability
+    /// refers only to cards exiled to pay the cost of the spell that became that permanent."
+    /// With no card exiled with anything, one AND.
+    #[inline]
+    pub fn repoint_exiled_with(&mut self, spell: ObjectRef<L>, permanent: ObjectRef<L>) {
+        if self.memos.kinds.0 & Kinds::EXILED_WITH != 0 {
+            self.repoint_exiled_with_of(spell, permanent);
+        }
+    }
+
+    /// The rare path of [`State::repoint_exiled_with`], out of line.
+    #[cold]
+    #[inline(never)]
+    fn repoint_exiled_with_of(&mut self, spell: ObjectRef<L>, permanent: ObjectRef<L>) {
+        let from = Memo::ExiledWith(Link::to(spell));
+        let to = Memo::ExiledWith(Link::to(permanent));
+        for e in self.memos.entries.as_mut_slice() {
+            if e.memo == from {
+                e.memo = to;
+            }
+        }
+    }
+
     /// Ends every [`Memo::Convoked`] naming `spell` when it leaves the stack without becoming
     /// a permanent. With no convoke memo in the game, one AND.
     #[inline]

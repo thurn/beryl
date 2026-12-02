@@ -131,6 +131,9 @@ pub struct PartFacts {
     /// Chosen objects of at least this total power, as crew's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub total_power: Option<u8>,
+    /// For "any number of cards with N or more card types among them", N.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub card_types: Option<u8>,
     /// Chosen objects tapped each for one generic mana, up to this many, as waterbend's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub for_generic: Option<u8>,
@@ -571,6 +574,7 @@ fn part_facts(part: &CostPart) -> PartFacts {
             match chosen.measure {
                 Measure::Count(n) => out.count = Some(n),
                 Measure::TotalPower(n) => out.total_power = Some(n),
+                Measure::CardTypes(n) => out.card_types = Some(n),
                 Measure::ForGeneric(n) => out.for_generic = Some(n),
                 // No printed cost has it: convoke's part is the rules', not a face's.
                 Measure::ForMana => {}

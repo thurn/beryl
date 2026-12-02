@@ -72,6 +72,7 @@ fn changes(part: CostPart) -> Neighbours<CostPart> {
                 Measure::Count(n) => (n, Measure::Count),
                 Measure::TotalPower(n) => (n, Measure::TotalPower),
                 Measure::ForGeneric(n) => (n, Measure::ForGeneric),
+                Measure::CardTypes(n) => (n, Measure::CardTypes),
                 // No printed cost has it: convoke's part is the rules', not a face's.
                 Measure::ForMana => return Vec::new(),
             };

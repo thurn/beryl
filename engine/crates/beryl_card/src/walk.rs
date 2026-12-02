@@ -288,6 +288,11 @@ impl Ability {
             )
             | None => {}
         }
+        if let Some(crate::continuous::Rewrite::EntersWithCounters(_, amount)) =
+            self.replacement().map(|r| &r.rewrite)
+        {
+            amount.walk(visit);
+        }
         if let Some(rule) = self.rule() {
             rule.players.walk(visit);
             match &rule.what {

@@ -118,6 +118,12 @@ pub(in crate::casting) fn payable_through<L: Layout>(
                 .sum(|slot| power_of(s, slot))
                 >= u64::from(n)
         }
+        Measure::CardTypes(n) => super::card_types::payable(
+            s,
+            t,
+            candidates_through(s, t, player, itself, action, chosen, words),
+            n,
+        ),
         Measure::ForGeneric(_) | Measure::ForMana => true,
     }
 }

@@ -680,7 +680,8 @@ fn enter_battlefield<L: Layout>(
     if t.can_either(
         Capability::ReadsConvokers,
         Capability::CastResolutionTriggers,
-    ) {
+    ) || t.can(Capability::PaysWithObjects)
+    {
         settle_cast_memories(s, t, face, entry)?;
     }
     Ok(())
@@ -709,6 +710,10 @@ fn settle_cast_memories<L: Layout>(
     };
     if t.can(Capability::ReadsConvokers) {
         s.repoint_convoked(spell, permanent.into());
+    }
+    // See CR 607.2q: the cards delve exiled are exiled with the permanent the spell became.
+    if t.can(Capability::PaysWithObjects) {
+        s.repoint_exiled_with(spell, permanent.into());
     }
     if t.can(Capability::CastResolutionTriggers) {
         for index in entry.costs().indices() {

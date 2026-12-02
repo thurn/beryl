@@ -149,6 +149,11 @@ pub enum Measure {
     /// you may tap an untapped creature you control rather than pay that mana." An object
     /// never pays a colorless symbol ({C}) this way.
     ForMana,
+    /// Any number with at least this many card types among them, as Nethergoyf's escape
+    /// cost: "Exile any number of other cards from your graveyard with four or more card
+    /// types among them." A card of two types counts for both
+    /// (see [CR 205.2b](https://yawgatog.com/resources/magic-rules/#R2052b)).
+    CardTypes(u8),
 }
 
 impl CostPart {
@@ -223,6 +228,20 @@ impl CostPart {
                 filter,
                 other: true,
                 measure: Measure::Count(count),
+            },
+        )
+    }
+
+    /// "Exile any number of other [filter] cards from your [zone] with N or more card types
+    /// among them".
+    pub const fn exile_other_with_card_types(types: u8, zone: Zone, filter: Filter) -> CostPart {
+        CostPart::Chosen(
+            CostAction::Exile,
+            Chosen {
+                zone,
+                filter,
+                other: true,
+                measure: Measure::CardTypes(types),
             },
         )
     }
