@@ -80,9 +80,9 @@ just bench -p beryl_bench --bench example_timing
   instead of in a VM, and builds the base in a temporary worktree. It needs no
   calibration. A plain `just count-gate` on a Linux host with no calibration,
   such as a cloud worker's container, whose verifier name is new in every
-  session, runs this comparison by itself. So "run `just count-gate`" is the
-  one instruction for every machine. Tip verification still judges the
-  calibrated bars on the fleet's verifiers.
+  session, runs this comparison by itself. So "run `just count-gate`" is the one
+  instruction for every machine. Tip verification still judges the calibrated
+  bars on the fleet's verifiers.
 
 Name benchmark targets by kind: `<subject>_counts`, `<subject>_abba`,
 `<subject>_timing`.
