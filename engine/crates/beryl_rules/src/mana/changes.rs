@@ -276,7 +276,7 @@ pub(super) fn standalone_kinds<L: Layout>(
     let mut kinds = s.intrinsic_mana(t, slot);
     for (ability, a) in s.abilities(t, slot) {
         let words = s.ability_words(slot, ability);
-        if crate::table::is_simple(a) && super::sources::allowed(s, t, slot, a, player, &words) {
+        if crate::table::is_simple(a) && super::sources::allowed(s, t, slot, a, player, || words) {
             if has_dynamic_kinds(a) {
                 kinds |= dynamic_kinds(s, t, slot, a, &words);
             } else {
@@ -291,7 +291,9 @@ pub(super) fn standalone_kinds<L: Layout>(
 /// [CR 602.5](https://yawgatog.com/resources/magic-rules/#R6025)): "A player can't begin to
 /// activate an ability that's prohibited from being activated." Its "Activate only if you
 /// control" and its "Activate only if [condition]" ([`Ability::condition`]) are read through
-/// `words`, the second out of line, since only a game with such a card reads one.
+/// the words `words` returns, the second out of line, since only a game with such a card reads
+/// one. The words are read only for an ability with one of the two, since most mana abilities
+/// have neither.
 #[inline]
 pub(super) fn allowed<L: Layout>(
     s: &State<L>,
@@ -299,15 +301,19 @@ pub(super) fn allowed<L: Layout>(
     slot: L::Slot,
     a: &Ability,
     player: Seat,
-    words: &Words,
+    words: impl FnOnce() -> Words,
 ) -> bool {
-    a.only_if_you_control().is_none_or(|f| {
+    let (only_if_you_control, condition) = (a.only_if_you_control(), a.condition());
+    if only_if_you_control.is_none() && condition.is_none() {
+        return true;
+    }
+    let words = words();
+    only_if_you_control.is_none_or(|f| {
         s.battlefield()
             .iter()
-            .any(|&other| s.controller(other) == player && f.matches(s, t, other, player, words))
-    }) && a
-        .condition()
-        .is_none_or(|condition| crate::interpret::holds_for_source(s, t, slot, condition, *words))
+            .any(|&other| s.controller(other) == player && f.matches(s, t, other, player, &words))
+    }) && condition
+        .is_none_or(|condition| crate::interpret::holds_for_source(s, t, slot, condition, words))
 }
 
 /// The current kinds of a single-term mana ability with dynamic kinds ([`has_dynamic_kinds`]).

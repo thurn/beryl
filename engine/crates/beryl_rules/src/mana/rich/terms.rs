@@ -275,7 +275,7 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
         if a.kind() != AbilityKind::Mana
             || (!can_tap && a.cost().does(CostAction::Tap))
             || a.timing() == Timing::AsInstant
-            || !allowed(s, t, slot, a, player, &s.ability_words(slot, obj_ability))
+            || !allowed(s, t, slot, a, player, || s.ability_words(slot, obj_ability))
         {
             continue;
         }
@@ -355,12 +355,14 @@ fn eval_activation<L: Layout>(
     let mut count = 0usize;
     let tapped = a.cost().does(CostAction::Tap);
     let multiplier = u32::from(if tapped { changes.multiplier } else { 1 });
-    let words = s.ability_words(slot, obj_ability);
+    // Read only for an amount or kinds that depend on the game: most mana abilities make fixed
+    // mana.
+    let words = || s.ability_words(slot, obj_ability);
     for term in a.product() {
         let amount = if let Amount::Fixed(n) = term.amount {
             u32::from(n)
         } else {
-            crate::interpret::counted_amount_through(s, t, slot, term.amount, words)?.to_u32()
+            crate::interpret::counted_amount_through(s, t, slot, term.amount, words())?.to_u32()
         };
         if amount == 0 {
             continue;
@@ -368,7 +370,7 @@ fn eval_activation<L: Layout>(
         let kinds = match term.kinds {
             beryl_card::Kinds::Fixed(bits) => bits,
             beryl_card::Kinds::CouldProduce(filter) => {
-                super::super::changes::could_produce(s, t, s.controller(slot), filter, &words)
+                super::super::changes::could_produce(s, t, s.controller(slot), filter, &words())
             }
             beryl_card::Kinds::ColorsOfExiledWithThis => exiled_colors(s, t, s.object_ref(slot)),
         };

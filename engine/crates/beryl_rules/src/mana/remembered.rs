@@ -239,7 +239,7 @@ fn restricted_ability<L: Layout>(
         ObjectAbility::Own(index)
             if is_tap_for_mana(a)
                 && a.spend().is_some()
-                && allowed(s, t, slot, a, player, &s.words_of(slot)) =>
+                && allowed(s, t, slot, a, player, || s.words_of(slot)) =>
         {
             Some((index, a))
         }

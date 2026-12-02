@@ -531,8 +531,14 @@ fn exact_concrete_spend(
         spend[k] += need;
     }
     if !cost.hybrid.is_empty() {
-        let hybrids: Vec<(u8, u8)> = cost.hybrid.pairs().collect();
-        if !pay_hybrids(&hybrids, 0, &mut left, &mut spend) {
+        // A cost has at most one entry for each of the ten pairs, so they fit on the stack.
+        let mut hybrids = [(0u8, 0u8); beryl_card::Hybrid::PAIRS.len()];
+        let mut count = 0;
+        for pair in cost.hybrid.pairs() {
+            hybrids[count] = pair;
+            count += 1;
+        }
+        if !pay_hybrids(&hybrids[..count], 0, &mut left, &mut spend) {
             return None;
         }
     }

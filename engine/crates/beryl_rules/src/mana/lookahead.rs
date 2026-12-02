@@ -11,8 +11,8 @@ use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue, Small, Table};
 use crate::replacement::{controls_at_least, few_other_lands};
-use crate::state::{State, TurnStep};
-use crate::table::{GameTable, ManaFace};
+use crate::state::{AbilityMask as _, State, TurnStep};
+use crate::table::{Capability, GameTable, ManaFace};
 
 use super::rich::Sequence;
 use super::solver::{Plan, PlanRef, Plans, each_plan};
@@ -74,19 +74,32 @@ pub(super) fn later_costs<L: Layout>(
 /// controls, each with its permanent and the permanent its {T} cost taps, if it has one. An
 /// ability with {T} in its cost is listed only where [`can_tap`] says the player may tap its
 /// permanent now, and one without it is listed whether its permanent is tapped or not.
+///
+/// Most permanents, such as lands, have no activated ability. One whose face has none and
+/// that was granted or lent none is skipped before its abilities are read, in a game with no
+/// split card or card that merges, whose other faces' abilities the face's facts don't count.
 fn activations<'s, L: Layout>(
     s: &'s State<L>,
     t: &'s GameTable,
     player: Seat,
 ) -> impl Iterator<Item = (L::Slot, &'static Ability, Option<L::Slot>)> + 's {
-    controlled(s, player).flat_map(move |(slot, d)| {
-        let tappable = can_tap(s, player, slot, d);
-        s.abilities(t, slot).filter_map(move |(_, a)| {
-            let taps = a.cost().does(CostAction::Tap);
-            (a.kind() == AbilityKind::Activated && !a.is_loyalty() && (tappable || !taps))
-                .then_some((slot, a, taps.then_some(slot)))
+    let other_faces = t.can(Capability::OtherFaceAbilities);
+    let grants = t.can(Capability::Grants);
+    let may_activate = move |slot: L::Slot| {
+        other_faces
+            || s.definition(slot).facts(t).activates()
+            || (grants && !s.granted_to(slot).is_empty())
+    };
+    controlled(s, player)
+        .filter(move |&(slot, _)| may_activate(slot))
+        .flat_map(move |(slot, d)| {
+            let tappable = can_tap(s, player, slot, d);
+            s.abilities(t, slot).filter_map(move |(_, a)| {
+                let taps = a.cost().does(CostAction::Tap);
+                (a.kind() == AbilityKind::Activated && !a.is_loyalty() && (tappable || !taps))
+                    .then_some((slot, a, taps.then_some(slot)))
+            })
         })
-    })
 }
 
 /// How many activations of each `Sources::extras` class `plan` uses.

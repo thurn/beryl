@@ -250,7 +250,7 @@ fn find_alternative<L: Layout>(
         .find(|&(ability, a)| {
             is_sacrificed(a)
                 && (!a.cost().does(CostAction::Tap) || can_tap(s, player, slot, s.derived(slot)))
-                && allowed(s, t, slot, a, player, &s.ability_words(slot, ability))
+                && allowed(s, t, slot, a, player, || s.ability_words(slot, ability))
         })
         .map(|(ability, a)| (ability, a.produces()))
 }

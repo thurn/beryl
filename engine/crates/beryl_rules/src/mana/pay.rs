@@ -793,5 +793,5 @@ fn makes_now<L: Layout>(
             && super::changes::dynamic_kinds(s, t, slot, a, &words()) & (1 << color.index()) != 0);
     makes_color
         && ((a.only_if_you_control().is_none() && a.condition().is_none())
-            || allowed(s, t, slot, a, s.controller(slot), &words()))
+            || allowed(s, t, slot, a, s.controller(slot), words))
 }

@@ -86,7 +86,7 @@ pub(crate) fn outlets<L: Layout>(
             };
             let taps_self = a.cost().does(CostAction::Tap);
             if (taps_self && !can_tap(s, player, slot, d))
-                || !allowed(s, t, slot, a, player, &s.ability_words(slot, ability))
+                || !allowed(s, t, slot, a, player, || s.ability_words(slot, ability))
             {
                 continue;
             }
