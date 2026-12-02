@@ -54,7 +54,10 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
     let asks = title(prompt, acting_for);
     let held_up = holds_up(prompt);
     let question = matches!(prompt.body, ShapeBody::YesNo { .. });
-    let slots = PromptSlots::new(input, held_up || covers_table(prompt));
+    let slots = PromptSlots::new(input, held_up || covers_table(prompt)).map(|slots| PromptSlots {
+        keep_clear: crate::prompts::split::ends_area(prompt, input),
+        ..slots
+    });
     if prompt.is(Purpose::Modes)
         && (slots.is_some() || crate::prompts::modal_selection(prompt).is_some())
     {
@@ -323,6 +326,9 @@ struct PromptSlots<'a> {
     held: bool,
     opening: bool,
     split_gap: Option<Rect>,
+    /// Words the table writes on the shaded table that the pill must stand clear of: the
+    /// words for the ends of a pile ordered on the library.
+    keep_clear: Option<Rect>,
     phase: (f32, f32),
     /// The phase icon the bar draws in the middle band, with the view whose phase it shows.
     phase_icon: Option<(&'a beryl_protocol::PlayerView, Rect)>,
@@ -381,6 +387,7 @@ impl<'a> PromptSlots<'a> {
             held,
             opening,
             split_gap: pill::split_gap(input, bar, metrics.asked_gap),
+            keep_clear: None,
             phase,
             phase_icon,
         })

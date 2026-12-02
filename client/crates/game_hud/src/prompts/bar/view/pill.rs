@@ -209,6 +209,19 @@ fn over_slot(scene: &PlacementScene, slots: &PromptSlots, preferred: Rect, neede
         return preferred;
     };
     let gap = slots.metrics.asked_gap;
+    // The words the tray writes under an ordered pile stay readable: the pill stands beside
+    // them, between the phase icon and the words.
+    let beside = slots
+        .keep_clear
+        .map(|words| (slots.middle_room().0, words.x - gap));
+    let preferred = match beside {
+        Some((left, right)) if right - left >= slots.metrics.button_min_width => Rect {
+            x: left,
+            width: right - left,
+            ..preferred
+        },
+        _ => preferred,
+    };
     let above = Rect {
         y: orb.y - gap - preferred.height,
         ..preferred

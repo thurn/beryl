@@ -26,9 +26,41 @@ use glam::Vec2;
 
 use crate::hud::HudIn;
 use game_table::table::tray_boxes;
+use kit_base::geometry::Rect;
 use kit_base::tokens::{color, size, type_style};
 use kit_text::text::TypeStyle;
 use kit_ui::element::{Anchor, Element, TextAlign, row, text};
+
+/// The type of the pile names and of the words for a row's ends.
+fn label(input: &HudIn) -> TypeStyle {
+    let space = input.profile.tray();
+    let per_point = space.stage_height / input.window.size.height;
+    TypeStyle {
+        weight: 600,
+        // `.stage-tray-label`'s `max(12px, calc(var(--heading) * 0.5))`.
+        size: ((space.heading * 0.5).max(size::SPLIT_LABEL_LEAST) / per_point)
+            .max(input.profile.data().checks.text_points.unwrap_or(0.0)),
+        line_height: 1.0,
+        ..type_style::BODY
+    }
+}
+
+/// Where the words for the ends of a pile ordered on the library stand, under its box, or
+/// none where `prompt` orders no pile. The prompt's words stand clear of it.
+pub(crate) fn ends_area(prompt: &PromptView, input: &HudIn) -> Option<Rect> {
+    let held = Piles::of(prompt)?;
+    tray::ordered_cards(prompt)?;
+    let space = input.profile.tray();
+    let size = input.window.size;
+    let per_point = space.stage_height / size.height;
+    let area = *tray_boxes(&held.held(None), space, size).first()?;
+    Some(Rect {
+        x: area.x,
+        y: area.y + area.height + space.gap / per_point,
+        width: area.width,
+        height: label(input).size,
+    })
+}
 
 /// What the flat layer shows for `prompt`: the prompt bar, and a box round each pile's place in
 /// the tray, its name in the strip over its cards; none for a fan, and none of their edges for
@@ -42,21 +74,18 @@ pub(super) fn view(prompt: &PromptView, input: &HudIn, bar: Element) -> Element 
     let size = input.window.size;
     let per_point = space.stage_height / size.height;
     let heading = space.heading / per_point;
-    let label = TypeStyle {
-        weight: 600,
-        // `.stage-tray-label`'s `max(12px, calc(var(--heading) * 0.5))`.
-        size: ((space.heading * 0.5).max(size::SPLIT_LABEL_LEAST) / per_point)
-            .max(input.profile.data().checks.text_points.unwrap_or(0.0)),
-        line_height: 1.0,
-        ..type_style::BODY
-    };
+    let label = label(input);
     let edged = !held.put_back();
     // The one pile left to order on the library (`Pile::cards`).
     let ordered = tray::ordered_cards(prompt).is_some();
     let boxes = tray_boxes(&held.held(None), space, size);
-    let ends = (boxes.first().filter(|_| ordered)).map(|area| {
-        let at = Vec2::new(area.x, area.y + area.height + space.gap / per_point);
-        tray::ends(&prompt.words.piles, at, area.width, label)
+    let ends = ends_area(prompt, input).map(|area| {
+        tray::ends(
+            &prompt.words.piles,
+            Vec2::new(area.x, area.y),
+            area.width,
+            label,
+        )
     });
     bar.children(
         held.pile_indices()
