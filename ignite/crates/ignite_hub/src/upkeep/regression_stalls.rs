@@ -124,8 +124,7 @@ fn passed(conn: &Connection, id: &str) -> Result<bool> {
     let Some(ticket) = tickets::load(conn, id)? else {
         return Ok(true);
     };
-    // A switched-off check does not hold `master` back, though it keeps its ticket open.
-    Ok(regressions::passing_ignoring_off(conn, &ticket)?.is_some())
+    Ok(regressions::passing(conn, &ticket)?.is_some())
 }
 
 #[cfg(test)]

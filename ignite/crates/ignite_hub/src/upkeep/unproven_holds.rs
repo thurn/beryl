@@ -27,8 +27,7 @@
 //! - A protected check (`[rules] protected`) is never switched off, and neither is a check on a
 //!   platform with no machine to verify it, since that one does not hold `master` back.
 //! - The switch is recorded with the regression ticket, which gets a comment saying how to
-//!   switch the check back on with its fix. A check with no open regression ticket gets one
-//!   from [`super::unheld_off`] on the same pass.
+//!   switch the check back on with its fix.
 
 use std::collections::{BTreeMap, BTreeSet};
 

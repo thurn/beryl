@@ -3480,17 +3480,8 @@ output (last 40 lines; whole output on jarvis at ...)
 - When every check on a regression ticket passes at the newest verified tip, the
   hub closes the ticket immediately if nobody holds it. That tip must have been
   first seen after the ticket was filed, reopened, or last given another check.
-  A switched-off check has no pass, so it keeps the ticket open until the
-  ticket's landing switches it on or retires it. Closes once counted it as
-  passing, which left the check with no ticket whose landing could switch it on,
-  and tip verification skipped it for days. The close reason names the tip and
-  any landings known to have produced passing results.
-- Upkeep files a P1 regression ticket for each switched-off regression check
-  that no open ticket holds: no open regression on a ticket that is not closed,
-  and no open flaky or remedy ticket. The new ticket takes the check's
-  regression, so its landing runs the check and switches it on. This covers a
-  check left off by a justiciar's `--allow-off-checks` close and one upkeep
-  switched off when it had no regression ticket.
+  A switched-off check counts as passing. The close reason names the tip and any
+  landings known to have produced passing results.
 - If a worker holds the ticket, the hub sends a message as `ignite tell` does.
   The worker can land work that is still needed or run `ignite close`. If the
   worker releases the ticket, the hub closes it in the same transaction. Passing

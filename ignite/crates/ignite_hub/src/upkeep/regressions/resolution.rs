@@ -63,23 +63,10 @@ fn matching_pass<'a>(check: &Check, passes: &'a [ResultKey]) -> Option<&'a Resul
     })
 }
 
-/// Proof that every check on `ticket` passed, which lets the hub close it. A switched-off check
-/// never runs at a tip, so it has no pass and keeps its ticket open. Closes once counted such a
-/// check as passing: a rollout instruction-count check that upkeep switched off lost its only
-/// holder when its ticket closed, and no landing could then switch it back on, so tip
-/// verification skipped it for six days. The ticket stays open until a landing passes the
-/// check in its gate and switches it on, or retires it.
-pub fn passing(conn: &Connection, ticket: &Ticket) -> Result<Option<Passing>> {
-    Ok(passing_ignoring_off(conn, ticket)?
-        .filter(|proof| !proof.checks.iter().any(|check| check.off)))
-}
-
-/// Proof that every switched-on check on `ticket` passed, counting a switched-off one as passing.
-/// It says whether the ticket still holds `master` back, which an off check does not, but it is
-/// no reason to close the ticket (see [`passing`]). For older tips whose daemon did not send
+/// A check switched off by the hub needs no pass. For older tips whose daemon did not send
 /// individual results, retain the verified-tip inference, except for platforms with deferred
 /// verification.
-pub fn passing_ignoring_off(conn: &Connection, ticket: &Ticket) -> Result<Option<Passing>> {
+pub fn passing(conn: &Connection, ticket: &Ticket) -> Result<Option<Passing>> {
     let mut rows = conn.prepare(
         "SELECT r.check_name, r.platform, coalesce(c.state = 'off', false)
          FROM regressions r LEFT JOIN checks c ON c.name = r.check_name
@@ -162,7 +149,11 @@ impl Passing {
         );
         for check in &self.checks {
             if check.off {
-                let _ = write!(reason, " {} is switched off.", check.name);
+                let _ = write!(
+                    reason,
+                    " {} counts as passing because it is switched off.",
+                    check.name
+                );
             } else if let Some(key) = self
                 .passes
                 .as_deref()
@@ -233,11 +224,9 @@ impl Passing {
         Ok(())
     }
 
-    /// Records each check as fixed when its holder closes the ticket after verification. A
-    /// switched-off check stays open: it has not passed, and upkeep files a regression ticket to
-    /// hold it once this one has closed (`super::super::unheld_off`).
+    /// Records each check as fixed when its holder closes the ticket after verification.
     pub fn mark_fixed(self, conn: &Connection) -> Result<()> {
-        for check in self.checks.into_iter().filter(|check| !check.off) {
+        for check in self.checks {
             tips::regression_fixed(conn, &check.name)?;
         }
         Ok(())

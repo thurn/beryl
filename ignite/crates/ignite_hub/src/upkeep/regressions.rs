@@ -57,7 +57,7 @@ mod retiring;
 pub(crate) mod searcher;
 mod streaks;
 pub use moving::{Moved, move_check};
-pub use resolution::{passing, passing_ignoring_off, settle};
+pub use resolution::{passing, settle};
 pub use retiring::{Retired, retire_check};
 pub use streaks::file_streaks;
 

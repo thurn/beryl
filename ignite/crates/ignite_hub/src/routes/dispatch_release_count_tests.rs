@@ -534,24 +534,23 @@ fn a_newest_tip_missing_an_enabled_check_cannot_use_an_older_tips_pass() {
         Status::Open
     );
 
-    // A switched-off check has no pass either, and keeps the ticket open: closing it would
-    // leave the check with no ticket whose landing could switch it back on.
     conn.execute(
         "INSERT INTO checks (name, family, kind, state, check_group)
          VALUES ('rust:two', 'rust', 'regression', 'off', '')",
         [],
     )
     .unwrap();
-    assert!(
+    assert_eq!(
         Upkeep::new(None)
             .unwrap()
             .pass(&mut conn, at(5.0))
             .unwrap()
             .tickets_closed
-            .is_empty()
+            .as_slice(),
+        std::slice::from_ref(&id)
     );
-    assert_eq!(
-        tickets::load(&conn, &id).unwrap().unwrap().status,
-        Status::Open
-    );
+    let closed = tickets::load(&conn, &id).unwrap().unwrap();
+    let reason = closed.close_reason.unwrap();
+    assert!(reason.contains("3333333"));
+    assert!(reason.contains("rust:two counts as passing because it is switched off"));
 }
