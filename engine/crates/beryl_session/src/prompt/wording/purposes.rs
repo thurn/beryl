@@ -347,6 +347,14 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
             0 | 1 => composed("Put a card on top."),
             _ => composed("Put {most:words} cards on top."),
         }),
+        // No recording shows an optional repeat. Built as an optional question is, with the
+        // answers named for what they do.
+        Purpose::Repeat => Wording {
+            title: composed("Repeat?"),
+            yes: composed("Repeat"),
+            no: composed("Stop"),
+            ..NONE
+        },
         // Arena asks a "may" in its card's words ("Draw a card?", `XYkigNjhINU 1:17:11.0`;
         // "Create a Treasure token?", `jD7VqaT8VC8 1:09:12.5`), which the record does not
         // carry: the title is the asker's name.

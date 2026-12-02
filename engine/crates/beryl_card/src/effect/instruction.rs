@@ -12,7 +12,7 @@ use crate::prompt::Prompt;
 
 use crate::effect::{
     Amount, CastFace, CastTerms, Condition, ExileMatch, Found, LibraryPosition, LibraryRest,
-    Objects, Players, Prevention, PutOnto, Recipients, Regeneration, Taken,
+    Objects, Players, Prevention, PutOnto, Recipients, Regeneration, Stop, Taken,
 };
 
 /// One instruction, or several composed
@@ -66,6 +66,13 @@ pub enum Effect {
     ForEachPlayer {
         players: Players,
         effect: &'static Effect,
+    },
+    /// "[Body]. [Player] may repeat this process any number of times", or "If [condition],
+    /// repeat this process": `body` once, then again while [`Stop`] allows.
+    Repeat {
+        player: Players,
+        body: &'static Effect,
+        stop: Stop,
     },
     /// "[Player] chooses one of [objects]", as the instruction is reached (CR 608.2d): what "a card
     /// exiled with this" or "a nonland card from it" says before the card says what is done with
@@ -131,8 +138,7 @@ pub enum Effect {
     /// ([CR 707.10c]): "The player may leave any number of the targets unchanged, even if those
     /// targets would be illegal. If the player chooses to change some or all of the targets,
     /// the new targets must be legal." A spell that has left the stack is not copied, except
-    /// the ability's own spell ([`Objects::This`], as storm's), which is copied as it last
-    /// existed there.
+    /// the ability's own spell ([`Objects::This`], as storm's), copied as it last existed there.
     ///
     /// [CR 707.10]: https://yawgatog.com/resources/magic-rules/#R70710
     /// [CR 707.10c]: https://yawgatog.com/resources/magic-rules/#R70710c
@@ -166,16 +172,14 @@ pub enum Effect {
     /// [CR 702.26b]: https://yawgatog.com/resources/magic-rules/#R70226b
     /// [CR 502.1]: https://yawgatog.com/resources/magic-rules/#R5021
     PhaseOut(Objects),
-    /// Untap every named permanent
-    /// ([CR 701.26b](https://yawgatog.com/resources/magic-rules/#R70126b)).
+    /// "Untap [permanents]" (CR 701.26b).
     Untap(Objects),
     /// "Exile [objects]" ([CR 701.13a](https://yawgatog.com/resources/magic-rules/#R70113a)):
     /// "To exile an object, move it to the exile zone from wherever it is."
     Exile(Objects),
-    /// Exile cards one at a time from the top of the player's library, stopping after
-    /// exiling a card that satisfies `matching`, or when the library is empty.
-    /// If a card matched, run `when_found` with that card as [`Objects::Those`].
-    /// The outcome is the cards from this instruction still in exile.
+    /// Exile cards one at a time from the top of the player's library, stopping after exiling
+    /// a card that satisfies `matching`, or when the library is empty. If a card matched, run
+    /// `when_found` with it as [`Objects::Those`]. The outcome is those cards still in exile.
     ExileUntil {
         player: Players,
         matching: ExileMatch,
@@ -492,8 +496,7 @@ pub enum Effect {
         kind: CounterKind,
         count: Amount,
     },
-    /// "Remove [count] [kind] counters from [objects]" (CR 122.1), or as many as each has
-    /// (CR 609.3).
+    /// "Remove [count] [kind] counters from [objects]" (CR 122.1), or all each has (CR 609.3).
     RemoveCounters {
         objects: Objects,
         kind: CounterKind,
@@ -656,8 +659,7 @@ pub enum Effect {
         count: Amount,
         permanents: Objects,
     },
-    /// "[When], [effect]", said in the middle of an effect: creates a delayed triggered
-    /// ability
+    /// "[When], [effect]", said in the middle of an effect: creates a delayed triggered ability
     /// ([CR 603.7a](https://yawgatog.com/resources/magic-rules/#R6037a)): "Delayed triggered
     /// abilities are created during the resolution of spells or abilities". Its controller
     /// is the player who controls what is resolving
@@ -736,12 +738,10 @@ pub enum Effect {
     /// a player extra turns. They do this by adding the turns directly after the specified
     /// turn. ... If multiple players are given extra turns, the extra turns are added one at a
     /// time, in APNAP order (see rule 101.4). The most recently created turn will be taken
-    /// first."
-    /// Optionally creates the delayed ability that will trigger only during that extra turn.
+    /// first." Optionally creates the delayed ability that triggers only during that turn.
     ExtraTurn(Players, Option<AbilityIx>),
-    /// "That player gets an additional [step] after this step."
-    /// Adds a step to the active player's current phase
-    /// (see [CR 500.9](https://yawgatog.com/resources/magic-rules/#R5009)).
+    /// "That player gets an additional [step] after this step": a step added to the active
+    /// player's current phase (see [CR 500.9](https://yawgatog.com/resources/magic-rules/#R5009)).
     AdditionalStep(crate::TurnStep),
     /// Adds these phases, in order, immediately after the current phase if it matches `after`
     /// ([CR 500.8]). A spell may do this during another player's turn.

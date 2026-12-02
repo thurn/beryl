@@ -337,12 +337,16 @@ impl RolloutPolicy {
                 let keep = p.keep();
                 pick.choose_fixed(d, |c| Some(mulligan_score(keep, c.option())))
             }
-            // A "may" is taken; life for an untapped land is paid only from above 10, life
-            // for an "unless" (cumulative upkeep's) only while more than 5 would be left, and a
-            // card is revealed for miracle only when its miracle cost could be paid.
+            // A "may" is taken; life for an untapped land is paid only from above 10, and a
+            // process that may be repeated (Ad Nauseam's, which costs life) goes on only from
+            // above 10 as well; life for an "unless" (cumulative upkeep's) is paid only while
+            // more than 5 would be left, and a card is revealed for miracle only when its
+            // miracle cost could be paid.
             DecisionKind::YesNo => {
                 let yes = match d.prompt.purpose {
-                    Purpose::PayLife => obs.player(p.me).life() > L::Life::from(10u8),
+                    Purpose::PayLife | Purpose::Repeat => {
+                        obs.player(p.me).life() > L::Life::from(10u8)
+                    }
                     Purpose::UnlessPaysLife => {
                         use beryl_engine::Number as _;
                         let life = obs.player(p.me).life().to_i64();

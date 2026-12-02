@@ -323,6 +323,39 @@ fn life_for_an_untapped_land_is_paid_only_from_above_ten() {
     assert_eq!(pays(10), Some(Opt::No));
 }
 
+/// A process that may be repeated, as Ad Nauseam's, which costs life with each pass, goes on
+/// only from above 10 life: a seat stops at ten. The question is the land's above, asked with
+/// the purpose of a repeat.
+#[test]
+fn a_process_that_may_be_repeated_goes_on_only_from_above_ten_life() {
+    use beryl_engine::card::Prompt;
+    const SPRINGS: Scenario = Scenario::new("repeat")
+        .hand(P0, &[names::SINK_INTO_STUPOR])
+        .library(P1, &[names::PLAINS])
+        .actions(&[Action::PlayLand {
+            player: P0,
+            card: names::SINK_INTO_STUPOR,
+        }]);
+    let repeats = |life| {
+        let mut live = Live::new(&CARDS, &SPRINGS.life(P0, life)).unwrap();
+        for &action in SPRINGS.actions {
+            live.act(action).unwrap();
+        }
+        let Step::Decide(d) = live.position(Action::pass(P0)).unwrap() else {
+            panic!("the game ended");
+        };
+        let d = Decision {
+            prompt: Prompt::new(Purpose::Repeat),
+            ..d
+        };
+        let policy = RolloutPolicy::new(live.table());
+        let c = policy.choose(live.table(), Observation::new(live.state(), d.decider), &d);
+        d.candidates.option(c)
+    };
+    assert_eq!(repeats(11), Some(Opt::Yes));
+    assert_eq!(repeats(10), Some(Opt::No));
+}
+
 /// Life asked so that an effect does not happen, as cumulative upkeep asks it, is paid only
 /// while more than 5 life would be left: a seat stops paying at five life. The question is the
 /// land's above, asked with the purpose and amount of an "unless".

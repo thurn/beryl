@@ -75,6 +75,10 @@ impl Effect {
                     }
             }
             Effect::ForEachPlayer { effect, .. } => effect.asks(),
+            // "You may repeat this process" asks before each further pass.
+            Effect::Repeat { body, stop, .. } => {
+                matches!(stop, super::Stop::PlayerChooses) || body.asks()
+            }
             Effect::ExileUntil { when_found, .. } => when_found.asks(),
             // The copies' new targets are chosen as they are made (CR 707.10c).
             Effect::CopySpell { new_targets, .. } => new_targets,
@@ -196,6 +200,7 @@ impl Effect {
             | Effect::Unless { .. }
             | Effect::MayPayCounters { .. }
             | Effect::ForEachPlayer { .. }
+            | Effect::Repeat { .. }
             | Effect::ChooseAtRandom(_)
             | Effect::LookAt { .. }
             | Effect::ChooseValue { .. }

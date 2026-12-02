@@ -16,6 +16,7 @@ mod mana;
 mod opening;
 mod paid_entry;
 mod protection;
+mod repeats;
 mod sacrifice;
 mod upkeep;
 mod xvalues;

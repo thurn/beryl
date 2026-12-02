@@ -13,6 +13,7 @@ mod casting;
 mod counters;
 mod damage;
 mod faces;
+mod flow;
 mod modify;
 mod phases;
 mod sacrifice;
@@ -76,15 +77,11 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                 },
             );
         }
-        Effect::May { player, effect } => {
-            add(Kind::May, "without the may".to_owned(), *effect);
-            for (name, player) in chooser(player) {
-                add(Kind::EffectPlayers, name, Effect::May { player, effect });
-            }
-        }
+        Effect::May { player, effect } => flow::may(player, effect, &mut add),
         Effect::Unless { effect, .. } => {
             add(Kind::Unless, "without the unless".to_owned(), *effect);
         }
+        Effect::Repeat { player, body, stop } => flow::repeat(player, body, stop, &mut add),
         Effect::ForEachPlayer {
             players: who,
             effect,

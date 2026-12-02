@@ -631,6 +631,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         Effect::Sequence(effects) => effects.first().and_then(subject_of),
         Effect::May { effect, .. } | Effect::Unless { effect, .. } => subject_of(effect),
         Effect::If { then, .. } => subject_of(then),
+        Effect::Repeat { body, .. } => subject_of(body),
         Effect::SearchZones { searcher, .. } => Some(searcher),
         Effect::Choose { player, .. }
         | Effect::ChooseCards { player, .. }

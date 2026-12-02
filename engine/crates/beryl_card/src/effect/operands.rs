@@ -147,6 +147,7 @@ impl Effect {
             | Effect::ForEachPlayer {
                 players: player, ..
             }
+            | Effect::Repeat { player, .. }
             | Effect::PutAnyOnBottom { player }
             | Effect::Shuffle { player }
             | Effect::AddMana { player, .. }
@@ -408,6 +409,13 @@ impl Effect {
                     || then.names_paid()
                     || match otherwise {
                         Some(otherwise) => otherwise.names_paid(),
+                        None => false,
+                    }
+            }
+            Branches::Repeat { body, condition } => {
+                body.names_paid()
+                    || match condition {
+                        Some(condition) => condition.names_paid(),
                         None => false,
                     }
             }

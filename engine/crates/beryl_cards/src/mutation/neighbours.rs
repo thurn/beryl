@@ -197,6 +197,9 @@ fn rewrite(
         Effect::ForEachPlayer { players, effect } => {
             inner(effect).map(|effect| Effect::ForEachPlayer { players, effect })
         }
+        Effect::Repeat { player, body, stop } => {
+            inner(body).map(|body| Effect::Repeat { player, body, stop })
+        }
         _ => None,
     }
 }

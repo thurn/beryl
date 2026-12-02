@@ -29,9 +29,11 @@ mod malformed;
 mod modifications;
 mod movement;
 mod rooms;
+mod whole;
 pub use malformed::Malformed;
 use movement::{Moved, moved_by};
 use rooms::check_rooms;
+use whole::whole;
 
 type Checked = Result<(), Malformed>;
 
@@ -167,50 +169,6 @@ const fn no_mana(cost: &Cost) -> bool {
         i += 1;
     }
     mana.generic == 0 && mana.x == 0 && symbols == 0 && mana.hybrid.is_empty()
-}
-
-/// What the check asks of an ability's effect as a whole.
-const fn whole(effect: &Effect) -> Checked {
-    if rule_changes(effect) > 1 {
-        Err(Malformed::Rules)
-    } else {
-        Ok(())
-    }
-}
-
-/// How many of `effect`'s instructions start a rule change ([`Effect::ChangeRule`]).
-const fn rule_changes(effect: &Effect) -> usize {
-    match effect.branches() {
-        Branches::Sequence(effects) => {
-            let mut count = 0;
-            let mut i = 0;
-            while i < effects.len() {
-                count += rule_changes(&effects[i]);
-                i += 1;
-            }
-            count
-        }
-        Branches::If {
-            then, otherwise, ..
-        } => {
-            rule_changes(then)
-                + match otherwise {
-                    Some(otherwise) => rule_changes(otherwise),
-                    None => 0,
-                }
-        }
-        Branches::May(effect)
-        | Branches::Unless(effect, _)
-        | Branches::ForEachPlayer(effect)
-        | Branches::WhenFound(effect) => rule_changes(effect),
-        Branches::Single => {
-            if effect.started_rule().is_some() {
-                1
-            } else {
-                0
-            }
-        }
-    }
 }
 
 /// Where an expression is read: the ability it is part of, on its face.
@@ -457,6 +415,20 @@ impl Scope<'_> {
                     Ok(moved) => Scope { moved, ..each }.effect(effect),
                     Err(malformed) => Err(malformed),
                 }
+            }
+            // Each pass after the first, and the condition read after a pass, see what the
+            // pass before moved.
+            Branches::Repeat { body, condition } => {
+                let after = match self.effect(body) {
+                    Ok(moved) => Scope { moved, ..self },
+                    Err(malformed) => return Err(malformed),
+                };
+                if let Some(condition) = condition
+                    && let Err(malformed) = after.condition(condition)
+                {
+                    return Err(malformed);
+                }
+                after.effect(body)
             }
             Branches::Single => Ok(match moved_by(effect) {
                 Some(objects) => self.moved.with(objects),

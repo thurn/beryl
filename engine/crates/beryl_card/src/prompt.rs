@@ -230,6 +230,9 @@ purposes! {
     PutBack = "put-back" => Split,
     /// Whether to do what a "may" allows, where no purpose below names it (CR 608.2d).
     May = "may" => YesNo,
+    /// Whether to carry out a process again, as "you may repeat this process any number of
+    /// times" ([`crate::Stop::PlayerChooses`]).
+    Repeat = "repeat" => YesNo,
     /// Whether to search a library at all. Declining differs from finding nothing only by
     /// the shuffle ([CR 701.24a](https://yawgatog.com/resources/magic-rules/#R70124a)): "To
     /// shuffle a library ..., randomize the cards within it so that no player knows their

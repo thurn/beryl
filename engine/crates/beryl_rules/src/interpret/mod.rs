@@ -11,6 +11,7 @@ pub(crate) mod catalog;
 pub mod choices;
 mod modal;
 mod named;
+mod repeat;
 mod run;
 mod scene;
 

@@ -19,9 +19,9 @@ use crate::actions::{
 use crate::card::Stop;
 use crate::casting::{payment, start};
 use crate::game::{designations, ending, life, restart, subgame};
-use crate::interpret::named;
 use crate::interpret::run::Run;
 use crate::interpret::scene::Outcome;
+use crate::interpret::{named, repeat};
 use crate::keywords::flashback;
 use crate::layout::Layout;
 use crate::objects::{copy, linked, one_shot};
@@ -77,6 +77,10 @@ impl<L: Layout> Run<'_, '_, L> {
             }
             Effect::ForEachPlayer { players, effect } => {
                 self.for_each_player(players, effect)?;
+                self.registers.outcome
+            }
+            Effect::Repeat { player, body, stop } => {
+                repeat::instruction(self, player, body, stop)?;
                 self.registers.outcome
             }
             Effect::RestartGame { filter } => {

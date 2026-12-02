@@ -629,6 +629,7 @@ impl Effect {
                 | Effect::May { .. }
                 | Effect::Unless { .. }
                 | Effect::ForEachPlayer { .. }
+                | Effect::Repeat { .. }
                 | Effect::Choose { .. }
                 | Effect::ChooseCards { .. }
                 | Effect::SacrificeChosen { .. }
@@ -760,6 +761,12 @@ impl Effect {
                 if let Some(otherwise) = otherwise {
                     otherwise.walk(visit);
                 }
+            }
+            Branches::Repeat { body, condition } => {
+                if let Some(condition) = condition {
+                    condition.walk(visit);
+                }
+                body.walk(visit);
             }
             Branches::May(effect)
             | Branches::Unless(effect, _)

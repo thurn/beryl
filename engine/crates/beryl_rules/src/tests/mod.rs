@@ -88,6 +88,7 @@ mod preparation;
 mod reflexive;
 mod regeneration;
 mod remembered_mana;
+mod repeat;
 mod replace;
 mod replay;
 mod resolving_mana;

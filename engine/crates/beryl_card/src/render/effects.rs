@@ -13,7 +13,7 @@ use super::clauses::prefix;
 use crate::ability::Behavior;
 use crate::continuous::Duration;
 use crate::cost::Cost;
-use crate::effect::{Amount, Effect, Objects, Players, Recipients};
+use crate::effect::{Amount, Effect, Objects, Players, Recipients, Stop};
 
 impl Ctx {
     /// The clauses an effect says, each a sentence once capitalized and closed: "draw three
@@ -35,6 +35,7 @@ impl Ctx {
                 cost,
             } => self.unless_clauses(effect, player, cost),
             Effect::ForEachPlayer { players, effect } => self.for_each_player(players, effect),
+            Effect::Repeat { player, body, stop } => self.repeat(player, body, stop),
             Effect::Choose {
                 player,
                 among,
@@ -461,6 +462,22 @@ impl Ctx {
             let who = self.player(player);
             prefix(&mut clauses, &format!("{who} may have "));
         }
+        clauses
+    }
+
+    /// "... You may repeat this process any number of times", or "... If [condition], repeat
+    /// this process": the body's clauses, then the one that says when it is done again.
+    fn repeat(&mut self, player: Players, body: &Effect, stop: Stop) -> Vec<String> {
+        let mut clauses = self.effect(body);
+        clauses.push(match stop {
+            Stop::PlayerChooses => {
+                let who = self.player(player);
+                format!("{who} may repeat this process any number of times")
+            }
+            Stop::Unless(condition) => {
+                format!("if {}, repeat this process", self.condition(*condition))
+            }
+        });
         clauses
     }
 

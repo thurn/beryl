@@ -3,7 +3,7 @@
 
 use crate::continuous::ChosenKind;
 use crate::cost::Cost;
-use crate::effect::{Amount, Condition, Effect, Objects, Players};
+use crate::effect::{Amount, Condition, Effect, Objects, Players, Stop};
 use crate::filter::Filter;
 use crate::index::AbilityIx;
 use crate::mana::ManaCost;
@@ -52,6 +52,30 @@ pub const fn unless(effect: &'static Effect, player: Players, cost: Cost) -> Eff
         effect,
         player,
         cost,
+    }
+}
+
+/// [`Effect::Repeat`] that [`Stop::PlayerChooses`]: "[body]. [Player] may repeat this
+/// process any number of times."
+pub const fn may_repeat(player: Players, body: &'static Effect) -> Effect {
+    Effect::Repeat {
+        player,
+        body,
+        stop: Stop::PlayerChooses,
+    }
+}
+
+/// [`Effect::Repeat`] that stops [`Stop::Unless`] `condition` holds after a pass: "[body]. If
+/// [condition], repeat this process."
+pub const fn repeat_while(
+    player: Players,
+    body: &'static Effect,
+    condition: &'static Condition,
+) -> Effect {
+    Effect::Repeat {
+        player,
+        body,
+        stop: Stop::Unless(condition),
     }
 }
 

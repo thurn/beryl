@@ -37,6 +37,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::May { .. }
         | Effect::Unless { .. }
         | Effect::ForEachPlayer { .. }
+        | Effect::Repeat { .. }
         | Effect::Choose { .. }
         | Effect::ChooseCards { .. }
         | Effect::SacrificeChosen { .. }

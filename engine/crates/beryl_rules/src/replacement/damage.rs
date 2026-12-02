@@ -420,7 +420,8 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         } => prevention_filter(then).or_else(|| otherwise.and_then(prevention_filter)),
         Effect::May { effect, .. }
         | Effect::Unless { effect, .. }
-        | Effect::ForEachPlayer { effect, .. } => prevention_filter(effect),
+        | Effect::ForEachPlayer { effect, .. }
+        | Effect::Repeat { body: effect, .. } => prevention_filter(effect),
         Effect::Choose { .. }
         | Effect::ChooseCards { .. }
         | Effect::SacrificeChosen { .. }

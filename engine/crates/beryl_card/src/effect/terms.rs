@@ -4,7 +4,7 @@ use crate::characteristics::{Colors, Subtype, Supertypes};
 use crate::counter::CounterKind;
 #[cfg(doc)]
 use crate::effect::Effect;
-use crate::effect::{Amount, Objects, Players};
+use crate::effect::{Amount, Condition, Objects, Players};
 use crate::filter::Filter;
 use crate::index::GrantIx;
 use crate::words::ColorWords;
@@ -19,6 +19,21 @@ pub enum ExileMatch {
     /// types if it already left the stack. The original spell joins the instruction's outcome
     /// if still in exile.
     SharesTypeWithTriggeringSpell,
+}
+
+/// What ends an [`Effect::Repeat`] after each pass of its process. Whichever it is, no further
+/// pass begins when the body's first instruction would do nothing, as a reveal of the top card
+/// of an empty library. A pass that brings a player to 0 life does not end the loop: that
+/// player loses as a state-based action, after the spell or ability has finished.
+#[derive(Clone, Copy, Debug)]
+pub enum Stop {
+    /// "You may repeat this process any number of times": before each further pass the
+    /// player is asked ([`crate::Purpose::Repeat`]), and the loop ends when they decline.
+    PlayerChooses,
+    /// "If [condition], repeat this process": the condition is read after each pass, with
+    /// [`Objects::Those`] and [`Condition::Did`] reading what the pass did, and the loop ends
+    /// unless it holds.
+    Unless(&'static Condition),
 }
 
 /// Where in a library a card is put.
