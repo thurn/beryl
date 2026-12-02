@@ -144,6 +144,12 @@ impl Ctx {
             Objects::ExceptThose(objects) => {
                 format!("{} other than those", self.objects(*objects))
             }
+            // "The creature cards among the top ten cards of your library".
+            Objects::Matching(objects, filter) => {
+                let kind = Kind::of_matching(*objects);
+                let noun = self.noun(filter, kind).plural(kind);
+                format!("the {noun} among {}", self.objects(*objects))
+            }
             Objects::PutOntoBattlefieldWithThis => "that creature".to_owned(),
             Objects::Convoked => "each creature that convoked it".to_owned(),
             Objects::DrawnThisTurn(&players) => {
@@ -251,6 +257,12 @@ impl Ctx {
                 let kind = Kind::of_zone(zone);
                 format!("another {}", self.noun(filter, kind).singular(kind))
             }
+            // "A creature card from among the top ten cards of your library".
+            Objects::Matching(objects, filter) => {
+                let kind = Kind::of_matching(*objects);
+                let noun = self.noun(filter, kind).indefinite(kind);
+                format!("{noun} from among {}", self.objects(*objects))
+            }
             Objects::Other(_)
             | Objects::LibraryTop { .. }
             | Objects::ExceptThose(_)
@@ -317,6 +329,7 @@ impl Ctx {
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis
             | Objects::LibraryTop { .. }
+            | Objects::Matching(..)
             | Objects::ExceptThose(_)
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
@@ -351,6 +364,7 @@ impl Ctx {
             | Objects::AttachedTo
             | Objects::ExiledWithThis
             | Objects::LibraryTop { .. }
+            | Objects::Matching(..)
             | Objects::ExceptThose(_)
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
@@ -375,6 +389,7 @@ impl Ctx {
             | Objects::CardsIn { .. }
             | Objects::ExiledWithThis
             | Objects::DrawnThisTurn(_)
+            | Objects::Matching(..)
             | Objects::ExceptThose(_) => true,
             Objects::LibraryTop { count, .. } => count != 1,
             // "Each nonland card in your graveyard has": one at a time.
@@ -694,6 +709,7 @@ impl Ctx {
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis
             | Objects::LibraryTop { .. }
+            | Objects::Matching(..)
             | Objects::ExceptThose(_)
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked

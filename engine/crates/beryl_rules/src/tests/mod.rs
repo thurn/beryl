@@ -52,6 +52,7 @@ mod every_creature_type;
 mod flashback;
 mod floating_triggers;
 mod free_play;
+mod from_among;
 mod game;
 mod granted_upkeep;
 mod grants;

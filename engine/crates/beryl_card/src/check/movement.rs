@@ -3,6 +3,8 @@
 use crate::PutOnto;
 use crate::effect::{Effect, Objects};
 
+use super::{Checked, Malformed};
+
 /// The objects an instruction sets out to move from where they are, if it names them: a new object
 /// once it has ([CR 400.7](https://yawgatog.com/resources/magic-rules/#R4007)): "An object that
 /// moves from one zone to another becomes a new object with no memory of, or relation to, its
@@ -144,6 +146,7 @@ impl Moved {
             | Objects::Those
             | Objects::ExiledWithThis
             | Objects::LibraryTop { .. }
+            | Objects::Matching(..)
             | Objects::ExceptThose(_)
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
@@ -169,6 +172,7 @@ impl Moved {
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis
             | Objects::LibraryTop { .. }
+            | Objects::Matching(..)
             | Objects::ExceptThose(_)
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
@@ -192,5 +196,46 @@ impl Moved {
 
     pub(super) const fn has(self, objects: &Objects) -> bool {
         self.0 & Moved::bit(objects) != 0
+    }
+}
+
+impl super::Scope<'_> {
+    /// Whether no instruction before has moved `objects`: what it was is then asked of it
+    /// where it is.
+    pub(super) const fn unmoved(self, objects: &Objects) -> Checked {
+        if self.moved.has(objects) {
+            Err(Malformed::LastKnown)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Whether its controller, its owner and its numbers can be read: of a target they are
+    /// kept through a move (`beryl_rules`' `Known`), and of anything else only while no
+    /// instruction before has moved it.
+    pub(super) const fn kept(self, objects: &Objects) -> Checked {
+        match objects {
+            Objects::Target(_) => Ok(()),
+            Objects::This
+            | Objects::AttachedTo
+            | Objects::Those
+            | Objects::TriggeredOn
+            | Objects::TriggeredOnIn(_)
+            | Objects::ExiledWithThis
+            | Objects::LibraryTop { .. }
+            | Objects::Matching(..)
+            | Objects::ExceptThose(_)
+            | Objects::PutOntoBattlefieldWithThis
+            | Objects::Convoked
+            | Objects::DrawnThisTurn(_)
+            | Objects::Carried
+            | Objects::CarriedYouControl
+            | Objects::All { .. }
+            | Objects::InZoneOf { .. }
+            | Objects::CardsIn { .. }
+            | Objects::Everywhere(_)
+            | Objects::Paid(_)
+            | Objects::Other(_) => self.unmoved(objects),
+        }
     }
 }

@@ -116,6 +116,7 @@ impl Ctx {
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis
             | Objects::LibraryTop { .. }
+            | Objects::Matching(..)
             | Objects::ExceptThose(_)
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
@@ -159,6 +160,7 @@ impl Ctx {
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis
             | Objects::LibraryTop { .. }
+            | Objects::Matching(..)
             | Objects::ExceptThose(_)
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
@@ -520,6 +522,7 @@ fn whole_zone(objects: Objects) -> Option<(Players, Zone)> {
         | Objects::TriggeredOnIn(_)
         | Objects::ExiledWithThis
         | Objects::LibraryTop { .. }
+        | Objects::Matching(..)
         | Objects::ExceptThose(_)
         | Objects::PutOntoBattlefieldWithThis
         | Objects::Convoked

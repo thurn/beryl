@@ -37,6 +37,26 @@ impl Kind {
             Zone::Library | Zone::Hand | Zone::Graveyard | Zone::Exile => Kind::Card(Some(zone)),
         }
     }
+
+    /// What the members of a set that pass a filter are called ([`Objects::Matching`]):
+    /// permanents of a set on the battlefield, and cards of any other.
+    pub(super) const fn of_matching(objects: Objects) -> Kind {
+        let on_battlefield = matches!(
+            objects,
+            Objects::All {
+                zone: Zone::Battlefield,
+                ..
+            } | Objects::InZoneOf {
+                zone: Zone::Battlefield,
+                ..
+            }
+        );
+        if on_battlefield {
+            Kind::Permanent
+        } else {
+            Kind::Card(None)
+        }
+    }
 }
 
 /// A phrase placed after a noun, either invariant ("you control") or agreeing with whether

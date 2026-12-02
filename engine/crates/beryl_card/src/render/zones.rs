@@ -385,6 +385,60 @@ impl Ctx {
         }
     }
 
+    /// "Put a creature card from among them onto the battlefield with three +1/+1 counters on
+    /// it": a pick among the members of a set that pass a filter ([`Objects::Matching`]),
+    /// then the card picked put onto the battlefield under its owner's control. The set is
+    /// "them" when the instruction before revealed or exiled it. `None` for any other pair.
+    pub(super) fn chosen_put(
+        &mut self,
+        previous: Option<&Effect>,
+        choose: &Effect,
+        next: &Effect,
+    ) -> Option<String> {
+        let (
+            &Effect::Choose {
+                player,
+                among: Objects::Matching(set, filter),
+                optional,
+                hidden: false,
+                ..
+            },
+            &Effect::PutOntoBattlefield(&PutOnto {
+                objects: Objects::Those,
+                under: None,
+                tapped,
+                linked: false,
+                attacking: None,
+                counters,
+            }),
+        ) = (choose, next)
+        else {
+            return None;
+        };
+        let said = matches!(previous, Some(&(Effect::Reveal(o) | Effect::Exile(o))) if o == *set);
+        self.may |= optional;
+        let tapped = if tapped { " tapped" } else { "" };
+        let counters = counters.map_or_else(String::new, |(kind, n)| {
+            let name = kind.name();
+            let what = counted(n, &format!("{name} counter"), &format!("{name} counters"));
+            format!(" with {what} on it")
+        });
+        let kind = Kind::of_matching(*set);
+        let clause = self.clause(player, ("put", "puts"), |c| {
+            let noun = c.noun(filter, kind).indefinite(kind);
+            let among = if said {
+                "them".to_owned()
+            } else {
+                c.objects(*set)
+            };
+            format!("{noun} from among {among} onto the battlefield{tapped}{counters}")
+        });
+        self.discarded = None;
+        self.those_named = None;
+        self.plural = false;
+        Some(clause)
+    }
+
     /// "Each player may put an artifact card from their hand onto the battlefield": each
     /// player's hidden pick of a card of their zone (CR 101.4a), and then the cards picked put
     /// onto the battlefield under their owners' control, said as one instruction. One

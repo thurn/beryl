@@ -485,6 +485,10 @@ impl Objects {
                 players.walk(visit);
             }
             Objects::Other(objects) | Objects::ExceptThose(objects) => objects.walk(visit),
+            Objects::Matching(objects, filter) => {
+                objects.walk(visit);
+                filter.walk(visit);
+            }
         }
     }
 }

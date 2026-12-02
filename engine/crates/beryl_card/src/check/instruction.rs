@@ -196,6 +196,7 @@ impl Scope<'_> {
                                 | Objects::CardsIn { .. }
                                 | Objects::ExiledWithThis
                                 | Objects::LibraryTop { .. }
+                                | Objects::Matching(..)
                                 | Objects::ExceptThose(_)
                         )
                     );

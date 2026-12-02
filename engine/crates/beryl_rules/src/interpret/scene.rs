@@ -256,6 +256,7 @@ impl<L: Layout> Scene<'_, L> {
             | Objects::CarriedYouControl
             | Objects::ExiledWithThis
             | Objects::LibraryTop { .. }
+            | Objects::Matching(..)
             | Objects::ExceptThose(_)
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
@@ -326,6 +327,9 @@ impl<L: Layout> Scene<'_, L> {
                 self.objects(*objects) & !self.registers.outcome.objects
             }
             Objects::LibraryTop { players, count } => self.library_top(*players, count),
+            // "A creature card from among them": the members of the set, as the set says them,
+            // that pass the filter.
+            Objects::Matching(objects, filter) => self.passing(self.objects(*objects), filter),
             Objects::TriggeredOn => self
                 .triggered_on()
                 .map_or(Bitboard::EMPTY, |object| Bitboard::single(object.slot)),

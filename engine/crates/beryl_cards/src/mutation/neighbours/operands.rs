@@ -124,6 +124,10 @@ pub(super) fn objects(which: Objects) -> Neighbours<Objects> {
             }
             out
         }
+        // "A creature card from among them" with no filter: any of them.
+        Objects::Matching(set, filter) if filter != Filter::Any => {
+            vec![(any, Objects::Matching(set, Filter::Any))]
+        }
         Objects::CardsIn {
             players: who,
             zones,

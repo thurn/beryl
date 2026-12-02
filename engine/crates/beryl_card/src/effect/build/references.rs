@@ -45,6 +45,12 @@ pub const fn except_those(objects: &'static Objects) -> Objects {
     Objects::ExceptThose(objects)
 }
 
+/// The members of `objects` that pass `filter`: "a creature card from among them" of the
+/// cards just revealed is `matching(&top_of_library(&you(), 10), creature())`.
+pub const fn matching(objects: &'static Objects, filter: Filter) -> Objects {
+    Objects::Matching(objects, filter)
+}
+
 /// The `n`th target, counting from 0.
 pub const fn nth_target(n: u8) -> Objects {
     Objects::Target(SpecIx::new(n))

@@ -60,6 +60,10 @@ pub enum Objects {
     },
     /// Objects in the set except those the preceding instruction acted on.
     ExceptThose(&'static Objects),
+    /// The members of a set that pass a filter, read for the ability's controller: "a
+    /// creature card from among them" of the cards just revealed from the top of a library,
+    /// so a creature card below them is not among the choices.
+    Matching(&'static Objects, Filter),
     /// "That creature" of an Aura that put a creature onto the battlefield: the permanents an
     /// ability of this object put there and said so ([`crate::effect::PutOnto::linked`]), as
     /// Animate Dead's delayed ability sacrifices. Known whether or not this is still where it
@@ -155,7 +159,9 @@ impl Objects {
     pub const fn names_paid(&self) -> bool {
         match self {
             Objects::Paid(_) => true,
-            Objects::Other(objects) | Objects::ExceptThose(objects) => objects.names_paid(),
+            Objects::Other(objects)
+            | Objects::ExceptThose(objects)
+            | Objects::Matching(objects, _) => objects.names_paid(),
             Objects::LibraryTop { players, .. } | Objects::DrawnThisTurn(players) => {
                 players.names_paid()
             }
@@ -303,6 +309,9 @@ impl Objects {
             | Objects::CarriedYouControl
             | Objects::LibraryTop { .. }
             | Objects::ExceptThose(_) => true,
+            Objects::Matching(objects, filter) => {
+                objects.needs_a_resolution() || filter.needs_a_resolution()
+            }
             Objects::All { filter, .. } | Objects::Everywhere(filter) => {
                 filter.needs_a_resolution()
             }

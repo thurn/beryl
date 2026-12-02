@@ -379,6 +379,7 @@ impl Scope<'_> {
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis
             | Objects::LibraryTop { .. }
+            | Objects::Matching(..)
             | Objects::ExceptThose(_)
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
@@ -494,44 +495,6 @@ impl Scope<'_> {
         }
     }
 
-    /// Whether no instruction before has moved `objects`: what it was is then asked of it
-    /// where it is.
-    const fn unmoved(self, objects: &Objects) -> Checked {
-        if self.moved.has(objects) {
-            Err(Malformed::LastKnown)
-        } else {
-            Ok(())
-        }
-    }
-
-    /// Whether its controller, its owner and its numbers can be read: of a target they are
-    /// kept through a move (`beryl_rules`' `Known`), and of anything else only while no
-    /// instruction before has moved it.
-    const fn kept(self, objects: &Objects) -> Checked {
-        match objects {
-            Objects::Target(_) => Ok(()),
-            Objects::This
-            | Objects::AttachedTo
-            | Objects::Those
-            | Objects::TriggeredOn
-            | Objects::TriggeredOnIn(_)
-            | Objects::ExiledWithThis
-            | Objects::LibraryTop { .. }
-            | Objects::ExceptThose(_)
-            | Objects::PutOntoBattlefieldWithThis
-            | Objects::Convoked
-            | Objects::DrawnThisTurn(_)
-            | Objects::Carried
-            | Objects::CarriedYouControl
-            | Objects::All { .. }
-            | Objects::InZoneOf { .. }
-            | Objects::CardsIn { .. }
-            | Objects::Everywhere(_)
-            | Objects::Paid(_)
-            | Objects::Other(_) => self.unmoved(objects),
-        }
-    }
-
     const fn objects(self, objects: &Objects) -> Checked {
         match objects {
             Objects::This
@@ -569,6 +532,7 @@ impl Scope<'_> {
             | Objects::DrawnThisTurn(players) => self.players(players),
             Objects::Everywhere(_) => Err(Malformed::Everywhere),
             Objects::Other(objects) | Objects::ExceptThose(objects) => self.objects(objects),
+            Objects::Matching(objects, filter) => both(self.objects(objects), self.filter(filter)),
         }
     }
 

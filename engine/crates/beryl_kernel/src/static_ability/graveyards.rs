@@ -32,6 +32,7 @@ impl GraveyardScope {
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis
             | Objects::LibraryTop { .. }
+            | Objects::Matching(..)
             | Objects::ExceptThose(_)
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked

@@ -259,6 +259,7 @@ impl Ctx {
         while let Some(effect) = effects.next() {
             if let Some(clause) = effects.peek().and_then(|&next| {
                 self.hidden_put(effect, next)
+                    .or_else(|| self.chosen_put(previous, effect, next))
                     .or_else(|| self.chosen_exile(effect, next))
                     .or_else(|| self.chosen_return_to_hand(effect, next))
                     .or_else(|| self.chosen_at_random(effect, next))
@@ -315,9 +316,9 @@ impl Ctx {
                 last.push_str(" and ");
                 last.push_str(&more.remove(0));
             }
-            let amass_after_another_instruction =
-                previous.is_some() && matches!(effect, Effect::Amass { .. });
-            if (then_unless || amass_after_another_instruction)
+            let after_another_instruction = previous.is_some()
+                && matches!(effect, Effect::Amass { .. } | Effect::Shuffle { .. });
+            if (then_unless || after_another_instruction)
                 && let Some(first) = more.first_mut()
             {
                 *first = format!("then {first}");
@@ -515,6 +516,7 @@ impl Ctx {
             | Objects::TriggeredOnIn(_)
             | Objects::ExiledWithThis
             | Objects::LibraryTop { .. }
+            | Objects::Matching(..)
             | Objects::ExceptThose(_)
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked

@@ -307,6 +307,7 @@ fn found_by_the_layers(affected: Objects) -> bool {
         | Objects::CarriedYouControl
         | Objects::ExiledWithThis
         | Objects::LibraryTop { .. }
+        | Objects::Matching(..)
         | Objects::ExceptThose(_)
         | Objects::PutOntoBattlefieldWithThis
         | Objects::Convoked
