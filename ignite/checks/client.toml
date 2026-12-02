@@ -131,10 +131,12 @@ inputs = [
 # that touched only the game's crates. Such a change can break it only through the API the client
 # calls, which the `client` build of the scored the client families also compiles; otherwise it is
 # scored, and tip verification runs it.
+# Linux: runs there (spike) and is deferred like Windows until a Linux verifier exists.
 [family.client-clippy]
 kind = "regression"
 adapter = "jsonl"
-platforms = ["macos", "windows"]
+platforms = ["macos", "windows", "linux"]
+defer_platforms = ["linux"]
 needs = ["python-env"]
 always = true
 # A build check: a failure means the code does not type-check, so `green` does not move.
@@ -254,11 +256,12 @@ inputs = [
 # The inspector validates the checkout's tuning files, and the recordings pack shows which
 # corpus names the recorder found. Both use the shared build so a cold Cargo build
 # cannot hold up the source checks.
+# Linux: passed in the spike; deferred like Windows until a Linux verifier exists.
 [family.client-validation]
 kind = "regression"
 adapter = "jsonl"
-platforms = ["macos", "windows"]
-defer_platforms = ["windows"]
+platforms = ["macos", "windows", "linux"]
+defer_platforms = ["windows", "linux"]
 needs = ["python-env", "client"]
 always = true
 list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-validation list"
@@ -291,11 +294,12 @@ inputs = [
 # Ignite hashes a `nextest` family's tests over what their builds were observed to read rather
 # than over the path inputs of the products the family needs (docs/ignite.md, "Observed
 # inputs"), so the script that builds the `client` product and the recordings is listed here too.
+# Linux: passed in the spike; deferred like Windows until a Linux verifier exists.
 [family.client-test]
 kind = "regression"
 adapter = "nextest"
-platforms = ["macos", "windows"]
-defer_platforms = ["windows"]
+platforms = ["macos", "windows", "linux"]
+defer_platforms = ["windows", "linux"]
 needs = ["client"]
 # The differential replay and full-pack tests use the inspector runner's growing grant.
 grows = true
@@ -337,11 +341,12 @@ inputs = [
 #
 # This is the only CI family for individual interface replays and retains their failure
 # history for tip scoring. Use `just client test --every-tick` to diagnose a replay locally.
+# Linux: passed in the spike; deferred like Windows until a Linux verifier exists.
 [family.client-interface]
 kind = "regression"
 adapter = "jsonl"
-platforms = ["macos", "windows"]
-defer_platforms = ["windows"]
+platforms = ["macos", "windows", "linux"]
+defer_platforms = ["windows", "linux"]
 needs = ["python-env", "client"]
 grows = true
 list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-interface list"
@@ -426,6 +431,7 @@ inputs = [
 
 # The full native replay matrix measures the corpus limits in data/client/gates.json.
 # Run it on idle cores because expected frame-count changes can exceed those limits.
+# Not on Linux: its frame-count limits are calibrated per GPU (data/client/gates.json).
 [family.client-interface-frame-limits]
 kind = "exploration"
 adapter = "jsonl"
@@ -515,14 +521,15 @@ inputs = [
 ]
 
 # Sweep all card recordings and report interface faults or signatures missing from the corpus.
+# Linux: passed in the spike; deferred like Windows until a Linux verifier exists.
 [family.client-corpus]
 # The landing gate checks the corpus and fixtures. The full sweep runs on idle cores.
 kind = "exploration"
 # The adapter reports one result per card crate as soon as its sweep finishes.
 adapter = "jsonl"
 # The sweep uses the native the client recorder and inspector.
-platforms = ["macos", "windows"]
-defer_platforms = ["windows"]
+platforms = ["macos", "windows", "linux"]
+defer_platforms = ["windows", "linux"]
 # The sweep needs both native binaries and starts from the corpus pack made by `client`.
 needs = ["python-env", "client"]
 # Listing needs the Python environment before either native binary is built.
@@ -616,11 +623,12 @@ inputs = [
 # draw load and allocations to the limits under `boards.<board>` in data/client/budgets.json,
 # in Baseline and Enhanced, using the registered native verifier's calibration.
 # Idle work samples the boards together. Intentional layout changes can move blended area.
+# Linux: passed in the spike; deferred like Windows until a Linux verifier exists.
 [family.client-gate]
 kind = "exploration"
 adapter = "jsonl"
-platforms = ["macos", "windows"]
-defer_platforms = ["windows"]
+platforms = ["macos", "windows", "linux"]
+defer_platforms = ["windows", "linux"]
 needs = ["python-env", "client"]
 list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-gate list"
 next = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-gate next"
@@ -711,6 +719,7 @@ inputs = [
 # `stress-255` and `stress-1024` (tools/src/beryl_tools/client/counts.py). Callgrind counts every
 # board in one run. Each verifier uses its own Linux guest profile and takes the `bench-vm`
 # resource. The run builds in the guest and reads the recordings pack from the `client` product.
+# Not on Linux: it already runs in a Linux guest from each verifier, and its limits are calibrated per verifier.
 [family.client-frame-counts]
 kind = "regression"
 adapter = "jsonl"
@@ -814,6 +823,7 @@ inputs = [
 ]
 
 # Frame work trends across verified commits, using the same boards as the native frame gate.
+# Not on Linux: it samples frame work against limits calibrated per GPU and per verifier.
 [family.client-frame-trend]
 # Idle work samples verified commits and reports increases without holding a landing.
 kind = "exploration"
