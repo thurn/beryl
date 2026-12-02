@@ -14,6 +14,7 @@ mod activation_costs;
 mod amass;
 mod any_target;
 mod banned;
+mod capabilities;
 mod cascade;
 mod cast;
 mod casting;

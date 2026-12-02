@@ -7,7 +7,7 @@ use beryl_card::{AbilityIx, AbilityKind, CardDef, Designation, Face, FaceIx, Wor
 use crate::ids::CardId;
 use crate::static_ability::Inputs;
 
-use super::{Capability, GameTable, ManaFace, is_tap_for_mana, land_mana};
+use super::{Capabilities, Capability, GameTable, ManaFace, is_tap_for_mana, land_mana};
 
 /// What the engine's scans over every permanent read of a face, found once per game rather
 /// than from its abilities each time.
@@ -95,8 +95,8 @@ impl FaceFacts {
 }
 
 /// Index only games with abilities that the designation pass handles.
-pub(super) fn designated_by_face(defs: &[&CardDef], capabilities: u64) -> Vec<[u64; 2]> {
-    if capabilities & Capability::DesignatedAbilities.bit() == 0 {
+pub(super) fn designated_by_face(defs: &[&CardDef], capabilities: Capabilities) -> Vec<[u64; 2]> {
+    if !capabilities.contains(Capability::DesignatedAbilities) {
         return Vec::new();
     }
     defs.iter()

@@ -31,7 +31,7 @@ mod mana_abilities;
 mod names;
 
 pub use crate::payable::{ANY_COLOR, is_instant_mana, is_outlet_mana, outlet_part};
-pub use capability::Capability;
+pub use capability::{Capabilities, Capability};
 pub use cards::CardTable;
 pub use face_facts::FaceFacts;
 pub use mana_abilities::{
@@ -180,7 +180,7 @@ pub struct GameTable {
     /// ([`beryl_card::Ability::needs`]), so that no other game pays to check.
     needy: bool,
     /// A bit per [`Capability`] a card of the game has.
-    capabilities: u64,
+    capabilities: Capabilities,
     /// The rule changes the cards of the game name, numbered.
     rule_changes: RuleChanges,
     /// The mana restrictions the cards of the game name, numbered ([`crate::mana_memory`]).
@@ -554,13 +554,13 @@ impl GameTable {
     /// Whether the cards or the starting position need `capability`.
     #[inline]
     pub fn can(&self, capability: Capability) -> bool {
-        self.capabilities & capability.bit() != 0
+        self.capabilities.contains(capability)
     }
 
     /// Whether a card of the game has `one` or `other`, in one AND.
     #[inline]
     pub fn can_either(&self, one: Capability, other: Capability) -> bool {
-        self.capabilities & (one.bit() | other.bit()) != 0
+        self.capabilities.intersects(one.bit() | other.bit())
     }
 
     #[inline]

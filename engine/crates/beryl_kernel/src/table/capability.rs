@@ -4,20 +4,24 @@
 
 use beryl_card::definition::Shape;
 use beryl_card::{
-    Ability, AbilityKind, Behavior, CardDef, CostPart, CounterKind, Designation, Draws, Effect,
-    FACE_DOWN, Face, Keywords, Modification, Objects, Replaced, Replacement, Rewrite, Subtype,
-    Words, Zone,
+    Ability, AbilityKind, Behavior, CardDef, CostPart, CounterKind, Designation, Draws, FACE_DOWN,
+    Face, Keywords, Modification, Replaced, Replacement, Rewrite, Subtype, Words, Zone,
 };
 
 #[cfg(doc)]
 use beryl_card::{Amount, Condition};
 
+mod body;
 mod facts;
+mod set;
+
+pub use set::Capabilities;
 
 use crate::event::Listens;
 use crate::rule_changes::RuleKind;
 use crate::static_ability::Inputs;
 use crate::subtypes::SubtypeNumbers;
+use body::body_capabilities;
 use facts::{facts_read_by, is_counter_payment};
 
 /// Something a game's cards may make the stores keep (architecture §6.4, the crate's
@@ -258,14 +262,56 @@ pub enum Capability {
     PrintedEscape,
     /// A face or a copy exception gives an object a characteristic-defining color ability.
     DefinesColor,
+    /// A card has an ability that acts from an opening hand (see CR 103.6), so the game
+    /// asks each player about their opening hand before the first turn.
+    OpeningHand,
+    /// A card reads which cards were drawn this turn, so a card is marked as it is drawn.
+    DrawnMemo,
+    /// A card has miracle (see CR 702.94a), so a player's first draw of a turn asks whether
+    /// to cast it.
+    Miracle,
+    /// A card has a mana ability that works from its owner's hand, so the mana solver looks
+    /// in the payer's hand for sources.
+    HandMana,
+    /// A card has Phyrexian mana in a cost, so casting asks how much of it is paid with life.
+    Phyrexian,
+    /// A card reads the number of colors of mana spent to cast its spell, so a spell
+    /// remembers them.
+    ColorsSpent,
+    /// A card has ninjutsu, so priority during combat looks in hands for abilities.
+    Ninjutsu,
+    /// A card can put a stun counter on a permanent, so untapping reads stun counters.
+    Stun,
+    /// A face, token or ability can give a permanent hexproof, so targeting reads it.
+    Hexproof,
+    /// A card reads the life a player lost this turn, so that count is tracked.
+    LifeLost,
+    /// A face has protection from a class of source, such as from colored spells, so
+    /// protection reads the permanent's printed face.
+    ClassProtection,
+    /// A card can make a player the monarch, give them the initiative or make them venture,
+    /// so the store of what is marked on a player is written.
+    PlayerMarks,
+    /// A card can make a player venture into a dungeon, so the dungeon's rooms trigger and a
+    /// finished dungeon is removed.
+    Dungeons,
+    /// A card has a static ability that lets players cast spells for an alternative cost,
+    /// such as without paying their mana costs, so casting offers that way.
+    AlternativeCostRule,
+    /// A spell has a rule that reduces its own cost, such as affinity, so casting reads the
+    /// spell's own face for it.
+    SelfCostReduction,
+    /// A card creates an emblem with a static ability, so the layers and player rules read
+    /// each player's emblems.
+    EmblemStatics,
 }
 
-const _: () = assert!((Capability::DefinesColor as u32) < u64::BITS);
+const _: () = assert!((Capability::EmblemStatics as u32) < Capabilities::BITS);
 
 impl Capability {
     /// The capabilities of every face and subtype the game can contain.
     #[inline]
-    pub(super) fn of_game(defs: &[&CardDef], subtypes: &SubtypeNumbers) -> u64 {
+    pub(super) fn of_game(defs: &[&CardDef], subtypes: &SubtypeNumbers) -> Capabilities {
         let mut capabilities = defs
             .iter()
             .flat_map(|d| d.faces)
@@ -274,7 +320,7 @@ impl Capability {
             capabilities |= Self::Saga.bit();
         }
         if subtypes.has(Subtype::Equipment).possible()
-            || capabilities & Self::PlayerAttachments.bit() != 0
+            || capabilities.contains(Self::PlayerAttachments)
         {
             capabilities |= Self::AttachmentStateChecks.bit();
         }
@@ -284,7 +330,7 @@ impl Capability {
         {
             capabilities |= Self::Split.bit();
         }
-        if capabilities & (Self::Split.bit() | Self::Merges.bit()) != 0 {
+        if capabilities.intersects(Self::Split.bit() | Self::Merges.bit()) {
             capabilities |= Self::OtherFaceAbilities.bit();
         }
         if defs.iter().any(|def| def.shape == Shape::Prepared) {
@@ -295,7 +341,7 @@ impl Capability {
 
     /// The capabilities a face gives a game that can contain it.
     #[allow(clippy::too_many_lines)]
-    fn of(face: &Face) -> u64 {
+    fn of(face: &Face) -> Capabilities {
         let mut found = casting_capabilities(face) | keyword_capabilities(face.keywords);
         for change in face.excepts.iter().flat_map(|exception| exception.0) {
             if let beryl_card::CopyChange::AddKeywords(keywords) = *change {
@@ -305,7 +351,10 @@ impl Capability {
         if Inputs::of(face) != Inputs::NONE {
             found |= Capability::LayerInputs.bit();
         }
-        found |= u64::from(unwatched_state_trigger(face)) * Capability::UnwatchedStateTrigger.bit();
+        found |= Capabilities::when(
+            unwatched_state_trigger(face),
+            Capability::UnwatchedStateTrigger,
+        );
         if !face.grants.is_empty() {
             found |= Capability::Grants.bit();
         }
@@ -386,7 +435,9 @@ impl Capability {
             if a.graveyard_cast().is_some() {
                 found |= Capability::CastsFromGraveyard.bit();
             }
-            found |= a.bands_with().map_or(0, |_| Capability::Banding.bit());
+            found |= a
+                .bands_with()
+                .map_or(Capabilities::NONE, |_| Capability::Banding.bit());
             if a.rule()
                 .is_some_and(|rule| matches!(rule.what, beryl_card::Governed::TakeStep(_)))
             {
@@ -426,11 +477,6 @@ impl Capability {
         }
         found
     }
-
-    #[inline]
-    pub(super) const fn bit(self) -> u64 {
-        1 << (self as u64)
-    }
 }
 
 impl super::GameTable {
@@ -439,8 +485,10 @@ impl super::GameTable {
     pub fn can_any<const N: usize>(&self, capabilities: [Capability; N]) -> bool {
         let mask = capabilities
             .into_iter()
-            .fold(0, |mask, capability| mask | capability.bit());
-        self.capabilities & mask != 0
+            .fold(Capabilities::NONE, |mask, capability| {
+                mask | capability.bit()
+            });
+        self.capabilities.intersects(mask)
     }
 
     /// This table with its capabilities found again as if the cards at `without` were in no
@@ -464,11 +512,11 @@ impl super::GameTable {
 }
 
 /// The capabilities a mana ability gives a game: none for any other ability.
-fn mana_capabilities(a: &Ability) -> u64 {
+fn mana_capabilities(a: &Ability) -> Capabilities {
     if a.kind() != AbilityKind::Mana {
-        return 0;
+        return Capabilities::NONE;
     }
-    let mut found = 0;
+    let mut found = Capabilities::NONE;
     if a.asks() {
         found |= Capability::ManaAbilityChoices.bit();
     }
@@ -506,8 +554,8 @@ fn unwatched_state_trigger(face: &Face) -> bool {
 /// The capabilities a replacement effect gives a game. Each test reads a different field of the
 /// replacement, so they are separate tests: as arms of one match, the first to accept a
 /// replacement would hide the others.
-fn replacement_capabilities(replacement: &Replacement) -> u64 {
-    let mut found = 0;
+fn replacement_capabilities(replacement: &Replacement) -> Capabilities {
+    let mut found = Capabilities::NONE;
     if matches!(replacement.rewrite, Rewrite::Dredge(_)) {
         found |= Capability::Dredge.bit();
     }
@@ -530,10 +578,10 @@ fn replacement_capabilities(replacement: &Replacement) -> u64 {
 }
 
 /// A counter can add a keyword that itself switches on a rules path, such as menace.
-fn counter_capabilities(kind: CounterKind) -> u64 {
+fn counter_capabilities(kind: CounterKind) -> Capabilities {
     let keywords = kind.keywords();
     if keywords == Keywords::NONE {
-        return 0;
+        return Capabilities::NONE;
     }
     Capability::KeywordCounters.bit()
         | Capability::LayerInputs.bit()
@@ -541,8 +589,8 @@ fn counter_capabilities(kind: CounterKind) -> u64 {
 }
 
 /// The capabilities that come from a face's keyword abilities.
-fn keyword_capabilities(keywords: Keywords) -> u64 {
-    let mut found = 0;
+fn keyword_capabilities(keywords: Keywords) -> Capabilities {
+    let mut found = Capabilities::NONE;
     if keywords.intersects(
         Keywords::DELVE
             .union(Keywords::CONVOKE)
@@ -559,8 +607,8 @@ fn keyword_capabilities(keywords: Keywords) -> u64 {
     found | granted_keyword_capabilities(keywords)
 }
 
-fn granted_keyword_capabilities(keywords: Keywords) -> u64 {
-    let mut found = 0;
+fn granted_keyword_capabilities(keywords: Keywords) -> Capabilities {
+    let mut found = Capabilities::NONE;
     if keywords.contains(Keywords::MENACE) {
         found |= Capability::CombatRequirements.bit();
     }
@@ -573,24 +621,26 @@ fn granted_keyword_capabilities(keywords: Keywords) -> u64 {
     found
 }
 
-fn keyword_grants(modifications: &[Modification]) -> u64 {
-    modifications.iter().fold(0, |found, modification| {
-        if let Modification::AddKeywords(keywords) = modification {
-            found | granted_keyword_capabilities(*keywords)
-        } else {
-            found
-        }
-    })
+fn keyword_grants(modifications: &[Modification]) -> Capabilities {
+    modifications
+        .iter()
+        .fold(Capabilities::NONE, |found, modification| {
+            if let Modification::AddKeywords(keywords) = modification {
+                found | granted_keyword_capabilities(*keywords)
+            } else {
+                found
+            }
+        })
 }
 
 /// The capabilities that come from a face's casting options, costs and permissions.
-fn casting_capabilities(face: &Face) -> u64 {
+fn casting_capabilities(face: &Face) -> Capabilities {
     use beryl_card::CastingOption;
 
     let mut found = if face.permits_cast_while_searching() {
         Capability::CastWhileSearching.bit()
     } else {
-        0
+        Capabilities::NONE
     };
     if face
         .additional_cost
@@ -623,123 +673,15 @@ fn casting_capabilities(face: &Face) -> u64 {
                 | CastingOption::Fuse
                 | CastingOption::Prototype { .. }
                 | CastingOption::Dash(_)
-                | CastingOption::Warp(_) => 0,
+                | CastingOption::Warp(_) => Capabilities::NONE,
             }
-            | option.resolution_trigger().map_or(0, |ability| {
-                Capability::CastResolutionTriggers.bit()
-                    | body_capabilities(ability.body())
-                    | facts_read_by(ability)
-            })
-    })
-}
-
-/// The capabilities needed by the instructions a spell or ability can carry out.
-fn body_capabilities(body: Behavior) -> u64 {
-    match body {
-        Behavior::Data(effect) => {
-            let mut found = 0;
-            if effect.any(&|instruction| {
-                matches!(instruction, Effect::AddCounters { kind, .. }
-                    if kind.keywords() != Keywords::NONE)
-            }) {
-                found |= Capability::KeywordCounters.bit() | Capability::LayerInputs.bit();
-            }
-            if effect.any(&|instruction| {
-                matches!(
-                    instruction,
-                    Effect::DealDamage {
-                        to: beryl_card::Recipients::Divided { total: 3.., .. },
-                        ..
-                    }
-                )
-            }) {
-                found |= Capability::DividesDamage.bit();
-            }
-            if effect.any(&|instruction| {
-                matches!(
-                    instruction,
-                    Effect::ExileUntil {
-                        matching: beryl_card::ExileMatch::SharesTypeWithTriggeringSpell,
-                        ..
-                    }
-                )
-            }) {
-                found |= Capability::ReadsDepartedTriggeringSpell.bit();
-            }
-            if effect.any(&|instruction| {
-                matches!(
-                    instruction,
-                    Effect::AddPlayerCounters { .. } | Effect::MayPayCounters { .. }
-                )
-            }) {
-                found |= Capability::PlayerCounters.bit();
-            }
-            if copies_itself(effect) {
-                found |= Capability::ReadsDepartedSpell.bit();
-            }
-            // A card cast face down is turned face up as a morph is, and is told apart from
-            // other face-down objects the same way.
-            if effect.any(&|instruction| {
-                matches!(instruction, Effect::MayCast { face, .. } if *face != beryl_card::CastFace::Up)
-            }) {
-                found |= Capability::Morph.bit();
-            }
-            if effect
-                .any(&|instruction| matches!(instruction, Effect::MayCast { within_x: true, .. }))
-            {
-                found |= Capability::SpentOnX.bit();
-            }
-            if effect.any(&|instruction| matches!(instruction, Effect::ChangeMana { .. })) {
-                found |= Capability::ManaChanges.bit();
-            }
-            if effect.any(&|instruction| {
-                matches!(
-                    instruction,
-                    Effect::EndTurn | Effect::AdditionalStep(_) | Effect::AdditionalPhases { .. }
-                ) || matches!(instruction, Effect::ChangeRule { rule, .. }
-                        if matches!(rule.what, beryl_card::Governed::TakeStep(_)))
-            }) {
-                found |= Capability::TurnStructure.bit();
-            }
-            if effect.any(&|instruction| {
-                matches!(instruction, Effect::ChangeRule { rule, .. }
-                    if RuleKind::of(rule).is_ok_and(RuleKind::is_combat))
-            }) {
-                found |= Capability::CombatRequirements.bit();
-            }
-            for capability in [
-                Capability::CombatRequirements,
-                Capability::Deathtouch,
-                Capability::Shroud,
-            ] {
-                if effect.any(&|instruction| {
-                    matches!(instruction, Effect::Modify { modifications, .. }
-                        if keyword_grants(modifications) & capability.bit() != 0)
-                        || matches!(instruction, Effect::AddCounters { kind, .. }
-                            if counter_capabilities(*kind) & capability.bit() != 0)
-                }) {
-                    found |= capability.bit();
-                }
-            }
-            found
-        }
-        Behavior::Custom(body) if body.says().changes_turn_structure => {
-            Capability::TurnStructure.bit()
-        }
-        Behavior::Custom(_) => 0,
-    }
-}
-
-/// Whether `effect`, or an instruction it holds, copies the spell whose ability it is.
-fn copies_itself(effect: &Effect) -> bool {
-    effect.any(&|instruction| {
-        matches!(
-            instruction,
-            Effect::CopySpell {
-                spells: Objects::This,
-                ..
-            }
-        )
+            | option
+                .resolution_trigger()
+                .map_or(Capabilities::NONE, |ability| {
+                    Capability::CastResolutionTriggers.bit()
+                        | body_capabilities(ability.body())
+                        | facts_read_by(ability)
+                })
     })
 }
 
@@ -757,10 +699,14 @@ pub(super) fn granted_trigger(face: &Face, i: usize) -> bool {
 /// [`Capability::Merges`]) every kind a permanent's ability listens to, `here`. A card of any
 /// face may be under a merged permanent, where the table's listeners of the permanent's
 /// definition do not find its triggered abilities, so trigger matching looks for them apart.
-pub(super) fn merged_listen_away(capabilities: u64, away: Listens, here: Listens) -> Listens {
-    if capabilities & Capability::Merges.bit() == 0 {
-        away
-    } else {
+pub(super) fn merged_listen_away(
+    capabilities: Capabilities,
+    away: Listens,
+    here: Listens,
+) -> Listens {
+    if capabilities.contains(Capability::Merges) {
         away | here
+    } else {
+        away
     }
 }

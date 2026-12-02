@@ -7,11 +7,11 @@ use beryl_card::{
     Zone,
 };
 
-use super::Capability;
+use super::{Capabilities, Capability};
 
 /// The facts an ability reads, whether they appear in its body or in its conditions.
-pub(super) fn facts_read_by(ability: &Ability) -> u64 {
-    let mut found = 0;
+pub(super) fn facts_read_by(ability: &Ability) -> Capabilities {
+    let mut found = Capabilities::NONE;
     if ability.copies_permanent_source() {
         found |= Capability::CopiesPermanentSource.bit();
     }
@@ -51,7 +51,9 @@ pub(super) fn facts_read_by(ability: &Ability) -> u64 {
             Node::Condition(Condition::Cast(_)) => Capability::RemembersCast.bit(),
             Node::Filter(Filter::ManaValueAtMostPower) => Capability::ReadsSourcePower.bit(),
             Node::Objects(Objects::Convoked) => Capability::ReadsConvokers.bit(),
-            Node::Filter(_) | Node::Amount(_) | Node::Condition(_) | Node::Objects(_) => 0,
+            Node::Filter(_) | Node::Amount(_) | Node::Condition(_) | Node::Objects(_) => {
+                Capabilities::NONE
+            }
         };
     });
     found
