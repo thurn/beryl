@@ -13,9 +13,7 @@ use ignite_core::protocol::tickets::Status;
 #[test]
 fn releasing_a_plan_clears_its_child_epics_zero_so_they_share_the_roots_pool() {
     let mut hub = Hub::new();
-    let pending = |allocation: u32| {
-        json!({"type": "epic", "status": "pending_approval", "allocation": allocation})
-    };
+    let pending = |allocation: u32| json!({"type": "epic", "status": "pending_approval", "allocation": allocation});
     let root = hub.ids(json!([create("Plan", None, pending(0))])).remove(0);
     let ids = hub.ids(json!([
         create("Parked track", Some(&root), pending(0)),
@@ -35,7 +33,10 @@ fn releasing_a_plan_clears_its_child_epics_zero_so_they_share_the_roots_pool() {
     assert_eq!(parked.status, Status::Open);
     assert_eq!((parked.allocation, parked.workers), (None, None));
     let weighted = hub.show(&ids[1]).ticket;
-    assert_eq!((weighted.status, weighted.allocation), (Status::Open, Some(40)));
+    assert_eq!(
+        (weighted.status, weighted.allocation),
+        (Status::Open, Some(40))
+    );
     assert_eq!(hub.show(&work).ticket.status, Status::Open);
     assert_eq!(hub.show(&root).ticket.allocation, Some(500));
 }
@@ -44,7 +45,11 @@ fn releasing_a_plan_clears_its_child_epics_zero_so_they_share_the_roots_pool() {
 fn a_zero_set_on_an_open_child_epic_survives_a_change_to_its_parents_weight() {
     let mut hub = Hub::new();
     let root = hub
-        .ids(json!([create("Plan", None, json!({"type": "epic", "allocation": 100}))]))
+        .ids(json!([create(
+            "Plan",
+            None,
+            json!({"type": "epic", "allocation": 100})
+        )]))
         .remove(0);
     let child = hub
         .ids(json!([create(
@@ -66,7 +71,11 @@ fn an_epic_filed_under_a_parent_without_a_weight_shares_its_parents_pool() {
         .ids(json!([create("Plan", None, json!({"type": "epic"}))]))
         .remove(0);
     let child = hub
-        .ids(json!([create("Track", Some(&root), json!({"type": "epic"}))]))
+        .ids(json!([create(
+            "Track",
+            Some(&root),
+            json!({"type": "epic"})
+        )]))
         .remove(0);
 
     assert_eq!(

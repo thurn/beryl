@@ -100,7 +100,6 @@ impl Run<'_> {
         if releasing {
             changes.insert("status".to_owned(), json!(Status::Open));
             if ticket.ticket_type == TicketType::Epic
-                && ticket.parent.is_none()
                 && ticket.workers.is_none()
                 && fields.workers.is_none()
                 && fields.allocation.is_none()
