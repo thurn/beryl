@@ -620,10 +620,18 @@ fn countered_never<L: Layout>(
     }
     let slot = spell.slot();
     let own = s.definition(slot).rules(t).common(of_kind);
-    own.iter().any(|id| match t.rule_condition(id) {
-        None => true,
-        Some(condition) => interpret::without_a_scene(s, slot, condition)
-            .unwrap_or_else(|| in_a_scene(s, t, slot, id)),
+    own.iter().any(|id| {
+        let holds = match t.rule_condition(id) {
+            None => true,
+            Some(condition) => interpret::without_a_scene(s, slot, condition)
+                .unwrap_or_else(|| in_a_scene(s, t, slot, id)),
+        };
+        // Scenario coverage records the spell's own static ability that made the rule.
+        #[cfg(debug_assertions)]
+        if holds && let Some((_, ability)) = maker_of(s, t, slot, id) {
+            crate::coverage::hit(ability);
+        }
+        holds
     })
 }
 
