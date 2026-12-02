@@ -4530,7 +4530,7 @@ finds a tool missing comments that record on its ticket. The environment
 rebuilds its snapshot only when its own setup script changes or after about
 seven days, not when `setup.sh` changes in the repository. So the record also
 holds the SHA-256 of the script that wrote it, and the repository's SessionStart
-hook, `tools/cloud/session_start.sh`, runs `setup.sh` again with a budget of 180
+hook, `tools/cloud/session_start.sh`, runs `setup.sh` again with a budget of 300
 seconds when the record is missing, names another version, or has a step that
 failed or was skipped. The `ignite` build takes about 200 seconds on a
 container's 4 cores, as long as the whole snapshot budget, so it builds into a

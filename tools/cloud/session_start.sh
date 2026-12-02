@@ -29,12 +29,14 @@ unfinished=$(grep -cE '"outcome":"(failed|skipped)"' "$record" 2> /dev/null || t
 [ "$want" = "$have" ] && [ "${unfinished:-0}" -eq 0 ] && exit 0
 
 # The hook's timeout in `.claude/settings.json` is 420 s. The session waits for the hook before
-# its first message, which must trade the one-time code before it expires, so the budget covers
-# what a session needs first (`ignite`, `just`, the packages) and leaves the slow steps (the
-# count gate's runner, the warm engine build) to finish only as far as it reaches. The engine
-# build carries on in the session's own first build anyway.
+# its first message, so `ignite` must be built by the time it ends: a build from nothing takes
+# about 200 s on a container's 4 cores, and the steps before it a few seconds, so the budget is
+# 300 s. When the snapshot holds the build's finished crates, or the steps' results, the run
+# takes seconds. The slow steps after it (the count gate's runner, the warm engine build) finish
+# only as far as the budget reaches; the engine build carries on in the session's own first
+# build anyway.
 log=/tmp/beryl-session-setup.log
-SETUP_BUDGET_SECONDS=${SETUP_BUDGET_SECONDS:-180} bash "$script" > "$log" 2>&1
+SETUP_BUDGET_SECONDS=${SETUP_BUDGET_SECONDS:-300} bash "$script" > "$log" 2>&1
 echo "The container's setup snapshot was stale or unfinished, so tools/cloud/setup.sh ran at" \
   "session start" \
   "(log $log, record $record): $(sed -n 's/.*"steps":\(.*\)}$/\1/p' "$record" 2> /dev/null)"
