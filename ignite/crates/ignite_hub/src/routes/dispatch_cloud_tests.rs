@@ -323,6 +323,15 @@ fn the_launcher_turns_a_cloud_reservation_into_a_code_and_can_give_it_back() {
     assert!(launch["code"].as_str().unwrap().starts_with("igcc_"));
     assert_eq!(hub::cloud_tokens::open_sessions(&conn, at(2.0)).unwrap(), 1);
 
+    // The launch keeps the reservation live as long as the code, past dispatch's 10 minutes, so
+    // neither the code nor the ticket is lost while the session is still starting, and the open
+    // session is still dated from its launch.
+    hub::cloud_tokens::revoke_unheld(&conn, at(1200.0)).unwrap();
+    assert_eq!(hub::cloud_tokens::open_sessions(&conn, at(1200.0)).unwrap(), 1);
+    let status = super::cloud_status(&conn, at(1200.0)).unwrap().unwrap();
+    assert_eq!(status.sessions.len(), 1, "{:?}", status.sessions);
+    assert_eq!(status.sessions[0].since, at(1.0), "{:?}", status.sessions);
+
     // Giving it back before any session claims it drops the reservation and ends the code.
     let release = json!({"ticket": engine, "reason": "the launch turn named no session"});
     let path = "/cloud/sessions/release";
@@ -458,9 +467,11 @@ fn a_manual_launch_reaches_the_launcher_while_the_cloud_is_off() {
     assert_eq!(refusal(&reply), "the cloud is off");
     let status = super::cloud_status(&conn, at(31.0)).unwrap().unwrap();
     assert_eq!(status.sessions.len(), 1);
+    // A launched session is dated from its launch, since the launch moves the reservation's
+    // expiry to its code's.
     assert_eq!(
         (&status.sessions[0].ticket, status.sessions[0].since),
-        (&engine, start())
+        (&engine, at(16.0))
     );
 
     // Neither the off switch nor a full cap refuses a manual launch, which is open on its own.
@@ -472,17 +483,18 @@ fn a_manual_launch_reaches_the_launcher_while_the_cloud_is_off() {
     let status = super::cloud_status(&conn, at(42.0)).unwrap().unwrap();
     assert_eq!(status.sessions.len(), 2);
 
-    // Unclaimed, each lapses after 30 minutes, and the change log says so.
-    hub::fleet::lapse(&conn, at(1799.0)).unwrap();
+    // Unclaimed, each lapses after 30 minutes, and the change log says so. The launched one
+    // lapses 30 minutes after its launch, when its code expires.
+    hub::fleet::lapse(&conn, at(1815.0)).unwrap();
     assert_eq!(
-        super::cloud_status(&conn, at(1799.0))
+        super::cloud_status(&conn, at(1815.0))
             .unwrap()
             .unwrap()
             .sessions
             .len(),
         2
     );
-    hub::fleet::lapse(&conn, at(1800.0)).unwrap();
+    hub::fleet::lapse(&conn, at(1816.0)).unwrap();
     assert_eq!(
         change_log(&conn)[0],
         format!("ignite: cloud launch {engine} lapsed unclaimed")

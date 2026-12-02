@@ -29,8 +29,12 @@ use ignite_core::time::Timestamp;
 use crate::hub::tokens::{hash, hex};
 use crate::{Result, StoreError};
 
-/// How long a code may be traded after it was minted.
-pub const CODE_SECONDS: f64 = 15.0 * 60.0;
+/// How long a code may be traded after it was minted. A session trades it with its first
+/// `ignite start`, which comes after the environment's setup (up to about 5 minutes), the
+/// repository's session-start hook (up to 7) and, when the container's `ignite` is behind the
+/// release ref, a build of it (about 4): 15 minutes let the code expire before a session could
+/// start, so it lasts 30.
+pub const CODE_SECONDS: f64 = 30.0 * 60.0;
 
 /// How long a work token lasts at most, when nothing ends the ticket's work first.
 pub const WORK_SECONDS: f64 = 24.0 * 3600.0;

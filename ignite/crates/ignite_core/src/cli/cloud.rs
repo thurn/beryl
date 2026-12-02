@@ -45,8 +45,10 @@ pub const DISALLOWED_TOOLS: &[&str] = &[
 /// The paragraph every message to a session starts with.
 pub const MESSAGE_PREFIX: &str = "Message from Ignite:";
 
-/// Seconds after its prompt within which a session must post something.
-pub const FIRST_POST_S: f64 = 600.0;
+/// Seconds after its prompt within which a session must post something. A session posts its
+/// first line once `ignite start` has traded its code, so this is as long as the code lives
+/// (`CODE_SECONDS` in the hub's store): a session that is still starting is not given back.
+pub const FIRST_POST_S: f64 = 1800.0;
 /// Seconds of silence after which a session is stalled, and again after the wake message.
 pub const STALL_S: f64 = 1800.0;
 
@@ -300,7 +302,7 @@ pub enum Watch {
 
 /// The rules for a launched session:
 ///
-/// - A code nobody traded by its expiry (15 minutes after the reservation) gives the ticket
+/// - A code nobody traded by its expiry (30 minutes after the launch) gives the ticket
 ///   back, as does a session that posted nothing within [`FIRST_POST_S`] of its prompt.
 /// - A session that has posted nothing for [`STALL_S`] is sent one wake message. One that then
 ///   posts nothing for another [`STALL_S`] gives the ticket back. A post after the wake message
@@ -314,7 +316,7 @@ pub fn watch(session: &Watched, now: Timestamp) -> Watch {
     let Some(last_post) = session.last_post else {
         return if now.seconds_since(session.prompted_at) >= FIRST_POST_S {
             Watch::Release(
-                "the cloud session posted nothing within 10 minutes of its prompt".to_owned(),
+                "the cloud session posted nothing within 30 minutes of its prompt".to_owned(),
             )
         } else {
             Watch::Wait

@@ -115,6 +115,7 @@ fn launch(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
         .tier
         .unwrap_or_else(|| DEFAULT_TIER.to_owned());
     let minted = cloud_tokens::mint_code(conn, &ticket, now).map_err(|e| store_failure(&e))?;
+    cloud_launches::hold_until(conn, &ticket, minted.expires_at).map_err(|e| store_failure(&e))?;
     Ok(Response::json(
         200,
         &json!(CloudLaunch {

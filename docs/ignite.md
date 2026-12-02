@@ -4485,7 +4485,12 @@ on a command line, in a run's records or on the dashboard.
 
 The launcher gives a ticket back (`POST /cloud/sessions/release`) when a launch
 yields no valid session ID, when the session does not trade its code before the
-code expires, or when the session posts nothing within 10 minutes of its prompt.
+code expires, or when the session posts nothing within 30 minutes of its prompt.
+The code lives 30 minutes from the launch, and the launch keeps the ticket's
+reservation live as long, because a lapsed reservation revokes the code. A
+session first waits for the environment's setup and the repository's
+session-start hook, and may build `ignite`, before its `ignite start` trades the
+code, and 15 minutes proved too short for that.
 It sends a new `ignite tell` on the ticket to the session, after the fixed
 paragraph `Message from Ignite:`. A session that posts nothing for 30 minutes
 gets one wake message, and its ticket is taken back after 30 more silent

@@ -162,13 +162,13 @@ fn the_prompt_carries_the_code_and_no_ticket_text_and_messages_never_start_with_
 fn a_silent_session_is_released_and_a_stalled_one_woken_once_then_released() {
     let fresh = Watched {
         prompted_at: at(0.0),
-        code_expires_at: at(900.0),
+        code_expires_at: at(2000.0),
         claimed_at: None,
         last_post: None,
         woken_at: None,
     };
-    assert_eq!(watch(&fresh, at(599.0)), Watch::Wait);
-    assert!(matches!(watch(&fresh, at(600.0)), Watch::Release(r) if r.contains("10 minutes")));
+    assert_eq!(watch(&fresh, at(1799.0)), Watch::Wait);
+    assert!(matches!(watch(&fresh, at(1800.0)), Watch::Release(r) if r.contains("30 minutes")));
     let claimed = Watched {
         claimed_at: Some(at(30.0)),
         last_post: Some(at(60.0)),
@@ -180,7 +180,7 @@ fn a_silent_session_is_released_and_a_stalled_one_woken_once_then_released() {
         ..claimed
     };
     assert!(
-        matches!(watch(&unclaimed_but_posting, at(900.0)), Watch::Release(r) if r.contains("code"))
+        matches!(watch(&unclaimed_but_posting, at(2000.0)), Watch::Release(r) if r.contains("code"))
     );
     assert_eq!(watch(&claimed, at(1859.0)), Watch::Wait);
     assert_eq!(watch(&claimed, at(1860.0)), Watch::Wake);

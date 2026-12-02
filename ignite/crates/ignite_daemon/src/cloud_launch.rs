@@ -8,7 +8,7 @@
 //! 1. It follows every session it started, from what the hub knows of it (`GET /fleet`'s cloud
 //!    part). A ticket the hub no longer counts as open (it landed, was released or closed, or
 //!    its reservation lapsed) is forgotten. For the others, [`cloud::watch`] decides: a session
-//!    that never traded its code, or posted nothing within 10 minutes of its prompt, has its
+//!    that never traded its code, or posted nothing within 30 minutes of its prompt, has its
 //!    ticket given back; one silent for 30 minutes is sent one wake message, and one silent
 //!    for 30 more minutes after it has its ticket given back. A new `ignite tell` on a claimed
 //!    ticket is sent to the session.

@@ -113,11 +113,21 @@ pub(in crate::routes::dispatch) fn ask(
     }))
 }
 
+/// When the session of the reservation that expires at `expires` opened: at its launch, once
+/// launched, because the launch moves the expiry to its code's (`cloud_launches::hold_until`);
+/// before that, `lifetime` before the expiry, when it was reserved.
+fn since(expires: &str, lifetime: f64, launched: Option<&str>) -> Result<Timestamp> {
+    match launched {
+        Some(launched) => stamp(launched),
+        None => Ok(stamp(expires)?.plus_seconds(-lifetime)),
+    }
+}
+
 /// The cloud sessions open at `now`, oldest first: live reservations for the cloud, then
 /// tickets in progress on a cloud machine.
 pub fn open_sessions(conn: &Connection, now: Timestamp) -> Result<Vec<OpenCloudSession>> {
     let mut reserved = conn.prepare_cached(
-        "SELECT ticket, expires_at, manual FROM reservations
+        "SELECT ticket, expires_at, manual, launched_at FROM reservations
          WHERE machine = ?1 AND expires_at > ?2",
     )?;
     let reserved = reserved
@@ -126,11 +136,12 @@ pub fn open_sessions(conn: &Connection, now: Timestamp) -> Result<Vec<OpenCloudS
                 row.get::<_, String>(0)?,
                 row.get::<_, String>(1)?,
                 row.get::<_, bool>(2)?,
+                row.get::<_, Option<String>>(3)?,
             ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let mut sessions = Vec::new();
-    for (ticket, expires, manual) in reserved {
+    for (ticket, expires, manual, launched) in reserved {
         let lifetime = if manual {
             cloud_launches::MANUAL_RESERVATION_SECONDS
         } else {
@@ -139,7 +150,7 @@ pub fn open_sessions(conn: &Connection, now: Timestamp) -> Result<Vec<OpenCloudS
         sessions.push(OpenCloudSession {
             ticket: parse(&ticket)?,
             session: None,
-            since: stamp(&expires)?.plus_seconds(-lifetime),
+            since: since(&expires, lifetime, launched.as_deref())?,
             last_post: None,
         });
     }

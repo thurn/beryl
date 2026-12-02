@@ -88,6 +88,18 @@ pub fn mark_launched(conn: &Connection, ticket: &TicketId, now: Timestamp) -> Re
     Ok(())
 }
 
+/// Keeps the reservation of `ticket` live until `until`, the expiry of the code just minted for
+/// it, when it would lapse sooner. A lapsed reservation revokes the code
+/// (`cloud_tokens::revoke_unheld`) and frees the ticket for another machine, and dispatch's
+/// reservation lasts 10 minutes, less than a session needs to start and trade its code.
+pub fn hold_until(conn: &Connection, ticket: &TicketId, until: Timestamp) -> Result<()> {
+    conn.execute(
+        "UPDATE reservations SET expires_at = ?2 WHERE ticket = ?1 AND expires_at < ?2",
+        params![ticket.as_str(), until.to_string()],
+    )?;
+    Ok(())
+}
+
 /// Records in the change log that the manual launch of `ticket` lapsed unclaimed.
 pub(super) fn lapsed(conn: &Connection, ticket: &str, now: Timestamp) -> Result<()> {
     note(

@@ -147,7 +147,7 @@ impl CloudHub for FakeCloudHub {
             ticket: request.ticket.clone(),
             tier: "light".to_owned(),
             code: CODE.to_owned(),
-            code_expires_at: Timestamp::from_millis(START).plus_seconds(900.0),
+            code_expires_at: Timestamp::from_millis(START).plus_seconds(2000.0),
             listener: "https://hub.example:8444".to_owned(),
         })
     }
@@ -568,10 +568,10 @@ fn cloud_launch_e2e_a_stalled_session_is_woken_once_then_its_ticket_taken_back()
 }
 
 #[test]
-fn cloud_launch_e2e_a_session_that_never_posts_is_given_back_after_ten_minutes() {
+fn cloud_launch_e2e_a_session_that_never_posts_is_given_back_after_thirty_minutes() {
     let rig = Rig::launched("silent");
     rig.open(None, None);
-    rig.clock.advance(599.0);
+    rig.clock.advance(1799.0);
     rig.launcher.round().unwrap();
     assert!(rig.released().is_empty());
     rig.clock.advance(1.0);
@@ -579,7 +579,7 @@ fn cloud_launch_e2e_a_session_that_never_posts_is_given_back_after_ten_minutes()
     let released = rig.released();
     assert_eq!(released.len(), 1);
     assert!(
-        released[0].reason.contains("10 minutes"),
+        released[0].reason.contains("30 minutes"),
         "{}",
         released[0].reason
     );
