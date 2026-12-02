@@ -436,7 +436,7 @@ fn a_build_reservation_from_polling_limits_a_lane_successor_and_vice_versa() {
         }
 
         let pressure = DispatchPressure {
-            shared_cores: Some(9),
+            shared_cores: Some(7),
             build_slots: 6,
             build_slots_free: 5,
             slot_holders: [rust].into(),
@@ -550,7 +550,7 @@ fn a_lane_successor_can_use_the_build_capacity_its_predecessor_releases() {
             200
         );
         let pressure = DispatchPressure {
-            shared_cores: Some(9),
+            shared_cores: Some(7),
             build_slots: 9,
             build_slots_free: 9,
             ..DispatchPressure::default()

@@ -31,9 +31,16 @@ const INITIAL_BUILD_TICKETS: u32 = 3;
 // single landings past the interval between staging commits. At 2.5, a burst of ten bug
 // reports put 8 build tickets on an idle 20-core Mac before its builds began. CPU then sat at
 // 100% with 29 cores queued, commands waited ten minutes for cores and tip verification
-// stalled behind them. At 3.0, a 6-core host caps at 2 build tickets, a 9-core host at 3 and
-// a 20-core host at 6.
-const SHARED_CORES_PER_BUILD_TICKET: f64 = 3.0;
+// stalled behind them. That burst came from computing the limit on an idle host; the 150 s ramp
+// below and shedding a machine held over twice its limit now stop it, so this figure only sets
+// the steady state. At 3.0, jarvis (11 shared cores) held 3 build tickets, and over ten days
+// from 2026-11-22 the limit was why it started no ticket in 141 of the 157 hours that had ready
+// work. With 2 to 6 workers busy its CPU averaged about 70% whatever the count: a command
+// reserves up to 7 cores but uses about 2. At 4 to 6 workers, checks ran 1.18 times as long as
+// at 2, queueing for cores cost a ticket about 2 minutes, and the median tip round stayed at 13
+// to 16 minutes. At 2.2, an 11-core host holds 5, and a 6-core host still holds 2: multivac
+// already averages 79% CPU and 5 to 7 GB of swap with 2.
+const SHARED_CORES_PER_BUILD_TICKET: f64 = 2.2;
 // A worker reads its ticket for a few minutes before its first build, so the queue a build
 // ticket adds shows up late. 150 s between handoffs after the first three gives the host's
 // measurements more time to catch up than the earlier 90 s did.
