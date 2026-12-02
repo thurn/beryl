@@ -187,6 +187,13 @@ pub(crate) fn attack_decision<L: Layout>(
         if attack_cost::possible(t) {
             attack_cost::keep_payable_targets(s, t, &mut list)?;
         }
+        // A goaded creature attacks a player other than a goader if able (see CR 701.15b).
+        if let Some(attacker) = attacker
+            && t.can(Capability::CombatRequirements)
+            && !t.rules_of(crate::state::RuleKind::Goaded).is_empty()
+        {
+            crate::actions::goad::keep_targets(s, t, attacker, &mut list)?;
+        }
         (s.turn().active(), DecisionKind::AttackTarget, Part::Aim)
     };
     Ok(Decision {

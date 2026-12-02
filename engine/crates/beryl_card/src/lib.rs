@@ -60,8 +60,8 @@ pub use characteristics::{
 };
 pub use check::Malformed;
 pub use continuous::{
-    AFFINITY_FOR_ARTIFACTS, Added, ChosenKind, Draws, Duration, Governed, Layer, LayerSpec, Lends,
-    Lent, LentFrom, MODIFY_PARTS, ManaChange, Modification, Named, PlayerRules, Protection,
+    AFFINITY_FOR_ARTIFACTS, Added, ChosenKind, Draws, Duration, GOADED, Governed, Layer, LayerSpec,
+    Lends, Lent, LentFrom, MODIFY_PARTS, ManaChange, Modification, Named, PlayerRules, Protection,
     Replaced, Replacement, Rewrite, RuleChange, SpellCost, Tapped, When,
 };
 pub use cost::{

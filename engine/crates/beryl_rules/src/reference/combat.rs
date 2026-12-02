@@ -118,6 +118,28 @@ fn check_attack_decision<L: Layout>(s: &State<L>, t: &GameTable) -> Result<(), V
     Ok(())
 }
 
+/// The requirements the goaded creature in `slot`, whose combat rules are `on`, obeys by
+/// attacking: for each goader, one to attack and one to attack a player other than that goader
+/// (see CR 701.15b, see CR 701.15c). Attacking a player it costs nothing to attack obeys the
+/// second for every other goader.
+fn goad_requirements<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    on: crate::state::Rules,
+) -> usize {
+    let Some(id) = on.common(t.rules_of(RuleKind::Goaded)).iter().next() else {
+        return 0;
+    };
+    let goaders = s.goaders(s.object_ref(slot), id);
+    let other_than = (s.defending_players().in_seat_order())
+        .filter(|&p| attack_cost(s, t, p).is_ok_and(ManaCost::is_zero))
+        .map(|p| goaders.without(p).count())
+        .max()
+        .unwrap_or(0);
+    (goaders.count() + other_than) as usize
+}
+
 /// Enumerates all subsets of `eligible` (as bitmasks) that form a legal attack declaration
 /// obeying the maximum possible number of requirements. A declaration whose cost to attack
 /// can't be paid is illegal: creatures added attack a planeswalker for free if the defending
@@ -181,10 +203,9 @@ fn enumerate_attacks<L: Layout>(
         if waived {
             return 0;
         }
-        combat_rules_on(s, t, slot)
-            .common(t.rules_of(RuleKind::MustAttack))
-            .iter()
-            .count()
+        let on = combat_rules_on(s, t, slot);
+        on.common(t.rules_of(RuleKind::MustAttack)).iter().count()
+            + goad_requirements(s, t, slot, on)
     };
 
     let mut best: Option<usize> = None;

@@ -68,6 +68,7 @@ impl Ctx {
             Effect::Tap(objects) => vec![format!("tap {}", self.objects(objects))],
             Effect::Untap(objects) => vec![self.acts(("untap", "untaps"), objects, "")],
             Effect::PhaseOut(objects) => vec![self.phase_out(objects)],
+            Effect::Goad(objects) => vec![self.goad(objects)],
             Effect::SetPrepared { objects, prepared } => {
                 vec![self.set_prepared(objects, prepared)]
             }

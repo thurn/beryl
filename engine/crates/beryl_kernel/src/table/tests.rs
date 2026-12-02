@@ -496,7 +496,9 @@ mod combat {
     static PROPAGANDA: RuleChange = rule(Players::You, Governed::AttackCost(ManaCost::generic(2)));
     static PREY_TARGET: [TargetSpec; 1] = [TargetSpec::permanent(Filter::Types(Types::CREATURE))];
 
-    static READ: [Ability; 7] = [
+    static GOAD: beryl_card::Effect = beryl_card::Effect::Goad(Objects::Target(SpecIx::new(0)));
+
+    static READ: [Ability; 8] = [
         Ability::rule_change(&TAUNT),
         Ability::rule_change(&LURE),
         Ability::activated(Cost::NONE)
@@ -506,6 +508,10 @@ mod combat {
         Ability::rule_change(&FLUNKIES),
         Ability::rule_change(&ARBITER),
         Ability::rule_change(&PROPAGANDA),
+        // "Goad target creature."
+        Ability::activated(Cost::NONE)
+            .targeting(&PREY_TARGET)
+            .effect(&GOAD),
     ];
 
     /// "Enchanted creature attacks each combat if able": no check finds it.
@@ -537,7 +543,7 @@ mod combat {
         Governed::MustAttack(Objects::Target(SpecIx::new(0))),
     );
 
-    static REFUSED: [Ability; 5] = [
+    static REFUSED: [Ability; 6] = [
         Ability::rule_change(&ENCHANTED_ATTACKS),
         Ability::rule_change(&ALL_ALONE),
         Ability::rule_change(&YOUR_LIMIT),
@@ -546,6 +552,8 @@ mod combat {
         Ability::activated(Cost::NONE)
             .targeting(&PREY_TARGET)
             .starting(&TARGET_ATTACKS),
+        // Goaded only as an effect starts it, never by a static ability.
+        Ability::rule_change(&beryl_card::GOADED),
     ];
 
     /// The table of a game with a creature whose one ability is `ability`.

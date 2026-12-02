@@ -55,6 +55,7 @@ impl Effect {
             | Effect::Tap(_)
             | Effect::Untap(_)
             | Effect::PhaseOut(_)
+            | Effect::Goad(_)
             | Effect::SetPrepared { .. }
             | Effect::Exile(_)
             | Effect::ExileUntilThisLeaves(_)
@@ -168,6 +169,7 @@ impl Effect {
     }
 
     /// The layer modifications this instruction starts.
+    #[allow(clippy::too_many_lines)] // One exhaustive match, a line per instruction.
     pub const fn modifications(&self) -> &'static [Modification] {
         match *self {
             Effect::Modify { modifications, .. } => modifications,
@@ -189,6 +191,7 @@ impl Effect {
             | Effect::Tap(_)
             | Effect::Untap(_)
             | Effect::PhaseOut(_)
+            | Effect::Goad(_)
             | Effect::SetPrepared { .. }
             | Effect::Exile(_)
             | Effect::ExileUntilThisLeaves(_)
@@ -333,9 +336,11 @@ impl Effect {
     }
 
     /// The rule change this instruction itself starts.
+    #[allow(clippy::too_many_lines)] // One exhaustive match, a line per instruction.
     pub(crate) const fn started_rule(&self) -> Option<&'static RuleChange> {
         match self {
             Effect::ChangeRule { rule, .. } => Some(rule),
+            Effect::Goad(_) => Some(&crate::GOADED),
             Effect::Sequence(_)
             | Effect::If { .. }
             | Effect::May { .. }

@@ -101,6 +101,7 @@ impl Ctx {
             | Governed::BlockedByAtLeast { .. }
             | Governed::BlocksOnly { .. }
             | Governed::MustAttack(_)
+            | Governed::Goaded
             | Governed::Alone { .. }
             | Governed::CombatLimit { .. }
             | Governed::AttackCost(_) => return self.combat_rule(rule.what, &who),
@@ -155,6 +156,10 @@ impl Ctx {
                 };
                 format!("{} {verb} each combat if able", self.objects(objects))
             }
+            // Only "goad [objects]" starts it, which says it so ([`Self::goad`]).
+            Governed::Goaded => "goaded creatures attack each combat if able and attack a player \
+                                 other than the goading player if able"
+                .to_owned(),
             Governed::Alone {
                 attack,
                 block,
@@ -351,6 +356,11 @@ impl Ctx {
             "phases"
         };
         format!("{} {phase} out", self.objects(objects))
+    }
+
+    /// Renders goading ([`Effect::Goad`](crate::Effect::Goad)): "goad target creature".
+    pub(super) fn goad(&mut self, objects: Objects) -> String {
+        format!("goad {}", self.objects(objects))
     }
 
     /// Renders a change to a permanent's prepared designation.

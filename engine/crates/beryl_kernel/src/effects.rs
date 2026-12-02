@@ -27,6 +27,7 @@ use crate::fixed::Full;
 use crate::ids::{CardId, Seat, SlotId};
 use crate::layout::{Layout, Queue, Small, Table};
 use crate::object::ObjectRef;
+use crate::player_set::PlayerSet;
 use crate::query::Copiable;
 use crate::reference::{Permanent, Spell};
 use crate::rule_changes::{RuleId, Rules};
@@ -718,6 +719,31 @@ impl<L: Layout> State<L> {
                     rules
                 }
             })
+    }
+
+    /// The players who have goaded the creature `object` and whose goading lasts now
+    /// (see [CR 701.15a]): "Until the next turn of the controller of that spell or ability,
+    /// that creature is goaded." Each is the player of an effect on it that started `goaded`,
+    /// the game's number for [`beryl_card::GOADED`], and lasts until that player's next turn.
+    /// Each player counts once (see [CR 701.15d]): "Once a player has goaded a creature, the
+    /// same player goading it again has no effect."
+    ///
+    /// [CR 701.15a]: https://yawgatog.com/resources/magic-rules/#R70115a
+    /// [CR 701.15d]: https://yawgatog.com/resources/magic-rules/#R70115d
+    #[cold]
+    #[inline(never)]
+    pub fn goaders(&self, object: ObjectRef<L>, goaded: RuleId) -> PlayerSet {
+        let affected = Affects::object(object);
+        let mut goaders = PlayerSet::default();
+        for e in self.effects.of(Kinds::RULE) {
+            if e.affected == affected
+                && e.payload == Payload::Rule(goaded)
+                && let Duration::UntilYourNextTurn(player) = e.duration
+            {
+                goaders.insert(player);
+            }
+        }
+        goaders
     }
 
     /// Whether the rule change the game numbered `rule` applies to `to` now, a player or a

@@ -27,6 +27,14 @@ pub struct RuleChange {
     pub when: When,
 }
 
+/// The rule change [`crate::Effect::Goad`] starts on each creature it goads ([`Governed::Goaded`]).
+/// The game numbers it as any rule change an ability names, by its address.
+pub static GOADED: RuleChange = RuleChange {
+    players: Players::You,
+    what: Governed::Goaded,
+    when: When::AsUsual,
+};
+
 /// What a [`RuleChange`] governs the timing of.
 #[derive(Clone, Copy, Debug)]
 pub enum Governed {
@@ -152,6 +160,15 @@ pub enum Governed {
     ///
     /// [CR 508.1d]: https://yawgatog.com/resources/magic-rules/#R5081d
     MustAttack(Objects),
+    /// The creature an effect goaded ([CR 701.15b]): "A goaded creature attacks each combat
+    /// if able and attacks a player other than the controller of the permanent, spell, or
+    /// ability that caused it to be goaded if able." Only [`crate::Effect::Goad`] starts it,
+    /// as [`GOADED`], on each creature it goads until the goading player's next turn, so it
+    /// names no objects: each effect that started it is about one creature and was made by
+    /// one player.
+    ///
+    /// [CR 701.15b]: https://yawgatog.com/resources/magic-rules/#R70115b
+    Goaded,
     /// "[Creatures] can't attack or block alone": a restriction on each of these creatures
     /// as an attacker if `attack`, and as a blocker if `block`, broken when it is the only
     /// creature declared ([CR 508.1c]): "The active player checks each creature they control
@@ -223,6 +240,7 @@ impl Governed {
             | Governed::PreventDamage
             | Governed::SpellCosts { .. }
             | Governed::Player(_)
+            | Governed::Goaded
             | Governed::CombatLimit { .. }
             | Governed::AttackCost(_)
             | Governed::SpendAsAnyColor(_) => None,
@@ -445,6 +463,7 @@ impl RuleChange {
                 | Governed::BlockedByAtLeast { .. }
                 | Governed::BlocksOnly { .. }
                 | Governed::MustAttack(_)
+                | Governed::Goaded
                 | Governed::Alone { .. }
                 | Governed::CombatLimit { .. }
                 | Governed::AttackCost(_)),
@@ -495,6 +514,7 @@ fn combat_words(what: Governed) -> String {
             "with creatures restricted in what they can block".to_owned()
         }
         Governed::MustAttack(_) => "with creatures that attack each combat if able".to_owned(),
+        Governed::Goaded => "with goaded creatures".to_owned(),
         Governed::Alone { .. } => "with creatures that can't attack or block alone".to_owned(),
         Governed::CombatLimit {
             attackers,

@@ -496,7 +496,9 @@ fn governed(what: Governed) -> Neighbours<Governed> {
             },
         )],
         G::SpellCosts { spells, change } => spell_cost_neighbours(spells, change),
-        G::PreventDamage => Vec::new(),
+        // Goaded: only `Effect::Goad` starts it, as the one shared `GOADED`, and that effect's
+        // own neighbours change what it goads.
+        G::PreventDamage | G::Goaded => Vec::new(),
         G::Player(changes) => player_rule_neighbours(changes),
         G::SpendAsAnyColor(filter) => filters(filter)
             .into_iter()
@@ -600,6 +602,7 @@ fn combat_neighbours(what: Governed) -> Neighbours<Governed> {
         | G::PreventDamage
         | G::SpellCosts { .. }
         | G::Player(_)
+        | G::Goaded
         | G::SpendAsAnyColor(_) => unreachable!("a combat rule"),
     }
 }

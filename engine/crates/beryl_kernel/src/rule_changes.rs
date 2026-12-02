@@ -245,6 +245,13 @@ pub enum RuleKind {
     ///
     /// [CR 509.1b]: https://yawgatog.com/resources/magic-rules/#R5091b
     BlocksOnly,
+    /// The creature this is about is goaded (see [CR 701.15b]): it "attacks each combat if
+    /// able and attacks a player other than the controller of the permanent, spell, or
+    /// ability that caused it to be goaded if able". Only an effect starts it, once for each
+    /// player who goads the creature ([`crate::State::goaders`]).
+    ///
+    /// [CR 701.15b]: https://yawgatog.com/resources/magic-rules/#R70115b
+    Goaded,
 }
 
 impl RuleKind {
@@ -252,7 +259,7 @@ impl RuleKind {
         self as usize
     }
 
-    const COUNT: usize = Self::BlocksOnly as usize + 1;
+    const COUNT: usize = Self::Goaded as usize + 1;
 
     /// The kind of change `rule` is, or the part of it no code reads.
     pub fn of(rule: &RuleChange) -> Result<RuleKind, Unchecked> {
@@ -334,6 +341,7 @@ impl RuleKind {
                 | Governed::BlockedByAtLeast { .. }
                 | Governed::BlocksOnly { .. }
                 | Governed::MustAttack(_)
+                | Governed::Goaded
                 | Governed::Alone { .. }
                 | Governed::CombatLimit { .. }
                 | Governed::AttackCost(_),
@@ -405,6 +413,7 @@ impl RuleKind {
                 | RuleKind::BlockedByAtLeast
                 | RuleKind::BlocksOnly
                 | RuleKind::MustAttack
+                | RuleKind::Goaded
                 | RuleKind::Alone
                 | RuleKind::CombatLimit
                 | RuleKind::AttackCost
@@ -414,12 +423,13 @@ impl RuleKind {
     /// The combat kinds asked of the creature they are about ([`RuleKind::is_combat`]): the
     /// only kinds asked of a permanent that a resolving effect may start about one, as an
     /// Effects entry on it.
-    pub const OF_A_CREATURE_IN_COMBAT: [RuleKind; 6] = [
+    pub const OF_A_CREATURE_IN_COMBAT: [RuleKind; 7] = [
         RuleKind::MustBlock,
         RuleKind::MustBeBlocked,
         RuleKind::BlockedByAtLeast,
         RuleKind::BlocksOnly,
         RuleKind::MustAttack,
+        RuleKind::Goaded,
         RuleKind::Alone,
     ];
 
@@ -453,75 +463,6 @@ fn of_casting(filter: Filter, when: When, supported_players: bool) -> Result<Rul
         When::Never => RuleKind::CantCast,
         When::AsUsual => return Err(Unchecked::Rule),
     })
-}
-
-/// [`RuleKind::of`] for a combat requirement, restriction or cost to attack: the shapes the
-/// combat declarations find, each made with [`When::AsUsual`].
-fn of_combat(rule: &RuleChange) -> Result<RuleKind, Unchecked> {
-    if rule.when != When::AsUsual {
-        return Err(Unchecked::Rule);
-    }
-    match rule.what {
-        // The combat requirements and restrictions are asked of the creature they are about,
-        // so each is for "you" or for nobody, as "This creature can't block." is.
-        Governed::MustBlock(Objects::This | Objects::AttachedTo) => {
-            for_controller(rule, RuleKind::MustBlock)
-        }
-        // Of the creature with the ability, or of the creature an effect names as it
-        // resolves: the card table refuses a static ability about another ([`named_by`]).
-        Governed::MustBeBlocked(_) => for_controller(rule, RuleKind::MustBeBlocked),
-        Governed::BlockedByAtLeast { .. } => for_controller(rule, RuleKind::BlockedByAtLeast),
-        Governed::BlocksOnly { attackers, .. } => {
-            if attackers.needs_a_resolution() || attackers.reads_source_power() {
-                return Err(Unchecked::Filter);
-            }
-            for_controller(rule, RuleKind::BlocksOnly)
-        }
-        Governed::MustAttack(Objects::This) => for_controller(rule, RuleKind::MustAttack),
-        Governed::Alone {
-            attack,
-            block,
-            creatures: Objects::This,
-        } if attack || block => for_controller(rule, RuleKind::Alone),
-        Governed::CombatLimit {
-            attackers,
-            blockers,
-        } if (attackers.is_some() || blockers.is_some())
-            && matches!(rule.players, Players::EachPlayer) =>
-        {
-            Ok(RuleKind::CombatLimit)
-        }
-        Governed::AttackCost(_) => for_controller(rule, RuleKind::AttackCost),
-        // About other creatures than a check finds it on, a restriction on nothing, or a
-        // limit for some players only.
-        Governed::MustBlock(_)
-        | Governed::MustAttack(_)
-        | Governed::Alone { .. }
-        | Governed::CombatLimit { .. }
-        | Governed::CastSpells(_)
-        | Governed::TakeStep(_)
-        | Governed::ActivateLoyaltyAbilities(_)
-        | Governed::Block(_)
-        | Governed::UntapInUntapStep(_)
-        | Governed::BlockAnyNumber(_)
-        | Governed::Attack { .. }
-        | Governed::ActivateAbilities { .. }
-        | Governed::Counter(_)
-        | Governed::PreventDamage
-        | Governed::SpellCosts { .. }
-        | Governed::Player(_)
-        | Governed::SpendAsAnyColor(_) => Err(Unchecked::Rule),
-    }
-}
-
-/// `kind`, a change asked of the permanent it is about, if it is for "you", the permanent's
-/// controller.
-fn for_controller(rule: &RuleChange, kind: RuleKind) -> Result<RuleKind, Unchecked> {
-    if matches!(rule.players, Players::You) {
-        Ok(kind)
-    } else {
-        Err(Unchecked::Players)
-    }
 }
 
 /// Whether a filter asks only for what a spell is by its own characteristics, which is all
@@ -792,6 +733,9 @@ fn reads_block_rule_source(filter: Filter) -> bool {
         | Filter::InZone(_) => false,
     }
 }
+
+mod combat;
+use combat::of_combat;
 
 #[cfg(test)]
 pub(crate) mod fixtures;

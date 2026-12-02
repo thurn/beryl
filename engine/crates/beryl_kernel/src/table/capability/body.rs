@@ -114,6 +114,7 @@ fn rule_change_capabilities(effect: &Effect) -> Capabilities {
     if effect.any(&|instruction| {
         matches!(instruction, Effect::ChangeRule { rule, .. }
             if RuleKind::of(rule).is_ok_and(RuleKind::is_combat))
+            || matches!(instruction, Effect::Goad(_))
     }) {
         found |= Capability::CombatRequirements.bit();
     }

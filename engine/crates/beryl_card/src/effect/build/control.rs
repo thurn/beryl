@@ -39,6 +39,11 @@ pub const fn change_rule(rule: &'static RuleChange, duration: Duration) -> Effec
     Effect::ChangeRule { rule, duration }
 }
 
+/// [`Effect::Goad`]: "goad [objects]".
+pub const fn goad(objects: Objects) -> Effect {
+    Effect::Goad(objects)
+}
+
 /// [`Effect::ChangeMana`]: "[duration], whenever a player taps ... for mana, that player adds
 /// an additional ...".
 pub const fn change_mana(change: &'static ManaChange, duration: Duration) -> Effect {

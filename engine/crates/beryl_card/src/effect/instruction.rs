@@ -115,10 +115,9 @@ pub enum Effect {
     /// zones in which not all players can be expected to see the cards' faces." The player
     /// knows them from then on; no one else learns anything.
     LookAt { player: Players, cards: Objects },
-    /// "Counter [spell]"
-    /// ([CR 701.6a](https://yawgatog.com/resources/magic-rules/#R7016a)): "To counter a spell
-    /// or ability means to cancel it, removing it from the stack. It doesn't resolve and none
-    /// of its effects occur. A countered spell is put into its owner's graveyard."
+    /// "Counter [spell]" ([CR 701.6a](https://yawgatog.com/resources/magic-rules/#R7016a)): "To
+    /// counter a spell or ability means to cancel it, removing it from the stack. It doesn't
+    /// resolve and none of its effects occur. A countered spell is put into its owner's graveyard."
     Counter(Objects),
     /// "Counter [spell]. If that spell is countered this way, [put it into a zone] instead of
     /// putting it into its owner's graveyard": the second sentence changes where the first
@@ -149,9 +148,8 @@ pub enum Effect {
         except: Option<ExceptIx>,
         new_targets: bool,
     },
-    /// "Destroy [permanents]"
-    /// ([CR 701.8a](https://yawgatog.com/resources/magic-rules/#R7018a)): "To destroy a
-    /// permanent, move it from the battlefield to its owner's graveyard."
+    /// "Destroy [permanents]" ([CR 701.8a](https://yawgatog.com/resources/magic-rules/#R7018a)):
+    /// "To destroy a permanent, move it from the battlefield to its owner's graveyard."
     Destroy {
         objects: Objects,
         /// Whether a regeneration shield may replace the destruction.
@@ -177,9 +175,8 @@ pub enum Effect {
     /// Untap every named permanent
     /// ([CR 701.26b](https://yawgatog.com/resources/magic-rules/#R70126b)).
     Untap(Objects),
-    /// "Exile [objects]"
-    /// ([CR 701.13a](https://yawgatog.com/resources/magic-rules/#R70113a)): "To exile an
-    /// object, move it to the exile zone from wherever it is."
+    /// "Exile [objects]" ([CR 701.13a](https://yawgatog.com/resources/magic-rules/#R70113a)):
+    /// "To exile an object, move it to the exile zone from wherever it is."
     Exile(Objects),
     /// Exile cards one at a time from the top of the player's library, stopping after
     /// exiling a card that satisfies `matching`, or when the library is empty.
@@ -585,6 +582,9 @@ pub enum Effect {
         rule: &'static RuleChange,
         duration: Duration,
     },
+    /// "Goad [objects]" ([CR 701.15a](https://yawgatog.com/resources/magic-rules/#R70115a)): it
+    /// starts [`crate::GOADED`] on each creature, its ability's [`crate::Ability::rule`].
+    Goad(Objects),
     /// "[Duration], whenever a player taps [tapped] for mana, that player adds an additional
     /// [added]": a continuous effect from a resolving spell or ability that creates a triggered
     /// mana ability ([CR 605.1b](https://yawgatog.com/resources/magic-rules/#R6051b)) or

@@ -391,6 +391,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         | Effect::Tap(_)
         | Effect::Untap(_)
         | Effect::PhaseOut(_)
+        | Effect::Goad(_)
         | Effect::SetPrepared { .. }
         | Effect::Exile(_)
         | Effect::ExileUntilThisLeaves(_)

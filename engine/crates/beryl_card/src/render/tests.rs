@@ -641,6 +641,17 @@ fn render_creature_rule(rule: &'static RuleChange) -> String {
     render(Box::leak(Box::new(one_face("Test Fighter", face))))
 }
 
+/// Goad says the creatures it goads, as the Undercity's Arena room does.
+#[test]
+fn goad_renders_its_creatures() {
+    static CREATURE: TargetSpec = TargetSpec::permanent(Filter::Types(Types::CREATURE));
+    static GOAD: Effect = crate::effect::build::goad(target());
+    assert_eq!(
+        render_ability(&Ability::spell().target(&CREATURE).effect(&GOAD)),
+        "Goad target creature."
+    );
+}
+
 #[test]
 fn blocking_restrictions_render_the_count_and_the_attacker_filter() {
     static THREE: RuleChange = RuleChange {

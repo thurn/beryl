@@ -229,6 +229,7 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
         Effect::Tap(o) => objects_of(o, Effect::Tap, &mut add),
         Effect::Untap(o) => objects_of(o, Effect::Untap, &mut add),
         Effect::PhaseOut(o) => objects_of(o, Effect::PhaseOut, &mut add),
+        Effect::Goad(o) => objects_of(o, Effect::Goad, &mut add),
         Effect::SetPrepared { objects, prepared } => preparation(objects, prepared, &mut add),
         Effect::Exile(o) => objects_of(o, Effect::Exile, &mut add),
         Effect::DiscardCards(o) => objects_of(o, Effect::DiscardCards, &mut add),

@@ -16,6 +16,7 @@
 
 use super::attack_cost::{self, AttackCosts, AttackSource};
 use super::{banding, can_block, eligible_attackers, eligible_blockers_with};
+use crate::actions::goad;
 use crate::bitboard::Bitboard;
 use crate::continuous::combat_rules::{combat_rules_for, combat_rules_on};
 use crate::decision::{Candidates, OPTIONS, Opt};
@@ -60,8 +61,10 @@ pub(super) fn attack_options<L: Layout>(
     }
     let costs = AttackCosts::of(s, t)?;
     let costs = costs.as_ref();
-    let has_requirement =
-        !t.rules_of(RuleKind::MustAttack).is_empty() && !costs.is_some_and(AttackCosts::waives);
+    let has_requirement = !(t.rules_of(RuleKind::MustAttack))
+        .union(t.rules_of(RuleKind::Goaded))
+        .is_empty()
+        && !costs.is_some_and(AttackCosts::waives);
 
     // With neither an individual requirement nor a restriction on attacking alone,
     // only the player limit and the cost to attack can rule out a pick.
@@ -89,18 +92,18 @@ pub(super) fn attack_options<L: Layout>(
         }
         (count <= limit, kept)
     } else {
-        let rules = |slot| {
+        let rules = |slot| -> Result<AttackPick<L::Slot>, Full> {
             let required = if has_requirement {
-                must_attack_count(s, t, slot)
+                must_attack_count(s, t, slot)?
             } else {
                 0
             };
             let alone = has_alone && cant_attack_alone(s, t, slot);
-            AttackPick {
+            Ok(AttackPick {
                 slot,
                 required,
                 alone,
-            }
+            })
         };
         let mut chosen = Chosen::default();
         for &slot in s
@@ -108,7 +111,7 @@ pub(super) fn attack_options<L: Layout>(
             .iter()
             .filter(|&&slot| declared.contains(slot))
         {
-            let pick = rules(slot);
+            let pick = rules(slot)?;
             chosen = chosen.with(pick.required, pick.alone);
         }
         let board = AttackBoard {
@@ -116,7 +119,9 @@ pub(super) fn attack_options<L: Layout>(
             chosen,
             limit,
             paying: costs.map_or(0, |_| attack_cost::attacking_the_player(s, declared)),
-            eligible: eligible_attackers::<L, false>(s, t).map(rules).collect(),
+            eligible: eligible_attackers::<L, false>(s, t)
+                .map(rules)
+                .collect::<Result<_, _>>()?,
         };
         let goal = board.best(s, t, None, costs)?.unwrap_or(0);
         let done = chosen.count <= limit
@@ -276,12 +281,18 @@ fn block_limit<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> u8 {
         .unwrap_or(u8::MAX)
 }
 
-/// Number of `MustAttack` requirements on `slot`.
+/// Number of requirements `slot` can obey by attacking: its `MustAttack` requirements and, if
+/// it is goaded, those of each player who goaded it ([`goad::obeyed_by_attacking`]).
 #[cold]
 #[inline(never)]
-fn must_attack_count<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> u8 {
-    let rules = combat_rules_on(s, t, slot).common(t.rules_of(RuleKind::MustAttack));
-    u8::try_from(rules.iter().count()).unwrap_or(u8::MAX)
+fn must_attack_count<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> Result<u8, Full> {
+    let on = combat_rules_on(s, t, slot);
+    let mut count = u32::try_from(on.common(t.rules_of(RuleKind::MustAttack)).iter().count())
+        .expect("fewer rule changes than fit in u32");
+    if !on.common(t.rules_of(RuleKind::Goaded)).is_empty() {
+        count += goad::obeyed_by_attacking(s, t, goad::goaders_of(s, t, slot))?;
+    }
+    Ok(u8::try_from(count).unwrap_or(u8::MAX))
 }
 
 /// Whether `slot` cannot attack alone ([CR 508.1c]).

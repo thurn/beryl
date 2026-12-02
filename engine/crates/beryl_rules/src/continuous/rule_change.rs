@@ -222,6 +222,7 @@ fn spells_of(rule: &RuleChange) -> Filter {
         | Governed::MustBlock(_)
         | Governed::MustBeBlocked(_)
         | Governed::MustAttack(_)
+        | Governed::Goaded
         | Governed::Alone { .. }
         | Governed::CombatLimit { .. }
         | Governed::BlockedByAtLeast { .. }

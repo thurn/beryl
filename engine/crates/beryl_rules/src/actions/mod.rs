@@ -34,6 +34,7 @@ pub mod exile;
 pub mod explore;
 pub mod fateseal;
 pub mod flip;
+pub mod goad;
 pub mod manifest;
 pub mod manifest_dread;
 pub mod meld;

@@ -47,6 +47,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::Tap(_)
         | Effect::Untap(_)
         | Effect::PhaseOut(_)
+        | Effect::Goad(_)
         | Effect::SetPrepared { .. }
         | Effect::PutBack { .. }
         | Effect::PutAnyOnBottom { .. }

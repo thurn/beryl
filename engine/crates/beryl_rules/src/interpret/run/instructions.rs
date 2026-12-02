@@ -116,6 +116,7 @@ impl<L: Layout> Run<'_, '_, L> {
             Effect::Tap(objects) => crate::actions::tap::instruction(self, objects)?,
             Effect::Untap(objects) => tap::untap_instruction(self, objects)?,
             Effect::PhaseOut(objects) => crate::objects::phasing::instruction(self, objects)?,
+            Effect::Goad(objects) => crate::actions::goad::instruction(self, objects)?,
             Effect::SetPrepared { objects, prepared } => {
                 crate::objects::preparation::instruction(self, objects, prepared)?
             }

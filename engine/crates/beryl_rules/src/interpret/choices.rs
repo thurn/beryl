@@ -551,6 +551,7 @@ pub(crate) fn may_instruction<L: Layout>(
         | Effect::Tap(_)
         | Effect::Untap(_)
         | Effect::PhaseOut(_)
+        | Effect::Goad(_)
         | Effect::SetPrepared { .. }
         | Effect::ExileUntilThisLeaves(_)
         | Effect::Sacrifice(_)

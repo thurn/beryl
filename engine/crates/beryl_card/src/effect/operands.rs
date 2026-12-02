@@ -174,6 +174,7 @@ impl Effect {
             | Effect::Tap(objects)
             | Effect::Untap(objects)
             | Effect::PhaseOut(objects)
+            | Effect::Goad(objects)
             | Effect::SetPrepared { objects, .. }
             | Effect::Exile(objects)
             | Effect::DiscardCards(objects)
