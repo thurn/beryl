@@ -42,8 +42,12 @@ class FakeHub:
             def log_message(self, *args: object) -> None:
                 pass
 
-        self.server: ThreadingHTTPServer = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.thread: threading.Thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.server: ThreadingHTTPServer = ThreadingHTTPServer(
+            ("127.0.0.1", 0), Handler
+        )
+        self.thread: threading.Thread = threading.Thread(
+            target=self.server.serve_forever, daemon=True
+        )
         self.thread.start()
 
     @property
