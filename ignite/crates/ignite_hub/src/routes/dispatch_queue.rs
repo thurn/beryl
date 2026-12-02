@@ -445,6 +445,9 @@ struct Snapshot {
     parked_recovery: Option<TicketId>,
     /// The names, in lower case, of machines heard from within the fallback interval.
     heard: HashSet<String>,
+    /// The names, in lower case, of machines that can land finished work pinned to them
+    /// ([`pins::landers`]).
+    landers: HashSet<String>,
 }
 
 impl Snapshot {
@@ -499,6 +502,7 @@ impl Snapshot {
             }
         }
         let heard = pins::heard_machines(conn, now)?;
+        let landers = pins::landers(conn, &heard)?;
         Ok(Snapshot {
             nodes,
             allocations: fleet_settings::settings(conn)?
@@ -512,6 +516,7 @@ impl Snapshot {
             landing_freeze: super::releasing::landing_freeze(conn, now)?,
             parked_recovery: crate::upkeep::freeze::parked_recovery(conn, now)?,
             heard,
+            landers,
         })
     }
 
@@ -583,7 +588,8 @@ impl Snapshot {
             if self.parked(&ticket, &self.group(id), saved).is_some() {
                 continue;
             }
-            let pins = pins::effective(conn, &ticket, &self.heard, now)?;
+            let mut pins = pins::effective(conn, &ticket, &self.heard, now)?;
+            pins::free_finished_landing(&mut pins, saved, &self.landers);
             let mut candidate = self.ready_ticket(ticket, pins, history, landed, &mut memo, now);
             candidate.saved_work = saved;
             let resolved = resolved_files(&candidate.files, landed);

@@ -19,6 +19,11 @@ use serde::{Deserialize, Serialize};
 #[serde(into = "f64", try_from = "f64")]
 pub struct Speed(u32);
 
+/// How many times faster another machine must be before a finished landing leaves the machine
+/// that holds it, or the machine its pin names. Below this the move costs more than it saves:
+/// the new machine builds the tree cold.
+pub const LANDING_FASTER_BY: f64 = 2.0;
+
 impl Speed {
     pub const ONE: Speed = Speed(100);
 

@@ -4,8 +4,8 @@
 //! The landing moves when a machine at least twice as fast as the asker can take it now: it is
 //! active and reported in the last minute without memory pressure, has worker room and a free
 //! build slot, runs the operating system the ticket needs and every check family the branch's
-//! files require, and offers a provider for the ticket's tier. A ticket pinned to a machine or a
-//! provider, a `lane:` ticket that continues in one session, and any landing while a
+//! files require, and offers a provider for the ticket's tier. A ticket pinned to a provider,
+//! a `lane:` ticket that continues in one session, and any landing while a
 //! landings-only freeze is in force stay where they are. When the landing moves, the ticket's
 //! metadata records it under [`LANDING_MOVED`], so the worker's release that follows is not
 //! counted and leaves a landing retry (see `dispatch_releases.rs`). When it stays, the reply
@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use ignite_core::config::Os;
 use ignite_core::dispatch::{self, RequiredFamily};
 use ignite_core::fleet::MachineState;
-use ignite_core::machine_speed::Speed;
+use ignite_core::machine_speed::{LANDING_FASTER_BY as FASTER_BY, Speed};
 use ignite_core::mix;
 use ignite_core::protocol::hub::landing_move::{
     LandingMove, LandingMoveReply, MoveTarget, PassedOver,
@@ -36,9 +36,6 @@ use super::{Answer, Response, apply_in, load, sql_failure, store_failure};
 
 /// The ticket metadata key that names the machine a landing moved away from.
 pub(super) const LANDING_MOVED: &str = "landing_moved_from";
-
-/// A machine at least this many times as fast as the asker takes its landing.
-const FASTER_BY: f64 = 2.0;
 
 /// A machine with room to take the landing now, before its speed and platform are compared.
 #[derive(Clone, Debug)]
@@ -113,10 +110,10 @@ fn kept_by(
             "the ticket continues lane {lane} in one session"
         )));
     }
+    // A machine pin says where the work runs, and a worker that has reached its landing has
+    // finished the work, so the pin does not keep the landing (see `free_finished_landing` in
+    // `dispatch_pins.rs`). A provider pin still does: the worker that moves is of that provider.
     let pinned = pins::of(conn, ticket.id.as_str())?;
-    if let Some(machine) = pinned.machine {
-        return Ok(Some(format!("the ticket is pinned to machine {machine}")));
-    }
     if let Some(provider) = pinned.provider {
         return Ok(Some(format!("the ticket is pinned to provider {provider}")));
     }

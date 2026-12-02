@@ -1,15 +1,18 @@
 //! Pin and model label resolution for dispatch, including the fallback for work holding master
-//! back.
+//! back and for finished work pinned to a machine that cannot land it.
 
 use std::collections::HashSet;
 
 use rusqlite::Connection;
 
+use ignite_core::dispatch::SavedWork;
+use ignite_core::fleet::MachineState;
+use ignite_core::machine_speed::LANDING_FASTER_BY;
 use ignite_core::pins::Pins;
 use ignite_core::protocol::tickets::{REVERTED_KEY, Ticket};
 use ignite_core::time::Timestamp;
 use ignite_store::Result;
-use ignite_store::hub::{fleet, pins};
+use ignite_store::hub::{fleet, fleet_settings, machine_speeds, pins};
 
 /// A blocker pinned to a machine can run elsewhere after half an hour of silence.
 const FALLBACK_SECONDS: f64 = 30.0 * 60.0;
@@ -66,6 +69,53 @@ pub(super) fn effective(
         pins.machine = None;
     }
     Ok(pins)
+}
+
+/// Seen on 2026-12-02: a ladder measurement and its commit were finished by 2026-12-01 12:53Z on
+/// cygnus, the machine its `machine:cygnus` label pins it to. Its landing gates there (speed
+/// 0.09 of jarvis) stalled twice. The operator set cygnus to `checks-only` at 22:04Z and it
+/// stopped reporting at 00:46Z, yet the ticket waited, ready and unclaimed, for more than 13
+/// hours while jarvis and multivac had idle workers, because the pin bound it to cygnus alone.
+/// A machine pin says where a ticket's work has to run. Landing finished work needs only the
+/// saved branch, the operating system the ticket requires (`needs_os`) and the check families
+/// its files need, which dispatch matches separately. So when `saved` is
+/// [`SavedWork::Finished`], a pin to a machine outside `landers` is dropped and any machine that
+/// fits the rest may land the branch.
+pub(super) fn free_finished_landing(pins: &mut Pins, saved: SavedWork, landers: &HashSet<String>) {
+    if saved == SavedWork::Finished
+        && pins
+            .machine
+            .as_ref()
+            .is_some_and(|name| !landers.contains(&name.to_ascii_lowercase()))
+    {
+        pins.machine = None;
+    }
+}
+
+/// The names, in lower case, of the machines that can land finished work pinned to them: heard
+/// from in the last [`FALLBACK_SECONDS`], `active` rather than `checks-only` or `off`, and no
+/// more than [`LANDING_FASTER_BY`] times slower than the fastest such machine, the same ratio at
+/// which `POST /landing/move` moves a running landing.
+pub(super) fn landers(conn: &Connection, heard: &HashSet<String>) -> Result<HashSet<String>> {
+    let settings = fleet_settings::settings(conn)?;
+    let speeds = machine_speeds::speeds(conn, &settings)?;
+    let able: Vec<(String, f64)> = fleet::machines(conn)?
+        .into_iter()
+        .filter(|machine| {
+            heard.contains(&machine.name.to_ascii_lowercase())
+                && settings.machine(&machine.name).state == MachineState::Active
+        })
+        .map(|machine| {
+            let speed = machine_speeds::of(&speeds, &machine.name).value();
+            (machine.name.to_ascii_lowercase(), speed)
+        })
+        .collect();
+    let fastest = able.iter().map(|(_, speed)| *speed).fold(0.0, f64::max);
+    Ok(able
+        .into_iter()
+        .filter(|(_, speed)| speed * LANDING_FASTER_BY >= fastest)
+        .map(|(name, _)| name)
+        .collect())
 }
 
 /// Adds the `tier:` and `effort:` labels `ticket` inherits from its nearest ancestor with one,

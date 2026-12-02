@@ -4,10 +4,13 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 
 use ignite_core::config::Os;
+use ignite_core::fleet::MachineState;
 use ignite_core::protocol::tickets::BatchRequest;
-use ignite_store::hub::{batch, tickets};
+use ignite_store::hub::{self, batch, tickets};
 
-use super::tests::{at, claim_reserved, file, free, landed, open, post, register, release, start};
+use super::tests::{
+    at, claim, claim_reserved, file, free, landed, open, post, register, release, start,
+};
 
 fn two_machines() -> Connection {
     let mut conn = open();
@@ -221,6 +224,80 @@ fn a_ticket_holding_master_falls_back_when_its_machine_is_silent() {
     post(&mut conn, "/release", &release(id, "local_a"), at(1802.0));
     set(&conn, id, "needs_os", "windows");
     let (_, none) = post(&mut conn, "/next", &free("m-1", &["local_b"]), at(1803.0));
+    assert_eq!(none, Value::Null);
+}
+
+/// Releases `id`, claimed on jarvis, with a saved branch on which a landing gate has run, so its
+/// saved work is finished.
+fn finished_on_jarvis(conn: &mut Connection, id: &str, now: f64) {
+    let (status, reply) = post(conn, "/claims", &claim(id, "local_w"), at(now));
+    assert_eq!(status, 200, "{reply}");
+    conn.execute(
+        "INSERT INTO records (ticket, session, at, verb, machine, class, queued_s, wall_s, cpu_s,
+                              peak_mb, outcome, ignite)
+         VALUES (?1, 'local_w', ?2, 'land', 'm-1', 'land', 0, 1, 1, 0, 'fail', 'test')",
+        rusqlite::params![id, at(now).to_string()],
+    )
+    .unwrap();
+    let mut body = release(id, "local_w");
+    body["branch"] = json!(format!("refs/ignite/tickets/{id}"));
+    assert_eq!(post(conn, "/release", &body, at(now + 1.0)).0, 200);
+}
+
+/// A machine pin binds where work runs, not where finished work lands: once a landing gate has
+/// run on the saved branch, the pin yields when its machine has been silent for half an hour.
+#[test]
+fn finished_work_leaves_a_silent_pinned_machine() {
+    let mut conn = two_machines();
+    let ids = file(
+        &mut conn,
+        &[("finished", &[], &[]), ("not started", &[], &[])],
+    );
+    finished_on_jarvis(&mut conn, ids[0].as_str(), 1.0);
+    for id in &ids {
+        set(&conn, id.as_str(), "labels", r#"["machine:cygnus"]"#);
+    }
+    // cygnus registered at the start, so for half an hour it counts as heard from.
+    let (_, early) = post(&mut conn, "/next", &free("m-1", &["local_a"]), at(1799.0));
+    assert_eq!(early, Value::Null);
+    let (_, taken) = post(&mut conn, "/next", &free("m-1", &["local_a"]), at(1800.0));
+    assert_eq!(taken["ticket"], ids[0].as_str());
+    // Work that has not been finished still waits for its machine.
+    let (_, none) = post(&mut conn, "/next", &free("m-1", &["local_b"]), at(1801.0));
+    assert_eq!(none, Value::Null);
+}
+
+/// The pin also yields at once when its machine reports but cannot land the work: it is
+/// `checks-only`, or less than half as fast as the fastest machine that can.
+#[test]
+fn finished_work_leaves_a_pinned_machine_that_cannot_land_it() {
+    for (state, speed) in [
+        (MachineState::ChecksOnly, "1.0"),
+        (MachineState::Active, "0.4"),
+    ] {
+        let mut conn = two_machines();
+        let id = file(&mut conn, &[("finished", &[], &[])]).remove(0);
+        finished_on_jarvis(&mut conn, id.as_str(), 1.0);
+        set(&conn, id.as_str(), "labels", r#"["machine:cygnus"]"#);
+        let mut settings = hub::fleet_settings::settings(&conn).unwrap();
+        let version = settings.version;
+        let cygnus = settings.machines.entry("cygnus".to_owned()).or_default();
+        cygnus.state = state;
+        cygnus.speed = Some(speed.parse().unwrap());
+        hub::fleet_settings::put(&mut conn, version, settings, "operator", at(2.0)).unwrap();
+        let (_, taken) = post(&mut conn, "/next", &free("m-1", &["local_a"]), at(3.0));
+        assert_eq!(taken["ticket"], id.as_str(), "{state} at speed {speed}");
+    }
+}
+
+/// An active pinned machine at least half as fast as the fastest keeps its finished work.
+#[test]
+fn finished_work_stays_with_a_pinned_machine_that_can_land_it() {
+    let mut conn = two_machines();
+    let id = file(&mut conn, &[("finished", &[], &[])]).remove(0);
+    finished_on_jarvis(&mut conn, id.as_str(), 1.0);
+    set(&conn, id.as_str(), "labels", r#"["machine:cygnus"]"#);
+    let (_, none) = post(&mut conn, "/next", &free("m-1", &["local_a"]), at(3.0));
     assert_eq!(none, Value::Null);
 }
 

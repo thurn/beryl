@@ -4314,6 +4314,17 @@ File platform-specific work with `ignite ticket create --needs-os macos` or
 - When a ticket holds up `master` and its pinned machine has been silent for 30
   minutes, a ticket marked for fallback can run on another machine that meets
   its operating system requirement and any provider pin.
+- A machine pin does not bind finished work (a reverted landing, or a saved
+  branch on which a landing gate has run or that a freeze or a landing move
+  sent back) when the pinned machine cannot land it: it has been silent for 30
+  minutes, it is `checks-only` or `off`, or it is less than half as fast as the
+  fastest active machine heard from. Any machine that meets the ticket's
+  operating system requirement, its check families and any provider pin may
+  then land the branch. On 2026-12-02 a finished ladder measurement waited more
+  than 13 hours, ready and unclaimed, behind its `machine:cygnus` pin after
+  cygnus was set to `checks-only` and then stopped reporting, while both Macs
+  had idle workers. The pin was there because the measurement had to run on
+  cygnus, and landing needs only the saved branch.
 
 #### Work that holds master back goes to the fastest machine
 
@@ -5647,8 +5658,10 @@ machine that is at least twice as fast as the asker by measured speed, is
 active, reported in the last minute without memory pressure, has worker room and
 a free build slot, offers a provider for the ticket's tier, runs the operating
 system the ticket needs, and runs every check family that the files the rebased
-branch changes require. A ticket with a machine or provider pin, a `lane:`
-ticket, and any landing during a landings-only freeze stay where they are.
+branch changes require. A ticket with a provider pin, a `lane:` ticket, and any
+landing during a landings-only freeze stay where they are. A machine pin does
+not keep a landing: the pin says where the ticket's work has to run, and a
+worker that has reached its landing has finished that work.
 
 When the hub names a machine, it records `landing_moved_from` in the ticket's
 metadata and comments on the ticket. The landing stops before it builds or gates

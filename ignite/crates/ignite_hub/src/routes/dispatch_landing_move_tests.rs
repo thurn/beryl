@@ -244,13 +244,34 @@ fn a_landing_stays_when_the_faster_machines_have_no_room() {
     );
 }
 
+/// A machine pin says where the work runs. Once the worker lands, the work is finished, so a
+/// pinned landing moves like any other, and the next machine takes the landing retry even though
+/// the pin names the slow machine.
 #[test]
-fn a_landing_pinned_to_its_machine_stays() {
+fn a_landing_pinned_to_a_slow_machine_moves_and_lands_elsewhere() {
     let mut conn = fleet(["1.0", "0.79", "0.13"], at(1.0));
     let id = claimed(&mut conn, "m-3", &["machine:cygnus"]);
+    assert_eq!(
+        moved_to(&mut conn, "m-3", &id, at(3.0)).as_deref(),
+        Some("jarvis")
+    );
+    let mut body = release(&id, WORKER);
+    body["machine"] = json!("m-3");
+    body["branch"] = json!(format!("refs/ignite/tickets/{id}"));
+    assert_eq!(post(&mut conn, "/release", &body, at(4.0)).0, 200);
+    record(&conn, "m-1", &capacity(true), at(5.0));
+    let (status, reply) = post(&mut conn, "/next", &free("m-1", &["local_a"]), at(5.0));
+    assert_eq!(status, 200, "{reply}");
+    assert_eq!(reply["ticket"], id.as_str());
+}
+
+#[test]
+fn a_landing_pinned_to_a_provider_stays() {
+    let mut conn = fleet(["1.0", "0.79", "0.13"], at(1.0));
+    let id = claimed(&mut conn, "m-3", &["provider:claude"]);
     let reply = ask(&mut conn, "m-3", &id, at(3.0));
     assert!(reply.get("to").is_none(), "{reply}");
-    assert_eq!(reply["stays"], "the ticket is pinned to machine cygnus");
+    assert_eq!(reply["stays"], "the ticket is pinned to provider claude");
 }
 
 #[test]
