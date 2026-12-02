@@ -4288,7 +4288,10 @@ Not every ticket is offered:
   `ignite ticket update <epic> --allocation <weight>`. A new epic and tickets
   filed under a pending epic start in `pending_approval` by default. Setting a
   positive allocation opens a pending epic and its pending descendants. A
-  descendant with its own zero stays parked until its allocation changes.
+  pending child epic or milestone at zero has its zero cleared as it opens, so
+  its tickets share the nearest weighted ancestor's pool; one with a positive
+  weight keeps it. A zero set on a descendant that is already open stays, and
+  parks that descendant's work.
 - Standalone tickets are normally filed `open`. Setting a ticket's Allocation to
   zero parks it for automatic dispatch, as does a zero on its effective pool. A
   source set to zero parks its work even if one of its tickets sits under an
@@ -4780,7 +4783,8 @@ separately weighted automated sources. For two epics, run
   hard cap on an epic's concurrent workers. The cap can leave slots idle when
   there is no other eligible work.
 - A blank epic or milestone allocation lets work use the nearest ancestor with a
-  worker weight. Ordinary work in an epic with no weight in its line stays
+  worker weight. A top-level epic filed with no allocation gets the default
+  weight; an epic filed under a parent stays blank. Ordinary work in an epic with no weight in its line stays
   parked. Standalone tickets use the General pool, whose default weight is 1. A
   blank source allocation lets its standalone tickets share the General pool. An
   explicit positive source weight gives them a separate pool.

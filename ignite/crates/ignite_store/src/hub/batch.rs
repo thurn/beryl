@@ -505,11 +505,11 @@ impl<'a> Run<'a> {
         let fields = defaulted.as_ref().unwrap_or(fields);
         let mut changes = Self::field_changes(fields, None, None)?;
         Self::allocation_changes(fields, fields.ticket_type.unwrap_or_default(), &mut changes);
-        tickets::default_workers(fields, &mut changes);
         let parent_name = match parent {
             Some(parent) => Some(parent.to_owned()),
             None => fields.parent.clone().flatten().map(String::from),
         };
+        tickets::default_workers(fields, parent_name.is_some(), &mut changes);
         let parent = parent_name.map(|name| self.ticket(&name)).transpose()?;
         let meta = fields.ticket_type == Some(TicketType::Meta);
         if meta && parent.is_some() {

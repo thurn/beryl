@@ -100,6 +100,7 @@ impl Run<'_> {
         if releasing {
             changes.insert("status".to_owned(), json!(Status::Open));
             if ticket.ticket_type == TicketType::Epic
+                && ticket.parent.is_none()
                 && ticket.workers.is_none()
                 && fields.workers.is_none()
                 && fields.allocation.is_none()
@@ -113,7 +114,11 @@ impl Run<'_> {
     }
 
     /// Releases the pending line in the same transaction as its root's allocation change.
-    /// A descendant with its own allocation of zero stays parked.
+    ///
+    /// A plan is filed with every epic in it at allocation zero, so that nothing runs until the
+    /// operator weights its root. A pending epic or milestone below the root still at zero has its
+    /// allocation cleared, so its tickets share the nearest ancestor's pool. Kept at zero, its
+    /// tickets would be opened but never offered. A positive weight a planner gave it is kept.
     pub(super) fn release_descendants(&mut self, root: &TicketId) -> Step<()> {
         let mut below: Vec<_> = tickets::descendants(self.conn, root.as_str())?
             .into_iter()
@@ -123,7 +128,12 @@ impl Run<'_> {
             if let Some(ticket) = tickets::load(self.conn, &id)?
                 && ticket.status == Status::PendingApproval
             {
-                self.save(&ticket, Self::opening())?;
+                let mut changes = Self::opening();
+                if ticket.ticket_type.has_worker_share() && ticket.allocation == Some(0) {
+                    changes.insert("workers".to_owned(), Value::Null);
+                    changes.insert("allocation".to_owned(), Value::Null);
+                }
+                self.save(&ticket, changes)?;
             }
         }
         Ok(())

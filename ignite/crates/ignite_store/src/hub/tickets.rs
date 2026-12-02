@@ -649,11 +649,17 @@ pub(super) fn take_legacy_os(labels: &mut Vec<String>) -> Option<Os> {
     needs_os
 }
 
-/// Gives an epic filed without an allocation (the `workers` column) the default
+/// Gives a top-level epic filed without an allocation (the `workers` column) the default
 /// ([`shares::DEFAULT_EPIC_ALLOCATION`]), so releasing it is enough for the pool to work it. An
-/// explicit number, `0` included, is kept.
-pub(crate) fn default_workers(fields: &TicketFields, changes: &mut Map<String, Value>) {
+/// explicit number, `0` included, is kept. An epic filed under a parent is left blank, so its
+/// tickets share the nearest ancestor's pool instead of competing with it.
+pub(crate) fn default_workers(
+    fields: &TicketFields,
+    has_parent: bool,
+    changes: &mut Map<String, Value>,
+) {
     if fields.ticket_type == Some(TicketType::Epic)
+        && !has_parent
         && fields.workers.is_none()
         && fields.allocation.is_none()
     {
