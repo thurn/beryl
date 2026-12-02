@@ -351,7 +351,9 @@ launcher = "jarvis"
 environment = "env_01BNDA6KVSYScBMMp3PUB5rn"
 repository = "https://github.com/thurn/beryl"
 skips = {}
-offers = []
+# `arena` through the `video` delegate below: a fleet machine with the recordings runs `just video`
+# for the session. Only jarvis has them, so multivac and cygnus list `arena` in `lacks`.
+offers = ["arena"]
 cores = 4
 launch_tier = "haiku"
 # The public address of the hub's cloud listener (`IGNITE_HUB_CLOUD_LISTEN`, 127.0.0.1:7347 on
@@ -431,7 +433,7 @@ bench-vm = 1
 # calibration. Jarvis and Cygnus run the frame gates with their own profiles.
 [machine.multivac]
 os = "macos"
-lacks = ["person"]
+lacks = ["person", "arena"]  # no Arena recordings, so it runs no `video` delegate
 families = [
   "rust", "doctests", "clippy", "rust-format", "ignite", "ignite-lint", "source", "markdown",
   "repository", "commit", "black", "pytest", "pyre", "client-format", "client-source", "ignite-platform",
@@ -469,7 +471,7 @@ oracle = 1
 # average and tip commands waited up to 1,500 s for cores behind agent work.
 [machine.cygnus]
 os = "windows"
-lacks = ["person"]
+lacks = ["person", "arena"]  # no Arena recordings, so it runs no `video` delegate
 tip_build_cores = 6
 families = [
   "rust", "doctests", "clippy", "rust-format", "ignite", "ignite-lint", "source", "markdown",
