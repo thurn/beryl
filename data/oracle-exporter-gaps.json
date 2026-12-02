@@ -802,5 +802,23 @@
     "card": "Batterskull",
     "scenario": "Batterskull under Doubling Season attaches to one of two Germs",
     "gap": "XMage asks the Equipment's controller which of the two Germs to attach to, where Beryl attaches to the lowest slot, and the exporter has no answer to that question."
+  },
+  {
+    "oracle": "forge",
+    "card": "Nethergoyf",
+    "scenario": "Nethergoyf escapes with four card types in the graveyard",
+    "gap": "Forge pays an escape cost that exiles a variable number of cards of four card types without asking the harness which cards, so the scripted picks go unused and the harness cannot replay them."
+  },
+  {
+    "oracle": "forge",
+    "card": "Nethergoyf",
+    "scenario": "Nethergoyf escapes with five card types and exiles only four",
+    "gap": "Forge pays an escape cost that exiles a variable number of cards of four card types without asking the harness which cards, so the scripted picks go unused and the harness cannot replay them."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Nethergoyf",
+    "scenario": "Nethergoyf escapes with five card types and exiles only four",
+    "gap": "XMage asks for each exiled card as its own target while Beryl ends the pick as soon as the rest are forced, so the exporter has no answer to the extra choices."
   }
 ]
