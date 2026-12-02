@@ -106,14 +106,25 @@ mod tests {
             let at = format!("2026-11-02T00:{:02}:{:02}.000Z", n / 60, n % 60);
             put(&conn, "unit", &format!("h{n}"), "[n]", "m-2", &at).unwrap();
         }
-        assert!(get(&conn, "unit", "h0").unwrap().is_some(), "kept until prune");
+        assert!(
+            get(&conn, "unit", "h0").unwrap().is_some(),
+            "kept until prune"
+        );
         assert_eq!(prune(&conn).unwrap(), 1);
-        assert_eq!(get(&conn, "unit", "h0").unwrap(), None, "the oldest is gone");
+        assert_eq!(
+            get(&conn, "unit", "h0").unwrap(),
+            None,
+            "the oldest is gone"
+        );
         assert_eq!(
             get(&conn, "unit", &format!("h{KEPT}")).unwrap().as_deref(),
             Some("[n]")
         );
-        assert_eq!(texts(&conn), 1, "the text only the oldest named is gone too");
+        assert_eq!(
+            texts(&conn),
+            1,
+            "the text only the oldest named is gone too"
+        );
     }
 
     #[test]
@@ -124,7 +135,10 @@ mod tests {
         put(&conn, "unit", "h2", "[same]", "m-2", at).unwrap();
         put(&conn, "other", "h1", "[same]", "m-2", at).unwrap();
         assert_eq!(texts(&conn), 1);
-        assert_eq!(get(&conn, "other", "h1").unwrap().as_deref(), Some("[same]"));
+        assert_eq!(
+            get(&conn, "other", "h1").unwrap().as_deref(),
+            Some("[same]")
+        );
     }
 
     #[test]

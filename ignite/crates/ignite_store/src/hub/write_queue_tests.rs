@@ -37,7 +37,10 @@ fn a_waiter_behind_does_not_make_the_first_one_stale() {
     let first = queue.join(start);
     let behind = queue.join(start);
     let later = start + STALE * 2;
-    assert!(queue.first(first, later), "only waiters ahead are forgotten");
+    assert!(
+        queue.first(first, later),
+        "only waiters ahead are forgotten"
+    );
     assert!(!queue.first(behind, later));
 }
 
