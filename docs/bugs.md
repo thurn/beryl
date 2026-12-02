@@ -30,7 +30,6 @@ fixed in the same session. Newest first.
   `just card check`; the solver then pays at most one mana from such a land,
   which is safe but not exact.
 
-||||||| parent of 39c656cb3 (feat: Undercity and Caves of Chaos Adventurer scenarios)
 - **A delayed "whenever a creature enters" ability could trigger on a discarded
   creature card.** The delayed-trigger store is offered every event that has a
   kind, and the trigger matcher's arms for "enters" and "discards"
