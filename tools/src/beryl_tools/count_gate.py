@@ -1,11 +1,7 @@
 """Judge rollout and paired present-cost instruction counts on the registered verifier.
 
-`--relative <base>` instead counts the base commit and this checkout on the same host, and
-judges the change between them. It needs no calibrated verifier, so a cloud worker, whose
-machine is new in every session, can report the before and after counts a change to the
-engine must give. It runs only on a Linux host (`vm_host.NATIVE`), where a second checkout
-can be built without sending it into a VM. Tip verification still judges the calibrated bars
-on the fleet's verifiers.
+`--relative [<base>]` and the stand-in for it on a Linux host with no calibration are
+`count_relative.py`.
 """
 
 from __future__ import annotations
@@ -18,7 +14,6 @@ import shlex
 import shutil
 import subprocess
 import sys
-import tempfile
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -474,178 +469,16 @@ def subgame_report() -> int:
     return 0
 
 
-@dataclass(frozen=True)
-class Counts:
-    """One side of a relative run: the rollout count, the tracked counts and each family's
-    present and control counts with its pairing."""
-
-    rollout: int
-    tracked: dict[str, int]
-    families: dict[str, tuple[int, int, Pairing]]
-
-
-def read_counts(out: str, rollout: str, families: list[str]) -> Counts | str:
-    """The counts in one run's output, or what is missing from it."""
-    measured = counted(out, rollout)
-    if measured is None:
-        return f"Gungraun reported no count for {rollout}"
-    found: dict[str, tuple[int, int, Pairing]] = {}
-    for name in families:
-        present = counted(out, family_benchmark("present", name))
-        control = counted(out, family_benchmark("control", name))
-        steps = pairing(out, name)
-        if present is None or control is None or steps is None:
-            return f"Gungraun or {FAMILY_STEPS} reported nothing for the family {name}"
-        if present <= 0 or control <= 0:
-            return (
-                f"family {name}: expected instructions on both sides, got {present:,} with "
-                f"the family and {control:,} on the controls"
-            )
-        found[name] = (present, control, steps)
-    tracked = {
-        series: n
-        for series, name in TRACKED.items()
-        if (n := counted(out, name)) is not None
-    }
-    return Counts(measured, tracked, found)
-
-
-def judge_relative(
-    gate: Gate, bars: dict[str, FamilyBar], before: Counts, after: Counts
-) -> tuple[bool, list[str]]:
-    """Judges the change from `before` to `after`. The rollout fails a rise past the gate's
-    tolerance, as the calibrated gate does against its bar. A family fails as
-    [`judge_family`] says, on the after side alone, and its before ratio is printed beside it.
-    """
-    change = 100.0 * (after.rollout - before.rollout) / before.rollout
-    ok = change <= gate.tolerance_percent
-    said = (
-        f"{gate.benchmark}: {before.rollout:,} instructions before, {after.rollout:,} after, "
-        f"{change:+.3f}%"
-    )
-    lines = [
-        (
-            said
-            if ok
-            else f"{said}: over the {gate.tolerance_percent}% tolerance. Make the new cost free "
-            f"for these decks"
-        )
-    ]
-    for series, name in TRACKED.items():
-        if series in before.tracked and series in after.tracked:
-            was, now = before.tracked[series], after.tracked[series]
-            lines.append(
-                f"{name}: {was:,} before, {now:,} after, {100.0 * (now - was) / was:+.3f}%,"
-                " tracked and not gated"
-            )
-    for name, (present, control, steps) in after.families.items():
-        family_ok, message = judge_family(bars[name], present, control, steps)
-        was_present, was_control, _ = before.families[name]
-        lines.append(f"{message}; ratio before {was_present / was_control:.3f}")
-        lines.append(f"verdict {name}: {'pass' if family_ok else 'fail'}")
-        ok &= family_ok
-    return ok, lines
-
-
-def base_worktree(base: str) -> Path:
-    """A detached worktree of `base` in a temporary directory, which the caller removes."""
-    sha = subprocess.run(
-        ["git", "-C", str(paths.REPO), "rev-parse", "--verify", f"{base}^{{commit}}"],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
-    tree = Path(tempfile.mkdtemp(prefix="count-base-")) / "beryl"
-    subprocess.run(
-        [
-            "git",
-            "-C",
-            str(paths.REPO),
-            "worktree",
-            "add",
-            "--quiet",
-            "--detach",
-            str(tree),
-            sha,
-        ],
-        check=True,
-    )
-    return tree
-
-
-def remove_worktree(tree: Path) -> None:
-    subprocess.run(
-        ["git", "-C", str(paths.REPO), "worktree", "remove", "--force", str(tree)],
-        capture_output=True,
-        check=False,
-    )
-    shutil.rmtree(tree.parent, ignore_errors=True)
-
-
-def relative_gate(base: str, families: list[str]) -> int:
-    """Counts the rollout and each family named at `base` and in this checkout, both on this
-    host, and judges the change. 0 if it passes, 1 if it fails, 2 if nothing could be judged.
-    """
-    if not vm_host.NATIVE:
-        bench.log(
-            "--relative runs only on a Linux host; a calibrated verifier runs the gate itself"
-        )
-        return 2
-    try:
-        text = (paths.REPO / GATE_FILE).read_text(encoding="utf-8")
-        data = tomllib.loads(text)
-        gate = Gate(str(data["benchmark"]), 0, float(data["tolerance_percent"]))
-        bars = {bar.name: bar for bar in load_families(text)}
-    except (OSError, ValueError, KeyError, TypeError) as error:
-        bench.log(f"invalid {GATE_FILE.name}: {error}")
-        return 2
-    unknown = [name for name in families if name not in bars]
-    if unknown:
-        known = ", ".join(bars) or "none"
-        bench.log(
-            f"no bar in {GATE_FILE.name} for {', '.join(unknown)}; families: {known}"
-        )
-        return 2
-    build = parallel_gate_build(gate, families)
-    body = parallel_gate_body(gate, families, bench.count_jobs())
-    try:
-        tree = base_worktree(base)
-    except subprocess.CalledProcessError as error:
-        bench.log(f"could not check out {base}: {error}")
-        return 2
-    try:
-        # Both sides build in the gate's target dir. Its owner changes between them, so Cargo
-        # rebuilds only the workspace's own crates for the second side, not the dependencies.
-        bench.log(f"counting {base} in {tree}")
-        code, out_before = bench.run_count(build, bench.GATE_NAME, body=body, root=tree)
-    finally:
-        remove_worktree(tree)
-    if code != 0:
-        return vm_host.vm_failed(code, bench.VM)
-    bench.log("counting this checkout")
-    code, out_after = bench.run_count(build, bench.GATE_NAME, body=body)
-    if code != 0:
-        return vm_host.vm_failed(code, bench.VM)
-    before = read_counts(out_before, gate.benchmark, families)
-    after = read_counts(out_after, gate.benchmark, families)
-    for side, found in (("before", before), ("after", after)):
-        if isinstance(found, str):
-            bench.log(f"{side}: {found}")
-            return 2
-    assert isinstance(before, Counts) and isinstance(after, Counts)
-    ok, lines = judge_relative(gate, bars, before, after)
-    for line in lines:
-        bench.log(line)
-    return 0 if ok else 1
-
-
 def count_gate(args: argparse.Namespace) -> int:
+    # Imported here: `count_relative` builds on this module's helpers.
+    from . import count_relative
+
     relative = getattr(args, "relative", None)
     if relative is not None:
         if args.subgame or args.measure or args.environment:
             bench.log("--relative takes only --family")
             return 2
-        return relative_gate(relative, args.family or [])
+        return count_relative.relative_gate(relative or None, args.family or [])
     try:
         if args.environment:
             print(
@@ -660,6 +493,14 @@ def count_gate(args: argparse.Namespace) -> int:
         setup = load_gate(paths.REPO)
     except (calibration.SetupError, OSError) as error:
         bench.log(str(error))
+        # Ignite's `counts` family (`--measure`) needs the calibrated verdict, and the subgame
+        # report has no relative form; anyone else gets the before and after counts.
+        if vm_host.NATIVE and not (args.measure or args.environment or args.subgame):
+            bench.log(
+                "this Linux host has no calibration, so the gate compares this checkout with"
+                " the commit its work started from instead"
+            )
+            return count_relative.relative_gate(None, args.family or [])
         return CANNOT_RUN
     bench.log(
         f"verifier {setup.profile.verifier}, calibration at {setup.profile.revision[:12]}"
@@ -752,9 +593,10 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
         "--relative",
         metavar="BASE",
         nargs="?",
-        const="HEAD",
-        help="on a Linux host, count BASE (default HEAD) and this checkout and judge the change,"
-        " with no calibration; counts the rollout and each --family",
+        const="",
+        help="on a Linux host, count BASE (by default the commit this branch started from) and"
+        " this checkout and judge the change, with no calibration; counts the rollout and each"
+        " --family. A Linux host with no calibration does this without the flag",
     )
     p.add_argument(
         "--environment",

@@ -2,11 +2,12 @@
 
 import argparse
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
 
-from beryl_tools import bench, count_gate
+from beryl_tools import bench, count_gate, count_relative
 
 GATE = count_gate.Gate("rollout_counts::cube_rollout::rollouts", 0, 1.0)
 BARS = {"surveil": count_gate.FamilyBar("surveil", 1.25)}
@@ -35,9 +36,9 @@ def run_output(rollout: int, present: int, control: int, skipped: int = 0) -> st
     )
 
 
-def counts(out: str) -> count_gate.Counts:
-    found = count_gate.read_counts(out, GATE.benchmark, ["surveil"])
-    assert isinstance(found, count_gate.Counts)
+def counts(out: str) -> count_relative.Counts:
+    found = count_relative.read_counts(out, GATE.benchmark, ["surveil"])
+    assert isinstance(found, count_relative.Counts)
     return found
 
 
@@ -86,13 +87,13 @@ def test_relative_mode_runs_only_on_a_linux_host(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(bench.vm_host, "NATIVE", False)
-    assert count_gate.relative_gate("HEAD", []) == 2
+    assert count_relative.relative_gate("HEAD", []) == 2
 
 
 def test_a_small_rise_passes_and_reports_both_counts_and_ratios() -> None:
     before = counts(run_output(1_000_000, 120, 100))
     after = counts(run_output(1_004_000, 124, 100))
-    ok, lines = count_gate.judge_relative(GATE, BARS, before, after)
+    ok, lines = count_relative.judge_relative(GATE, BARS, before, after)
     assert ok
     assert "1,000,000 instructions before, 1,004,000 after, +0.400%" in lines[0]
     assert "ratio 1.240" in lines[1] and "ratio before 1.200" in lines[1]
@@ -101,22 +102,22 @@ def test_a_small_rise_passes_and_reports_both_counts_and_ratios() -> None:
 
 def test_a_rise_past_the_tolerance_or_a_family_over_its_ratio_fails() -> None:
     before = counts(run_output(1_000_000, 120, 100))
-    ok, lines = count_gate.judge_relative(
+    ok, lines = count_relative.judge_relative(
         GATE, BARS, before, counts(run_output(1_010_001, 120, 100))
     )
     assert not ok and "over the 1.0% tolerance" in lines[0]
-    ok, lines = count_gate.judge_relative(
+    ok, lines = count_relative.judge_relative(
         GATE, BARS, before, counts(run_output(1_000_000, 126, 100))
     )
     assert not ok and lines[-1] == "verdict surveil: fail"
 
 
 def test_a_side_with_a_count_missing_says_what_is_missing() -> None:
-    found = count_gate.read_counts(
+    found = count_relative.read_counts(
         summary(GATE.benchmark, 5), GATE.benchmark, ["surveil"]
     )
     assert isinstance(found, str) and "surveil" in found
-    assert "no count" in str(count_gate.read_counts("", GATE.benchmark, []))
+    assert "no count" in str(count_relative.read_counts("", GATE.benchmark, []))
 
 
 def gate_args(*args: str) -> argparse.Namespace:
@@ -125,16 +126,79 @@ def gate_args(*args: str) -> argparse.Namespace:
     return parser.parse_args(["count-gate", *args])
 
 
-def test_relative_defaults_to_head_and_takes_families(
+def test_relative_defaults_to_where_the_work_started_and_takes_families(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    calls: list[tuple[str, list[str]]] = []
+    calls: list[tuple[str | None, list[str]]] = []
     monkeypatch.setattr(
-        count_gate, "relative_gate", lambda base, fams: calls.append((base, fams)) or 0
+        count_relative,
+        "relative_gate",
+        lambda base, fams: calls.append((base, fams)) or 0,
     )
-    args = gate_args("--relative", "--family", "surveil")
-    assert count_gate.count_gate(args) == 0
-    args = gate_args("--relative", "abc123")
-    assert count_gate.count_gate(args) == 0
-    assert calls == [("HEAD", ["surveil"]), ("abc123", [])]
+    assert count_gate.count_gate(gate_args("--relative", "--family", "surveil")) == 0
+    assert count_gate.count_gate(gate_args("--relative", "abc123")) == 0
+    assert calls == [(None, ["surveil"]), ("abc123", [])]
     assert count_gate.count_gate(gate_args("--relative", "--subgame")) == 2
+
+
+def no_calibration(_root: Path) -> count_gate.CalibratedGate:
+    raise count_gate.calibration.SetupError("no calibration for verifier cloud-x")
+
+
+def test_an_uncalibrated_linux_host_compares_with_where_the_work_started(
+    native: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[tuple[str | None, list[str]]] = []
+    monkeypatch.setattr(count_gate, "load_gate", no_calibration)
+    monkeypatch.setattr(
+        count_relative,
+        "relative_gate",
+        lambda base, fams: calls.append((base, fams)) or 1,
+    )
+    assert count_gate.count_gate(gate_args()) == 1
+    assert count_gate.count_gate(gate_args("--family", "surveil")) == 1
+    assert calls == [(None, []), (None, ["surveil"])]
+    # Ignite's counts family needs the calibrated verdict, so it gets no stand-in.
+    assert (
+        count_gate.count_gate(gate_args("--measure", "m.json")) == count_gate.CANNOT_RUN
+    )
+    assert len(calls) == 2
+
+
+def test_an_uncalibrated_vm_reports_that_it_cannot_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(bench.vm_host, "NATIVE", False)
+    monkeypatch.setattr(count_gate, "load_gate", no_calibration)
+    assert count_gate.count_gate(gate_args()) == count_gate.CANNOT_RUN
+
+
+def git(repo: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+def test_the_work_starts_where_the_branch_meets_the_landing_branch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    git(tmp_path, "init", "-q")
+    for name in ("start", "work"):
+        git(
+            tmp_path,
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            name,
+        )
+        if name == "start":
+            start = git(tmp_path, "rev-parse", "HEAD")
+    monkeypatch.setattr(count_relative.paths, "REPO", tmp_path)
+    assert count_relative.started_from() is None
+    git(tmp_path, "update-ref", "refs/remotes/origin/master", start)
+    assert count_relative.started_from() == start
