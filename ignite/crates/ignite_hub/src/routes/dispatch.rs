@@ -61,6 +61,9 @@ mod releasing;
 #[path = "dispatch_cloud_launch.rs"]
 pub mod cloud_launch;
 
+#[path = "dispatch_cloud_manual.rs"]
+pub mod cloud_manual;
+
 #[path = "dispatch_landing_move.rs"]
 mod landing_move;
 

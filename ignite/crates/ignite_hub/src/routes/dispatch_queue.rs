@@ -669,6 +669,25 @@ impl Snapshot {
     }
 }
 
+/// The ticket `id` as dispatch sees it when it could offer it to `machine`, or `None` when it
+/// would offer it to no machine now: it is not open and ready, someone holds it or has reserved
+/// it, it is set aside, or it is an epic or milestone. Unlike dispatch, it ignores whether the
+/// ticket's group is under its share of workers.
+pub(super) fn ready_one(
+    conn: &Connection,
+    id: &TicketId,
+    machine: &str,
+    now: Timestamp,
+) -> Result<Option<ReadyTicket>> {
+    let mut snapshot = Snapshot::load(conn, now)?;
+    snapshot.ready.retain(|ready| ready == id);
+    let history = history(conn, machine)?;
+    let landed = landed_files(conn)?;
+    Ok(snapshot
+        .ready_tickets(conn, &history, &landed, now, None)?
+        .pop())
+}
+
 /// The capabilities the ticket `id` needs, each with its source, worked out as dispatch does:
 /// from its labels, its ancestors' labels and the files its body or acceptance names.
 pub fn ticket_needs(conn: &Connection, id: &TicketId) -> Result<Vec<ignite_core::needs::Need>> {

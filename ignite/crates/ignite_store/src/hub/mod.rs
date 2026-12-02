@@ -7,6 +7,7 @@ pub mod capacity;
 pub mod capital_ids;
 pub mod check_state;
 pub mod checks;
+pub mod cloud_launches;
 pub mod cloud_tokens;
 pub mod cycles;
 pub mod edges;
@@ -384,6 +385,11 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 64,
         sql: include_str!("cloud_token_limits.sql"),
         code: Some(cloud_tokens::replace_revoke_trigger),
+    },
+    Migration {
+        version: 65,
+        sql: include_str!("cloud_manual_launches.sql"),
+        code: None,
     },
 ];
 

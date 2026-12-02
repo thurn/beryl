@@ -18,10 +18,10 @@ use super::families::routing::Routing;
 use super::tests::{Parent, at, file, file_under, free, open, post, register, start};
 
 /// Two macOS machines, `jarvis` (`m-1`, the cloud's launcher) and `multivac` (`m-2`, which
-/// lacks `gpu`); a Linux-capable `rust` family for `engine/**`, a macOS-only `mac` family for
-/// `client/**` and a Linux-capable `bench` family for `bench/**` that the cloud skips;
-/// `ignite/**` needing `fleet`; and a cloud that offers no capability. No machine offers
-/// `person`.
+/// lacks `gpu`), both offering the capabilities `arena`, `bench` and `fleet`; a Linux-capable
+/// `rust` family for `engine/**`, a macOS-only `mac` family for `client/**` and a Linux-capable
+/// `bench` family for `bench/**` that the cloud skips; `ignite/**` needing `fleet`; and a cloud
+/// that offers no capability. No machine offers `person`.
 fn hub_with_cloud() -> Connection {
     let mut conn = open();
     register(&mut conn);
@@ -59,8 +59,8 @@ inputs = ["bench/**"]
     let manifest =
         Manifest::from_files(&[(PathBuf::from("checks.toml"), manifest.to_owned())]).unwrap();
     super::publish_check_families(&conn, &manifest).unwrap();
-    let names =
-        ["arena", "fleet", "gpu", "person"].map(|name| (name.to_owned(), format!("the {name}")));
+    let names = ["arena", "bench", "fleet", "gpu", "person"]
+        .map(|name| (name.to_owned(), format!("the {name}")));
     Routing {
         capabilities: Capabilities {
             paths: BTreeMap::from([("ignite/**".to_owned(), "fleet".to_owned())]),
@@ -384,4 +384,183 @@ fn a_tiers_routine_is_stored_for_the_launcher_alone() {
     assert_eq!((status, stored), (200, routine));
     let stored = hub::cloud_tokens::routine(&conn, "light").unwrap().unwrap();
     assert_eq!(stored.id, "trig_01VgtdeaJ6BUA5cHB6B1SCN5");
+}
+
+/// `ignite fleet cloud launch <ticket>`'s request from `actor`.
+fn manual_launch(
+    conn: &mut Connection,
+    actor: &str,
+    ticket: &TicketId,
+    now: Timestamp,
+) -> (u16, Value) {
+    let request = super::super::Request {
+        method: "POST".into(),
+        path: "/fleet/cloud/launch".into(),
+        query: Vec::new(),
+        writer: Some(crate::auth::Writer {
+            machine: "m-2".parse().unwrap(),
+            actor: actor.into(),
+        }),
+        body: serde_json::to_vec(&json!({ "ticket": ticket })).unwrap(),
+        headers: Vec::new(),
+    };
+    let response = super::cloud_manual::handle(conn, &request, now).expect("the manual route");
+    let body = serde_json::from_slice(&response.body).unwrap_or(Value::Null);
+    (response.status, body)
+}
+
+fn change_log(conn: &Connection) -> Vec<String> {
+    hub::fleet_settings::changes(conn, 20)
+        .unwrap()
+        .into_iter()
+        .map(|change| format!("{}: {}", change.actor, change.summary))
+        .collect()
+}
+
+#[test]
+fn a_manual_launch_reaches_the_launcher_while_the_cloud_is_off() {
+    let mut conn = hub_with_cloud();
+    let engine = ticket(
+        &mut conn,
+        "engine work",
+        &["tier:light"],
+        "engine/src/rules.rs",
+    );
+    let other = ticket(&mut conn, "more engine work", &[], "engine/src/zones.rs");
+
+    let (status, reply) = manual_launch(&mut conn, "thurn", &engine, start());
+    assert_eq!(status, 200, "{reply}");
+    assert_eq!(reply["ticket"], engine.as_str());
+    assert_eq!(
+        change_log(&conn)[0],
+        format!("thurn: cloud launch {engine}")
+    );
+
+    // The cloud is off, yet the launcher is given the manual reservation and mints its code.
+    let reservation = ask(&mut conn, "m-1", true, at(15.0));
+    assert_eq!(reservation["ticket"], engine.as_str(), "{reservation}");
+    assert_eq!(reservation["machine"], "cloud");
+    let request = json!({"ticket": engine, "reservation": reservation["code"]});
+    let (status, launch) = launcher_call(
+        &mut conn,
+        "m-1",
+        "POST",
+        "/cloud/launches",
+        &request,
+        at(16.0),
+    );
+    assert_eq!(status, 200, "{launch}");
+    assert_eq!(launch["tier"], "light");
+    assert!(launch["code"].as_str().unwrap().starts_with("igcc_"));
+
+    // Once launched it is not given out again, and ordinary cloud dispatch is still off.
+    let reply = ask(&mut conn, "m-1", true, at(30.0));
+    assert_eq!(refusal(&reply), "the cloud is off");
+    let status = super::cloud_status(&conn, at(31.0)).unwrap().unwrap();
+    assert_eq!(status.sessions.len(), 1);
+    assert_eq!(
+        (&status.sessions[0].ticket, status.sessions[0].since),
+        (&engine, start())
+    );
+
+    // Neither the off switch nor a full cap refuses a manual launch, which is open on its own.
+    set_cloud(&mut conn, true, 1);
+    let (status, reply) = manual_launch(&mut conn, "ignite", &other, at(40.0));
+    assert_eq!(status, 200, "{reply}");
+    let reservation = ask(&mut conn, "m-1", true, at(41.0));
+    assert_eq!(reservation["ticket"], other.as_str(), "{reservation}");
+    let status = super::cloud_status(&conn, at(42.0)).unwrap().unwrap();
+    assert_eq!(status.sessions.len(), 2);
+
+    // Unclaimed, each lapses after 30 minutes, and the change log says so.
+    hub::fleet::lapse(&conn, at(1799.0)).unwrap();
+    assert_eq!(
+        super::cloud_status(&conn, at(1799.0))
+            .unwrap()
+            .unwrap()
+            .sessions
+            .len(),
+        2
+    );
+    hub::fleet::lapse(&conn, at(1800.0)).unwrap();
+    assert_eq!(
+        change_log(&conn)[0],
+        format!("ignite: cloud launch {engine} lapsed unclaimed")
+    );
+    hub::fleet::lapse(&conn, at(1840.0)).unwrap();
+    assert_eq!(
+        change_log(&conn)[0],
+        format!("ignite: cloud launch {other} lapsed unclaimed")
+    );
+}
+
+#[test]
+fn a_manual_launch_is_refused_with_the_reason_for_a_ticket_dispatch_would_not_send() {
+    let mut conn = hub_with_cloud();
+    let bench = ticket(
+        &mut conn,
+        "measure",
+        &["needs:bench"],
+        "engine/src/rules.rs",
+    );
+    let mac = ticket(&mut conn, "mac work", &[], "client/src/view.rs");
+    let claimed = ticket(&mut conn, "taken", &[], "engine/src/a.rs");
+    conn.execute(
+        "UPDATE tickets SET status = 'in_progress', assignee = 'local_w', session = 'local_w',
+                machine = 'm-2', claimed_at = ?2 WHERE id = ?1",
+        rusqlite::params![claimed.as_str(), start().to_string()],
+    )
+    .unwrap();
+    let free = ticket(&mut conn, "free", &[], "engine/src/b.rs");
+
+    let refused = |conn: &mut Connection, actor: &str, ticket: &TicketId, n: f64| {
+        let (status, reply) = manual_launch(conn, actor, ticket, at(n));
+        (
+            status,
+            reply["error"].as_str().unwrap_or_default().to_owned(),
+        )
+    };
+    let (status, reason) = refused(&mut conn, "thurn", &bench, 1.0);
+    assert_eq!(status, 409);
+    assert_eq!(
+        reason,
+        format!("{bench} needs bench, which [pool.cloud] does not offer")
+    );
+    let (status, reason) = refused(&mut conn, "thurn", &mac, 2.0);
+    assert_eq!(status, 409);
+    assert!(
+        reason.contains("check families the cloud cannot run"),
+        "{reason}"
+    );
+    let skipped = ticket(&mut conn, "timing", &[], "bench/src/run.rs");
+    let (status, reason) = refused(&mut conn, "thurn", &skipped, 2.5);
+    assert_eq!(status, 409);
+    assert!(
+        reason.contains("check families the cloud cannot run"),
+        "{reason}"
+    );
+    let (status, reason) = refused(&mut conn, "thurn", &claimed, 3.0);
+    assert_eq!(status, 409);
+    assert_eq!(reason, format!("{claimed} is claimed by local_w"));
+
+    // A worker holding an ordinary ticket is not the operator.
+    let (status, reason) = refused(&mut conn, "local_w", &free, 4.0);
+    assert_eq!(status, 403);
+    assert!(reason.contains("only the operator"), "{reason}");
+    // A justiciar may.
+    conn.execute(
+        "UPDATE tickets SET labels = '[\"justiciar\"]' WHERE id = ?1",
+        [claimed.as_str()],
+    )
+    .unwrap();
+    assert_eq!(manual_launch(&mut conn, "local_w", &free, at(5.0)).0, 200);
+    // A ticket reserved already is refused.
+    let (status, reason) = refused(&mut conn, "thurn", &free, 6.0);
+    assert_eq!(status, 409);
+    assert_eq!(reason, format!("{free} is already reserved for cloud"));
+    let launches: Vec<String> = change_log(&conn)
+        .into_iter()
+        .filter(|change| change.contains("cloud launch"))
+        .collect();
+    assert_eq!(launches, [format!("local_w: cloud launch {free}")]);
 }

@@ -317,6 +317,27 @@ pub struct CloudSessionReleased {
     pub released: bool,
 }
 
+/// `POST /fleet/cloud/launch` on the private listener: `ignite fleet cloud launch <ticket>`
+/// reserves one named ticket for the cloud whatever the cloud policy says, so that a trial runs
+/// on a chosen ticket before the cloud is turned on. The launcher's next round turns the
+/// reservation into a session as it does one from dispatch. Only the operator, an incident
+/// commander or a justiciar may call it.
+pub const MANUAL_LAUNCH_ROUTE: &str = "/fleet/cloud/launch";
+
+/// The body of [`MANUAL_LAUNCH_ROUTE`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudManualLaunch {
+    pub ticket: TicketId,
+}
+
+/// The reply to [`MANUAL_LAUNCH_ROUTE`]: the ticket reserved for the cloud, and when the
+/// reservation lapses if no session has claimed it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudManualLaunched {
+    pub ticket: TicketId,
+    pub expires_at: Timestamp,
+}
+
 /// `GET` or `PUT /cloud/routines/<tier>` on the private listener: the [`CloudRoutine`] stored in
 /// [`routine_setting`] for the tier. `GET` answers 404 when there is none.
 pub const ROUTINES_ROUTE: &str = "/cloud/routines/";

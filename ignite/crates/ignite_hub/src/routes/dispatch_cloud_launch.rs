@@ -1,9 +1,10 @@
 //! The cloud launcher's routes on the private listener (see [`ignite_core::protocol::cloud`]).
 //! Each answers only the machine that `[pool.cloud] launcher` names, with 403 to any other.
 //!
-//! - `POST /cloud/launches` turns the cloud's live reservation of a ticket into a
-//!   [`CloudLaunch`]: it mints the ticket's one-time code and names the session's model tier and
-//!   the hub's cloud listener, everything the launcher puts in the session's first prompt.
+//! - `POST /cloud/launches` turns the cloud's live reservation of a ticket, whether dispatch or
+//!   the operator's `ignite fleet cloud launch` made it, into a [`CloudLaunch`]: it mints the
+//!   ticket's one-time code and names the session's model tier and the hub's cloud listener,
+//!   everything the launcher puts in the session's first prompt.
 //! - `POST /cloud/sessions/release` gives back a ticket the launcher started a session for:
 //!   the cloud's reservation of it, or the claim of the session's machine `cloud-<session>`,
 //!   which no other route lets the launcher release since the claim is another machine's.
@@ -20,7 +21,7 @@ use ignite_core::protocol::cloud::{
 };
 use ignite_core::protocol::hub::{Release, ReleaseCause};
 use ignite_core::time::Timestamp;
-use ignite_store::hub::{cloud_tokens, fleet, pins};
+use ignite_store::hub::{cloud_launches, cloud_tokens, fleet, pins};
 
 use super::families::routing::{CLOUD_MACHINE, Routing};
 use super::machines::cloud::CLOUD_MACHINE_PREFIX;
@@ -107,6 +108,8 @@ fn launch(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
             &format!("the cloud holds no live reservation of {ticket} with that code"),
         ));
     }
+    // A manual launch's reservation is given to the launcher until its code is minted.
+    cloud_launches::mark_launched(conn, &ticket, now).map_err(|e| store_failure(&e))?;
     let tier = pins::model_labels(conn, ticket.as_str())
         .map_err(|e| store_failure(&e))?
         .tier

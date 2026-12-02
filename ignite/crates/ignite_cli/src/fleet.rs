@@ -13,7 +13,9 @@ use ignite_core::fleet::{
 };
 use ignite_core::machine_speed::Speed;
 use ignite_core::protocol::client::{Exit, Reply};
-use ignite_core::protocol::cloud::{CloudStatus, MISROUTE_DAYS, session_url};
+use ignite_core::protocol::cloud::{
+    CloudManualLaunched, CloudStatus, MANUAL_LAUNCH_ROUTE, MISROUTE_DAYS, session_url,
+};
 use ignite_core::time::Timestamp;
 
 use crate::client::session_from_env;
@@ -73,8 +75,12 @@ pub enum FleetCommand {
         #[arg(long, action = clap::ArgAction::Set)]
         ignore_usage_threshold: Option<bool>,
     },
-    /// Turn cloud sessions on or off, or change how many may be open at once.
+    /// Turn cloud sessions on or off, change how many may be open at once, or launch one
+    /// named ticket in the cloud.
+    #[command(args_conflicts_with_subcommands = true)]
     Cloud {
+        #[command(subcommand)]
+        command: Option<CloudCommand>,
         #[arg(long, conflicts_with = "off")]
         on: bool,
         #[arg(long)]
@@ -83,6 +89,14 @@ pub enum FleetCommand {
         #[arg(long)]
         max_sessions: Option<u32>,
     },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum CloudCommand {
+    /// Start a cloud session for one ticket whether the cloud is on or off, as a trial before
+    /// turning it on. The ticket must be one dispatch could send to the cloud. For the operator,
+    /// incident commanders and justiciars.
+    Launch { ticket: String },
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
@@ -197,6 +211,7 @@ impl FleetCommand {
                 on,
                 off,
                 max_sessions,
+                ..
             } => {
                 if !*on && !*off && max_sessions.is_none() {
                     return;
@@ -228,6 +243,13 @@ pub fn run(command: Option<&FleetCommand>, cwd: &Path) -> Reply {
 }
 
 pub(crate) fn execute(hub: &Hub, command: Option<&FleetCommand>, editor: Editor) -> Result<Reply> {
+    if let Some(FleetCommand::Cloud {
+        command: Some(CloudCommand::Launch { ticket }),
+        ..
+    }) = command
+    {
+        return launch(hub, ticket);
+    }
     let view: FleetView = serde_json::from_str(&hub.get(&["fleet"], &[])?.body).map_err(usage)?;
     let Some(command) = command else {
         return Ok(reply(render(&view), json!(view)));
@@ -235,6 +257,22 @@ pub(crate) fn execute(hub: &Hub, command: Option<&FleetCommand>, editor: Editor)
     edit(command, view.settings, editor, |update| {
         serde_json::from_str(&hub.put_versioned(&["fleet"], &json!(update))?.body).map_err(usage)
     })
+}
+
+/// `ignite fleet cloud launch <ticket>`: reserves the ticket for the cloud, which the launcher's
+/// next round starts a session for.
+fn launch(hub: &Hub, ticket: &str) -> Result<Reply> {
+    let route: Vec<&str> = MANUAL_LAUNCH_ROUTE
+        .trim_start_matches('/')
+        .split('/')
+        .collect();
+    let response = hub.post(&route, &json!({ "ticket": ticket }), false)?;
+    let launched: CloudManualLaunched = serde_json::from_str(&response.body).map_err(usage)?;
+    let text = format!(
+        "{} is reserved for the cloud until {}; the launcher's next round starts its session",
+        launched.ticket, launched.expires_at
+    );
+    Ok(reply(text, json!(launched)))
 }
 
 fn edit(
@@ -459,6 +497,7 @@ mod tests {
             ..FleetSettings::default()
         };
         let command = FleetCommand::Cloud {
+            command: None,
             on: false,
             off: false,
             max_sessions: Some(0),
@@ -477,6 +516,7 @@ mod tests {
         assert_eq!(result.text, "cloud: on, at most 0 sessions");
         let mut off = before;
         FleetCommand::Cloud {
+            command: None,
             on: false,
             off: true,
             max_sessions: None,

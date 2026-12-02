@@ -51,6 +51,11 @@ pub(super) fn next(conn: &mut Connection, free: &MachineFree, now: Timestamp) ->
                 let reply = NextReply::Nothing(free.explain.then_some(reason));
                 return Ok(Response::json(200, &json!(reply)));
             }
+            Ok(Ask::Manual(reservation)) => {
+                tx.commit().map_err(sql_failure)?;
+                let reply = NextReply::Reserved(*reservation);
+                return Ok(Response::json(200, &json!(reply)));
+            }
             Ok(Ask::Machine(machine)) => free = *machine,
         }
     } else {

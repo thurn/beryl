@@ -5,6 +5,11 @@
 //! cloud policy ([`ignite_core::fleet::CloudPolicy`]): the cloud must be on, and the sessions
 //! open now must be fewer than its cap.
 //!
+//! A manual launch (`ignite fleet cloud launch <ticket>`, in `dispatch_cloud_manual.rs`) comes
+//! first: while the cloud holds a manual reservation the launcher has not launched, each ask is
+//! given it before the policy is read. It counts as an open session, but neither the off switch
+//! nor the cap refuses it.
+//!
 //! A cloud session is open from its reservation, which is recorded for the machine `cloud`,
 //! until its ticket is no longer in progress on a cloud machine (`cloud-<session>`), which is
 //! when its work token is revoked.
@@ -15,9 +20,9 @@ use ignite_core::config::Os;
 use ignite_core::dispatch_pressure::DispatchPressure;
 use ignite_core::ids::{MachineId, TicketId};
 use ignite_core::protocol::cloud::{CloudStatus, MISROUTE_DAYS, Misroutes, OpenCloudSession};
-use ignite_core::protocol::hub::MachineFree;
+use ignite_core::protocol::hub::{MachineFree, Reservation};
 use ignite_core::time::Timestamp;
-use ignite_store::hub::{fleet, fleet_settings, machine_asks};
+use ignite_store::hub::{cloud_launches, fleet, fleet_settings, machine_asks};
 use ignite_store::{Result, StoreError};
 
 use super::super::families::routing::{CLOUD_MACHINE, Routing};
@@ -28,6 +33,8 @@ pub const CLOUD_MACHINE_PREFIX: &str = "cloud-";
 /// What a cloud ask becomes: the pseudo-machine to dispatch for, or why nothing starts.
 pub(in crate::routes::dispatch) enum Ask {
     Machine(Box<MachineFree>),
+    /// A manual launch's reservation, which the launcher has not launched yet.
+    Manual(Box<Reservation>),
     Refused(String),
 }
 
@@ -49,6 +56,9 @@ pub(in crate::routes::dispatch) fn ask(
             "only {} asks on the cloud's behalf",
             cloud.launcher
         )));
+    }
+    if let Some(reservation) = cloud_launches::waiting(conn, CLOUD_MACHINE)? {
+        return Ok(Ok(Ask::Manual(Box::new(reservation))));
     }
     let policy = fleet_settings::settings(conn)?.cloud();
     let open = u32::try_from(open_sessions(conn, now)?.len()).unwrap_or(u32::MAX);
@@ -107,19 +117,29 @@ pub(in crate::routes::dispatch) fn ask(
 /// tickets in progress on a cloud machine.
 pub fn open_sessions(conn: &Connection, now: Timestamp) -> Result<Vec<OpenCloudSession>> {
     let mut reserved = conn.prepare_cached(
-        "SELECT ticket, expires_at FROM reservations WHERE machine = ?1 AND expires_at > ?2",
+        "SELECT ticket, expires_at, manual FROM reservations
+         WHERE machine = ?1 AND expires_at > ?2",
     )?;
     let reserved = reserved
         .query_map(params![CLOUD_MACHINE, now.to_string()], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, bool>(2)?,
+            ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let mut sessions = Vec::new();
-    for (ticket, expires) in reserved {
+    for (ticket, expires, manual) in reserved {
+        let lifetime = if manual {
+            cloud_launches::MANUAL_RESERVATION_SECONDS
+        } else {
+            fleet::RESERVATION_SECONDS
+        };
         sessions.push(OpenCloudSession {
             ticket: parse(&ticket)?,
             session: None,
-            since: stamp(&expires)?.plus_seconds(-fleet::RESERVATION_SECONDS),
+            since: stamp(&expires)?.plus_seconds(-lifetime),
             last_post: None,
         });
     }

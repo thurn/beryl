@@ -403,3 +403,37 @@ fn rush_reaches_the_daemon_and_is_hidden_from_help() {
         .to_string();
     assert!(!help.contains("rush"), "{help}");
 }
+
+#[test]
+fn fleet_cloud_launches_one_ticket_or_edits_the_policy_but_not_both() {
+    use crate::fleet::{CloudCommand, FleetCommand};
+    let cli = Cli::try_parse_from(["ignite", "fleet", "cloud", "launch", "EEG6J.4"]).unwrap();
+    let Command::Fleet {
+        command:
+            Some(FleetCommand::Cloud {
+                command: Some(CloudCommand::Launch { ticket }),
+                on: false,
+                off: false,
+                max_sessions: None,
+            }),
+    } = cli.command
+    else {
+        panic!("not fleet cloud launch: {:?}", cli.command);
+    };
+    assert_eq!(ticket, "EEG6J.4");
+    let cli = Cli::try_parse_from(["ignite", "fleet", "cloud", "--on"]).unwrap();
+    assert!(matches!(
+        cli.command,
+        Command::Fleet {
+            command: Some(FleetCommand::Cloud {
+                command: None,
+                on: true,
+                ..
+            })
+        }
+    ));
+    assert!(
+        Cli::try_parse_from(["ignite", "fleet", "cloud", "--on", "launch", "EEG6J.4"]).is_err()
+    );
+    assert!(Cli::try_parse_from(["ignite", "fleet", "cloud", "launch"]).is_err());
+}

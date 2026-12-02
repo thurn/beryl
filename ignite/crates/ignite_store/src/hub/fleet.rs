@@ -446,13 +446,21 @@ pub fn release_reservation(conn: &Connection, ticket: &str) -> Result<bool> {
     Ok(conn.execute("DELETE FROM reservations WHERE ticket = ?1", [ticket])? > 0)
 }
 
-/// Deletes reservations that expired at or before `now`; returns their tickets, in order.
+/// Deletes reservations that expired at or before `now`; returns their tickets, in order. A
+/// manual cloud launch that lapses is noted in the fleet's change log.
 pub fn lapse(conn: &Connection, now: Timestamp) -> Result<Vec<String>> {
     let mut statement =
-        conn.prepare("DELETE FROM reservations WHERE expires_at <= ?1 RETURNING ticket")?;
-    let mut tickets = statement
-        .query_map([now.to_string()], |row| row.get(0))?
-        .collect::<std::result::Result<Vec<String>, _>>()?;
+        conn.prepare("DELETE FROM reservations WHERE expires_at <= ?1 RETURNING ticket, manual")?;
+    let lapsed = statement
+        .query_map([now.to_string()], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<std::result::Result<Vec<(String, bool)>, _>>()?;
+    let mut tickets = Vec::new();
+    for (ticket, manual) in lapsed {
+        if manual {
+            super::cloud_launches::lapsed(conn, &ticket, now)?;
+        }
+        tickets.push(ticket);
+    }
     tickets.sort();
     Ok(tickets)
 }

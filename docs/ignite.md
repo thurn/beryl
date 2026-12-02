@@ -4412,6 +4412,21 @@ with their claude.ai links, the latest refusal, and the misroute rate: releases
 from a cloud machine that added a `needs:` label, per 100 cloud claims over 7
 days.
 
+`ignite fleet cloud launch <ticket>` starts a cloud session for one named
+ticket whether the cloud is on or off. This is how to try the cloud on a known
+ticket before turning it on, since turning it on lets dispatch send any eligible
+ticket. The hub refuses, with the reason, a ticket that dispatch could not send
+to the cloud: one that is not open and ready, is claimed or reserved, needs a
+capability `[pool.cloud] offers` lacks, or names files whose check families the
+cloud cannot run. It also refuses while `[pool.cloud] listener` is unset, and
+refuses a session that holds an ordinary ticket: only the operator, an incident
+commander or a justiciar may launch. Otherwise it reserves the ticket for
+`cloud` for 30 minutes and adds `<actor>: cloud launch <ticket>` to the fleet's
+change log. The launcher's next `POST /next` is given that reservation before
+the policy is read, and its session counts as open, but neither the off switch
+nor the cap refuses it. A reservation that no session claims within 30 minutes
+lapses, and the change log says so.
+
 Cloud sessions talk to the hub only through its third listener,
 `IGNITE_HUB_CLOUD_LISTEN`, which serves the routes in
 `ignite_core::protocol::cloud::CLOUD_ROUTES` under `/cloud/v1/` and answers 404

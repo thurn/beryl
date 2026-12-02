@@ -253,9 +253,10 @@ pub fn redact_text(text: &str) -> String {
     String::from_utf8(redact(text.as_bytes())).unwrap_or_else(|_| String::new())
 }
 
-/// The launcher's routes on the private listener: registering a session it started
-/// (`POST /cloud/sessions`) here, and the routes in `dispatch::cloud_launch` (the code of a
-/// reservation, giving a ticket back, and each tier's routine). `None` for any other path.
+/// The cloud's routes on the private listener: the launcher's, which are registering a session
+/// it started (`POST /cloud/sessions`) here and the routes in `dispatch::cloud_launch` (the code
+/// of a reservation, giving a ticket back, and each tier's routine), and the operator's manual
+/// launch in `dispatch::cloud_manual`. `None` for any other path.
 pub fn handle_private(
     conn: &mut Connection,
     request: &Request,
@@ -268,7 +269,8 @@ pub fn handle_private(
             failure(405, "use POST for /cloud/sessions")
         });
     }
-    super::dispatch::cloud_launch::handle(conn, request, now)
+    super::dispatch::cloud_manual::handle(conn, request, now)
+        .or_else(|| super::dispatch::cloud_launch::handle(conn, request, now))
 }
 
 /// `POST /cloud/sessions`: binds the session the launcher started to the ticket's live code, so

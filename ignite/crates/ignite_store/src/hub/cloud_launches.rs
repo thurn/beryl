@@ -1,0 +1,111 @@
+//! Manual cloud launches: reservations of the pseudo-machine `cloud` that the operator made with
+//! `ignite fleet cloud launch <ticket>`, so that a chosen ticket runs in a cloud session while
+//! the fleet's cloud policy is off. Dispatch gives the launcher a manual reservation before it
+//! reads the policy, and `POST /cloud/launches` marks it launched when it mints the ticket's
+//! code, so that the launcher is given it only once.
+//!
+//! Each manual launch, and each one that lapses unclaimed, is an entry in the fleet's change
+//! log, which `ignite fleet` and the Fleet page show.
+
+use rusqlite::{Connection, OptionalExtension, params};
+
+use ignite_core::ids::{MachineId, SessionId, TicketId};
+use ignite_core::protocol::hub::Reservation;
+use ignite_core::time::Timestamp;
+
+use super::{fleet, fleet_settings};
+use crate::{Result, StoreError};
+
+/// How long a manual reservation lives: long enough for a launcher round (15 seconds) and a
+/// launch turn, which starts the session that claims the ticket.
+pub const MANUAL_RESERVATION_SECONDS: f64 = 1800.0;
+
+/// Reserves `ticket` for the machine `machine` (the cloud) as a manual launch by `actor`, and
+/// records the launch in the change log. The caller runs [`fleet::lapse`] first and has checked
+/// that the ticket is unreserved.
+pub fn reserve(
+    conn: &Connection,
+    ticket: &TicketId,
+    machine: &MachineId,
+    actor: &str,
+    now: Timestamp,
+) -> Result<Reservation> {
+    let invalid = |error: ignite_core::ids::IdError| StoreError::Invalid(error.to_string());
+    let reservation = Reservation {
+        ticket: ticket.clone(),
+        machine: machine.clone(),
+        session: SessionId::new(format!("reservation-{}", fleet::reservation_code()?))
+            .map_err(invalid)?,
+        expires_at: now.plus_seconds(MANUAL_RESERVATION_SECONDS),
+        code: fleet::reservation_code()?,
+        provider: None,
+        master_blocker: false,
+    };
+    fleet::reserve(conn, &reservation)?;
+    conn.execute(
+        "UPDATE reservations SET manual = 1 WHERE ticket = ?1",
+        [ticket.as_str()],
+    )?;
+    note(conn, actor, &format!("cloud launch {ticket}"), now)?;
+    Ok(reservation)
+}
+
+/// The oldest live manual reservation for `machine` that has not been launched yet. The caller
+/// runs [`fleet::lapse`] first.
+pub fn waiting(conn: &Connection, machine: &str) -> Result<Option<Reservation>> {
+    let row: Option<(String, String, String, String)> = conn
+        .query_row(
+            "SELECT ticket, session, expires_at, code FROM reservations
+             WHERE machine = ?1 AND manual = 1 AND launched_at IS NULL
+             ORDER BY expires_at LIMIT 1",
+            [machine],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .optional()?;
+    let Some((ticket, session, expires_at, code)) = row else {
+        return Ok(None);
+    };
+    let invalid = |error: String| StoreError::Invalid(format!("manual reservation: {error}"));
+    Ok(Some(Reservation {
+        ticket: ticket.parse().map_err(|_| invalid(ticket.clone()))?,
+        machine: MachineId::new(machine).map_err(|e| invalid(e.to_string()))?,
+        session: SessionId::new(&session).map_err(|e| invalid(e.to_string()))?,
+        expires_at: expires_at
+            .parse()
+            .map_err(|_| invalid(expires_at.clone()))?,
+        code,
+        provider: None,
+        master_blocker: false,
+    }))
+}
+
+/// Marks the reservation of `ticket` launched, so that dispatch does not give it out again.
+pub fn mark_launched(conn: &Connection, ticket: &TicketId, now: Timestamp) -> Result<()> {
+    conn.execute(
+        "UPDATE reservations SET launched_at = ?2 WHERE ticket = ?1",
+        params![ticket.as_str(), now.to_string()],
+    )?;
+    Ok(())
+}
+
+/// Records in the change log that the manual launch of `ticket` lapsed unclaimed.
+pub(super) fn lapsed(conn: &Connection, ticket: &str, now: Timestamp) -> Result<()> {
+    note(
+        conn,
+        "ignite",
+        &format!("cloud launch {ticket} lapsed unclaimed"),
+        now,
+    )
+}
+
+/// Adds an entry to the fleet's change log that changes no setting: it holds the current
+/// settings, so the log's history of each setting is unbroken.
+fn note(conn: &Connection, actor: &str, summary: &str, now: Timestamp) -> Result<()> {
+    let settings = serde_json::to_string(&fleet_settings::settings(conn)?)
+        .map_err(|error| StoreError::Invalid(format!("fleet settings: {error}")))?;
+    conn.execute(
+        "INSERT INTO fleet_changes (at, actor, summary, settings) VALUES (?1, ?2, ?3, ?4)",
+        params![now.to_string(), actor, summary, settings],
+    )?;
+    Ok(())
+}

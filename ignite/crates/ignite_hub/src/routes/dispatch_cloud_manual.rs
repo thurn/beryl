@@ -1,0 +1,160 @@
+//! `POST /fleet/cloud/launch` on the private listener, which `ignite fleet cloud launch
+//! <ticket>` sends: it reserves one named ticket for the cloud pseudo-machine whatever the
+//! fleet's cloud policy says, so that the operator can try the cloud on a known ticket before
+//! turning it on. The launcher's next `POST /next` with `cloud: true` is given the reservation
+//! before the policy is read (see `dispatch_cloud.rs`), and turns it into a session as it does
+//! one from dispatch.
+//!
+//! The ticket must be one dispatch could send to the cloud: open and ready, neither claimed nor
+//! reserved, needing no capability that `[pool.cloud] offers` lacks, and changing no file whose
+//! check families the cloud does not run: those that do not run on Linux and those that
+//! `[pool.cloud] skips` names. Only the operator, an incident commander or a
+//! justiciar may ask, as for the cloud policy itself.
+
+use rusqlite::{Connection, TransactionBehavior};
+use serde_json::json;
+
+use ignite_core::config::{CloudPool, Os};
+use ignite_core::ids::{MachineId, TicketId};
+use ignite_core::protocol::cloud::{CloudManualLaunch, CloudManualLaunched, MANUAL_LAUNCH_ROUTE};
+use ignite_core::protocol::emergency::has_emergency_label;
+use ignite_core::protocol::tickets::Status;
+use ignite_core::time::Timestamp;
+use ignite_store::hub::{cloud_launches, fleet, tickets};
+use ignite_store::{Result, StoreError};
+
+use super::families::routing::{CLOUD_MACHINE, Routing};
+use super::{Answer, Request, Response, failure, sql_failure, store_failure};
+
+/// Answers [`MANUAL_LAUNCH_ROUTE`], or `None` for any other path.
+pub fn handle(conn: &mut Connection, request: &Request, now: Timestamp) -> Option<Response> {
+    if request.path != MANUAL_LAUNCH_ROUTE {
+        return None;
+    }
+    if request.method != "POST" {
+        return Some(failure(405, "use POST for this route"));
+    }
+    Some(launch(conn, request, now).unwrap_or_else(|refusal| refusal))
+}
+
+fn launch(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
+    let Some(writer) = &request.writer else {
+        return Err(failure(401, "Missing or unknown token"));
+    };
+    let body: CloudManualLaunch = super::body(request)?;
+    let ticket = super::canonical(conn, &body.ticket)?;
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(sql_failure)?;
+    fleet::lapse(&tx, now).map_err(|e| store_failure(&e))?;
+    if let Err(refusal) = may_launch(&tx, &writer.actor).map_err(|e| store_failure(&e))? {
+        return Err(failure(403, &refusal));
+    }
+    let routing = Routing::load(&tx).map_err(|e| store_failure(&e))?;
+    let Some(cloud) = &routing.cloud else {
+        return Err(failure(404, "no [pool.cloud] is configured"));
+    };
+    if cloud.listener.is_none() {
+        return Err(failure(
+            409,
+            "[pool.cloud] names no listener, so no cloud session could reach the hub",
+        ));
+    }
+    if let Some(refusal) =
+        refusal(&tx, &ticket, &routing, cloud, now).map_err(|e| store_failure(&e))?
+    {
+        return Err(failure(409, &refusal));
+    }
+    let machine = MachineId::new(CLOUD_MACHINE).map_err(|e| failure(500, &e.to_string()))?;
+    let reservation = cloud_launches::reserve(&tx, &ticket, &machine, &writer.actor, now)
+        .map_err(|e| store_failure(&e))?;
+    tx.commit().map_err(sql_failure)?;
+    Ok(Response::json(
+        200,
+        &json!(CloudManualLaunched {
+            ticket,
+            expires_at: reservation.expires_at,
+        }),
+    ))
+}
+
+/// Whether `actor` may launch a ticket in the cloud: the operator, whose request comes from no
+/// session holding a ticket, or a session that holds an in-progress incident or justiciar
+/// ticket. A worker on an ordinary ticket may not.
+fn may_launch(conn: &Connection, actor: &str) -> Result<std::result::Result<(), String>> {
+    let mut statement = conn.prepare_cached(
+        "SELECT labels FROM tickets
+         WHERE status = 'in_progress' AND (assignee = ?1 OR session = ?1)",
+    )?;
+    let held = statement
+        .query_map([actor], |row| row.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut emergency = held.is_empty();
+    for labels in held {
+        let labels: Vec<String> = serde_json::from_str(&labels)
+            .map_err(|error| StoreError::Invalid(format!("ticket labels: {error}")))?;
+        emergency |= has_emergency_label(&labels);
+    }
+    Ok(if emergency {
+        Ok(())
+    } else {
+        Err(format!(
+            "{actor} holds an ordinary ticket; only the operator, an incident commander or a \
+             justiciar launches a ticket in the cloud"
+        ))
+    })
+}
+
+/// Why dispatch could not send `ticket` to the cloud now, or `None` when it could.
+fn refusal(
+    conn: &Connection,
+    ticket: &TicketId,
+    routing: &Routing,
+    cloud: &CloudPool,
+    now: Timestamp,
+) -> Result<Option<String>> {
+    let Some(row) = tickets::load(conn, ticket.as_str())? else {
+        return Ok(Some(format!("{ticket} is no ticket")));
+    };
+    if let Some(assignee) = &row.assignee {
+        return Ok(Some(format!("{ticket} is claimed by {assignee}")));
+    }
+    if row.status != Status::Open {
+        let status = serde_json::to_value(row.status)
+            .ok()
+            .and_then(|status| status.as_str().map(|s| s.replace('_', " ")))
+            .unwrap_or_default();
+        return Ok(Some(format!("{ticket} is {status}, not open")));
+    }
+    if let Some((machine, _, _)) = fleet::reservation_of(conn, ticket.as_str())? {
+        return Ok(Some(format!("{ticket} is already reserved for {machine}")));
+    }
+    let Some(ready) = super::queue::ready_one(conn, ticket, CLOUD_MACHINE, now)? else {
+        return Ok(Some(format!(
+            "{ticket} is not ready: it waits on another ticket, is set aside, or is an epic"
+        )));
+    };
+    if let Some(pin) = &ready.pins.machine
+        && !ready.pins.admits_machine(CLOUD_MACHINE)
+    {
+        return Ok(Some(format!("{ticket} is pinned to machine {pin}")));
+    }
+    if let Some(os) = ready.needs_os
+        && os != Os::Linux
+    {
+        return Ok(Some(format!("{ticket} needs {}", os.as_str())));
+    }
+    if let Some(capability) = ready.unmet_need(routing.offers(CLOUD_MACHINE).as_deref()) {
+        return Ok(Some(format!(
+            "{ticket} needs {capability}, which [pool.cloud] does not offer"
+        )));
+    }
+    let platforms = super::families::platforms(conn)?;
+    let families = cloud.families(platforms.iter().map(|(name, p)| (name.as_str(), p)));
+    if !ready.families_fit(Os::Linux, &families) {
+        return Ok(Some(format!(
+            "{ticket} changes files whose check families the cloud cannot run on Linux"
+        )));
+    }
+    Ok(None)
+}
