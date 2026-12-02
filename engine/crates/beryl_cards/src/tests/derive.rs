@@ -59,6 +59,11 @@ const UNREACHED: &[(&str, &str)] = &[
          hand-written scenarios play it, choose Human and cast a Human with that mana",
     ),
     (
+        "City of Traitors: ability 0 (Triggered)",
+        "it triggers when its controller plays another land, and generated positions play no \
+         land after it is on the battlefield; the card's hand-written scenario exercises it",
+    ),
+    (
         "Crypt Feaster: ability 0 (Triggered)",
         "its attack trigger needs seven cards in its controller's graveyard and an attack, and \
          generated scenarios stop before combat; the card's hand-written scenarios attack with \
@@ -149,6 +154,11 @@ const UNREACHED: &[(&str, &str)] = &[
         "Panglacial Wurm: ability 0 (Static)",
         "the generator does not start the card in a library and play a search; the card's \
          hand-written scenarios cast it during the search",
+    ),
+    (
+        "Simian Spirit Guide: ability 0 (Mana)",
+        "it works only in its owner's hand, and generated positions pay for no spell with a card \
+         in hand; the card's hand-written scenario exercises it",
     ),
     (
         "Urza's Saga: ability 1 (Triggered)",
