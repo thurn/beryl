@@ -6,12 +6,40 @@ from pathlib import Path
 from beryl_tools import turn_ended
 
 DESKTOP = {"CLAUDE_CODE_HOST_SESSION_ID": "local_w1"}
+CLOUD_SESSION = "cse_0123456789abcdefghijKLMN"
 
 
-def test_the_session_is_the_one_ignite_records() -> None:
+def no_cloud(tmp_path: Path) -> dict[str, str]:
+    """An environment whose cloud folder holds no session file."""
+    return {"IGNITE_CLOUD_DIR": str(tmp_path / "none")}
+
+
+def cloud(tmp_path: Path) -> dict[str, str]:
+    """An environment with a saved cloud session and neither session variable."""
+    folder = tmp_path / "cloud"
+    folder.mkdir()
+    saved = {"listener": "https://hub", "tokens": {"session": CLOUD_SESSION}}
+    (folder / "session.json").write_text(json.dumps(saved))
+    return {"IGNITE_CLOUD_DIR": str(folder)}
+
+
+def test_the_session_is_the_one_ignite_records(tmp_path: Path) -> None:
     assert turn_ended.session(DESKTOP) == "local_w1"
     assert turn_ended.session({"IGNITE_SESSION": "local_x", **DESKTOP}) == "local_x"
-    assert turn_ended.session({}) is None
+    assert turn_ended.session(no_cloud(tmp_path)) is None
+
+
+def test_a_cloud_session_file_names_the_session(tmp_path: Path) -> None:
+    env = cloud(tmp_path)
+    assert turn_ended.command({}, env, 7) == [
+        "ignite",
+        "turn-ended",
+        "--session",
+        CLOUD_SESSION,
+        "--parent",
+        "7",
+    ]
+    assert turn_ended.session({**env, **DESKTOP}) == "local_w1"
 
 
 def test_a_first_stop_sends_the_last_message_without_again() -> None:
@@ -54,8 +82,12 @@ def test_a_second_stop_sends_the_last_message_as_the_note() -> None:
     ]
 
 
-def test_a_session_ignite_cannot_name_is_let_go() -> None:
-    assert turn_ended.command({"stop_hook_active": True}, {}) is None
+def test_a_session_ignite_cannot_name_is_let_go(tmp_path: Path) -> None:
+    assert turn_ended.command({"stop_hook_active": True}, no_cloud(tmp_path)) is None
+    broken = tmp_path / "broken"
+    broken.mkdir()
+    (broken / "session.json").write_text("not json")
+    assert turn_ended.session({"IGNITE_CLOUD_DIR": str(broken)}) is None
 
 
 def test_the_last_message_falls_back_to_the_transcript(tmp_path: Path) -> None:

@@ -20,8 +20,13 @@ command or a monitor script, still runs under that process is waiting to be woke
 
 The session is the one Ignite records for the ticket lease: `IGNITE_SESSION`, else the desktop
 app's `CLAUDE_CODE_HOST_SESSION_ID` (`local_...`), the same variables the `ignite` client reads.
-The hook input's `session_id` is Claude Code's own ID, which Ignite never sees. A session with
-neither variable, a missing `ignite` or a failed call lets the turn end.
+A cloud session (Claude Code on the web, started by Ignite's cloud launcher) sets neither, so
+there the session is the one saved in the container's cloud session file,
+`$IGNITE_CLOUD_DIR/session.json` (by default `/run/ignite-cloud/session.json`), which
+`ignite start --cloud-code` writes. Its `turn-ended` goes to the daemon inside the `ignite`
+command and follows the same rules. The hook input's `session_id` is Claude Code's own ID, which
+Ignite never sees. A session with none of these, a missing `ignite` or a failed call lets the
+turn end.
 
 It uses only the standard library and imports nothing from `beryl_tools`, so it runs as a
 plain script with the system `python3`, without starting `uv`.
@@ -37,6 +42,12 @@ from collections.abc import Mapping
 
 SESSION_VARIABLES: tuple[str, ...] = ("IGNITE_SESSION", "CLAUDE_CODE_HOST_SESSION_ID")
 
+# Where a cloud session keeps its tokens unless `IGNITE_CLOUD_DIR` names another folder
+# (`ignite_core::protocol::cloud::CLOUD_DIR`), and the file that holds them.
+CLOUD_DIR: str = "/run/ignite-cloud"
+CLOUD_DIR_VARIABLE: str = "IGNITE_CLOUD_DIR"
+SESSION_FILE: str = "session.json"
+
 # Seconds to wait for Ignite, below the hook's own timeout in `.claude/settings.json`. A
 # release saves the tree and asks the hub, which can take a few seconds.
 IGNITE_TIMEOUT_S: float = 50.0
@@ -45,13 +56,29 @@ IGNITE_TIMEOUT_S: float = 50.0
 NOTE_CHARS: int = 4000
 
 
+def cloud_session(env: Mapping[str, str]) -> str | None:
+    """The cloud session saved in this container's session file, or None when there is none."""
+    folder = env.get(CLOUD_DIR_VARIABLE, "").strip() or CLOUD_DIR
+    try:
+        with open(os.path.join(folder, SESSION_FILE), encoding="utf-8") as file:
+            saved = json.load(file)
+    except (OSError, ValueError):
+        return None
+    tokens = saved.get("tokens") if isinstance(saved, dict) else None
+    value = tokens.get("session") if isinstance(tokens, dict) else None
+    if not isinstance(value, str) or not value.strip():
+        return None
+    return value.strip()
+
+
 def session(env: Mapping[str, str]) -> str | None:
-    """The session Ignite knows this one by, or None outside the desktop app and Ignite."""
+    """The session Ignite knows this one by, or None outside the desktop app, Ignite and a cloud
+    session."""
     for name in SESSION_VARIABLES:
         value = env.get(name, "").strip()
         if value:
             return value
-    return None
+    return cloud_session(env)
 
 
 def text_of(content: object) -> str:
