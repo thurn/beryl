@@ -15,7 +15,7 @@ by := "uv run --quiet --project tools by"
 # The CPU the `search` profile builds for: a Cargo profile cannot set it (architecture §18).
 # Off Apple silicon, this machine's own.
 
-search_cpu := if arch() == "aarch64" { "-C target-cpu=apple-m4" } else { "-C target-cpu=native" }
+search_cpu := if os() == "macos" && arch() == "aarch64" { "-C target-cpu=apple-m4" } else { "-C target-cpu=native" }
 campaign_cpu := "-C target-cpu=" + env_var_or_default("BERYL_SEARCH_CPU", "native")
 
 # Low priority for long compute: utility QoS, under which macOS gives interactive work and
@@ -24,7 +24,7 @@ campaign_cpu := "-C target-cpu=" + env_var_or_default("BERYL_SEARCH_CPU", "nativ
 
 by_anywhere := "uv run --quiet --project " + quote(justfile_directory() / "tools") + " by"
 
-low := if os() == "windows" { by_anywhere + " low --" } else { "env BERYL_LOW_PRIORITY=1 taskpolicy -c utility" }
+low := if os() == "windows" { by_anywhere + " low --" } else if os() == "macos" { "env BERYL_LOW_PRIORITY=1 taskpolicy -c utility" } else { "env BERYL_LOW_PRIORITY=1 nice -n 10" }
 
 # Ignite already schedules these measurements. An idle-priority process can be starved
 # even when Ignite has reserved cores for it.
@@ -32,7 +32,7 @@ measure_priority := if env_var_or_default("IGNITE_CORES", "") == "" { low } else
 
 # Low priority, kept awake, for a blunder hunt that runs for hours.
 
-awake := if os() == "windows" { by_anywhere + " low --awake --" } else { "caffeinate -i env BERYL_LOW_PRIORITY=1 taskpolicy -c utility nice -n 10" }
+awake := if os() == "windows" { by_anywhere + " low --awake --" } else if os() == "macos" { "caffeinate -i env BERYL_LOW_PRIORITY=1 taskpolicy -c utility nice -n 10" } else { "env BERYL_LOW_PRIORITY=1 nice -n 10" }
 campaign_awake := if os() == "windows" { awake } else if os() == "macos" { "caffeinate -i" } else { "" }
 
 default:

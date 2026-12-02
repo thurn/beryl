@@ -327,6 +327,9 @@ def utility(command: list[str]) -> list[str]:
     """
     if WINDOWS:
         return [sys.executable, "-m", "beryl_tools.cli", "low", "--", *command]
+    if sys.platform != "darwin":
+        # Linux has no `taskpolicy`; `nice` is its low priority.
+        return ["env", *LOW_ENV_ARGS, "nice", "-n", "10", *command]
     return ["env", *LOW_ENV_ARGS, "taskpolicy", "-c", "utility", *command]
 
 
