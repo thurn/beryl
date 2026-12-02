@@ -26,6 +26,7 @@ mod casting_and_combat;
 mod chance;
 mod checkpoints;
 mod chosen_values;
+mod class_levels;
 mod clicks;
 mod controlled;
 mod copy_saves;

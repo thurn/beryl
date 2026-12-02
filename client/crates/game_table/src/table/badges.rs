@@ -73,8 +73,11 @@ impl BadgeSizes {
     }
 }
 
-/// The records available for badges after reserving one each for the card, its soft edge,
-/// its contact shadow and a mark (`RECORDS_PER_OBJECT`).
+/// The records a permanent's badges may write: every record a card may write besides itself,
+/// its soft edge, its contact shadow and a mark (`RECORDS_PER_OBJECT`). That is a plaque of
+/// single-digit power and toughness (a panel and three glyphs), the manual table's lock (a
+/// panel and its icon) and a named counter of six letters and a single-digit count (a panel and
+/// seven glyphs), or the plaque, the lock and four single-digit counter badges.
 const BUDGET: usize = RECORDS_PER_OBJECT - 4;
 
 /// The shaped numbers and signs badges are made of, and where the glyph atlas holds their
@@ -399,8 +402,7 @@ impl Badges {
         self.note(line, (card, on), builder).then_some(said)
     }
 
-    /// Draws the reached Class levels bright and later levels dim, above the counter discs
-    /// (`TbrYIs2juCw` 55:25).
+    /// Draws a Class's level discs, bright once reached, above the counters (`TbrYIs2juCw` 55:25).
     fn write_discs(
         &self,
         object: &ObjectView,
@@ -414,17 +416,15 @@ impl Badges {
         let em = self.em();
         let numerals = disc.numerals * em;
         let mut column = discs::Column::new(self.tuning(), em, corner, copies);
+        let reached = (badge::PLAQUE_GOLD, badge::PLAQUE_BORDER, badge::PLAQUE_INK);
+        let later = (
+            badge::COUNTER_DISC_RIM,
+            badge::COUNTER_DISC,
+            color::WAY_DISABLED_INK,
+        );
         let levels = object.class_level().into_iter().flat_map(|current| {
-            (1..=3).map(move |level| {
-                let (fill, edge, ink) = if level <= current {
-                    (badge::PLAQUE_GOLD, badge::PLAQUE_BORDER, badge::PLAQUE_INK)
-                } else {
-                    (
-                        badge::COUNTER_DISC_RIM,
-                        badge::COUNTER_DISC,
-                        color::WAY_DISABLED_INK,
-                    )
-                };
+            (1..=object.class_level_count().unwrap_or(current)).map(move |level| {
+                let (fill, edge, ink) = if level <= current { reached } else { later };
                 (i32::from(level), ink, fill, edge)
             })
         });

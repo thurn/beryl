@@ -7,6 +7,7 @@
 //! card's ordinary art.
 
 use beryl_protocol::card_records::PrintingIx;
+use beryl_protocol::protocol::PlayerView;
 use kit_ui::input::FaceId;
 
 use super::{FaceList, ListedFace, Plate, says_ability};
@@ -25,9 +26,8 @@ impl FaceList {
                 continue;
             };
             for triggered in [true, false] {
-                let mut paragraphs = rules.lines();
                 let mut nth = 0_u8;
-                while let Some(paragraph) = paragraphs.next() {
+                for paragraph in rules.lines() {
                     if !says_ability(paragraph, triggered) {
                         continue;
                     }
@@ -36,11 +36,7 @@ impl FaceList {
                         source,
                         triggered,
                         choice: false,
-                        rules: if !triggered && is_class_level_bar(paragraph) {
-                            class_level_rules(paragraph, paragraphs.clone())
-                        } else {
-                            paragraph.to_owned()
-                        },
+                        rules: paragraph.to_owned(),
                     };
                     self.push_plate(face.clone(), plate, nth);
                     let Some(next) = nth.checked_add(1) else {
@@ -85,6 +81,75 @@ impl FaceList {
                 self.push_plate(face, plate, nth);
             }
         }
+    }
+
+    /// Makes the plate of each level bar of each Class in `view` say the bar's whole level
+    /// section: the bar's paragraph and the paragraphs up to the next bar, which say what the
+    /// level gives, as the level chooser and the bar's ability on the stack show it. The
+    /// session says which paragraphs are bars (`ObjectView::class_bars`); a plate listed when
+    /// the match loaded says the bar's paragraph alone. Returns whether any face was added.
+    pub(super) fn add_class_sections(&mut self, view: &PlayerView) -> bool {
+        let mut added = false;
+        for object in view.objects.iter().filter(|o| !o.class_bars.is_empty()) {
+            let Some(name) = object.name.as_deref() else {
+                continue;
+            };
+            // The paragraphs are the ordinary face's, as a printing's copied plates are.
+            let (Some(source), Some(ordinary)) =
+                (self.ability_source(name, object.printing), self.find(name))
+            else {
+                continue;
+            };
+            for (at, bar) in object.class_bars.iter().enumerate() {
+                if self.class_sections.contains(&(source, bar.nth)) {
+                    continue;
+                }
+                let next = object.class_bars.get(at + 1).map(|bar| bar.nth);
+                let Some(rules) = self.level_section(ordinary, bar.nth, next) else {
+                    continue;
+                };
+                if self.faces.len() + 2 > usize::from(u16::MAX) {
+                    return added;
+                }
+                let face = self.faces[usize::from(source.0)].clone();
+                let plate = Plate {
+                    source,
+                    triggered: false,
+                    choice: false,
+                    rules,
+                };
+                self.push_plate(face, plate, bar.nth);
+                self.class_sections.push((source, bar.nth));
+                added = true;
+            }
+        }
+        added
+    }
+
+    /// The paragraphs of `face`'s rules text from the `bar`th paragraph that says an activated
+    /// ability up to the `next`th, or to the end without a next bar, a line each.
+    fn level_section(&self, face: FaceId, bar: u8, next: Option<u8>) -> Option<String> {
+        let rules = self.faces.get(usize::from(face.0))?.text.rules.as_deref()?;
+        let mut activated = 0_u8;
+        let mut section: Option<String> = None;
+        for paragraph in rules.lines() {
+            if says_ability(paragraph, false) {
+                let nth = activated;
+                activated = activated.saturating_add(1);
+                if Some(nth) == next {
+                    break;
+                }
+                if nth == bar {
+                    section = Some(paragraph.to_owned());
+                    continue;
+                }
+            }
+            if let Some(section) = section.as_mut() {
+                section.push('\n');
+                section.push_str(paragraph);
+            }
+        }
+        section
     }
 
     /// Lists `plate` over the picture of `face` as the `nth` ability of its kind of the plate's
@@ -181,24 +246,4 @@ impl FaceList {
         let source = self.ability_source(name, printing)?;
         self.choice_plates.get(&(source, nth)).copied()
     }
-}
-
-/// The printed cost and level heading that separates the rules sections of a Class.
-fn is_class_level_bar(line: &str) -> bool {
-    line.starts_with('{')
-        && line
-            .split_once(": Level ")
-            .is_some_and(|(_, level)| level.parse::<u8>().is_ok())
-}
-
-/// The level activation says what gaining the level does in its own section of the face.
-/// Keep reading until the next level bar. The same paragraphs can also supply individual
-/// ability plates when an ability of that level goes on the stack.
-fn class_level_rules(bar: &str, after: std::str::Lines<'_>) -> String {
-    let mut rules = bar.to_owned();
-    for line in after.take_while(|line| !is_class_level_bar(line)) {
-        rules.push('\n');
-        rules.push_str(line);
-    }
-    rules
 }

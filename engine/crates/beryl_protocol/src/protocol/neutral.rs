@@ -101,6 +101,7 @@ impl ObjectView {
             damage: 0,
             counters: Vec::new(),
             saga_chapters: None,
+            class_bars: Vec::new(),
             types: Vec::new(),
             pt: None,
             keywords: Vec::new(),

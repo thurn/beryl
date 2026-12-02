@@ -94,3 +94,47 @@ fn the_host_keeps_face_indices_and_cache_keys_when_preparing_a_gallery() {
     assert_eq!(plate.key, "Preview-front-plate-tu-a75b0d1b");
     assert_eq!(plate.plate.as_ref().unwrap().source, source);
 }
+
+/// A level bar's plate, which the level chooser and the bar's ability on the stack show, says
+/// the bar and what the level gives, up to the next bar, once a view says which paragraphs are
+/// the Class's bars (`ObjectView::class_bars`). The client reads no rules text to find them.
+#[test]
+fn a_level_bars_plate_says_its_whole_level_once_a_view_names_the_bars() {
+    use beryl_protocol::protocol::{LevelBar, Side, ZoneName};
+    use beryl_protocol::testing::ViewBuilder;
+
+    const CLASS: &str = "Stormchaser's Talent";
+    let records = card_records(
+        &CardRecordsRequest {
+            names: vec![CLASS.to_owned()],
+        },
+        TokenMakers::NONE,
+    );
+    let mut list = FaceList::from_records(&records);
+    let rules = |list: &FaceList, nth: u8| {
+        let face = list.plate(CLASS, None, false, nth).unwrap();
+        let plate = list.faces()[usize::from(face.0)].plate.clone().unwrap();
+        let choice = list.choice_plate(CLASS, None, nth).unwrap();
+        let choice = list.faces()[usize::from(choice.0)].plate.clone().unwrap();
+        assert_eq!(choice.rules, plate.rules);
+        plate.rules
+    };
+    assert_eq!(rules(&list, 0), "{3}{U}: Level 2");
+    let mut view = ViewBuilder::new();
+    view.card(ZoneName::Battlefield, Side::You, CLASS)
+        .class_bars = vec![LevelBar { level: 2, nth: 0 }, LevelBar { level: 3, nth: 1 }];
+    let view = view.build();
+    assert!(list.sync_view(&view));
+    assert_eq!(
+        rules(&list, 0),
+        "{3}{U}: Level 2\nWhen this Class becomes level 2, return target instant or sorcery \
+         card from your graveyard to your hand."
+    );
+    assert_eq!(
+        rules(&list, 1),
+        "{5}{U}: Level 3\nWhenever you cast an instant or sorcery spell, create a 1/1 blue and \
+         red Otter creature token with prowess."
+    );
+    // A second view of the same Class adds no faces.
+    assert!(!list.sync_view(&view));
+}

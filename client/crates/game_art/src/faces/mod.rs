@@ -168,6 +168,9 @@ pub struct FaceList {
     changed_faces: Vec<ChangedFace>,
     /// Plate faces registered during play for abilities whose text differs from printed.
     custom_plates: Vec<CustomPlate>,
+    /// The level bars, by their source's face and `nth`, whose plates already say their
+    /// whole level section (`ObjectView::class_bars`).
+    class_sections: Vec<(FaceId, u8)>,
 }
 
 impl FaceList {

@@ -16,9 +16,9 @@ use beryl_engine::{
 
 use super::{
     CardType, CastDuration, Combat, CounterView, DecisionId, DesignationView, Facing, Keyword,
-    ObjectId, ObjectView, PlayerView, Players, PowerToughness, SHARED_PILE_SIDE, SharedPiles, Side,
-    StackItem, Status, StopsSetting, TurnView, decision_view, game_events, halt_view, outcome_view,
-    own_number, stack_item,
+    LevelBar, ObjectId, ObjectView, PlayerView, Players, PowerToughness, SHARED_PILE_SIDE,
+    SharedPiles, Side, StackItem, Status, StopsSetting, TurnView, decision_view, game_events,
+    halt_view, outcome_view, own_number, stack_item,
 };
 
 mod players;
@@ -446,6 +446,8 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
     let creature = types.contains(Types::CREATURE);
     let (text, type_line) = super::rules_text::object_rules(t, obs, slot);
     let (owner, controller) = owner_and_controller(obs, slot);
+    let class_bars = class_bars(t, obs, slot, on_battlefield);
+    let designations = designations(obs, slot, on_battlefield, !class_bars.is_empty());
     ObjectView {
         slot: ObjectId(slot.num()),
         zone: o.zone().into(),
@@ -469,6 +471,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         damage: i32::try_from(beryl_engine::UnsignedNumber::to_u32(o.damage())).unwrap_or(i32::MAX),
         counters: counter_views(obs, slot),
         saga_chapters: saga_chapters(t, obs, slot, on_battlefield && o.face() != FaceIx::DOWN),
+        class_bars,
         types: CardType::ALL
             .iter()
             .filter(|&&(bit, _)| types.contains(bit))
@@ -533,11 +536,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         entered_exile_this_turn: false,
         exile_permission: None,
         exile_cast_kind: None,
-        designations: if on_battlefield {
-            designations(t, obs, slot)
-        } else {
-            Vec::new()
-        },
+        designations,
     }
 }
 
@@ -564,23 +563,55 @@ fn saga_chapters<L: Layout>(
     beryl_engine::saga_chapters(obs.shown(), t, slot)
 }
 
-/// The designations of the permanent in `slot` that the view shows ([`DesignationView`]): a
-/// Class's level, from its memo or 1 without one, solved and prepared. Designations are public.
-fn designations<L: Layout>(
+/// The level bars of the face up of the permanent in `slot`, in the order its text prints them,
+/// each with the paragraph that says it ([`ObjectView::class_bars`]); none unless it is a
+/// face-up Class on the battlefield, as `on_battlefield` says. A game with no Class pays one
+/// capability test.
+fn class_bars<L: Layout>(
     t: &GameTable,
     obs: Observation<'_, L>,
     slot: L::Slot,
+    on_battlefield: bool,
+) -> Vec<LevelBar> {
+    let face = obs.object(slot).face();
+    if !on_battlefield
+        || face == FaceIx::DOWN
+        || !t.can(beryl_engine::table::Capability::DesignatedAbilities)
+    {
+        return Vec::new();
+    }
+    let Some(card) = obs.card(slot) else {
+        return Vec::new();
+    };
+    let abilities = t.def(card).face(face).abilities;
+    (abilities.iter().enumerate())
+        .filter_map(|(i, a)| match a.designation() {
+            Designation::LevelUp(level) => Some(LevelBar {
+                level,
+                nth: ability_order(
+                    abilities,
+                    u8::try_from(i).expect("a face has fewer than 256 abilities"),
+                )
+                .1,
+            }),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The designations of the permanent in `slot` that the view shows ([`DesignationView`]): a
+/// Class's level, from its memo or 1 without one, when `class` says it is a Class, solved and
+/// prepared; none off the battlefield, as `on_battlefield` says. Designations are public.
+fn designations<L: Layout>(
+    obs: Observation<'_, L>,
+    slot: L::Slot,
+    on_battlefield: bool,
+    class: bool,
 ) -> Vec<DesignationView> {
     let mut out = Vec::new();
-    let face = obs.object(slot).face();
-    let class = face != FaceIx::DOWN
-        && obs.card(slot).is_some_and(|card| {
-            t.def(card)
-                .face(face)
-                .abilities
-                .iter()
-                .any(|a| matches!(a.designation(), Designation::LevelUp(_)))
-        });
+    if !on_battlefield {
+        return out;
+    }
     let memos = obs.memos(slot);
     if class {
         let level = memos

@@ -437,6 +437,15 @@ pub struct ObjectView {
     /// `counters`, and is zero while there is no lore counter.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saga_chapters: Option<u8>,
+    /// On the battlefield, a face-up Class's level bars in level order. A bar is an activated
+    /// ability ([CR 717.2a]): "[Cost]: This Class’s level becomes N. Activate only if this
+    /// Class is level N-1 and only as a sorcery". The paragraphs from a bar up to the next bar
+    /// (or the end of the text) say what that level gives, and the paragraphs before the first
+    /// bar are level 1's. The highest bar's level is the Class's number of levels.
+    ///
+    /// [CR 717.2a]: https://yawgatog.com/resources/magic-rules/#R7172a
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub class_bars: Vec<LevelBar>,
     /// On the battlefield: the card types after continuous effects.
     pub types: Vec<CardType>,
     /// On the battlefield: the permanent was cast for its impending cost and is still
@@ -575,7 +584,25 @@ pub enum CastDuration {
     EndOfTurn,
 }
 
+/// One level bar of a Class ([`ObjectView::class_bars`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LevelBar {
+    /// The level the bar's ability makes the Class, 2 or more.
+    pub level: u8,
+    /// Which paragraph says the bar: it is the `nth` paragraph, counting from zero, of the
+    /// face's rules text that says an activated ability, as `StackItem::Ability` numbers them.
+    pub nth: u8,
+}
+
 impl ObjectView {
+    /// How many levels a Class has: its highest bar's level, or none for an object that shows
+    /// no level bars.
+    #[must_use]
+    pub fn class_level_count(&self) -> Option<u8> {
+        self.class_bars.iter().map(|bar| bar.level).max()
+    }
+
     /// The visible level of a Class, including level 1.
     #[must_use]
     pub fn class_level(&self) -> Option<u8> {

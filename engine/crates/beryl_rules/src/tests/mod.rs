@@ -18,6 +18,7 @@ mod cascade;
 mod cast;
 mod casting;
 mod chosen;
+mod class_level;
 mod combat;
 mod companion;
 mod convoke;

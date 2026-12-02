@@ -35,7 +35,7 @@ impl FaceList {
     /// Registers dynamic faces for any text-changed object or custom-text stack ability in
     /// `view` not already in the list. Returns whether any face was added.
     pub fn sync_view(&mut self, view: &PlayerView) -> bool {
-        let mut added = false;
+        let mut added = self.add_class_sections(view);
         for object in &view.objects {
             if object.type_line.is_none() && object.text.is_none() {
                 continue;
