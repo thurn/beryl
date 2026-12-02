@@ -36,6 +36,7 @@ pub use costs::{counter_payment, render_cost_permanents};
 mod designations;
 mod effects;
 mod filters;
+mod hands;
 mod modify;
 mod moves;
 mod opening;

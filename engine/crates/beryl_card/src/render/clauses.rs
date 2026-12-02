@@ -262,9 +262,11 @@ impl Ctx {
                     .or_else(|| self.chosen_exile(effect, next))
                     .or_else(|| self.chosen_return_to_hand(effect, next))
                     .or_else(|| self.chosen_at_random(effect, next))
+                    .or_else(|| self.revealed_hand_discard_all(effect, next))
             }) {
                 effects.next();
-                clauses.push(clause);
+                let then = previous.is_some_and(|before| joined_by_then(before, effect));
+                push_joined(&mut clauses, clause, then);
                 previous = None;
                 continue;
             }
@@ -356,49 +358,6 @@ impl Ctx {
                 super::filters::zone_name(zone)
             )
         }))
-    }
-
-    /// A player reveals their hand, then someone chooses a card from it for them to discard.
-    fn revealed_hand_discard(&mut self, effects: &[Effect]) -> Option<Vec<String>> {
-        let [
-            Effect::Reveal(Objects::InZoneOf {
-                zone: Zone::Hand,
-                players,
-                filter: crate::Filter::Any,
-            }),
-            Effect::Choose {
-                player,
-                among:
-                    Objects::InZoneOf {
-                        zone: Zone::Hand,
-                        players: from,
-                        filter,
-                    },
-                optional,
-                hidden: false,
-                ..
-            },
-            Effect::DiscardCards(Objects::Those),
-            ..,
-        ] = effects
-        else {
-            return None;
-        };
-        if players != from {
-            return None;
-        }
-        let reveal = self.clause(**players, ("reveal", "reveals"), |c| {
-            format!("{} hand", c.possessive(**players))
-        });
-        self.may |= optional;
-        let choose = self.stated(*player, ("choose", "chooses"), |c| {
-            let kind = Kind::Card(Some(Zone::Hand));
-            format!("{} from it", c.noun(*filter, kind).indefinite(kind))
-        });
-        self.plural = false;
-        self.those_named = None;
-        let discard = self.discard_named(Objects::Those, Some(**players));
-        Some(vec![reveal, choose, discard])
     }
 
     /// A player chooses a card from their own hand to exile.
@@ -634,6 +593,18 @@ fn third_person(action: &str) -> String {
     }
 }
 
+/// Adds `clause` to `clauses`, joined to the last with ", then" where `then` says so:
+/// "Choose a nonland card name, then target player reveals their hand".
+fn push_joined(clauses: &mut Vec<String>, clause: String, then: bool) {
+    match clauses.last_mut() {
+        Some(last) if then => {
+            last.push_str(", then ");
+            last.push_str(&clause);
+        }
+        _ => clauses.push(clause),
+    }
+}
+
 /// Whether Oracle text joins two instructions with ", then": "draw a card, then discard a
 /// card", "shuffles ... into their library, then draws seven cards".
 fn joined_by_then(before: &Effect, after: &Effect) -> bool {
@@ -651,7 +622,7 @@ fn joined_by_then(before: &Effect, after: &Effect) -> bool {
         ) | (
             // "Choose a card name, then target player mills a card".
             Effect::ChooseValue { .. },
-            Effect::Mill { .. }
+            Effect::Mill { .. } | Effect::Reveal(_)
         ) | (
             // "Exile Jace, then return him to the battlefield transformed".
             Effect::Exile(Objects::This),

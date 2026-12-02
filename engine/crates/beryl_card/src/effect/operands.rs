@@ -153,7 +153,6 @@ impl Effect {
             | Effect::AddProduct { player, .. }
             | Effect::GetEmblem { player, .. }
             | Effect::ManifestDread(player)
-            | Effect::ChooseValue { player, .. }
             | Effect::FlipCoin(player)
             | Effect::WinGame(player)
             | Effect::TakeDesignation { player, .. }
@@ -161,6 +160,7 @@ impl Effect {
             | Effect::LoseGame(player)
             | Effect::ControlPlayer(player)
             | Effect::ExtraTurn(player, _) => Operands::of_players(player),
+            Effect::ChooseValue { player, among, .. } => Operands::of_players(player).filter(*among),
             Effect::CopySpell { spells, count, .. } => Operands::of_objects(spells).amount(count),
             Effect::Unless { player, cost, .. } => {
                 Operands::of_players(player).filter(chosen_for(cost))

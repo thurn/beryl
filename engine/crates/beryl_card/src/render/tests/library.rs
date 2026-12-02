@@ -169,3 +169,29 @@ fn permanents_with_the_same_name_as_a_target_render_as_the_card_says() {
         "{rendered}"
     );
 }
+
+/// Cabal Therapy: "Choose a nonland card name, then target player reveals their hand and
+/// discards all cards with that name."
+#[test]
+fn a_name_of_a_kind_and_the_cards_with_it_render_as_the_card_says() {
+    use crate::effect::build::{
+        cards_in, choose_name_among, discard_cards, hand_of, reveal, sequence, target_player,
+    };
+    use crate::target::TargetSpec;
+    const NONLAND: Filter = Filter::Not(&Filter::Types(Types::LAND));
+    const THERAPY: Effect = sequence(&[
+        choose_name_among(Players::You, &NONLAND),
+        reveal(hand_of(&target_player())),
+        discard_cards(cards_in(
+            Zone::Hand,
+            &target_player(),
+            Filter::HasChosenName,
+        )),
+    ]);
+    const TARGETS: &[TargetSpec] = &[TargetSpec::player()];
+    assert_eq!(
+        render_ability(&Ability::spell().targeting(TARGETS).effect(&THERAPY)),
+        "Choose a nonland card name, then target player reveals their hand and discards all \
+         cards with that name."
+    );
+}

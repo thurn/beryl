@@ -220,6 +220,8 @@ impl Ctx {
                 let that = self.same_name_as(*objects);
                 noun.suffix(format!("with the same name as {that}"));
             }
+            // "All cards with that name", as Cabal Therapy says of the name it chose.
+            Filter::HasChosenName => noun.suffix("with that name".to_owned()),
             Filter::ManaValueAtMost(n) => {
                 noun.suffix(format!("with mana value {n} or less"));
             }
@@ -337,6 +339,7 @@ impl Ctx {
             | Filter::ManaValueAtMostPower
             | Filter::ManaValueIs(_)
             | Filter::SameNameAs(_)
+            | Filter::HasChosenName
             | Filter::InZone(_)
             | Filter::Unblocked
             | Filter::Not(_)
@@ -705,6 +708,7 @@ fn in_stack(filter: Filter) -> bool {
         | Filter::Token
         | Filter::Named(_)
         | Filter::SameNameAs(_)
+        | Filter::HasChosenName
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
@@ -740,6 +744,7 @@ pub(super) fn zone_of(filter: Filter) -> Option<Zone> {
         | Filter::Token
         | Filter::Named(_)
         | Filter::SameNameAs(_)
+        | Filter::HasChosenName
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)

@@ -1,13 +1,14 @@
 //! The rollout policy's answers to a catalog question ([`DecisionKind::ChooseObject`] with
-//! [`Opt::Number`] options, one per value): the words of a text-changing effect, and a card
-//! name. Each other catalog question (a color, a creature type) takes its first value.
+//! [`Opt::Number`] options, one per value): the words of a text-changing effect, a card name,
+//! and a card name of a kind. Each other catalog question (a color, a creature type) takes its
+//! first value.
 //!
 //! [`DecisionKind::ChooseObject`]: beryl_engine::DecisionKind::ChooseObject
 
-use beryl_engine::card::{Purpose, Subtypes, TextWord};
+use beryl_engine::card::{ChosenKind, Purpose, Subtypes, TextWord};
 use beryl_engine::chosen::{ANOTHER, ChosenValue};
 use beryl_engine::two_player::TwoPlayerSeat as _;
-use beryl_engine::{Decision, Layout, Opt, SlotId, Zone};
+use beryl_engine::{Choice, Decision, Layout, OPTIONS, Opt, SlotId, Zone, ZoneKey};
 
 use super::Candidate;
 use super::policy::Policy;
@@ -42,6 +43,7 @@ impl Catalog {
                 present: presence(p),
             },
             Purpose::CardName => Catalog::CardName(card_name(p)),
+            Purpose::CardNameOfKind => Catalog::CardName(seen_in_hand(p, d)),
             _ => return None,
         })
     }
@@ -154,4 +156,43 @@ fn card_name<L: Layout>(p: &Policy<'_, L>) -> u8 {
         }
     }
     best.1
+}
+
+/// The number of the card name of a kind to choose ([`Purpose::CardNameOfKind`]), as Cabal
+/// Therapy's: the name of the first card of an opponent's hand the player knows, in slot order,
+/// that `d` offers, else the first name `d` offers. On a page of a long catalog that offers no
+/// such name, "another card" ([`ANOTHER`]), which opens the next page, while the name of a
+/// known card comes later in the catalog than the page's last name. It reads only the cards the
+/// player knows.
+///
+/// Out of line: only a game with a card that names a card of a kind asks it.
+#[cold]
+#[inline(never)]
+fn seen_in_hand<L: Layout>(p: &Policy<'_, L>, d: &Decision<L>) -> u8 {
+    let offered = || {
+        (0..d.len() as u16).filter_map(|i| match d.candidates.option(Choice(i)) {
+            Some(Opt::Number(n)) => Some(n),
+            _ => None,
+        })
+    };
+    let Some(first) = offered().next() else {
+        return ANOTHER;
+    };
+    let hand = p.obs.zone(ZoneKey::Of(p.me.opponent(), Zone::Hand));
+    let known = (L::Slot::all())
+        .filter(|&slot| hand.contains(slot) && p.obs.knows(slot))
+        .filter_map(|slot| p.obs.card(slot))
+        .map(|card| ChosenValue::<L>::Name(Some(card)).number());
+    let last = offered().filter(|&n| n != ANOTHER).last();
+    let place =
+        |n: u8| ChosenValue::<L>::candidates(p.t, ChosenKind::CardName).position(|c| c == n);
+    let mut later = false;
+    for name in known {
+        if offered().any(|n| n == name) {
+            return name;
+        }
+        later |= last.is_some_and(|last| place(name) > place(last));
+    }
+    let paged = d.len() == OPTIONS && offered().last() == Some(ANOTHER);
+    if later && paged { ANOTHER } else { first }
 }

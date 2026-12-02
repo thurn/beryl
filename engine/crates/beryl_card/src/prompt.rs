@@ -310,6 +310,10 @@ purposes! {
     /// effect instructs a player to choose a card name, the player must choose the name of a
     /// card in the Oracle card reference." No card asks it yet.
     CardName = "card-name" => Catalog,
+    /// A card name among those of cards of a kind, as Cabal Therapy's "Choose a nonland card
+    /// name" (see CR 201.4). Its own purpose so that the rollout policy can name a card the
+    /// player has seen in an opponent's hand.
+    CardNameOfKind = "card-name-of-kind" => Catalog,
     /// The word a text-changing effect replaces, a color word or a basic land type
     /// ([CR 612.1](https://yawgatog.com/resources/magic-rules/#R6121)): "Some continuous
     /// effects change an object’s text." Chosen as the effect begins (CR 608.2d).

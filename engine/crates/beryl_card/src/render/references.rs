@@ -733,6 +733,7 @@ pub(super) fn mentions_owner(filter: Filter) -> bool {
         | Filter::Token
         | Filter::Named(_)
         | Filter::SameNameAs(_)
+        | Filter::HasChosenName
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)

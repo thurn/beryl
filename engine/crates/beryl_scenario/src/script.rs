@@ -122,7 +122,12 @@ pub(crate) fn pick<L: Layout>(
         },
         // A card name of the game is a card, which the oracles name; "another card" stays a
         // number, which they read as a name no card of the scenario has.
-        Opt::Number(n) if d.prompt.purpose == Purpose::CardName => {
+        Opt::Number(n)
+            if matches!(
+                d.prompt.purpose,
+                Purpose::CardName | Purpose::CardNameOfKind
+            ) =>
+        {
             match ChosenValue::<L>::of_number(ChosenKind::CardName, n)
                 .and_then(|value| value.card_name(t))
             {

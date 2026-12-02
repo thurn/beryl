@@ -738,6 +738,7 @@ impl Scope<'_> {
             | Filter::WithCounter(_)
             | Filter::Tapped
             | Filter::Token
+            | Filter::HasChosenName
             | Filter::Named(_)
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)

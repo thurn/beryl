@@ -47,9 +47,23 @@ impl Ctx {
                 count,
                 prompt,
             } => self.choose_cards(player, among, count, prompt),
-            Effect::ChooseValue { player, kind } => {
+            Effect::ChooseValue {
+                player,
+                kind,
+                among: None,
+            } => {
                 let what = super::replacements::chosen_kind(kind);
                 vec![self.clause(player, ("choose", "chooses"), |_| what.to_owned())]
+            }
+            // "Choose a nonland card name", as Cabal Therapy says.
+            Effect::ChooseValue {
+                player,
+                among: Some(among),
+                ..
+            } => {
+                let kind = super::filters::Kind::Card(None);
+                let what = format!("{} name", self.noun(*among, kind).indefinite(kind));
+                vec![self.clause(player, ("choose", "chooses"), |_| what)]
             }
             Effect::ChooseAtRandom(among) => self.choose_at_random(among),
             // Spells on the stack.

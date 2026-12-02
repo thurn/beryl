@@ -208,6 +208,7 @@ impl<L: Layout> SoFar<'_, '_, L> {
             | Filter::ManaValueAtMostPower
             | Filter::ManaValueIs(_)
             | Filter::SameNameAs(_)
+            | Filter::HasChosenName
             | Filter::Not(_)
             | Filter::AnyOf(_)
             | Filter::InZone(_)

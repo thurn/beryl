@@ -184,9 +184,12 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                 add(Kind::EffectPlayers, name, Effect::LookAt { player, cards });
             }
         }
-        Effect::ChooseValue { player, kind } => {
-            for (name, player) in chooser(player) {
-                let changed = Effect::ChooseValue { player, kind };
+        Effect::ChooseValue { player, .. } => {
+            for (name, who) in chooser(player) {
+                let mut changed = *effect;
+                if let Effect::ChooseValue { player, .. } = &mut changed {
+                    *player = who;
+                }
                 add(Kind::EffectPlayers, name, changed);
             }
         }

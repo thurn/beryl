@@ -103,7 +103,11 @@ impl<L: Layout> Run<'_, '_, L> {
             } => search::cards_instruction(self, player, among, count, prompt)?,
             Effect::ChooseAtRandom(among) => choices::choose_at_random_instruction(self, among),
             Effect::LookAt { player, cards } => zones::look_at_instruction(self, player, cards),
-            Effect::ChooseValue { player, kind } => named::instruction(self, player, kind)?,
+            Effect::ChooseValue {
+                player,
+                kind,
+                among,
+            } => named::instruction(self, player, kind, among)?,
             Effect::Counter(objects) => counter::instruction(self, objects)?,
             Effect::CounterInto { spells, zone } => counter::into_instruction(self, spells, zone)?,
             Effect::CopySpell {

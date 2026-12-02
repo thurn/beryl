@@ -315,9 +315,9 @@ pub enum Capability {
     /// equal to the number of charge counters on this artifact", so matching a cast reads that
     /// amount for the ability's source.
     ManaValueAmount,
-    /// A filter compares names with another object's ([`beryl_card::Filter::SameNameAs`]), as
-    /// Surgical Extraction's "cards with the same name as that card", so the interpreter reads
-    /// that object's names where it evaluates a filter.
+    /// A filter compares names with another object's ([`beryl_card::Filter::SameNameAs`]) or
+    /// with a chosen name ([`beryl_card::Filter::HasChosenName`]), as Surgical Extraction's
+    /// "cards with the same name as that card", so the interpreter reads names in a filter.
     SameName,
 }
 

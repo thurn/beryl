@@ -506,7 +506,10 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
         // `IHPV6yRaFlk 23:04.40`).
         Purpose::ManaColor => NONE,
         Purpose::CreatureType => picks(composed("Choose Creature Type")),
-        Purpose::CardName => picks(seen("Choose a card name.", &["xc8o0M3H124 8:47.0"])),
+        // A name of a kind ("a nonland card name") has the same heading.
+        Purpose::CardName | Purpose::CardNameOfKind => {
+            picks(seen("Choose a card name.", &["xc8o0M3H124 8:47.0"]))
+        }
         // No recording shows a wish's choice from outside the game.
         Purpose::Wish => picks(composed("Choose a Card")),
         // Arena reveals a companion before the game without asking.

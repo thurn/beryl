@@ -3,7 +3,7 @@
 //! Implements: CR 201.4
 
 use beryl_card::definition::Shape;
-use beryl_card::{CardDef, FACE_DOWN_COPY, FaceIx};
+use beryl_card::{CardDef, FACE_DOWN_COPY, Face, FaceIx};
 
 use super::GameTable;
 
@@ -84,5 +84,18 @@ impl GameTable {
                 .get(number - self.defs.len())
                 .copied()
         }
+    }
+
+    /// The printed face whose name is catalog number `number` ([`GameTable::names`]): a
+    /// card's front face, or the second face or half of a card whose other name it is, as a
+    /// filter of the names offered reads it ("a nonland card name").
+    pub fn chosen_face(&self, number: usize) -> Option<&'static Face> {
+        if let Some(def) = self.defs.get(number) {
+            return Some(def.face(FaceIx::FRONT));
+        }
+        let name = self.chosen_name(number)?;
+        (self.defs.iter())
+            .find(|def| def.faces.len() > 1 && def.face_name(FaceIx::BACK) == name)
+            .map(|def| def.face(FaceIx::BACK))
     }
 }

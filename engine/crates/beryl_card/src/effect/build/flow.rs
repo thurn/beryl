@@ -4,6 +4,7 @@
 use crate::continuous::ChosenKind;
 use crate::cost::Cost;
 use crate::effect::{Amount, Condition, Effect, Objects, Players};
+use crate::filter::Filter;
 use crate::index::AbilityIx;
 use crate::mana::ManaCost;
 use crate::prompt::Prompt;
@@ -109,7 +110,21 @@ pub const fn choose_cards(player: Players, among: Objects, count: u8) -> Effect 
 /// [`Effect::ChooseValue`]: "[player] chooses [a card name]", "choose a color", remembered
 /// for the rest of the resolution.
 pub const fn choose_value(player: Players, kind: ChosenKind) -> Effect {
-    Effect::ChooseValue { player, kind }
+    Effect::ChooseValue {
+        player,
+        kind,
+        among: None,
+    }
+}
+
+/// [`Effect::ChooseValue`] of a card name among the names of cards `among` accepts: "choose a
+/// nonland card name", as Cabal Therapy and Meddling Mage say.
+pub const fn choose_name_among(player: Players, among: &'static Filter) -> Effect {
+    Effect::ChooseValue {
+        player,
+        kind: ChosenKind::CardName,
+        among: Some(among),
+    }
 }
 
 /// [`Effect::ChooseAtRandom`]: one of `among` chosen at random.

@@ -84,6 +84,16 @@ pub enum Filter {
     ///
     /// [CR 201.2a]: https://yawgatog.com/resources/magic-rules/#R2012a
     SameNameAs(&'static crate::Objects),
+    /// Has the card name an [`crate::Effect::ChooseValue`] earlier in the same resolution
+    /// chose, as Cabal Therapy's "discards all cards with that name" and Slaughter Games'
+    /// "any number of cards with that name" ([CR 201.2a]): "Two or more objects have the same
+    /// name if they have at least one name in common". A name is a copiable value, so a
+    /// split card has both of its halves' names. With no name chosen, or "another card"
+    /// chosen, no object passes. Only a resolution chooses the name, so only the interpreter
+    /// reads it ([`Filter::compares_names`]).
+    ///
+    /// [CR 201.2a]: https://yawgatog.com/resources/magic-rules/#R2012a
+    HasChosenName,
     ManaValueAtMost(u8),
     /// Power N or less: "creature an opponent controls with power 3 or less". A permanent's
     /// power is its derived one, after continuous effects
@@ -179,6 +189,7 @@ impl Filter {
             | Filter::Token
             | Filter::Named(_)
             | Filter::SameNameAs(_)
+            | Filter::HasChosenName
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
@@ -222,6 +233,7 @@ impl Filter {
             | Filter::Token
             | Filter::Named(_)
             | Filter::SameNameAs(_)
+            | Filter::HasChosenName
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
@@ -253,6 +265,7 @@ impl Filter {
             | Filter::Token
             | Filter::Named(_)
             | Filter::SameNameAs(_)
+            | Filter::HasChosenName
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
@@ -266,11 +279,11 @@ impl Filter {
         }
     }
 
-    /// Whether this compares names with other objects ([`Filter::SameNameAs`]), itself or
-    /// through a filter it is made of.
+    /// Whether this compares names with other objects ([`Filter::SameNameAs`]) or with a
+    /// chosen name ([`Filter::HasChosenName`]), itself or through a filter it is made of.
     pub const fn compares_names(&self) -> bool {
         match self {
-            Filter::SameNameAs(_) => true,
+            Filter::SameNameAs(_) | Filter::HasChosenName => true,
             Filter::Not(filter) => filter.compares_names(),
             Filter::All(filters) | Filter::AnyOf(filters) => {
                 let mut i = 0;
@@ -347,7 +360,7 @@ impl Filter {
             | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
             | Filter::InZone(_) => false,
-            Filter::ManaValueAtMostX => true,
+            Filter::ManaValueAtMostX | Filter::HasChosenName => true,
             Filter::SameNameAs(objects) => objects.needs_a_resolution(),
             Filter::ManaValueIs(amount) => amount.needs_a_resolution(),
             Filter::Whose(players) | Filter::Owned(players) => players.needs_a_resolution(),

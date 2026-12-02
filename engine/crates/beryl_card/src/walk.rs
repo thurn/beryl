@@ -423,6 +423,7 @@ impl Filter {
         visit(Node::Filter(self));
         match self {
             Filter::Any
+            | Filter::HasChosenName
             | Filter::Types(_)
             | Filter::Supertypes(_)
             | Filter::SubtypeWord(_)

@@ -98,7 +98,12 @@ pub(super) fn pick_in<L: Layout>(
 ) -> Option<Choice> {
     let wanted = match pick {
         // A card name is offered by number, as a catalog lists it.
-        Pick::Card { card } if d.prompt.purpose == Purpose::CardName => {
+        Pick::Card { card }
+            if matches!(
+                d.prompt.purpose,
+                Purpose::CardName | Purpose::CardNameOfKind
+            ) =>
+        {
             return option_index(d, |o| {
                 matches!(o, Opt::Number(n) if ChosenValue::<L>::of_number(ChosenKind::CardName, n)
                     .is_some_and(|value| value.name(t) == card))

@@ -72,7 +72,7 @@
 //! Implements: CR 608.2d
 
 use beryl_card::{Amount, ChosenKind, Effect, Objects, Place, Zone};
-use beryl_kernel::chosen::ChosenValue;
+use beryl_kernel::chosen::{ANOTHER, ChosenValue};
 
 use crate::bitboard::Bitboard;
 use crate::card::{Flow, Part, Players, Prompt, Purpose, Shape, Stop};
@@ -142,17 +142,15 @@ pub fn catalog<L: Layout>(
     kind: ChosenKind,
     about: Bitboard<L::Slot>,
 ) -> Result<ChosenValue<L>, Stop> {
-    let d = crate::interpret::catalog::decision(game.table, player, kind, about)?;
-    let c = resolution.answer(game, &d)?;
-    Ok(crate::interpret::catalog::value(
-        kind,
-        d.candidates.option(c),
-    ))
+    let prompt = Prompt::new(kind.purpose());
+    catalog_among(game, resolution, player, kind, prompt, about, |_| true)
 }
 
 /// Asks `player` for one of the values of `kind` that `keep` takes, by number, as `prompt`
 /// says: a [`Shape::Catalog`] narrowed by an answer before it, as a text change's new word
-/// is one of the kind of the word it replaces.
+/// is one of the kind of the word it replaces. A catalog longer than one decision holds is
+/// asked a page at a time ([`crate::interpret::catalog::page`]), each page a question of its
+/// own.
 pub fn catalog_among<L: Layout>(
     game: &mut Game<'_, L>,
     resolution: &mut Resolution<'_, L>,
@@ -162,14 +160,19 @@ pub fn catalog_among<L: Layout>(
     about: Bitboard<L::Slot>,
     keep: impl Fn(u8) -> bool,
 ) -> Result<ChosenValue<L>, Stop> {
+    use crate::interpret::catalog::{PAGE, page, value};
     debug_assert!(prompt.shape() == Shape::Catalog, "{prompt:?} is no catalog");
-    let d =
-        crate::interpret::catalog::decision_among(game.table, player, kind, prompt, about, keep)?;
-    let c = resolution.answer(game, &d)?;
-    Ok(crate::interpret::catalog::value(
-        kind,
-        d.candidates.option(c),
-    ))
+    let mut start = 0;
+    loop {
+        let (d, more) = page(game.table, player, kind, (prompt, about), &keep, start)?;
+        let c = resolution.answer(game, &d)?;
+        let chosen = d.candidates.option(c);
+        if more && chosen == Some(Opt::Number(ANOTHER)) {
+            start += PAGE;
+            continue;
+        }
+        return Ok(value(kind, chosen));
+    }
 }
 
 /// Asks `player` yes or no, as `prompt` says, about the objects `about`: the cards the

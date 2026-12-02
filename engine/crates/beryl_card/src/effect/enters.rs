@@ -27,6 +27,7 @@ fn requires_basic(filter: Filter) -> bool {
         | Filter::Token
         | Filter::Named(_)
         | Filter::SameNameAs(_)
+        | Filter::HasChosenName
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)

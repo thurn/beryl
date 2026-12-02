@@ -264,6 +264,7 @@ pub(crate) fn accepts(filter: Filter, face: &Face) -> bool {
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
         | Filter::SameNameAs(_)
+        | Filter::HasChosenName
         | Filter::Not(_)
         | Filter::All(_)
         | Filter::AnyOf(_)
@@ -307,6 +308,7 @@ fn accepts_composed(filter: Filter, face: &Face) -> bool {
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
         | Filter::SameNameAs(_)
+        | Filter::HasChosenName
         | Filter::InZone(_) => {
             unreachable!("the card table refuses a filter that is not of a spell's own")
         }

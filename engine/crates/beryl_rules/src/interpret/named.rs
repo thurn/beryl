@@ -16,19 +16,23 @@
 use beryl_card::{ChosenKind, Filter, Objects, Players, Words};
 
 use crate::bitboard::Bitboard;
-use crate::card::Stop;
+use crate::card::{Prompt, Purpose, Stop};
 use crate::filter::Evaluate as _;
+use crate::ids::Seat;
 use crate::interpret::{Outcome, Run, Scene, choices};
 use crate::layout::Layout;
 use crate::query::Copiable;
+use crate::table::GameTable;
+use beryl_kernel::chosen::ANOTHER;
 use beryl_kernel::event::Event;
 
 /// [`Effect::ChooseValue`](beryl_card::Effect::ChooseValue): "[player] chooses a [kind]", as
 /// the instruction is reached (see [CR 608.2d]): "If an effect of a spell or ability offers
 /// any choices other than choices already made as part of casting the spell, activating the
 /// ability, or otherwise putting the spell or ability on the stack, the player announces
-/// these while applying the effect." With no such player nothing is chosen. The outcome is
-/// that something was done, acting on no object.
+/// these while applying the effect." With no such player nothing is chosen. With `among`,
+/// only the names of the game's cards that filter accepts are offered, with "another card"
+/// last ([`card_kind_passes`]). The outcome is that something was done, acting on no object.
 ///
 /// Out of line: a game without a card that chooses so never comes here.
 ///
@@ -39,15 +43,47 @@ pub(crate) fn instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
     player: Players,
     kind: ChosenKind,
+    among: Option<&'static Filter>,
 ) -> Result<Outcome<L>, Stop> {
     let Some(player) = run.one(player) else {
         return Ok(Outcome::NOTHING);
     };
     let (game, resolution) = run.resolving();
-    let value = choices::catalog(game, resolution, player, kind, Bitboard::EMPTY)?;
+    let value = match among {
+        None => choices::catalog(game, resolution, player, kind, Bitboard::EMPTY)?,
+        Some(&filter) => {
+            let t = game.table;
+            let prompt = Prompt::new(Purpose::CardNameOfKind);
+            let keep = |n| card_kind_passes(t, filter, n, player);
+            choices::catalog_among(
+                game,
+                resolution,
+                player,
+                kind,
+                prompt,
+                Bitboard::EMPTY,
+                keep,
+            )?
+        }
+    };
     game.sink.note(Event::ValueChosen { player, value });
     run.remember_chosen(value);
     Ok(Outcome::of(Bitboard::EMPTY, 1)?)
+}
+
+/// Whether candidate `n` of a card name ([`beryl_kernel::chosen::ChosenValue::candidates`]) is the name of a card
+/// `filter` accepts, read of the card as it is printed: a name is a card's in the Oracle card
+/// reference (see [CR 201.4]): "If an effect instructs a player to choose a card name, the
+/// player must choose the name of a card in the Oracle card reference." A card with two
+/// faces passes when either face does. "Another card" ([`ANOTHER`]) stands for names no card
+/// of the game has, among which are names of every kind, so it always passes.
+///
+/// [CR 201.4]: https://yawgatog.com/resources/magic-rules/#R2014
+fn card_kind_passes(t: &GameTable, filter: Filter, n: u8, player: Seat) -> bool {
+    n == ANOTHER
+        || (t.chosen_face(usize::from(n))).is_some_and(|face| {
+            crate::filter::matches_cast_face(&filter, face, player, &Words::NONE, 0)
+        })
 }
 
 impl<L: Layout> Scene<'_, L> {
@@ -93,6 +129,7 @@ impl<L: Layout> Scene<'_, L> {
     fn passes_by_name(&self, filter: Filter, slot: L::Slot, words: &Words) -> bool {
         match filter {
             Filter::SameNameAs(others) => self.shares_a_name(slot, *others),
+            Filter::HasChosenName => self.has_the_chosen_name(slot),
             Filter::Not(filter) => !self.passes_by_name(*filter, slot, words),
             Filter::All(filters) => filters.iter().all(|&f| self.passes_by_name(f, slot, words)),
             Filter::AnyOf(filters) => filters.iter().any(|&f| self.passes_by_name(f, slot, words)),
@@ -123,6 +160,17 @@ impl<L: Layout> Scene<'_, L> {
                 other.matches_x(self.s, self.t, slot, self.you(), words, u32::from(self.x))
             }
         }
+    }
+
+    /// Whether the object in `slot` has the card name chosen earlier in this resolution
+    /// ([`Filter::HasChosenName`]; see [CR 201.2a]): "Two or more objects have the same name if
+    /// they have at least one name in common". "Another card" is no card's name.
+    ///
+    /// [CR 201.2a]: https://yawgatog.com/resources/magic-rules/#R2012a
+    fn has_the_chosen_name(&self, slot: L::Slot) -> bool {
+        (self.registers.chosen)
+            .and_then(|value| value.card_name(self.t))
+            .is_some_and(|name| self.s.copiable(slot).has_name(self.t, name))
     }
 
     /// Whether the object in `slot` has a name in common with one of the objects `others`

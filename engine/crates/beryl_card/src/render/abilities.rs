@@ -634,6 +634,7 @@ fn typecycling_type(filter: Filter, words: &Words) -> String {
         | Filter::Token
         | Filter::Named(_)
         | Filter::SameNameAs(_)
+        | Filter::HasChosenName
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)

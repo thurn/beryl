@@ -59,7 +59,9 @@ pub(super) fn facts_read_by(ability: &Ability) -> Capabilities {
             Node::Condition(Condition::Cast(_)) => Capability::RemembersCast.bit(),
             Node::Filter(Filter::ManaValueAtMostPower) => Capability::ReadsSourcePower.bit(),
             Node::Filter(Filter::ManaValueIs(_)) => Capability::ManaValueAmount.bit(),
-            Node::Filter(Filter::SameNameAs(_)) => Capability::SameName.bit(),
+            Node::Filter(Filter::SameNameAs(_) | Filter::HasChosenName) => {
+                Capability::SameName.bit()
+            }
             Node::Objects(Objects::Convoked) => Capability::ReadsConvokers.bit(),
             Node::Objects(Objects::DrawnThisTurn(_)) => Capability::DrawnMemo.bit(),
             Node::Filter(_) | Node::Amount(_) | Node::Condition(_) | Node::Objects(_) => {

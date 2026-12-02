@@ -443,7 +443,7 @@ impl ChosenKind {
         match purpose {
             Purpose::Color | Purpose::ManaColor => Some(ChosenKind::Color),
             Purpose::CreatureType => Some(ChosenKind::CreatureType),
-            Purpose::CardName => Some(ChosenKind::CardName),
+            Purpose::CardName | Purpose::CardNameOfKind => Some(ChosenKind::CardName),
             Purpose::ReplaceWord | Purpose::NewWord => Some(ChosenKind::Word),
             Purpose::Priority
             | Purpose::Target

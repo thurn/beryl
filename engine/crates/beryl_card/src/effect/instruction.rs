@@ -91,14 +91,14 @@ pub enum Effect {
         count: Amount,
         prompt: Prompt,
     },
-    /// "[Player] chooses a [kind]", as the instruction is reached (CR 608.2d), as in "Choose a
-    /// card name, then target player mills a card". The resolution remembers the value until it
-    /// ends, and a later instruction of it reads "the chosen name"
-    /// ([`Condition::HasChosenName`]). A card name is one of the game's cards or "another
-    /// card" ([CR 201.4](https://yawgatog.com/resources/magic-rules/#R2014)): "If an effect
-    /// instructs a player to choose a card name, the player must choose the name of a card in
-    /// the Oracle card reference." The choice is made in public.
-    ChooseValue { player: Players, kind: ChosenKind },
+    /// "[Player] chooses a [kind]" as reached (CR 608.2d), kept for "the chosen name": a game
+    /// card's or "another card" (CR 201.4). `among` offers only names of cards it accepts as
+    /// printed, and "another card": Cabal Therapy's "Choose a nonland card name".
+    ChooseValue {
+        player: Players,
+        kind: ChosenKind,
+        among: Option<&'static Filter>,
+    },
     /// One object chosen uniformly at random among `[objects]` as the instruction is reached,
     /// which the instruction after acts on as [`Objects::Those`]: "a creature card at random
     /// from your graveyard". With none to choose among, nothing is chosen
