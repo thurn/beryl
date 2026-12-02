@@ -62,6 +62,7 @@ pub mod scenarios {
         // Her controller draws three from Concentrate; the opponent's Brainstorm, cast before
         // they have drawn this turn, draws one card and so puts back two of three cards.
         Scenario::new("Narset limits only the opponents' draws")
+            .interaction(&[Card::Concentrate, Card::Brainstorm])
             .hand(P0, &[Card::Concentrate])
             .hand(P1, &[Card::Brainstorm, Card::Plains, Card::Plains])
             .battlefield(

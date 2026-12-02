@@ -171,6 +171,18 @@ const UNREACHED: &[(&str, &str)] = &[
          controller; generated scenarios do not run a combat after a loyalty activation, and \
          the card's hand-written scenario exercises it",
     ),
+    (
+        "Terminus: ability 1 (Triggered)",
+        "miracle's ability triggers as its own card is revealed while it is drawn, which no recipe \
+         of another object reaches; the card's hand-written scenario draws it first in a turn and \
+         casts it",
+    ),
+    (
+        "Terminus: casting option 0 (Miracle(ManaCost { generic: 0, symbols: [1, 0, 0, 0, 0, 0], x: 0 }))",
+        "priority never offers the miracle cost, only miracle's triggered ability does, and no \
+         generated scenario draws the card as the first of a turn; the card's hand-written \
+         scenario casts it for {W}",
+    ),
 ];
 
 /// `check` of each card's generated scenarios, the cards shared among threads: the failures,
