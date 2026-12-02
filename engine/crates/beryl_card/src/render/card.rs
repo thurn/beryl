@@ -256,6 +256,7 @@ fn one_mana_line(run: ManaSet, before: &Ability, ability: &Ability) -> Option<Ma
             && a.produces() != ManaSet::NONE
             && a.only_if_you_control().is_none()
             && a.spend().is_none()
+            && a.after_mana().is_empty()
     };
     let produces = ability.produces();
     (plain(before)

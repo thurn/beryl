@@ -16,6 +16,7 @@ mod keywords;
 mod leveler;
 mod modal;
 mod of_kind;
+mod then;
 mod zones;
 
 pub use behavior::{Behavior, Custom, Says};
@@ -262,10 +263,9 @@ impl Ability {
         Ability::activated(Cost::loyalty(n))
     }
 
-    /// A mana ability
-    /// ([CR 605.1a](https://yawgatog.com/resources/magic-rules/#R6051a)): an activated
-    /// ability that "could add mana to a player's mana pool when it resolves". Its effect is
-    /// "Add [produces]", so what it is known to produce and what it adds cannot disagree.
+    /// A mana ability ([CR 605.1a](https://yawgatog.com/resources/magic-rules/#R6051a)): an
+    /// activated ability that "could add mana to a player's mana pool when it resolves". Its
+    /// effect is "Add [produces]", so what it is known to produce and what it adds agree.
     pub const fn mana(cost: Cost, produces: ManaSet) -> Ability {
         Ability {
             cost,

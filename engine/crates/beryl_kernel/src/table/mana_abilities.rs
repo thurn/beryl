@@ -7,13 +7,23 @@
 use beryl_card::{Ability, AbilityKind, Behavior, CardDef, CostAction, CostPart, Effect, Face};
 
 /// Whether a face has an ability other than those the solver taps for, which tapping it for
-/// mana would cost. Abilities that work only from a hand, such as cycling, don't count.
+/// mana would cost. Abilities that work only from a hand, such as cycling, don't count. A mana
+/// ability that does more than add mana ([`is_costly`]) counts too: its source is a class of its
+/// own, never interchangeable with a source that only adds the same mana.
 pub fn has_other_ability(face: &Face) -> bool {
     face.abilities.iter().any(|a| {
         matches!(a.kind(), AbilityKind::Activated | AbilityKind::Mana)
-            && !is_simple(a)
+            && (!is_simple(a) || is_costly(a))
             && !a.cost().does(CostAction::Discard)
     })
+}
+
+/// Whether a mana ability does more than add its mana ([`Ability::mana_then`]), as "{T}: Add
+/// {C}{C}. This land deals 2 damage to you." does: the mana solver taps its source only when
+/// the other sources cannot pay.
+#[inline]
+pub fn is_costly(a: &Ability) -> bool {
+    !a.after_mana().is_empty()
 }
 
 /// Whether an ability is one the solver taps for: a mana ability whose whole cost is {T}, and

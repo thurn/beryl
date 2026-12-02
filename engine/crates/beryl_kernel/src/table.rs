@@ -38,8 +38,8 @@ pub use capability::{Capabilities, Capability};
 pub use cards::CardTable;
 pub use face_facts::FaceFacts;
 pub use mana_abilities::{
-    has_dynamic_kinds, has_other_ability, is_planned, is_priced, is_sacrificed, is_simple,
-    is_tap_for_mana, is_tap_with_mana_price,
+    has_dynamic_kinds, has_other_ability, is_costly, is_planned, is_priced, is_sacrificed,
+    is_simple, is_tap_for_mana, is_tap_with_mana_price,
 };
 
 /// A decklist: how many of each card, by name.

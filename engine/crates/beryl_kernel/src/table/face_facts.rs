@@ -7,7 +7,7 @@ use beryl_card::{AbilityIx, AbilityKind, CardDef, Designation, Face, FaceIx, Wor
 use crate::ids::CardId;
 use crate::static_ability::Inputs;
 
-use super::{Capabilities, Capability, GameTable, ManaFace, is_tap_for_mana, land_mana};
+use super::{Capabilities, Capability, GameTable, ManaFace, is_costly, is_tap_for_mana, land_mana};
 
 /// What the engine's scans over every permanent read of a face, found once per game rather
 /// than from its abilities each time.
@@ -22,6 +22,8 @@ pub struct FaceFacts {
     pub has_restricted_mana: bool,
     /// Whether the face has a mana-changing ability ([`AbilityKind::ManaChange`]).
     pub has_mana_change: bool,
+    /// Whether the face has a mana ability that does more than add its mana ([`is_costly`]).
+    pub has_costly_mana: bool,
     /// What its static abilities read as the layers apply that no layer writes.
     pub inputs: Inputs,
     /// A bit per [`AbilityIx`] of its activated abilities.
@@ -35,6 +37,7 @@ impl FaceFacts {
         land_mana: 0,
         has_restricted_mana: false,
         has_mana_change: false,
+        has_costly_mana: false,
         inputs: Inputs::NONE,
         activated: 0,
     };
@@ -82,6 +85,7 @@ impl FaceFacts {
                 .abilities
                 .iter()
                 .any(|a| a.kind() == AbilityKind::ManaChange),
+            has_costly_mana: face.abilities.iter().any(is_costly),
             inputs: Inputs::of(face),
             activated: 0,
         };

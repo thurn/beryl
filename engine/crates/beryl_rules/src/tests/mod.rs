@@ -28,6 +28,7 @@ mod combat;
 mod companion;
 mod conditional_mana;
 mod convoke;
+mod costly_mana;
 mod counter_replacements;
 mod dash;
 mod delayed;

@@ -3,6 +3,7 @@
 //!
 //! Implements: CR 302.6, CR 702.10c
 
+mod costly;
 mod fixed;
 mod production;
 
@@ -42,7 +43,7 @@ pub(super) struct Class<L: Layout = Small> {
     pub(super) members: Bitboard<L::Slot>,
     /// The least card among the members, which orders classes of one rank.
     least: crate::query::DefinitionKey<L::Card>,
-    /// Bit flags: [`CLASS_CONSUMED`], [`CLASS_RESTRICTED`], [`CLASS_RIDER`].
+    /// Bit flags: [`CLASS_CONSUMED`], [`CLASS_RESTRICTED`], [`CLASS_RIDER`], [`CLASS_COSTLY`].
     flags: u8,
     /// Of a restricted class, the class of the same member's unrestricted mana, if it has
     /// one, and of that class, the restricted one: tapping the permanent for one leaves it
@@ -60,6 +61,9 @@ const _: () = assert!(size_of::<Class<Small>>() == 40);
 const CLASS_CONSUMED: u8 = 1;
 const CLASS_RESTRICTED: u8 = 2;
 const CLASS_RIDER: u8 = 4;
+/// Its members' mana ability does more than add mana ([`crate::table::is_costly`]), as "This
+/// land deals 2 damage to you." says: a plan taps it only where the other sources cannot pay.
+const CLASS_COSTLY: u8 = 8;
 
 /// [`Class::twin`] of a class with none.
 const NO_TWIN: u8 = u8::MAX;
@@ -83,6 +87,11 @@ impl<L: Layout> Class<L> {
     #[inline]
     pub(super) fn has_rider(&self) -> bool {
         self.flags & CLASS_RIDER != 0
+    }
+
+    #[inline]
+    pub(super) fn is_costly(&self) -> bool {
+        self.flags & CLASS_COSTLY != 0
     }
 
     /// Whether another source fits: a plan counts a class's taps in a `u8`, so in a layout of
@@ -116,6 +125,10 @@ pub(crate) struct Sources<L: Layout = Small> {
     pub(super) has_consumed: bool,
     /// Whether any class makes more than one mana per tap.
     has_several: bool,
+    /// Whether any class is costly ([`Class::is_costly`]), and then what tapping each costly
+    /// class's source costs its controller in life and the life they have
+    /// ([`costly::LifePrices`]).
+    pub(super) costly: Option<Box<costly::LifePrices>>,
     /// Whether a class is restricted, a source has twin classes ([`Class::twin`]) or the pool
     /// holds mana that remembers the payment accepts ([`Sources::has_memory`]), found once as
     /// the sources are.
@@ -130,11 +143,14 @@ pub(crate) struct Sources<L: Layout = Small> {
 
 pub(super) use super::changes::allowed;
 
-/// The rank of every class a plan consumes, above any other source's: kinds count for at
-/// most five colors and {C}, two ranks each.
-const CONSUMED_RANK: u8 = 14;
-// Two ranks per kind, followed by the rank reserved for consumed sources.
-const _: () = assert!(2 * KINDS + 2 == 14);
+/// The rank of every class whose mana ability does more than add mana, above any other source
+/// a plan only taps: kinds count for at most five colors and {C}, two ranks each.
+const COSTLY_RANK: u8 = 14;
+// Two ranks per kind, followed by the rank reserved for costly sources.
+const _: () = assert!(2 * KINDS + 2 == COSTLY_RANK as usize);
+
+/// The rank of every class a plan consumes, above any other source's.
+const CONSUMED_RANK: u8 = COSTLY_RANK + 1;
 
 /// The rank of every restricted class, the last: after the class of the same permanent's
 /// unrestricted mana, which a plan's search counts first.
@@ -289,6 +305,7 @@ impl<L: Layout> Sources<L> {
         let reads_restrictions = paying.reads_restrictions(t);
         let mut restricted_slots: L::Queue<L::Slot, 16> = Default::default();
         let mut twins = false;
+        let mut any_costly = false;
         let mut rich_activations = Vec::new();
         let classes = &mut out.classes;
         for (slot, d) in controlled(s, player) {
@@ -384,8 +401,14 @@ impl<L: Layout> Sources<L> {
                 })?;
                 twins = true;
             }
-            let rank = u8::try_from(kinds.count_ones()).expect("number of bits in a byte") * 2
-                + u8::from(other);
+            // Read only of a source with another ability, which a costly one is.
+            let costly = other && s.definition(slot).facts(t).has_costly_mana;
+            let rank = if costly {
+                COSTLY_RANK
+            } else {
+                u8::try_from(kinds.count_ones()).expect("number of bits in a byte") * 2
+                    + u8::from(other)
+            };
             // A source with another ability is a class of its own: tapping it for mana
             // costs that ability, so it is never interchangeable.
             if let Some(i) = classes.iter().position(|c| {
@@ -410,9 +433,10 @@ impl<L: Layout> Sources<L> {
                     count: 1,
                     members,
                     least: s.definition(slot).key(),
-                    flags: 0,
+                    flags: if costly { CLASS_COSTLY } else { 0 },
                     twin: NO_TWIN,
                 })?;
+                any_costly |= costly;
             }
         }
         if reads_restrictions {
@@ -442,6 +466,14 @@ impl<L: Layout> Sources<L> {
             .sort_by_key(|c| (c.rank, c.least));
         if out.restricted || twins {
             link_twins(out.classes.as_mut_slice());
+        }
+        if any_costly {
+            out.costly = Some(Box::new(costly::LifePrices::of(
+                s,
+                t,
+                player,
+                out.classes.as_slice(),
+            )));
         }
         if out.restricted {
             for (i, c) in out.classes.iter().enumerate() {
@@ -521,16 +553,21 @@ impl<L: Layout> Sources<L> {
     }
 
     /// The floating remainder, sources sacrificed, remembered mana spent, whether the spell
-    /// gets a rider and, for a spell that reads them, the colors spent. Plans of one outcome
-    /// are one choice (§10).
+    /// gets a rider, for a spell that reads them, the colors spent, and what costly sources
+    /// cost ([`Sources::price`]). Plans of one outcome are one choice (§10).
     #[inline]
-    pub(super) fn outcome(&self, p: PlanRef<'_, L>) -> ([L::Mana; KINDS], u16, u8, bool, u8) {
+    #[allow(clippy::type_complexity)]
+    pub(super) fn outcome(
+        &self,
+        p: PlanRef<'_, L>,
+    ) -> ([L::Mana; KINDS], u16, u8, bool, u8, (bool, u16)) {
         (
             p.left,
             self.sacrificed(p),
             p.remembered,
             self.rides(p),
             p.colors,
+            self.price(p),
         )
     }
 

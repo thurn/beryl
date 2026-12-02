@@ -155,3 +155,53 @@ fn devotion_renders_as_the_players_devotion_to_its_colors() {
         "You gain life equal to your devotion to white and black."
     );
 }
+
+/// Ancient Tomb's and Adarkar Wastes' mana abilities, which deal damage after their mana
+/// ([`Ability::mana_then`]). The Wastes' second ability adds either color, so it is not printed
+/// on one line with its {C}.
+#[test]
+fn a_mana_ability_that_deals_damage_renders_as_its_oracle_text() {
+    use super::{one_face, render};
+    use crate::characteristics::Types;
+    use crate::definition::{CardDef, Face};
+    use crate::prelude::{Cost, ManaColor, ManaSet, add_mana, deal_damage_to};
+    static TOMB: CardDef = one_face(
+        "Ancient Tomb",
+        &[Face::EMPTY
+            .types(Types::LAND)
+            .abilities(&[Ability::mana_then(
+                Cost::TAP,
+                &sequence(&[
+                    add_mana(you(), ManaSet::of(ManaColor::Colorless, 2)),
+                    deal_damage_to(you(), 2),
+                ]),
+            )])],
+    );
+    static WASTES: CardDef = one_face(
+        "Adarkar Wastes",
+        &[Face::EMPTY.types(Types::LAND).abilities(&[
+            Ability::tap_for_mana(ManaSet::one(ManaColor::Colorless)),
+            Ability::mana_then(
+                Cost::TAP,
+                &sequence(&[
+                    add_mana(
+                        you(),
+                        ManaSet {
+                            colors: 1 << ManaColor::White as u8 | 1 << ManaColor::Blue as u8,
+                            amount: 1,
+                        },
+                    ),
+                    deal_damage_to(you(), 1),
+                ]),
+            ),
+        ])],
+    );
+    assert_eq!(
+        render(&TOMB),
+        "{T}: Add {C}{C}. This land deals 2 damage to you."
+    );
+    assert_eq!(
+        render(&WASTES),
+        "{T}: Add {C}.\n{T}: Add {W} or {U}. This land deals 1 damage to you."
+    );
+}

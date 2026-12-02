@@ -3,6 +3,7 @@
 //! Implements: none. Enumerates mana payments for the engine to offer.
 
 mod choice;
+mod costly;
 mod floating;
 
 use beryl_kernel::{Number as _, UnsignedNumber};
@@ -26,6 +27,7 @@ use super::{CLASSES, KINDS, Taps, units::Supply};
 pub(super) use choice::RankedPlans;
 use choice::Rating;
 pub(crate) use choice::{Plan, PlanRef, Plans};
+use costly::{costliest_last, drop_costlier, same_price};
 use floating::floats_for_nothing;
 
 /// Calls `f` with every plan that pays `cost` exactly with no source tapped in vain, in
@@ -433,7 +435,8 @@ pub(super) fn lowest_kind(kinds: u8) -> usize {
 
 /// Offers the plain plan `p` to [`plans`]' list `out`. A plan of the same outcome as one
 /// listed replaces it only by keeping more later costs payable, which `rate` measures.
-/// Plans of one outcome leave the same mana floating and sacrifice as many sources;
+/// Plans of one outcome leave the same mana floating, sacrifice as many sources and, where a
+/// source is costly, cost as much ([`Sources::price`]);
 /// with `MEMORY` (a payment that can spend mana that remembers), they also spend the same
 /// such mana and give the spell the same rider ([`Sources::outcome`]); with `COLORS` (a payment
 /// for a spell that reads the colors spent), they spend the same colors. Returns whether `out`
@@ -461,7 +464,10 @@ fn offer<L: Layout, const MEMORY: bool, const COLORS: bool>(
         .iter()
         .zip(outcomes.iter())
         .position(|(q, &cached)| {
-            q.left == p.left && cached == outcome && (!MEMORY || q.remembered == p.remembered)
+            q.left == p.left
+                && cached == outcome
+                && (!MEMORY || q.remembered == p.remembered)
+                && (sources.costly.is_none() || same_price(sources, p, q))
         });
     match found {
         // The first plan of a remainder taps the least flexible sources; a later one
@@ -582,16 +588,18 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
     // payment takes the first of them, the most colors.
     let colors = paying.reads_colors();
     if greedy && !colors {
-        let mut best: Option<(u16, Plan<L>)> = None;
+        let mut best: Option<((bool, u16, u16), Plan<L>)> = None;
         each_plan(cost, pool, &sources, &mut |p| {
             if !accepted(PlanRef::plain(p)) {
                 return true;
             }
-            let sacrificed = sources.sacrificed(PlanRef::plain(p));
-            if best.as_ref().is_none_or(|&(fewest, _)| sacrificed < fewest) {
-                best = Some((sacrificed, p.clone()));
+            // The fewest costly sources, then the fewest sacrificed.
+            let (lethal, costly) = sources.price(PlanRef::plain(p));
+            let key = (lethal, costly, sources.sacrificed(PlanRef::plain(p)));
+            if best.as_ref().is_none_or(|&(fewest, _)| key < fewest) {
+                best = Some((key, p.clone()));
             }
-            sacrificed > 0
+            key != (false, 0, 0)
         })?;
         if failed.get() {
             return Err(Full);
@@ -737,6 +745,9 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
         let mut keep = dominated.iter();
         kept.entries.retain(|_| !*keep.next().expect("rated"));
     }
+    if sources.costly.is_some() {
+        drop_costlier(&sources, &mut kept);
+    }
     // Only a pool can leave mana floating that a source would make again: a source's own
     // leftover mana is `wasteful`'s.
     if kept.len() > 1 && pool.iter().any(|n| !n.is_zero()) {
@@ -765,6 +776,9 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
             let sacrificed = sources.sacrificed(PlanRef::resolve(p, sequences));
             (sacrificed, floating(p), p.left)
         });
+    }
+    if sources.costly.is_some() {
+        costliest_last(&sources, &mut kept);
     }
     if colors {
         // More colors first, which is what a player paying for converge mostly wants.
