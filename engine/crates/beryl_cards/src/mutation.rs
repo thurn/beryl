@@ -71,6 +71,24 @@ const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
          counter is put by an effect, so limiting the replacement to effects changes nothing",
     ),
     (
+        "Kaito, Bane of Nightmares",
+        "ability 0",
+        "under Players::You",
+        "Kaito comes from his controller's hand, so you own him and he enters under your control either way",
+    ),
+    (
+        "Kaito, Bane of Nightmares",
+        "ability 0, cost",
+        "drop part 0",
+        "revealing the card from your hand changes no game state, and no card in the pool reacts to a card being revealed",
+    ),
+    (
+        "Kaito, Bane of Nightmares",
+        "ability 1, modification",
+        "1 SetSubtypeWord(SubtypeWord(Ninja))",
+        "setting his type to creature already drops his Kaito subtype, so adding Ninja and replacing his subtypes with Ninja leave him a Ninja only",
+    ),
+    (
         "Aang's Iceberg",
         "ability 1, cost",
         "part 0 4",
