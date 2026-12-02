@@ -159,6 +159,39 @@ pub(crate) fn mana_ability<L: Layout>(
     done
 }
 
+/// Carries out the action of an ability that acts from an opening hand
+/// ([`beryl_card::Ability::opening_hand`]), as a mana ability is carried out: with no stack
+/// entry, the card in its owner's hand as its source and that player as its controller. A
+/// question its body asks stops the enclosing run of the step's actions, which shares the
+/// sink's record of answers (`turn::paused_step`). Out of line: only a game with such a card
+/// comes here, once.
+#[cold]
+#[inline(never)]
+pub(crate) fn opening_hand_action<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    activation: &PendingTrigger<L>,
+    ability: &'static Ability,
+) -> Result<(), Full> {
+    crate::coverage::hit(ability);
+    let mut resolution = Resolution::of_trigger(activation, ability);
+    let source = activation.of.source;
+    if let Some(source) = source {
+        sink.enter_source(|| source);
+    }
+    let mut game = Game::new(s, t, sink);
+    let flow = resolve(&mut game, &mut resolution);
+    let done = match resolution.question.take() {
+        Some(question) => Err(game.sink.asking.stop(question)),
+        None => finish(&mut game, flow).map(|_| ()),
+    };
+    if source.is_some() {
+        sink.leave();
+    }
+    done
+}
+
 /// [`mana_ability`] with a multiplier from [`beryl_card::ManaChange::Multiplies`] (`multiplier > 1`).
 /// Out of line: only called when a multiplier replacement effect applies to this tap.
 #[cold]
@@ -494,6 +527,7 @@ pub(crate) fn without_a_scene<L: Layout>(
         | Condition::WonFlip
         | Condition::DrewInDrawStep(_)
         | Condition::TurnOf(_)
+        | Condition::StartingPlayer(_)
         | Condition::Holds(..)
         | Condition::AttackedThisTurn(_)
         | Condition::LostLifeThisTurn(_)

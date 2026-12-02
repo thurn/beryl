@@ -1,6 +1,7 @@
 //! The parameters an entry has of its own: where, in what order and on what terms.
 
 use crate::characteristics::{Colors, Subtype, Supertypes};
+use crate::counter::CounterKind;
 #[cfg(doc)]
 use crate::effect::Effect;
 use crate::effect::{Amount, Objects, Players};
@@ -284,6 +285,14 @@ pub struct PutOnto {
     ///
     /// [CR 508.4]: https://yawgatog.com/resources/magic-rules/#R5084
     pub attacking: Option<Attacking>,
+    /// "With a [kind] counter on it": counters each permanent enters with, there as it
+    /// arrives ([CR 122.6]): "Some spells and abilities refer to counters being put on an
+    /// object. This refers to putting counters on that object while it’s on the battlefield
+    /// and also to an object that’s given counters as it enters the battlefield." Gemstone
+    /// Caverns enters with a luck counter this way.
+    ///
+    /// [CR 122.6]: https://yawgatog.com/resources/magic-rules/#R1226
+    pub counters: Option<(CounterKind, u8)>,
 }
 
 /// What a permanent put onto the battlefield attacking attacks ([`PutOnto::attacking`]).

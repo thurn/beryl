@@ -656,6 +656,7 @@ impl Scope<'_> {
             Condition::Did | Condition::WonFlip => Ok(()),
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
+            | Condition::StartingPlayer(players)
             | Condition::Holds(players, _)
             | Condition::AttackedThisTurn(players)
             | Condition::LostLifeThisTurn(players) => self.players(players),

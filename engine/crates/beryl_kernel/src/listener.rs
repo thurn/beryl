@@ -341,6 +341,9 @@ pub fn found_where_it_works(ability: &Ability) -> bool {
                 // A companion ability works outside the game, which is no zone: the rules read
                 // it of the sideboard's cards before the game begins.
                 || (ability.companion_condition().is_some() && ability.zones().is_empty())
+                // An action from an opening hand works in no zone either: the rules read it of
+                // the cards in the opening hands, once, before the first turn (see CR 103.6).
+                || (ability.acts_from_opening_hand() && ability.zones().is_empty())
         }
         AbilityKind::Spell
         | AbilityKind::Mana

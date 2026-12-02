@@ -60,6 +60,9 @@ impl Ctx {
         if let Some(condition) = ability.companion_condition() {
             return format!("Companion — {}", sentence(&self.deck_condition(condition)));
         }
+        if let Some(opening) = ability.opening_hand_action() {
+            return self.opening_hand(opening);
+        }
         if let Some((first, last)) = ability.chapter_numbers() {
             let chapters = (first..=last).map(roman).collect::<Vec<_>>().join(", ");
             return format!("{chapters} — {}", sentences(&self.body(ability.body())));

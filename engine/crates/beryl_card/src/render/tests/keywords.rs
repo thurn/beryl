@@ -42,6 +42,7 @@ fn ninjutsu_renders_as_its_keyword_with_its_reminder() {
         tapped: true,
         linked: false,
         attacking: Some(crate::Attacking::WhatCostAttacked),
+        counters: None,
     };
     static RETURN: CardDef = one_face(
         "Test Return",

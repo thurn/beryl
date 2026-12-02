@@ -484,6 +484,23 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
         Purpose::Wish => picks(composed("Choose a Card")),
         // Arena reveals a companion before the game without asking.
         Purpose::Companion => picks(composed("Choose Companion")),
+        // Every action is picked as the prompt opens, and "Submit" alone answers with those
+        // still picked, none or all.
+        Purpose::OpeningHand => {
+            const AT: &[&str] = &["FHDdnadkX70 4:51.5", "Jid9FrYiQSs 23:25.0"];
+            const SUBMIT: Worded = seen("Submit", AT);
+            Wording {
+                title: seen("Opening Hand Actions", AT),
+                subtitle: seen(
+                    "You will take all available opening hand actions unless you deselect them.",
+                    AT,
+                ),
+                confirm: SUBMIT,
+                counted: SUBMIT,
+                decline: SUBMIT,
+                ..NONE
+            }
+        }
         // Composed on "Choose Color".
         Purpose::ReplaceWord => picks(composed("Choose Word to Replace")),
         Purpose::NewWord => picks(composed("Choose New Word")),

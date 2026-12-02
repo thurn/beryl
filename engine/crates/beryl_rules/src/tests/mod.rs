@@ -60,6 +60,7 @@ mod miracle;
 mod modal;
 mod mulligan;
 mod ninjutsu;
+mod opening_hand;
 mod outlet_payment;
 mod payment;
 mod phasing;

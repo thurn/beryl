@@ -63,6 +63,13 @@ pub enum Condition {
     ///
     /// [CR 102.1]: https://yawgatog.com/resources/magic-rules/#R1021
     TurnOf(Players),
+    /// "If you're the starting player", and with [`Condition::Not`], "if you're not the
+    /// starting player": the player who took or takes the game's first turn is one of
+    /// `players` ([CR 103.1]): "The player chosen to take the first turn is the starting
+    /// player." Gemstone Caverns asks it of its owner's opening hand.
+    ///
+    /// [CR 103.1]: https://yawgatog.com/resources/magic-rules/#R1031
+    StartingPlayer(Players),
     /// "If you attacked this turn", "unless you attacked this turn": there is such a player,
     /// and every one declared at least one creature as an attacker this turn. A creature put
     /// onto the battlefield attacking never "attacked" for effects ([CR 508.4]): "for the
@@ -136,6 +143,7 @@ impl Condition {
             Condition::MeldPair(partner) => partner.needs_a_resolution(),
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
+            | Condition::StartingPlayer(players)
             | Condition::Holds(players, _)
             | Condition::AttackedThisTurn(players)
             | Condition::LostLifeThisTurn(players) => players.needs_a_resolution(),
@@ -173,6 +181,7 @@ impl Condition {
             }
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
+            | Condition::StartingPlayer(players)
             | Condition::Holds(players, _)
             | Condition::AttackedThisTurn(players)
             | Condition::LostLifeThisTurn(players) => players.names_paid(),
@@ -220,6 +229,7 @@ impl Condition {
                 | Condition::MeldPair(_)
                 | Condition::DrewInDrawStep(_)
                 | Condition::TurnOf(_)
+                | Condition::StartingPlayer(_)
                 | Condition::Holds(..)
                 | Condition::AttackedThisTurn(_)
                 | Condition::LostLifeThisTurn(_) => false,

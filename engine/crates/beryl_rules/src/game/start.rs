@@ -12,7 +12,7 @@ use crate::layout::{Layout, Queue};
 use crate::replacement::event::Sink;
 use crate::scratch::Scratch;
 use crate::state::{MulliganStatus, Pending, State, Zone, ZoneKey};
-use crate::table::GameTable;
+use crate::table::{Capability, GameTable};
 use crate::turn;
 use crate::zone::Place;
 use beryl_kernel::reference::{CardIn, Hand};
@@ -167,7 +167,9 @@ pub(crate) fn put_on_bottom<L: Layout>(
 }
 
 /// When both players have kept their hands, starts the first turn. After a restart, the
-/// carried cards may ask replacement questions as they enter, using the step-action record.
+/// carried cards may ask replacement questions as they enter, and in a game with a card that
+/// acts from an opening hand (see CR 103.6) each player is asked about their opening hand:
+/// both run as a step's paused turn-based actions do, with the step-action record.
 fn finish_if_kept<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
@@ -177,7 +179,7 @@ fn finish_if_kept<L: Layout>(
     if !advance_mulligans(s, t, &mut x.events)? {
         return Ok(());
     }
-    if s.restarted() {
+    if s.restarted() || t.can(Capability::OpeningHand) {
         return turn::paused_step::step_actions(s, t, x, a);
     }
     turn::begin_turn(s, t, &mut x.events)

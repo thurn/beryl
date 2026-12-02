@@ -504,9 +504,9 @@ fn beyond_library<L: Layout>(obs: Observation<'_, L>, d: &Decision<L>) -> Option
 
 /// A [`DecisionKind::ChooseUpTo`] candidate's score, or none when it is not worth taking.
 /// Take the best cards a search finds or a library choice offers for the hand. A scry
-/// sends cards to the bottom when they are not worth drawing. Other choices, such as
-/// lands to untap, rank candidates by their value. With waste, decline to help an
-/// opponent's permanent.
+/// sends cards to the bottom when they are not worth drawing. Every action from an opening
+/// hand is taken (see CR 103.6). Other choices, such as lands to untap, rank candidates by
+/// their value. With waste, decline to help an opponent's permanent.
 fn up_to<L: Layout>(
     p: &Policy<'_, L>,
     obs: Observation<'_, L>,
@@ -514,6 +514,10 @@ fn up_to<L: Layout>(
     slot: L::Slot,
 ) -> Option<i32> {
     let zone = obs.object(slot).zone();
+    // Every action from an opening hand is taken: each card scores above the end.
+    if d.prompt.purpose == Purpose::OpeningHand {
+        return Some(1);
+    }
     if d.prompt.purpose == Purpose::Search {
         Some(1 + p.in_hand(slot).max(0))
     } else if zone == Zone::Library {

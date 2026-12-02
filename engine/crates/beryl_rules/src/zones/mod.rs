@@ -203,10 +203,14 @@ pub(crate) fn put_onto_instruction<L: Layout>(
         let under = controller.or_else(|| s.object(source.slot).owner());
         attacking::target(s, how, source, under?)
     });
+    // See CR 122.6: an object "given counters as it enters the battlefield" has them as it
+    // arrives.
+    let counters = onto.counters.map(|(kind, n)| (kind, L::Count::from(n)));
     let entry = Entry {
         controller,
         tapped: onto.tapped,
         attacking,
+        counters,
         ..Entry::default()
     };
     let outcome = onto_battlefield(run, onto.objects, entry)?;

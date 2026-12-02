@@ -546,6 +546,7 @@ impl Condition {
             Condition::Did | Condition::WonFlip | Condition::Paid(_) => {}
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
+            | Condition::StartingPlayer(players)
             | Condition::Holds(players, _)
             | Condition::AttackedThisTurn(players)
             | Condition::LostLifeThisTurn(players) => players.walk(visit),

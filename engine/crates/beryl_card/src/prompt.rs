@@ -402,6 +402,12 @@ purposes! {
     ExileOtherCost = "exile-other-cost" => Pick,
     /// Whether to shuffle a library as an optional effect (see CR 608.2d).
     MayShuffle = "may-shuffle" => YesNo,
+    /// The cards of a player's opening hand to take actions with before the first turn, in
+    /// the order taken, or none
+    /// ([CR 103.6](https://yawgatog.com/resources/magic-rules/#R1036)): "Once the mulligan
+    /// process (see rule 103.5) is complete, the starting player may take any such actions in
+    /// any order. Then each other player in turn order may do the same."
+    OpeningHand = "opening-hand" => Pick,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

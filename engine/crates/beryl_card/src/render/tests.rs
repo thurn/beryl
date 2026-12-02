@@ -8,6 +8,7 @@ mod keywords;
 mod library;
 mod life;
 mod mana;
+mod opening;
 
 use super::{render, render_ability};
 use crate::CounterKind;

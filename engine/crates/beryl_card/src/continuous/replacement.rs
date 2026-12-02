@@ -452,6 +452,7 @@ impl ChosenKind {
             | Purpose::Replace
             | Purpose::Wish
             | Purpose::Companion
+            | Purpose::OpeningHand
             | Purpose::Modes
             | Purpose::Sacrifice
             | Purpose::TakeByType => None,

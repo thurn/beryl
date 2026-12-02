@@ -3,7 +3,7 @@
 
 use super::Ctx;
 use super::filters::{Kind, zone_name};
-use super::words::{number, ordinal, with_article};
+use super::words::{counted, number, ordinal, with_article};
 use crate::effect::{
     Amount, Effect, ExileMatch, LibraryOrder, LibraryPosition, LibraryRest, Objects, Players,
     PutOnto, Taken,
@@ -413,6 +413,7 @@ impl Ctx {
                 tapped,
                 linked: false,
                 attacking: None,
+                counters: None,
             }),
         ) = (choose, next)
         else {
@@ -493,7 +494,15 @@ impl Ctx {
         } else {
             (("return", "returns"), "to")
         };
-        let rest = format!(" {destination} the battlefield{tapped} under {control}");
+        let counters = onto.counters.map_or_else(String::new, |(kind, n)| {
+            let name = kind.name();
+            let what = counted(n, &format!("{name} counter"), &format!("{name} counters"));
+            format!(
+                " with {what} on {}",
+                if plural { "each of them" } else { "it" }
+            )
+        });
+        let rest = format!(" {destination} the battlefield{tapped} under {control}{counters}");
         self.discarded = None;
         self.those_named = None;
         let clause = self.clause(Players::You, verbs, |_| format!("{what}{rest}"));

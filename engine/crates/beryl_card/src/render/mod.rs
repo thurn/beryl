@@ -38,6 +38,7 @@ mod effects;
 mod filters;
 mod modify;
 mod moves;
+mod opening;
 mod paid;
 mod permissions;
 mod phases;

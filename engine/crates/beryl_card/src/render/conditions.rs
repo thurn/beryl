@@ -55,6 +55,12 @@ impl Ctx {
                 self.player(players)
             ),
             Condition::TurnOf(players) => format!("it's {} turn", self.possessive(players)),
+            Condition::StartingPlayer(players) => {
+                format!(
+                    "{} the starting player",
+                    starting(&self.player(players), true)
+                )
+            }
             Condition::Holds(players, designation) => {
                 let you = players == Players::You;
                 holding(&self.player(players), designation, you, true)
@@ -195,6 +201,12 @@ impl Ctx {
                 self.player(players)
             ),
             Condition::TurnOf(players) => format!("it isn't {} turn", self.possessive(players)),
+            Condition::StartingPlayer(players) => {
+                format!(
+                    "{} the starting player",
+                    starting(&self.player(players), false)
+                )
+            }
             Condition::Holds(players, designation) => {
                 let you = players == Players::You;
                 holding(&self.player(players), designation, you, false)
@@ -443,6 +455,15 @@ fn be(what: &str, plural: bool, positive: bool) -> String {
         (_, true, false) => format!("{what} aren't"),
         (_, false, true) => format!("{what} is"),
         (_, false, false) => format!("{what} isn't"),
+    }
+}
+
+/// "You're", "you're not", "an opponent is": `who` and the verb before "the starting player".
+fn starting(who: &str, positive: bool) -> String {
+    match (who, positive) {
+        ("you", true) => "you're".to_owned(),
+        ("you", false) => "you're not".to_owned(),
+        _ => be(who, false, positive),
     }
 }
 

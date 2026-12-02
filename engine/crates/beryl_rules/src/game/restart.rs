@@ -12,7 +12,7 @@ use crate::interpret::Run;
 use crate::layout::Layout;
 use crate::replacement::event::{self, Entry, Event, Reason, Sink};
 use crate::state::{State, Zone};
-use crate::table::GameTable;
+use crate::table::{Capability, GameTable};
 use crate::turn;
 
 /// Replaces the board and deals opening hands. Under [CR 728.1], "No players in that
@@ -40,7 +40,10 @@ pub(crate) fn instruction<L: Layout>(run: &mut Run<'_, '_, L>, filter: Filter) -
 /// Finishes the restart under [CR 728.4]: "The effect that restarts the game finishes
 /// resolving just before the first turn’s untap step." Entering abilities wait until the
 /// first upkeep, since "No player has priority, and any triggered abilities that trigger
-/// as a result will go on the stack the next time a player receives priority".
+/// as a result will go on the stack the next time a player receives priority". Then, in a
+/// game with a card that acts from an opening hand, the players take those actions
+/// ([`super::opening_hand::take_actions`]), in a restarted game after its carried cards
+/// arrive, and the first turn begins.
 ///
 /// [CR 728.4]: https://yawgatog.com/resources/magic-rules/#R7284
 #[allow(
@@ -74,6 +77,9 @@ pub(crate) fn finish_opening<L: Layout>(
             Reason::Effect,
             entry,
         )?;
+    }
+    if t.can(Capability::OpeningHand) {
+        super::opening_hand::take_actions(s, t, sink)?;
     }
     turn::begin_turn(s, t, sink)
 }

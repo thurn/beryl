@@ -4,6 +4,7 @@
 
 use super::{Ability, AbilityKind};
 use crate::continuous::{LayerSpec, ManaChange, Replacement};
+use crate::effect::{Condition, Effect};
 use crate::filter::Filter;
 use crate::ids::{Zone, ZoneSet};
 use crate::mana::ManaRestriction;
@@ -16,6 +17,19 @@ use crate::trigger::Trigger;
 pub struct DeckCondition {
     pub each: Filter,
     pub has: Filter,
+}
+
+/// An action a player may take with a card from their opening hand before the first turn
+/// ([`Ability::opening_hand`]): "If this card is in your opening hand, you may begin the game
+/// with it on the battlefield", or "you may reveal this card from your opening hand. If you
+/// do, ...".
+#[derive(Clone, Copy, Debug)]
+pub struct OpeningHand {
+    /// A condition the action is offered under, read for the card's owner as "you" before the
+    /// first turn, as "and you're not the starting player" says.
+    pub only_if: Option<&'static Condition>,
+    /// What taking the action does, with the card as "this" and its owner as "you".
+    pub action: &'static Effect,
 }
 
 /// What only one kind of ability has ([`Ability`]'s `of_kind`).
@@ -38,6 +52,10 @@ pub(super) enum OfKind {
     /// Companion, a keyword ability that works outside the game: what every card of its
     /// owner's starting deck must be ([`Ability::companion`]).
     Companion(&'static DeckCondition),
+    /// An action from an opening hand ([`Ability::opening_hand`]). Its action is the ability's
+    /// body and its condition the ability's condition, so that what reads or changes an
+    /// ability's effect and condition reads or changes these.
+    OpeningHand,
     /// Static abilities: once during each of its controller's turns, permission to cast a
     /// spell the filter accepts from their graveyard ([`Ability::cast_from_graveyard_each_turn`]).
     CastFromGraveyard(&'static Filter),
@@ -72,6 +90,7 @@ impl OfKind {
             | OfKind::Escape
             | OfKind::Affinity
             | OfKind::Companion(_)
+            | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_) => (None, None),
         }
@@ -115,6 +134,70 @@ impl Ability {
     pub const fn companion_condition(&self) -> Option<&'static DeckCondition> {
         match self.of_kind {
             OfKind::Companion(condition) => Some(condition),
+            OfKind::OpeningHand
+            | OfKind::None
+            | OfKind::Cycling
+            | OfKind::Trigger(_)
+            | OfKind::Layer(_)
+            | OfKind::CastWhileSearching
+            | OfKind::Escape
+            | OfKind::Affinity
+            | OfKind::CastFromGraveyard(_)
+            | OfKind::BandsWithOther(_)
+            | OfKind::Replacement(_)
+            | OfKind::ManaChange(_)
+            | OfKind::Mana(..) => None,
+        }
+    }
+
+    /// "If this card is in your opening hand, you may [take `opening.action`]" ([CR 103.6]):
+    /// "Some cards allow a player to take actions with them from their opening hand. Once the
+    /// mulligan process (see rule 103.5) is complete, the starting player may take any such
+    /// actions in any order. Then each other player in turn order may do the same." The action
+    /// is the ability's body, carried out with no stack entry and the card in its owner's hand
+    /// as its source, and its condition is `opening.only_if`. The ability works in no zone:
+    /// the rules read it of the cards in the opening hands, once, before the first turn.
+    ///
+    /// [CR 103.6]: https://yawgatog.com/resources/magic-rules/#R1036
+    pub const fn opening_hand(opening: &'static OpeningHand) -> Ability {
+        let needy = match opening.action.needs() {
+            Some(objects) => !objects.needs_a_resolution(),
+            None => false,
+        };
+        Ability {
+            of_kind: OfKind::OpeningHand,
+            zones: ZoneSet::NONE,
+            body: crate::Behavior::Data(opening.action),
+            condition: opening.only_if,
+            needy,
+            ..Ability::of(AbilityKind::Static)
+        }
+    }
+
+    /// Whether it has an effect to carry out ([`Ability::effect`]): it resolves, it replaces an
+    /// event with its effect, or it acts from an opening hand.
+    pub(super) const fn carries_effect(&self) -> bool {
+        self.resolves()
+            || matches!(self.kind, AbilityKind::Replacement)
+            || self.acts_from_opening_hand()
+    }
+
+    /// Whether it acts from an opening hand ([`Ability::opening_hand`]).
+    pub const fn acts_from_opening_hand(&self) -> bool {
+        matches!(self.of_kind, OfKind::OpeningHand)
+    }
+
+    /// The action of an ability that acts from an opening hand ([`Ability::opening_hand`]),
+    /// and the condition it is offered under.
+    pub const fn opening_hand_action(&self) -> Option<OpeningHand> {
+        match self.of_kind {
+            OfKind::OpeningHand => match self.body {
+                crate::Behavior::Data(action) => Some(OpeningHand {
+                    only_if: self.condition,
+                    action,
+                }),
+                crate::Behavior::Custom(_) => None,
+            },
             OfKind::None
             | OfKind::Cycling
             | OfKind::Trigger(_)
@@ -122,6 +205,7 @@ impl Ability {
             | OfKind::CastWhileSearching
             | OfKind::Escape
             | OfKind::Affinity
+            | OfKind::Companion(_)
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
             | OfKind::Replacement(_)
@@ -157,6 +241,7 @@ impl Ability {
             | OfKind::Escape
             | OfKind::Affinity
             | OfKind::Companion(_)
+            | OfKind::OpeningHand
             | OfKind::Replacement(_)
             | OfKind::ManaChange(_)
             | OfKind::Mana(..) => None,
@@ -199,6 +284,7 @@ impl Ability {
             | OfKind::Escape
             | OfKind::Affinity
             | OfKind::Companion(_)
+            | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::Replacement(_)
             | OfKind::ManaChange(_)
@@ -275,6 +361,7 @@ impl Ability {
             | OfKind::Escape
             | OfKind::Affinity
             | OfKind::Companion(_)
+            | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_) => None,
         }
@@ -295,6 +382,7 @@ impl Ability {
             | OfKind::Escape
             | OfKind::Affinity
             | OfKind::Companion(_)
+            | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_) => None,
         }
@@ -315,6 +403,7 @@ impl Ability {
             | OfKind::Escape
             | OfKind::Affinity
             | OfKind::Companion(_)
+            | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_) => None,
         }
@@ -335,6 +424,7 @@ impl Ability {
             | OfKind::Escape
             | OfKind::Affinity
             | OfKind::Companion(_)
+            | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_) => None,
         }

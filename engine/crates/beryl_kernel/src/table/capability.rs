@@ -262,8 +262,9 @@ pub enum Capability {
     PrintedEscape,
     /// A face or a copy exception gives an object a characteristic-defining color ability.
     DefinesColor,
-    /// A card has an ability that acts from an opening hand (see CR 103.6), so the game
-    /// asks each player about their opening hand before the first turn.
+    /// A card has an ability that acts from an opening hand
+    /// ([`beryl_card::Ability::opening_hand`], see CR 103.6), so the game asks each player
+    /// about their opening hand before the first turn.
     OpeningHand,
     /// A card reads which cards were drawn this turn, so a card is marked as it is drawn.
     DrawnMemo,
@@ -442,6 +443,9 @@ impl Capability {
             }
             if a.companion_condition().is_some() {
                 found |= Capability::Companion.bit();
+            }
+            if a.opening_hand_action().is_some() {
+                found |= Capability::OpeningHand.bit();
             }
             if a.graveyard_cast().is_some() {
                 found |= Capability::CastsFromGraveyard.bit();

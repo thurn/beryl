@@ -22,8 +22,8 @@ pub use behavior::{Behavior, Custom, Says};
 pub use designation::Designation;
 pub(crate) use keywords::{CASCADE, PROWESS_BONUS};
 pub use modal::{Modal, Mode, ModePicks};
-pub use of_kind::DeckCondition;
 use of_kind::OfKind;
+pub use of_kind::{DeckCondition, OpeningHand};
 
 /// What kind of ability this is ([CR 113.3](https://yawgatog.com/resources/magic-rules/#R1133)):
 /// "There are four general categories of abilities": spell, activated, triggered and static.
@@ -424,9 +424,8 @@ impl Ability {
             "a modal spell's effects belong to its modes"
         );
         assert!(
-            self.resolves() || matches!(self.kind, AbilityKind::Replacement),
-            "a static ability has no effect to carry out, and a mana ability's is what it \
-             produces"
+            self.carries_effect(),
+            "a static ability has no effect, and a mana ability's is what it produces"
         );
         // The rule change its effect starts is the one the game numbers for it.
         let rule = match effect.starts() {
@@ -473,16 +472,17 @@ impl Ability {
     }
 
     /// A triggered ability's intervening "if" (CR 603.4), the "as long as" of a static ability
-    /// that changes a rule or of a replacement effect, or a mana ability's "Activate only if"
-    /// (see CR 602.5), as Mox Opal's metalcraft. A static ability generating a continuous
-    /// effect says its own in its [`LayerSpec`].
+    /// that changes a rule or of a replacement effect, a mana ability's "Activate only if"
+    /// (see CR 602.5), as Mox Opal's metalcraft, or an opening hand action's condition. A
+    /// static ability generating a continuous effect says its own in its [`LayerSpec`].
     #[must_use]
     pub const fn only_if(self, condition: &'static Condition) -> Ability {
         assert!(
             matches!(
                 self.kind,
                 AbilityKind::Triggered | AbilityKind::Replacement | AbilityKind::Mana
-            ) || matches!(self.kind, AbilityKind::Static) && self.rule.is_some(),
+            ) || matches!(self.kind, AbilityKind::Static) && self.rule.is_some()
+                || self.acts_from_opening_hand(),
             "only a triggered ability, a mana ability, a rule change or a replacement has a \
              condition"
         );

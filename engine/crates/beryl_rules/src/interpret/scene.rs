@@ -637,6 +637,10 @@ impl<L: Layout> Scene<'_, L> {
             }
             // See CR 102.1: whether the active player is one of `players`.
             Condition::TurnOf(players) => self.players(players).contains(self.s.turn().active()),
+            // See CR 103.1: "The player chosen to take the first turn is the starting player."
+            Condition::StartingPlayer(players) => self
+                .players(players)
+                .contains(self.s.turn().starting_player()),
             // See CR 726.3: whether each of the players holds the designation.
             Condition::Holds(players, designation) => {
                 crate::game::designations::hold(self.s, self.players(players), designation)

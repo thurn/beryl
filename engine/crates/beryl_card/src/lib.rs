@@ -53,7 +53,7 @@ pub mod words;
 
 pub use ability::{
     Ability, AbilityKind, Behavior, Custom, DeckCondition, Designation, Modal, Mode, ModePicks,
-    Says, Timing,
+    OpeningHand, Says, Timing,
 };
 pub use characteristics::{
     BasicLandTypes, Colors, DistinctTypes, Keywords, Subtype, Subtypes, Supertypes, Types,
@@ -111,10 +111,10 @@ pub mod prelude {
         DeckCondition, Duration, Effect, ExceptIx, ExileMatch, Face, FaceIx, Filter, Found,
         Governed, GrantIx, Keywords, Kinds, LayerSpec, Lends, Lent, LentFrom, LibraryOrder,
         LibraryPosition, LibraryRest, ManaChange, ManaColor, ManaCost, ManaRestriction, ManaSet,
-        Modal, Mode, Modification, Named, Objects, Place, PlayerDesignation, PlayerRules, Players,
-        Prevention, Prompt, Protection, Purpose, PutOnto, Recipients, Replacement, Rewrite,
-        RuleChange, SpellCost, Subtype, Subtypes, Supertypes, Taken, Tapped, TargetKind,
-        TargetSpec, Term, TextWord, TextWords, Trigger, TriggerEvent, TurnPhase, TurnStep, Types,
-        When, Zone, ZoneSet, card, card_with_shape, mana,
+        Modal, Mode, Modification, Named, Objects, OpeningHand, Place, PlayerDesignation,
+        PlayerRules, Players, Prevention, Prompt, Protection, Purpose, PutOnto, Recipients,
+        Replacement, Rewrite, RuleChange, SpellCost, Subtype, Subtypes, Supertypes, Taken, Tapped,
+        TargetKind, TargetSpec, Term, TextWord, TextWords, Trigger, TriggerEvent, TurnPhase,
+        TurnStep, Types, When, Zone, ZoneSet, card, card_with_shape, mana,
     };
 }

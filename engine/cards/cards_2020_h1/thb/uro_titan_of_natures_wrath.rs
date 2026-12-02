@@ -27,6 +27,7 @@ const EFFECT: Effect = sequence(&[
         tapped: false,
         linked: false,
         attacking: None,
+        counters: None,
     }),
 ]);
 
