@@ -3,9 +3,12 @@
 A cloud container cannot run `just oracle-setup` within its setup budget (the Maven builds take
 many minutes), so a fleet machine builds the oracles once, packs them into
 `oracles-<key>.tar.zst` and uploads that to the hub (`ignite artifact put`), and
-`tools/cloud/setup.sh` downloads it. `<key>` is a short hash of the oracles' pins in
-`oracles.py` and the Java harnesses that `[family.oracle] digest_inputs` in
-`ignite/checks/oracle.toml` name, so a change to either gives the archive a new name.
+`tools/cloud/setup.sh` downloads it. `<key>` is a short hash of each oracle's pinned commit and
+Maven build arguments in `oracles.py`, which is what a build's stamp records
+(`oracles.stamp`): the archive holds those builds and nothing else. The Java harnesses are not
+in it, because each oracle run compiles them in the container. Until 2026-12-02 the key also
+covered the harness files, which change several times a day, so the archive's name went stale
+within hours of each upload and cloud workers ran without the oracles.
 
 The archive is built inside the Lima VM (`just client vm`), so that anything native in the
 build matches the container's Linux. Run as a script (`python3 oracle_pack.py key`), this
@@ -22,7 +25,6 @@ import shlex
 import subprocess
 import sys
 import time
-import tomllib
 from pathlib import Path
 
 REPO: Path = Path(__file__).resolve().parents[3]
@@ -42,22 +44,13 @@ DATA: tuple[str, ...] = (
 APT_PACKAGES: str = "openjdk-21-jdk-headless maven zstd git"
 
 
-def harness_files(repo: Path) -> list[Path]:
-    """The Java files that the oracle family's `digest_inputs` name, sorted."""
-    config = tomllib.loads((repo / CHECKS).read_text())
-    patterns = config["family"]["oracle"]["digest_inputs"]
-    found = {p for pattern in patterns for p in repo.glob(pattern) if p.is_file()}
-    return sorted(p for p in found if p.suffix == ".java")
-
-
 def key(repo: Path = REPO) -> str:
-    """A short hash of the oracles' pinned commits and the harness files."""
-    digest = hashlib.sha256()
-    pins = re.findall(r'commit="([0-9a-f]{40})"', (repo / ORACLES).read_text())
-    digest.update("\0".join(pins).encode())
-    for path in harness_files(repo):
-        digest.update(path.relative_to(repo).as_posix().encode() + b"\0")
-        digest.update(path.read_bytes())
+    """A short hash of each oracle's pinned commit and build arguments, read from the text of
+    `oracles.py` so that the standard library alone computes it."""
+    text = (repo / ORACLES).read_text()
+    pins = re.findall(r'commit="([0-9a-f]{40})"', text)
+    builds = [" ".join(b.split()) for b in re.findall(r"build=\(([^)]*)\)", text)]
+    digest = hashlib.sha256("\0".join(pins + builds).encode())
     return digest.hexdigest()[:KEY_LENGTH]
 
 

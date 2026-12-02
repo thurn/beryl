@@ -1370,5 +1370,10 @@
     "label": "Cloud containers build the engine's dev and test profiles with line tables instead of full debug info, through Cargo's configuration in the container, so a landing gate's cold builds on 4 cores take less time and the target folder no longer fills the disk",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "The cloud oracle archive is keyed by the oracles' pins and build arguments instead of also hashing the Java harnesses, which change several times a day, so cloud workers keep the prebuilt XMage and Forge between pin changes and the cloud is offered tickets that need the oracles",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

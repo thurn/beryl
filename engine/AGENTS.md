@@ -106,11 +106,12 @@ Each of these checks explains itself when it fails.
   hand-written scenarios against XMage and Forge. It needs `just oracle-setup`
   once per machine. Cloud workers don't build the oracles:
   `tools/cloud/setup.sh` downloads the archive that `by oracle-pack` builds in
-  the Linux VM, so a change to the oracle pins in `oracles.py` or to the Java
-  harnesses needs `by oracle-pack` run on a fleet machine (then
-  `ignite artifact put` of the file it prints) for cloud workers to get the
-  oracles. Until then they lack them and the two oracle families are incomplete
-  there.
+  the Linux VM. The archive is keyed by each oracle's pin and build arguments in
+  `oracles.py`, not by the Java harnesses, which every oracle run compiles. A
+  change to a pin or build argument needs `by oracle-pack` run on a fleet
+  machine (then `ignite artifact put` of the file it prints) for cloud workers
+  to get the oracles. Until then they lack them and the two oracle families are
+  incomplete there.
 - Rules engine code cites the Comprehensive Rules by linking to
   https://yawgatog.com/resources/magic-rules/ and quoting the relevant text from
   the rules release pinned in `data/rules-version.json`. In a doc comment, cite
