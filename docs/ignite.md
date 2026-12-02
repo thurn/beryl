@@ -4315,16 +4315,16 @@ File platform-specific work with `ignite ticket create --needs-os macos` or
   minutes, a ticket marked for fallback can run on another machine that meets
   its operating system requirement and any provider pin.
 - A machine pin does not bind finished work (a reverted landing, or a saved
-  branch on which a landing gate has run or that a freeze or a landing move
-  sent back) when the pinned machine cannot land it: it has been silent for 30
+  branch on which a landing gate has run or that a freeze or a landing move sent
+  back) when the pinned machine cannot land it: it has been silent for 30
   minutes, it is `checks-only` or `off`, or it is less than half as fast as the
   fastest active machine heard from. Any machine that meets the ticket's
-  operating system requirement, its check families and any provider pin may
-  then land the branch. On 2026-12-02 a finished ladder measurement waited more
-  than 13 hours, ready and unclaimed, behind its `machine:cygnus` pin after
-  cygnus was set to `checks-only` and then stopped reporting, while both Macs
-  had idle workers. The pin was there because the measurement had to run on
-  cygnus, and landing needs only the saved branch.
+  operating system requirement, its check families and any provider pin may then
+  land the branch. On 2026-12-02 a finished ladder measurement waited more than
+  13 hours, ready and unclaimed, behind its `machine:cygnus` pin after cygnus
+  was set to `checks-only` and then stopped reporting, while both Macs had idle
+  workers. The pin was there because the measurement had to run on cygnus, and
+  landing needs only the saved branch.
 
 #### Work that holds master back goes to the fastest machine
 
