@@ -40,7 +40,6 @@ HARNESS_CLASS = "beryl.BerylForgeHarness"
 
 JsonObject = dict[str, object]
 
-
 # Beryl's TurnStep variants as Forge's PhaseType names.
 PHASES: Mapping[str, str] = {
     "Untap": "UNTAP",
