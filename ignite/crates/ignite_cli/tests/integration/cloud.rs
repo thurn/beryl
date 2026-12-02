@@ -395,6 +395,54 @@ fn a_cloud_session_releases_its_ticket_with_its_work_saved_by_the_hub() {
     assert_eq!(cloud.private_calls.load(Ordering::SeqCst), 0);
 }
 
+/// The repository's `Stop` hook calls `turn-ended` with the container's session. A turn that
+/// ends holding the ticket with nothing running is kept going once, and ending it again gives
+/// the ticket back with its work saved and the worker's last message as the note.
+#[test]
+fn a_cloud_sessions_turn_end_is_blocked_once_then_releases_with_the_note() {
+    let cloud = Cloud::new("turn");
+    let (id, code) = cloud.reserved("Alpha learns to triple", SESSION);
+    let session = cloud.container("box");
+    let (status, text) = session.ignite(&[
+        "start",
+        id.as_str(),
+        "--cloud-code",
+        &code,
+        "--cloud-hub",
+        &cloud.listener(),
+    ]);
+    assert_eq!(status, Some(0), "{text}");
+
+    let (status, text) = session.ignite(&["turn-ended", "--session", OTHER_SESSION]);
+    assert_eq!(status, Some(0), "{text}");
+    assert!(
+        text.starts_with("pass"),
+        "another session is let go: {text}"
+    );
+
+    let (status, text) = session.ignite(&["turn-ended", "--session", SESSION]);
+    assert_eq!(status, Some(0), "{text}");
+    assert!(text.starts_with("block"), "{text}");
+    assert!(text.contains(id.as_str()), "{text}");
+    assert_eq!(cloud.ticket(&id)["status"], "in_progress");
+
+    let (status, text) = session.ignite(&[
+        "turn-ended",
+        "--session",
+        SESSION,
+        "--again",
+        "--note",
+        "Stuck on the tripling rule.",
+    ]);
+    assert_eq!(status, Some(0), "{text}");
+    assert!(text.starts_with("released"), "{text}");
+    let ticket = cloud.ticket(&id);
+    assert_eq!(ticket["status"], "open", "{ticket}");
+    let notes = ticket.to_string();
+    assert!(notes.contains("Stuck on the tripling rule."), "{ticket}");
+    assert_eq!(cloud.private_calls.load(Ordering::SeqCst), 0);
+}
+
 fn clone(root: &Path, remote: &Path, name: &str) -> PathBuf {
     git(
         root,

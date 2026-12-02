@@ -58,7 +58,9 @@ pub fn start(ticket: &str, code: &str, listener: &str, cwd: PathBuf) -> Reply {
 
 /// Sends `request` to the session's daemon: the one another command in the container serves,
 /// or else one started in this process for as long as the verb runs. The request is sent as
-/// the session, and waits for the verb to end.
+/// the session, except for a verb in [`crate::client::UNRECORDED_VERBS`], which names the
+/// session in its arguments so that it never replaces a running command's record, and waits for
+/// the verb to end.
 pub fn send(session: &CloudSessionFile, mut request: Request, show_steps: bool) -> Reply {
     let socket = ignite_daemon::server::default_socket();
     let listener = match ignite_os::Native.listen(&socket.to_string_lossy()) {
@@ -83,6 +85,9 @@ pub fn send(session: &CloudSessionFile, mut request: Request, show_steps: bool) 
         });
     }
     match SessionId::new(session.tokens.session.as_str()) {
+        Ok(_) if crate::client::UNRECORDED_VERBS.contains(&request.verb.as_str()) => {
+            request.session = None;
+        }
         Ok(id) => request.session = Some(id),
         Err(error) => return Reply::text(Exit::Usage, format!("failed   {error}")),
     }

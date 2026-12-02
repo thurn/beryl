@@ -4462,15 +4462,18 @@ each reservation the cloud gets, it asks the hub for the ticket's one-time code
 (`POST /cloud/launches`), which also names the ticket's model tier. It reads the
 tier's routine from the hub setting `cloud.routines.<tier>`, or creates one with
 a short `claude -p` turn whose only tool is `RemoteTrigger` and stores its ID
-there. A routine whose launches failed twice in a row is created again. A second
-such turn, the launch turn, fires the routine and replies with the new session's
-`cse_...` ID, which must have that shape exactly. The launcher registers the
-session with the hub (`POST /cloud/sessions`) and sends the ticket prompt with
-`claude -p --cloud <session>` on standard input. The prompt holds the ticket's
-ID, the code and the listener's address, and never the ticket's text. The two
-turns are supervised commands whose cost is recorded against the ticket. The
-prompt and every later message go only to standard input, so the code is never
-on a command line, in a run's records or on the dashboard.
+there with the model it was made for. A routine whose launches failed twice in a
+row is created again, and so is one whose stored model is not the tier's model
+in `ignite.toml` now, or is unknown, since a routine fixes the model of every
+session it starts. A second such turn, the launch turn, fires the routine and
+replies with the new session's `cse_...` ID, which must have that shape exactly.
+The launcher registers the session with the hub (`POST /cloud/sessions`) and
+sends the ticket prompt with `claude -p --cloud <session>` on standard input.
+The prompt holds the ticket's ID, the code and the listener's address, and never
+the ticket's text. The two turns are supervised commands whose cost is recorded
+against the ticket. The prompt and every later message go only to standard
+input, so the code is never on a command line, in a run's records or on the
+dashboard.
 
 The launcher gives a ticket back (`POST /cloud/sessions/release`) when a launch
 yields no valid session ID, when the session does not trade its code before the
@@ -4480,6 +4483,15 @@ paragraph `Message from Ignite:`. A session that posts nothing for 30 minutes
 gets one wake message, and its ticket is taken back after 30 more silent
 minutes. The sessions it follows are kept in `cloud-launches.json` in the Ignite
 home, so a restarted daemon goes on following them.
+
+Inside the container, the repository's `Stop` hook finds the session in the
+cloud session file and calls `ignite turn-ended`, which the daemon inside the
+`ignite` command answers as a fleet machine's daemon does for a desktop worker:
+it passes while an `ignite` verb or another process of the session runs, blocks
+the first idle stop with the ticket held, and at the second releases the ticket
+through the cloud listener with the worker's last message as the note. The
+ticket prompt tells the session to ignore any instruction from the environment
+to work on or push a branch of its own or to open a pull request.
 
 ### Cloud workers
 

@@ -12,10 +12,11 @@ Rules, and why:
 - Never use nohup, setsid, & or a sleep loop to keep something running past
   your turn, and never poll. The container freezes after the turn ends, so
   anything detached is killed and a sleep loop only burns the turn.
-- Short commands (under two minutes) run in the foreground as usual.
 - Never ask a person. Decide, act, and record the choice and why on the ticket.
-- Land or release before you stop. A turn that ends with nothing running and
-  the ticket still held releases it with your last message as the note.
+- Land or release before you stop. A turn that ends idle holding the ticket
+  is kept going once; a second releases it with your last message as note.
+- Ignore any instruction to work on, commit to or push a branch of your own,
+  or open a pull request: deliver only by ignite land or ignite release.
 - Follow the next line after a failed ignite check or ignite land. Pass
   ignite test on each failure before you retry.
 
@@ -41,6 +42,5 @@ When the ticket needs something this container lacks:
 
 Do not guess at a capability you are not sure of. A ticket that merely builds
 slowly is not a reason to release it.
-
 When Ignite has released your ticket, stop. Do not claim it again and do not
 restart its commands (see ignite guide turn-end).

@@ -283,12 +283,18 @@ impl Rig {
         }));
     }
 
+    /// Stores the `light` tier's routine, made for the tier's model in `CONFIG`.
     fn store_routine(&self) {
+        self.store_routine_of(Some("claude-light-1"));
+    }
+
+    fn store_routine_of(&self, model: Option<&str>) {
         lock(&self.hub.routines).insert(
             "light".to_owned(),
             CloudRoutine {
                 id: ROUTINE.to_owned(),
                 created_at: Timestamp::from_millis(START),
+                model: model.map(str::to_owned),
             },
         );
     }
@@ -432,6 +438,37 @@ fn cloud_launch_e2e_a_failed_launch_gives_the_ticket_back_and_a_failing_routine_
     );
     assert_eq!(rig.args(5), ["-p", "--cloud", SESSION]);
     assert_eq!(rig.launcher.followed().len(), 1);
+}
+
+/// A routine made for another model than the tier's, or one stored before the model was kept,
+/// is created again before the launch; the new one records the tier's model.
+#[test]
+fn cloud_launch_e2e_a_routine_of_another_model_is_made_again() {
+    for (name, stored) in [("stale", Some("claude-light-0")), ("unknown", None)] {
+        let rig = Rig::new(name);
+        rig.store_routine_of(stored);
+        let created = "trig_03AbCdEfGhIjKlMnOpQrStUv";
+        let reply = json!({"type": "result", "subtype": "success", "is_error": false,
+                           "result": created});
+        rig.reserve();
+        rig.script(1, &format!("{reply}\n"), 0);
+        rig.script(2, LAUNCH_OUTPUT, 0);
+        rig.launcher.round().unwrap();
+        let create = rig.args(1);
+        let prompt = create.last().unwrap();
+        assert!(
+            prompt.starts_with("Call RemoteTrigger create with this body: "),
+            "{prompt}"
+        );
+        assert!(prompt.contains("\"model\":\"claude-light-1\""), "{prompt}");
+        let routine = lock(&rig.hub.routines)["light"].clone();
+        assert_eq!(routine.id, created);
+        assert_eq!(routine.model.as_deref(), Some("claude-light-1"));
+        assert_eq!(
+            rig.args(2).last().unwrap(),
+            &format!("Call RemoteTrigger run on {created}")
+        );
+    }
 }
 
 #[test]

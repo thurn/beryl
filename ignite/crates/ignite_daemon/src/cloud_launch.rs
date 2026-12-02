@@ -21,7 +21,8 @@
 //!    - the ticket prompt goes to the session with `claude -p --cloud <id>` on standard input.
 //!
 //!    A launch that fails at any step gives the ticket back (`POST /cloud/sessions/release`).
-//!    A routine whose launches failed twice in a row is created again.
+//!    A routine whose launches failed twice in a row is created again, and so is one whose
+//!    stored model is not the tier's model in `ignite.toml` now, or is unknown.
 //!
 //! The launch and create turns are supervised commands, so each has an output log, a hang
 //! limit and a cost recorded against the ticket. Their command lines hold no secret. The ticket
@@ -327,12 +328,16 @@ impl CloudLauncher {
     }
 
     /// The routine `tier`'s sessions start from: the hub's, unless its launches failed twice in
-    /// a row, or else a new one, which the hub then keeps.
+    /// a row or it runs another model than `model` (the tier's model in `ignite.toml` now, or a
+    /// model it never recorded), or else a new one, which the hub then keeps. A routine fixes the
+    /// model of every session it starts, so a stale one would go on running the old model with
+    /// no sign of it.
     fn routine(&self, ticket: &TicketId, tier: &str, model: &str) -> Result<CloudRoutine> {
         let stored = self.hub.routine(tier)?;
         if let Some(routine) = &stored {
             let failures = lock(&self.state).failures.get(&routine.id).copied();
-            if failures.unwrap_or(0) < ROUTINE_FAILURES {
+            let current = routine.model.as_deref() == Some(model);
+            if current && failures.unwrap_or(0) < ROUTINE_FAILURES {
                 return Ok(routine.clone());
             }
             self.update(|state| state.failures.remove(&routine.id));
@@ -347,6 +352,7 @@ impl CloudLauncher {
         let routine = CloudRoutine {
             id,
             created_at: self.now(),
+            model: Some(model.to_owned()),
         };
         self.hub.set_routine(tier, &routine)?;
         Ok(routine)

@@ -9,7 +9,7 @@
 //!   the cloud's reservation of it, or the claim of the session's machine `cloud-<session>`,
 //!   which no other route lets the launcher release since the claim is another machine's.
 //! - `GET` and `PUT /cloud/routines/<tier>` read and record the routine a tier's sessions start
-//!   from, kept in the hub setting `cloud.routines.<tier>`.
+//!   from, kept in the hub setting `cloud.routines.<tier>` with the model it was made for.
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::json;

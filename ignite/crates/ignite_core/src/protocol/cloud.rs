@@ -351,11 +351,16 @@ pub fn routine_setting(tier: &str) -> String {
 }
 
 /// The value of a [`routine_setting`]: a routine the launcher created, which is created again
-/// when it is missing or refused.
+/// when it is missing or refused, or when its model is not the tier's model now.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CloudRoutine {
     pub id: String,
     pub created_at: Timestamp,
+    /// The model in the routine's `session_context`, which every session it starts runs: a
+    /// run's own body cannot change it. `None` for a routine stored before the model was kept,
+    /// whose model is unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
 }
 
 /// The address of a cloud session on claude.ai, where a person can read it. The page names the

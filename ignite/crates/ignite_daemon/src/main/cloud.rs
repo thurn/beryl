@@ -5,8 +5,10 @@
 //! registers no machine and starts no background loop. It is the ephemeral machine
 //! `cloud-<session>`, running Linux and every family that runs there except those
 //! `[pool.cloud] skips` names. Its hub is the session's [`CloudHub`] and its one tree is the
-//! container's checkout (see `crate::trees::checkout_only`). It serves the verbs a session needs: `start`, `brief`,
-//! `release`, the long verbs (`test`, `check`, `land`, `run` and the rest) and `why` and `sync`.
+//! container's checkout (see `crate::trees::checkout_only`). It serves the verbs a session
+//! needs: `start`, `brief`, `release`, the long verbs (`test`, `check`, `land`, `run` and the
+//! rest), `why`, `sync` and `turn-ended`, which the repository's `Stop` hook calls at the end of
+//! each turn (`cloud_turn`).
 //! The long verbs run inside the daemon rather than in verb processes, since the daemon lasts
 //! only as long as the command that started it.
 
@@ -107,6 +109,14 @@ impl Daemon {
         }
         registry.register(Box::new(WhyVerb { checks }));
         registry.register(Box::new(SyncVerb { landing }));
+        let own_server = Arc::new(std::sync::OnceLock::new());
+        registry.register(Box::new(super::cloud_turn::CloudTurnEndedVerb {
+            session: ignite_core::ids::SessionId::new(session.tokens.session.as_str())
+                .map_err(|error| Error::Invalid(error.to_string()))?,
+            trees: trees.clone(),
+            claims: claims.clone(),
+            server: own_server.clone(),
+        }));
         let local = Arc::new(Mutex::new(base.open()?));
         let mut server = Server::with_processes(
             ctx.clone(),
@@ -119,6 +129,7 @@ impl Daemon {
         let server = Arc::new(server);
         claims.watch_commands(server.clone());
         let _ = tree_desk.handles.set(server.handles().clone());
+        let _ = own_server.set(Arc::downgrade(&server));
         Ok(CloudDaemon {
             server,
             ctx,
