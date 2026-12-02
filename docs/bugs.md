@@ -2206,10 +2206,10 @@ fixed in the same session. Newest first.
   already grouped regressions onto at most three open tickets, but only inside
   its regression filer (`upkeep::regressions::file`). The new step built its own
   creates and called `batch::apply_automatic_in` once per check, and its tests
-  switched off only a few checks. The step was reverted in f4cfe646b. Prevention:
-  the store refuses any automatic create labeled `regression` while three
-  tickets hold open regressions, and any other automatic root ticket past 20 in
-  an hour (`ignite_store`'s `batch/automatic.rs`). While that hourly limit is
-  reached, upkeep files one incident ticket for a person
+  switched off only a few checks. The step was reverted in f4cfe646b.
+  Prevention: the store refuses any automatic create labeled `regression` while
+  three tickets hold open regressions, and any other automatic root ticket past
+  20 in an hour (`ignite_store`'s `batch/automatic.rs`). While that hourly limit
+  is reached, upkeep files one incident ticket for a person
   (`upkeep/filing_limit.rs`), added in 54cbf7315. The guard is the test
   `a_step_that_skips_the_regression_filer_gets_three_tickets_not_one_per_check`.
