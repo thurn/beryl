@@ -223,27 +223,7 @@ impl Ctx {
     /// Each instruction's clauses in turn, two that Oracle text joins with ", then" joined
     /// so: "draw a card, then discard a card".
     pub(super) fn sequence(&mut self, effects: &[Effect]) -> Vec<String> {
-        if let [
-            Effect::ExileUntil {
-                player: Players::ThatPlayer,
-                matching: ExileMatch::SharesTypeWithTriggeringSpell,
-                when_found,
-            },
-            Effect::PutIntoLibrary {
-                objects: Objects::Those,
-                position: LibraryPosition::BottomRandom,
-            },
-        ] = effects
-        {
-            let mut clauses = self.exile_until_clauses(
-                Players::ThatPlayer,
-                ExileMatch::SharesTypeWithTriggeringSpell,
-                when_found,
-            );
-            clauses.push(format!(
-                "then they put all cards exiled with {} on the bottom of their library in a random order",
-                self.this,
-            ));
+        if let Some(clauses) = self.exile_until_then_bottom(effects) {
             return clauses;
         }
         if let Some(clauses) = self.revealed_then(effects) {
@@ -326,6 +306,35 @@ impl Ctx {
             previous = Some(effect);
         }
         clauses
+    }
+
+    /// "Exile cards until one shares a type with that spell, then put all cards exiled
+    /// this way on the bottom of the library in a random order".
+    fn exile_until_then_bottom(&mut self, effects: &[Effect]) -> Option<Vec<String>> {
+        if let [
+            Effect::ExileUntil {
+                player: Players::ThatPlayer,
+                matching: ExileMatch::SharesTypeWithTriggeringSpell,
+                when_found,
+            },
+            Effect::PutIntoLibrary {
+                objects: Objects::Those,
+                position: LibraryPosition::BottomRandom,
+            },
+        ] = effects
+        {
+            let mut clauses = self.exile_until_clauses(
+                Players::ThatPlayer,
+                ExileMatch::SharesTypeWithTriggeringSpell,
+                when_found,
+            );
+            clauses.push(format!(
+                "then they put all cards exiled with {} on the bottom of their library in a random order",
+                self.this,
+            ));
+            return Some(clauses);
+        }
+        None
     }
 
     /// A card chosen at random from a zone and returned to its owner's hand.
