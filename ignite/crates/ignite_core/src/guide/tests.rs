@@ -160,6 +160,7 @@ fn cloud_worker_says_how_to_run_long_verbs_and_how_to_release_for_a_need() {
         "run_in_background: true",
         "end the turn",
         "timeout 7200000",
+        "Pass ignite check before ignite land",
         "Never use nohup, setsid",
         "sleep loop",
         "Never ask a person",

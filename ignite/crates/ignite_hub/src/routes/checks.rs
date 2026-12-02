@@ -107,8 +107,8 @@ fn route(conn: &mut Connection, request: &Request, now: Timestamp) -> Result<Res
         "/results/store" => store(conn, request, &body(request)?, now),
         "/flaky" => record_flakes(conn, &[body(request)?], now),
         "/flaky/batch" => record_flakes(conn, &body::<Vec<FlakyReport>>(request)?, now),
-        "/checks/stats" => stats(conn, request),
-        "/checks/fix-outcomes" => fixes(conn, request, now),
+        "/checks/stats" => stats(conn, &request.query),
+        "/checks/fix-outcomes" => fixes(conn, &request.query, now),
         "/regressions/open" => open_regressions(conn),
         "/tips/candidate" => {
             let candidate = tips::candidate(conn).map_err(|e| store_failure(&e))?;
@@ -284,7 +284,8 @@ fn record_flakes(
     Ok(done())
 }
 
-fn lookup(
+/// `POST /results/lookup`, which the cloud listener's `/results/lookup` also answers.
+pub(crate) fn lookup(
     conn: &mut Connection,
     request: &LookupRequest,
     now: Timestamp,
@@ -488,9 +489,10 @@ fn record_cost(
     )
 }
 
-fn stats(conn: &Connection, request: &Request) -> Result<Response, Response> {
-    let family = request
-        .query
+/// `GET /checks/stats?family=[&area=...]`, which the cloud listener's `/checks/stats` also
+/// answers.
+pub(crate) fn stats(conn: &Connection, query: &[(String, String)]) -> Result<Response, Response> {
+    let family = query
         .iter()
         .find(|(key, _)| key == "family")
         .map(|(_, value)| value.as_str())
@@ -499,8 +501,7 @@ fn stats(conn: &Connection, request: &Request) -> Result<Response, Response> {
     // area's are sent. The gate needs only the areas its change touches, and a tip listing
     // passes an empty `area=` when it only needs each check's state: `client-interface` has
     // thousands of checks, and loading every area's counts exceeded the 30 s HTTP timeout.
-    let areas: Vec<&str> = request
-        .query
+    let areas: Vec<&str> = query
         .iter()
         .filter(|(key, _)| key == "area")
         .map(|(_, value)| value.as_str())
@@ -510,17 +511,20 @@ fn stats(conn: &Connection, request: &Request) -> Result<Response, Response> {
     Ok(Response::json(200, &json!(reply)))
 }
 
-/// The recent outcomes of one check by name, or of all checks for scoring.
-fn fixes(conn: &Connection, request: &Request, now: Timestamp) -> Result<Response, Response> {
-    let check = request
-        .query
+/// The recent outcomes of one check by name, or of all checks for scoring
+/// (`GET /checks/fix-outcomes`, which the cloud listener's route of that path also answers).
+pub(crate) fn fixes(
+    conn: &Connection,
+    query: &[(String, String)],
+    now: Timestamp,
+) -> Result<Response, Response> {
+    let check = query
         .iter()
         .find(|(key, _)| key == "check")
         .map(|(_, value)| value.parse())
         .transpose()
         .map_err(|error| failure(400, &format!("{error}")))?;
-    let products = request
-        .query
+    let products = query
         .iter()
         .any(|(key, value)| key == "outcome" && value == "product");
     let fixes = if products && check.is_none() {

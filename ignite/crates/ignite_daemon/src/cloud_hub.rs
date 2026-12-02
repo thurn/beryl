@@ -4,9 +4,12 @@
 //!
 //! A cloud session works one ticket on one tree, the container's checkout, and lives only as
 //! long as its container. So it claims, lands and releases its own ticket through the cloud
-//! routes, and keeps everything else to itself: the result cache, records, metrics, flaky
-//! reports, transcripts and verdicts stay local (a lookup finds nothing and a store keeps
-//! nothing), it is offered no other work, and it takes no part in tip verification. The landing
+//! routes. It reads the fleet's result cache and check history there, so a check the fleet has
+//! already run on the same inputs is not run again and the gate scores checks by their record.
+//! It keeps everything else to itself: its own results, records, metrics, flaky reports,
+//! transcripts and verdicts stay in the container's local database (a store sends nothing),
+//! because the fleet does not trust what an unwatched container reports. It is offered no
+//! other work and takes no part in tip verification. The landing
 //! lease is always granted, since the session has one landing tree, and a push that loses a
 //! race for `staging` is refused by the remote as it would be anyway.
 
@@ -20,9 +23,10 @@ use ignite_core::ids::{MachineId, SessionId, TicketId};
 use ignite_core::protocol::client::{Exit, Reply, Request};
 use ignite_core::protocol::cloud::{BundleStored, CloudClaim, CloudRelease, CloudSessionFile};
 use ignite_core::protocol::hub::{
-    AuditReport, CachedResult, Claim, ExplorationFind, FlakyReport, Landed, LandedReply,
-    MachineFree, MetricsImport, NewResult, Record, RegressionFiled, RegressionReport, ReportFiled,
-    Reservation, ResultKey, TicketBrief, TipClaim, TipClaimReply, TipVerified,
+    AuditReport, CachedResult, CheckFix, CheckStatsReply, Claim, ExplorationFind, FlakyReport,
+    Landed, LandedReply, LookupReply, LookupRequest, MachineFree, MetricsImport, NewResult, Record,
+    RegressionFiled, RegressionReport, ReportFiled, Reservation, ResultKey, TicketBrief, TipClaim,
+    TipClaimReply, TipVerified,
 };
 use ignite_core::protocol::tell::{CloudTell, CloudTold};
 use ignite_core::protocol::tickets::{FeedBatch, Lease, LeaseOp, LeaseReply, TicketDetail};
@@ -176,8 +180,24 @@ fn local_only(what: &str) -> Error {
 }
 
 impl Hub for CloudHub {
+    /// The fleet's entries for `keys` (`POST /cloud/v1/results/lookup`). A failure to ask is an
+    /// error, which the result cache counts as a miss for every key.
     fn lookup(&self, keys: &[ResultKey]) -> Result<Vec<Option<CachedResult>>> {
-        Ok(vec![None; keys.len()])
+        if keys.is_empty() {
+            return Ok(Vec::new());
+        }
+        let request = LookupRequest {
+            keys: keys.to_vec(),
+        };
+        let reply: LookupReply = self.post("/results/lookup", &request)?;
+        if reply.results.len() != keys.len() {
+            return Err(Error::Invalid(format!(
+                "the hub answered {} of {} result keys",
+                reply.results.len(),
+                keys.len()
+            )));
+        }
+        Ok(reply.results)
     }
 
     fn store(&self, _results: &[NewResult]) -> Result<()> {
@@ -388,28 +408,33 @@ impl Verb for CloudTellVerb {
     }
 }
 
-/// The check history of a cloud session, which reads none: the hub serves it only on its
-/// private API. The gate then scores checks as it does when the hub cannot be reached.
-pub struct NoHistory;
+/// The check history of a cloud session: the fleet's, read through the cloud listener as a
+/// fleet machine reads it on the private API (see `crate::checks::sources::HubHistory`).
+pub struct CloudHistory(pub std::sync::Arc<CloudHub>);
 
-impl NoHistory {
-    fn none<T>() -> Result<T> {
-        Err(Error::NotFound(
-            "a cloud session reads no check history from the hub".to_owned(),
-        ))
-    }
-}
-
-impl crate::checks::sources::CheckHistory for NoHistory {
-    fn stats(&self, _family: &str) -> Result<ignite_core::protocol::hub::CheckStatsReply> {
-        Self::none()
+impl crate::checks::sources::CheckHistory for CloudHistory {
+    fn stats(&self, family: &str) -> Result<CheckStatsReply> {
+        self.stats_in(family, &[])
     }
 
-    fn fix_outcomes(&self, _check: &str) -> Result<Vec<ignite_core::protocol::hub::CheckFix>> {
-        Self::none()
+    /// Names each area in an `area` parameter, so the hub sends only those, as
+    /// `HubHistory::stats_in` does.
+    fn stats_in(&self, family: &str, areas: &[String]) -> Result<CheckStatsReply> {
+        use crate::checks::sources::encoded;
+        let mut path = format!("/checks/stats?family={}", encoded(family));
+        for area in areas {
+            path.push_str("&area=");
+            path.push_str(&encoded(area));
+        }
+        self.0.get(&path)
     }
 
-    fn product_fixes(&self) -> Result<Vec<ignite_core::protocol::hub::CheckFix>> {
-        Self::none()
+    fn fix_outcomes(&self, check: &str) -> Result<Vec<CheckFix>> {
+        let check = crate::checks::sources::encoded(check);
+        self.0.get(&format!("/checks/fix-outcomes?check={check}"))
+    }
+
+    fn product_fixes(&self) -> Result<Vec<CheckFix>> {
+        self.0.get("/checks/fix-outcomes?outcome=product")
     }
 }

@@ -132,7 +132,7 @@ pub struct HubHistory {
 }
 
 /// `text` percent-encoded for a query parameter.
-fn encoded(text: &str) -> String {
+pub(crate) fn encoded(text: &str) -> String {
     text.bytes()
         .map(|b| {
             if b.is_ascii_alphanumeric() || b"-_.".contains(&b) {

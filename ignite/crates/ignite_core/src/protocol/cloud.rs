@@ -8,7 +8,8 @@
 //!
 //! - the [`TokenScope::Work`] token reads and comments on any ticket, tells any ticket's holder
 //!   and files tickets, as a fleet worker does, and sends its own ticket's saved work, claims,
-//!   lands and releases it and asks for delegated commands ([`crate::protocol::delegation`]); it
+//!   lands and releases it, asks for delegated commands ([`crate::protocol::delegation`]), and
+//!   reads the fleet's result cache and check history; it
 //!   is revoked when the ticket lands, is released or closes, and 24 hours after it was minted
 //!   at the latest;
 //! - the [`TokenScope::Report`] token only posts the transcript digest, the usage and one whole
@@ -88,6 +89,16 @@ pub const CLOUD_ROUTES: &[CloudRoute] = &[
     // The result of one of the session's own delegated commands, once; 202 with a
     // `DelegationPending` until it has one.
     route("GET", "/delegations/{id}", Some(TokenScope::Work)),
+    // A `LookupRequest`, answered with a `LookupReply` from the fleet's result cache, as the
+    // private `POST /results/lookup` answers. The session only reads it: its own results stay in
+    // the container, because the fleet does not trust what an unwatched container reports.
+    route("POST", "/results/lookup", Some(TokenScope::Work)),
+    // A family's check history, as the private `GET /checks/stats` answers, by which the gate
+    // scores the checks it may leave to tip verification.
+    route("GET", "/checks/stats", Some(TokenScope::Work)),
+    // Recent fix outcomes of one check or of the products, as the private
+    // `GET /checks/fix-outcomes` answers.
+    route("GET", "/checks/fix-outcomes", Some(TokenScope::Work)),
 ];
 
 const fn route(method: &'static str, path: &'static str, scope: Option<TokenScope>) -> CloudRoute {

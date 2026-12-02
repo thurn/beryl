@@ -4602,7 +4602,10 @@ wakes it when the command ends. It never uses `nohup`, `&` or a sleep loop. It
 gives each such command the Bash tool's timeout of 7200000 ms (2 hours, the most
 allowed), because the harness otherwise stops a background command after 30
 minutes, and in a container the count gate and a cold build of the engine's
-tests take longer. `ignite guide cloud-worker` holds the rules, and
+tests take longer. It passes `ignite check` before `ignite land`: the container's
+local database keeps each finished check family's results, so the landing reruns
+only what changed since, and a command stopped at 2 hours loses only the family
+it was running. `ignite guide cloud-worker` holds the rules, and
 `ignite prime` names it when `IGNITE_CLOUD_TOKEN` is set.
 
 **What stays local.** `ignite release --needs <capability> -m <note>` gives the
@@ -4660,8 +4663,13 @@ there is no login service and nothing is registered. That daemon is the machine
 `cloud-<session>`, running Linux and every family that runs there except those
 `[pool.cloud] skips` names. Its one tree is the container's checkout, which is also where a
 landing gates, and its hub sends everything to `/cloud/v1/`: it claims, lands
-and releases its own ticket there, and keeps results, records and verdicts to
-itself. A landing names the families the change may affect that the cloud does
+and releases its own ticket there. It also reads the fleet's result cache
+(`POST /cloud/v1/results/lookup`) and check history (`GET /cloud/v1/checks/stats`
+and `/checks/fix-outcomes`) there. A check the fleet already ran on the same
+inputs is then not run again, and the gate scores the rest by their record as a
+fleet machine's gate does. It writes neither: its own results, records and
+verdicts stay in the container's local database, because the fleet does not
+trust what an unwatched container reports. A landing names the families the change may affect that the cloud does
 not run on a `deferred` line, and tip verification runs them on the machines
 that can. `land` pushes `staging` as any landing does. `release` sends the
 ticket's saved work to the hub as a git bundle, and the hub's machine pushes it

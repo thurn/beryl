@@ -12,7 +12,9 @@
 //!
 //! - [`cloud_work`] serves the work token's routes: reading any ticket and its attachments,
 //!   commenting on any ticket, telling any ticket's holder and filing tickets, as a fleet worker
-//!   does, and its own ticket's saved work as a bundle, claim, landing and release.
+//!   does, and its own ticket's saved work as a bundle, claim, landing and release. It also
+//!   reads the result cache and the check history through the private routes' own handlers in
+//!   `routes::checks`, but writes neither.
 //! - [`cloud_delegation`] serves the delegated commands' routes: the work token's requests and
 //!   reads of results, and on the private listener the fleet machines that run them.
 //! - [`cloud_report`] serves the report token's routes: the digest, the usage and the one
@@ -43,7 +45,7 @@ use ignite_core::protocol::cloud::{
 use ignite_core::time::Timestamp;
 use ignite_store::hub::cloud_tokens::{self, CODE_PREFIX, Grant, REPORT_PREFIX, WORK_PREFIX};
 
-use super::{Request, Response};
+use super::{Request, Response, checks};
 use crate::attachments::AttachmentFiles;
 use crate::auth::Writer;
 
@@ -182,6 +184,18 @@ pub fn handle(
         ("POST", "/release") => cloud_work::release(conn, grant, call.body, files, now),
         ("POST", "/digest") => cloud_report::digest(conn, grant, call.body, now),
         ("POST", "/usage") => cloud_report::usage(conn, grant, call.body, now),
+        ("POST", "/results/lookup") => {
+            let Ok(request) = serde_json::from_slice(call.body) else {
+                return failure(400, "the body must be a lookup request");
+            };
+            checks::lookup(conn, &request, now).unwrap_or_else(|response| response)
+        }
+        ("GET", "/checks/stats") => {
+            checks::stats(conn, call.query).unwrap_or_else(|response| response)
+        }
+        ("GET", "/checks/fix-outcomes") => {
+            checks::fixes(conn, call.query, now).unwrap_or_else(|response| response)
+        }
         ("GET", _) if path.starts_with("/tickets/") => {
             let id = &path["/tickets/".len()..];
             cloud_work::ticket(conn, id, call.query, now)

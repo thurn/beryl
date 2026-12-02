@@ -241,6 +241,7 @@ fn read(mut options: DaemonOptions, session: &CloudSessionFile) -> Result<(Base,
         hub,
         git,
         limits,
+        cloud: Some(cloud.clone()),
     };
     Ok((base, cloud))
 }

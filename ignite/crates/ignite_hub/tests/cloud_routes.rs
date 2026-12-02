@@ -1,6 +1,7 @@
 //! The cloud listener's routes against real listeners: a session trades its one-time code for
 //! a work and a report token, the work token reads, comments on, tells and files tickets as a
-//! fleet worker does and claims, saves and lands only its own, the report token only reports,
+//! fleet worker does and claims, saves and lands only its own, reads but never writes the
+//! result cache and check history, the report token only reports,
 //! and an expired or revoked token gets 401.
 
 use std::io::{Read, Write};
@@ -330,6 +331,62 @@ fn expired_and_revoked_tokens_get_401() {
         hubs.cloud("GET", &path, Some(&tokens.work), b"").status,
         401
     );
+}
+
+#[test]
+fn a_work_token_reads_the_result_cache_and_check_history_but_stores_nothing() {
+    let hubs = Hubs::start("results");
+    let id = hubs.create("Cloud work", None);
+    let tokens = hubs.session(&id);
+    let work = Some(tokens.work.as_str());
+
+    // A fleet machine stores a pass on the private listener.
+    let key = json!({ "check": "rust:a::b", "hash": "1".repeat(64), "platform": null });
+    let stored = json!({ "results": [{
+        "key": key, "outcome": "pass", "machine": "m-1", "record": 0, "output": null,
+    }] })
+    .to_string();
+    let reply = send(
+        hubs.private(),
+        "POST",
+        "/pj/api/results/store",
+        Some(&hubs.machine_token),
+        stored.as_bytes(),
+    );
+    assert_eq!(reply.status, 200, "{}", reply.text());
+
+    // The session finds it, and nothing for inputs the fleet has not checked.
+    let other = json!({ "check": "rust:a::b", "hash": "2".repeat(64), "platform": null });
+    let lookup = json!({ "keys": [key, other] }).to_string();
+    let found = hubs.cloud("POST", "/results/lookup", work, lookup.as_bytes());
+    assert_eq!(found.status, 200, "{}", found.text());
+    let results = found.json()["results"].clone();
+    assert_eq!(results[0]["outcome"], "pass");
+    assert_eq!(results[0]["machine"], "m-1");
+    assert_eq!(results[1], Value::Null);
+    assert_eq!(
+        hubs.cloud("POST", "/results/lookup", None, lookup.as_bytes())
+            .status,
+        401
+    );
+    let report = Some(tokens.report.as_str());
+    assert_eq!(
+        hubs.cloud("POST", "/results/lookup", report, lookup.as_bytes())
+            .status,
+        401,
+        "the report token only reports"
+    );
+
+    // The check history reads as on the private listener.
+    let stats = hubs.cloud("GET", "/checks/stats?family=rust&area=", work, b"");
+    assert_eq!(stats.status, 200, "{}", stats.text());
+    let fixes = hubs.cloud("GET", "/checks/fix-outcomes?outcome=product", work, b"");
+    assert_eq!(fixes.status, 200, "{}", fixes.text());
+    assert!(fixes.json().is_array(), "{}", fixes.text());
+
+    // The session cannot store a result: the cloud listener has no such route.
+    let reply = hubs.cloud("POST", "/results/store", work, stored.as_bytes());
+    assert_eq!(reply.status, 404);
 }
 
 #[test]

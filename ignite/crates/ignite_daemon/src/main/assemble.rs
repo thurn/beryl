@@ -65,6 +65,9 @@ pub struct Base {
     pub hub: Arc<dyn Hub>,
     pub git: Arc<dyn Git>,
     pub limits: Limits,
+    /// A cloud session's hub, through which its gate reads the fleet's check history; `None`
+    /// on a fleet machine, which reads it on the private API with `token`.
+    pub cloud: Option<Arc<crate::cloud_hub::CloudHub>>,
 }
 
 impl Base {
@@ -117,6 +120,7 @@ impl Base {
             hub,
             git,
             limits,
+            cloud: None,
         })
     }
 
@@ -305,14 +309,14 @@ pub fn checking_with(
             base.clock.clone(),
         ),
         Box::new(base.trees_source()?),
-        // Every machine but a cloud session's has a token for the hub's private API.
-        if base.token.is_empty() {
-            Box::new(crate::cloud_hub::NoHistory)
-        } else {
-            Box::new(HubHistory {
+        // Every machine but a cloud session's has a token for the hub's private API. A cloud
+        // session reads the history through the cloud listener instead.
+        match &base.cloud {
+            Some(cloud) => Box::new(crate::cloud_hub::CloudHistory(cloud.clone())),
+            None => Box::new(HubHistory {
                 base: base.client.base.clone(),
                 token: base.token.clone(),
-            })
+            }),
         },
     ));
     let landing = Arc::new(Landing {

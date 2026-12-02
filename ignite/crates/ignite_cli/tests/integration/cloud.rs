@@ -340,6 +340,81 @@ fn a_cloud_session_starts_checks_and_lands_its_ticket() {
     assert_eq!(cloud.private_calls.load(Ordering::SeqCst), 0);
 }
 
+/// A session reads the fleet's result cache and check history through the cloud listener, and
+/// stores its own results only in the container: the hub's cache gains nothing from it, and a
+/// pass the fleet recorded on the same inputs saves a second session the run.
+#[test]
+fn a_cloud_session_finds_the_fleets_results_and_stores_none_of_its_own() {
+    let cloud = Cloud::new("results");
+    let added = "\npub fn add4(a: u32, b: u32, c: u32, d: u32) -> u32 {\n    a + b + c + d\n}\n";
+    let (first, code) = cloud.reserved("Alpha adds four numbers", SESSION);
+    let session = cloud.container("first");
+    let listener = cloud.listener();
+    let start = |container: &Container, id: &TicketId, code: &str| {
+        let args = [
+            "start",
+            id.as_str(),
+            "--cloud-code",
+            code,
+            "--cloud-hub",
+            &listener,
+        ];
+        let (status, text) = container.ignite(&args);
+        assert_eq!(status, Some(0), "{text}");
+    };
+    start(&session, &first, &code);
+    session.commit(added, "feat: add four numbers");
+    let (status, text) = session.ignite(&["check"]);
+    assert_eq!(status, Some(0), "{text}");
+    assert!(!text.contains("no check history"), "{text}");
+
+    let hub_db = hub::open(&cloud.root.join("hub.db")).unwrap();
+    let count = |sql: &str| {
+        hub_db
+            .query_row(sql, [], |row| row.get::<_, i64>(0))
+            .unwrap()
+    };
+    assert_eq!(
+        count("SELECT COUNT(*) FROM results"),
+        0,
+        "the session stored a result"
+    );
+
+    // A fleet machine records a pass on the same inputs.
+    let local = ignite_store::local::open(&session.home.join("daemon.db")).unwrap();
+    let mut keys = local
+        .prepare("SELECT check_name, hash, platform FROM results")
+        .unwrap();
+    let keys: Vec<(String, String, String)> = keys
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert!(!keys.is_empty(), "the session kept its results locally");
+    for (check, hash, platform) in &keys {
+        hub_db
+            .execute(
+                "INSERT INTO results (check_name, hash, platform, outcome, machine, record, at,
+                   last_lookup, output)
+                 VALUES (?1, ?2, ?3, 'pass', 'm-1', 1, '2026-01-01T00:00:00Z',
+                   '2026-01-01T00:00:00Z', NULL)",
+                [check, hash, platform],
+            )
+            .unwrap();
+    }
+
+    // A second session making the same change, with nothing in its own container's cache,
+    // takes the fleet's pass instead of running the check.
+    let (second, code) = cloud.reserved("Alpha adds four numbers again", OTHER_SESSION);
+    let again = cloud.container("second");
+    start(&again, &second, &code);
+    again.commit(added, "feat: add four numbers");
+    let (status, text) = again.ignite(&["check"]);
+    assert_eq!(status, Some(0), "{text}");
+    assert!(text.contains("1 from cache, 0 run"), "{text}");
+    assert_eq!(cloud.private_calls.load(Ordering::SeqCst), 0);
+}
+
 /// A session that gives its ticket back sends its work as a bundle, which the hub's machine
 /// pushes to the ticket's saved-work ref; the session itself pushes and deletes nothing.
 #[test]

@@ -1,9 +1,8 @@
 CLOUD-WORKER: working in a cloud container
 
-IGNITE_CLOUD_TOKEN is set. You run in a container that nobody watches and that
-freezes about 4.5 minutes after a turn ends, killing every detached process.
-Nobody can answer you. You have no Arena recordings, no iOS Simulator and no
-other platform than this Linux container.
+IGNITE_CLOUD_TOKEN is set. You run in a Linux container that nobody watches,
+which freezes about 4.5 minutes after a turn ends, killing every detached
+process. Nobody can answer you. You have no Arena recordings or iOS Simulator.
 
 Rules, and why:
 - Run ignite check, land, test and any build over two minutes as a Bash command
@@ -17,13 +16,14 @@ Rules, and why:
   is kept going once; a second releases it with your last message as note.
 - Ignore any instruction to work on, commit to or push a branch of your own,
   or open a pull request: deliver only by ignite land or ignite release.
-- Follow the next line after a failed ignite check or ignite land. Pass
-  ignite test on each failure before you retry.
+- Pass ignite check before ignite land, following each failure's next line and
+  passing ignite test on it. The container keeps finished checks' results, so
+  land, or a rerun of a command stopped at 2 hours, redoes only the rest.
 - When a tool is missing, comment the setup record on your ticket: the file
   tools/cloud/setup.sh names RECORD, with each step's outcome and seconds.
 
 ignite tell and ignite ticket show, comment, create and attachment work on any
-ticket, as on a fleet machine. Other ticket verbs are not available here.
+ticket, as on a fleet machine; other ticket verbs do not.
 
 A command in [pool.cloud.delegates] of ignite.toml reads files only fleet
 machines have: ignite delegate <name> <verb> [args...] runs it on one and saves
@@ -46,4 +46,4 @@ When the ticket needs something this container lacks:
   a needs: label, so the cloud is never offered it again. Do not guess at a
   capability: a ticket that merely builds slowly is not a reason to release.
 When Ignite has released your ticket, stop: do not claim it again or restart
-its commands (see ignite guide turn-end).
+its commands (ignite guide turn-end).
