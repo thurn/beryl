@@ -4433,13 +4433,13 @@ Cloud sessions talk to the hub only through its third listener,
 to everything else. Each session authorizes with tokens it gets by trading a
 one-time code from its prompt.
 
-The cloud listener has to be reachable from the internet, and from a
-container. A container's outbound HTTPS goes through an egress proxy that allows
-only port 443: a request to Funnel's port 10000 is reset before it reaches the
-hub. So Funnel serves the listener's `/cloud/v1` routes on port 443, beside the
-public dashboard that 443 serves at `/`. Tailscale sends each request to the
-handler with the longest matching path, so the dashboard keeps every other path.
-To set it up on the hub's machine:
+The cloud listener has to be reachable from the internet, and from a container.
+A container's outbound HTTPS goes through an egress proxy that allows only port
+443: a request to Funnel's port 10000 is reset before it reaches the hub. So
+Funnel serves the listener's `/cloud/v1` routes on port 443, beside the public
+dashboard that 443 serves at `/`. Tailscale sends each request to the handler
+with the longest matching path, so the dashboard keeps every other path. To set
+it up on the hub's machine:
 
 1. Add `IGNITE_HUB_CLOUD_LISTEN` to the hub's login service with a free local
    address. Either run `ignite install` with the variable in its environment,
