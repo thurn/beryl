@@ -98,10 +98,6 @@ pub mod scenarios {
                     Card::Island,
                 ],
             )
-            .actions(&[
-                ME.activates(SKULL, 3),
-                Resolve,
-                ME.pt(Prop::Vanilla, 6, 5),
-            ]),
+            .actions(&[ME.activates(SKULL, 3), Resolve, ME.pt(Prop::Vanilla, 6, 5)]),
     ];
 }

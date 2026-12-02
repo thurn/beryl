@@ -13,10 +13,7 @@ const EQUIPMENT: Filter = Filter::Subtype(Subtype::Equipment);
 
 pub static CARD: CardDef = Printed::StoneforgeMystic
     .abilities(&[
-        when_enters(&may(
-            you(),
-            &search(you(), EQUIPMENT, Found::RevealToHand),
-        )),
+        when_enters(&may(you(), &search(you(), EQUIPMENT, Found::RevealToHand))),
         Ability::activated(Cost::of(mana("{1}{W}"), &[CostPart::TAP])).effect(&sequence(&[
             may_choose_hidden(
                 you(),

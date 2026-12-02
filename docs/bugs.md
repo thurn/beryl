@@ -2300,5 +2300,5 @@ fixed in the same session. Newest first.
   ruling says the Equipment becomes attached to one of them. Fixed: with several
   objects named, the attachment goes to the one in the lowest slot. Prevention:
   the Batterskull scenario "Batterskull under Doubling Season attaches to one of
-  two Germs", which Forge also plays. No lint can state this class,
-  since the instruction's object lists come from card data.
+  two Germs", which Forge also plays. No lint can state this class, since the
+  instruction's object lists come from card data.
