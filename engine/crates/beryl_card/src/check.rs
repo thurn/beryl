@@ -621,6 +621,9 @@ impl Scope<'_> {
             | Amount::SpellsCast(players)
             | Amount::CardsDrawn(players) => self.players(players),
             Amount::Most(players, amount) => both(self.players(players), self.amount(amount)),
+            Amount::PlayersWho(players, condition) => {
+                both(self.players(players), self.condition(condition))
+            }
             Amount::Power(objects)
             | Amount::Toughness(objects)
             | Amount::ManaValue(objects)
@@ -644,7 +647,8 @@ impl Scope<'_> {
             Condition::Did | Condition::WonFlip => Ok(()),
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
-            | Condition::AttackedThisTurn(players) => self.players(players),
+            | Condition::AttackedThisTurn(players)
+            | Condition::LostLifeThisTurn(players) => self.players(players),
             Condition::Paid(kind) => {
                 let casting = self.face.casting;
                 let mut i = 0;

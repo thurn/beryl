@@ -83,6 +83,7 @@ impl Ctx {
             | Amount::PlayerCounters(..)
             | Amount::Life(_)
             | Amount::Most(..)
+            | Amount::PlayersWho(..)
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore) => format!(" for each of {}", self.amount(other)),

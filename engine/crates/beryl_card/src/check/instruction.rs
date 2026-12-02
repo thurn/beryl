@@ -157,6 +157,7 @@ impl Scope<'_> {
                 | Amount::PlayerCounters(..)
                 | Amount::Life(_)
                 | Amount::Most(..)
+                | Amount::PlayersWho(..)
                 | Amount::SpellsCast(_)
                 | Amount::CardsDrawn(_)
                 | Amount::SpellsCastBefore => Err(Malformed::Fateseal),

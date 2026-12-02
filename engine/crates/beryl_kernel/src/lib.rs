@@ -198,7 +198,7 @@
 //! as a tracker the fact is one bit of a set of slots. The list of kinds
 //! ([`trackers::Tracker`]) is closed and holds what a card of the pool reads. How many
 //! times a player did something this turn (spells cast, cards drawn, cards drawn in their
-//! draw step) is the store's second shape, a count kept for each player
+//! draw step, life lost) is the store's second shape, a count kept for each player
 //! ([`trackers::Count`]), noted with [`State::count`] and read with [`State::counted`]. A
 //! count of the whole game, or one that outlasts the turn, joins with a shape and a span of
 //! its own.
@@ -213,7 +213,7 @@
 //! | the rules changed for each player | two sets of rules for each: those of the permanents' static abilities, stored with the layer results, and those of the Effects store's entries, its index | 8, a bit for each rule change the game numbered | 2 players, twice | 32 | the same |
 //! | Memos | a queue of (slot, memo) and a mask of the kinds live in it | 4, of the 4 allowed | 32 ([`memos::MEMOS`]) | 136, of the 136 allowed | a `Vec` of 4-byte entries |
 //! | Trackers | a set of slots for each kind keyed by permanent | 32 | 3 kinds | 96 | 128 each |
-//! | Trackers' counts | a byte for each player and kind of count, padded to the sets' alignment | 1 | 3 kinds, 2 players | 8 | the same |
+//! | Trackers' counts | a byte for each player and kind of count, padded to the sets' alignment | 1 | 5 kinds, 2 players | 16, of which 10 used | the same |
 //! | Counters | a queue of (slot, kind, count), in the order each kind was first put on its object | 3 | 32 ([`counters::COUNTERS`]) | 97, of the 104 allowed | a `Vec` |
 //!
 //! A full fixed-layout store returns [`fixed::Full`] so the game can retry in `Large`. A list that
@@ -237,7 +237,7 @@
 //! abilities do not fit the index, still read their donors from the zones. A mask names the
 //! rows that may grant mana, so the mana solver checks the borrower's mask against it.
 //!
-//! `size_of::<State<Small>>()` is 20,464 bytes, which [`State`] asserts exactly. A change
+//! `size_of::<State<Small>>()` is 20,472 bytes, which [`State`] asserts exactly. A change
 //! that grows it reports the new size when it lands. New card state goes to a store, so a
 //! mechanism that needs a field of its own must take bytes back first.
 //!

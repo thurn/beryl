@@ -64,68 +64,9 @@ pub fn watched(condition: &Condition) -> bool {
         | Condition::DrewInDrawStep(_)
         | Condition::TurnOf(_)
         | Condition::AttackedThisTurn(_)
+        | Condition::LostLifeThisTurn(_)
         | Condition::MeldPair(_)
         | Condition::Token(_) => false,
-    }
-}
-
-/// Whether `filter` asks if a permanent is tapped.
-fn mentions_tapped(filter: Filter) -> bool {
-    match filter {
-        Filter::Tapped => true,
-        Filter::Not(filter) => mentions_tapped(*filter),
-        Filter::All(filters) | Filter::AnyOf(filters) => {
-            filters.iter().any(|&filter| mentions_tapped(filter))
-        }
-        Filter::Any
-        | Filter::Types(_)
-        | Filter::Supertypes(_)
-        | Filter::SubtypeWord(_)
-        | Filter::ColorWords(_)
-        | Filter::Whose(_)
-        | Filter::Owned(_)
-        | Filter::Attacking
-        | Filter::Unblocked
-        | Filter::AttackedThisTurn
-        | Filter::WithCounter(_)
-        | Filter::Token
-        | Filter::Named(_)
-        | Filter::ManaValueAtMost(_)
-        | Filter::PowerAtMost(_)
-        | Filter::ManaValueAtMostX
-        | Filter::Keywords(_)
-        | Filter::ManaValueAtMostPower
-        | Filter::InZone(_) => false,
-    }
-}
-
-/// Whether `filter` asks if a permanent has a counter of some kind.
-fn mentions_counter(filter: Filter) -> bool {
-    match filter {
-        Filter::WithCounter(_) => true,
-        Filter::Not(filter) => mentions_counter(*filter),
-        Filter::All(filters) | Filter::AnyOf(filters) => {
-            filters.iter().any(|&filter| mentions_counter(filter))
-        }
-        Filter::Any
-        | Filter::Types(_)
-        | Filter::Supertypes(_)
-        | Filter::SubtypeWord(_)
-        | Filter::ColorWords(_)
-        | Filter::Whose(_)
-        | Filter::Owned(_)
-        | Filter::Tapped
-        | Filter::Attacking
-        | Filter::Unblocked
-        | Filter::AttackedThisTurn
-        | Filter::Token
-        | Filter::Named(_)
-        | Filter::ManaValueAtMost(_)
-        | Filter::PowerAtMost(_)
-        | Filter::ManaValueAtMostX
-        | Filter::Keywords(_)
-        | Filter::ManaValueAtMostPower
-        | Filter::InZone(_) => false,
     }
 }
 
@@ -152,6 +93,7 @@ fn condition_reads_filter(condition: &Condition, mentions: fn(Filter) -> bool) -
         | Condition::DrewInDrawStep(_)
         | Condition::TurnOf(_)
         | Condition::AttackedThisTurn(_)
+        | Condition::LostLifeThisTurn(_)
         | Condition::MeldPair(_)
         | Condition::Token(_) => false,
     }
@@ -179,7 +121,8 @@ fn compares(condition: &Condition, read: &dyn Fn(&Counted) -> bool) -> bool {
         | Condition::WonFlip
         | Condition::DrewInDrawStep(_)
         | Condition::TurnOf(_)
-        | Condition::AttackedThisTurn(_) => false,
+        | Condition::AttackedThisTurn(_)
+        | Condition::LostLifeThisTurn(_) => false,
     }
 }
 
@@ -203,6 +146,7 @@ fn reads_graveyards(amount: &Amount) -> bool {
         | Amount::PlayerCounters(..)
         | Amount::Life(_)
         | Amount::Most(..)
+        | Amount::PlayersWho(..)
         | Amount::SpellsCast(_)
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore => false,
@@ -442,6 +386,7 @@ fn read_as_the_layer_applies(amount: &Amount) -> Result<(), Unapplied> {
         | Amount::PlayerCounters(..)
         | Amount::Life(_)
         | Amount::Most(..)
+        | Amount::PlayersWho(..)
         | Amount::SpellsCast(_)
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore => Err(Unapplied::Amount),
@@ -540,6 +485,7 @@ fn reads(condition: &Condition) -> bool {
         Condition::Is(Objects::This, filter) => read_by_the_layers(*filter),
         Condition::Not(condition) => reads(condition),
         Condition::All(conditions) | Condition::Any(conditions) => conditions.iter().all(reads),
+        Condition::TurnOf(players) => turn_of(*players).is_some(),
         Condition::Did
         | Condition::WonFlip
         | Condition::Is(..)
@@ -548,8 +494,8 @@ fn reads(condition: &Condition) -> bool {
         | Condition::Cast(_)
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
-        | Condition::TurnOf(_)
         | Condition::AttackedThisTurn(_)
+        | Condition::LostLifeThisTurn(_)
         | Condition::MeldPair(_)
         | Condition::Token(_) => false,
     }
@@ -583,6 +529,7 @@ pub fn reads_results(condition: &Condition) -> bool {
         | Condition::DrewInDrawStep(_)
         | Condition::TurnOf(_)
         | Condition::AttackedThisTurn(_)
+        | Condition::LostLifeThisTurn(_)
         | Condition::MeldPair(_)
         | Condition::Token(_) => false,
     }
@@ -638,6 +585,7 @@ fn counted(amount: &Amount) -> Option<Counted> {
         | Amount::PlayerCounters(..)
         | Amount::Life(_)
         | Amount::Most(..)
+        | Amount::PlayersWho(..)
         | Amount::SpellsCast(_)
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore => None,
@@ -763,6 +711,12 @@ pub fn holds<L: Layout>(
         Condition::Not(condition) => !holds(s, at, condition, results),
         Condition::All(conditions) => conditions.iter().all(|c| holds(s, at, c, results)),
         Condition::Any(conditions) => conditions.iter().any(|c| holds(s, at, c, results)),
+        // See CR 102.1: "The active player is the player whose turn it is." Read of the
+        // controller before layer 2, as a life total is above.
+        Condition::TurnOf(players) => {
+            let yours = s.turn().active() == s.base_controller_at(at);
+            yours == matches!(turn_of(*players), Some(Players::You))
+        }
         Condition::Did
         | Condition::WonFlip
         | Condition::Is(..)
@@ -771,8 +725,8 @@ pub fn holds<L: Layout>(
         | Condition::Cast(_)
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
-        | Condition::TurnOf(_)
         | Condition::AttackedThisTurn(_)
+        | Condition::LostLifeThisTurn(_)
         | Condition::MeldPair(_)
         | Condition::Token(_) => {
             unreachable!("the card table refuses a static ability with this condition")
@@ -781,7 +735,10 @@ pub fn holds<L: Layout>(
 }
 
 mod reads;
+use reads::{asks_turn, turn_of};
 pub use reads::{reads_counters, shared};
+mod mentions;
+use mentions::{mentions_counter, mentions_tapped};
 
 #[cfg(test)]
 mod tests;

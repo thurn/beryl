@@ -10,7 +10,7 @@ use crate::filter::Filter;
 /// nothing. If the ability triggers, it checks the stated condition again as it resolves."
 ///
 /// [CR 603.4]: https://yawgatog.com/resources/magic-rules/#R6034
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Condition {
     /// "If you do", "if they do", "if a card was discarded this way": the instruction before
     /// did what it says (the [module](crate::effect) says which instruction that is).
@@ -71,6 +71,16 @@ pub enum Condition {
     ///
     /// [CR 508.4]: https://yawgatog.com/resources/magic-rules/#R5084
     AttackedThisTurn(Players),
+    /// "If you lost life this turn", "an opponent who lost life this turn": there is such a
+    /// player, and every one lost life this turn, to damage, to an effect or by paying it
+    /// ([CR 119.3]): "If an effect causes a player to gain life or lose life, that player's
+    /// life total is adjusted accordingly." Kept only in a game with a card that reads it
+    /// (`beryl_kernel`'s `Count::LifeLost`). Light Up the Stage's spectacle and Bloodchief
+    /// Ascension ask it of an opponent; Kaito, Bane of Nightmares counts the opponents it holds
+    /// for ([`crate::Amount::PlayersWho`]).
+    ///
+    /// [CR 119.3]: https://yawgatog.com/resources/magic-rules/#R1193
+    LostLifeThisTurn(Players),
     /// "If you cast it": there is such an object, and every one is a permanent that was a
     /// spell its controller cast, which became that permanent as it resolved. A copy of a
     /// spell was not cast ([CR 707.10]): "a copy of a spell isn't cast". A permanent that was
@@ -120,7 +130,8 @@ impl Condition {
             Condition::MeldPair(partner) => partner.needs_a_resolution(),
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
-            | Condition::AttackedThisTurn(players) => players.needs_a_resolution(),
+            | Condition::AttackedThisTurn(players)
+            | Condition::LostLifeThisTurn(players) => players.needs_a_resolution(),
             Condition::Compare(left, _, right) => {
                 left.needs_a_resolution() || right.needs_a_resolution()
             }
@@ -155,7 +166,8 @@ impl Condition {
             }
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
-            | Condition::AttackedThisTurn(players) => players.names_paid(),
+            | Condition::AttackedThisTurn(players)
+            | Condition::LostLifeThisTurn(players) => players.names_paid(),
             Condition::Compare(left, _, right) => left.names_paid() || right.names_paid(),
             Condition::Is(objects, _)
             | Condition::EnteredThisTurn(objects)
@@ -200,7 +212,8 @@ impl Condition {
                 | Condition::MeldPair(_)
                 | Condition::DrewInDrawStep(_)
                 | Condition::TurnOf(_)
-                | Condition::AttackedThisTurn(_) => false,
+                | Condition::AttackedThisTurn(_)
+                | Condition::LostLifeThisTurn(_) => false,
             }
     }
 }

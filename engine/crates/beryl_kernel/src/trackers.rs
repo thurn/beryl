@@ -128,6 +128,14 @@ kinds! {
         ///
         /// [CR 508.4]: https://yawgatog.com/resources/magic-rules/#R5084
         AttackersDeclared = "creatures declared as attackers this turn",
+        /// The life the player lost this turn, to damage, to an effect and to a payment alike
+        /// (see [CR 119.3]): "If an effect causes a player to gain life or lose life, that
+        /// player's life total is adjusted accordingly." A player who pays life loses it, and
+        /// damage dealt to a player causes them to lose that much life (see CR 120.3a).
+        /// `beryl_card`'s `Condition::LostLifeThisTurn` reads it.
+        ///
+        /// [CR 119.3]: https://yawgatog.com/resources/magic-rules/#R1193
+        LifeLost = "life lost this turn",
     }
 }
 
@@ -181,10 +189,11 @@ impl<L: Layout> Hash for Trackers<L> {
 /// Copied with the state that holds it ([`State<Small>`] is `Copy`).
 impl Copy for Trackers<Small> {}
 
-/// The store is 104 bytes in [`Small`]: a set of slots for each kind keyed by permanent, and
-/// a byte for each count of each of the two players, padded to the sets' alignment. The
+/// The store is 112 bytes in [`Small`]: a set of slots for each kind keyed by permanent, and
+/// a byte for each count of each of the two players, padded to the sets' alignment. Five
+/// counts of two players take ten bytes of sixteen, so three more counts cost no room. The
 /// state's room (the crate's contract, "Stores") counts on it.
-const _: () = assert!(size_of::<Trackers<Small>>() == 32 * Tracker::ALL.len() + 8);
+const _: () = assert!(size_of::<Trackers<Small>>() == 32 * Tracker::ALL.len() + 16);
 
 impl<L: Layout> Trackers<L> {
     /// The next turn begins: nothing has happened in it. Every kind so far is of this turn.
@@ -408,9 +417,23 @@ impl<L: Layout> State<L> {
     /// count would overflow [`Layout::Count`].
     #[inline]
     pub fn count(&mut self, t: &GameTable, count: Count, player: Seat) -> Result<(), Full> {
+        self.count_by(t, count, player, L::Count::ONE)
+    }
+
+    /// Adds `by` to `player`'s `count` for the rest of the turn, as [`State::count`] adds one:
+    /// for a count of an amount, such as [`Count::LifeLost`]. [`Full`] if the count would
+    /// overflow [`Layout::Count`].
+    #[inline]
+    pub fn count_by(
+        &mut self,
+        t: &GameTable,
+        count: Count,
+        player: Seat,
+        by: L::Count,
+    ) -> Result<(), Full> {
         if t.can(count.capability()) {
             let n = &mut self.trackers.counts[player.index()][count.index()];
-            *n = n.checked_add(L::Count::ONE).ok_or(Full)?;
+            *n = n.checked_add(by).ok_or(Full)?;
         }
         Ok(())
     }

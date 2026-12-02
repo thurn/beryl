@@ -144,6 +144,7 @@ impl<L: Layout> State<L> {
             | Amount::PlayerCounters(..)
             | Amount::Life(_)
             | Amount::Most(..)
+            | Amount::PlayersWho(..)
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore => unreachable!(

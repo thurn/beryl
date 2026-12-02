@@ -87,6 +87,9 @@ pub fn deal<L: Layout>(
         // player's life total would become lower".
         Recipient::Player(p) => {
             let loses_life = rule_change::life_can_change(game.state, game.table, p);
+            if loses_life {
+                life::note_life_lost(game.state, game.table, p, amount)?;
+            }
             game.state
                 .damage_player(source, p, amount, combat, loses_life)?
         }

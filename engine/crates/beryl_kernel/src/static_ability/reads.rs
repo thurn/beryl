@@ -2,7 +2,7 @@
 //!
 //! Implements: none. Reads static ability and state trigger conditions.
 
-use beryl_card::{Condition, CounterKind};
+use beryl_card::{Condition, CounterKind, Players};
 
 use super::{Counted, compares, watched};
 
@@ -21,4 +21,27 @@ pub fn reads_counters(condition: &Condition, kind: CounterKind) -> bool {
         condition,
         &|n| matches!(n, Counted::Counters(k) if *k == kind),
     )
+}
+
+/// The players of a "during your turn" or "during an opponent's turn" that a static ability's
+/// condition can say ([`Condition::TurnOf`]): you, or each opponent, of the permanent's
+/// controller. `None` for any other player, which the card table refuses.
+pub(super) const fn turn_of(players: Players) -> Option<Players> {
+    match players {
+        Players::You | Players::EachOpponent => Some(players),
+        Players::EachPlayer
+        | Players::Target(_)
+        | Players::ControllerOf(_)
+        | Players::OwnerOf(_)
+        | Players::Enchanted
+        | Players::ThatPlayer
+        | Players::SubgameNonwinners
+        | Players::EachOther(_) => None,
+    }
+}
+
+/// Whether `condition` asks whose turn it is ([`Condition::TurnOf`]), which only the
+/// beginning of a turn changes ([`super::Inputs::TURN`]).
+pub(super) fn asks_turn(condition: &Condition) -> bool {
+    condition.any(&|c| matches!(c, Condition::TurnOf(_)))
 }

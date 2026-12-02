@@ -28,6 +28,11 @@ impl<L: Layout> Scene<'_, L> {
     /// The value of `amount` read with `player` in the place of "you" ([`Amount::Most`]):
     /// against this scene, as that player's.
     fn value_for(&self, player: Seat, amount: Amount) -> Result<i64, Full> {
+        self.as_player(player, |theirs| theirs.value(amount))
+    }
+
+    /// What `read` makes of this scene with `player` in the place of "you".
+    fn as_player<R>(&self, player: Seat, read: impl FnOnce(&Scene<'_, L>) -> R) -> R {
         let subject = PendingTrigger {
             of: AbilityRef {
                 controller: player.into(),
@@ -46,7 +51,7 @@ impl<L: Layout> Scene<'_, L> {
             words: self.words,
             direct_words: self.direct_words,
         };
-        theirs.value(amount)
+        read(&theirs)
     }
 
     /// The value of `amount` before it is used, which may be below zero.
@@ -104,6 +109,17 @@ impl<L: Layout> Scene<'_, L> {
                 } else {
                     0
                 }
+            }
+            // The players the condition holds for, each read as "you", as `Amount::Most` reads
+            // its amount.
+            Amount::PlayersWho(players, condition) => {
+                let mut n = 0;
+                for player in self.players(players).in_seat_order() {
+                    if self.as_player(player, |theirs| theirs.try_holds(condition))? {
+                        n += 1;
+                    }
+                }
+                n
             }
             Amount::Power(objects) => self.total(
                 objects,

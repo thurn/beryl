@@ -157,6 +157,7 @@ impl Ctx {
             | Amount::PlayerCounters(..)
             | Amount::Life(_)
             | Amount::Most(..)
+            | Amount::PlayersWho(..)
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore) => {
@@ -190,6 +191,7 @@ impl Ctx {
             | Amount::PlayerCounters(..)
             | Amount::Life(_)
             | Amount::Most(..)
+            | Amount::PlayersWho(..)
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore) => format!(
@@ -311,6 +313,7 @@ impl Ctx {
                 | Amount::PlayerCounters(..)
                 | Amount::Life(_)
                 | Amount::Most(..)
+                | Amount::PlayersWho(..)
                 | Amount::SpellsCast(_)
                 | Amount::CardsDrawn(_)
                 | Amount::SpellsCastBefore) => c.amount(other),

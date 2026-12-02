@@ -470,6 +470,10 @@ impl Amount {
                 players.walk(visit);
                 amount.walk(visit);
             }
+            Amount::PlayersWho(players, condition) => {
+                players.walk(visit);
+                condition.walk(visit);
+            }
             Amount::Power(objects)
             | Amount::Toughness(objects)
             | Amount::ManaValue(objects)
@@ -487,7 +491,8 @@ impl Condition {
             Condition::Did | Condition::WonFlip | Condition::Paid(_) => {}
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
-            | Condition::AttackedThisTurn(players) => players.walk(visit),
+            | Condition::AttackedThisTurn(players)
+            | Condition::LostLifeThisTurn(players) => players.walk(visit),
             Condition::Compare(left, _, right) => {
                 left.walk(visit);
                 right.walk(visit);

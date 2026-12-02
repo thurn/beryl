@@ -531,6 +531,10 @@ impl Ctx {
                 let who = self.player(players);
                 format!("the greatest {} among {who}", self.amount(*amount))
             }
+            Amount::PlayersWho(players, condition) => {
+                let (_, plural) = self.players_who(players, *condition);
+                format!("the number of {plural}")
+            }
         }
     }
 
@@ -572,6 +576,11 @@ impl Ctx {
                 "{} for each {}",
                 super::words::with_article(singular),
                 self.one_of_counted(*objects)
+            ),
+            Amount::PlayersWho(players, condition) => format!(
+                "{} for each {}",
+                super::words::with_article(singular),
+                self.players_who(players, *condition).0
             ),
             other @ (Amount::Carried
             | Amount::Times(..)
@@ -615,6 +624,12 @@ impl Ctx {
             }
             Amount::Times(n, Amount::Count(objects)) => {
                 format!("{n} {unit} for each {}", self.one_of_counted(**objects))
+            }
+            Amount::PlayersWho(players, condition) => {
+                format!(
+                    "1 {unit} for each {}",
+                    self.players_who(players, *condition).0
+                )
             }
             Amount::Half {
                 of: Amount::Life(_),

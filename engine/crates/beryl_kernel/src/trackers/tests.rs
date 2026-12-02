@@ -46,6 +46,7 @@ static WALKER: CardDef = CardDef {
 
 /// "You gain life equal to the number of spells you cast this turn, then equal to the number
 /// of cards you drew this turn. If you drew a card in your draw step this turn, you gain 1
+/// life. If you attacked this turn, you gain 1 life. If you lost life this turn, you gain 1
 /// life": every count read.
 static TALLY: CardDef = CardDef {
     name: "Test Tally",
@@ -63,6 +64,7 @@ static TALLY: CardDef = CardDef {
             },
             if_then(Condition::DrewInDrawStep(you()), &gain_life(you(), 1)),
             if_then(Condition::AttackedThisTurn(you()), &gain_life(you(), 1)),
+            if_then(Condition::LostLifeThisTurn(you()), &gain_life(you(), 1)),
         ]))],
         ..Face::EMPTY
     }],
@@ -315,4 +317,23 @@ fn a_count_ends_with_the_turn_and_survives_small_to_large_and_back() {
     s.begin_turn().unwrap();
     assert_eq!(s.trackers, Trackers::empty());
     assert_eq!(s.stores_lingering(&t), None);
+}
+
+/// A count no card of the game reads stays zero, and a zero count after the first three adds
+/// nothing to the store's hash: an empty store hashes as its first two sets alone, as it did
+/// before the later counts were added, so a saved game's hashes still hold.
+#[test]
+fn a_later_count_at_zero_leaves_the_hash_as_it_was() {
+    use std::hash::{DefaultHasher, Hasher as _};
+    fn hash(value: &impl std::hash::Hash) -> u64 {
+        let mut h = DefaultHasher::new();
+        value.hash(&mut h);
+        h.finish()
+    }
+    let (t, mut s) = counting(true);
+    let active = s.turn().active();
+    assert_eq!(hash(&s.trackers), hash(&&s.trackers.sets[..2]));
+    s.count_by(&t, Count::LifeLost, active, 3).unwrap();
+    assert_eq!(s.counted(Count::LifeLost, active), 3);
+    assert_ne!(hash(&s.trackers), hash(&&s.trackers.sets[..2]));
 }

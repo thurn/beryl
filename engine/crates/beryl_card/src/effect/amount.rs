@@ -104,6 +104,12 @@ pub enum Amount {
     SpellsCastBefore,
     /// The total number of counters of this kind the players have.
     PlayerCounters(Players, CounterKind),
+    /// "The number of [players] who [condition]", or "for each opponent who lost life this
+    /// turn": how many of the players the condition holds for, each read in the place of
+    /// "you", as [`Amount::Most`] reads its amount. Kaito, Bane of Nightmares draws a card for
+    /// each opponent who lost life this turn
+    /// ([`crate::Condition::LostLifeThisTurn`] of [`Players::You`]).
+    PlayersWho(Players, &'static crate::Condition),
 }
 
 impl Amount {
@@ -129,6 +135,9 @@ impl Amount {
             | Amount::CardsDrawn(players) => players.needs_a_resolution(),
             Amount::Most(players, amount) => {
                 players.needs_a_resolution() || amount.needs_a_resolution()
+            }
+            Amount::PlayersWho(players, condition) => {
+                players.needs_a_resolution() || condition.needs_a_resolution()
             }
             Amount::Power(objects)
             | Amount::Toughness(objects)
@@ -157,6 +166,9 @@ impl Amount {
             | Amount::SpellsCast(players)
             | Amount::CardsDrawn(players) => players.names_paid(),
             Amount::Most(players, amount) => players.names_paid() || amount.names_paid(),
+            Amount::PlayersWho(players, condition) => {
+                players.names_paid() || condition.names_paid()
+            }
             Amount::Power(objects)
             | Amount::Toughness(objects)
             | Amount::ManaValue(objects)

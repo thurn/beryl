@@ -646,6 +646,13 @@ impl<L: Layout> Scene<'_, L> {
                 each.peek().is_some()
                     && each.all(|p| !self.s.counted(Count::AttackersDeclared, p).is_zero())
             }
+            // See CR 119.3: whether each of the players lost life this turn, counted in a game
+            // with a card that asks (`beryl_kernel`'s `Capability::LifeLost`).
+            Condition::LostLifeThisTurn(players) => {
+                let who = self.players(players);
+                let mut each = who.in_seat_order().peekable();
+                each.peek().is_some() && each.all(|p| !self.s.counted(Count::LifeLost, p).is_zero())
+            }
             // See CR 701.42a (`actions::meld`).
             Condition::MeldPair(partner) => self.meld_pair(partner).is_some(),
             Condition::HasChosenName(names) => self.has_chosen_name(names),

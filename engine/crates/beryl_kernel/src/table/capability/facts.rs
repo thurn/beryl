@@ -53,6 +53,7 @@ pub(super) fn facts_read_by(ability: &Ability) -> Capabilities {
             Node::Amount(Amount::CardsDrawn(_)) => Capability::CardsDrawn.bit(),
             Node::Condition(Condition::DrewInDrawStep(_)) => Capability::DrewInDrawStep.bit(),
             Node::Condition(Condition::AttackedThisTurn(_)) => Capability::AttackersDeclared.bit(),
+            Node::Condition(Condition::LostLifeThisTurn(_)) => Capability::LifeLost.bit(),
             Node::Filter(Filter::AttackedThisTurn) => Capability::AttackedThisTurn.bit(),
             Node::Condition(Condition::Cast(_)) => Capability::RemembersCast.bit(),
             Node::Filter(Filter::ManaValueAtMostPower) => Capability::ReadsSourcePower.bit(),

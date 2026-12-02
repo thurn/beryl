@@ -6,8 +6,8 @@
 use beryl_card::{Condition, Face, LentFrom, Modification, Objects};
 
 use super::{
-    Counted, compares, condition_reads_filter, mentions_counter, mentions_tapped, reads_graveyards,
-    state_condition,
+    Counted, asks_turn, compares, condition_reads_filter, mentions_counter, mentions_tapped,
+    reads_graveyards, state_condition,
 };
 
 /// What a face's static abilities read as the layers apply that no layer writes, one bit
@@ -44,6 +44,9 @@ impl Inputs {
     /// ([`beryl_card::Filter::WithCounter`]): "creatures you control with +1/+1 counters on them
     /// have ...".
     pub const ANY_COUNTERS: Inputs = Inputs(64);
+    /// Whose turn it is, which an "as long as" asks ([`beryl_card::Condition::TurnOf`]):
+    /// "during your turn, this is a 3/4 Ninja creature".
+    pub const TURN: Inputs = Inputs(128);
 
     /// Both sets' inputs.
     #[inline]
@@ -123,6 +126,7 @@ impl Inputs {
                 condition_reads_filter(condition, mentions_counter),
                 Inputs::ANY_COUNTERS,
             ),
+            (asks_turn(condition), Inputs::TURN),
         ]
         .into_iter()
         .filter(|&(reads, _)| reads)

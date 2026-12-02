@@ -58,6 +58,9 @@ impl Ctx {
             Condition::AttackedThisTurn(players) => {
                 format!("{} attacked this turn", self.player(players))
             }
+            Condition::LostLifeThisTurn(players) => {
+                format!("{} lost life this turn", self.player(players))
+            }
             Condition::MeldPair(partner) => {
                 let noun = self.noun(partner, Kind::Permanent);
                 format!(
@@ -191,6 +194,9 @@ impl Ctx {
             Condition::AttackedThisTurn(players) => {
                 format!("{} didn't attack this turn", self.player(players))
             }
+            Condition::LostLifeThisTurn(players) => {
+                format!("{} didn't lose life this turn", self.player(players))
+            }
             Condition::Not(inner) => self.condition(*inner),
             Condition::HasChosenName(Objects::Those) if self.done_this_way.is_some() => {
                 format!(
@@ -314,6 +320,7 @@ impl Ctx {
                 | Amount::Life(_)
                 | Amount::PlayerCounters(..)
                 | Amount::Most(..)
+                | Amount::PlayersWho(..)
                 | Amount::SpellsCast(_)
                 | Amount::CardsDrawn(_)
                 | Amount::SpellsCastBefore => {}
@@ -381,6 +388,7 @@ impl Ctx {
             | Amount::PlayerCounters(..)
             | Amount::Life(_)
             | Amount::Most(..)
+            | Amount::PlayersWho(..)
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore => None,
@@ -490,5 +498,44 @@ fn without_you(filter: Filter) -> Option<Filter> {
         | Filter::All(_)
         | Filter::AnyOf(_)
         | Filter::InZone(_) => None,
+    }
+}
+
+impl Ctx {
+    /// The players an [`Amount::PlayersWho`] counts, one and many: "opponent who lost life
+    /// this turn", "opponents who lost life this turn". The condition is read of each of them
+    /// in the place of "you", so its "you" is left out.
+    pub(super) fn players_who(
+        &mut self,
+        players: Players,
+        condition: Condition,
+    ) -> (String, String) {
+        let (one, many) = match players {
+            Players::EachOpponent => ("opponent".to_owned(), "opponents".to_owned()),
+            Players::EachOther(Players::You) => {
+                ("other player".to_owned(), "other players".to_owned())
+            }
+            Players::EachPlayer => ("player".to_owned(), "players".to_owned()),
+            other @ (Players::You
+            | Players::Target(_)
+            | Players::ControllerOf(_)
+            | Players::OwnerOf(_)
+            | Players::Enchanted
+            | Players::ThatPlayer
+            | Players::SubgameNonwinners
+            | Players::EachOther(_)) => {
+                let among = self.player(other);
+                (
+                    format!("player among {among}"),
+                    format!("players among {among}"),
+                )
+            }
+        };
+        let said = self.condition(condition);
+        let who = match said.strip_prefix("you ") {
+            Some(rest) => format!("who {rest}"),
+            None => format!("for whom {said}"),
+        };
+        (format!("{one} {who}"), format!("{many} {who}"))
     }
 }

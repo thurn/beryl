@@ -13,8 +13,8 @@ use crate::game::Game;
 use crate::ids::Seat;
 use crate::interpret::{Outcome, Run};
 use crate::layout::Layout;
-use crate::state::State;
-use crate::table::GameTable;
+use crate::state::{Count, State};
+use crate::table::{Capability, GameTable};
 
 /// A player gains life ([CR 119.3](https://yawgatog.com/resources/magic-rules/#R1193)): "If an
 /// effect causes a player to gain life or lose life, that player's life total is adjusted
@@ -44,7 +44,44 @@ pub fn lose<L: Layout>(game: &mut Game<'_, L>, player: Seat, amount: L::Life) ->
         return Ok(());
     }
     let e = game.state.lose_life(player, amount)?;
+    note_life_lost(game.state, game.table, player, amount)?;
     game.settle(e)
+}
+
+/// Adds `amount` to the life `player` lost this turn, in a game with a card that reads it
+/// (`beryl_kernel`'s `Capability::LifeLost`): life lost to an effect, to damage
+/// (see [CR 120.3a]): "Damage dealt to a player by a source without infect causes that player
+/// to lose that much life." and by paying it ([CR 119.4]) all count. Every game without such a
+/// card pays one test of its capabilities.
+///
+/// [CR 120.3a]: https://yawgatog.com/resources/magic-rules/#R1203a
+/// [CR 119.4]: https://yawgatog.com/resources/magic-rules/#R1194
+#[inline]
+pub(crate) fn note_life_lost<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    player: Seat,
+    amount: impl beryl_kernel::Number,
+) -> Result<(), Full> {
+    if t.can(Capability::LifeLost) {
+        note_life_lost_cold(s, t, player, amount.to_i64())?;
+    }
+    Ok(())
+}
+
+#[cold]
+#[inline(never)]
+fn note_life_lost_cold<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    player: Seat,
+    amount: i64,
+) -> Result<(), Full> {
+    if amount > 0 {
+        let by = L::Count::try_from_i64(amount).ok_or(Full)?;
+        s.count_by(t, Count::LifeLost, player, by)?;
+    }
+    Ok(())
 }
 
 /// Whether `player` can pay `amount` life: they have that much ([`State::has_life_to_pay`],

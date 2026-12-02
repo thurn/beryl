@@ -109,9 +109,17 @@ static TALLY: CardDef = CardDef {
 
 static TALLY_CARDS: CardTable = CardTable::new(&[&LAND, &TALLY]);
 
-/// Each count of `player`'s this turn, in the order of the list.
+/// The counts Test Tally reads, in the order of the list.
+const TALLIED: [Count; 4] = [
+    Count::SpellsCast,
+    Count::CardsDrawn,
+    Count::DrewInDrawStep,
+    Count::AttackersDeclared,
+];
+
+/// Each count of `player`'s this turn that Test Tally reads, in the order of the list.
 fn counts(g: &Game, player: Seat) -> [u8; 4] {
-    Count::ALL.map(|count| g.s.counted(count, player))
+    TALLIED.map(|count| g.s.counted(count, player))
 }
 
 /// Passes priority until it is `active`'s precombat main phase of the next turn.
@@ -138,9 +146,10 @@ fn spells_cast_and_cards_drawn_are_counted_only_in_a_game_with_a_card_that_reads
     for (deck, reads) in [(reading, true), (LANDS, false)] {
         let mut g = Game::with(&TALLY_CARDS, deck, Profile::EXACT);
         let (me, them) = (g.me, g.them);
-        for count in Count::ALL {
+        for count in TALLIED {
             assert_eq!(g.t.can(count.capability()), reads);
         }
+        assert!(!g.t.can(Capability::LifeLost));
         if reads {
             // The first turn: the starting player skips their draw (CR 103.8a), so the spell
             // counts itself and no card drawn.

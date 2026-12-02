@@ -437,6 +437,7 @@ pub(crate) fn without_a_scene<L: Layout>(
         | Condition::DrewInDrawStep(_)
         | Condition::TurnOf(_)
         | Condition::AttackedThisTurn(_)
+        | Condition::LostLifeThisTurn(_)
         | Condition::MeldPair(_)
         | Condition::Not(_)
         | Condition::All(_)
@@ -473,6 +474,7 @@ fn own_amount<L: Layout>(s: &State<L>, you: Seat, amount: Amount) -> Option<u8> 
         | Amount::PlayerCounters(..)
         | Amount::Life(_)
         | Amount::Most(..)
+        | Amount::PlayersWho(..)
         | Amount::SpellsCast(_)
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore => None,
