@@ -250,7 +250,7 @@ fn a_nextest_run_records_its_test_processes_one_by_one() {
         world
             .dir
             .join("shims")
-            .join(crate::wrap::RUNNER_SCRIPT)
+            .join(crate::wrap::RUNNER_SHIM)
             .exists(),
         "the scripts were written"
     );

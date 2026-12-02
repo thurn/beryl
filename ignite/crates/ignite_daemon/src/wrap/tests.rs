@@ -112,7 +112,7 @@ fn an_integration_test_is_recorded_under_its_package() {
 #[test]
 fn a_shim_directory_holds_no_cargo() {
     let dir = scratch("no-cargo");
-    for retired in [".ignite-shims", "cargo", "cargo.cmd"] {
+    for retired in [".ignite-shims", "cargo", "cargo.cmd", "rustc-wrap.cmd"] {
         fs::write(dir.join(retired), "old").unwrap();
     }
     let ignite = dir.join("ignite-exe");
@@ -124,31 +124,69 @@ fn a_shim_directory_holds_no_cargo() {
         .collect();
     names.sort();
     names.retain(|name| name != "ignite-exe");
-    let mut expected = vec![RUNNER_SCRIPT.to_owned(), RUSTC_WRAP_SCRIPT.to_owned()];
+    let mut expected = vec![RUNNER_SHIM.to_owned(), RUSTC_WRAP_SHIM.to_owned()];
     expected.sort();
     assert_eq!(names, expected);
-    let wrapper = fs::read_to_string(dir.join(RUSTC_WRAP_SCRIPT)).unwrap();
-    // The POSIX shim names the executable and subcommand in its shell script.
-    #[cfg(unix)]
-    assert!(wrapper.contains("ignite-exe") && wrapper.contains("rustc-wrap"));
-    #[cfg(windows)]
-    assert_eq!(wrapper, "program");
-    // Writing again over unchanged scripts succeeds and changes nothing.
-    write_shims(&dir, &ignite).unwrap();
-    assert_eq!(
-        fs::read_to_string(dir.join(RUSTC_WRAP_SCRIPT)).unwrap(),
-        wrapper
-    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A shim is the `ignite` executable itself, not a script: Debian's `/bin/sh` drops variables
+/// such as `CARGO_BIN_EXE_client-render`, and `cmd.exe` refuses a command line over 8191
+/// characters. The shell script an earlier release wrote under the same name is replaced, a
+/// second write succeeds, and a new release's executable replaces the shims and outlives the
+/// deletion of its directory.
+#[test]
+fn a_shim_is_the_ignite_executable_and_replaces_an_older_shim() {
+    let dir = scratch("exe-shims");
+    let shims = dir.join("shims");
+    fs::create_dir_all(&shims).unwrap();
+    for name in [RUSTC_WRAP_SHIM, RUNNER_SHIM] {
+        fs::write(
+            shims.join(name),
+            "#!/bin/sh\nexec '/gone/ignite' rustc-wrap \"$@\"\n",
+        )
+        .unwrap();
+    }
+    let ignite = dir.join("ignite");
+    fs::write(&ignite, "program").unwrap();
+    write_shims(&shims, &ignite).unwrap();
+    for name in [RUSTC_WRAP_SHIM, RUNNER_SHIM] {
+        assert_eq!(fs::read_to_string(shims.join(name)).unwrap(), "program");
+    }
+    write_shims(&shims, &ignite).unwrap();
+
+    // A new release in a directory of its own, which the updater may later delete.
+    let release = dir.join("release");
+    fs::create_dir_all(&release).unwrap();
+    fs::write(release.join("ignite"), "program, newer").unwrap();
+    write_shims(&shims, &release.join("ignite")).unwrap();
+    fs::remove_dir_all(&release).unwrap();
+    for name in [RUSTC_WRAP_SHIM, RUNNER_SHIM] {
+        assert_eq!(
+            fs::read_to_string(shims.join(name)).unwrap(),
+            "program, newer"
+        );
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A copy made where a hard link is impossible keeps the executable's modification time, so the
+/// next write knows it and leaves it alone.
+#[test]
+fn a_copied_shim_keeps_the_executable_modification_time() {
+    let dir = scratch("copied-shim");
+    let ignite = dir.join("ignite");
+    fs::write(&ignite, "program").unwrap();
+    fs::write(dir.join("copy"), "program").unwrap();
+    keep_modified(&ignite, &dir.join("copy")).unwrap();
+    assert!(same_file(&dir.join("copy"), &ignite));
     fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
-fn cargo_env_points_cargo_at_the_scripts() {
+fn cargo_env_points_cargo_at_the_shims() {
     let env = cargo_env(Path::new("/s"), Path::new("/u/units.jsonl"));
-    let wrapper = Path::new("/s")
-        .join(RUSTC_WRAP_SCRIPT)
-        .display()
-        .to_string();
+    let wrapper = Path::new("/s").join(RUSTC_WRAP_SHIM).display().to_string();
     assert!(env.contains(&("RUSTC_WRAPPER".to_owned(), wrapper)));
     assert!(env.contains(&(UNITS_ENV.to_owned(), "/u/units.jsonl".to_owned())));
     let (runner, value) = &env[1];
@@ -156,28 +194,8 @@ fn cargo_env_points_cargo_at_the_scripts() {
     assert_eq!(runner, &runner.to_uppercase());
     assert_eq!(
         value,
-        &Path::new("/s").join(RUNNER_SCRIPT).display().to_string()
+        &Path::new("/s").join(RUNNER_SHIM).display().to_string()
     );
-}
-
-/// On Windows a shim is `ignite.exe` itself, linked or copied, not a batch file: `cmd.exe`
-/// refuses a command line over 8191 characters, which a `windows-sys` compile exceeds.
-#[cfg(windows)]
-#[test]
-fn a_shim_is_the_ignite_executable_itself() {
-    let dir = scratch("exe-shims");
-    let ignite = dir.join("ignite.exe");
-    fs::write(&ignite, "program").unwrap();
-    let shims = dir.join("shims");
-    write_shims(&shims, &ignite).unwrap();
-    for name in [RUSTC_WRAP_SCRIPT, RUNNER_SCRIPT] {
-        assert_eq!(fs::read_to_string(shims.join(name)).unwrap(), "program");
-    }
-    // A batch shim from an earlier release is removed, and a second write changes nothing.
-    fs::write(shims.join("rustc-wrap.cmd"), "old").unwrap();
-    write_shims(&shims, &ignite).unwrap();
-    assert!(!shims.join("rustc-wrap.cmd").exists());
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -188,8 +206,8 @@ fn concurrent_write_shims_calls_do_not_race() {
     let shims = dir.join("shims");
     fs::create_dir_all(&shims).unwrap();
     // Seed stale shims so every thread sees a mismatch and rewrites them concurrently.
-    fs::write(shims.join(RUSTC_WRAP_SCRIPT), "stale").unwrap();
-    fs::write(shims.join(RUNNER_SCRIPT), "stale").unwrap();
+    fs::write(shims.join(RUSTC_WRAP_SHIM), "stale").unwrap();
+    fs::write(shims.join(RUNNER_SHIM), "stale").unwrap();
 
     std::thread::scope(|scope| {
         for _ in 0..8 {
@@ -199,10 +217,8 @@ fn concurrent_write_shims_calls_do_not_race() {
         }
     });
 
-    let wrapper = fs::read_to_string(shims.join(RUSTC_WRAP_SCRIPT)).unwrap();
-    #[cfg(unix)]
-    assert!(wrapper.contains("ignite-exe") && wrapper.contains("rustc-wrap"));
-    #[cfg(windows)]
-    assert_eq!(wrapper, "program");
+    for name in [RUSTC_WRAP_SHIM, RUNNER_SHIM] {
+        assert_eq!(fs::read_to_string(shims.join(name)).unwrap(), "program");
+    }
     fs::remove_dir_all(&dir).unwrap();
 }

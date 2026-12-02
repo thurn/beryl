@@ -49,12 +49,7 @@ pub fn run(
     args: &[String],
     root: &Path,
 ) -> Result<Finished> {
-    let config = ureq::Agent::config_builder()
-        .http_status_as_error(false)
-        .max_redirects(0)
-        .timeout_global(Some(REQUEST_TIMEOUT))
-        .build();
-    let agent = ureq::Agent::new_with_config(config);
+    let agent = crate::cloud::agent(&session.listener, Some(REQUEST_TIMEOUT));
     let bearer = format!("Bearer {}", session.tokens.work_token);
     let request = DelegationRequest {
         name: name.to_owned(),

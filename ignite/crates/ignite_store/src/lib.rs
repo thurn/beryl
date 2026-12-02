@@ -44,6 +44,23 @@ impl fmt::Display for StoreError {
 
 impl std::error::Error for StoreError {}
 
+impl StoreError {
+    /// Whether SQLite refused a statement because another connection held a lock it needed
+    /// (`database is locked`), after the connection's busy handler gave up waiting. The
+    /// statement changed nothing, and a transaction it was part of rolls back when dropped.
+    pub fn is_busy(&self) -> bool {
+        matches!(self, StoreError::Sqlite(error) if is_busy(error))
+    }
+}
+
+/// [`StoreError::is_busy`] for an error from `rusqlite` itself.
+pub fn is_busy(error: &rusqlite::Error) -> bool {
+    matches!(
+        error.sqlite_error_code(),
+        Some(rusqlite::ErrorCode::DatabaseBusy | rusqlite::ErrorCode::DatabaseLocked)
+    )
+}
+
 impl From<rusqlite::Error> for StoreError {
     fn from(error: rusqlite::Error) -> Self {
         StoreError::Sqlite(error)

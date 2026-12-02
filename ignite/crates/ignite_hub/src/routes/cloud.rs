@@ -144,6 +144,7 @@ pub fn authorize(
     match cloud_tokens::verify(conn, token, now) {
         Ok(Some(grant)) if grant.scope == scope => Ok(Some(grant)),
         Ok(_) => Err(refused()),
+        Err(error) if error.is_busy() => Err(Response::busy(&error)),
         Err(error) => Err(failure(500, &error.to_string())),
     }
 }

@@ -283,6 +283,21 @@ pub struct CloudRelease {
     pub needs: Option<String>,
 }
 
+/// The body of a cloud route's failure. `retryable` is true only in a 503 that the hub sends when
+/// its database was busy and the request may be sent again unchanged. The claim, whose repeat by
+/// the same session answers the same brief, and the bundle, which answers it only before the
+/// bundle is counted or pushed, are the routes a session sends again on it. Any other failure of
+/// a bundle may have come after its push, so it is never a sign that nothing happened.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudFailure {
+    pub error: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub retryable: bool,
+}
+
+/// The status of a [`CloudFailure`] that is `retryable`.
+pub const RETRYABLE_STATUS: u16 = 503;
+
 /// The reply to `PUT /cloud/v1/bundle`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BundleStored {

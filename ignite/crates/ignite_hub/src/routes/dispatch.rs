@@ -693,7 +693,13 @@ fn failure(status: u16, message: &str) -> Response {
     Response::json(status, &json!({ "error": message }))
 }
 
+/// A busy database answers 503 [`Response::busy`]. A cloud session sends its claim again on
+/// that answer: the claim's checks and writes are one transaction ([`claim_reserved`]), which a
+/// busy statement rolls back, and a repeated claim by the same session answers its brief again.
 fn store_failure(error: &StoreError) -> Response {
+    if error.is_busy() {
+        return Response::busy(error);
+    }
     failure(500, &error.to_string())
 }
 

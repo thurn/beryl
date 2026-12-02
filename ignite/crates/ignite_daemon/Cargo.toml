@@ -24,6 +24,8 @@ ureq.workspace = true
 [dev-dependencies]
 # A stand-in hub for the HTTP client's tests.
 tiny_http.workspace = true
+# A stand-in hub behind TLS for the cloud client's certificate tests.
+rustls.workspace = true
 
 [lints]
 workspace = true

@@ -482,6 +482,57 @@ fn a_cloud_session_releases_its_ticket_with_its_work_saved_by_the_hub() {
     assert_eq!(cloud.private_calls.load(Ordering::SeqCst), 0);
 }
 
+/// A bundle whose push the hub cannot confirm is sent once. The release stops and names the
+/// saved ref to check, the ticket stays held and the work stays in the checkout, so releasing
+/// again once the remote accepts pushes saves it.
+#[test]
+fn a_release_whose_save_the_hub_cannot_confirm_keeps_the_ticket_and_its_work() {
+    let cloud = Cloud::new("unconfirmed");
+    let (id, code) = cloud.reserved("Alpha learns to halve", OTHER_SESSION);
+    let session = cloud.container("box");
+    let (status, text) = session.ignite(&[
+        "start",
+        id.as_str(),
+        "--cloud-code",
+        &code,
+        "--cloud-hub",
+        &cloud.listener(),
+    ]);
+    assert_eq!(status, Some(0), "{text}");
+    std::fs::write(session.checkout.join("notes.txt"), "half done\n").unwrap();
+
+    // The remote declines the hub's push, which the hub answers with a server error.
+    let hook = cloud.remote.join("hooks").join("update");
+    let accepting = std::fs::read_to_string(&hook).unwrap();
+    std::fs::write(
+        &hook,
+        accepting.replace("#!/bin/sh\n", "#!/bin/sh\ntrap 'exit 1' EXIT\n"),
+    )
+    .unwrap();
+    let (status, text) = session.ignite(&["release", "-m", "Blocked on the rules."]);
+    assert_ne!(status, Some(0), "{text}");
+    assert!(text.contains("did not confirm"), "{text}");
+    let saved = format!("refs/ignite/tickets/{id}");
+    assert!(
+        text.contains(&format!("ls-remote <remote> {saved}")),
+        "{text}"
+    );
+    assert_eq!(cloud.pushes().len(), 1, "the bundle was sent once");
+    assert_eq!(cloud.ticket(&id)["status"], "in_progress");
+    assert!(session.checkout.join("notes.txt").exists());
+
+    std::fs::write(&hook, accepting).unwrap();
+    let (status, text) = session.ignite(&["release", "-m", "Blocked on the rules."]);
+    assert_eq!(status, Some(0), "{text}");
+    let ticket = cloud.ticket(&id);
+    assert_eq!(ticket["status"], "open", "{ticket}");
+    let files = stdout(&git(
+        &cloud.remote,
+        &["show", "--name-only", "--format=", &saved],
+    ));
+    assert!(files.contains("notes.txt"), "{files}");
+}
+
 /// The repository's `Stop` hook calls `turn-ended` with the container's session. A turn that
 /// ends holding the ticket with nothing running is kept going once, and ending it again gives
 /// the ticket back with its work saved and the worker's last message as the note.

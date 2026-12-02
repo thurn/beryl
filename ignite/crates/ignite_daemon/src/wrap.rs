@@ -6,11 +6,17 @@
 //! - `ignite runner`, set as Cargo's target runner, does the same for each test process.
 //!
 //! Cargo runs `RUSTC_WRAPPER` and the runner as one program path with no arguments of its own,
-//! so [`write_shims`] writes a small script for each into a shim directory, and [`cargo_env`]
-//! points Cargo at them. The scripts are POSIX shell scripts. On Windows each shim is instead a
-//! hard link (or a copy) of `ignite.exe` that picks its verb from its own file name, because a
-//! `.cmd` file runs through `cmd.exe`, which refuses a command line over 8191 characters, and
-//! the compile line of a crate such as `windows-sys` is longer than that.
+//! so [`write_shims`] puts a copy of the `ignite` executable under each verb's name into a shim
+//! directory, and [`cargo_env`] points Cargo at them. The executable picks its verb from the
+//! name it was started by (`ignite_cli`'s `main`). Each shim is a hard link to the executable,
+//! or a copy where the two are on different file systems.
+//!
+//! The shims were shell scripts on macOS and Linux, and batch files on Windows. Both lost
+//! compiles: `cmd.exe` refuses a command line over 8191 characters, which the compile of a crate
+//! such as `windows-sys` exceeds, and Debian's `/bin/sh` (dash) drops every environment variable
+//! whose name is not a valid shell name, such as the `CARGO_BIN_EXE_client-render` that Cargo
+//! sets for an integration test of a package with a `client-render` binary, so that test's
+//! `env!` failed to compile. An executable passes its environment on untouched.
 //!
 //! The shim directory holds no `cargo` and never goes on a session's `PATH`. A `cargo` that
 //! sent each call through `ignite run` would break the cargo calls agents and recipes make: the
@@ -36,8 +42,10 @@ use serde::Serialize;
 /// when it is unset.
 pub const UNITS_ENV: &str = "IGNITE_UNITS";
 
-/// Files that earlier releases wrote into a shim directory, for a `cargo` shim that is gone.
-/// [`write_shims`] deletes them, so no `cargo` is left in a shim directory to divert a call.
+/// Files that earlier releases wrote into a shim directory: a `cargo` shim that is gone, and
+/// Windows' batch shims. [`write_shims`] deletes them, so no `cargo` is left in a shim directory
+/// to divert a call. The shell-script shims of macOS and Linux had the names the shims still
+/// have, so [`write_shims`] replaces them.
 const RETIRED: [&str; 5] = [
     ".ignite-shims",
     "cargo",
@@ -47,25 +55,26 @@ const RETIRED: [&str; 5] = [
     "test-runner.cmd",
 ];
 
-/// The compiler wrapper script's name in a shim directory.
+/// The compiler wrapper's name in a shim directory.
 #[cfg(unix)]
-pub const RUSTC_WRAP_SCRIPT: &str = "rustc-wrap";
-/// The test runner script's name in a shim directory.
+pub const RUSTC_WRAP_SHIM: &str = "rustc-wrap";
+/// The test runner's name in a shim directory.
 #[cfg(unix)]
-pub const RUNNER_SCRIPT: &str = "test-runner";
-/// The compiler wrapper script's name in a shim directory.
+pub const RUNNER_SHIM: &str = "test-runner";
+/// The compiler wrapper's name in a shim directory.
 #[cfg(windows)]
-pub const RUSTC_WRAP_SCRIPT: &str = "rustc-wrap.exe";
-/// The test runner script's name in a shim directory.
+pub const RUSTC_WRAP_SHIM: &str = "rustc-wrap.exe";
+/// The test runner's name in a shim directory.
 #[cfg(windows)]
-pub const RUNNER_SCRIPT: &str = "test-runner.exe";
+pub const RUNNER_SHIM: &str = "test-runner.exe";
 
 /// The mode recorded for a test process run by `ignite runner`.
 pub const RUN_MODE: &str = "run";
 
-/// Writes the compiler wrapper script and the test runner script into `dir`, each calling the
-/// `ignite` executable at `ignite`. A script that already holds the same text is left alone,
-/// and one that changes is replaced whole, so this is safe while they run.
+/// Puts the compiler wrapper and the test runner into `dir`, each the `ignite` executable at
+/// `ignite` under the name of its verb. A shim that already is that executable is left alone,
+/// and one that is not, such as the shell script of an earlier release, is replaced whole, so
+/// this is safe while builds run the shims.
 pub fn write_shims(dir: &Path, ignite: &Path) -> io::Result<()> {
     fs::create_dir_all(dir)?;
     for name in RETIRED {
@@ -74,7 +83,10 @@ pub fn write_shims(dir: &Path, ignite: &Path) -> io::Result<()> {
             _ => {}
         }
     }
-    install(dir, ignite)
+    for name in [RUSTC_WRAP_SHIM, RUNNER_SHIM] {
+        install(dir, name, ignite)?;
+    }
+    Ok(())
 }
 
 static NEXT_PARTIAL: AtomicU64 = AtomicU64::new(0);
@@ -84,86 +96,52 @@ fn partial_path(dir: &Path, name: &str) -> PathBuf {
     dir.join(format!("{name}.{}.{seq}.partial", std::process::id()))
 }
 
-/// Writes the two scripts. A script that already holds the same text is left alone.
-#[cfg(unix)]
-fn install(dir: &Path, ignite: &Path) -> io::Result<()> {
-    for (name, text) in scripts(&ignite.display().to_string()) {
-        // Written beside the script and renamed over it, so a build that starts the script
-        // while it is being rewritten runs either the old text or the new, never a part.
-        let path = dir.join(name);
-        if fs::read_to_string(&path).is_ok_and(|old| old == text) {
-            continue;
-        }
-        let partial = partial_path(dir, name);
-        let result = fs::write(&partial, text)
-            .and_then(|()| make_executable(&partial))
-            .and_then(|()| fs::rename(&partial, &path));
-        if let Err(error) = result {
+/// Makes `dir/name` a hard link to `ignite`, or a copy where a link is impossible. A link keeps
+/// the release's file alive after the updater deletes its directory, so a shim never names a
+/// missing executable. The new file is made beside the shim and renamed over it, so a build that
+/// starts the shim meanwhile runs either the old file or the new one, never a part.
+fn install(dir: &Path, name: &str, ignite: &Path) -> io::Result<()> {
+    let path = dir.join(name);
+    if same_file(&path, ignite) {
+        return Ok(());
+    }
+    let partial = partial_path(dir, name);
+    let _ = fs::remove_file(&partial);
+    if fs::hard_link(ignite, &partial).is_err() {
+        let copied = fs::copy(ignite, &partial).and_then(|_| keep_modified(ignite, &partial));
+        if let Err(error) = copied {
             let _ = fs::remove_file(&partial);
+            return Err(error);
+        }
+    }
+    if let Err(error) = fs::rename(&partial, &path) {
+        let _ = fs::remove_file(&partial);
+        // Windows will not replace a running executable. The shim that is running is a
+        // complete older release, which does the same work, so keep it.
+        if !path.exists() {
             return Err(error);
         }
     }
     Ok(())
 }
 
-/// Makes each shim a hard link to `ignite`, or a copy where a link is impossible. The
-/// executable starts as `rustc-wrap.exe` or `test-runner.exe` and `ignite` reads the verb from
-/// that name (`ignite_cli`'s `main`). A link keeps the release's file alive after the updater
-/// deletes its directory, so a shim never names a missing executable.
-#[cfg(windows)]
-fn install(dir: &Path, ignite: &Path) -> io::Result<()> {
-    for name in [RUSTC_WRAP_SCRIPT, RUNNER_SCRIPT] {
-        let path = dir.join(name);
-        if same_file(&path, ignite) {
-            continue;
-        }
-        let partial = partial_path(dir, name);
-        let _ = fs::remove_file(&partial);
-        if fs::hard_link(ignite, &partial).is_err() {
-            fs::copy(ignite, &partial)?;
-        }
-        if let Err(error) = fs::rename(&partial, &path) {
-            let _ = fs::remove_file(&partial);
-            // Windows will not replace a running executable. The shim that is running is a
-            // complete older release, which does the same work, so keep it.
-            if !path.exists() {
-                return Err(error);
-            }
-        }
-    }
-    Ok(())
+/// Gives the copy `to` the modification time of `from`, as a hard link has, so that
+/// [`same_file`] knows the copy on the next call. Windows copies it already; Unix does not.
+fn keep_modified(from: &Path, to: &Path) -> io::Result<()> {
+    let modified = fs::metadata(from)?.modified()?;
+    fs::File::options()
+        .write(true)
+        .open(to)?
+        .set_modified(modified)
 }
 
-/// Whether `a` and `b` have the same size and modification time, as a hard link or a copy of
-/// a file does.
-#[cfg(windows)]
+/// Whether `a` and `b` have the same size and modification time, as a hard link or a copy made
+/// by [`install`] has.
 fn same_file(a: &Path, b: &Path) -> bool {
     let (Ok(a), Ok(b)) = (fs::metadata(a), fs::metadata(b)) else {
         return false;
     };
     a.len() == b.len() && a.modified().ok() == b.modified().ok()
-}
-
-/// The two scripts' names and texts, each calling the `ignite` executable at `ignite`.
-#[cfg(unix)]
-fn scripts(ignite: &str) -> [(&'static str, String); 2] {
-    let ignite = shell_quote(ignite);
-    [
-        (
-            RUSTC_WRAP_SCRIPT,
-            format!("#!/bin/sh\nexec {ignite} rustc-wrap \"$@\"\n"),
-        ),
-        (
-            RUNNER_SCRIPT,
-            format!("#!/bin/sh\nexec {ignite} runner \"$@\"\n"),
-        ),
-    ]
-}
-
-#[cfg(unix)]
-fn make_executable(path: &Path) -> io::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    fs::set_permissions(path, fs::Permissions::from_mode(0o755))
 }
 
 /// The variables that make Cargo compile through the wrapper and run tests through the runner
@@ -172,11 +150,11 @@ pub fn cargo_env(shims: &Path, units: &Path) -> Vec<(String, String)> {
     vec![
         (
             "RUSTC_WRAPPER".to_owned(),
-            shims.join(RUSTC_WRAP_SCRIPT).display().to_string(),
+            shims.join(RUSTC_WRAP_SHIM).display().to_string(),
         ),
         (
             runner_variable(),
-            shims.join(RUNNER_SCRIPT).display().to_string(),
+            shims.join(RUNNER_SHIM).display().to_string(),
         ),
         (UNITS_ENV.to_owned(), units.display().to_string()),
     ]
@@ -191,12 +169,6 @@ fn runner_variable() -> String {
         other => other,
     };
     format!("CARGO_TARGET_{}_{}_RUNNER", std::env::consts::ARCH, os).to_uppercase()
-}
-
-/// Quotes `text` for a POSIX shell.
-#[cfg(unix)]
-fn shell_quote(text: &str) -> String {
-    format!("'{}'", text.replace('\'', r"'\''"))
 }
 
 /// The hidden `ignite rustc-wrap <rustc> <args...>` subcommand.

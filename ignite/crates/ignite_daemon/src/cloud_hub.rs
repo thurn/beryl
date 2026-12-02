@@ -22,7 +22,9 @@ use serde::de::DeserializeOwned;
 use ignite_core::admission::Worked;
 use ignite_core::ids::{MachineId, RecordId, SessionId, TicketId};
 use ignite_core::protocol::client::{Exit, Reply, Request};
-use ignite_core::protocol::cloud::{BundleStored, CloudClaim, CloudRelease, CloudSessionFile};
+use ignite_core::protocol::cloud::{
+    BundleStored, CloudClaim, CloudFailure, CloudRelease, CloudSessionFile, RETRYABLE_STATUS,
+};
 use ignite_core::protocol::hub::{
     AuditReport, CachedResult, CheckFix, CheckStatsReply, Claim, ExplorationFind, FlakyReport,
     Landed, LandedReply, LookupReply, LookupRequest, MachineFree, MetricsImport, NewResult, Record,
@@ -41,24 +43,100 @@ use crate::server::{Context, Verb};
 /// body, at most a few hundred megabytes.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(300);
 
+/// How many times a claim is sent before its failure is the answer. A claim by the session that
+/// already holds the ticket answers its brief again, so sending it again is safe whatever
+/// happened to the last one.
+const CLAIM_TRIES: u32 = 5;
+
+/// How many times a bundle is sent while the hub answers that its database was busy before it
+/// counted or pushed anything ([`CloudFailure::retryable`]). No other failure sends it again.
+const BUNDLE_TRIES: u32 = 3;
+
 /// The hub of a cloud session.
 pub struct CloudHub {
     session: CloudSessionFile,
     agent: ureq::Agent,
     clock: std::sync::Arc<dyn Clock>,
+    /// The pause before the first retry of a claim or a bundle; each later retry waits one
+    /// pause longer.
+    pub retry_pause: Duration,
+}
+
+/// What one request to the cloud listener came back with.
+enum Sent {
+    /// The listener answered `status` with the body `text`.
+    Answered { status: u16, text: String },
+    /// No whole answer arrived: the connection failed or timed out, before or after the hub
+    /// acted on the request.
+    Lost(String),
+}
+
+impl Sent {
+    /// The answer as the result of a call: the reply of a 200, or the error its status means.
+    fn decode<T: DeserializeOwned>(self, method: &str, path: &str) -> Result<T> {
+        let (status, text) = match self {
+            Sent::Answered { status, text } => (status, text),
+            Sent::Lost(error) => return Err(Error::Unreachable(error)),
+        };
+        let message = || Self::message(&text);
+        match status {
+            200 => serde_json::from_str(&text)
+                .map_err(|error| Error::Invalid(format!("{method} {path}: {error}"))),
+            401 => Err(Error::Invalid(format!(
+                "the hub refused the session's token for {method} {path}: the ticket may have \
+                 landed, been released or closed, or the token expired"
+            ))),
+            404 => Err(Error::NotFound(format!("{method} {path}: {}", message()))),
+            409 => Err(Error::Conflict(message())),
+            _ if status >= 500 && status != 507 => Err(Error::Unreachable(format!(
+                "{method} {path} answered {status}: {}",
+                message()
+            ))),
+            _ => Err(Error::Invalid(format!(
+                "{method} {path} answered {status}: {}",
+                message()
+            ))),
+        }
+    }
+
+    /// Whether the hub said that its database was busy before it changed anything.
+    fn retryable(&self) -> bool {
+        match self {
+            Sent::Answered { status, text } => {
+                *status == RETRYABLE_STATUS
+                    && serde_json::from_str::<CloudFailure>(text).is_ok_and(|f| f.retryable)
+            }
+            Sent::Lost(_) => false,
+        }
+    }
+
+    /// The `error` of the hub's JSON answer, or the whole body when it has none.
+    fn message(text: &str) -> String {
+        serde_json::from_str::<serde_json::Value>(text)
+            .ok()
+            .and_then(|value| value.get("error")?.as_str().map(str::to_owned))
+            .unwrap_or_else(|| text.to_owned())
+    }
+}
+
+/// Why the hub did not confirm a bundle of saved work ([`CloudHub::send_bundle`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BundleFailure {
+    /// The hub said it saved nothing: it refused the token, the session's quota or the bundle,
+    /// or its database stayed busy before it counted the bundle.
+    NotSaved(String),
+    /// No answer says whether the hub pushed the work: the connection failed or timed out, or
+    /// the hub answered with a server error, which may come after its push.
+    Unconfirmed(String),
 }
 
 impl CloudHub {
     pub fn new(session: CloudSessionFile, clock: std::sync::Arc<dyn Clock>) -> CloudHub {
-        let config = ureq::Agent::config_builder()
-            .http_status_as_error(false)
-            .max_redirects(0)
-            .timeout_global(Some(REQUEST_TIMEOUT))
-            .build();
         CloudHub {
+            agent: crate::cloud::agent(&session.listener, Some(REQUEST_TIMEOUT)),
             session,
-            agent: ureq::Agent::new_with_config(config),
             clock,
+            retry_pause: Duration::from_millis(500),
         }
     }
 
@@ -80,9 +158,44 @@ impl CloudHub {
     }
 
     /// Sends the ticket's saved work as a git bundle, which the hub pushes to the ticket's
-    /// saved-work ref (`PUT /cloud/v1/bundle`).
-    pub fn send_bundle(&self, bundle: &[u8]) -> Result<BundleStored> {
-        self.request("PUT", "/bundle", Some(("application/octet-stream", bundle)))
+    /// saved-work ref (`PUT /cloud/v1/bundle`). It is sent again only while the hub answers that
+    /// its database was busy before it counted the bundle; after any other failure the hub may
+    /// have pushed it, so the caller learns which of the two it was.
+    pub fn send_bundle(&self, bundle: &[u8]) -> std::result::Result<BundleStored, BundleFailure> {
+        let body = Some(("application/octet-stream", bundle));
+        let sent = self.send_retrying("PUT", "/bundle", body, BUNDLE_TRIES, Sent::retryable);
+        let (status, text) = match sent {
+            Sent::Lost(error) => return Err(BundleFailure::Unconfirmed(error)),
+            Sent::Answered { status, text } => (status, text),
+        };
+        let message = Sent::message(&text);
+        match status {
+            200 => serde_json::from_str(&text).map_err(|error| {
+                BundleFailure::Unconfirmed(format!("the hub's answer was not understood: {error}"))
+            }),
+            RETRYABLE_STATUS
+                if serde_json::from_str::<CloudFailure>(&text).is_ok_and(|f| f.retryable) =>
+            {
+                Err(BundleFailure::NotSaved(format!(
+                    "{message} (tried {BUNDLE_TRIES} times); release the ticket again later"
+                )))
+            }
+            401 => Err(BundleFailure::NotSaved(
+                "the hub refused the session's token: the ticket may have landed, been released \
+                 or closed, or the token expired"
+                    .to_owned(),
+            )),
+            507 => Err(BundleFailure::NotSaved(format!(
+                "{message}; land the work, or release the ticket with a note that says where \
+                 the work is"
+            ))),
+            _ if status >= 500 => Err(BundleFailure::Unconfirmed(format!(
+                "the hub answered {status}: {message}"
+            ))),
+            _ => Err(BundleFailure::NotSaved(format!(
+                "the hub answered {status}: {message}"
+            ))),
+        }
     }
 
     /// Makes an `ignite tell` from the session on the hub (`POST /cloud/v1/tells`).
@@ -99,12 +212,51 @@ impl CloudHub {
         self.request("POST", path, Some(("application/json", &body)))
     }
 
+    /// Sends a claim, again after a busy database, a server error or a lost answer, at most
+    /// [`CLAIM_TRIES`] times. The session and token stay the same, so a claim that the hub
+    /// made before its answer was lost answers the same brief.
+    fn claim_ticket(&self, claim: &CloudClaim) -> Result<TicketBrief> {
+        let body = serde_json::to_vec(claim).map_err(|error| Error::Invalid(error.to_string()))?;
+        let body = Some(("application/json", &body[..]));
+        let transient = |sent: &Sent| match sent {
+            Sent::Lost(_) => true,
+            Sent::Answered { status, .. } => *status >= 500 && *status != 507,
+        };
+        let sent = self.send_retrying("POST", "/claim", body, CLAIM_TRIES, transient);
+        sent.decode("POST", "/claim")
+    }
+
     fn request<T: DeserializeOwned>(
         &self,
         method: &str,
         path: &str,
         body: Option<(&str, &[u8])>,
     ) -> Result<T> {
+        self.send(method, path, body).decode(method, path)
+    }
+
+    /// Sends a request up to `tries` times while its answer is one that `again` accepts, and
+    /// returns the last answer.
+    fn send_retrying(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<(&str, &[u8])>,
+        tries: u32,
+        again: impl Fn(&Sent) -> bool,
+    ) -> Sent {
+        let mut attempt = 1;
+        loop {
+            let sent = self.send(method, path, body);
+            if attempt >= tries || !again(&sent) {
+                return sent;
+            }
+            std::thread::sleep(self.retry_pause * attempt);
+            attempt += 1;
+        }
+    }
+
+    fn send(&self, method: &str, path: &str, body: Option<(&str, &[u8])>) -> Sent {
         let url = self.session.url(path);
         let bearer = format!("Bearer {}", self.session.tokens.work_token);
         let sent = match (method, body) {
@@ -122,41 +274,12 @@ impl CloudHub {
                     .send(bytes)
             }
         };
-        let mut response = sent.map_err(|error| Error::Unreachable(format!("{url}: {error}")))?;
-        let status = response.status().as_u16();
-        let text = response
-            .body_mut()
-            .read_to_string()
-            .map_err(|error| Error::Unreachable(format!("{url}: {error}")))?;
-        let message = || {
-            serde_json::from_str::<serde_json::Value>(&text)
-                .ok()
-                .and_then(|value| {
-                    value
-                        .get("error")
-                        .and_then(|e| e.as_str())
-                        .map(str::to_owned)
-                })
-                .unwrap_or_else(|| text.clone())
-        };
-        match status {
-            200 => serde_json::from_str(&text)
-                .map_err(|error| Error::Invalid(format!("{method} {path}: {error}"))),
-            401 => Err(Error::Invalid(format!(
-                "the hub refused the session's token for {method} {path}: the ticket may have \
-                 landed, been released or closed, or the token expired"
-            ))),
-            404 => Err(Error::NotFound(format!("{method} {path}: {}", message()))),
-            409 => Err(Error::Conflict(message())),
-            _ if status >= 500 && status != 507 => Err(Error::Unreachable(format!(
-                "{method} {path} answered {status}: {}",
-                message()
-            ))),
-            _ => Err(Error::Invalid(format!(
-                "{method} {path} answered {status}: {}",
-                message()
-            ))),
-        }
+        let answered = sent.and_then(|mut response| {
+            let status = response.status().as_u16();
+            let text = response.body_mut().read_to_string()?;
+            Ok(Sent::Answered { status, text })
+        });
+        answered.unwrap_or_else(|error| Sent::Lost(format!("{url}: {error}")))
     }
 
     /// An error unless `ticket` is the session's own.
@@ -211,12 +334,9 @@ impl Hub for CloudHub {
 
     fn claim(&self, claim: &Claim) -> Result<TicketBrief> {
         self.own(&claim.ticket)?;
-        self.post(
-            "/claim",
-            &CloudClaim {
-                tree: claim.tree.clone(),
-            },
-        )
+        self.claim_ticket(&CloudClaim {
+            tree: claim.tree.clone(),
+        })
     }
 
     fn landed(&self, landed: &Landed) -> Result<LandedReply> {
@@ -355,12 +475,9 @@ impl TicketDesk for CloudHub {
         match &claim.target {
             Target::Ticket { id, .. } => {
                 self.own(id)?;
-                self.post(
-                    "/claim",
-                    &CloudClaim {
-                        tree: claim.tree.clone(),
-                    },
-                )
+                self.claim_ticket(&CloudClaim {
+                    tree: claim.tree.clone(),
+                })
             }
             Target::Adhoc(_) => Err(local_only("file tickets")),
         }
@@ -374,7 +491,7 @@ impl TicketDesk for CloudHub {
             .ticket
             .tree
             .ok_or_else(|| Error::NotFound(format!("{ticket} is held in no tree")))?;
-        self.post("/claim", &CloudClaim { tree })
+        self.claim_ticket(&CloudClaim { tree })
     }
 
     /// The hub records the ref its own machine pushed the session's last bundle to as the saved

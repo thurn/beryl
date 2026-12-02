@@ -317,6 +317,10 @@ impl TellStore for DatabaseStore<'_> {
 /// pushes to the ticket's saved-work ref, since a container may push no ref but a branch. Every
 /// bundle counts against [`MAX_BUNDLE_BYTES`], even one git refuses, since its objects may
 /// already be in the hub's checkout.
+///
+/// Only a busy database while the bundle is counted answers the retryable 503
+/// ([`Response::busy`]): nothing was counted or pushed yet. Every later failure is a plain error,
+/// since the push may already have changed the saved-work ref.
 pub(super) fn bundle(
     conn: &Connection,
     grant: &Grant,
@@ -333,6 +337,7 @@ pub(super) fn bundle(
     match cloud_tokens::add_bundle_bytes(conn, &grant.hash, body.len() as u64, MAX_BUNDLE_BYTES) {
         Ok(true) => {}
         Ok(false) => return failure(507, "the session has sent all the saved work it may"),
+        Err(error) if error.is_busy() => return Response::busy(&error),
         Err(error) => return failure(500, &error.to_string()),
     }
     if let Err(error) = std::fs::create_dir_all(files.bundles) {
@@ -353,7 +358,10 @@ pub(super) fn bundle(
     match pushed {
         Ok(_) => {
             if let Err(error) = cloud_tokens::mark_bundle_pushed(conn, &grant.hash, now) {
-                return failure(500, &error.to_string());
+                return failure(
+                    500,
+                    &format!("pushed the work to {saved}, but did not record it: {error}"),
+                );
             }
             Response::json(
                 200,

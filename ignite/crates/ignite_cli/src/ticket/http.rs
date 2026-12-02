@@ -166,6 +166,8 @@ impl Hub {
             retry_for,
         );
         hub.base = session.url("");
+        // The cloud listener's certificate is checked against the system's trust store.
+        hub.agent = ignite_daemon::cloud::agent(&session.listener, None);
         hub.cloud = true;
         hub
     }

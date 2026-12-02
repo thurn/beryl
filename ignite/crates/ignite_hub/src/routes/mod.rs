@@ -75,6 +75,19 @@ impl Response {
         }
     }
 
+    /// The answer to a request that found the database busy before it changed anything: a 503
+    /// whose `CloudFailure` is retryable, so a cloud session sends the request again
+    /// (`ignite_core::protocol::cloud::CloudFailure`). A fleet daemon retries any 5xx anyway.
+    pub fn busy(error: &impl std::fmt::Display) -> Response {
+        use ignite_core::protocol::cloud::{CloudFailure, RETRYABLE_STATUS};
+        let failure = CloudFailure {
+            error: format!("the hub's database is busy; send the request again: {error}"),
+            retryable: true,
+        };
+        Response::json(RETRYABLE_STATUS, &serde_json::json!(failure))
+            .with_header("Retry-After", "1".to_owned())
+    }
+
     /// The same response with one more header.
     #[must_use]
     pub fn with_header(mut self, name: &'static str, value: String) -> Response {

@@ -56,9 +56,9 @@ fn main() -> ExitCode {
 }
 
 /// Cargo runs the compiler wrapper and the test runner as one program with no verb in front of
-/// its arguments. On Windows the shims are copies of this executable named `rustc-wrap.exe`
-/// and `test-runner.exe` (`ignite_daemon::wrap`), so a call by one of those names gets the
-/// matching verb inserted after the program name.
+/// its arguments. The shims are links to or copies of this executable named `rustc-wrap` and
+/// `test-runner`, with `.exe` on Windows (`ignite_daemon::wrap`), so a call by one of those names
+/// gets the matching verb inserted after the program name.
 fn with_shim_verb(mut raw: Vec<String>) -> Vec<String> {
     // Split on both separators by hand: `Path` only knows the host's separator, so a Windows path
     // would not be recognized when this runs elsewhere (as the unit test does).

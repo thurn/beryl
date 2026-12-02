@@ -15,7 +15,7 @@ use ignite_core::protocol::client::Request;
 use ignite_core::traits::{Error, Result};
 
 use crate::claim::{Lease, Saved, TreeDesk};
-use crate::cloud_hub::CloudHub;
+use crate::cloud_hub::{BundleFailure, CloudHub};
 use crate::land::env::{GateTree, LandTrees, MachineTrees, TicketTree};
 use crate::trees::{self, Trees};
 
@@ -96,6 +96,8 @@ impl TreeDesk for CloudTreeDesk {
 }
 
 /// Sends the bundle in `file`, which holds `saved` in `commits` commits, and says what it saved.
+/// A failure keeps the ticket held and the tree as it is (the release stops at the save), so
+/// the work stays in the container, and its message says what to do next.
 fn send(
     hub: &CloudHub,
     file: &Path,
@@ -103,12 +105,30 @@ fn send(
     commits: u32,
 ) -> Result<Saved> {
     let bytes = std::fs::read(file).map_err(|e| Error::Io(format!("{}: {e}", file.display())))?;
-    let stored = hub.send_bundle(&bytes)?;
-    Ok(Saved {
-        branch: stored.saved,
-        commits,
-        uncommitted: saved.uncommitted,
-    })
+    let ticket = hub.ticket_id();
+    let kept = format!(
+        "{ticket} is still held, and its work is still in this tree (commit {})",
+        saved.commit
+    );
+    match hub.send_bundle(&bytes) {
+        Ok(stored) => Ok(Saved {
+            branch: stored.saved,
+            commits,
+            uncommitted: saved.uncommitted,
+        }),
+        Err(BundleFailure::NotSaved(reason)) => Err(Error::Invalid(format!(
+            "the hub did not save the work of {ticket}: {reason}. {kept}."
+        ))),
+        // Never read as a failed push: the hub may have pushed before the answer was lost.
+        Err(BundleFailure::Unconfirmed(reason)) => Err(Error::Unreachable(format!(
+            "the hub did not confirm that it saved the work of {ticket}, and may have pushed it \
+             to {branch} anyway: {reason}. {kept}. Before you run the release again, check \
+             whether {branch} on the remote holds commit {commit} (`git ls-remote <remote> \
+             {branch}`).",
+            branch = saved.branch,
+            commit = saved.commit,
+        ))),
+    }
 }
 
 /// [`LandTrees`] of a cloud session: a landing gates in the checkout, which is the ticket tree,

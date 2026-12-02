@@ -95,6 +95,35 @@ fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     file.sync_all()
 }
 
+/// The HTTP client for a cloud session's requests to the hub's cloud listener at `listener`:
+/// the code exchange, the daemon's [`crate::cloud_hub::CloudHub`], delegated commands and the
+/// ticket commands.
+///
+/// It checks the listener's certificate and host name against the operating system's trust
+/// store. A cloud container reaches the internet through its provider's proxy, which presents
+/// certificates of its own authority. The container trusts that authority, but Mozilla's list,
+/// which ureq checks by default, does not hold it, so the exchange failed with `UnknownIssuer`
+/// while `curl` in the same container succeeded. The proxy comes from the environment
+/// (`HTTPS_PROXY`), except for a listener on this machine. Each request may take `timeout` at
+/// most, and none is redirected, so the token is sent only to the listener.
+pub fn agent(listener: &str, timeout: Option<Duration>) -> ureq::Agent {
+    let tls = ureq::tls::TlsConfig::builder()
+        .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+        .build();
+    let mut config = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .max_redirects(0)
+        .timeout_global(timeout)
+        .tls_config(tls);
+    if ["//127.0.0.1", "//localhost", "//[::1]"]
+        .iter()
+        .any(|local| listener.contains(local))
+    {
+        config = config.proxy(None);
+    }
+    config.build().into()
+}
+
 /// Trades `code` at the cloud listener `listener` for the session's tokens, once.
 pub fn exchange(listener: &str, code: &str) -> Result<CloudSessionFile> {
     let listener = listener.trim_end_matches('/').to_owned();
@@ -102,12 +131,7 @@ pub fn exchange(listener: &str, code: &str) -> Result<CloudSessionFile> {
         "{listener}{}/exchange",
         ignite_core::protocol::cloud::CLOUD_PREFIX
     );
-    let config = ureq::Agent::config_builder()
-        .http_status_as_error(false)
-        .max_redirects(0)
-        .timeout_global(Some(EXCHANGE_TIMEOUT))
-        .build();
-    let agent = ureq::Agent::new_with_config(config);
+    let agent = agent(&listener, Some(EXCHANGE_TIMEOUT));
     let body = serde_json::to_vec(&ExchangeRequest {
         code: code.trim().to_owned(),
     })

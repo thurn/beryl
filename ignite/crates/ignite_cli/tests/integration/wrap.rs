@@ -131,3 +131,62 @@ fn a_build_through_the_wrapper_records_each_unit_and_only_the_touched_one_again(
     assert_eq!(ran, ["alpha", "beta"]);
     fs::remove_dir_all(&root).unwrap();
 }
+
+/// Cargo gives an integration test of a package with a `client-render` binary the variable
+/// `CARGO_BIN_EXE_client-render`. Debian's `/bin/sh` drops variables whose names are not shell
+/// names, so the shell-script shims of earlier releases broke the compile of such a test. The
+/// shims are the executable itself, and replace those scripts.
+#[test]
+fn a_test_sees_cargo_variables_whose_names_are_not_shell_names() {
+    let root = scratch("hyphen");
+    let workspace = root.join("workspace");
+    let package = workspace.join("render-kit");
+    fs::create_dir_all(package.join("src")).unwrap();
+    fs::create_dir_all(package.join("tests")).unwrap();
+    fs::write(
+        workspace.join("Cargo.toml"),
+        "[workspace]\nresolver = \"3\"\nmembers = [\"render-kit\"]\n",
+    )
+    .unwrap();
+    fs::write(
+        package.join("Cargo.toml"),
+        "[package]\nname = \"render-kit\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n\
+         [[bin]]\nname = \"client-render\"\npath = \"src/main.rs\"\ntest = false\n",
+    )
+    .unwrap();
+    fs::write(
+        package.join("src").join("main.rs"),
+        "fn main() { println!(\"rendered\"); }\n",
+    )
+    .unwrap();
+    fs::write(
+        package.join("tests").join("pictures.rs"),
+        "#[test]\nfn renders() {\n    let out = std::process::Command::new(env!(\"CARGO_BIN_EXE_client-render\"))\n        .output()\n        .unwrap();\n    assert_eq!(out.stdout, b\"rendered\\n\");\n}\n",
+    )
+    .unwrap();
+
+    // The shell-script shims an earlier release wrote, which the new shims replace.
+    let shims = root.join("shims");
+    fs::create_dir_all(&shims).unwrap();
+    let ignite = Path::new(env!("CARGO_BIN_EXE_ignite"));
+    for (name, verb) in [
+        (ignite_daemon::wrap::RUSTC_WRAP_SHIM, "rustc-wrap"),
+        (ignite_daemon::wrap::RUNNER_SHIM, "runner"),
+    ] {
+        let script = format!("#!/bin/sh\nexec '{}' {verb} \"$@\"\n", ignite.display());
+        fs::write(shims.join(name), script).unwrap();
+    }
+    write_shims(&shims, ignite).unwrap();
+    let units = root.join("units.jsonl");
+
+    cargo(&workspace, &shims, &units, &["test", "--test", "pictures"]);
+    let recorded = read_units(&units);
+    let pictures = |mode: &str| {
+        recorded
+            .iter()
+            .any(|u| u.mode == mode && u.crate_name == "render-kit::pictures")
+    };
+    assert!(pictures("test"), "{recorded:?}");
+    assert!(pictures(RUN_MODE), "{recorded:?}");
+    fs::remove_dir_all(&root).unwrap();
+}

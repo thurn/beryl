@@ -423,7 +423,7 @@ fn matching_features_build_and_report_the_crates_recompiled() {
 
 /// A build that ran without `RUSTC_WRAPPER` recorded no compile units, so every rebuild count
 /// failed with "carry no instruction counts". Each build must run through the wrapper script,
-/// which calls the daemon's own `ignite` and records into the build's units file.
+/// which is the daemon's own `ignite` and records into the build's units file.
 #[test]
 fn builds_compile_through_the_wrapper_that_records_units() {
     let f = fixture("wrapper", false);
@@ -438,17 +438,10 @@ fn builds_compile_through_the_wrapper_that_records_units() {
     let wrapper = PathBuf::from(var("RUSTC_WRAPPER"));
     assert_eq!(
         wrapper,
-        f.dir.join("shims").join(crate::wrap::RUSTC_WRAP_SCRIPT)
+        f.dir.join("shims").join(crate::wrap::RUSTC_WRAP_SHIM)
     );
-    let script = fs::read_to_string(&wrapper).unwrap();
-    let ignite = f.dir.join("bin").join("ignite");
-    if cfg!(windows) {
-        // The shim is the executable itself, which names its verb by its own file name.
-        assert_eq!(script, "program");
-    } else {
-        assert!(script.contains("rustc-wrap"), "{script}");
-        assert!(script.contains(&*ignite.to_string_lossy()), "{script}");
-    }
+    // The shim is the executable itself, which names its verb by its own file name.
+    assert_eq!(fs::read_to_string(&wrapper).unwrap(), "program");
     let units = PathBuf::from(var(UNITS_ENV));
     assert_eq!(units.parent(), Some(f.dir.join("records").as_path()));
 }
