@@ -340,12 +340,15 @@ restore the old behavior.
   down at library size and lie beside it; a top-bound card slides back onto the
   library and a bottom-bound one slides away from it, to either side. A
   surveilled card sent to the graveyard moves there face up, and a card kept on
-  top stays face down. A pill above their avatar gives the result for about 3 s
-  (by-pv6p, by-yfb2, by-nva). The opponent’s surveil leaves the table and the
-  resolving trigger visible. A card kept in the library stays face down. A card
-  sent to the graveyard turns face up as it moves there (IHPV6yRaFlk 52:54.6,
-  IHPV6yRaFlk 53:31.2, qF4GF-vfc8Y 52:59.9, IEXcjBn3BXk 33:32.3, 9-iWvWANENU
-  14:01.3, 6aai5sMxV1o 25:04.8, y1U1ASq94mY 24:39.0).
+  top stays face down. A pill above their avatar gives a scry's result for about
+  3 s; their surveil shows no result pill (by-pv6p, by-yfb2, by-nva). The
+  opponent’s surveil leaves the table and the resolving trigger visible. A card
+  kept in the library stays face down. A card sent to the graveyard turns face
+  up as it moves there. After their surveil nothing appears above their avatar,
+  while their scry shows “Scry: 0 top, 1 bottom” there (IHPV6yRaFlk 52:55–52:58)
+  (9-iWvWANENU 44:27.5, 6aai5sMxV1o 33:00.5, IHPV6yRaFlk 52:54.6, IHPV6yRaFlk
+  53:31.2, qF4GF-vfc8Y 52:59.9, IEXcjBn3BXk 33:32.3, 9-iWvWANENU 14:01.3,
+  6aai5sMxV1o 25:04.8, y1U1ASq94mY 24:39.0).
 - **Choosing a colour of mana.** Mana symbols form a wheel in white, blue,
   black, red and green order, clockwise from the top. Unavailable colors are
   dimmed. A press takes the color immediately. When a resolving effect asks for

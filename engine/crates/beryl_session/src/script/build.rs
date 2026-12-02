@@ -746,8 +746,10 @@ fn notice(event: &GameEvent) -> Option<Notice> {
             top,
             bottom,
         }),
+        // Arena shows the opponent's surveil only as the trigger and the cards' moves, with
+        // no result pill; the viewer's own surveil keeps its pill.
         GameEvent::Surveil {
-            player,
+            player: player @ Side::You,
             top,
             graveyard,
         } => Some(Notice::Surveil {

@@ -421,7 +421,7 @@ fn assert_surveil_flight(
     sent_id: super::ObjectId,
     kept_id: super::ObjectId,
 ) {
-    use super::{Side, ZoneName};
+    use super::ZoneName;
     use crate::script::{Act, Notice};
 
     assert!(!script.beats.iter().flatten().any(|step| {
@@ -433,14 +433,11 @@ fn assert_surveil_flight(
         &step.act, Act::Fly { object, from: ZoneName::Library, .. }
             if object.slot == sent_id && object.zone == ZoneName::Graveyard && object.name.is_some()
     )));
-    assert!(script.beats.iter().flatten().any(|step| matches!(
+    // Arena shows the opponent's surveil with no result pill.
+    assert!(!script.beats.iter().flatten().any(|step| matches!(
         step.act,
         Act::Announce {
-            notice: Notice::Surveil {
-                player: Side::Opponent,
-                top: 1,
-                graveyard: 1
-            }
+            notice: Notice::Surveil { .. }
         }
     )));
 }
