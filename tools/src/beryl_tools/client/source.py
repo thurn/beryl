@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import shlex
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -97,20 +98,12 @@ def stream_sources(
     script: str, listing: str
 ) -> subprocess.CompletedProcess[str] | None:
     """[`run_with_sources`] for the NUL-separated file list in the file `listing`."""
+    # macOS's tar would add an AppleDouble `._` file for each file with extended
+    # attributes, which the card crates' build scripts would read as sources. Only the tars of
+    # macOS and Windows know `--no-mac-metadata`: GNU tar, on Linux, exits at once on it.
+    flags = ["--no-xattrs", "--no-mac-metadata"] if sys.platform != "linux" else []
     tar = subprocess.Popen(
-        # macOS's tar would add an AppleDouble `._` file for each file with extended
-        # attributes, which the card crates' build scripts would read as sources.
-        [
-            "tar",
-            "-c",
-            "-f",
-            "-",
-            "--no-xattrs",
-            "--no-mac-metadata",
-            "--null",
-            "-T",
-            listing,
-        ],
+        ["tar", "-c", "-f", "-", *flags, "--null", "-T", listing],
         cwd=repo_paths.REPO,
         env={**os.environ, "COPYFILE_DISABLE": "1"},
         stdin=subprocess.DEVNULL,

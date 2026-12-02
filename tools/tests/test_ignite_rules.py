@@ -219,7 +219,7 @@ def test_citations_are_held_to_the_cached_release_in_code_and_in_docs(
     fails_at("citations", root, "tools/src/b.py:1")
 
 
-def test_checks_that_need_the_rules_or_rulings_are_incomplete_without_them(
+def test_checks_that_need_the_rules_are_incomplete_when_they_cannot_be_fetched(
     tmp_path: Path,
 ) -> None:
     root = repository(tmp_path)
@@ -236,7 +236,7 @@ def test_checks_that_need_the_rules_or_rulings_are_incomplete_without_them(
     ):
         result = outcome(name, root)
         assert result["outcome"] == "incomplete", (name, result)
-        assert "not cached" in str(result["message"])
+        assert "could not be fetched" in str(result["message"])
 
 
 def test_rulings_check_refills_a_missing_cache_and_blames_the_machine_if_it_cannot(

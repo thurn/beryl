@@ -44,6 +44,9 @@ def test_setup_fetches_and_builds_once(
     )
     monkeypatch.setattr(oracles, "ORACLES", (oracle,))
     monkeypatch.setattr(oracles, "mvn", lambda *args: list(args))
+    # Installing the formulas (Homebrew, Windows downloads) is not what the test covers, and
+    # Linux has no formulas to install.
+    monkeypatch.setattr(oracles, "ensure_formulas", lambda log: [])
     monkeypatch.setattr(oracles, "brew_prefix", lambda formula: tmp_path / formula)
     monkeypatch.setattr(oracles, "windows_jdk", lambda: tmp_path / "jdk")
     monkeypatch.setattr(oracles, "windows_maven", lambda: tmp_path)

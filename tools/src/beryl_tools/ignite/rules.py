@@ -14,9 +14,10 @@ Two commands, both run from the checkout's root:
   "message": ...}`. It exits 1 when a check failed and 2 for a check it does not know.
 
 A check reports `incomplete`, never a pass, when it cannot run: the Comprehensive Rules text
-is not in the machine's cache, the Scryfall rulings are neither cached nor downloadable,
-`just` is older than the justfile's format needs, or git cannot answer. Only the rulings
-check downloads anything, and only when its cache file is missing.
+is neither in the machine's cache nor downloadable, the Scryfall rulings are neither cached
+nor downloadable, `just` is older than the justfile's format needs, or git cannot answer.
+Only the checks that read the rules or the rulings download anything, and only when their
+cache file is missing.
 
 Each check wraps the function that implements it in a domain module (`file_length.check`,
 `two_player.check`, ...), so the rule lives in one place.
@@ -231,8 +232,9 @@ def justfile_format_check(root: Path) -> list[str]:
 
 
 def pinned_rules(root: Path) -> dict[str, str]:
-    """The pinned Comprehensive Rules, from the cache; incomplete when they are not there."""
-    rules, missing = citations.step_rules(citations.pinned(root), fetch=False)
+    """The pinned Comprehensive Rules, from the cache, else fetched into it (a fresh machine or
+    container has no cache); incomplete when they are neither cached nor fetchable."""
+    rules, missing = citations.step_rules(citations.pinned(root), fetch=True)
     if rules is None:
         raise Incomplete(missing)
     return rules
