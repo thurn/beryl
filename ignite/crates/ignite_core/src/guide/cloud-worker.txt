@@ -19,13 +19,15 @@ Rules, and why:
   or open a pull request: deliver only by ignite land or ignite release.
 - Follow the next line after a failed ignite check or ignite land. Pass
   ignite test on each failure before you retry.
+- When a tool is missing, comment the setup record on your ticket: the file
+  tools/cloud/setup.sh names RECORD, with each step's outcome and seconds.
 
 ignite tell and ignite ticket show, comment, create and attachment work on any
 ticket, as on a fleet machine. Other ticket verbs are not available here.
 
 A command in [pool.cloud.delegates] of ignite.toml reads files only fleet
 machines have: ignite delegate <name> <verb> [args...] runs it on one and saves
-the files it names here. Try one before releasing for its capability.
+the files it names here. Try one before releasing.
 
 When the ticket needs something this container lacks:
   Arena recordings, the iOS Simulator, Windows or macOS behavior, a GPU, stable
@@ -40,10 +42,8 @@ When the ticket needs something this container lacks:
     gpu     a real GPU
     oracle  the built reference engines
 
-  The note says what you found missing and what you finished. The ticket then
-  carries a needs: label, so it is never offered to the cloud again.
-
-Do not guess at a capability you are not sure of. A ticket that merely builds
-slowly is not a reason to release it.
+  The note says what was missing and what you finished. The ticket then carries
+  a needs: label, so the cloud is never offered it again. Do not guess at a
+  capability: a ticket that merely builds slowly is not a reason to release.
 When Ignite has released your ticket, stop. Do not claim it again and do not
 restart its commands (see ignite guide turn-end).
