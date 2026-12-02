@@ -18,9 +18,10 @@ use crate::table::{Capability, GameTable, is_instant_mana, is_sacrificed, is_sim
 use beryl_kernel::reference::Permanent;
 
 use super::KINDS;
+use super::colors;
 use super::remembered::{self, Paying};
 use super::solver::{Plan, PlanRef, fixed_units, lowest_kind, spent_by_class};
-use super::sources::{Sources, allowed};
+use super::sources::{Class, Sources, allowed};
 
 /// Pays `cost` by `plan`: taps its sources for the mana it needs, sacrificing those whose
 /// ability says so, and spends it.
@@ -147,78 +148,21 @@ fn pay_units<L: Layout, const MEMORY: bool>(
     paying: Paying<L>,
     sources: &Sources<L>,
 ) -> Result<[L::Mana; KINDS], Full> {
-    let total = cost.total(0);
-    let remembered = if MEMORY {
-        plan.remembered.count_ones()
-    } else {
-        0
-    };
-    let must: u32 = plan.spend.iter().map(|&n| n.to_u32()).sum::<u32>()
-        + remembered
-        + sources
-            .classes()
-            .iter()
-            .zip(plan.taps.iter())
-            .filter(|(c, _)| c.amount == 1)
-            .map(|(_, &n)| u32::from(n))
-            .sum::<u32>();
-    let fixed = fixed_units::<L, MEMORY>(sources, plan);
-    let (spent, _) = spent_by_class(sources, plan, total - must, cost, fixed);
-    let mut units: L::Queue<Unit<L::Slot, L::Mana>, 64> = Default::default();
-    push_pool::<L>(&mut units, plan.spend)?;
-    if MEMORY {
-        for (i, &(at, kind, _)) in sources.remembered().iter().enumerate() {
-            if plan.remembered & (1 << i) != 0 {
-                units.push(Unit {
-                    kinds: 1 << kind,
-                    n: L::Mana::ONE,
-                    from: From::Remembered(at),
-                })?;
-            }
-        }
-    }
     let human = s.profile().taps_mana == Some(player);
-    let classes = sources.classes().iter().enumerate();
-    for (i, c) in classes.filter(|(i, _)| plan.taps[*i] != 0) {
-        let tapped: L::Queue<L::Slot, 64> = if human {
-            human_taps(s, c.members, c.count(), plan.taps[i])?
+    let mut units: L::Queue<Unit<L::Slot, L::Mana>, 64> = Default::default();
+    units_of::<L, MEMORY>(sources, cost, plan, &mut units, |c, n| {
+        if human {
+            human_taps(s, c.members, c.count(), n)
         } else {
-            s.mana_payment_sources(c.members, plan.taps[i])?
-        };
-        let from = |slot| match (MEMORY && c.is_restricted(), c.is_consumed()) {
-            (true, _) => From::Restricted(slot),
-            (false, true) => From::Consumed(slot),
-            (false, false) => From::Tap(slot),
-        };
-        if c.amount == 1 {
-            for &slot in tapped.iter() {
-                let (kinds, from) = (c.kinds, from(slot));
-                units.push(Unit {
-                    kinds,
-                    n: L::Mana::ONE,
-                    from,
-                })?;
-            }
-        } else {
-            // Spread the spent units as `spent_by_class` counted them.
-            let mut rest = spent[i];
-            for (j, &slot) in tapped.iter().enumerate() {
-                let later =
-                    u32::try_from(tapped.len() - j - 1).expect("at most a class of sources");
-                let here = (rest - later).min(u32::from(c.amount));
-                let n = u8::try_from(here).unwrap_or(c.amount);
-                let (kinds, from) = (c.kinds, from(slot));
-                units.push(Unit {
-                    kinds,
-                    n: n.into(),
-                    from,
-                })?;
-                rest -= here;
-            }
+            s.mana_payment_sources(c.members, n)
         }
-    }
+    })?;
     let mut kinds = Default::default();
-    assign::<L, MEMORY>(cost, units.as_slice(), &mut kinds)?;
+    if plan.colors & colors::CHOSEN == 0 {
+        assign::<L, MEMORY>(cost, units.as_slice(), &mut kinds)?;
+    } else {
+        assign_colors::<L>(cost, units.as_slice(), plan.colors, &mut kinds)?;
+    }
     if MEMORY {
         // The mana that remembers first, from the last in the pool, so that the places of the
         // rest hold; a restricted source's mana is the last in the pool as it is spent.
@@ -268,6 +212,132 @@ fn spend_restricted<L: Layout>(
     for _ in 0..n {
         let last = s.player(player).remembered_mana().len() - 1;
         remembered::spend(s, t, player, last, paying)?;
+    }
+    Ok(())
+}
+
+/// Pushes onto `units` the units `plan` pays `cost` with, in the order [`assign`] reads them:
+/// its floating mana, its mana that remembers and the mana of the sources it taps, `members`
+/// naming the sources a class taps given the class and how many of them.
+// Inline in each payment. It fills the caller's queue: returning one inside a `Result` cost the
+// rollout benchmark a quarter of a million instructions in moves.
+#[allow(clippy::inline_always)]
+#[inline(always)]
+fn units_of<L: Layout, const MEMORY: bool>(
+    sources: &Sources<L>,
+    cost: ManaCost<impl UnsignedNumber>,
+    plan: &Plan<L>,
+    units: &mut L::Queue<Unit<L::Slot, L::Mana>, 64>,
+    mut members: impl FnMut(&Class<L>, u8) -> Result<L::Queue<L::Slot, 64>, Full>,
+) -> Result<(), Full> {
+    let total = cost.total(0);
+    let remembered = if MEMORY {
+        plan.remembered.count_ones()
+    } else {
+        0
+    };
+    let must: u32 = plan.spend.iter().map(|&n| n.to_u32()).sum::<u32>()
+        + remembered
+        + sources
+            .classes()
+            .iter()
+            .zip(plan.taps.iter())
+            .filter(|(c, _)| c.amount == 1)
+            .map(|(_, &n)| u32::from(n))
+            .sum::<u32>();
+    let fixed = fixed_units::<L, MEMORY>(sources, plan);
+    let (spent, _) = spent_by_class(sources, plan, total - must, cost, fixed);
+    push_pool::<L>(units, plan.spend)?;
+    if MEMORY {
+        for (i, &(at, kind, _)) in sources.remembered().iter().enumerate() {
+            if plan.remembered & (1 << i) != 0 {
+                units.push(Unit {
+                    kinds: 1 << kind,
+                    n: L::Mana::ONE,
+                    from: From::Remembered(at),
+                })?;
+            }
+        }
+    }
+    let classes = sources.classes().iter().enumerate();
+    for (i, c) in classes.filter(|(i, _)| plan.taps[*i] != 0) {
+        let tapped = members(c, plan.taps[i])?;
+        let from = |slot| match (MEMORY && c.is_restricted(), c.is_consumed()) {
+            (true, _) => From::Restricted(slot),
+            (false, true) => From::Consumed(slot),
+            (false, false) => From::Tap(slot),
+        };
+        if c.amount == 1 {
+            for &slot in tapped.iter() {
+                let (kinds, from) = (c.kinds, from(slot));
+                units.push(Unit {
+                    kinds,
+                    n: L::Mana::ONE,
+                    from,
+                })?;
+            }
+        } else {
+            // Spread the spent units as `spent_by_class` counted them.
+            let mut rest = spent[i];
+            for (j, &slot) in tapped.iter().enumerate() {
+                let later =
+                    u32::try_from(tapped.len() - j - 1).expect("at most a class of sources");
+                let here = (rest - later).min(u32::from(c.amount));
+                let n = u8::try_from(here).unwrap_or(c.amount);
+                let (kinds, from) = (c.kinds, from(slot));
+                units.push(Unit {
+                    kinds,
+                    n: n.into(),
+                    from,
+                })?;
+                rest -= here;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Each set of colors `plan`'s mana can pay `cost` with ([`colors::choices`]), for a spell that
+/// reads the number of colors spent.
+#[cold]
+#[inline(never)]
+pub(super) fn color_choices<L: Layout>(
+    sources: &Sources<L>,
+    cost: ManaCost<impl UnsignedNumber>,
+    plan: &Plan<L>,
+) -> Result<u32, Full> {
+    let anywhere = |_: &Class<L>, n: u8| {
+        let mut slots: L::Queue<L::Slot, 64> = Default::default();
+        for _ in 0..n {
+            slots.push(L::Slot::default())?;
+        }
+        Ok(slots)
+    };
+    let mut units: L::Queue<Unit<L::Slot, L::Mana>, 64> = Default::default();
+    if sources.has_memory() {
+        units_of::<L, true>(sources, cost, plan, &mut units, anywhere)?;
+    } else {
+        units_of::<L, false>(sources, cost, plan, &mut units, anywhere)?;
+    }
+    let units: Vec<(u8, u32)> = units.iter().map(|u| (u.kinds, u.n.to_u32())).collect();
+    Ok(colors::choices(cost, &units))
+}
+
+/// [`assign`] for a plan whose colors were chosen: each unit is spent as the kind that gives
+/// the payment exactly the plan's colors ([`colors::assign`]).
+#[cold]
+#[inline(never)]
+fn assign_colors<L: Layout>(
+    cost: ManaCost<impl UnsignedNumber>,
+    units: &[Unit<L::Slot, L::Mana>],
+    colors: u8,
+    kinds: &mut L::Queue<Option<usize>, 64>,
+) -> Result<(), Full> {
+    let pairs: Vec<(u8, u32)> = units.iter().map(|u| (u.kinds, u.n.to_u32())).collect();
+    let picks = colors::assign(cost, &pairs, colors & colors::COLORS)
+        .expect("the solver offered only colors the plan's mana can pay with");
+    for kind in picks {
+        kinds.push(Some(kind))?;
     }
     Ok(())
 }

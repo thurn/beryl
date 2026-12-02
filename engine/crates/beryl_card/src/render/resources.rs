@@ -162,7 +162,8 @@ impl Ctx {
             | Amount::If { .. }
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
-            | Amount::SpellsCastBefore) => {
+            | Amount::SpellsCastBefore
+            | Amount::ColorsSpent) => {
                 format!("an amount of {} equal to {}", symbol(kind), c.amount(other))
             }
         })]
@@ -198,7 +199,8 @@ impl Ctx {
             | Amount::If { .. }
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
-            | Amount::SpellsCastBefore) => format!(
+            | Amount::SpellsCastBefore
+            | Amount::ColorsSpent) => format!(
                 "X mana in any combination of colors, where X is {}",
                 c.amount(other)
             ),
@@ -249,6 +251,7 @@ impl Ctx {
                         | Amount::SpellsCast(_)
                         | Amount::CardsDrawn(_)
                         | Amount::SpellsCastBefore
+                        | Amount::ColorsSpent
                         | Amount::PlayerCounters(..)
                         | Amount::PlayersWho(..)
                         | Amount::Devotion { .. }) => other,
@@ -417,7 +420,8 @@ impl Ctx {
                 | Amount::If { .. }
                 | Amount::SpellsCast(_)
                 | Amount::CardsDrawn(_)
-                | Amount::SpellsCastBefore) => c.amount(other),
+                | Amount::SpellsCastBefore
+                | Amount::ColorsSpent) => c.amount(other),
             };
             format!("up to {many} {}", c.counted_objects(permanents))
         })]
@@ -535,6 +539,7 @@ fn instead_condition(terms: &[Term]) -> Option<crate::Condition> {
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
+            | Amount::ColorsSpent
             | Amount::PlayerCounters(..)
             | Amount::PlayersWho(..)
             | Amount::Devotion { .. }

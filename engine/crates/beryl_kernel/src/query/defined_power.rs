@@ -150,7 +150,8 @@ impl<L: Layout> State<L> {
             | Amount::If { .. }
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
-            | Amount::SpellsCastBefore => unreachable!(
+            | Amount::SpellsCastBefore
+            | Amount::ColorsSpent => unreachable!(
                 "the card table refuses an amount a characteristic-defining ability cannot read"
             ),
         }

@@ -26,6 +26,7 @@ pub(super) fn floats_for_nothing<L: Layout>(
     q: &Plan<L>,
 ) -> bool {
     if p == q
+        || p.colors != q.colors
         || p.sequence.is_some()
         || q.sequence.is_some()
         || q.taps.iter().zip(p.taps.iter()).any(|(a, b)| a > b)

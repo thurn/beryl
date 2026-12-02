@@ -133,6 +133,18 @@ pub enum Amount {
         then: &'static Amount,
         otherwise: &'static Amount,
     },
+    /// "The number of colors of mana spent to cast this spell", what converge spells read (an
+    /// ability word, [CR 207.2c]): each of white, blue, black, red and green counted once
+    /// however much of it was spent, and colorless mana not at all, as sunburst counts
+    /// ([CR 702.44a]): "for each color of mana spent to cast it." A copy of the spell was not
+    /// cast and reads 0 ([CR 707.10]): "a copy of a spell isn't cast". Prismatic Ending, Radiant
+    /// Flames and Painful Truths read it. Kept only in a game with a card that reads it
+    /// (`beryl_kernel`'s `Capability::ColorsSpent`).
+    ///
+    /// [CR 207.2c]: https://yawgatog.com/resources/magic-rules/#R2072c
+    /// [CR 702.44a]: https://yawgatog.com/resources/magic-rules/#R70244a
+    /// [CR 707.10]: https://yawgatog.com/resources/magic-rules/#R70710
+    ColorsSpent,
 }
 
 impl Amount {
@@ -145,7 +157,8 @@ impl Amount {
             | Amount::ThatMany
             | Amount::Carried
             | Amount::ThoseOf(_)
-            | Amount::SpellsCastBefore => true,
+            | Amount::SpellsCastBefore
+            | Amount::ColorsSpent => true,
             Amount::Count(objects) | Amount::CardTypesAmong(objects) => {
                 objects.needs_a_resolution()
             }
@@ -188,7 +201,8 @@ impl Amount {
             | Amount::X
             | Amount::ThatMany
             | Amount::Carried
-            | Amount::SpellsCastBefore => false,
+            | Amount::SpellsCastBefore
+            | Amount::ColorsSpent => false,
             Amount::Count(objects) | Amount::CardTypesAmong(objects) => objects.names_paid(),
             Amount::Times(_, amount)
             | Amount::Plus(_, amount)

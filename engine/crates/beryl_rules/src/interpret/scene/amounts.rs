@@ -66,6 +66,12 @@ impl<L: Layout> Scene<'_, L> {
             // What a delayed trigger carries, or what a "when you cast" ability kept as it
             // triggered (`trigger::fires`), which the card table allows in no other ability.
             Amount::Carried | Amount::SpellsCastBefore => self.subject.info.amount.to_i64(),
+            // The colors of mana spent to cast this spell, which it remembers on the stack
+            // while it resolves; a copy remembers none, and an ability is no spell.
+            Amount::ColorsSpent => match self.source() {
+                Some(spell) => self.s.colors_spent(spell.slot).count_ones().into(),
+                None => 0,
+            },
             // Of those the instruction acted on, the ones each of the players controlled
             // as it set out to (CR 608.2h).
             Amount::ThoseOf(players) => {

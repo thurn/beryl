@@ -573,7 +573,8 @@ fn own_amount<L: Layout>(s: &State<L>, you: Seat, amount: Amount) -> Option<u8> 
         | Amount::If { .. }
         | Amount::SpellsCast(_)
         | Amount::CardsDrawn(_)
-        | Amount::SpellsCastBefore => None,
+        | Amount::SpellsCastBefore
+        | Amount::ColorsSpent => None,
     }
 }
 

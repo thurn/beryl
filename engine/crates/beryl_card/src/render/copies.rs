@@ -88,7 +88,8 @@ impl Ctx {
             | Amount::If { .. }
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
-            | Amount::SpellsCastBefore) => format!(" for each of {}", self.amount(other)),
+            | Amount::SpellsCastBefore
+            | Amount::ColorsSpent) => format!(" for each of {}", self.amount(other)),
         };
         let changes = except
             .and_then(|ix| self.face?.excepts.get(ix.index()))

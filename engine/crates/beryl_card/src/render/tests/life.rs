@@ -28,3 +28,17 @@ fn a_condition_on_lost_life_renders_as_its_oracle_clause() {
         "If you lost life this turn, you gain 2 life."
     );
 }
+
+/// Converge's count in an effect's amount: "You gain life equal to the number of colors of mana
+/// spent to cast this spell", worded as Radiant Flames and Painful Truths word it.
+#[test]
+fn the_colors_of_mana_spent_render_as_converge_words_them() {
+    static GAIN: Effect = Effect::GainLife {
+        player: you(),
+        amount: Amount::ColorsSpent,
+    };
+    assert_eq!(
+        render_ability(&Ability::spell().effect(&GAIN)),
+        "You gain life equal to the number of colors of mana spent to cast this spell."
+    );
+}

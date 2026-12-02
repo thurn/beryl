@@ -651,7 +651,7 @@ impl Scope<'_> {
 
     const fn amount(self, amount: &Amount) -> Checked {
         match amount {
-            Amount::Fixed(_) | Amount::X | Amount::ThatMany => Ok(()),
+            Amount::Fixed(_) | Amount::X | Amount::ThatMany | Amount::ColorsSpent => Ok(()),
             Amount::Carried => match self.ability.trigger() {
                 Some(trigger) if trigger.delayed => Ok(()),
                 Some(Trigger {

@@ -502,7 +502,8 @@ impl Amount {
             | Amount::X
             | Amount::ThatMany
             | Amount::Carried
-            | Amount::SpellsCastBefore => {}
+            | Amount::SpellsCastBefore
+            | Amount::ColorsSpent => {}
             Amount::Count(objects) | Amount::CardTypesAmong(objects) => objects.walk(visit),
             Amount::Times(_, amount)
             | Amount::Plus(_, amount)

@@ -18,6 +18,7 @@
 
 mod add;
 mod changes;
+mod colors;
 mod lookahead;
 mod manual;
 mod outlet;
@@ -58,6 +59,7 @@ pub(crate) use production::choose_mana_type;
 pub(crate) use remembered::{Paying, RESTRICTED, Restricted, restricted_sources};
 pub(crate) use rich::{Outlet, outlets};
 pub(crate) use solver::{PlanRef, Plans, plans, plans_accepting};
+pub(crate) use sources::colors_available;
 pub use sources::mana_contribution;
 #[cfg(test)]
 pub(crate) use units::Units;

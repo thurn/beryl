@@ -30,6 +30,7 @@ impl<L: Layout> Memo<L> {
             Memo::ControlledBy(_) => Kinds::CONTROLLED_BY,
             Memo::Convoked(_) => Kinds::CONVOKED,
             Memo::Modes(_) => Kinds::MODES,
+            Memo::ColorsSpent(_) => Kinds::COLORS_SPENT,
             Memo::Drawn => Kinds::DRAWN,
             Memo::CostAttackedPlayer(_) | Memo::CostAttackedPlaneswalker(_) => Kinds::COST_ATTACKED,
         }
@@ -59,7 +60,7 @@ impl<L: Layout> Memo<L> {
             | Memo::Convoked(_) => Zone::Battlefield,
             Memo::ExiledWith(_) | Memo::ExiledUntil(_) | Memo::ExiledFromPileOf(_) => Zone::Exile,
             Memo::PartOf(_) => Zone::Merged,
-            Memo::Modes(_) => Zone::Stack,
+            Memo::Modes(_) | Memo::ColorsSpent(_) => Zone::Stack,
             Memo::Drawn | Memo::CostAttackedPlayer(_) | Memo::CostAttackedPlaneswalker(_) => {
                 Zone::Hand
             }
@@ -102,6 +103,7 @@ impl<L: Layout> Memo<L> {
             | Memo::CombatBand(_)
             | Memo::Solved
             | Memo::Modes(_)
+            | Memo::ColorsSpent(_)
             | Memo::Drawn
             | Memo::CostAttackedPlayer(_) => None,
             Memo::Prepared(copy) => copy,
@@ -124,6 +126,8 @@ impl<L: Layout> Memo<L> {
             Memo::ClassLevel(level) => level > 1,
             Memo::Paid(paid) => !paid.is_empty(),
             Memo::Modes(picks) => !picks.is_empty(),
+            // Some color, and only the five.
+            Memo::ColorsSpent(colors) => colors != 0 && colors < 1 << 5,
             Memo::Chosen(value) => value.holds(),
             // A card exiled with an object stays exiled with it, and a permanent put onto the
             // battlefield with one stays linked to it, after the object has left its zone or,
@@ -184,6 +188,7 @@ impl<L: Layout> Memo<L> {
             Memo::CastFromGraveyard => Memo::CastFromGraveyard,
             Memo::Convoked(link) => Memo::Convoked(link.relayout()),
             Memo::Modes(picks) => Memo::Modes(picks),
+            Memo::ColorsSpent(colors) => Memo::ColorsSpent(colors),
             Memo::Drawn => Memo::Drawn,
             Memo::CostAttackedPlayer(player) => Memo::CostAttackedPlayer(player),
             Memo::CostAttackedPlaneswalker(link) => Memo::CostAttackedPlaneswalker(link.relayout()),

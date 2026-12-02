@@ -487,6 +487,7 @@ impl Ctx {
             Amount::SpellsCastBefore => {
                 "the number of other spells cast before it this turn".to_owned()
             }
+            Amount::ColorsSpent => "the number of colors of mana spent to cast this spell".into(),
             Amount::ThoseOf(players) => {
                 let who = self.player(players);
                 format!("the number of them {who} controlled")
@@ -604,7 +605,8 @@ impl Ctx {
             | Amount::If { .. }
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
-            | Amount::SpellsCastBefore) => {
+            | Amount::SpellsCastBefore
+            | Amount::ColorsSpent) => {
                 format!("a number of {plural} equal to {}", self.amount(other))
             }
         }
@@ -649,7 +651,8 @@ impl Ctx {
             | Amount::If { .. }
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
-            | Amount::SpellsCastBefore) => format!("{unit} equal to {}", self.amount(other)),
+            | Amount::SpellsCastBefore
+            | Amount::ColorsSpent) => format!("{unit} equal to {}", self.amount(other)),
         }
     }
 

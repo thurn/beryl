@@ -162,7 +162,8 @@ impl Scope<'_> {
                 | Amount::If { .. }
                 | Amount::SpellsCast(_)
                 | Amount::CardsDrawn(_)
-                | Amount::SpellsCastBefore => Err(Malformed::Fateseal),
+                | Amount::SpellsCastBefore
+                | Amount::ColorsSpent => Err(Malformed::Fateseal),
             },
             Effect::Delay {
                 ability, object, ..

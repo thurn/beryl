@@ -304,6 +304,7 @@ impl Ctx {
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
+            | Amount::ColorsSpent
             | Amount::PlayerCounters(..)
             | Amount::PlayersWho(..)
             | Amount::Devotion { .. }

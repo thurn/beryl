@@ -507,7 +507,8 @@ fn defined<L: Layout>(
         | Amount::If { .. }
         | Amount::SpellsCast(_)
         | Amount::CardsDrawn(_)
-        | Amount::SpellsCastBefore => {
+        | Amount::SpellsCastBefore
+        | Amount::ColorsSpent => {
             unreachable!("the card table refuses an amount the layers cannot read")
         }
     })

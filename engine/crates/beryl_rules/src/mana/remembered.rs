@@ -45,6 +45,9 @@ pub(crate) struct Paying<L: Layout = Small> {
     /// game's number: read as the payment starts, while the permanent is on the battlefield.
     /// The game numbers such restrictions first ([`GameTable::restriction`]).
     abilities: u32,
+    /// Whether the spell reads the colors of mana spent to cast it (`Amount::ColorsSpent`), so
+    /// that plans spending different colors are different choices ([`super::colors`]).
+    colors: bool,
 }
 
 impl<L: Layout> Paying<L> {
@@ -54,6 +57,7 @@ impl<L: Layout> Paying<L> {
         spell: None,
         object: None,
         abilities: 0,
+        colors: false,
     };
 
     /// A payment for casting `face` of `card`, which is not yet on the stack.
@@ -62,6 +66,7 @@ impl<L: Layout> Paying<L> {
             spell: Some((card, face)),
             object: None,
             abilities: 0,
+            colors: false,
         }
     }
 
@@ -93,13 +98,14 @@ impl<L: Layout> Paying<L> {
     #[inline]
     pub(crate) fn entry(s: &State<L>, t: &GameTable, entry: &StackEntry<L>) -> Paying<L> {
         if !t.can(Capability::RemembersMana) {
-            return Paying::NOTHING;
+            return Paying::colors_of(t, entry, Paying::NOTHING);
         }
-        match entry.item {
+        let paying = match entry.item {
             StackItem::Spell { card, face, .. } => Paying {
                 spell: Some((card, face)),
                 object: entry.spell().and_then(|spell| s.spell(spell)),
                 abilities: 0,
+                colors: false,
             },
             StackItem::Activated { of } => (of.source)
                 .and_then(|source| s.permanent(source))
@@ -107,7 +113,33 @@ impl<L: Layout> Paying<L> {
                     abilities_of(s, t, permanent.slot())
                 }),
             StackItem::Triggered { .. } => Paying::NOTHING,
+        };
+        Paying::colors_of(t, entry, paying)
+    }
+
+    /// `paying`, marked as a payment for a spell that reads the colors of mana spent to cast
+    /// it if `entry` is one. One AND in a game whose cards never read them.
+    #[inline]
+    fn colors_of(t: &GameTable, entry: &StackEntry<L>, paying: Paying<L>) -> Paying<L> {
+        if !t.can(Capability::ColorsSpent) {
+            return paying;
         }
+        Paying::reading_colors(t, entry, paying)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn reading_colors(t: &GameTable, entry: &StackEntry<L>, paying: Paying<L>) -> Paying<L> {
+        let colors = matches!(entry.item, StackItem::Spell { card, face, .. }
+            if crate::casting::reads_colors_spent(t, card, face));
+        Paying { colors, ..paying }
+    }
+
+    /// Whether the spell paid for reads the colors of mana spent to cast it, so that the
+    /// payment's plans differ by the colors they spend.
+    #[inline]
+    pub(crate) fn reads_colors(&self) -> bool {
+        self.colors
     }
 
     /// Whether restricted mana may pay any of it: a spell, or an ability of a permanent some
@@ -161,6 +193,7 @@ fn abilities_of<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> Paying
         spell: None,
         object: None,
         abilities,
+        colors: false,
     }
 }
 

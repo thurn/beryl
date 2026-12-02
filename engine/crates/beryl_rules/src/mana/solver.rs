@@ -18,6 +18,7 @@ use crate::replacement::event::Sink;
 use crate::state::State;
 use crate::table::{Capability, GameTable};
 
+use super::colors;
 use super::lookahead::{Later, later_costs, looking_ahead, still_payable};
 use super::remembered::Paying;
 use super::sources::{Class, Sources};
@@ -434,9 +435,10 @@ pub(super) fn lowest_kind(kinds: u8) -> usize {
 /// listed replaces it only by keeping more later costs payable, which `rate` measures.
 /// Plans of one outcome leave the same mana floating and sacrifice as many sources;
 /// with `MEMORY` (a payment that can spend mana that remembers), they also spend the same
-/// such mana and give the spell the same rider ([`Sources::outcome`]). Returns whether `out`
+/// such mana and give the spell the same rider ([`Sources::outcome`]); with `COLORS` (a payment
+/// for a spell that reads the colors spent), they spend the same colors. Returns whether `out`
 /// is full.
-fn offer<L: Layout, const MEMORY: bool>(
+fn offer<L: Layout, const MEMORY: bool, const COLORS: bool>(
     sources: &Sources<L>,
     out: &mut RankedPlans<L>,
     outcomes: &mut L::Queue<u16, 64>,
@@ -446,7 +448,13 @@ fn offer<L: Layout, const MEMORY: bool>(
     // The sacrifice count fits below the high bit because Large has 1,024 object slots.
     // Use the high bit for the rider so cached outcomes stay two bytes apiece.
     let rider = u16::from(MEMORY && sources.rides(PlanRef::plain(p))) << 15;
-    let outcome = sources.sacrificed(PlanRef::plain(p)) | rider;
+    // The colors a plan for a spell that reads them spends go in the five bits below it.
+    let colors = if COLORS {
+        u16::from(p.colors & colors::COLORS) << 10
+    } else {
+        0
+    };
+    let outcome = sources.sacrificed(PlanRef::plain(p)) | colors | rider;
     let found = out
         .plans()
         .entries
@@ -471,6 +479,45 @@ fn offer<L: Layout, const MEMORY: bool>(
         }
         None => out.push_plain(p.clone()).is_err() || outcomes.push(outcome).is_err(),
     }
+}
+
+/// Offers each plan [`each_plan`] finds that `accepted` takes once for each set of colors its
+/// mana can pay `cost` with ([`super::colors`]), for a spell that reads the number of colors
+/// spent: two plans tapping the same sources are two choices when one spends more colors.
+/// Returns whether `out` is full. Out of line: only a game with such a spell searches this way.
+#[cold]
+#[inline(never)]
+fn offer_colors<L: Layout>(
+    cost: ManaCost<impl UnsignedNumber>,
+    pool: [L::Mana; KINDS],
+    sources: &Sources<L>,
+    out: &mut RankedPlans<L>,
+    outcomes: &mut L::Queue<u16, 64>,
+    rate: &mut impl FnMut(PlanRef<'_, L>) -> Rating,
+    mut accepted: impl FnMut(PlanRef<'_, L>) -> bool,
+) -> Result<bool, Full> {
+    let mut full = false;
+    let mut failed = false;
+    each_plan(cost, pool, sources, &mut |p| {
+        if !accepted(PlanRef::plain(p)) {
+            return true;
+        }
+        let Ok(choices) = super::pay::color_choices(sources, cost, p) else {
+            failed = true;
+            return false;
+        };
+        let mut colored = p.clone();
+        for set in (0..32_u8).filter(|&set| choices & (1 << set) != 0) {
+            colored.colors = colors::CHOSEN | set;
+            full |= if sources.has_memory() {
+                offer::<L, true, true>(sources, out, outcomes, rate, &colored)
+            } else {
+                offer::<L, false, true>(sources, out, outcomes, rate, &colored)
+            };
+        }
+        !full
+    })?;
+    if failed { Err(Full) } else { Ok(full) }
 }
 
 /// The plans a payment of `cost` for what `paying` is for offers, at most one per distinct
@@ -531,7 +578,10 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
     };
     let pool = s.player(player).mana().amounts();
     let rich = t.can_either(Capability::PricedMana, Capability::ManaChanges);
-    if greedy {
+    // A spell that reads the colors spent offers a plan for each set of colors: a greedy
+    // payment takes the first of them, the most colors.
+    let colors = paying.reads_colors();
+    if greedy && !colors {
         let mut best: Option<(u16, Plan<L>)> = None;
         each_plan(cost, pool, &sources, &mut |p| {
             if !accepted(PlanRef::plain(p)) {
@@ -565,7 +615,8 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
         }
         return if failed.get() { Err(Full) } else { Ok(out) };
     }
-    let max_outcomes = if pool == [L::Mana::ZERO; KINDS]
+    let max_outcomes = if !colors
+        && pool == [L::Mana::ZERO; KINDS]
         && !sources.has_consumed
         && !sources.has_several()
         && sources.remembered().is_empty()
@@ -610,10 +661,20 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
     let mut outcomes: L::Queue<u16, 64> = Default::default();
     let mut full = false;
     // Two searches: a payment that can spend no mana that remembers skips testing for it.
-    if sources.has_memory() {
+    if colors {
+        full = offer_colors(
+            cost,
+            pool,
+            &sources,
+            &mut out,
+            &mut outcomes,
+            &mut rate,
+            &mut accepted,
+        )?;
+    } else if sources.has_memory() {
         each_plan(cost, pool, &sources, &mut |p| {
             if accepted(PlanRef::plain(p)) {
-                full |= offer::<L, true>(&sources, &mut out, &mut outcomes, &mut rate, p);
+                full |= offer::<L, true, false>(&sources, &mut out, &mut outcomes, &mut rate, p);
                 if max_outcomes == Some(out.plans().len()) && out.plain_ratings_saturated(&mut rate)
                 {
                     return false;
@@ -624,7 +685,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
     } else {
         each_plan(cost, pool, &sources, &mut |p| {
             if accepted(PlanRef::plain(p)) {
-                full |= offer::<L, false>(&sources, &mut out, &mut outcomes, &mut rate, p);
+                full |= offer::<L, false, false>(&sources, &mut out, &mut outcomes, &mut rate, p);
                 if max_outcomes == Some(out.plans().len()) && out.plain_ratings_saturated(&mut rate)
                 {
                     return false;
@@ -704,6 +765,14 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
             let sacrificed = sources.sacrificed(PlanRef::resolve(p, sequences));
             (sacrificed, floating(p), p.left)
         });
+    }
+    if colors {
+        // More colors first, which is what a player paying for converge mostly wants.
+        let slice = kept.entries.as_mut_slice();
+        slice.sort_by_key(|p| std::cmp::Reverse((p.colors & colors::COLORS).count_ones()));
+        while greedy && kept.entries.len() > 1 {
+            kept.entries.pop();
+        }
     }
     if s.profile().taps_mana == Some(player) {
         looking_ahead(s, t, player, cost, &sources, &mut kept, accepted)?;

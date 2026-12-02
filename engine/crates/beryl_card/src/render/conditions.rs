@@ -375,7 +375,8 @@ impl Ctx {
                 | Amount::If { .. }
                 | Amount::SpellsCast(_)
                 | Amount::CardsDrawn(_)
-                | Amount::SpellsCastBefore => {}
+                | Amount::SpellsCastBefore
+                | Amount::ColorsSpent => {}
             }
         }
         let left = self.amount(left);
@@ -445,7 +446,8 @@ impl Ctx {
             | Amount::If { .. }
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
-            | Amount::SpellsCastBefore => None,
+            | Amount::SpellsCastBefore
+            | Amount::ColorsSpent => None,
         }
     }
 }

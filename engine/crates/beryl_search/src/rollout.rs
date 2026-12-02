@@ -59,6 +59,27 @@ fn miracle_castable<L: Layout>(t: &GameTable, obs: Observation<'_, L>, d: &Decis
         .is_some_and(|slot| beryl_engine::miracle_payable(obs.shown(), t, d.player, slot))
 }
 
+/// The X worth choosing for a spell that reads the colors of mana spent to cast it, as the
+/// deciding player, who knows their own mana, can tell ([`beryl_engine::converge_x`]): `None`
+/// for any other spell, after one AND in a game without such a spell.
+#[inline]
+fn converge_x<L: Layout>(t: &GameTable, obs: Observation<'_, L>, d: &Decision<L>) -> Option<u8> {
+    if !t.can(beryl_engine::table::Capability::ColorsSpent) {
+        return None;
+    }
+    converge_x_read(t, obs, d)
+}
+
+#[cold]
+#[inline(never)]
+fn converge_x_read<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    d: &Decision<L>,
+) -> Option<u8> {
+    beryl_engine::converge_x(obs.shown(), t, d.player)
+}
+
 /// The least value of a permanent worth a removal spell or ability.
 pub const REMOVAL_MIN: i32 = 25;
 
@@ -418,10 +439,16 @@ impl RolloutPolicy {
                 pick.fixed(d, Choice(0))
             }
             DecisionKind::Mode => pick.choose(d, |_| Some(0)),
-            DecisionKind::X => pick.choose_fixed(d, |c| match c.option() {
-                Some(Opt::Number(n)) => Some(i32::from(n)),
-                _ => None,
-            }),
+            // The most X, but for a spell that reads the colors of mana spent to cast it: as
+            // many as more colors could count.
+            DecisionKind::X => {
+                let converge = converge_x(t, obs, d);
+                pick.choose_fixed(d, |c| match (c.option(), converge) {
+                    (Some(Opt::Number(n)), None) => Some(i32::from(n)),
+                    (Some(Opt::Number(n)), Some(x)) => Some(-(i32::from(n) - i32::from(x)).abs()),
+                    _ => None,
+                })
+            }
             // The first: a cost that offers permanents in place of mana lists mana first.
             DecisionKind::TriggerOrder | DecisionKind::PaymentPlan | DecisionKind::ManaPayment => {
                 pick.fixed(d, Choice(0))

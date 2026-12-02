@@ -125,6 +125,7 @@ impl<L: Layout> State<L> {
                 | Memo::ControlledBy(_)
                 | Memo::Convoked(_)
                 | Memo::Modes(_)
+                | Memo::ColorsSpent(_)
                 | Memo::Drawn => None,
             })
     }

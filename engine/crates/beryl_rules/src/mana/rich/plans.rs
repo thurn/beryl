@@ -379,6 +379,7 @@ impl<L: Layout, F: FnMut(Plan<L>, Sequence<L::Mana>, &[u8; CLASSES], &mut bool, 
             taps: ch.taps.clone(),
             left,
             remembered: ch.rem_used,
+            colors: 0,
             sequence: None,
         };
         let sequence = Sequence {

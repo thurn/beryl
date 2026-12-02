@@ -46,6 +46,7 @@ mod graveyard_cast;
 mod link;
 mod piles;
 mod preparation;
+mod spell;
 mod value;
 
 pub use link::{Link, LinkKind};
@@ -218,6 +219,11 @@ pub enum Memo<L: Layout = Small> {
     Convoked(Link<L>),
     /// The modes chosen for a spell on the stack (see CR 601.2b).
     Modes(ModePicks),
+    /// The colors of mana spent to cast the spell on the stack, a bit per color in the order
+    /// of `beryl_card`'s `ManaColor` (colorless has none), for its effect's
+    /// `Amount::ColorsSpent`. Never 0. Written only in a game with a card that reads it
+    /// ([`crate::Capability::ColorsSpent`]); a copy of the spell has none.
+    ColorsSpent(u8),
     /// This card in a hand was drawn this turn: what "cards drawn this turn" reads
     /// (`beryl_card`'s `Objects::DrawnThisTurn`). Written as a card is drawn, only in a game
     /// with a card that reads it ([`crate::Capability::DrawnMemo`]), and ended at cleanup or
@@ -267,6 +273,8 @@ impl Kinds {
     const CONTROLLED_BY: u32 = 1 << 26;
     const CONVOKED: u32 = 1 << 27;
     const MODES: u32 = 1 << 28;
+    /// May share its bit with a tenth kind of cost; readers check each memo's variant.
+    const COLORS_SPENT: u32 = 1 << 29;
     const DRAWN: u32 = 1 << 30;
     /// May share its bit with a twelfth kind of cost; readers check each memo's variant.
     const COST_ATTACKED: u32 = 1 << 31;
@@ -724,21 +732,6 @@ impl<L: Layout> State<L> {
                 .end(|e| !(matches!(e.memo, Memo::PhasedOutUnder(_)) && slots.contains(e.slot)));
             self.settle_ended(done);
         }
-    }
-
-    /// The modes a spell in `slot` was cast or copied with (see CR 601.2b and see CR 707.10).
-    pub fn spell_modes(&self, slot: L::Slot) -> ModePicks {
-        self.memos
-            .of(Kinds::MODES)
-            .iter()
-            .filter(|row| row.slot == slot)
-            .find_map(|row| {
-                let Memo::Modes(picks) = row.memo else {
-                    return None;
-                };
-                Some(picks)
-            })
-            .unwrap_or_default()
     }
 
     /// Has the card in `slot`, just drawn into its owner's hand, remember that it was drawn

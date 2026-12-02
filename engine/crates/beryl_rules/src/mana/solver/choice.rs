@@ -22,6 +22,10 @@ pub(crate) struct Plan<L: Layout = Small> {
     pub(crate) left: [L::Mana; KINDS],
     /// The mana that remembers it spends, a bit per entry of `Sources::remembered`.
     pub(in crate::mana) remembered: u8,
+    /// Of a payment for a spell that reads the colors of mana spent to cast it
+    /// ([`super::super::colors`]), [`super::super::colors::CHOSEN`] and a bit for each color
+    /// its mana is spent as; 0 otherwise, where the payment picks the kinds.
+    pub(in crate::mana) colors: u8,
     /// Index into the containing `Plans`' sequences, when this plan uses one.
     pub(in crate::mana) sequence: Option<NonZeroUsize>,
 }
@@ -33,6 +37,7 @@ impl<L: Layout> Default for Plan<L> {
             taps: Table::filled(0),
             left: [L::Mana::ZERO; KINDS],
             remembered: 0,
+            colors: 0,
             sequence: None,
         }
     }

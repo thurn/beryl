@@ -520,11 +520,18 @@ impl<L: Layout> Sources<L> {
         super::rich::rides(&self.extras, plan.sequence)
     }
 
-    /// The floating remainder, sources sacrificed, remembered mana spent and whether the
-    /// spell gets a rider. Plans of one outcome are one choice (§10).
+    /// The floating remainder, sources sacrificed, remembered mana spent, whether the spell
+    /// gets a rider and, for a spell that reads them, the colors spent. Plans of one outcome
+    /// are one choice (§10).
     #[inline]
-    pub(super) fn outcome(&self, p: PlanRef<'_, L>) -> ([L::Mana; KINDS], u16, u8, bool) {
-        (p.left, self.sacrificed(p), p.remembered, self.rides(p))
+    pub(super) fn outcome(&self, p: PlanRef<'_, L>) -> ([L::Mana; KINDS], u16, u8, bool, u8) {
+        (
+            p.left,
+            self.sacrificed(p),
+            p.remembered,
+            self.rides(p),
+            p.colors,
+        )
     }
 
     pub(super) fn classes(&self) -> &[Class<L>] {
@@ -622,6 +629,24 @@ impl<L: Layout> Sources<L> {
             .zip(tapped.iter())
             .any(|(c, &taps)| c.members.contains(slot) && taps > 0)
     }
+}
+
+/// The colors of mana `player` could add now from their pool and untapped sources, a bit per
+/// color: what converge could count of a spell they are about to pay for.
+pub(crate) fn colors_available<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+) -> Result<u8, Full> {
+    let sources = Sources::of(s, t, player, Bitboard::EMPTY, Paying::NOTHING)?;
+    let pool = s.player(player).mana().amounts();
+    let floating = (0..KINDS).filter(|&k| pool[k] != L::Mana::default());
+    let kinds = floating.fold(0, |kinds, k| kinds | 1 << k);
+    let kinds = sources
+        .classes()
+        .iter()
+        .fold(kinds, |kinds, c| kinds | c.kinds);
+    Ok(kinds & super::colors::COLORS)
 }
 
 /// Everything `player` could pay mana with now for what `paying` is for: their pool and

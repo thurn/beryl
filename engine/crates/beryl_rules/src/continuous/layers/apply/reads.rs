@@ -69,7 +69,8 @@ pub(in crate::continuous::layers) fn amount_reads<L: Layout>(
             | Amount::If { .. }
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
-            | Amount::SpellsCastBefore => Characteristics::FILTERED,
+            | Amount::SpellsCastBefore
+            | Amount::ColorsSpent => Characteristics::FILTERED,
         }
     }
     let part = match change {
