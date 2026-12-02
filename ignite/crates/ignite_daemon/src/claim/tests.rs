@@ -194,6 +194,34 @@ fn release(world: &World, args: &[&str], who: &str) -> ignite_core::protocol::cl
 }
 
 #[test]
+fn release_needs_a_capability_records_its_label() {
+    let world = World::new();
+    world.desk.add(ticket("Tq.49", "Needs the recordings", ""));
+    start(&world, &["Tq.49"], WORKER);
+    let reply = release(
+        &world,
+        &["--needs", "arena", "-m", "No indexes here"],
+        WORKER,
+    );
+    assert_eq!(reply.exit, Exit::Success);
+    assert_eq!(
+        lock(&world.desk.releases)[0].needs.as_deref(),
+        Some("needs:arena")
+    );
+}
+
+#[test]
+fn release_refuses_an_unknown_need_and_lists_the_capabilities() {
+    let world = World::new();
+    world.desk.add(ticket("Tq.50", "Needs something", ""));
+    start(&world, &["Tq.50"], WORKER);
+    let reply = release(&world, &["--needs", "teleporter", "-m", "x"], WORKER);
+    assert_eq!(reply.exit, Exit::Usage);
+    assert!(reply.text.contains("arena, fleet"), "{}", reply.text);
+    assert!(lock(&world.desk.releases).is_empty());
+}
+
+#[test]
 fn release_await_tip_sends_the_hub_a_distinct_cause() {
     let world = World::new();
     world.desk.add(ticket("Tq.48", "Recover verification", ""));

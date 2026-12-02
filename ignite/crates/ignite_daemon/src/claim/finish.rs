@@ -67,6 +67,10 @@ impl Claims {
             Ok(parsed) => parsed,
             Err(reply) => return reply,
         };
+        let needs = match resolve_needs(&ctx.config, needs) {
+            Ok(needs) => needs,
+            Err(reply) => return reply,
+        };
         let held = match self.held_for(req) {
             Ok(held) => held,
             Err(reply) => return reply,
@@ -489,4 +493,38 @@ impl Verb for CloseVerb {
     fn run(&self, ctx: &Context, req: &Request) -> Reply {
         self.0.close(ctx, req)
     }
+}
+
+/// Turns the `--needs` value of `ignite release` into what the hub records. A name in
+/// `[capabilities]` becomes its `needs:<name>` label, so the ticket is never offered to a
+/// machine that lacks the capability. `person`, an operating system and a configured machine's
+/// name pass through unchanged. Any other name is refused with the known capabilities, because
+/// the hub would otherwise pin the ticket to a machine that does not exist.
+fn resolve_needs(
+    config: &ignite_core::config::Config,
+    needs: Option<String>,
+) -> std::result::Result<Option<String>, Reply> {
+    let Some(raw) = needs else { return Ok(None) };
+    let name = raw.trim();
+    if config.capabilities.declares(name) {
+        return Ok(Some(ignite_core::needs::Capability::new(name).label()));
+    }
+    let is_os = serde_json::from_value::<ignite_core::config::Os>(serde_json::Value::String(
+        name.to_owned(),
+    ))
+    .is_ok();
+    if name == super::NEEDS_PERSON || is_os || config.machine.contains_key(name) {
+        return Ok(Some(raw));
+    }
+    let known: Vec<&str> = config
+        .capabilities
+        .names
+        .keys()
+        .map(String::as_str)
+        .collect();
+    Err(super::parse::usage(&format!(
+        "--needs {name} is not a capability, an operating system or a machine; \
+         the capabilities are: {}",
+        known.join(", ")
+    )))
 }

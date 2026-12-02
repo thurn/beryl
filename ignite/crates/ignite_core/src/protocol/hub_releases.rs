@@ -14,7 +14,7 @@ pub struct Release {
     pub session: SessionId,
     /// The note: why the ticket was given back and the exact state it was left in.
     pub reason: String,
-    /// An operating system, a machine name to pin, or `person` to add `needs:person`.
+    /// An operating system, a machine name to pin, `person` to add `needs:person`, or a `needs:<capability>` label.
     #[serde(default)]
     pub needs: Option<String>,
     /// The branch on the remote where the release saved the tree's work.

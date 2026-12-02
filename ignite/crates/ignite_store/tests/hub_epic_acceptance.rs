@@ -46,7 +46,7 @@ fn the_last_child_of_an_epic_with_an_acceptance_files_a_verify_child() {
     assert_eq!(shown.status, Status::Open);
     assert_eq!(shown.ticket_type, TicketType::Task);
     assert_eq!(shown.priority, 1);
-    assert_eq!(shown.labels, ["tier:opus"]);
+    assert_eq!(shown.labels, ["tier:opus", "needs:fleet"]);
     assert!(
         shown.body.ends_with("Lands in 2 minutes."),
         "{}",
@@ -177,4 +177,24 @@ fn filing_a_new_child_makes_an_open_verify_child_wait_on_it() {
         "expected {verify} to be blocked by {added}, got {:?}",
         hub.blocked_by(&verify)
     );
+}
+
+#[test]
+fn justiciar_and_incident_tickets_need_the_fleet_unless_they_name_a_capability() {
+    let mut hub = Hub::new();
+    let ids = hub.ids(json!([
+        create("Stall", None, json!({"labels": ["justiciar"]})),
+        create("Outage", None, json!({"labels": ["incident"]})),
+        create(
+            "Recordings",
+            None,
+            json!({"labels": ["incident", "needs:arena"]})
+        ),
+        create("Ordinary", None, json!({"labels": ["x"]})),
+    ]));
+    let labels = |id: &String| hub.show(id).ticket.labels;
+    assert_eq!(labels(&ids[0]), ["justiciar", "needs:fleet"]);
+    assert_eq!(labels(&ids[1]), ["incident", "needs:fleet"]);
+    assert_eq!(labels(&ids[2]), ["incident", "needs:arena"]);
+    assert_eq!(labels(&ids[3]), ["x"]);
 }

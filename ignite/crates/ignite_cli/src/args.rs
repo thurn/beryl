@@ -75,7 +75,8 @@ pub enum Command {
         #[arg(short = 'm', long = "message")]
         note: Option<String>,
         /// What the ticket needs: `person` (which needs a note) sets it aside for a person, an
-        /// operating system such as `windows` records the required system. A machine name sets
+        /// operating system such as `windows` records the required system. A capability from
+        /// `[capabilities]` such as `arena` adds `needs:arena`. A machine name sets
         /// the `machine:<name>` label, replacing any machine pin on the ticket.
         #[arg(long)]
         needs: Option<String>,

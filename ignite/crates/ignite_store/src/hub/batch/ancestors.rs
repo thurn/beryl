@@ -119,7 +119,13 @@ impl Run<'_> {
             ticket_type: Some(TicketType::Task),
             status: Some(Status::Open),
             priority: Some(epic.priority),
-            labels: Some(self.sibling_tier(id)?.into_iter().collect()),
+            // Measuring an acceptance can need the hub's private data or fleet commands.
+            labels: Some(
+                self.sibling_tier(id)?
+                    .into_iter()
+                    .chain([ignite_core::needs::Capability::new("fleet").label()])
+                    .collect(),
+            ),
             metadata: Some([(VERIFIES_ACCEPTANCE.to_owned(), json!(id))].into()),
             ..TicketFields::default()
         };

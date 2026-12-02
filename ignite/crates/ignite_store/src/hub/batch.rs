@@ -500,6 +500,8 @@ impl<'a> Run<'a> {
         let Some(title) = fields.title.clone() else {
             return rejected("A ticket needs a title");
         };
+        let defaulted = needs_fleet_by_default(fields);
+        let fields = defaulted.as_ref().unwrap_or(fields);
         let mut changes = Self::field_changes(fields, None, None)?;
         Self::allocation_changes(fields, fields.ticket_type.unwrap_or_default(), &mut changes);
         tickets::default_workers(fields, &mut changes);
@@ -793,6 +795,30 @@ fn object(pairs: &[(&str, Value)]) -> Map<String, Value> {
         .iter()
         .map(|(k, v)| ((*k).to_owned(), v.clone()))
         .collect()
+}
+
+/// Justiciar and incident tickets (which include the justiciar's regression-stall and freeze
+/// tickets) work on the hub's private data and fleet commands, which a cloud session cannot
+/// reach, so a new one that names no capability of its own gets `needs:fleet`. Returns the fields
+/// with that label added, or `None` when they need no change.
+fn needs_fleet_by_default(fields: &TicketFields) -> Option<TicketFields> {
+    use ignite_core::protocol::tickets::{INCIDENT_LABEL, JUSTICIAR_LABEL};
+    let labels = fields.labels.as_deref().unwrap_or_default();
+    let emergency = labels
+        .iter()
+        .any(|label| label == INCIDENT_LABEL || label == JUSTICIAR_LABEL);
+    let named = labels
+        .iter()
+        .any(|label| label.starts_with(ignite_core::needs::NEEDS_PREFIX));
+    if !emergency || named {
+        return None;
+    }
+    let mut defaulted = fields.clone();
+    defaulted
+        .labels
+        .get_or_insert_with(Vec::new)
+        .push(ignite_core::needs::Capability::new("fleet").label());
+    Some(defaulted)
 }
 
 /// Removes repeated labels, keeping the first of each.

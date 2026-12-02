@@ -174,6 +174,10 @@ fn release_update(ticket: &Ticket, release: &Release) -> Result<Operation, super
     match release.needs.as_deref().map(str::trim) {
         None => {}
         Some("person") => add_labels.push("needs:person".to_owned()),
+        // The daemon checked the name against `[capabilities]` and sends it as the label.
+        Some(label) if label.starts_with(ignite_core::needs::NEEDS_PREFIX) => {
+            add_labels.push(label.to_owned());
+        }
         Some(needs) => {
             if let Ok(os) = serde_json::from_value::<Os>(Value::String(needs.to_owned())) {
                 set.needs_os = Some(Some(os));

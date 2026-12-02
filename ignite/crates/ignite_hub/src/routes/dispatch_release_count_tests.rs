@@ -95,6 +95,26 @@ fn update(conn: &mut Connection, ticket: &str, set: &Value) {
     );
 }
 
+/// A release that names a capability (the daemon sends it as `needs:<name>`) adds that label,
+/// so the ticket is never offered to a machine that lacks the capability again.
+#[test]
+fn releasing_with_a_capability_adds_its_needs_label() {
+    let mut conn = open();
+    let id = file(&mut conn, &[("needs the recordings", &[], &[])]).remove(0);
+    let id = id.as_str();
+    let (status, reply) = post(&mut conn, "/claims", &claim(id, "local_a"), at(0.0));
+    assert_eq!(status, 200, "{reply}");
+    let mut body = release(id, "local_a");
+    body["needs"] = json!("needs:arena");
+    let (status, reply) = post(&mut conn, "/release", &body, at(1.0));
+    assert_eq!(status, 200, "{reply}");
+    let labels = shown(&mut conn, id)["labels"].clone();
+    assert!(
+        labels.as_array().unwrap().contains(&json!("needs:arena")),
+        "{labels}"
+    );
+}
+
 #[test]
 fn two_sessions_releasing_a_ticket_hold_it_back_and_file_one_justiciar_ticket() {
     let mut conn = open();

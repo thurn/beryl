@@ -466,6 +466,9 @@ pub fn config() -> Config {
         [gate]
         threshold = 0.01
         cap = 10
+        [capabilities]
+        arena = "the Arena recording indexes"
+        fleet = "the hub's private data"
         [machine.local]
         ticket_trees = 2
         landing_trees = 1
