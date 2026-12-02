@@ -13,6 +13,8 @@
 //! - [`cloud_work`] serves the work token's routes: its ticket and the ticket's ancestors, their
 //!   attachments, comments on its own ticket, its saved work as a bundle, and the ticket's
 //!   claim, landing and release.
+//! - [`cloud_delegation`] serves the delegated commands' routes: the work token's requests and
+//!   reads of results, and on the private listener the fleet machines that run them.
 //! - [`cloud_report`] serves the report token's routes: the digest, the usage and the one
 //!   transcript, each redacted of anything shaped like a code or token ([`redact`]).
 //!
@@ -21,6 +23,8 @@
 //! checked here: one transcript, [`MAX_DIGEST_BYTES`] of digest, [`MAX_BUNDLE_BYTES`] of bundles,
 //! and caps on the comments and the usage a session stores.
 
+#[path = "cloud_delegation.rs"]
+pub mod cloud_delegation;
 #[path = "cloud_report.rs"]
 mod cloud_report;
 #[path = "cloud_work.rs"]

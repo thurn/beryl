@@ -87,6 +87,28 @@ pub(super) fn respond(
         shared.give_back(conn);
         return failure(429, "too many requests");
     }
+    if let Some(grant) = &grant
+        && cloud::cloud_delegation::is_delegation(route.path)
+    {
+        // These routes keep their state in memory, and a read may wait for a result, so the
+        // connection goes back first.
+        shared.give_back(conn);
+        let limit = cloud::cloud_delegation::MAX_REQUEST_BODY;
+        let mut body = Vec::new();
+        let read = http.as_reader().take(limit + 1).read_to_end(&mut body);
+        if read.is_err() || body.len() as u64 > limit {
+            return failure(413, "the request body is too large or was cut off");
+        }
+        let query = super::parse_query(query);
+        let rest = cloud::rest_of(path);
+        let delegations = &shared.delegations;
+        let response =
+            cloud::cloud_delegation::cloud(delegations, grant, &method, rest, &query, &body, now);
+        if method != "GET" {
+            crate::routes::feed::notify();
+        }
+        return response;
+    }
     let state = &shared.cloud;
     let files = CloudFiles {
         attachments: &shared.attachments,

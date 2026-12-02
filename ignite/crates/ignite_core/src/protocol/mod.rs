@@ -21,6 +21,7 @@ pub mod attachments;
 pub mod cli;
 pub mod client;
 pub mod cloud;
+pub mod delegation;
 pub mod emergency;
 pub mod fleet;
 pub mod host;

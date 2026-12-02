@@ -6,6 +6,7 @@ mod artifact;
 mod client;
 mod cloud;
 mod cloud_version;
+mod delegate;
 mod emergency;
 mod flaky;
 mod fleet;
@@ -115,6 +116,8 @@ fn answer(cli: &Cli, raw: &[String]) -> Reply {
         // Answered here from the hub, like the ticket verbs.
         Command::Flaky { command } => flaky::run(command),
         Command::Artifact { command } => artifact::run(command),
+        // Answered here: it talks to the hub's cloud listener with the session's token.
+        Command::Delegate { name, args } => delegate::run(name, args),
         // Answered here, so a worker can read the `machine` topic while the daemon is down.
         Command::Guide { topic } => ignite_core::guide::reply(topic.as_deref()),
         // Answered here from the nearest `ignite.toml`, so it works while the daemon is down.

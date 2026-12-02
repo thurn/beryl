@@ -74,6 +74,7 @@ inputs = ["client/**"]
             launch_tier: "haiku".to_owned(),
             program: "claude".to_owned(),
             listener: Some("https://hub.example:8444".to_owned()),
+            delegates: std::collections::BTreeMap::default(),
         }),
     }
     .publish(&conn)

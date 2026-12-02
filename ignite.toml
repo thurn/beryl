@@ -367,6 +367,28 @@ launch_tier = "haiku"
 # public dashboard and 8443 the private hub, so 10000 is the one left.
 listener = "https://jarvis.tail4b0774.ts.net:10000"
 
+# `just video` (the `arena-video` skill) for cloud sessions. The Arena recordings and their
+# indexes are only on fleet machines and are never served publicly, so a machine that offers
+# `arena` runs the command and sends back its output and the stills and text files it printed
+# the paths of from `$BERYL_ARENA` (see "Delegated commands" in docs/ignite.md). `index` is left
+# out: it takes every core for minutes and runs only on macOS. `fetch` prints the path of one
+# file under the folder, so a session can read a timeline or a shot.
+[pool.cloud.delegates.video]
+capability = "arena"
+program = ["uv", "run", "--quiet", "--project", "tools", "by", "video"]
+root_variable = "BERYL_ARENA"
+root_default = "arena"
+extensions = ["jpg", "jpeg", "png", "txt", "jsonl", "json"]
+
+[pool.cloud.delegates.video.verbs]
+list = []
+find = []
+fetch = []
+film = ["--span", "--fps", "--cols", "--width", "--crop"]
+card = ["--sheet"]
+cards = ["--top"]
+measure = ["--span", "--crop", "--cards", "--since", "--glob", "--threshold", "--width", "--json"]
+
 # What a machine may offer and a ticket may need beyond check families. A fleet machine offers
 # every capability unless its `[machine.<name>]` table lists it in `lacks`, so every machine
 # lists `person` there: a ticket that needs a person, by its own label or an ancestor's, goes to

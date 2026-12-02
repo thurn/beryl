@@ -17,10 +17,13 @@ use crate::manifest::RebuildEdit;
 mod cli;
 #[path = "config_cloud.rs"]
 mod cloud;
+#[path = "config_delegate.rs"]
+pub mod delegate;
 #[path = "config_land.rs"]
 mod land;
 pub use cli::CliProgram;
 pub use cloud::{Capabilities, CloudPool};
+pub use delegate::Delegate;
 pub use land::{Land, LandMode, Revert};
 
 /// An operating system a machine runs or a check must pass on.

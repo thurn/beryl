@@ -164,6 +164,7 @@ fn cloud_worker_says_how_to_run_long_verbs_and_how_to_release_for_a_need() {
         "Never ask a person",
         "Land or release before you stop",
         "ignite release --needs <capability>",
+        "ignite delegate <name> <verb>",
         "arena",
         "bench",
         "fleet",

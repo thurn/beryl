@@ -25,6 +25,13 @@
 //! cores = 4
 //! launch_tier = "haiku"
 //! listener = "https://hub.example:8444"
+//!
+//! # A command a session may have a fleet machine run (see `config_delegate.rs`).
+//! [pool.cloud.delegates.video]
+//! capability = "gpu"
+//! program = ["just", "video"]
+//! root_default = "recordings"
+//! verbs = { find = [] }
 //! ```
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -103,6 +110,10 @@ pub struct CloudPool {
     /// cloud session, since a session could not reach it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub listener: Option<String>,
+    /// `[pool.cloud.delegates.<name>]`: commands a session may have a fleet machine run for it
+    /// (see [`super::Delegate`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub delegates: BTreeMap<String, super::Delegate>,
 }
 
 fn default_cloud_cores() -> u32 {
@@ -218,6 +229,6 @@ impl super::Config {
         if cloud.cores == 0 {
             return fail("pool.cloud.cores".to_owned(), "must be above zero");
         }
-        Ok(())
+        super::delegate::validate(&cloud.delegates, |c| capabilities.declares(c))
     }
 }

@@ -97,6 +97,7 @@ fn a_routine_starts_sessions_on_its_tiers_model_without_the_extra_tools() {
         launch_tier: "haiku".to_owned(),
         program: "claude".to_owned(),
         listener: None,
+        delegates: std::collections::BTreeMap::default(),
     };
     let body = routine_body(&cloud, "light", "model-1", "u-1");
     let ccr = &body["job_config"]["ccr"];

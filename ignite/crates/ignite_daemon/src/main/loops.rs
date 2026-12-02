@@ -60,6 +60,8 @@ const TREES_STALLS_AFTER: Duration = Duration::from_hours(1);
 const OVERDUE_STALLS_AFTER: Duration = Duration::from_mins(10);
 const METRICS_STALL_AFTER: Duration = Duration::from_hours(1);
 const MAIN_STALLS_AFTER: Duration = Duration::from_mins(10);
+/// A round of the delegated commands' loop runs one command, which is killed after four minutes.
+const DELEGATES_STALL_AFTER: Duration = Duration::from_mins(15);
 /// A round of the ticket mirror is one long poll of the feed or one page of a copy.
 const MIRROR_STALLS_AFTER: Duration = Duration::from_mins(30);
 /// The pause after a round of the ticket mirror that failed or found nothing, so a hub that
@@ -126,6 +128,7 @@ impl Parts {
         self.spawn_metrics();
         self.spawn_mirror();
         self.spawn_overdue_stops(server.clone());
+        self.spawn_delegates();
         if let Some(cli) = &self.cli {
             cli.spawn(self);
         }
@@ -422,6 +425,39 @@ impl Parts {
                     Some(progress) if progress.copying => {}
                     Some(_) => thread::sleep(MIRROR_PAUSE),
                     None => thread::sleep(MIRROR_RETRY),
+                }
+            }
+        });
+    }
+
+    /// Runs the delegated commands cloud sessions ask for, when this machine offers the
+    /// capability of any delegate in `[pool.cloud.delegates]` (see [`crate::delegate`]). A
+    /// machine that runs none starts no loop.
+    fn spawn_delegates(&self) {
+        if crate::delegate::served(&self.ctx.config, &self.hostname).is_empty() {
+            return;
+        }
+        let Some(home) = ignite_core::config::home_dir(|name| std::env::var_os(name)) else {
+            eprintln!("ignite: neither HOME nor USERPROFILE is set, so no delegated commands run");
+            return;
+        };
+        let runner = crate::delegate::Runner {
+            config: self.ctx.config.clone(),
+            repo: self.ctx.repo.clone(),
+            machine: self.hostname.clone(),
+            home,
+            lookup: |name| std::env::var(name).ok(),
+        };
+        let client = self.client.clone();
+        self.start_loop("ignite-delegates", DELEGATES_STALL_AFTER, move |ticker| {
+            loop {
+                let ran = ticker.round(|| {
+                    runner
+                        .round(client.as_ref())
+                        .map_err(|error| format!("delegated command not run: {error}"))
+                });
+                if ran != Some(true) {
+                    thread::sleep(crate::delegate::ASK_EVERY);
                 }
             }
         });

@@ -46,6 +46,7 @@ use ignite_core::traits::{Error, Hub, Result};
 use crate::update::IdentityFile;
 
 mod cloud;
+mod delegate;
 mod dispatch;
 mod failure_log;
 mod response;

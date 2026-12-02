@@ -23,6 +23,7 @@ pub mod cloud_trees;
 pub mod cloud_version;
 pub mod crash;
 mod daemon_log;
+pub mod delegate;
 pub mod deploy;
 pub mod dispatchd;
 pub mod doctor;

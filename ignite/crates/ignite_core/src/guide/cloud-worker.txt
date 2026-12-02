@@ -19,6 +19,10 @@ Rules, and why:
 - Follow the next line after a failed ignite check or ignite land. Pass
   ignite test on each failure before you retry.
 
+A command in [pool.cloud.delegates] of ignite.toml reads files only fleet
+machines have: ignite delegate <name> <verb> [args...] runs it on one and saves
+the files it names here. Try one before releasing for its capability.
+
 When the ticket needs something this container lacks:
   Arena recordings, the iOS Simulator, Windows or macOS behavior, a GPU, stable
   timing for benchmarks, or the fleet's private data. Finish what you can, then

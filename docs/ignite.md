@@ -4518,6 +4518,27 @@ no stable timing, so work that needs those (including calibrated frame limits)
 stays on the fleet. Check families a container cannot run are left to tip
 verification on the machines that can, as `defer_platforms` does for Windows.
 
+**Delegated commands.** Some commands only read files that exist on fleet
+machines, such as an index of recordings. `[pool.cloud.delegates.<name>]` lists
+each such command: the capability a machine needs to run it, its program, the
+verbs a session may give and each verb's options, the folder its files live in
+(`root_variable`, else `root_default` in the home folder), and the kinds of file
+sent back (`extensions`). In a container, `ignite delegate <name> <verb> ...`
+sends the request to `POST /cloud/v1/delegations` with the work token. A fleet
+machine that offers the capability takes it from the private route
+`POST /delegations/next`, which its daemon asks every 3 seconds. It checks the
+arguments against its own `ignite.toml`: a verb or option not listed is refused,
+and so is any argument that looks like a path outside the checkout. Then it runs
+the program without a shell in its main checkout, for at most 4 minutes. It
+sends back what the command printed and each file the command printed the path
+of, if that file is inside the folder and of a listed kind, up to 32 files and
+24 MiB. `ignite delegate` saves those files at the same place under the folder
+in the container, prints the output with each path replaced by where it saved
+the file, and exits with the command's exit code. The hub keeps requests and
+results in memory: a session may have 2 that it has not read, a request no
+machine takes within 90 seconds fails with that reason, and a result is read
+once. A machine that offers no delegate's capability starts no loop for them.
+
 **Claiming, landing and releasing.** Inside the container, \`ignite start
 <ticket> --cloud-code <code> --cloud-hub
 

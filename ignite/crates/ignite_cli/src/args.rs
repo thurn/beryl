@@ -137,6 +137,15 @@ pub enum Command {
         #[command(subcommand)]
         command: Box<TicketCommand>,
     },
+    /// In a cloud session, have a fleet machine run a command of `[pool.cloud.delegates]` and
+    /// print its output, saving the files it names.
+    Delegate {
+        /// The delegate's name in `ignite.toml`.
+        name: String,
+        /// The verb and its arguments, passed to the delegate's program.
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
     /// Upload or list the hub's public build artifacts.
     Artifact {
         #[command(subcommand)]
@@ -736,6 +745,7 @@ impl Command {
             // Answered by the same code as `ticket show`.
             Command::Ticket { .. } | Command::Show { .. } => "ticket",
             Command::Artifact { .. } => "artifact",
+            Command::Delegate { .. } => "delegate",
             Command::Why { .. } => "why",
             Command::Status { .. } => "status",
             Command::Doctor => "doctor",

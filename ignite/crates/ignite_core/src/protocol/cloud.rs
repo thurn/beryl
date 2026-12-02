@@ -7,7 +7,8 @@
 //! prompt carries ([`CloudLaunch::code`]) at `POST /cloud/v1/exchange`:
 //!
 //! - the [`TokenScope::Work`] token reads the session's own ticket and its ancestors, comments on
-//!   that ticket and sends its saved work; it is revoked when the ticket lands, is released or
+//!   that ticket, sends its saved work and asks for delegated commands
+//!   ([`crate::protocol::delegation`]); it is revoked when the ticket lands, is released or
 //!   closes, and 24 hours after it was minted at the latest;
 //! - the [`TokenScope::Report`] token only posts the transcript digest, the usage and one whole
 //!   transcript, and expires 2 hours after the work token ends.
@@ -73,6 +74,12 @@ pub const CLOUD_ROUTES: &[CloudRoute] = &[
     route("POST", "/usage", Some(TokenScope::Report)),
     // The session's whole transcript file in the body, once, answered with `TranscriptStored`.
     route("PUT", "/transcript", Some(TokenScope::Report)),
+    // A `DelegationRequest`: a command of `[pool.cloud.delegates]` for a fleet machine to run,
+    // answered with `DelegationQueued` (see `protocol::delegation`).
+    route("POST", "/delegations", Some(TokenScope::Work)),
+    // The result of one of the session's own delegated commands, once; 202 with a
+    // `DelegationPending` until it has one.
+    route("GET", "/delegations/{id}", Some(TokenScope::Work)),
 ];
 
 const fn route(method: &'static str, path: &'static str, scope: Option<TokenScope>) -> CloudRoute {

@@ -233,6 +233,7 @@ impl HubServer {
             listener,
             evaluations: EvaluationGate::default(),
             cloud: cloud::CloudState::beside(&self.database, bundles),
+            delegations: crate::delegations::Delegations::for_database(&self.database),
         });
         let accepting = Arc::clone(&server);
         let thread = thread::spawn(move || {
@@ -341,6 +342,8 @@ struct Shared {
     actions: Actions,
     /// The cloud listener's rate limits and files.
     cloud: cloud::CloudState,
+    /// The delegated commands in flight, shared with the other listeners of this database.
+    delegations: Arc<crate::delegations::Delegations>,
 }
 
 struct Pool {
@@ -692,6 +695,13 @@ fn api_route(
         .or_else(|| routes::actions::handle(conn, request, &shared.actions, now))
         .or_else(|| routes::transcripts::handle(conn, request, private, now))
         .or_else(|| routes::cloud::handle_private(conn, request, now))
+        .or_else(|| {
+            private
+                .then(|| {
+                    routes::cloud::cloud_delegation::private(&shared.delegations, request, now)
+                })
+                .flatten()
+        })
         .unwrap_or_else(|| failure(404, "Unknown route"))
 }
 

@@ -662,3 +662,97 @@ fn a_release_records_the_ref_the_last_bundle_was_pushed_to() {
         401
     );
 }
+
+#[test]
+fn a_delegated_command_goes_from_the_session_to_a_machine_and_its_result_back() {
+    use ignite_core::protocol::delegation::{DelegationFile, DelegationResult, decode, encode};
+    let hubs = Hubs::start("delegation");
+    let id = hubs.create("Cloud work", None);
+    let tokens = hubs.session(&id);
+    let ask = json!({ "names": ["video"] }).to_string();
+    let next = |token: Option<&str>| {
+        send(
+            hubs.private(),
+            "POST",
+            "/pj/api/delegations/next",
+            token,
+            ask.as_bytes(),
+        )
+    };
+    assert_eq!(next(Some(&hubs.machine_token)).json(), Value::Null);
+
+    let request = json!({ "name": "video", "args": ["film", "abc", "1:00"] }).to_string();
+    assert_eq!(
+        hubs.cloud(
+            "POST",
+            "/delegations",
+            Some(&tokens.report),
+            request.as_bytes()
+        )
+        .status,
+        401,
+        "the report token may not ask"
+    );
+    let queued = hubs.cloud(
+        "POST",
+        "/delegations",
+        Some(&tokens.work),
+        request.as_bytes(),
+    );
+    assert_eq!(queued.status, 200, "{}", queued.text());
+    let delegation = queued.json()["id"].as_str().unwrap().to_owned();
+    let read = format!("/delegations/{delegation}");
+    assert_eq!(
+        hubs.cloud("GET", &read, Some(&tokens.work), b"").status,
+        202
+    );
+
+    assert_eq!(next(None).status, 401, "a machine's token is needed");
+    let job = next(Some(&hubs.machine_token)).json();
+    assert_eq!(job["id"], delegation.as_str());
+    assert_eq!(job["args"], json!(["film", "abc", "1:00"]));
+    assert_eq!(job["ticket"], id.as_str());
+
+    let result = DelegationResult {
+        exit: Some(0),
+        stdout: "/arena/abc/film/a.jpg\n".to_owned(),
+        files: vec![DelegationFile {
+            path: "abc/film/a.jpg".to_owned(),
+            printed: "/arena/abc/film/a.jpg".to_owned(),
+            bytes: 4,
+        }],
+        machine: "m-1".to_owned(),
+        ..DelegationResult::default()
+    };
+    let body = encode(&result, &[b"jpeg".to_vec()]);
+    let put = format!("/pj/api/delegations/{delegation}");
+    let sent = send(
+        hubs.private(),
+        "PUT",
+        &put,
+        Some(&hubs.machine_token),
+        &body,
+    );
+    assert_eq!(sent.status, 200, "{}", sent.text());
+
+    let done = hubs.cloud("GET", &format!("{read}?wait=5"), Some(&tokens.work), b"");
+    assert_eq!(done.status, 200, "{}", done.text());
+    let (got, files) = decode(&done.body).unwrap();
+    assert_eq!((got, files), (result, vec![&b"jpeg"[..]]));
+    assert_eq!(
+        hubs.cloud("GET", &read, Some(&tokens.work), b"").status,
+        404,
+        "a result is read once"
+    );
+    // The public way in serves none of the private routes.
+    assert_eq!(
+        hubs.cloud(
+            "POST",
+            "/delegations/next",
+            Some(&tokens.work),
+            ask.as_bytes()
+        )
+        .status,
+        404
+    );
+}
