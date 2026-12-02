@@ -23,7 +23,9 @@
 //! `ui/scripts/card-records.test.mjs`).
 
 use crate::common;
-use crate::common::fixtures::{OCULUS_EXILES_SIX_CARDS, STAFF, TITHE_PAYMENT};
+use crate::common::fixtures::{
+    OCULUS_EXILES_SIX_CARDS, STAFF, TITHE_PAYMENT, TWO_EQUIPPED_CREATURES_DIE,
+};
 use crate::play;
 
 use beryl_cards::names::{
@@ -254,4 +256,32 @@ fn an_ability_aimed_at_its_own_controller_draws_a_friendly_line() {
         let script = played(&mut play, |c| *c == Candidate::Player { player });
         assert_eq!(arrows(&script)[0], line, "{script}");
     }
+}
+
+/// Two equipped attackers that die in one combat damage step leave the battlefield in one
+/// beat, and each Equipment flies back to its controller's row in that beat, after its host's
+/// death. The script reads each return from the attachments as they were before the step, so
+/// neither return comes before its host dies, and neither is lost when both hosts die together.
+#[test]
+fn equipment_returns_after_each_host_dies_in_one_damage_step() {
+    let [first, second] = script(TWO_EQUIPPED_CREATURES_DIE, 14);
+    let moves = |script: &str| -> Vec<String> {
+        script
+            .lines()
+            .filter(|line| line.contains("vanish ") || line.contains("fly "))
+            .map(str::to_owned)
+            .collect()
+    };
+    let lines = |who: &str| {
+        vec![
+            "vanish #1 (Wetland Sambar) battlefield>graveyard stateBased".to_owned(),
+            "& vanish #5 (Grizzly Bears) battlefield>graveyard stateBased".to_owned(),
+            "& vanish #258 (Geist of the Moors) battlefield>graveyard stateBased".to_owned(),
+            "& vanish #257 (Watchwolf) battlefield>graveyard stateBased".to_owned(),
+            format!("& fly #0 (Lightning Greaves) battlefield>battlefield {who} effect"),
+            format!("& fly #3 (Leonin Scimitar) battlefield>battlefield {who} effect"),
+        ]
+    };
+    assert_eq!(moves(&first), lines("you"), "{first}");
+    assert_eq!(moves(&second), lines("opponent"), "{second}");
 }

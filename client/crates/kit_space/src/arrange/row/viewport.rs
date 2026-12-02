@@ -143,15 +143,8 @@ impl<'a> Layout<'a> {
             let first = offset.min(eligible.len() - shown);
             let indices = &eligible[first..first + shown];
             let (last, preceding) = indices.split_last().expect("the window has a pack");
-            let (whole, overlapped) = preceding.iter().fold((0.0, 0), |(whole, count), &index| {
-                let pack = &self.packs[index];
-                if pack.full_advance {
-                    (whole + pack.width, count)
-                } else {
-                    (whole, count + 1)
-                }
-            });
-            let remaining = room - self.packs[*last].width - whole;
+            let overlapped = preceding.len();
+            let remaining = room - self.packs[*last].width;
             let step = if overlapped == 0 {
                 0.0
             } else {
@@ -174,8 +167,7 @@ impl<'a> Layout<'a> {
     ) -> impl Iterator<Item = (usize, f32)> + Clone + 'b {
         indices.iter().scan(self.row.left, move |left, &index| {
             let at = *left;
-            let pack = &self.packs[index];
-            *left += if pack.full_advance { pack.width } else { step };
+            *left += step;
             Some((index, at))
         })
     }

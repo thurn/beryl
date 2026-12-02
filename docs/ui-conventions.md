@@ -432,11 +432,14 @@ restore the old behavior.
 - **Equipment.** Equipment rises from its row when it first attaches, slides
   between hosts when it is moved, and settles upright behind the left edge of
   the creature from either seat. When the creature leaves, the Equipment slides
-  from where the creature stood back to its controller's row. The first equip
-  takes about half a second. Moving between hosts and returning to the artifact
-  row each take about a sixth of a second. A narrow left strip stays visible
-  when the host turns (Qrd11-wXZrk 16:00.80, krskVfn2v5Q 45:41.84, IHPV6yRaFlk
-  37:43.70).
+  from where the creature stood back to its controller's row. An Aura settles
+  behind the left edge of the permanent it enchants in the same way. The first
+  equip takes about half a second. Moving between hosts and returning to the
+  artifact row each take about a sixth of a second. A narrow left strip stays
+  visible when the host turns. Animate Dead settles behind the left edge of the
+  creature it returned, both on the streamer's side (Fallen Shinobi) and on the
+  opponent's (Atraxa, Grand Unifier) (Qrd11-wXZrk 16:00.80, krskVfn2v5Q
+  45:41.84, IHPV6yRaFlk 37:43.70, WCknTZNbraE 29:26.00, krskVfn2v5Q 24:58.00).
 - **Exiled and returned transformed.** A permanent that exiles itself and
   returns transformed vanishes from the battlefield when exiled (0.42 s on your
   turn, 0.21 s on the opponent's) and returns to its new battlefield row from

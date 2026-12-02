@@ -153,3 +153,39 @@ pub const TWO_PLANESWALKERS_ATTACKED: &Scenario =
             THEM.has_loyalty(Prop::Planeswalker, 1),
             THEM.life(20),
         ]);
+
+pub const TWO_EQUIPPED_CREATURES_DIE: &Scenario =
+    &Scenario::new("two equipped attackers die to blockers in one combat damage step")
+        .battlefield(
+            P0,
+            &[
+                names::LIGHTNING_GREAVES,
+                names::LEONIN_SCIMITAR,
+                Prop::Vanilla,
+                Prop::GreenCreature,
+                names::ISLAND,
+            ],
+        )
+        .battlefield(P1, &[Prop::Flier, Prop::GreenWhiteCreature])
+        .actions(&[
+            ME.activates(names::LIGHTNING_GREAVES, 1),
+            ME.targets(Prop::Vanilla),
+            Resolve,
+            // The Greaves give the Vanilla shroud, so the Scimitar's only target is the other.
+            ME.activates(names::LEONIN_SCIMITAR, 1),
+            Resolve,
+            ME.pt(Prop::GreenCreature, 3, 3),
+            advance_to(1, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.attacks_with(Prop::Vanilla),
+            ME.attacks_with(Prop::GreenCreature),
+            THEM.chooses(DecisionKind::Blocker, Prop::Flier),
+            THEM.chooses(DecisionKind::BlockTarget, Prop::Vanilla),
+            THEM.chooses(DecisionKind::Blocker, Prop::GreenWhiteCreature),
+            THEM.chooses(DecisionKind::BlockTarget, Prop::GreenCreature),
+            advance_to(1, TurnStep::PostcombatMain),
+            ME.has(Zone::Graveyard, Prop::Vanilla, 1),
+            ME.has(Zone::Graveyard, Prop::GreenCreature, 1),
+            ME.controls(names::LIGHTNING_GREAVES, 1),
+            ME.controls(names::LEONIN_SCIMITAR, 1),
+        ]);

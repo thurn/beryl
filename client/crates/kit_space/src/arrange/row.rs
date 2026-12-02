@@ -4,7 +4,7 @@
 use glam::Vec2;
 use kit_base::geometry::{GroupWindow, ScrollAxis};
 
-use super::{Camera, Edge};
+use super::Camera;
 
 mod anchor;
 mod strip;
@@ -13,11 +13,10 @@ mod viewport;
 /// The share of its exact fit a row's scale takes (`Row::fit`), leaving room for rounding.
 const FIT_MARGIN: f32 = 0.9999;
 
-/// An item tucked under the face of a group.
+/// An item tucked under the face of a group, showing past the face's left edge.
 pub struct Tuck {
     pub key: usize,
     pub width: f32,
-    pub edge: Edge,
     /// Preferred sideways and vertical offsets from the item in front.
     pub step: Vec2,
     /// Whether the group face supplies the touch target for this item.
@@ -229,7 +228,6 @@ struct Pack {
     width: f32,
     left_peek: f32,
     tuck_scale: f32,
-    full_advance: bool,
 }
 
 impl Pack {
@@ -241,20 +239,20 @@ impl Pack {
                 width,
                 left_peek: 0.0,
                 tuck_scale: 1.0,
-                full_advance: false,
             };
         }
-        let peek = |scale, edge| {
-            tucks_on(group, edge)
+        let peek = |scale| {
+            group
+                .tucks
+                .iter()
                 .enumerate()
                 .scan(0.0, |reach, (index, tuck)| {
-                    *reach += tuck_step(group, row, index, tuck).x;
+                    *reach += tuck_step(group, row, index).x;
                     Some(*reach * scale + (tuck.width - group.width) / 2.0)
                 })
                 .fold(0.0, f32::max)
         };
-        let width_at =
-            |scale| peek(scale, Edge::Start) + group.width + pile.max(peek(scale, Edge::End));
+        let width_at = |scale| peek(scale) + group.width + pile;
         let tuck_scale = if width_at(1.0) <= row.room() {
             1.0
         } else {
@@ -271,13 +269,10 @@ impl Pack {
             }
             low
         };
-        let left_peek = peek(tuck_scale, Edge::Start);
         Self {
             width: width_at(tuck_scale),
-            left_peek,
+            left_peek: peek(tuck_scale),
             tuck_scale,
-            // The next face would cover the exposed edges on this side first.
-            full_advance: group.tucks.iter().any(|tuck| tuck.edge == Edge::End),
         }
     }
 
@@ -311,35 +306,36 @@ impl Pack {
                 0,
             );
         }
-        for (edge, sign) in [(Edge::Start, -1.0), (Edge::End, 1.0)] {
-            let (mut count, mut reach) = (0, Vec2::ZERO);
-            for tuck in tucks_on(group, edge) {
-                reach += tuck_step(group, row, count, tuck);
-                count += 1;
-            }
-            for tuck in tucks_on(group, edge).rev() {
-                emit(
-                    Member::Tuck(tuck.key),
-                    Vec2::new(face + sign * reach.x * self.tuck_scale, reach.y),
-                    usize::from(!tuck.shares_target),
-                );
-                count -= 1;
-                reach -= tuck_step(group, row, count, tuck);
-            }
+        // Emit the farthest tuck first, so that each nearer one lies over it.
+        let mut reach: Vec2 = (0..group.tucks.len())
+            .map(|index| tuck_step(group, row, index))
+            .sum();
+        for (index, tuck) in group.tucks.iter().enumerate().rev() {
+            emit(
+                Member::Tuck(tuck.key),
+                Vec2::new(face - reach.x * self.tuck_scale, reach.y),
+                usize::from(!tuck.shares_target),
+            );
+            reach -= tuck_step(group, row, index);
         }
         emit(Member::Copy(0), Vec2::new(face, 0.0), group.copies);
     }
 }
 
-fn tucks_on(group: &Group, edge: Edge) -> impl DoubleEndedIterator<Item = &Tuck> {
-    group.tucks.iter().filter(move |tuck| tuck.edge == edge)
-}
-
-fn tuck_step(group: &Group, row: Row, index: usize, tuck: &Tuck) -> Vec2 {
-    let narrower = ((group.width - tuck.width) / 2.0).max(0.0);
+/// The offset of tuck `index` from the card in front of it: the face for the first tuck, and
+/// the tuck before it for the others. A tuck narrower than that card, such as an untapped
+/// Equipment behind a tapped one, steps out by the difference too, so that its own strip
+/// shows past that card's edge.
+fn tuck_step(group: &Group, row: Row, index: usize) -> Vec2 {
+    let tuck = &group.tucks[index];
+    let front = index
+        .checked_sub(1)
+        .map_or(group.width, |before| group.tucks[before].width);
+    let narrower = ((front - tuck.width) / 2.0).max(0.0);
     let x = if tuck.shares_target {
-        // When the face turns sideways, keep the first shared tuck's strip visible.
-        tuck.step.x + if index == 0 { narrower } else { 0.0 }
+        // When the card in front is wider, as a host turned sideways is, keep this tuck's strip
+        // visible.
+        tuck.step.x + narrower
     } else {
         tuck.step.x.max(row.strip + narrower)
     };

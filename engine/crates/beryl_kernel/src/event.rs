@@ -128,7 +128,11 @@ pub enum Event<L: Layout = Small> {
         source_controller: Seat,
         impact: Option<Impact>,
     },
-    /// A resolving effect attached a permanent to another object. Kept for presentation.
+    /// A resolving effect attached a permanent to another object (see [CR 701.3a]): "To attach
+    /// an Aura, Equipment, or Fortification to an object or player means to take it from where
+    /// it currently is and put it onto that object or player." Kept for presentation.
+    ///
+    /// [CR 701.3a]: https://yawgatog.com/resources/magic-rules/#R7013a
     Attached {
         slot: L::Slot,
         host: L::Slot,

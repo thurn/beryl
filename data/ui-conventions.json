@@ -1205,9 +1205,9 @@
     {
       "kind": "settled",
       "name": "Equipment",
-      "rule": "Equipment rises from its row when it first attaches, slides between hosts when it is moved, and settles upright behind the left edge of the creature from either seat. When the creature leaves, the Equipment slides from where the creature stood back to its controller's row.",
+      "rule": "Equipment rises from its row when it first attaches, slides between hosts when it is moved, and settles upright behind the left edge of the creature from either seat. When the creature leaves, the Equipment slides from where the creature stood back to its controller's row. An Aura settles behind the left edge of the permanent it enchants in the same way.",
       "arena": {
-        "does": "The first equip takes about half a second. Moving between hosts and returning to the artifact row each take about a sixth of a second. A narrow left strip stays visible when the host turns.",
+        "does": "The first equip takes about half a second. Moving between hosts and returning to the artifact row each take about a sixth of a second. A narrow left strip stays visible when the host turns. Animate Dead settles behind the left edge of the creature it returned, both on the streamer's side (Fallen Shinobi) and on the opponent's (Atraxa, Grand Unifier).",
         "evidence": [
           {
             "recording": "Qrd11-wXZrk",
@@ -1220,6 +1220,14 @@
           {
             "recording": "IHPV6yRaFlk",
             "time": "37:43.70"
+          },
+          {
+            "recording": "WCknTZNbraE",
+            "time": "29:26.00"
+          },
+          {
+            "recording": "krskVfn2v5Q",
+            "time": "24:58.00"
           }
         ]
       }

@@ -339,7 +339,8 @@ pub(super) const TABLE: &[Scenario] = &[
             &[
                 Permanent::new(FIEND_HUNTER).exiled_with(&[ELITE_SPELLBINDER]),
                 Permanent::new(TRINKET_MAGE),
-                Permanent::new(LEONIN_SCIMITAR),
+                // A tapped Equipment lies sideways under its host.
+                Permanent::new(LEONIN_SCIMITAR).tapped(),
                 Permanent::new(SKULLCLAMP),
                 Permanent::new(LIGHTNING_GREAVES),
                 ISLAND_,

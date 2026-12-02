@@ -1,4 +1,5 @@
-//! Crowd both creature rows with attached permanents, including one host with linked exile.
+//! Crowd both creature rows with attached permanents, some tapped, including one host with
+//! linked exile.
 
 use beryl_protocol::protocol::{CardType, Side, ZoneName};
 use beryl_protocol::testing::ViewBuilder;
@@ -18,6 +19,8 @@ fn a_row_of_equipped_creatures_keeps_its_targets_reachable() {
             let equipment = board.card(ZoneName::Battlefield, side, "Equipment");
             equipment.types = vec![CardType::Artifact];
             equipment.attached_to = Some(host);
+            // A tapped attachment lies sideways, under both tapped and untapped hosts.
+            equipment.tapped = index % 3 == 0;
             if index == 0 {
                 let equipment = board.card(ZoneName::Battlefield, side, "Second Equipment");
                 equipment.types = vec![CardType::Artifact];
@@ -74,4 +77,38 @@ fn the_held_card_stays_next_to_its_host_in_a_compact_window() {
     let [host_left, ..] = rect(host);
     let [held_left, _, held_right, _] = rect(held);
     assert!(held_left < host_left && host_left < held_right);
+}
+
+/// A tapped Equipment between two untapped ones lies sideways, wider than they are, and must
+/// not cover the strip of the one behind it. When it did, the row could not give every tuck a
+/// strip and scrolled, so a roomy row hid the host and its attachments entirely. A scrolled row
+/// hides groups on purpose, so the generic on-screen and reachable checks cannot see this: the
+/// test asks that every card is drawn.
+#[test]
+fn a_tapped_equipment_leaves_the_others_and_their_host_drawn() {
+    let mut board = ViewBuilder::new();
+    let creature = board.card(ZoneName::Battlefield, Side::You, "Host");
+    creature.types = vec![CardType::Creature];
+    let host = creature.slot;
+    let mut slots = vec![host];
+    for (name, tapped) in [("First", false), ("Second", true), ("Third", false)] {
+        let equipment = board.card(ZoneName::Battlefield, Side::You, name);
+        equipment.types = vec![CardType::Artifact];
+        equipment.attached_to = Some(host);
+        equipment.tapped = tapped;
+        slots.push(equipment.slot);
+    }
+    let neighbor = board.card(ZoneName::Battlefield, Side::You, "Neighbor");
+    neighbor.types = vec![CardType::Creature];
+    slots.push(neighbor.slot);
+    let frame = frame_in(compact_window(1600.0, 900.0), &board);
+    for slot in slots {
+        assert!(
+            frame
+                .resolved
+                .iter()
+                .any(|card| card.id.0 == u32::from(slot.0)),
+            "card {slot:?} is not drawn"
+        );
+    }
 }

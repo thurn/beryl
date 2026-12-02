@@ -4,7 +4,6 @@ use std::f32::consts::FRAC_1_SQRT_2;
 
 use beryl_protocol::protocol::{CardType, FaceName, Facing, ObjectId, ObjectView, ZoneName};
 use glam::{Quat, Vec2, Vec3};
-use kit_space::arrange::Edge;
 use kit_space::arrange::row::{Group, Member, Placed, Tuck};
 
 use super::Layout;
@@ -150,9 +149,9 @@ impl Groups<'_, '_> {
                     let attached = card.zone == ZoneName::Battlefield;
                     Tuck {
                         key,
-                        width: layout.camera.card.width,
+                        // A tapped Aura or Equipment lies sideways, as wide as a card is tall.
+                        width: card_width(card, layout.camera.card),
                         shares_target,
-                        edge: Edge::Start,
                         step: if attached { attached_step } else { held_step },
                     }
                 })
@@ -172,24 +171,25 @@ impl Groups<'_, '_> {
 
 impl<'a> Groups<'a, '_> {
     /// Turn an arranged item's centre and layer into its card pose, for cards of `card`'s size.
-    /// A permanent lies turned as its own tapped state says, or as `tapped` says where given.
+    /// A permanent lies turned as its own tapped state says, or for a pile as `tapped` says.
     pub(super) fn pose(
         &self,
         beneath: &Beneath<'a>,
         placed: &Placed,
         (y, card, tapped): (f32, Card, Option<bool>),
     ) -> (&'a ObjectView, Pose) {
-        let (object, rotation) = match placed.member {
+        let (object, turned) = match placed.member {
             Member::Copy(index) => {
                 let object = self.get(placed.group)[index];
-                let rotation = if tapped.unwrap_or(object.tapped) {
-                    Quat::from_xyzw(0.0, 0.0, -FRAC_1_SQRT_2, FRAC_1_SQRT_2)
-                } else {
-                    Quat::IDENTITY
-                };
-                (object, rotation)
+                (object, tapped.unwrap_or(object.tapped))
             }
-            Member::Tuck(index) => (beneath.cards[index].1, Quat::IDENTITY),
+            // A tapped Aura or Equipment lies sideways, at the width `solver_groups` gave it.
+            Member::Tuck(index) => (beneath.cards[index].1, beneath.cards[index].1.tapped),
+        };
+        let rotation = if turned {
+            Quat::from_xyzw(0.0, 0.0, -FRAC_1_SQRT_2, FRAC_1_SQRT_2)
+        } else {
+            Quat::IDENTITY
         };
         let pose = Pose {
             position: Vec3::new(
