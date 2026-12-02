@@ -1793,6 +1793,19 @@ public final class BerylForgeHarness {
         private String scriptedCardName() {
             JsonObject pick = run.takeFollowingFor(player, "card-name");
             if (pick == null) {
+                // A choice among the cards of a kind ("card-name-of-kind") is asked in pages
+                // when the catalog is long: each "Another card" opens the next page, so
+                // follow the pages until one names a card or the last page says "another".
+                pick = run.takeFollowingFor(player, "card-name-of-kind");
+                while (pick != null && !pick.has("card")) {
+                    JsonObject next = run.takeFollowingFor(player, "card-name-of-kind");
+                    if (next == null) {
+                        break;
+                    }
+                    pick = next;
+                }
+            }
+            if (pick == null) {
                 return null;
             }
             return pick.has("card") ? pick.get("card").getAsString() : ANOTHER_CARD;
