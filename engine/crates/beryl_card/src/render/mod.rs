@@ -37,6 +37,7 @@ mod designations;
 mod effects;
 mod filters;
 mod hands;
+mod joins;
 mod modify;
 mod moves;
 mod opening;
