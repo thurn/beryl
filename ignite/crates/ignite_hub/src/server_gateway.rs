@@ -1,11 +1,17 @@
 //! The front of the cloud listener: a TCP relay that gives each request the socket timeouts
 //! `tiny_http` cannot (see the module comment of [`super`]).
 //!
-//! The relay accepts a connection, reads one request's head within [`READ_TIMEOUT`] and then its
-//! body, waiting at most [`READ_TIMEOUT`] for each part of it, and passes the request to the
-//! cloud listener's `tiny_http` server on the loopback address with `Connection: close`, so that
-//! the server closes the connection after its answer. It then relays the answer and closes. A
-//! client that stalls is dropped after [`READ_TIMEOUT`], so it holds a connection for no longer.
+//! The relay accepts a connection, reads one request's head within [`READ_TIMEOUT`] and passes
+//! the request to the cloud listener's `tiny_http` server on the loopback address with
+//! `Connection: close`, so that the server closes the connection after its answer. It then
+//! passes on the body, which must arrive within [`READ_TIMEOUT`] plus its length at
+//! [`MIN_BODY_RATE`], with no pause longer than [`READ_TIMEOUT`]. A client that stalls is
+//! dropped then, so it holds a connection for no longer.
+//!
+//! The server's answer is relayed as soon as the server sends it, on a thread of its own, and
+//! the client's connection is closed after it. A server that answers before reading the body,
+//! such as the 401 to a refused token, therefore ends the request at once: a client without a
+//! token cannot hold a connection by sending a large body slowly.
 //!
 //! The relay serves at most `max_connections` connections at once and answers 503 to the next.
 //! It requires a `Content-Length` for a body (411 without one) and answers `100 Continue` itself
@@ -21,6 +27,10 @@ use std::time::{Duration, Instant};
 /// The longest a client may take to send a request's head, and the longest it may pause while
 /// sending its body.
 pub const READ_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// The slowest a body may arrive, on average, in bytes per second: a 64 MiB transcript then
+/// has about four and a half minutes.
+const MIN_BODY_RATE: u64 = 256 * 1024;
 
 /// The largest request head the relay reads.
 const MAX_HEAD: usize = 16 * 1024;
@@ -140,29 +150,75 @@ fn relay(mut client: TcpStream, inner: SocketAddr) -> io::Result<()> {
     }
     let mut upstream = TcpStream::connect_timeout(&inner, CONNECT_TIMEOUT)?;
     upstream.write_all(&request.head)?;
-    client.set_read_timeout(Some(READ_TIMEOUT))?;
+    let answer = {
+        let mut from = upstream.try_clone()?;
+        let mut to = client.try_clone()?;
+        thread::spawn(move || {
+            let copied = io::copy(&mut from, &mut to).unwrap_or(0);
+            // Closing both directions also ends a read of the body still waiting on the client.
+            // A server that closed without answering leaves the client open for the 408.
+            if copied > 0 {
+                let _ = to.shutdown(Shutdown::Both);
+            }
+            copied
+        })
+    };
     let early = &head[body_start..];
-    let first = early
-        .len()
-        .min(usize::try_from(request.length).unwrap_or(usize::MAX));
-    let mut left = request.length - first as u64;
-    // A server that answers before it has read the whole body (a 413, say) closes its side, and
-    // the answer is still relayed.
-    let mut forwarding = upstream.write_all(&early[..first]).is_ok();
-    while forwarding && left > 0 {
-        let want = buffer
-            .len()
-            .min(usize::try_from(left).unwrap_or(usize::MAX));
+    let forwarded = forward_body(&mut client, &mut upstream, early, request.length, &mut buffer);
+    if forwarded.is_err() {
+        // The client stalled or went away: the server's read of the body ends too, and with it
+        // the server's side of the connection and the thread relaying its answer.
+        let _ = upstream.shutdown(Shutdown::Both);
+    }
+    let copied = answer.join().unwrap_or(0);
+    if copied == 0 && forwarded.as_ref().is_err_and(timed_out) {
+        answer_408(&client);
+    }
+    Ok(())
+}
+
+/// Passes the `length` bytes of a body on from `client` to `upstream`, starting with the part
+/// `early` read with the head, within the body's deadline. Stops early, without an error, when
+/// the server closes its side, as it does once it has answered.
+fn forward_body(
+    client: &mut TcpStream,
+    upstream: &mut TcpStream,
+    early: &[u8],
+    length: u64,
+    buffer: &mut [u8],
+) -> io::Result<()> {
+    let deadline = Instant::now()
+        + READ_TIMEOUT
+        + Duration::from_secs(length.div_ceil(MIN_BODY_RATE));
+    let first = early.len().min(usize::try_from(length).unwrap_or(usize::MAX));
+    let mut left = length - first as u64;
+    if upstream.write_all(&early[..first]).is_err() {
+        return Ok(());
+    }
+    while left > 0 {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        client.set_read_timeout(Some(remaining.min(READ_TIMEOUT)))?;
+        let want = buffer.len().min(usize::try_from(left).unwrap_or(usize::MAX));
         let count = client.read(&mut buffer[..want])?;
         if count == 0 {
+            return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+        if upstream.write_all(&buffer[..count]).is_err() {
             return Ok(());
         }
-        forwarding = upstream.write_all(&buffer[..count]).is_ok();
         left -= count as u64;
     }
-    io::copy(&mut upstream, &mut client)?;
-    let _ = client.shutdown(Shutdown::Both);
     Ok(())
+}
+
+/// Answers 408 on a connection the relay keeps using no further.
+fn answer_408(client: &TcpStream) {
+    if let Ok(stream) = client.try_clone() {
+        answer(stream, 408);
+    }
 }
 
 /// A request head as the relay passes it on.

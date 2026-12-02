@@ -133,10 +133,11 @@ fn each_token_verifies_with_its_own_scope_until_it_expires() {
 }
 
 #[test]
-fn closing_or_releasing_the_ticket_revokes_the_work_token_at_once() {
+fn closing_releasing_or_reassigning_the_ticket_revokes_the_work_token_at_once() {
     for change in [
         "UPDATE tickets SET status = 'closed', updated_at = ?2 WHERE id = ?1",
         "UPDATE tickets SET assignee = NULL, status = 'open', updated_at = ?2 WHERE id = ?1",
+        "UPDATE tickets SET assignee = 'someone-else', updated_at = ?2 WHERE id = ?1",
     ] {
         let mut conn = open_in_memory().unwrap();
         let tokens = traded(&mut conn, "T1");
@@ -179,7 +180,7 @@ fn upkeep_revokes_tokens_of_tickets_neither_reserved_nor_assigned() {
 }
 
 #[test]
-fn the_digest_cap_and_the_one_transcript_hold_per_token() {
+fn the_storage_caps_and_the_one_transcript_hold_per_token() {
     let mut conn = open_in_memory().unwrap();
     let tokens = traded(&mut conn, "T1");
     let grant = verify(&conn, &tokens.report_token, at(61))
@@ -188,6 +189,11 @@ fn the_digest_cap_and_the_one_transcript_hold_per_token() {
     assert!(add_digest_bytes(&conn, &grant.hash, 60, 100).unwrap());
     assert!(!add_digest_bytes(&conn, &grant.hash, 41, 100).unwrap());
     assert!(add_digest_bytes(&conn, &grant.hash, 40, 100).unwrap());
+    // Bundles count against the work token, and only against it.
+    let work = verify(&conn, &tokens.work_token, at(61)).unwrap().unwrap();
+    assert!(!add_bundle_bytes(&conn, &grant.hash, 1, 100).unwrap());
+    assert!(add_bundle_bytes(&conn, &work.hash, 100, 100).unwrap());
+    assert!(!add_bundle_bytes(&conn, &work.hash, 1, 100).unwrap());
     assert!(take_transcript(&conn, &grant.hash, at(62)).unwrap());
     assert!(!take_transcript(&conn, &grant.hash, at(63)).unwrap());
     give_back_transcript(&conn, &grant.hash).unwrap();
@@ -226,4 +232,36 @@ fn expired_rows_are_deleted_a_week_later() {
         1
     );
     assert_eq!(delete_expired(&conn, at(after)).unwrap(), 2);
+}
+
+#[test]
+fn a_session_is_capped_by_its_own_comments_and_usage_only() {
+    let mut conn = open_in_memory().unwrap();
+    let tokens = traded(&mut conn, "T1");
+    for (n, author, text) in [(1, SESSION, "héllo"), (2, "someone", "xx"), (3, SESSION, "ab")] {
+        conn.execute(
+            "INSERT INTO comments (ticket, n, author, at, text) VALUES ('T1', ?1, ?2, 'now', ?3)",
+            params![n, author, text],
+        )
+        .unwrap();
+    }
+    assert_eq!(
+        session_comments(&conn, &tokens.ticket, &session()).unwrap(),
+        (2, 8),
+        "two comments of the session, counted in bytes"
+    );
+    let grant = verify(&conn, &tokens.report_token, at(61))
+        .unwrap()
+        .unwrap();
+    let request = RequestUsage {
+        request: "r1".to_owned(),
+        model: "m".to_owned(),
+        at: at(61),
+        input_tokens: 1,
+        output_tokens: 1,
+        cache_creation_input_tokens: 0,
+        cache_read_input_tokens: 0,
+    };
+    record_usage(&conn, &grant, &[request], at(62)).unwrap();
+    assert_eq!(session_usage_rows(&conn, &session()).unwrap(), 1);
 }

@@ -380,6 +380,11 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("cloud_tokens.sql"),
         code: Some(cloud_tokens::create_revoke_trigger),
     },
+    Migration {
+        version: 64,
+        sql: include_str!("cloud_token_limits.sql"),
+        code: Some(cloud_tokens::replace_revoke_trigger),
+    },
 ];
 
 /// Opens (creating if needed) and migrates the hub's database.

@@ -16,16 +16,20 @@ use ignite_core::protocol::tickets::{BatchRequest, Operation};
 use ignite_core::time::Timestamp;
 use ignite_core::traits::Error as GitError;
 use ignite_store::hub::batch::{self, BatchOutcome};
-use ignite_store::hub::cloud_tokens::Grant;
+use ignite_store::hub::cloud_tokens::{self, Grant};
 use ignite_store::hub::{attachments, tickets};
 
-use super::{CloudFiles, cloud_writer, failure, redact_text};
+use super::{CloudFiles, MAX_BUNDLE_BYTES, cloud_writer, failure, redact_text};
 use crate::attachments::AttachmentFiles;
 use crate::routes::Response;
 use crate::routes::attachments::file_response;
 
 /// The longest comment a cloud session may post, in bytes.
 const MAX_COMMENT_BYTES: usize = 64 * 1024;
+
+/// The most comments one session may write on its ticket, and their most bytes in total.
+const MAX_SESSION_COMMENTS: u64 = 200;
+const MAX_SESSION_COMMENT_BYTES: u64 = 1024 * 1024;
 
 /// Gives each bundle being pushed in this process a distinct file name.
 static NEXT_BUNDLE: AtomicU64 = AtomicU64::new(0);
@@ -123,12 +127,20 @@ pub(super) fn comment(
     if text.is_empty() || text.len() > MAX_COMMENT_BYTES {
         return failure(400, "a comment holds 1 to 65536 bytes");
     }
+    let text = redact_text(text);
+    match cloud_tokens::session_comments(conn, &grant.ticket, &grant.session) {
+        Ok((count, bytes))
+            if count < MAX_SESSION_COMMENTS
+                && bytes + text.len() as u64 <= MAX_SESSION_COMMENT_BYTES => {}
+        Ok(_) => return failure(507, "the session has written all the comments it may"),
+        Err(error) => return failure(500, &error.to_string()),
+    }
     let writer = cloud_writer(grant);
     let request = BatchRequest {
         preconditions: Vec::new(),
         ops: vec![Operation::Comment {
             id: grant.ticket.as_str().to_owned(),
-            text: redact_text(text),
+            text,
         }],
     };
     match batch::apply(conn, &request, &writer.actor, writer.machine.as_str(), now) {
@@ -148,13 +160,25 @@ pub(super) fn comment(
 }
 
 /// `PUT /cloud/v1/bundle`: the ticket's saved work as a git bundle, which the hub's machine
-/// pushes to the ticket's saved-work ref, since a container may push no ref but a branch.
-pub(super) fn bundle(grant: &Grant, body: &[u8], files: &CloudFiles<'_>) -> Response {
+/// pushes to the ticket's saved-work ref, since a container may push no ref but a branch. Every
+/// bundle counts against [`MAX_BUNDLE_BYTES`], even one git refuses, since its objects may
+/// already be in the hub's checkout.
+pub(super) fn bundle(
+    conn: &Connection,
+    grant: &Grant,
+    body: &[u8],
+    files: &CloudFiles<'_>,
+) -> Response {
     let Some(target) = files.target else {
         return failure(503, "this hub has no checkout to push bundles from");
     };
     if body.is_empty() {
         return failure(400, "the body must be a git bundle");
+    }
+    match cloud_tokens::add_bundle_bytes(conn, &grant.hash, body.len() as u64, MAX_BUNDLE_BYTES) {
+        Ok(true) => {}
+        Ok(false) => return failure(507, "the session has sent all the saved work it may"),
+        Err(error) => return failure(500, &error.to_string()),
     }
     if let Err(error) = std::fs::create_dir_all(files.bundles) {
         return failure(500, &error.to_string());

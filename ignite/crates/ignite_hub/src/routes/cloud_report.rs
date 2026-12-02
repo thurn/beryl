@@ -4,7 +4,8 @@
 //! - `POST /cloud/v1/digest`: digest lines, in `transcript_lines` as a CLI worker's daemon sends
 //!   them (`routes::transcripts`), under the machine `cloud-<session>`, so the session page shows
 //!   them. Each line must name the token's session; up to [`MAX_DIGEST_BYTES`] per token.
-//! - `POST /cloud/v1/usage`: each model request's tokens, once per request, in `cloud_usage`.
+//! - `POST /cloud/v1/usage`: each model request's tokens, once per request, in `cloud_usage`,
+//!   up to [`MAX_SESSION_USAGE_ROWS`] per session.
 //! - `PUT /cloud/v1/transcript`: the session's whole transcript, once per token, streamed to
 //!   `<session>.jsonl` in the hub's cloud transcript directory, up to [`MAX_TRANSCRIPT_BYTES`].
 
@@ -27,6 +28,12 @@ use crate::routes::Response;
 
 /// The most requests one usage post may hold.
 const MAX_USAGE_REQUESTS: usize = 10_000;
+
+/// The most requests' usage one session may store.
+const MAX_SESSION_USAGE_ROWS: u64 = 100_000;
+
+/// The longest name the report routes store: a request's id or a model's.
+const MAX_NAME_BYTES: usize = 256;
 
 /// `POST /cloud/v1/digest`.
 pub(super) fn digest(conn: &Connection, grant: &Grant, body: &[u8], now: Timestamp) -> Response {
@@ -52,8 +59,16 @@ pub(super) fn digest(conn: &Connection, grant: &Grant, body: &[u8], now: Timesta
         Ok(false) => return failure(507, "the session's digest is full"),
         Err(error) => return failure(500, &error.to_string()),
     }
+    if digest
+        .model
+        .as_ref()
+        .is_some_and(|model| model.len() > MAX_NAME_BYTES)
+    {
+        return failure(400, "the model's name is too long");
+    }
     let writer = cloud_writer(grant);
-    if let Some(model) = digest.model.filter(|model| !model.trim().is_empty()) {
+    let model = digest.model.map(|model| super::redact_text(&model));
+    if let Some(model) = model.filter(|model| !model.trim().is_empty()) {
         let Ok(id) = SessionId::new(session) else {
             return failure(500, "the session is not a session ID");
         };
@@ -74,11 +89,28 @@ pub(super) fn digest(conn: &Connection, grant: &Grant, body: &[u8], now: Timesta
 
 /// `POST /cloud/v1/usage`.
 pub(super) fn usage(conn: &Connection, grant: &Grant, body: &[u8], now: Timestamp) -> Response {
-    let Ok(usage) = serde_json::from_slice::<CloudUsage>(body) else {
+    let Ok(mut usage) = serde_json::from_slice::<CloudUsage>(body) else {
         return failure(400, "the body must be usage");
     };
     if usage.requests.len() > MAX_USAGE_REQUESTS {
         return failure(400, "too many requests in one post");
+    }
+    let long = |name: &str| name.len() > MAX_NAME_BYTES;
+    if usage
+        .requests
+        .iter()
+        .any(|request| long(&request.request) || long(&request.model))
+    {
+        return failure(400, "a request's id or model is too long");
+    }
+    for request in &mut usage.requests {
+        request.request = super::redact_text(&request.request);
+        request.model = super::redact_text(&request.model);
+    }
+    match cloud_tokens::session_usage_rows(conn, &grant.session) {
+        Ok(rows) if rows + usage.requests.len() as u64 <= MAX_SESSION_USAGE_ROWS => {}
+        Ok(_) => return failure(507, "the session's usage is full"),
+        Err(error) => return failure(500, &error.to_string()),
     }
     match cloud_tokens::record_usage(conn, grant, &usage.requests, now) {
         Ok(stored) => Response::json(200, &json!(UsageStored { stored })),

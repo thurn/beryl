@@ -16,7 +16,9 @@
 //!   transcript, each redacted of anything shaped like a code or token ([`redact`]).
 //!
 //! The server enforces the limits around these routes (its request-thread cap, the read timeout,
-//! [`MAX_CLOUD_BODY`] and a request rate per token); the storage caps per token are checked here.
+//! the body limits and a request rate per token); the storage caps per token or session are
+//! checked here: one transcript, [`MAX_DIGEST_BYTES`] of digest, [`MAX_BUNDLE_BYTES`] of bundles,
+//! and caps on the comments and the usage a session stores.
 
 #[path = "cloud_report.rs"]
 mod cloud_report;
@@ -42,14 +44,21 @@ use crate::auth::Writer;
 
 pub use cloud_report::store_transcript;
 
-/// The largest body the cloud listener reads, except the transcript's.
+/// The largest body the cloud listener reads, except the transcript's and the exchange's.
 pub const MAX_CLOUD_BODY: u64 = 8 * 1024 * 1024;
+
+/// The largest body of an exchange, which anyone may send since it takes no token. It holds
+/// only a code.
+pub const MAX_EXCHANGE_BODY: u64 = 4 * 1024;
 
 /// The largest transcript one report token may send.
 pub const MAX_TRANSCRIPT_BYTES: u64 = 64 * 1024 * 1024;
 
 /// The most digest text one report token may store.
 pub const MAX_DIGEST_BYTES: u64 = 32 * 1024 * 1024;
+
+/// The most saved work one work token may send as bundles, in total.
+pub const MAX_BUNDLE_BYTES: u64 = 512 * 1024 * 1024;
 
 /// Where a git bundle of a cloud session's saved work goes: the hub's machine's checkout, its
 /// remote and the prefix of the saved-work refs, such as `refs/ignite/tickets/`.
@@ -158,7 +167,7 @@ pub fn handle(
     match (call.method, path) {
         ("POST", "/comments") => cloud_work::comment(conn, grant, call.body, now),
         ("GET", "/attachments") => cloud_work::attachments(conn, grant),
-        ("PUT", "/bundle") => cloud_work::bundle(grant, call.body, files),
+        ("PUT", "/bundle") => cloud_work::bundle(conn, grant, call.body, files),
         ("POST", "/digest") => cloud_report::digest(conn, grant, call.body, now),
         ("POST", "/usage") => cloud_report::usage(conn, grant, call.body, now),
         ("GET", _) if path.starts_with("/tickets/") => {

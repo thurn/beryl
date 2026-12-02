@@ -231,12 +231,11 @@ impl Hubs {
     }
 
     fn exchange(&self, code: &str) -> Reply {
-        self.cloud(
-            "POST",
-            "/exchange",
-            None,
-            json!({ "code": code }).to_string().as_bytes(),
-        )
+        self.exchange_body(json!({ "code": code }).to_string().as_bytes())
+    }
+
+    fn exchange_body(&self, body: &[u8]) -> Reply {
+        self.cloud("POST", "/exchange", None, body)
     }
 
     /// A session at work on `ticket`, its code traded.
@@ -519,4 +518,30 @@ fn expired_and_revoked_tokens_get_401() {
         hubs.cloud("GET", &path, Some(&tokens.work), b"").status,
         401
     );
+}
+
+#[test]
+fn a_refused_request_is_answered_before_its_body_arrives() {
+    let hubs = Hubs::start("refused-early");
+    let address = hubs.cloud.as_ref().unwrap().address();
+    // A stranger declares a large body and sends only its start. Had the relay waited for the
+    // whole body before passing on the answer, it would hold the connection while the stranger
+    // kept sending, and this read would hit its hang guard instead.
+    let mut stream = TcpStream::connect(address).unwrap();
+    stream
+        .set_read_timeout(Some(std::time::Duration::from_secs(60)))
+        .unwrap();
+    stream
+        .write_all(
+            b"PUT /cloud/v1/bundle HTTP/1.1\r\nHost: hub\r\nAuthorization: Bearer igcw_00\r\n\
+              Content-Length: 1000000\r\n\r\nPACK",
+        )
+        .unwrap();
+    let mut reply = Vec::new();
+    stream.read_to_end(&mut reply).unwrap();
+    let reply = String::from_utf8_lossy(&reply);
+    assert!(reply.starts_with("HTTP/1.1 401"), "{reply}");
+    // The exchange, which takes no token, reads no more than a code needs.
+    let padded = format!("{{\"code\":\"igcc_00\",\"pad\":\"{}\"}}", " ".repeat(8192));
+    assert_eq!(hubs.exchange_body(padded.as_bytes()).status, 413);
 }

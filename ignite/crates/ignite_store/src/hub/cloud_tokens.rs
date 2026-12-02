@@ -9,8 +9,8 @@
 //!   names the session it started for it ([`register_session`]), and the session trades the code
 //!   once, within [`CODE_SECONDS`] ([`exchange`]);
 //! - the work token that trade gives reads the ticket and its ancestors, comments on the ticket
-//!   and sends its saved work. It ends when the ticket closes or loses its assignee (a trigger on
-//!   `tickets` does this whatever route made the change), when upkeep finds the ticket neither
+//!   and sends its saved work. It ends when the ticket closes, loses its assignee or passes to
+//!   another one (a trigger on `tickets` does this whatever route made the change), when upkeep finds the ticket neither
 //!   reserved nor assigned ([`revoke_unheld`]), and [`WORK_SECONDS`] after it was minted at the
 //!   latest;
 //! - the report token only reports, and lasts [`REPORT_AFTER_WORK_SECONDS`] longer than the work
@@ -87,6 +87,23 @@ pub(crate) fn create_revoke_trigger(tx: &Transaction<'_>) -> Result<()> {
     tx.execute_batch(
         "CREATE TRIGGER cloud_tokens_end_with_ticket AFTER UPDATE OF status, assignee ON tickets
          WHEN NEW.status = 'closed' OR (OLD.assignee IS NOT NULL AND NEW.assignee IS NULL)
+         BEGIN
+           UPDATE cloud_tokens SET revoked_at = NEW.updated_at
+            WHERE ticket = NEW.id AND scope IN ('code', 'work') AND revoked_at IS NULL;
+         END;",
+    )?;
+    Ok(())
+}
+
+/// Replaces the trigger of [`create_revoke_trigger`] with one that also ends a ticket's cloud
+/// work when the ticket passes from one assignee to another, as a takeover does: the session
+/// then no longer holds it, though the ticket neither closed nor lost its assignee.
+pub(crate) fn replace_revoke_trigger(tx: &Transaction<'_>) -> Result<()> {
+    tx.execute_batch(
+        "DROP TRIGGER IF EXISTS cloud_tokens_end_with_ticket;
+         CREATE TRIGGER cloud_tokens_end_with_ticket AFTER UPDATE OF status, assignee ON tickets
+         WHEN NEW.status = 'closed'
+           OR (OLD.assignee IS NOT NULL AND NEW.assignee IS NOT OLD.assignee)
          BEGIN
            UPDATE cloud_tokens SET revoked_at = NEW.updated_at
             WHERE ticket = NEW.id AND scope IN ('code', 'work') AND revoked_at IS NULL;
@@ -259,14 +276,63 @@ pub fn verify(conn: &Connection, token: &str, now: Timestamp) -> Result<Option<G
 /// Counts `bytes` more digest text against the report token `grant_hash`. Returns false, and
 /// counts nothing, when that would take it over `cap` bytes.
 pub fn add_digest_bytes(conn: &Connection, grant_hash: &str, bytes: u64, cap: u64) -> Result<bool> {
+    add_bytes(conn, "digest_bytes", "report", grant_hash, bytes, cap)
+}
+
+/// Counts a bundle of `bytes` more saved work against the work token `grant_hash`. Returns
+/// false, and counts nothing, when that would take it over `cap` bytes.
+pub fn add_bundle_bytes(conn: &Connection, grant_hash: &str, bytes: u64, cap: u64) -> Result<bool> {
+    add_bytes(conn, "bundle_bytes", "work", grant_hash, bytes, cap)
+}
+
+fn add_bytes(
+    conn: &Connection,
+    column: &str,
+    scope: &str,
+    grant_hash: &str,
+    bytes: u64,
+    cap: u64,
+) -> Result<bool> {
     let bytes = i64::try_from(bytes).unwrap_or(i64::MAX);
     let cap = i64::try_from(cap).unwrap_or(i64::MAX);
     let changed = conn.execute(
-        "UPDATE cloud_tokens SET digest_bytes = digest_bytes + ?2
-          WHERE hash = ?1 AND scope = 'report' AND digest_bytes + ?2 <= ?3",
-        params![grant_hash, bytes, cap],
+        &format!(
+            "UPDATE cloud_tokens SET {column} = {column} + ?2
+              WHERE hash = ?1 AND scope = ?4 AND {column} + ?2 <= ?3"
+        ),
+        params![grant_hash, bytes, cap, scope],
     )?;
     Ok(changed > 0)
+}
+
+/// How many comments `session` wrote on `ticket`, and their total length in bytes, which a
+/// cloud session's comments are capped by.
+pub fn session_comments(
+    conn: &Connection,
+    ticket: &TicketId,
+    session: &CloudSessionId,
+) -> Result<(u64, u64)> {
+    let (count, bytes): (i64, i64) = conn.query_row(
+        "SELECT count(*), coalesce(sum(length(CAST(text AS BLOB))), 0) FROM comments
+          WHERE ticket = ?1 AND author = ?2",
+        params![ticket.as_str(), session.as_str()],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    Ok((
+        u64::try_from(count).unwrap_or(0),
+        u64::try_from(bytes).unwrap_or(0),
+    ))
+}
+
+/// How many model requests' usage `session` has stored, which a cloud session's usage is
+/// capped by.
+pub fn session_usage_rows(conn: &Connection, session: &CloudSessionId) -> Result<u64> {
+    let count: i64 = conn.query_row(
+        "SELECT count(*) FROM cloud_usage WHERE session = ?1",
+        [session.as_str()],
+        |row| row.get(0),
+    )?;
+    Ok(u64::try_from(count).unwrap_or(0))
 }
 
 /// Takes the one transcript the report token `grant_hash` may send. Returns false when it was

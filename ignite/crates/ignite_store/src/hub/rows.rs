@@ -506,6 +506,7 @@ crate::tables! {
         used_at: Option<String>,
         revoked_at: Option<String>,
         digest_bytes: i64,
+        bundle_bytes: i64,
     }
 
     /// One model request's token use, reported by a cloud session.

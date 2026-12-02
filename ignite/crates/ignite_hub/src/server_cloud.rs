@@ -1,9 +1,14 @@
 //! How the cloud listener answers a request (see `routes::cloud` for the routes).
 //!
 //! In order: a request outside the allowlist answers 404 before anything else; the token is
-//! checked before the body is read (401 with no detail); a token, or the exchange as a whole,
-//! that sends more than its rate answers 429; a body over its limit answers 413 unread. The
-//! transcript's body is streamed to its file instead of read into memory.
+//! checked before the body is read (401 with no detail); a token that sends more than its rate
+//! answers 429; a body over its limit answers 413 unread. The transcript's body is streamed to
+//! its file instead of read into memory.
+//!
+//! The exchange, the one route without a token, has no rate of its own. A rate shared by every
+//! client would let anyone use it up and keep real sessions from trading their codes, and the
+//! relay's connection cap and [`MAX_EXCHANGE_BODY`] already bound what an exchange costs. A code
+//! has 128 random bits, so guessing one is not a concern.
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -15,15 +20,12 @@ use ignite_core::time::Timestamp;
 use super::{Shared, caught, failure};
 use crate::routes::Response;
 use crate::routes::cloud::{
-    self, BundleTarget, CloudCall, CloudFiles, MAX_CLOUD_BODY, MAX_TRANSCRIPT_BYTES,
+    self, BundleTarget, CloudCall, CloudFiles, MAX_CLOUD_BODY, MAX_EXCHANGE_BODY,
+    MAX_TRANSCRIPT_BYTES,
 };
 
 /// The most requests one token may send in [`RATE_WINDOW_MS`].
 pub const TOKEN_RATE: u32 = 120;
-
-/// The most exchanges all clients together may try in [`RATE_WINDOW_MS`]. A code has 128
-/// random bits, so this is about load, not guessing.
-pub const EXCHANGE_RATE: u32 = 30;
 
 /// The window the rates count requests in.
 const RATE_WINDOW_MS: i64 = 60_000;
@@ -79,10 +81,9 @@ pub(super) fn respond(
             return response;
         }
     };
-    let (key, rate) = grant.as_ref().map_or(("exchange", EXCHANGE_RATE), |grant| {
-        (grant.hash.as_str(), TOKEN_RATE)
-    });
-    if !shared.cloud.rates.allow(key, rate, now) {
+    if let Some(grant) = &grant
+        && !shared.cloud.rates.allow(&grant.hash, TOKEN_RATE, now)
+    {
         shared.give_back(conn);
         return failure(429, "too many requests");
     }
@@ -93,10 +94,10 @@ pub(super) fn respond(
         bundles: &state.bundles,
         target: state.target.as_ref(),
     };
-    let limit = if route.path == "/transcript" {
-        MAX_TRANSCRIPT_BYTES
-    } else {
-        MAX_CLOUD_BODY
+    let limit = match route.path {
+        "/transcript" => MAX_TRANSCRIPT_BYTES,
+        "/exchange" => MAX_EXCHANGE_BODY,
+        _ => MAX_CLOUD_BODY,
     };
     if http
         .body_length()
