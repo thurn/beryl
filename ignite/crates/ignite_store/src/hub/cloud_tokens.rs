@@ -23,7 +23,7 @@
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
 use ignite_core::ids::{CloudSessionId, TicketId};
-use ignite_core::protocol::cloud::{RequestUsage, TokenScope};
+use ignite_core::protocol::cloud::{CloudRoutine, RequestUsage, TokenScope, routine_setting};
 use ignite_core::time::Timestamp;
 
 use crate::hub::tokens::{hash, hex};
@@ -110,6 +110,17 @@ pub(crate) fn replace_revoke_trigger(tx: &Transaction<'_>) -> Result<()> {
          END;",
     )?;
     Ok(())
+}
+
+/// The routine the launcher starts `tier`'s sessions from, kept in the hub setting
+/// [`routine_setting`]; `None` before the launcher created one.
+pub fn routine(conn: &Connection, tier: &str) -> Result<Option<CloudRoutine>> {
+    super::meta::get(conn, &routine_setting(tier))
+}
+
+/// Records `routine` as the one `tier`'s sessions start from, in place of any before it.
+pub fn set_routine(conn: &Connection, tier: &str, routine: &CloudRoutine) -> Result<()> {
+    super::meta::put(conn, &routine_setting(tier), routine)
 }
 
 /// Mints a code for `ticket`, valid for [`CODE_SECONDS`] from `now`, and ends any code of the

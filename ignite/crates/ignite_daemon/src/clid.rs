@@ -384,7 +384,7 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 /// A random version 4 UUID, the session ID a new Claude transcript is given.
-fn new_uuid() -> Result<String> {
+pub(crate) fn new_uuid() -> Result<String> {
     let mut bytes = random_bytes::<16>()?;
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;

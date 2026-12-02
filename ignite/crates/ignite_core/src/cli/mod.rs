@@ -18,6 +18,7 @@ use crate::time::Timestamp;
 
 pub mod agy;
 pub mod claude;
+pub mod cloud;
 pub mod codex;
 pub mod decide;
 pub mod digest;

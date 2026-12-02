@@ -58,6 +58,9 @@ mod speed;
 #[path = "dispatch_releases.rs"]
 mod releasing;
 
+#[path = "dispatch_cloud_launch.rs"]
+pub mod cloud_launch;
+
 #[path = "dispatch_landing_move.rs"]
 mod landing_move;
 

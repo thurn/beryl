@@ -56,6 +56,7 @@ pub use cli_view::digest_text;
 pub use stall::RunningVerb;
 #[cfg(test)]
 pub(crate) use stall::STUCK_COMMAND_S;
+pub(crate) use tell::NOW_KEY as TELL_NOW_KEY;
 pub use tell::TellVerb;
 pub use turn::TurnEndedVerb;
 pub use usage::{hold_lines, post_usage, usage_holds, usage_report};

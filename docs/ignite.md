@@ -4381,9 +4381,10 @@ The launcher's daemon asks `POST /next` with `cloud: true` on the cloud's
 behalf, and only the machine `[pool.cloud] launcher` names may. The hub then
 answers as for a Linux machine named `cloud` whose families, capabilities and
 cores come from `[pool.cloud]`, and records the reservation for `cloud`. It
-starts nothing while the cloud is off, while the cap is 0, or while the open
-sessions reach the cap, and says which. A session is open from its reservation
-until its ticket is no longer in progress on a cloud machine
+starts nothing while the cloud is off, while the cap is 0, while the open
+sessions reach the cap, or while `[pool.cloud] listener` (the public address of
+the hub's cloud listener) is unset, and says which. A session is open from its
+reservation until its ticket is no longer in progress on a cloud machine
 (`cloud-<session>`). Each container has its own cores and build, so tickets in
 the cloud do not share cores. The Fleet page's Cloud section shows the policy
 (editable on the private dashboard), the open sessions with their claude.ai
@@ -4394,7 +4395,31 @@ Cloud sessions talk to the hub only through its third listener,
 `IGNITE_HUB_CLOUD_LISTEN`, which serves the routes in
 `ignite_core::protocol::cloud::CLOUD_ROUTES` under `/cloud/v1/` and answers 404
 to everything else. Each session authorizes with tokens it gets by trading a
-one-time code from its prompt. The routes answer 501 until their handlers land.
+one-time code from its prompt.
+
+The launcher's daemon runs the loop `ignite-cloud-launch` every 15 seconds. For
+each reservation the cloud gets, it asks the hub for the ticket's one-time code
+(`POST /cloud/launches`), which also names the ticket's model tier. It reads the
+tier's routine from the hub setting `cloud.routines.<tier>`, or creates one with
+a short `claude -p` turn whose only tool is `RemoteTrigger` and stores its ID
+there. A routine whose launches failed twice in a row is created again. A second
+such turn, the launch turn, fires the routine and replies with the new session's
+`cse_...` ID, which must have that shape exactly. The launcher registers the
+session with the hub (`POST /cloud/sessions`) and sends the ticket prompt with
+`claude -p --cloud <session>` on standard input. The prompt holds the ticket's
+ID, the code and the listener's address, and never the ticket's text. The two
+turns are supervised commands whose cost is recorded against the ticket. The
+prompt and every later message go only to standard input, so the code is never
+on a command line, in a run's records or on the dashboard.
+
+The launcher gives a ticket back (`POST /cloud/sessions/release`) when a launch
+yields no valid session ID, when the session does not trade its code before the
+code expires, or when the session posts nothing within 10 minutes of its prompt.
+It sends a new `ignite tell` on the ticket to the session, after the fixed
+paragraph `Message from Ignite:`. A session that posts nothing for 30 minutes
+gets one wake message, and its ticket is taken back after 30 more silent
+minutes. The sessions it follows are kept in `cloud-launches.json` in the Ignite
+home, so a restarted daemon goes on following them.
 
 ### Allocating workers
 

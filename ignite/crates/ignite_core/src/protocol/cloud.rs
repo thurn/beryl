@@ -246,6 +246,51 @@ pub struct CloudSessionRegistered {
     pub accepted: bool,
 }
 
+/// `POST /cloud/launches` on the private listener: the launcher turns a reservation the hub made
+/// for the cloud into a [`CloudLaunch`], which mints the ticket's one-time code. Only the machine
+/// `[pool.cloud] launcher` names may call it.
+pub const LAUNCHES_ROUTE: &str = "/cloud/launches";
+
+/// The body of [`LAUNCHES_ROUTE`]: the cloud's reservation of `ticket`, named by its code.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudLaunchRequest {
+    pub ticket: TicketId,
+    /// The reservation's own code (`Reservation::code`), not the exchange code.
+    pub reservation: String,
+}
+
+/// The tier of a ticket that names none, in [`CloudLaunch::tier`] and in a [`routine_setting`].
+/// Its sessions run the provider's default model.
+pub const DEFAULT_TIER: &str = "default";
+
+/// `POST /cloud/sessions/release` on the private listener: the launcher gives back a ticket it
+/// launched a session for, whether the ticket is still only reserved for the cloud or claimed by
+/// the session's machine `cloud-<session>`. Only the launcher may call it.
+pub const RELEASE_ROUTE: &str = "/cloud/sessions/release";
+
+/// The body of [`RELEASE_ROUTE`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudSessionRelease {
+    pub ticket: TicketId,
+    /// The session started for the ticket; `None` when the launch produced none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<CloudSessionId>,
+    /// Why, which becomes the release's note on the ticket.
+    pub reason: String,
+}
+
+/// The reply to [`RELEASE_ROUTE`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudSessionReleased {
+    /// False when the cloud neither held a reservation of the ticket nor a claim by the session,
+    /// as after the ticket landed or was released already.
+    pub released: bool,
+}
+
+/// `GET` or `PUT /cloud/routines/<tier>` on the private listener: the [`CloudRoutine`] stored in
+/// [`routine_setting`] for the tier. `GET` answers 404 when there is none.
+pub const ROUTINES_ROUTE: &str = "/cloud/routines/";
+
 /// The prefix of the hub settings that hold each tier's routine.
 pub const ROUTINE_SETTING_PREFIX: &str = "cloud.routines.";
 
@@ -262,9 +307,12 @@ pub struct CloudRoutine {
     pub created_at: Timestamp,
 }
 
-/// The address of a cloud session on claude.ai, where a person can read it.
+/// The address of a cloud session on claude.ai, where a person can read it. The page names the
+/// session `session_<suffix>` where the API names it `cse_<suffix>`, as `claude -p --cloud`
+/// prints it.
 pub fn session_url(session: &str) -> String {
-    format!("https://claude.ai/code/{session}")
+    let suffix = session.strip_prefix("cse_").unwrap_or(session);
+    format!("https://claude.ai/code/session_{suffix}")
 }
 
 /// The cloud's part of `GET /fleet`, for `ignite fleet` and the Fleet page: the sessions open

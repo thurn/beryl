@@ -73,6 +73,7 @@ inputs = ["client/**"]
             cores: 4,
             launch_tier: "haiku".to_owned(),
             program: "claude".to_owned(),
+            listener: Some("https://hub.example:8444".to_owned()),
         }),
     }
     .publish(&conn)
@@ -233,4 +234,133 @@ fn an_inherited_need_covers_an_epics_children_and_needs_person_goes_nowhere() {
         let reply = ask(&mut conn, machine, false, at(1.0 + n as f64));
         assert!(refusal(&reply).contains("such as person"), "{reply}");
     }
+}
+
+/// A request to one of the launcher's routes from `machine`, with `body` as JSON.
+fn launcher_call(
+    conn: &mut Connection,
+    machine: &str,
+    method: &str,
+    path: &str,
+    body: &Value,
+    now: Timestamp,
+) -> (u16, Value) {
+    let request = super::super::Request {
+        method: method.into(),
+        path: path.into(),
+        query: Vec::new(),
+        writer: Some(crate::auth::Writer {
+            machine: machine.parse().unwrap(),
+            actor: "test".into(),
+        }),
+        body: serde_json::to_vec(body).unwrap(),
+        headers: Vec::new(),
+    };
+    let response = super::cloud_launch::handle(conn, &request, now).expect("a launcher route");
+    let body = serde_json::from_slice(&response.body).unwrap_or(Value::Null);
+    (response.status, body)
+}
+
+#[test]
+fn the_launcher_turns_a_cloud_reservation_into_a_code_and_can_give_it_back() {
+    let mut conn = hub_with_cloud();
+    set_cloud(&mut conn, true, 1);
+    let engine = ticket(
+        &mut conn,
+        "engine work",
+        &["tier:light"],
+        "engine/src/rules.rs",
+    );
+    let reservation = ask(&mut conn, "m-1", true, start());
+    assert_eq!(reservation["ticket"], engine.as_str(), "{reservation}");
+    let request = json!({"ticket": engine, "reservation": reservation["code"]});
+
+    // Only the launcher may ask, and only with the reservation's code.
+    let (status, _) = launcher_call(
+        &mut conn,
+        "m-2",
+        "POST",
+        "/cloud/launches",
+        &request,
+        at(1.0),
+    );
+    assert_eq!(status, 403);
+    let wrong = json!({"ticket": engine, "reservation": "other"});
+    let (status, _) = launcher_call(&mut conn, "m-1", "POST", "/cloud/launches", &wrong, at(1.0));
+    assert_eq!(status, 409);
+    let (status, launch) = launcher_call(
+        &mut conn,
+        "m-1",
+        "POST",
+        "/cloud/launches",
+        &request,
+        at(1.0),
+    );
+    assert_eq!(status, 200, "{launch}");
+    assert_eq!(launch["tier"], "light");
+    assert_eq!(launch["listener"], "https://hub.example:8444");
+    assert!(launch["code"].as_str().unwrap().starts_with("igcc_"));
+    assert_eq!(hub::cloud_tokens::open_sessions(&conn, at(2.0)).unwrap(), 1);
+
+    // Giving it back before any session claims it drops the reservation and ends the code.
+    let release = json!({"ticket": engine, "reason": "the launch turn named no session"});
+    let path = "/cloud/sessions/release";
+    let (status, reply) = launcher_call(&mut conn, "m-1", "POST", path, &release, at(3.0));
+    assert_eq!((status, &reply), (200, &json!({"released": true})));
+    let (_, reply) = launcher_call(&mut conn, "m-1", "POST", path, &release, at(4.0));
+    assert_eq!(reply, json!({"released": false}));
+    hub::cloud_tokens::revoke_unheld(&conn, at(5.0)).unwrap();
+    assert_eq!(hub::cloud_tokens::open_sessions(&conn, at(5.0)).unwrap(), 0);
+    let status = super::cloud_status(&conn, at(5.0)).unwrap().unwrap();
+    assert!(status.sessions.is_empty(), "{:?}", status.sessions);
+}
+
+#[test]
+fn the_launcher_takes_back_a_ticket_its_session_claimed() {
+    let mut conn = hub_with_cloud();
+    let engine = ticket(&mut conn, "engine work", &[], "engine/src/rules.rs");
+    let session = "cse_01AbCdEfGhIjKlMnOpQrStUv";
+    conn.execute(
+        "UPDATE tickets SET status = 'in_progress', assignee = 'cloud-worker',
+                session = 'cloud-worker', machine = ?2, claimed_at = ?3 WHERE id = ?1",
+        rusqlite::params![
+            engine.as_str(),
+            format!("cloud-{session}"),
+            start().to_string()
+        ],
+    )
+    .unwrap();
+    let release = json!({"ticket": engine, "session": session, "reason": "stalled"});
+    let path = "/cloud/sessions/release";
+    let (status, reply) = launcher_call(&mut conn, "m-1", "POST", path, &release, at(1.0));
+    assert_eq!(
+        (status, &reply),
+        (200, &json!({"released": true})),
+        "{reply}"
+    );
+    let (status, assignee, machine): (String, Option<String>, Option<String>) = conn
+        .query_row(
+            "SELECT status, assignee, machine FROM tickets WHERE id = ?1",
+            [engine.as_str()],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!((status.as_str(), assignee, machine), ("open", None, None));
+}
+
+#[test]
+fn a_tiers_routine_is_stored_for_the_launcher_alone() {
+    let mut conn = hub_with_cloud();
+    let path = "/cloud/routines/light";
+    let (status, _) = launcher_call(&mut conn, "m-1", "GET", path, &Value::Null, start());
+    assert_eq!(status, 404);
+    let routine = json!({"id": "trig_01VgtdeaJ6BUA5cHB6B1SCN5", "created_at": start()});
+    let (status, _) = launcher_call(&mut conn, "m-2", "PUT", path, &routine, start());
+    assert_eq!(status, 403);
+    let (status, _) = launcher_call(&mut conn, "m-1", "PUT", path, &routine, start());
+    assert_eq!(status, 200);
+    let (status, stored) = launcher_call(&mut conn, "m-1", "GET", path, &Value::Null, at(1.0));
+    assert_eq!((status, stored), (200, routine));
+    let stored = hub::cloud_tokens::routine(&conn, "light").unwrap().unwrap();
+    assert_eq!(stored.id, "trig_01VgtdeaJ6BUA5cHB6B1SCN5");
 }

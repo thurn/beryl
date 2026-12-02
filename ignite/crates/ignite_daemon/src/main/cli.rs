@@ -12,6 +12,7 @@ use super::loops::Parts;
 use crate::clid::health::{Health, HealthEffects};
 use crate::clid::start::TurnLauncher;
 use crate::clid::{self, CliDaemon, CliSetup, SupervisedTurns};
+use crate::cloud_launch::{self, CloudLauncher, LauncherParts, ProgramCli};
 use crate::dispatchd::HeadlessDispatch;
 use crate::pool::Pool;
 use crate::server::Context;
@@ -33,6 +34,13 @@ const DISPATCH_EVERY: Duration = Duration::from_secs(10);
 const DISPATCH_STALLS_AFTER: Duration = Duration::from_mins(10);
 /// The name the dispatch loop registers under.
 const DISPATCH_LOOP: &str = "ignite-cli-dispatch";
+/// How often the cloud launcher follows its sessions and asks for cloud work.
+const CLOUD_EVERY: Duration = Duration::from_secs(15);
+/// A round of the cloud launcher runs at most two short turns, each with a hang limit of five
+/// minutes, and sends a few messages.
+const CLOUD_STALLS_AFTER: Duration = Duration::from_mins(20);
+/// The Ignite session a cloud launch turn's cost is recorded under.
+const CLOUD_LAUNCH_SESSION: &str = "cloud-launcher";
 
 /// The CLI pool and what its loops need.
 pub struct CliMode {
@@ -41,6 +49,8 @@ pub struct CliMode {
     providers: Vec<(String, Arc<dyn CliApp>)>,
     headless_dispatch: Arc<HeadlessDispatch>,
     ctx: Context,
+    /// The cloud launcher, on the machine `[pool.cloud] launcher` names.
+    cloud: Option<Arc<CloudLauncher>>,
 }
 
 /// Builds the CLI pool when `ignite.toml` gives any app a CLI program, starts the turns a
@@ -64,6 +74,7 @@ pub fn cli_mode(
         .collect();
     let home = base.options.home.root.clone();
     let pool = Arc::new(Pool::new(base.open()?));
+    let cloud = cloud_launcher(base, ctx, machinery, pool.clone()).map(Arc::new);
     // Turns start without the scheduler: the CLI program itself uses little CPU, and the
     // builds and checks it asks for take their cores through Ignite's verbs.
     let turns = Arc::new(SupervisedTurns::new(
@@ -102,7 +113,52 @@ pub fn cli_mode(
         providers,
         headless_dispatch: desks.headless_dispatch.clone(),
         ctx: ctx.clone(),
+        cloud,
     })))
+}
+
+/// The cloud launcher when this machine is `[pool.cloud] launcher`. Its launch turns run under
+/// the supervisor without the scheduler, as worker turns do, and their cost goes to the hub's
+/// metrics as a worker turn's does.
+fn cloud_launcher(
+    base: &Base,
+    ctx: &Context,
+    machinery: &Machinery,
+    pool: Arc<Pool>,
+) -> Option<CloudLauncher> {
+    let costs_ctx = ctx.clone();
+    let session = ignite_core::ids::SessionId::new(CLOUD_LAUNCH_SESSION).ok()?;
+    let costs = move |ticket: &ignite_core::ids::TicketId,
+                      events: &ignite_core::cli::TurnEvents| {
+        let recorded = clid::health::record_turn(
+            &pool,
+            &costs_ctx,
+            "claude",
+            &session,
+            Some(ticket),
+            1,
+            events,
+        );
+        if let Err(error) = recorded {
+            eprintln!("ignite: the cost of a cloud launch turn was not queued: {error}");
+        }
+    };
+    CloudLauncher::new(
+        &base.config,
+        &base.options.hostname,
+        LauncherParts {
+            machine: base.machine.clone(),
+            os: base.os,
+            hub: base.client.clone(),
+            cli: Arc::new(ProgramCli {
+                launcher: machinery.supervised.clone(),
+                cwd: base.options.repo.clone(),
+            }),
+            clock: base.clock.clone(),
+            costs: Box::new(costs),
+            home: base.options.home.root.clone(),
+        },
+    )
 }
 
 impl CliMode {
@@ -138,6 +194,20 @@ impl CliMode {
                 thread::sleep(HEALTH_EVERY);
             }
         });
+        if let Some(launcher) = self.cloud.clone() {
+            parts.start_loop(cloud_launch::LOOP, CLOUD_STALLS_AFTER, move |ticker| {
+                loop {
+                    ticker.round(|| match launcher.round() {
+                        Ok(_) => Ok(()),
+                        Err(error) => {
+                            eprintln!("ignite: cloud launcher: {error}");
+                            Err(format!("cloud launcher: {error}"))
+                        }
+                    });
+                    thread::sleep(CLOUD_EVERY);
+                }
+            });
+        }
         let (headless_dispatch, ctx) = (self.headless_dispatch.clone(), self.ctx.clone());
         parts.start_loop(DISPATCH_LOOP, DISPATCH_STALLS_AFTER, move |ticker| {
             loop {

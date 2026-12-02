@@ -137,7 +137,7 @@ fn the_cloud_section_shows_the_policy_sessions_refusal_and_misroutes_and_edits_t
         "<dd>2 of 2</dd>",
         "5 min old, no post yet",
         "Reserved",
-        &format!(r#"href="https://claude.ai/code/{SESSION}""#),
+        r#"href="https://claude.ai/code/session_01AbCdEfGhIjKlMnOpQrStUv""#,
         "last post 10 min ago",
         "the cloud is at its cap: 2 of 2 sessions open (asked 2 min ago)",
         "50 per 100 claims (1 of 2 released with --needs)",

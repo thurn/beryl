@@ -45,6 +45,7 @@ use ignite_core::traits::{Error, Hub, Result};
 
 use crate::update::IdentityFile;
 
+mod cloud;
 mod dispatch;
 mod failure_log;
 mod response;
@@ -52,7 +53,6 @@ mod ticket_query;
 pub use failure_log::{FailureLog, HUB_WRITES};
 use response::decode;
 pub use response::{READ_ONLY, TOO_LARGE, read_only, too_large};
-use ticket_query::ticket_query;
 
 /// How long an ordinary request may take before it counts as unreachable.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -762,7 +762,7 @@ impl Hub for HubClient {
     }
 
     fn tickets(&self, query: &TicketQuery) -> Result<Vec<Ticket>> {
-        self.get("/tickets", &ticket_query(query))
+        self.get("/tickets", &ticket_query::ticket_query(query))
     }
 
     fn batch(&self, request: &BatchRequest) -> Result<BatchReply> {

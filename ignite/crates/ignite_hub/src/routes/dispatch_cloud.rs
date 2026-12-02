@@ -53,6 +53,8 @@ pub(in crate::routes::dispatch) fn ask(
     let open = u32::try_from(open_sessions(conn, now)?.len()).unwrap_or(u32::MAX);
     let refusal = if !policy.enabled {
         Some("the cloud is off".to_owned())
+    } else if cloud.listener.is_none() {
+        Some("[pool.cloud] names no listener, so no cloud session could reach the hub".to_owned())
     } else if policy.max_sessions == 0 {
         Some("the cloud's cap is 0 sessions, so none start".to_owned())
     } else if open >= policy.max_sessions {

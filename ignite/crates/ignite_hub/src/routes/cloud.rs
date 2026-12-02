@@ -244,22 +244,21 @@ pub fn redact_text(text: &str) -> String {
 }
 
 /// The launcher's routes on the private listener: registering a session it started
-/// (`POST /cloud/sessions`) and reading or recording a tier's routine
-/// (`GET` or `PUT /cloud/routines/<tier>`, not written yet). `None` for any other path.
-pub fn handle_private(conn: &Connection, request: &Request, now: Timestamp) -> Option<Response> {
-    let method = request.method.as_str();
+/// (`POST /cloud/sessions`) here, and the routes in `dispatch::cloud_launch` (the code of a
+/// reservation, giving a ticket back, and each tier's routine). `None` for any other path.
+pub fn handle_private(
+    conn: &mut Connection,
+    request: &Request,
+    now: Timestamp,
+) -> Option<Response> {
     if request.path == SESSIONS_ROUTE {
-        return Some(if method == "POST" {
+        return Some(if request.method == "POST" {
             register(conn, request, now)
         } else {
             failure(405, "use POST for /cloud/sessions")
         });
     }
-    let routine = request
-        .path
-        .strip_prefix("/cloud/routines/")
-        .is_some_and(|tier| !tier.is_empty() && !tier.contains('/'));
-    (matches!(method, "GET" | "PUT") && routine).then(|| failure(501, "not implemented yet"))
+    super::dispatch::cloud_launch::handle(conn, request, now)
 }
 
 /// `POST /cloud/sessions`: binds the session the launcher started to the ticket's live code, so

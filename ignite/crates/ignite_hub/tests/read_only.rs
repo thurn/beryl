@@ -176,6 +176,9 @@ const PRIVATE_ROUTES: &[(&str, &str)] = &[
     ("GET", "/transcripts/s1"),
     ("POST", "/cloud/sessions"),
     ("GET", "/cloud/routines/light"),
+    ("PUT", "/cloud/routines/light"),
+    ("POST", "/cloud/launches"),
+    ("POST", "/cloud/sessions/release"),
 ];
 
 /// Whether a reply is the refusal of a route nobody serves, rather than a served route's

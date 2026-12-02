@@ -24,6 +24,7 @@
 //! offers = []
 //! cores = 4
 //! launch_tier = "haiku"
+//! listener = "https://hub.example:8444"
 //! ```
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -97,6 +98,11 @@ pub struct CloudPool {
     /// The program the launcher runs to start sessions and send them messages.
     #[serde(default = "default_cloud_program")]
     pub program: String,
+    /// The public address of the hub's cloud listener (`IGNITE_HUB_CLOUD_LISTEN` behind its
+    /// Funnel port), which each session's first prompt names. Without it the hub starts no
+    /// cloud session, since a session could not reach it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub listener: Option<String>,
 }
 
 fn default_cloud_cores() -> u32 {

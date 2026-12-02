@@ -359,6 +359,9 @@ families = [
 offers = []
 cores = 4
 launch_tier = "haiku"
+# The public address of the hub's cloud listener (`IGNITE_HUB_CLOUD_LISTEN` behind its Funnel
+# port), which each session's prompt names. Until it is set the hub starts no cloud session.
+# listener = "https://<hub host>:<cloud Funnel port>"
 
 # What a machine may offer and a ticket may need beyond check families. A fleet machine offers
 # every capability unless its `[machine.<name>]` table lists it in `lacks`, so every machine

@@ -258,7 +258,7 @@ fn tell_meta(n: u32, urgent: bool) -> BTreeMap<String, serde_json::Value> {
 }
 
 /// The metadata key that holds the number of the latest urgent tell's comment.
-pub(super) const NOW_KEY: &str = "tell_now";
+pub(crate) const NOW_KEY: &str = "tell_now";
 
 /// The metadata key in which the holder's daemon records what delivering an urgent tell did:
 /// `{"tell": <comment number>, "did": "<what it did>"}`.
