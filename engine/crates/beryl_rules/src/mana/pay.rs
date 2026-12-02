@@ -23,8 +23,7 @@ use super::remembered::{self, Paying};
 use super::solver::{Plan, PlanRef, fixed_units, lowest_kind, spent_by_class};
 use super::sources::{Class, Sources, allowed};
 
-/// Pays `cost` by `plan`: taps its sources for the mana it needs, sacrificing those whose
-/// ability says so, and spends it.
+/// Pays `cost` by `plan`: activates the mana abilities of its sources and spends their mana.
 ///
 /// See [CR 601.2g](https://yawgatog.com/resources/magic-rules/#R6012g): "If the total cost
 /// includes a mana payment, the player then has a chance to activate mana abilities ... Mana
@@ -91,6 +90,8 @@ enum From<S> {
     Consumed(S),
     /// This source's restricted mana ability.
     Restricted(S),
+    /// The mana ability of this card in the payer's hand, which exiles it (`mana::hand`).
+    Hand(S),
 }
 
 /// [`pay`], inside the group it opens.
@@ -151,10 +152,10 @@ fn pay_units<L: Layout, const MEMORY: bool>(
     let human = s.profile().taps_mana == Some(player);
     let mut units: L::Queue<Unit<L::Slot, L::Mana>, 64> = Default::default();
     units_of::<L, MEMORY>(sources, cost, plan, &mut units, |c, n| {
-        if human {
-            human_taps(s, c.members, c.count(), n)
-        } else {
-            s.mana_payment_sources(c.members, n)
+        match (c.is_hand(), human) {
+            (true, _) => super::hand::members::<L>(c.members, n),
+            (false, true) => human_taps(s, c.members, c.count(), n),
+            (false, false) => s.mana_payment_sources(c.members, n),
         }
     })?;
     let mut kinds = Default::default();
@@ -187,6 +188,7 @@ fn pay_units<L: Layout, const MEMORY: bool>(
                 activate_consuming(s, t, sink, tapped_source(s, slot), color, consume)?;
                 s.spend_mana(player, color, unit.n);
             }
+            From::Hand(slot) => super::hand::spend(s, t, sink, player, slot, color, unit.n)?,
             From::Pool => s.spend_mana(player, color, unit.n),
         }
     }
@@ -264,6 +266,7 @@ fn units_of<L: Layout, const MEMORY: bool>(
         let tapped = members(c, plan.taps[i])?;
         let from = |slot| match (MEMORY && c.is_restricted(), c.is_consumed()) {
             (true, _) => From::Restricted(slot),
+            (false, true) if c.is_hand() => From::Hand(slot),
             (false, true) => From::Consumed(slot),
             (false, false) => From::Tap(slot),
         };

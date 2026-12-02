@@ -573,6 +573,9 @@ fn mana_capabilities(a: &Ability) -> Capabilities {
     if crate::table::is_instant_mana(a) {
         found |= Capability::InstantMana.bit();
     }
+    if crate::table::is_hand_mana(a) {
+        found |= Capability::HandMana.bit();
+    }
     if crate::table::is_priced(a) {
         found |= Capability::PricedMana.bit();
     }

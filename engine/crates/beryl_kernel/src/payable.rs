@@ -11,7 +11,7 @@
 
 use beryl_card::{Ability, AbilityKind, CardDef, Chosen, CostAction, CostPart, Measure, Zone};
 
-use crate::table::{is_sacrificed, is_tap_for_mana, is_tap_with_mana_price};
+use crate::table::{is_hand_mana, is_sacrificed, is_tap_for_mana, is_tap_with_mana_price};
 
 /// Why the engine cannot play a card for one of its costs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,8 +19,9 @@ pub enum Unpayable {
     /// A part of a cost that no code pays.
     Part(CostPart),
     /// A mana ability whose cost is outside the supported forms: {T} with optional mana
-    /// other than {X}, sacrificing its source with optional {T}, or choosing one battlefield
-    /// permanent to sacrifice or tap with optional {T}.
+    /// other than {X}, sacrificing its source with optional {T}, choosing one battlefield
+    /// permanent to sacrifice or tap with optional {T}, or exiling its card from its owner's
+    /// hand.
     ManaAbility,
     /// An effect or an intervening "if" names what a cost took
     /// ([`beryl_card::Objects::Paid`]), which the engine does not keep.
@@ -111,12 +112,12 @@ fn supports(part: &CostPart, context: CostContext) -> bool {
 }
 
 /// Whether the engine pays the cost of this ability. A mana ability is paid by the mana
-/// solver, which taps its source, sacrifices it with optional {T}, or pays a mana price
-/// without {X} and taps it, optionally sacrificing it too. It may also be
-/// activated at priority as an instant-only mana ability ([`is_instant_mana`]) or an outlet
-/// ([`is_outlet_mana`]).
+/// solver, which taps its source, sacrifices it with optional {T}, pays a mana price
+/// without {X} and taps it, optionally sacrificing it too, or exiles its card from its owner's
+/// hand ([`is_hand_mana`]). It may also be activated at priority as an instant-only mana
+/// ability ([`is_instant_mana`]) or an outlet ([`is_outlet_mana`]).
 fn ability(a: &Ability) -> Result<(), Unpayable> {
-    if is_instant_mana(a) {
+    if is_instant_mana(a) || is_hand_mana(a) {
         return Ok(());
     }
     if is_outlet_mana(a) {
@@ -541,8 +542,31 @@ mod tests {
         }],
         tokens: &[],
     };
+    /// "Exile this card from your hand: Add {R}." beside the same cost on the battlefield,
+    /// which no code pays.
+    static HAND_MANA: CardDef = CardDef {
+        name: "Hand Mana",
+        shape: beryl_card::definition::Shape::Single,
+        faces: &[Face {
+            abilities: &[Ability::mana(EXILE_THIS, ManaSet::one(ManaColor::Red)).in_hand()],
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    static FIELD_EXILER: CardDef = CardDef {
+        name: "Field Exiler",
+        shape: beryl_card::definition::Shape::Single,
+        faces: &[Face {
+            abilities: &[Ability::mana(EXILE_THIS, ManaSet::one(ManaColor::Red))],
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    const EXILE_THIS: Cost = Cost::of_parts(&[CostPart::This(CostAction::Exile)]);
     static CARDS: CardTable = CardTable::new(&[
         &FILLER,
+        &HAND_MANA,
+        &FIELD_EXILER,
         &PAID,
         &ALTAR,
         &MAKER,
@@ -578,6 +602,7 @@ mod tests {
         assert!(table("Outlet").is_ok());
         assert!(table("Tap Outlet").is_ok());
         assert!(table("Hybrid Improviser").is_ok());
+        assert!(table("Hand Mana").is_ok());
     }
 
     /// The casting steps keep one count of what objects paid, so a face pays with objects in
@@ -626,6 +651,10 @@ mod tests {
         assert_eq!(
             table("Priced Outlet").err(),
             refused("Priced Outlet", Unpayable::ManaAbility)
+        );
+        assert_eq!(
+            table("Field Exiler").err(),
+            refused("Field Exiler", Unpayable::ManaAbility)
         );
     }
 

@@ -327,7 +327,9 @@ pub(crate) fn given(def: &CardDef) -> Result<Listens, Unmatched> {
 /// Priority decisions find activated abilities on the battlefield and in hands, graveyards,
 /// and exile, printed escape in graveyards, and a spell's own change to what it costs on the
 /// stack. A search finds the casting permissions
-/// of cards in the library. Other abilities are found in the usual zone for their kind.
+/// of cards in the library. The mana solver finds a mana ability that exiles its card from its
+/// owner's hand ([`crate::table::is_hand_mana`]) in the payer's hand. Other abilities are found
+/// in the usual zone for their kind.
 ///
 /// [CR 113.6b]: https://yawgatog.com/resources/magic-rules/#R1136b
 pub fn found_where_it_works(ability: &Ability) -> bool {
@@ -359,10 +361,12 @@ pub fn found_where_it_works(ability: &Ability) -> bool {
                 // the cards in the opening hands, once, before the first turn (see CR 103.6).
                 || (ability.acts_from_opening_hand() && ability.zones().is_empty())
         }
-        AbilityKind::Spell
-        | AbilityKind::Mana
-        | AbilityKind::Replacement
-        | AbilityKind::ManaChange => ability.works_where_its_kind_does(),
+        AbilityKind::Mana => {
+            ability.works_where_its_kind_does() || crate::table::is_hand_mana(ability)
+        }
+        AbilityKind::Spell | AbilityKind::Replacement | AbilityKind::ManaChange => {
+            ability.works_where_its_kind_does()
+        }
     }
 }
 

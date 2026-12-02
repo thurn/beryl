@@ -166,6 +166,9 @@ pub(crate) fn standalone_options<L: Layout>(
         .collect();
     let sources = crate::engine::collapse(s, sources);
     add_activations::<L, true>(s, t, player, out, sources);
+    if t.can(Capability::HandMana) {
+        super::hand::options(s, t, player, out);
+    }
 }
 
 /// The mana abilities `player` may activate only while they have priority

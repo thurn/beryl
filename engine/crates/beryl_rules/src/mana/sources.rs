@@ -43,7 +43,8 @@ pub(super) struct Class<L: Layout = Small> {
     pub(super) members: Bitboard<L::Slot>,
     /// The least card among the members, which orders classes of one rank.
     least: crate::query::DefinitionKey<L::Card>,
-    /// Bit flags: [`CLASS_CONSUMED`], [`CLASS_RESTRICTED`], [`CLASS_RIDER`], [`CLASS_COSTLY`].
+    /// Bit flags: [`CLASS_CONSUMED`], [`CLASS_RESTRICTED`], [`CLASS_RIDER`], [`CLASS_COSTLY`],
+    /// [`CLASS_HAND`].
     flags: u8,
     /// Of a restricted class, the class of the same member's unrestricted mana, if it has
     /// one, and of that class, the restricted one: tapping the permanent for one leaves it
@@ -64,6 +65,8 @@ const CLASS_RIDER: u8 = 4;
 /// Its members' mana ability does more than add mana ([`crate::table::is_costly`]), as "This
 /// land deals 2 damage to you." says: a plan taps it only where the other sources cannot pay.
 const CLASS_COSTLY: u8 = 8;
+/// Cards in the payer's hand whose mana ability exiles them (`mana::hand`): consumed too.
+const CLASS_HAND: u8 = 16;
 
 /// [`Class::twin`] of a class with none.
 const NO_TWIN: u8 = u8::MAX;
@@ -92,6 +95,12 @@ impl<L: Layout> Class<L> {
     #[inline]
     pub(super) fn is_costly(&self) -> bool {
         self.flags & CLASS_COSTLY != 0
+    }
+
+    /// Whether its members are cards in the payer's hand, not permanents (`mana::hand`).
+    #[inline]
+    pub(super) fn is_hand(&self) -> bool {
+        self.flags & CLASS_HAND != 0
     }
 
     /// Whether another source fits: a plan counts a class's taps in a `u8`, so in a layout of
@@ -287,7 +296,8 @@ pub(super) fn capacity(kinds: u8, amount: u8, twin: Option<(u8, u8)>) -> (u8, u8
 
 impl<L: Layout> Sources<L> {
     /// The usable sources `player` controls, but those in `exclude`, for a payment of what
-    /// `paying` is for.
+    /// `paying` is for, and in a game whose cards have a mana ability that works in a hand, the
+    /// cards in their hand that make mana there.
     #[allow(clippy::too_many_lines)]
     pub(crate) fn of(
         s: &State<L>,
@@ -307,6 +317,12 @@ impl<L: Layout> Sources<L> {
         let mut twins = false;
         let mut any_costly = false;
         let mut rich_activations = Vec::new();
+        // Before the permanents, while `exclude` is read anyway: kept past their loop, it cost
+        // the rollout benchmark 0.1% in a game with no such card. The sort below puts these
+        // classes after every source that costs nothing to use.
+        if t.can(Capability::HandMana) {
+            hand_classes(s, t, player, exclude, &mut out)?;
+        }
         let classes = &mut out.classes;
         for (slot, d) in controlled(s, player) {
             if exclude.contains(slot) {
@@ -363,11 +379,15 @@ impl<L: Layout> Sources<L> {
                 // Only permanents of one card are interchangeable when spending one: the
                 // payment sacrifices whichever comes first.
                 let same = |c: &Class<L>| {
-                    c.is_consumed() && c.has_room() && c.least == s.definition(slot).key() && {
-                        // A twin's class has its one member.
-                        let member = c.members.min(|m| m).expect("a class has a member");
-                        sacrifice_alternative(s, t, player, member, alternatives).is_none()
-                    }
+                    c.is_consumed()
+                        && !c.is_hand()
+                        && c.has_room()
+                        && c.least == s.definition(slot).key()
+                        && {
+                            // A twin's class has its one member.
+                            let member = c.members.min(|m| m).expect("a class has a member");
+                            sacrifice_alternative(s, t, player, member, alternatives).is_none()
+                        }
                 };
                 if let Some(i) = classes.iter().position(same) {
                     let c = &mut classes.as_mut_slice()[i];
@@ -697,6 +717,43 @@ pub(crate) fn available<L: Layout>(
 ) -> Result<Supply<L>, Full> {
     let sources = Sources::of(s, t, player, exclude, paying)?;
     Ok(sources.units(s.player(player).mana().amounts(), &Table::filled(0)))
+}
+
+/// Adds to `out` a consumed class for each card in `player`'s hand, but those in `exclude`,
+/// whose mana ability exiles it from the hand (`mana::hand`): one class for the copies of one
+/// card, which are interchangeable. Its rank is that of every consumed class, after every source
+/// that costs nothing to use, so a plan that keeps the card is found and offered first.
+#[cold]
+#[inline(never)]
+fn hand_classes<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    exclude: Bitboard<L::Slot>,
+    out: &mut Sources<L>,
+) -> Result<(), Full> {
+    super::hand::each_source(s, t, player, exclude, |slot, made| {
+        out.has_consumed = true;
+        out.has_several |= made.amount > 1;
+        let card = s.definition(slot).key();
+        let same = |c: &Class<L>| c.is_hand() && c.least == card && c.has_room();
+        if let Some(i) = out.classes.iter().position(same) {
+            let c = &mut out.classes.as_mut_slice()[i];
+            c.members.insert(slot);
+            c.count += 1;
+            return Ok(());
+        }
+        out.classes.push(Class {
+            kinds: made.colors,
+            amount: made.amount,
+            rank: CONSUMED_RANK,
+            count: 1,
+            members: Bitboard::single(slot),
+            least: card,
+            flags: CLASS_CONSUMED | CLASS_HAND,
+            twin: NO_TWIN,
+        })
+    })
 }
 
 /// Adds to `classes` a class of its own for each source `player` controls, but those in

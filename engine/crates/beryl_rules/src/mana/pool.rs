@@ -25,6 +25,46 @@ use super::{
     units::{Groups, Supply},
 };
 
+/// A class of sources as `Funds::of` counts them: the kinds of mana, how much, whether the
+/// source has another ability, and the card of a source a plan consumes.
+type FundsClass<L> = (
+    u8,
+    u8,
+    bool,
+    Option<crate::query::DefinitionKey<<L as Layout>::Card>>,
+);
+
+/// Adds to the funds `Funds::of` finds the cards in `player`'s hand whose mana ability exiles
+/// them (`mana::hand`): their slots, their mana, and a class for each card, as
+/// [`Sources::of`] forms them, so that more than it holds is `Full` here too.
+#[cold]
+#[inline(never)]
+fn hand_funds<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    units: &mut Supply<L>,
+    slots: &mut Bitboard<L::Slot>,
+    classes: &mut L::Queue<FundsClass<L>, CLASSES>,
+) -> Result<(), Full> {
+    super::hand::each_source(s, t, player, Bitboard::EMPTY, |slot, made| {
+        slots.insert(slot);
+        units.add(made.colors, made.amount.into());
+        // A bit no kind of mana has keeps a card's class in a hand apart from a permanent's
+        // of the same card, as `Sources::of` keeps them.
+        let class = (
+            made.colors | 0x80,
+            made.amount,
+            false,
+            Some(s.definition(slot).key()),
+        );
+        if !classes.iter().any(|&c| c == class) {
+            classes.push(class)?;
+        }
+        Ok(())
+    })
+}
+
 /// Source classes shared by the casting checks of one priority decision. Allocated only
 /// when a spell needs the rich payability check and the payment cannot use restricted mana.
 pub(crate) type CastingSources<L> = OnceCell<Option<Box<Sources<L>>>>;
@@ -103,6 +143,9 @@ impl<L: Layout> Funds<L> {
                 may_have_rich = may_have_rich_mana(s, t, slot);
             }
         }
+        if t.can(Capability::HandMana) {
+            hand_funds(s, t, player, &mut units, &mut slots, &mut classes)?;
+        }
         Ok(Funds {
             player,
             may_have_rich,
@@ -169,12 +212,25 @@ impl<L: Layout> Funds<L> {
         slot: L::Slot,
         alternatives: bool,
     ) -> (u8, u8) {
+        if t.can(Capability::HandMana)
+            && let Some(made) = super::hand::makes(s, t, self.player, slot)
+        {
+            return (made.colors, made.amount);
+        }
         let (kinds, amount, _, consumed) =
             source(s, t, self.player, slot, s.derived(slot)).expect("a source");
         let alternative = (!consumed)
             .then(|| sacrifice_alternative(s, t, self.player, slot, alternatives))
             .flatten();
         capacity(kinds, amount, alternative)
+    }
+
+    /// Whether the card in `slot` is one of the sources, a card whose mana ability works in a
+    /// hand (`mana::hand`): then the checks of casting it pay without it, as it is on the
+    /// stack before its cost is paid (see CR 601.2a).
+    #[inline]
+    pub(crate) fn has_source(&self, slot: L::Slot) -> bool {
+        self.slots.contains(slot)
     }
 
     /// Whether the player can pay `cost` with none of `exclude` for what `paying` is for:

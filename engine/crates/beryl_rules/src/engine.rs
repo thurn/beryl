@@ -571,10 +571,14 @@ fn take_action<L: Layout>(
         }
         Opt::Companion => crate::game::companion::begin(s, t, &mut x.events, player),
         Opt::Mana { slot, color } => {
-            let Some(permanent) = s.permanent_at(slot) else {
+            if let Some(permanent) = s.permanent_at(slot) {
+                mana::activate(s, t, &mut x.events, permanent, color)?;
+            } else if t.can(crate::table::Capability::HandMana) {
+                // A card in the player's hand whose mana ability exiles it.
+                mana::activate_in_hand(s, t, &mut x.events, player, slot, color)?;
+            } else {
                 return Ok(());
-            };
-            mana::activate(s, t, &mut x.events, permanent, color)?;
+            }
             // CR 117.3c: "If a player has priority when they ... activate an ability ...,
             // that player receives priority afterward."
             s.reset_passes();

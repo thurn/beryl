@@ -15,6 +15,7 @@ pub fn has_other_ability(face: &Face) -> bool {
         matches!(a.kind(), AbilityKind::Activated | AbilityKind::Mana)
             && (!is_simple(a) || is_costly(a))
             && !a.cost().does(CostAction::Discard)
+            && !is_hand_mana(a)
     })
 }
 
@@ -24,6 +25,23 @@ pub fn has_other_ability(face: &Face) -> bool {
 #[inline]
 pub fn is_costly(a: &Ability) -> bool {
     !a.after_mana().is_empty()
+}
+
+/// Whether an ability is a mana ability of a card in its owner's hand whose whole cost is
+/// exiling that card, as "Exile this card from your hand: Add {R}." is. Its mana is one fixed
+/// [`beryl_card::ManaSet`] that may be spent on anything. The mana solver counts such a card
+/// in the payer's hand as a source it consumes (`beryl_rules`' `mana::hand`).
+#[inline]
+pub fn is_hand_mana(a: &Ability) -> bool {
+    a.kind() == AbilityKind::Mana
+        && a.zones() == beryl_card::ZoneSet::HAND
+        && a.cost().mana.is_zero()
+        && matches!(a.cost().parts(), [CostPart::This(CostAction::Exile)])
+        && a.spend().is_none()
+        && a.condition().is_none()
+        && a.only_if_you_control().is_none()
+        && a.timing() != beryl_card::Timing::AsInstant
+        && a.produces().colors != 0
 }
 
 /// Whether an ability is one the solver taps for: a mana ability whose whole cost is {T}, and

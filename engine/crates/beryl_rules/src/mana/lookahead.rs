@@ -711,6 +711,10 @@ pub(super) fn looking_ahead<L: Layout>(
     let ahead = ahead(s, t, player);
     let mut creatures: Taps<L> = Table::filled(0);
     for (i, c) in sources.classes().iter().enumerate() {
+        // A card in a hand that makes mana there is no creature that could attack or block.
+        if c.is_hand() {
+            continue;
+        }
         let creatures_of = c
             .members
             .filter(|m| s.derived(m).types.intersects(Types::CREATURE));

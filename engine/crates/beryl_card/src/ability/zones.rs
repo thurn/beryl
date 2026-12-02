@@ -37,6 +37,16 @@ impl Ability {
         self.in_zones(ZoneSet::GRAVEYARD)
     }
 
+    /// It works only in its owner's hand ([CR 113.6b]): "An ability that states which zones it
+    /// functions in functions only from those zones." As "Exile this card from your hand: Add
+    /// {R}." says of the card it is on.
+    ///
+    /// [CR 113.6b]: https://yawgatog.com/resources/magic-rules/#R1136b
+    #[must_use]
+    pub const fn in_hand(self) -> Ability {
+        self.in_zones(ZoneSet::HAND)
+    }
+
     /// It works only in the specified zones ([CR 113.6b]): "An ability that states which
     /// zones it functions in functions only from those zones."
     ///

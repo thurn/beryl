@@ -15,8 +15,10 @@ use crate::zones::counters;
 use super::super::steps::top;
 
 /// Whether doing `action` to an ability's source takes it off the battlefield, so that the
-/// ability pays it after its mana ([`super::pay`] says why). The card table refuses a cost that
-/// exiles its own source.
+/// ability pays it after its mana ([`super::pay`] says why). The card table refuses an
+/// activated ability's cost that exiles its own source: the one such cost it accepts is a mana
+/// ability's that exiles its card from a hand, which the mana solver pays (`mana::hand`) and
+/// these steps never see.
 pub(super) fn removes(action: CostAction) -> bool {
     action == CostAction::Sacrifice
 }

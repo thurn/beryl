@@ -242,7 +242,12 @@ fn manual_step<L: Layout, N: beryl_kernel::UnsignedNumber, const SPEND: bool>(
         Opt::Pool(color) => color,
         Opt::Mana { slot, color } => {
             sink.together();
-            let activated = activate(s, t, sink, tapped_source(s, slot), color);
+            let activated = if s.object(slot).on_battlefield() {
+                activate(s, t, sink, tapped_source(s, slot), color)
+            } else {
+                // A card in the payer's hand whose mana ability exiles it (`mana::hand`).
+                super::hand::activate(s, t, sink, player, slot, color)
+            };
             sink.apart();
             activated?;
             if !SPEND

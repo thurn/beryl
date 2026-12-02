@@ -52,6 +52,7 @@ mod free_play;
 mod game;
 mod grants;
 mod graveyard_return;
+mod hand_mana;
 mod hexproof_stun;
 mod identical_triggers;
 mod invariants;

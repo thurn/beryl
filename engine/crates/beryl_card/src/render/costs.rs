@@ -68,6 +68,15 @@ impl Ctx {
                 format!("return {} to its owner's hand", self.this)
             }
             CostPart::This(CostAction::Discard) => "discard this card".to_owned(),
+            // An ability that works only in a hand calls its card "this card": "Exile this card
+            // from your hand: Add {R}."
+            CostPart::This(CostAction::Exile)
+                if self
+                    .ability
+                    .is_some_and(|a| a.zones() == crate::ZoneSet::HAND) =>
+            {
+                "exile this card from your hand".to_owned()
+            }
             CostPart::This(CostAction::Exile) => format!("exile {}", self.this),
             CostPart::This(CostAction::Reveal) => "reveal this card".to_owned(),
             CostPart::This(CostAction::RemoveCounter(kind)) => {

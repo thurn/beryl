@@ -203,6 +203,33 @@ fn pays_otherwise<L: Layout, const TARGETS: bool>(
         && funds.pays_casting(s, t, cost, slot, face, &now.rich_sources)
 }
 
+/// In a game whose cards have a mana ability that works in a hand (`mana::hand`), whether the
+/// player can pay `cost` to cast the card in `slot` as `face` without that card's own mana: the
+/// card is on the stack before its cost is paid (see [CR 601.2a]): "a player first moves that
+/// card ... from where it is to the stack." The funds found once for the decision count it, so
+/// a card among them is checked again without it.
+///
+/// [CR 601.2a]: https://yawgatog.com/resources/magic-rules/#R6012a
+#[cold]
+#[inline(never)]
+fn pays_without_itself<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    funds: &Funds<L>,
+    cost: ManaCost<L::Mana>,
+    slot: L::Slot,
+    face: FaceIx,
+) -> bool {
+    !funds.has_source(slot)
+        || funds.pays_for(
+            s,
+            t,
+            cost,
+            Bitboard::single(slot),
+            mana::Paying::casting(s, t, slot, face),
+        )
+}
+
 /// In a game whose cards have Phyrexian symbols, whether `now.player` can pay the cost of
 /// casting `face` with `costs`, X at its least and `increase` more generic mana, once some of
 /// its Phyrexian symbols are paid with 2 life each (see CR 107.4f). Those symbols leave the
@@ -313,7 +340,10 @@ fn refused<L: Layout, const TARGETS: bool>(
             ))
         || (t.can(Capability::Phyrexian)
             && phyrexian_pays(s, t, now, slot, face_index, costs, increase, free));
-    if !pays {
+    if !pays
+        || (t.can(Capability::HandMana)
+            && !pays_without_itself(s, t, funds, cost, slot, face_index))
+    {
         return Some(Refusal::Mana);
     }
     // CR 601.2h: the player pays the total cost, including any parts funded by earlier parts.

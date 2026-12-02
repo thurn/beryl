@@ -205,3 +205,18 @@ fn a_mana_ability_that_deals_damage_renders_as_its_oracle_text() {
         "{T}: Add {C}.\n{T}: Add {W} or {U}. This land deals 1 damage to you."
     );
 }
+
+/// Simian Spirit Guide's mana ability, which works only in its owner's hand.
+#[test]
+fn a_mana_ability_of_a_card_in_a_hand_exiles_this_card_from_your_hand() {
+    use crate::prelude::{Cost, CostAction, CostPart, ManaColor, ManaSet};
+    let ability = Ability::mana(
+        Cost::of_parts(&[CostPart::This(CostAction::Exile)]),
+        ManaSet::one(ManaColor::Red),
+    )
+    .in_hand();
+    assert_eq!(
+        render_ability(&ability),
+        "Exile this card from your hand: Add {R}."
+    );
+}
