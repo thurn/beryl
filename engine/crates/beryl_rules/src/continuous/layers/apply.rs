@@ -24,7 +24,7 @@ use crate::table::GameTable;
 use filtering::passes;
 
 pub(crate) use filtering::filter_reads;
-pub(super) use members::{holds_from_base, static_members};
+pub(super) use members::{emblem_members, holds_from_base, static_members};
 pub(super) use reads::{amount_reads, existence_reads};
 
 /// Who reads a static ability as its layer applies: the controller of its permanent as the

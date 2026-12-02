@@ -12,7 +12,8 @@ use crate::layout::{Layout, PerSeat};
 use crate::state::{Flag, Rules};
 use crate::table::{Capability, GameTable};
 
-/// The rules the permanents' static abilities change for each player, by seat ([CR 613.11]): "Some
+/// The rules the permanents' static abilities change for each player, by seat, with those
+/// the players' emblems change ([`super::emblems::player_rules`]) ([CR 613.11]): "Some
 /// continuous effects affect game rules rather than objects. ... These effects are applied after
 /// all other continuous effects have been applied." So control is settled: "each opponent" and
 /// "you" in such an ability are read for the permanent's controller as layer 2 left it (see [CR 109.5]:
@@ -38,6 +39,9 @@ pub(super) fn player_rules<L: Layout>(s: &Rederive<'_, L>, t: &GameTable) -> Per
         if merges && s.object(slot).flags().has(Flag::Copy) {
             merged_player_rules(s, t, i, &mut rules);
         }
+    }
+    if t.can(Capability::EmblemStatics) {
+        super::emblems::player_rules(s, t, &mut rules);
     }
     rules
 }

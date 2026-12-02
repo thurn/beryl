@@ -26,8 +26,10 @@ use beryl_card::{
 
 use crate::player_set::PlayerSet;
 
+mod emblems;
 mod graveyards;
 mod inputs;
+pub(crate) use emblems::{check_emblem, has_static as emblem_has_static};
 pub use graveyards::GraveyardScope;
 pub use inputs::Inputs;
 
@@ -235,6 +237,21 @@ pub enum Unapplied {
     /// A static ability a card grants reads an amount as its layer applies: the layers read
     /// amounts by the ability's place on its permanent's face, and a granted one has none.
     GrantedAmount,
+    /// An emblem's static ability affects anything but the permanents a filter accepts,
+    /// such as "this" or "enchanted creature": an emblem is no object and attaches to none
+    /// ([`check_emblem`]).
+    EmblemAffected,
+    /// An emblem's static ability has an "as long as": the layers read a condition against
+    /// the permanent with the ability, and an emblem is no permanent ([`check_emblem`]).
+    EmblemCondition,
+    /// An emblem's static ability does something other than add to power and toughness or
+    /// give keywords or protection, such as set a value. The layers apply an emblem's effect
+    /// before every permanent's in its layer, which is right only for a change whose result
+    /// does not depend on the order ([`check_emblem`]).
+    EmblemModification,
+    /// An emblem's static ability has parts in several layers, which would have to carry
+    /// the set they began on from one to the next ([`check_emblem`]).
+    EmblemParts,
 }
 
 /// Whether the layers apply a static ability's continuous effect, or why they cannot.

@@ -261,6 +261,22 @@ fn designation_name(designation: PlayerDesignation) -> &'static str {
     }
 }
 
+/// Whether the layers apply every static ability of each emblem `def` gives a player
+/// ([`static_ability::check_emblem`]).
+fn emblems_applied(def: &CardDef) -> Result<(), TableError> {
+    let mut refused = Ok(());
+    def.emblems(&mut |emblem| {
+        if refused.is_ok() {
+            refused =
+                static_ability::check_emblem(emblem).map_err(|unapplied| TableError::Static {
+                    card: emblem.name,
+                    unapplied,
+                });
+        }
+    });
+    refused
+}
+
 impl GameTable {
     /// Assigns indices in order of first appearance across the decks, then to the tokens
     /// and emblems they can create, and finally to [`beryl_card::FACE_DOWN_COPY`].
@@ -320,6 +336,7 @@ impl GameTable {
                 unpayable,
             })?;
             mana_abilities::check_mana_changes(def)?;
+            emblems_applied(def)?;
         }
         let mut here = Indexed::default();
         let mut away = Indexed::default();

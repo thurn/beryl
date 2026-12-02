@@ -397,8 +397,17 @@ impl<L: Layout> State<L> {
     /// (see [CR 114.2](https://yawgatog.com/resources/magic-rules/#R1142)): "'[Player] gets an
     /// emblem with [ability].' This means that [player] puts an emblem with [ability] into
     /// the command zone. The emblem is both owned and controlled by that player."
+    ///
+    /// The layer results are marked stale: a static ability of the emblem may change a
+    /// permanent or a rule for players (see [CR 114.4]): "Abilities of emblems function in
+    /// the command zone." A game gets few emblems, so the recompute this may cost for one
+    /// with none is no cost to speak of, and a game without them does not come here.
+    ///
+    /// [CR 114.4]: https://yawgatog.com/resources/magic-rules/#R1144
     #[inline]
     pub fn add_emblem(&mut self, player: Seat, card: L::Card) -> Result<(), Full> {
-        self.player_mut(player).emblems.push(card)
+        self.player_mut(player).emblems.push(card)?;
+        self.flags.derived_dirty = true;
+        Ok(())
     }
 }

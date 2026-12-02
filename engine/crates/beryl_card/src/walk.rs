@@ -106,6 +106,18 @@ impl CardDef {
     /// [`Effect::Amass`], [`Effect::GetEmblem`]): what the card must list among what it creates
     /// ([`CardDef::tokens`]) for a game to have them.
     pub fn creates(&self, visit: &mut dyn FnMut(&'static CardDef)) {
+        self.made(false, visit);
+    }
+
+    /// Calls `visit` with every emblem the effect data of the card's faces gives a player
+    /// ([`Effect::GetEmblem`]): of what [`CardDef::creates`] visits, those whose abilities
+    /// work in the command zone (see CR 114.4).
+    pub fn emblems(&self, visit: &mut dyn FnMut(&'static CardDef)) {
+        self.made(true, visit);
+    }
+
+    /// [`CardDef::creates`], or with `emblems_only` [`CardDef::emblems`].
+    fn made(&self, emblems_only: bool, visit: &mut dyn FnMut(&'static CardDef)) {
         let visit = std::cell::RefCell::new(visit);
         for face in self.faces {
             for ability in face.abilities.iter().chain(face.grants) {
@@ -113,13 +125,15 @@ impl CardDef {
                     continue;
                 };
                 effect.any(&|instruction| {
-                    if let Effect::CreateTokens { token: made, .. }
-                    | Effect::CreateAttackingTokens { token: made, .. }
-                    | Effect::Amass {
-                        army: crate::Army { token: made, .. },
-                        ..
-                    }
-                    | Effect::GetEmblem { emblem: made, .. } = *instruction
+                    if let Effect::GetEmblem { emblem: made, .. } = *instruction {
+                        (visit.borrow_mut())(made);
+                    } else if !emblems_only
+                        && let Effect::CreateTokens { token: made, .. }
+                        | Effect::CreateAttackingTokens { token: made, .. }
+                        | Effect::Amass {
+                            army: crate::Army { token: made, .. },
+                            ..
+                        } = *instruction
                     {
                         (visit.borrow_mut())(made);
                     }

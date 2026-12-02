@@ -13,6 +13,7 @@ use super::filtering::{self, passes};
 use crate::bitboard::Bitboard;
 use crate::card::Objects;
 use crate::filter::Filter;
+use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::state::Derived;
 use crate::table::GameTable;
@@ -93,6 +94,43 @@ pub(in crate::continuous::layers) fn static_members<L: Layout>(
             unreachable!("the card table refuses a static ability on any other set")
         }
     };
+    if !members.is_empty() {
+        crate::coverage::hit(ability);
+    }
+    members
+}
+
+/// The permanents `ability`, a static ability of an emblem `holder` has, applies to now:
+/// those its filter accepts, read against the layer results so far as [`static_members`]
+/// reads them, with "you" the emblem's holder. The card table accepts an emblem's ability
+/// only with a filter over the battlefield and no "as long as"
+/// (`beryl_kernel::static_ability::check_emblem`), so nothing here reads the ability's own
+/// object, which an emblem is not.
+pub(in crate::continuous::layers) fn emblem_members<L: Layout>(
+    s: &Rederive<'_, L>,
+    t: &GameTable,
+    holder: Seat,
+    ability: &'static beryl_card::Ability,
+) -> Bitboard<L::Slot> {
+    let Some(beryl_card::LayerSpec {
+        affected: Objects::All { filter, .. },
+        condition: None,
+        ..
+    }) = ability.layer()
+    else {
+        unreachable!("the card table refuses an emblem's static ability on any other set");
+    };
+    let so_far = SoFar {
+        s,
+        t,
+        // Read only by an "as long as", which an emblem's ability has none of.
+        at: 0,
+        by: Reader {
+            you: holder,
+            words: Words::NONE,
+        },
+    };
+    let members = so_far.select(*filter);
     if !members.is_empty() {
         crate::coverage::hit(ability);
     }

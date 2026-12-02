@@ -7,6 +7,7 @@ mod apply;
 mod color_definitions;
 mod copied;
 mod dependency;
+mod emblems;
 pub(crate) mod entering;
 mod granted;
 mod merged;
@@ -29,7 +30,7 @@ use crate::bitboard::Bitboard;
 use crate::card::{Ability, AbilityIx, Colors, FaceIx, Layer, LayerSpec, Objects, Words};
 use crate::decision::{Outcome, StallReason};
 use crate::fixed::Full;
-use crate::ids::CardId;
+use crate::ids::{CardId, Seat};
 use crate::layout::{Layout, Queue, index};
 use crate::replacement::event::{Listens, Replaces, Sink};
 use crate::state::{AbilityMask, Derived, Flag, GrantSource, LayerChange, LockedIn, Rules, State};
@@ -61,6 +62,13 @@ enum Target<L: Layout> {
     /// the one that permanent is attached to, or with an "as long as" that reads the layer
     /// results, is listed this way.
     Static(L::Index),
+    /// The permanents a static ability of the emblem at place `at` among `player`'s emblems
+    /// applies to, found as the effect's layer applies ([`emblems::members`]). An emblem's
+    /// abilities work from the command zone (see [CR 114.4]): "Abilities of emblems function
+    /// in the command zone."
+    ///
+    /// [CR 114.4]: https://yawgatog.com/resources/magic-rules/#R1144
+    Emblem { player: Seat, at: u8 },
 }
 
 /// One continuous effect to apply in this recompute, whatever the number of permanents it
@@ -105,7 +113,7 @@ impl<L: Layout> Apply<L> {
     fn key(&self) -> (Layer, u16, u8, u8, u16) {
         let position: u16 = match self.target {
             Target::Position(i) | Target::Static(i) => i.into(),
-            Target::Set(_) => 0,
+            Target::Set(_) | Target::Emblem { .. } => 0,
         };
         (self.layer, self.timestamp, self.order, self.part, position)
     }
@@ -321,7 +329,7 @@ fn recompute<L: Layout>(s: &mut State<L>, t: &GameTable, trials: &mut u64) -> Re
     }
     // A permanent that may change a rule for players said so in the mask just read for
     // the replacements: with none on the battlefield, one AND.
-    let rules = if replacing.changes_player_rules() {
+    let rules = if replacing.changes_player_rules() || t.can(Capability::EmblemStatics) {
         player_rules(&s, t)
     } else {
         [Rules::NONE; _]
@@ -427,12 +435,7 @@ fn apply_layers<L: Layout>(
             listed = listed.and(list_static(s, &mut list, on, ability, spec));
         }
     }
-    if t.can(Capability::DefinesColor) {
-        listed = listed.and(color_definitions::list(s, &mut list));
-    }
-    if let Some(granted) = granted {
-        listed = listed.and(granted::list_static_effects(s, &mut list, t, granted));
-    }
+    listed = listed.and(list_off_faces(s, t, &mut list, granted));
     if t.can(Capability::DesignatedAbilities) {
         match crate::objects::designation::withhold(s, t) {
             Ok((missing, mana)) => {
@@ -481,6 +484,29 @@ fn apply_layers<L: Layout>(
     let applying = list.as_ref().map_or(&[][..], |l| l.as_slice());
     listed = listed.and(other_zones::reach(s, t, applying));
     (listed, applied)
+}
+
+/// Lists the effects that come from no ability printed on a permanent's face: the
+/// characteristic-defining colors of copies, the static abilities of the players' emblems,
+/// and the static abilities of `granted`. [`Full`] if the list had no place for one.
+#[inline]
+fn list_off_faces<L: Layout>(
+    s: &Rederive<'_, L>,
+    t: &GameTable,
+    list: &mut Option<Applying<L>>,
+    granted: Option<&<L as Layout>::Queue<GrantedTo<L>, 8>>,
+) -> Result<(), Full> {
+    let mut listed = Ok(());
+    if t.can(Capability::DefinesColor) {
+        listed = listed.and(color_definitions::list(s, list));
+    }
+    if t.can(Capability::EmblemStatics) {
+        listed = listed.and(emblems::list(s, t, list));
+    }
+    if let Some(granted) = granted {
+        listed = listed.and(granted::list_static_effects(s, list, t, granted));
+    }
+    listed
 }
 
 /// Where a static ability being listed is: the battlefield position of its permanent, its
@@ -704,6 +730,7 @@ fn members<L: Layout>(
     match (a.from, a.target) {
         (None, Target::Position(i)) => Some(Bitboard::single(s.battlefield()[position::<L>(i)])),
         (None, Target::Set(set)) => Some(s.locked_in(set)),
+        (None, Target::Emblem { player, .. }) => Some(emblems::members(s, t, a, player)),
         (Some((from, true)), target) => {
             if !has_so_far(s, from, a) {
                 return None;
@@ -715,6 +742,7 @@ fn members<L: Layout>(
                     apply::static_members(s, t, i.into(), static_ability_of(s, t, from, a), words)
                 }
                 Target::Set(_) => unreachable!("a static ability locks in no set"),
+                Target::Emblem { .. } => unreachable!("an emblem's ability is on no permanent"),
             })
         }
         (Some((from, false)), _) => {

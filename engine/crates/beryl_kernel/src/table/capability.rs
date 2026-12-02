@@ -344,6 +344,9 @@ impl Capability {
         {
             capabilities |= Self::PlayerMarks.bit();
         }
+        if defs.iter().any(|def| gives_static_emblem(def)) {
+            capabilities |= Self::EmblemStatics.bit();
+        }
         capabilities
     }
 
@@ -517,6 +520,13 @@ impl super::GameTable {
             ..self.clone()
         }
     }
+}
+
+/// Whether `def` gives a player an emblem with a static ability ([`Capability::EmblemStatics`]).
+fn gives_static_emblem(def: &CardDef) -> bool {
+    let mut found = false;
+    def.emblems(&mut |emblem| found |= crate::static_ability::emblem_has_static(emblem));
+    found
 }
 
 /// The capabilities a mana ability gives a game: none for any other ability.

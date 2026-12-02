@@ -33,6 +33,7 @@ mod discard;
 mod divided_damage;
 mod drawn;
 mod effects;
+mod emblem_statics;
 mod entering;
 mod entering_together;
 mod escape;
