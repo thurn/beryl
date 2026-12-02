@@ -15,9 +15,12 @@ use crate::manifest::RebuildEdit;
 
 #[path = "config_cli.rs"]
 mod cli;
+#[path = "config_cloud.rs"]
+mod cloud;
 #[path = "config_land.rs"]
 mod land;
 pub use cli::CliProgram;
+pub use cloud::{Capabilities, CloudPool};
 pub use land::{Land, LandMode, Revert};
 
 /// An operating system a machine runs or a check must pass on.
@@ -115,6 +118,9 @@ pub struct Config {
     /// The dashboard's action buttons ([`crate::actions`]); unset shows none.
     #[serde(default)]
     pub actions: crate::actions::Actions,
+    /// What machines offer and tickets need beyond check families; unset declares none.
+    #[serde(default)]
+    pub capabilities: Capabilities,
 }
 
 /// When a daemon restarts into a new release of Ignite (see "Processes" in the design document).
@@ -444,6 +450,9 @@ pub struct PoolConfig {
     /// `[pool.cli.<app>]`: the program each app's CLI turns run, by app.
     #[serde(default)]
     pub cli: BTreeMap<String, CliProgram>,
+    /// `[pool.cloud]`: workers in a cloud provider's containers; unset runs none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloud: Option<CloudPool>,
 }
 
 impl PoolConfig {
@@ -500,6 +509,9 @@ pub struct Machine {
     /// from the machine's physical cores ([`crate::capacity::derive_for`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tip_build_cores: Option<u32>,
+    /// Capabilities in `[capabilities]` the machine does not offer; it offers every other.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub lacks: Vec<String>,
 }
 
 /// A configuration file that cannot be used, naming the file and, where known, the key.
@@ -618,24 +630,6 @@ impl Config {
         missing
     }
 
-    /// The `[pool]` table: nonempty model IDs and efforts.
-    fn validate_pool(&self) -> Result<(), (String, String)> {
-        let fail = |key: &str, message: &str| Err((key.to_owned(), message.to_owned()));
-        for (app, table) in &self.pool.models {
-            for (tier, id) in table {
-                if id.trim().is_empty() {
-                    return fail(&format!("pool.models.{app}.{tier}"), "must not be empty");
-                }
-            }
-        }
-        for (app, effort) in &self.pool.default_effort {
-            if effort.trim().is_empty() {
-                return fail(&format!("pool.default_effort.{app}"), "must not be empty");
-            }
-        }
-        Ok(())
-    }
-
     /// `[repository]`'s refs and `[land]`: `staging`, `master` and `green` are three different
     /// refs, however each is written, `saved` is not empty, and the base age is positive.
     fn validate_landing(&self) -> Result<(), (String, String)> {
@@ -725,7 +719,6 @@ impl Config {
             }
         }
         self.validate_pool()?;
-        self.validate_cli()?;
         let machines: Vec<&str> = self.machine.keys().map(String::as_str).collect();
         self.actions.validate(&machines)?;
         for (name, machine) in &self.machine {

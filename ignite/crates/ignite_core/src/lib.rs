@@ -22,6 +22,7 @@ pub mod inputs;
 pub mod machine_speed;
 pub mod manifest;
 pub mod mix;
+pub mod needs;
 pub mod output;
 pub mod pins;
 pub mod placement;

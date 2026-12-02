@@ -1,0 +1,200 @@
+//! The tables of `ignite.toml` that say which machines may take a ticket beyond its check
+//! families, and how workers run in a cloud provider's containers.
+//!
+//! ```toml
+//! # Every capability a machine may offer and a ticket may need, each with a description.
+//! [capabilities]
+//! gpu = "a real GPU"
+//! person = "offered by no machine"
+//!
+//! # A ticket that changes a file matching a pattern needs the capability it maps to.
+//! [capabilities.paths]
+//! "tools/cloud/**" = "fleet"
+//!
+//! # A fleet machine offers every capability except those it lacks.
+//! [machine.slow]
+//! lacks = ["gpu"]
+//!
+//! # The cloud: one pseudo-machine whose sessions a fleet machine launches.
+//! [pool.cloud]
+//! launcher = "slow"
+//! environment = "env_..."
+//! repository = "https://example.com/repository"
+//! families = ["rust"]
+//! offers = []
+//! cores = 4
+//! launch_tier = "haiku"
+//! ```
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+
+/// `[capabilities]`: the capability names with a one-line description each, and in `paths` the
+/// file patterns whose change makes a ticket need one. Ignite's code names no capability.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Capabilities {
+    /// Path patterns, as in a family's `inputs`, each mapped to the capability a ticket that
+    /// changes a matching file needs.
+    #[serde(default)]
+    pub paths: BTreeMap<String, String>,
+    /// Each capability's name and description.
+    #[serde(flatten)]
+    pub names: BTreeMap<String, String>,
+}
+
+impl Capabilities {
+    /// Whether `name` is a declared capability.
+    pub fn declares(&self, name: &str) -> bool {
+        self.names.contains_key(name)
+    }
+
+    /// Each capability that changing `files` makes a ticket need, with the pattern and the
+    /// first file that matched it. A capability two patterns map to appears once, from the
+    /// first pattern in order.
+    pub fn derived_from<'a>(&'a self, files: &'a [String]) -> Vec<(&'a str, &'a str, &'a str)> {
+        let mut found = Vec::new();
+        let mut seen = BTreeSet::new();
+        for (pattern, capability) in &self.paths {
+            if seen.contains(capability.as_str()) {
+                continue;
+            }
+            if let Some(file) = files
+                .iter()
+                .find(|file| crate::inputs::path_matches(pattern, file))
+            {
+                seen.insert(capability.as_str());
+                found.push((capability.as_str(), pattern.as_str(), file.as_str()));
+            }
+        }
+        found
+    }
+}
+
+/// `[pool.cloud]`: workers in a cloud provider's containers, which dispatch treats as one
+/// pseudo-machine running Linux.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudPool {
+    /// The fleet machine whose daemon launches cloud sessions and asks for their work.
+    pub launcher: String,
+    /// The cloud environment the sessions start in.
+    pub environment: String,
+    /// The repository address the sessions clone.
+    pub repository: String,
+    /// The check families a container can run. A ticket whose files require another family
+    /// is never offered to the cloud.
+    #[serde(default)]
+    pub families: Vec<String>,
+    /// The capabilities the cloud offers, exactly; a capability added to `[capabilities]`
+    /// later is not offered until it is added here.
+    #[serde(default)]
+    pub offers: Vec<String>,
+    /// The cores a container has, for dispatch's `cores` check.
+    #[serde(default = "default_cloud_cores")]
+    pub cores: u32,
+    /// The model tier of the short turn that starts a session.
+    pub launch_tier: String,
+    /// The program the launcher runs to start sessions and send them messages.
+    #[serde(default = "default_cloud_program")]
+    pub program: String,
+}
+
+fn default_cloud_cores() -> u32 {
+    4
+}
+
+fn default_cloud_program() -> String {
+    "claude".to_owned()
+}
+
+impl super::Config {
+    /// The capabilities the fleet machine named `hostname` offers: every declared capability
+    /// except those its `lacks` lists.
+    pub fn machine_offers(&self, hostname: &str) -> BTreeSet<&str> {
+        let lacks = self.machine(hostname).map(|m| m.lacks.as_slice());
+        self.capabilities
+            .names
+            .keys()
+            .map(String::as_str)
+            .filter(|name| !lacks.is_some_and(|lacks| lacks.iter().any(|l| l == name)))
+            .collect()
+    }
+
+    /// The capabilities the cloud offers: exactly `[pool.cloud] offers`, or none without a
+    /// `[pool.cloud]` table.
+    pub fn cloud_offers(&self) -> BTreeSet<&str> {
+        self.pool
+            .cloud
+            .iter()
+            .flat_map(|cloud| cloud.offers.iter().map(String::as_str))
+            .collect()
+    }
+
+    /// `[capabilities]`, each machine's `lacks` and `[pool.cloud]`: every name refers to a
+    /// declared capability or machine, and nothing is empty.
+    pub(super) fn validate_capabilities(&self) -> Result<(), (String, String)> {
+        let fail = |key: String, message: &str| Err((key, message.to_owned()));
+        let capabilities = &self.capabilities;
+        for (name, description) in &capabilities.names {
+            if name.is_empty()
+                || !name
+                    .bytes()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+            {
+                return fail(
+                    format!("capabilities.{name}"),
+                    "capability names use lowercase ASCII letters, digits and hyphens",
+                );
+            }
+            if description.trim().is_empty() {
+                return fail(format!("capabilities.{name}"), "needs a description");
+            }
+        }
+        for (pattern, capability) in &capabilities.paths {
+            if !capabilities.declares(capability) {
+                return fail(
+                    format!("capabilities.paths.\"{pattern}\""),
+                    "names an undeclared capability",
+                );
+            }
+        }
+        for (name, machine) in &self.machine {
+            if machine.lacks.iter().any(|c| !capabilities.declares(c)) {
+                return fail(
+                    format!("machine.{name}.lacks"),
+                    "names an undeclared capability",
+                );
+            }
+        }
+        let Some(cloud) = &self.pool.cloud else {
+            return Ok(());
+        };
+        for (key, value) in [
+            ("launcher", &cloud.launcher),
+            ("environment", &cloud.environment),
+            ("repository", &cloud.repository),
+            ("launch_tier", &cloud.launch_tier),
+            ("program", &cloud.program),
+        ] {
+            if value.trim().is_empty() {
+                return fail(format!("pool.cloud.{key}"), "must not be empty");
+            }
+        }
+        if !self.machine.is_empty() && self.machine(&cloud.launcher).is_none() {
+            return fail(
+                "pool.cloud.launcher".to_owned(),
+                "must name a machine in [machine]",
+            );
+        }
+        if cloud.offers.iter().any(|c| !capabilities.declares(c)) {
+            return fail(
+                "pool.cloud.offers".to_owned(),
+                "names an undeclared capability",
+            );
+        }
+        if cloud.cores == 0 {
+            return fail("pool.cloud.cores".to_owned(), "must be above zero");
+        }
+        Ok(())
+    }
+}

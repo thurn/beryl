@@ -180,6 +180,24 @@ impl SessionId {
 }
 
 string_id!(
+    /// A cloud session, such as `cse_01AbCdEfGhIjKlMnOpQrStUv`: `cse_` and 20 to 40 ASCII letters
+    /// and digits. The launcher reads it from the output of the turn that started the session,
+    /// so the shape is checked before it reaches a command line or the hub.
+    CloudSessionId,
+    "cloud session ID",
+    cloud_session_shape
+);
+
+fn cloud_session_shape(value: &str) -> Result<(), &'static str> {
+    let rest = value.strip_prefix("cse_").ok_or("must start with cse_")?;
+    if (20..=40).contains(&rest.len()) && rest.bytes().all(|c| c.is_ascii_alphanumeric()) {
+        Ok(())
+    } else {
+        Err("must be cse_ and 20 to 40 ASCII letters and digits")
+    }
+}
+
+string_id!(
     /// A build tree, such as `tree-07`.
     TreeId,
     "tree ID",

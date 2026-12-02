@@ -273,6 +273,8 @@ high = "claude-opus-5-5"
 light = "claude-sonnet-5-5"
 opus = "claude-opus-5-5"
 sonnet = "claude-sonnet-5-5"
+# The cheapest model, for the one short turn that starts a cloud session (`[pool.cloud]`).
+haiku = "claude-haiku-5-5"
 
 # The newest Terra that Codex runs with a ChatGPT account is 6.1: `gpt-6.2-terra` is refused.
 [pool.models.codex]
@@ -316,6 +318,67 @@ args = ["--dangerously-skip-permissions"]
 program = "agy"
 dialect = "agy"
 args = ["--dangerously-skip-permissions"]
+
+# Workers in Claude Code cloud sessions, which dispatch treats as one Linux pseudo-machine named
+# `cloud` (see "Capabilities and cloud workers" in docs/ignite.md). The daemon on `launcher` starts each session
+# with a short `launch_tier` turn, in the cloud environment `environment`, which clones
+# `repository`. The cloud is offered a ticket only when every check family its files require is
+# in `families` (the Linux families a research spike on 2026-12-01 saw pass in a container) and
+# it offers every capability the ticket needs: exactly `offers`, so a capability added to
+# `[capabilities]` later stays off the cloud until it is added here. A container has `cores`
+# cores, which keeps tickets that ask for more off it. Whether sessions start at all, and how
+# many at once, is the fleet's cloud policy (`ignite fleet cloud`), off until the operator turns
+# it on.
+[pool.cloud]
+launcher = "jarvis"
+environment = "env_01BNDA6KVSYScBMMp3PUB5rn"
+repository = "https://github.com/thurn/beryl"
+families = [
+  "rust",
+  "doctests",
+  "clippy",
+  "rust-format",
+  "script",
+  "black",
+  "pytest",
+  "source",
+  "client-format",
+  "client-source",
+  "client-test",
+  "client-interface",
+  "client-validation",
+  "client-corpus",
+  "client-gate",
+  "client-clippy",
+]
+offers = []
+cores = 4
+launch_tier = "haiku"
+
+# What a machine may offer and a ticket may need beyond check families. A fleet machine offers
+# every capability unless its `[machine.<name>]` table lists it in `lacks`. A ticket needs one
+# through a `needs:<capability>` label, its own or its nearest ancestor's, or through a file it
+# changes that matches a pattern in `[capabilities.paths]`.
+[capabilities]
+arena = "the Arena recording indexes in $BERYL_ARENA"
+bench = "stable timing for benchmarks, tournaments and model trials"
+fleet = "the hub's private data, fleet commands, or moving Ignite's own refs"
+gpu = "a real GPU"
+oracle = "the built XMage and Forge"
+person = "offered by no machine"
+
+# Ignite's own source needs `fleet`, because only a fleet machine can move the release ref. The
+# cloud setup script needs it too, because a change to it reaches every container through the
+# environment's snapshot. These are the `[express] paths` without `data/efficiency-changes.json`,
+# which changes that are not Ignite's also edit.
+[capabilities.paths]
+"ignite/**" = "fleet"
+"ignite.toml" = "fleet"
+"docs/ignite.md" = "fleet"
+".agents/skills/cifix/SKILL.md" = "fleet"
+".agents/skills/rush/SKILL.md" = "fleet"
+".claude/skills/rush" = "fleet"
+"tools/cloud/**" = "fleet"
 
 # Tip verification (docs/ignite.md, "How long a round takes"). A claim holds about this many CPU
 # seconds of recorded check costs, so a family of thousands of cheap checks is a few commands

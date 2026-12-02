@@ -4317,6 +4317,35 @@ next:
 For an unpinned ordinary ticket, the hub also checks whether
 [placement](#placement) favors another eligible machine.
 
+### Capabilities and cloud workers
+
+Some work needs something no file shows: the Arena recordings, stable timing
+for a benchmark, a real GPU, or the hub's private data. `ignite.toml`'s
+`[capabilities]` table names each such capability with a one-line description,
+so Ignite's code names none. A fleet machine offers every capability unless its
+`[machine.<name>]` table lists it in `lacks`. A ticket needs a capability
+through a `needs:<capability>` label, its own or one inherited from an ancestor
+(each capability from the nearest ancestor that has it, so a label on an epic
+covers its children), or through a changed file that matches a pattern in
+`[capabilities.paths]`. A `needs:` label whose value is not a declared
+capability constrains nothing. `person` is the capability no machine offers.
+`ignite_core::needs::effective_needs` works out a ticket's needs with the
+source of each.
+
+The cloud is a fourth source of workers: Claude Code sessions in Anthropic's
+Linux containers, which dispatch treats as one pseudo-machine named `cloud`.
+`[pool.cloud]` names the fleet machine that launches its sessions, the cloud
+environment and repository, the check families a container runs, the
+capabilities the cloud offers (exactly those listed, none by default) and its
+cores. The fleet's cloud policy, `{enabled, max_sessions}`, says whether
+sessions start and how many may be open at once; it is off with a cap of 1 until
+the operator turns it on, and a fleet write that omits it keeps the stored
+policy. Cloud sessions talk to the hub only through its third listener,
+`IGNITE_HUB_CLOUD_LISTEN`, which serves the routes in
+`ignite_core::protocol::cloud::CLOUD_ROUTES` under `/cloud/v1/` and answers 404
+to everything else. Each session authorizes with tokens it gets by trading a
+one-time code from its prompt. The routes answer 501 until their handlers land.
+
 ### Allocating workers
 
 Pool allocations divide concurrent workers across epics, the General pool and

@@ -1,0 +1,109 @@
+use std::collections::BTreeMap;
+
+use super::*;
+use crate::fakes::FakeHub;
+use crate::protocol::tickets::TicketDetail;
+use crate::traits::Hub;
+
+fn capabilities() -> Capabilities {
+    let names =
+        ["fleet", "gpu", "person"].map(|name| (name.to_owned(), format!("the {name} capability")));
+    Capabilities {
+        names: BTreeMap::from(names),
+        paths: BTreeMap::from([
+            ("tools/cloud/**".to_owned(), "fleet".to_owned()),
+            ("ignite/**".to_owned(), "fleet".to_owned()),
+        ]),
+    }
+}
+
+fn ticket(id: &str, labels: &[&str]) -> TicketDetail {
+    let parent = id.rsplit_once('.').map(|(parent, _)| parent);
+    serde_json::from_value(serde_json::json!({
+        "id": id, "parent": parent, "next_child": 1, "title": "A ticket",
+        "type": "task", "status": "open", "priority": 2, "assignee": null,
+        "labels": labels, "defer_until": null, "close_reason": null,
+        "created_at": "2027-01-01T00:00:00.000Z", "created_by": "test",
+        "updated_at": "2027-01-01T00:00:00.000Z", "closed_at": null, "version": 1,
+        "edges": [], "children": [], "ready": true, "blocked_by": [],
+    }))
+    .unwrap()
+}
+
+fn needs_of(hub: &FakeHub, id: &str, files: &[&str]) -> Vec<Need> {
+    let files: Vec<String> = files.iter().map(|&f| f.to_owned()).collect();
+    let lookup = |id: &TicketId| {
+        hub.ticket(id)
+            .ok()
+            .map(|detail| (detail.ticket.parent, detail.ticket.labels))
+    };
+    effective_needs(&id.parse().unwrap(), lookup, &files, &capabilities())
+}
+
+fn need(capability: &str, source: NeedSource) -> Need {
+    Need {
+        capability: Capability::new(capability),
+        source,
+    }
+}
+
+#[test]
+fn own_labels_come_first_then_the_nearest_ancestor_then_paths() {
+    let hub = FakeHub::default();
+    hub.insert_ticket(ticket("E", &["needs:fleet", "needs:gpu"]));
+    hub.insert_ticket(ticket("E.1", &["needs:gpu", "tier:light"]));
+    hub.insert_ticket(ticket("E.1.2", &["needs:person"]));
+    let id = |s: &str| s.parse::<TicketId>().unwrap();
+    assert_eq!(
+        needs_of(&hub, "E.1.2", &["ignite/src/lib.rs"]),
+        [
+            need("person", NeedSource::Label),
+            need("gpu", NeedSource::Inherited { ticket: id("E.1") }),
+            need("fleet", NeedSource::Inherited { ticket: id("E") }),
+        ]
+    );
+    assert_eq!(
+        needs_of(&hub, "E.1", &["tools/cloud/setup.sh"]),
+        [
+            need("gpu", NeedSource::Label),
+            need("fleet", NeedSource::Inherited { ticket: id("E") }),
+        ]
+    );
+}
+
+#[test]
+fn paths_add_needs_and_undeclared_labels_add_none() {
+    let hub = FakeHub::default();
+    // `needs:macos` is not a declared capability, so it is no capability need.
+    hub.insert_ticket(ticket("T", &["needs:macos", "needs:"]));
+    assert_eq!(
+        needs_of(&hub, "T", &["engine/src/lib.rs", "tools/cloud/setup.sh"]),
+        [need(
+            "fleet",
+            NeedSource::Path {
+                pattern: "tools/cloud/**".to_owned(),
+                file: "tools/cloud/setup.sh".to_owned(),
+            }
+        )]
+    );
+    assert!(needs_of(&hub, "T", &["engine/src/lib.rs"]).is_empty());
+    // A ticket the lookup does not know still gets its path needs.
+    assert_eq!(needs_of(&hub, "U", &["ignite/Cargo.toml"]).len(), 1);
+}
+
+#[test]
+fn needs_serialize_with_their_source() {
+    let need = need(
+        "fleet",
+        NeedSource::Inherited {
+            ticket: "E".parse().unwrap(),
+        },
+    );
+    let json = serde_json::to_value(&need).unwrap();
+    assert_eq!(
+        json,
+        serde_json::json!({"capability": "fleet", "source": {"kind": "inherited", "ticket": "E"}})
+    );
+    assert_eq!(serde_json::from_value::<Need>(json).unwrap(), need);
+    assert_eq!(Capability::new("gpu").label(), "needs:gpu");
+}

@@ -382,6 +382,9 @@ fn write(
     if proposed.allocations.is_none() {
         proposed.allocations.clone_from(&before.allocations);
     }
+    if proposed.cloud.is_none() {
+        proposed.cloud = before.cloud;
+    }
     proposed.version = before.version;
     if before.version != 0 && *before == proposed {
         return Ok(before.clone());

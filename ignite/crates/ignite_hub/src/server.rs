@@ -72,6 +72,35 @@ pub const MAX_UNAUTHENTICATED_BODY: u64 = 64 * 1024;
 /// the private listener may show.
 pub const PUBLIC_API: &[&str] = &["/feed"];
 
+/// Which of the hub's listeners a server is. Each has its own request-thread cap and connection
+/// pool, so a flood on one cannot starve another.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Listener {
+    /// The private network's listener (`IGNITE_HUB_LISTEN`): every route, writes with a machine
+    /// token or from the dashboard's edit controls, and the private data (transcripts,
+    /// attachments, efficiency, the feed's details, edit controls).
+    Private,
+    /// The listener published beyond the private network (`IGNITE_HUB_PUBLIC_LISTEN`): only
+    /// `GET` and `HEAD`, the dashboard's pages without private data, and the API routes in
+    /// [`PUBLIC_API`].
+    Public,
+    /// The listener cloud workers reach from the internet (`IGNITE_HUB_CLOUD_LISTEN`): only the
+    /// routes in [`ignite_core::protocol::cloud::CLOUD_ROUTES`], and 404 for everything else.
+    Cloud,
+}
+
+impl Listener {
+    /// Whether the listener answers only `GET` and `HEAD`.
+    pub fn read_only(self) -> bool {
+        self == Listener::Public
+    }
+
+    /// Whether the listener may serve private data and the dashboard's edit controls.
+    pub fn private(self) -> bool {
+        self == Listener::Private
+    }
+}
+
 /// Where and how the hub serves.
 #[derive(Clone, Debug)]
 pub struct HubServer {
@@ -91,22 +120,23 @@ impl HubServer {
         Ok(())
     }
 
-    /// Opens the database and starts serving in the background.
+    /// Opens the database and starts serving the private listener in the background.
     pub fn start(&self) -> io::Result<RunningHub> {
-        self.start_with(false)
+        self.start_as(Listener::Private)
     }
 
     /// Like [`HubServer::start`], but the server answers only `GET` and `HEAD` requests and
     /// serves only the API routes in [`PUBLIC_API`], so it is safe to publish beyond the private
-    /// network (Tailscale Funnel). It has its own request-thread cap and connection pool, so a flood
-    /// on it cannot starve the private listener.
+    /// network (Tailscale Funnel).
     pub fn start_read_only(&self) -> io::Result<RunningHub> {
-        self.start_with(true)
+        self.start_as(Listener::Public)
     }
 
-    fn start_with(&self, read_only: bool) -> io::Result<RunningHub> {
+    /// Starts serving as `listener` in the background. Only the private listener seeds the
+    /// fleet settings from `ignite.toml`.
+    pub fn start_as(&self, listener: Listener) -> io::Result<RunningHub> {
         let mut first = hub::open(&self.database).map_err(io::Error::other)?;
-        if !read_only {
+        if listener == Listener::Private {
             let now = SystemClock.now();
             routes::fleet::seed(&mut first, &self.config, now).map_err(io::Error::other)?;
             hub::fleet_settings::migrate_pauses(&mut first, now).map_err(io::Error::other)?;
@@ -136,7 +166,7 @@ impl HubServer {
             }),
             returned: Condvar::new(),
             active: AtomicUsize::new(0),
-            read_only,
+            listener,
             evaluations: EvaluationGate::default(),
         });
         let accepting = Arc::clone(&server);
@@ -211,8 +241,8 @@ struct Shared {
     returned: Condvar,
     /// Requests being answered now.
     active: AtomicUsize,
-    /// Whether only reads are served; see [`HubServer::start_read_only`].
-    read_only: bool,
+    /// Which listener this is, which decides what it serves.
+    listener: Listener,
     /// Lets one evaluation of the improvement rules run at a time; see [`evaluate_rules`].
     evaluations: EvaluationGate,
     /// `[pool]` from `ignite.toml`, which names the model each provider runs for each tier.
@@ -341,7 +371,10 @@ fn respond(shared: &Shared, http: &mut tiny_http::Request, now: Timestamp) -> Re
     let url = http.url().to_owned();
     let (path, query) = url.split_once('?').unwrap_or((url.as_str(), ""));
     let path = percent_decode(path);
-    if shared.read_only && !matches!(http.method().as_str(), "GET" | "HEAD") {
+    if shared.listener == Listener::Cloud {
+        return routes::cloud::answer(http.method().as_str(), &path);
+    }
+    if shared.listener.read_only() && !matches!(http.method().as_str(), "GET" | "HEAD") {
         return failure(405, "this listener is read-only");
     }
     // The stylesheet, script, service worker and icons live at the hub's root.
@@ -358,7 +391,7 @@ fn respond(shared: &Shared, http: &mut tiny_http::Request, now: Timestamp) -> Re
     }
     let api = api_path(&path, &shared.project);
     // Not cached, like the dashboard's own 404 page, so a cache never keeps the refusal.
-    if shared.read_only && api.is_some_and(|api| !PUBLIC_API.contains(&api)) {
+    if shared.listener == Listener::Public && api.is_some_and(|api| !PUBLIC_API.contains(&api)) {
         return failure(404, "Unknown route").with_header("Cache-Control", "no-store".to_owned());
     }
     let headers: Vec<(String, String)> = http
@@ -384,7 +417,7 @@ fn respond(shared: &Shared, http: &mut tiny_http::Request, now: Timestamp) -> Re
     };
     // The token is checked before any body is read, so a request without one cannot make the
     // hub buffer more than a small body.
-    let (writer, editable) = writer(&conn, shared.read_only, api, &method, &header);
+    let (writer, editable) = writer(&conn, shared.listener, api, &method, &header);
     let limit = if writer.is_some() {
         MAX_BODY
     } else {
@@ -456,12 +489,12 @@ fn api_path<'p>(path: &'p str, project: &str) -> Option<&'p str> {
 /// the private listener for ticket edits, fleet settings and action buttons (see `auth`).
 fn writer<'h>(
     conn: &Connection,
-    read_only: bool,
+    listener: Listener,
     api: Option<&str>,
     method: &str,
     header: &impl Fn(&str) -> Option<&'h str>,
 ) -> (Option<auth::Writer>, bool) {
-    let login = header("tailscale-user-login").filter(|_| !read_only);
+    let login = header("tailscale-user-login").filter(|_| listener.private());
     let writer = auth::authorize(conn, header("authorization"), header("x-actor"))
         .ok()
         .or_else(|| {
@@ -500,7 +533,7 @@ fn api_route(
     shared: &Shared,
     now: Timestamp,
 ) -> Response {
-    let private = !shared.read_only;
+    let private = shared.listener.private();
     let attachments = &shared.attachments;
     routes::tickets::handle(conn, request, now)
         .or_else(|| routes::attachments::handle(conn, request, private, attachments, now))
@@ -517,6 +550,7 @@ fn api_route(
         .or_else(|| routes::commands::handle(conn, request, now))
         .or_else(|| routes::actions::handle(conn, request, &shared.actions, now))
         .or_else(|| routes::transcripts::handle(conn, request, private, now))
+        .or_else(|| routes::cloud::handle_private(request))
         .unwrap_or_else(|| failure(404, "Unknown route"))
 }
 
@@ -535,7 +569,7 @@ fn page(
             conn,
             request,
             sha256,
-            !shared.read_only,
+            shared.listener.private(),
             &shared.attachments,
         );
     }
@@ -546,7 +580,7 @@ fn page(
             project: &shared.project,
             wordmark: shared.wordmark.as_deref(),
             editable,
-            private: !shared.read_only,
+            private: shared.listener.private(),
             pool: Some(&shared.worker_pool),
         },
         now,

@@ -8,6 +8,8 @@
 //! - [`emergency`]: the fleet-wide pause declared by an incident commander or justiciar.
 //! - [`cli`]: CLI mode's verbs and the hub's transcript routes.
 //! - [`attachments`]: image attachments on tickets.
+//! - [`cloud`]: cloud workers' routes on the hub's cloud listener, their tokens, and the launcher's
+//!   private routes.
 //! - [`returning`]: what a machine gets back after the hub released its claims for silence.
 //!
 //! Types that more than one of those use (the command classes, the cost of a command, a
@@ -16,6 +18,7 @@
 pub mod attachments;
 pub mod cli;
 pub mod client;
+pub mod cloud;
 pub mod emergency;
 pub mod fleet;
 pub mod host;

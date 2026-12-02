@@ -44,6 +44,26 @@ impl super::Config {
             .map_or(provider, |program| program.dialect(provider))
     }
 
+    /// The `[pool]` tables: nonempty model IDs and efforts, the CLI programs, and `[pool.cloud]`
+    /// with the `[capabilities]` it names.
+    pub(super) fn validate_pool(&self) -> Result<(), (String, String)> {
+        let fail = |key: &str, message: &str| Err((key.to_owned(), message.to_owned()));
+        for (app, table) in &self.pool.models {
+            for (tier, id) in table {
+                if id.trim().is_empty() {
+                    return fail(&format!("pool.models.{app}.{tier}"), "must not be empty");
+                }
+            }
+        }
+        for (app, effort) in &self.pool.default_effort {
+            if effort.trim().is_empty() {
+                return fail(&format!("pool.default_effort.{app}"), "must not be empty");
+            }
+        }
+        self.validate_cli()?;
+        self.validate_capabilities()
+    }
+
     /// Validates provider names, executable names, and CLI dialects.
     pub(super) fn validate_cli(&self) -> Result<(), (String, String)> {
         let fail = |key: String, message: &str| Err((key, message.to_owned()));

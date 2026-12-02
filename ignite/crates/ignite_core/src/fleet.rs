@@ -20,7 +20,34 @@ pub struct FleetSettings {
     /// Omitted by older fleet clients. Their writes leave these settings in place.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub allocations: Option<Allocations>,
+    /// Whether cloud sessions start and how many may be open; see [`FleetSettings::cloud`].
+    /// Omitted by older fleet clients and in rows stored before it existed. Their writes leave
+    /// the stored policy in place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloud: Option<CloudPolicy>,
 }
+
+/// Whether dispatch starts cloud sessions, and the most that may be open at once. A session is
+/// open from its reservation until its token is revoked. Off with a cap of 1 until the operator
+/// turns it on; on with a cap of 0 starts nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CloudPolicy {
+    pub enabled: bool,
+    pub max_sessions: u32,
+}
+
+impl Default for CloudPolicy {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            max_sessions: 1,
+        }
+    }
+}
+
+/// The most cloud sessions the policy may allow at once.
+pub const MAX_CLOUD_SESSIONS: u32 = 100;
 
 /// Local worker-share weights. A source without its own weight shares the general pool.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -312,6 +339,11 @@ impl FleetSettings {
         self.providers.get(name).copied().unwrap_or_default()
     }
 
+    /// The cloud policy, or its default when none is stored.
+    pub fn cloud(&self) -> CloudPolicy {
+        self.cloud.unwrap_or_default()
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         for (name, machine) in &self.machines {
             let trees = &machine.trees;
@@ -341,6 +373,11 @@ impl FleetSettings {
                     "provider {name}: stop percentage must be from 1 to 100"
                 ));
             }
+        }
+        if self.cloud().max_sessions > MAX_CLOUD_SESSIONS {
+            return Err(format!(
+                "cloud: at most {MAX_CLOUD_SESSIONS} sessions may be open at once"
+            ));
         }
         Ok(())
     }
@@ -431,6 +468,14 @@ pub fn summary(before: &FleetSettings, after: &FleetSettings) -> String {
                 describe(new.sources.get(&source).copied())
             ));
         }
+    }
+    if before.cloud() != after.cloud() {
+        let cloud = after.cloud();
+        let state = if cloud.enabled { "on" } else { "off" };
+        changes.push(format!(
+            "cloud: {state}, at most {} sessions",
+            cloud.max_sessions
+        ));
     }
     if changes.is_empty() {
         "No fleet settings changed".to_owned()
@@ -554,6 +599,41 @@ mod tests {
             };
             assert_eq!(settings.validate().is_ok(), valid, "{settings:?}");
         }
+    }
+
+    #[test]
+    fn the_cloud_policy_defaults_to_off_with_one_session_and_older_rows_decode() {
+        // A row stored before the cloud policy existed.
+        let old: FleetSettings =
+            serde_json::from_str(r#"{"version":7,"machines":{},"providers":{}}"#).unwrap();
+        assert_eq!(old.cloud, None);
+        assert_eq!(
+            old.cloud(),
+            CloudPolicy {
+                enabled: false,
+                max_sessions: 1
+            }
+        );
+        let partial: FleetSettings = serde_json::from_str(
+            r#"{"version":7,"machines":{},"providers":{},"cloud":{"enabled":true}}"#,
+        )
+        .unwrap();
+        assert_eq!(partial.cloud().max_sessions, 1);
+        assert!(partial.cloud().enabled);
+        let mut on = old.clone();
+        on.cloud = Some(CloudPolicy {
+            enabled: true,
+            max_sessions: 0,
+        });
+        let json = serde_json::to_string(&on).unwrap();
+        assert_eq!(serde_json::from_str::<FleetSettings>(&json).unwrap(), on);
+        assert!(on.validate().is_ok());
+        assert_eq!(summary(&old, &on), "cloud: on, at most 0 sessions");
+        on.cloud = Some(CloudPolicy {
+            enabled: true,
+            max_sessions: MAX_CLOUD_SESSIONS + 1,
+        });
+        assert!(on.validate().is_err());
     }
 
     #[test]

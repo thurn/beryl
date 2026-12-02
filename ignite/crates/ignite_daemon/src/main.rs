@@ -376,12 +376,18 @@ pub fn run_hub(cwd: &Path) -> i32 {
         return 1;
     }
     eprintln!(
-        "ignite: serving the hub {version} at {}{}",
+        "ignite: serving the hub {version} at {}{}{}",
         addresses.listen,
         addresses
             .public
             .as_ref()
-            .map_or_else(String::new, |public| format!(", read-only at {public}"))
+            .map_or_else(String::new, |public| format!(", read-only at {public}")),
+        addresses
+            .cloud
+            .as_ref()
+            .map_or_else(String::new, |cloud| format!(
+                ", for cloud workers at {cloud}"
+            ))
     );
     // The listeners and the upkeep run on threads of their own; any of them stopping ends the
     // process (see `crate::crash::spawn_loop`).

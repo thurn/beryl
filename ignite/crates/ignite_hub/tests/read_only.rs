@@ -1,12 +1,12 @@
-//! The read-only listener that is published on the public internet: it serves reads and
+//! The listeners published on the public internet. The read-only listener serves reads and
 //! refuses every write, including a machine's first registration, which needs no token on the
-//! private listener.
+//! private listener. The cloud listener serves only the cloud workers' routes.
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 
 use ignite_core::config::Config;
-use ignite_hub::server::HubServer;
+use ignite_hub::server::{HubServer, Listener};
 
 const CONFIG: &str = r#"
 [repository]
@@ -117,5 +117,53 @@ fn the_public_listener_serves_reads_and_refuses_writes_and_export() {
 
     public.stop();
     private.stop();
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn the_cloud_listener_serves_only_the_cloud_routes() {
+    let dir =
+        ignite_core::test_files::temp_dir().join(format!("ignite-cloud-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let server = HubServer {
+        config: Config::parse("ignite.toml", CONFIG).unwrap(),
+        listen: "127.0.0.1:0".to_owned(),
+        database: dir.join("hub.sqlite"),
+        wordmark: None,
+    };
+    let cloud = server.start_as(Listener::Cloud).unwrap();
+    // Every page, asset and API route of the other listeners, reads and writes alike.
+    for (method, path) in [
+        ("GET", "/"),
+        ("HEAD", "/"),
+        ("GET", "/pj/"),
+        ("GET", "/pool"),
+        ("GET", "/api/feed?since=0"),
+        ("GET", "/pj/api/tickets"),
+        ("GET", "/pj/api/export"),
+        ("POST", "/pj/api/machines/register"),
+        ("POST", "/pj/api/batch"),
+        ("PUT", "/pj/api/fleet"),
+        ("POST", "/pj/api/cloud/sessions"),
+        ("GET", "/cloud/v1/tickets"),
+        ("POST", "/cloud/v1/tickets/T1"),
+    ] {
+        assert_eq!(
+            status(cloud.address(), method, path, "{}"),
+            404,
+            "{method} {path}"
+        );
+    }
+    // The cloud routes answer, for now, that they are not written yet.
+    assert_eq!(
+        status(cloud.address(), "POST", "/cloud/v1/exchange", "{}"),
+        501
+    );
+    assert_eq!(
+        status(cloud.address(), "GET", "/cloud/v1/tickets/T1", ""),
+        501
+    );
+    cloud.stop();
     let _ = std::fs::remove_dir_all(dir);
 }

@@ -5,6 +5,7 @@ pub mod actions;
 pub mod attachments;
 pub mod check_state;
 pub mod checks;
+pub mod cloud;
 pub mod commands;
 pub mod dispatch;
 pub mod efficiency;

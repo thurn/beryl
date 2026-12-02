@@ -485,11 +485,13 @@ pub fn collect_unfinished(launcher: &SupervisedLauncher) {
 }
 
 /// Where the hub listens: the writable listener (`IGNITE_HUB_LISTEN`) and, if set, the read-only
-/// one that the public address proxies (`IGNITE_HUB_PUBLIC_LISTEN`).
+/// one that the public address proxies (`IGNITE_HUB_PUBLIC_LISTEN`) and the one cloud workers
+/// reach through their own public address (`IGNITE_HUB_CLOUD_LISTEN`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HubAddresses {
     pub listen: String,
     pub public: Option<String>,
+    pub cloud: Option<String>,
 }
 
 impl HubAddresses {
@@ -499,6 +501,7 @@ impl HubAddresses {
         Some(HubAddresses {
             listen: lookup("IGNITE_HUB_LISTEN").filter(|v| !v.is_empty())?,
             public: lookup("IGNITE_HUB_PUBLIC_LISTEN").filter(|v| !v.is_empty()),
+            cloud: lookup("IGNITE_HUB_CLOUD_LISTEN").filter(|v| !v.is_empty()),
         })
     }
 
@@ -590,6 +593,13 @@ pub fn serve_hub_at(
         let running = retry_bind(bind_for, || server(public).start_read_only())?;
         crash::spawn_loop("ignite-hub-public-accept", move || running.wait());
     }
+    // The cloud listener (`IGNITE_HUB_CLOUD_LISTEN`), published on a Funnel port of its own,
+    // serves only the cloud workers' routes under `/cloud/v1/` and answers 404 to the rest.
+    if let Some(cloud) = &addresses.cloud {
+        let listener = ignite_hub::server::Listener::Cloud;
+        let running = retry_bind(bind_for, || server(cloud).start_as(listener))?;
+        crash::spawn_loop("ignite-hub-cloud-accept", move || running.wait());
+    }
     crash::spawn_loop("ignite-hub-check-families", move || {
         loop {
             thread::sleep(MAIN_EVERY);
@@ -651,7 +661,8 @@ mod tests {
             addresses,
             Some(HubAddresses {
                 listen: "127.0.0.1:7345".to_owned(),
-                public: None
+                public: None,
+                cloud: None,
             })
         );
         assert!(daemon_serves_hub(addresses.as_ref(), false));

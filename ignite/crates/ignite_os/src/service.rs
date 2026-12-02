@@ -15,10 +15,14 @@ mod windows;
 #[cfg(target_os = "macos")]
 pub use macos::{LAUNCH_VERB, LAUNCHER, launch, launcher_for};
 
-/// The variables that tell `ignite hub` where to listen: the writable listener, and the
-/// read-only one that the public address proxies. The hub's login service starts with them,
-/// and the daemon's does not.
-pub const HUB_VARIABLES: &[&str] = &[HUB_LISTEN_VARIABLE, "IGNITE_HUB_PUBLIC_LISTEN"];
+/// The variables that tell `ignite hub` where to listen: the writable listener, the read-only
+/// one that the public address proxies, and the one cloud workers reach. The hub's login service
+/// starts with them, and the daemon's does not.
+pub const HUB_VARIABLES: &[&str] = &[
+    HUB_LISTEN_VARIABLE,
+    "IGNITE_HUB_PUBLIC_LISTEN",
+    "IGNITE_HUB_CLOUD_LISTEN",
+];
 
 /// The variable that says this is the hub's machine, set there to the address the hub's
 /// writable listener listens on, such as `127.0.0.1:7345`.

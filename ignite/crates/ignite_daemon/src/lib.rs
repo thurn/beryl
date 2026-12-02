@@ -16,6 +16,7 @@ pub mod cache;
 pub mod checks;
 pub mod claim;
 pub mod clid;
+pub mod cloud_launch;
 pub mod crash;
 mod daemon_log;
 pub mod deploy;

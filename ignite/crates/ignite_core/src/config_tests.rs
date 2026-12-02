@@ -506,3 +506,88 @@ fn a_machine_may_let_the_monitor_restart_it_when_its_storage_is_stuck() {
         assert_eq!(Config::parse("ignite.toml", &text).unwrap_err().key, key);
     }
 }
+
+#[test]
+fn capabilities_and_the_cloud_pool_parse_with_their_defaults() {
+    let config = Config::parse("ignite.toml", DOCUMENT_EXAMPLES).unwrap();
+    assert_eq!(config.capabilities, Capabilities::default());
+    assert_eq!(config.pool.cloud, None);
+    assert!(config.cloud_offers().is_empty());
+    let text = format!(
+        "{DOCUMENT_EXAMPLES}\n\
+         [capabilities]\n\
+         fleet = \"the hub's private data\"\n\
+         gpu = \"a real GPU\"\n\
+         person = \"offered by no machine\"\n\
+         [capabilities.paths]\n\
+         \"tools/cloud/**\" = \"fleet\"\n\
+         [pool.cloud]\n\
+         launcher = \"jarvis\"\n\
+         environment = \"env_1\"\n\
+         repository = \"https://example.com/repo\"\n\
+         families = [\"rust\"]\n\
+         launch_tier = \"haiku\"\n"
+    )
+    .replace("os = \"windows\"", "os = \"windows\"\nlacks = [\"gpu\"]");
+    let (config, unknown) = Config::parse_with_unknown("ignite.toml", &text).unwrap();
+    assert!(unknown.is_empty(), "{unknown:?}");
+    assert_eq!(config.capabilities.names.len(), 3);
+    assert_eq!(config.capabilities.paths["tools/cloud/**"], "fleet");
+    let cloud = config.pool.cloud.as_ref().unwrap();
+    assert_eq!(
+        (cloud.cores, cloud.program.as_str(), cloud.offers.len()),
+        (4, "claude", 0)
+    );
+    assert_eq!(cloud.families, ["rust"]);
+    assert_eq!(config.machine("cygnus").unwrap().lacks, ["gpu"]);
+    assert_eq!(
+        config
+            .machine_offers("cygnus")
+            .into_iter()
+            .collect::<Vec<_>>(),
+        ["fleet", "person"]
+    );
+    assert_eq!(config.machine_offers("jarvis").len(), 3);
+    assert!(config.cloud_offers().is_empty());
+    for (from, to, key) in [
+        (
+            "lacks = [\"gpu\"]",
+            "lacks = [\"arena\"]",
+            "machine.cygnus.lacks",
+        ),
+        (
+            "= \"fleet\"\n[pool",
+            "= \"bench\"\n[pool",
+            "capabilities.paths.\"tools/cloud/**\"",
+        ),
+        (
+            "launcher = \"jarvis\"",
+            "launcher = \"nobody\"",
+            "pool.cloud.launcher",
+        ),
+        (
+            "launch_tier = \"haiku\"",
+            "launch_tier = \"haiku\"\noffers = [\"oracle\"]",
+            "pool.cloud.offers",
+        ),
+        (
+            "launch_tier = \"haiku\"",
+            "launch_tier = \"haiku\"\ncores = 0",
+            "pool.cloud.cores",
+        ),
+        (
+            "environment = \"env_1\"",
+            "environment = \" \"",
+            "pool.cloud.environment",
+        ),
+        (
+            "gpu = \"a real GPU\"",
+            "GPU = \"a real GPU\"",
+            "capabilities.GPU",
+        ),
+    ] {
+        let broken = text.replace(from, to);
+        assert_ne!(broken, text, "{from}");
+        assert_eq!(Config::parse("ignite.toml", &broken).unwrap_err().key, key);
+    }
+}

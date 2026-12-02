@@ -1,0 +1,235 @@
+//! Cloud workers: the routes a session in a cloud container calls on the hub's cloud listener,
+//! the tokens that authorize them, and the private routes the launcher daemon calls.
+//!
+//! The cloud listener serves only the routes in [`CLOUD_ROUTES`], all under [`CLOUD_PREFIX`],
+//! and answers 404 to everything else. Apart from [`ExchangeRequest`], every route takes a bearer
+//! token of the scope its entry names. A session gets its tokens by trading the one-time code its
+//! prompt carries ([`CloudLaunch::code`]) at `POST /cloud/v1/exchange`:
+//!
+//! - the [`TokenScope::Work`] token reads the session's own ticket and its ancestors, comments on
+//!   that ticket and sends its saved work; it is revoked when the ticket lands, is released or
+//!   closes, and 24 hours after it was minted at the latest;
+//! - the [`TokenScope::Report`] token only posts the transcript digest, the usage and one whole
+//!   transcript, and expires 2 hours after the work token ends.
+//!
+//! The launcher's own calls go to the private listener with its machine token: it registers each
+//! session it starts ([`CloudSessionRegister`]) and keeps the id of the routine each model tier
+//! starts sessions from in the hub setting [`routine_setting`].
+
+use serde::{Deserialize, Serialize};
+
+use crate::ids::{CloudSessionId, TicketId};
+use crate::protocol::cli::TranscriptLine;
+use crate::time::Timestamp;
+
+/// The path every cloud listener route starts with.
+pub const CLOUD_PREFIX: &str = "/cloud/v1";
+
+/// What a cloud token allows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TokenScope {
+    /// Reading the session's ticket and its ancestors, commenting on it and sending its work.
+    Work,
+    /// Posting the session's digest, usage and transcript, and nothing else.
+    Report,
+}
+
+/// One route the cloud listener serves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CloudRoute {
+    pub method: &'static str,
+    /// The path after [`CLOUD_PREFIX`]. A part written `{name}` matches any one nonempty part.
+    pub path: &'static str,
+    /// The token the route takes; `None` for the exchange, which takes the one-time code.
+    pub scope: Option<TokenScope>,
+}
+
+/// Every route the cloud listener serves. A route left out of this list answers 404.
+pub const CLOUD_ROUTES: &[CloudRoute] = &[
+    // Trades an `ExchangeRequest` for an `ExchangeReply`.
+    route("POST", "/exchange", None),
+    // The token's ticket or one of its ancestors, as a `TicketDetail`; any other ticket is 404.
+    route("GET", "/tickets/{id}", Some(TokenScope::Work)),
+    // A `CloudComment` on the token's own ticket, answered with the stored `Comment`.
+    route("POST", "/comments", Some(TokenScope::Work)),
+    // The attachments of the token's ticket and its ancestors, as a list of `Attachment`.
+    route("GET", "/attachments", Some(TokenScope::Work)),
+    // One attachment's file, from the nearest ticket in the chain that has that name.
+    route("GET", "/attachments/{name}", Some(TokenScope::Work)),
+    // The ticket's saved work as a git bundle in the body, answered with `BundleStored`. The hub
+    // pushes it to the remote, because a container may push no ref but a branch.
+    route("PUT", "/bundle", Some(TokenScope::Work)),
+    // A `CloudDigest`, answered with `TranscriptAppendReply`.
+    route("POST", "/digest", Some(TokenScope::Report)),
+    // A `CloudUsage`, answered with `UsageStored`.
+    route("POST", "/usage", Some(TokenScope::Report)),
+    // The session's whole transcript file in the body, once, answered with `TranscriptStored`.
+    route("PUT", "/transcript", Some(TokenScope::Report)),
+];
+
+const fn route(method: &'static str, path: &'static str, scope: Option<TokenScope>) -> CloudRoute {
+    CloudRoute {
+        method,
+        path,
+        scope,
+    }
+}
+
+/// The route in [`CLOUD_ROUTES`] that `method` and the full request path `path` name.
+pub fn cloud_route(method: &str, path: &str) -> Option<&'static CloudRoute> {
+    let rest = path.strip_prefix(CLOUD_PREFIX)?;
+    CLOUD_ROUTES
+        .iter()
+        .find(|route| route.method == method && template_matches(route.path, rest))
+}
+
+/// Whether `path` has the parts of `template`, where a `{name}` part matches one nonempty part.
+fn template_matches(template: &str, path: &str) -> bool {
+    let mut parts = path.split('/');
+    template.split('/').all(|expected| {
+        parts.next().is_some_and(|part| {
+            if expected.starts_with('{') {
+                !part.is_empty()
+            } else {
+                part == expected
+            }
+        })
+    }) && parts.next().is_none()
+}
+
+/// What the hub tells the launcher when it gives the cloud a ticket: everything the launcher puts
+/// in the session's first prompt.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudLaunch {
+    pub ticket: TicketId,
+    /// The model tier the session runs on, which chooses its routine.
+    pub tier: String,
+    /// The one-time code the session trades for its tokens, valid once and until
+    /// `code_expires_at`.
+    pub code: String,
+    pub code_expires_at: Timestamp,
+    /// The address of the hub's cloud listener, which the prompt names.
+    pub listener: String,
+}
+
+/// `POST /cloud/v1/exchange`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExchangeRequest {
+    pub code: String,
+}
+
+/// The tokens a session works and reports with. The hub keeps only their SHA-256.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExchangeReply {
+    pub session: CloudSessionId,
+    pub ticket: TicketId,
+    /// The ephemeral machine the session registers as, `cloud-<session>`.
+    pub machine: String,
+    pub work_token: String,
+    pub work_expires_at: Timestamp,
+    pub report_token: String,
+    pub report_expires_at: Timestamp,
+}
+
+/// `POST /cloud/v1/comments`: a comment on the token's own ticket.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudComment {
+    pub text: String,
+}
+
+/// The reply to `PUT /cloud/v1/bundle`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BundleStored {
+    /// The ref the hub's machine pushed the work to.
+    pub saved: String,
+    pub bytes: u64,
+}
+
+/// `POST /cloud/v1/digest`: new lines of the session's transcript digest, each naming the
+/// token's session.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudDigest {
+    pub lines: Vec<TranscriptLine>,
+    /// The model the session runs, when the transcript names it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+}
+
+/// `POST /cloud/v1/usage`: the token use of model requests the hub has not had yet.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudUsage {
+    pub requests: Vec<RequestUsage>,
+}
+
+/// One model request's token use, as the session's transcript records it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RequestUsage {
+    /// The request's id in the transcript, so a request posted twice is counted once.
+    pub request: String,
+    pub model: String,
+    pub at: Timestamp,
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    #[serde(default)]
+    pub cache_creation_input_tokens: u64,
+    #[serde(default)]
+    pub cache_read_input_tokens: u64,
+}
+
+/// The reply to `POST /cloud/v1/usage`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UsageStored {
+    /// Requests stored now; one the hub already had is not counted.
+    pub stored: u32,
+}
+
+/// The reply to `PUT /cloud/v1/transcript`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranscriptStored {
+    pub bytes: u64,
+}
+
+/// `POST /cloud/sessions` on the private listener: the launcher's record of a session it
+/// started for a ticket. The hub counts it against the cloud cap until its token is revoked.
+pub const SESSIONS_ROUTE: &str = "/cloud/sessions";
+
+/// The body of [`SESSIONS_ROUTE`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudSessionRegister {
+    pub ticket: TicketId,
+    pub session: CloudSessionId,
+    pub tier: String,
+    /// The routine the session was started from.
+    pub routine: String,
+    pub started_at: Timestamp,
+}
+
+/// The reply to [`SESSIONS_ROUTE`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudSessionRegistered {
+    pub session: CloudSessionId,
+    /// False when the ticket's reservation had already ended, so the launcher abandons the
+    /// session instead of sending it the ticket.
+    pub accepted: bool,
+}
+
+/// The prefix of the hub settings that hold each tier's routine.
+pub const ROUTINE_SETTING_PREFIX: &str = "cloud.routines.";
+
+/// The hub setting that holds the routine sessions of `tier` start from, `cloud.routines.<tier>`.
+pub fn routine_setting(tier: &str) -> String {
+    format!("{ROUTINE_SETTING_PREFIX}{tier}")
+}
+
+/// The value of a [`routine_setting`]: a routine the launcher created, which is created again
+/// when it is missing or refused.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudRoutine {
+    pub id: String,
+    pub created_at: Timestamp,
+}
+
+#[cfg(test)]
+#[path = "cloud_tests.rs"]
+mod tests;
