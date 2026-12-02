@@ -28,6 +28,12 @@
 //! launch_tier = "haiku"
 //! listener = "https://hub.example:8444"
 //!
+//! # Optional: lets the operator's manual launch start a native Codex Cloud thread instead.
+//! [pool.cloud.codex]
+//! environment = "asenvcfg_..."
+//! program = "ignite-codex-cloud"
+//! client = "0.173.0"
+//!
 //! # A command a session may have a fleet machine run (see `config_delegate.rs`).
 //! [pool.cloud.delegates.video]
 //! capability = "gpu"
@@ -117,6 +123,62 @@ pub struct CloudPool {
     /// (see [`super::Delegate`]).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub delegates: BTreeMap<String, super::Delegate>,
+    /// `[pool.cloud.codex]`: the native Codex Cloud driver, which only the operator's manual
+    /// launch uses. Without it, a manual launch for Codex is refused as unavailable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub codex: Option<CodexDriver>,
+}
+
+/// The version of the native Codex Cloud client whose primitives the adapter program wraps:
+/// `prewarm_thread` with a saved environment, and `add_user_message` with a client message ID
+/// (`codex-rs/cloud-client` at the tag `rust-v0.173.0`). An adapter built on any other version
+/// is refused, because the admission and deduplication rules the launcher relies on are that
+/// version's.
+pub const CODEX_CLIENT_VERSION: &str = "0.173.0";
+
+/// The version of the JSON protocol the launcher speaks to the adapter program on its standard
+/// input and output.
+pub const CODEX_PROTOCOL: u32 = 1;
+
+/// `[pool.cloud.codex]`: how the launcher starts native Codex Cloud threads.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CodexDriver {
+    /// The saved Cloud environment every thread is prewarmed in, which holds the repository
+    /// checkout and the container setup.
+    pub environment: String,
+    /// The adapter program: a signed-in native Codex Cloud client that speaks
+    /// [`CODEX_PROTOCOL`]. It holds its own credentials; the launcher passes it none.
+    pub program: String,
+    /// The native client version the adapter is built on, which must be
+    /// [`CODEX_CLIENT_VERSION`].
+    pub client: String,
+}
+
+impl CodexDriver {
+    /// Why this Ignite cannot drive the adapter, or `None` when it can.
+    pub fn incompatibility(&self) -> Option<String> {
+        (self.client != CODEX_CLIENT_VERSION).then(|| {
+            format!(
+                "[pool.cloud.codex] client is {}, but this Ignite drives only {CODEX_CLIENT_VERSION}",
+                self.client
+            )
+        })
+    }
+}
+
+impl CloudPool {
+    /// The Codex driver, or why a Codex session cannot start: none is configured, or it names a
+    /// client this Ignite cannot drive.
+    pub fn codex_driver(&self) -> Result<&CodexDriver, String> {
+        let driver = self
+            .codex
+            .as_ref()
+            .ok_or_else(|| "[pool.cloud] has no codex driver".to_owned())?;
+        match driver.incompatibility() {
+            Some(reason) => Err(reason),
+            None => Ok(driver),
+        }
+    }
 }
 
 impl CloudPool {
@@ -282,6 +344,17 @@ impl super::Config {
         }
         if cloud.cores == 0 {
             return fail("pool.cloud.cores".to_owned(), "must be above zero");
+        }
+        if let Some(codex) = &cloud.codex {
+            for (key, value) in [
+                ("environment", &codex.environment),
+                ("program", &codex.program),
+                ("client", &codex.client),
+            ] {
+                if value.trim().is_empty() {
+                    return fail(format!("pool.cloud.codex.{key}"), "must not be empty");
+                }
+            }
         }
         super::delegate::validate(&cloud.delegates, |c| capabilities.declares(c))
     }

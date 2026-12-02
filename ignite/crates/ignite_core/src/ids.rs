@@ -180,21 +180,51 @@ impl SessionId {
 }
 
 string_id!(
-    /// A cloud session, such as `cse_01AbCdEfGhIjKlMnOpQrStUv`: `cse_` and 20 to 40 ASCII letters
-    /// and digits. The launcher reads it from the output of the turn that started the session,
-    /// so the shape is checked before it reaches a command line or the hub.
+    /// A cloud session, in one of two shapes, one per cloud provider:
+    ///
+    /// - a Claude cloud session, such as `cse_01AbCdEfGhIjKlMnOpQrStUv`: `cse_` and 20 to 40
+    ///   ASCII letters and digits, as the turn that started the session prints it;
+    /// - a native Codex Cloud thread, named by its own UUID in lowercase hyphenated form, such as
+    ///   `0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b`, as the native client's prewarm returns it.
+    ///
+    /// The launcher reads it from a program's output, so the shape is checked before it reaches
+    /// a command line or the hub. [`CloudSessionId::is_codex_thread`] tells the two apart.
     CloudSessionId,
     "cloud session ID",
     cloud_session_shape
 );
 
+impl CloudSessionId {
+    /// Whether this is a native Codex Cloud thread's UUID rather than a Claude `cse_` session.
+    pub fn is_codex_thread(&self) -> bool {
+        is_lowercase_uuid(self.as_str())
+    }
+}
+
 fn cloud_session_shape(value: &str) -> Result<(), &'static str> {
-    let rest = value.strip_prefix("cse_").ok_or("must start with cse_")?;
+    const SHAPE: &str =
+        "must be cse_ and 20 to 40 ASCII letters and digits, or a lowercase hyphenated UUID";
+    if is_lowercase_uuid(value) {
+        return Ok(());
+    }
+    let rest = value.strip_prefix("cse_").ok_or(SHAPE)?;
     if (20..=40).contains(&rest.len()) && rest.bytes().all(|c| c.is_ascii_alphanumeric()) {
         Ok(())
     } else {
-        Err("must be cse_ and 20 to 40 ASCII letters and digits")
+        Err(SHAPE)
     }
+}
+
+/// Whether `value` is a UUID written as 8-4-4-4-12 lowercase hexadecimal digits.
+fn is_lowercase_uuid(value: &str) -> bool {
+    let groups: Vec<&str> = value.split('-').collect();
+    groups.len() == 5
+        && groups.iter().zip([8, 4, 4, 4, 12]).all(|(group, len)| {
+            group.len() == len
+                && group
+                    .bytes()
+                    .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+        })
 }
 
 string_id!(

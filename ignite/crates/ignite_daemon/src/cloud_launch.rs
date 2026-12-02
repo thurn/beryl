@@ -21,6 +21,8 @@
 //!    - the ticket prompt goes to the session with `claude -p --cloud <id>` on standard input.
 //!
 //!    A launch that fails at any step gives the ticket back (`POST /cloud/sessions/release`).
+//!    A reservation made for Codex, which only the operator's manual launch makes, is launched
+//!    by the native Codex Cloud driver instead (`cloud_launch_codex.rs`).
 //!    A routine whose launches failed twice in a row is created again, and so is one whose
 //!    stored model is not the tier's model in `ignite.toml` now, or is unknown, and one that
 //!    does not clone `[repository] staging`.
@@ -46,21 +48,28 @@ use ignite_core::cli::{CliApp, TurnEvents};
 use ignite_core::config::{CloudPool, Config, Os};
 use ignite_core::ids::{CloudSessionId, MachineId, TicketId};
 use ignite_core::protocol::cloud::{
-    CloudLaunch, CloudLaunchRequest, CloudRoutine, CloudSessionRegister, CloudSessionRegistered,
-    CloudSessionRelease, CloudSessionReleased, CloudStatus, DEFAULT_TIER, OpenCloudSession,
+    CloudLaunch, CloudLaunchRequest, CloudProvider, CloudRoutine, CloudSessionRegister,
+    CloudSessionRegistered, CloudSessionRelease, CloudSessionReleased, CloudStatus, DEFAULT_TIER,
+    OpenCloudSession,
 };
 use ignite_core::protocol::hub::{MachineFree, NextReply, ProviderOffer, Reservation, Room};
 use ignite_core::protocol::tickets::TicketDetail;
 use ignite_core::time::Timestamp;
 use ignite_core::traits::{Clock, Error, Result};
 
+#[path = "cloud_launch_codex.rs"]
+mod codex;
+#[cfg(test)]
+#[path = "cloud_launch_codex_tests.rs"]
+mod codex_tests;
 #[path = "cloud_launch_program.rs"]
 mod program;
 #[cfg(test)]
 #[path = "cloud_launch_tests.rs"]
 mod tests;
 
-pub use program::ProgramCli;
+pub use codex::{CodexCloud, CodexStatus, CodexTurn, PendingCodex, SubmitError};
+pub use program::{ProgramCli, ProgramCodex};
 
 /// The name the launcher's loop registers under.
 pub const LOOP: &str = "ignite-cloud-launch";
@@ -124,6 +133,9 @@ struct State {
     /// Launches in a row that failed, by routine.
     #[serde(default)]
     failures: BTreeMap<String, u32>,
+    /// Codex launches whose prompt has not been seen admitted yet.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pending: Vec<PendingCodex>,
 }
 
 /// The launcher of the machine it runs on.
@@ -134,6 +146,7 @@ pub struct CloudLauncher {
     os: Os,
     hub: Arc<dyn CloudHub>,
     cli: Arc<dyn CloudCli>,
+    codex: Option<Arc<dyn CodexCloud>>,
     clock: Arc<dyn Clock>,
     costs: Box<Costs>,
     state_file: PathBuf,
@@ -147,6 +160,8 @@ pub struct LauncherParts {
     pub os: Os,
     pub hub: Arc<dyn CloudHub>,
     pub cli: Arc<dyn CloudCli>,
+    /// The native Codex Cloud client, when `[pool.cloud.codex]` names one.
+    pub codex: Option<Arc<dyn CodexCloud>>,
     pub clock: Arc<dyn Clock>,
     pub costs: Box<Costs>,
     /// The Ignite home, which holds [`STATE_FILE`].
@@ -191,6 +206,7 @@ impl CloudLauncher {
             os: parts.os,
             hub: parts.hub,
             cli: parts.cli,
+            codex: parts.codex,
             clock: parts.clock,
             costs: parts.costs,
             state_file,
@@ -255,7 +271,8 @@ impl CloudLauncher {
     }
 
     /// The cloud's ask: from this machine as itself (the hub checks its registration), for one
-    /// ticket the provider's tiers can run.
+    /// ticket the provider's tiers can run. With a Codex client and a driver it can run, it
+    /// offers Codex as well, which the hub gives only manual launches to.
     fn ask(&self) -> MachineFree {
         let pool = &self.config.pool;
         let tiers: Vec<String> = pool
@@ -271,6 +288,15 @@ impl CloudLauncher {
             tiers,
             default_model: crate::clid::health::default_model(&self.config, PROVIDER),
         };
+        let mut providers = vec![offer];
+        if self.codex.is_some() && self.cloud.codex_driver().is_ok() {
+            providers.push(ProviderOffer {
+                name: CloudProvider::Codex.as_str().to_owned(),
+                tiers: Vec::new(),
+                model_ids: BTreeMap::new(),
+                default_model: None,
+            });
+        }
         MachineFree {
             machine: self.machine.clone(),
             os: self.os,
@@ -286,7 +312,7 @@ impl CloudLauncher {
             explain: true,
             room: Some(Room {
                 start: 1,
-                providers: vec![offer],
+                providers,
                 memory_pressed: false,
             }),
             offers: None,
@@ -380,9 +406,22 @@ impl CloudLauncher {
     /// prompt, or gives the ticket back.
     fn launch(&self, reservation: &Reservation) {
         let ticket = &reservation.ticket;
+        match CloudProvider::named(reservation.provider.as_deref()) {
+            Some(CloudProvider::Claude) => {}
+            Some(CloudProvider::Codex) => return self.launch_codex(reservation),
+            None => {
+                let reason = format!(
+                    "the reservation is for the unknown provider {}",
+                    reservation.provider.as_deref().unwrap_or_default()
+                );
+                return self.give_back(ticket, None, &reason);
+            }
+        }
         let request = CloudLaunchRequest {
             ticket: ticket.clone(),
             reservation: reservation.code.clone(),
+            provider: CloudProvider::Claude,
+            session: None,
         };
         let launch = match self.hub.launch(&request) {
             Ok(launch) => launch,
@@ -456,6 +495,7 @@ impl CloudLauncher {
 
     /// Follows every session the launcher started (see the module's documentation).
     fn follow(&self) -> Result<()> {
+        self.reconcile_pending();
         let followed = self.followed();
         if followed.is_empty() {
             return Ok(());
@@ -493,6 +533,12 @@ impl CloudLauncher {
             last_post: open.last_post,
             woken_at: session.woken_at,
         };
+        if session.session.is_codex_thread()
+            && let Some(reason) = self.codex_failure(session)
+        {
+            self.give_back(&session.ticket, Some(&session.session), &reason);
+            return false;
+        }
         match cloud::watch(&watched, now) {
             Watch::Release(reason) => {
                 self.give_back(&session.ticket, Some(&session.session), &reason);
@@ -526,6 +572,9 @@ impl CloudLauncher {
 
     /// Sends `text` to `session`. Returns whether it was sent.
     fn message(&self, session: &CloudSessionId, text: &str) -> bool {
+        if session.is_codex_thread() {
+            return self.message_codex(session, text);
+        }
         let command = cloud::send_command(&self.program(), session);
         match self.cli.send(&command, text) {
             Ok(()) => true,

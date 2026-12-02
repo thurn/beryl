@@ -8,7 +8,9 @@
 //! A manual launch (`ignite fleet cloud launch <ticket>`, in `dispatch_cloud_manual.rs`) comes
 //! first: while the cloud holds a manual reservation the launcher has not launched, each ask is
 //! given it before the policy is read. It counts as an open session, but neither the off switch
-//! nor the cap refuses it.
+//! nor the cap refuses it. The launcher is given only manual reservations of the providers its
+//! ask offers (each `room.providers` name that is a [`CloudProvider`]; an ask without room is
+//! Claude's). Ordinary dispatch for the cloud stays Claude's alone: it sees only the Claude offer.
 //!
 //! A cloud session is open from its reservation, which is recorded for the machine `cloud`,
 //! until its ticket is no longer in progress on a cloud machine (`cloud-<session>`), which is
@@ -19,7 +21,9 @@ use rusqlite::{Connection, params};
 use ignite_core::config::Os;
 use ignite_core::dispatch_pressure::DispatchPressure;
 use ignite_core::ids::{MachineId, TicketId};
-use ignite_core::protocol::cloud::{CloudStatus, MISROUTE_DAYS, Misroutes, OpenCloudSession};
+use ignite_core::protocol::cloud::{
+    CloudProvider, CloudStatus, MISROUTE_DAYS, Misroutes, OpenCloudSession,
+};
 use ignite_core::protocol::hub::{MachineFree, Reservation};
 use ignite_core::time::Timestamp;
 use ignite_store::hub::{cloud_launches, fleet, fleet_settings, machine_asks};
@@ -57,7 +61,8 @@ pub(in crate::routes::dispatch) fn ask(
             cloud.launcher
         )));
     }
-    if let Some(reservation) = cloud_launches::waiting(conn, CLOUD_MACHINE)? {
+    let providers = launcher_providers(free);
+    if let Some(reservation) = cloud_launches::waiting(conn, CLOUD_MACHINE, &providers)? {
         return Ok(Ok(Ask::Manual(Box::new(reservation))));
     }
     let policy = fleet_settings::settings(conn)?.cloud();
@@ -99,7 +104,7 @@ pub(in crate::routes::dispatch) fn ask(
         justiciar_only: false,
         master_only: free.master_only,
         explain: free.explain,
-        room: free.room.clone(),
+        room: claude_room(free),
         offers: routing.offers(CLOUD_MACHINE),
         cloud: true,
     };
@@ -111,6 +116,29 @@ pub(in crate::routes::dispatch) fn ask(
         }
         None => Ask::Machine(Box::new(machine)),
     }))
+}
+
+/// The providers the launcher's ask offers sessions of: Claude's alone for an ask without room,
+/// as every launcher asked before Codex was added.
+fn launcher_providers(free: &MachineFree) -> Vec<CloudProvider> {
+    free.room.as_ref().map_or_else(
+        || vec![CloudProvider::Claude],
+        |room| {
+            room.providers
+                .iter()
+                .filter_map(|offer| CloudProvider::named(Some(&offer.name)))
+                .collect()
+        },
+    )
+}
+
+/// The ask's room with only the Claude offer, so that ordinary dispatch never chooses another
+/// provider for the cloud: only the operator's manual launch starts a Codex session.
+fn claude_room(free: &MachineFree) -> Option<ignite_core::protocol::hub::Room> {
+    let mut room = free.room.clone()?;
+    room.providers
+        .retain(|offer| offer.name == CloudProvider::Claude.as_str());
+    Some(room)
 }
 
 /// When the session of the reservation that expires at `expires` opened: at its launch, once

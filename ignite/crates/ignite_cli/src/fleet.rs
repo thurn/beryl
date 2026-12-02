@@ -14,7 +14,8 @@ use ignite_core::fleet::{
 use ignite_core::machine_speed::Speed;
 use ignite_core::protocol::client::{Exit, Reply};
 use ignite_core::protocol::cloud::{
-    CloudManualLaunched, CloudStatus, MANUAL_LAUNCH_ROUTE, MISROUTE_DAYS, session_url,
+    CloudManualLaunched, CloudProvider, CloudStatus, MANUAL_LAUNCH_ROUTE, MISROUTE_DAYS,
+    session_url,
 };
 use ignite_core::time::Timestamp;
 
@@ -96,7 +97,29 @@ pub enum CloudCommand {
     /// Start a cloud session for one ticket whether the cloud is on or off, as a trial before
     /// turning it on. The ticket must be one dispatch could send to the cloud. For the operator,
     /// incident commanders and justiciars.
-    Launch { ticket: String },
+    Launch {
+        ticket: String,
+        /// The service to start the session in. Codex starts a native Codex Cloud thread in the
+        /// saved environment `[pool.cloud.codex]` names, and needs that table.
+        #[arg(long, value_enum, default_value_t = Provider::Claude)]
+        provider: Provider,
+    },
+}
+
+/// A `--provider` value of `ignite fleet cloud launch`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum Provider {
+    Claude,
+    Codex,
+}
+
+impl From<Provider> for CloudProvider {
+    fn from(provider: Provider) -> Self {
+        match provider {
+            Provider::Claude => Self::Claude,
+            Provider::Codex => Self::Codex,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
@@ -244,11 +267,11 @@ pub fn run(command: Option<&FleetCommand>, cwd: &Path) -> Reply {
 
 pub(crate) fn execute(hub: &Hub, command: Option<&FleetCommand>, editor: Editor) -> Result<Reply> {
     if let Some(FleetCommand::Cloud {
-        command: Some(CloudCommand::Launch { ticket }),
+        command: Some(CloudCommand::Launch { ticket, provider }),
         ..
     }) = command
     {
-        return launch(hub, ticket);
+        return launch(hub, ticket, (*provider).into());
     }
     let view: FleetView = serde_json::from_str(&hub.get(&["fleet"], &[])?.body).map_err(usage)?;
     let Some(command) = command else {
@@ -260,16 +283,26 @@ pub(crate) fn execute(hub: &Hub, command: Option<&FleetCommand>, editor: Editor)
 }
 
 /// `ignite fleet cloud launch <ticket>`: reserves the ticket for the cloud, which the launcher's
-/// next round starts a session for.
-fn launch(hub: &Hub, ticket: &str) -> Result<Reply> {
+/// next round starts a session of `provider` for. A Claude launch sends the request as it was
+/// before providers were added, so that an older hub still takes it.
+fn launch(hub: &Hub, ticket: &str, provider: CloudProvider) -> Result<Reply> {
     let route: Vec<&str> = MANUAL_LAUNCH_ROUTE
         .trim_start_matches('/')
         .split('/')
         .collect();
-    let response = hub.post(&route, &json!({ "ticket": ticket }), false)?;
+    // The hub reads the ticket as it reads any ticket argument, so it is sent as typed.
+    let mut body = json!({ "ticket": ticket });
+    if !provider.is_claude() {
+        body["provider"] = json!(provider);
+    }
+    let response = hub.post(&route, &body, false)?;
     let launched: CloudManualLaunched = serde_json::from_str(&response.body).map_err(usage)?;
+    let on = match launched.provider {
+        CloudProvider::Claude => String::new(),
+        CloudProvider::Codex => " on codex".to_owned(),
+    };
     let text = format!(
-        "{} is reserved for the cloud until {}; the launcher's next round starts its session",
+        "{} is reserved for the cloud{on} until {}; the launcher's next round starts its session",
         launched.ticket, launched.expires_at
     );
     Ok(reply(text, json!(launched)))

@@ -29,6 +29,13 @@ fn every_message_round_trips() {
         code: "c0de".to_owned(),
         code_expires_at: at(900.0),
         listener: "https://hub.example:8444".to_owned(),
+        provider: CloudProvider::Codex,
+    });
+    round_trip(&CloudLaunchRequest {
+        ticket: ticket(),
+        reservation: "r".to_owned(),
+        provider: CloudProvider::Codex,
+        session: Some(CloudSessionId::new("0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b").unwrap()),
     });
     round_trip(&ExchangeRequest {
         code: "c0de".to_owned(),
@@ -140,11 +147,16 @@ fn routes_match_only_their_method_and_shape() {
 
 #[test]
 fn session_ids_have_the_launch_turns_shape() {
-    for good in [
-        "cse_01AbCdEfGhIjKlMnOpQr",
-        "cse_0123456789012345678901234567890123456789",
+    for (good, provider) in [
+        ("cse_01AbCdEfGhIjKlMnOpQr", CloudProvider::Claude),
+        (
+            "cse_0123456789012345678901234567890123456789",
+            CloudProvider::Claude,
+        ),
+        ("0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", CloudProvider::Codex),
     ] {
-        assert!(CloudSessionId::new(good).is_ok(), "{good}");
+        let id = CloudSessionId::new(good).unwrap_or_else(|e| panic!("{good}: {e}"));
+        assert_eq!(CloudProvider::of(&id), provider, "{good}");
     }
     for bad in [
         "cse_short",
@@ -152,8 +164,32 @@ fn session_ids_have_the_launch_turns_shape() {
         "cse_01AbCdEfGhIjKlMnOp-r",
         "--help",
         "sess_01AbCdEfGhIjKlMnOpQr",
+        "0199A1B2-C3D4-7E5F-8A9B-0C1D2E3F4A5B",
+        "0199a1b2c3d47e5f8a9b0c1d2e3f4a5b",
+        "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5",
+        "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b-0",
+        "-0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a",
     ] {
         assert!(CloudSessionId::new(bad).is_err(), "{bad}");
     }
+    // Each provider's session links to its own service; an old `cse_` ID still links to claude.ai.
+    assert_eq!(
+        session_url("cse_01AbCdEfGhIjKlMnOpQr"),
+        "https://claude.ai/code/session_01AbCdEfGhIjKlMnOpQr"
+    );
+    assert_eq!(
+        session_url("0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"),
+        "https://chatgpt.com/codex/tasks/0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
+    );
+    assert_eq!(CloudProvider::named(None), Some(CloudProvider::Claude));
+    assert_eq!(
+        CloudProvider::named(Some("codex")),
+        Some(CloudProvider::Codex)
+    );
+    assert_eq!(CloudProvider::named(Some("gemini")), None);
+    // A request that names no provider is Claude's, and a Claude one is sent as before.
+    let old: CloudManualLaunch = serde_json::from_str(r#"{"ticket":"T.1"}"#).unwrap();
+    assert_eq!(old.provider, CloudProvider::Claude);
+    assert_eq!(serde_json::to_string(&old).unwrap(), r#"{"ticket":"T.1"}"#);
     assert_eq!(routine_setting("haiku"), "cloud.routines.haiku");
 }

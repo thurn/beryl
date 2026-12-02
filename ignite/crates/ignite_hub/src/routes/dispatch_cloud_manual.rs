@@ -10,13 +10,20 @@
 //! check families the cloud does not run: those that do not run on Linux and those that
 //! `[pool.cloud] skips` names. Only the operator, an incident commander or a
 //! justiciar may ask, as for the cloud policy itself.
+//!
+//! The request may name the provider to start the session with ([`CloudProvider`], Claude when
+//! it names none). For Codex, `[pool.cloud.codex]` must name a driver this Ignite can run, or
+//! the answer is 503. The reservation keeps the provider, so that only a launcher that offers it
+//! is given the ticket and only a session of that provider is minted a code and registered.
 
 use rusqlite::{Connection, TransactionBehavior};
 use serde_json::json;
 
 use ignite_core::config::{CloudPool, Os};
 use ignite_core::ids::{MachineId, TicketId};
-use ignite_core::protocol::cloud::{CloudManualLaunch, CloudManualLaunched, MANUAL_LAUNCH_ROUTE};
+use ignite_core::protocol::cloud::{
+    CloudManualLaunch, CloudManualLaunched, CloudProvider, MANUAL_LAUNCH_ROUTE,
+};
 use ignite_core::protocol::emergency::has_emergency_label;
 use ignite_core::protocol::tickets::Status;
 use ignite_core::time::Timestamp;
@@ -60,20 +67,30 @@ fn launch(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
             "[pool.cloud] names no listener, so no cloud session could reach the hub",
         ));
     }
+    if body.provider == CloudProvider::Codex
+        && let Err(reason) = cloud.codex_driver()
+    {
+        return Err(failure(
+            503,
+            &format!("Codex sessions are unavailable: {reason}"),
+        ));
+    }
     if let Some(refusal) =
         refusal(&tx, &ticket, &routing, cloud, now).map_err(|e| store_failure(&e))?
     {
         return Err(failure(409, &refusal));
     }
     let machine = MachineId::new(CLOUD_MACHINE).map_err(|e| failure(500, &e.to_string()))?;
-    let reservation = cloud_launches::reserve(&tx, &ticket, &machine, &writer.actor, now)
-        .map_err(|e| store_failure(&e))?;
+    let reservation =
+        cloud_launches::reserve(&tx, &ticket, &machine, body.provider, &writer.actor, now)
+            .map_err(|e| store_failure(&e))?;
     tx.commit().map_err(sql_failure)?;
     Ok(Response::json(
         200,
         &json!(CloudManualLaunched {
             ticket,
             expires_at: reservation.expires_at,
+            provider: body.provider,
         }),
     ))
 }

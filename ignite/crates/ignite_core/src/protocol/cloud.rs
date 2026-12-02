@@ -18,6 +18,12 @@
 //! The launcher's own calls go to the private listener with its machine token: it registers each
 //! session it starts ([`CloudSessionRegister`]) and keeps the id of the routine each model tier
 //! starts sessions from in the hub setting [`routine_setting`].
+//!
+//! Sessions run with one of two providers ([`CloudProvider`]). Automatic dispatch starts only
+//! Claude sessions. The operator's manual launch may name Codex instead, and then the launcher
+//! starts a native Codex Cloud thread through `[pool.cloud.codex]`. The provider is kept on the
+//! cloud's reservation of the ticket, and the hub refuses to mint a code for, or register, a
+//! session of any other provider than the reservation's.
 
 use serde::{Deserialize, Serialize};
 
@@ -135,6 +141,54 @@ fn template_matches(template: &str, path: &str) -> bool {
     }) && parts.next().is_none()
 }
 
+/// The service a cloud session runs in. A request or a stored reservation that names none is
+/// Claude's, as every one was before Codex was added.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CloudProvider {
+    /// A Claude cloud session started from a routine, named `cse_<suffix>`.
+    #[default]
+    Claude,
+    /// A native Codex Cloud thread in the saved environment `[pool.cloud.codex]` names, named
+    /// by the thread's UUID.
+    Codex,
+}
+
+impl CloudProvider {
+    /// The provider's name, as a reservation's `provider` and a [`ProviderOffer`] hold it.
+    ///
+    /// [`ProviderOffer`]: crate::protocol::hub::ProviderOffer
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Claude => "claude",
+            Self::Codex => "codex",
+        }
+    }
+
+    /// The provider a stored name means: none is Claude's, and an unknown name is `None`.
+    pub fn named(name: Option<&str>) -> Option<Self> {
+        match name {
+            None | Some("claude") => Some(Self::Claude),
+            Some("codex") => Some(Self::Codex),
+            Some(_) => None,
+        }
+    }
+
+    /// The provider whose shape `session` has.
+    pub fn of(session: &CloudSessionId) -> Self {
+        if session.is_codex_thread() {
+            Self::Codex
+        } else {
+            Self::Claude
+        }
+    }
+
+    /// Whether this is the default provider, which requests leave out.
+    pub fn is_claude(&self) -> bool {
+        *self == Self::Claude
+    }
+}
+
 /// What the hub tells the launcher when it gives the cloud a ticket: everything the launcher puts
 /// in the session's first prompt.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -148,6 +202,9 @@ pub struct CloudLaunch {
     pub code_expires_at: Timestamp,
     /// The address of the hub's cloud listener, which the prompt names.
     pub listener: String,
+    /// The provider the reservation was made for.
+    #[serde(default, skip_serializing_if = "CloudProvider::is_claude")]
+    pub provider: CloudProvider,
 }
 
 /// `POST /cloud/v1/exchange`.
@@ -313,6 +370,14 @@ pub struct CloudLaunchRequest {
     pub ticket: TicketId,
     /// The reservation's own code (`Reservation::code`), not the exchange code.
     pub reservation: String,
+    /// The provider the launcher starts the session with, which must be the reservation's.
+    #[serde(default, skip_serializing_if = "CloudProvider::is_claude")]
+    pub provider: CloudProvider,
+    /// The session already started for the ticket. A Codex launch names the native thread it
+    /// prewarmed, which the hub binds the code to; a Claude launch starts its session after the
+    /// code is minted and names none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<CloudSessionId>,
 }
 
 /// The tier of a ticket that names none, in [`CloudLaunch::tier`] and in a [`routine_setting`].
@@ -354,6 +419,10 @@ pub const MANUAL_LAUNCH_ROUTE: &str = "/fleet/cloud/launch";
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CloudManualLaunch {
     pub ticket: TicketId,
+    /// The provider to start the session with. The hub answers 503 for Codex when
+    /// `[pool.cloud.codex]` is missing or names a client this Ignite cannot drive.
+    #[serde(default, skip_serializing_if = "CloudProvider::is_claude")]
+    pub provider: CloudProvider,
 }
 
 /// The reply to [`MANUAL_LAUNCH_ROUTE`]: the ticket reserved for the cloud, and when the
@@ -362,6 +431,8 @@ pub struct CloudManualLaunch {
 pub struct CloudManualLaunched {
     pub ticket: TicketId,
     pub expires_at: Timestamp,
+    #[serde(default, skip_serializing_if = "CloudProvider::is_claude")]
+    pub provider: CloudProvider,
 }
 
 /// `GET` or `PUT /cloud/routines/<tier>` on the private listener: the [`CloudRoutine`] stored in
@@ -395,10 +466,13 @@ pub struct CloudRoutine {
     pub revision: Option<String>,
 }
 
-/// The address of a cloud session on claude.ai, where a person can read it. The page names the
-/// session `session_<suffix>` where the API names it `cse_<suffix>`, as `claude -p --cloud`
-/// prints it.
+/// The address where a person can read a cloud session. A Claude session is on claude.ai, whose
+/// page names it `session_<suffix>` where the API names it `cse_<suffix>`, as `claude -p --cloud`
+/// prints it. A native Codex Cloud thread is on chatgpt.com under its own UUID.
 pub fn session_url(session: &str) -> String {
+    if CloudSessionId::new(session).is_ok_and(|id| id.is_codex_thread()) {
+        return format!("https://chatgpt.com/codex/tasks/{session}");
+    }
     let suffix = session.strip_prefix("cse_").unwrap_or(session);
     format!("https://claude.ai/code/session_{suffix}")
 }

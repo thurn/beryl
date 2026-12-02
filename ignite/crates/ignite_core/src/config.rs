@@ -22,7 +22,7 @@ pub mod delegate;
 #[path = "config_land.rs"]
 mod land;
 pub use cli::CliProgram;
-pub use cloud::{Capabilities, CloudPool};
+pub use cloud::{CODEX_CLIENT_VERSION, CODEX_PROTOCOL, Capabilities, CloudPool, CodexDriver};
 pub use delegate::Delegate;
 pub use land::{Land, LandMode, Revert};
 

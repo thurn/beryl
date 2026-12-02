@@ -32,9 +32,9 @@ use super::*;
 use crate::supervise::SupervisedLauncher;
 
 const ROLES: &str = "cloud_launch::tests::";
-const START: i64 = 1_800_000_000_000;
-const TICKET: &str = "T.1";
-const CODE: &str = "igcc_00112233445566778899aabbccddeeff";
+pub(super) const START: i64 = 1_800_000_000_000;
+pub(super) const TICKET: &str = "T.1";
+pub(super) const CODE: &str = "igcc_00112233445566778899aabbccddeeff";
 /// The session the fixture's launch turn started.
 const SESSION: &str = "cse_013PYaBcF7nERGmV4xH7a2vX";
 const ROUTINE: &str = "trig_01VgtdeaJ6BUA5cHB6B1SCN5";
@@ -120,15 +120,15 @@ impl CloudCli for Scripted {
 
 /// The hub as the launcher sees it.
 #[derive(Default)]
-struct FakeCloudHub {
-    next: Mutex<Vec<NextReply>>,
-    asks: Mutex<Vec<MachineFree>>,
-    launches: Mutex<Vec<CloudLaunchRequest>>,
-    registered: Mutex<Vec<CloudSessionRegister>>,
-    released: Mutex<Vec<CloudSessionRelease>>,
-    routines: Mutex<BTreeMap<String, CloudRoutine>>,
-    status: Mutex<CloudStatus>,
-    tickets: Mutex<BTreeMap<TicketId, TicketDetail>>,
+pub(super) struct FakeCloudHub {
+    pub(super) next: Mutex<Vec<NextReply>>,
+    pub(super) asks: Mutex<Vec<MachineFree>>,
+    pub(super) launches: Mutex<Vec<CloudLaunchRequest>>,
+    pub(super) registered: Mutex<Vec<CloudSessionRegister>>,
+    pub(super) released: Mutex<Vec<CloudSessionRelease>>,
+    pub(super) routines: Mutex<BTreeMap<String, CloudRoutine>>,
+    pub(super) status: Mutex<CloudStatus>,
+    pub(super) tickets: Mutex<BTreeMap<TicketId, TicketDetail>>,
 }
 
 impl CloudHub for FakeCloudHub {
@@ -149,6 +149,7 @@ impl CloudHub for FakeCloudHub {
             code: CODE.to_owned(),
             code_expires_at: Timestamp::from_millis(START).plus_seconds(2000.0),
             listener: "https://hub.example:8444".to_owned(),
+            provider: request.provider,
         })
     }
     fn register(&self, register: &CloudSessionRegister) -> Result<CloudSessionRegistered> {
@@ -191,7 +192,7 @@ struct Rig {
     launcher: CloudLauncher,
 }
 
-const CONFIG: &str = "[repository]\nremote = \"origin\"\nstaging = \"staging\"\n\
+pub(super) const CONFIG: &str = "[repository]\nremote = \"origin\"\nstaging = \"staging\"\n\
                       master = \"master\"\ntrees = \"trees\"\nchecks = \"checks\"\n\
                       [hub]\nurl = \"http://localhost:1\"\nproject = \"test\"\n\
                       [gate]\nthreshold = 0.01\n[machine.launcher]\n\
@@ -235,6 +236,7 @@ impl Rig {
                     },
                     dir: dir.clone(),
                 }),
+                codex: None,
                 clock: clock.clone(),
                 costs: Box::new(move |ticket: &TicketId, events: &TurnEvents| {
                     lock(&recorded).push((ticket.clone(), events.clone()));

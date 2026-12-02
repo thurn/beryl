@@ -4,7 +4,10 @@
 //! - `POST /cloud/launches` turns the cloud's live reservation of a ticket, whether dispatch or
 //!   the operator's `ignite fleet cloud launch` made it, into a [`CloudLaunch`]: it mints the
 //!   ticket's one-time code and names the session's model tier and the hub's cloud listener,
-//!   everything the launcher puts in the session's first prompt.
+//!   everything the launcher puts in the session's first prompt. The request's provider must
+//!   be the reservation's. A Codex request names the native thread the launcher already
+//!   prewarmed, and the code is bound to that thread when it is minted, so no other session
+//!   can be registered on it.
 //! - `POST /cloud/sessions/release` gives back a ticket the launcher started a session for:
 //!   the cloud's reservation of it, or the claim of the session's machine `cloud-<session>`,
 //!   which no other route lets the launcher release since the claim is another machine's.
@@ -14,10 +17,11 @@
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::json;
 
+use ignite_core::config::CloudPool;
 use ignite_core::ids::{MachineId, SessionId};
 use ignite_core::protocol::cloud::{
-    CloudLaunch, CloudLaunchRequest, CloudRoutine, CloudSessionRelease, CloudSessionReleased,
-    DEFAULT_TIER, LAUNCHES_ROUTE, RELEASE_ROUTE, ROUTINES_ROUTE,
+    CloudLaunch, CloudLaunchRequest, CloudProvider, CloudRoutine, CloudSessionRelease,
+    CloudSessionReleased, DEFAULT_TIER, LAUNCHES_ROUTE, RELEASE_ROUTE, ROUTINES_ROUTE,
 };
 use ignite_core::protocol::hub::{Release, ReleaseCause};
 use ignite_core::time::Timestamp;
@@ -56,9 +60,8 @@ fn only(method: &str, wanted: &str) -> Result<(), Response> {
     }
 }
 
-/// The request's machine is the cloud's launcher. Returns the cloud's listener address, if
-/// `[pool.cloud]` names one.
-fn launcher(conn: &Connection, request: &Request) -> Result<Option<String>, Response> {
+/// The request's machine is the cloud's launcher. Returns the cloud's settings.
+fn launcher(conn: &Connection, request: &Request) -> Result<CloudPool, Response> {
     let Some(writer) = &request.writer else {
         return Err(failure(401, "Missing or unknown token"));
     };
@@ -75,39 +78,41 @@ fn launcher(conn: &Connection, request: &Request) -> Result<Option<String>, Resp
             &format!("only {} launches cloud sessions", cloud.launcher),
         ));
     }
-    Ok(cloud.listener)
+    Ok(cloud)
 }
 
-/// `POST /cloud/launches`: mints the code of a ticket the cloud holds a live reservation of.
+/// `POST /cloud/launches`: mints the code of a ticket the cloud holds a live reservation of, for
+/// a launch of the reservation's provider. Every refusal comes before the code is minted.
 fn launch(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
-    let listener = launcher(conn, request)?;
+    let cloud = launcher(conn, request)?;
     let body: CloudLaunchRequest = super::body(request)?;
-    let Some(listener) = listener else {
+    let Some(listener) = cloud.listener.clone() else {
         return Err(failure(
             409,
             "[pool.cloud] names no listener, so no cloud session could reach the hub",
         ));
     };
     let ticket = super::canonical(conn, &body.ticket)?;
-    let live: i64 = conn
-        .query_row(
-            "SELECT count(*) FROM reservations
-             WHERE ticket = ?1 AND machine = ?2 AND code = ?3 AND expires_at > ?4",
-            params![
-                ticket.as_str(),
-                CLOUD_MACHINE,
-                body.reservation,
-                now.to_string()
-            ],
-            |row| row.get(0),
-        )
-        .map_err(sql_failure)?;
-    if live == 0 {
+    let reserved =
+        cloud_launches::provider_of(conn, &ticket, CLOUD_MACHINE, Some(&body.reservation), now)
+            .map_err(|e| store_failure(&e))?;
+    let Some(reserved) = reserved else {
         return Err(failure(
             409,
             &format!("the cloud holds no live reservation of {ticket} with that code"),
         ));
+    };
+    if reserved != Some(body.provider) {
+        let reserved = reserved.map_or("an unknown provider", CloudProvider::as_str);
+        return Err(failure(
+            409,
+            &format!(
+                "{ticket} is reserved for {reserved}, not {}",
+                body.provider.as_str()
+            ),
+        ));
     }
+    let session = launched_session(&cloud, &body)?;
     // A manual launch's reservation is given to the launcher until its code is minted.
     cloud_launches::mark_launched(conn, &ticket, now).map_err(|e| store_failure(&e))?;
     let tier = pins::model_labels(conn, ticket.as_str())
@@ -115,6 +120,10 @@ fn launch(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
         .tier
         .unwrap_or_else(|| DEFAULT_TIER.to_owned());
     let minted = cloud_tokens::mint_code(conn, &ticket, now).map_err(|e| store_failure(&e))?;
+    if let Some(session) = session {
+        cloud_tokens::register_session(conn, &ticket, session, now)
+            .map_err(|e| store_failure(&e))?;
+    }
     cloud_launches::hold_until(conn, &ticket, minted.expires_at).map_err(|e| store_failure(&e))?;
     Ok(Response::json(
         200,
@@ -124,8 +133,42 @@ fn launch(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
             code: minted.code,
             code_expires_at: minted.expires_at,
             listener,
+            provider: body.provider,
         }),
     ))
+}
+
+/// The session a launch names, checked against its provider: a Codex launch must name a native
+/// thread's UUID, and needs a driver this Ignite can run; a Claude launch starts its session
+/// later and may name none but a `cse_` one.
+fn launched_session<'a>(
+    cloud: &CloudPool,
+    body: &'a CloudLaunchRequest,
+) -> Result<Option<&'a ignite_core::ids::CloudSessionId>, Response> {
+    match body.provider {
+        CloudProvider::Codex => {
+            if let Err(reason) = cloud.codex_driver() {
+                return Err(failure(
+                    503,
+                    &format!("Codex sessions are unavailable: {reason}"),
+                ));
+            }
+            match &body.session {
+                Some(thread) if thread.is_codex_thread() => Ok(Some(thread)),
+                _ => Err(failure(
+                    409,
+                    "a Codex launch names the native thread it prewarmed, by its UUID",
+                )),
+            }
+        }
+        CloudProvider::Claude => match &body.session {
+            Some(session) if session.is_codex_thread() => Err(failure(
+                409,
+                &format!("{session} is a Codex thread, not a Claude session"),
+            )),
+            _ => Ok(None),
+        },
+    }
 }
 
 /// `POST /cloud/sessions/release`: drops the cloud's reservation of the ticket, or releases the

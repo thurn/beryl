@@ -84,6 +84,7 @@ inputs = ["bench/**"]
             program: "claude".to_owned(),
             listener: Some("https://hub.example:8444".to_owned()),
             delegates: std::collections::BTreeMap::default(),
+            codex: None,
         }),
     }
     .publish(&conn)
@@ -578,4 +579,188 @@ fn a_manual_launch_is_refused_with_the_reason_for_a_ticket_dispatch_would_not_se
         .filter(|change| change.contains("cloud launch"))
         .collect();
     assert_eq!(launches, [format!("local_w: cloud launch {free}")]);
+}
+
+/// The native thread a Codex launch prewarmed, and another one.
+const THREAD: &str = "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+const OTHER_THREAD: &str = "0199a1b2-c3d4-7e5f-8a9b-ffffffffffff";
+
+/// Gives the cloud a Codex driver for `client`.
+fn add_codex(conn: &Connection, client: &str) {
+    let mut routing = Routing::load(conn).unwrap();
+    if let Some(cloud) = routing.cloud.as_mut() {
+        cloud.codex = Some(ignite_core::config::CodexDriver {
+            environment: "asenvcfg_saved".to_owned(),
+            program: "ignite-codex-cloud".to_owned(),
+            client: client.to_owned(),
+        });
+    }
+    routing.publish(conn).unwrap();
+}
+
+/// An ask from the launcher whose room offers `providers`.
+fn ask_offering(conn: &mut Connection, providers: &[&str], now: Timestamp) -> Value {
+    let mut body = free("m-1", &[&format!("local_{}", now.seconds_since(start()))]);
+    body["explain"] = json!(true);
+    body["cloud"] = json!(true);
+    let offers: Vec<Value> = providers
+        .iter()
+        .map(|name| json!({"name": name, "tiers": ["light"]}))
+        .collect();
+    body["room"] = json!({"start": 1, "providers": offers, "memory_pressed": false});
+    let (status, reply) = post(conn, "/next", &body, now);
+    assert_eq!(status, 200, "{reply}");
+    reply
+}
+
+/// A request from the launcher to any of its private cloud routes, `POST /cloud/sessions`
+/// among them.
+fn private_call(conn: &mut Connection, path: &str, body: &Value, now: Timestamp) -> (u16, Value) {
+    let request = super::super::Request {
+        method: "POST".into(),
+        path: path.into(),
+        query: Vec::new(),
+        writer: Some(crate::auth::Writer {
+            machine: "m-1".parse().unwrap(),
+            actor: "test".into(),
+        }),
+        body: serde_json::to_vec(body).unwrap(),
+        headers: Vec::new(),
+    };
+    let response = crate::routes::cloud::handle_private(conn, &request, now).expect("a route");
+    let body = serde_json::from_slice(&response.body).unwrap_or(Value::Null);
+    (response.status, body)
+}
+
+fn codes(conn: &Connection) -> i64 {
+    conn.query_row(
+        "SELECT count(*) FROM cloud_tokens WHERE scope = 'code'",
+        [],
+        |row| row.get(0),
+    )
+    .unwrap()
+}
+
+/// A Codex manual launch is unavailable without a driver this Ignite can run; with one, only a
+/// launcher that offers Codex is given it, only a Codex launch naming a thread mints its code,
+/// and only that thread is registered, under its own UUID.
+#[test]
+fn a_codex_launch_is_given_minted_and_registered_only_for_codex_and_its_thread() {
+    let mut conn = hub_with_cloud();
+    let engine = ticket(&mut conn, "engine work", &[], "engine/src/rules.rs");
+    let launch = |conn: &mut Connection, now| {
+        let body = json!({"ticket": engine, "provider": "codex"});
+        private_call(conn, "/fleet/cloud/launch", &body, now)
+    };
+    let (status, reply) = launch(&mut conn, start());
+    assert_eq!(status, 503, "{reply}");
+    add_codex(&conn, "0.172.0");
+    let (status, reply) = launch(&mut conn, at(1.0));
+    assert_eq!(status, 503, "{reply}");
+    assert!(
+        reply["error"].as_str().unwrap().contains("0.172.0"),
+        "{reply}"
+    );
+    add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    let (status, reply) = launch(&mut conn, at(2.0));
+    assert_eq!(
+        (status, &reply["provider"]),
+        (200, &json!("codex")),
+        "{reply}"
+    );
+    assert_eq!(
+        change_log(&conn)[0],
+        format!("test: cloud launch {engine} on codex")
+    );
+
+    // A launcher that offers only Claude, or asks without room, is not given it.
+    assert_eq!(
+        refusal(&ask(&mut conn, "m-1", true, at(3.0))),
+        "the cloud is off"
+    );
+    let reply = ask_offering(&mut conn, &["claude"], at(4.0));
+    assert_eq!(refusal(&reply), "the cloud is off");
+    let reservation = ask_offering(&mut conn, &["claude", "codex"], at(5.0));
+    assert_eq!(reservation["ticket"], engine.as_str(), "{reservation}");
+    assert_eq!(reservation["provider"], "codex");
+
+    // A Claude launch with or without a thread, and a Codex launch naming no thread or a Claude
+    // session, all mint nothing.
+    let code = &reservation["code"];
+    for (provider, session) in [
+        (None, None),
+        (Some("claude"), Some(THREAD)),
+        (Some("codex"), None),
+        (Some("codex"), Some("cse_0123456789abcdefghijKLMN")),
+    ] {
+        let mut request = json!({"ticket": engine, "reservation": code});
+        if let Some(provider) = provider {
+            request["provider"] = json!(provider);
+        }
+        if let Some(session) = session {
+            request["session"] = json!(session);
+        }
+        let (status, reply) = private_call(&mut conn, "/cloud/launches", &request, at(6.0));
+        assert_eq!(status, 409, "{provider:?} {session:?}: {reply}");
+    }
+    assert_eq!(codes(&conn), 0);
+    let request = json!({"ticket": engine, "reservation": code,
+                         "provider": "codex", "session": THREAD});
+    let (status, minted) = private_call(&mut conn, "/cloud/launches", &request, at(7.0));
+    assert_eq!(status, 200, "{minted}");
+    assert_eq!(minted["provider"], "codex");
+    assert!(minted["code"].as_str().unwrap().starts_with("igcc_"));
+
+    // Neither a Claude session nor another thread is registered on its code.
+    let register = |session: &str| {
+        json!({"ticket": engine, "session": session, "tier": "default",
+               "routine": "asenvcfg_saved", "started_at": at(8.0)})
+    };
+    for session in ["cse_0123456789abcdefghijKLMN", OTHER_THREAD] {
+        let (status, reply) =
+            private_call(&mut conn, "/cloud/sessions", &register(session), at(8.0));
+        assert_eq!(status, 409, "{session}: {reply}");
+    }
+    let (status, reply) = private_call(&mut conn, "/cloud/sessions", &register(THREAD), at(8.0));
+    assert_eq!(status, 200, "{reply}");
+    assert_eq!(reply, json!({"session": THREAD, "accepted": true}));
+}
+
+/// Ordinary dispatch for the cloud stays Claude's when the launcher offers Codex too, and a
+/// Codex launch of its reservation mints no code.
+#[test]
+fn ordinary_cloud_dispatch_stays_claudes_when_the_launcher_offers_codex() {
+    let mut conn = hub_with_cloud();
+    add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    set_cloud(&mut conn, true, 1);
+    let engine = ticket(
+        &mut conn,
+        "engine work",
+        &["tier:light"],
+        "engine/src/rules.rs",
+    );
+    // Offered Codex alone, ordinary dispatch starts nothing rather than a Codex session.
+    let reply = ask_offering(&mut conn, &["codex"], start());
+    assert!(reply["ticket"].is_null(), "{reply}");
+    let reservation = ask_offering(&mut conn, &["codex", "claude"], at(0.5));
+    assert_eq!(reservation["ticket"], engine.as_str(), "{reservation}");
+    assert_eq!(reservation["provider"], "claude");
+    // A Codex launch of the Claude reservation mints nothing.
+    let request = json!({"ticket": engine, "reservation": reservation["code"],
+                         "provider": "codex", "session": THREAD});
+    let (status, reply) = private_call(&mut conn, "/cloud/launches", &request, at(1.0));
+    assert_eq!(status, 409, "{reply}");
+    // Nor does a Claude launch of it that names a Codex thread.
+    let request = json!({"ticket": engine, "reservation": reservation["code"],
+                         "session": THREAD});
+    let (status, reply) = private_call(&mut conn, "/cloud/launches", &request, at(2.0));
+    assert_eq!(status, 409, "{reply}");
+    assert!(
+        reply["error"]
+            .as_str()
+            .unwrap()
+            .contains("is a Codex thread"),
+        "{reply}"
+    );
+    assert_eq!(codes(&conn), 0);
 }

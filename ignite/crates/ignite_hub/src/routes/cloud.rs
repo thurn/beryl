@@ -39,12 +39,14 @@ use serde_json::json;
 
 use ignite_core::ids::MachineId;
 use ignite_core::protocol::cloud::{
-    CLOUD_PREFIX, CloudRoute, CloudSessionRegister, CloudSessionRegistered, ExchangeReply,
-    ExchangeRequest, SESSIONS_ROUTE, cloud_route,
+    CLOUD_PREFIX, CloudProvider, CloudRoute, CloudSessionRegister, CloudSessionRegistered,
+    ExchangeReply, ExchangeRequest, SESSIONS_ROUTE, cloud_route,
 };
 use ignite_core::time::Timestamp;
+use ignite_store::hub::cloud_launches;
 use ignite_store::hub::cloud_tokens::{self, CODE_PREFIX, Grant, REPORT_PREFIX, WORK_PREFIX};
 
+use super::dispatch::CLOUD_MACHINE;
 use super::{Request, Response, checks};
 use crate::attachments::AttachmentFiles;
 use crate::auth::Writer;
@@ -292,6 +294,11 @@ pub fn handle_private(
 
 /// `POST /cloud/sessions`: binds the session the launcher started to the ticket's live code, so
 /// the exchange names it. Not accepted when the ticket has no code left to trade.
+///
+/// While the cloud holds a reservation of the ticket, the session must be of the reservation's
+/// provider (409 otherwise), as its ID's shape says. A Codex thread must also be the one its
+/// launch named, which the code was bound to when it was minted, and the reply names that
+/// original thread.
 fn register(conn: &Connection, request: &Request, now: Timestamp) -> Response {
     if request.writer.is_none() {
         return failure(401, "Missing or unknown token");
@@ -300,6 +307,9 @@ fn register(conn: &Connection, request: &Request, now: Timestamp) -> Response {
         Ok(body) => body,
         Err(error) => return failure(400, &format!("invalid session: {error}")),
     };
+    if let Err(refusal) = registrable(conn, &body, now) {
+        return refusal;
+    }
     match cloud_tokens::register_session(conn, &body.ticket, &body.session, now) {
         Ok(accepted) => Response::json(
             200,
@@ -310,6 +320,50 @@ fn register(conn: &Connection, request: &Request, now: Timestamp) -> Response {
         ),
         Err(error) => failure(500, &error.to_string()),
     }
+}
+
+/// Refuses the registration of a session whose provider is not the reservation's, or of a Codex
+/// thread other than the one the ticket's code was bound to.
+fn registrable(
+    conn: &Connection,
+    body: &CloudSessionRegister,
+    now: Timestamp,
+) -> Result<(), Response> {
+    let reserved = cloud_launches::provider_of(conn, &body.ticket, CLOUD_MACHINE, None, now)
+        .map_err(|error| failure(500, &error.to_string()))?;
+    let Some(reserved) = reserved else {
+        // No reservation: the code has lapsed with it, so the session is not accepted.
+        return Ok(());
+    };
+    let provider = CloudProvider::of(&body.session);
+    if reserved != Some(provider) {
+        let reserved = reserved.map_or("an unknown provider", CloudProvider::as_str);
+        return Err(failure(
+            409,
+            &format!(
+                "{} is reserved for {reserved}, and {} is a {} session",
+                body.ticket,
+                body.session,
+                provider.as_str()
+            ),
+        ));
+    }
+    if provider == CloudProvider::Codex {
+        let bound = cloud_tokens::code_session(conn, &body.ticket, now)
+            .map_err(|error| failure(500, &error.to_string()))?;
+        if let Some(bound) = bound
+            && bound.as_deref() != Some(body.session.as_str())
+        {
+            return Err(failure(
+                409,
+                &format!(
+                    "{}'s code is bound to the thread its launch named, not {}",
+                    body.ticket, body.session
+                ),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// The path after [`CLOUD_PREFIX`].

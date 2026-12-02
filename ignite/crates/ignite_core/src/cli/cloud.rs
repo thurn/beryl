@@ -194,7 +194,11 @@ pub fn session_in(reply: &Reply) -> Result<CloudSessionId, String> {
         });
     }
     let text = reply.text.as_deref().unwrap_or("");
-    CloudSessionId::new(bare(text)).map_err(|_| {
+    // A UUID is a Codex thread's shape, which no Claude launch turn starts.
+    let claude = CloudSessionId::new(bare(text))
+        .ok()
+        .filter(|id| !id.is_codex_thread());
+    claude.ok_or_else(|| {
         format!(
             "the launch turn's reply is not a cloud session ID: {}",
             excerpt(text)

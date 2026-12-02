@@ -1,5 +1,6 @@
 use super::*;
 use crate::ids::TicketId;
+use crate::protocol::cloud::CloudProvider;
 
 /// The whole output of a real launch turn, the command [`launch_command`] builds, which started
 /// a cloud session from a routine whose prompt is [`ROUTINE_PROMPT`].
@@ -98,6 +99,7 @@ fn a_routine_starts_sessions_on_its_tiers_model_without_the_extra_tools() {
         program: "claude".to_owned(),
         listener: None,
         delegates: std::collections::BTreeMap::default(),
+        codex: None,
     };
     let body = routine_body(&cloud, "light", "model-1", "staging", "u-1");
     let ccr = &body["job_config"]["ccr"];
@@ -140,6 +142,7 @@ fn the_prompt_carries_the_code_and_no_ticket_text_and_messages_never_start_with_
         code: "igcc_00ff".to_owned(),
         code_expires_at: at(900.0),
         listener: "https://hub.example:8444".to_owned(),
+        provider: CloudProvider::Claude,
     };
     let prompt = ticket_prompt(&launch, &guide_opening());
     assert!(prompt.starts_with(MESSAGE_PREFIX), "{prompt}");

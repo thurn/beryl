@@ -167,6 +167,24 @@ pub fn register_session(
     Ok(changed > 0)
 }
 
+/// The session registered on `ticket`'s live code: the outer `None` when the ticket has no code
+/// that can still be traded, the inner one when no session is registered on it yet.
+pub fn code_session(
+    conn: &Connection,
+    ticket: &TicketId,
+    now: Timestamp,
+) -> Result<Option<Option<String>>> {
+    Ok(conn
+        .query_row(
+            "SELECT session FROM cloud_tokens
+              WHERE ticket = ?1 AND scope = 'code' AND used_at IS NULL AND revoked_at IS NULL
+                AND expires_at > ?2",
+            params![ticket.as_str(), now.to_string()],
+            |row| row.get(0),
+        )
+        .optional()?)
+}
+
 /// Trades `code` for a work and a report token. `None` when the code is unknown, was traded
 /// before, has expired or was revoked, or no session was registered for it.
 pub fn exchange(conn: &mut Connection, code: &str, now: Timestamp) -> Result<Option<Exchanged>> {

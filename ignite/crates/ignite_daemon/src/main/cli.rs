@@ -12,7 +12,9 @@ use super::loops::Parts;
 use crate::clid::health::{Health, HealthEffects};
 use crate::clid::start::TurnLauncher;
 use crate::clid::{self, CliDaemon, CliSetup, SupervisedTurns};
-use crate::cloud_launch::{self, CloudLauncher, LauncherParts, ProgramCli};
+use crate::cloud_launch::{
+    self, CloudLauncher, CodexCloud, LauncherParts, ProgramCli, ProgramCodex,
+};
 use crate::dispatchd::HeadlessDispatch;
 use crate::pool::Pool;
 use crate::server::Context;
@@ -154,6 +156,18 @@ fn cloud_launcher(
                 launcher: machinery.supervised.clone(),
                 cwd: base.options.repo.clone(),
             }),
+            codex: base
+                .config
+                .pool
+                .cloud
+                .as_ref()
+                .and_then(|cloud| cloud.codex.as_ref())
+                .map(|driver| {
+                    Arc::new(ProgramCodex {
+                        command: vec![driver.program.clone()],
+                        cwd: base.options.repo.clone(),
+                    }) as Arc<dyn CodexCloud>
+                }),
             clock: base.clock.clone(),
             costs: Box::new(costs),
             home: base.options.home.root.clone(),

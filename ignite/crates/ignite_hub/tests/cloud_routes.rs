@@ -10,6 +10,7 @@ use std::net::TcpStream;
 
 use serde_json::{Value, json};
 
+use ignite_core::ids::{CloudSessionId, TicketId};
 use ignite_store::hub::cloud_tokens;
 
 #[path = "cloud_routes/support.rs"]
@@ -521,6 +522,54 @@ fn a_session_claims_and_lands_its_reserved_ticket() {
         hubs.cloud("GET", &format!("/tickets/{id}"), work, b"")
             .status,
         401
+    );
+}
+
+/// A native Codex Cloud thread, named by its UUID, is registered only on the code bound to it,
+/// trades the code and claims its ticket as `cloud-<uuid>`; a Claude session is not registered
+/// on a ticket reserved for Codex.
+#[test]
+fn a_codex_thread_registers_trades_its_code_and_claims_as_itself() {
+    const THREAD: &str = "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+    let hubs = Hubs::start("codex");
+    let id = hubs.create("Codex work", None);
+    let code = hubs.mint(&id, 0.0);
+    let conn = hubs.db();
+    conn.execute(
+        "UPDATE reservations SET provider = 'codex' WHERE ticket = ?1",
+        [&id],
+    )
+    .unwrap();
+    let ticket = TicketId::new(&id).unwrap();
+    let thread = CloudSessionId::new(THREAD).unwrap();
+    assert!(cloud_tokens::register_session(&conn, &ticket, &thread, now()).unwrap());
+    let register = |session: &str| {
+        let body = json!({"ticket": id, "session": session, "tier": "light",
+                          "routine": "asenvcfg_saved", "started_at": now()});
+        send(
+            hubs.private(),
+            "POST",
+            "/pj/api/cloud/sessions",
+            Some(&hubs.machine_token),
+            body.to_string().as_bytes(),
+        )
+    };
+    assert_eq!(register(SESSION).status, 409);
+    let registered = register(THREAD);
+    assert_eq!(registered.status, 200, "{}", registered.text());
+    assert_eq!(registered.json()["session"], THREAD);
+
+    let reply = hubs.exchange(&code);
+    assert_eq!(reply.status, 200, "{}", reply.text());
+    let reply = reply.json();
+    assert_eq!(reply["session"], THREAD);
+    assert_eq!(reply["machine"], format!("cloud-{THREAD}"));
+    let work = reply["work_token"].as_str();
+    let claimed = hubs.cloud("POST", "/claim", work, br#"{"tree":"checkout"}"#);
+    assert_eq!(claimed.status, 200, "{}", claimed.text());
+    assert_eq!(
+        claimed.json()["ticket"]["machine"],
+        format!("cloud-{THREAD}")
     );
 }
 
