@@ -16,6 +16,13 @@ On Windows, `~` is `%USERPROFILE%`: the recordings are in
 `~/arena/...` paths below work as written in Git Bash, and `just video` finds
 both folders on either system.
 
+In an Ignite cloud session there are no recordings in the container. Every
+`just video` verb except `index` runs on a fleet Mac instead, and the stills,
+sheets and text files it prints are copied to the same paths under `~/arena`
+here. A file that no command printed is not there: run
+`just video fetch <id>/timeline.txt` (or `<id>/events.jsonl`, `<id>/shots/...`)
+before you `grep` or open it.
+
 You cannot watch video. You read a text index to find the second something
 happens, then look at stills tiled into one image. Never step through a
 recording frame by frame: find first, then film a few seconds.

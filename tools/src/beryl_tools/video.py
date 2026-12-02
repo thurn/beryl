@@ -720,8 +720,20 @@ def film(args: argparse.Namespace) -> int:
     return 0
 
 
+def fetch(args: argparse.Namespace) -> int:
+    """Prints the path of one file under the index folder. In a cloud session the command
+    runs on a fleet machine, and printing the path is what sends the file back."""
+    base = root().resolve()
+    path = (base / args.path).resolve()
+    if not path.is_relative_to(base) or not path.is_file():
+        print(f"{args.path}: no such file under {root()}", file=sys.stderr)
+        return 1
+    print(path)
+    return 0
+
+
 def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    from . import video_cards, video_measure  # They import this module.
+    from . import video_cards, video_cloud, video_measure  # They import this module.
 
     video = sub.add_parser("video", help="index an Arena recording as a UI reference")
     commands = video.add_subparsers(dest="video_command", required=True)
@@ -757,4 +769,11 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     p.add_argument("--crop", help="x,y,w,h in the table's pixels")
     p.set_defaults(func=film)
 
+    p = commands.add_parser(
+        "fetch", help="print the path of one file under the index folder"
+    )
+    p.add_argument("path", help="its path under the folder, such as <id>/timeline.txt")
+    p.set_defaults(func=fetch)
+
     video_measure.register(commands)
+    video_cloud.delegate_all(commands)
