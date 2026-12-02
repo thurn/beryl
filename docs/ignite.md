@@ -3043,11 +3043,22 @@ How a daemon verifies a tip:
   round also runs, before it reports, every check of that family and platform
   past the budget whose inputs that landing changed. Their failures are reported
   in the same round against the same culprit, so upkeep switches them off
-  together. These runs use the `tip` class without the kept tip cores, run
-  whatever newer tip appears, and stop only when `master` reaches the tip. The
-  round's record counts them as `swept`. A failure with no single culprit, one
-  handed to another machine to search, or one whose culprit was reverted runs
-  none.
+  together. These runs use the `tip` class without the kept tip cores, and stop
+  between batches when the hub selects another candidate or `master` reaches the
+  tip. The round's record counts them as `swept`. A failure with no single
+  culprit, one handed to another machine to search, or one whose culprit was
+  reverted runs none.
+
+- A round whose every failure already has an open regression ticket runs every
+  check past the budget in the same way, whatever its family or inputs, and
+  reports their failures before it hands the candidate to newer `staging`. Such
+  failures hold `master` until their fixes land, and a failed round never
+  reaches the checks past the budget, so a second breakage among them waited
+  unseen behind the first. On 2026-12-02 a pytest check that a 19:17 landing
+  broke was first run at 22:41, after two client checks and an oracle
+  regression had each held `master` in turn, and `master` then waited for its
+  fix as well. The landing of a regression ticket's fix hands the candidate on,
+  which ends the sweep at its next batch.
 
 - When a required check fails, the round still reports the failure. It looks
   back through up to eight landing boundaries before the earliest landing known
@@ -3374,7 +3385,14 @@ that revert commit.
 
 A round that sees a required check fail tells the hub at once
 (`POST /tips/failures`), and the hub then lets a newer `staging` tip replace the
-candidate, since a newer landing may hold the fix. On a busy day the round is
+candidate, since a newer landing may hold the fix. It does not when every check
+reported has an open regression ticket: such a check fails at every tip until
+its fix lands, and that landing hands the candidate on itself. Replacing the
+candidate at each such failure stopped every round, because the tip loop stops
+a round 15 minutes after its candidate is replaced and rounds took 25 to 45
+minutes. From 21:10 to 22:37 on 2026-12-02 an open regression's oracle check
+failed at each tip, and five rounds in a row on both machines were stopped
+before their verdicts. On a busy day the round is
 replaced before it reaches its verdict and its culprit search, and so is the
 next. So the hub also reports a check itself once it has failed on the same
 platform at two consecutive tips with failures on record, matched by name rather

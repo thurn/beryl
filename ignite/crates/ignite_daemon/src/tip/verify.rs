@@ -477,6 +477,7 @@ impl TipVerifier {
         }
         if !failed.is_empty() {
             let keys: Vec<_> = failed.iter().map(|check| check.key.clone()).collect();
+            let known = super::sweep::all_ticketed(&failed, &regressions, failed_descendant);
             let recorded = if last == tip {
                 Ok(())
             } else {
@@ -521,7 +522,7 @@ impl TipVerifier {
                         }),
                     })
                     .and_then(|()| {
-                        if failed_descendant.is_none() {
+                        if failed_descendant.is_none() && !known {
                             candidate::allow_newer(ctx, TipCandidate::staging(tip.clone()))?;
                         }
                         Ok(())
@@ -635,6 +636,7 @@ impl TipVerifier {
                 &regressions,
                 &mut verdicts,
                 tally,
+                known,
             );
             if let Some(descendant) = failed_descendant {
                 self.finish_fallback(ctx, tip, descendant, Some(&blame))?;

@@ -3,6 +3,7 @@
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 
 use ignite_core::ids::Commit;
+use ignite_core::protocol::hub::ResultKey;
 use ignite_core::time::Timestamp;
 use ignite_core::tipround::{TipCandidate, TipCandidateUpdate};
 
@@ -57,6 +58,33 @@ pub fn allow_newer_candidate(conn: &Connection, landed_commit: &str) -> Result<(
         meta::put(conn, CANDIDATE_KEY, &selected)?;
     }
     Ok(())
+}
+
+/// Whether any of `checks` has no open regression ticket. A failure that has one does not let
+/// newer staging replace the candidate (see `tips::note_check_failures`).
+///
+/// That check fails at every tip until its fix lands, and the fix's landing hands the candidate
+/// on itself ([`allow_newer_candidate`]). Handing it on at each failure ended every round
+/// instead: the tip loop stops a round 15 minutes after its candidate is replaced, and rounds
+/// took 25 to 45 minutes. On 2026-12-02 from 21:10 to 22:37 an open regression's oracle check
+/// failed at each tip, and five rounds in a row on two machines were stopped before their
+/// verdicts. A pytest check that a 19:17 landing broke was not run until 22:41 and not filed
+/// until 22:47, and `master` waited on it after the oracle fix landed.
+pub(super) fn any_unticketed(conn: &Connection, checks: &[ResultKey]) -> Result<bool> {
+    let mut statement = conn.prepare_cached(
+        "SELECT EXISTS (SELECT 1 FROM regressions r JOIN tickets t ON t.id = r.ticket
+         WHERE r.check_name = ?1 AND t.status != 'closed' AND r.state IN (?2, ?3))",
+    )?;
+    for key in checks {
+        let ticketed: bool = statement.query_row(
+            params![key.check.as_str(), super::tips::OPEN, super::tips::REOPENED],
+            |row| row.get(0),
+        )?;
+        if !ticketed {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// One machine's selection wins even when two machines fetch different staging tips.
@@ -120,6 +148,70 @@ fn update_selection(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use ignite_core::ids::{CheckName, InputHash, TicketId};
+    use ignite_core::protocol::hub::{FoundBy, RegressionReport, TipCheckFailures};
+
+    use crate::hub::tips::{note_check_failures, regression};
+
+    fn key(check: &str) -> ResultKey {
+        ResultKey {
+            check: CheckName::new(check).unwrap(),
+            hash: InputHash::new("1".repeat(64)).unwrap(),
+            platform: None,
+        }
+    }
+
+    /// Files an open regression of `check` on ticket `ticket`, which is not closed.
+    fn ticketed(conn: &Connection, check: &str, ticket: &str) {
+        conn.execute(
+            "INSERT INTO tickets (id, title, status, created_at, created_by, updated_at, version)
+             VALUES (?1, ?1, 'open', '2026-12-02T20:55:00Z', 't', '2026-12-02T20:55:00Z', 0)",
+            params![ticket],
+        )
+        .unwrap();
+        let report = RegressionReport {
+            check: CheckName::new(check).unwrap(),
+            first_bad: Commit::new("1111").unwrap(),
+            last_good: Commit::new("0000").unwrap(),
+            caused_by: Some(TicketId::new("t.1").unwrap()),
+            output: "boom".to_owned(),
+            suspects: Vec::new(),
+            platform: None,
+            search: None,
+            found_by: FoundBy::TipVerification,
+            detected_at: None,
+        };
+        regression(conn, &report, ticket).unwrap();
+    }
+
+    /// The candidate after a round reports `checks` failing at it.
+    fn after_failures(checks: &[&str]) -> TipCandidate {
+        let mut conn = crate::hub::open_in_memory().unwrap();
+        ticketed(&conn, "oracle:known", "t.9");
+        let tip = Commit::new("bbbb").unwrap();
+        let select = TipCandidateUpdate {
+            expected: None,
+            replacement: TipCandidate::staging(tip.clone()),
+        };
+        assert!(update_candidate(&mut conn, &select, Timestamp::EPOCH).unwrap());
+        let report = TipCheckFailures {
+            commit: tip,
+            checks: checks.iter().map(|check| key(check)).collect(),
+        };
+        note_check_failures(&mut conn, &report).unwrap();
+        candidate(&conn).unwrap().unwrap()
+    }
+
+    #[test]
+    fn a_failure_with_an_open_regression_keeps_the_candidate() {
+        assert!(!after_failures(&["oracle:known"]).retry_on_new_tip);
+    }
+
+    #[test]
+    fn a_failure_with_no_regression_lets_newer_staging_replace_the_candidate() {
+        assert!(after_failures(&["oracle:known", "pytest:new"]).retry_on_new_tip);
+    }
 
     #[test]
     fn an_older_daemon_can_handoff_but_cannot_reopen_a_settled_fallback() {

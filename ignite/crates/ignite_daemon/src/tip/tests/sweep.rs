@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use ignite_core::budget::DEFAULT_TIP_RATE;
 use ignite_core::gate::{GateCheck, History};
+use ignite_core::protocol::hub::OpenRegression;
 use ignite_core::score::{AreaRecord, Cost};
 use ignite_core::tipround::{TipCandidate, TipCandidateUpdate};
 
@@ -210,4 +211,64 @@ fn the_sweep_yields_to_a_replacement_after_reporting_the_required_failure() {
     assert_eq!(budget.swept, 0);
     assert_eq!(budget.ended_by, Some(replacement));
     assert_eq!(budget.unrun, BTreeMap::from([("unit".to_owned(), 3)]));
+}
+
+/// A failure that already has a regression ticket holds `master` until its fix lands, so the
+/// round runs every check past the budget, whatever its inputs, and reports the new breakage
+/// at once. It hands the candidate to newer `staging` only after that.
+#[test]
+fn a_round_held_only_by_ticketed_failures_sweeps_every_check_past_the_budget() {
+    let world = World::new();
+    let tip = commit("bbbb000");
+    world.work.add_landing("tk.30", &["bbbb000"], &["src/a"]);
+    let ctx = budgeted(&world, &tip, &["unit:a", "unit:d"]);
+    world.hub.set_open_regressions(vec![OpenRegression {
+        check: name("unit:a"),
+        ticket: ticket("tk.open"),
+        off: false,
+    }]);
+    assert!(
+        world
+            .hub
+            .update_tip_candidate(&TipCandidateUpdate {
+                expected: None,
+                replacement: TipCandidate::staging(tip.clone()),
+            })
+            .unwrap()
+    );
+    let handed_on_while_sweeping = Arc::new(AtomicUsize::new(0));
+    world.work.before_batches.lock().unwrap().insert(
+        "unit".to_owned(),
+        Arc::new({
+            let hub = world.hub.clone();
+            let handed_on = handed_on_while_sweeping.clone();
+            move || {
+                if hub.tip_candidate().unwrap().unwrap().retry_on_new_tip {
+                    handed_on.fetch_add(1, Ordering::Relaxed);
+                }
+            }
+        }),
+    );
+
+    let outcome = world.verifier().verify(&ctx, &tip).unwrap();
+
+    assert_eq!(
+        outcome,
+        TipOutcome::Failed {
+            checks: vec![name("unit:a")],
+            promoted: None,
+        }
+    );
+    let mut ran = ran_at(&world, &tip);
+    ran.sort();
+    assert_eq!(ran, ["unit:a", "unit:b", "unit:c", "unit:d"]);
+    assert!(
+        world
+            .hub
+            .regressions()
+            .iter()
+            .any(|report| report.check == name("unit:d"))
+    );
+    assert_eq!(handed_on_while_sweeping.load(Ordering::Relaxed), 0);
+    assert!(world.hub.tip_candidate().unwrap().unwrap().retry_on_new_tip);
 }

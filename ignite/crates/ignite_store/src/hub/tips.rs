@@ -52,7 +52,9 @@ pub fn seen(conn: &Connection, commit: &str, now: Timestamp) -> Result<()> {
 }
 
 /// Records failed required result keys. If this is the active candidate, it can give way to
-/// newer staging. A batch that finishes after replacement still belongs to its original tip.
+/// newer staging, unless every key has an open regression ticket (see
+/// [`super::tip_candidate::any_unticketed`]). A batch that finishes after replacement still
+/// belongs to its original tip.
 pub fn note_check_failures(conn: &mut Connection, report: &TipCheckFailures) -> Result<()> {
     if report.checks.is_empty() {
         return Ok(());
@@ -69,6 +71,7 @@ pub fn note_check_failures(conn: &mut Connection, report: &TipCheckFailures) -> 
         params![report.commit.as_str(), checks],
     )?;
     if recorded != 0
+        && super::tip_candidate::any_unticketed(&tx, &report.checks)?
         && let Some(mut selected) = candidate(&tx)?.filter(|tip| {
             tip.commit == report.commit
                 && !tip.retry_on_new_tip
