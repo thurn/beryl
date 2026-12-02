@@ -4438,10 +4438,10 @@ containers only when the environment's snapshot is rebuilt, which is why
 `[capabilities.paths]` makes `tools/cloud/**` need `fleet`.
 
 **Tokens and routes.** The first command is
-`ignite start <ticket> --cloud-code <code> --cloud-hub <listener>`. It trades the
-one-time code at `POST /cloud/v1/exchange` and saves the two tokens it gets where
-only the container's user can read them. The work token reads the session's
-ticket and its ancestors (`GET /cloud/v1/tickets/{id}`,
+`ignite start <ticket> --cloud-code <code> --cloud-hub <listener>`. It trades
+the one-time code at `POST /cloud/v1/exchange` and saves the two tokens it gets
+where only the container's user can read them. The work token reads the
+session's ticket and its ancestors (`GET /cloud/v1/tickets/{id}`,
 `GET /cloud/v1/attachments` and `GET /cloud/v1/attachments/{name}`), comments on
 the ticket (`POST /cloud/v1/comments`) and sends its saved work as a git bundle
 (`PUT /cloud/v1/bundle`). The hub's machine pushes the bundle, because the

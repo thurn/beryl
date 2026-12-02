@@ -44,9 +44,8 @@ does. These are the rules for its code.
 - No async runtime: threads and blocking I/O.
 - `unsafe` only in `ignite_os`, whose macOS, Linux and Windows halves of each
   module are separate files (`<module>/macos.rs`, `<module>/linux.rs`,
-  `<module>/windows.rs`). Code that macOS and Linux share is
-  `<module>/unix.rs`. A `cfg` outside `ignite_os` names Linux explicitly where
-  behavior differs.
+  `<module>/windows.rs`). Code that macOS and Linux share is `<module>/unix.rs`.
+  A `cfg` outside `ignite_os` names Linux explicitly where behavior differs.
 - A new dependency goes in `[workspace.dependencies]` with a comment saying what
   it replaces.
 - Time comes from the `Clock` trait. Tests never sleep to wait for something and
