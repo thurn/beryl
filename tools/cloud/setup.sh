@@ -7,8 +7,8 @@
 # running the script again over a snapshot an older version built costs only the steps whose
 # result changed (see `tools/cloud/session_start.sh`).
 #
-# Steps run in the order of what a session cannot work without: `just`, `uv` and
-# `cargo-nextest`, then `ignite`, then the system packages, then the oracles,
+# Steps run in the order of what a session cannot work without: Cargo's settings, `just`, `uv`
+# and `cargo-nextest`, then `ignite`, then the system packages, then the oracles,
 # `gungraun-runner` and a warm engine build. Each step states the fewest seconds it needs; a
 # step is skipped when less than that is left, and every timed command inside a step is
 # limited to what is left, so no step runs past the budget. Every step tolerates failure, so
@@ -202,6 +202,28 @@ install_gungraun() {
   rm -f "$BIN/gungraun-runner"
   (cd "$REPO" && bounded 600 cargo install --quiet --locked gungraun-runner --version "$version")
 }
+# Cargo settings for this container only, in Cargo's own configuration, which takes precedence
+# over the profiles in `engine/Cargo.toml`. `[profile.test]` there keeps full debug info
+# (`debug = 2`), and the landing gate's test builds use that profile. On a container's 4 cores,
+# with no warm target folder, writing that debug info made each build slower, and the target
+# folder filled the disk during a landing on 2026-12-02. Line tables still give file and line
+# numbers in backtraces, and no check reads more than that. Incremental compilation stays on,
+# because a worker rebuilds the crate it is changing many times in one session.
+CARGO_SETTINGS='# Written by tools/cloud/setup.sh for cloud containers only.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.test]
+debug = "line-tables-only"
+
+[profile.test.build-override]
+debug = "line-tables-only"'
+configure_cargo() {
+  local config=${CARGO_HOME:-$HOME/.cargo}/config.toml
+  [ -f "$config" ] && grep -qxF '# Written by tools/cloud/setup.sh for cloud containers only.' \
+    "$config" && return 0
+  mkdir -p "$(dirname "$config")" && printf '\n%s\n' "$CARGO_SETTINGS" >> "$config"
+}
 # A cold build takes about 200 s, so it rarely finishes. Cargo keeps every crate it finished
 # before the limit, so even a partial build warms `engine/target` for the session, and running
 # out of budget (`timeout`'s status 124) counts as done.
@@ -212,6 +234,7 @@ build_engine() {
   return "$status"
 }
 
+step "cargo settings" 1 configure_cargo
 step "just" 10 install_just
 step "uv" 10 install_uv
 step "cargo-nextest" 10 install_nextest
