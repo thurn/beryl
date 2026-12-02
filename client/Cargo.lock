@@ -604,6 +604,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "beryl_messages"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "beryl_pictures"
 version = "0.1.0"
 dependencies = [
@@ -633,6 +640,7 @@ dependencies = [
  "beryl_card",
  "beryl_card_build",
  "beryl_kernel",
+ "beryl_messages",
  "beryl_table",
  "proc-macro2",
  "serde",

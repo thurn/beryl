@@ -68,6 +68,7 @@ inputs = [
   "data/table-commands.json",
   "data/save-breaks.json",
   "data/ui-conventions.json",
+  "data/words/**",
   "data/set-groups.json",
   "docs/sample-decks/**",
   "tools/src/beryl_tools/bench.py",
@@ -110,6 +111,7 @@ inputs = [
   "data/table-commands.json",
   "data/save-breaks.json",
   "data/ui-conventions.json",
+  "data/words/**",
   "data/set-groups.json",
   "docs/sample-decks/**",
   "tools/src/beryl_tools/ignite/rest.py",
@@ -168,6 +170,7 @@ inputs = [
   "data/table-commands.json",
   "data/save-breaks.json",
   "data/ui-conventions.json",
+  "data/words/**",
   "docs/sample-decks/**",
   "data/set-groups.json",
   "tools/src/beryl_tools/ignite/rest.py",
@@ -207,6 +210,7 @@ inputs = [
   "data/table-commands.json",
   "data/save-breaks.json",
   "data/ui-conventions.json",
+  "data/words/**",
   "docs/sample-decks/**",
   "data/set-groups.json",
   "tools/src/beryl_tools/ignite/rest.py",
@@ -379,6 +383,7 @@ inputs = [
   "data/table-commands.json",
   "data/save-breaks.json",
   "data/ui-conventions.json",
+  "data/words/**",
   "docs/sample-decks/**",
   "data/set-groups.json",
   "engine/crates/beryl_link/src/wire/envelope.rs",
@@ -389,7 +394,7 @@ outputs = ["engine/target"]
 [product.exhaust-tests]
 build = "cargo test --release --config profile.release.debug-assertions=true --config profile.release.overflow-checks=true --locked --no-run -p beryl_cards --test exhaust"
 dir = "engine"
-inputs = ["crate:beryl_cards", "engine/Cargo.toml", "data/card-store.tsv", "data/catalogs.json", "data/table-commands.json", "data/save-breaks.json", "data/ui-conventions.json", "docs/sample-decks/**", "data/set-groups.json"]
+inputs = ["crate:beryl_cards", "engine/Cargo.toml", "data/card-store.tsv", "data/catalogs.json", "data/table-commands.json", "data/save-breaks.json", "data/ui-conventions.json", "data/words/**", "docs/sample-decks/**", "data/set-groups.json"]
 outputs = ["engine/target"]
 
 # The test binaries of Ignite's workspace, which has its own lock file and target directory. The

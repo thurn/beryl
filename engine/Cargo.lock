@@ -392,12 +392,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "beryl_messages"
+version = "0.1.0"
+dependencies = [
+ "beryl_messages",
+ "beryl_workspace_hack",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "beryl_protocol"
 version = "0.1.0"
 dependencies = [
  "beryl_card",
  "beryl_card_build",
  "beryl_kernel",
+ "beryl_messages",
  "beryl_table",
  "beryl_workspace_hack",
  "proc-macro2",

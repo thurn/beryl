@@ -130,6 +130,14 @@ This adds to the root `AGENTS.md`, whose rules all apply here.
   its `tokens` module from the file.
 - `ui-conventions.json`: the UI design rules, which `just conventions` turns
   into `docs/ui-conventions.md`. Edit the JSON, never the generated page.
+- `words/en-US/*.ftl`: the English text of every message a player reads, in
+  Fluent files, one per area (`prompts`, `table`, `log`, `hud`, `screens`,
+  `errors`) or per part of an area that one change moved. The header comment of
+  each file gives the rules for writing them. The `beryl_messages` build script
+  generates a `MessageId` for each message and attribute, an `ArgName` for each
+  variable, and a typed constructor on `Msg` for each id, so a new file needs no
+  edit to code. A message whose variable nobody can supply, or which refers to a
+  message no file defines, fails that build.
 
 ## The efficiency dashboard's files
 

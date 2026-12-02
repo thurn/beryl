@@ -136,6 +136,7 @@
       "engine/crates/beryl_kernel/Cargo.toml",
       "engine/crates/beryl_link/Cargo.toml",
       "engine/crates/beryl_link_iroh/Cargo.toml",
+      "engine/crates/beryl_messages/Cargo.toml",
       "engine/crates/beryl_protocol/Cargo.toml",
       "engine/crates/beryl_rules/Cargo.toml",
       "engine/crates/beryl_scenario/Cargo.toml",

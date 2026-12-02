@@ -19,6 +19,8 @@ beryl_card = { path = "../beryl_card" }
 # The engine's state enums the protocol mirrors (counters, mulligans, zone-change reasons) and
 # the stops it sets. The kernel holds no rules and no cards.
 beryl_kernel = { path = "../beryl_kernel" }
+# The message ids and the message value that views carry instead of wording, with JSON.
+beryl_messages = { path = "../beryl_messages", features = ["serde"] }
 # The manual table's actions and state, which manual views carry.
 beryl_table = { path = "../beryl_table" }
 serde = { version = "1.0.229", features = ["derive"] }
