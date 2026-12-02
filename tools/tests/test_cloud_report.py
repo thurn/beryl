@@ -80,14 +80,27 @@ class Session:
         self.transcript: Path = self.projects / f"{SESSION}.jsonl"
         self.cloud: Path = root / "cloud"
         self.cloud.mkdir()
-        (self.cloud / "report_token").write_text("igcr_token\n")
-        (self.cloud / "hub").write_text(hub.address)
+        self.write_session(hub.address)
         self.state: Path = root / "state"
         self.state.mkdir()
         self.env: dict[str, str] = {
             "IGNITE_CLOUD_DIR": str(self.cloud),
             "CLAUDE_CODE_SESSION_ID": SESSION,
         }
+
+    def write_session(self, listener: str, report_token: str = "igcr_token") -> None:
+        """The session file as `ignite start --cloud-code` writes it (`CloudSessionFile`)."""
+        tokens = {
+            "session": SESSION,
+            "ticket": "T.1",
+            "machine": f"cloud-{SESSION}",
+            "work_token": "igcw_work",
+            "work_expires_at": "2026-12-03T00:00:00Z",
+            "report_token": report_token,
+            "report_expires_at": "2026-12-03T02:00:00Z",
+        }
+        session_file = self.cloud / "session.json"
+        session_file.write_text(json.dumps({"listener": listener, "tokens": tokens}))
 
     def call(self, name: str = "PostToolUse") -> int:
         return cloud_report.run(
@@ -184,9 +197,9 @@ def test_a_failed_post_is_retried_from_where_it_stopped(
 
 
 def test_an_unreachable_hub_is_retried_later(session: Session, hub: FakeHub) -> None:
-    (session.cloud / "hub").write_text("http://127.0.0.1:1")
+    session.write_session("http://127.0.0.1:1")
     assert session.call() == 0
-    (session.cloud / "hub").write_text(hub.address)
+    session.write_session(hub.address)
     session.call()
     assert len(hub.posted("/digest")) == 1
 
@@ -214,7 +227,7 @@ def test_no_transcript_before_the_ticket_ends(session: Session, hub: FakeHub) ->
 def test_nothing_is_posted_or_read_without_a_report_token(
     session: Session, hub: FakeHub
 ) -> None:
-    (session.cloud / "report_token").unlink()
+    (session.cloud / "session.json").unlink()
     # A transcript that cannot be read would raise if the hook opened it.
     session.transcript.unlink()
     session.transcript.mkdir()
@@ -227,3 +240,16 @@ def test_no_transcript_found_is_a_no_op(session: Session, hub: FakeHub) -> None:
     session.transcript.unlink()
     assert session.call() == 0
     assert hub.requests == []
+
+
+def test_the_transcript_path_of_the_hook_input_is_read(
+    session: Session, hub: FakeHub
+) -> None:
+    """In a cloud container the hook may not see `CLAUDE_CODE_SESSION_ID`; its input names the
+    transcript."""
+    moved = session.home / "elsewhere.jsonl"
+    session.transcript.rename(moved)
+    env = {"IGNITE_CLOUD_DIR": str(session.cloud)}
+    event = {"hook_event_name": "PostToolUse", "transcript_path": str(moved)}
+    assert cloud_report.run(event, env, session.home, session.state) == 0
+    assert hub.posted("/digest")

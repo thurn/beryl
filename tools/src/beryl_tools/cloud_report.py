@@ -12,10 +12,12 @@ token:
 - on the `Stop` after the session ran `ignite land`, `ignite release` or `ignite close`, the
   whole transcript, once, to `PUT /cloud/v1/transcript`.
 
-The report token and the hub's address are files in `/run/ignite-cloud/` (`report_token`, `hub`,
-and `session` when the hub's name for the session differs from Claude's), which `ignite start
---cloud-code` writes; `IGNITE_CLOUD_DIR` names another directory, and `IGNITE_CLOUD_TOKEN` and
-`IGNITE_CLOUD_HUB` override the files. With no report token the hook exits at once without
+The report token, the hub's cloud listener and the hub's name for the session are in
+`/run/ignite-cloud/session.json`, which `ignite start --cloud-code` writes as
+`ignite_core::protocol::cloud::CloudSessionFile`: `{"listener": ..., "tokens": {"session": ...,
+"report_token": ..., ...}}`. `IGNITE_CLOUD_DIR` names another directory, and
+`IGNITE_CLOUD_TOKEN` and `IGNITE_CLOUD_HUB` override the file. The transcript is the
+`transcript_path` of the hook's input, or else found by the session ID. With no report token the hook exits at once without
 reading the transcript or the state file, so it costs a repository checkout outside the cloud
 nothing.
 
@@ -45,6 +47,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 CLOUD_DIR: str = "/run/ignite-cloud"
+# Mirrors `SESSION_FILE` in `ignite_core::protocol::cloud`.
+SESSION_FILE: str = "session.json"
 CLOUD_PREFIX: str = "/cloud/v1"
 
 # The hook's timeout in `.claude/settings.json` is 5 s; stay under it.
@@ -102,15 +106,31 @@ def read_file(path: Path) -> str:
         return ""
 
 
-def settings(env: Mapping[str, str]) -> Settings | None:
+def session_file(directory: Path) -> dict[str, object]:
+    """The session file `ignite start --cloud-code` wrote, or an empty one."""
+    try:
+        found = json.loads(read_file(directory / SESSION_FILE) or "{}")
+    except json.JSONDecodeError:
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def text(value: object) -> str:
+    return value if isinstance(value, str) else ""
+
+
+def settings(env: Mapping[str, str], claude_session: str = "") -> Settings | None:
     """The report token's settings, or None when this is not a cloud session with one."""
     directory = Path(env.get("IGNITE_CLOUD_DIR") or CLOUD_DIR)
-    token = env.get("IGNITE_CLOUD_TOKEN") or read_file(directory / "report_token")
+    saved = session_file(directory)
+    tokens = saved.get("tokens")
+    tokens = tokens if isinstance(tokens, dict) else {}
+    token = env.get("IGNITE_CLOUD_TOKEN") or text(tokens.get("report_token"))
     if not token:
         return None
-    hub = env.get("IGNITE_CLOUD_HUB") or read_file(directory / "hub")
-    claude_session = env.get("CLAUDE_CODE_SESSION_ID", "")
-    session = read_file(directory / "session") or claude_session
+    hub = env.get("IGNITE_CLOUD_HUB") or text(saved.get("listener"))
+    claude_session = claude_session or env.get("CLAUDE_CODE_SESSION_ID", "")
+    session = text(tokens.get("session")) or claude_session
     if not hub or not session:
         return None
     if "://" not in hub:
@@ -489,10 +509,13 @@ def run(
     state_dir: Path,
 ) -> int:
     """The hook: report what is new for this event. Always 0."""
-    found = settings(env)
+    claude_session = text(event.get("session_id")) or env.get("CLAUDE_CODE_SESSION_ID", "")
+    found = settings(env, claude_session)
     if found is None:
         return 0
-    transcript = find_transcript(env.get("CLAUDE_CODE_SESSION_ID", ""), home)
+    given = Path(text(event.get("transcript_path")))
+    transcript = given if given.name and given.is_file() else None
+    transcript = transcript or find_transcript(claude_session, home)
     if transcript is None:
         return 0
     deadline = Deadline(DEADLINE_SECONDS)
